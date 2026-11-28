@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from collections import Counter
 
 import pytest
 from sqlalchemy import create_engine, text
@@ -33,6 +34,34 @@ def pytest_addoption(parser):
         "--full-password-cost", action="store_true", default=False,
         help="Use the production password hashing cost in every test.",
     )
+    parser.addoption(
+        "--ci-shard", nargs=2, type=int, metavar=("INDEX", "COUNT"),
+        help="Run one of COUNT file-based shards (INDEX starts at 1).",
+    )
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(config, items):
+    shard = config.getoption("--ci-shard", default=None)
+    if shard is None:
+        return
+    index, count = shard
+    if not 1 <= index <= count:
+        raise pytest.UsageError("--ci-shard requires 1 <= INDEX <= COUNT")
+
+    # Place large files first to balance collected tests while keeping files
+    # intact for xdist's loadfile scheduling. Break ties deterministically.
+    file_sizes = Counter(item.path for item in items)
+    loads = [0] * count
+    assignments = {}
+    for path in sorted(file_sizes, key=lambda path: (-file_sizes[path], path)):
+        target = loads.index(min(loads))
+        assignments[path] = target
+        loads[target] += file_sizes[path]
+    selected = [item for item in items if assignments[item.path] == index - 1]
+    deselected = [item for item in items if assignments[item.path] != index - 1]
+    config.hook.pytest_deselected(items=deselected)
+    items[:] = selected
 
 
 @pytest.fixture(autouse=True)
