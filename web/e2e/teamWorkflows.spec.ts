@@ -347,7 +347,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.goto("/teams/delivery");
     await expect(page).toHaveURL(/\/workflows\/delivery$/);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-    await expect(page.getByText("Execute and review", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Execute and review", exact: true })).toBeVisible();
     await expect(page.getByText("Builder", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Edit steps", exact: true })).toHaveCount(0);
     expect(await page.locator("body").evaluate((el) => el.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
