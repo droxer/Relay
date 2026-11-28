@@ -277,7 +277,7 @@ jobs:
         working-directory: backend
         env:
           PYTEST_SHARD: ${{ matrix.shard }}
-        run: uv run pytest tests --ci-shard "$PYTEST_SHARD" 2 --durations=20
+        run: uv run pytest tests --ci-shard "$PYTEST_SHARD" --durations=20
       - name: Run PostgreSQL integration checks
         if: ${{ !cancelled() && matrix.postgres && steps.python-shard.outcome != 'skipped' }}
         working-directory: backend

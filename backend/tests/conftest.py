@@ -35,8 +35,8 @@ def pytest_addoption(parser):
         help="Use the production password hashing cost in every test.",
     )
     parser.addoption(
-        "--ci-shard", nargs=2, type=int, metavar=("INDEX", "COUNT"),
-        help="Run one of COUNT file-based shards (INDEX starts at 1).",
+        "--ci-shard", type=int, choices=(1, 2),
+        help="Run one of the two file-based CI shards.",
     )
 
 
@@ -45,21 +45,19 @@ def pytest_collection_modifyitems(config, items):
     shard = config.getoption("--ci-shard", default=None)
     if shard is None:
         return
-    index, count = shard
-    if not 1 <= index <= count:
-        raise pytest.UsageError("--ci-shard requires 1 <= INDEX <= COUNT")
-
-    # Place large files first to balance collected tests while keeping files
-    # intact for xdist's loadfile scheduling. Break ties deterministically.
+    # Shard 2 also runs the targeted PostgreSQL suite. Give it about two
+    # fifths of the full collection to balance the two jobs' elapsed time.
+    weights = (3, 2)
+    loads = [0, 0]
+    # Place large files first and keep each file intact for xdist's loadfile.
     file_sizes = Counter(item.path for item in items)
-    loads = [0] * count
     assignments = {}
     for path in sorted(file_sizes, key=lambda path: (-file_sizes[path], path)):
-        target = loads.index(min(loads))
+        target = min(range(len(weights)), key=lambda index: loads[index] / weights[index])
         assignments[path] = target
         loads[target] += file_sizes[path]
-    selected = [item for item in items if assignments[item.path] == index - 1]
-    deselected = [item for item in items if assignments[item.path] != index - 1]
+    selected = [item for item in items if assignments[item.path] == shard - 1]
+    deselected = [item for item in items if assignments[item.path] != shard - 1]
     config.hook.pytest_deselected(items=deselected)
     items[:] = selected
 
