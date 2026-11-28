@@ -91,21 +91,7 @@ export function WorkflowDetail({
 
   return (
     <>
-      <MobileTopbarBack
-        label={t("workflows.title")}
-        onBack={onBack}
-        fallback={(
-          <Button
-            type="button"
-            variant="ghost"
-            className="teams-mobile-back"
-            onClick={onBack}
-          >
-            <NavBack size={ICON.sm} aria-hidden="true" />
-            {t("workflows.title")}
-          </Button>
-        )}
-      />
+      <WorkflowDetailBack onBack={onBack} />
       <div className="workspace-page workflow-detail-page" data-enabled={workflow.enabled ? "true" : "false"}>
         <PageHeader
           title={(
@@ -364,5 +350,21 @@ export function WorkflowDetail({
         </div>
       </div>
     </>
+  );
+}
+
+export function WorkflowDetailBack({ onBack }: { onBack: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <MobileTopbarBack
+      label={t("workflows.title")}
+      onBack={onBack}
+      fallback={(
+        <Button type="button" variant="ghost" className="teams-mobile-back" onClick={onBack}>
+          <NavBack size={ICON.sm} aria-hidden="true" />
+          {t("workflows.title")}
+        </Button>
+      )}
+    />
   );
 }

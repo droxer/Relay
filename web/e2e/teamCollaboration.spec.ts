@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("standalone workflows can be created, edited, toggled, and persist after reload without Teams", async ({ page }) => {
+test("standalone Workflows preview presets and manage saved Workflows without Teams", async ({ page }) => {
   const stamp = "2026-09-18T00:00:00Z";
   const computerId = "device:alice:host";
   const node = {
@@ -42,7 +42,8 @@ test("standalone workflows can be created, edited, toggled, and persist after re
     updatedAt: string;
   };
 
-  const workflows: WorkflowRecord[] = [{
+  const workflows: WorkflowRecord[] = [];
+  const migratedWorkflow: WorkflowRecord = {
     id: "delivery",
     name: "Delivery",
     ownerUserId: "alice",
@@ -61,7 +62,7 @@ test("standalone workflows can be created, edited, toggled, and persist after re
     workflowSteps: [],
     createdAt: stamp,
     updatedAt: stamp,
-  }];
+  };
 
   const createdPayloads: Record<string, unknown>[] = [];
   const patchPayloads: Record<string, unknown>[] = [];
@@ -127,11 +128,20 @@ test("standalone workflows can be created, edited, toggled, and persist after re
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   });
 
+  await page.goto("/workflows");
+  await expect(page.getByRole("button", { name: /Lead delegation/ })).toBeVisible();
+  await page.getByRole("button", { name: /Execute and review/ }).click();
+  await expect(page.getByRole("heading", { name: "Execute and review", exact: true })).toBeVisible();
+  await expect(page.getByText(/open Collaboration → Workflows in a Project/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Execute and review", exact: true })).toBeVisible();
+
   // Legacy /teams/<id> redirects to /workflows/<id> and renders migrated predefined workflow.
+  workflows.push(migratedWorkflow);
   await page.goto("/teams/delivery");
   await expect(page).toHaveURL(/\/workflows\/delivery$/);
   await expect(page.getByText("Build Computer").first()).toBeVisible();
-  await expect(page.getByText("Execute and review", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Execute and review", exact: true })).toBeVisible();
   await expect(page.getByText("Existing clients remain compatible", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit steps", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Disable", exact: true })).toHaveCount(0);

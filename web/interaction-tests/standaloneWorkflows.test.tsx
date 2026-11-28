@@ -176,6 +176,32 @@ beforeEach(() => {
   deleteWorkflow.mockResolvedValue({ deletedWorkflowId: "wf-1" });
 });
 
+it("lists built-in Predefined Workflows without saved standalone Workflows", async () => {
+  listStandaloneWorkflowPreviews.mockResolvedValue({ workflows: [] });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  function Page() {
+    const [selected, setSelected] = useState<string | null>(null);
+    return <WorkflowsPage currentUser={currentUser} nodes={[]} workflowId={selected} onSelectWorkflow={setSelected} />;
+  }
+  render(<QueryClientProvider client={client}><Page /></QueryClientProvider>);
+
+  const review = await screen.findByRole("button", { name: /collab_style.build_review/ });
+  expect(screen.getByRole("button", { name: /collab_style.lead_led/ })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /collab_style.pipeline/ })).toBeNull();
+
+  fireEvent.click(review);
+  expect(screen.getByRole("heading", { name: "collab_style.build_review" })).toBeTruthy();
+  expect(screen.getByText("collab_style.build_review_hint")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "workflow.rename" })).toBeNull();
+  expect(getWorkflow).not.toHaveBeenCalled();
+
+  fireEvent.change(screen.getByRole("searchbox", { name: "workflows.search_label" }), {
+    target: { value: "lead_led" },
+  });
+  expect(screen.queryByRole("button", { name: /collab_style.build_review/ })).toBeNull();
+  expect(screen.getByRole("button", { name: /collab_style.lead_led/ })).toBeTruthy();
+});
+
 it("lists standalone workflows, inspects steps, toggles enabled, and deletes without any Team", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const onSelect = vi.fn();
@@ -352,7 +378,7 @@ it("renders migrated predefined standalone workflows with participants and witho
     </QueryClientProvider>,
   );
 
-  expect(await screen.findByText("collab_style.build_review")).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "collab_style.build_review" })).toBeTruthy();
   expect(screen.getByText("Ada")).toBeTruthy();
   expect(screen.getByText("Tests pass")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "workflow.edit_steps" })).toBeNull();
