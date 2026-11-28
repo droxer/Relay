@@ -237,6 +237,22 @@ describe("notification API client", () => {
 });
 
 describe('transport incident brief', () => {
+  it('links a recovered incident to the configured API origin', (t) => {
+    const previous = process.env.NEXT_PUBLIC_RELAY_API_ORIGIN;
+    t.after(() => {
+      if (previous === undefined) delete process.env.NEXT_PUBLIC_RELAY_API_ORIGIN;
+      else process.env.NEXT_PUBLIC_RELAY_API_ORIGIN = previous;
+    });
+    process.env.NEXT_PUBLIC_RELAY_API_ORIGIN = 'https://api.example.test/';
+
+    const view = notificationView(notice('computer_transport', {
+      nodeId: 'node-1', computerName: 'Desk', state: 'healthy', recovered: true,
+    }));
+    assert.ok(view);
+    assert.equal(view.title.key, 'notifications.transport_recovered');
+    assert.equal(view.diagnosticsHref, 'https://api.example.test/api/v1/daemon-nodes/node-1/transport');
+  });
+
   it('shows delivery facts and an authorized local diagnostics link', () => {
     const view = notificationView(notice('computer_transport', {
       nodeId: 'node/one', computerName: 'Desk', causes: ['storage'], state: 'retrying',
