@@ -710,7 +710,7 @@ export function LandingScreen({ onThemeChange }: { onThemeChange?: (theme: Theme
             </div>
           </div>
 
-          {/* Editorial Product Plates — varied compositions: full-width feature, diptych, split, offset */}
+          {/* Editorial Product Plates — full-width feature, diptych, split */}
           <div className="landing-plates">
             <article className="landing-plate landing-plate-feature" data-reveal="idle">
               <div className="landing-plate-head">
@@ -746,15 +746,6 @@ export function LandingScreen({ onThemeChange }: { onThemeChange?: (theme: Theme
               </div>
             </article>
 
-            <article className="landing-plate landing-plate-offset" data-reveal="idle">
-              <div className="landing-plate-media">
-                <Shot shot={LANDING_TOUR[4].shot} alt={t(LANDING_TOUR[4].altKey)} />
-              </div>
-              <div className="landing-plate-copy">
-                <h3 className="landing-plate-title">{t(LANDING_TOUR[4].titleKey)}</h3>
-                <p className="landing-plate-body">{t(LANDING_TOUR[4].bodyKey)}</p>
-              </div>
-            </article>
           </div>
         </section>
 

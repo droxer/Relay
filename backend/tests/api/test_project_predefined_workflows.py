@@ -1,4 +1,6 @@
 from datetime import UTC, datetime, timedelta
+from hashlib import sha256
+from json import dumps
 from uuid import uuid4
 
 import pytest
@@ -10,6 +12,68 @@ from test_task_workflows import take
 from test_team_workflows import workflow_world
 from test_unified_workflows import unified_world
 from test_workflow_progression import finish
+
+
+@pytest.mark.parametrize("workflow_id", ["preset:build_review", "preset:lead_led", "preset:pipeline"])
+def test_project_retires_predefined_workflow_choices(monkeypatch, workflow_id):
+    with unified_world(monkeypatch) as (_, client, _, _, project, _):
+        project_id = project["id"]
+        assert client.get(f"/api/v1/workflows?view=choices&projectId={project_id}").json() == {"workflows": []}
+        task = client.post("/api/v1/tasks", json={
+            "title": "New task", "projectId": project_id, "assignedWorkflowId": workflow_id,
+        })
+        assert (task.status_code, task.json()["detail"]) == (409, "workflow_retired")
+        run = client.post(f"/api/v1/workflows/{workflow_id}/runs", json={
+            "projectId": project_id, "taskGoal": "New run", "requestId": str(uuid4()),
+        })
+        assert (run.status_code, run.json()["detail"]) == (409, "workflow_retired")
+        change = client.patch(f"/api/v1/projects/{project_id}", json={
+            "expectedVersion": project["version"], "predefinedWorkflowChange": {"workflowId": workflow_id, "agentIds": None},
+        })
+        assert (change.status_code, change.json()["detail"]) == (400, "workflow_retired")
+
+
+def saved_project_task(app, client, project, workflow_id, *, title="Deliver and verify", **fields):
+    created = client.post("/api/v1/tasks", json={
+        "title": title, "projectId": project["id"], "assignedAgentId": project["leadAgentId"], **fields,
+    })
+    assert created.status_code == 201, created.text
+    return app.state.task_store.update_task(created.json()["id"], {
+        "assignedWorkflowId": workflow_id, "assignedAgentId": None, "assignedAgent": None,
+    })
+
+
+def legacy_project_selection(app, project, style, **selection):
+    return app.state.project_store.update_project(project["id"], {
+        "predefinedWorkflows": {style: selection} if selection else {},
+    }, expected_version=project["version"])
+
+
+def start_saved_project_task(client, task):
+    return client.post(f"/api/v1/tasks/{task['id']}/runs", json={})
+
+
+def test_project_workflow_can_replay_an_accepted_predefined_run(monkeypatch):
+    with unified_world(monkeypatch) as (app, client, _, _, project, _):
+        workflow_id = "preset:build_review"
+        task = saved_project_task(app, client, project, workflow_id)
+        run = start_saved_project_task(client, task)
+        assert run.status_code == 202, run.text
+        session = run.json()["session"]
+        owner = project["ownerUserId"]
+        request_id = str(uuid4())
+        body = {"projectId": project["id"], "taskGoal": task["title"], "requestId": request_id}
+
+        def replay(key, actor, *, expected_fingerprint, hydrate):
+            assert key == dumps(["relay.project.preset", owner, workflow_id, request_id])
+            assert expected_fingerprint == sha256(dumps([body["projectId"], body["taskGoal"]]).encode()).hexdigest()
+            assert actor == owner and hydrate is False
+            return app.state.session_store.get_session_header(session["id"])
+
+        monkeypatch.setattr(app.state.backend, "idempotent_run", replay)
+        response = client.post(f"/api/v1/workflows/{workflow_id}/runs", json=body)
+        assert response.status_code == 201, response.text
+        assert response.json()["id"] == session["id"]
 
 
 @pytest.mark.parametrize(
@@ -36,24 +100,10 @@ def test_project_preset_runs_on_its_roster(monkeypatch, style, lead_role, member
             "members": [lead, {**member, "enabled": len(order) > 1}],
         }, expected_version=project["version"])
         workflow_id = f"preset:{style}"
-        catalog = client.get(f"/api/v1/workflows?view=choices&projectId={project['id']}").json()
-        assert catalog["workflows"] == []
-        assert {item["id"] for item in catalog["predefinedWorkflows"]} == {
-            "preset:build_review", "preset:lead_led",
-        }
-        path = f"/api/v1/workflows/{workflow_id}/runs"
-        body = {"projectId": project["id"], "taskGoal": "Deliver and verify", "requestId": str(uuid4())}
-        if style == "pipeline":
-            refused = client.post(path, json=body)
-            assert (refused.status_code, refused.json()["detail"]) == (409, "workflow_retired")
-            # Create an old run through the same dispatch path before restoring the new-selection guard.
-            with monkeypatch.context() as legacy:
-                legacy.setattr("relay.api.projects.workflow_runs.require_selectable_workflow", lambda _: None)
-                response = client.post(path, json=body)
-        else:
-            response = client.post(path, json=body)
-        assert response.status_code == 201, response.text
-        session = response.json()
+        task = saved_project_task(app, client, project, workflow_id)
+        response = start_saved_project_task(client, task)
+        assert response.status_code == 202, response.text
+        session = response.json()["session"]
         assert session["projectId"] == project["id"]
         assert session["workspaceLayout"] == "project"
         assert not session.get("teamId")
@@ -66,11 +116,6 @@ def test_project_preset_runs_on_its_roster(monkeypatch, style, lead_role, member
             assert round_info["styleFallbackFrom"] == style
         else:
             assert round_info["style"] == style
-        assert client.post(path, json=body).json()["id"] == session["id"]
-        conflict = client.post(path, json={**body, "taskGoal": "Different goal"})
-        assert conflict.status_code == 409
-        assert conflict.json()["detail"] == "workflow_request_conflict"
-
         registry = app.state.registry
         for member_index, kind in zip(order, kinds, strict=True):
             command, = take(registry, node)
@@ -143,16 +188,16 @@ def test_saved_pipeline_task_and_automation_dispatch(monkeypatch):
         }
         refused = client.post("/api/v1/tasks", json=routine_fields)
         assert (refused.status_code, refused.json()["detail"]) == (409, "workflow_retired")
-        created = client.post("/api/v1/tasks", json={**routine_fields, "assignedWorkflowId": "preset:build_review"})
-        assert created.status_code == 201, created.text
-        routine_id = created.json()["id"]
-        app.state.task_store.update_task(routine_id, {"assignedWorkflowId": "preset:pipeline"})
+        routine = saved_project_task(app, client, project, "preset:pipeline",
+                                     **{key: value for key, value in routine_fields.items()
+                                        if key not in ("projectId", "assignedWorkflowId")})
+        routine_id = routine["id"]
         saved = client.patch(f"/api/v1/tasks/{routine_id}", json={"title": "Rename the saved Automation"})
         assert saved.status_code == 200, saved.text
         assert saved.json()["assignedWorkflowId"] == "preset:pipeline"
         app.state.task_scheduler.automations.tick(datetime.now(UTC) + timedelta(days=2))
         assert tick(app).dispatched == 1
-        occurrence = occurrence_of(app, created.json()["id"])
+        occurrence = occurrence_of(app, routine_id)
         assert occurrence["assignedWorkflowId"] == "preset:pipeline"
         session_id, = occurrence["linkedSessionIds"]
         session = app.state.session_store.get_session(session_id)
@@ -170,75 +215,33 @@ def test_saved_pipeline_task_and_automation_dispatch(monkeypatch):
         assert take(app.state.registry, node) == []
 
 
-def test_project_preset_validation_and_daemon_capability(monkeypatch):
-    with workflow_world(monkeypatch) as (app, client, node, _, project, payload):
-        project_id = project["id"]
-        path = "/api/v1/workflows/preset:lead_led/runs"
-        body = {"requestId": str(uuid4()), "taskGoal": "Lead the work", "projectId": project_id}
-        assert client.post(path, json={**body, "teamId": "ignored"}).json()["detail"] == "workflow_team_forbidden"
-        assert client.post(path, json={**body, "projectId": None}).json()["detail"] == "workflow_project_required"
-        assert client.post(path, json=body).status_code == 409
-        assert "work-results support" in client.post(path, json=body).json()["detail"]
-        assert take(app.state.registry, node) == []
-
-        task = {"title": "Lead the work", "assignedWorkflowId": "preset:lead_led"}
-        assert client.post("/api/v1/tasks", json=task).json()["detail"] == "workflow_team_required"
-        task["projectId"] = project_id
-        assert client.post("/api/v1/tasks", json={
-            **task, "assignedAgentId": payload["leadAgentId"],
-        }).json()["detail"] == "workflow_agent_conflict"
-        created = client.post("/api/v1/tasks", json=task)
-        assert created.status_code == 201, created.text
-        ready = mark_task_ready(client, created.json())
+def test_saved_project_workflow_requires_an_enabled_lead(monkeypatch):
+    with workflow_world(monkeypatch) as (app, client, node, _, project, _):
+        saved = saved_project_task(app, client, project, "preset:lead_led")
+        ready = mark_task_ready(client, saved)
         lead, other = project["members"]
-        project = app.state.project_store.update_project(project_id, {
+        app.state.project_store.update_project(project["id"], {
             "members": [{**lead, "enabled": False}, other],
         }, expected_version=project["version"])
-        assert client.post("/api/v1/tasks", json=task).json()["detail"] == "project_lead_required"
-        assert client.post(path, json=body).json()["detail"] == "project_lead_required"
         tick(app)
         blocked = app.state.task_store.get_task(ready["id"])
         assert blocked["status"] == "blocked"
         assert blocked["attention"]["code"] == "project_lead_required"
         assert take(app.state.registry, node) == []
-        app.state.project_store.update_project(project_id, {
-            "members": [{**member, "enabled": False} for member in project["members"]],
-        }, expected_version=project["version"])
-        assert client.post("/api/v1/tasks", json=task).json()["detail"] == "project_roster_invalid"
 
 
-def test_project_preset_selection_patch_validates_prunes_and_scopes_runs(monkeypatch):
+def test_saved_project_workflow_keeps_selected_agents_and_prunes_removed_members(monkeypatch):
     with unified_world(monkeypatch) as (app, client, node, _, project, _):
         url = f"/api/v1/projects/{project['id']}"
         _, member = project["members"]
-        change = {"workflowId": "preset:build_review", "agentIds": [member["agentId"]]}
-
-        def patch(version, body):
-            return client.patch(url, json={"expectedVersion": version, **body})
-
-        for workflow_id in ("preset:nope", []):
-            bad = patch(project["version"], {"predefinedWorkflowChange": {**change, "workflowId": workflow_id}})
-            assert (bad.status_code, bad.json()["detail"]) == (400, "project_workflow_change_invalid")
-        bad = patch(project["version"], {"predefinedWorkflowChange": {**change, "agentIds": []}})
-        assert (bad.status_code, bad.json()["detail"]) == (400, "project_workflow_change_invalid")
-        bad = patch(project["version"], {"predefinedWorkflowChange": {**change, "agentIds": ["stranger"]}})
-        assert (bad.status_code, bad.json()["detail"]) == (400, "project_workflow_agent_not_member")
-        stale = patch(project["version"] + 5, {"predefinedWorkflowChange": change})
-        assert (stale.status_code, stale.json()["detail"]) == (409, "project_version_conflict")
-
-        saved = patch(project["version"], {"predefinedWorkflowChange": change})
-        assert saved.status_code == 200, saved.text
-        record = saved.json()["project"]
-        assert record["predefinedWorkflows"] == {"build_review": {"agentIds": [member["agentId"]]}}
+        selection = {"agentIds": [member["agentId"]]}
+        record = legacy_project_selection(app, project, "build_review", **selection)
         listed = client.get("/api/v1/projects").json()["projects"]
-        assert next(item for item in listed if item["id"] == project["id"])["predefinedWorkflows"] == record["predefinedWorkflows"]
-
-        run_path = "/api/v1/workflows/preset:build_review/runs"
-        started = client.post(run_path, json={
-            "projectId": project["id"], "taskGoal": "Run with selected Agents", "requestId": str(uuid4()),
-        })
-        assert started.status_code == 201, started.text
-        thread = started.json()
+        assert next(item for item in listed if item["id"] == project["id"])["predefinedWorkflows"] == {"build_review": selection}
+        task = saved_project_task(app, client, project, "preset:build_review")
+        started = start_saved_project_task(client, task)
+        assert started.status_code == 202, started.text
+        thread = started.json()["session"]
         round_info, = thread["collaborationRounds"]
         assert round_info["projectSnapshot"]["participantAgentIds"] == [member["agentId"]]
         registry = app.state.registry
@@ -249,29 +252,15 @@ def test_project_preset_selection_patch_validates_prunes_and_scopes_runs(monkeyp
         assert app.state.session_store.get_session(thread["id"])["status"] == "completed"
         assert take(registry, node) == []
 
-        disabled = patch(record["version"], {
+        disabled = client.patch(url, json={
+            "expectedVersion": record["version"],
             "memberChange": {"op": "update", "agentId": member["agentId"], "fields": {"enabled": False}},
         })
         assert disabled.status_code == 200, disabled.text
         record = disabled.json()["project"]
-        assert record["predefinedWorkflows"] == {"build_review": {"agentIds": [member["agentId"]]}}
-        refused = client.post(run_path, json={
-            "projectId": project["id"], "taskGoal": "Check disabled selection", "requestId": str(uuid4()),
-        })
-        assert (refused.status_code, refused.json()["detail"]) == (409, "project_roster_invalid")
-        assert take(registry, node) == []
-        enabled = patch(record["version"], {
-            "memberChange": {"op": "update", "agentId": member["agentId"], "fields": {"enabled": True}},
-        })
-        assert enabled.status_code == 200, enabled.text
-        record = enabled.json()["project"]
-
-        reset = patch(record["version"], {"predefinedWorkflowChange": {**change, "agentIds": None}})
-        assert not reset.json()["project"].get("predefinedWorkflows")
-
-        again = patch(reset.json()["project"]["version"], {"predefinedWorkflowChange": change}).json()["project"]
+        assert record["predefinedWorkflows"] == {"build_review": selection}
         removed = client.patch(url + "?view=member-update", json={
-            "expectedVersion": again["version"], "memberChange": {"op": "remove", "agentId": member["agentId"]},
+            "expectedVersion": record["version"], "memberChange": {"op": "remove", "agentId": member["agentId"]},
         })
         assert removed.status_code == 200, removed.text
         assert removed.json()["project"]["predefinedWorkflows"] == {}
@@ -279,38 +268,18 @@ def test_project_preset_selection_patch_validates_prunes_and_scopes_runs(monkeyp
 
 def test_project_build_review_required_reviewer_blocks_and_can_retry(monkeypatch):
     with unified_world(monkeypatch) as (app, client, node, _, project, _):
-        project_id = project["id"]
         lead, reviewer = project["members"]
         registry = app.state.registry
         workflow_id = "preset:build_review"
-        project_url = f"/api/v1/projects/{project_id}"
-        run_path = f"/api/v1/workflows/{workflow_id}/runs"
-        body = {"projectId": project_id, "taskGoal": "Verify empty input", "requestId": str(uuid4())}
-        change = {"workflowId": workflow_id, "agentIds": [lead["agentId"]], "requireIndependentReview": True}
-        saved = client.patch(project_url, json={
-            "expectedVersion": project["version"], "predefinedWorkflowChange": change,
-        })
-        assert saved.status_code == 200, saved.text
-        configured = saved.json()["project"]
-        assert configured["predefinedWorkflows"]["build_review"] == {
-            "agentIds": [lead["agentId"]], "requireIndependentReview": True,
-        }
-
-        refused = client.post(run_path, json=body)
-        assert (refused.status_code, refused.json()["detail"]) == (409, "project_reviewer_required")
-
-        fields = {"projectId": project_id, "assignedWorkflowId": workflow_id}
-        created = client.post("/api/v1/tasks", json={**fields, "title": "Needs a reviewer"})
-        assert created.status_code == 201, created.text
-        ready = mark_task_ready(client, created.json())
-        routine = client.post("/api/v1/tasks", json={
-            **fields, "title": "Daily review", "isRoutine": True,
-            "routineState": "active", "routineTriggers": DAILY_TRIGGERS,
-        })
-        assert routine.status_code == 201, routine.text
+        configured = legacy_project_selection(app, project, "build_review",
+                                              agentIds=[lead["agentId"]], requireIndependentReview=True)
+        created = saved_project_task(app, client, project, workflow_id, title="Needs a reviewer")
+        ready = mark_task_ready(client, created)
+        routine = saved_project_task(app, client, project, workflow_id, title="Daily review", isRoutine=True,
+                                     routineState="active", routineTriggers=DAILY_TRIGGERS)
         app.state.task_scheduler.automations.tick(datetime.now(UTC) + timedelta(days=2))
         tick(app)
-        tasks = [app.state.task_store.get_task(ready["id"]), occurrence_of(app, routine.json()["id"])]
+        tasks = [app.state.task_store.get_task(ready["id"]), occurrence_of(app, routine["id"])]
         for task in tasks:
             assert task["status"] == "blocked"
             assert task["attention"]["code"] == "project_reviewer_required"
@@ -318,17 +287,11 @@ def test_project_build_review_required_reviewer_blocks_and_can_retry(monkeypatch
         assert take(registry, node) == []
 
         # A policy-only selection follows the enabled roster.
-        reset = client.patch(project_url, json={
-            "expectedVersion": configured["version"],
-            "predefinedWorkflowChange": {"workflowId": workflow_id, "agentIds": None},
-        })
-        assert reset.status_code == 200, reset.text
-        assert reset.json()["project"]["predefinedWorkflows"]["build_review"] == {
-            "agentIds": None, "requireIndependentReview": True,
-        }
-        started = client.post(run_path, json=body)
-        assert started.status_code == 201, started.text
-        thread = started.json()
+        legacy_project_selection(app, configured, "build_review", agentIds=None, requireIndependentReview=True)
+        task = saved_project_task(app, client, project, workflow_id)
+        started = start_saved_project_task(client, task)
+        assert started.status_code == 202, started.text
+        thread = started.json()["session"]
         assert thread["collaborationRounds"][0]["projectSnapshot"]["requireIndependentReview"] is True
         builder_command, = take(registry, node)
         assert builder_command["logicalAgentId"] == lead["agentId"]
@@ -351,20 +314,9 @@ def test_project_build_review_recovery_keeps_independent_review(monkeypatch, kin
         registry.update_status(node["id"], {"capabilities": [
             *registry.get(node["id"])["capabilities"], "handoff-validation", "relay-thread-records",
         ]})
-        configured = client.patch(f"/api/v1/projects/{project['id']}", json={
-            "expectedVersion": project["version"],
-            "predefinedWorkflowChange": {
-                "workflowId": "preset:build_review", "agentIds": None, "requireIndependentReview": True,
-            },
-        })
-        assert configured.status_code == 200, configured.text
-        created = client.post("/api/v1/tasks", json={
-            "title": "Needs independent review", "projectId": project["id"],
-            "assignedWorkflowId": "preset:build_review",
-        })
-        assert created.status_code == 201, created.text
-        task = created.json()
-        started = client.post(f"/api/v1/tasks/{task['id']}/runs", json={})
+        configured = legacy_project_selection(app, project, "build_review", agentIds=None, requireIndependentReview=True)
+        task = saved_project_task(app, client, project, "preset:build_review", title="Needs independent review")
+        started = start_saved_project_task(client, task)
         assert started.status_code == 202, started.text
         sid = started.json()["session"]["id"]
         [first] = take(registry, node)
@@ -374,13 +326,7 @@ def test_project_build_review_recovery_keeps_independent_review(monkeypatch, kin
         target_id = payload["memberAgentIds"][target_index]
         decision = {"kind": kind, "targetAgentId": target_id}
         if legacy:
-            relaxed = client.patch(f"/api/v1/projects/{project['id']}", json={
-                "expectedVersion": configured.json()["project"]["version"],
-                "predefinedWorkflowChange": {
-                    "workflowId": "preset:build_review", "agentIds": None, "requireIndependentReview": False,
-                },
-            })
-            assert relaxed.status_code == 200, relaxed.text
+            legacy_project_selection(app, configured, "build_review")
             recovery = client.post("/api/v1/agent-runs", json={
                 "taskGoal": task["title"], "sessionId": sid, "assignments": [{"agentId": target_id}],
                 "decision": decision, "idempotencyKey": "retry-required-review",
@@ -407,18 +353,10 @@ def test_project_build_review_recovery_keeps_independent_review(monkeypatch, kin
 
 def test_project_preset_stops_before_dispatching_removed_reviewer(monkeypatch):
     with unified_world(monkeypatch) as (app, client, node, _, project, _):
-        configured = client.patch(f"/api/v1/projects/{project['id']}", json={
-            "expectedVersion": project["version"],
-            "predefinedWorkflowChange": {
-                "workflowId": "preset:build_review", "agentIds": None, "requireIndependentReview": True,
-            },
-        })
-        assert configured.status_code == 200, configured.text
-        project = configured.json()["project"]
-        response = client.post("/api/v1/workflows/preset:build_review/runs", json={
-            "projectId": project["id"], "taskGoal": "Deliver and verify", "requestId": str(uuid4()),
-        })
-        assert response.status_code == 201, response.text
+        project = legacy_project_selection(app, project, "build_review", agentIds=None, requireIndependentReview=True)
+        task = saved_project_task(app, client, project, "preset:build_review")
+        response = start_saved_project_task(client, task)
+        assert response.status_code == 202, response.text
         registry = app.state.registry
         [builder] = take(registry, node)
         reviewer_id = next(m["agentId"] for m in project["members"] if m["agentId"] != builder["logicalAgentId"])

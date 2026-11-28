@@ -176,30 +176,17 @@ beforeEach(() => {
   deleteWorkflow.mockResolvedValue({ deletedWorkflowId: "wf-1" });
 });
 
-it("lists built-in Predefined Workflows without saved standalone Workflows", async () => {
+it("shows an empty standalone catalog when there are no saved Workflows", async () => {
   listStandaloneWorkflowPreviews.mockResolvedValue({ workflows: [] });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  function Page() {
-    const [selected, setSelected] = useState<string | null>(null);
-    return <WorkflowsPage currentUser={currentUser} nodes={[]} workflowId={selected} onSelectWorkflow={setSelected} />;
-  }
-  render(<QueryClientProvider client={client}><Page /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}>
+    <WorkflowsPage currentUser={currentUser} nodes={[]} workflowId="preset:build_review" onSelectWorkflow={vi.fn()} />
+  </QueryClientProvider>);
 
-  const review = await screen.findByRole("button", { name: /collab_style.build_review/ });
-  expect(screen.getByRole("button", { name: /collab_style.lead_led/ })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /collab_style.pipeline/ })).toBeNull();
-
-  fireEvent.click(review);
-  expect(screen.getByRole("heading", { name: "collab_style.build_review" })).toBeTruthy();
-  expect(screen.getByText("collab_style.build_review_hint")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "workflow.rename" })).toBeNull();
+  expect(await screen.findByText("workflows.no_workflows_available")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /collab_style\.(build_review|lead_led|pipeline)/ })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "collab_style.build_review" })).toBeNull();
   expect(getWorkflow).not.toHaveBeenCalled();
-
-  fireEvent.change(screen.getByRole("searchbox", { name: "workflows.search_label" }), {
-    target: { value: "lead_led" },
-  });
-  expect(screen.queryByRole("button", { name: /collab_style.build_review/ })).toBeNull();
-  expect(screen.getByRole("button", { name: /collab_style.lead_led/ })).toBeTruthy();
 });
 
 it("lists standalone workflows, inspects steps, toggles enabled, and deletes without any Team", async () => {
@@ -247,7 +234,7 @@ function renderPredefinedWorkflow() {
   return workflow;
 }
 
-it("only offers rename for a predefined Workflow and preserves its version", async () => {
+it("renames a legacy Workflow and preserves its version", async () => {
   const workflow = renderPredefinedWorkflow();
   promptDialog.mockResolvedValue("  Renamed preset  ");
   saveWorkflow.mockResolvedValue({ workflow: { ...workflow, name: "Renamed preset", version: 2 } });
@@ -255,7 +242,7 @@ it("only offers rename for a predefined Workflow and preserves its version", asy
   const rename = await screen.findByRole("button", { name: "workflow.rename" });
   expect(screen.queryByRole("button", { name: "workflow.edit_steps" })).toBeNull();
   expect(screen.queryByRole("button", { name: "workflows.disable" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "workflow.delete" })).toBeNull();
+  expect(screen.getByRole("button", { name: "workflow.delete" })).toBeTruthy();
   fireEvent.click(rename);
   await waitFor(() => expect(saveWorkflow).toHaveBeenCalledWith({ name: "Renamed preset", expectedVersion: 1 }, workflow.id));
   expect(promptDialog).toHaveBeenCalledWith(expect.objectContaining({ defaultValue: workflow.name }));
@@ -379,6 +366,7 @@ it("renders migrated predefined standalone workflows with participants and witho
   );
 
   expect(await screen.findByRole("heading", { name: "collab_style.build_review" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Core Delivery/ })).toBeNull();
   expect(screen.getByText("Ada")).toBeTruthy();
   expect(screen.getByText("Tests pass")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "workflow.edit_steps" })).toBeNull();

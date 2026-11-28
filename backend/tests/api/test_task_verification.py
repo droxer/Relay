@@ -1,5 +1,6 @@
 import pytest
 
+from test_project_predefined_workflows import saved_project_task
 from test_task_workflows import take
 from test_unified_workflows import unified_world
 from test_workflow_progression import finish
@@ -20,13 +21,10 @@ def test_required_check_owns_the_repair_and_acceptance_gate(monkeypatch, outcome
         for agent_id, role in zip(payload["memberAgentIds"], ["implementer", "reviewer"], strict=True):
             response = client.patch(f"/api/v1/agents/{agent_id}", json={"defaultRole": role})
             assert response.status_code == 200, response.text
-        fields = {"title": "Fix the export", "projectId": project["id"],
-                  "assignedWorkflowId": "preset:build_review", "verificationCheck": CHECK}
-        assert client.post("/api/v1/tasks", json={**fields, "acceptancePolicy": "automatic"}).status_code == 409
-        created = client.post("/api/v1/tasks", json=fields)
-        assert created.status_code == 201, created.text
-        assert created.json()["verificationCheck"] == CHECK
-        task_path = f"/api/v1/tasks/{created.json()['id']}"
+        saved = saved_project_task(app, client, project, "preset:build_review", title="Fix the export")
+        saved = app.state.task_store.update_task(saved["id"], {"verificationCheck": CHECK})
+        assert saved["verificationCheck"] == CHECK
+        task_path = f"/api/v1/tasks/{saved['id']}"
         started = client.post(task_path + "/runs", json={})
         assert started.status_code == 202, started.text
         session_id = started.json()["session"]["id"]
@@ -62,7 +60,7 @@ def test_required_check_owns_the_repair_and_acceptance_gate(monkeypatch, outcome
         session = app.state.session_store.get_session(session_id)
         assert sum("verificationResult" in item for item in session["agentRuns"]) == len(statuses)
         assert review["verificationResult"] == {
-            **result, "verificationCheckRevision": created.json()["verificationCheckRevision"],
+            **result, "verificationCheckRevision": saved["verificationCheckRevision"],
         }
         assert review["canAccept"] is (status == "passed")
         assert review["status"] == ("review" if status == "passed" else "waiting_for_human")

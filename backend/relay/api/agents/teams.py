@@ -4,6 +4,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response
 
+from ...collaboration.styles import validate_collaboration_style
 from ...persistence.team.store import TeamValidationError, validate_team_payload
 from ...security.request_auth import require_admin_session, require_user_session
 from ...security.user_handles import user_record
@@ -12,7 +13,7 @@ from ...core.workflows import (
     team_workflows, workflow_catalog, workflow_execution_snapshot, workflow_preview, workflow_step_agent_ids,
 )
 from ...core.workflow_selection import (
-    PREDEFINED_WORKFLOWS, RETIRED_WORKFLOW_ID, default_workflow_id, predefined_style, require_selectable_workflow,
+    DEFAULT_WORKFLOW_ID, WORKFLOW_RETIRED, default_workflow_id, predefined_style, workflow_id_for_style,
 )
 from ...teams.workflow import validate_workflow_write
 from ...teams.computer import resolve_team_computer
@@ -85,15 +86,21 @@ def _validated_roster(
     when the write touches neither roster nor computer.
     """
     validate_workflow_write(ctx, owner_user_id, body, current=current)
-    if body.get("defaultWorkflowId") == RETIRED_WORKFLOW_ID and default_workflow_id(current) != RETIRED_WORKFLOW_ID:
-        require_selectable_workflow(RETIRED_WORKFLOW_ID)
-    if body.get("collaborationStyle") == "pipeline" and (
-        (current or {}).get("collaborationStyle") != "pipeline" or default_workflow_id(current) != RETIRED_WORKFLOW_ID
-    ):
-        require_selectable_workflow(RETIRED_WORKFLOW_ID)
-    if "defaultWorkflowId" in body and predefined_style(body["defaultWorkflowId"]) is None:
-        snapshot = workflow_execution_snapshot({**(current or {}), **body}, body["defaultWorkflowId"])
-        validate_workflow_write(ctx, owner_user_id, snapshot)
+    if "defaultWorkflowId" in body:
+        workflow_id = body["defaultWorkflowId"]
+        if workflow_id is not None or current is None:
+            if predefined_style(workflow_id):
+                if current is None or workflow_id != default_workflow_id(current):
+                    raise ValueError(WORKFLOW_RETIRED)
+            else:
+                snapshot = workflow_execution_snapshot({**(current or {}), **body}, workflow_id)
+                validate_workflow_write(ctx, owner_user_id, snapshot)
+    style = body.get("collaborationStyle")
+    if style is not None:
+        validated_style = validate_collaboration_style(style)
+        if (current is None or validated_style != current.get("collaborationStyle")
+                or workflow_id_for_style(validated_style) != default_workflow_id(current)):
+            raise ValueError(WORKFLOW_RETIRED)
     if isinstance(body.get('projectWorkflowDefaults'), dict):
         for workflow_id in body['projectWorkflowDefaults'].values():
             snapshot = workflow_execution_snapshot({**(current or {}), **body}, workflow_id)
@@ -126,10 +133,13 @@ def _team_patch(
 ) -> dict[str, Any]:
     lead, members, computer = roster
     patch = dict(body)
-    # A legacy echo must not restore Pipeline after a concurrent replacement.
-    if patch.get("defaultWorkflowId") == RETIRED_WORKFLOW_ID:
-        patch.pop("defaultWorkflowId")
-    if patch.get("collaborationStyle") == "pipeline" and "defaultWorkflowId" not in patch:
+    # A legacy echo must not restore a preset after a concurrent replacement.
+    if "defaultWorkflowId" in patch:
+        if patch["defaultWorkflowId"] is None:
+            patch["defaultWorkflowId"] = DEFAULT_WORKFLOW_ID
+        elif predefined_style(patch["defaultWorkflowId"]):
+            patch.pop("defaultWorkflowId")
+    if patch.get("collaborationStyle") is not None:
         patch.pop("collaborationStyle")
     if "leadAgentId" in body:
         patch["leadAgentId"] = lead
@@ -181,11 +191,11 @@ def _team_views(
     return [_team_view(ctx, team, member_views=views, view="summary" if summary else "full") for team in teams]
 
 
-def _workflow_options_summary(team: dict[str, Any], *, include_presets: bool = True) -> list[dict[str, Any]]:
+def _workflow_options_summary(team: dict[str, Any]) -> list[dict[str, Any]]:
     definitions = team.get("workflows")
     if definitions is None:
         definitions = [team] if "workflowSteps" in team else []
-    custom = [
+    return [
         {
             **{key: definition[key] for key in ("id", "name", "projectId", "enabled", "updatedAt", "version") if key in definition},
             "kind": "steps",
@@ -193,7 +203,6 @@ def _workflow_options_summary(team: dict[str, Any], *, include_presets: bool = T
             "stepAgentIds": workflow_step_agent_ids(definition),
         } for definition in definitions
     ]
-    return [*PREDEFINED_WORKFLOWS, *custom] if include_presets else custom
 
 
 def _member_summary(agent: dict[str, Any]) -> dict[str, Any]:
@@ -225,7 +234,7 @@ def _preview_member(agent: dict[str, Any], owner: str) -> dict[str, Any]:
     }
 
 
-def _team_summary(team: dict[str, Any], *, include_presets: bool = True) -> dict[str, Any]:
+def _team_summary(team: dict[str, Any]) -> dict[str, Any]:
     return {
         **{key: team[key] for key in SUMMARY_FIELDS if key in team},
         "defaultWorkflowId": default_workflow_id(team),
@@ -234,7 +243,7 @@ def _team_summary(team: dict[str, Any], *, include_presets: bool = True) -> dict
             agent_id: {key: config[key] for key in ("role", "roleLevel", "participation") if key in config}
             for agent_id, config in (team.get("memberConfigs") or {}).items()
         },
-        "workflowOptions": _workflow_options_summary(team, include_presets=include_presets),
+        "workflowOptions": _workflow_options_summary(team),
     }
 
 
@@ -283,9 +292,9 @@ def list_teams(request: Request, ctx: AppContextDep) -> dict[str, Any]:
         members = _member_views(ctx, teams, scoped=True)
         return {
             "view": "summary",
-            "teams": [_team_summary(team, include_presets=False) for team in teams],
+            "teams": [_team_summary(team) for team in teams],
             "memberDirectory": [_member_summary(members[agent_id]) for agent_id in sorted(members)],
-            "predefinedWorkflows": PREDEFINED_WORKFLOWS,
+            "predefinedWorkflows": [],
         }
     return {"teams": _team_views(ctx, teams, summary=summary, scoped=True), **({"view": "summary"} if summary else {})}
 

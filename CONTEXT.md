@@ -170,9 +170,8 @@ ordered steps, each with an Agent, instructions, acceptance criteria, and an
 optional approval gate. The owner manages it where it was created. A Team-owned Workflow runs with its owning Team through a direct Workflow Run.
 A standalone Team's default and Team-owned custom definitions can be migrated to
 Computer-scoped Workflows. Saved standalone Predefined Workflows retain their
-roster, lead, and approval policy. A saved Predefined Workflow can only be renamed;
-its enabled state and definition are fixed, and it cannot be deleted.
-Legacy definitions and frozen runs remain readable.
+roster, lead, and approval policy. The owner can rename or soft-delete a saved
+Predefined Workflow. Legacy definitions and frozen runs remain readable.
 A Project-owned Workflow is available to Tasks and Automations in that Project
 without an assigned Team. Direct Workflow Runs may name an eligible Team. Using a Workflow never transfers its ownership.
 A Project is selected for execution; its enabled Agents and Computer constrain
@@ -183,19 +182,15 @@ Project Agents: Execute and review or Lead delegation. Execute and review can ru
 with a single builder when it cannot fill the review role. Lead delegation
 uses the enabled Project Lead in a Project to plan, delegate, and synthesize
 the result. A lone Lead completes the work in one turn.
-The Project owner can select which enabled Project Agents are eligible for each
-Predefined Workflow. The default includes every enabled Project Agent. Lead delegation
-always includes the current Project Lead. A Workflow with no eligible Agent
-cannot start.
-The Project owner can require independent review for Execute and review. When
-enabled, the Workflow needs a second eligible Agent in the Reviewer step.
-Without one, direct starts are refused and Tasks and Automation occurrences
-block until a person resolves the assignment and retries.
-A Team chooses a predefined **Default Workflow** and may choose a custom default
-for each Project. A Task or Automation inherits the applicable Team default or
-selects a Workflow explicitly. A Project can run either kind directly.
-Pipeline is retired for new selections. Saved Pipeline assignments and runs
-keep their role-ordered execution, and new work needs an active Workflow.
+Saved Project configurations can limit eligibility to specific enabled Agents.
+Lead delegation always includes the current Project Lead. A Workflow with no
+eligible Agent cannot start. Saved independent review policies require a second
+eligible Agent. Tasks and Automation occurrences block until that role can be
+filled.
+A Team can set a Custom **Default Workflow** and a default for each Project.
+Existing Tasks and Automations can still inherit their saved Team default.
+Predefined Workflows are retired for new selections. Saved assignments and runs
+keep their role-ordered execution. New Workflow selections use a Custom Workflow.
 Incompatible selections are refused rather than replaced with another process.
 _Avoid_: Collaboration style (a compatibility name for a Predefined Workflow),
 Workflow Team (a legacy representation combining roster and process)

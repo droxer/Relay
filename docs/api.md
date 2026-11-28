@@ -2535,14 +2535,15 @@ with only `assignedWorkflowId` are discovered by the scheduler.
 Migrated Build → Review and Lead-led definitions have `kind: "predefined"`,
 `workflowSteps: []`, and a `predefined` object containing `template`,
 `memberAgentIds`, `leadAgentId`, `memberConfigs`, `acceptanceCriteria`, and
-`humanApproval`. Choices derive `stepAgentIds` from those saved members.
-The runtime compiles the saved roles and approval policy when the Task starts.
-An empty step array on such a definition does not mean that the process has
-no participants. The owner can only rename the definition. Changes to other
-definition fields, including `enabled`, return 400 `workflow_predefined_immutable`.
-Deleting the definition returns 409 `workflow_predefined_immutable`.
-The public create contract accepts custom steps. It does not accept `kind`
-or `predefined` as client-authored fields.
+`humanApproval`. The choices response can include `legacyWorkflows` for
+displaying saved assignments, with `stepAgentIds` derived from those members.
+The runtime compiles the saved roles and approval policy when an already
+assigned Task starts. The owner can rename or soft-delete the definition.
+Changes to other fields, including `enabled`, return 400
+`workflow_predefined_immutable`. New assignments and direct starts of a
+predefined workflow return 409 `workflow_retired`. A retry of an already
+accepted direct start can still return the original Thread. Workflow creation
+accepts custom steps.
 
 #### Legacy standalone Team conversion
 

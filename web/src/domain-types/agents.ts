@@ -309,7 +309,7 @@ export type ProjectWorkflowChoice = Pick<Workflow, "id" | "name" | "enabled"> & 
   stepAgentIds: string[];
 };
 
-export type StandaloneWorkflowChoice = Pick<Workflow, "id" | "name" | "enabled"> & {
+export type StandaloneWorkflowChoice = Pick<Workflow, "id" | "name" | "enabled" | "kind"> & {
   projectId: null;
   computerId: string;
   stepAgentIds: string[];

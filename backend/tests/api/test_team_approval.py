@@ -107,7 +107,6 @@ def _approval_team_task(client: TestClient) -> tuple[dict, dict, dict]:
         "name": "Delivery",
         "leadAgentId": builder["id"],
         "memberAgentIds": [builder["id"], reviewer["id"]],
-        "collaborationStyle": "build_review",
         "humanApproval": True,
     })
     assert response.status_code == 201

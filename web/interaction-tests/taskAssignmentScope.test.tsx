@@ -118,17 +118,11 @@ it("offers an Agent or a Workflow in a new automation", async () => {
   await waitFor(() => expect(screen.getByRole("combobox", { name: "workflow.select_workflow" }).textContent).toContain("workflow.choose"));
 });
 
-it.each(["backlog", "routine"] as const)("saves a predefined Workflow in a Project with no custom definitions (%s)", async variant => {
+it.each(["backlog", "routine"] as const)("offers no predefined choices in an empty Project catalog (%s)", async variant => {
   const form = variant === "backlog" ? emptyBacklogForm(currentUser) : { ...emptyRoutineForm(currentUser), routineTriggers: [] };
-  const { container, submit } = mount({ ...form, title: "Work", projectId: "p" }, []);
-  const task = variant === "backlog";
-  fireEvent.click(screen.getByRole("radio", { name: task ? /^workflow\.workflows/ : "backlog.assignment_kind_workflow" }));
-  expect(screen.getByRole<HTMLButtonElement>("option", { name: /collab_style.lead_led/ }).disabled).toBe(true);
-  expect(screen.queryByRole("option", { name: /collab_style.pipeline/ })).toBeNull();
-  fireEvent.click(screen.getByRole("option", { name: /collab_style.build_review/ }));
-  expect(screen.getByRole("combobox", { name: task ? "backlog.assignment_label" : "workflow.select_workflow" }).textContent).toContain("collab_style.build_review");
-  fireEvent.submit(container.querySelector("form")!);
-  expect(submit).toHaveBeenCalledWith(expect.objectContaining({ assignedWorkflowId: "preset:build_review" }));
+  mount({ ...form, title: "Work", projectId: "p" }, []);
+  fireEvent.click(screen.getByRole("radio", { name: variant === "backlog" ? /^workflow\.workflows/ : "backlog.assignment_kind_workflow" }));
+  expect(screen.queryByRole("option", { name: /collab_style\.(build_review|lead_led|pipeline)/ })).toBeNull();
 });
 
 it("opens a saved Workflow assignment on the Workflow side", () => {
@@ -137,18 +131,32 @@ it("opens a saved Workflow assignment on the Workflow side", () => {
   expect(screen.getByRole("combobox", { name: "workflow.select_workflow" }).textContent).toContain("Ship workflow");
 });
 
-it.each(["backlog", "routine"] as const)("keeps or replaces saved Pipeline in the %s editor", async variant => {
-  const form = variant === "backlog" ? emptyBacklogForm(currentUser) : { ...emptyRoutineForm(currentUser), routineTriggers: [] };
-  const { container, submit } = mount({ ...form, id: "saved", title: "Work", projectId: "p", assignedWorkflowId: "preset:pipeline" });
+it("keeps a migrated standalone assignment without offering it for reuse", () => {
+  const migrated = { ...standaloneWorkflow, id: "legacy", name: "Migrated delivery", kind: "predefined" as const };
+  const { container, submit } = mount({
+    ...emptyBacklogForm(currentUser), id: "saved", title: "Work", computerId: "c", assignedWorkflowId: migrated.id,
+  }, [], { standalone: [standaloneWorkflow, migrated] });
   const picker = screen.getByRole("combobox", { name: "workflow.select_workflow" });
-  expect(picker.textContent).toContain("workflow.pipeline_retired");
+  expect(picker.textContent).toContain(migrated.name);
   fireEvent.submit(container.querySelector("form")!);
-  expect(submit).toHaveBeenLastCalledWith(expect.objectContaining({ assignedWorkflowId: "preset:pipeline" }));
+  expect(submit).toHaveBeenLastCalledWith(expect.objectContaining({ assignedWorkflowId: migrated.id }));
   fireEvent.click(picker);
-  expect(screen.queryByRole("option", { name: /pipeline/i })).toBeNull();
-  fireEvent.click(screen.getByRole("option", { name: /collab_style.build_review/ }));
+  expect(screen.queryByRole("option", { name: /Migrated delivery/ })).toBeNull();
+  expect(screen.getByRole("option", { name: /Standalone release/ })).toBeTruthy();
+});
+
+it.each(["backlog", "routine"] as const)("keeps or replaces a saved predefined Workflow in the %s editor", async variant => {
+  const form = variant === "backlog" ? emptyBacklogForm(currentUser) : { ...emptyRoutineForm(currentUser), routineTriggers: [] };
+  const { container, submit } = mount({ ...form, id: "saved", title: "Work", projectId: "p", assignedWorkflowId: "preset:build_review" });
+  const picker = screen.getByRole("combobox", { name: "workflow.select_workflow" });
+  expect(picker.textContent).toContain("collab_style.build_review");
   fireEvent.submit(container.querySelector("form")!);
   expect(submit).toHaveBeenLastCalledWith(expect.objectContaining({ assignedWorkflowId: "preset:build_review" }));
+  fireEvent.click(picker);
+  expect(screen.queryByRole("option", { name: /collab_style\.(build_review|lead_led|pipeline)/ })).toBeNull();
+  fireEvent.click(screen.getByRole("option", { name: /Ship workflow/ }));
+  fireEvent.submit(container.querySelector("form")!);
+  expect(submit).toHaveBeenLastCalledWith(expect.objectContaining({ assignedWorkflowId: "w" }));
 });
 
 it("clears Workflow assignment when an Automation leaves its Project", async () => {

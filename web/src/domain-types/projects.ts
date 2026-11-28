@@ -221,10 +221,6 @@ export interface UpdateProjectInput {
   members?: CreateProjectInput["members"];
   /** One roster edit against expectedVersion. */
   memberChange?: ProjectMemberChange;
-  /** Limits a Predefined Workflow to these Project Agents; null restores every enabled Agent. */
-  predefinedWorkflowChange?:
-    | { workflowId: "preset:build_review"; agentIds: string[] | null; requireIndependentReview?: boolean }
-    | { workflowId: "preset:lead_led" | "preset:pipeline"; agentIds: string[] | null };
   enabled?: boolean;
   /** Closes the project's drafted setup in the same revision. */
   setupResolution?: "applied" | "dismissed";

@@ -6,7 +6,7 @@ from typing import Any
 
 from .ids import new_database_id, now_iso
 from .team_workflows import STEP_FIELDS, workflow_fields, normalize_workflow_steps
-from .workflow_selection import PREDEFINED_WORKFLOWS, predefined_style
+from .workflow_selection import predefined_style
 
 FIELDS = frozenset({'name', 'projectId', 'ownerTeamId', 'computerId', 'workflowSteps', 'enabled'})
 
@@ -123,9 +123,7 @@ def workflow_execution_snapshot(team: dict[str, Any], workflow_id: str) -> dict[
 
 
 def workflow_catalog(team: dict[str, Any]) -> list[dict[str, Any]]:
-    return [*deepcopy(PREDEFINED_WORKFLOWS), *[
-        {**definition, "kind": "steps"} for definition in team_workflows(team)
-    ]]
+    return [{**definition, "kind": "steps"} for definition in team_workflows(team)]
 
 
 def validate_default_workflow(team: dict[str, Any], workflow_id: Any) -> str:

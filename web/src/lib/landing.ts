@@ -94,7 +94,6 @@ export const LANDING_TOUR: readonly LandingTourItem[] = [
   { shot: "projects", titleKey: "landing.tour_projects_title", bodyKey: "landing.tour_projects_body", altKey: "landing.tour_projects_alt" },
   { shot: "issues", titleKey: "landing.tour_tasks_title", bodyKey: "landing.tour_tasks_body", altKey: "landing.tour_tasks_alt" },
   { shot: "routines", titleKey: "landing.tour_automations_title", bodyKey: "landing.tour_automations_body", altKey: "landing.tour_automations_alt" },
-  { shot: "teams", titleKey: "landing.tour_teams_title", bodyKey: "landing.tour_teams_body", altKey: "landing.tour_teams_alt" },
 ];
 
 export interface LandingPrinciple {

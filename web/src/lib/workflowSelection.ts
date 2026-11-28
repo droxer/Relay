@@ -17,19 +17,10 @@ export function predefinedStyle(id?: string | null): ProjectPredefinedTemplate |
   return PREDEFINED_WORKFLOWS.find(style => id === `preset:${style}`);
 }
 
-type ProjectPresetIssue = "project_roster_invalid" | "project_lead_required";
-export type ProjectWorkflowIssue = ProjectPresetIssue | "unavailable_selection" | "workflow_retired";
-type ProjectPreset = {
+export type ProjectWorkflowIssue = "unavailable_selection" | "workflow_retired";
+export type ProjectWorkflowOption = {
   id: string;
-  kind: "predefined";
-  template: typeof PREDEFINED_WORKFLOWS[number];
-  issue: ProjectPresetIssue | null;
-};
-export type ProjectWorkflowOption = ProjectPreset | {
-  id: string;
-  kind: "steps";
   name: string;
-  issue: null;
 };
 
 type PresetProject = Pick<ProjectListItem, "members" | "leadAgentId" | "predefinedWorkflows">;
@@ -46,31 +37,18 @@ export function projectPresetParticipants(project: PresetProject, template: Proj
 }
 
 export function projectWorkflowOptions(
-  project: PresetProject & Pick<ProjectListItem, "id">,
+  project: Pick<ProjectListItem, "id" | "members">,
   custom: readonly ProjectWorkflowChoice[] = [],
 ): ProjectWorkflowOption[] {
   const enabled = new Set(project.members.filter(member => member.enabled).map(member => member.agentId));
-  const presets: ProjectPreset[] = PREDEFINED_WORKFLOWS.map(template => ({
-    id: `preset:${template}`, kind: "predefined", template,
-    issue: !projectPresetParticipants(project, template).length ? "project_roster_invalid"
-      : template === "lead_led" && (!project.leadAgentId || !enabled.has(project.leadAgentId)) ? "project_lead_required"
-      : null,
-  }));
-  return [
-    ...presets,
-    ...custom.filter(workflow => workflow.projectId === project.id && workflow.enabled
-      && workflow.stepAgentIds.every(id => enabled.has(id)))
-      .map(({ id, name }): ProjectWorkflowOption => ({ id, name, kind: "steps", issue: null })),
-  ];
+  return custom.filter(workflow => workflow.projectId === project.id && workflow.enabled
+    && !predefinedStyle(workflow.id) && workflow.stepAgentIds.every(id => enabled.has(id)))
+    .map(({ id, name }) => ({ id, name }));
 }
 
-export type StandaloneWorkflowOption = {
-  id: string;
-  kind: "steps";
-  name: string;
+export type StandaloneWorkflowOption = ProjectWorkflowOption & {
   computerId: string;
   stepAgentIds: string[];
-  issue: null;
 };
 
 function agentActiveOnComputer(
@@ -93,7 +71,7 @@ export function standaloneWorkflowOptions(
   const agentMap = agents ? new Map(agents.map((agent) => [agent.id, agent])) : null;
   return custom
     .filter((workflow) => {
-      if (!workflow.enabled || workflow.projectId !== null || !workflow.computerId) return false;
+      if (workflow.kind === "predefined" || !workflow.enabled || workflow.projectId !== null || !workflow.computerId) return false;
       if (computerId && workflow.computerId !== computerId) return false;
       if (!agentMap) return true;
       return workflow.stepAgentIds.length > 0 && workflow.stepAgentIds.every((id) => {
@@ -102,7 +80,7 @@ export function standaloneWorkflowOptions(
       });
     })
     .map(({ id, name, computerId: wfComputerId, stepAgentIds }): StandaloneWorkflowOption => ({
-      id, name, kind: "steps", computerId: wfComputerId, stepAgentIds, issue: null,
+      id, name, computerId: wfComputerId, stepAgentIds,
     }));
 }
 
@@ -118,8 +96,7 @@ export function projectWorkflowSelectionIssue(
   id: string, options: readonly ProjectWorkflowOption[],
 ): ProjectWorkflowIssue | null {
   if (id === RETIRED_WORKFLOW_ID) return "workflow_retired";
-  const option = options.find(item => item.id === id);
-  return option ? option.issue : "unavailable_selection";
+  return options.some(item => item.id === id) ? null : "unavailable_selection";
 }
 
 export function projectWorkflowName(id: string, t: (key: string) => string, customName?: string): string | undefined {
@@ -146,11 +123,10 @@ export function defaultWorkflowId(team?: Pick<AgentTeam, "defaultWorkflowId" | "
 
 export function workflowOptions(team?: Pick<AgentTeam, "workflows" | "workflowOptions">, projectId?: string): WorkflowOption[] {
   const catalog: WorkflowOption[] = team?.workflowOptions ?? [
-    ...PREDEFINED_WORKFLOWS.map(template => ({ id: `preset:${template}`, kind: "predefined" as const, template, enabled: true })),
     ...(team?.workflows ?? []).map(workflow => ({ id: workflow.id, kind: "steps" as const, name: workflow.name, projectId: workflow.projectId, enabled: workflow.enabled })),
   ];
-  return catalog.filter(option => option.id !== RETIRED_WORKFLOW_ID
-    && (option.kind === "predefined" || !projectId || !option.projectId || option.projectId === projectId));
+  return catalog.filter(option => option.kind === "steps" && !predefinedStyle(option.id)
+    && (!projectId || !option.projectId || option.projectId === projectId));
 }
 
 /** Task/Automation choices must resolve in their Project before submission. */
@@ -158,9 +134,12 @@ export function workflowSelectionIssue(team: AgentTeam | undefined, value: strin
   if (!team) return null;
   const selected = value || defaultWorkflowId(team, projectId);
   if (selected === RETIRED_WORKFLOW_ID) return "workflow_retired";
+  if (predefinedStyle(selected)) {
+    return projectAgentIds && !workflowParticipantsAllowed(team, selected, projectAgentIds) ? "unavailable" : null;
+  }
   const option = workflowOptions(team).find(item => item.id === selected);
   if (!option || !option.enabled) return "unavailable";
-  if (option.kind === "steps" && (!projectId || (option.projectId && option.projectId !== projectId))) return "project";
+  if (!projectId || (option.projectId && option.projectId !== projectId)) return "project";
   return projectAgentIds && !workflowParticipantsAllowed(team, selected, projectAgentIds) ? "unavailable" : null;
 }
 

@@ -38,7 +38,7 @@ from ..core.connections import ConnectionError
 from ..core.daemon_records import ComputerNotDispatchableError, ComputerRunCapacityError, ThreadRunActiveError
 from ..core.run_request_ids import idempotent_run_request_id
 from ..core.thread_attachments import IMAGE_ATTACHMENT_AGENTS
-from ..core.workflow_selection import require_selectable_workflow
+from ..core.workflow_selection import require_custom_workflow
 
 
 @dataclass(frozen=True)
@@ -112,10 +112,6 @@ class CollaborationConductor(
                 )
                 if existing:
                     return existing
-            try:
-                require_selectable_workflow(f"preset:{prepared.style}")
-            except ValueError as error:
-                raise CollaborationError(str(error)) from error
             dispatched = await self._submit_prepared(prepared, actor, fingerprint, hydrate=hydrate, message_receipt=message_receipt)
             return self._with_message_ack(dispatched, prepared.idempotency_key if message_receipt else None)
         except TeamDispatchError as error:
@@ -245,6 +241,11 @@ class CollaborationConductor(
             retargetable=intent.source == "message",
         )
         _assert_style_allowed(intent, round_team_id)
+        if intent.style is not None and intent.style != "solo":
+            try:
+                require_custom_workflow(f"preset:{intent.style}")
+            except ValueError as error:
+                raise CollaborationError(str(error)) from error
         daemon_nodes = self.ctx.registry.monitor_nodes()
         roster = self._round_roster(
             intent,
