@@ -9,6 +9,7 @@ import { useUserAgents } from "../hooks/useUserAgents";
 import { useUrlSearchState } from "../hooks/useUrlSearchState";
 import { computerId as stableComputerId, computerName as stableComputerName } from "../lib/createAgent";
 import { nodesAssignedToUser } from "../lib/computerNodes";
+import { PREDEFINED_WORKFLOWS } from "../lib/workflowSelection";
 import { WORKFLOW_LIMITS } from "../lib/workflowTeamDraft";
 import type { CurrentUser, DaemonNodeMonitorRecord, WorkflowPreview } from "../types";
 import { ActionAdd, ICON, NavWorkflows } from "./icons";
@@ -20,9 +21,15 @@ import { ListRailResizeHandle } from "@/components/ListRailResize";
 import { Button } from "@/components/ui/button";
 import { useDialogs } from "@/components/ui/DialogProvider";
 import { SearchInput } from "@/components/ui/search-input";
+import { PredefinedWorkflowIcon } from "./workflow/PredefinedWorkflowIcon";
 import { WorkflowEditorForPreview } from "./workflow/WorkflowEditor";
-import { WorkflowDetail } from "./workflow/WorkflowDetail";
+import { WorkflowDetail, WorkflowDetailBack } from "./workflow/WorkflowDetail";
 import { workflowProcessMeta } from "./workflow/processMeta";
+
+type WorkflowRow = { id: string; name: string } & (
+  | { kind: "preset"; template: typeof PREDEFINED_WORKFLOWS[number] }
+  | { kind: "saved"; workflow: WorkflowPreview }
+);
 
 export function WorkflowsPage({
   currentUser,
@@ -59,37 +66,43 @@ export function WorkflowsPage({
   const [editing, setEditing] = useState<WorkflowPreview | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const sortedWorkflows = useMemo(
-    () => [...workflows].sort((left, right) => left.name.localeCompare(right.name, undefined, { sensitivity: "base" })),
-    [workflows],
-  );
+  const rows = useMemo(() => {
+    const entries: WorkflowRow[] = [
+      ...PREDEFINED_WORKFLOWS.map((template): WorkflowRow => ({
+        kind: "preset", id: `preset:${template}`, name: t(`collab_style.${template}`), template,
+      })),
+      ...workflows.map((workflow): WorkflowRow => ({
+        kind: "saved", id: workflow.id, name: workflow.name, workflow,
+      })),
+    ];
+    return entries.sort((left, right) => left.name.localeCompare(right.name, undefined, { sensitivity: "base" }));
+  }, [t, workflows]);
 
   const agentName = (id: string) => agents.find((agent) => agent.id === id)?.displayName ?? t("backlog.assignment_unavailable_agent");
   const agentImage = (id: string) => agents.find((agent) => agent.id === id)?.profileImageUrl;
   const computerLabelFor = (id?: string | null) => (id ? computerLabels.get(id) ?? id : "");
 
-  const visibleWorkflows = useMemo(() => {
-    const normalized = queryText.trim().toLowerCase();
-    if (!normalized) return sortedWorkflows;
-    return sortedWorkflows.filter((workflow) => [
-      workflow.name,
-      computerLabelFor(workflow.computerId),
-      ...workflow.workflowSteps.map((step) => step.name),
-      ...workflow.workflowSteps.map((step) => agents.find((agent) => agent.id === step.agentId)?.displayName ?? ""),
-    ].join(" ").toLowerCase().includes(normalized));
-  }, [agents, computerLabels, queryText, sortedWorkflows]);
+  const normalized = queryText.trim().toLowerCase();
+  const visibleRows = !normalized ? rows : rows.filter((row) => {
+    const terms = [row.name];
+    if (row.kind === "saved") {
+      terms.push(computerLabelFor(row.workflow.computerId));
+      for (const step of row.workflow.workflowSteps) {
+        terms.push(step.name, agents.find((agent) => agent.id === step.agentId)?.displayName ?? "");
+      }
+    }
+    return terms.join(" ").toLowerCase().includes(normalized);
+  });
 
-  const selectedWorkflow = useMemo(
-    () => (workflowId ? sortedWorkflows.find((item) => item.id === workflowId) ?? null : null),
-    [sortedWorkflows, workflowId],
-  );
+  const selectedRow = rows.find((row) => row.id === workflowId);
+  const selectedWorkflow = selectedRow?.kind === "saved" ? selectedRow.workflow : null;
   const record = useWorkflowRecord(selectedWorkflow);
   const detail = record.data?.workflow;
   const selectedRowRef = useRef<HTMLLIElement>(null);
 
   useEffect(() => {
     selectedRowRef.current?.scrollIntoView?.({ block: "nearest" });
-  }, [selectedWorkflow?.id]);
+  }, [selectedRow?.id]);
 
   const toggleMutation = useMutation({
     mutationFn: (target: WorkflowPreview) => saveWorkflow({ enabled: !target.enabled }, target.id),
@@ -157,18 +170,18 @@ export function WorkflowsPage({
     <section
       id="workflows-panel"
       className="teams-page"
-      data-view={selectedWorkflow ? "detail" : "list"}
+      data-view={selectedRow ? "detail" : "list"}
       aria-label={t("workflows.title")}
       tabIndex={-1}
     >
       <div className="teams-roster">
         <PageHeader
           title={t("workflows.title")}
-          count={t("workflows.count", { count: workflows.length })}
+          count={t("workflows.count", { count: rows.length })}
           titleAs="h2"
           titleVariant="title"
           layout="stacked"
-          topbarActions={selectedWorkflow ? "inactive" : true}
+          topbarActions={selectedRow ? "inactive" : true}
           actions={(
             <Button
               variant="ghost"
@@ -195,35 +208,17 @@ export function WorkflowsPage({
         </div>
 
         <div className="teams-page-body">
-          {loading ? (
-            <ListSkeleton label={t("workflow.loading")} />
-          ) : query.isError && workflows.length === 0 ? (
-            <RelayEmptyState
-              feature="workflows"
-              title={t("workflow.load_failed")}
-              body={query.error instanceof Error ? query.error.message : undefined}
-              actions={<Button type="button" variant="outline" onClick={() => void query.refetch()}>{t("workspace.retry")}</Button>}
-            />
-          ) : visibleWorkflows.length === 0 ? (
-            <RelayEmptyState
-              feature="workflows"
-              title={workflows.length === 0 ? t("workflows.empty_title") : t("workflows.empty_filtered_title")}
-              body={workflows.length === 0 ? t("workflows.empty_body") : t("workflows.empty_filtered_body")}
-              actions={workflows.length === 0 ? (
-                <Button type="button" onClick={() => setCreateOpen(true)}>{t("workflow.create")}</Button>
-              ) : undefined}
-            />
-          ) : (
+          {visibleRows.length > 0 ? (
             <ul className="teams-list" data-density="compact" aria-label={t("workflows.title")}>
-              {visibleWorkflows.map((workflow) => {
-                const selected = workflow.id === selectedWorkflow?.id;
-                const computer = computerLabelFor(workflow.computerId);
-                const summary = workflow.kind === "predefined"
+              {visibleRows.map((row) => {
+                const selected = row.id === selectedRow?.id;
+                const saved = row.kind === "saved" ? row.workflow : null;
+                const summary = !saved || saved.kind === "predefined"
                   ? t("workflow.predefined")
-                  : workflowProcessMeta(t, workflow.workflowSteps);
-                const meta = [computer, summary].filter(Boolean).join(" · ");
+                  : workflowProcessMeta(t, saved.workflowSteps);
+                const meta = [computerLabelFor(saved?.computerId), summary].filter(Boolean).join(" · ");
                 return (
-                  <li key={workflow.id} className="list-virtual" ref={selected ? selectedRowRef : undefined}>
+                  <li key={row.id} className="list-virtual" ref={selected ? selectedRowRef : undefined}>
                     <article className="teams-list-row rail-row" data-selected={selected ? "true" : "false"}>
                       <Button
                         variant="ghost"
@@ -232,21 +227,21 @@ export function WorkflowsPage({
                         aria-current={selected ? "page" : undefined}
                         onClick={() => {
                           setActionError(null);
-                          onSelectWorkflow(workflow.id);
+                          onSelectWorkflow(row.id);
                         }}
                       >
                         <span className="teams-list-identity">
                           <span className="teams-list-titleline">
-                            <span className="teams-list-title">{workflow.name}</span>
+                            <span className="teams-list-title">{row.name}</span>
                           </span>
                           <span className="teams-list-sub">
                             <span className="teams-list-roster">{meta}</span>
                           </span>
                         </span>
                         <span className="teams-list-status">
-                          {!workflow.enabled ? <TonePill tone="neutral" label={t("teams.disabled")} /> : null}
+                          {saved && !saved.enabled ? <TonePill tone="neutral" label={t("teams.disabled")} /> : null}
                           <span className="teams-list-mark" aria-hidden="true">
-                            <NavWorkflows size={ICON.md} />
+                            {row.kind === "preset" ? <PredefinedWorkflowIcon style={row.template} /> : <NavWorkflows size={ICON.md} />}
                           </span>
                         </span>
                       </Button>
@@ -255,13 +250,56 @@ export function WorkflowsPage({
                 );
               })}
             </ul>
-          )}
+          ) : null}
+          {loading ? (
+            <ListSkeleton label={t("workflow.loading")} />
+          ) : query.isError && workflows.length === 0 ? (
+            <RelayEmptyState
+              feature="workflows"
+              title={t("workflows.saved_load_failed")}
+              body={query.error instanceof Error ? query.error.message : undefined}
+              actions={<Button type="button" variant="outline" onClick={() => void query.refetch()}>{t("workspace.retry")}</Button>}
+            />
+          ) : visibleRows.length === 0 ? (
+            <RelayEmptyState
+              feature="workflows"
+              title={t("workflows.empty_filtered_title")}
+              body={t("workflows.empty_filtered_body")}
+            />
+          ) : null}
         </div>
         <ListRailResizeHandle />
       </div>
 
       <div className="teams-detail">
-        {selectedWorkflow ? (
+        {selectedRow?.kind === "preset" ? (
+          <>
+            <WorkflowDetailBack onBack={() => onSelectWorkflow(null)} />
+            <div className="workspace-page workflow-detail-page">
+              <PageHeader
+                title={(
+                  <span className="workspace-header-title">
+                    <span className="workspace-header-mark" aria-hidden="true">
+                      <PredefinedWorkflowIcon style={selectedRow.template} />
+                    </span>
+                    <span className="workflow-detail-title-text">{selectedRow.name}</span>
+                  </span>
+                )}
+                topbarTitle={selectedRow.name}
+                titleAs="h2"
+                titleVariant="record"
+              />
+              <div className="workflow-detail-body">
+                <div className="workflow-detail-stack">
+                  <div className="workflow-detail-card">
+                    <p className="workflow-detail-instructions-body">{t(`collab_style.${selectedRow.template}_hint`)}</p>
+                    <p className="workflow-detail-instructions-body">{t("workflows.preset_project_hint")}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </>
+        ) : selectedWorkflow ? (
           <WorkflowDetail
             workflow={selectedWorkflow}
             detail={detail}
