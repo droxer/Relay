@@ -9,6 +9,7 @@
 
 import type { NotificationKind, RelayNotification } from "../api-client/notifications.ts";
 import type { Tone } from "../domain-types/core.ts";
+import { relayApiEndpoint } from "./apiOrigin.ts";
 import { pathForAppState, type AppLocationState } from "./appRoute.ts";
 import { taskRef } from "./taskRef.ts";
 
@@ -143,7 +144,7 @@ function computerTransport(data: Data): Body | null {
     detail: { key: 'notifications.transport_detail', params: { name: computerName(data, nodeId), pending: count('pending'),
       quarantined: count('quarantined'), bytes: Math.ceil(count('bytes') / 1048576), runs: Array.isArray(data.runs) ? data.runs.length : 0 } },
     brief: { key: recovered ? 'notifications.transport_action_recovered' : `notifications.transport_action_${action}`, params: {} },
-    diagnosticsHref: `/api/v1/daemon-nodes/${encodeURIComponent(nodeId)}/transport`,
+    diagnosticsHref: relayApiEndpoint(`/daemon-nodes/${encodeURIComponent(nodeId)}/transport`),
     target: { kind: 'computer', nodeId },
   };
 }
