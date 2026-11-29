@@ -32,8 +32,8 @@ def authorize(ctx: Any, token: str | None) -> dict[str, Any]:
         raise McpError(401, "Relay MCP token is invalid, revoked, or expired.")
     if grant.get("commandId"):
         command = active_command(ctx, grant["commandId"])
-        # A run token carries its Agent's Project access: the lead may manage
-        # Project work, while other roster members only read it.
+        # The command, the admitted workspace, and the issued grant jointly
+        # bound Project access. The live roster can further restrict it.
         scope = command_project_access(command.get("state", {}), command.get("logicalAgentId"))
         session = ctx.session_store.get_session_header(command["sessionId"])
         project_id = session.get("projectId")
@@ -43,8 +43,9 @@ def authorize(ctx: Any, token: str | None) -> dict[str, Any]:
             raise McpError(403, "Execution workspace scope mismatch.")
         if scope and scope[0]["projectId"] != project_id:
             raise McpError(403, "Project workspace scope mismatch.")
-        return {**grant, "workspaceProjectId": project_id, "projectIds": [project_id] if project_id else [],
-                "access": scope[1] if scope else "read",
+        project_granted = scope is not None and project_id in (grant.get("projectIds") or [])
+        return {**grant, "workspaceProjectId": project_id, "projectIds": [project_id] if project_granted else [],
+                "access": scope[1] if scope and project_granted else "read",
                 "agentId": command.get("logicalAgentId")}
     if grant.get("computerId") and not any(
         computer_id(node) == grant["computerId"]
@@ -62,18 +63,26 @@ def may_manage(grant: dict[str, Any]) -> bool:
     return grant.get("access") == "manage"
 
 
-def assert_project_manage(grant: dict[str, Any], project: dict[str, Any]) -> None:
+def project_management_allowed(grant: dict[str, Any], project: dict[str, Any]) -> bool:
     agent_id = grant.get("agentId")
-    if not (grant.get("commandId") and may_manage(grant) and agent_id
-            and project_lead_id(project) == agent_id):
+    return bool(grant.get("commandId") and may_manage(grant) and agent_id and project_lead_id(project) == agent_id)
+
+
+def assert_project_manage(grant: dict[str, Any], project: dict[str, Any]) -> None:
+    if not project_management_allowed(grant, project):
         raise McpError(403, "project_manager_required")
 
 
+def standalone_allowed(grant: dict[str, Any]) -> bool:
+    if grant.get("commandId"):
+        return not grant.get("workspaceProjectId")
+    return grant.get("projectIds") is None
+
+
 def assert_standalone(grant: dict[str, Any]) -> None:
-    if grant.get("commandId") and grant.get("workspaceProjectId"):
-        raise McpError(403, "Project runs cannot access standalone work.")
-    if not grant.get("commandId") and grant.get("projectIds") is not None:
-        raise McpError(403, "This token is limited to Projects.")
+    if not standalone_allowed(grant):
+        message = "Project runs cannot access standalone work." if grant.get("commandId") else "This token is limited to Projects."
+        raise McpError(403, message)
 
 
 def scoped_project(ctx: Any, grant: dict[str, Any], project_id: str) -> dict[str, Any]:

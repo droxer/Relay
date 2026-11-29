@@ -41,6 +41,8 @@ def materialize_task_events(events: list[dict[str, Any]]) -> dict[str, Any]:
         task["routineEnabled"] = bool(created["routineEnabled"])
     if created.get("ownerUserId"):
         task["ownerUserId"] = created["ownerUserId"]
+    if created.get("createdByAgentId"):
+        task["createdByAgentId"] = created["createdByAgentId"]
     if created.get("assigneeUserId"):
         task["assigneeUserId"] = created["assigneeUserId"]
     if created.get("computerId"):

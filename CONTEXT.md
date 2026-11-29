@@ -334,8 +334,10 @@ chosen by the owner. The holder coordinates the roster, explains progress and
 priorities, manages Project Tasks and Automations, and can start or stop Task
 execution. The Lead can stage batch Task proposals. The
 owner applies proposals, accepts work and reconciles executions. Other enabled
-Project Agents have read-only access to Project records and work. Project runs
-may access only their admitted Project.
+Project Agents can read Project records, create Tasks, and edit or delete the
+Tasks they created through Relay MCP. Relay records the creating Agent on the
+Task independently of its assignment. Project runs may access only their
+admitted Project.
 The dashboard lets the owner start a Project Conversation addressed to the
 Lead role. Follow-up messages addressed to the role reach its current holder
 in the same Thread, with its history.
@@ -347,8 +349,10 @@ stdio bridge installed in an Agent Runtime. Python owns tool discovery, schemas,
 protocol and Task, Automation and Project operations. The bridge forwards messages
 using a private, revocable bearer token scoped to the user's Projects or Computer.
 It exposes Project records and Task/Automation management. Project writes require
-the Project Lead's command identity; a local Computer or owner token cannot
-impersonate it. Batch Task proposals still require a separate owner Apply.
+an explicitly granted Project run. An enabled Project Agent can create Tasks
+and edit or delete the Tasks it created. The Project Lead can manage any Project
+Task and controls execution, Workflows, Automations, and proposal staging. Batch
+Task proposals still require a separate owner Apply.
 Runtime configuration references a private token file rather than embedding
 credentials in a Project workspace or prompt. Managed
 runs use a separate run-scoped grant held by the Daemon Node, including runs

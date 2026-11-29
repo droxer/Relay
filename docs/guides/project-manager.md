@@ -62,17 +62,26 @@ Manager capability does not depend on the Thread; proposals appear in the
 Thread of the run that produced them. Project setup drafts keep their separate
 setup workflow and drop the context.
 
-Every other enabled roster member reads the Project through the same tools.
-Its run carries a `project_reader` scope (`project_reader_context`), so it can
-read the overview, Tasks, Automations, review evidence, activity and Threads, but never
-change Project work: the run token's grant reads `access: "read"`, `tools/list`
-omits Lead-only tools including `relay_propose_task_changes`, `relay_start_task`
-and `relay_stop_task`. An unauthorized call answers 403
-`project_manager_required`. Only the holder's `project_manager` scope grants
-`access: "manage"`. An Agent assigned Project work without being on the roster
-gets neither Project read nor management authority. It cannot use standalone
-work tools to escape its Project execution scope. Reader scopes go only to Computers advertising
-`project-reader-mcp`; older ones run those Agents without the tools.
+Every other enabled Project Agent runs with a `project_reader` scope, the
+existing wire name for Project member access. It can read the overview, Tasks,
+Automations, review evidence, activity and Threads. It can create Tasks in
+Backlog and edit or delete Tasks it created through Relay MCP. The backend
+records the creating Agent on `task.created` from the authenticated run, so
+the permission follows the Agent across runs and survives assignment changes.
+Older Tasks with no recorded creator are managed by the Project Lead or owner.
+Member deletions preserve linked Threads.
+
+Only the holder's `project_manager` scope grants Project-wide Task management,
+Task execution controls, Automation writes, Workflow creation and proposal
+staging. Transfer the Lead explicitly in **Project → Members** before removing
+the current Lead while other members remain. The catalog uses the current
+roster and Lead. Project members see an overview limited to Project metadata,
+and their catalog omits Lead-only operations.
+
+The backend requires an issued Project grant as well as live roster membership.
+Reader scopes go to Computers advertising `project-reader-mcp`. Setup runs,
+out-of-roster runs, and runs without the required Computer capability receive
+no Project access. The Project workspace scope also blocks standalone work.
 
 Holding the role never stops an Agent from running. On a Computer that does not
 advertise `project-manager-mcp`, the holder runs without the tools and the
@@ -192,9 +201,9 @@ share the refresh, and a late refusal for an older token cannot discard a newer
 one. A refused request is not replayed automatically; a 401 clears its credential
 for the next explicit call. Proposals retain the
 actual Logical Agent, run and producing Thread. Each call rechecks enabled
-roster membership; writes also require the current Project Lead, so transferring
-leadership removes the former lead's write authority immediately. Subsequent
-rounds resolve the new holder. No backend process executes an Agent.
+roster membership. Transferring leadership immediately revokes the former
+Lead's Project-wide write authority, while an enabled former Lead retains
+member permissions. Subsequent rounds resolve the new holder.
 
 These are tool-request scope guarantees. Native runtimes share the owner's OS
 account; host filesystem isolation requires a sandbox rather than file modes
@@ -261,10 +270,11 @@ determines authority even when no `projectId` was supplied. Create/update take
 `fields`. Use `assignedAgentId` or `assignedWorkflowId` to assign Project work.
 Automation fields include `routineTriggers` and `routineState`
 (`active`/`paused`). Lists are bounded to 100 snapshots with a keyset `nextCursor`.
-Standalone Agents may manage only their Computer's standalone work. Enabled Project roster members may read
-Project work. The admitted Project Lead may write it, control Task execution
-and stage proposals.
-Local Computer/owner grants never act as the Project Lead. A Project reader cannot use mutation tools to create standalone work. Writes cannot change resource
+Standalone Agents may manage only their Computer's standalone work. Enabled
+Project Agents may read Project work, create Tasks, and edit or delete their
+own Tasks. The admitted Project Lead can manage any Project Task, move Tasks
+to Ready, control Task execution, and stage proposals. Local Computer and
+owner tokens carry their own scopes. Writes cannot change resource
 ownership or move work between Projects. Proposal application, acceptance and
 execution reconciliation require browser owner authentication. Assigning ready
 work or activating an Automation may let the scheduler

@@ -190,7 +190,7 @@ def test_local_agents_manage_standalone_work_but_cannot_write_projects(managed_e
 
 @pytest.mark.parametrize("lead", [False, True])
 @pytest.mark.parametrize("automation", [False, True])
-def test_project_roster_reads_and_only_lead_manages_work(managed_env, lead, automation):
+def test_project_roster_reads_and_lead_manages_existing_work(managed_env, lead, automation):
     app, owner, node, project, _, builder = managed_env
     _join(managed_env, builder)
     if lead:
@@ -217,15 +217,86 @@ def test_project_roster_reads_and_only_lead_manages_work(managed_env, lead, auto
             (f"relay_delete_{kind}", {f"{kind}Id": record["id"]}),
         ]:
             mutation = _rpc(client, token, "tools/call", {"name": name, "arguments": args}).json()["result"]
-            assert bool(mutation.get("isError")) is not lead, mutation
+            allowed = lead or (not automation and name == "relay_create_task")
+            assert bool(mutation.get("isError")) is not allowed, mutation
         default = _rpc(client, token, "tools/call", {"name": "relay_create_task", "arguments": {"fields": {"title": "Project default"}}}).json()["result"]
-        if lead:
-            assert default["structuredContent"]["task"]["projectId"] == project["id"]
-        else:
-            assert default["isError"]
-        # A reader still discovers standalone mutation tools.
+        assert default["structuredContent"]["task"]["projectId"] == project["id"]
         names = {t["name"] for t in _rpc(client, token, "tools/list").json()["result"]["tools"]}
-        assert {"relay_create_task", "relay_create_automation"} <= names
+        assert {"relay_create_task", "relay_update_task", "relay_delete_task"} <= names
+        assert ("relay_create_automation" in names) is lead
+
+
+def test_project_agent_can_change_only_tasks_they_created_across_runs(managed_env):
+    app, owner, node, project, _, builder = managed_env
+    _join(managed_env, builder)
+    _ready(app, node, max_runs=3)
+    _, lead_command = _start(managed_env)
+    lead_token = credential(app, node, lead_command)
+    first = _run_task(managed_env, {"title": "First run", "assignedAgentId": builder["id"]})
+    with TestClient(app) as client:
+        builder_token = credential(app, node, first)
+        created = call(client, builder_token, "relay_create_task", fields={"title": "Builder's task"})["task"]
+        lead_task = call(client, lead_token, "relay_create_task", fields={
+            "title": "Lead's task", "assignedAgentId": builder["id"],
+        })["task"]
+        _complete(app, node, first, first["sessionId"])
+        app.state.task_store.link_session(created["id"], first["sessionId"])
+        second = _run_task(managed_env, {"title": "Second run", "assignedAgentId": builder["id"]})
+        builder_token = credential(app, node, second)
+        edited = call(client, builder_token, "relay_update_task", taskId=created["id"], fields={"title": "Updated"})["task"]
+        assert edited["title"] == "Updated"
+        assert edited["createdByAgentId"] == builder["id"]
+        assert next(event for event in edited["events"] if event["type"] == "task.created")["createdByAgentId"] == builder["id"]
+        ready = _rpc(client, builder_token, "tools/call", {"name": "relay_update_task", "arguments": {
+            "taskId": created["id"], "fields": {"status": "assigned"},
+        }}).json()["result"]
+        assert ready["isError"]
+        rejected = _rpc(client, builder_token, "tools/call", {"name": "relay_delete_task", "arguments": {
+            "taskId": lead_task["id"],
+        }}).json()["result"]
+        assert rejected["isError"]
+        assert call(client, lead_token, "relay_update_task", taskId=created["id"], fields={"priority": "high"})["task"]["priority"] == "high"
+        assert call(client, builder_token, "relay_delete_task", taskId=created["id"])["outcome"] == "deleted"
+        assert owner.get(f"/api/v1/threads/{first['sessionId']}").status_code == 200
+
+
+def test_project_reader_overview_only_includes_project_metadata(managed_env):
+    app, owner, node, project, _, builder = managed_env
+    _join(managed_env, builder)
+    created = owner.post("/api/v1/agents", json={
+        "displayName": "Outside the roster", "computerId": project["computerId"],
+        "executorKind": "codex", "defaultRole": "implementer",
+    })
+    assert created.status_code == 201, created.text
+    outside = created.json()["agent"]
+    command = _run_task(managed_env, {"title": "Read Project", "assignedAgentId": builder["id"]})
+    with TestClient(app) as client:
+        overview = call(client, credential(app, node, command), "relay_project_overview", projectId=project["id"])
+        assert outside["id"] not in {agent["id"] for agent in overview["agents"]}
+        assert builder["id"] in {agent["id"] for agent in overview["agents"]}
+        assert "flowPolicy" not in overview
+
+
+@pytest.mark.parametrize("setup", [False, True])
+def test_project_command_without_an_issued_grant_has_no_project_catalog(managed_env, setup):
+    app, owner, node, project, _, builder = managed_env
+    _join(managed_env, builder)
+    _ready(app, node, setup=setup, reader=setup)
+    if setup:
+        response = owner.post(f"/api/v1/projects/{project['id']}/setup", json={
+            "intent": "Plan the launch", "agentId": builder["id"],
+        })
+    else:
+        task = owner.post("/api/v1/tasks", json={
+            "title": "Older Computer", "projectId": project["id"], "assignedAgentId": builder["id"],
+        }).json()
+        response = owner.post(f"/api/v1/tasks/{task['id']}/runs", json={})
+    assert response.status_code == 202, response.text
+    token = credential(app, node, _take_command(app, node))
+    with TestClient(app) as client:
+        names = {tool["name"] for tool in _rpc(client, token, "tools/list").json()["result"]["tools"]}
+        assert names == {"relay_list_projects"}
+        assert call(client, token, "relay_list_projects")["projects"] == []
 
 
 def test_standalone_run_receives_mcp_and_token_dies_with_run(managed_env):
@@ -340,11 +411,11 @@ def test_lead_transfer_revokes_active_run_writes_and_disabled_members_lose_reads
     assert changed.status_code == 200, changed.text
     with TestClient(app) as client:
         call(client, token, "relay_project_overview", projectId=project["id"])
-        for name, args in [
-            ("relay_create_task", {"projectId": project["id"], "fields": {"title": "Stale lead"}}),
-            ("relay_propose_task_changes", {"projectId": project["id"], "operations": [{"kind": "create", "fields": {"title": "Stale lead"}}]}),
-        ]:
-            assert _rpc(client, token, "tools/call", {"name": name, "arguments": args}).json()["result"]["isError"]
+        names = {tool["name"] for tool in _rpc(client, token, "tools/list").json()["result"]["tools"]}
+        assert "relay_create_task" in names and "relay_create_automation" not in names and "relay_start_task" not in names
+        assert call(client, token, "relay_create_task", fields={"title": "Contributor task"})["task"]["createdByAgentId"] == former["id"]
+        args = {"projectId": project["id"], "operations": [{"kind": "create", "fields": {"title": "Stale lead"}}]}
+        assert _rpc(client, token, "tools/call", {"name": "relay_propose_task_changes", "arguments": args}).json()["result"]["isError"]
         project = changed.json()["project"]
         disabled = owner.patch(f"/api/v1/projects/{project['id']}", json={
             "expectedVersion": project["version"], "members": [

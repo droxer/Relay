@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from ...projects.manager import ManagerError, create_manager_conversation, manager_candidates, manager_role_patch, manager_view, visible_manager_proposals
 from ...projects.manager_reads import manager_overview, read_manager_tool
 from ...projects.manager_proposals import apply_proposal, stage_proposal
-from ...core.project_roles import command_project_access
+from ...core.project_roles import command_project_access, project_lead_id
 from ...projects.runtime import project_work_error
 from ...tasks.requests import TaskRequestError
 from ...tasks.prerequisites import PrerequisiteError
@@ -154,6 +154,9 @@ def manager_tool(sandbox_id: str, request: Request, ctx: AppContextDep, *, _requ
             if access[1] != "manage":
                 raise HTTPException(403, "project_manager_required")
             return {"proposal": stage_proposal(ctx, project, command, arguments.get("operations"))}
-        return read_manager_tool(ctx, project, _request_body.get("tool", ""), arguments)
+        return read_manager_tool(
+            ctx, project, _request_body.get("tool", ""), arguments,
+            include_management_details=access[1] == "manage" and project_lead_id(project) == command.get("logicalAgentId"),
+        )
     except ManagerError as error:
         raise HTTPException(error.status, error.code) from error

@@ -66,6 +66,7 @@ def task_creation_events(task_id: str, payload: dict[str, Any]) -> list[dict[str
         created_payload["externalSource"] = dict(payload["externalSource"])
     for field in (
         "ownerUserId",
+        "createdByAgentId",
         "assigneeUserId",
         "projectId",
         "computerId",

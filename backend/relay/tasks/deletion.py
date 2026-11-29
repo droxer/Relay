@@ -61,7 +61,9 @@ def delete_task(
     actor: Actor,
     *,
     execution_lifecycle: Any = None,
+    delete_linked_threads: bool = True,
 ) -> TaskDeletionResult:
+    """Delete the Task and cascade to linked Threads when the caller has that authority."""
     engine = getattr(ctx.task_store, "engine", None)
     # Lock before any task row is changed. Concurrent deletions that share a
     # thread must serialize their cascades and keep the same row lock order.
@@ -70,12 +72,12 @@ def delete_task(
         if engine is not None else nullcontext()
     )
     with transaction:
-        return _delete_task(ctx, task_id, actor, execution_lifecycle)
+        return _delete_task(ctx, task_id, actor, execution_lifecycle, delete_linked_threads=delete_linked_threads)
 
 
 def _delete_task(
     ctx: TaskDeletionContext, task_id: str, actor: Actor,
-    execution_lifecycle: Any,
+    execution_lifecycle: Any, *, delete_linked_threads: bool,
 ) -> TaskDeletionResult:
     try:
         task = ctx.task_store.get_task(task_id)
@@ -127,8 +129,9 @@ def _delete_task(
                         ctx.session_store, current, execution_lifecycle=execution_lifecycle
                     ),
                 )
-        session_ids = {sid for record in related for sid in record.get("linkedSessionIds", [])}
-        _delete_task_threads(ctx, task_id, sorted(session_ids), actor_user_id, execution_lifecycle)
+        if delete_linked_threads:
+            session_ids = {sid for record in related for sid in record.get("linkedSessionIds", [])}
+            _delete_task_threads(ctx, task_id, sorted(session_ids), actor_user_id, execution_lifecycle)
         deleted = ctx.task_store.get_task(task_id)
     except (TaskExecutionActiveError, SessionRunInFlightError) as error:
         raise TaskDeletionError("task_execution_active") from error

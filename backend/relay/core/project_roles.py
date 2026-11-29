@@ -144,11 +144,10 @@ def round_manager_context(project_snapshot: dict[str, Any] | None, assignments: 
 
 
 def project_reader_context(project_snapshot: dict[str, Any] | None, agent_id: str | None) -> dict[str, Any] | None:
-    """Read-only Project access for an enabled roster member other than the holder.
+    """Project member access, using the existing reader wire field.
 
-    Every Agent working in the Project may read its Tasks and records through
-    Relay MCP; only the holder's context (``round_manager_context``) can stage
-    Task changes.
+    Enabled Project Agents read Project records and manage the Tasks they create.
+    The Lead's context also grants authority over the entire Project backlog.
     """
     if not project_snapshot or not agent_id:
         return None

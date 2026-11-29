@@ -11,7 +11,7 @@ from ..projects.manager_reads import read_manager_tool
 from ..projects.manager_proposals import stage_proposal
 from ..projects.runtime import project_work_error
 from ..projects.workflow import validate_project_workflow
-from .access import assert_project_manage, scoped_project
+from .access import assert_project_manage, project_management_allowed, scoped_project
 from .catalog import CREATE_WORKFLOW_INPUT
 from .errors import McpError
 
@@ -70,7 +70,9 @@ def invoke(ctx: Any, grant: dict[str, Any], project_id: str, tool: str, argument
                 raise McpError(401, "This Relay run has ended.")
             command = {**active_command["command"], "mcpTokenId": grant["id"]}
             return {"proposal": stage_proposal(ctx, project, command, arguments.get("operations"))}
-        return read_manager_tool(ctx, project, tool, arguments)
+        return read_manager_tool(
+            ctx, project, tool, arguments, include_management_details=project_management_allowed(grant, project),
+        )
     except ManagerError as error:
         raise McpError(error.status, error.code) from error
 

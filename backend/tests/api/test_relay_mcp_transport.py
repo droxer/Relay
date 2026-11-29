@@ -80,7 +80,8 @@ def test_official_mcp_client_discovers_and_calls_hosted_tools(managed_env):
                         initialized = await session.initialize()
                         assert initialized.serverInfo.name == "relay-projects"
                         catalog = await session.list_tools()
-                        assert {"relay_list_automations", "relay_create_task"} <= {tool.name for tool in catalog.tools}
+                        names = {tool.name for tool in catalog.tools}
+                        assert "relay_list_automations" in names and "relay_create_task" not in names
                         result = await session.call_tool("relay_project_overview", {"projectId": project["id"]})
                         assert result.isError is False
                         assert result.structuredContent["project"]["id"] == project["id"]

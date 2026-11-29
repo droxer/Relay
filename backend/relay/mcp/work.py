@@ -25,8 +25,10 @@ from ..tasks.requests import TaskRequestError, TaskRequestReader, parse_routine_
 from ..tasks.review import task_review
 from ..tasks.start import INVALID_STATE_DISPATCH, prepare_task_start
 from ..tasks.update import TaskPatchRequest, update_task
-from .access import active_command, assert_project_manage, assert_standalone, may_manage, scoped_project
-from .catalog import START_TASK_INPUT, STOP_TASK_INPUT, TOOL_OPERATIONS, tool_definitions
+from .access import (
+    active_command, assert_project_manage, assert_standalone, may_manage, project_management_allowed, scoped_project,
+)
+from .catalog import START_TASK_INPUT, STOP_TASK_INPUT, tool_definitions
 from .errors import McpError
 
 
@@ -240,6 +242,22 @@ def _assert_assignment_unchanged(task: dict[str, Any], body: dict[str, Any]) -> 
         )
 
 
+def _assert_project_work_write(
+    grant: dict[str, Any], project: dict[str, Any], task: dict[str, Any] | None, *,
+    automation: bool, dispatch: bool,
+) -> bool:
+    """Authorize work against the locked Project and return whether the Agent is its Lead."""
+    lead = project_management_allowed(grant, project)
+    if not lead:
+        if not grant.get("commandId") or automation or dispatch:
+            raise McpError(403, "project_manager_required")
+        if task is not None and task.get("createdByAgentId") != grant["agentId"]:
+            raise McpError(403, "project_task_creator_required")
+    if code := project_work_error(project):
+        raise McpError(409, code)
+    return lead
+
+
 def _write_work(
     ctx: Any,
     grant: dict[str, Any],
@@ -254,19 +272,29 @@ def _write_work(
     # Serialize with dispatch and Project changes, and re-read the record and
     # lead inside the transaction before any domain mutation is made.
     actor: Actor = {"userId": grant["ownerUserId"], "isAdmin": False}
+    if project_id and task is None:
+        scoped_project(ctx, grant, project_id)
     project_lock = ctx.project_store.manager_transaction(project_id) if project_id else nullcontext()
+    body = dict(arguments.get("fields", {}))
     try:
         with ctx.registry.dispatch_lock, project_lock, store_transaction(ctx.task_store.engine):
-            project = _scope(ctx, grant, project_id, write=True)
+            if command_id := grant.get("commandId"):
+                active_command(ctx, command_id)
+            project = _scope(ctx, grant, project_id, write=False)
             if task:
-                task = _record(ctx, grant, task["id"], project_id, automation=automation, write=True)
+                task = _record(ctx, grant, task["id"], project_id, automation=automation)
+            lead = project is not None and _assert_project_work_write(
+                grant, project, task, automation=automation, dispatch=body.get("status") == "assigned",
+            )
             if operation.startswith("delete_"):
                 assert task is not None
                 lifecycle = ctx.execution_lifecycle
                 with lifecycle.admission_scope():
-                    deleted = delete_task(ctx, task["id"], actor, execution_lifecycle=lifecycle)
+                    deleted = delete_task(
+                        ctx, task["id"], actor, execution_lifecycle=lifecycle,
+                        delete_linked_threads=project is None or lead,
+                    )
                 return {kind: _public(deleted["task"]), "outcome": deleted["outcome"]}
-            body = dict(arguments["fields"])
             if "title" in body and not body["title"].strip():
                 raise McpError(400, "title is required.")
             if operation.startswith("create_"):
@@ -280,13 +308,14 @@ def _write_work(
                     body=body, reader=READER, title=body["title"].strip(),
                     owner=actor["userId"], assignee=actor["userId"], project=project,
                     project_session_fields=lambda selected: {},
+                    created_by_agent_id=grant.get("agentId") if project and not automation else None,
                 ))
             else:
                 assert task is not None
                 _assert_assignment_unchanged(task, body)
                 task = update_task(ctx, actor, task, TaskPatchRequest(
                     body=body, reader=READER, requested_assignee=None, move_project=None,
-                    reload=lambda: _record(ctx, grant, arguments[f"{kind}Id"], project_id, automation=automation, write=True),
+                    reload=lambda: _record(ctx, grant, arguments[f"{kind}Id"], project_id, automation=automation),
                     automation_store=ctx.automation_store,
                 ))
             if task.get("isRoutine") and task.get("routineState") == "active":
@@ -300,11 +329,15 @@ def _write_work(
         raise McpError(409, error.code) from error
     except ConnectionError as error:
         raise McpError(error.status, error.code) from error
+    except KeyError as error:
+        if not project_id or error.args != (project_id,):
+            raise
+        raise McpError(404, "project_not_found") from error
 
 
 def invoke_work(ctx: Any, grant: dict[str, Any], operation: str, arguments: dict[str, Any]) -> dict[str, Any]:
     """Never trust a supplied projectId over the stored record's Project."""
-    definition = next(tool for tool in tool_definitions() if TOOL_OPERATIONS[tool.name] == operation)
+    definition, = tool_definitions({operation})
     try:
         validate(arguments, definition.inputSchema)
     except ValidationError as error:

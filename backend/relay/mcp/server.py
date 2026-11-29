@@ -8,8 +8,12 @@ from mcp.server import Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp.types import CallToolResult, TextContent, Tool
 from starlette.concurrency import run_in_threadpool
-from .access import may_manage
-from .catalog import TOOL_OPERATIONS, WORK_OPERATIONS, tool_definitions
+from ..projects.runtime import project_work_error
+from .access import project_management_allowed, scoped_project, standalone_allowed
+from .catalog import (
+    PROJECT_LEAD_OPERATIONS, PROJECT_READ_OPERATIONS, TASK_WRITE_OPERATIONS,
+    TOOL_OPERATIONS, WORK_OPERATIONS, tool_definitions,
+)
 from .errors import McpError
 from .operations import invoke, list_projects
 from .work import invoke_work, start_project_task, stop_project_task
@@ -19,13 +23,34 @@ MAX_RESULT_BYTES = 1024 * 1024
 logger = logging.getLogger(__name__)
 
 
+def _visible_operations(ctx: Any, grant: dict[str, Any]) -> set[str]:
+    operations = {"projects"}
+    if standalone_allowed(grant):
+        operations |= WORK_OPERATIONS
+    if project_id := grant.get("workspaceProjectId"):
+        try:
+            project = scoped_project(ctx, grant, project_id)
+        except McpError:
+            return operations
+        operations |= PROJECT_READ_OPERATIONS
+        if not project_work_error(project):
+            operations |= TASK_WRITE_OPERATIONS
+            if project_management_allowed(grant, project):
+                operations |= PROJECT_LEAD_OPERATIONS
+    elif not grant.get("commandId") and not grant.get("computerId"):
+        # An owner credential can read Projects within its grant.
+        operations |= PROJECT_READ_OPERATIONS
+    return operations
+
+
 def create_server(ctx: Any) -> StreamableHTTPSessionManager:
     server = Server("relay-projects", version="1.0.0")
 
     @server.list_tools()
     async def list_tools() -> list[Tool]:
         grant = CURRENT_GRANT.get()
-        return tool_definitions(may_manage=grant is None or may_manage(grant))
+        operations = await run_in_threadpool(_visible_operations, ctx, grant) if grant else set()
+        return tool_definitions(operations)
 
     @server.call_tool()
     async def call_tool(name: str, arguments: dict[str, Any]) -> CallToolResult:

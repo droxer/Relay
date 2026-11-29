@@ -1,5 +1,6 @@
 """The authoritative Relay MCP tool catalog and input schemas."""
 
+from collections.abc import Collection
 from typing import Any
 from mcp.types import Tool, ToolAnnotations
 from ..automations.model import MAX_TRIGGERS
@@ -150,9 +151,12 @@ AUTOMATION_FIELDS = {
         },
     },
 }
-WORK_OPERATIONS = {"tasks", "task", "review", "automations", "automation",
-                   "create_task", "update_task", "delete_task",
-                   "create_automation", "update_automation", "delete_automation"}
+WORK_READ_OPERATIONS = {"tasks", "task", "review", "automations", "automation"}
+PROJECT_READ_OPERATIONS = WORK_READ_OPERATIONS | {"overview", "activity", "threads", "thread"}
+TASK_WRITE_OPERATIONS = {"create_task", "update_task", "delete_task"}
+AUTOMATION_WRITE_OPERATIONS = {"create_automation", "update_automation", "delete_automation"}
+PROJECT_LEAD_OPERATIONS = AUTOMATION_WRITE_OPERATIONS | {"propose", "create_workflow", "start_task", "stop_task"}
+WORK_OPERATIONS = WORK_READ_OPERATIONS | TASK_WRITE_OPERATIONS | AUTOMATION_WRITE_OPERATIONS
 _OPERATION = {
     "type": "object",
     "properties": {
@@ -194,12 +198,11 @@ _INPUTS = {
 }
 
 
-def tool_definitions(*, may_manage: bool = True) -> list[Tool]:
-    """Hide Project Lead-only tools from grants without Project write access."""
+def tool_definitions(operations: Collection[str] | None = None) -> list[Tool]:
     tools = []
     properties: dict[str, Any]
     for name, operation in TOOL_OPERATIONS.items():
-        if operation in ("propose", "create_workflow", "start_task", "stop_task") and not may_manage:
+        if operations is not None and operation not in operations:
             continue
         if operation == "start_task":
             tools.append(Tool(
@@ -254,9 +257,19 @@ def tool_definitions(*, may_manage: bool = True) -> list[Tool]:
                     **({"required": ["title"]} if verb == "create" else {}),
                 }
                 required.append("fields")
+            authority = (
+                "The Project Lead manages Automations in its Project."
+                if kind == "automation" else
+                "Enabled Project Agents can create Tasks and edit or delete Tasks they created. "
+                "The Project Lead can manage any Project Task and move Tasks to Ready."
+            )
             tools.append(Tool(
                 name=name,
-                description=f"{verb.title()} {'an Automation' if kind == 'automation' else 'a Task'}. Standalone runs manage work only on their Computer. The Project Lead manages work in its Project and can assign an Agent or Project Workflow. Changes to a saved Agent or Workflow assignment require owner approval. Acceptance and execution recovery remain owner-only.",
+                description=(
+                    f"{verb.title()} {'an Automation' if kind == 'automation' else 'a Task'}. {authority} "
+                    "Standalone runs manage work only on their Computer. Changes to a saved Agent or Workflow "
+                    "assignment require owner approval. Acceptance and execution recovery remain owner-only."
+                ),
                 inputSchema={"type": "object", "properties": properties, "required": required, "additionalProperties": False},
                 annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=verb == "delete"),
             ))

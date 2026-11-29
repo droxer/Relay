@@ -2201,6 +2201,13 @@ The SDK endpoint is registered directly as an ASGI route and is not enumerated
 in FastAPI's generated OpenAPI schema. Its catalog and schemas are discovered
 through MCP `tools/list`.
 
+Enabled Project Agents with a run grant can create Tasks in Backlog and edit
+or delete Tasks whose `createdByAgentId` matches their run identity. The field
+comes from the authenticated run and is immutable. The current Project Lead
+can manage any Task in the Project and move Tasks to Ready. Member deletions
+preserve linked Threads. Automation writes, Workflow creation, and proposal
+staging require the current Lead's run grant.
+
 `relay_start_task` accepts `taskId` and optional `projectId` from a current Lead
 run. It uses the Task's saved assignment and the ordinary Task dispatch path,
 including prerequisites, capacity and Workflow approval gates. The response

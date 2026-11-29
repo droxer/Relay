@@ -5,6 +5,7 @@ from datetime import datetime, UTC
 from typing import Any, TypeGuard
 from ..core.ids import now_iso
 from ..core.computer_identity import computer_id
+from ..core.project_roles import project_member_ids
 from ..tasks.review import task_review
 from .manager import ManagerError, manager_candidates
 
@@ -44,20 +45,29 @@ def _compact(project: dict[str, Any], task: dict[str, Any]) -> dict[str, Any]:
     ) if k in task}, "url": task_link(project["id"], task["id"]), "revision": task_revision(task)}
 
 
-def manager_overview(ctx: Any, project: dict[str, Any]) -> dict[str, Any]:
+def manager_overview(
+    ctx: Any, project: dict[str, Any], *, include_management_details: bool = True,
+) -> dict[str, Any]:
     with ctx.project_store.manager_read_scope():
         project = ctx.project_store.get_project(project["id"])
         counts = ctx.project_store.project_task_counts(project["id"], project["ownerUserId"])
         total = sum(counts["counts"].values())
         recent = project_task_page(ctx, project, limit=20, recent=True)["tasks"]
+        roster = project_member_ids(project)
+        flow_policy = {"flowPolicy": {
+            "wipLimit": ctx.task_store.wip_limit_for_user(project["ownerUserId"]),
+            "occupied": ctx.task_store.count_wip(project["ownerUserId"]),
+        }} if include_management_details else {}
         return {
             "project": {k: project.get(k) for k in ("id", "name", "goal", "description", "context", "contextRevision", "version", "members", "leadAgentId", "managerAgentId", "computerId")},
             "readAt": now_iso(), **counts, "total": total,
-            "agents": [{"id": a["id"], "name": a["displayName"], "role": a.get("defaultRole")} for a in manager_candidates(ctx, project)],
+            "agents": [{"id": a["id"], "name": a["displayName"], "role": a.get("defaultRole")}
+                       for a in manager_candidates(ctx, project) if include_management_details or a["id"] in roster],
             "teams": [{"id": team["id"], "name": team.get("name") or team.get("displayName")}
-                      for team in ctx.team_store.list_teams(project["ownerUserId"]) if team.get("projectId", project["id"]) == project["id"] and team.get("computerId") == project["computerId"]],
-            "flowPolicy": {"wipLimit": ctx.task_store.wip_limit_for_user(project["ownerUserId"]),
-                           "occupied": ctx.task_store.count_wip(project["ownerUserId"])},
+                      for team in ctx.team_store.list_teams(project["ownerUserId"])
+                      if team.get("computerId") == project["computerId"]
+                      and (team.get("projectId") == project["id"] or (include_management_details and "projectId" not in team))],
+            **flow_policy,
             "computers": [{k: n.get(k) for k in ("id", "computerId", "online", "dispatchable", "status")}
                           for n in ctx.registry.monitor_nodes() if computer_id(n) == project["computerId"]],
             "recentTasks": [_compact(project, t) for t in recent],
@@ -178,12 +188,14 @@ def _read_activity_page(ctx: Any, project: dict[str, Any], arguments: dict[str, 
     return {**page, "events": entries, "cutoff": cutoff}
 
 
-def read_manager_tool(ctx: Any, project: dict[str, Any], tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
+def read_manager_tool(
+    ctx: Any, project: dict[str, Any], tool: str, arguments: dict[str, Any], *, include_management_details: bool,
+) -> dict[str, Any]:
     for key in ("taskId", "threadId", "query", "status", "since", "cutoff"):
         if key in arguments and (not isinstance(arguments[key], str) or len(arguments[key]) > 500):
             raise ManagerError("manager_arguments_invalid", 400)
     if tool == "overview":
-        return manager_overview(ctx, project)
+        return manager_overview(ctx, project, include_management_details=include_management_details)
     if tool in ("task", "review"):
         return _read_task_or_review(ctx, project, arguments, review=tool == "review")
     if tool == "threads":

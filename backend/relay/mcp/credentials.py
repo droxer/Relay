@@ -78,7 +78,7 @@ def computer_token(ctx: Any, sandbox_id: str, node_token: str | None, body: dict
         if session.get("ownerUserId") != node["userId"]:
             raise McpError(403, "Run owner mismatch.")
         access = command_project_access(command["command"].get("state", {}), command["command"].get("logicalAgentId"))
-        ids = []  # Every run can manage standalone work; no Project access by default.
+        ids = []  # Project access requires an explicit scope on the command.
         if access:
             scope = access[0]
             project = ctx.project_store.get_project(scope["projectId"])
