@@ -72,7 +72,7 @@ function channels(hex: string): [number, number, number] {
 }
 
 describe("Relay palette tokens", () => {
-  it("declares both registers: dark on :root, cream on html[data-theme=light]", () => {
+  it("declares both registers: dark on :root, neutral stone on html[data-theme=light]", () => {
     assert.match(palette, /:root\s*\{/);
     for (const name of ["--surface-0", "--ink-1", "--live", "--link-ink"]) {
       assert.match(darkRegister, new RegExp(`${name}:\\s*#[0-9a-f]{6};`), `dark register is missing ${name}`);
@@ -560,7 +560,9 @@ describe("surface ladder", () => {
     assert.ok(contrast(canvas, floating) >= 1.1);
     assert.notEqual(card, floating);
     for (const name of ["--surface-0", "--surface-1", "--surface-3"]) {
-      assert.ok(contrast(tokenIn(lightRegister, "--line-1"), tokenIn(lightRegister, name)) >= 1.4,
+      // Quiet light card/frame hairlines stay in the 1.2–1.35:1 band so cards
+      // separate cleanly without reading as heavy grey boxes.
+      assert.ok(contrast(tokenIn(lightRegister, "--line-1"), tokenIn(lightRegister, name)) >= 1.2,
         `light ${name} needs a visible structural border`);
     }
     // Near-white cards and white overlays have subtle separation;
@@ -574,7 +576,7 @@ describe("surface ladder", () => {
 describe("focus contract", () => {
   const roles = readStyle("tokens/roles.css");
 
-  it("draws the ring with outline in signature orange, which no ancestor's overflow can clip", () => {
+  it("draws the ring with outline in signature bronze, which no ancestor's overflow can clip", () => {
     // A box-shadow ring is painted inside the nearest overflow:hidden ancestor
     // and gets sliced off by it. This app is built out of scrollers and clipped
     // rows, so the ring silently lost an edge against container boundaries.

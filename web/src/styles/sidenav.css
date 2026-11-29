@@ -266,30 +266,15 @@
 }
 
 /* Active route reads as selected the same way a conversation row does: a
-   soft wash + full-strength ink + a 2px left accent bar. Reserving the solid
-   --action plate for true primary actions (Add user, Send) keeps one
-   flat hierarchy — selection is calm, action is loud. */
+   neutral soft wash + full-strength ink, without a coloured left bar.
+   Reserving the solid --action plate for true primary actions (Add user,
+   Send) keeps one flat hierarchy — selection is calm, action is loud. */
 .sidenav-btn.active,
 .sidenav-btn.active:hover {
   background: var(--action-soft);
   border-color: transparent;
   color: var(--ink-1);
   box-shadow: none;
-}
-
-.sidenav-btn.active::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: var(--accent-bar-w);
-  /* As tall as the nav glyph it marks. */
-  height: var(--icon-lg);
-  transform: translateY(-50%);
-  /* Rounded ends, not a radius rung: half the bar's own width (as base.css
-     .rail-row does). */
-  border-radius: calc(var(--accent-bar-w) / 2);
-  background: var(--signature);
 }
 
 .sidenav-toggle { color: var(--ink-3); }
