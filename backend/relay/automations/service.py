@@ -274,7 +274,7 @@ def request_manual_occurrence(
         }}
     # A run already queued or running answers the click. Queueing a manual
     # event behind it would start a second run the user never asked for.
-    active = in_flight_occurrence(ctx.task_store, task)
+    active = in_flight_occurrence(ctx.task_store, task, include_history=True)
     if active:
         return _active_occurrence_result(ctx, task, active)
     automation_store.enqueue_manual(task["id"])

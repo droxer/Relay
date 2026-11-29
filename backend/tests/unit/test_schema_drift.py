@@ -29,7 +29,7 @@ from alembic.migration import MigrationContext
 from relay.persistence.schema import metadata
 from relay.persistence.session.store import DatabaseSessionStore
 from relay.tasks.deletion import task_has_active_linked_session
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.exc import SQLAlchemyError
 from datetime import UTC
 
@@ -692,6 +692,64 @@ def test_account_email_index_is_case_insensitive_and_reversible(
             assert connection.execute(text("SELECT count(*) FROM auth_accounts")).scalar() == 4
     finally:
         engine.dispose()
+
+
+def test_run_output_cursor_uses_the_run_key_for_batches(migrated_schema):
+    url, _ = migrated_schema
+    engine = create_engine(url)
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql("SET LOCAL enable_seqscan = off")
+            conn.exec_driver_sql("SET LOCAL plan_cache_mode = force_generic_plan")
+            conn.exec_driver_sql(
+                "PREPARE output_cursor(uuid, text) AS SELECT payload FROM session_events "
+                "WHERE session_id = $1 AND type = 'agent.output.batch' AND payload ->> 'runId' = $2"
+            )
+            plan = "\n".join(conn.exec_driver_sql(
+                "EXPLAIN EXECUTE output_cursor('00000000-0000-0000-0000-000000000000', 'run')"
+            ).scalars())
+        assert "ix_session_events_run_output" in plan
+        assert "Index Cond:" in plan and "runId" in plan.split("Index Cond:", 1)[1].splitlines()[0]
+    finally:
+        engine.dispose()
+
+
+def test_issue_search_migration_backfills_existing_rows(migrated_schema):
+    from datetime import date
+
+    from relay.core.issue_listing import IssueListRequest
+    from relay.persistence.task.store import DatabaseTaskStore
+
+    url, _ = migrated_schema
+    config = Config(str(BACKEND_ROOT / "alembic.ini"))
+    config.set_main_option("script_location", str(BACKEND_ROOT / "migrations"))
+    tasks = DatabaseTaskStore(url)
+    owner = str(uuid.uuid4())
+    record = tasks.create_task({
+        "ownerUserId": owner, "title": "Étape ΟΣ", "description": "İSTANBUL 100%_", "tags": ["Café"],
+    })
+    command.downgrade(config, "20261128_0136")
+    with tasks.engine.connect() as conn:
+        assert not inspect(conn).has_table("task_issue_search")
+    command.upgrade(config, "head")
+
+    def find(query):
+        rows, _ = tasks.issue_page(IssueListRequest(owner=owner, today=date.today(), query=query.lower()))
+        return [row["id"] for row in rows]
+
+    assert find("ος İSTANBUL 100%_") == [record["id"]]
+    assert find("CAFÉ") == [record["id"]]
+    with tasks.engine.connect() as conn:
+        freshness = conn.scalar(text("SELECT xmin::text FROM task_issue_search WHERE task_id = :id"), {"id": record["id"]})
+    tasks.record_activity(record["id"], "Keep search text unchanged.")
+    with tasks.engine.connect() as conn:
+        assert conn.scalar(text("SELECT xmin::text FROM task_issue_search WHERE task_id = :id"), {"id": record["id"]}) == freshness
+    tasks.update_task(record["id"], {"description": "touched", "tags": ["Plan"]})
+    assert find("İSTANBUL") == []
+    assert find("Plan") == [record["id"]]
+    tasks.delete_task(record["id"])
+    with tasks.engine.connect() as conn:
+        assert conn.scalar(text("SELECT count(*) FROM task_issue_search")) == 0
 
 
 def test_skill_projection_backfill_matches_legacy_replay(migrated_schema, tmp_path, monkeypatch):

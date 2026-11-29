@@ -196,6 +196,40 @@ def test_terminal_session_stream_drains_every_bounded_page(monkeypatch) -> None:
         assert _parse_sse(response.text)[-1][0] == "done"
 
 
+def test_session_stream_bounds_replay_bytes_and_preserves_resume_ids(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("RELAY_ADMIN_TOKEN", "admin_token")
+    monkeypatch.setattr("relay.api.threads.events._STREAM_EVENT_PAGE_BYTES", 900, raising=False)
+    app = create_app(str(tmp_path))
+    client = TestClient(app)
+    _bootstrap_admin(client)
+    thread = client.post("/api/v1/threads", json={"taskGoal": "Replay"}).json()
+    store = app.state.session_store
+    session_id = thread["id"]
+    replay = [
+        relay_event("agent.output", session_id, {"text": "é" * count, "runId": "run", "stream": "stdout", "sequence": i})
+        for i, count in enumerate((100, 1000, 100))
+    ]
+    for item in [*replay, relay_event("session.completed", session_id, {"outcome": "done"})]:
+        store.append_event(session_id, item, hydrate_events=False)
+    reads = []
+    read_page = store.read_event_page
+
+    def observe(target, **kwargs):
+        page = read_page(target, **kwargs)
+        reads.append([item["id"] for item in page["events"]])
+        return page
+
+    monkeypatch.setattr(store, "read_event_page", observe)
+    response = client.get(
+        f"/api/v1/threads/{session_id}/events", headers={"Last-Event-ID": thread["events"][-1]["id"]},
+    )
+    assert response.status_code == 200
+    assert b"\xc3\xa9" in response.content
+    assert [event["id"] for event in _message_payloads(response.text)][:3] == [item["id"] for item in replay]
+    assert reads[:2] == [[replay[0]["id"]], [replay[1]["id"]]]
+    assert _parse_sse(response.text)[-1][0] == "done"
+
+
 def test_session_events_cursor_skips_already_cached_history(monkeypatch) -> None:
     monkeypatch.setenv("RELAY_ADMIN_TOKEN", "admin_token")
     with TemporaryDirectory() as root:

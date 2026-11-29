@@ -52,6 +52,12 @@ for daemon traffic. Measure provider round trips, connection-pool contention
 across replicas, and queueing separately under the intended deployment load.
 Include full-history endpoints when measuring older clients.
 
+Before applying revision `20261129_0137`, stop all Task writers, including the
+API, background worker, and dedicated daemon-ingest service when deployed. The
+revision backfills the Unicode-normalized search projection for existing Issues
+and builds both indexes concurrently. Restart the writers on the matching
+release so they keep the search projection current.
+
 ## Implementation
 
 - Task start/pickup preparation, dispatch preparation and result persistence, routine promotion, and task-file database reads run in worker threads. Each synchronous transaction stays on one thread; HTTP body reads and daemon transport waits stay asynchronous.

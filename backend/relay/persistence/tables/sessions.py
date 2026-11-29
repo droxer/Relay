@@ -26,6 +26,7 @@ SQLITE_QUEUED_THREAD = (
     "json_extract(snapshot, '$.messageQueue.messages[0].id') IS NOT NULL "
     "AND json_extract(snapshot, '$.messageQueue.paused') IS 0"
 )
+RUN_OUTPUT_TYPES = "type IN ('agent.output', 'agent.collaboration', 'agent.output.batch')"
 
 
 sessions = Table(
@@ -102,6 +103,10 @@ events = Table(
     # the same schema.
     Index("ix_session_events_cursor", "session_id", text("(payload ->> 'id')")),
     Index("ix_session_events_report_time", "session_id", "type", "timestamp", "sequence"),
+    Index(
+        "ix_session_events_run_output", "session_id", "type", text("(payload ->> 'runId')"),
+        postgresql_where=text(RUN_OUTPUT_TYPES),
+    ).ddl_if(dialect="postgresql"),
 )
 
 artifacts = Table(

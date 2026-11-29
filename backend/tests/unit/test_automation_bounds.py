@@ -82,6 +82,24 @@ def test_broadcast_pages_survive_service_restarts_and_never_fire_twice(tmp_path)
         assert conn.scalar(select(automation_outbox.c.id)) is None
 
 
+def test_broadcast_fires_aged_routine_without_replaying_task_history(tmp_path, monkeypatch):
+    tasks, _, store, service = world(tmp_path)
+    target = routine(tasks)
+    for index in range(10):
+        tasks.record_activity(target["id"], f"Activity {index}")
+    broadcast(store)
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Automation tick should only need the current Task projection")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(tasks, "_events_for_task", forbidden)
+        assert service.tick(NOW) == 1
+    reloaded = tasks.get_task(target["id"])
+    assert len(reloaded["occurrenceIds"]) == 1
+    assert sum(item["message"].startswith("Activity ") for item in reloaded["activity"]) == 10
+
+
 def test_pending_discovery_is_bounded_and_fair_across_replicas(tmp_path, monkeypatch):
     tasks, sessions, store, service = world(tmp_path)
     ids = []

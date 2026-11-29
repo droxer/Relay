@@ -77,6 +77,7 @@ class DatabaseTaskStore(
             "task_sessions",
             "task_number_counters",
             "task_prerequisites",
+            "task_issue_search",
             "user_tags",
         }
         missing = required_tables.difference(schema.get_table_names())
@@ -92,6 +93,7 @@ class DatabaseTaskStore(
                 self.task_sessions,
                 self.number_counters,
                 self.task_prerequisites,
+                tasks_tables.issue_search,
                 self.user_tags,
             )
         }

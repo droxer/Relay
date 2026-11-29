@@ -45,11 +45,14 @@ def _aware(value: datetime | None) -> datetime | None:
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value
 
 
-def in_flight_occurrence(task_store: Any, routine: dict[str, Any]) -> dict[str, Any] | None:
+def in_flight_occurrence(
+    task_store: Any, routine: dict[str, Any], *, include_history: bool = False,
+) -> dict[str, Any] | None:
     """The newest occurrence of ``routine`` still queued or running, if any."""
+    read = task_store.get_task if include_history else task_store.get_task_record
     for occurrence_id in reversed((routine.get("occurrenceIds") or [])[-IN_FLIGHT_LOOKBACK:]):
         try:
-            occurrence = task_store.get_task(occurrence_id)
+            occurrence = read(occurrence_id)
         except (KeyError, FileNotFoundError):
             continue
         if not occurrence.get("deletedAt") and occurrence.get("status") in IN_FLIGHT_STATUSES:
@@ -86,12 +89,17 @@ class AutomationFiring:
 
     def expire_pending(self, routine_id: str, now: datetime) -> bool:
         """Expire the old batch before the clock or matcher adds fresh events."""
-        state = self.automation_store.get_state(routine_id)
+        return self._expire_pending(self.automation_store.get_state(routine_id), now)
+
+    def _expire_pending(
+        self, state: dict[str, Any], now: datetime, *, routine: dict[str, Any] | None = None,
+    ) -> bool:
         since = _aware(state["pending_since"])
         if not state["pending"] or since is None or now - since <= PENDING_TTL:
             return False
+        routine_id = state["routine_id"]
         count = len(state["pending_events"]) + int(state["pending_dropped"])
-        if self._load(routine_id):
+        if routine or self._load(routine_id):
             self.task_store.record_activity(routine_id, f"Automation dropped {count} pending events after 24 hours without a run.")
         logger.warning("Automation pending events expired", routine_id=routine_id, count=count)
         self.automation_store.clear_state(routine_id)
@@ -118,7 +126,7 @@ class AutomationFiring:
             except ConnectionError:
                 self.pause(routine_id, "connection_unavailable", "Automation paused: reconnect a required service before resuming.")
                 return False
-        if self.expire_pending(routine_id, now):
+        if self._expire_pending(state, now, routine=routine):
             return False
         if in_flight_occurrence(self.task_store, routine):
             return False
@@ -185,7 +193,7 @@ class AutomationFiring:
 
     def _load(self, task_id: str) -> dict[str, Any] | None:
         try:
-            task = self.task_store.get_task(task_id)
+            task = self.task_store.get_task_record(task_id)
         except (KeyError, FileNotFoundError):
             return None
         return None if task.get("deletedAt") or not task.get("isRoutine") else task

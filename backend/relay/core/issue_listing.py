@@ -55,6 +55,13 @@ class IssueListRequest:
 IssueRow = Mapping[str, Any]
 
 
+def issue_search_text(task_id: str, number: int | None, title: str, description: str, tags: Sequence[str]) -> str:
+    ref = f"#{number}" if number is not None else task_id
+    # Lower the complete string, matching Python's context-sensitive Unicode
+    # rules and preserving searches that span adjacent fields.
+    return f"{ref} {title} {description} {task_id} {' '.join(tags)}".lower()
+
+
 def _matches(row: IssueRow, request: IssueListRequest, week_end: date) -> bool:
     if request.project_id and row["project_id"] != request.project_id:
         return False
@@ -72,12 +79,8 @@ def _matches(row: IssueRow, request: IssueListRequest, week_end: date) -> bool:
         return False
     if request.assignee and request.assignee not in (row["assignee"] or request.owner).lower():
         return False
-    if request.query:
-        ref = f"#{row['number']}" if row["number"] is not None else row["id"]
-        tags = " ".join(row["tags"] or ())
-        text = f"{ref} {row['title']} {row['description']} {row['id']} {tags}"
-        if request.query not in text.lower():
-            return False
+    if request.query and not row["matches_query"]:
+        return False
     due = row["due"]
     closed = row["status"] in ("done", "cancelled")
     match request.due:

@@ -33,6 +33,7 @@ TERMINAL_SESSION_STATUSES = frozenset({"completed", "failed", "cancelled"})
 _STREAM_SETTINGS = StreamSettings.from_env()
 _STREAM_FALLBACK_SECONDS = _STREAM_SETTINGS.fallback_seconds
 _STREAM_EVENT_PAGE_LIMIT = _STREAM_SETTINGS.event_page_limit
+_STREAM_EVENT_PAGE_BYTES = 1024 * 1024
 _STREAM_HEARTBEAT_SECONDS = 15.0
 _STREAM_MAX_SECONDS = _STREAM_SETTINGS.max_seconds
 # A wake is followed by this pause before the page read, so a burst of output
@@ -41,11 +42,12 @@ _STREAM_MAX_SECONDS = _STREAM_SETTINGS.max_seconds
 _STREAM_COALESCE_SECONDS = 0.03
 
 
-def _sse_frame(data: dict[str, Any], *, event: str | None = None) -> str:
+def _sse_frame(data: dict[str, Any], *, event: str | None = None) -> bytes:
     event_id = data.get("id")
     prefix = f"id: {event_id}\n" if isinstance(event_id, str) and event_id else ""
     prefix += f"event: {event}\n" if event else ""
-    return f"{prefix}data: {json.dumps(data)}\n\n"
+    encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    return f"{prefix}data: {encoded}\n\n".encode("utf-8", errors="backslashreplace")
 
 
 @dataclass
@@ -75,21 +77,25 @@ def _open_event_tail(request: Request) -> _EventTail:
 
 async def _read_tail_page(
     ctx: AppContext, session_id: str, tail: _EventTail
-) -> dict[str, Any] | None:
+) -> tuple[dict[str, Any], list[bytes]] | None:
     """The next page after the tail's cursor, advancing it; None once the thread is gone."""
-    try:
-        page = await run_in_threadpool(
-            ctx.session_store.read_event_page,
+    def read() -> tuple[dict[str, Any], list[bytes]]:
+        page = ctx.session_store.read_event_page(
             session_id,
             after_event_id=tail.after_event_id if tail.next_sequence is None else None,
             after_sequence=tail.next_sequence,
             limit=_STREAM_EVENT_PAGE_LIMIT,
+            max_bytes=_STREAM_EVENT_PAGE_BYTES,
         )
+        return page, [_sse_frame(event) for event in page["events"]]
+
+    try:
+        page, frames = await run_in_threadpool(read)
     except KeyError:
         return None
     tail.next_sequence = page["nextSequence"]
     tail.status = page["status"]
-    return page
+    return page, frames
 
 
 async def _tail_has_news(ctx: AppContext, session_id: str, tail: _EventTail) -> bool | None:
@@ -108,7 +114,7 @@ async def _tail_has_news(ctx: AppContext, session_id: str, tail: _EventTail) -> 
     return version > tail.next_sequence
 
 
-def _finished_frame(page: dict[str, Any]) -> str | None:
+def _finished_frame(page: dict[str, Any]) -> bytes | None:
     """The closing frame once a terminal thread's history is fully sent."""
     status = page.get("status")
     history_drained = page["nextSequence"] >= int(page.get("version") or 0)
@@ -117,9 +123,9 @@ def _finished_frame(page: dict[str, Any]) -> str | None:
     return None
 
 
-def _timer_frames(tail: _EventTail, status: Any, now: float) -> tuple[list[str], bool]:
+def _timer_frames(tail: _EventTail, status: Any, now: float) -> tuple[list[bytes], bool]:
     """A due heartbeat, then the timeout close; True when the stream must end."""
-    frames: list[str] = []
+    frames: list[bytes] = []
     if now - tail.last_heartbeat >= _STREAM_HEARTBEAT_SECONDS:
         timestamp = datetime.now(UTC).isoformat().replace("+00:00", "Z")
         frames.append(_sse_frame({"timestamp": timestamp}, event="heartbeat"))
@@ -145,10 +151,10 @@ async def thread_activity_changes(request: Request, ctx: AppContextDep) -> Strea
     key = thread_activity_key(actor["userId"])
     notifier = ctx.control_plane_notifier
 
-    async def updates() -> AsyncIterator[str]:
+    async def updates() -> AsyncIterator[bytes]:
         deadline = time.monotonic() + _STREAM_MAX_SECONDS
         with notifier.observe(key) as version:
-            yield ": connected\n\n"
+            yield b": connected\n\n"
             while (remaining := deadline - time.monotonic()) > 0:
                 await notifier.wait(key, version, timeout=min(remaining, _STREAM_HEARTBEAT_SECONDS))
                 if notifier.version(key) > version:
@@ -157,7 +163,7 @@ async def thread_activity_changes(request: Request, ctx: AppContextDep) -> Strea
                     version = notifier.version(key)
                     yield _sse_frame({}, event="changed")
                 else:
-                    yield ": heartbeat\n\n"
+                    yield b": heartbeat\n\n"
 
     return StreamingResponse(
         updates(), media_type="text/event-stream",
@@ -175,7 +181,7 @@ async def session_events(
         get_session_header_for_actor, ctx.session_store, session_id, actor
     )
 
-    async def event_stream() -> AsyncIterator[str]:
+    async def event_stream() -> AsyncIterator[bytes]:
         # Server-side tail-poll: read only newly appended rows from the event
         # log each tick. The web client coalesces that tick's message frames
         # into one render commit, while other SSE consumers keep the existing
@@ -190,13 +196,13 @@ async def session_events(
                     return
                 read_again = False
                 if has_news:
-                    page = await _read_tail_page(ctx, session_id, tail)
-                    if page is None:
+                    result = await _read_tail_page(ctx, session_id, tail)
+                    if result is None:
                         return
-                    events = page["events"]
-                    for event in events:
-                        yield _sse_frame(event)
-                    if events:
+                    page, event_frames = result
+                    for frame in event_frames:
+                        yield frame
+                    if event_frames:
                         tail.last_heartbeat = time.monotonic()
                         # Keep draining a backlog. Also reread the status if
                         # events arrived between the page's version and row reads.
