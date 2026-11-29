@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { PermissionAnswers, PermissionQuestionItem, PermissionRequest } from "relay-core";
-import { ActionApprove, ICON } from "../icons";
+import { ActionApprove, ActionSend, ICON } from "../icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -288,7 +288,9 @@ function PermissionQuestions({ questions, answers, other, busy, firstControlRef,
             <p id={`${id}-q${questionIndex}`} className="awaiting-input-quote">{question.text}</p>
             {question.options.length ? (
               <ul className="awaiting-input-choices" aria-label={t("permission.options_label")}>
-                {question.options.map((option, optionIndex) => (
+                {question.options.map((option, optionIndex) => {
+                  const hasShortcut = showShortcut && optionIndex < 9;
+                  return (
                   <li key={option.label}>
                     <button
                       type="button"
@@ -297,17 +299,20 @@ function PermissionQuestions({ questions, answers, other, busy, firstControlRef,
                       role={question.multiSelect ? "checkbox" : "radio"}
                       aria-checked={picked.includes(option.label)}
                       data-chosen={picked.includes(option.label) || undefined}
+                      data-shortcut={hasShortcut || undefined}
                       disabled={busy}
                       onClick={() => pick(question, option.label)}
                     >
-                      {showShortcut && optionIndex < 9 ? (
+                      {hasShortcut ? (
                         <kbd className="awaiting-input-choice-key" aria-hidden="true">{optionIndex + 1}</kbd>
                       ) : null}
                       <span className="awaiting-input-choice-label">{option.label}</span>
                       {option.description ? <span className="awaiting-input-choice-effect">{option.description}</span> : null}
+                      {sendsOnPick ? <ActionSend className="awaiting-input-choice-send" size={ICON.sm} aria-hidden="true" /> : null}
                     </button>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             ) : null}
             <Input
