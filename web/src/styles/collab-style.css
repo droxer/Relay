@@ -122,6 +122,8 @@
 }
 
 .collab-style-step-text {
+  /* Keep the screen-reader separator inside the step's scroll pane. */
+  position: relative;
   display: grid;
   min-width: 0;
 }

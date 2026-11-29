@@ -1339,6 +1339,35 @@ const leadProject = {
   workspaceLayout: "project", workspaceSubpath: "projects/launch", createdAt: stamp, updatedAt: stamp,
 };
 
+test("desktop Project workflows scroll inside a stationary app shell", async ({ browser }) => {
+  const workflows = Array.from({ length: 10 }, (_, index) => ({
+    id: `workflow-${index}`, name: `Release workflow ${index + 1}`, projectId: leadProject.id,
+    ownerUserId: USER.id, enabled: true,
+    workflowSteps: [{ id: "build", name: "Build", agentId: leadAgent.id, requiresApproval: false }],
+    createdAt: stamp, updatedAt: stamp,
+  }));
+  const page = await openPage(browser, "/projects/launch?tab=members", false, undefined, undefined, {
+    agent: leadAgent, agents: [leadAgent], project: leadProject, projects: [leadProject], workflows,
+  });
+  try {
+    const panel = page.locator(".project-members");
+    const lastWorkflow = panel.getByRole("heading", { name: "Release workflow 10" });
+    await expect(lastWorkflow).toBeVisible();
+    const nav = page.locator(".sidenav-panel");
+    const navBefore = await nav.boundingBox();
+    await panel.hover();
+    await page.mouse.wheel(0, 3000);
+    await expect(lastWorkflow).toBeInViewport();
+    await expect.poll(() => panel.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+    await page.mouse.wheel(0, 1000);
+    expect(await nav.boundingBox()).toEqual(navBefore);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(page.viewportSize()!.height);
+  } finally {
+    await page.context().close();
+  }
+});
+
 for (const width of [320, 390]) {
   test(`the Project Lead line keeps the name and its discuss controls inside a ${width}px phone`, async ({ browser }) => {
     const page = await openPage(browser, "/projects/launch", true, undefined, undefined, { agent: leadAgent, agents: [leadAgent], projects: [leadProject], tasks: [], sessions: [] });
