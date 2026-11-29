@@ -274,7 +274,7 @@ class AutomationMatcher:
 
     def _load(self, task_id: str) -> dict[str, Any] | None:
         try:
-            task = self.task_store.get_task(task_id)
+            task = self.task_store.get_task_record(task_id)
         except (KeyError, FileNotFoundError):
             return None
         return None if task.get("deletedAt") or not task.get("isRoutine") else task

@@ -35,6 +35,7 @@ from ..listeners import thread_activity_key
 from ..resource_lock import resource_transaction
 from ...tasks.execution import prepare_execution_events
 from .numbering import number_task_events
+from .issue_search import write_issue_search
 from ...tasks.flow import flow_scope, needs_wip_admission
 from ...tasks.prerequisites import PREREQUISITES_EVENT
 from .rules import _HYDRATE_TASK_WRITES, _TaskWriteConflict, TaskAlreadyImportedError, apply_task_events
@@ -143,6 +144,7 @@ class TaskWriteRows(TaskStoreState):
             task = materialize_task_events(events)
             task_row = task_to_row(task, version=len(events))
             conn.execute(insert(self.tasks).values(**task_row))
+            write_issue_search(conn, task_row["id"], task)
             for sequence, event in enumerate(events):
                 conn.execute(
                     insert(self.events).values(
@@ -268,6 +270,7 @@ class TaskWriteRows(TaskStoreState):
             )
             if claimed.rowcount != 1:
                 raise _TaskWriteConflict(task_id)
+            write_issue_search(conn, task_pk, task, previous=row["snapshot"] or {})
             occurrence_ids = {
                 key for event in events if event.get("type") == "task.occurrence_created"
                 and isinstance(key := event.get("occurrenceId"), str) and not names_no_uuid_row(self.engine, key)

@@ -224,6 +224,7 @@ class SessionEventRows(SessionStoreState):
         after_event_id: str | None = None,
         after_sequence: int | None = None,
         limit: int = 256,
+        max_bytes: int | None = None,
     ) -> dict[str, Any]:
         """Read an event tail directly from the append-only event table."""
         with store_transaction(self.engine) as conn:
@@ -251,37 +252,57 @@ class SessionEventRows(SessionStoreState):
                 )
                 start = int(cursor) + 1 if cursor is not None else 0
 
-            rows = (
-                conn.execute(
-                    select(self.events.c.sequence, self.events.c.payload)
-                    .where(
-                        self.events.c.session_id == session["id"],
-                        self.events.c.sequence >= start,
-                    )
-                    .order_by(self.events.c.sequence)
-                    .limit(max(1, limit))
-                )
-                .mappings()
-                .all()
-            )
+            sequence, payload = self.events.c.sequence, self.events.c.payload
+            statement = select(sequence, payload).where(
+                self.events.c.session_id == session["id"], sequence >= start,
+            ).order_by(sequence).limit(max(1, limit))
+            version = int(session["version"] or 0)
+            if max_bytes is None:
+                rows = conn.execute(statement).mappings().all()
+            elif session["status"] == "running" and version <= start + 1:
+                # A live notification often has only one event. The first
+                # event always fits by itself, so it needs no streamed cursor.
+                rows = conn.execute(statement.limit(1)).mappings().all()
+            else:
+                rows = self._bounded_event_rows(conn, statement, max_bytes)
             next_sequence = int(rows[-1]["sequence"]) + 1 if rows else start
             return {
                 "events": [row["payload"] for row in rows],
                 "nextSequence": next_sequence,
-                "version": int(session["version"] or 0),
+                "version": version,
                 "status": session["status"],
             }
+
+    def _bounded_event_rows(self, conn: Any, statement: Any, max_bytes: int) -> list[Any]:
+        # A PostgreSQL server-side cursor only sizes and transfers rows as
+        # they are fetched. Size the next fetch from the last batch so a few
+        # large events do not repeatedly pull a full block past the budget.
+        bounded = statement.add_columns(self._event_payload_bytes().label("bytes")).execution_options(stream_results=True)
+        remaining, fetch_size = max_bytes, 8
+        rows: list[Any] = []
+        with conn.execute(bounded) as result:
+            records = result.mappings()
+            while batch := records.fetchmany(fetch_size):
+                batch_bytes = 0
+                for row in batch:
+                    size = row["bytes"]
+                    if rows and size > remaining:
+                        return rows
+                    # An oversized first event still advances the cursor.
+                    rows.append(row)
+                    remaining -= size
+                    if remaining <= 0:
+                        return rows
+                    batch_bytes += size
+                fetch_size = max(1, min(16, remaining * len(batch) // max(1, batch_bytes)))
+        return rows
 
     def read_transcript_page(
         self, session_id: str, *, before: int, limit: int, max_bytes: int,
     ) -> tuple[int, list[dict[str, Any]]]:
         """Read a contiguous suffix before an exclusive sequence boundary."""
         sequence, payload = self.events.c.sequence, self.events.c.payload
-        size = (
-            func.octet_length(cast(payload, Text))
-            if self.engine.dialect.name == "postgresql"
-            else func.length(cast(payload, LargeBinary))
-        )
+        size = self._event_payload_bytes()
         candidates = (
             select(sequence, size.label("bytes"))
             .where(self.events.c.session_id == session_id, sequence < before)
@@ -304,6 +325,12 @@ class SessionEventRows(SessionStoreState):
         with store_transaction(self.engine) as conn:
             rows = conn.execute(statement).all()
         return (int(rows[0].sequence) if rows else before), [row.payload for row in rows]
+
+    def _event_payload_bytes(self) -> Any:
+        payload = self.events.c.payload
+        if self.engine.dialect.name == "postgresql":
+            return func.octet_length(cast(payload, Text))
+        return func.length(cast(payload, LargeBinary))
 
     def run_output_sequences(self, session_id: str, run_id: str) -> dict[str, int]:
         """The highest streamed sequence per stream one run has already logged.
@@ -334,7 +361,9 @@ class SessionEventRows(SessionStoreState):
                     )
                     .where(
                         self.events.c.session_id == session_id,
-                        self.events.c.type == event_type,
+                        # A fixed type lets PostgreSQL use the partial run index
+                        # even when psycopg reuses a generic plan.
+                        self.events.c.type == literal_column(f"'{event_type}'"),
                         literal_column(_payload_field(pg, "runId")) == run_id,
                     )
                     .group_by(group_key)

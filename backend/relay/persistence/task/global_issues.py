@@ -10,6 +10,7 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from ...core.issue_listing import ISSUE_LANES, ISSUE_PRIORITIES, ISSUE_STATUSES, IssueListRequest
 from ..tables.projects import projects
+from .issue_search import issue_search_matches
 
 
 def supports_sql_window(request: IssueListRequest) -> bool:
@@ -17,12 +18,12 @@ def supports_sql_window(request: IssueListRequest) -> bool:
     # labels. Keep their existing semantics across database collations.
     return (
         not request.workspace_board
-        and not (request.query or request.tag or request.assignee or request.needs_assignee_names)
+        and not (request.tag or request.assignee or request.needs_assignee_names)
         and request.sort.lstrip("-") not in ("title", "project")
     )
 
 
-def _scoped_issues(tasks: Any, request: IssueListRequest) -> Any:
+def scoped_issues(tasks: Any, request: IssueListRequest) -> Any:
     snapshot = tasks.c.snapshot
     visible_project: ColumnElement[bool] = projects.c.archived_at.is_(None)
     if request.project_id:
@@ -135,6 +136,12 @@ def _tags(conn: Any, scope: Any) -> list[str]:
     return list(distinct.values())
 
 
+def collection_facets(conn: Any, scope: Any, *, total: int | None = None) -> dict[str, Any]:
+    if total is None:
+        total = conn.execute(select(func.count()).select_from(scope)).scalar_one()
+    return {"issueCount": total, "tags": _tags(conn, scope) if total else []}
+
+
 def _page(total: int, requested: int, size: int) -> dict[str, int]:
     return {"page": min(requested, max(1, (total + size - 1) // size)), "total": total}
 
@@ -167,18 +174,27 @@ def _board_window(
 
 
 def global_issue_window(conn: Any, tasks: Any, request: IssueListRequest) -> tuple[list[str], dict[str, Any]]:
-    scope = _scoped_issues(tasks, request)
+    scope = scoped_issues(tasks, request)
     rows = scope.c
     matches = _matches(rows, request)
     queues = _queues(rows, request)
-    totals = conn.execute(select(
-        func.count().label("issue_count"),
-        *(func.count().filter(matches, predicate).label(key) for key, predicate in queues.items()),
-    ).select_from(scope)).mappings().one()
-    metadata = {
-        "issueCount": totals["issue_count"], "counts": {key: totals[key] for key in queues},
-        "tags": _tags(conn, scope) if totals["issue_count"] else [],
-    }
+    if request.query:
+        # Keep the unfiltered facets independent so the search predicate
+        # can use the trigram index for queue counts and page selection.
+        matches = and_(matches, issue_search_matches(rows.id, request.query))
+        count_query = select(
+            *(func.count().filter(predicate).label(key) for key, predicate in queues.items()),
+        ).select_from(scope).where(matches)
+        facets = collection_facets(conn, scope)
+    else:
+        count_query = select(
+            func.count().label("issue_count"),
+            *(func.count().filter(matches, predicate).label(key) for key, predicate in queues.items()),
+        ).select_from(scope)
+    totals = conn.execute(count_query).mappings().one()
+    if not request.query:
+        facets = collection_facets(conn, scope, total=totals["issue_count"])
+    metadata = {**facets, "counts": {key: totals[key] for key in queues}}
     key = request.queue
     filtered = and_(matches, queues.get(key, false()))
     order = _order(rows, request.sort)

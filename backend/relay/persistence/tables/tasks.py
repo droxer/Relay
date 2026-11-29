@@ -175,6 +175,19 @@ tasks = Table(
     ),
 )
 
+issue_search = Table(
+    "task_issue_search",
+    metadata,
+    Column("task_id", entity_uuid_type(), ForeignKey("tasks.id", ondelete="CASCADE"), primary_key=True),
+    Column("search_text", Text, nullable=False),
+    # A separate projection avoids updating the GIN index on Task events
+    # that only change status, activity, or recency.
+    Index(
+        "ix_task_issue_search_trgm", "search_text", postgresql_using="gin",
+        postgresql_ops={"search_text": "public.gin_trgm_ops"},
+    ).ddl_if(dialect="postgresql"),
+)
+
 task_wip_scope = func.coalesce(tasks.c.assignee_user_id, tasks.c.owner_user_id, type_=entity_uuid_type())
 task_occupies_wip = and_(
     tasks.c.status.not_in(tuple(literal_column(f"'{status}'") for status in WIP_EXEMPT_STATUSES)),

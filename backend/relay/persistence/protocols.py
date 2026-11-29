@@ -83,6 +83,7 @@ class SessionStore(Protocol):
         after_event_id: str | None = None,
         after_sequence: int | None = None,
         limit: int = 256,
+        max_bytes: int | None = None,
     ) -> dict[str, Any]: ...
     def read_transcript_page(
         self, session_id: str, *, before: int, limit: int, max_bytes: int,

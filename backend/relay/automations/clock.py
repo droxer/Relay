@@ -75,14 +75,14 @@ class ScheduleClock:
     def run_one(self, routine_id: str, now: datetime) -> int:
         """Seed and advance one schedule inside its firing savepoint."""
         try:
-            routine = self.task_store.get_task(routine_id)
+            routine = self.task_store.get_task_record(routine_id)
         except (KeyError, FileNotFoundError):
             return 0
         if routine.get("deletedAt") or not routine.get("isRoutine") or not is_active(routine) or not schedule_triggers(routine):
             return 0
         if not routine.get("routineNextRunAt"):
             self._seed(routine, now)
-            routine = self.task_store.get_task(routine_id)
+            routine = self.task_store.get_task_record(routine_id)
         due = routine.get("routineNextRunAt")
         if due and datetime.fromisoformat(due) <= now:
             return self._fire_slot(routine, now)

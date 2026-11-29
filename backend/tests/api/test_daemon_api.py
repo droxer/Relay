@@ -96,6 +96,9 @@ def test_personal_computer_inventory_reads_only_visible_runtime_rows(monkeypatch
         _bootstrap_admin(client)
         for name in ("alice", "bob"):
             _create_account(client, name, user_id=name)
+        # Login can refresh the fleet to compute the user's enrollment count.
+        # Instrument only the inventory request and keep its registry cold.
+        _login(client, "alice", "userpass")
         runtime_store = app.state.daemon_store
         remote = DaemonNodeRegistry(app.state.session_store, runtime_store)
         visible = {}
@@ -114,7 +117,6 @@ def test_personal_computer_inventory_reads_only_visible_runtime_rows(monkeypatch
                 return original(*args, **kwargs)
             monkeypatch.setattr(runtime_store, method, observe)
 
-        _login(client, "alice", "userpass")
         response = client.get("/api/v1/daemon-nodes", headers={"Authorization": "Bearer ui_bob"})
         assert response.status_code == 200, response.text
         assert [row["id"] for row in response.json()["nodes"]] == [visible["alice"]]

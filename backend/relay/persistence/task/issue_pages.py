@@ -14,7 +14,8 @@ from ..tables.agents import agents
 from ..tables.projects import projects
 from ..tables.teams import teams
 from .computer_scope import bound_computer, computer_list_columns, latest_computer, linked_computers, with_effective_computers
-from .global_issues import global_issue_window, supports_sql_window
+from .global_issues import collection_facets, global_issue_window, scoped_issues, supports_sql_window
+from .issue_search import issue_search_matches
 from .rows import compact_task_summary
 from .state import TaskStoreState
 
@@ -54,7 +55,6 @@ class TaskIssueRows(TaskStoreState):
         columns = [
             cast(tasks.c.id, Text).label("id"),
             tasks.c.title,
-            tasks.c.number,
             tasks.c.status,
             tasks.c.priority,
             tasks.c.due_date.label("due"),
@@ -71,8 +71,9 @@ class TaskIssueRows(TaskStoreState):
             snapshot["tags"].label("tags"),
             snapshot["workflowStage"].as_string().label("stage"),
         ]
-        if request.query:
-            columns.append(tasks.c.description)
+        search = issue_search_matches(tasks.c.id, request.query) if request.query else None
+        if search is not None:
+            columns.append(search.label("matches_query") if request.workspace_board else literal(True).label("matches_query"))
         if request.needs_assignee_names:
             relation = relation.outerjoin(agents, and_(
                 agents.c.id == tasks.c.assigned_agent_id, agents.c.supervisor_user_id == request.owner,
@@ -105,6 +106,12 @@ class TaskIssueRows(TaskStoreState):
             scope,
         ).order_by(tasks.c.updated_at.desc(), tasks.c.id.desc())
 
+        if search is not None and not request.workspace_board:
+            # Display-label sorts keep Python's collation, over matched rows
+            # only. Collection counts and tags still describe the full scope.
+            metadata = list(conn.execute(metadata_rows.where(search)).mappings())
+            ids, details = issue_window(metadata, request)
+            return ids, {**details, **collection_facets(conn, scoped_issues(tasks, request))}
         metadata = list(conn.execute(metadata_rows).mappings())
         if request.computer_id:
             return workspace_board_window(with_effective_computers(conn, request.owner, metadata), request)

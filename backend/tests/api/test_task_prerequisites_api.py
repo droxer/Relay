@@ -253,6 +253,38 @@ def test_global_issues_sql_windows_match_compatibility_projection(project_contex
     assert sql_pages == [read(params) for params in selections]
 
 
+def test_issue_search_filters_before_transferring_descriptions(project_context):
+    app, client, project = project_context
+    store = app.state.task_store
+    owner = project["ownerUserId"]
+    for i in range(55):
+        store.create_task({"ownerUserId": owner, "title": f"Other {i}", "description": "long detail " * 100})
+    match = store.create_task({
+        "ownerUserId": owner, "title": "Étape ΟΣ", "description": "İSTANBUL 100%_",
+        "tags": ["Café"],
+    })
+    statements = []
+
+    def capture(_conn, _cursor, statement, *_args):
+        if "FROM tasks" in statement:
+            statements.append(statement)
+
+    event.listen(store.engine, "before_cursor_execute", capture)
+    try:
+        result = client.get("/api/v1/tasks", params={
+            "view": "summary", "scope": "issues", "layout": "list", "q": "ος İSTANBUL 100%_",
+        }).json()
+    finally:
+        event.remove(store.engine, "before_cursor_execute", capture)
+
+    assert [row["id"] for row in result["tasks"]] == [match["id"]]
+    assert result["issueCount"] == 56
+    assert result["tags"] == ["Café"]
+    assert result["counts"]["open"] == 1
+    assert all("tasks.description" not in statement for statement in statements)
+    assert any("LIMIT" in statement and "OFFSET" in statement for statement in statements)
+
+
 def test_project_scope_filters_summaries_before_limit(project_context):
     _app, client, project = project_context
     first, second = _task(client, project, "Design"), _task(client, project, "Build")

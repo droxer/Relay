@@ -32,6 +32,7 @@ from .rows import (
 )
 from .state import TaskStoreState
 from ..connection.snapshots import copy_automation_grants
+from .issue_search import write_issue_search
 
 
 class TaskRoutineRows(TaskStoreState):
@@ -73,26 +74,17 @@ class TaskRoutineRows(TaskStoreState):
             occurrence = materialize_task_events(occurrence_events)
             occurrence_row = task_to_row(occurrence, version=len(occurrence_events))
             conn.execute(insert(self.tasks).values(**occurrence_row, automation_id=routine_id))
+            write_issue_search(conn, occurrence_row["id"], occurrence)
             copy_automation_grants(conn, routine.get("ownerUserId") or "", routine_id, occurrence["id"])
-            for sequence, occurrence_event in enumerate(occurrence_events):
-                conn.execute(
-                    insert(self.events).values(
-                        **task_event_to_row(
-                            occurrence_row["id"], sequence, occurrence_event
-                        )
-                    )
-                )
             routine_events = triggered_occurrence_routine_events(
                 routine_id, occurrence["id"], run_date, trigger_kind
             )
             task_pk = row["id"]
             sequence = int(routine["eventCount"])
-            for offset, event in enumerate(routine_events):
-                conn.execute(
-                    insert(self.events).values(
-                        **task_event_to_row(task_pk, sequence + offset, event)
-                    )
-                )
+            conn.execute(insert(self.events).values([
+                *(task_event_to_row(occurrence_row["id"], i, event) for i, event in enumerate(occurrence_events)),
+                *(task_event_to_row(task_pk, i, event) for i, event in enumerate(routine_events, start=sequence)),
+            ]))
             updated = apply_task_events(routine, routine_events, version=sequence)
             conn.execute(
                 update(self.tasks)

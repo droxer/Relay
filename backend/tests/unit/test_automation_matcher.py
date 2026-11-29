@@ -353,7 +353,7 @@ def test_in_flight_check_reads_only_recent_occurrences() -> None:
         def __init__(self) -> None:
             self.reads: list[str] = []
 
-        def get_task(self, task_id: str) -> dict:
+        def get_task_record(self, task_id: str) -> dict:
             self.reads.append(task_id)
             return {"id": task_id, "status": "done"}
 
