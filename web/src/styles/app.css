@@ -34,7 +34,6 @@
 
 @import "./pills.css" layer(relay);
 
-@import "./login.css" layer(relay);
 @import "./workspace.css" layer(relay);
 @import "./workspace-files.css" layer(relay);
 @import "./workspace-dossier.css" layer(relay);

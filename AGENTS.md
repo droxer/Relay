@@ -404,15 +404,12 @@ migration.
   `NodeStatusCard`, `ActivityChart`, `ActivityFeed`, `TokenUsageChart`,
   `TopUsers`), node management (`NodeCard`, `AssignNodeDrawer`), and
   executor management (`ManageExecutorsDrawer`). The page's root is
-  `components/RelayEntry.tsx`: a visitor at `/` without the
-  `relay-web.signedIn` hint gets the landing page alone, and `App.tsx` — with
-  every signed-in surface and `styles/app.css` — is one chunk that loads
-  beside it otherwise. Keep that boundary: the global `styles.css` holds only
-  tokens, the landing page, and the auth gate, and a heavy surface reached
-  from an always-rendered component (as `ProjectWorkspacePage` is from
-  `ThreadsView`) is `lazy`-loaded. The entry renders the loaded app directly
-  rather than through `Suspense`, whose ~300 ms reveal throttle would delay
-  every load.
+  `components/RelayEntry.tsx`. The public landing page uses the global
+  `styles.css`, and sign-in, waitlist, and password reset load through
+  `components/AuthScreens.tsx`. Once `/auth/me` confirms the Account, the
+  entry loads `App.tsx` with `styles/app.css` alongside the destination's
+  chunk. Keep heavy surfaces such as `ProjectWorkspacePage` lazy. The entry
+  renders the resolved screens directly to avoid Suspense's reveal delay.
   An open tab notices a newer deploy: each build's id (`NEXT_PUBLIC_RELAY_BUILD_ID`,
   set once in `next.config.ts`; `RELAY_BUILD_ID` pins it) is inlined and
   published at `/version.json`, and `lib/buildFreshness.ts` offers a reload and

@@ -385,13 +385,11 @@ export function ThreadsView({
   // A thread is about to render markdown: start the pipeline download now so
   // the first turn rarely shows its plain-text fallback. A brand-new empty
   // thread renders none, so it waits for its first turn (or the run that
-  // will produce it) before fetching the pipeline. While the thread list is
-  // still loading, a thread is the likely outcome: fetching alongside it is
-  // what keeps a deep link's turns from painting as plain text and then
-  // reflowing once the pipeline lands.
+  // will produce it) before fetching the pipeline. A visible conversation
+  // can warm Markdown while its initial data is still loading.
   const hasTranscript = Boolean(activeSession) && (running || displayMessages.length > 0
     || (activeSession?.events.length ?? 0) > 0 || (activeSession?.agentRuns.length ?? 0) > 0);
-  const transcriptLikely = hasTranscript || threadsLoading;
+  const transcriptLikely = transcriptVisible && (hasTranscript || threadsLoading);
   useEffect(() => {
     if (transcriptLikely) preloadMarkdown();
   }, [transcriptLikely]);

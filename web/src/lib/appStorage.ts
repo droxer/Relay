@@ -80,9 +80,8 @@ export function writeLanguage(language: Language): void {
 }
 
 /* Whether this browser's last auth answer was a signed-in user. Only a hint
-   for the first paint: a visitor without it sees the landing page at once
-   while the app loads behind it, and one with it waits for the app instead of
-   flashing the landing page. The real answer is always /auth/me. layout.tsx
+   for the first paint: a visitor without it sees the landing page at once,
+   and one with it waits for /auth/me before showing a screen. The layout
    reads the same key before first paint. */
 export const SIGNED_IN_HINT_KEY = "relay-web.signedIn";
 

@@ -85,7 +85,7 @@ async function openPage(browser: Browser, path: string, touch: boolean, layout?:
       "access-control-allow-origin": origin,
       "access-control-allow-credentials": "true",
     } : undefined;
-    let body: unknown = { sessions: [session, waiting], agents: [], teams: [], tasks: [task, routine], nodes: [computer], projects: [], sandboxes: [], skills: [], ...fixtures };
+    let body: unknown = { sessions: [session, waiting], agents: [], teams: [], workflows: [], tasks: [task, routine], nodes: [computer], projects: [], sandboxes: [], skills: [], ...fixtures };
     if (pathname.endsWith("/auth/me")) body = { authenticated: true, user: fixtures?.user ?? USER };
     if (pathname.endsWith("/threads/review-thread")) body = { ...session, ...thread };
     await route.fulfill({ status: 200, contentType: "application/json", headers, body: JSON.stringify(body) });

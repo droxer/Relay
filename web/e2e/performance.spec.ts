@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import type { HomeStatsResponse } from "../src/api-client/home";
 
 /* Loading and rendering budgets, measured against the production export.
 
@@ -38,6 +39,29 @@ function session(id: string, index: number, turns = 0) {
 
 const THREADS = Array.from({ length: 400 }, (_, index) => session(`s-${index}`, index));
 const LONG_THREAD = session("s-0", 0, 150);
+
+const markdownSignatures = ["KaTeX parse error", "highlightAuto", "micromark"];
+const appSignature = "Manage users, computers, and organization settings.";
+const appStylesSignature = ".adm-dash-kpis";
+const emptyHomeStats: HomeStatsResponse = {
+  period: "week", startDate: null, endDate: null, timeZone: "UTC",
+  tasks: { completed: 0, created: 0, open: 0, inProgress: 0 },
+  conversations: { total: 0, chats: 0, projectChats: 0, standaloneChats: 0, taskRuns: 0, automationRuns: 0 },
+  runs: { total: 0, reported: 0, unreported: 0, runtimes: [] },
+  tokens: {
+    available: false, bucketSize: "day", fresh: 0, input: 0, output: 0,
+    cacheWrite: 0, cacheRead: 0, cache: 0, total: 0, daily: [], unreportedRuns: [],
+  },
+};
+
+function watchStartupAssets(page: Page) {
+  const assets = new Map<string, Promise<string>>();
+  page.on("response", response => {
+    const { pathname } = new URL(response.url());
+    if (/^\/_next\/static\/.*\.(js|css)$/.test(pathname)) assets.set(pathname, response.text());
+  });
+  return assets;
+}
 
 async function sampleTranscriptDrift(anchor: Locator, rowSelector: string, scrollToTop = false) {
   const frames = await anchor.evaluateHandle((element, { rowSelector, scrollToTop }) => {
@@ -928,6 +952,114 @@ for (const viewport of [{ width: 390, height: 800 }, { width: 1920, height: 900 
   });
 }
 
+test("idle landing and sign-in keep the signed-in bundle off the wire", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "connection", { value: { effectiveType: "4g", saveData: false } });
+    window.requestIdleCallback = callback => window.setTimeout(
+      () => callback({ didTimeout: false, timeRemaining: () => 50 }),
+    );
+  });
+  await page.route("**/api/**", route => route.fulfill({ json: { authenticated: false, waitlistEnabled: false } }));
+  const assets = watchStartupAssets(page);
+  await page.goto("/");
+  await expect(page.locator(".landing-hero")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const landing = (await Promise.all(assets.values())).join("\n");
+  expect(landing).not.toContain(appSignature);
+  expect(landing).not.toContain(appStylesSignature);
+  expect(landing).not.toContain(".login-screen{");
+
+  await page.getByRole("link", { name: "Sign in", exact: true }).first().click();
+  const login = page.locator('.login-screen[data-mode="login"]');
+  await expect(login).toBeVisible();
+  await expect(login).toHaveCSS("display", "grid");
+  await page.waitForLoadState("networkidle");
+  const signIn = (await Promise.all(assets.values())).join("\n");
+  expect(signIn).not.toContain(appSignature);
+  expect(signIn).not.toContain(appStylesSignature);
+});
+
+for (const { path, staleHint } of [
+  { path: "/threads/missing", staleHint: false },
+  { path: "/admin/dashboard", staleHint: true },
+]) {
+  test(`signed-out ${path} loads the same assets as sign-in`, async ({ page }) => {
+    await page.route("**/api/**", route => route.fulfill({ json: { authenticated: false } }));
+    const assets = watchStartupAssets(page);
+    await page.goto("/login");
+    await expect(page.locator(".login-form")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    const loginAssets = [...assets.keys()].sort();
+    expect((await Promise.all(assets.values())).join("\n")).not.toContain(appSignature);
+
+    assets.clear();
+    if (staleHint) await page.addInitScript(() => localStorage.setItem("relay-web.signedIn", "1"));
+    await page.goto(path);
+    await expect(page.locator(".login-form")).toBeVisible();
+    await expect(page).toHaveURL(url => url.pathname === "/login" && url.searchParams.get("returnTo") === path);
+    await page.waitForLoadState("networkidle");
+    expect([...assets.keys()].sort()).toEqual(loginAssets);
+  });
+}
+
+for (const { path, panel } of [
+  { path: "/home", panel: "#home-panel" },
+  { path: "/settings/language", panel: "#settings-panel" },
+]) {
+  test(`signed-in ${path} starts without mounting a Thread or loading Markdown`, async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("relay-web.signedIn", "1");
+      const observer = new MutationObserver(() => {
+        if (document.querySelector("#thread-panel")) {
+          document.documentElement.dataset.startupThread = "mounted";
+          observer.disconnect();
+        }
+      });
+      observer.observe(document, { childList: true, subtree: true });
+    });
+    await page.route("**/api/**", route => {
+      const { pathname } = new URL(route.request().url());
+      if (pathname.endsWith("/auth/me")) return route.fulfill({ json: { authenticated: true, user: USER } });
+      if (pathname.endsWith("/home/stats")) return route.fulfill({ json: emptyHomeStats });
+      return route.fulfill({ json: { agents: [], teams: [], nodes: [computer], sessions: [], projects: [], tasks: [], homeTaskNeedsYou: 0 } });
+    });
+    const assets = watchStartupAssets(page);
+    await page.goto(path);
+    await expect(page.locator(panel)).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expect(page.locator("html")).not.toHaveAttribute("data-startup-thread", "mounted");
+    const code = (await Promise.all(assets.values())).join("\n");
+    for (const signature of markdownSignatures) expect(code).not.toContain(signature);
+  });
+}
+
+test("sign-in resumes a protected Thread and renders its code blocks", async ({ page }) => {
+  let signedIn = false;
+  const assets = watchStartupAssets(page);
+  await mockApi(page);
+  await page.route("**/api/v1/auth/*", route => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname.endsWith("/login")) {
+      signedIn = true;
+      return route.fulfill({ json: { user: USER } });
+    }
+    if (pathname.endsWith("/me")) return route.fulfill({ json: { authenticated: signedIn, user: signedIn ? USER : null } });
+    return route.fallback();
+  });
+  await page.goto("/threads/s-0");
+  await expect(page).toHaveURL(url => url.pathname === "/login" && url.searchParams.get("returnTo") === "/threads/s-0");
+  const form = page.locator(".login-form");
+  await form.locator('input[name="username"]').fill(USER.username);
+  await form.locator('input[name="password"]').fill("browser fixture");
+  await form.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.locator(".agent-code").last()).toContainText("turn149");
+  expect(new URL(page.url()).pathname).toMatch(/\/threads\/s-0$/);
+  const code = (await Promise.all(assets.values())).join("\n");
+  expect(code).toContain(appSignature);
+  expect(code).toContain(appStylesSignature);
+  for (const signature of markdownSignatures) expect(code).toContain(signature);
+});
+
 test("the eager bundle ships no markdown pipeline, syntax grammars or unused locales", async ({ page, request }) => {
   const html = await (await request.get("/")).text();
   const scripts = [...html.matchAll(/<script[^>]+src="([^"]+)"(?![^>]*noModule)/gi)].map((match) => match[1]);
@@ -940,7 +1072,7 @@ test("the eager bundle ships no markdown pipeline, syntax grammars or unused loc
     "zh-CN catalogue": "每位用户的进行中任务上限",
     // The app's English rides the app chunk; only the public subset
     // (landing, sign-in, waitlist, password reset) is eager.
-    "app English catalogue": "Manage users, computers, and organization settings.",
+    "app English catalogue": appSignature,
     "artifact viewer": "artifact-viewer-body",
   }).filter(([, signature]) => eager.includes(signature)).map(([name]) => name);
   expect(leaked, "modules found in the eager bundle").toEqual([]);
