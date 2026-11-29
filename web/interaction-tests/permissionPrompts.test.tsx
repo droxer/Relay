@@ -61,6 +61,7 @@ it("answers a single question on the pick, the way the agent's own prompt would"
   expect(screen.queryByRole("button", { name: /permission.allow/ })).toBeNull();
   // A question needs its person every time: it is never allowed ahead.
   const sqlite = screen.getByRole("radio", { name: /SQLite/ });
+  expect(sqlite.getAttribute("data-shortcut")).toBe("true");
   expect(document.activeElement).toBe(screen.getByRole("radio", { name: /Postgres/ }));
   fireEvent.click(sqlite);
   await waitFor(() => expect(onAnswer).toHaveBeenCalledWith("perm_00000002", { decision: "allow", note: undefined, answers: { "Which database?": ["SQLite"] }, always: undefined }));

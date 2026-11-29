@@ -305,7 +305,7 @@ describe("transcript line boxes", () => {
 
   it("sizes the question slip from its own line box, not a literal leading", () => {
     const css = readFileSync("web/src/styles/awaiting-input.css", "utf8");
-    assert.match(css, /max-height: calc\(1lh \* 6\)/);
+    assert.match(css, /max-height: calc\(1lh \* 4\)/);
     assert.doesNotMatch(css, /var\(--fs-transcript\) \* 1\.6/);
   });
 });

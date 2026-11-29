@@ -176,3 +176,29 @@ it("quotes a step's question and sends the owner's picked or written answer", as
   expect(decide).toHaveBeenLastCalledWith("answer", binding, "both, us first");
   expect(within(slip).queryByText("workflow.retry")).toBeNull();
 });
+
+it("submits a workflow question answer on Enter and keeps Shift+Enter for a newline", async () => {
+  const decide = vi.fn().mockResolvedValue(undefined);
+  const asking = run({
+    status: "awaiting_input",
+    currentIndex: 1,
+    attemptResults: [...(run().attemptResults ?? []), {
+      workflowStepId: "deploy", workflowAttempt: 1, assignmentId: "deploy-a1", runId: "r2", commandId: "c2",
+      timestamp: "2026-11-16T00:01:00Z", status: "question", reason: "workflow_question", outputs: {},
+      question: "Which region?", options: ["us-east", "eu-west"],
+    }],
+  });
+  render(<WorkflowSlip run={asking} decide={decide} />);
+  const field = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "workflow.answer_label" });
+  fireEvent.change(field, { target: { value: "ap-northeast" } });
+  fireEvent.keyDown(field, { key: "Enter", shiftKey: true });
+  expect(decide).not.toHaveBeenCalled();
+  fireEvent.keyDown(field, { key: "Enter" });
+  await waitFor(() => expect(decide).toHaveBeenCalledOnce());
+  expect(decide).toHaveBeenLastCalledWith(
+    "answer",
+    { workflowRunId: "run-1", workflowStepId: "deploy", workflowAttempt: 1, assignmentId: "deploy-a1", expectedRevision: 4 },
+    "ap-northeast",
+  );
+  await waitFor(() => expect(field.value).toBe(""));
+});

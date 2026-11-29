@@ -652,18 +652,9 @@
 
 /* ---------- composer slip ---------- */
 
-/* Keep the transcript and its progress reachable on short screens and when
-   the keyboard reduces the viewport. Long decisions scroll within the slip. */
-.workflow-slip {
-  max-height: 35dvh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-@media (max-height: 450px) {
-  .workflow-slip {
-    max-height: 25dvh;
-  }
+/* Blocked workflow steps switch the shared header dot to critical crimson. */
+.workflow-slip[data-state="blocked"] {
+  --slip-pip: var(--err);
 }
 
 /* The slip's title is the step's name, which may be long: wrap it rather
@@ -673,16 +664,20 @@
   overflow-wrap: anywhere;
 }
 
-/* The run's menu stays level with the title's first line when it wraps. */
+/* The run's menu and attention pip stay level with the title's first line when it wraps. */
 .workflow-slip .composer-slip-head {
   align-items: flex-start;
 }
 
+.workflow-slip .composer-slip-head::before {
+  margin-top: var(--sp-2);
+}
+
 .workflow-slip-reason {
   margin: 0;
-  color: var(--ink-2);
-  font: var(--type-body-sm);
-  letter-spacing: var(--type-body-sm-track);
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
   overflow-wrap: anywhere;
 }
 
@@ -708,16 +703,18 @@
   .workflow-slip .awaiting-input-choice-send { grid-column: 2; grid-row: 1; }
 }
 
-/* A step's question takes a written answer beside any offered choices. */
+/* A step's question takes a compact written answer beside any offered choices. */
 .workflow-slip-answer {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: var(--sp-2);
 }
 
 .workflow-slip-answer > textarea {
   flex: 1;
   min-width: 0;
+  min-height: var(--control-h-xs);
+  padding-block: var(--sp-1);
 }
 
 /* ---------- phone ---------- */

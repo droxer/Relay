@@ -49,11 +49,12 @@
 
 .permission-prompt-input {
   margin: 0;
-  max-height: calc(var(--fs-code) * 1.6 * 8);
+  max-height: calc(var(--fs-code) * 1.5 * 4);
   overflow: auto;
-  padding: var(--sp-2) var(--sp-3);
+  padding: var(--sp-1-5) var(--sp-2);
+  border: var(--hairline-soft);
   border-radius: var(--r-2);
-  background: var(--surface-1);
+  background: var(--surface-0);
   color: var(--ink-1);
   font: var(--type-code);
   letter-spacing: var(--type-code-track);
@@ -64,8 +65,8 @@
 .permission-prompt-full > summary {
   width: fit-content;
   color: var(--ink-3);
-  font: var(--type-body-sm);
-  letter-spacing: var(--type-body-sm-track);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
   cursor: pointer;
 }
 
@@ -83,23 +84,37 @@
    answer's description is a sentence, so it sits under its label. */
 .permission-questions {
   display: grid;
-  gap: var(--sp-3);
+  gap: var(--sp-2);
 }
 
 .permission-question {
   display: grid;
-  gap: var(--sp-2);
+  gap: var(--sp-1-5);
 }
 
 .permission-question .awaiting-input-choice {
-  grid-template-columns: auto minmax(0, 1fr);
-  row-gap: 2px;
-  padding-block: var(--sp-2);
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--sp-0-5);
+  padding-block: var(--sp-1-5);
 }
 
 .permission-question .awaiting-input-choice-effect {
-  grid-column: 2;
+  grid-column: 1;
   white-space: normal;
+}
+
+.permission-question .awaiting-input-choice[data-shortcut] {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.permission-question .awaiting-input-choice[data-shortcut] .awaiting-input-choice-effect {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.permission-question .awaiting-input-choice[data-shortcut] .awaiting-input-choice-send {
+  grid-column: 3;
+  grid-row: 1;
 }
 
 /* A sent-back turn's answers carry no number key (no single key may decide

@@ -173,15 +173,23 @@ export function WorkflowSlip({ run, decide, focusOnMount = true }: {
           <Textarea
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              const answer = draft.trim();
+              if (answer && pending === null) {
+                void act("answer", answer).then((ok) => { if (ok) setDraft(""); });
+              }
+            }}
             maxLength={ANSWER_MAX_CHARS}
-            rows={2}
+            rows={1}
             disabled={pending !== null}
             aria-label={t("workflow.answer_label")}
             placeholder={t("workflow.answer_placeholder")}
           />
           <Button
             type="button"
-            size="sm"
+            size="dense"
             disabled={pending !== null || !draft.trim()}
             aria-busy={(pending !== null && pending === draft.trim()) || undefined}
             onClick={async () => {

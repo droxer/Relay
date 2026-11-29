@@ -10,36 +10,40 @@
    person says it in the same colour. The choices themselves are actions and
    take the --action wash. Everything else is neutral ink. */
 
-/* The agent's words: the composer's own reading size, so the question and
-   the answer being typed under it read as one exchange. Long notes scroll
-   inside the slip rather than shoving the composer off the screen. */
+/* The agent's words: compact reading measure with a slim gold rail so the
+   question stands out cleanly without dominating the viewport. Long notes
+   scroll inside the slip rather than shoving the composer off the screen. */
 .awaiting-input-quote {
   --awaiting-rail: var(--warn);
-  /* Six of its own lines, whatever leading the locale resolves (1.65 Latin,
-     1.8 Han) — a literal multiplier clipped the sixth line. */
-  max-height: calc(1lh * 6);
+  /* Four of its own lines, whatever leading the locale resolves (1.65 Latin,
+     1.8 Han) — compact enough to keep the transcript visible. */
+  max-height: calc(1lh * 4);
   margin: 0;
-  padding: 0 0 0 var(--sp-3);
+  padding: 0 0 0 var(--sp-2);
   overflow-y: auto;
-  border-inline-start: var(--accent-bar-block-w) solid var(--awaiting-rail);
+  border-inline-start: var(--accent-bar-w) solid var(--awaiting-rail);
   color: var(--ink-1);
   font: 400 var(--fs-transcript)/var(--leading-transcript, var(--leading-normal)) var(--font-sans);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 
-/* No question recorded: say so in the quiet voice, not as the agent's words. */
+/* No question recorded / status copy: quiet prose without a quote rail. */
 .awaiting-input-quote[data-empty="true"] {
+  padding-inline-start: 0;
+  border-inline-start: 0;
   color: var(--ink-3);
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
 }
 
 /* Gates the question stood in front of: context for the answer, so they
    read as supporting text under the quote, never as a second question. */
 .awaiting-input-notes {
   min-width: 0;
-  color: var(--ink-2);
-  font: var(--type-body);
-  letter-spacing: var(--type-body-track);
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
 }
 
 .awaiting-input-notes-title {
@@ -61,35 +65,29 @@ summary.awaiting-input-notes-title:hover { color: var(--ink-1); }
   overflow-wrap: anywhere;
 }
 
-/* The answers: one click each sends the reply. One grouped list split by
-   hairlines — a menu, not a stack of filled buttons — so the agent's words
-   above stay the loud thing, and the answers read at the quote's size rather
-   than shouting over it. Full-width rows rather than chips, because an
-   offered answer is often a sentence and a chip would truncate the very words
-   being chosen. The index is a quiet key, not a badge; the send glyph shows
-   on intent so the row says what a click does. No overflow clip on the list:
-   the end rows round themselves, so the focus ring is never cut off. */
+/* The answers: one click each sends the reply. Borderless flush rows (no
+   nested card box or internal dividers) matching .message-queue-item so the
+   slip feels light and airy. Full-width rows rather than chips, because an
+   offered answer is often a sentence. A quiet keycap marks keyboard picks;
+   the send glyph shows on intent (and always on touch). */
 .awaiting-input-choices {
   display: grid;
-  margin: var(--sp-1) 0 0;
+  gap: var(--sp-0-5);
+  margin: 0;
   padding: 0;
-  border: var(--hairline-soft);
-  border-radius: var(--r-2);
   list-style: none;
 }
-
-.awaiting-input-choices > li + li { border-top: var(--hairline); }
 
 .awaiting-input-choice {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: var(--sp-3);
+  gap: var(--sp-2);
   width: 100%;
-  min-height: var(--control-h-sm);
-  padding: var(--sp-1) var(--sp-3);
+  min-height: var(--control-h-xs);
+  padding: var(--sp-1) var(--sp-2);
   border: 0;
-  border-radius: 0;
+  border-radius: var(--r-2);
   background: transparent;
   color: var(--ink-1);
   font: 400 var(--fs-transcript)/var(--leading-snug) var(--font-sans);
@@ -98,31 +96,36 @@ summary.awaiting-input-notes-title:hover { color: var(--ink-1); }
   transition: background-color var(--t-fast) var(--ease);
 }
 
-.awaiting-input-choices > li:first-child .awaiting-input-choice { border-start-start-radius: var(--r-2); border-start-end-radius: var(--r-2); }
-.awaiting-input-choices > li:last-child .awaiting-input-choice { border-end-start-radius: var(--r-2); border-end-end-radius: var(--r-2); }
-
 .awaiting-input-choice-key {
-  min-width: 1.5ch;
-  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--avatar-xs);
+  height: var(--avatar-xs);
+  padding-inline: var(--sp-1);
   border: 0;
-  background: none;
-  color: var(--ink-4);
+  border-radius: var(--r-1);
+  background: var(--control-fill);
+  color: var(--ink-3);
   font: 400 var(--fs-1)/var(--leading-none) var(--font-mono);
   letter-spacing: var(--track-0);
   font-variant-numeric: tabular-nums;
   text-align: center;
+  transition:
+    background-color var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
 }
 
 .awaiting-input-choice-label {
   overflow-wrap: anywhere;
 }
 
-/* What the pick does to the work, in the quiet voice at the row's trailing
-   edge: it tells the rows apart without a paragraph under them. */
+/* What the pick does to the work, in the quiet caption voice at the row's
+   trailing edge: tells the rows apart without competing with the label. */
 .awaiting-input-choice-effect {
   color: var(--ink-3);
-  font: var(--type-body);
-  letter-spacing: var(--type-body-track);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
   white-space: nowrap;
 }
 
@@ -143,7 +146,8 @@ summary.awaiting-input-notes-title:hover { color: var(--ink-1); }
 .awaiting-input-choice:hover:not(:disabled) .awaiting-input-choice-key,
 .awaiting-input-choice:focus-visible .awaiting-input-choice-key,
 .awaiting-input-choice[data-chosen] .awaiting-input-choice-key {
-  color: var(--action);
+  background: var(--action);
+  color: var(--on-action);
 }
 
 .awaiting-input-choice:hover:not(:disabled) .awaiting-input-choice-send,
@@ -166,7 +170,7 @@ summary.awaiting-input-notes-title:hover { color: var(--ink-1); }
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  margin: var(--sp-1) 0 0;
+  margin: var(--sp-0-5) 0 0;
   color: var(--ink-2);
   font: var(--type-body-sm);
   letter-spacing: var(--type-body-sm-track);
@@ -179,9 +183,21 @@ summary.awaiting-input-notes-title:hover { color: var(--ink-1); }
      enough to read as its second line. */
   .awaiting-input-choice {
     grid-template-columns: auto minmax(0, 1fr) auto;
-    row-gap: 2px;
-    padding-block: var(--sp-2);
+    row-gap: var(--sp-0-5);
+    padding-block: var(--sp-1-5);
   }
   .awaiting-input-choice-effect { grid-column: 2; grid-row: 2; white-space: normal; }
   .awaiting-input-choice-send { grid-column: 3; grid-row: 1; }
+}
+
+/* Touch devices have no hover state: keep the send glyph visible so every row
+   reads as a tappable action, and match the coarse-pointer row comfort. */
+@media (pointer: coarse) {
+  .awaiting-input-choice {
+    padding-block: var(--sp-2);
+  }
+
+  .awaiting-input-choice-send {
+    opacity: 1;
+  }
 }
