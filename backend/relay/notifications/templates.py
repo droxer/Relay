@@ -89,7 +89,7 @@ BRAND_ON_ACTION = "#ffffff"
 BRAND_LEAD = "#845734"
 BRAND_LIVE = "#2356c4"
 BRAND_INK = "#141413"
-BRAND_MUTED = "#484744"
+BRAND_MUTED = "#555450"
 
 _FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
 
