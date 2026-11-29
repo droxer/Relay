@@ -197,7 +197,7 @@
      hairline edge and soft shadow to separate it from the canvas. */
   --popover: var(--surface-3);
   --popover-foreground: var(--ink-1);
-  /* The primary action follows the Cool Mist fill in each register. */
+  /* The primary action follows the achromatic ink plate in each register. */
   --primary: var(--action);
   --primary-foreground: var(--on-action);
   /* Secondary and muted fills are the plane-independent control wash, not
@@ -219,7 +219,7 @@
   --destructive-foreground: var(--on-err);
   --border: var(--line-1);
   --input: var(--control-border);
-  --ring: var(--signature); /* focus rings are the signature orange, never
+  --ring: var(--signature); /* focus rings are the signature bronze, never
                                the action: a focused primary button must not
                                ring in more of its own fill */
 }

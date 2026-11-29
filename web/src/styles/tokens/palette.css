@@ -1,6 +1,6 @@
 /* Relay palette — Lunar and Bronze (with Framed Sheet light register).
    True neutral charcoal dark surfaces (#111111 canvas, #191919 panels) and
-   warm stone-framed light surfaces (#f5f4f2 frame, #ffffff sheets), with
+   cool-neutral stone-framed light surfaces (#f5f5f4 frame, #ffffff sheets), with
    near-black/chalk actions. Signal blue is reserved for live work, gold for
    attention, crimson for failure. Burnished bronze is the brand mark's lead
    track and the focus/selection signature.
@@ -91,12 +91,14 @@
      Each tier is checked against every surface by paletteTokens.test.ts. */
   --ink-1: #f2f2f0; /* headings, emphasis */
   --ink-2: #d6d5d2; /* body */
-  --ink-3: #b8b7b3; /* secondary labels — clears AA even on hovered control fills */
-  --ink-4: #9c9b97; /* timestamps, meta, disabled — clears AA on --surface-3 and 8% control/selection washes */
+  --ink-3: #b4b3af; /* secondary labels — clears AA even on hovered control fills */
+  --ink-4: #94938f; /* timestamps, meta, disabled — clears AA on --surface-3 and 8% control/selection washes */
 
-  /* Whisper-quiet structural hairlines (1.29:1 on --surface-1, 1.39:1 on --surface-0). */
-  --line-1: #2e2e2c; /* structural hairline */
-  --line-2: #242422; /* soft hairline */
+  /* Quiet structural hairlines that stay lighter than every dark plane,
+     including --surface-3 overlays (1.56:1 on --surface-0, 1.45:1 on --surface-1,
+     1.22:1 on --surface-3). */
+  --line-1: #363634; /* structural hairline */
+  --line-2: #2c2c2a; /* soft hairline */
 
   /* Achromatic ink actions: crisp chalk on dark, near-black on light. Signal
      blue remains exclusive to live execution. Selection uses a quiet wash with
@@ -124,7 +126,7 @@
   /* Ink for the warning BADGE — text on its own 8% tint. The same as --warn
      here; the light register needs it deeper (see there). */
   --warn-badge: #e0ca5e;
-  --err: #f59cae;  /* critical — crimson, lifted for the dark canvas */
+  --err: #ff8b8f;  /* critical — true red-coral lifted for dark canvas (4.54:1 on selected --surface-3 badges, distinct from --tag-7) */
   /* Dark ink on the lifted critical fill. */
   --on-err: #1a1114;
 
@@ -147,6 +149,9 @@
   --err-mark: #d2305a;
   --warn-mark: #a98426;
   --live-mark: #5e93e8;
+  /* Strength of --tone-tint washes in roles.css: richer on dark surfaces so
+     status pills read as clean dark tints rather than dusty grey washes. */
+  --tone-tint-strength: 14%;
 
   /* Link ink — wayfinding: anchors in prose. Ink, set apart by its
      underline, never a hue. */
@@ -222,7 +227,7 @@
   --dark-line: color-mix(in srgb, #ffffff 12%, transparent);
   --dark-action: #f2f2f0;
 
-  --light-canvas: #f5f4f2;
+  --light-canvas: #f5f5f4;
   --light-action: #181817;
 
   /* Document paper — artifact/file previews assume a white page in every
@@ -761,14 +766,10 @@
   --font-mono: var(--font-app-mono), "Space Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", var(--font-cjk), monospace;
 
   /* OpenType — the base feature recipe every face starts from. It is shared by
-     Space Grotesk, Space Mono and the platform fallbacks, and each face
+     Switzer, Space Mono and the platform fallbacks, and each face
      assigns its stylistic sets and character variants differently (on San
      Francisco ss01/ss02 redraw the 6, 9 and 4), so none is switched on: the
-     recipe is the default kerning only. The one alternate the app wants —
-     Space Grotesk's serifed capital I (upstream ss05), so "CI", "PII" and
-     "Il1" stay legible — is baked into the vendored subset's cmap instead,
-     where it cannot reach a fallback face. The subset ships no stylistic
-     sets at all. It
+     recipe is the default kerning only. It
      stays a token because `font-feature-settings` REPLACES rather than
      adds — rules that want tabular figures lead with this and append "tnum". */
   --font-features: "kern" 1;
@@ -817,31 +818,31 @@
   --rise: 8px;
 }
 
-/* Light register — Framed Sheet: warm stone frame (#f5f4f2), crisp white
+/* Light register — Framed Sheet: neutral stone frame (#f5f5f4), crisp white
    sheets (#ffffff), whisper-quiet hairlines, and near-black ink actions. */
 html[data-theme="light"] {
   --field-border-strength: 48%;
-  /* Warm stone frame separates chrome from crisp white work sheets. */
-  --surface-0: #f5f4f2;
+  /* Neutral stone frame separates chrome from crisp white work sheets without reading as cream. */
+  --surface-0: #f5f5f4;
   --surface-1: #ffffff;
-  --surface-2: #ecebe8; /* recessed fill — sits below white sheets */
+  --surface-2: #ecece9; /* recessed fill — sits below white sheets */
   --surface-3: #ffffff; /* top plane */
 
   /* Framed sheet: sidebar and chrome share the stone ground; list sits one step lighter. */
-  --surface-rail: #f5f4f2;
-  --surface-list: #faf9f7;
+  --surface-rail: #f5f5f4;
+  --surface-list: #fafaf9;
   /* Group and lane headers sit on a quiet recessed stone band. */
-  --surface-band: #ecebe8;
+  --surface-band: #ecece9;
 
   /* Neutral text; every tier clears AA on the recessed fill and 6% selection washes. */
   --ink-1: #141413; /* charcoal ink */
   --ink-2: #2b2b29; /* body ink */
-  --ink-3: #484744; /* secondary */
-  --ink-4: #5c5b57; /* timestamps, meta — clears 5.7:1 on --surface-2 */
+  --ink-3: #555450; /* secondary — distinct step below body, clears AA on selected --surface-2 */
+  --ink-4: #666560; /* timestamps, meta — clears 4.9:1 on --surface-2 and 3.0:1 chart rest series */
 
-  /* Whisper-quiet structural hairlines (1.59:1 on white, 1.44:1 on stone). */
-  --line-1: #ceccc6; /* hairline */
-  --line-2: #e3e1dc; /* hairline-soft */
+  /* Whisper-quiet structural hairlines (1.33:1 on white, 1.22:1 on stone). */
+  --line-1: #e0dfdb; /* hairline */
+  --line-2: #eeedea; /* hairline-soft */
 
   /* Near-black primary action with white ink; selection is a calm 6% wash. */
   --action: #181817;
@@ -867,6 +868,7 @@ html[data-theme="light"] {
   --err-mark: #a5123f;
   --warn-mark: #c4950f;
   --live-mark: #3a76e0;
+  --tone-tint-strength: 8%;
 
   /* Link ink is the ink; the underline marks it. */
   --link-ink: #141413;

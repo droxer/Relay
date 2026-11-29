@@ -7,7 +7,7 @@
   color: var(--ink-1);
   font-family: var(--font-sans);
   /* Weight is never faked (Space Mono ships Regular only, so code stays 400),
-     but slant is: Space Grotesk and Space Mono ship no italic, and with style
+     but slant is: Switzer and Space Mono ship no italic, and with style
      synthesis off every `font-style: italic` — markdown emphasis, quotes,
      code comments — rendered upright and read as plain text. */
   font-synthesis-weight: none;
@@ -23,7 +23,7 @@
 /* Subpixel thinning is a DARK-mode technique: on light glyphs over a dark
    field it restores the apparent weight macOS otherwise adds, but on dark
    text over a light page it thins strokes and drops apparent weight — costly
-   in a system whose hierarchy rides the 400/500/700 ladder. Fenced to the
+   in a system whose hierarchy rides the 400/500/600 ladder. Fenced to the
    dark register; the light register renders at the platform default. */
 html[data-theme="dark"] {
   -webkit-font-smoothing: antialiased;
@@ -381,35 +381,10 @@ button[data-danger]:focus-visible,
    the status marks in palette.css for why the two differ. */
 
 /* Selected row in a navigation rail — threads, projects, agents, teams.
-   ONE definition, because the three rails are one grammar and were drifting
-   apart while each of them carried a comment asserting they were identical:
-   thread.css, agents.css and teams.css each hand-copied the same eleven
-   lines, and each copy re-stated the wash, the 2px width, the 10px inset and
-   the half-radius as literals. Nothing but a reviewer's memory kept them
-   equal, and the same three rails had already drifted on dot size.
-
-   Distinct from the --accent-bar role, which is a full-height inset shadow
-   for drawer sections and table rows. A rail row insets the bar from its top
-   and bottom edges so it reads as a marker beside the row rather than a
-   border on it, and an inset shadow cannot express that — hence a
-   pseudo-element, and hence a shared class rather than a shared token.
-
-   The host row supplies `position: relative`. Selection is calm and the
-   action is loud: a soft wash plus the bar, never a fill. */
+   Selection is calm and achromatic: a neutral pill wash (--action-soft) plus
+   primary ink, without a coloured left stripe competing with content. */
 .rail-row[data-selected="true"] {
   background: var(--action-soft);
-}
-
-.rail-row[data-selected="true"]::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: var(--accent-bar-inset);
-  bottom: var(--accent-bar-inset);
-  width: var(--accent-bar-w);
-  /* Rounded ends, not a radius rung: half the bar's own width. */
-  border-radius: calc(var(--accent-bar-w) / 2);
-  background: var(--signature);
 }
 
 /* Meta ink on a selected or highlighted row. The 10% selection wash and the

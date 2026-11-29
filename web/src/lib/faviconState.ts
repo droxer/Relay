@@ -19,7 +19,7 @@ export type FaviconState = "idle" | "running" | "waiting";
  * lunar charcoal tile with a whisper hairline. Keep favicon.svg in sync. */
 export const FAVICON_INK = {
   canvas: "#111111",
-  outline: "#2e2e2c",
+  outline: "#363634",
   action: "#c8966e",
   live: "#82b4f5",
   unlit: "#f2f2f0",
@@ -41,8 +41,8 @@ export function faviconState(items: readonly ThreadItem[], tasks: ThreadWaitSour
 /** Light-scheme counterparts, mirroring palette.css's light register. Tab
  * chrome follows the browser/OS scheme, so the SVG swaps registers itself. */
 export const FAVICON_INK_LIGHT = {
-  canvas: "#f5f4f2",
-  outline: "#ceccc6",
+  canvas: "#f5f5f4",
+  outline: "#e0dfdb",
   action: "#845734",
   live: "#2356c4",
   unlit: "#141413",

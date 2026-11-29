@@ -2,8 +2,8 @@
   <title>Relay</title>
   <!-- Dark register by default, light register under prefers-color-scheme: light
        (browser tabs follow the OS scheme). Keep in sync with faviconState.ts. -->
-  <style>@media (prefers-color-scheme: light){.tile{fill:#f5f4f2;stroke:#ceccc6}.unlit{fill:#141413}.action{fill:#845734}}</style>
-  <rect class="tile" x="0.5" y="0.5" width="63" height="63" rx="13.5" fill="#111111" stroke="#2e2e2c" stroke-width="1"/>
+  <style>@media (prefers-color-scheme: light){.tile{fill:#f5f5f4;stroke:#e0dfdb}.unlit{fill:#141413}.action{fill:#845734}}</style>
+  <rect class="tile" x="0.5" y="0.5" width="63" height="63" rx="13.5" fill="#111111" stroke="#363634" stroke-width="1"/>
   <g transform="translate(32 32) scale(0.84) translate(-32 -32)">
     <path class="unlit" d="M14 12 H48 L43 22 H9 Z" fill="#f2f2f0"/>
     <path class="action" d="M21 27 H55 L50 37 H16 Z" fill="#c8966e"/>
