@@ -52,6 +52,21 @@ Predefined Workflows are retired. Saved Tasks and Automations still dispatch in
 role order, and existing runs can finish. Create a Custom Workflow when
 assigning new work, or set one as the default in the Team's Workflow library.
 
+## Repeat when a review requests changes
+
+In the Custom Workflow editor, add at least two steps and choose a **Review step for the loop**.
+Under **Repeat from**, choose the earlier step where revisions should start.
+Set **Maximum iterations** to a value from 2 to 10, including the first pass.
+For example, choose Verify as the review step and Build as the repeat point in
+Build → Verify → Publish.
+
+Relay asks the review Agent for a pass or a request for changes with specific
+findings. A pass advances to the next step. A request for changes starts a new
+iteration with those findings. At the limit the run blocks and shows the
+findings in the Thread. You can update the work and retry the review or cancel
+the run. Approval gates within the loop require a fresh decision on each
+iteration. Run details show which iteration produced each result.
+
 ## Execution
 
 A run freezes its definition, explicit participants, Project, and optional Team

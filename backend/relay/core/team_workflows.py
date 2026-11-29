@@ -1,4 +1,4 @@
-"""Strict persisted contract for Project-bound sequential Team workflows."""
+"""Strict persisted contract for ordered Custom Workflow steps."""
 from __future__ import annotations
 
 import re
@@ -7,8 +7,12 @@ from typing import Any
 WORKFLOW_FIELDS = frozenset({"projectId", "workflowSteps"})
 STEP_FIELDS = frozenset({
     "id", "name", "agentId", "instructions", "expectedOutputs",
-    "acceptanceCriteria", "kind", "requiresApproval",
+    "acceptanceCriteria", "kind", "requiresApproval", "repeatOnChanges",
 })
+MAX_WORKFLOW_ITERATIONS = 10
+MAX_WORKFLOW_OUTPUTS = 32
+REVIEW_VERDICT = "reviewVerdict"
+REVIEW_FEEDBACK = "reviewFeedback"
 
 
 def is_workflow_team(team: dict[str, Any]) -> bool:
@@ -35,9 +39,25 @@ def workflow_fields(
 def normalize_workflow_steps(steps: Any, members: list[str]) -> list[dict[str, Any]]:
     if not isinstance(steps, list) or not 1 <= len(steps) <= 64:
         raise ValueError("workflowSteps must contain 1 to 64 steps.")
-    normalized = [_step(step, members) for step in steps]
-    if len({step["id"] for step in normalized}) != len(normalized):
-        raise ValueError("team_workflow_duplicate_step_id")
+    normalized = []
+    earlier: set[str] = set()
+    has_loop = False
+    for raw in steps:
+        step = _step(raw, members)
+        if step["id"] in earlier:
+            raise ValueError("team_workflow_duplicate_step_id")
+        if "repeatOnChanges" in raw:
+            repeat = raw["repeatOnChanges"]
+            if (has_loop or not isinstance(repeat, dict) or repeat.keys() != {"fromStepId", "maxIterations"}
+                    or not isinstance(repeat["fromStepId"], str) or repeat["fromStepId"] not in earlier
+                    or type(repeat["maxIterations"]) is not int
+                    or not 2 <= repeat["maxIterations"] <= MAX_WORKFLOW_ITERATIONS
+                    or len(set(step.get("expectedOutputs", [])) | {REVIEW_VERDICT, REVIEW_FEEDBACK}) > MAX_WORKFLOW_OUTPUTS):
+                raise ValueError("workflow_repeat_invalid")
+            step["repeatOnChanges"] = dict(repeat)
+            has_loop = True
+        normalized.append(step)
+        earlier.add(step["id"])
     return normalized
 
 

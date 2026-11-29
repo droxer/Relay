@@ -347,6 +347,8 @@ export interface WorkflowStepDefinition {
   /** @deprecated Legacy metadata; new workflow steps have no classification. */
   kind?: "work" | "deployment";
   requiresApproval: boolean;
+  /** On a revise verdict, repeat from this earlier step through this review. */
+  repeatOnChanges?: { fromStepId: string; maxIterations: number };
 }
 
 /** One frozen attempt of a step. `workItemId` is stable per step;
@@ -377,6 +379,7 @@ export interface WorkflowAttemptResult {
   runId: string;
   commandId: string;
   timestamp: string;
+  loopIteration?: number;
   /** `question`: the step stopped to ask its owner; it reruns with the answer. */
   status: "succeeded" | "blocked" | "question";
   reason?: string;
@@ -409,7 +412,7 @@ export interface WorkflowDecisionRecord extends WorkflowAttemptBinding {
 
 export type WorkflowRunStatus = "awaiting_approval" | "awaiting_input" | "ready" | "blocked" | "completed" | "cancelled";
 
-/** A frozen sequential run, materialized from `workflow.*` events
+/** A frozen Workflow Run, materialized from `workflow.*` events
  *  (`backend/relay/collaboration/workflow_events.py`). */
 export interface WorkflowRun {
   workflowRunId: string;
@@ -423,6 +426,7 @@ export interface WorkflowRun {
   recoveryDecisions?: WorkflowDecisionRecord[];
   interruptions?: Array<WorkflowAttemptBinding & { actorUserId?: string; timestamp?: string }>;
   attemptResults?: WorkflowAttemptResult[];
+  loop?: { startIndex: number; reviewIndex: number; iteration: number; maxIterations: number };
   admissionError?: string;
   startedAt: string;
 }

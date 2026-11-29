@@ -2512,6 +2512,15 @@ accepts `requestId`, `taskGoal`, and optional eligible `teamId`. Team-owned
 definitions additionally require their owning Team and an execution `projectId`.
 A new run freezes `workflowSnapshot`, retaining `teamSnapshot` as a wire alias.
 
+A custom definition can set `repeatOnChanges: {"fromStepId":"build","maxIterations":3}`
+on one review step. The step ID must be earlier in the saved order, and the
+iteration limit is an integer from 2 to 10, including the first pass. An
+incremental step patch can remove the configuration with `"repeatOnChanges":null`.
+The review reports `work.outputs.reviewVerdict` as `pass` or `revise` in its
+completed report and supplies `work.outputs.reviewFeedback` for `revise`.
+Runs with a loop expose the range, current iteration, and limit under `loop`.
+Results for steps inside that range include `loopIteration`.
+
 For independent Tasks, create a standalone definition with `name`, `computerId`,
 `workflowSteps` and optional `enabled`. List its definitions or choices with
 `GET /api/v1/workflows?scope=standalone` or `?scope=standalone&view=choices`.

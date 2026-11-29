@@ -13,13 +13,13 @@ the same checks; no process-local approval state is needed.
 """
 from __future__ import annotations
 
-from ..core.workflows import snapshot_team_id
-
 from copy import deepcopy
 from typing import Any
 
+from ..core.team_workflows import REVIEW_VERDICT
+from ..core.workflows import snapshot_team_id
 from .workflow_compilation import workflow_work_graph, retry_workflow_assignment
-from .workflow_results import workflow_step_result
+from .workflow_results import workflow_review_result, workflow_step_result
 
 
 def active_workflow_run(session: dict[str, Any]) -> dict[str, Any] | None:
@@ -85,12 +85,20 @@ def apply_workflow_started(session: dict[str, Any], event: dict[str, Any]) -> No
         raise ValueError("workflow_run_exists")
     if any(run["status"] not in ("completed", "cancelled") for run in runs):
         raise ValueError("workflow_run_in_flight")
+    steps = snapshot["workflowSteps"]
+    positions = {step["id"]: index for index, step in enumerate(steps)}
+    loop = next((
+        {"startIndex": positions[repeat["fromStepId"]], "reviewIndex": index,
+         "maxIterations": repeat["maxIterations"], "iteration": 1}
+        for index, step in enumerate(steps) if (repeat := step.get("repeatOnChanges"))
+    ), None)
     run = {
         "workflowRunId": run_id, "teamSnapshot": deepcopy(snapshot),
         **({"workflowSnapshot": deepcopy(snapshot)} if snapshot.get("workflowRecordVersion") == 1 else {}),
         "assignments": assignments, "currentIndex": 0, "revision": 0,
         "status": "awaiting_approval" if assignments[0]["awaitApproval"] else "ready",
         "gateDecisions": [], "startedAt": event["timestamp"],
+        **({"loop": loop} if loop else {}),
         # A later run in the same thread may carry a re-worded Task goal; the
         # first run's goal is the thread's own.
         **({"taskGoal": event["taskGoal"]} if isinstance(event.get("taskGoal"), str) else {}),
@@ -160,15 +168,30 @@ def apply_workflow_step_finished(session: dict[str, Any], event: dict[str, Any])
         raise ValueError("workflow_terminal_run_mismatch")
     # Replaying an older event must reconstruct the reason originally recorded.
     result = workflow_step_result(assignment, evidence, report_diagnostics=event.get("reportDiagnostics") is True)
+    loop = current.get("loop")
+    index = current["currentIndex"]
+    loop_fields = {}
+    if loop and loop["startIndex"] <= index <= loop["reviewIndex"]:
+        loop_fields["loopIteration"] = loop["iteration"]
+        if index == loop["reviewIndex"]:
+            result = workflow_review_result(result, loop)
     updated = deepcopy(current)
     updated.setdefault("attemptResults", []).append({
         **{key: assignment[key] for key in ("workflowStepId", "workflowAttempt", "assignmentId")},
-        "runId": evidence["runId"], "commandId": evidence["commandId"],
+        "runId": evidence["runId"], "commandId": evidence["commandId"], **loop_fields,
         "timestamp": event["timestamp"], **result,
     })
     updated["revision"] += 1
     if result["status"] == "succeeded":
-        if current["currentIndex"] + 1 == len(current["assignments"]):
+        if loop and index == loop["reviewIndex"] and result["outputs"][REVIEW_VERDICT] == "revise":
+            start = loop["startIndex"]
+            updated["assignments"][start:index + 1] = [
+                retry_workflow_assignment(item) for item in current["assignments"][start:index + 1]
+            ]
+            updated["loop"]["iteration"] += 1
+            updated["currentIndex"] = start
+            updated["status"] = "awaiting_approval" if updated["assignments"][start]["awaitApproval"] else "ready"
+        elif index + 1 == len(current["assignments"]):
             updated["status"] = "completed"
         else:
             updated["currentIndex"] += 1

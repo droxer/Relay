@@ -8,11 +8,11 @@ import { TeamWorkflowLibrary } from "../src/components/workflow/TeamWorkflowLibr
 import { ProjectWorkflows } from "../src/components/workflow/ProjectWorkflows";
 import { taskAssignmentOptions } from "../src/lib/taskAssignment";
 import { defaultWorkflowId, explicitTaskWorkflowId, workflowSelectionIssue } from "../src/lib/workflowSelection";
-import { getTeamWorkflowChoices, saveWorkflow, listWorkflowPreviews, listProjectWorkflowChoices, linkTeamWorkflow, setTeamProjectWorkflow, deleteWorkflow } from "../src/api";
+import { getTeamWorkflowChoices, saveWorkflow, updateWorkflowDraft, listWorkflowPreviews, listProjectWorkflowChoices, linkTeamWorkflow, setTeamProjectWorkflow, deleteWorkflow } from "../src/api";
 import type { AgentTeam, ProjectRecord, TeamWorkflow, UserAgent } from "../src/types";
 
 const { confirm } = vi.hoisted(() => ({ confirm: vi.fn(async () => true) }));
-vi.mock("../src/api", () => ({ getTeamWorkflowChoices: vi.fn(), updateTeam: vi.fn(async () => ({})), saveWorkflow: vi.fn(), deleteWorkflow: vi.fn(), startProjectWorkflow: vi.fn(), listWorkflowPreviews: vi.fn(), listProjectWorkflowChoices: vi.fn(), linkTeamWorkflow: vi.fn(async () => ({})), setTeamProjectWorkflow: vi.fn(async () => ({})) }));
+vi.mock("../src/api", () => ({ getTeamWorkflowChoices: vi.fn(), updateTeam: vi.fn(async () => ({})), saveWorkflow: vi.fn(), updateWorkflowDraft: vi.fn(), deleteWorkflow: vi.fn(), startProjectWorkflow: vi.fn(), listWorkflowPreviews: vi.fn(), listProjectWorkflowChoices: vi.fn(), linkTeamWorkflow: vi.fn(async () => ({})), setTeamProjectWorkflow: vi.fn(async () => ({})) }));
 vi.mock("../src/hooks/useTeams", () => ({ TEAMS_QUERY_KEY: "teams", TEAM_RECORD_QUERY_KEY: "team-record", teamRecordKey: (...parts: string[]) => ["team-record", ...parts], useTeams: () => ({ teams: [team], isSuccess: true }) }));
 vi.mock("@/components/ui/Drawer", () => ({ Drawer: ({ open, children, footer }: any) => open ? <div>{children}{footer}</div> : null }));
 vi.mock("@/components/ui/DialogProvider", () => ({ useDialogs: () => ({ confirm, announce: vi.fn() }) }));
@@ -57,6 +57,36 @@ it("keeps compatible inheritance available", () => {
   mount(<WorkflowSelect team={team} projectId="p" inherit value={null} onChange={vi.fn()} />);
   expect((screen.getByRole("option", { name: "workflow.inherit_default" }) as HTMLButtonElement).disabled).toBe(false);
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("saves a repeat loop from the Workflow editor", async () => {
+  const review = { ...workflow.workflowSteps[0], id: "review", name: "Verify" };
+  const original = { ...workflow, workflowSteps: [...workflow.workflowSteps, review] };
+  vi.mocked(saveWorkflow).mockResolvedValue({ workflow: original });
+  mount(<WorkflowEditor open project={project} workflow={original} teams={[team]} agents={agents} onClose={vi.fn()} />);
+  fireEvent.click(screen.getByRole("option", { name: "Verify" }));
+  fireEvent.click(screen.getByRole("option", { name: "4" }));
+  fireEvent.click(screen.getByRole("button", { name: "workflow.save" }));
+  await waitFor(() => expect(saveWorkflow).toHaveBeenCalledWith({
+    workflowSteps: [workflow.workflowSteps[0], {
+      ...review, repeatOnChanges: { fromStepId: "s", maxIterations: 4 },
+    }],
+  }, original.id));
+});
+
+it("removes a saved loop with the versioned Workflow update", async () => {
+  const review = {
+    ...workflow.workflowSteps[0], id: "review", name: "Verify",
+    repeatOnChanges: { fromStepId: "s", maxIterations: 3 },
+  };
+  const original = { ...workflow, version: 3, workflowSteps: [...workflow.workflowSteps, review] };
+  vi.mocked(updateWorkflowDraft).mockResolvedValue({ workflow: original });
+  mount(<WorkflowEditor open project={project} workflow={original} teams={[team]} agents={agents} onClose={vi.fn()} />);
+  fireEvent.click(screen.getByRole("option", { name: "workflow.loop_off" }));
+  fireEvent.click(screen.getByRole("button", { name: "workflow.save" }));
+  await waitFor(() => expect(updateWorkflowDraft).toHaveBeenCalledWith(original, {
+    workflowStepChanges: { byId: { review: { repeatOnChanges: null } } },
+  }));
 });
 
 it("changes only the Team default for this Project", async () => {

@@ -47,6 +47,7 @@ class WorkflowProgressionMixin(RegistryState):
             payload = {**workflow_binding(run), "expectedRevision": run["revision"],
                        "terminalEvent": event, "reportDiagnostics": True}
             payload.pop("revision")
+            previous_loop = run.get("loop")
             session = self.store.append_event(sid, relay_event("workflow.step_finished", sid, payload), hydrate_events=False)
             run = current_workflow_run(session)
             owner_stopped = request["state"].get("_relay_stop_actor_user_id") == session.get("ownerUserId")
@@ -59,6 +60,7 @@ class WorkflowProgressionMixin(RegistryState):
             self.daemon_store.update_run_request_if_claimed(
                 request["id"], TERMINAL_CLAIM_ID_STATE_KEY, claim,
                 {"status": status, "currentIndex": run["currentIndex"], **CLEARED_RUN_CURSOR,
+                 **({"assignments": run["assignments"]} if previous_loop != run.get("loop") else {}),
                  "state": workflow_request_state(run, request)},
             )
             if status == "completed":

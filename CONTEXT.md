@@ -167,7 +167,9 @@ without a Team or Project; step Agents must belong to that User and be placed
 on that Computer. Existing Team- and Project-owned definitions retain their scopes.
 A **Custom Workflow** defines
 ordered steps, each with an Agent, instructions, acceptance criteria, and an
-optional approval gate. The owner manages it where it was created. A Team-owned Workflow runs with its owning Team through a direct Workflow Run.
+optional approval gate. A Custom Workflow may repeat one sequence of consecutive
+steps when its review step requests changes, up to its saved iteration limit.
+The owner manages it where it was created. A Team-owned Workflow runs with its owning Team through a direct Workflow Run.
 A standalone Team's default and Team-owned custom definitions can be migrated to
 Computer-scoped Workflows. Saved standalone Predefined Workflows retain their
 roster, lead, and approval policy. The owner can rename or soft-delete a saved
@@ -206,6 +208,9 @@ A Task's execution remains linked to that Thread across gates and retries.
 Assigned Tasks and Automation occurrences enter the same runtime through the
 scheduler. A step may pause to ask its owner a question; answering reruns that
 step with the answer while preserving the run's frozen definition.
+Every loop iteration uses fresh attempts for its steps and carries the prior
+review findings forward. A passing review advances the run. A review that
+requests more changes at the limit blocks the run for its owner.
 Approval records a decision for a specific run, step, attempt, and revision;
 it does not itself prove command delivery or execution.
 _Avoid_: Workflow (when referring to an execution rather than its reusable definition)
