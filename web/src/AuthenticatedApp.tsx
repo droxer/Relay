@@ -89,14 +89,13 @@ type UserPreferences = ReturnType<typeof useUserPreferences>;
 interface AuthenticatedAppProps {
   user: CurrentUser;
   setUser: (user: CurrentUser | null) => void;
-  /** Owned by the auth gate (App), which also needs them signed out. */
+  /** Owned by the signed-in entry while it applies the Account's preferences. */
   preferences: UserPreferences;
 }
 
 // ── AuthenticatedApp ──────────────────────────────────────────────────────────
 
-/** Everything behind sign-in. Loaded lazily by App, so a signed-out visitor
-    downloads only the landing, sign-in, and waitlist screens. */
+/** The signed-in shell and its workspace routes. */
 export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAppProps) {
   const queryClient = useQueryClient();
   const { t } = useTranslation();

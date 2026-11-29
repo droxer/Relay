@@ -1,5 +1,7 @@
 "use client";
 
+import "../styles/auth-screens.css";
+
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { RelayMark } from "./RelayMark";

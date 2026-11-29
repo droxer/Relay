@@ -39,11 +39,7 @@ export function useAppRouter({
   onApplySessionFromPath,
   onSetComposingNewFromPath,
 }: UseAppRouterOptions) {
-  const [locationState, setLocationState] = useState<AppLocationState>({
-    route: "main",
-    mobileView: "threads",
-    sessionId: null,
-  });
+  const [locationState, setLocationState] = useState(() => parseAppPath(window.location.pathname));
 
   const applyLocationState = useCallback((state: AppLocationState) => {
     setLocationState(state);

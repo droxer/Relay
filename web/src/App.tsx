@@ -1,10 +1,7 @@
 "use client";
 
-// The app surfaces' styles ride this chunk; the global sheet holds only what
-// the landing page and the auth gate paint before it (src/styles.css).
+// The app's styles and English catalogue load with the signed-in entry.
 import "./styles/app.css";
-// The rest of the English catalogue rides this chunk; registered before any
-// signed-in surface renders (src/i18n/app.ts).
 import "./i18n/app";
 
 import { useEffect, useState, type ReactNode } from "react";
@@ -13,26 +10,17 @@ import { DialogProvider } from "./components/ui/DialogProvider";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { PersonalSpaceProvider } from "./components/PersonalSpaceProvider";
 import { BuildUpdateNotice } from "./components/BuildUpdateNotice";
-import { LoginScreen } from "./components/LoginScreen";
-import { WaitlistScreen } from "./components/waitlist/WaitlistScreen";
-import { JoinScreen } from "./components/waitlist/JoinScreen";
-import { ForgotPasswordScreen } from "./components/password-reset/ForgotPasswordScreen";
-import { ResetPasswordScreen } from "./components/password-reset/ResetPasswordScreen";
-import { LandingScreen } from "./components/landing/LandingScreen";
 import { AuthChecking } from "./components/AuthChecking";
 import { DeviceApproval } from "./components/computer/DeviceApproval";
 import { AuthenticatedApp } from "./AuthenticatedApp";
 import { applyTheme, normalizeLanguage, readTokens } from "./lib/appStorage";
-import { deviceApprovalCode, isLandingPath, parseAppPath } from "./lib/appRoute";
+import { deviceApprovalCode } from "./lib/appRoute";
 import { useRelayStore } from "./lib/store";
 import { useMutationError } from "./hooks/useMutationError";
-import { useAuthSession } from "./hooks/useAuthSession";
-import { useAuthRedirect } from "./hooks/useAuthRedirect";
-import { useClientMounted } from "./hooks/useClientMounted";
 import { useLocationPathname } from "./hooks/useLocationPathname";
+import { useLocationSearch } from "./hooks/useLocationSearch";
 import { useUserPreferences } from "./hooks/useUserPreferences";
-
-// ── App ───────────────────────────────────────────────────────────────────────
+import type { CurrentUser } from "./types";
 
 /**
  * Dialogs, toasts, and tooltips ride the app chunk, not the page's own code,
@@ -52,60 +40,46 @@ export function SignedInProviders({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * The app: the auth gate under the providers every signed-in surface (and
- * the gate's own toasts) use. RelayEntry loads this module as its own chunk,
- * so the signed-in tree rides it rather than paying a second lazy hop (and
- * Suspense's reveal throttle).
- */
-export function App() {
+interface AppProps {
+  user: CurrentUser;
+  setUser: (user: CurrentUser | null) => void;
+}
+
+export function App({ user, setUser }: AppProps) {
   return (
     <SignedInProviders>
-      <AuthGate />
+      <SignedInScreen user={user} setUser={setUser} />
     </SignedInProviders>
   );
 }
 
-/**
- * The auth gate. Renders the landing, sign-in, waitlist, and invite screens
- * itself and hands a signed-in user to AuthenticatedApp.
- */
-function AuthGate() {
+function SignedInScreen({ user, setUser }: AppProps) {
   const { t, i18n } = useTranslation();
   const { reportMutationError } = useMutationError();
   const setSelectedUser = useRelayStore((s) => s.setSelectedUser);
   const setTokens = useRelayStore((s) => s.setTokens);
-  const { user, authChecked, setUser } = useAuthSession();
-  const mounted = useClientMounted();
   const pathname = useLocationPathname();
+  const search = useLocationSearch();
   const preferences = useUserPreferences({
-    mounted,
+    mounted: true,
     i18n,
     setUser,
     reportMutationError,
     saveErrorMessage: t("errors.save_preferences"),
   });
-  const [preferencesUserId, setPreferencesUserId] = useState<string | null>(null);
-  const [preferencesOwner, setPreferencesOwner] = useState(user?.id ?? null);
-  if (preferencesOwner !== (user?.id ?? null)) {
-    setPreferencesOwner(user?.id ?? null);
-    setPreferencesUserId(null);
-  }
-  const userId = user?.id ?? null;
+  const [preferencesReady, setPreferencesReady] = useState(false);
+  const userId = user.id;
   // The id the thread views select by: the user's own id, else their login.
-  const selectionId = user?.userId ?? user?.username ?? "";
-
-  useAuthRedirect({ ready: mounted && authChecked, signedIn: Boolean(user), pathname });
+  const selectionId = user.userId ?? user.username;
 
   const { invalidate: invalidatePreferences, adopt: adoptPreferences } = preferences;
   useEffect(() => {
     invalidatePreferences(userId);
+    return () => invalidatePreferences(null);
   }, [invalidatePreferences, userId]);
 
   useEffect(() => {
-    if (!mounted) return;
-    if (!user) return;
-    if (preferencesUserId === user.id) return;
+    if (preferencesReady) return;
 
     const nextTheme = user.theme ?? "system";
     const nextLanguage = normalizeLanguage(user.language);
@@ -118,38 +92,25 @@ function AuthGate() {
     let cancelled = false;
     void languageChange
       .catch((error: unknown) => console.error("[relay] language change failed", error))
-      .finally(() => { if (!cancelled) setPreferencesUserId(user.id); });
+      .finally(() => { if (!cancelled) setPreferencesReady(true); });
     return () => { cancelled = true; };
-  }, [adoptPreferences, i18n, mounted, preferencesUserId, user]);
+  }, [adoptPreferences, i18n, preferencesReady, user]);
 
   // Keyed on the id, not the user object: an auth refetch hands back a new
   // object for the same person, and re-reading storage for it was waste.
   useEffect(() => {
-    if (!authChecked) return;
     setTokens(readTokens());
     // The logged-in user's threads are the sessions they own. Pin the
     // selection to self so the chat view always shows the current user's own
     // work (never another user's).
     if (selectionId) setSelectedUser(selectionId);
-  }, [authChecked, selectionId, setTokens, setSelectedUser]);
+  }, [selectionId, setTokens, setSelectedUser]);
 
-  if (!mounted || !authChecked || (user && preferencesUserId !== user.id)) {
-    return <AuthChecking />;
-  }
+  if (!preferencesReady) return <AuthChecking />;
 
-  if (!user) {
-    if (isLandingPath(window.location.pathname)) return <LandingScreen onThemeChange={preferences.setTheme} />;
-    const { publicPage } = parseAppPath(window.location.pathname);
-    if (publicPage === "waitlist") return <WaitlistScreen />;
-    if (publicPage === "join") return <JoinScreen onAuthenticated={(authenticatedUser) => setUser(authenticatedUser)} />;
-    if (publicPage === "forgot-password") return <ForgotPasswordScreen />;
-    if (publicPage === "reset-password") return <ResetPasswordScreen />;
-    return <LoginScreen onAuthenticated={(authenticatedUser) => setUser(authenticatedUser)} />;
-  }
-
-  const deviceCode = deviceApprovalCode(window.location.pathname, window.location.search);
+  const deviceCode = deviceApprovalCode(pathname ?? "", search ?? "");
   if (deviceCode) return <DeviceApproval code={deviceCode} user={user} />;
-  return <PersonalSpaceProvider key={user.id}>
+  return <PersonalSpaceProvider>
     <AuthenticatedApp user={user} setUser={setUser} preferences={preferences} />
   </PersonalSpaceProvider>;
 }
