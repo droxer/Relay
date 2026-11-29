@@ -187,6 +187,13 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
 
   async function remove() {
     if (!member || busy) return;
+    const baseProject = initialProject;
+    const members = rosterPayload(baseProject).filter((item) => item.agentId !== member.agentId);
+    const leadAgentId = baseProject.leadAgentId === member.agentId ? null : baseProject.leadAgentId;
+    if (members.length && !members.some((item) => item.agentId === leadAgentId && item.enabled)) {
+      setLeadError(t("project.member_lead_required"));
+      return;
+    }
     const name = editingAgent?.displayName ?? member.agentId;
     const accepted = await confirm({
       title: t("project.member_remove_confirm_title", { name }),
@@ -195,15 +202,6 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
       tone: "danger",
     });
     if (!accepted) return;
-    const baseProject = initialProject;
-    const members = rosterPayload(baseProject).filter((item) => item.agentId !== member.agentId);
-    const leadAgentId = baseProject.leadAgentId === member.agentId
-      ? members.find((item) => item.enabled)?.agentId ?? null
-      : baseProject.leadAgentId;
-    if (members.length && !members.some((item) => item.agentId === leadAgentId && item.enabled)) {
-      setLeadError(t("project.member_lead_required"));
-      return;
-    }
     setLeadError(null);
     const result = await projectSave.save(baseProject, {
       expectedVersion: baseProject.version, leadAgentId, members,

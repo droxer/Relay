@@ -163,6 +163,8 @@ export interface RelayTask {
   status: TaskStatus;
   /** User who owns this task; their agent carries it out on their behalf. */
   ownerUserId?: string;
+  /** Logical Agent that created this Project Task through Relay MCP. */
+  createdByAgentId?: string;
   /** Project whose conversations and workspace contain this task. */
   projectId?: string;
   computerId?: string;
@@ -294,6 +296,7 @@ export type RelayTaskEvent =
       acceptancePolicy?: "human" | "automatic";
       permissionMode?: TaskPermissionMode;
       ownerUserId?: string;
+      createdByAgentId?: string;
       projectId?: string;
       computerId?: string;
       assigneeUserId?: string;
@@ -471,6 +474,7 @@ export function materializeTaskEvents(events: RelayTaskEvent[]): RelayTask {
     priority: created.priority,
     ...(created.tags?.length ? { tags: [...created.tags] } : {}),
     ...(created.ownerUserId ? { ownerUserId: created.ownerUserId } : {}),
+    ...(created.createdByAgentId ? { createdByAgentId: created.createdByAgentId } : {}),
     ...(created.projectId ? { projectId: created.projectId } : {}),
     ...(created.computerId ? { computerId: created.computerId } : {}),
     ...(created.assigneeUserId ? { assigneeUserId: created.assigneeUserId } : {}),

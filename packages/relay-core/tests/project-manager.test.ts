@@ -40,13 +40,23 @@ test('every runtime receives daemon-owned managed MCP context outside the prompt
   }
 });
 
-test('a roster member gets the read-only project contract, never the propose tool', () => {
-  const state={...initialAgentState('Build the page'), project_reader:{projectId:'p',agentId:'b',bindingRevision:1,toolCommand:'node ".relay/manager-test/tool.cjs"'}};
+test('a Project Agent gets scoped reads and Task creation and editing instructions', () => {
+  const state={...initialAgentState('Build the page'), relay_mcp:{toolCommand:'node ".relay/manager-test/tool.cjs"'}, project_reader:{projectId:'p',agentId:'b',bindingRevision:1,toolCommand:'node ".relay/manager-test/tool.cjs"'}};
   const prompt=agentTaskPrompt(state);
   assert.match(prompt,/Relay project records/);
   assert.match(prompt,/relay_list_tasks/);
-  assert.match(prompt,/you cannot change its work/);
-  assert.doesNotMatch(prompt,/relay_propose_task_changes|relay_create_workflow|relay_(?:start|stop)_task|Relay project lead/);
+  assert.match(prompt,/relay_create_task/);
+  assert.match(prompt,/Tasks you created/);
+  assert.doesNotMatch(prompt,/relay_propose_task_changes|relay_create_workflow|relay_create_automation|relay_(?:start|stop)_task|Relay project lead/);
+});
+
+test('a Project run without a role scope receives no work tool instructions', () => {
+  const state = {
+    ...initialAgentState('Draft the project setup'),
+    workspace_scope: { computerId: 'computer', projectId: 'project' },
+    relay_mcp: { toolCommand: 'node ".relay/manager-test/tool.cjs"' },
+  };
+  assert.doesNotMatch(agentTaskPrompt(state), /relay_(?:list|create)_tasks?/);
 });
 
 test('every runtime gets standalone Task and Automation tools independently of Project access', () => {
@@ -55,8 +65,7 @@ test('every runtime gets standalone Task and Automation tools independently of P
     const command = getAgent(agent).buildCommand(withPermissionAdapter(agent, state));
     assert.match(command, /relay_create_task/);
     assert.match(command, /relay_create_automation/);
-    assert.match(command, /only its Project Lead/);
-    assert.match(command, /Omit projectId to use the current scope/);
+    assert.match(command, /standalone work on this Computer/);
     assert.match(command, /manager-test\/tool.cjs/);
   }
 });

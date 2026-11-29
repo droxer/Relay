@@ -52,6 +52,8 @@ class TaskCreateRequest:
     # Where an imported task came from (``github_import``); never read from
     # a request body, so ``POST /tasks`` cannot forge one.
     external_source: dict[str, Any] | None = None
+    # Derived from the authorized run, independently of the assignment.
+    created_by_agent_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -191,6 +193,7 @@ def _create_record(
             "priority": task_priority(body.get("priority")) or "normal",
             **({"tags": tags} if (tags := tags_field(body)) else {}),
             "ownerUserId": request.owner,
+            **({"createdByAgentId": request.created_by_agent_id} if request.created_by_agent_id else {}),
             "assigneeUserId": assignment.assignee,
             **({"projectId": project["id"]} if project else {}),
             **({"computerId": request.reader.string(body, "computerId")} if body.get("computerId") else {}),

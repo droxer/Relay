@@ -96,11 +96,13 @@ it.each(["project.member_make_lead", "project.member_enabled"])("validates %s be
   expect(onClose).not.toHaveBeenCalled();
 });
 
-it("removing the lead chooses an enabled successor", async () => {
-  editor([lead, { ...other, enabled: false }, { ...other, agentId: "c" }]);
+it("can remove the former Lead after an explicit transfer", async () => {
+  editor([lead, other], lead, "b");
   fireEvent.click(screen.getByRole("button", { name: "project.member_remove" }));
   await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
-  expect(mutateAsync.mock.calls[0][0].input.leadAgentId).toBe("c");
+  expect(mutateAsync.mock.calls[0][0].input).toEqual({
+    expectedVersion: 1, memberChange: { op: "remove", agentId: "a" },
+  });
 });
 
 it("blocks removing the only enabled lead while disabled members remain", async () => {
@@ -201,4 +203,12 @@ it("rebases removal without dropping a concurrently added member", async () => {
   expect(mutateAsync.mock.calls[1][0].input).toEqual({
     expectedVersion: 2, memberChange: { op: "remove", agentId: "b" },
   });
+});
+
+it("requires an explicit Lead transfer before removing the current Lead", () => {
+  editor([lead, other]);
+  fireEvent.click(screen.getByRole("button", { name: "project.member_remove" }));
+  expect(screen.getByRole("alert").textContent).toBe("project.member_lead_required");
+  expect(confirm).not.toHaveBeenCalled();
+  expect(mutateAsync).not.toHaveBeenCalled();
 });

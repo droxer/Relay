@@ -113,7 +113,7 @@ authority in the Python control plane while Agent Runtimes execute on Computers.
 
 | Surface | Purpose | Backend boundary | Runtime access |
 | --- | --- | --- | --- |
-| Relay MCP | Manage standalone Tasks/Automations; Project roster reads and lead-only work management; optional owner-reviewed Task proposals | `backend/relay/mcp/`, `POST /api/v1/mcp` | Codex, Claude Code, OpenCode, and Pi through the local bridge or daemon run proxy |
+| Relay MCP | Manage standalone work, read Project records, create and manage Tasks by creator, and manage all Project work as the Lead | `backend/relay/mcp/`, `POST /api/v1/mcp` | Codex, Claude Code, OpenCode, and Pi through the local bridge or daemon run proxy |
 | Service Connections | Call external services within explicitly selected work Grants; currently GitHub issue reads | `backend/relay/api/connections/tools.py`, `POST /api/v1/connection-tools` | Per-run stdio proxy for Codex and Claude; requires `service-connections` |
 
 These endpoints have separate catalogs, credentials and authorization rules.
@@ -172,28 +172,28 @@ payload queries. Activity `sequence` identifies the source event-log position.
 Exact totals still require database counts; bounded hydration is not a fixed
 latency guarantee at arbitrary database sizes.
 
-The catalog has eight read tools and one proposal tool. A Project roster member's
-run sees the read tools; only its Project Lead's run receives proposal access.
-Owner and standalone Computer grants can also stage proposals within their
-scope. `relay_propose_task_changes` never applies changes, starts work, accepts
-outcomes or reconciles execution. Apply requires the owner's browser session
+The catalog reflects the grant and the live Project roster. Project Agents see
+Project read tools and Task create, update, and delete. The backend binds the
+latter two to creation provenance. A Project Lead run can manage all Project
+Tasks and stage Task proposals. Apply requires the owner's browser session
 and normal domain validation. See the [tool catalog and capability rules](guides/project-manager.md#mcp-tools).
 
 ### 4.3 Credentials and transport guarantees
 
 | Credential | Scope and lifetime | Storage and lifecycle |
 | --- | --- | --- |
-| Owner-issued MCP token | Explicit list of owned Projects; 90 days | Returned once; owner stores it privately and can revoke it |
-| Standalone Computer MCP token | Owner's Projects on that Computer; 90 days | Private daemon credential file; renewal within seven days of expiry or after expiry; revoked/unknown tokens require explicit reconnection |
-| Managed run MCP token | Admitted Project and assignment's reader/manager access; at most 24 hours | Daemon memory only; authentication also requires the command to remain dispatched and its run request active |
+| Owner-issued MCP token | Read listed owned Projects, or read owned Projects and manage standalone work with an unrestricted grant. 90 days | Returned once, stored by the owner, and revocable |
+| Standalone Computer MCP token | Standalone work on that Computer. 90 days | Private daemon credential file with renewal near or after expiry. Revoked or unknown tokens require explicit reconnection |
+| Managed run MCP token | Admitted Project and member or Lead access from an explicit grant, or standalone work on its Computer. At most 24 hours | Daemon memory only. Authentication requires the command to remain dispatched and its run request active |
 
 The database stores only token digests (`persistence/account/mcp_tokens.py`,
 `persistence/tables/mcp.py`; migration `20261106_0115`). The daemon credential
 authorizes token issuance, not Project tool calls. Managed processes receive
-`RELAY_MCP_RUN_CONTEXT` transport metadata, never the run token; runs without
-Project roster access receive a disabled context and cannot fall back to the
-standalone grant. Admitted rounds retain their pinned roster context on manager
-handover; subsequent rounds resolve the new holder.
+`RELAY_MCP_RUN_CONTEXT` transport metadata while the daemon retains the token.
+Project runs without an explicit Project grant have no work tools. Project
+runs stay within their workspace even when Project access is denied. Admitted
+rounds keep their original scope, with live checks on roster and leadership.
+Subsequent rounds resolve the new Lead.
 
 Every hosted MCP request authenticates independently, including initialization
 and notifications. Browser cookies alone confer no MCP authority. Grants remain
