@@ -90,22 +90,7 @@ it("manages and starts the independent Workflow in its Project", async () => {
   mount(<ProjectWorkflows project={project} agents={agents} userId="owner" readOnly={false} onOpenThread={vi.fn()} />);
   expect(await screen.findByRole("button", { name: "workflow.edit_steps" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "workflow.start" })).toBeTruthy();
-  expect(screen.getAllByRole("button", { name: "workflow.start_named" })).toHaveLength(2);
-});
-
-it("shows the independent review setting and explains why a solo Build and review cannot start", () => {
-  const strictProject = {
-    ...project,
-    predefinedWorkflows: { build_review: { agentIds: null, requireIndependentReview: true } },
-  } satisfies ProjectRecord;
-  mount(<ProjectWorkflows project={strictProject} agents={agents} userId="owner" readOnly={false} onOpenThread={vi.fn()} />);
-
-  const row = screen.getByRole("heading", { name: "collab_style.build_review" }).closest("li");
-  if (!row) throw new Error("Build and review workflow row is missing");
-  expect(within(row).getByRole("button", { name: "workflow.start_named" }).hasAttribute("disabled")).toBe(true);
-  expect(within(row).getByText("workflow.project_reviewer_required")).toBeTruthy();
-  fireEvent.click(within(row).getByRole("button", { name: "workflow.select_participants_named" }));
-  expect(screen.getByRole("checkbox", { name: "workflow.preset_require_independent_review" }).getAttribute("aria-checked")).toBe("true");
+  expect(screen.queryByRole("button", { name: "workflow.start_named" })).toBeNull();
 });
 
 it("shows legacy definitions in the same Team library", async () => {
@@ -177,24 +162,4 @@ it("keeps canonical selections ahead of legacy style aliases", () => {
 it("refuses disabled defaults but leaves individual Agent work alone", () => {
   expect(workflowSelectionIssue(undefined, null, "p")).toBeNull();
   expect(workflowSelectionIssue({ ...team, workflows: [{ ...workflow, enabled: false }] }, null, "p")).toBe("unavailable");
-});
-
-it.each([
-  ["researcher", true],
-  ["reviewer", false],
-] as const)("uses the Reviewer slot, including a %s beside a designer, to enable Start", (role, blocked) => {
-  const strictProject: ProjectRecord = {
-    ...project,
-    leadAgentId: "a",
-    members: [
-      { agentId: "a", role: "designer", enabled: true, responsibilities: "" },
-      { agentId: "b", role, enabled: true, responsibilities: "" },
-    ],
-    predefinedWorkflows: { build_review: { agentIds: null, requireIndependentReview: true } },
-  };
-  mount(<ProjectWorkflows project={strictProject} agents={agents} userId="owner" readOnly={false} onOpenThread={vi.fn()} />);
-
-  const row = screen.getByRole("heading", { name: "collab_style.build_review" }).closest("li")!;
-  expect(within(row).getByRole("button", { name: "workflow.start_named" }).hasAttribute("disabled")).toBe(blocked);
-  expect(Boolean(within(row).queryByText("workflow.project_reviewer_required"))).toBe(blocked);
 });

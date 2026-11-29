@@ -83,9 +83,8 @@ class LegacyWorkflowMigration:
         except ValueError as error:
             _skip('team_default', team_id, str(error))
             default = None
-        selections = dict.fromkeys([*([default] if default else []), *definitions])
-        # Materialize explicit predefined overrides only where a standalone
-        # Task actually selects them. The default is migrated even without Tasks.
+        selections = dict.fromkeys([*([default] if default and default in definitions else []), *definitions])
+        # Preserve predefined selections only when a legacy Task still needs one.
         for task in tasks:
             if task['ownerUserId'] != owner or task['assigneeUserId'] not in (None, owner):
                 continue

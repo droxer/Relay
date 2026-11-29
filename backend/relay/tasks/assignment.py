@@ -11,7 +11,7 @@ from ..automations.model import EVENT_KINDS
 from ..core.team_workflows import is_workflow_team
 from ..projects.workflow import validate_project_workflow
 from ..computer.workflows import validate_standalone_workflow
-from ..core.workflow_selection import predefined_style, require_selectable_workflow, selected_workflow_id
+from ..core.workflow_selection import WORKFLOW_RETIRED, predefined_style, require_selectable_workflow, selected_workflow_id
 from ..core.computer_identity import computer_id
 from ..projects.runtime import (
     project_task_assignment_error, project_computer_assignment_error, project_workflow_members,
@@ -277,6 +277,8 @@ def validate_task_workflow(
             require_selectable_workflow(workflow_id)
         style = predefined_style(workflow_id)
         if style is not None:
+            if new_selection and (task.get('assignedWorkflowId') or task.get('collaborationStyle')):
+                raise ValueError(WORKFLOW_RETIRED)
             if team:
                 if task.get('projectId'):
                     raise TaskRequestError(400, 'project_team_assignment_forbidden')
@@ -299,6 +301,8 @@ def validate_task_workflow(
             raise ValueError('workflow_not_found')
         if definition['ownerUserId'] != task.get('ownerUserId'):
             raise TaskRequestError(403, 'workflow_owner_required')
+        if new_selection and definition.get('kind') == 'predefined':
+            raise ValueError(WORKFLOW_RETIRED)
         if definition.get('computerId'):
             if task.get('projectId') or team_id or task.get('assignedAgentId'):
                 raise ValueError('workflow_assignment_conflict')

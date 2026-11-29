@@ -19,6 +19,7 @@ import {
   listUserAgents,
   listTeams,
   listSessionSummaries,
+  listStandaloneWorkflowChoices,
   listTaskArtifacts,
   listTaskFiles,
   readProjectWorkspaceFile,
@@ -38,12 +39,23 @@ import {
   updateUserPreferences,
   updateWorkflowDraft,
 } from "../src/api.js";
+import { standaloneWorkflowOptions } from "../src/lib/workflowSelection.js";
 
 const originalFetch = globalThis.fetch;
 
 describe("apiJson", () => {
   afterEach(() => {
     globalThis.fetch = originalFetch;
+  });
+
+  it("keeps legacy standalone Workflow names available without offering them as choices", async () => {
+    const custom = { id: "release", name: "Release", projectId: null, computerId: "computer", enabled: true, stepAgentIds: ["agent"] };
+    const legacy = { ...custom, id: "legacy", name: "Legacy delivery", kind: "predefined" };
+    globalThis.fetch = async () => Response.json({ workflows: [custom], legacyWorkflows: [legacy] });
+
+    const { workflows } = await listStandaloneWorkflowChoices();
+    assert.deepEqual(workflows, [custom, legacy]);
+    assert.deepEqual(standaloneWorkflowOptions(workflows).map(({ id }) => id), [custom.id]);
   });
 
   it("expands a compact Team roster once, preserving member order and workflow defaults", async () => {

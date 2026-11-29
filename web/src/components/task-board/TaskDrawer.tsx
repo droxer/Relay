@@ -15,6 +15,7 @@ import { ProjectWorkflowSelect } from "../workflow/ProjectWorkflowSelect";
 import { useProjectWorkflowChoices, useStandaloneWorkflowChoices } from "../../hooks/useProjectWorkflows";
 import { WorkflowSelect } from "../workflow/WorkflowSelect";
 import {
+  predefinedStyle,
   projectWorkflowOptions,
   projectWorkflowSelectionIssue,
   standaloneWorkflowOptions,
@@ -339,6 +340,8 @@ export function TaskDrawer({
     ? standaloneWorkflowOptions(standaloneWorkflowQuery.isError ? [] : standaloneWorkflowQuery.data?.workflows, form.computerId, logicalAgents)
     : [];
   const workflowChoices: ProjectWorkflowOption[] = project ? projectWorkflows : standaloneWorkflows;
+  const savedStandalonePreset = !project ? standaloneWorkflowQuery.data?.workflows.find(workflow =>
+    workflow.id === form.assignedWorkflowId && workflow.kind === "predefined") : undefined;
   const selectedWorkflowIssue = form.assignedWorkflowId
     ? (project
       ? projectWorkflowSelectionIssue(form.assignedWorkflowId, projectWorkflows)
@@ -346,8 +349,9 @@ export function TaskDrawer({
     : null;
   const selectionIssue = form.assignedTeamId ? (Boolean(project) || !selectedTeam || teamWorkflowIssue) : selectedWorkflowIssue;
   const assignmentUnchanged = taskAssignmentUnchanged(form, formBaseline);
-  const keepingRetiredWorkflow = selectionIssue === "workflow_retired" && assignmentUnchanged;
-  const workflowIssue = keepingRetiredWorkflow ? null : selectionIssue;
+  const keepingLegacyWorkflow = assignmentUnchanged && (selectionIssue === "workflow_retired"
+    || Boolean(savedStandalonePreset || (project && predefinedStyle(form.assignedWorkflowId))));
+  const workflowIssue = keepingLegacyWorkflow ? null : selectionIssue;
   const showAssignment = !creatingTask || projectChoice !== "required" || Boolean(project || form.computerId
     || form.assignedAgent || form.assignedAgentId || form.assignedTeamId || form.assignedWorkflowId);
 
@@ -401,7 +405,7 @@ export function TaskDrawer({
             value={form.assignedWorkflowId || ""}
             onChange={assignWorkflow}
             disabled={saving} loading={activeWorkflowQuery.isPending} failed={activeWorkflowQuery.isError}
-            issue={keepingRetiredWorkflow ? null : selectedWorkflowIssue}
+            currentName={savedStandalonePreset?.name} issue={keepingLegacyWorkflow ? null : selectedWorkflowIssue}
             hintKey={project ? "workflow.optional_assignment_hint" : "workflows.task_assignment_hint"}
             onRetry={() => void activeWorkflowQuery.refetch()} />
         ) : undefined}
@@ -547,7 +551,7 @@ export function TaskDrawer({
         {/* Directly under the assignment that reveals it: picking a team
             below must not insert a field above where the reader is working. */}
         {selectedTeam ? <Field label={t("workflow.select_workflow")} wrapper="div">
-          <WorkflowSelect team={selectedTeam} projectId={project?.id} projectAgentIds={projectAgentIds} restrictToProject predefinedOnly={!project} inherit disabled={saving}
+          <WorkflowSelect team={selectedTeam} projectId={project?.id} projectAgentIds={projectAgentIds} restrictToProject inherit disabled={saving}
             allowRetiredDefault={assignmentUnchanged && !form.assignedWorkflowId}
             value={form.assignedWorkflowId || (form.collaborationStyle ? `preset:${form.collaborationStyle}` : null)}
             onChange={workflowId => onChange({ ...form, assignedWorkflowId: workflowId ?? "", collaborationStyle: null })} />

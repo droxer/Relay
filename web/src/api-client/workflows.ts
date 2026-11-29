@@ -4,7 +4,10 @@ import { apiJson, privateConditionalJson, RelayApiError, type PrivateResponseCac
 import { listProjects } from "./projects.ts";
 
 export type WorkflowChoicesResponse = { workflows: (ProjectWorkflowChoice | Workflow)[] };
-export type StandaloneWorkflowChoicesResponse = { workflows: (StandaloneWorkflowChoice | Workflow)[] };
+export type StandaloneWorkflowChoicesResponse = {
+  workflows: (StandaloneWorkflowChoice | Workflow)[];
+  legacyWorkflows?: StandaloneWorkflowChoice[];
+};
 export type WorkflowPreviewsResponse = { workflows: WorkflowPreview[]; view?: "preview" };
 export type WorkflowNameResponse = { workflow: Pick<Workflow, "id" | "name"> };
 export type TeamWorkflowChoicesResponse = {
@@ -30,9 +33,10 @@ export async function listStandaloneWorkflowChoices(
   signal?: AbortSignal, cache?: PrivateResponseCache<StandaloneWorkflowChoicesResponse>,
 ): Promise<{ workflows: StandaloneWorkflowChoice[] }> {
   const query = new URLSearchParams({ scope: "standalone", view: "choices" });
-  const { workflows } = await privateConditionalJson<StandaloneWorkflowChoicesResponse>(`/workflows?${query}`, signal, cache);
+  const { workflows, legacyWorkflows = [] } = await privateConditionalJson<StandaloneWorkflowChoicesResponse>(`/workflows?${query}`, signal, cache);
   return {
-    workflows: workflows.flatMap((workflow) => {
+    // Keep names and Computer IDs available for Tasks that already use these records.
+    workflows: [...workflows, ...legacyWorkflows].flatMap((workflow) => {
       if ("stepAgentIds" in workflow) {
         if (!workflow.computerId || workflow.projectId !== null) return [];
         return [workflow];
@@ -44,7 +48,8 @@ export async function listStandaloneWorkflowChoices(
         projectId: null,
         computerId: workflow.computerId,
         enabled: workflow.enabled,
-        stepAgentIds: [...new Set(workflow.workflowSteps.map((step) => step.agentId))],
+        kind: workflow.kind,
+        stepAgentIds: workflow.predefined?.memberAgentIds ?? [...new Set(workflow.workflowSteps.map((step) => step.agentId))],
       }];
     }),
   };
@@ -178,7 +183,7 @@ export type TeamWorkflowLinkUpdate = TeamWorkflowRevision & {
 export type TeamWorkflowUpdate = TeamWorkflowDefaultUpdate | TeamWorkflowLinkUpdate;
 export type TeamWorkflowWriteResponse = { team: AgentTeam } | { teamWorkflowUpdate: TeamWorkflowUpdate };
 
-export function setTeamDefaultWorkflow(teamId: string, workflowId: string): Promise<TeamWorkflowWriteResponse> {
+export function setTeamDefaultWorkflow(teamId: string, workflowId: string | null): Promise<TeamWorkflowWriteResponse> {
   return apiJson(`/teams/${encodeURIComponent(teamId)}?view=preview&format=delta`, {
     method: "PATCH", body: { defaultWorkflowId: workflowId },
   });

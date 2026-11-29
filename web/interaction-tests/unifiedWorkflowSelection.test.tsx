@@ -17,9 +17,9 @@ it("maps old collaboration settings to predefined workflows", () => {
   expect(predefinedStyle("custom")).toBeUndefined();
 });
 
-it("offers predefined and scoped custom workflows in one catalog", () => {
+it("offers only scoped custom workflows", () => {
   expect(workflowOptions(team, "project").map(item => item.id)).toEqual([
-    "preset:build_review", "preset:lead_led", "custom",
+    "custom",
   ]);
   expect(workflowOptions(team, "other").map(item => item.id)).not.toContain("custom");
   expect(workflowOptions(team).map(item => item.id)).toContain("custom");
@@ -39,8 +39,9 @@ it("labels an inherited retired default and filters it from the older backend ca
   const inherit = await screen.findByRole("option", { name: "workflow.inherit_default" });
   expect(inherit.getAttribute("aria-disabled")).toBe("true");
   expect(screen.queryByRole("option", { name: /collab_style.pipeline/ })).toBeNull();
-  await userEvent.click(screen.getByRole("option", { name: /collab_style.lead_led/ }));
-  expect(onChange).toHaveBeenCalledWith("preset:lead_led");
+  expect(screen.queryByRole("option", { name: /collab_style\.(build_review|lead_led)/ })).toBeNull();
+  await userEvent.click(screen.getByRole("option", { name: /Release/ }));
+  expect(onChange).toHaveBeenCalledWith("custom");
 });
 
 it("sends a custom definition id from the same picker", async () => {

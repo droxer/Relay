@@ -32,14 +32,13 @@ def setup_definitions(client, project, payload):
     return response.json()['team'], workflow
 
 
-def test_team_catalog_and_predefined_default(monkeypatch):
+def test_team_catalog_omits_predefined_workflows(monkeypatch):
     with unified_world(monkeypatch) as (_, client, _, _, project, payload):
         team = create_parent(client, payload)
         assert team['defaultWorkflowId'] == 'preset:build_review'
-        assert [item['kind'] for item in team['workflowOptions']] == ['predefined'] * 2
+        assert team['workflowOptions'] == []
         response = client.patch(f"/api/v1/teams/{team['id']}", json={'defaultWorkflowId': 'preset:lead_led'})
-        assert response.status_code == 200, response.text
-        assert response.json()['team']['defaultWorkflowId'] == 'preset:lead_led'
+        assert (response.status_code, response.json()['detail']) == (400, 'workflow_retired')
 
 
 @pytest.mark.parametrize('scheduled', [False, True])
@@ -82,32 +81,30 @@ def test_default_definition_cannot_be_deleted_or_disabled(monkeypatch):
         path = f"/api/v1/teams/{team['id']}/workflows/{workflow['id']}"
         assert client.delete(path).status_code == 409
         assert client.patch(path, json={'enabled': False}).status_code == 409
-        assert client.patch(f"/api/v1/teams/{team['id']}", json={'defaultWorkflowId': 'preset:build_review'}).status_code == 200
+        assert client.patch(f"/api/v1/teams/{team['id']}", json={'defaultWorkflowId': None}).status_code == 200
         assert client.delete(path).status_code == 200
 
 
 @pytest.mark.parametrize('workflow_id', ['preset:build_review', 'preset:lead_led'])
-def test_predefined_run_selection_preserves_its_snapshot(monkeypatch, workflow_id):
-    with unified_world(monkeypatch) as (_, client, _, _, _, payload):
+def test_team_uses_its_existing_default_but_refuses_an_explicit_preset(monkeypatch, workflow_id):
+    with unified_world(monkeypatch) as (app, client, _, _, _, payload):
         team = create_parent(client, payload)
-        response = client.post('/api/v1/agent-runs', json={
-            'taskGoal': 'Work together', 'teamId': team['id'], 'workflowId': workflow_id,
-            'idempotencyKey': str(uuid4()),
-        })
+        body = {'taskGoal': 'Work together', 'teamId': team['id'], 'idempotencyKey': str(uuid4())}
+        response = client.post('/api/v1/agent-runs', json={**body, 'workflowId': workflow_id})
+        assert (response.status_code, response.json()['detail']['code']) == (409, 'workflow_retired')
+        app.state.team_store.update_team(team['id'], {'defaultWorkflowId': workflow_id})
+        response = client.post('/api/v1/agent-runs', json=body)
         assert response.status_code == 202, response.text
         assert response.json()['collaborationRounds'][0]['teamSnapshot']['workflowId'] == workflow_id
 
 
-def test_predefined_starts_through_the_workflow_endpoint(monkeypatch):
+def test_rejects_an_explicit_preset_at_the_team_workflow_endpoint(monkeypatch):
     with unified_world(monkeypatch) as (_, client, _, _, _, payload):
         team = create_parent(client, payload)
         path = f"/api/v1/teams/{team['id']}/workflows/preset:lead_led/runs"
         body = {'requestId': str(uuid4()), 'taskGoal': 'Run Lead-led'}
         response = client.post(path, json=body)
-        assert response.status_code == 201, response.text
-        session = response.json()
-        assert session['collaborationRounds'][0]['teamSnapshot']['workflowId'] == 'preset:lead_led'
-        assert client.post(path, json=body).json()['id'] == session['id']
+        assert (response.status_code, response.json()['detail']['code']) == (409, 'workflow_retired')
 
 
 def test_retired_team_workflow_rejects_new_selection_and_replays_a_saved_run(monkeypatch):
@@ -136,9 +133,9 @@ def test_retired_team_workflow_rejects_new_selection_and_replays_a_saved_run(mon
         for selection in ({}, {'collaborationStyle': 'pipeline'}, {'assignedWorkflowId': 'preset:pipeline'}):
             response = client.post('/api/v1/tasks', json={**task, **selection})
             assert (response.status_code, response.json()['detail']) == (409, 'workflow_retired')
-        created = client.post('/api/v1/tasks', json={**task, 'assignedWorkflowId': 'preset:build_review'})
-        assert created.status_code == 201, created.text
-        task_path = f"/api/v1/tasks/{created.json()['id']}"
+        created = app.state.task_store.create_task({**task, 'ownerUserId': team['ownerUserId'],
+                                                   'assignedWorkflowId': 'preset:build_review'})
+        task_path = f"/api/v1/tasks/{created['id']}"
         for selection in ({'collaborationStyle': 'pipeline'}, {'assignedWorkflowId': None}):
             response = client.patch(task_path, json=selection)
             assert (response.status_code, response.json()['detail']) == (409, 'workflow_retired')
@@ -148,7 +145,7 @@ def test_retired_team_workflow_rejects_new_selection_and_replays_a_saved_run(mon
         response = client.post(path, json=body)
         assert (response.status_code, response.json()['detail']['code']) == (409, 'workflow_retired')
         with monkeypatch.context() as legacy:
-            legacy.setattr('relay.collaboration.service.require_selectable_workflow', lambda _: None)
+            legacy.setattr('relay.collaboration.service.require_custom_workflow', lambda _: None)
             legacy.setattr('relay.collaboration.roster.require_selectable_workflow', lambda _: None)
             started = client.post(path, json=body)
         assert started.status_code == 201, started.text
@@ -218,17 +215,17 @@ def test_automation_selects_its_project_workflow(monkeypatch):
         assert not session.get('teamId')
 
 
-def test_legacy_workflow_team_can_adopt_a_predefined_default_without_losing_steps(monkeypatch):
+def test_legacy_workflow_team_can_clear_its_default_without_losing_steps(monkeypatch):
     with unified_world(monkeypatch) as (_, client, _, _, _, payload):
         legacy = client.post('/api/v1/teams', json=payload).json()['team']
-        response = client.patch(f"/api/v1/teams/{legacy['id']}", json={'defaultWorkflowId': 'preset:lead_led'})
+        response = client.patch(f"/api/v1/teams/{legacy['id']}", json={'defaultWorkflowId': None})
         assert response.status_code == 200, response.text
         team = response.json()['team']
         assert 'workflowSteps' not in team
         assert team['workflows'][0]['workflowSteps'] == legacy['workflowSteps']
         run = client.post('/api/v1/agent-runs', json={'taskGoal': 'Lead the work', 'teamId': team['id']})
         assert run.status_code == 202, run.text
-        assert run.json()['collaborationRounds'][0]['teamSnapshot']['workflowId'] == 'preset:lead_led'
+        assert run.json()['collaborationRounds'][0]['teamSnapshot']['workflowId'] == 'preset:build_review'
 
 
 @pytest.mark.parametrize('invalid', ['id', 'missing', 'attachment', 'assignments', 'project', 'computer', 'service'])
@@ -325,8 +322,9 @@ def setup_definitions_for(client, team, project, payload):
 def test_team_thread_keeps_its_predefined_workflow_after_a_custom_default(monkeypatch):
     with unified_world(monkeypatch) as (app, client, node, _, project, payload):
         team = create_parent(client, payload)
+        app.state.team_store.update_team(team['id'], {'defaultWorkflowId': 'preset:lead_led'})
         started = client.post('/api/v1/agent-runs', json={
-            'taskGoal': 'Talk it through', 'teamId': team['id'], 'workflowId': 'preset:lead_led',
+            'taskGoal': 'Talk it through', 'teamId': team['id'],
             'idempotencyKey': str(uuid4()),
         })
         assert started.status_code == 202, started.text

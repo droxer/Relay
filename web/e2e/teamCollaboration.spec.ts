@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("standalone Workflows preview presets and manage saved Workflows without Teams", async ({ page }) => {
+test("standalone Workflows manage saved Workflows without built-in templates", async ({ page }) => {
   const stamp = "2026-09-18T00:00:00Z";
   const computerId = "device:alice:host";
   const node = {
@@ -129,12 +129,8 @@ test("standalone Workflows preview presets and manage saved Workflows without Te
   });
 
   await page.goto("/workflows");
-  await expect(page.getByRole("button", { name: /Lead delegation/ })).toBeVisible();
-  await page.getByRole("button", { name: /Execute and review/ }).click();
-  await expect(page.getByRole("heading", { name: "Execute and review", exact: true })).toBeVisible();
-  await expect(page.getByText(/open Collaboration → Workflows in a Project/)).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole("heading", { name: "Execute and review", exact: true })).toBeVisible();
+  await expect(page.getByText("No workflows available", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Execute and review|Lead delegation/ })).toHaveCount(0);
 
   // Legacy /teams/<id> redirects to /workflows/<id> and renders migrated predefined workflow.
   workflows.push(migratedWorkflow);
@@ -145,7 +141,7 @@ test("standalone Workflows preview presets and manage saved Workflows without Te
   await expect(page.getByText("Existing clients remain compatible", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit steps", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Disable", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Delete workflow", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Delete workflow", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Rename workflow", exact: true }).click();
   const rename = page.getByRole("dialog", { name: "Rename workflow", exact: true });
   await rename.getByRole("textbox").fill("Renamed delivery");

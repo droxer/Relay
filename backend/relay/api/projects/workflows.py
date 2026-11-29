@@ -4,7 +4,6 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request, Response
 
 from ...persistence.sql import names_no_uuid_row
-from ...core.workflow_selection import PREDEFINED_WORKFLOWS
 from ...core.workflows import (
     apply_workflow_step_changes, project_workflow_definition, workflow_preview,
     workflow_step_agent_ids, workflow_step_changes,
@@ -51,13 +50,15 @@ def list_workflows(
                                                    project_only=view == 'choices' and scope != 'standalone',
                                                    standalone_only=scope == 'standalone')
     if view == 'choices':
+        choices = [
+            {**{key: definition[key] for key in ('id', 'name', 'projectId', 'computerId', 'enabled', 'kind') if key in definition},
+             'stepAgentIds': workflow_step_agent_ids(definition)}
+            for definition in definitions
+        ]
+        legacy = [choice for choice in choices if choice.get('kind') == 'predefined']
         return private_conditional_json(request, {
-            'workflows': [
-                {**{key: definition[key] for key in ('id', 'name', 'projectId', 'computerId', 'enabled', 'kind') if key in definition},
-                 'stepAgentIds': workflow_step_agent_ids(definition)}
-                for definition in definitions
-            ],
-            **({'predefinedWorkflows': PREDEFINED_WORKFLOWS} if projectId else {}),
+            'workflows': [choice for choice in choices if choice.get('kind') != 'predefined'],
+            **({'legacyWorkflows': legacy} if legacy else {}),
         })
     if view == 'preview':
         return private_conditional_json(request, {

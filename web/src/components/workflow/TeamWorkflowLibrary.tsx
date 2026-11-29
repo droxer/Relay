@@ -6,11 +6,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { linkTeamWorkflow, setTeamDefaultWorkflow, setTeamProjectWorkflow, type TeamWorkflowWriteResponse } from "../../api";
 import { syncTeamWorkflowUpdate, useTeamWorkflowChoices } from "../../hooks/useProjectWorkflows";
 import { teamRecordKey, TEAMS_QUERY_KEY } from "../../hooks/useTeams";
-import { defaultWorkflowId, PREDEFINED_WORKFLOWS, RETIRED_WORKFLOW_ID, teamWorkflowPreviews } from "../../lib/workflowSelection";
+import { defaultWorkflowId, RETIRED_WORKFLOW_ID, teamWorkflowPreviews } from "../../lib/workflowSelection";
 import type { AgentTeam } from "../../types";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PredefinedWorkflowIcon } from "./PredefinedWorkflowIcon";
 import { WorkflowEditorForPreview, type WorkflowAgent } from "./WorkflowEditor";
 import type { WorkflowPreview } from "../../types";
 import { WorkflowStepSummary } from "./WorkflowStepSummary";
@@ -28,7 +27,7 @@ export function TeamWorkflowLibrary({ team, agents, userId }: { team: AgentTeam;
   const projectNames = new Map(catalog.data?.projects.map(project => [project.id, project.name]));
   const loading = canManage && catalog.isPending;
   const loadFailed = canManage && catalog.isError;
-  const custom = teamWorkflowPreviews(team);
+  const custom = teamWorkflowPreviews(team).filter(workflow => workflow.kind !== "predefined");
   const available = (catalog.data?.workflows ?? []).filter(workflow => !custom.some(item => item.id === workflow.id));
   const change = useMutation({
     mutationFn: (action: () => Promise<TeamWorkflowWriteResponse>) => action(),
@@ -56,7 +55,7 @@ export function TeamWorkflowLibrary({ team, agents, userId }: { team: AgentTeam;
 
   return <section className="collab-style-section workflow-library" aria-labelledby="team-workflows">
     <div className="workflow-library-head">
-      <h2 id="team-workflows" className="workspace-dossier-section-title">{t("workflow.section_title")} <span className="tnum">{PREDEFINED_WORKFLOWS.length + custom.length}</span></h2>
+      <h2 id="team-workflows" className="workspace-dossier-section-title">{t("workflow.section_title")} <span className="tnum">{custom.length}</span></h2>
       {/* One cluster on the trailing edge, like the Members head's Edit
           button: neither control floats between the title and the edge. */}
       {canManage ? <div className="workflow-library-actions">
@@ -75,14 +74,6 @@ export function TeamWorkflowLibrary({ team, agents, userId }: { team: AgentTeam;
     {loading ? <p className="workflow-teams-state" aria-busy="true">{t("workflow.loading")}</p> : null}
     {loadFailed ? <div className="workflow-teams-state" role="alert"><p>{t("workflow.load_failed")}</p><Button type="button" variant="outline" size="dense" onClick={() => void catalog.refetch()}>{t("workspace.retry")}</Button></div> : null}
     <ul className="workflow-team-list">
-      {/* The glyph marks a predefined row and the step flow a custom one, so
-          neither needs a kind chip; only the default is called out. */}
-      {PREDEFINED_WORKFLOWS.map(style => <li key={style} className="workflow-team-row" data-kind="predefined">
-        <span className="workflow-library-main"><span className="workflow-team-row-name"><PredefinedWorkflowIcon style={style} /><span className="workflow-library-name">{t(`collab_style.${style}`)}</span>
-          {defaultWorkflowId(team) === `preset:${style}` ? badge(t("workflow.default_badge")) : null}</span><span className="workflow-library-meta">{t(`collab_style.${style}_hint`)}</span></span>
-        {canManage && defaultWorkflowId(team) !== `preset:${style}` ? <div className="workflow-team-actions"><Button type="button" variant="ghost" size="dense" disabled={change.isPending}
-          onClick={() => apply(() => setTeamDefaultWorkflow(team.id, `preset:${style}`))}>{t("workflow.set_default")}</Button></div> : null}
-      </li>)}
       {custom.map(workflow => {
         const projectName = workflow.projectId ? projectNames.get(workflow.projectId) : undefined;
         const isDefault = team.projectWorkflowDefaults?.[workflow.projectId ?? ""] === workflow.id || team.defaultWorkflowId === workflow.id;
@@ -100,7 +91,7 @@ export function TeamWorkflowLibrary({ team, agents, userId }: { team: AgentTeam;
             </div>
             {canManage ? <div className="workflow-team-actions">
               <Button type="button" variant="ghost" size="dense" disabled={change.isPending || !workflow.enabled}
-                onClick={() => apply(() => workflow.ownerTeamId ? setTeamDefaultWorkflow(team.id, isDefault ? "preset:build_review" : workflow.id) : setTeamProjectWorkflow(team.id, workflow.projectId!, isDefault ? null : workflow.id))}>{t(workflow.ownerTeamId ? (isDefault ? "workflow.clear_default" : "workflow.set_default") : (isDefault ? "workflow.clear_project_default" : "workflow.set_project_default"))}</Button>
+                onClick={() => apply(() => workflow.ownerTeamId ? setTeamDefaultWorkflow(team.id, isDefault ? null : workflow.id) : setTeamProjectWorkflow(team.id, workflow.projectId!, isDefault ? null : workflow.id))}>{t(workflow.ownerTeamId ? (isDefault ? "workflow.clear_default" : "workflow.set_default") : (isDefault ? "workflow.clear_project_default" : "workflow.set_project_default"))}</Button>
               {!workflow.ownerTeamId ? <Button type="button" variant="ghost" size="dense" disabled={change.isPending || isDefault} onClick={() => apply(() => linkTeamWorkflow(team.id, workflow.id, false))}>{t("workflow.unassign")}</Button> : <Button type="button" variant="ghost" size="dense" onClick={() => setEditing({ workflow })}>{t("workflow.edit_steps")}</Button>}
             </div> : null}
           </div>

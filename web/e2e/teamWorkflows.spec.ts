@@ -371,12 +371,7 @@ test("Project Workflows load previews until editing requests one definition", as
   await expect(starter).toBeVisible();
   expect(reads).toEqual([preview]);
   await starter.getByRole("button", { name: "Cancel", exact: true }).click();
-  await region.getByRole("button", { name: "Choose participants for Execute and review", exact: true }).click();
-  const participants = page.getByRole("dialog", { name: "Edit Workflow Agents" });
-  await expect(participants.getByRole("checkbox", { name: /Builder/ })).toBeVisible();
-  await expect(participants.getByRole("textbox", { name: "Instructions", exact: true })).toHaveCount(0);
-  await participants.getByRole("button", { name: "Cancel", exact: true }).click();
-  expect(reads).toEqual([preview]);
+  await expect(region.getByRole("heading", { name: /Execute and review|Lead delegation/ })).toHaveCount(0);
   for (let opening = 0; opening < 2; opening++) {
     await region.getByRole("button", { name: "Edit steps", exact: true }).click();
     const editor = page.getByRole("dialog", { name: "Edit workflow" });
@@ -417,37 +412,27 @@ test("a Project Task selects and clears its Project Workflow", async ({ page }) 
   await expect.poll(() => patches.at(-1)?.assignedWorkflowId).toBeNull();
 });
 
-test("composer sends a one-message workflow then returns to the team default", async ({ page }) => {
+test("composer sends Team work without a predefined workflow picker", async ({ page }) => {
   const { sends } = await fixture(page);
   await page.goto("/threads/style-thread");
-  const select = page.getByRole("combobox", { name: "Workflow" });
-  await select.click();
-  await expect(page.getByRole("option", { name: /^Solo/ })).toHaveCount(0);
-  await option(page, "Lead delegation").click();
-  await page.locator('textarea[name="message"]').fill("Fix the API");
-  await expect(page.getByRole("listbox")).toHaveCount(0);
+  const text = page.locator('textarea[name="message"]');
+  await text.fill("Fix the API");
+  await expect(page.getByRole("combobox", { name: "Workflow" })).toHaveCount(0);
   await page.getByRole("button", { name: "Send", exact: true }).click();
-  await expect.poll(() => sends.at(-1)?.workflowId).toBe("preset:lead_led");
-  expect(sends.at(-1)?.style).toBeUndefined();
-  await expect(select).toContainText("Team default · Execute and review");
+  await expect.poll(() => sends.length).toBe(1);
+  expect(sends[0].workflowId).toBeUndefined();
+  expect(sends[0].style).toBeUndefined();
 });
 
-test("transient send failures retry the same workflow and member mentions hide it", async ({ page }) => {
+test("transient Team send failures retry without a predefined override", async ({ page }) => {
   const { sends } = await fixture(page, true);
   await page.goto("/threads/style-thread");
-  const select = page.getByRole("combobox", { name: "Workflow" });
-  await select.click();
-  await expect(page.getByRole("option", { name: /^Pipeline/ })).toHaveCount(0);
-  await option(page, "Lead delegation").click();
   const text = page.locator('textarea[name="message"]');
   await text.fill("Fix the API");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect.poll(() => sends.length).toBe(2);
-  expect(sends.map((send) => send.workflowId)).toEqual(["preset:lead_led", "preset:lead_led"]);
+  expect(sends.map((send) => send.workflowId)).toEqual([undefined, undefined]);
   expect(sends[0].idempotencyKey).toBe(sends[1].idempotencyKey);
-  await expect(select).toContainText("Team default · Execute and review");
-  await text.fill("@Builder fix the API");
-  await expect(select).toHaveCount(0);
 });
 
 test("Project Tasks can choose a custom workflow from a larger Team", async ({ page }) => {
@@ -482,21 +467,14 @@ for (const mobile of [false, true]) {
     expect(await page.locator("body").evaluate((el) => el.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
   });
 
-  test(`Project presets start from the Project roster (${mobile ? "phone" : "desktop"})`, async ({ page }) => {
+  test(`Project Collaboration shows an empty catalog without custom Workflows (${mobile ? "phone" : "desktop"})`, async ({ page }) => {
     await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
-    const { sends } = await fixture(page, false, "light", 1, false, false, false, false);
+    await fixture(page, false, "light", 1, false, false, false, false);
     await page.goto("/projects/project?tab=members");
     const library = page.getByRole("region", { name: /^Workflows/ });
-    await expect(library.getByRole("button", { name: /^Start run for / })).toHaveCount(2);
-    await library.getByRole("button", { name: "Start run for Execute and review", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Start workflow" });
-    await expect(dialog.getByRole("combobox", { name: "Team (optional)" })).toHaveCount(0);
-    await dialog.getByRole("textbox", { name: /^Goal/ }).fill("Release with review");
-    const submitted = page.waitForRequest((request) =>
-      request.method() === "POST" && decodeURIComponent(new URL(request.url()).pathname).endsWith("/workflows/preset:build_review/runs"));
-    await dialog.getByRole("button", { name: "Start run", exact: true }).click();
-    await submitted;
-    await expect.poll(() => sends[0]).toEqual({ requestId: expect.any(String), projectId: "project", taskGoal: "Release with review" });
+    await expect(library.getByRole("button", { name: "New workflow", exact: true })).toBeVisible();
+    await expect(library.getByRole("heading", { name: /Execute and review|Lead delegation/ })).toHaveCount(0);
+    await expect(library.getByRole("button", { name: /^Start run for / })).toHaveCount(0);
     expect(await page.locator("body").evaluate((el) => el.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
   });
 }

@@ -126,16 +126,16 @@ export function WorkflowDetail({
                 <ActionEdit size={ICON.sm} aria-hidden="true" />
                 {t(isPredefined ? "workflow.rename" : "workflow.edit_steps")}
               </Button>
-              {!isPredefined ? <>
+              {!isPredefined ? (
                 <Button type="button" variant="outline" size="dense" disabled={busy} onClick={onToggleEnabled}>
                   <ActionToggle size={ICON.sm} aria-hidden="true" />
                   {t(workflow.enabled ? "workflows.disable" : "workflows.enable")}
                 </Button>
-                <Button type="button" variant="ghost" size="dense" disabled={busy} onClick={onDelete}>
-                  <AdminDelete size={ICON.sm} aria-hidden="true" />
-                  {t("workflow.delete")}
-                </Button>
-              </> : null}
+              ) : null}
+              <Button type="button" variant="ghost" size="dense" disabled={busy} onClick={onDelete}>
+                <AdminDelete size={ICON.sm} aria-hidden="true" />
+                {t("workflow.delete")}
+              </Button>
             </div>
           )}
         />
@@ -353,7 +353,7 @@ export function WorkflowDetail({
   );
 }
 
-export function WorkflowDetailBack({ onBack }: { onBack: () => void }) {
+function WorkflowDetailBack({ onBack }: { onBack: () => void }) {
   const { t } = useTranslation();
   return (
     <MobileTopbarBack

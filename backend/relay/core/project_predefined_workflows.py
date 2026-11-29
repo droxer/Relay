@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Literal, NotRequired, TypedDict
 
-from .workflow_selection import PREDEFINED_WORKFLOWS, predefined_style, require_selectable_workflow
+from .workflow_selection import PREDEFINED_WORKFLOWS
 
 _PRESET_TEMPLATES = frozenset(item["template"] for item in PREDEFINED_WORKFLOWS)
 _SAVED_PRESET_TEMPLATES = _PRESET_TEMPLATES | {"pipeline"}
@@ -13,55 +13,6 @@ _SAVED_PRESET_TEMPLATES = _PRESET_TEMPLATES | {"pipeline"}
 class ProjectWorkflowSelection(TypedDict):
     agentIds: list[str] | None
     requireIndependentReview: NotRequired[Literal[True]]
-
-
-class PredefinedWorkflowChangeError(ValueError):
-    def __init__(self, code: str):
-        self.code = code
-        super().__init__(code)
-
-
-def apply_workflow_change(
-    selections: dict[str, Any] | None, members: list[dict[str, Any]], change: Any
-) -> dict[str, ProjectWorkflowSelection]:
-    """Update participants and any explicitly supplied Build → Review policy."""
-    required_keys = {"workflowId", "agentIds"}
-    if not isinstance(change, dict) or not required_keys <= change.keys() <= (
-        required_keys | {"requireIndependentReview"}
-    ):
-        raise PredefinedWorkflowChangeError("project_workflow_change_invalid")
-    try:
-        template = predefined_style(change["workflowId"])
-    except ValueError as error:
-        raise PredefinedWorkflowChangeError("project_workflow_change_invalid") from error
-    if template is None:
-        raise PredefinedWorkflowChangeError("project_workflow_change_invalid")
-    try:
-        require_selectable_workflow(change["workflowId"])
-    except ValueError as error:
-        raise PredefinedWorkflowChangeError(str(error)) from error
-
-    result = dict(selections or {})
-    agent_ids = change["agentIds"]
-    if "requireIndependentReview" in change and (
-        template != "build_review" or not isinstance(change["requireIndependentReview"], bool)
-    ):
-        raise PredefinedWorkflowChangeError("project_workflow_change_invalid")
-    require_review = change.get("requireIndependentReview", result.get(template, {}).get("requireIndependentReview"))
-    if agent_ids is not None:
-        if not _valid_agent_ids(agent_ids):
-            raise PredefinedWorkflowChangeError("project_workflow_change_invalid")
-        enabled = {member["agentId"] for member in members if member.get("enabled", True)}
-        if not set(agent_ids) <= enabled:
-            raise PredefinedWorkflowChangeError("project_workflow_agent_not_member")
-    selection: ProjectWorkflowSelection = {"agentIds": list(agent_ids) if agent_ids is not None else None}
-    if require_review:
-        selection["requireIndependentReview"] = True
-    if require_review or agent_ids is not None:
-        result[template] = selection
-    else:
-        result.pop(template, None)
-    return result
 
 
 def _valid_agent_ids(value: Any) -> bool:

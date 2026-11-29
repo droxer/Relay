@@ -6,7 +6,7 @@ from ..core.computer_identity import computer_id
 from ..core.project_roles import member_with_agent_role, upgrade_member
 from ..persistence.project.store import ProjectValidationError, ProjectVersionConflict
 from ..agents.location import agent_placed_on_computer
-from ..core.project_predefined_workflows import PredefinedWorkflowChangeError, apply_workflow_change
+from ..core.workflow_selection import WORKFLOW_RETIRED
 from .setup import ProjectSetupError, resolved_setup
 from ..core.daemon_capabilities import DAEMON_CAPABILITY_PROJECT_WORKSPACES, has_capability
 
@@ -156,8 +156,10 @@ def update_project_payload(
     }
     if set(payload) - allowed:
         raise ProjectValidationError("project_patch_unsupported")
+    if "predefinedWorkflowChange" in payload:
+        raise ProjectValidationError(WORKFLOW_RETIRED)
     if (
-        payload.keys() & {"memberChange", "leadAgentId", "predefinedWorkflowChange"}
+        payload.keys() & {"memberChange", "leadAgentId"}
         and expected_version != current.get("version", expected_version)
     ):
         raise ProjectVersionConflict(current["id"])
@@ -165,7 +167,7 @@ def update_project_payload(
         key: value
         for key, value in payload.items()
         if key not in {
-            "expectedVersion", "setupResolution", "resolveContextSuggestions", "memberChange", "predefinedWorkflowChange",
+            "expectedVersion", "setupResolution", "resolveContextSuggestions", "memberChange",
         }
     }
     if "memberChange" in payload:
@@ -227,15 +229,6 @@ def update_project_payload(
         # Clearing the last member also clears its lead, even when the caller
         # only supplies members. Keep the roster and lead as one valid update.
         patch["leadAgentId"] = lead_agent_id
-    if "predefinedWorkflowChange" in payload:
-        try:
-            patch["predefinedWorkflows"] = apply_workflow_change(
-                current.get("predefinedWorkflows"),
-                patch.get("members", current["members"]),
-                payload["predefinedWorkflowChange"],
-            )
-        except PredefinedWorkflowChangeError as error:
-            raise ProjectValidationError(error.code) from error
     return patch, expected_version
 
 

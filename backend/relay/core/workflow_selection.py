@@ -19,6 +19,11 @@ def require_selectable_workflow(workflow_id: Any) -> None:
         raise ValueError(WORKFLOW_RETIRED)
 
 
+def require_custom_workflow(workflow_id: Any) -> None:
+    if predefined_style(workflow_id) is not None:
+        raise ValueError(WORKFLOW_RETIRED)
+
+
 def predefined_style(workflow_id: Any) -> str | None:
     if not isinstance(workflow_id, str) or not workflow_id:
         raise ValueError('workflow_id_invalid')

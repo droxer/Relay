@@ -603,7 +603,6 @@ export function useRelayMutations() {
       // Project editors reconcile version conflicts and show a confirmation.
       // A generic failure toast here incorrectly blames the computer/roster.
       if (error instanceof RelayApiError && error.code === "project_version_conflict") {
-        if (input.predefinedWorkflowChange) void invalidateProjects();
         return;
       }
       if (input.memberChange && error instanceof RelayApiError

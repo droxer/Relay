@@ -118,10 +118,9 @@ def test_lead_plan_is_authorized_persisted_and_replay_safe(monkeypatch, outside_
             "memberAgentIds": [lead["id"], builder["id"]],
             "memberConfigs": {builder["id"]: {"role": "implementer", "responsibility": "API", "required": True}},
             "acceptanceCriteria": ["Existing clients remain compatible"],
-            "collaborationStyle": "lead_led",
         })
         assert response.status_code == 201
-        team = response.json()["team"]
+        team = app.state.team_store.update_team(response.json()["team"]["id"], {"collaborationStyle": "lead_led"})
         assert team["memberConfigs"][builder["id"]]["responsibility"] == "API"
         _login(client, "alice")
         started = client.post("/api/v1/agent-runs", json={"taskGoal": "Add reset API", "teamId": team["id"]})
@@ -130,9 +129,7 @@ def test_lead_plan_is_authorized_persisted_and_replay_safe(monkeypatch, outside_
         _mark_executing(app, "test_node_alice", command)
         assert command["state"]["team_plan_candidates"][0]["agentId"] == builder["id"]
         # Editing the live team cannot change the admitted round or its plan.
-        changed = client.patch(f"/api/v1/teams/{team['id']}", json={
-            "collaborationStyle": "build_review",
-        })
+        changed = client.patch(f"/api/v1/teams/{team['id']}", json={"defaultWorkflowId": None})
         assert changed.status_code == 200, changed.text
         event = {
             "type": "run.completed", "commandId": command["id"], "sessionId": command["sessionId"],
@@ -506,18 +503,15 @@ def test_team_collaboration_style_round_trips_through_the_api(monkeypatch) -> No
             == 200
         )
 
-        created = client.post(
-            "/api/v1/teams",
-            json={
-                "name": "Delivery",
-                "leadAgentId": lead["id"],
-                "memberAgentIds": [lead["id"], support["id"]],
-                "collaborationStyle": "build_review",
-            },
-        )
+        fields = {
+            "name": "Delivery", "leadAgentId": lead["id"],
+            "memberAgentIds": [lead["id"], support["id"]],
+        }
+        refused = client.post("/api/v1/teams", json={**fields, "collaborationStyle": "build_review"})
+        assert (refused.status_code, refused.json()["detail"]) == (400, "workflow_retired")
+        created = client.post("/api/v1/teams", json=fields)
         assert created.status_code == 201
-        team = created.json()["team"]
-        assert team["collaborationStyle"] == "build_review"
+        team = client.app.state.team_store.update_team(created.json()["team"]["id"], {"collaborationStyle": "build_review"})
 
         solo_rejected = client.patch(
             f"/api/v1/teams/{team['id']}", json={"collaborationStyle": "solo"},
@@ -1448,9 +1442,9 @@ def test_team_reviewer_reviews_the_leads_work_and_carries_its_role(monkeypatch) 
                 "name": "Delivery",
                 "leadAgentId": lead["id"],
                 "memberAgentIds": [lead["id"], reviewer["id"]],
-                "collaborationStyle": "lead_led",
             },
         ).json()["team"]
+        team = app.state.team_store.update_team(team["id"], {"collaborationStyle": "lead_led"})
         task = client.post(
             "/api/v1/tasks",
             json={
@@ -2010,11 +2004,9 @@ def test_message_to_a_team_thread_runs_every_member_lead_first(monkeypatch) -> N
                 "name": "Delivery",
                 "leadAgentId": lead["id"],
                 "memberAgentIds": [lead["id"], support["id"]],
-                "collaborationStyle": "lead_led",
-            "workflowId": "preset:lead_led",
-            "workflowKind": "predefined",
             },
         ).json()["team"]
+        team = app.state.team_store.update_team(team["id"], {"collaborationStyle": "lead_led"})
         task = _routine_run(
             client.app,
             {
@@ -2387,10 +2379,10 @@ def test_agent_runs_creates_a_team_thread_from_a_team_id(monkeypatch) -> None:
                 "ownerUserId": ALICE,
                 "name": "Delivery",
                 "leadAgentId": lead["id"],
-                "collaborationStyle": "lead_led",
                 "memberAgentIds": [lead["id"], support["id"]],
             },
         ).json()["team"]
+        team = app.state.team_store.update_team(team["id"], {"collaborationStyle": "lead_led"})
         _login(client, "alice")
 
         started = client.post(
@@ -2597,10 +2589,10 @@ def test_a_team_thread_accepts_an_assignment_naming_one_member(monkeypatch) -> N
                 "name": "Delivery",
                 "leadAgentId": lead["id"],
                 "memberAgentIds": [lead["id"], support["id"]],
-                "collaborationStyle": "lead_led",
                 "memberConfigs": {support["id"]: {"role": "tester", "roleLevel": "junior"}},
             },
         ).json()["team"]
+        team = app.state.team_store.update_team(team["id"], {"collaborationStyle": "lead_led"})
         task = _routine_run(
             client.app,
             {
@@ -2716,11 +2708,11 @@ def test_message_to_a_team_thread_runs_every_member_as_the_owning_user(
             json={
                 "ownerUserId": ALICE,
                 "name": "Delivery",
-                "collaborationStyle": "lead_led",
                 "leadAgentId": lead["id"],
                 "memberAgentIds": [lead["id"], support["id"]],
             },
         ).json()["team"]
+        team = app.state.team_store.update_team(team["id"], {"collaborationStyle": "lead_led"})
         task = _routine_run(
             client.app,
             {
@@ -2828,9 +2820,9 @@ def test_a_team_thread_narrows_to_one_member_for_the_owning_user(
                 "name": "Delivery",
                 "leadAgentId": lead["id"],
                 "memberAgentIds": [lead["id"], support["id"]],
-                "collaborationStyle": "lead_led",
             },
         ).json()["team"]
+        team = app.state.team_store.update_team(team["id"], {"collaborationStyle": "lead_led"})
         task = _routine_run(
             client.app,
             {
@@ -3968,8 +3960,8 @@ def test_default_team_delegates_all_members_then_lead_reviews(monkeypatch, sourc
         team = _setup_admin_client(client).post("/api/v1/admin/teams", json={
             "ownerUserId": ALICE, "name": "Delivery", "leadAgentId": lead["id"],
             "memberAgentIds": [lead["id"], *[member["id"] for member in members]],
-            "collaborationStyle": "lead_led",
         }).json()["team"]
+        team = app.state.team_store.update_team(team["id"], {"collaborationStyle": "lead_led"})
         _login(client, "alice")
         task = None
         if source == "task":
@@ -4084,7 +4076,7 @@ def test_team_message_defaults_to_build_review(monkeypatch, new_thread, disabled
 
         response = client.post(
             "/api/v1/agent-runs" if new_thread else f"/api/v1/threads/{session['id']}/messages",
-            json={"taskGoal": "Fix it", "teamId": team["id"], "style": "build_review"}
+            json={"taskGoal": "Fix it", "teamId": team["id"]}
             if new_thread else {"text": "Fix it"},
         )
         if disabled_member in ("builder", "reviewer"):
@@ -4305,6 +4297,5 @@ def test_message_style_is_validated(monkeypatch) -> None:
             f"/api/v1/threads/{team_session['id']}/messages",
             json={"text": "x", "style": "lead_led"},
         )
-        assert lead_led.status_code == 202, lead_led.text
-        [command] = app.state.registry.take_commands(node_id, "node_token")
-        assert command["logicalAgentId"] == lead["id"]
+        assert (lead_led.status_code, lead_led.json()["detail"]["code"]) == (409, "workflow_retired")
+        assert app.state.registry.take_commands(node_id, "node_token") == []

@@ -235,7 +235,7 @@ export function AssignmentSelect({
             const selection = parseTaskAssignmentValue(current);
             if (selection.kind === "workflow") {
               const workflow = workflows?.find((option) => option.id === selection.id);
-              return projectWorkflowName(selection.id, t, workflow?.kind === "steps" ? workflow.name : undefined)
+              return projectWorkflowName(selection.id, t, workflow?.name)
                 ?? workflowMessage ?? t("workflow.unavailable");
             }
             if (selectedTeam) return <RosterTriggerValue team={selectedTeam} />;
@@ -269,7 +269,7 @@ export function AssignmentSelect({
             </>
           ) : roster.tab === "workflows" ? (
             <>
-              {workflows?.map(workflow => <SelectItem key={workflow.id} value={`workflow:${workflow.id}`} disabled={Boolean(workflow.issue)}>
+              {workflows?.map(workflow => <SelectItem key={workflow.id} value={`workflow:${workflow.id}`}>
                 <ProjectWorkflowOptionLabel option={workflow} />
               </SelectItem>)}
               {!workflowMessage && workflows?.length === 0 ? (

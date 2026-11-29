@@ -1051,18 +1051,6 @@
   order: 2;
 }
 
-/* 4. Offset editorial plate (Teams: large shot left, bottom-anchored copy right) */
-.landing-plate-offset {
-  grid-template-columns: minmax(0, 1.65fr) minmax(0, 0.72fr);
-  align-items: end;
-}
-
-.landing-plate-offset .landing-plate-copy {
-  padding: var(--sp-6);
-  border-radius: var(--ld-r-panel);
-  background: var(--ld-surface);
-}
-
 .landing-plate-media {
   min-width: 0;
   border-radius: var(--ld-r-panel);
@@ -1617,8 +1605,7 @@ html[data-theme="light"] .landing-tile-accent {
   .landing-about-top,
   .landing-plate-head,
   .landing-plate-diptych,
-  .landing-plate-split,
-  .landing-plate-offset {
+  .landing-plate-split {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1632,11 +1619,6 @@ html[data-theme="light"] .landing-tile-accent {
 
   .landing-plate-split .landing-plate-media {
     order: 0;
-  }
-
-  .landing-plate-offset .landing-plate-copy {
-    padding: 0;
-    background: transparent;
   }
 
   .landing-manual-grid {

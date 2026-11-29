@@ -2,8 +2,7 @@ import { forwardRef, memo, useEffect, useImperativeHandle, useMemo, useRef, useS
 import { useTranslation } from "react-i18next";
 import type { AgentTeam, CollaborationStyle, DaemonNodeMonitorRecord, UserAgent, ThreadMessageInput } from "../../types";
 import { ComposerImagePicker, ComposerImagePreviews, useComposerImages } from "./ComposerImages";
-import { WorkflowSelect } from "../workflow/WorkflowSelect";
-import { defaultWorkflowId, predefinedStyle, RETIRED_WORKFLOW_ID } from "../../lib/workflowSelection";
+import { defaultWorkflowId, RETIRED_WORKFLOW_ID } from "../../lib/workflowSelection";
 import { sendShortcutLabel } from "../../lib/sendShortcut";
 import {
   ActionSend,
@@ -92,7 +91,7 @@ const ComposerView = forwardRef<ComposerHandle, {
    *  currently-selectable subset. */
   selectedRuntimeNode: DaemonNodeMonitorRecord | null;
   /** The thread (or its project) is still on its way, so what the context
-   *  row and the team's style picker should say is not known yet: the row
+   *  row should say is not known yet: the row
    *  holds the readout's line, saying nothing, and the picker waits, rather
    *  than claim there is no computer or offer a team the project room will
    *  replace — each swap was a layout shift. */
@@ -144,8 +143,6 @@ const ComposerView = forwardRef<ComposerHandle, {
   const uploadUnavailableReason = uploadNode?.clientOutdated === true
     ? t("composer.upload_client_outdated")
     : undefined;
-  const [style, setStyle] = useState<CollaborationStyle | null>(null);
-  useEffect(() => setStyle(null), [activeTeamId, draftKey]);
   const {
     composerText, setComposerText, textareaRef,
   } = composer;
@@ -245,7 +242,7 @@ const ComposerView = forwardRef<ComposerHandle, {
     || (!!uploadUnavailableReason && imageInput.images.length > 0)
     || (!composerText.trim() && !imageInput.images.length)
     || (initializingThread && !projectName && !runtimeNodeId)
-    || (initializingThread && !style && defaultWorkflowId(targetTeam) === RETIRED_WORKFLOW_ID);
+    || (initializingThread && defaultWorkflowId(targetTeam) === RETIRED_WORKFLOW_ID);
   const cannotSend = cannotSendAsWritten || parsed.blocked;
   // A draft written mid-run waits in the queue. Text only: an image is an
   // upload bound to this box, so a draft carrying one waits here instead.
@@ -278,12 +275,7 @@ const ComposerView = forwardRef<ComposerHandle, {
         return true;
       }
 
-      // A style shapes team work; a question hands out none.
-      const addressed = literal ? null : addressedLogicalAgentId;
-      const teamStyle = activeTeamId && !projectName && !addressed && (intent ?? "accomplish") === "accomplish"
-        ? style ?? undefined
-        : undefined;
-      const sent = await onSend(teamStyle, intent, {
+      const sent = await onSend(undefined, intent, {
         ...(userMessageId ? { userMessageId } : {}),
         ...(literal ? { literal: true } : {}),
         ...(approve ? { approve: true } : {}),
@@ -292,12 +284,11 @@ const ComposerView = forwardRef<ComposerHandle, {
       if (sent === false) return false;
       if (!mounted.current) return true;
       if (currentDraft.current.key === draftKey) {
-        setStyle(null);
         imageInput.clear();
       }
       return true;
     } catch {
-      // Dispatch owns error reporting; preserve the override for retry.
+      // Dispatch owns error reporting; keep the draft for retry.
       return false;
     } finally {
       sendingKeys.current.delete(scope);
@@ -543,12 +534,6 @@ const ComposerView = forwardRef<ComposerHandle, {
                 onRoomPicked={pickRoom}
                 running={running}
               />
-              {activeTeamId && !projectName && !addressedLogicalAgentId && !contextPending ? (
-                <WorkflowSelect compact inherit predefinedOnly aria-label={t("workflow.select_workflow")}
-                  team={targetTeam} allowRetiredDefault={!initializingThread}
-                  value={style ? `preset:${style}` : null} onChange={value => setStyle(predefinedStyle(value) ?? null)}
-                  disabled={running || sendPending || readOnly} />
-              ) : null}
               {permissionMode ? (
                 <ComposerPermissionMode
                   mode={permissionMode}

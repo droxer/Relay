@@ -1,16 +1,14 @@
 # Teams and Workflows
 
-A standalone Workflow belongs to its User and is bound to one Computer. Its
-custom steps can run independent Tasks without a Team or Project through the
-API described below. The standalone Workflow management UI and legacy Team
-assignment conversion are not part of this backend foundation yet.
+A standalone Workflow belongs to its User and is bound to one Computer. Create
+it from **Workflows → New workflow** to run independent Tasks without a Team or
+Project. The Workflow catalogs and assignment pickers offer Custom Workflows.
 
 Existing Workflows retain the Team or Project where they were created. Create a Team
 workflow from **Team → Workflows → New workflow**, without selecting a Project.
-Run it directly with its owning Team in a Project. Standalone Tasks and Automations
-assigned to an ordinary Team use a predefined process. Create a Project workflow
-from **Project → Workflows**; it is available
-to Tasks and Automations in that Project. Usage and Team links do not transfer
+Run it directly with its owning Team in a Project. Create a Project workflow
+from **Project → Collaboration → Workflows**. It is available to Tasks and
+Automations in that Project. Usage and Team links do not transfer
 ownership. The backend enforces these scopes as well as the selectors.
 
 Team workflows retain explicit step Agents from the Team. Select a Project for
@@ -25,7 +23,7 @@ step Agent needs an active Placement on the Project's Computer. A Project with
 no Teams can create and run a Workflow. Start run asks for the goal and defaults
 to independent execution; an eligible assigned Team can be selected optionally.
 
-Project Tasks and Automations can select a Project-owned Workflow directly, with no Agent or Team assignment. Choosing an individual Agent clears the Workflow. Standalone Tasks and Automations can select an Agent or ordinary Team regardless of Project membership. An incompatible selection blocks saving/dispatch
+Project Tasks and Automations can select a Project-owned Workflow directly, with no Agent or Team assignment. Choosing an individual Agent clears the Workflow. Standalone Tasks and Automations can select an Agent or a Computer-scoped Custom Workflow. An incompatible selection blocks saving/dispatch
 instead of silently changing the process.
 
 Teams list their assigned custom Workflows with Project links and step previews.
@@ -34,29 +32,25 @@ all Team members. An assignment never remaps step Agents. Set as default applies
 to that Project only; clear that default before unassigning, disabling, or deleting
 the definition. A selected but invalid default requires explicit repair.
 
-Predefined Workflows use the roles of the Project Agents or Team members:
+Existing predefined assignments and runs use the roles of the Project Agents or Team members:
 
 | Workflow | Behavior |
 | --- | --- |
 | Build → Review | Roles choose a builder and reviewer; findings can trigger repair. |
 | Lead-led | The lead plans, delegates dynamically, and reviews the result. |
 
-In a Project, open **Collaboration → Workflows** and choose **Choose participants**
-beside a Predefined Workflow to select its eligible Agents. Choose **Edit steps**
-on a Custom Workflow to manage its ordered Agents, instructions, and approvals.
-**Use all Agents** restores
-the default of all enabled Project Agents. Lead-led always includes the
-current Project Lead. The selection applies to direct runs, Tasks, and
-Automations that choose that Predefined Workflow in the Project.
+Choose **Edit steps** on a Custom Workflow to manage its ordered Agents,
+instructions, and approvals. Existing Tasks and Automations retain their previous
+predefined assignments until you replace or clear them.
 
 For work assigned to a Team, Relay resolves the explicit Task choice first.
 It then checks the Team's defaults for the Project and for the Team, followed
 by the system default. Existing legacy custom defaults remain readable
 until changed.
 
-Pipeline is retired. Saved Pipeline Tasks and Automations still dispatch in
-role order and existing runs can finish. Choose an active Workflow when
-assigning new work, or replace the retired default in the Team's Workflow library.
+Predefined Workflows are retired. Saved Tasks and Automations still dispatch in
+role order, and existing runs can finish. Create a Custom Workflow when
+assigning new work, or set one as the default in the Team's Workflow library.
 
 ## Execution
 
@@ -118,13 +112,15 @@ Run requests accept a UUID `requestId`, `taskGoal`, optional `teamId`, and a
 Retrying the same request returns its original Thread; changing goal or Team
 with that request conflicts. Project Task/Automation records use `assignedWorkflowId`
 without `assignedTeamId`; an individual `assignedAgentId` conflicts.
-Predefined IDs remain `preset:build_review`, `preset:pipeline`, `preset:lead_led`.
+Historical records can reference `preset:build_review`, `preset:pipeline`, and
+`preset:lead_led`.
 
 The old `/teams/{teamId}/workflows` CRUD/run routes and legacy Team definition
 fields remain adapters to the same canonical definitions. Team responses retain
 `workflows` and `workflowOptions` as projections of assigned definitions and
 `projectWorkflowDefaults` as a Project-to-Workflow map. Existing global
-`defaultWorkflowId` and `collaborationStyle` remain compatibility inputs.
+presets can be echoed when saving other Team fields. Set a Custom Workflow ID
+to change the default, or send `defaultWorkflowId: null` to clear it.
 
 ## Migration and operations
 
@@ -145,24 +141,20 @@ older code cannot safely dispatch standalone Workflow Task assignments.
 
 ## Unified entry and compatibility
 
-`POST /agent-runs` and Thread messages accept `workflowId` for predefined
-selections. A new owner-session Team conversation with a custom selection or
-applicable custom default opens that Workflow's Project Thread. Existing Team
-Threads keep their last predefined round policy when a later custom default
-cannot run in that Thread. The legacy Team run endpoint accepts predefined IDs
-and preserves request replay. Custom conversation starts reject attachment,
-connection-grant, and assignment overrides instead of discarding them.
+A new owner-session Team conversation with a custom selection or applicable
+custom default opens that Workflow's Project Thread. Existing Team Threads
+keep their last predefined round policy when a later custom default cannot run
+in that Thread. Explicit predefined selections return `workflow_retired`.
+Retries of accepted requests still return the original Thread. Custom
+conversation starts reject attachment, connection-grant, and assignment overrides.
 
 Scheduled Tasks with an unavailable custom selection or missing Project block
 once. An offline Project Computer keeps the Task queued and records the wait
 only when it changes. Existing execution reservation and recovery rules apply.
 
-Legacy Team/Task `collaborationStyle` and run `style` remain input/read aliases;
-explicit canonical selections win over stored aliases, and contradictory
-explicit run fields are refused. Choosing a predefined default on a legacy
-Workflow Team preserves its independent custom definition and historical Runs.
-The composer resolves its opening selection explicitly so retries stay pinned
-even when defaults change.
+Legacy Team and Task records retain their `collaborationStyle` values. An
+existing Task with a required Git verification check retains its Build → Review
+assignment and verification policy.
 
 See [ADR-025](../adr/025-independent-project-workflows.md) for independent
 Workflows and [ADR-026](../adr/026-team-and-project-workflow-ownership.md) for

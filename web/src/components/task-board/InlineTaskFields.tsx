@@ -9,6 +9,7 @@ import {
   standaloneWorkflowOptions,
   standaloneWorkflowSelectionIssue,
   type ProjectWorkflowOption,
+  RETIRED_WORKFLOW_ID,
 } from "../../lib/workflowSelection";
 import { useTranslation } from "react-i18next";
 import { enUS, zhCN, zhTW } from "react-day-picker/locale";
@@ -266,7 +267,10 @@ function InlineAssigneeOptions({
   const selectedAgent = !selectedTeam && task.assignedAgentId
     ? options.agents.find((agent) => agent.id === task.assignedAgentId)
     : undefined;
-  const staleWorkflow = workflows && task.assignedWorkflowId
+  const savedPreset = project
+    ? task.assignedWorkflowId !== RETIRED_WORKFLOW_ID && predefinedStyle(task.assignedWorkflowId)
+    : standaloneWorkflowQuery?.data?.workflows.some(workflow => workflow.id === task.assignedWorkflowId && workflow.kind === "predefined");
+  const staleWorkflow = !savedPreset && workflows && task.assignedWorkflowId
     && (predefinedStyle(task.assignedWorkflowId) || activeWorkflowQuery?.isSuccess)
     && (project
       ? projectWorkflowSelectionIssue(task.assignedWorkflowId, projectWorkflows!)

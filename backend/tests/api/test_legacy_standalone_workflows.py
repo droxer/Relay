@@ -28,9 +28,13 @@ def legacy_task(app, team, **fields):
 
 
 def create_team(client, lead, *members, **fields):
+    style = fields.pop('collaborationStyle', None)
     response = _create(client, lead, *members, **fields)
     assert response.status_code == 201, response.text
-    return response.json()['team']
+    team = response.json()['team']
+    if style is not None:
+        team = client.app.state.team_store.update_team(team['id'], {'collaborationStyle': style})
+    return team
 
 
 def command_event_fields(command):
@@ -38,9 +42,12 @@ def command_event_fields(command):
 
 
 @pytest.mark.parametrize('style', ['build_review', 'lead_led'])
-def test_predefined_workflow_only_allows_name_changes(monkeypatch, style):
+def test_saved_predefined_workflow_can_be_renamed_and_deleted(monkeypatch, style):
     with standalone_world(monkeypatch) as (app, client, _, _, lead, _):
         team = create_team(client, lead, collaborationStyle=style)
+        migrate(app)
+        assert client.get(f"/api/v1/workflows/{team['id']}").status_code == 404
+        legacy_task(app, team)
         migrate(app)
         path = f"/api/v1/workflows/{team['id']}"
         before = client.get(path).json()['workflow']
@@ -63,10 +70,15 @@ def test_predefined_workflow_only_allows_name_changes(monkeypatch, style):
         assert saved['enabled'] == before['enabled']
         assert client.patch(path, json={'name': 'Stale edit', 'expectedVersion': before['version']}).status_code == 409
         assert client.patch(path, json={'name': '  '}).status_code == 400
-        rejected = client.delete(path)
-        assert rejected.status_code == 409, rejected.text
-        assert rejected.json()['detail'] == 'workflow_predefined_immutable'
-        assert client.get(path).json()['workflow'] == saved
+        new_task = client.post('/api/v1/tasks', json={'title': 'New Task', 'assignedWorkflowId': before['id']})
+        assert (new_task.status_code, new_task.json()['detail']) == (409, 'workflow_retired')
+        catalog = client.get('/api/v1/workflows?scope=standalone&view=choices').json()
+        assert catalog['workflows'] == []
+        assert [item['id'] for item in catalog['legacyWorkflows']] == [before['id']]
+        assert client.delete(path).json() == {'deletedWorkflowId': before['id']}
+        assert client.get(path).status_code == 404
+        migrate(app)
+        assert client.get(path).status_code == 404
 
 
 def finish_command(registry, node, command):
