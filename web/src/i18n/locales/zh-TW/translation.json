@@ -4157,6 +4157,15 @@
     "task_assignment_hint": "選擇一個已啟用的獨立工作流，任務將自動綁定到其所在電腦。"
   },
   "workflow": {
+    "loop_review": "迴圈的審查步驟",
+    "loop_hint": "如果審查要求修改，工作流程將從你選擇的較早步驟重新執行。",
+    "loop_off": "不使用迴圈",
+    "loop_from": "從此步驟重新執行",
+    "loop_choose_step": "選擇較早的步驟",
+    "loop_limit": "迭代次數上限",
+    "loop_invalid": "請選擇較早的步驟作為迴圈起點，或關閉迴圈。",
+    "loop_iteration": "第 {{iteration}} 輪",
+    "loop_progress": "迴圈 {{iteration}}/{{limit}} 輪",
     "edit_steps": "編輯步驟",
     "pipeline_retired": "流水線（已停用）",
     "workflow_retired": "請選擇自訂工作流程來取代此已停用的工作流程。",
@@ -4314,6 +4323,9 @@
     "block_interrupted": "你已報告這次嘗試已失聯。準备好後可以重試。",
     "block_rejected": "你拒絕了此步驟。",
     "reason": {
+      "workflow_review_verdict_required": "審查必須給出通過或要求修改的結論。",
+      "workflow_review_feedback_required": "審查要求修改，但未說明需要修正的內容。",
+      "workflow_loop_limit_reached": "迴圈已達迭代上限。請修改後重試審查，或取消執行。",
       "workflow_execution_failed": "智慧體的執行失敗了。",
       "workflow_result_incomplete": "執行報告被截斷或被拒絕。",
       "workflow_result_required": "智慧體沒有報告此步驟已完成。",

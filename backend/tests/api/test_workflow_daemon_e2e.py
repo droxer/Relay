@@ -59,6 +59,27 @@ def wait_for(h, sid, index, status):
 
 
 @pytest.mark.integration
+def test_daemon_delivers_review_feedback_and_completes_a_loop(workflow_daemon):
+    h = workflow_daemon
+    _, build, review, _ = workflow_fields(h)["workflowSteps"]
+    review["expectedOutputs"] = ["review report"]
+    review["repeatOnChanges"] = {"fromStepId": build["id"], "maxIterations": 2}
+    workflow = h.post("/workflows", {
+        "name": "Repeat until verified", "projectId": h.project["id"], "workflowSteps": [build, review],
+    }, 201)["workflow"]
+    session = h.post(f"/workflows/{workflow['id']}/runs", {
+        "requestId": str(uuid4()), "taskGoal": "Build and verify",
+    }, 201)
+    sid = session["id"]
+    completed = wait_for(h, sid, 1, "completed")["workflowRuns"][0]
+    assert [item["loopIteration"] for item in completed["attemptResults"]] == [1, 1, 2, 2]
+    assert completed["attemptResults"][-1]["outputs"]["reviewVerdict"] == "pass"
+    launches = [item for item in h.traces() if item["kind"] == "launch" and item["sessionId"] == sid]
+    assert len(launches) == 4
+    assert "Cover the empty input case." in launches[2]["brief"]
+
+
+@pytest.mark.integration
 @pytest.mark.parametrize("entry", [
     "project", "task", "independent", "independent_task",
     "independent_manual", "independent_schedule", "standalone_task",

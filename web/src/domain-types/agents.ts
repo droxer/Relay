@@ -317,9 +317,10 @@ export type StandaloneWorkflowChoice = Pick<Workflow, "id" | "name" | "enabled" 
 
 export type WorkflowMutationInput = Pick<Workflow, "name" | "projectId" | "workflowSteps" | "ownerTeamId" | "computerId"> & { enabled?: boolean };
 
-export type WorkflowStepFields = Partial<Omit<WorkflowStep, "id" | "kind" | "expectedOutputs">> & {
+export type WorkflowStepFields = Partial<Omit<WorkflowStep, "id" | "kind" | "expectedOutputs" | "repeatOnChanges">> & {
   kind?: WorkflowStep["kind"] | null;
   expectedOutputs?: string[] | null;
+  repeatOnChanges?: WorkflowStep["repeatOnChanges"] | null;
 };
 export type WorkflowStepChanges = { byId?: Record<string, WorkflowStepFields>; order?: string[] };
 export type WorkflowDraftUpdate = { name?: string; workflowStepChanges?: WorkflowStepChanges };

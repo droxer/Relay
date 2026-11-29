@@ -61,6 +61,22 @@
   min-width: 0;
 }
 
+.workflow-loop-fields {
+  container-type: inline-size;
+}
+
+.workflow-loop-range {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+@container (min-width: 28rem) {
+  .workflow-loop-range {
+    grid-template-columns: minmax(0, 1fr) minmax(8rem, max-content);
+  }
+}
+
 .workflow-editor-steps-title {
   display: flex;
   align-items: baseline;
@@ -326,6 +342,13 @@
 .workflow-run-count,
 .workflow-run-agent {
   color: var(--ink-3);
+}
+
+.workflow-run-metrics {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+  min-width: 0;
 }
 
 /* The owner's profile image leads their name wherever a step names one. */

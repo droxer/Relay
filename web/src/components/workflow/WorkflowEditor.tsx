@@ -34,6 +34,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ActionAdd, AdminDelete, ICON } from "../icons";
 import { WorkflowStepCard } from "./WorkflowStepCard";
+import { WorkflowLoopFields } from "./WorkflowLoopFields";
 
 export type WorkflowAgent = Pick<UserAgent, "id" | "displayName" | "profileImageUrl" | "executorKind" | "enabled" | "availability" | "deletedAt"> & {
   placements?: ReadonlyArray<{ computerId?: string; desiredState: string }>;
@@ -146,6 +147,7 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
   const [submitted, setSubmitted] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const formId = useId();
   const nameErrorId = useId();
   const stepsId = useId();
@@ -199,7 +201,9 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
     setErrors(result);
     if (!workflowDraftValid(result)) {
       if (result.name) nameRef.current?.focus();
-      else listRef.current?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus();
+      else window.requestAnimationFrame(() => {
+        formRef.current?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus();
+      });
       return;
     }
     setFailure(null);
@@ -273,7 +277,7 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
         </>
       }
     >
-      <form id={formId} className="workflow-editor" onSubmit={(event) => void submit(event)} noValidate>
+      <form ref={formRef} id={formId} className="workflow-editor" onSubmit={(event) => void submit(event)} noValidate>
         {pickProject ? <Field label={t("workflow.project")} hint={t("workflow.project_hint")} wrapper="div">
           <Select value={projectId} disabled={busy} onValueChange={value => {
             if (!value || value === projectId) return;
@@ -358,6 +362,9 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
             </Button>
           </div>
         </section>
+
+        <WorkflowLoopFields steps={draft.steps} disabled={busy} invalid={Boolean(shown.repeat)}
+          onChange={steps => update({ ...draft, steps })} />
 
         <p className="workflow-editor-note">{t("workflow.snapshot_note")}</p>
 

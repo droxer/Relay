@@ -1,4 +1,4 @@
-import type { AgentTeam, ProjectListItem, TeamMutationInput, TeamWorkflow, WorkflowDraftUpdate, WorkflowMutationInput } from "../types.ts";
+import type { AgentTeam, ProjectListItem, TeamMutationInput, TeamWorkflow, WorkflowDraftUpdate, WorkflowMutationInput, WorkflowStep } from "../types.ts";
 
 /**
  * The Project workflow Team editor's draft and its translation to the Team
@@ -14,6 +14,7 @@ export const WORKFLOW_LIMITS = {
   instructions: 8000,
   lines: 32,
   line: 2000,
+  iterations: 10,
 } as const;
 
 export type WorkflowStepDraft = {
@@ -24,6 +25,7 @@ export type WorkflowStepDraft = {
   /** One acceptance criterion per line, as the person types it. */
   acceptanceCriteria: string;
   requiresApproval: boolean;
+  repeatOnChanges?: WorkflowStep["repeatOnChanges"];
 };
 
 export type WorkflowTeamDraft = {
@@ -36,6 +38,7 @@ export type WorkflowFieldError = "required" | "too_long" | "too_many" | "not_mem
 export type WorkflowDraftErrors = {
   name?: "required" | "too_long";
   steps?: "required" | "too_many";
+  repeat?: true;
   fields: Record<string, Partial<Record<WorkflowStepField, WorkflowFieldError>>>;
 };
 
@@ -80,6 +83,7 @@ export function draftFromTeam(team: Pick<AgentTeam, "name" | "workflowSteps">): 
       instructions: step.instructions,
       acceptanceCriteria: step.acceptanceCriteria.join("\n"),
       requiresApproval: step.requiresApproval,
+      ...(step.repeatOnChanges ? { repeatOnChanges: step.repeatOnChanges } : {}),
     })),
   };
 }
@@ -117,6 +121,8 @@ export function validateWorkflowDraft(draft: WorkflowTeamDraft, allowedAgentIds:
   if (!draft.steps.length) errors.steps = "required";
   else if (draft.steps.length > WORKFLOW_LIMITS.steps) errors.steps = "too_many";
   const allowed = new Set(allowedAgentIds);
+  const previous = new Set<string>();
+  let hasRepeat = false;
   for (const step of draft.steps) {
     const field: WorkflowDraftErrors["fields"][string] = {};
     const stepName = step.name.trim();
@@ -132,12 +138,19 @@ export function validateWorkflowDraft(draft: WorkflowTeamDraft, allowedAgentIds:
     else if (criteria.length > WORKFLOW_LIMITS.lines) field.acceptanceCriteria = "too_many";
     else if (criteria.some((entry) => entry.length > WORKFLOW_LIMITS.line)) field.acceptanceCriteria = "too_long";
     if (Object.keys(field).length) errors.fields[step.id] = field;
+    if (step.repeatOnChanges) {
+      const { fromStepId, maxIterations } = step.repeatOnChanges;
+      if (hasRepeat || !previous.has(fromStepId) || !Number.isInteger(maxIterations)
+        || maxIterations < 2 || maxIterations > WORKFLOW_LIMITS.iterations) errors.repeat = true;
+      hasRepeat = true;
+    }
+    previous.add(step.id);
   }
   return errors;
 }
 
 export function workflowDraftValid(errors: WorkflowDraftErrors): boolean {
-  return !errors.name && !errors.steps && Object.keys(errors.fields).length === 0;
+  return !errors.name && !errors.steps && !errors.repeat && Object.keys(errors.fields).length === 0;
 }
 
 /** The Team write body. A workflow Team never sends the legacy collaboration
@@ -154,20 +167,12 @@ export function workflowTeamInput(
     ? project.leadAgentId
     : memberAgentIds[0] ?? "";
   return {
-    name: draft.name.trim(),
+    ...workflowDraftFields(draft),
     projectId: project.id,
     computerId: project.computerId,
     leadAgentId,
     memberAgentIds,
     enabled,
-    workflowSteps: draft.steps.map((step) => ({
-      id: step.id,
-      name: step.name.trim(),
-      agentId: step.agentId,
-      instructions: step.instructions.trim(),
-      acceptanceCriteria: lines(step.acceptanceCriteria),
-      requiresApproval: step.requiresApproval,
-    })),
   };
 }
 
@@ -180,13 +185,18 @@ export function workflowDraftUpdate(draft: WorkflowTeamDraft, saved: WorkflowTea
   const previous = workflowDraftFields(saved);
   const next = workflowDraftFields(draft);
   const originals = new Map(previous.workflowSteps.map(step => [step.id, step]));
-  const byId = Object.fromEntries(next.workflowSteps.flatMap(({ id, ...fields }) => {
+  const byId = Object.fromEntries(next.workflowSteps.flatMap(({ id, repeatOnChanges, ...fields }) => {
     const original = originals.get(id);
     const patch = Object.fromEntries(Object.entries(fields).filter(([key, value]) => {
       const before = original?.[key as keyof typeof fields];
       return Array.isArray(value) ? JSON.stringify(value) !== JSON.stringify(before) : value !== before;
     }));
-    return Object.keys(patch).length ? [[id, patch]] : [];
+    const before = original?.repeatOnChanges;
+    const repeatChanged = repeatOnChanges?.fromStepId !== before?.fromStepId
+      || repeatOnChanges?.maxIterations !== before?.maxIterations;
+    return Object.keys(patch).length || repeatChanged
+      ? [[id, { ...patch, ...(repeatChanged ? { repeatOnChanges: repeatOnChanges ?? null } : {}) }]]
+      : [];
   }));
   const order = next.workflowSteps.map(step => step.id);
   const orderChanged = order.length !== originals.size || order.some((id, index) => id !== previous.workflowSteps[index]?.id);
@@ -261,6 +271,7 @@ function workflowDraftFields(draft: WorkflowTeamDraft): Pick<WorkflowMutationInp
       id: step.id, name: step.name.trim(), agentId: step.agentId,
       instructions: step.instructions.trim(), acceptanceCriteria: lines(step.acceptanceCriteria),
       requiresApproval: step.requiresApproval,
+      ...(step.repeatOnChanges ? { repeatOnChanges: step.repeatOnChanges } : {}),
     })),
   };
 }

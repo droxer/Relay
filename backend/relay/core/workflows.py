@@ -11,7 +11,7 @@ from .workflow_selection import predefined_style
 FIELDS = frozenset({'name', 'projectId', 'ownerTeamId', 'computerId', 'workflowSteps', 'enabled'})
 
 STEP_PATCH_FIELDS = STEP_FIELDS - {'id'}
-OPTIONAL_STEP_FIELDS = frozenset({'kind', 'expectedOutputs'})
+OPTIONAL_STEP_FIELDS = frozenset({'kind', 'expectedOutputs', 'repeatOnChanges'})
 
 
 def apply_workflow_step_changes(steps: list[dict[str, Any]], changes: Any) -> list[dict[str, Any]]:

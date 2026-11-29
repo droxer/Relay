@@ -79,6 +79,7 @@ function AttemptResult({ result }: { result: WorkflowAttemptResult }) {
       data-attempt={result.workflowAttempt} data-state={result.status}>
       <p className="workflow-timeline-meta">
         {t("workflow.attempt", { attempt: result.workflowAttempt })}
+        {result.loopIteration ? ` · ${t("workflow.loop_iteration", { iteration: result.loopIteration })}` : null}
         {` · ${t(result.status === "succeeded" ? "workflow.step_done"
           : result.status === "question" ? "workflow.step_asked" : "workflow.step_blocked")}`}
         <RecordedTime timestamp={result.timestamp} lead=" · " />
@@ -118,7 +119,12 @@ export function WorkflowRunSummary({ run, agentName, agentImage }: RunViewProps)
       <div className="workflow-run-overview">
         <strong className="workflow-run-name">{name || t("workflow.section_title")}</strong>
         <span className="workflow-progress-status">{t(RUN_STATUS_KEY[run.status])}</span>
-        <span className="workflow-run-count tnum">{t("workflow.progress_position", { done, total: run.assignments.length })}</span>
+        <span className="workflow-run-metrics tnum">
+          <span className="workflow-run-count">{t("workflow.progress_position", { done, total: run.assignments.length })}</span>
+          {run.loop ? <span className="workflow-run-count">
+            {t("workflow.loop_progress", { iteration: run.loop.iteration, limit: run.loop.maxIterations })}
+          </span> : null}
+        </span>
       </div>
       {current && run.status !== "completed" ? (
         <div className="workflow-run-step">

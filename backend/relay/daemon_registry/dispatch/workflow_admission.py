@@ -10,6 +10,7 @@ from uuid import NAMESPACE_URL, uuid5
 from ...core.computer_identity import computer_id
 from ...core.daemon_capabilities import has_capability
 from ...core.daemon_records import ComputerRunCapacityError
+from ...core.team_workflows import REVIEW_FEEDBACK, REVIEW_VERDICT
 from ...core.workflows import snapshot_team_id
 from ...core.ids import new_database_id
 from ...persistence.task.rules import compact_task_writes
@@ -90,6 +91,8 @@ _RETRY_FEEDBACK = {
     "workflow_evidence_required": "The report was missing concrete completion evidence.",
     "workflow_outputs_required": "The report was missing a required named output or its content.",
     "workflow_outputs_too_large": "The named outputs exceeded the report size limit.",
+    "workflow_review_verdict_required": "The review report needs a pass or revise verdict.",
+    "workflow_review_feedback_required": "A revise verdict needs specific feedback.",
 }
 
 
@@ -109,10 +112,40 @@ def _retry_feedback(run: dict[str, Any], attempt: dict[str, Any]) -> str:
     return ""
 
 
+def _loop_brief(
+    run: dict[str, Any], predecessor_outputs: list[dict[str, Any]],
+) -> tuple[str, list[dict[str, Any]]]:
+    loop = run.get("loop")
+    if not loop:
+        return "", predecessor_outputs
+    index = run["currentIndex"]
+    predecessor_ids = {item["assignmentId"] for item in run["assignments"][:index]}
+    predecessors = [result for result in predecessor_outputs if result["assignmentId"] in predecessor_ids]
+    if not loop["startIndex"] <= index <= loop["reviewIndex"]:
+        return "", predecessors
+    brief = f'Workflow loop iteration {loop["iteration"]} of {loop["maxIterations"]}.\n'
+    if index == loop["reviewIndex"]:
+        brief += (
+            f'Complete the review and set work.outputs.{REVIEW_VERDICT} to "pass" if the current work meets the criteria '
+            f'or "revise" if it needs changes. Use work.outputs.{REVIEW_FEEDBACK} for specific fixes when the verdict is '
+            '"revise". Both verdicts use status "done" when the review itself is complete.\n'
+        )
+    if loop["iteration"] > 1:
+        review_id = run["assignments"][loop["reviewIndex"]]["workflowStepId"]
+        feedback = next((
+            result["outputs"][REVIEW_FEEDBACK] for result in reversed(run.get("attemptResults", []))
+            if result["workflowStepId"] == review_id and result["outputs"].get(REVIEW_VERDICT) == "revise"
+        ), None)
+        if feedback:
+            brief += "Previous review findings (attributed report): " + json.dumps(feedback, ensure_ascii=False) + "\n"
+    return brief, predecessors
+
+
 def _workflow_step_brief(run: dict[str, Any], first: dict[str, Any]) -> str:
     predecessor_outputs = [
         result for result in run.get("attemptResults", []) if result["status"] == "succeeded"
     ]
+    loop_brief, predecessor_outputs = _loop_brief(run, predecessor_outputs)
     parts = [
         first["brief"],
         "",
@@ -124,8 +157,9 @@ def _workflow_step_brief(run: dict[str, Any], first: dict[str, Any]) -> str:
             "blocked with one question in note (and options when it is a choice); this step reruns with the answer.\n"
             + _owner_answers(run, first)
             + _retry_feedback(run, first)
+            + loop_brief
             + (
-                "Include work.outputs mapping each legacy required output name to its recorded content or artifact reference.\n"
+                "Include work.outputs mapping each required output name to its recorded content or artifact reference.\n"
                 "Required output names: " + json.dumps(first["expectedOutputs"], ensure_ascii=False) + "\n"
                 if first["expectedOutputs"]
                 else ""
@@ -294,7 +328,10 @@ class WorkflowAdmissionMixin(RegistryState):
                 # intake, which normally supplies the AgentState defaults.
                 command["state"] = {**initial_agent_state(session["taskGoal"]), **command["state"]}
                 command["state"]["assignment_brief"] = _workflow_step_brief(run, first)
-                command["state"]["workflow_expected_outputs"] = first["expectedOutputs"]
+                expected_outputs = first["expectedOutputs"]
+                if (loop := run.get("loop")) and index == loop["reviewIndex"]:
+                    expected_outputs = list(dict.fromkeys([*expected_outputs, REVIEW_VERDICT]))
+                command["state"]["workflow_expected_outputs"] = expected_outputs
                 delivered = self._dispatch_run_start(request, node_id, command)
                 linked = self.daemon_store.get_command(delivered.get("currentCommandId")) if delivered.get("currentCommandId") else None
                 if not linked or linked.get("status") == "pending":

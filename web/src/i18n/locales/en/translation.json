@@ -4244,6 +4244,15 @@
     "task_assignment_hint": "Choose an enabled standalone Workflow. Its Computer will be bound to this task."
   },
   "workflow": {
+    "loop_review": "Review step for the loop",
+    "loop_hint": "If the review requests changes, repeat from the earlier step you choose.",
+    "loop_off": "No loop",
+    "loop_from": "Repeat from",
+    "loop_choose_step": "Choose an earlier step",
+    "loop_limit": "Maximum iterations",
+    "loop_invalid": "Choose an earlier step to repeat from, or turn off the loop.",
+    "loop_iteration": "Iteration {{iteration}}",
+    "loop_progress": "Loop {{iteration}} of {{limit}}",
     "edit_steps": "Edit steps",
     "pipeline_retired": "Pipeline (retired)",
     "workflow_retired": "Choose a custom workflow to replace this retired workflow.",
@@ -4402,6 +4411,9 @@
     "block_interrupted": "You reported this attempt as gone. Retry when you are ready.",
     "block_rejected": "You rejected this step.",
     "reason": {
+      "workflow_review_verdict_required": "The review needs a pass or revise verdict.",
+      "workflow_review_feedback_required": "The reviewer requested changes without describing what to fix.",
+      "workflow_loop_limit_reached": "The loop reached its iteration limit. Update the work before retrying the review, or cancel the run.",
       "workflow_execution_failed": "The Agent's run failed.",
       "workflow_result_incomplete": "The run's report was cut off or refused.",
       "workflow_result_required": "The Agent did not report the step as done.",

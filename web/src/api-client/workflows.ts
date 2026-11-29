@@ -125,7 +125,12 @@ function applyWorkflowUpdate(base: Workflow, update: Omit<WorkflowUpdate, "teamL
       steps.push(current);
       continue;
     }
-    const { kind = current?.kind, expectedOutputs = current?.expectedOutputs, ...patch } = fieldsForStep ?? {};
+    const {
+      kind = current?.kind,
+      expectedOutputs = current?.expectedOutputs,
+      repeatOnChanges = current?.repeatOnChanges,
+      ...patch
+    } = fieldsForStep ?? {};
     const step = { ...current, ...patch, id };
     if (typeof step.name !== "string" || typeof step.agentId !== "string" || typeof step.instructions !== "string"
       || !Array.isArray(step.acceptanceCriteria) || typeof step.requiresApproval !== "boolean") return undefined;
@@ -134,6 +139,7 @@ function applyWorkflowUpdate(base: Workflow, update: Omit<WorkflowUpdate, "teamL
       acceptanceCriteria: step.acceptanceCriteria, requiresApproval: step.requiresApproval,
       ...(kind == null ? {} : { kind }),
       ...(expectedOutputs == null ? {} : { expectedOutputs }),
+      ...(repeatOnChanges == null ? {} : { repeatOnChanges }),
     });
   }
   return { ...base, ...saved, workflowSteps: steps };

@@ -5,8 +5,8 @@ Computer and Placement state before *each* command. W1 execution guards remain
 until the registry and owner-decision adapter implement that boundary.
 
 A work item identifies a step within a workflow run. An assignment identifies
-one attempt at that step. Retrying keeps work dependencies stable and allocates
-a new assignment, so a previous attempt's approval cannot authorize a retry.
+one attempt at that step. Revisiting a step preserves its work identity and
+allocates a new assignment, so a previous approval cannot authorize it.
 """
 from __future__ import annotations
 
@@ -103,9 +103,9 @@ def compile_workflow(
 def retry_workflow_assignment(assignment: dict[str, Any]) -> dict[str, Any]:
     """Allocate the next attempt without changing the frozen work contract.
 
-    This is identity allocation only. The adapter must first record an owner
-    retry decision and verify exit evidence/reconciliation; this helper does
-    not release reservations or enqueue commands.
+    This allocates identity for a ledger-authorized recovery or repeat. The
+    registry still requires exit evidence or reconciliation to release a
+    delivered command before another attempt can run.
     """
     run_id = _run_id(assignment.get("workflowRunId"))
     step_id = assignment.get("workflowStepId")
@@ -144,7 +144,7 @@ def workflow_work_graph(
         raise ValueError("workflow_assignments_invalid")
     for actual, contract in zip(assignments, expected, strict=True):
         # Validate attempt identity, without interpreting it as authorization to
-        # retry. Only the owner-decision adapter may grant that authority.
+        # retry. The ledger records the decision that authorizes the attempt.
         retry_workflow_assignment(actual)
         for key, value in contract.items():
             if key in ("assignmentId", "workflowAttempt"):

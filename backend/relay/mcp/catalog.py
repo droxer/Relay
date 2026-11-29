@@ -3,6 +3,7 @@
 from typing import Any
 from mcp.types import Tool, ToolAnnotations
 from ..automations.model import MAX_TRIGGERS
+from ..core.team_workflows import MAX_WORKFLOW_ITERATIONS
 
 TOOL_OPERATIONS = {
     "relay_list_projects": "projects",
@@ -78,6 +79,16 @@ CREATE_WORKFLOW_INPUT = {
                     "instructions": {"type": "string", "minLength": 1, "maxLength": 8000},
                     "acceptanceCriteria": _WORKFLOW_REQUIREMENTS,
                     "requiresApproval": {"type": "boolean", "default": False},
+                    "repeatOnChanges": {
+                        "type": "object",
+                        "description": "Repeat from an earlier step when this review requests changes. One loop per Workflow.",
+                        "required": ["fromStepId", "maxIterations"],
+                        "additionalProperties": False,
+                        "properties": {
+                            "fromStepId": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9_-]+$"},
+                            "maxIterations": {"type": "integer", "minimum": 2, "maximum": MAX_WORKFLOW_ITERATIONS},
+                        },
+                    },
                     "expectedOutputs": _WORKFLOW_REQUIREMENTS,
                     "kind": {"enum": ["work", "deployment"]},
                 },

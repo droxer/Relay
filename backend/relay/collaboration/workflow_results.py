@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..core.team_workflows import MAX_WORKFLOW_OUTPUTS, REVIEW_FEEDBACK, REVIEW_VERDICT
 from .policy import is_question, round_result_options
 from .work import validate_work_result
 
@@ -15,6 +16,20 @@ QUESTION_LIMIT = 2000
 
 def _blocked(reason: str) -> dict[str, Any]:
     return {"status": "blocked", "reason": reason, "outputs": {}}
+
+
+def workflow_review_result(result: dict[str, Any], loop: dict[str, Any]) -> dict[str, Any]:
+    if result["status"] != "succeeded":
+        return result
+    verdict = result["outputs"].get(REVIEW_VERDICT)
+    if verdict not in ("pass", "revise"):
+        return _blocked("workflow_review_verdict_required")
+    if verdict == "revise":
+        if not result["outputs"].get(REVIEW_FEEDBACK):
+            return _blocked("workflow_review_feedback_required")
+        if loop["iteration"] >= loop["maxIterations"]:
+            return {**result, "status": "blocked", "reason": "workflow_loop_limit_reached"}
+    return result
 
 
 def workflow_step_result(
@@ -64,7 +79,7 @@ def workflow_step_result(
     if not result or result["status"] != "done" or result.get("plan") or result.get("delegation"):
         return report_blocked("workflow_result_invalid")
     outputs = work.get("outputs", {})
-    if not isinstance(outputs, dict) or len(outputs) > 32 or any(
+    if not isinstance(outputs, dict) or len(outputs) > MAX_WORKFLOW_OUTPUTS or any(
         not isinstance(key, str) or not key.strip() or len(key) > 2000
         or not isinstance(value, str) or not value.strip() or len(value) > 8000
         for key, value in outputs.items()

@@ -4157,6 +4157,15 @@
     "task_assignment_hint": "选择一个已启用的独立工作流，任务将自动绑定到其所在电脑。"
   },
   "workflow": {
+    "loop_review": "循环的审核步骤",
+    "loop_hint": "如果审核要求修改，工作流将从你选择的较早步骤重新执行。",
+    "loop_off": "不循环",
+    "loop_from": "从此步骤重新执行",
+    "loop_choose_step": "选择较早的步骤",
+    "loop_limit": "最大迭代次数",
+    "loop_invalid": "请选择较早的步骤作为循环起点，或关闭循环。",
+    "loop_iteration": "第 {{iteration}} 轮",
+    "loop_progress": "循环 {{iteration}}/{{limit}} 轮",
     "edit_steps": "编辑步骤",
     "pipeline_retired": "流水线（已停用）",
     "workflow_retired": "请选择自定义工作流来替换此已停用的工作流。",
@@ -4314,6 +4323,9 @@
     "block_interrupted": "你已报告这次尝试已失联。准备好后可以重试。",
     "block_rejected": "你拒绝了此步骤。",
     "reason": {
+      "workflow_review_verdict_required": "审核必须给出通过或要求修改的结论。",
+      "workflow_review_feedback_required": "审核要求修改，但未说明需要修正的内容。",
+      "workflow_loop_limit_reached": "循环已达到迭代上限。请修改后重试审核，或取消运行。",
       "workflow_execution_failed": "智能体的运行失败了。",
       "workflow_result_incomplete": "运行报告被截断或被拒绝。",
       "workflow_result_required": "智能体没有报告此步骤已完成。",

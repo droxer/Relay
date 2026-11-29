@@ -52,6 +52,10 @@ function startRun(session: RelaySession, event: Extract<WorkflowEvent, { type: "
   if (!first?.teamSnapshot) return owesSnapshot(session);
   const runs = session.workflowRuns ?? [];
   if (runs.some(run => run.workflowRunId === first.workflowRunId)) return session;
+  const steps = first.teamSnapshot.workflowSteps ?? [];
+  const reviewIndex = steps.findIndex(step => step.repeatOnChanges);
+  const repeat = steps[reviewIndex]?.repeatOnChanges;
+  const startIndex = repeat ? steps.findIndex(step => step.id === repeat.fromStepId) : -1;
   const run: WorkflowRun = {
     workflowRunId: first.workflowRunId,
     teamSnapshot: first.teamSnapshot,
@@ -62,6 +66,7 @@ function startRun(session: RelaySession, event: Extract<WorkflowEvent, { type: "
     status: first.awaitApproval ? "awaiting_approval" : "ready",
     gateDecisions: [],
     startedAt: event.timestamp,
+    ...(repeat && startIndex >= 0 ? { loop: { startIndex, reviewIndex, iteration: 1, maxIterations: repeat.maxIterations } } : {}),
   };
   return { ...session, workflowRuns: [...runs, run], activeWorkflowRunId: run.workflowRunId };
 }
@@ -196,6 +201,9 @@ export const WORKFLOW_RESULT_REASONS = [
   "workflow_evidence_required",
   "workflow_outputs_required",
   "workflow_outputs_too_large",
+  "workflow_review_verdict_required",
+  "workflow_review_feedback_required",
+  "workflow_loop_limit_reached",
 ] as const;
 
 export type WorkflowBlock =

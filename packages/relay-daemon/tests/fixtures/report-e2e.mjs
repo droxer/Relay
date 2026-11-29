@@ -116,6 +116,11 @@ const environment = {
       } else if (names.length) {
         report.work.outputs = Object.fromEntries(names.map(name => [name, `Recorded ${name} from ${command.runId}`]));
       }
+      if (names.includes('reviewVerdict')) {
+        const firstIteration = command.state.assignment_brief.includes('Workflow loop iteration 1 of ');
+        report.work.outputs.reviewVerdict = firstIteration ? 'revise' : 'pass';
+        if (firstIteration) report.work.outputs.reviewFeedback = 'Cover the empty input case.';
+      }
     }
     // Follow the actual runtime prompt: concurrent Project runs receive private
     // result paths that differ from the state originally sent by the backend.
