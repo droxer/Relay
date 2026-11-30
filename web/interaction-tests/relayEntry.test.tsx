@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen } from "@testing-library/react";
+import { useLayoutEffect } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { RelayEntry } from "../src/components/RelayEntry";
 import { APP_NAVIGATION_EVENT } from "../src/lib/appRoute";
@@ -21,7 +22,12 @@ vi.mock("react-i18next", () => ({
 }));
 vi.mock("../src/i18n", () => ({ default: { language: "en", changeLanguage: vi.fn(async () => undefined) } }));
 vi.mock("../src/api", () => ({ getMe, RelayApiError: ApiError }));
-vi.mock("../src/App", () => ({ App: () => <p>relay app</p> }));
+vi.mock("../src/App", () => ({
+  App: ({ onInitialScreenReady }: { onInitialScreenReady?: () => void }) => {
+    useLayoutEffect(() => { onInitialScreenReady?.(); }, [onInitialScreenReady]);
+    return <p>relay app</p>;
+  },
+}));
 vi.mock("../src/components/AuthScreens", () => ({ AuthScreens: () => <p>sign-in screen</p> }));
 vi.mock("../src/lib/routeChunks", () => ({ preloadRouteChunk: vi.fn() }));
 vi.mock("../src/components/landing/LandingScreen", () => ({ LandingScreen: () => <p>landing page</p> }));
@@ -69,11 +75,12 @@ it("opens the app after confirming a remembered session", async () => {
     confirmSession = () => resolve({ authenticated: true, user });
   }));
   renderEntry();
-  expect(screen.getByText("login.checking")).toBeTruthy();
+  expect(screen.getByRole("status").textContent).toBe("login.checking");
   expect(screen.queryByText("relay app")).toBeNull();
   expect(screen.queryByText("landing page")).toBeNull();
   await act(async () => { confirmSession(); });
   expect(await screen.findByText("relay app")).toBeTruthy();
+  expect(screen.queryByRole("status")).toBeNull();
   expect(screen.queryByText("landing page")).toBeNull();
 });
 
@@ -101,6 +108,7 @@ it("shows sign-in when the visitor follows the landing page link", async () => {
     window.history.pushState(null, "", "/login");
     window.dispatchEvent(new Event(APP_NAVIGATION_EVENT));
   });
+  expect(screen.queryByRole("status")).toBeNull();
   expect(await screen.findByText("sign-in screen")).toBeTruthy();
   expect(screen.queryByText("relay app")).toBeNull();
 });

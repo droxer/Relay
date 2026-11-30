@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuthRedirect } from "../hooks/useAuthRedirect";
 import { useAuthSession } from "../hooks/useAuthSession";
 import { useLocationPathname } from "../hooks/useLocationPathname";
@@ -42,6 +42,8 @@ function changeTheme(theme: Theme) {
 export function RelayEntry() {
   const pathname = useLocationPathname();
   const { user, authChecked, setUser } = useAuthSession();
+  const [hasOpened, setHasOpened] = useState(false);
+  const markOpened = useCallback(() => setHasOpened(true), []);
   const landing = pathname !== null && isLandingPath(pathname);
   const location = pathname === null ? null : parseAppPath(pathname);
   const onAuthPage = Boolean(location?.login || location?.publicPage);
@@ -83,8 +85,20 @@ export function RelayEntry() {
     if (i18n.language !== language) void i18n.changeLanguage(language).catch(() => undefined);
   }, [app, user]);
 
-  if (signedIn) return app ? <app.App user={user} setUser={setUser} key={user.id} /> : <AuthChecking />;
-  if (landing && (authChecked || !readSignedInHint())) return <LandingScreen onThemeChange={changeTheme} />;
-  if (authChecked && auth) return <auth.AuthScreens publicPage={location?.publicPage} onAuthenticated={setUser} />;
-  return <AuthChecking />;
+  let publicScreen;
+  if (!signedIn && landing && (authChecked || !readSignedInHint())) {
+    publicScreen = <LandingScreen onThemeChange={changeTheme} />;
+  } else if (!signedIn && authChecked && auth) {
+    publicScreen = <auth.AuthScreens publicPage={location?.publicPage} onAuthenticated={setUser} />;
+  }
+  if (publicScreen && !hasOpened) setHasOpened(true);
+
+  return (
+    <>
+      {!hasOpened && <AuthChecking startup />}
+      {signedIn && app ? (
+        <app.App user={user} setUser={setUser} key={user.id} onInitialScreenReady={hasOpened ? undefined : markOpened} />
+      ) : publicScreen ?? (hasOpened ? <AuthChecking /> : null)}
+    </>
+  );
 }
