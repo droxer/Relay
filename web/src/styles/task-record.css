@@ -325,11 +325,10 @@
   margin-block-end: 0;
 }
 
-/* The same grammar as the properties rail beside it: a fixed label column,
-   values on one left edge, no rules between rows. */
+/* Keep values aligned and give long names and dates room on narrow records. */
 .record-facts {
   display: grid;
-  grid-template-columns: 8rem minmax(0, 1fr);
+  grid-template-columns: min(8rem, 32%) minmax(0, 1fr);
   align-items: baseline;
   gap: var(--sp-3) var(--sp-4);
   margin: 0;
@@ -354,9 +353,12 @@
   overflow-wrap: anywhere;
 }
 
-/* Bookkeeping timestamps recede behind the settings that govern a run. */
+/* Creation and update details recede behind the settings that govern a run. */
 .record-facts-row--meta dd {
   color: var(--ink-3);
+}
+
+.record-facts-row--meta time {
   font-variant-numeric: tabular-nums;
 }
 

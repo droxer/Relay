@@ -251,8 +251,17 @@ def _assert_project_work_write(
     if not lead:
         if not grant.get("commandId") or automation or dispatch:
             raise McpError(403, "project_manager_required")
-        if task is not None and task.get("createdByAgentId") != grant["agentId"]:
-            raise McpError(403, "project_task_creator_required")
+        if task is not None:
+            # Only work created as a Task in this Project grants contributor access.
+            created: dict[str, Any] = next(
+                (event for event in task["events"] if event.get("type") == "task.created"), {},
+            )
+            if (
+                task.get("createdByAgentId") != grant["agentId"]
+                or created.get("projectId") != project["id"]
+                or created.get("isRoutine")
+            ):
+                raise McpError(403, "project_task_creator_required")
     if code := project_work_error(project):
         raise McpError(409, code)
     return lead
@@ -308,7 +317,7 @@ def _write_work(
                     body=body, reader=READER, title=body["title"].strip(),
                     owner=actor["userId"], assignee=actor["userId"], project=project,
                     project_session_fields=lambda selected: {},
-                    created_by_agent_id=grant.get("agentId") if project and not automation else None,
+                    created_by_agent_id=grant.get("agentId"),
                 ))
             else:
                 assert task is not None

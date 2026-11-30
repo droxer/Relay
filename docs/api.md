@@ -183,9 +183,15 @@ Automation names and a versioned `threadTaskContext` so the web can reconcile
 changes to suggestions or round scope as they stream in.
 
 The browser opens Tasks and Automations with `GET /api/v1/tasks/{id}?view=record`,
-which includes current state, prerequisites, and history counts. It reads the
-Task snapshot when current and replays history when recovering a legacy
-snapshot. Task Activity reads `/tasks/{id}/events?view=activity` in pages of
+which includes current state, prerequisites, and history counts. New Tasks and
+Automation definitions record either `createdByUserId` or `createdByAgentId`
+from the authenticated creator and derive `createdAt` from the same creation
+event. These fields are read-only. The record view resolves `creatorDisplayName`
+from that identity, returning `null` when the identity is unavailable. Older
+records can lack creator attribution. Generated Tasks carry their Automation
+through `sourceRoutineId`. The record view reads the current Task snapshot and
+replays history when recovering a legacy snapshot. Task Activity reads
+`/tasks/{id}/events?view=activity` in pages of
 25 events by default, starting with the most recent page. Events within a page
 are ordered oldest first. It passes `nextBefore` as `before` to read an older
 page. `previousStatus` preserves the meaning of the oldest status change in
@@ -2201,10 +2207,11 @@ The SDK endpoint is registered directly as an ASGI route and is not enumerated
 in FastAPI's generated OpenAPI schema. Its catalog and schemas are discovered
 through MCP `tools/list`.
 
-Enabled Project Agents with a run grant can create Tasks in Backlog and edit
-or delete Tasks whose `createdByAgentId` matches their run identity. The field
-comes from the authenticated run and is immutable. The current Project Lead
-can manage any Task in the Project and move Tasks to Ready. Member deletions
+Enabled Project Agents with a run grant can create Tasks in Backlog. They can
+edit or delete records they originally created as Tasks in that Project. The
+creation event records the authenticated `createdByAgentId` and original work
+scope. The current Project Lead can manage any Task in the Project and move
+Tasks to Ready. Member deletions
 preserve linked Threads. Automation writes, Workflow creation, and proposal
 staging require the current Lead's run grant.
 

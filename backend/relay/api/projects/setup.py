@@ -136,6 +136,7 @@ def _prepare_project_setup(
             "description": goal,
             "projectId": project_id,
             "ownerUserId": project["ownerUserId"],
+            "createdByUserId": actor["userId"],
             "assigneeUserId": project["ownerUserId"],
             "assignedAgentId": agent_id,
             "assignedAgent": candidate["executorKind"],

@@ -97,7 +97,7 @@ def test_lead_task_start_applies_prerequisites_and_project_scope(managed_env):
 
 
 def test_lead_can_plan_delegate_and_stop_project_work(managed_env):
-    app, owner, node, project, _, worker = managed_env
+    app, owner, node, project, lead, worker = managed_env
     _join(managed_env, worker)
     _ready(app, node, max_runs=3)
     _, lead_command = _start(managed_env)
@@ -105,6 +105,10 @@ def test_lead_can_plan_delegate_and_stop_project_work(managed_env):
     with TestClient(app) as client:
         task = call(client, token, "relay_create_task", fields={"title": "Prepare release"})["task"]
         task_id = task["id"]
+        record = owner.get(f"/api/v1/tasks/{task_id}?view=record").raise_for_status().json()
+        assert record["createdByAgentId"] == lead["id"]
+        assert "createdByUserId" not in record
+        assert record["creatorDisplayName"] == lead["displayName"]
         planned = call(client, token, "relay_update_task", taskId=task_id, fields={
             "priority": "high", "assignedAgentId": worker["id"],
         })["task"]
@@ -404,16 +408,28 @@ def test_lead_transfer_revokes_active_run_writes_and_disabled_members_lose_reads
     _join(managed_env, successor)
     _, command = _start(managed_env)
     token = credential(app, node, command)
-    current = owner.get(f"/api/v1/projects/{project['id']}").json()["project"]
-    changed = owner.patch(f"/api/v1/projects/{project['id']}", json={
-        "expectedVersion": current["version"], "leadAgentId": successor["id"],
-    })
-    assert changed.status_code == 200, changed.text
     with TestClient(app) as client:
+        automation = call(client, token, "relay_create_automation", fields={"title": "Release digest"})["automation"]
+        path = f"/api/v1/tasks/{automation['id']}"
+        record = owner.get(f"{path}?view=record").raise_for_status().json()
+        assert record["createdByAgentId"] == former["id"]
+        assert record["creatorDisplayName"] == former["displayName"]
+        converted = owner.patch(path, json={"isRoutine": False}).raise_for_status().json()
+        assert not converted["isRoutine"]
+        current = owner.get(f"/api/v1/projects/{project['id']}").json()["project"]
+        changed = owner.patch(f"/api/v1/projects/{project['id']}", json={
+            "expectedVersion": current["version"], "leadAgentId": successor["id"],
+        })
+        assert changed.status_code == 200, changed.text
         call(client, token, "relay_project_overview", projectId=project["id"])
         names = {tool["name"] for tool in _rpc(client, token, "tools/list").json()["result"]["tools"]}
         assert "relay_create_task" in names and "relay_create_automation" not in names and "relay_start_task" not in names
         assert call(client, token, "relay_create_task", fields={"title": "Contributor task"})["task"]["createdByAgentId"] == former["id"]
+        rejected = _rpc(client, token, "tools/call", {"name": "relay_delete_task", "arguments": {
+            "taskId": automation["id"],
+        }}).json()["result"]
+        assert rejected["isError"]
+        assert rejected["content"][0]["text"] == "project_task_creator_required"
         args = {"projectId": project["id"], "operations": [{"kind": "create", "fields": {"title": "Stale lead"}}]}
         assert _rpc(client, token, "tools/call", {"name": "relay_propose_task_changes", "arguments": args}).json()["result"]["isError"]
         project = changed.json()["project"]

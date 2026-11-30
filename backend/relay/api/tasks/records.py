@@ -229,6 +229,12 @@ def get_task(task_id: str, request: Request, ctx: AppContextDep) -> Response | d
     # The record's Runs and Activity tabs read their own pages.
     result.pop("occurrenceIds", None)
     result.pop("lastActivity", None)
+    if agent_id := task.get("createdByAgentId"):
+        agents = ctx.agent_store.get_agents_by_ids([agent_id])
+        result["creatorDisplayName"] = agents[0].get("displayName") if agents else None
+    elif user_id := task.get("createdByUserId"):
+        label = ctx.auth_store.user_labels([user_id]).get(user_id, {})
+        result["creatorDisplayName"] = label.get("displayName") or label.get("handle")
     return private_conditional_json(request, result)
 
 

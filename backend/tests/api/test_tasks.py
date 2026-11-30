@@ -330,6 +330,40 @@ def test_task_lists_are_compact_and_detail_keeps_history(
         assert len(detail.json()["activity"]) == summary["activityCount"]
 
 
+@pytest.mark.parametrize("is_routine", [False, True])
+def test_creation_audit_uses_the_authenticated_creator(monkeypatch, is_routine) -> None:
+    monkeypatch.setenv("RELAY_ADMIN_TOKEN", "admin_token")
+    with TemporaryDirectory() as root:
+        client = TestClient(create_app(root))
+        _bootstrap_admin(client)
+        _create_account(client, "alice", user_id="alice")
+        admin_id = client.get("/api/v1/auth/me").json()["user"]["userId"]
+        forged = {"createdByUserId": ALICE, "createdByAgentId": "spoofed", "createdAt": "2000-01-01T00:00:00Z"}
+        workspace = {"computerId": computer_for_automation(client, ALICE)} if is_routine else {}
+        task = client.post("/api/v1/tasks", json={
+            "title": "Audit record", "ownerUserId": ALICE, "isRoutine": is_routine, **workspace, **forged,
+        }).raise_for_status().json()
+        assert task["createdByUserId"] == admin_id
+        assert "createdByAgentId" not in task
+        assert task["events"][0]["createdByUserId"] == admin_id
+        assert task["createdAt"] == task["events"][0]["timestamp"] != forged["createdAt"]
+
+        _login(client, "alice")
+        path = f"/api/v1/tasks/{task['id']}"
+        updated = client.patch(path, json={"title": "Renamed", **forged}).raise_for_status().json()
+        assert updated["createdByUserId"] == admin_id
+        assert "createdByAgentId" not in updated
+        assert updated["createdAt"] == task["createdAt"]
+        record = client.get(f"{path}?view=record").raise_for_status().json()
+        assert record["createdByUserId"] == admin_id
+        assert record["creatorDisplayName"] == "admin"
+
+        legacy = client.app.state.task_store.create_task({"title": "Older task", "ownerUserId": ALICE})
+        legacy_record = client.get(f"/api/v1/tasks/{legacy['id']}?view=record").raise_for_status().json()
+        assert "createdByUserId" not in legacy_record
+        assert legacy_record["createdAt"] == legacy["createdAt"]
+
+
 def test_task_summary_view_without_limit_preserves_completeness(monkeypatch) -> None:
     # Summary projection must preserve the complete task collection.
     monkeypatch.setenv("RELAY_ADMIN_TOKEN", "admin_token")
