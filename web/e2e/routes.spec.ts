@@ -1,5 +1,66 @@
 import { expect, test } from "@playwright/test";
 
+for (const { load, reducedMotion } of [
+  { load: "fast", reducedMotion: "no-preference" },
+  { load: "slow", reducedMotion: "no-preference" },
+  { load: "slow", reducedMotion: "reduce" },
+] as const) {
+  test(`first open delays its skeleton for a ${load} load (reduced motion: ${reducedMotion})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
+    const scriptsAllowed = Promise.withResolvers<void>();
+    await page.route("**/_next/static/chunks/*.js", async route => {
+      await scriptsAllowed.promise;
+      await route.continue();
+    });
+    const authRequested = Promise.withResolvers<void>();
+    const authAllowed = Promise.withResolvers<void>();
+    await page.route("**/api/v1/**", route => route.fulfill({ status: 503 }));
+    await page.route("**/api/v1/auth/me", async route => {
+      authRequested.resolve();
+      await authAllowed.promise;
+      await route.fulfill({ json: { authenticated: true, user: {
+        id: "startup-user", userId: "startup-user", username: "startup", role: "user", theme: "light", language: "en",
+      } } });
+    });
+
+    try {
+      await page.goto("/threads", { waitUntil: "commit" });
+      const skeleton = page.getByRole("status", { includeHidden: true }).filter({ hasText: /Checking (authentication|sign-in)/ });
+      await expect(skeleton).toHaveCount(1, { timeout: 3_000 });
+      await expect.poll(() => skeleton.evaluate(element => element.getAnimations().length)).toBe(1);
+      const reveal = await skeleton.evaluateHandle(async element => {
+        // Pause the CSS timeline so the timing assertion is independent of CI speed.
+        const [animation] = element.getAnimations();
+        animation.pause();
+        await animation.ready;
+        animation.currentTime = 199;
+        return animation;
+      });
+      await expect(skeleton).toBeHidden();
+
+      if (load === "slow") {
+        await reveal.evaluate(animation => { animation.currentTime = 201; });
+        await expect(skeleton).toBeVisible();
+      }
+
+      scriptsAllowed.resolve();
+      await authRequested.promise;
+      if (load === "slow") {
+        await expect(skeleton).toBeVisible();
+      } else {
+        await expect(skeleton).toBeHidden();
+      }
+
+      authAllowed.resolve();
+      await expect(page.locator("#thread-panel")).toBeVisible();
+      await expect(skeleton).toHaveCount(0);
+    } finally {
+      scriptsAllowed.resolve();
+      authAllowed.resolve();
+    }
+  });
+}
+
 const pages = [
   ["/home", "#home-panel"], ["/threads", "#thread-panel"], ["/threads/new", "form.composer"],
   ["/tasks", ".tasks-workspace"], ["/automations", ".routine-page"], ["/projects", "#thread-panel"],

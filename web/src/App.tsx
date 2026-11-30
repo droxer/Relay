@@ -4,7 +4,7 @@
 import "./styles/app.css";
 import "./i18n/app";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { DialogProvider } from "./components/ui/DialogProvider";
 import { TooltipProvider } from "./components/ui/tooltip";
@@ -43,17 +43,18 @@ export function SignedInProviders({ children }: { children: ReactNode }) {
 interface AppProps {
   user: CurrentUser;
   setUser: (user: CurrentUser | null) => void;
+  onInitialScreenReady?: () => void;
 }
 
-export function App({ user, setUser }: AppProps) {
+export function App(props: AppProps) {
   return (
     <SignedInProviders>
-      <SignedInScreen user={user} setUser={setUser} />
+      <SignedInScreen {...props} />
     </SignedInProviders>
   );
 }
 
-function SignedInScreen({ user, setUser }: AppProps) {
+function SignedInScreen({ user, setUser, onInitialScreenReady }: AppProps) {
   const { t, i18n } = useTranslation();
   const { reportMutationError } = useMutationError();
   const setSelectedUser = useRelayStore((s) => s.setSelectedUser);
@@ -96,6 +97,10 @@ function SignedInScreen({ user, setUser }: AppProps) {
     return () => { cancelled = true; };
   }, [adoptPreferences, i18n, preferencesReady, user]);
 
+  useLayoutEffect(() => {
+    if (preferencesReady) onInitialScreenReady?.();
+  }, [onInitialScreenReady, preferencesReady]);
+
   // Keyed on the id, not the user object: an auth refetch hands back a new
   // object for the same person, and re-reading storage for it was waste.
   useEffect(() => {
@@ -106,7 +111,7 @@ function SignedInScreen({ user, setUser }: AppProps) {
     if (selectionId) setSelectedUser(selectionId);
   }, [selectionId, setTokens, setSelectedUser]);
 
-  if (!preferencesReady) return <AuthChecking />;
+  if (!preferencesReady) return onInitialScreenReady ? null : <AuthChecking />;
 
   const deviceCode = deviceApprovalCode(pathname ?? "", search ?? "");
   if (deviceCode) return <DeviceApproval code={deviceCode} user={user} />;

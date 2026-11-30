@@ -34,3 +34,40 @@
      read the register token it aliases. */
   color: var(--ink-1);
 }
+
+.entry-skeleton {
+  --entry-skeleton-delay: 200ms;
+
+  width: min(18rem, calc(100% - 2 * var(--sp-6)));
+  visibility: hidden;
+  animation: entry-skeleton-reveal 0s var(--entry-skeleton-delay) forwards;
+}
+
+@keyframes entry-skeleton-reveal {
+  to { visibility: visible; }
+}
+
+/* Keep the wait when the global reduced-motion rule shortens animation delays. */
+@media (prefers-reduced-motion: reduce) {
+  .entry-skeleton { animation-delay: var(--entry-skeleton-delay) !important; }
+}
+
+.entry-skeleton-bars {
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.entry-skeleton-bars > span {
+  height: var(--sp-3);
+  border-radius: var(--r-1);
+  background: var(--surface-2);
+}
+
+.entry-skeleton-bars > span:first-child {
+  width: 38%;
+  height: var(--sp-5);
+  margin-bottom: var(--sp-2);
+}
+
+.entry-skeleton-bars > span:nth-child(3) { width: 84%; }
+.entry-skeleton-bars > span:last-child { width: 66%; }
