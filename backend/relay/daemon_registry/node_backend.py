@@ -355,6 +355,7 @@ class ServerDaemonNodeBackend(
         actor_user_id: str | None = None,
         *, actor_is_admin: bool = False,
         expected_run_request_id: str | None = None,
+        expected_command_id: str | None = None,
     ) -> dict[str, Any] | None:
         """Cancel the session's active daemon run.
 
@@ -376,6 +377,8 @@ class ServerDaemonNodeBackend(
         )
         if expected_run_request_id and (not request or request["id"] != expected_run_request_id):
             return None
+        if expected_command_id and request and request.get("currentCommandId") != expected_command_id:
+            return None
         if request and self.registry.cancel_run_request_before_delivery(request["id"], reason):
             # Nothing reached the daemon, so settle the thread and any linked
             # task immediately without waiting for a daemon exit.
@@ -392,6 +395,7 @@ class ServerDaemonNodeBackend(
         active = self.registry.cancel_active_run(
             sandbox_id, session_id, reason, actor_user_id=actor_user_id,
             expected_run_request_id=expected_run_request_id,
+            expected_command_id=expected_command_id,
         )
         if not active:
             if expected_run_request_id:

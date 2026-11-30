@@ -57,6 +57,8 @@ import { WorkspaceRunGate } from "../src/workspace-run-gate.js";
 import { executeCommand } from "../src/run-execution.js";
 import { importCodexGeneratedImages } from "../src/codex-generated-images.js";
 import { ThreadWorkspaceManager } from "../src/thread-workspace.js";
+import { GuestPool } from "../src/guest-pool.js";
+import type { ActiveOrchestratorSession } from "../src/sandbox-session.js";
 import { initialAgentState, AGENT_NAMES, type AgentName, type DaemonNodeCommand, type DaemonNodeEvent, type DaemonNodeRegistration, type DaemonNodeRunCommand, type StreamExecResult } from "relay-core";
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -1267,6 +1269,120 @@ test("startup runs two readiness probes at a time and polls before fetching runt
   });
   assert.equal(peak, 2);
   assert.equal(registrations, 2);
+});
+
+test("startup metadata publication retries a single HTTP 401 without probing again", { timeout: 5_000 }, async () => {
+  const stop = new AbortController();
+  const registrations: boolean[] = [];
+  const discoveryCounts: number[] = [];
+  let discoveries = 0;
+  await runRelayDaemon({
+    backendUrl: "http://relay.test", sandboxId: "startup-metadata-retry", userId: "alice", token: "fixture",
+    workspacePath: process.cwd(), heartbeatIntervalMs: 60_000, preflight: false, pollIntervalMs: 5,
+    logger: testLogger(), signal: AbortSignal.any([stop.signal, AbortSignal.timeout(2_500)]),
+    environment: fakeEnvironment({
+      exec: async () => {
+        discoveries++;
+        return { exit_code: 0, stdout: "", stderr: "" };
+      },
+    }),
+    fetchFn: async (url, init) => {
+      const path = new URL(String(url)).pathname;
+      if (path.endsWith("/daemon-node-registrations")) {
+        const body = await jsonBody<DaemonNodeRegistration>(init);
+        if (body.status !== "stopped") {
+          registrations.push(body.runtimeMetadataPending === true);
+          discoveryCounts.push(discoveries);
+          if (registrations.length === 2) return jsonResponse({}, 401);
+        }
+      }
+      if (path.endsWith("/commands") && registrations.length === 3) stop.abort();
+      return jsonResponse({ commands: [] });
+    },
+  });
+  assert.deepEqual(registrations, [true, false, false]);
+  assert.ok(discoveryCounts[1] > 0);
+  assert.equal(discoveryCounts[1], discoveryCounts[2]);
+});
+
+test("a run can preempt startup discovery on the only BoxLite guest", { timeout: 7_000 }, async (t) => {
+  const workspace = mkdtempSync(join(tmpdir(), "relay-startup-guest-"));
+  const stop = new AbortController();
+  const guest = { close: async () => undefined } as ActiveOrchestratorSession;
+  const pool = new GuestPool({
+    capacity: 1,
+    boxName: String,
+    createManager: () => ({} as never),
+    start: async () => guest,
+  });
+  t.after(() => rmSync(workspace, { recursive: true, force: true }));
+  let polls = 0;
+  let discoveryStarted = false;
+  let discoveryInterrupted = false;
+  let firstPollStartedAfterDiscovery = false;
+  let served = false;
+  let runFinished = false;
+  let metadataPublished = false;
+  const errors: unknown[] = [];
+  const result = { exit_code: 0, stdout: "", stderr: "" };
+  await runRelayDaemon({
+    backendUrl: "http://relay.test", sandboxId: "startup-one-guest", userId: "alice", token: "fixture",
+    workspacePath: workspace, stateDir: join(workspace, "daemon-state"),
+    preflight: false, pollIntervalMs: 5, maxConcurrentRuns: 1,
+    shutdownGraceMs: 50, shutdownRegistrationTimeoutMs: 50,
+    logger: { ...testLogger(), error: (message, fields) => { errors.push({ message, fields }); } },
+    signal: AbortSignal.any([stop.signal, AbortSignal.timeout(4_000)]),
+    environment: {
+      sandboxMode: "boxlite",
+      ensureAgentReady: async (_agent, signal) => (await pool.acquireAny(workspace, signal)).release(),
+      canProbeWithoutBooting: () => pool.hasBootedGuest(),
+      async execStream(_cmd, _args, options) {
+        discoveryStarted = true;
+        const lease = await pool.acquireAny(workspace, options?.signal);
+        try {
+          if (!runFinished) await sleep(1_200, undefined, { signal: options?.signal });
+          return result;
+        } catch (error) {
+          if (!runFinished && !stop.signal.aborted) discoveryInterrupted = true;
+          throw error;
+        } finally {
+          lease.release();
+        }
+      },
+      async acquireWorkspace(path, signal) {
+        const lease = await pool.acquire(path, signal);
+        return { ensureAgentReady: async () => undefined, execStream: async () => result, release: lease.release };
+      },
+      close: () => pool.close(),
+    },
+    fetchFn: async (url, init) => {
+      const path = new URL(String(url)).pathname;
+      if (path.endsWith("/daemon-node-registrations")) {
+        const body = await jsonBody<DaemonNodeRegistration>(init);
+        if (body.status !== "stopped" && !body.runtimeMetadataPending && runFinished) metadataPublished = true;
+      }
+      if (path.endsWith("/commands")) {
+        if (++polls === 1) {
+          firstPollStartedAfterDiscovery = discoveryStarted;
+          return jsonResponse({ commands: [] });
+        }
+        if (metadataPublished) stop.abort();
+        if (discoveryStarted && !served) {
+          served = true;
+          return jsonResponse({ commands: [{ ...runCommand("startup-guest-run"), workspacePath: workspace }] });
+        }
+      }
+      if (path.endsWith("/events")) {
+        const body = await jsonBody<DaemonNodeEvent>(init);
+        if (body.type === "run.completed") runFinished = true;
+      }
+      return jsonResponse({ commands: [] });
+    },
+  });
+  assert.equal(firstPollStartedAfterDiscovery, false);
+  assert.equal(runFinished, true, JSON.stringify(errors));
+  assert.equal(discoveryInterrupted, true);
+  assert.equal(metadataPublished, true);
 });
 
 test("relay daemon advertises only agents with passing capability preflight", async () => {

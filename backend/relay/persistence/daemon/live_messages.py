@@ -6,8 +6,6 @@ A mixin of ``DatabaseDaemonStore``; it shares the store's engine and tables
 
 from __future__ import annotations
 
-from typing import Any
-
 from sqlalchemy import select, update
 
 from ...core.ids import now_iso
@@ -18,10 +16,12 @@ from .state import DaemonStoreState
 
 
 class LiveMessageCommandRows(DaemonStoreState):
-    def complete_live_message_command(self, node_id: str, command_id: str) -> dict[str, Any] | None:
-        """Mark a `run.steer` command answered and return it.
+    def complete_live_message_command(
+        self, node_id: str, command_id: str, *, lease_id: str | None = None,
+    ) -> bool:
+        """Mark a `run.steer` command answered and return whether it was taken.
 
-        None means there is nothing left to settle: the answer was already
+        False means there is nothing left to settle: the answer was already
         taken (a redelivered `run.steered`), or the command never reached the
         daemon. Only the node the command was queued for may answer it.
         """
@@ -32,18 +32,20 @@ class LiveMessageCommandRows(DaemonStoreState):
                 .first()
             )
             if not row:
-                raise KeyError(command_id)
+                return False
             record = row_to_command(row)
             if record.get("nodeId") != node_id:
                 raise PermissionError("Live message command belongs to a different daemon node.")
             if record["command"].get("type") != "run.steer":
                 raise ValueError("Command is not a live message.")
             if record.get("status") != "dispatched":
-                return None
+                return False
+            if lease_id is not None and lease_id != record.get("leaseId"):
+                raise ValueError("Live message answer has a different command lease.")
             now = require_db_time(now_iso())
             conn.execute(
                 update(self.commands)
                 .where(self.commands.c.id == row["id"])
                 .values(status="completed", updated_at=now, completed_at=now)
             )
-            return record
+            return True

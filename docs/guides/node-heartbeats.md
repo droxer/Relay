@@ -92,9 +92,12 @@ refresh leases alongside active run leases, within the wire's 50-lease bound.
 
 At startup the Daemon checks up to two Agent Runtimes at a time. It registers
 readiness and starts polling before detecting Skills, MCP servers, and model
-catalogs. Background registration then publishes that metadata. A Default
-Agent offer waits for model discovery so accepting it can snapshot the reported
-default model. Runtime refreshes, including explicit refresh requests, also
+catalogs. Background registration publishes the discovered metadata and
+retains it for upload retry. A BoxLite Computer with one guest slot checks for
+queued runs first and interrupts startup discovery when it admits a run.
+Discovery resumes when the guest is idle. A Default Agent offer waits for
+model discovery so accepting it can snapshot the reported default model.
+Runtime refreshes, including explicit refresh requests, also
 probe in the background.
 An idle BoxLite Computer can boot a guest for the refresh while continuing to
 poll; new runs are deferred while the guest is unavailable. Shutdown aborts

@@ -2287,10 +2287,13 @@ same ACP session on Computers running its adapter with a live-message broker.
 The Computer's `run.steered` answer settles it — `delivered` removes the message
 from the queue and appends a `user.live_message` event (shown in the transcript
 as the person's message, marked as sent while the agent worked; it is not a new
-user turn, but later runs see it in their conversation history); `unavailable`
-or `failed` falls back to stopping the run and sending the message next. A
-message with no answer before `until` (two minutes) is sent after the run like
-any other queued follow-up. Otherwise `steer` stops the current execution and
+user turn, but later runs see it in their conversation history). The command
+acknowledgement and Thread changes commit together. An `unavailable` or
+`failed` reply can stop the addressed run while the steer is pending.
+A reply after Stop leaves the queue paused. If a newer run is active, the
+message stays queued until the Thread is free. A message with no answer before
+`until` (two minutes) is sent after the run like any other queued follow-up.
+Without live delivery, `steer` stops the current execution and
 sends the message next.
 Enqueue retries use durable receipts, including after a message has been sent.
 There are at most 20 messages, each at most 100,000 characters. Leading mentions
