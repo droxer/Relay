@@ -71,7 +71,7 @@ function HoldupDisclosure({ task, className, labeled, compact, label, text, kind
       <PopoverTrigger
         className={cn("task-holdup", compact && "task-holdup--compact", className)}
         data-kind={kind}
-        aria-label={`${label}: ${text}`}
+        aria-label={kind === "capacity" ? text : `${label}: ${text}`}
         onClick={(event) => event.stopPropagation()}
       >
         {compact ? <StatusInfo size={ICON.sm} aria-hidden="true" /> : (
