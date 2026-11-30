@@ -1,5 +1,6 @@
 "use client";
 
+import { SectionShell, SectionRailPanel } from "./SectionShell";
 import { useCallback, memo, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useRelayMutations } from "../hooks/useRelayMutations";
@@ -386,12 +387,12 @@ function IssuesPageView({
 
   return (
     <TagFilterContext value={tagFilters.list}>
-      <section id="backlog-panel" className="backlog-page issues-page sec-shell" data-view={view} aria-label={t("issues.title")} tabIndex={-1}>
-        <div className="sec-rail">
+      <SectionShell storageScope="tasks" id="backlog-panel" className="backlog-page issues-page sec-shell" data-view={view} aria-label={t("issues.title")} tabIndex={-1}>
+        <SectionRailPanel>
           <PageHeader title={t("issues.title")} titleAs="h2"
             count={loading ? undefined : t("issues.sub", { count: response?.issueCount ?? issues.length })} titleVariant="title" layout="stacked" />
           <IssueQueueNav value={queue} counts={counts} onChange={(next) => { setQueue(next); setPage(1); }} />
-        </div>
+        </SectionRailPanel>
         <div className="sec-main" ref={listRef}>
           {!board && !waitingForSearch && refreshList
             ? <PullToRefresh target={listRef} onRefresh={refreshList} /> : null}
@@ -590,7 +591,7 @@ function IssuesPageView({
             layer={drawerRecordId ? 1 : 0}
           />
         ) : null}
-      </section>
+      </SectionShell>
     </TagFilterContext>
   );
 }

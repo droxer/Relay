@@ -1,5 +1,6 @@
 "use client";
 
+import { SectionShell, SectionRailPanel } from "./SectionShell";
 import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
@@ -416,12 +417,12 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
 
   return (
     <TagFilterContext value={tagFilters.list}>
-      <section id="routine-panel" className={`routine-page ${projectId ? "routine-page--project" : "sec-shell"}`} aria-label={t("routine.title")} tabIndex={-1}>
+      <SectionShell storageScope="automations" id="routine-panel" className={`routine-page ${projectId ? "routine-page--project" : "sec-shell"}`} aria-label={t("routine.title")} tabIndex={-1}>
         {computerId && !readOnly ? <UnplacedComputerWork computerId={computerId} tasks={unplacedTasks}
           page={unplaced} onPageChange={setUnplacedPage} /> : null}
         {/* Projects already supply navigation. Only the standalone board
             needs a rail; project lists expose state in their filter bar. */}
-        {!projectId ? <div className="sec-rail">
+        {!projectId ? <SectionRailPanel>
           {/* Title + count, like every other rail in the app. No "Workspace"
               kicker: the sidebar group already says where the reader is. */}
           <PageHeader
@@ -437,7 +438,7 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
             total={sectionTotal}
             onChange={(state) => { setFilters({ ...filters, state }); setPage(1); }}
           />
-        </div> : null}
+        </SectionRailPanel> : null}
 
         <div className="sec-main">
           <PageHeader
@@ -590,7 +591,7 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
         <ProjectDrawer open={creatingProject} computers={nodes} userId={currentUser.userId} layer={drawerRecord ? 2 : 1}
           onClose={() => setCreatingProject(false)}
           onSaved={(project) => setForm((current) => current ? { ...current, projectId: project.id } : current)} />
-      </section>
+      </SectionShell>
     </TagFilterContext>
   );
 }

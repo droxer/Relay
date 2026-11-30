@@ -1,5 +1,6 @@
 "use client";
 
+import { SectionShell, SectionRailPanel } from "./SectionShell";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "./PageHeader";
 import { SectionNav, type SectionNavItem } from "./SectionNav";
@@ -62,14 +63,14 @@ export function SettingsPage({
   const sectionLabel = items.find((item) => item.id === activeNavSection)?.label ?? t("nav.settings");
 
   return (
-    <section
+    <SectionShell storageScope="settings"
       id="settings-panel"
       className="settings-page sec-shell"
       data-settings-section={section}
       aria-label={t("nav.settings")}
       tabIndex={-1}
     >
-      <div className="sec-rail">
+      <SectionRailPanel>
         {/* Title alone, like every other list rail in the app — see the
             note on the control panel's rail. */}
         <PageHeader
@@ -84,7 +85,7 @@ export function SettingsPage({
           onChange={onSelectSection}
           label={t("nav.settings")}
         />
-      </div>
+      </SectionRailPanel>
 
       <div className="sec-main">
         <PageHeader title={sectionLabel} titleAs="h2" titleVariant="title" />
@@ -105,6 +106,6 @@ export function SettingsPage({
           )}
         </div>
       </div>
-    </section>
+    </SectionShell>
   );
 }

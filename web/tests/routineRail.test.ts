@@ -19,7 +19,8 @@ describe("routine section rail", () => {
     const source = await read("src/components/RoutinesPage.tsx");
 
     assert.match(source, /projectId \? "routine-page--project" : "sec-shell"/);
-    assert.match(source, /className="sec-rail"/);
+    assert.match(source, /<SectionRailPanel>/);
+    assert.match(await read("src/components/SectionShell.tsx"), /className="sec-rail"/);
     assert.match(source, /className="sec-main"/);
     assert.match(source, /<RoutineStateNav\b/);
   });

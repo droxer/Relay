@@ -38,6 +38,7 @@ export function ResizeHandle({
   grows = "inline-end",
   clamp,
   ceiling,
+  measureWidth,
   onResize,
   onResizeActive,
   step = 16,
@@ -66,6 +67,8 @@ export function ResizeHandle({
    * per gesture and once per key press — never per pointer move.
    */
   ceiling: () => number;
+  /** Read the rendered edge when responsive layout caps the preferred width. */
+  measureWidth?: () => number;
   onResize: (width: number, commit: boolean) => void;
   onResizeActive: (active: boolean) => void;
   step?: number;
@@ -82,11 +85,12 @@ export function ResizeHandle({
     event.preventDefault();
     const handle = event.currentTarget;
     const startX = event.clientX;
+    const startWidth = measureWidth?.() ?? width;
     const limit = ceiling();
     handle.setPointerCapture(event.pointerId);
     onResizeActive(true);
 
-    const widthAt = (clientX: number) => clamp(width + sign * (clientX - startX), limit);
+    const widthAt = (clientX: number) => clamp(startWidth + sign * (clientX - startX), limit);
     const move = (moveEvent: PointerEvent) => onResize(widthAt(moveEvent.clientX), false);
     const finish = (finalX: number | null) => {
       handle.removeEventListener("pointermove", move);
@@ -103,7 +107,7 @@ export function ResizeHandle({
     handle.addEventListener("pointerup", up);
     handle.addEventListener("pointercancel", cancel);
     releaseDragRef.current = () => finish(null);
-  }, [ceiling, clamp, onResize, onResizeActive, sign, width]);
+  }, [ceiling, clamp, measureWidth, onResize, onResizeActive, sign, width]);
 
   const resizeByKeyboard = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
     const limit = ceiling();
@@ -116,8 +120,8 @@ export function ResizeHandle({
     event.preventDefault();
     // The arrow that grows the panel is the one pointing the way it grows.
     const delta = (event.key === "ArrowRight" ? 1 : -1) * sign * step;
-    onResize(clamp(width + delta, limit), true);
-  }, [ceiling, clamp, defaultWidth, onResize, sign, step, width]);
+    onResize(clamp((measureWidth?.() ?? width) + delta, limit), true);
+  }, [ceiling, clamp, defaultWidth, measureWidth, onResize, sign, step, width]);
 
   return (
     <div

@@ -80,6 +80,10 @@ async function openPage(browser: Browser, path: string, touch: boolean, layout?:
   const page = await context.newPage();
   await page.route("**/api/**", async (route) => {
     const pathname = new URL(route.request().url()).pathname;
+    if (fixtures?.adminUnavailable && pathname.includes("/admin/")) {
+      await route.fulfill({ status: 503, json: { detail: "Admin data unavailable for layout check" } });
+      return;
+    }
     const origin = route.request().headers().origin;
     const headers = origin ? {
       "access-control-allow-origin": origin,
@@ -1515,3 +1519,103 @@ for (const touch of [false, true]) {
     });
   }
 }
+
+
+for (const [path, scope] of [["/tasks", "tasks"], ["/automations", "automations"], ["/settings/appearance", "settings"], ["/admin/organization", "admin"]] as const) {
+  test(`section rail ${scope} drags, remembers and resets without changing another menu`, async ({ browser }) => {
+    const page = await openPage(browser, path, false, undefined, undefined, { user: { ...USER, role: "admin" }, adminUnavailable: true });
+    try {
+      const handle = page.locator(".section-rail-resize");
+      await expect(handle).toBeVisible();
+      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(240);
+      const box = (await handle.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + 100);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2 + 60, box.y + 100, { steps: 6 });
+      await page.mouse.up();
+      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(300);
+      expect(await page.evaluate((key) => localStorage.getItem(key), `relay-web.sectionRailWidth.${scope}`)).toBe("300");
+      await page.reload();
+      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(300);
+      await handle.focus();
+      await page.keyboard.press("ArrowRight");
+      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(316);
+      for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowRight");
+      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(360);
+      for (let i = 0; i < 12; i++) await page.keyboard.press("ArrowLeft");
+      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(200);
+      await page.keyboard.press("Home");
+      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(240);
+      await page.keyboard.press("ArrowRight");
+      await page.goto(scope === "settings" ? "/tasks" : "/settings/appearance");
+      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(240);
+      await page.goto(path);
+      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(256);
+      if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${scope}-desktop.png` });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(handle).toBeHidden();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    } finally { await page.context().close(); }
+  });
+}
+
+test("section rail ignores invalid storage and keeps working when saving is blocked", async ({ browser }) => {
+  const page = await openPage(browser, "/settings/appearance", false, { "relay-web.sectionRailWidth.settings": "not-a-width" });
+  try {
+    await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(240);
+    await page.evaluate(() => {
+      Storage.prototype.setItem = () => { throw new DOMException("Blocked", "SecurityError"); };
+    });
+    await page.locator(".section-rail-resize").focus();
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(256);
+    await page.reload();
+    await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(240);
+  } finally { await page.context().close(); }
+});
+
+
+test("section rail starts from its rendered edge after narrowing and cancels cleanly", async ({ browser }) => {
+  const page = await openPage(browser, "/settings/appearance", false);
+  try {
+    await page.evaluate(() => {
+      localStorage.setItem("relay-web.sectionRailWidth.settings", "360");
+      localStorage.setItem("relay-web.sidenavExpanded", "true");
+      localStorage.setItem("relay-web.sidenavWidth", "320");
+    });
+    await page.setViewportSize({ width: 821, height: 900 });
+    await page.reload();
+    const handle = page.locator(".section-rail-resize");
+    await expect(handle).toBeVisible();
+    const before = await renderedWidth(page, ".sec-rail");
+    expect(before).toBeLessThan(360);
+    const box = (await handle.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + 100);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 - 16, box.y + 100, { steps: 2 });
+    await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(before - 16);
+    await handle.dispatchEvent("pointercancel");
+    await page.mouse.up();
+    await expect(page.locator("#settings-panel")).not.toHaveAttribute("data-section-resizing", "true");
+    expect(await page.evaluate(() => localStorage.getItem("relay-web.sectionRailWidth.settings"))).toBe("360");
+    await page.reload();
+    await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(before);
+  } finally { await page.context().close(); }
+});
+
+test("main sidebar drag survives reload", async ({ browser }) => {
+  const page = await openPage(browser, "/settings/appearance", false);
+  try {
+    const handle = page.locator(".sidenav-resize");
+    await expect(handle).toBeVisible();
+    const before = await renderedWidth(page, ".sidenav-panel");
+    const box = (await handle.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + 100);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 16, box.y + 100, { steps: 2 });
+    await page.mouse.up();
+    await expect.poll(() => renderedWidth(page, ".sidenav-panel")).toBe(before + 16);
+    await page.reload();
+    await expect.poll(() => renderedWidth(page, ".sidenav-panel")).toBe(before + 16);
+  } finally { await page.context().close(); }
+});
