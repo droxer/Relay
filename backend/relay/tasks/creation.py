@@ -88,7 +88,7 @@ def create_task(ctx: Any, actor: Actor, request: TaskCreateRequest) -> dict[str,
     plan = _plan_creation(ctx, request, assignment)
     if plan.verification_check and actor["userId"] != request.owner:
         raise TaskRequestError(403, "task_verification_owner_required")
-    task = _create_record(ctx, request, assignment, plan, permission_mode=permission_mode)
+    task = _create_record(ctx, request, assignment, plan, actor_user_id=actor["userId"], permission_mode=permission_mode)
     if plan.creates_thread:
         task = _open_task_thread(ctx, task, request)
     return task
@@ -183,9 +183,13 @@ def _plan_creation(
 
 def _create_record(
     ctx: Any, request: TaskCreateRequest, assignment: _Assignment, plan: _Plan,
-    *, permission_mode: str | None,
+    *, actor_user_id: str, permission_mode: str | None,
 ) -> dict[str, Any]:
     body, project, agent = request.body, request.project, assignment.agent
+    creator = (
+        {"createdByAgentId": request.created_by_agent_id} if request.created_by_agent_id
+        else {"createdByUserId": actor_user_id}
+    )
     task = ctx.task_store.create_task(
         {
             "title": request.title,
@@ -193,7 +197,7 @@ def _create_record(
             "priority": task_priority(body.get("priority")) or "normal",
             **({"tags": tags} if (tags := tags_field(body)) else {}),
             "ownerUserId": request.owner,
-            **({"createdByAgentId": request.created_by_agent_id} if request.created_by_agent_id else {}),
+            **creator,
             "assigneeUserId": assignment.assignee,
             **({"projectId": project["id"]} if project else {}),
             **({"computerId": request.reader.string(body, "computerId")} if body.get("computerId") else {}),

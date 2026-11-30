@@ -67,6 +67,7 @@ def task_creation_events(task_id: str, payload: dict[str, Any]) -> list[dict[str
     for field in (
         "ownerUserId",
         "createdByAgentId",
+        "createdByUserId",
         "assigneeUserId",
         "projectId",
         "computerId",

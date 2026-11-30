@@ -83,7 +83,12 @@ export function TaskRecordDefinition({
     key: "workflow", label: t("workflow.select_workflow"),
     value: projectWorkflowName(task.assignedWorkflowId, t, workflowLabel) ?? t("workflow.assigned_workflow"),
   });
+  const creatorKnown = Boolean(task.createdByUserId || task.createdByAgentId);
+  const creator = task.sourceRoutineId
+    ? t("record.creator_automation")
+    : task.creatorDisplayName ?? t(creatorKnown ? "record.creator_unavailable" : "record.creator_unknown");
   rows.push(
+    { key: "creator", label: t("record.created_by"), value: creator, meta: true },
     { key: "created", label: t("record.created"), value: recordTimestamp(task.createdAt, locale), meta: true },
     { key: "updated", label: t("record.updated"), value: recordTimestamp(task.updatedAt, locale), meta: true },
   );
@@ -113,15 +118,16 @@ export function TaskRecordDefinition({
   );
 }
 
-function recordTimestamp(value: string | undefined, locale: string): string {
+function recordTimestamp(value: string | undefined, locale: string): ReactNode {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat(locale || undefined, {
+  const label = new Intl.DateTimeFormat(locale || undefined, {
     year: "numeric",
     month: "short",
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
   }).format(date);
+  return <time dateTime={value}>{label}</time>;
 }
