@@ -14,7 +14,12 @@ import { ThreadStatusBadge, threadStatusLabelKey } from "./ThreadStatusBadge";
 import { TaskStatusIcon } from "./TaskStatusIcon";
 import { OfflineBadge } from "./OfflineBadge";
 import type { RelaySession, TaskStatus } from "../types";
-import { canDeleteThread, threadLabel, threadRowMeta, type ThreadItem } from "../lib/threads";
+import { canDeleteThread, sessionAgents, threadLabel, threadRowMeta, type ThreadItem } from "../lib/threads";
+import { runtimeLabel } from "../lib/runtimeLabel";
+import { AvatarStack } from "./AvatarStack";
+import { AgentMark } from "./AgentMark";
+import { IdentityMark } from "./IdentityMark";
+import { ProfileImage } from "./ProfileImagePicker";
 import { formatThreadStamp } from "../lib/threadStamp";
 import { queuedRun, queueWaitLabel, shownExecutionPhase } from "../lib/queuedRun";
 import { Button } from "@/components/ui/button";
@@ -106,7 +111,19 @@ export const ThreadRow = memo(function ThreadRow({
   const originLabel = item.origin && showOrigin
     ? t(item.origin.kind === "routine" ? "thread.origin_routine" : "thread.origin_backlog", { title: item.origin.title })
     : "";
-  const rowLabel = [label, projectLabel, originLabel, offlineLabel, stateLabel, stamp].filter(Boolean).join(" · ");
+  const faces = item.participants?.length
+    ? item.participants.map((agent) => ({
+        id: agent.id,
+        name: agent.displayName,
+        mark: <ProfileImage src={agent.profileImageUrl} alt="" fallback={<IdentityMark kind="agent" />} />,
+      }))
+    : sessionAgents(session).map((agent) => ({
+        id: agent,
+        name: runtimeLabel(agent),
+        mark: <AgentMark agent={agent} size={ICON.sm} />,
+      }));
+  const participantNames = faces.map((face) => face.name).join(", ");
+  const rowLabel = [label, participantNames, projectLabel, originLabel, offlineLabel, stateLabel, stamp].filter(Boolean).join(" · ");
   const deleteEnabled = canDeleteThread(item);
   const menuActions = (discussion || touch) && (onRename || onClose || onSetDiscussionPin);
   const PinIcon = session.discussionPinned ? ActionUnpin : ActionPin;
@@ -188,18 +205,20 @@ export const ThreadRow = memo(function ThreadRow({
       )}
       <Button variant="ghost"
         className="conversation-row-inner"
+        data-has-agents={faces.length > 0 ? "true" : undefined}
         type="button"
         aria-label={rowLabel}
         aria-current={selected ? "page" : undefined}
         onClick={() => onSelect(session.id)}
       >
+        <AvatarStack className="conversation-agents" items={faces} max={2} label={participantNames} />
         <span className="conversation-copy">
           <span className="conversation-topline">
             {hasLifecycle ? <TaskStatusIcon status={iconStatus} />
               /* A chat whose subline states its status — or any phone row,
                  where a leading pill steals a third of the title's width —
                  keeps only the badge's tinted mark. */
-              : <ThreadStatusBadge session={session} reading={reading} compact iconOnly={Boolean(discussion || touch || (status && (subline || !visibleStatus)))} />}
+              : <ThreadStatusBadge session={session} reading={reading} compact iconOnly={Boolean(faces.length || discussion || touch || (status && (subline || !visibleStatus)))} />}
             <span className="conversation-name">
               {item.origin ? (
                 /* An automation run carries the Automations nav glyph on its

@@ -23,14 +23,14 @@ it("lists task threads in their Project with its name and updates renamed projec
   expect(hook.result.current.directoryThreads).toHaveLength(1);
 });
 
-it("names its project in plain words, with no agent faces or runtime marks", () => {
+it("shows its Agent face while keeping the project subline in plain words", () => {
   const agent = { id: "ag1", displayName: "Ada", profileImageUrl: null, placements: [] };
   const room = { ...session, participantAgentIds: ["ag1"], currentAgent: "claude" } as unknown as RelaySession;
   const options = { route: "projects", myThreads: [room], projects: [project], routedProjectId: "p", threadQuery: "", tasks: [task], visibleNodes: [], runtimeNodes: [], logicalAgents: [agent] };
   const { result } = renderHook((props) => useThreadDirectory(props), { initialProps: options });
   const { container } = render(<ThreadRow item={result.current.directoryThreads[0]} selected={false} onSelect={vi.fn()} tone="idle" now={Date.parse(session.updatedAt)} />);
   expect(container.querySelector(".conversation-subline")?.textContent).toBe("Autumn launch");
-  expect(container.querySelector(".conversation-agents")).toBeNull();
+  expect(container.querySelector(".conversation-agents .avatar-stack-face")?.getAttribute("title")).toBe("Ada");
   expect(container.querySelector(".conversation-subline svg, [data-slot=badge]")).toBeNull();
 });
 

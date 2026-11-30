@@ -52,3 +52,16 @@ it("recomputes every thread when the fleet changes", () => {
   expect(hook.result.current.threadItems[0].nodeOffline).toBe(true);
   offline.mockRestore();
 });
+
+it("refreshes the correct Agent's avatar when the roster changes", () => {
+  const ada = { id: "ada", displayName: "Ada", profileImageUrl: "/profile-images/ada.png", placements: [] };
+  const grace = { ...ada, id: "grace", displayName: "Grace", profileImageUrl: "/profile-images/grace.png" };
+  const room = thread("room", { participantAgentIds: [grace.id, ada.id] });
+  const hook = renderHook((props) => useThreadDirectory(props), {
+    initialProps: options([room], { logicalAgents: [ada, grace] }),
+  });
+  expect(hook.result.current.threadItems[0].participants).toEqual([grace, ada]);
+  const updated = { ...grace, profileImageUrl: "/profile-images/grace-new.png" };
+  hook.rerender(options([room], { logicalAgents: [ada, updated] }));
+  expect(hook.result.current.threadItems[0].participants).toEqual([updated, ada]);
+});
