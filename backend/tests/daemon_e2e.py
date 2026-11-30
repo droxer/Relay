@@ -90,7 +90,7 @@ class DaemonE2E:
             "workspacePath": str(workspace), "workspaceId": self.profile["workspaceId"], "status": "ready"})
         (self.root / "profile.json").write_text(json.dumps(self.profile))
         self.start_daemon()
-        eventually(lambda: any(item["kind"] == "registered" for item in self.traces()))
+        self.wait_for_daemon()
         self.agent = self.post("/admin/agents", {"supervisorUserId": owner, "displayName": "E2E Agent",
             "executorKind": self.executor_kind, "defaultRole": "implementer", "computerId": computer_id(node)}, 201)["agent"]
         self.post("/auth/logout", {}, 200)
@@ -110,6 +110,13 @@ class DaemonE2E:
         self.log = (self.root / "daemon.log").open("a")
         self.process = subprocess.Popen(["node", str(ROOT / "packages/relay-daemon/tests/fixtures" / self.daemon_fixture),
             str(self.root / "profile.json")], cwd=ROOT, env=env, stdout=self.log, stderr=self.log)
+
+    def wait_for_daemon(self):
+        pid = self.process.pid
+        eventually(lambda: any(
+            item["kind"] == "registered" and item.get("pid") == pid and not item.get("runtimeMetadataPending")
+            for item in self.traces()
+        ))
 
     def stop_daemon(self):
         if self.process:

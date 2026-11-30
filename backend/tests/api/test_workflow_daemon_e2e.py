@@ -21,7 +21,7 @@ def workflow_daemon(tmp_path, monkeypatch):
         h.profile["workflow"] = True
         (h.root / "profile.json").write_text(json.dumps(h.profile))
         h.start_daemon()
-        eventually(lambda: len([item for item in h.traces() if item["kind"] == "registered"]) == 2)
+        h.wait_for_daemon()
         yield h
     finally:
         h.close()

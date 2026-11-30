@@ -901,6 +901,7 @@ test(`handoff workspace validation before receiver execution: ${variant}`, async
 test("relay daemon reports native startup and structured Codex collaboration events", async () => {
   const stop = new AbortController();
   const events: DaemonNodeEvent[] = [];
+  const timings: unknown[] = [];
   let commandServed = false;
   const command = { ...runCommand("cmd_collaboration"), reportRuntimeStartup: true };
   const item = JSON.stringify({
@@ -925,10 +926,13 @@ test("relay daemon reports native startup and structured Codex collaboration eve
     token: "node_token",
     pollIntervalMs: 5,
     shutdownGraceMs: 50,
-    logger: testLogger(),
+    logger: { ...testLogger(), info: (message, fields) => {
+      if (message === "runtime startup timing") timings.push(fields);
+    } },
     signal: stop.signal,
     environment: fakeEnvironment({
       exec: async (_cmd, args, options) => {
+        options?.onProcessStart?.();
         if (!isInventoryProbe(args)) options?.stdoutRenderer?.(stdout);
         return { exit_code: 0, stdout, stderr: "" };
       },
@@ -961,6 +965,13 @@ test("relay daemon reports native startup and structured Codex collaboration eve
   assert.ok(collaboration && collaboration.type === "run.collaboration");
   assert.equal(collaboration.collaboration.tool, "spawnAgent");
   assert.deepEqual(collaboration.collaboration.receiverThreadIds, ["child-thread"]);
+  assert.equal(timings.length, 1);
+  assert.ok(timings[0] && typeof timings[0] === "object");
+  for (const key of ["admissionMs", "workspaceMs", "readinessMs", "preparationMs",
+    "launchToExecutorStartMs", "launchToRuntimeReadyMs", "launchToFirstStdoutMs"]) {
+    const duration = (timings[0] as Record<string, unknown>)[key];
+    assert.ok(typeof duration === "number" && duration >= 0, key);
+  }
 });
 
 test("a native local Claude run asks a person through the daemon's permission broker", async () => {
@@ -1215,6 +1226,49 @@ test("relay daemon refreshes an active command lease from a duplicate dispatch",
   assert.equal(completed?.leaseId, "lease_new");
 });
 
+test("startup runs two readiness probes at a time and polls before fetching runtime metadata", { timeout: 5_000 }, async (t) => {
+  const stop = new AbortController();
+  t.after(() => stop.abort());
+  let active = 0;
+  let peak = 0;
+  let registrations = 0;
+  let releaseMetadata!: () => void;
+  const metadata = new Promise<void>(resolve => { releaseMetadata = resolve; });
+  await runRelayDaemon({
+    backendUrl: "http://relay.test", sandboxId: "startup", userId: "alice", token: "fixture",
+    workspacePath: process.cwd(), preflight: false, pollIntervalMs: 5,
+    logger: testLogger(), signal: AbortSignal.any([stop.signal, AbortSignal.timeout(2_000)]),
+    environment: fakeEnvironment({
+      ensure: async () => {
+        peak = Math.max(peak, ++active);
+        await sleep(5);
+        active--;
+      },
+      exec: async (_cmd, _args, options) => {
+        await Promise.race([metadata, sleep(2_000, undefined, { signal: options?.signal })]);
+        return { exit_code: 0, stdout: "", stderr: "" };
+      },
+    }),
+    fetchFn: async (url, init) => {
+      const path = new URL(String(url)).pathname;
+      if (path.endsWith("/daemon-node-registrations")) {
+        const payload = await jsonBody<DaemonNodeRegistration>(init);
+        if (payload.status !== "stopped") {
+          registrations++;
+          assert.equal("runtimeMetadataPending" in payload, registrations === 1);
+        }
+      }
+      if (path.endsWith("/commands")) {
+        releaseMetadata();
+        if (registrations >= 2) stop.abort();
+      }
+      return jsonResponse({ ok: true, commands: [] });
+    },
+  });
+  assert.equal(peak, 2);
+  assert.equal(registrations, 2);
+});
+
 test("relay daemon advertises only agents with passing capability preflight", async () => {
   const stop = new AbortController();
   const registrations: DaemonNodeRegistration[] = [];
@@ -1349,7 +1403,7 @@ test("local node refreshes agent availability before heartbeat registration", as
       if (path === "/api") return jsonResponse({ name: "Relay backend" });
       if (path === "/api/v1/daemon-node-registrations") {
         registrations.push(await jsonBody<DaemonNodeRegistration>(init));
-        if (registrations.length === 2) stop.abort();
+        if (registrations.length === 3) stop.abort();
         return jsonResponse({ ok: true });
       }
       if (path.endsWith("/commands")) return jsonResponse({ commands: [] });
@@ -1358,7 +1412,8 @@ test("local node refreshes agent availability before heartbeat registration", as
   });
 
   assert.equal(registrations[0].supportedAgents.includes("codex"), false);
-  assert.equal(registrations[1].supportedAgents.includes("codex"), true);
+  assert.equal(registrations[1].supportedAgents.includes("codex"), false);
+  assert.equal(registrations[2].supportedAgents.includes("codex"), true);
 });
 
 test("capability refresh logs an agent only when its availability changes", async () => {
@@ -1393,7 +1448,7 @@ test("capability refresh logs an agent only when its availability changes", asyn
       const path = new URL(String(url)).pathname;
       if (path === "/api") return jsonResponse({ name: "Relay backend" });
       if (path === "/api/v1/daemon-node-registrations") {
-        if (++registrations === 3) stop.abort();
+        if (++registrations === 4) stop.abort();
         return jsonResponse({ ok: true });
       }
       if (path.endsWith("/commands")) return jsonResponse({ commands: [] });
@@ -1597,7 +1652,7 @@ for (const mode of ["none", "boxlite"] as const) test(`an idle ${mode === "none"
       if (path === "/api/v1/daemon-node-registrations") {
         const body = await jsonBody<DaemonNodeRegistration>(init);
         if (body.status !== "stopped") registrations.push(body);
-        if (registrations.length === 3) stop.abort();
+        if (registrations.length === 4) stop.abort();
         return jsonResponse({ ok: true });
       }
       if (path.endsWith("/commands")) return jsonResponse({ commands: [] });
@@ -1605,9 +1660,9 @@ for (const mode of ["none", "boxlite"] as const) test(`an idle ${mode === "none"
     },
   });
 
-  assert.deepEqual(registrations.slice(0, 3).map((body) => body.agentHealth?.codex?.status), ["ready", "failed", "ready"]);
-  assert.deepEqual(registrations.slice(0, 3).map((body) => body.supportedAgents.includes("codex")), [true, false, true]);
-  assert.match(registrations[1]!.agentHealth?.codex?.detail ?? "", /Not logged in/);
+  assert.deepEqual(registrations.map((body) => body.agentHealth?.codex?.status), ["ready", "ready", "failed", "ready"]);
+  assert.deepEqual(registrations.map((body) => body.supportedAgents.includes("codex")), [true, true, false, true]);
+  assert.match(registrations[2]!.agentHealth?.codex?.detail ?? "", /Not logged in/);
 });
 
 test("daemon renews liveness while an idle command poll is in flight", async () => {
@@ -5184,7 +5239,10 @@ for (const deletedDuring of ["registration", "poll"]) {
       pollIntervalMs: 5,
       shutdownGraceMs: 10,
       logger: testLogger(),
-      environment: fakeEnvironment(),
+      environment: fakeEnvironment({ exec: async (_cmd, _args, options) => {
+        await sleep(500, undefined, { signal: options?.signal });
+        return { exit_code: 0, stdout: "", stderr: "" };
+      } }),
       fetchFn: async (url) => {
         const path = new URL(String(url)).pathname;
         if (path === "/api") return jsonResponse({ name: "Relay backend" });
@@ -5699,7 +5757,7 @@ test("explicit runtime refresh re-registers before the periodic refresh is due",
       if (path.endsWith("/daemon-node-registrations")) {
         const body = await jsonBody<DaemonNodeRegistration>(init);
         if (body.status !== "stopped") registrations.push(body);
-        if (registrations.length === 2) stop.abort();
+        if (body.runtimeRefreshCommands?.some(command => command.commandId === "refresh-1")) stop.abort();
         return jsonResponse({});
       }
       if (path.endsWith("/commands")) {
@@ -5713,9 +5771,9 @@ test("explicit runtime refresh re-registers before the periodic refresh is due",
       throw new Error(`unexpected URL ${url}`);
     },
   });
-  assert.equal(registrations.length, 2);
+  assert.equal(registrations.length, 3);
   assert.ok(checks >= 8);
-  assert.deepEqual((registrations[1] as unknown as { runtimeRefreshCommands: unknown }).runtimeRefreshCommands,
+  assert.deepEqual(registrations[2].runtimeRefreshCommands,
     [{ commandId: "refresh-1", leaseId: "lease-refresh" }]);
 });
 
@@ -5742,18 +5800,18 @@ test("the periodic runtime refresh runs beside the command poll, not in front of
       if (path === "/api") return jsonResponse({});
       if (path.endsWith("/daemon-node-registrations")) {
         const body = await jsonBody<DaemonNodeRegistration>(init);
-        if (body.status !== "stopped" && ++registrations === 2) stop.abort();
+        if (body.status !== "stopped" && ++registrations === 3) stop.abort();
         return jsonResponse({});
       }
       if (path.endsWith("/commands")) {
-        if (refreshStarted && registrations < 2) pollsDuringRefresh += 1;
+        if (refreshStarted && registrations < 3) pollsDuringRefresh += 1;
         return jsonResponse({ commands: [] });
       }
       if (path.endsWith("/heartbeat")) return jsonResponse({ heartbeat: { intervalMs: 5000, timeoutMs: 15000 } });
       throw new Error(`unexpected URL ${url}`);
     },
   });
-  assert.equal(registrations, 2);
+  assert.equal(registrations, 3);
   assert.ok(pollsDuringRefresh > 0, "a command poll was issued while the runtimes were being re-checked");
 });
 
@@ -5865,7 +5923,11 @@ for (const rejectedDuring of ["registration", "poll"]) {
     await runRelayDaemon({
       backendUrl: "http://relay.test", sandboxId: "sbx_revoked", token: "revoked", userId: "alice",
       workspacePath: process.cwd(), signal: AbortSignal.timeout(2000), preflight: false,
-      pollIntervalMs: 1, shutdownGraceMs: 10, logger: testLogger(), environment: fakeEnvironment(),
+      pollIntervalMs: 1, shutdownGraceMs: 10, logger: testLogger(),
+      environment: fakeEnvironment({ exec: async (_cmd, _args, options) => {
+        await sleep(1_500, undefined, { signal: options?.signal });
+        return { exit_code: 0, stdout: "", stderr: "" };
+      } }),
       fetchFn: async (url) => {
         if (String(url).endsWith("/daemon-node-registrations")) {
           registrations++;
@@ -6419,7 +6481,7 @@ test("a leftover host run is still rechecked after a second daemon restart", asy
           const path = new URL(String(url)).pathname;
           if (path === "/api/v1/daemon-node-registrations") {
             const body = JSON.parse(String(init?.body));
-            if (body.status !== "stopped") reported.push(body.journaledCommandIds);
+            if (body.status !== "stopped" && body.runtimeMetadataPending) reported.push(body.journaledCommandIds);
             else assert.equal(body.journaledCommandIds, undefined);
             return jsonResponse({ acknowledgedJournalIds: body.journaledCommandIds ?? [] });
           }

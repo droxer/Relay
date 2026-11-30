@@ -173,6 +173,10 @@ def registered_node_record(
     """The node record a registration writes, built from the payload and prior record."""
     prior = existing or {}
     agent_fields = _registered_agent_fields(payload)
+    if payload.get("runtimeMetadataPending") is True:
+        for key in ("agentInventory", "agentModels", "agentDefaultModels"):
+            if key in prior:
+                agent_fields.setdefault(key, prior[key])
     retired_at = prior.get("retiredAt")
     max_concurrent_runs = registered_max_concurrent_runs(payload, existing)
     return {

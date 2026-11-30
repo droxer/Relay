@@ -98,7 +98,7 @@ def test_cancel_followup_restart_and_deleted_thread_stop(real_daemon):
     h.settled(session_id, 2)
     h.stop_daemon()
     h.start_daemon()
-    eventually(lambda: len([item for item in h.traces() if item["kind"] == "registered"]) == 2)
+    h.wait_for_daemon()
     h.follow_up(session_id)
     h.settled(session_id, 3)
     h.stop_daemon()
@@ -154,7 +154,7 @@ def test_permanent_rejection_survives_restart_until_audited_retry(real_daemon, m
     assert "E2E deliberate permanent refusal" in saved
     monkeypatch.setattr(h.ctx.registry, "handle_durable_report", original)
     h.start_daemon()
-    eventually(lambda: len([item for item in h.traces() if item["kind"] == "registered"]) == 2)
+    h.wait_for_daemon()
     assert rejected.read_text() == saved
     assert h.session(session_id)["status"] == "running"
     h.stop_daemon()

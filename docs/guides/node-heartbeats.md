@@ -90,7 +90,12 @@ other workspaces can progress independently. Duplicate pending command/lease
 pairs share their task. Polls and heartbeats renew queued workspace and runtime
 refresh leases alongside active run leases, within the wire's 50-lease bound.
 
-Runtime refreshes, including explicit refresh requests, probe in the background.
+At startup the Daemon checks up to two Agent Runtimes at a time. It registers
+readiness and starts polling before detecting Skills, MCP servers, and model
+catalogs. Background registration then publishes that metadata. A Default
+Agent offer waits for model discovery so accepting it can snapshot the reported
+default model. Runtime refreshes, including explicit refresh requests, also
+probe in the background.
 An idle BoxLite Computer can boot a guest for the refresh while continuing to
 poll; new runs are deferred while the guest is unavailable. Shutdown aborts
 network work, drops queued workspace requests for lease redelivery, and settles
@@ -98,6 +103,11 @@ active background tasks. Run outcomes enter the durable outbox before queue
 admission; workspace replies continue to rely on command redelivery after a
 restart. Filesystem helpers retain their existing synchronous validation and I/O;
 this scheduling change removes network retry and probe waits from polling.
+The `runtime startup timing` Daemon log records command admission, workspace
+preparation, readiness, executor start, and first stdout as separate intervals.
+For BoxLite, executor start is when the guest supervisor starts. Runtime-ready
+timing is available for CLIs that emit a recognized startup event. First stdout
+may contain a protocol event ahead of the first model response.
 The daemon retries failed cleanup of workspace locks and queue claims in the
 background. It checks the lock's ownership token before each attempt. Poll
 responses that make no progress, including starts refused because their local

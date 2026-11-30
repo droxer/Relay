@@ -45,7 +45,10 @@ const transport = async (url, init) => {
       if (command.type === 'run.start') commands.set(command.id, command);
     }
   }
-  if (path.endsWith('/daemon-node-registrations') && response.ok) trace('registered');
+  if (path.endsWith('/daemon-node-registrations') && response.ok) {
+    const { runtimeMetadataPending, status } = JSON.parse(init.body);
+    if (status !== 'stopped') trace('registered', { pid: process.pid, runtimeMetadataPending });
+  }
   if (path.endsWith('/events') || path.endsWith('/reports')) {
     const sent = JSON.parse(init.body);
     const reports = path.endsWith('/reports') ? sent.reports : [];

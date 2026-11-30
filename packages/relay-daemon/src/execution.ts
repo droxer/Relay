@@ -55,6 +55,7 @@ export interface ExecutionManager {
       sink?: AgentOutputSink;
       signal?: AbortSignal;
       env?: Record<string, string>;
+      onProcessStart?: () => void;
     },
   ): Promise<StreamExecResult>;
   runShell(command: string, signal?: AbortSignal, env?: Record<string, string>): Promise<StreamExecResult>;
@@ -124,6 +125,7 @@ export class BoxLiteExecutionManager implements ExecutionManager {
       sink?: AgentOutputSink;
       signal?: AbortSignal;
       env?: Record<string, string>;
+      onProcessStart?: () => void;
     } = {},
   ): Promise<StreamExecResult> {
     if (options.signal?.aborted) {

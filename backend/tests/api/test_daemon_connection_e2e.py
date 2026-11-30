@@ -29,12 +29,13 @@ def launches(h):
 @pytest.mark.parametrize("status", [429, 503])
 def test_poll_failure_honors_retry_after_without_reregistering(connection, status):
     h = connection
+    registrations = len([item for item in h.traces() if item["kind"] == "registered"])
     h.gate.fault = {"suffix": "/commands", "kind": "status", "status": status, "retry_after": 2}
     fault = eventually(lambda: next((entry for entry in h.gate.requests if entry.get("fault") == "status"), None))
     following = eventually(lambda: next((entry for entry in h.gate.requests
         if entry["path"].endswith("/commands") and entry["at"] > fault["at"]), None))
     assert following["at"] - fault["at"] >= 1.9
-    assert len([item for item in h.traces() if item["kind"] == "registered"]) == 1
+    assert len([item for item in h.traces() if item["kind"] == "registered"]) == registrations
     task_id, session_id = h.start_task()
     h.settled(session_id, 1)
     assert h.client.get(f"/api/v1/tasks/{task_id}").json()["status"] == "done"
@@ -135,7 +136,7 @@ def test_graceful_shutdown_drains_active_run_and_restart_accepts_work(connection
     assert any(item["kind"] == "runtime-ended" and item["aborted"] for item in h.traces())
     hold.unlink()
     h.start_daemon()
-    eventually(lambda: len([item for item in h.traces() if item["kind"] == "registered"]) == 2)
+    h.wait_for_daemon()
     h.follow_up(session_id)
     h.settled(session_id, 2)
 
@@ -144,9 +145,10 @@ def test_graceful_shutdown_drains_active_run_and_restart_accepts_work(connection
 @pytest.mark.parametrize("suffix,status", [("/commands", 403), ("/commands", 404), ("/heartbeat", 404)])
 def test_proxy_refusal_or_old_heartbeat_route_recovers_by_registration(connection, suffix, status):
     h = connection
+    registrations = len([item for item in h.traces() if item["kind"] == "registered"])
     h.gate.fault = {"suffix": suffix, "kind": "status", "status": status}
     eventually(lambda: any(entry.get("fault") == "status" for entry in h.gate.requests))
-    eventually(lambda: len([item for item in h.traces() if item["kind"] == "registered"]) >= 2)
+    eventually(lambda: len([item for item in h.traces() if item["kind"] == "registered"]) > registrations)
     assert h.process.poll() is None
     _, session_id = h.start_task()
     h.settled(session_id, 1)
