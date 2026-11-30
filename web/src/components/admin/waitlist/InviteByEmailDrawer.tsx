@@ -35,6 +35,7 @@ export function InviteByEmailDrawer({ open, onClose, canEmail, onInvited }: Invi
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const formId = useId();
+  const emailId = `${formId}-email`;
   const localeLabelId = useId();
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
@@ -62,6 +63,8 @@ export function InviteByEmailDrawer({ open, onClose, canEmail, onInvited }: Invi
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isBusy) return;
+    setError(null);
     const problem = inviteEmailProblem(email);
     if (problem) {
       setEmailError(t(`admin.waitlist.invite_email_${problem}`));
@@ -69,7 +72,6 @@ export function InviteByEmailDrawer({ open, onClose, canEmail, onInvited }: Invi
       return;
     }
     setIsBusy(true);
-    setError(null);
     try {
       /* The language only picks the email's; a link-only invite has none. */
       const result = await inviteByEmail({
@@ -101,6 +103,7 @@ export function InviteByEmailDrawer({ open, onClose, canEmail, onInvited }: Invi
       title={t("admin.waitlist.invite_email_title")}
       subtitle={canEmail ? t("admin.waitlist.invite_email_sub") : t("admin.waitlist.invite_email_sub_link")}
       width="form"
+      footerNotice={error ? <Alert variant="boxed">{error}</Alert> : undefined}
       footer={
         <>
           <Button size="cta" type="button" variant="ghost" onClick={() => void requestClose()} disabled={isBusy}>
@@ -116,16 +119,20 @@ export function InviteByEmailDrawer({ open, onClose, canEmail, onInvited }: Invi
         <section className="adm-provision-section">
           <Field
             label={t("admin.email")}
+            wrapper="div"
+            htmlFor={emailId}
             required
             error={emailError ?? undefined}
             errorId="invite-email-error"
           >
             <Input
+              id={emailId}
               ref={emailRef}
               data-modal-initial-focus
               name="invite-email"
               className="code"
               type="email"
+              required
               maxLength={WAITLIST_LIMITS.email}
               value={email}
               onChange={(event) => {
@@ -175,7 +182,6 @@ export function InviteByEmailDrawer({ open, onClose, canEmail, onInvited }: Invi
           </Field> : null}
         </section>
 
-        {error ? <Alert variant="boxed" render={<div />}>{error}</Alert> : null}
       </form>
     </Drawer>
   );

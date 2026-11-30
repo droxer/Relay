@@ -20,11 +20,118 @@ for (const [theme, width] of [["light", 1440], ["dark", 390]] as const) {
     await page.locator('[data-nav="notifications"]:visible').click();
     const brief = page.locator('.notif-panel');
     await expect(brief).toContainText('Inspect rejected reports');
+    await expect(brief).toContainText('1 run affected');
     await expect(brief.getByRole('link', { name: 'View diagnostics' })).toHaveAttribute('href', '/api/v1/daemon-nodes/node/transport');
     expect(await brief.evaluate(el => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1; })).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`transport-brief-${theme}-${width}.png`) });
   });
 }
+test("the narrow inbox gives long notices room and puts bulk clearing in its menu", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  const title = "Review the updated reconciliation rules before rolling out the new billing integration";
+  let cleared = 0;
+  await page.route("**/api/**", route => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname.endsWith("/auth/me")) return route.fulfill({ json: { authenticated: true, user: {
+      id: "u", userId: "u", username: "Fei", role: "user", theme: "light", language: "en",
+    } } });
+    if (pathname.endsWith("/notifications/clear")) {
+      cleared++;
+      return route.fulfill({ json: { unreadCount: 0 } });
+    }
+    if (pathname.endsWith("/notifications")) return route.fulfill({ json: {
+      unreadCount: cleared ? 0 : 1,
+      notifications: cleared ? [] : [{ id: "notice", kind: "task_completed", createdAt: stamp, readAt: null,
+        data: { taskId: "t1", number: 274, status: "review", title } }],
+    } });
+    return route.fulfill({ json: { sessions: [], agents: [], teams: [], nodes: [], projects: [], tasks: [] } });
+  });
+  await page.goto("/threads");
+  await page.locator('[data-nav="notifications"]:visible').click();
+  const inbox = page.getByRole("dialog", { name: "Notifications", exact: true });
+  const detail = inbox.locator(".notif-detail");
+  await expect(detail).toContainText(title);
+  expect(await detail.evaluate(el => el.getBoundingClientRect().height > Number.parseFloat(getComputedStyle(el).lineHeight))).toBe(true);
+  const dismiss = inbox.getByRole("button", { name: "Dismiss notification" });
+  expect((await dismiss.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await expect(inbox.getByRole("button", { name: "Mark all read" })).toBeVisible();
+  await expect(inbox.getByText("Clear all", { exact: true })).toBeHidden();
+  await inbox.getByRole("button", { name: "Notification actions" }).press("Enter");
+  expect(cleared).toBe(0);
+  await page.getByRole("menuitem", { name: "Clear all" }).click();
+  await expect.poll(() => cleared).toBe(1);
+  await expect(inbox.getByText("You’re all caught up.")).toBeVisible();
+  await context.close();
+});
+
+test("the inbox shows complete subjects and keeps keyboard focus through read and dismiss", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
+  try {
+    const page = await context.newPage();
+    const subjects = ["before rollout", "after rollout"].map(when =>
+      `Verify the production reconciliation report for the European billing integration ${when}`);
+    const notices = subjects.map((title, index) => ({ id: `n-${index}`, kind: "permission_requested", createdAt: stamp, readAt: null as string | null,
+      data: { sessionId: `s-${index}`, title, toolName: "workspace_export_with_read_only_scope" } }));
+    const dismissed: string[] = [];
+    await page.route("**/api/**", async route => {
+      const { pathname } = new URL(route.request().url());
+      let body: unknown = { sessions: [], agents: [], teams: [], nodes: [], projects: [], tasks: [] };
+      if (pathname.endsWith("/auth/me")) body = { authenticated: true, user: { id: "u", userId: "u", username: "Fei", role: "user", theme: "dark", language: "en" } };
+      if (pathname.endsWith("/notifications/read")) {
+        expect(route.request().postDataJSON()).toEqual({ all: true });
+        for (const notice of notices) notice.readAt = stamp;
+        body = { unreadCount: 0 };
+      }
+      if (pathname.endsWith("/notifications/clear")) {
+        dismissed.push(...route.request().postDataJSON().ids);
+        body = { unreadCount: 0 };
+      }
+      if (pathname.endsWith("/notifications")) body = {
+        unreadCount: notices.filter(notice => !notice.readAt).length,
+        notifications: notices.filter(notice => !dismissed.includes(notice.id)),
+      };
+      await route.fulfill({ json: body });
+    });
+
+    await page.goto("/threads");
+    await page.locator('[data-nav="notifications"]:visible').click();
+    const inbox = page.getByRole("dialog", { name: "Notifications", exact: true });
+    const rows = inbox.getByRole("listitem");
+    await expect(rows).toHaveCount(2);
+    const first = rows.filter({ hasText: subjects[0] });
+    const second = rows.filter({ hasText: subjects[1] });
+    await expect(first.getByRole("link")).toHaveAttribute("data-unread");
+    for (const row of [first, second]) {
+      const detail = row.locator(".notif-detail");
+      expect(await detail.evaluate(element => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
+      const layout = await row.evaluate(element => {
+        const time = element.querySelector("time")!.getBoundingClientRect();
+        const subject = element.querySelector(".notif-detail")!.getBoundingClientRect();
+        return { timeBelowSubject: time.top >= subject.bottom, fits: element.scrollWidth <= element.clientWidth + 1 };
+      });
+      expect(layout).toEqual({ timeBelowSubject: true, fits: true });
+    }
+
+    const actions = inbox.getByRole("button", { name: "Notification actions" });
+    await inbox.getByRole("button", { name: "Mark all read" }).press("Enter");
+    await expect(actions).toBeFocused();
+    await expect(first.getByRole("link")).not.toHaveAttribute("data-unread");
+    const dismissFirst = first.getByRole("button", { name: "Dismiss notification" });
+    const dismissSecond = second.getByRole("button", { name: "Dismiss notification" });
+    await expect(dismissFirst).toHaveAccessibleDescription(new RegExp(subjects[0]));
+    await dismissFirst.press("Enter");
+    await expect(dismissSecond).toBeFocused();
+    await expect(rows).toHaveCount(1);
+    await dismissSecond.press("Enter");
+    await expect(inbox.getByRole("link", { name: "Notification settings" })).toBeFocused();
+    await expect(inbox.getByText("You’re all caught up.")).toBeVisible();
+    expect(dismissed).toEqual(["n-0", "n-1"]);
+  } finally {
+    await context.close();
+  }
+});
+
 const agent = { id: "ada", displayName: "Ada", executorKind: "codex", defaultRole: "implementer", supervisorUserId: "u", enabled: true, availability: "ready", version: 1, skills: [], placements: [{ id: "p", agentId: "ada", computerId: "computer", daemonNodeId: "node", desiredState: "active", status: "ready" }], createdAt: stamp, updatedAt: stamp };
 const said = JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: "I drafted the launch plan and staged the first task for you to review." }] } });
 const session = {

@@ -308,8 +308,8 @@ export function BacklogTaskList({
               }}
             >{task.title}</a>
             {projectName ? <span className="task-project-label">{projectName}</span> : null}
-            <TaskTagList tags={task.tags} max={2} />
-            <TaskHoldupLine task={task} />
+            <TaskTagList tags={task.tags} max={1} />
+            <TaskHoldupLine task={task} compact className="task-holdup--phone" />
           </div>
         );
       }}</BacklogCells.Read>,
@@ -319,13 +319,16 @@ export function BacklogTaskList({
       meta: { headClass: "issue-col-status", cellClass: "issue-col-status" } satisfies ColumnChrome,
       header: () => <BacklogCells.Read>{(s) => sortHead("status", s.t("backlog.status"))}</BacklogCells.Read>,
       cell: ({ row }) => <BacklogCells.Read>{(s) => (
-        <InlineStatus
-          task={row.original}
-          labeled
-          readOnly={!s.edits}
-          onChange={(status) => s.edits?.changeStatus(row.original, status)}
-          onToggleHold={() => { void s.edits?.toggleHold(row.original); }}
-        />
+        <div className="task-status-cell">
+          <InlineStatus
+            task={row.original}
+            labeled
+            readOnly={!s.edits}
+            onChange={(status) => s.edits?.changeStatus(row.original, status)}
+            onToggleHold={() => { void s.edits?.toggleHold(row.original); }}
+          />
+          <TaskHoldupLine task={row.original} compact className="task-holdup--desktop" />
+        </div>
       )}</BacklogCells.Read>,
     },
     {

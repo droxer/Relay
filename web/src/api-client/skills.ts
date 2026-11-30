@@ -13,8 +13,10 @@ import { apiJson } from "./client.ts";
 export function listSkills(signal?: AbortSignal): Promise<SkillsResponse> { return apiJson("/skills", { signal }); }
 const SKILL_REVISION_PAGE_SIZE = 10;
 
-export function getSkill(skillId: string, signal?: AbortSignal): Promise<SkillDetail> {
-  return apiJson(`/skills/${encodeURIComponent(skillId)}?revision_limit=${SKILL_REVISION_PAGE_SIZE}`, { signal });
+export function getSkill(skillId: string, signal?: AbortSignal, channel: "stable" | "latest" = "latest"): Promise<SkillDetail> {
+  const params = new URLSearchParams({ revision_limit: String(SKILL_REVISION_PAGE_SIZE) });
+  if (channel === "stable") params.set("channel", channel);
+  return apiJson(`/skills/${encodeURIComponent(skillId)}?${params}`, { signal });
 }
 export function getSkillRevisionPage(skillId: string, before: number, signal?: AbortSignal): Promise<SkillRevisionPage> {
   return apiJson(`/skills/${encodeURIComponent(skillId)}/revisions?before=${before}&limit=${SKILL_REVISION_PAGE_SIZE}`, { signal });

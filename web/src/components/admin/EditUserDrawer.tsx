@@ -46,6 +46,7 @@ export function EditUserDrawer({
 }: EditUserDrawerProps) {
   const { t } = useTranslation();
   const formId = useId();
+  const nameId = `${formId}-name`;
 
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
@@ -92,7 +93,8 @@ export function EditUserDrawer({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!user) return;
+    if (!user || isBusy) return;
+    setError(null);
     // Both failures are field errors, under their own control and focused —
     // the missing name used to surface as a boxed submit-level error at the
     // foot of the form, and the limit error was never focused at all.
@@ -118,7 +120,6 @@ export function EditUserDrawer({
       return;
     }
     setIsBusy(true);
-    setError(null);
     try {
       const result = await updateControlPanelUser({
         userId: user.id,
@@ -143,6 +144,7 @@ export function EditUserDrawer({
       subtitle={user ? `@${userHandleOf(user)}` : undefined}
       subtitleMono={Boolean(user)}
       width="form"
+      footerNotice={error ? <Alert variant="boxed">{error}</Alert> : undefined}
       footer={
         <>
           <Button size="cta" type="button" variant="ghost" onClick={() => void requestClose()} disabled={isBusy}>
@@ -157,14 +159,18 @@ export function EditUserDrawer({
       <form id={formId} className="adm-form adm-provision-form" onSubmit={(event) => void handleSubmit(event)} noValidate>
           <Field
             label={t("admin.display_name")}
+            wrapper="div"
+            htmlFor={nameId}
             required
             error={nameError ?? undefined}
             errorId="edit-emp-name-error"
           >
             <Input
+              id={nameId}
               ref={displayNameRef}
               data-modal-initial-focus
               name="display-name"
+              required
               value={displayName}
               onChange={(event) => {
                 setDisplayName(event.target.value);
@@ -247,7 +253,6 @@ export function EditUserDrawer({
 
         {user ? <UserPasswordReset open={open} userId={user.id} /> : null}
 
-        {error ? <Alert variant="boxed" render={<div />}>{error}</Alert> : null}
       </form>
     </Drawer>
   );

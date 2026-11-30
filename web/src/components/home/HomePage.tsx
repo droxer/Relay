@@ -33,7 +33,6 @@ import { HomeQueue } from "./HomeQueue";
 import { CardHeader, FinishedPanel, HomeLink, ProjectsPanel, RunningPanel } from "./HomePanels";
 import { HomeSetupFocus, HomeSetupPanel } from "./HomeSetupPanel";
 import { HomeStatsPanel } from "./HomeStatsPanel";
-import { HomeTokenChart } from "./HomeTokenChart";
 import type { HomeSetupProgress } from "../../lib/onboarding";
 import { homeSetup } from "../../lib/homeSetup";
 import { useHomeActions } from "./useHomeActions";
@@ -62,13 +61,13 @@ export interface HomePageProps {
 
 const threadPath = (sessionId: string) => hrefForRoute("main", sessionId);
 const taskPath = (taskId: string) => pathForAppState({ route: "backlog", mobileView: "chat", sessionId: null, taskId });
+const taskReviewPath = (taskId: string) => `${taskPath(taskId)}?tab=activity`;
 const projectPath = (projectId: string) => pathForAppState({ route: "projects", mobileView: "threads", sessionId: null, projectId });
 const tasksPath = (search = "") => `${hrefForRoute("backlog")}${search}`;
 const READY_PREVIEW = 3;
 const MINUTE_MS = 60_000;
 
-/** Home: editorial 12-column personal workspace combining weekly activity stats,
- *  the ranked attention queue, daily token trend, projects, and upcoming work. */
+/** Home puts the ranked attention queue and upcoming work ahead of personal stats. */
 export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskProjects, sessions, projects, nodes, onOpenThread, onOpenTaskRecord, dataStatus, setupProgress, onOpenOnboarding, onRefresh, onOpenRoutineRecord }: HomePageProps) {
   const { t, i18n } = useTranslation();
   const now = useMinuteClock();
@@ -132,6 +131,8 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
         return threadPath(item.session.id);
       case "wait":
         return item.awaiting.sessionId ? threadPath(item.awaiting.sessionId) : taskPath(item.task.id);
+      case "review":
+        return taskReviewPath(item.task.id);
       case "offline":
         return hrefForRoute("computers");
       case "untriaged":
@@ -149,6 +150,7 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
         return item.awaiting.sessionId ? onOpenThread(item.awaiting.sessionId, false, item.task.id) : onOpenTaskRecord(item.task.id);
       case "offline":
       case "untriaged":
+      case "review":
         return void navigateToAppPath(hrefFor(item));
       default:
         return onOpenTaskRecord(item.task.id);
@@ -211,23 +213,7 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
             </div>
           ) : (
             <div className="home-board">
-              {/* Row 1: 4 × span 3 personal stats */}
-              <HomeStatsPanel
-                period={statsPeriod}
-                onPeriodChange={setStatsPeriod}
-                stats={statsQuery.data}
-                isLoading={statsQuery.isLoading}
-                isFetching={statsQuery.isFetching}
-                isError={statsQuery.isError}
-                onRetry={() => void statsQuery.refetch()}
-                tasksHref={tasksPath()}
-                threadsHref={hrefForRoute("main")}
-                onOpenTasks={() => void navigateToAppPath(tasksPath())}
-                onOpenThreads={() => void navigateToAppPath(hrefForRoute("main"))}
-              />
-
-              {/* Row 2: span 6 attention queue + span 6 daily token trend (col 6 seam, both above the fold) */}
-              <div className="home-slot-half">
+              <div className="home-slot-queue">
                 <HomeQueue
                   items={items}
                   contextLinks={
@@ -252,15 +238,29 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
                 />
               </div>
 
-              <div className="home-slot-half">
-                <HomeTokenChart
-                  tokens={statsQuery.data?.tokens}
-                  isLoading={statsQuery.isLoading}
-                  isError={statsQuery.isError}
+              <div className="home-slot-upcoming">
+                <UpcomingPanel
+                  rows={upcoming}
+                  today={today}
+                  hrefFor={row => row.task.isRoutine ? pathForAppState({ route: "routine", mobileView: "chat", sessionId: null, taskId: row.task.id }) : taskPath(row.task.id)}
+                  onOpen={row => row.task.isRoutine ? onOpenRoutineRecord(row.task.id) : onOpenTaskRecord(row.task.id)}
                 />
               </div>
 
-              {/* Row 3: span 6 projects + span 6 live runs & recently completed (col 6 seam) */}
+              <HomeStatsPanel
+                period={statsPeriod}
+                onPeriodChange={setStatsPeriod}
+                stats={statsQuery.data}
+                isLoading={statsQuery.isLoading}
+                isFetching={statsQuery.isFetching}
+                isError={statsQuery.isError}
+                onRetry={() => void statsQuery.refetch()}
+                tasksHref={tasksPath()}
+                threadsHref={hrefForRoute("main")}
+                onOpenTasks={() => void navigateToAppPath(tasksPath())}
+                onOpenThreads={() => void navigateToAppPath(hrefForRoute("main"))}
+              />
+
               <div className="home-slot-half">
                 <ProjectsPanel
                   rows={projectRows}
@@ -300,16 +300,6 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
                 />
               </div>
 
-              {/* Row 4: span 6 upcoming + span 6 ready to start (col 6 seam) */}
-              <div className="home-slot-half home-slot-auto">
-                <UpcomingPanel
-                  rows={upcoming}
-                  today={today}
-                  hrefFor={row => row.task.isRoutine ? pathForAppState({ route: "routine", mobileView: "chat", sessionId: null, taskId: row.task.id }) : taskPath(row.task.id)}
-                  onOpen={row => row.task.isRoutine ? onOpenRoutineRecord(row.task.id) : onOpenTaskRecord(row.task.id)}
-                />
-              </div>
-
               <div className="home-slot-half home-slot-auto">
                 <section className="home-card" aria-labelledby="home-ready-title">
                   <CardHeader
@@ -337,9 +327,8 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
                 </section>
               </div>
 
-              {/* Row 5: span 12 shared blockers (only when present) */}
               {blockers.length > 0 ? (
-                <div className="home-slot-full">
+                <div className="home-slot-half home-slot-auto">
                   <BlockersPanel rows={blockers} onOpenTask={onOpenTaskRecord} taskHref={taskPath} />
                 </div>
               ) : null}

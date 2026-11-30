@@ -54,8 +54,6 @@ import { canonicalBrowserUrl, navigateToAppPath } from "../lib/appRoute";
 import { isProjectDirectoryEntry } from "../lib/projectDirectory";
 import { RELAY_POLL_INTERVALS_MS } from "../lib/relayPolling";
 
-/* The header's subtitle says what the open tab is for. It used to describe
-   the tasks board on every tab, including the ones that are not it. */
 const PROJECT_TAB_LABEL: Record<ProjectPageTab, string> = {
   dashboard: "project.dashboard_tab",
   members: "project.members_tab",
@@ -66,13 +64,12 @@ const PROJECT_TAB_LABEL: Record<ProjectPageTab, string> = {
   settings: "project.settings_tab",
 };
 
-const PROJECT_TAB_SUBTITLE: Record<ProjectPageTab, string> = {
+const PROJECT_TAB_SUBTITLE: Partial<Record<ProjectPageTab, string>> = {
   dashboard: "project.dashboard_subtitle",
   members: "project.members_subtitle",
   tasks: "project.tasks_subtitle",
   discussions: "project.discussions_subtitle",
   automations: "project.automations_subtitle",
-  workspace: "project.tasks_workspace_subtitle",
   settings: "project.settings_subtitle",
 };
 
@@ -246,6 +243,7 @@ export function ProjectWorkspacePage({
   const leadMember = project.members.find(member => member.agentId === project.leadAgentId);
   const leadAgent = lead === undefined ? agents.find(agent => agent.id === project.leadAgentId) : lead ?? undefined;
   const canDiscussWithLead = canDiscuss && leadMember && projectMemberState(leadMember, leadAgent).enabled;
+  const subtitleKey = PROJECT_TAB_SUBTITLE[pageTab];
 
   return (
     <Tabs
@@ -266,7 +264,7 @@ export function ProjectWorkspacePage({
             {project.name}
           </span>
         )}
-        subtitle={t(PROJECT_TAB_SUBTITLE[pageTab])}
+        subtitle={subtitleKey ? t(subtitleKey) : undefined}
         titleVariant="record"
         layout="stacked"
         actions={(
@@ -404,7 +402,7 @@ export function ProjectWorkspacePage({
           />
         </TabsContent>
         <TabsContent value="workspace" className="workspace-inspect">
-          <ProjectWorkspaceFiles projectId={project.id} />
+          <ProjectWorkspaceFiles projectId={project.id} computers={computers} />
         </TabsContent>
         <TabsContent value="settings">
           {projectRecord ? (

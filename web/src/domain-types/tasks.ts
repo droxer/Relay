@@ -105,7 +105,7 @@ export interface ProjectDashboardSummary {
   attentionTotal: number;
   hasQueuedOrRunning: boolean;
   attention: {
-    task: Pick<RelayTaskListItem, "id" | "number" | "title" | "dueDate" | "isRoutine">;
+    task: Pick<RelayTaskListItem, "id" | "number" | "title" | "dueDate" | "isRoutine" | "blockerReason">;
     reason: "blocked" | "overdue";
     overdue: boolean;
   }[];

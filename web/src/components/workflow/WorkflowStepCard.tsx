@@ -29,6 +29,8 @@ type Props = {
   agents: readonly WorkflowAgent[];
   errors?: Partial<Record<WorkflowStepField, WorkflowFieldError>>;
   disabled?: boolean;
+  expanded: boolean;
+  onToggle: () => void;
   onChange: (patch: Partial<WorkflowStepDraft>) => void;
   onMove: (to: number) => void;
   onRemove: () => void;
@@ -38,7 +40,7 @@ type Props = {
  *  record, and whether a person approves it first. Reordering is by buttons
  *  (and the phone's action sheet), never drag, so touch and keyboard both work. */
 export function WorkflowStepCard({
-  step, index, count, agents, errors = {}, disabled, onChange, onMove, onRemove,
+  step, index, count, agents, errors = {}, disabled, expanded, onToggle, onChange, onMove, onRemove,
 }: Props) {
   const { t } = useTranslation();
   const uid = useId();
@@ -50,25 +52,38 @@ export function WorkflowStepCard({
       : field === "name" ? WORKFLOW_LIMITS.name : WORKFLOW_LIMITS.line;
     return t(`workflow.error_${code}`, { limit, max: WORKFLOW_LIMITS.lines });
   };
-  const described = (field: WorkflowStepField, slug: string) => ({
+  const described = (field: WorkflowStepField, slug: string, hintId?: string) => ({
     "aria-invalid": Boolean(errors[field]) || undefined,
-    "aria-describedby": errors[field] ? id(`${slug}-error`) : undefined,
+    "aria-describedby": [hintId, errors[field] ? id(`${slug}-error`) : undefined].filter(Boolean).join(" ") || undefined,
   });
   const stepLabel = t("workflow.step_label", { index: index + 1 });
   const owner = agents.find((agent) => agent.id === step.agentId);
+  const needsAttention = Object.keys(errors).length > 0;
   const first = index === 0;
   const last = index === count - 1;
 
   return (
     <li className="workflow-step-card" aria-labelledby={id("title")}>
       <div className="workflow-step-head">
-        <span className="workflow-step-index tnum" aria-hidden="true">{index + 1}</span>
-        {owner ? <WorkflowAgentFace imageUrl={owner.profileImageUrl} /> : null}
-        <h3 id={id("title")} className="workflow-step-title">
-          <span className="workflow-step-title-text">{step.name.trim() || stepLabel}</span>
-          {step.requiresApproval ? <span className="workflow-step-gate">{t("workflow.gate_badge")}</span> : null}
-        </h3>
-        <div className="workflow-step-actions">
+        <button type="button" className="workflow-step-toggle" onClick={onToggle}
+          aria-expanded={expanded} aria-controls={id("detail")} aria-labelledby={`${id("order")} ${id("title")}`}
+          aria-describedby={id("summary")}>
+          <span id={id("order")} className="sr-only">{stepLabel}</span>
+          <span className="workflow-step-index tnum" aria-hidden="true">{index + 1}</span>
+          <span className="workflow-step-title">
+            <span id={id("title")} className="workflow-step-title-text">{step.name.trim() || t("workflow.untitled_step")}</span>
+            <span id={id("summary")} className="workflow-step-summary">
+              {!expanded && owner ? <span className="workflow-step-owner">
+                <WorkflowAgentFace imageUrl={owner.profileImageUrl} />
+                <span translate="no">{owner.displayName}</span>
+              </span> : null}
+              {step.requiresApproval ? <span className="workflow-step-gate">{t("workflow.gate_badge")}</span> : null}
+              {!expanded && needsAttention ? <span className="text-destructive">{t("workflow.step_needs_attention")}</span> : null}
+            </span>
+          </span>
+          <ChevronDownIcon size={ICON.sm} className="workflow-step-chevron" aria-hidden="true" />
+        </button>
+        {count > 1 ? <div className="workflow-step-actions">
           <Button type="button" variant="ghost" size="icon-dense" className="workflow-step-move"
             aria-label={t("workflow.move_up", { step: stepLabel })} disabled={disabled || first} onClick={() => onMove(index - 1)}>
             <ChevronUpIcon size={ICON.sm} aria-hidden="true" />
@@ -81,83 +96,98 @@ export function WorkflowStepCard({
             <DropdownMenuTrigger
               disabled={disabled}
               render={(
-                <Button type="button" variant="ghost" size="icon-dense" aria-label={t("workflow.step_actions", { step: stepLabel })}>
+                <Button type="button" variant="ghost" size="icon-dense" className="workflow-step-menu" aria-label={t("workflow.step_actions", { step: stepLabel })}>
                   <NavMore size={ICON.sm} aria-hidden="true" />
                 </Button>
               )}
             />
             <DropdownMenuContent align="end">
+              <DropdownMenuItem className="workflow-step-mobile-move" disabled={first} onClick={() => onMove(index - 1)}>{t("workflow.move_up_short")}</DropdownMenuItem>
+              <DropdownMenuItem className="workflow-step-mobile-move" disabled={last} onClick={() => onMove(index + 1)}>{t("workflow.move_down_short")}</DropdownMenuItem>
               <DropdownMenuItem disabled={first} onClick={() => onMove(0)}>{t("workflow.move_first")}</DropdownMenuItem>
               <DropdownMenuItem disabled={last} onClick={() => onMove(count - 1)}>{t("workflow.move_last")}</DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem danger disabled={count <= 1} onClick={onRemove}>
+              <DropdownMenuItem danger onClick={onRemove}>
                 <AdminDelete size={ICON.sm} aria-hidden="true" />
                 {t("workflow.step_remove")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
+        </div> : null}
       </div>
 
-      <div className="workflow-step-fields">
-        <Field label={t("workflow.step_name")} error={errorText("name")} errorId={id("name-error")}>
-          <Input
-            value={step.name}
-            maxLength={WORKFLOW_LIMITS.name}
-            autoComplete="off"
-            disabled={disabled}
-            placeholder={t("workflow.step_name_placeholder")}
-            onChange={(event) => onChange({ name: event.target.value })}
-            {...described("name", "name")}
-          />
-        </Field>
-        <Field label={t("workflow.step_agent")} labelId={id("agent-label")} wrapper="div" error={errorText("agentId")} errorId={id("agent-error")}>
-          <Select value={step.agentId} onValueChange={(value) => onChange({ agentId: String(value ?? "") })} disabled={disabled}>
-            <SelectTrigger className="w-full" aria-labelledby={id("agent-label")} {...described("agentId", "agent")}>
-              <SelectValue placeholder={t("workflow.step_agent_placeholder")}>
-                {(value: string | null) => {
-                  const picked = agents.find((agent) => agent.id === value);
-                  return picked ? <RosterTriggerValue agent={picked} /> : t(value ? "workflow.reassign_agent" : "workflow.step_agent_placeholder");
-                }}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false}>
-              <SelectGroup aria-label={t("workflow.step_agent")}>
-                {agents.map((agent) => <RosterAgentItem key={agent.id} value={agent.id} agent={agent} />)}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field label={t("workflow.step_instructions")} error={errorText("instructions")} errorId={id("instructions-error")} className="workflow-step-wide">
-          <Textarea
-            rows={3}
-            value={step.instructions}
-            maxLength={WORKFLOW_LIMITS.instructions}
-            disabled={disabled}
-            onChange={(event) => onChange({ instructions: event.target.value })}
-            {...described("instructions", "instructions")}
-          />
-        </Field>
-        <Field label={t("workflow.step_criteria")} hint={t("team_work.one_per_line")} error={errorText("acceptanceCriteria")} errorId={id("criteria-error")} className="workflow-step-wide">
-          <Textarea
-            rows={2}
-            value={step.acceptanceCriteria}
-            disabled={disabled}
-            onChange={(event) => onChange({ acceptanceCriteria: event.target.value })}
-            {...described("acceptanceCriteria", "criteria")}
-          />
-        </Field>
-      </div>
+      <div id={id("detail")} className="workflow-step-detail" hidden={!expanded}>
+        {expanded ? <>
+          <div className="workflow-step-fields">
+            <Field label={t("workflow.step_name")} wrapper="div" htmlFor={id("name")} required error={errorText("name")} errorId={id("name-error")}>
+              <Input
+                id={id("name")}
+                value={step.name}
+                maxLength={WORKFLOW_LIMITS.name}
+                autoComplete="off"
+                disabled={disabled}
+                required
+                data-workflow-step-name
+                placeholder={t("workflow.step_name_placeholder")}
+                onChange={(event) => onChange({ name: event.target.value })}
+                {...described("name", "name")}
+              />
+            </Field>
+            <Field label={t("workflow.step_agent")} labelId={id("agent-label")} wrapper="div" required error={errorText("agentId")} errorId={id("agent-error")}>
+              <Select value={step.agentId} onValueChange={(value) => onChange({ agentId: String(value ?? "") })} disabled={disabled}>
+                <SelectTrigger className="w-full" aria-labelledby={id("agent-label")} aria-required="true" {...described("agentId", "agent")}>
+                  <SelectValue placeholder={t("workflow.step_agent_placeholder")}>
+                    {(value: string | null) => {
+                      const picked = agents.find((agent) => agent.id === value);
+                      return picked ? <RosterTriggerValue agent={picked} /> : t(value ? "workflow.reassign_agent" : "workflow.step_agent_placeholder");
+                    }}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent alignItemWithTrigger={false}>
+                  <SelectGroup aria-label={t("workflow.step_agent")}>
+                    {agents.map((agent) => <RosterAgentItem key={agent.id} value={agent.id} agent={agent} />)}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field label={t("workflow.step_instructions")} wrapper="div" htmlFor={id("instructions")} required error={errorText("instructions")} errorId={id("instructions-error")} className="workflow-step-wide">
+              <Textarea
+                id={id("instructions")}
+                rows={3}
+                value={step.instructions}
+                maxLength={WORKFLOW_LIMITS.instructions}
+                disabled={disabled}
+                required
+                onChange={(event) => onChange({ instructions: event.target.value })}
+                {...described("instructions", "instructions")}
+              />
+            </Field>
+            <Field label={t("workflow.step_criteria")} wrapper="div" htmlFor={id("criteria")} required
+              hint={<span id={id("criteria-hint")}>{t("team_work.one_per_line")}</span>}
+              error={errorText("acceptanceCriteria")} errorId={id("criteria-error")} className="workflow-step-wide">
+              <Textarea
+                id={id("criteria")}
+                rows={2}
+                value={step.acceptanceCriteria}
+                disabled={disabled}
+                required
+                onChange={(event) => onChange({ acceptanceCriteria: event.target.value })}
+                {...described("acceptanceCriteria", "criteria", id("criteria-hint"))}
+              />
+            </Field>
+          </div>
 
-      <div className="workflow-step-policy">
-        <label className="workflow-step-flag">
-          <Checkbox
-            checked={step.requiresApproval}
-            disabled={disabled}
-            onCheckedChange={(value) => onChange({ requiresApproval: value === true })}
-          />
-          <span>{t("workflow.requires_approval")}</span>
-        </label>
+          <div className="workflow-step-policy">
+            <label className="workflow-step-flag">
+              <Checkbox
+                checked={step.requiresApproval}
+                disabled={disabled}
+                onCheckedChange={(value) => onChange({ requiresApproval: value === true })}
+              />
+              <span>{t("workflow.requires_approval")}</span>
+            </label>
+          </div>
+        </> : null}
       </div>
     </li>
   );

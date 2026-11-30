@@ -4,7 +4,7 @@ const pages = [
   ["/home", "#home-panel"], ["/threads", "#thread-panel"], ["/threads/new", "form.composer"],
   ["/tasks", ".tasks-workspace"], ["/automations", ".routine-page"], ["/projects", "#thread-panel"],
   ["/agents", "#agents-panel"], ["/workflows", "#workflows-panel"], ["/computers", "#computer-panel"], ["/skills", "#skills-panel"],
-  ...["account", "connections", "notifications", "appearance", "language"].map(section => [`/settings/${section}`, "#settings-panel"]),
+  ...["account", "connections", "notifications", "tags", "appearance", "language"].map(section => [`/settings/${section}`, "#settings-panel"]),
   ...["dashboard", "users", "computers", "waitlist", "organization"].map(section => [`/admin/${section}`, "#admin-panel"]),
 ] as const;
 
@@ -32,6 +32,36 @@ for (const [path, selector] of pages) {
     expect(errors).toEqual([]);
   });
 }
+
+test("control panel distinguishes current project status from activity in the selected dates", async ({ page }) => {
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/auth/me")) {
+      return route.fulfill({ json: { authenticated: true, user: {
+        id: "routes-user", userId: "routes-user", username: "routes", role: "admin", theme: "light", language: "en",
+      } } });
+    }
+    if (path.endsWith("/admin/dashboard/work")) {
+      return route.fulfill({ json: {
+        projects: { total: 6, enabled: 4, disabled: 2, archived: 2, created: 1, activeInRange: 5 },
+        tasks: { total: 40, open: 25, created: 11, done: 3, inProgress: 5, blocked: 1, backlog: 2, cancelled: 0, inProjects: 10, standalone: 1, statusCounts: {} },
+        conversations: { total: 0, chats: 0, totalChats: 0, projectChats: 0, standaloneChats: 0, taskRuns: 0, automationRuns: 0 },
+      } });
+    }
+    return route.fulfill({ status: 503, json: { detail: "Data temporarily unavailable" } });
+  });
+
+  await page.goto("/admin/dashboard");
+  await expect(page.locator('[data-kpi-slot="tasks"]')).toContainText("Tasks created");
+  await expect(page.locator('[data-kpi-slot="projects"]')).toContainText("Current projects");
+  const projects = page.locator(".adm-dash-work-card").filter({ has: page.getByRole("heading", { name: "Projects", exact: true }) });
+  await expect(projects).toContainText("6 unarchived projects");
+  await expect(projects.getByText("Disabled", { exact: true })).toBeVisible();
+  await expect(projects.getByText("Active in range", { exact: true })).toBeVisible();
+  const segments = projects.locator(".adm-dash-bar-seg");
+  await expect(segments).toHaveCount(3);
+  expect(await segments.evaluateAll((items) => items.map((item) => (item as HTMLElement).style.flexBasis))).toEqual(["50%", "25%", "25%"]);
+});
 
 for (const [path, canonical] of [["/teams", "/workflows"], ["/teams/delivery", "/workflows/delivery"]]) {
   test(`legacy route and reload mount ${path} as ${canonical}`, async ({ page, isMobile }) => {
@@ -63,6 +93,32 @@ for (const path of ["/login", "/waitlist", "/join", "/forgot-password", "/reset-
     await page.goto(path);
     await expect(page.locator(".login-screen")).toHaveAttribute("data-mode", path.slice(1));
     await expect(page).toHaveURL(new RegExp(`${path.replaceAll("/", "\\/")}$`));
+  });
+}
+
+for (const [path, title, field] of [["/login", "Sign in", "Username or email"], ["/waitlist", "Request access", "Work email"]] as const) {
+  test(`the primary form is in the first viewport on a narrow phone at ${path}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.route("**/api/**", (route) => route.fulfill({ json: {
+      authenticated: false, waitlistEnabled: true, passwordResetEnabled: true,
+    } }));
+    await page.goto(path);
+    const form = page.getByRole("form", { name: title, exact: true });
+    await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+    await expect(form.getByRole("textbox", { name: field })).toBeInViewport({ ratio: 1 });
+    await expect(form.getByRole("button", { name: title, exact: true })).toBeInViewport({ ratio: 1 });
+    const formBottom = await form.evaluate((el) => el.getBoundingClientRect().bottom);
+    const storyTop = await page.locator(".login-cover").evaluate((el) => el.getBoundingClientRect().top);
+    expect(formBottom).toBeLessThan(storyTop);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    if (path === "/waitlist") {
+      const optional = form.locator("summary").filter({ hasText: "Add details" });
+      const name = form.locator('input[name="name"]');
+      await expect(name).toBeHidden();
+      await optional.focus();
+      await page.keyboard.press("Enter");
+      await expect(name).toBeVisible();
+    }
   });
 }
 

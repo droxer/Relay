@@ -576,7 +576,11 @@ class TaskReadRows(TaskStoreState):
             func.count().filter(attention).label("attention"),
             func.count().filter(tasks.c.status.in_(("assigned", "queued", "running"))).label("live"),
         ).select_from(tasks).where(*scope)
-        read = select(tasks.c.id, tasks.c.number, tasks.c.title, tasks.c.status, tasks.c.due_date).where(
+        blocker_preview = case((blocked, func.substr(snapshot["blockerReason"].as_string(), 1, 240)))
+        read = select(
+            tasks.c.id, tasks.c.number, tasks.c.title, tasks.c.status, tasks.c.due_date,
+            blocker_preview.label("blocker_reason"),
+        ).where(
             *scope, attention,
         ).order_by(
             case((blocked, 0), else_=1),
@@ -592,9 +596,15 @@ class TaskReadRows(TaskStoreState):
             "attentionTotal": counts["attention"],
             "hasQueuedOrRunning": counts["live"] > 0,
             "attention": [
-                {"task": {"id": row["id"], "number": row["number"], "title": row["title"], "dueDate": row["due_date"], "isRoutine": False},
-                 "reason": "blocked" if row["status"] == "blocked" else "overdue",
-                 "overdue": bool(row["due_date"] and row["due_date"] < today)}
+                {
+                    "task": {
+                        "id": row["id"], "number": row["number"], "title": row["title"],
+                        "dueDate": row["due_date"], "isRoutine": False,
+                        **({"blockerReason": row["blocker_reason"]} if row["blocker_reason"] else {}),
+                    },
+                    "reason": "blocked" if row["status"] == "blocked" else "overdue",
+                    "overdue": bool(row["due_date"] and row["due_date"] < today),
+                }
                 for row in rows
             ],
         }

@@ -72,3 +72,17 @@ it("refuses a malformed email without a request", async () => {
   expect(await screen.findByText("waitlist.problem_invalid")).toBeTruthy();
   await waitFor(() => expect(calls.some((call) => call.init?.method === "POST")).toBe(false));
 });
+
+it("reopens optional details if collapsed fields need correction", async () => {
+  const calls = stubFetch(() => new Response(null, { status: 202 }));
+  render(<WaitlistScreen />, { wrapper });
+  const details = document.querySelector<HTMLDetailsElement>(".login-optional-details")!;
+  expect(details.open).toBe(false);
+  details.open = true;
+  fireEvent.change(document.querySelector('[name="name"]')!, { target: { value: "a".repeat(121) } });
+  details.open = false;
+  submitWith("ada@example.com");
+  expect(await screen.findByText("waitlist.problem_too_long")).toBeTruthy();
+  expect(details.open).toBe(true);
+  expect(calls.some((call) => call.init?.method === "POST")).toBe(false);
+});

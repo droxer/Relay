@@ -28,7 +28,7 @@ const step: WorkflowStepDraft = {
 
 function renderCard(overrides: Partial<Parameters<typeof WorkflowStepCard>[0]> = {}) {
   const props = {
-    step, index: 1, count: 3, agents: [],
+    step, index: 1, count: 3, agents: [], expanded: true, onToggle: vi.fn(),
     onChange: vi.fn(), onMove: vi.fn(), onRemove: vi.fn(),
     ...overrides,
   };
@@ -44,11 +44,11 @@ it("reorders with buttons a keyboard can reach, never by drag", () => {
   expect(props.onMove.mock.calls).toEqual([[0], [2], [0]]);
 });
 
-it("disables moves past either end and removing the only step", () => {
+it("omits the step actions when there is only one step", () => {
   renderCard({ index: 0, count: 1 });
-  expect((screen.getByRole("button", { name: "workflow.move_up" }) as HTMLButtonElement).disabled).toBe(true);
-  expect((screen.getByRole("button", { name: "workflow.move_down" }) as HTMLButtonElement).disabled).toBe(true);
-  expect(screen.getByRole("menuitem", { name: "workflow.step_remove" }).getAttribute("aria-disabled")).toBe("true");
+  expect(screen.queryByRole("button", { name: "workflow.move_up" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "workflow.move_down" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "workflow.step_actions" })).toBeNull();
 });
 
 it("offers an independent approval flag without choosing a step type", () => {

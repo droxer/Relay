@@ -51,9 +51,9 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
 
   return (
     <AuthCanvas mode="login">
-      <h2 className="login-panel-title" id="login-form-title">
+      <h1 className="login-panel-title" id="login-form-title">
         {t("login.kicker_attach")}
-      </h2>
+      </h1>
 
       {resetFor && !error ? (
         <p className="login-note" role="status">{t("login.reset_done")}</p>

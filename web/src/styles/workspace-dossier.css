@@ -298,8 +298,7 @@
 @media (pointer: coarse) {
   .workspace-pick,
   .workspace-file-up,
-  .workspace-page .workspace-page-tab,
-  .workspace-path-segment {
+  .workspace-page .workspace-page-tab {
     min-height: var(--control-h);
   }
 }

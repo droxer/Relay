@@ -7,7 +7,7 @@ import { WebhookSecretPanel } from "./WebhookSecretPanel";
 import { TaskTagsField } from "./TaskTagsField";
 import { ConnectionGrantField } from "../connections/ConnectionGrantField";
 import { validConnectionGrants } from "../../api-client/connections";
-import { describeTrigger } from "../../lib/automationTrigger";
+import { describeTrigger, triggerError } from "../../lib/automationTrigger";
 import { useSessionCapabilities } from "../../hooks/useSessionCapabilities";
 import { isSubmitChord, submitShortcutLabel } from "../../lib/shortcuts";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -28,6 +28,7 @@ import { AssignmentKindSwitch, type AssignmentKind } from "./AssignmentKindSwitc
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { Alert } from "@/components/ui/alert";
 import { Field } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -72,6 +73,7 @@ type TaskDrawerProps = {
   tagSuggestions?: readonly string[];
   onCreateProject?: () => void;
   saving: boolean;
+  saveError?: string | null;
   title: string;
   subtitle: string;
   deleting?: boolean;
@@ -127,25 +129,24 @@ function TaskDueField({ form, onChange }: {
   );
 }
 
-/** Everything that decides when an automation runs: trigger, filters, and
- *  schedule controls, followed by its enabled switch. */
+/** Trigger, filters, schedule controls, and the enabled switch. */
 function RoutineSchedule({ form, onChange, logicalAgents, teams, projects }: {
   form: RoutineTaskFormState; onChange: (next: TaskBoardFormState) => void;
   logicalAgents: UserAgent[]; teams: AgentTeam[]; projects: ProjectListItem[];
 }) {
   const { t } = useTranslation();
-  const enabledHintId = useId();
   const { automationTriggers } = useSessionCapabilities();
+  const triggerLabelId = useId();
+  const enabledHintId = useId();
   const active = form.routineState === "active";
-  // Nothing to run it on yet: the switch cannot turn on, and says why.
   const cannotEnable = !form.projectId && !form.assignedAgentId && !form.assignedTeamId && !form.assignedWorkflowId && !active;
   const triggers = form.routineTriggers;
   const setTriggers = (routineTriggers: RoutineTrigger[]) => onChange({ ...form, routineTriggers });
   const setOnly = (trigger: RoutineTrigger) => setTriggers([trigger]);
   const [trigger] = triggers;
   return (
-    <fieldset className="adm-form-section">
-      <legend className="adm-form-legend">{t("routine.schedule")}</legend>
+    <fieldset className="adm-form-section task-drawer-schedule" tabIndex={-1}>
+      <legend className="adm-form-legend" id={triggerLabelId}>{t("routine.schedule")}</legend>
       {triggers.length > 1 ? (
         /* Several triggers come from the API; this form edits one. They are
            listed and saved back untouched rather than silently cut to one. */
@@ -158,7 +159,7 @@ function RoutineSchedule({ form, onChange, logicalAgents, teams, projects }: {
       ) : (
         <div className="task-drawer-form-grid">
           {/* What starts it comes first: every field below depends on it. */}
-          <TriggerKindField triggers={triggers} triggersEnabled={automationTriggers} onChange={setTriggers} />
+          <TriggerKindField labelId={triggerLabelId} triggers={triggers} triggersEnabled={automationTriggers} onChange={setTriggers} />
           {trigger?.kind === "schedule" ? (
             <ScheduleFields schedule={trigger.schedule} onChange={(schedule) => setOnly({ kind: "schedule", schedule })} />
           ) : null}
@@ -170,9 +171,6 @@ function RoutineSchedule({ form, onChange, logicalAgents, teams, projects }: {
         </div>
       )}
       <AutomationPauseBanner task={form} />
-      {/* A new automation with nothing to run on has no switch to offer: the
-          assignment above already says what it needs, and choosing a target
-          turns it on (activatesOnAssign). */}
       {!form.id && cannotEnable ? null : <div className="routine-toggle">
         <span className="routine-toggle-text">
           <Label render={<span />}>{t("routine.enabled")}</Label>
@@ -204,6 +202,7 @@ export function TaskDrawer({
   tagSuggestions,
   onCreateProject,
   saving,
+  saveError,
   title,
   subtitle,
   deleting = false,
@@ -301,6 +300,14 @@ export function TaskDrawer({
     if (projectChoice === "required" && (!project || !project.enabled || project.archivedAt)) {
       setProjectError(true);
       projectTriggerRef.current?.focus();
+      return;
+    }
+    if (form.variant === "routine" && form.routineTriggers.some(triggerError)) {
+      const schedule = event.currentTarget.querySelector<HTMLElement>(".task-drawer-schedule");
+      const invalidControl = schedule?.querySelector<HTMLElement>('[aria-invalid="true"]');
+      const focusTarget = invalidControl?.matches("input, button")
+        ? invalidControl : invalidControl?.querySelector<HTMLElement>("button") ?? schedule;
+      focusTarget?.focus();
       return;
     }
     if (!validConnectionGrants(form.connectionGrants)) return;
@@ -482,6 +489,10 @@ export function TaskDrawer({
     </Field>
   ) : null;
 
+  const schedule = form.variant === "routine"
+    ? <RoutineSchedule form={form} onChange={onChange} logicalAgents={logicalAgents} teams={teams} projects={projects} />
+    : null;
+
   return (
     <Drawer
       open={open}
@@ -494,6 +505,7 @@ export function TaskDrawer({
       width={creatingTask ? "form" : "task"}
       onClosed={onClosed}
       layer={layer}
+      footerNotice={saveError ? <Alert variant="boxed">{saveError}</Alert> : undefined}
       footer={
         <>
           <Button type="button" variant="ghost" size="cta" onClick={onClose} disabled={busy}>
@@ -510,9 +522,9 @@ export function TaskDrawer({
         </>
       }
     >
-      <form id={formId} className="adm-form task-board-drawer-form"
+      <form id={formId} className={`adm-form task-board-drawer-form${form.id ? "" : " task-board-drawer-form--create"}`}
         onSubmit={handleSubmit} onKeyDown={handleKeyDown} noValidate>
-        <Field label={t("backlog.title_field")} required={creatingTask} error={titleError ?? undefined} errorId="task-drawer-title-error">
+        <Field label={t("backlog.title_field")} required={!form.id} error={titleError ?? undefined} errorId="task-drawer-title-error">
           <Input
             placeholder={t(form.variant === "routine" ? "routine.title_placeholder" : "backlog.title_placeholder")}
             data-modal-initial-focus={initialFocus === "title" ? "" : undefined}
@@ -528,6 +540,7 @@ export function TaskDrawer({
             aria-describedby={titleError ? "task-drawer-title-error" : undefined}
           />
         </Field>
+        {!form.id ? schedule : null}
         <Field label={t("backlog.description")} optional={t("admin.v2.optional")}>
           <Textarea
             name={`${fieldPrefix}-description`}
@@ -559,7 +572,7 @@ export function TaskDrawer({
         {form.variant === "backlog" && form.id ? (
           <TaskDueField form={form} onChange={onChange} />
         ) : null}
-        {form.variant === "routine" ? <RoutineSchedule form={form} onChange={onChange} logicalAgents={logicalAgents} teams={teams} projects={projects} /> : null}
+        {form.id ? schedule : null}
         <details
           className="task-drawer-more"
           open={moreOpen}

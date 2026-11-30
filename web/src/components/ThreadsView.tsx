@@ -119,6 +119,7 @@ type ThreadsViewProps = {
   /** The onboarding wizard, shown instead of the empty transcript while the
    *  person is still setting up. */
   onboardingPanel?: ReactNode;
+  onboardingNeedsAgent?: boolean;
   filteredThreads: ThreadItem[];
   projects: ProjectListItem[];
   projectRows: ProjectRailItem[];
@@ -244,6 +245,7 @@ export function ThreadsView({
   taskContextCurrent = true,
   currentUser,
   onboardingPanel,
+  onboardingNeedsAgent,
   filteredThreads,
   projects,
   projectRows,
@@ -424,12 +426,13 @@ export function ThreadsView({
     () => activeLogicalAgent?.displayName ?? displayNameForExecutor(activeAgent, logicalAgents),
     [activeAgent, activeLogicalAgent, logicalAgents],
   );
+  const showOnboarding = Boolean(onboardingPanel && !activeSession && !pendingUserMessage);
   // Keep the composer docked while the initial transcript loads.
   const { landing, transcriptPending } = threadPanelLayout({
     threadsLoading,
     activeSession,
     hasPendingMessage: Boolean(pendingUserMessage),
-    hasOnboardingPanel: Boolean(onboardingPanel),
+    hasOnboardingPanel: showOnboarding,
   });
   const initialThreadLoadError = transcriptPending ? threadLoadError : null;
   const needsFirstMessages = transcriptVisible && !transcriptPending
@@ -684,17 +687,13 @@ export function ThreadsView({
       <section
         id="chat-panel"
         className={cn("chat-panel", landing && "chat-panel--landing")}
+        data-onboarding-only={showOnboarding && onboardingNeedsAgent || undefined}
         aria-label={t("nav.threads")}
         tabIndex={-1}
       >
         <ThreadHeader
           taskThread={taskThread}
           activeSession={activeSession}
-          /* The thread's coordinates ride the header row as marks — the room,
-             the machine, the project, the last movement. They used to claim a
-             band row of their own under the header (that row came out of the
-             transcript), with the room drawn a second time beside it as a
-             bare face stack. */
           facts={activeSession ? (
             <ThreadMeta
               session={activeSession}
@@ -708,8 +707,9 @@ export function ThreadsView({
               ) : null}
               agentName={bandAgentName}
               participants={threadParticipants}
-              computers={runtimeNodes}
+              computer={activeRuntimeNode}
               onOpenProject={onSelectProject}
+              mobileActive={!listOnScreen}
             />
           ) : null}
           artifactCount={artifactCount}
@@ -734,7 +734,7 @@ export function ThreadsView({
         {/* The wizard is instructions, not a chat log: it gets a plain scroller,
             so the transcript's pin-to-bottom (and its live log role) cannot
             scroll it past its own heading as the install command loads in. */}
-        {onboardingPanel && !activeSession && !pendingUserMessage ? (
+        {showOnboarding ? (
           <div className="transcript">
             <div className="transcript-inner">{onboardingPanel}</div>
           </div>

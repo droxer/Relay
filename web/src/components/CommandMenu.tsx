@@ -77,6 +77,7 @@ export function CommandMenu({
   return (
     <Dialog
       open={open}
+      onOpenChangeComplete={(next) => { if (!next) setQuery(""); }}
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
@@ -143,6 +144,11 @@ export function CommandMenu({
                         key={command.id}
                         value={command.id}
                         className="command-item"
+                        onPointerDownCapture={(event) => {
+                          // Canceling touch pointer-down suppresses the
+                          // item's activation click in WebKit.
+                          if (event.pointerType === "touch") event.preventBaseUIHandler();
+                        }}
                       >
                         <span className="command-item-label">{command.label}</span>
                         {command.hint ? (

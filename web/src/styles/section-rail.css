@@ -84,8 +84,31 @@
 }
 
 .sec-nav {
+  --strip-fade-start: 0px;
+  --strip-fade-end: 0px;
   min-width: 0;
   padding: var(--sp-3) var(--sp-2);
+}
+
+.sec-nav[data-more-start] { --strip-fade-start: var(--sp-8); }
+.sec-nav[data-more-end] { --strip-fade-end: var(--sp-8); }
+
+/* Cue sideways scrolling only where a chip actually extends past the edge. */
+.sec-nav:is([data-more-start], [data-more-end]) {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    black var(--strip-fade-start),
+    black calc(100% - var(--strip-fade-end)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    black var(--strip-fade-start),
+    black calc(100% - var(--strip-fade-end)),
+    transparent 100%
+  );
 }
 
 .sec-nav-list {
@@ -209,8 +232,6 @@
      labels and pushed the last chip ("All open 10") off the edge with no
      hint the strip scrolled. */
   .sec-nav {
-    --strip-fade-start: 0px;
-    --strip-fade-end: 0px;
     flex: 1;
     min-width: 0;
     padding: var(--sp-2) var(--sp-4) 0;
@@ -223,29 +244,14 @@
        own scroll to the active chip is never fought. */
     scroll-snap-type: x proximity;
     scroll-padding-inline: var(--sp-4);
-    /* The strip fades on whichever edge has more behind it (useStripScroll
-       marks them), so a chip cut by the edge reads as "more this way"
-       rather than as a stray count. */
-    -webkit-mask-image: linear-gradient(
-      to right,
-      transparent 0,
-      black var(--strip-fade-start),
-      black calc(100% - var(--strip-fade-end)),
-      transparent 100%
-    );
-    mask-image: linear-gradient(
-      to right,
-      transparent 0,
-      black var(--strip-fade-start),
-      black calc(100% - var(--strip-fade-end)),
-      transparent 100%
-    );
   }
 
   .sec-nav::-webkit-scrollbar { display: none; }
-  .sec-nav[data-more-start] { --strip-fade-start: calc(var(--sp-8) + var(--sp-2)); }
-  .sec-nav[data-more-end] { --strip-fade-end: calc(var(--sp-8) + var(--sp-2)); }
-  .sec-nav-list { flex-direction: row; gap: var(--sp-1); padding-inline-end: var(--sp-4); }
+  .sec-nav-list {
+    flex-direction: row;
+    gap: var(--sp-1);
+    width: max-content;
+  }
   .sec-nav-item { flex: 0 0 auto; min-width: 0; scroll-snap-align: start; }
   .sec-nav-btn {
     justify-content: center;

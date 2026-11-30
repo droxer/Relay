@@ -4,18 +4,17 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useKeyChange } from "../hooks/useKeyChange";
 import { useQueueClock } from "../hooks/useQueueClock";
 import { useTranslation } from "react-i18next";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { nodeOwnershipProfile } from "../lib/adminHelpers";
 import { pathForAppState } from "../lib/appRoute";
 import { computerId as stableComputerId } from "../lib/createAgent";
 import { useProjectLookup } from "../hooks/useProjectLookup";
 import type { DaemonNodeMonitorRecord, UserAgent, RelaySession, TaskStatus } from "../types";
-import { AvatarStack } from "./AvatarStack";
-import { IdentityMark } from "./IdentityMark";
-import { ProfileImage } from "./ProfileImagePicker";
+import { MobileTopbarActions } from "./MobileTopbarSlot";
 import { ThreadStatusBadge } from "./ThreadStatusBadge";
 import { TaskStatusIcon } from "./TaskStatusIcon";
-import { ICON, NavProjects, NodeOwnershipIcon } from "./icons";
+import { ICON, NodeOwnershipIcon, StatusInfo, StatusWarn } from "./icons";
 
 /** The task a thread is doing, as the header names it. */
 export type ThreadTaskFact = {
@@ -32,29 +31,15 @@ export type ThreadTaskFact = {
   onOpen: () => void;
 };
 
-/**
- * A thread's coordinates, as marks rather than a table of words.
- *
- * Which task the work is for and where that task stands, who is in the room,
- * which project the work belongs to — the facts a reader checks mid
- * conversation — and the machine, only while it is offline. They were an eyebrow-and-value band under the header, which
- * cost a whole row of transcript and set uppercase labels against a
- * title; the room was ALSO drawn a second time beside them as a face stack.
- *
- * NOTHING HERE IS DRAWN TWICE. The room is this stack or the single agent
- * chip, never both; the computer and the project are stated here and no
- * longer restated on the composer's targets rail while the thread is running
- * (that rail keeps them only where the header cannot: a thread still being
- * staged, and phone widths where the header steps aside for the top bar).
- */
 export function ThreadMeta({
   session,
   task,
   agentName,
   participants,
-  computers,
+  computer,
   onOpenProject,
   taskStatus,
+  mobileActive,
 }: {
   session: RelaySession;
   /** The task this thread works on, when it has one. */
@@ -63,33 +48,64 @@ export function ThreadMeta({
   agentName?: string;
   /** The room, in join order. */
   participants: UserAgent[];
-  computers: DaemonNodeMonitorRecord[];
+  computer: DaemonNodeMonitorRecord | null;
   onOpenProject: (projectId: string) => void;
   /** Where the task stands and how it got there, opened from its chip. */
   taskStatus?: ReactNode;
+  mobileActive: boolean;
 }) {
   const { t } = useTranslation();
   const projectOf = useProjectLookup();
   const project = session.projectId
     ? { id: session.projectId, name: projectOf(session.projectId)?.name || session.projectId }
     : null;
-  const computer = computers.find((node) => stableComputerId(node) === session.computerId);
-  /* A computer that is there is not news mid-conversation; one that dropped
-     away is the reason a run stalls, so the header names it only then. */
-  const computerOffline = !computer?.online || Boolean(computer.stale);
+  const computerId = session.computerId ?? (computer ? stableComputerId(computer) : null);
+  const computerOffline = Boolean(computer && (!computer.online || computer.stale));
   // The badge reads a queued run inside its grace as running, like the rail.
   const now = useQueueClock(useMemo(() => [session], [session]));
-  const reading = { now, nodeOffline: Boolean(computer && computerOffline) };
+  const reading = { now, nodeOffline: computerOffline };
+  const names = participants.length ? participants.map((participant) => participant.displayName).join(" · ") : agentName;
+  const contextLabel = t("thread.band_label");
+  const title = session.title?.trim() || session.taskGoal || contextLabel;
 
   return (
     <div className="thread-meta" aria-label={t("thread.band_label")}>
       {task ? <TaskChip task={task}>{taskStatus}</TaskChip> : <ThreadStatusBadge session={session} reading={reading} />}
-      {project ? (
-        <ProjectChip project={project} onOpen={onOpenProject} />
-      ) : null}
-      <RoomMark participants={participants} agentName={agentName} />
-      {session.computerId ? (
-        <ComputerChip computerId={session.computerId} node={computer} />
+      {project || names || computerId ? (
+        <MobileTopbarActions active={mobileActive}>
+          <Popover>
+            <PopoverTrigger render={(
+              <Button type="button" variant="ghost" size="dense" className="thread-details-trigger"
+                aria-label={computerOffline ? `${contextLabel} · ${t("thread.node_offline")}` : contextLabel}>
+                {computerOffline ? <StatusWarn size={ICON.md} aria-hidden="true" /> : <StatusInfo size={ICON.md} aria-hidden="true" />}
+                {computerOffline ? <span className="thread-details-offline">{t("thread.node_offline")}</span> : null}
+              </Button>
+            )} />
+            <PopoverContent align="end" className="thread-details-popover">
+              <PopoverTitle className="thread-details-title">{title}</PopoverTitle>
+              <dl className="thread-details-list">
+                {project ? (
+                  <div>
+                    <dt>{t("thread.band_project")}</dt>
+                    <dd><ProjectLink project={project} onOpen={onOpenProject} /></dd>
+                  </div>
+                ) : null}
+                {names ? (
+                  <div>
+                    <dt>{t("thread.participants")}</dt>
+                    <dd>{names}</dd>
+                  </div>
+                ) : null}
+                {computerId ? (
+                  <div>
+                    <dt>{t("thread.band_computer")}</dt>
+                    <dd><ComputerChip computerId={computerId} node={computer} /></dd>
+                  </div>
+                ) : null}
+              </dl>
+            </PopoverContent>
+          </Popover>
+        </MobileTopbarActions>
       ) : null}
     </div>
   );
@@ -121,13 +137,10 @@ function TaskChip({ task, children }: { task: ThreadTaskFact; children: ReactNod
   );
 }
 
-/** The project this thread contributes to — the one coordinate that leads
- *  somewhere, so it is the one chip that is a link. */
-function ProjectChip({ project, onOpen }: {
+function ProjectLink({ project, onOpen }: {
   project: { id: string; name: string };
   onOpen: (projectId: string) => void;
 }) {
-  const { t } = useTranslation();
   const href = pathForAppState({
     route: "projects",
     mobileView: "chat",
@@ -136,67 +149,15 @@ function ProjectChip({ project, onOpen }: {
   });
   return (
     <a
-      className="thread-meta-chip thread-meta-project"
       href={href}
-      title={`${t("thread.band_project")}: ${project.name}`}
       onClick={(event) => {
         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
         event.preventDefault();
         onOpen(project.id);
       }}
     >
-      <NavProjects size={ICON.sm} aria-hidden="true" />
-      <span className="sr-only">{t("thread.band_project")}: </span>
-      <span className="thread-meta-name">{project.name}</span>
+      {project.name}
     </a>
-  );
-}
-
-/**
- * Who answers here.
- *
- * One agent is a face AND its name — a lone anonymous face makes the reader
- * hover to learn the only thing they wanted. Several are a face stack, where
- * the names would cost more width than the row has and belong in tooltips.
- */
-function RoomMark({ participants, agentName }: {
-  participants: UserAgent[];
-  agentName?: string;
-}) {
-  const { t } = useTranslation();
-  if (participants.length > 1) {
-    return (
-      <AvatarStack
-        className="thread-meta-room"
-        label={t("thread.participants")}
-        items={participants.map((participant) => ({
-          id: participant.id,
-          name: participant.displayName,
-          mark: (
-            <ProfileImage
-              src={participant.profileImageUrl}
-              alt=""
-              fallback={<IdentityMark kind="agent" />}
-            />
-          ),
-        }))}
-      />
-    );
-  }
-  const solo = participants[0];
-  // A thread whose roster is empty still has an agent answering in it — the
-  // one resolved from its last run. It has no record to draw a face from, so
-  // it wears the default agent mark.
-  const name = solo?.displayName ?? agentName;
-  if (!name) return null;
-  return (
-    <span className="thread-meta-chip" title={`${t("thread.band_agent")}: ${name}`}>
-      <span className="thread-meta-face">
-        <ProfileImage src={solo?.profileImageUrl} alt="" fallback={<IdentityMark kind="agent" />} />
-      </span>
-      <span className="sr-only">{t("thread.band_agent")}: </span>
-      <span className="thread-meta-name">{name}</span>
-    </span>
   );
 }
 
@@ -210,7 +171,7 @@ function RoomMark({ participants, agentName }: {
  */
 function ComputerChip({ computerId, node }: {
   computerId: string;
-  node?: DaemonNodeMonitorRecord;
+  node: DaemonNodeMonitorRecord | null;
 }) {
   const { t } = useTranslation();
   const ownership = node ? nodeOwnershipProfile(node) : null;
@@ -222,13 +183,10 @@ function ComputerChip({ computerId, node }: {
     <span
       className="thread-meta-chip thread-meta-computer"
       data-ownership={ownership ?? undefined}
-      title={`${t("thread.band_computer")}: ${name} · ${presenceLabel}`}
     >
       <span className="adm-presence" data-online={online ? "true" : "false"} aria-hidden="true" />
       <NodeOwnershipIcon ownership={ownership ?? "pending"} size={ICON.sm} aria-hidden="true" />
-      <span className="sr-only">{t("thread.band_computer")}: </span>
-      <span className="thread-meta-name" translate="no">{name}</span>
-      <span className="sr-only"> · {presenceLabel}</span>
+      <span><span translate="no">{name}</span> · {presenceLabel}</span>
     </span>
   );
 }

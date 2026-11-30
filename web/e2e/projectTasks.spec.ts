@@ -169,7 +169,7 @@ for (const mobile of [false, true]) {
           body = { tasks: [], projectDashboard: {
             metrics: { total: 6, active: 2, blocked: 1, overdue: 0, done: 1 },
             attentionTotal: 1, hasQueuedOrRunning: true,
-            attention: [{ task: { id, title, isRoutine }, reason: "blocked", overdue: false }],
+            attention: [{ task: { id, title, isRoutine, blockerReason: "Waiting for the deployment logs." }, reason: "blocked", overdue: false }],
           } };
         }
       }
@@ -186,14 +186,16 @@ for (const mobile of [false, true]) {
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
     });
 
-    // The Dashboard leads: the project's four counts and the issues that
-    // need a look. Flow readings and the stage card are gone on purpose.
     await page.goto("/projects/launch");
     await expect(page.getByRole("tab", { name: "Dashboard", exact: true })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("group", { name: "Task summary", exact: true })).toBeVisible();
+    const progress = page.getByRole("group", { name: "Task summary", exact: true });
+    await expect(progress).toBeVisible();
     await expect(page.getByRole("heading", { name: "Flow", exact: true })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Needs attention", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: /Resolve the deployment issue/ })).toBeVisible();
+    const blocker = page.getByRole("button", { name: /Resolve the deployment issue/ });
+    await expect(blocker).toContainText("Waiting for the deployment logs.");
+    await expect(blocker).toBeInViewport();
+    expect((await blocker.boundingBox())!.y).toBeLessThan((await progress.boundingBox())!.y);
     expect(taskScopes).toEqual(["project-dashboard"]);
     expect(projectReads).toEqual(["index", "selected-directory"]);
     expect(teamReads).toEqual([]);
@@ -245,6 +247,20 @@ for (const mobile of [false, true]) {
     await expect(board.locator(".sec-rail")).toHaveCount(0);
     await expect(board.getByRole("link", { name: "Write the release brief", exact: true })).toBeVisible();
     await expect(board.getByText("Another project's task")).toHaveCount(0);
+    if (!mobile) {
+      const statuses = board.getByRole("navigation", { name: "Status", exact: true });
+      await page.setViewportSize({ width: 1100, height: 900 });
+      await expect(statuses).toHaveAttribute("data-more-end");
+      await statuses.evaluate(element => { element.scrollLeft = element.scrollWidth; });
+      await expect(statuses.getByRole("button", { name: /^Cancelled/ })).toBeInViewport({ ratio: 1 });
+      await expect(statuses).toHaveAttribute("data-more-start");
+      await expect(statuses).not.toHaveAttribute("data-more-end");
+
+      await page.setViewportSize({ width: 1800, height: 900 });
+      await expect(statuses).not.toHaveAttribute("data-more-start");
+      await expect(statuses).not.toHaveAttribute("data-more-end");
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
     // On a phone the view toggle rides the one top bar (MobileTopbarSlot), not
     // the board header; the page holds exactly one either way.
     await page.getByRole("button", { name: "Board", exact: true }).click();
@@ -304,7 +320,7 @@ for (const [mobile, theme] of [[false, "light"], [true, "dark"]] as const) {
     };
     const task = { id: "task_1abcdef", title: "Resolve the deployment issue", projectId: "launch", status: "blocked", workflowStage: "running",
       description: "", priority: "normal", isRoutine: false, linkedSessionIds: [], ownerUserId: "u", createdAt: stamp, updatedAt: stamp };
-    const patches: Array<Record<string, any>> = [];
+    const patches: Array<Record<string, unknown>> = [];
     await page.route("**/api/**", async (route) => {
       const path = new URL(route.request().url()).pathname;
       let body: unknown = { sessions: [], agents: [], teams: [], nodes: [], projects: [project], tasks: [task], sandboxes: [], skills: [] };

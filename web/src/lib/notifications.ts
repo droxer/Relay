@@ -142,7 +142,7 @@ function computerTransport(data: Data): Body | null {
     tone: recovered ? 'good' : 'warn',
     title: { key: recovered ? 'notifications.transport_recovered' : 'notifications.transport_attention', params: {} },
     detail: { key: 'notifications.transport_detail', params: { name: computerName(data, nodeId), pending: count('pending'),
-      quarantined: count('quarantined'), bytes: Math.ceil(count('bytes') / 1048576), runs: Array.isArray(data.runs) ? data.runs.length : 0 } },
+      quarantined: count('quarantined'), bytes: Math.ceil(count('bytes') / 1048576), count: Array.isArray(data.runs) ? data.runs.length : 0 } },
     brief: { key: recovered ? 'notifications.transport_action_recovered' : `notifications.transport_action_${action}`, params: {} },
     diagnosticsHref: relayApiEndpoint(`/daemon-nodes/${encodeURIComponent(nodeId)}/transport`),
     target: { kind: 'computer', nodeId },

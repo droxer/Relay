@@ -1,11 +1,13 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import {
   listProjectWorkspaceFiles,
   readProjectWorkspaceFile,
 } from "../api";
 import type {
+  DaemonNodeMonitorRecord,
   ProjectWorkspaceFileResponse,
   ProjectWorkspaceFilesResponse,
 } from "../types";
@@ -28,26 +30,14 @@ const parseString = (value: string | null): string => value ?? "";
 /** Persistent shared project root; available before the first conversation exists. */
 export function ProjectWorkspaceFiles({
   projectId,
+  computers,
   refreshVersion = 0,
 }: {
   projectId: string;
+  computers: readonly Pick<DaemonNodeMonitorRecord, "id" | "displayName">[];
   refreshVersion?: number;
 }) {
-  return (
-    <WorkspaceFileBrowser
-      projectId={projectId}
-      refreshVersion={refreshVersion}
-    />
-  );
-}
-
-function WorkspaceFileBrowser({
-  projectId,
-  refreshVersion,
-}: {
-  projectId: string;
-  refreshVersion: number;
-}) {
+  const { t } = useTranslation();
   const [filePath, setFilePath] = useUrlSearchState(
     "path",
     PROJECT_BROWSE_ROOT,
@@ -70,6 +60,9 @@ function WorkspaceFileBrowser({
       readProjectWorkspaceFile({ projectId, path: selectedPath }, signal),
   });
   const homeStatus = workspaceHomeStatus(fileQuery.data);
+  const sourceComputer = homeStatus.kind === "live"
+    ? computers.find((computer) => computer.id === homeStatus.nodeId)?.displayName?.trim()
+    : undefined;
   const { view, setView } = useWorkspaceFileView(selectedPath);
 
   function openDirectory(path: string): void {
@@ -81,12 +74,14 @@ function WorkspaceFileBrowser({
     <WorkspaceFilePanes
       path={filePath}
       roots={PROJECT_WORKSPACE_FILE_ROOTS}
+      rootLabel={t("workspace.project_root")}
       selectedPath={selectedPath}
       files={{ data: fileQuery.data, error: fileQuery.error, isLoading: fileQuery.isLoading }}
       content={{ data: contentQuery.data, error: contentQuery.error, isLoading: contentQuery.isLoading }}
       view={view}
       setView={setView}
       homeStatus={homeStatus}
+      sourceComputer={sourceComputer}
       openDirectory={openDirectory}
       onSelectFile={(entry) => setSelectedKey(`file:${entry.path}`)}
       onRetry={() => void fileQuery.refetch()}

@@ -39,12 +39,8 @@ interface CreateAgentDialogProps {
 }
 
 /**
- * Explicit agent creation, one flat form: computer -> runtime -> model ->
- * role -> name. The avatar is a random preset; the profile changes it. Mirrors the shape of
- * ConnectComputerDrawer / ManageExecutorsDrawer rather than inventing a new
- * form pattern. POST /agents is the only write; the computer/runtime
- * options come from the GET /daemon-nodes roster used by My Computers,
- * filtered to the current user.
+ * Agent creation starts with the computer, runtime, and role. The computer
+ * and runtime options come from the My Computers roster for the current user.
  */
 export function CreateAgentDialog({ open, onClose, userId, onCreated }: CreateAgentDialogProps) {
   const { t } = useTranslation();
@@ -58,6 +54,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated }: CreateAg
   const runtimeTriggerRef = useRef<HTMLButtonElement>(null);
   const roleTriggerRef = useRef<HTMLButtonElement>(null);
   const modelInputRef = useRef<HTMLInputElement>(null);
+  const optionalFieldsRef = useRef<HTMLDetailsElement>(null);
 
   const computers = useComputerOptions(userId, open);
   const { nodeLikes, options: computerOptions } = computers;
@@ -139,7 +136,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated }: CreateAg
   const modelProblem = modelIdProblem(model);
 
   const hasUnsavedChanges = Boolean(
-    computerId || executorKind || defaultRole || model.trim() || displayName.trim(),
+    computerId || executorKind || defaultRole || roleLevel || model.trim() || displayName.trim(),
   );
   const confirmDiscardChanges = useUnsavedChangesGuard(open && hasUnsavedChanges && !isBusy);
 
@@ -167,8 +164,11 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated }: CreateAg
       // screen-reader users land on the problem, not back at the top.
       if (!computerId) computerTriggerRef.current?.focus();
       else if (!executorKind) runtimeTriggerRef.current?.focus();
-      else if (modelProblem) modelInputRef.current?.focus();
-      else roleTriggerRef.current?.focus();
+      else if (!defaultRole) roleTriggerRef.current?.focus();
+      else if (modelProblem) {
+        if (optionalFieldsRef.current) optionalFieldsRef.current.open = true;
+        modelInputRef.current?.focus();
+      }
       return;
     }
     setFieldErrors({});
@@ -200,8 +200,8 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated }: CreateAg
       open={open}
       onClose={() => { void requestClose(); }}
       title={t("agents_page.create_title")}
-      subtitle={t("agents_page.create_sub")}
       width="form"
+      footerNotice={error ? <Alert variant="boxed">{error}</Alert> : undefined}
       footer={
         <>
           <Button size="cta" type="button" variant="ghost" onClick={() => { void requestClose(); }} disabled={isBusy}>
@@ -213,11 +213,12 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated }: CreateAg
         </>
       }
     >
-      <form id={formId} className="adm-form adm-provision-form" onSubmit={(event) => void handleSubmit(event)} noValidate>
+      <form id={formId} className="adm-form create-agent-form" onSubmit={(event) => void handleSubmit(event)} noValidate>
         <Field
           label={t("agents_page.create_computer_label")}
           labelId={computerLabelId}
           wrapper="div"
+          required
           error={fieldErrors.computerId}
           errorId="create-agent-computer-error"
         >
@@ -235,6 +236,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated }: CreateAg
             placeholder={computerPlaceholder}
             disabled={isBusy || computers.isLoading || computerOptions.length === 0}
             labelledBy={computerLabelId}
+            required
             error={Boolean(fieldErrors.computerId)}
             errorId="create-agent-computer-error"
           />
@@ -245,6 +247,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated }: CreateAg
           label={t("agents_page.create_runtime_label")}
           labelId={runtimeLabelId}
           wrapper="div"
+          required
           error={fieldErrors.executorKind}
           errorId="create-agent-runtime-error"
         >
@@ -254,6 +257,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated }: CreateAg
           <RadioGroup
             className="create-agent-runtime-picker"
             aria-labelledby={runtimeLabelId}
+            aria-required="true"
             aria-invalid={Boolean(fieldErrors.executorKind) || undefined}
             aria-describedby={fieldErrors.executorKind ? "create-agent-runtime-error" : undefined}
             disabled={isBusy || !computerId || runtimeOptions.length === 0}
@@ -290,37 +294,11 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated }: CreateAg
           ) : null}
         </Field>
 
-        {executorKind ? (
-          <Field
-            label={t("agents_page.model_label")}
-            labelId={modelLabelId}
-            wrapper="div"
-            hint={canSelectModel ? t(modelHintKey(executorKind, { customEndpoint })) : t("agents_page.model_daemon_outdated")}
-            error={fieldErrors.model}
-            errorId="create-agent-model-error"
-          >
-            <AgentModelField
-              key={`${computerId}:${executorKind}`}
-              models={reportedModels}
-              customEndpoint={customEndpoint}
-              value={model}
-              onChange={(next) => {
-                setModelPick({ kind: executorKind, model: next });
-                clearFieldError("model");
-              }}
-              labelId={modelLabelId}
-              inputRef={modelInputRef}
-              disabled={isBusy || !canSelectModel}
-              error={Boolean(fieldErrors.model)}
-              errorId="create-agent-model-error"
-            />
-          </Field>
-        ) : null}
-
         <Field
           label={t("admin.v2.agent_role_label")}
           labelId={roleLabelId}
           wrapper="div"
+          required
           error={fieldErrors.defaultRole}
           errorId="create-agent-role-error"
         >
@@ -331,6 +309,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated }: CreateAg
               clearFieldError("defaultRole");
             }}
             labelledBy={roleLabelId}
+            required
             triggerRef={roleTriggerRef}
             disabled={isBusy}
             error={Boolean(fieldErrors.defaultRole)}
@@ -338,34 +317,62 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated }: CreateAg
           />
         </Field>
 
-        <Field
-          label={t("role_levels.label")}
-          labelId={roleLevelLabelId}
-          optional={t("admin.v2.optional")}
-          wrapper="div"
-        >
-          <AgentRoleLevelSelect
-            value={roleLevel}
-            onChange={setRoleLevel}
-            labelledBy={roleLevelLabelId}
-            disabled={isBusy}
-          />
-        </Field>
-
-        <Field label={t("agents_page.create_name_label")} optional={t("admin.v2.optional")}>
-          <Input
-            name="create-agent-display-name"
-            autoComplete="off"
-            spellCheck={false}
-            value={displayName}
-            onChange={(event) => setDisplayName(event.target.value)}
-            placeholder={t("agents_page.create_name_placeholder")}
-            maxLength={64}
-            disabled={isBusy}
-          />
-        </Field>
-
-        {error ? <Alert variant="boxed" render={<div />}>{error}</Alert> : null}
+        <details ref={optionalFieldsRef} className="task-drawer-more">
+          <summary><span className="task-drawer-more-title">{t("backlog.more_options")}</span></summary>
+          <div className="task-drawer-more-body">
+            <Field label={t("agents_page.create_name_label")} optional={t("admin.v2.optional")}>
+              <Input
+                name="create-agent-display-name"
+                autoComplete="off"
+                spellCheck={false}
+                value={displayName}
+                onChange={(event) => setDisplayName(event.target.value)}
+                placeholder={t("agents_page.create_name_placeholder")}
+                maxLength={64}
+                disabled={isBusy}
+              />
+            </Field>
+            {executorKind ? (
+              <Field
+                label={t("agents_page.model_label")}
+                labelId={modelLabelId}
+                wrapper="div"
+                hint={canSelectModel ? t(modelHintKey(executorKind, { customEndpoint })) : t("agents_page.model_daemon_outdated")}
+                error={fieldErrors.model}
+                errorId="create-agent-model-error"
+              >
+                <AgentModelField
+                  key={`${computerId}:${executorKind}`}
+                  models={reportedModels}
+                  customEndpoint={customEndpoint}
+                  value={model}
+                  onChange={(next) => {
+                    setModelPick({ kind: executorKind, model: next });
+                    clearFieldError("model");
+                  }}
+                  labelId={modelLabelId}
+                  inputRef={modelInputRef}
+                  disabled={isBusy || !canSelectModel}
+                  error={Boolean(fieldErrors.model)}
+                  errorId="create-agent-model-error"
+                />
+              </Field>
+            ) : null}
+            <Field
+              label={t("role_levels.label")}
+              labelId={roleLevelLabelId}
+              optional={t("admin.v2.optional")}
+              wrapper="div"
+            >
+              <AgentRoleLevelSelect
+                value={roleLevel}
+                onChange={setRoleLevel}
+                labelledBy={roleLevelLabelId}
+                disabled={isBusy}
+              />
+            </Field>
+          </div>
+        </details>
       </form>
     </Drawer>
   );

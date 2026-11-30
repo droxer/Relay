@@ -10,6 +10,7 @@ import {
   DialogTitle,
   DialogViewport,
 } from "@/components/ui/dialog";
+import { OverlayCloseButton } from "@/components/ui/OverlayCloseButton";
 import { CHANNELS_ENABLED } from "@/lib/features";
 import { commandShortcutLabel } from "@/lib/shortcuts";
 import { sendShortcutLabel } from "@/lib/sendShortcut";
@@ -92,9 +93,12 @@ export function ShortcutsHelp({
             className="command-menu shortcuts-panel"
             aria-label={t("shortcuts.title")}
           >
-            <DialogTitle className="shortcuts-title" render={<h2 />}>
-              {t("shortcuts.title")}
-            </DialogTitle>
+            <header className="shortcuts-head">
+              <DialogTitle className="shortcuts-title" render={<h2 />}>
+                {t("shortcuts.title")}
+              </DialogTitle>
+              <OverlayCloseButton className="command-close" label={t("sheet.close")} onClick={onClose} />
+            </header>
             <div className="shortcuts-columns">
               <section className="shortcuts-group" aria-label={t("shortcuts.group_global")}>
                 <h3 className="command-group-label">{t("shortcuts.group_global")}</h3>

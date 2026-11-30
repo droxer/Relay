@@ -41,11 +41,6 @@ export function TaskRecordDefinition({
 
   const rows: { key: string; label: string; value: ReactNode; meta?: boolean }[] = [
     {
-      key: "priority",
-      label: t("backlog.priority"),
-      value: t(`backlog.priorities.${task.priority}`),
-    },
-    {
       key: "tags",
       label: t("tags.label"),
       value: task.tags?.length ? <TaskTagList tags={task.tags} /> : t("tags.none"),
@@ -63,6 +58,11 @@ export function TaskRecordDefinition({
   ];
   if (variant === "routine") {
     // Routine settings use the same collaboration override as tasks.
+    rows.unshift({
+      key: "priority",
+      label: t("backlog.priority"),
+      value: t(`backlog.priorities.${task.priority}`),
+    });
     rows.push({
       key: "enabled",
       label: t("routine.enabled"),

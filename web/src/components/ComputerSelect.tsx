@@ -32,11 +32,12 @@ export const ComputerSelect = forwardRef<HTMLButtonElement, {
   onChange: (computerId: string) => void;
   placeholder: string;
   disabled?: boolean;
+  required?: boolean;
   labelledBy: string;
   error?: boolean;
   errorId?: string;
   initialFocus?: boolean;
-}>(function ComputerSelect({ options, value, onChange, placeholder, disabled = false, labelledBy, error = false, errorId, initialFocus = false }, ref) {
+}>(function ComputerSelect({ options, value, onChange, placeholder, disabled = false, required, labelledBy, error = false, errorId, initialFocus = false }, ref) {
   return (
     <Select value={value || null} onValueChange={(next) => onChange(next ?? "")} disabled={disabled}>
       <SelectTrigger
@@ -44,6 +45,7 @@ export const ComputerSelect = forwardRef<HTMLButtonElement, {
         data-modal-initial-focus={initialFocus || undefined}
         className="w-full"
         aria-labelledby={labelledBy}
+        aria-required={required}
         aria-invalid={error || undefined}
         aria-describedby={error ? errorId : undefined}
       >

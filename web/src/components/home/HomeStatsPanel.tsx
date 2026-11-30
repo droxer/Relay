@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button";
 import type { HomeStatsPeriod, HomeStatsResponse } from "../../api-client/home";
 import { formatCompact } from "../../lib/compactNumber";
 import { formatStatsWindow, HOME_STATS_PERIODS, summarizeTopRuntimes } from "../../lib/homeStats";
+import { ChevronDownIcon, ICON } from "../icons";
 import { HomeLink } from "./HomePanels";
+import { HomeTokenChart } from "./HomeTokenChart";
 
 export interface HomeStatsPanelProps {
   period: HomeStatsPeriod;
@@ -22,8 +24,6 @@ export interface HomeStatsPanelProps {
   onOpenThreads: () => void;
 }
 
-/** Row 1 of Home's 12-column grid: 4 equal tonal stat panels (span 3 each),
- *  pure type without icons-in-circles or inline sparklines. */
 export function HomeStatsPanel({
   period,
   onPeriodChange,
@@ -115,13 +115,40 @@ export function HomeStatsPanel({
     return <span className="home-stat-missing" aria-label={t("home.stats.unavailable")}>—</span>;
   };
 
+  const threadsLink = { href: threadsHref, onOpen: onOpenThreads };
+  const metrics = [
+    {
+      label: t("home.stats.tasks_completed"),
+      value: stats?.tasks.completed,
+      meta: tasksMeta,
+      link: { href: tasksHref, onOpen: onOpenTasks },
+    },
+    { label: t("home.stats.conversations"), value: stats?.conversations.chats, meta: conversationsMeta, link: threadsLink },
+    { label: t("home.stats.agent_runs"), value: stats?.runs.total, meta: runsMeta, link: threadsLink },
+    { label: t("home.stats.tokens"), value: stats?.tokens.fresh, meta: tokensMeta, title: tokenTitle },
+  ];
+
   return (
-    <section className="home-stats-band" aria-labelledby="home-stats-title">
-      <header className="home-band-bar">
-        <div className="home-band-heading">
-          <h2 id="home-stats-title" className="home-section-title">{t("home.stats.title")}</h2>
-          {windowLabel ? <span className="home-section-count tnum">{windowLabel}</span> : null}
-        </div>
+    <details className="home-stats-band">
+      <summary className="home-stats-summary">
+        <span className="home-stats-heading">
+          <span className="home-section-title">{t("home.stats.title")}</span>
+          <span className="home-section-count tnum">{windowLabel ?? t(`home.stats.period_${stats?.period ?? period}`)}</span>
+        </span>
+        <ChevronDownIcon className="home-stats-chevron" size={ICON.sm} aria-hidden="true" />
+        {stats ? (
+          <span className="home-stats-preview">
+            {metrics.map(({ label, value }) => (
+              <span key={label}>
+                {label} <strong className="tnum">{value === undefined ? "—" : formatCompact(value, locale)}</strong>
+              </span>
+            ))}
+          </span>
+        ) : isError ? (
+          <span className="home-stats-preview">{t("home.stats.unavailable")}</span>
+        ) : null}
+      </summary>
+      <div className="home-stats-content">
         <div
           className="home-stats-periods"
           role="group"
@@ -139,52 +166,35 @@ export function HomeStatsPanel({
             </button>
           ))}
         </div>
-      </header>
-      {isError && !stats ? (
-        <div className="home-card home-stats-error" role="status">
-          <span>{t("home.stats.error")}</span>
-          <Button type="button" variant="ghost" size="dense" onClick={onRetry}>
-            {t("home.plan.retry")}
-          </Button>
-        </div>
-      ) : (
-        <div
-          className="home-stats-row"
-          data-updating={isFetching && stats ? "true" : undefined}
-        >
-          <HomeLink className="home-card home-stat-card home-stat-link" href={tasksHref} onOpen={onOpenTasks}>
-            <span className="home-stat-label">{t("home.stats.tasks_completed")}</span>
-            {renderValue(stats?.tasks.completed)}
-            <span className="home-stat-meta">
-              {tasksMeta ?? (isLoading ? <span className="home-stat-meta-skeleton" aria-hidden="true" /> : "\u00a0")}
-            </span>
-          </HomeLink>
-
-          <HomeLink className="home-card home-stat-card home-stat-link" href={threadsHref} onOpen={onOpenThreads}>
-            <span className="home-stat-label">{t("home.stats.conversations")}</span>
-            {renderValue(stats?.conversations.chats)}
-            <span className="home-stat-meta">
-              {conversationsMeta ?? (isLoading ? <span className="home-stat-meta-skeleton" aria-hidden="true" /> : "\u00a0")}
-            </span>
-          </HomeLink>
-
-          <HomeLink className="home-card home-stat-card home-stat-link" href={threadsHref} onOpen={onOpenThreads}>
-            <span className="home-stat-label">{t("home.stats.agent_runs")}</span>
-            {renderValue(stats?.runs.total)}
-            <span className="home-stat-meta">
-              {runsMeta ?? (isLoading ? <span className="home-stat-meta-skeleton" aria-hidden="true" /> : "\u00a0")}
-            </span>
-          </HomeLink>
-
-          <div className="home-card home-stat-card" title={tokenTitle}>
-            <span className="home-stat-label">{t("home.stats.tokens")}</span>
-            {renderValue(stats?.tokens.fresh)}
-            <span className="home-stat-meta">
-              {tokensMeta ?? (isLoading ? <span className="home-stat-meta-skeleton" aria-hidden="true" /> : "\u00a0")}
-            </span>
+        {isError && !stats ? (
+          <div className="home-stats-error" role="status">
+            <span>{t("home.stats.error")}</span>
+            <Button type="button" variant="ghost" size="dense" onClick={onRetry}>
+              {t("home.plan.retry")}
+            </Button>
           </div>
-        </div>
-      )}
-    </section>
+        ) : (
+          <>
+            <div className="home-stats-row" data-updating={isFetching && stats ? "true" : undefined}>
+              {metrics.map(({ label, value, meta, link, title }) => {
+                const content = (
+                  <>
+                    <span className="home-stat-label">{label}</span>
+                    {renderValue(value)}
+                    <span className="home-stat-meta">
+                      {meta ?? (isLoading ? <span className="home-stat-meta-skeleton" aria-hidden="true" /> : null)}
+                    </span>
+                  </>
+                );
+                return link
+                  ? <HomeLink key={label} className="home-stat" {...link}>{content}</HomeLink>
+                  : <div key={label} className="home-stat" title={title}>{content}</div>;
+              })}
+            </div>
+            <HomeTokenChart tokens={stats?.tokens} isLoading={isLoading} />
+          </>
+        )}
+      </div>
+    </details>
   );
 }

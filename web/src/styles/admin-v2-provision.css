@@ -211,6 +211,32 @@
   background: var(--surface-1);
 }
 
+@media (max-width: 480px) {
+  .create-agent-form {
+    gap: var(--sp-3);
+  }
+
+  .create-agent-form > .task-drawer-more {
+    padding-top: var(--sp-1);
+  }
+
+  .create-agent-runtime-picker {
+    row-gap: var(--sp-1);
+  }
+
+  .create-agent-runtime-option {
+    gap: var(--sp-2);
+    min-height: var(--touch-target);
+    padding-block: var(--sp-1-5);
+    padding-inline: var(--sp-2);
+  }
+
+  .create-agent-runtime-option-name {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
 /* ── Run mode segmented control ───────────────────────────────────── */
 .adm-profile-field {
   display: flex;

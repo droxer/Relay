@@ -10,6 +10,7 @@ import {
   DialogTitle,
   DialogViewport,
 } from "@/components/ui/dialog";
+import { OverlayCloseButton } from "@/components/ui/OverlayCloseButton";
 import { useSheetDrag } from "../hooks/useSheetDrag";
 import { ActionSearch, CheckIcon, ICON, NavLogout, type GlyphProps } from "./icons";
 import type { AppRoute } from "../lib/viewTypes";
@@ -88,7 +89,10 @@ export function MobileMoreSheet({
             >
               <span className="more-sheet-grabber" />
             </div>
-            <DialogTitle className="more-sheet-title">{t("nav.more")}</DialogTitle>
+            <header className="more-sheet-head">
+              <DialogTitle className="more-sheet-title">{t("nav.more")}</DialogTitle>
+              <OverlayCloseButton className="more-sheet-close" label={t("sheet.close")} onClick={close} />
+            </header>
 
             {/* Search opens the command palette, which reaches every page and
                 action. Drawn as the field it leads to, not as one more row. */}

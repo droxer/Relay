@@ -1,5 +1,6 @@
 "use client";
 
+import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProjectWorkspaceFilesResponse, WorkspaceFileEntry } from "../../types";
 import { isWorkspaceRetryableError } from "../../lib/workspaceHome";
@@ -10,9 +11,10 @@ import {
   type WorkspaceFileRoots,
   workspaceTabRootFor,
 } from "../../lib/workspaceFileTabs";
-import { ICON, WorkspaceFile, WorkspaceFolder } from "../icons";
+import { ICON, NavMore, WorkspaceFile, WorkspaceFolder } from "../icons";
 import { WorkspaceEmpty, WorkspaceLoading } from "./WorkspacePrimitives";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 /** Every workspace-listing response (project, node, task, …) shares this
  *  shape apart from which id field names the owner — the list never reads
@@ -46,34 +48,56 @@ export function WorkspacePathBreadcrumb({
     label: part,
     path: prefix + parts.slice(0, index + 1).join("/"),
   }))];
+  const ancestors = segments.length > 3 ? segments.slice(1, -1) : [];
+  const visible = ancestors.length ? [segments[0], segments[segments.length - 1]] : segments;
 
   return (
-    <nav aria-label={t("workspace.path_label")}>
+    <nav className="workspace-path-nav" aria-label={t("workspace.path_label")}>
       <ol className="workspace-path-crumb">
-        {segments.map((segment, index) => {
-          const isCurrent = index === segments.length - 1;
+        {visible.map((segment, index) => {
+          const isCurrent = index === visible.length - 1;
           return (
-            <li key={segment.path || "root"}>
-              {index > 0 ? <span className="workspace-path-sep" aria-hidden="true">/</span> : null}
-              {isCurrent ? (
-                <span className="workspace-path-segment is-current code" title={segment.path} aria-current="location">
-                  {segment.label}
-                </span>
-              ) : (
-                <Button
-                  variant="ghost"
-                  type="button"
-                  className="workspace-path-segment code"
-                  tooltip={segment.path}
-                  // The tooltip would otherwise become the spoken name (Button
-                  // derives aria-label from it); the segment is its own label.
-                  aria-label={segment.label}
-                  onClick={() => onNavigate(segment.path)}
-                >
-                  {segment.label}
-                </Button>
-              )}
-            </li>
+            <Fragment key={segment.path || "root"}>
+              <li>
+                {index > 0 ? <span className="workspace-path-sep" aria-hidden="true">/</span> : null}
+                {isCurrent ? (
+                  <span className="workspace-path-segment is-current code" title={segment.path} aria-current="location">
+                    {segment.label}
+                  </span>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="dense"
+                    type="button"
+                    className="workspace-path-segment code"
+                    tooltip={segment.path}
+                    aria-label={segment.label}
+                    onClick={() => onNavigate(segment.path)}
+                  >
+                    <span>{segment.label}</span>
+                  </Button>
+                )}
+              </li>
+              {index === 0 && ancestors.length > 0 ? (
+                <li>
+                  <span className="workspace-path-sep" aria-hidden="true">/</span>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger render={
+                      <Button variant="ghost" size="icon-dense" aria-label={t("workspace.path_ancestor_menu")} />
+                    }>
+                      <NavMore size={ICON.sm} aria-hidden="true" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent className="workspace-path-menu">
+                      {ancestors.map(folder => (
+                        <DropdownMenuItem key={folder.path} onClick={() => onNavigate(folder.path)}>
+                          <span>{folder.label}</span>
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </li>
+              ) : null}
+            </Fragment>
           );
         })}
       </ol>

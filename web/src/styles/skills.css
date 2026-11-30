@@ -655,7 +655,7 @@ button.skills-roster-group-label:hover {
 
 /* ---- skill preview ---------------------------------------------------
    Reading view for a granted bundle: one framed viewer whose title bar is the
-   file strip, so switching files never moves the reading pane. The text is
+   file picker, so adding files never crowds the reading pane. The text is
    verbatim source — mono face, its own tracking, its own horizontal scroll.
    Wrapping an instruction file would misrepresent what the agent reads. */
 
@@ -677,51 +677,73 @@ button.skills-roster-group-label:hover {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--sp-4);
+  gap: var(--sp-2);
   padding: var(--sp-2) var(--sp-3);
   border-bottom: var(--hairline-soft);
   background: var(--surface-2);
 }
 
-.skill-preview-files {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-1);
+.skill-preview-file-trigger {
+  flex: 1;
   min-width: 0;
-}
-
-.skill-preview-file {
-  height: var(--control-h-sm);
-  padding: 0 var(--sp-3);
-  border: 0;
-  border-radius: var(--r-2);
-  background: transparent;
-  color: var(--ink-3);
-  font-size: var(--fs-2);
-  cursor: pointer;
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
-}
-
-.skill-preview-file:hover {
-  color: var(--ink-1);
-}
-
-.skill-preview-file.is-active {
-  background: var(--surface-0);
-  color: var(--ink-1);
-  box-shadow: inset 0 0 0 var(--sp-hairline) var(--line-1);
+  height: auto;
+  min-height: var(--control-h-sm);
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-1-5) var(--sp-2);
+  text-align: start;
 }
 
 .skill-preview-path {
   min-width: 0;
-  padding-inline: var(--sp-1);
   color: var(--ink-2);
   font-size: var(--fs-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.skill-preview-picker {
+  padding: var(--sp-2);
+}
+
+.skill-preview-picker-search {
+  flex: none;
+}
+
+.skill-preview-picker-list {
+  min-height: 0;
+  max-height: min(42dvh, 22rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.skill-preview-picker-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-height: var(--control-h);
+  padding: var(--sp-2);
+  border-radius: var(--r-2);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.skill-preview-picker-option[data-highlighted] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.skill-preview-picker-option > svg {
+  flex: none;
+}
+
+@media (pointer: coarse) {
+  .skill-preview-file-trigger,
+  .skill-preview-picker-option {
+    min-height: var(--touch-target);
+  }
 }
 
 .skill-preview-bytes {
@@ -745,6 +767,16 @@ button.skills-roster-group-label:hover {
   line-height: var(--leading-normal);
   white-space: pre;
   tab-size: 2;
+}
+
+.skill-preview-content:focus-visible {
+  outline-offset: calc(-1 * var(--sp-0-5));
+}
+
+@media (max-height: 500px) {
+  .adm-drawer-body.skill-preview {
+    padding-block: var(--sp-3) max(env(safe-area-inset-bottom), var(--sp-3));
+  }
 }
 
 /* Loading / error / binary all stand in for the text, inside the same frame

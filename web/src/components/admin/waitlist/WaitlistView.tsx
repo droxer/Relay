@@ -10,10 +10,12 @@ import { RelayEmptyState } from "@/components/RelayEmptyState";
 import { ListGroup } from "../../ListGroup";
 import { AdminInbox, ICON, ICON_STROKE_LARGE } from "../../icons";
 import { useLanePagination } from "../../../hooks/usePagination";
+import { useMediaQuery } from "../../../hooks/useMediaQuery";
+import { PHONE_QUERY } from "../../MobileTopbarSlot";
 import { LANE_PAGE_SIZE } from "../../../lib/pagination";
 import { serverPage, WAITLIST_STATUS_ORDER, WAITLIST_STATUS_TONE } from "../../../lib/waitlist";
 import { InviteReveal } from "./InviteReveal";
-import { WaitlistGroupTable } from "./WaitlistGroupTable";
+import { WaitlistGroupRecords } from "./WaitlistGroupRecords";
 import { useWaitlistQueue } from "./useWaitlistQueue";
 
 /** Long enough that a typed address is one request, not one per keystroke. */
@@ -38,6 +40,7 @@ interface WaitlistViewProps {
  */
 export function WaitlistView({ waitlistOpen, invites, onInvited, onDismissInvites }: WaitlistViewProps) {
   const { t } = useTranslation();
+  const compact = useMediaQuery(PHONE_QUERY);
   const [query, setQuery] = useState("");
   const [settledQuery, setSettledQuery] = useState("");
   const { lanePages, setLanePage, resetLanePages } = useLanePagination(WAITLIST_STATUS_ORDER, "waitlistLanes");
@@ -55,6 +58,8 @@ export function WaitlistView({ waitlistOpen, invites, onInvited, onDismissInvite
 
   return (
     <div className="adm-view">
+      {invites ? <InviteReveal invites={invites} onDismiss={onDismissInvites} /> : null}
+
       <div className="adm-view-controls">
         <SearchInput
           className="relay-search adm-search"
@@ -66,8 +71,6 @@ export function WaitlistView({ waitlistOpen, invites, onInvited, onDismissInvite
           placeholder={t("admin.waitlist.search_placeholder")}
         />
       </div>
-
-      {invites ? <InviteReveal invites={invites} onDismiss={onDismissInvites} /> : null}
 
       {failed ? (
         <Alert>{t("admin.fetch_error", { message: failed.message })}</Alert>
@@ -95,7 +98,7 @@ export function WaitlistView({ waitlistOpen, invites, onInvited, onDismissInvite
             const page = serverPage(band.entries, band.page, band.total, LANE_PAGE_SIZE);
             return (
               <ListGroup key={band.status} label={label} count={band.total} tone={WAITLIST_STATUS_TONE[band.status]}>
-                <WaitlistGroupTable label={label} entries={band.entries} onInvited={onInvited} />
+                <WaitlistGroupRecords label={label} entries={band.entries} onInvited={onInvited} compact={compact} />
                 <Pagination
                   compact
                   className="list-group-pager"

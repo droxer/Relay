@@ -21,21 +21,18 @@ import {
 } from "../lib/projectDashboard";
 import { taskRef } from "../lib/taskRef";
 import type { ProjectDashboardSummary, ProjectRecord, RelayTaskListItem } from "../types";
-import { KpiTile } from "./admin/dashboard/KpiTile";
 import { ICON, NavProjects, StatusOk } from "./icons";
 import { ProjectGoalField } from "./ProjectFormFields";
 import { formatDueDate } from "./task-board/BacklogChrome";
 import { WorkspaceEmpty } from "./workspace/WorkspacePrimitives";
 
 interface ProjectDashboardProps {
-  /** Who runs the project, shown above its numbers (`ProjectManagerLine`). */
+  /** Who runs the project (`ProjectManagerLine`). */
   steward?: ReactNode;
   /** A drafted proposal waiting on the owner (`ProjectSetupPanel`); it leads
    *  the page, since nothing else moves until it is applied or discarded. */
   review?: ReactNode;
-  /** What the project's agents propose and the way to ask them — the
-   *  context suggestions and the plan/refine request. A column beside the
-   *  attention list on a wide pane, below it on a narrow one. */
+  /** Suggestions from project agents. */
   proposals?: ReactNode;
   planning?: (empty: boolean) => ReactNode;
   confirmation?: ReactNode;
@@ -45,11 +42,7 @@ interface ProjectDashboardProps {
   onOpenBoard: () => void;
 }
 
-/** The project at a glance: four counts, the issues that need a look, and
- *  what its agents propose. Flow readings (cycle time, throughput) and a
- *  per-stage breakdown used to sit here too; for a project of a handful of
- *  issues they restated these four tiles, so the board's own columns carry
- *  the stages instead. */
+/** The project at a glance: attention, progress, and what its agents propose. */
 export function ProjectDashboard({ steward, review, proposals, planning, confirmation, tasks, summary, onOpenRecord, onOpenBoard }: ProjectDashboardProps) {
   const { t } = useTranslation();
   const metrics = useMemo(() => summary?.metrics ?? projectIssueMetrics(tasks), [summary, tasks]);
@@ -76,7 +69,7 @@ export function ProjectDashboard({ steward, review, proposals, planning, confirm
 
   const empty = metrics.total === 0;
   const plan = planning?.(empty);
-  const main = empty ? (
+  const emptyState = empty ? (
     plan ?? (review ? null : (
       <div className="project-dashboard-empty">
         <WorkspaceEmpty
@@ -89,26 +82,21 @@ export function ProjectDashboard({ steward, review, proposals, planning, confirm
         </Button>
       </div>
     ))
-  ) : (
-    <AttentionCard issues={attention} total={summary?.attentionTotal ?? attention.length} onOpenRecord={onOpenRecord} onOpenBoard={onOpenBoard} />
-  );
+  ) : null;
 
   return (
     <div className="project-dashboard">
       {confirmation}
-      {steward}
       {review}
+      {attention.length ? (
+        <AttentionCard issues={attention} total={summary?.attentionTotal ?? attention.length} onOpenRecord={onOpenRecord} onOpenBoard={onOpenBoard} />
+      ) : null}
+      {steward}
       {empty ? null : <ProgressRail metrics={metrics} />}
       {capacity}
-      <div className="project-dashboard-body">
-        <div className="project-dashboard-main">{main}</div>
-        {proposals || (!empty && plan) ? (
-          <div className="project-dashboard-aside">
-            {empty ? null : plan}
-            {proposals}
-          </div>
-        ) : null}
-      </div>
+      {emptyState}
+      {!empty && plan ? <div>{plan}</div> : null}
+      {proposals}
     </div>
   );
 }
@@ -220,48 +208,31 @@ export function ProjectTasksCreated({ titles, onOpenBoard, onDismiss }: {
   );
 }
 
-/** The four counts. Total carries the project's mix as a meter — done, in
- *  progress, blocked — so progress reads before any number does. */
 function ProgressRail({ metrics }: { metrics: ProjectDashboardSummary["metrics"] }) {
   const { t } = useTranslation();
   const completedPercent = Math.round((metrics.done / metrics.total) * 100);
-  const segments = [
-    { key: "done", tone: "good", count: metrics.done },
-    { key: "active", tone: "live", count: metrics.active },
-    { key: "blocked", tone: "bad", count: metrics.blocked },
-  ].filter((segment) => segment.count > 0);
+  const counts = [
+    { key: "total", value: metrics.total },
+    { key: "active", value: metrics.active },
+    { key: "blocked", value: metrics.blocked, warning: metrics.blocked > 0 },
+    { key: "overdue", value: metrics.overdue, warning: metrics.overdue > 0 },
+  ];
   return (
-    <div className="adm-dash-kpis adm-dash-kpis--lean" role="group" aria-label={t("backlog.metrics")}>
-      <KpiTile
-        eyebrow={t("backlog.metric_total")}
-        value={metrics.total}
-        visual={(
-          <span className="adm-dash-bar adm-dash-tile-meter" aria-hidden="true">
-            {segments.map((segment) => (
-              <span
-                key={segment.key}
-                className={`adm-dash-bar-seg tone-${segment.tone}`}
-                style={{ flexBasis: `${(segment.count / metrics.total) * 100}%` }}
-              />
-            ))}
-          </span>
-        )}
-        hint={t("project.dashboard_completed_share", { percent: completedPercent })}
-      />
-      <KpiTile
-        eyebrow={t("backlog.metric_active")}
-        value={metrics.active}
-      />
-      <KpiTile
-        eyebrow={t("backlog.metric_blocked")}
-        value={metrics.blocked}
-        tone={metrics.blocked > 0 ? "bad" : undefined}
-      />
-      <KpiTile
-        eyebrow={t("backlog.metric_overdue")}
-        value={metrics.overdue}
-        tone={metrics.overdue > 0 ? "bad" : undefined}
-      />
+    <div className="project-progress" role="group" aria-label={t("backlog.metrics")}>
+      <div className="project-progress-completion">
+        <span>{t("project.dashboard_completed_share", { percent: completedPercent })}</span>
+        <span className="adm-dash-bar" aria-hidden="true">
+          <span className="adm-dash-bar-seg tone-good" style={{ flexBasis: `${completedPercent}%` }} />
+        </span>
+      </div>
+      <dl className="project-progress-counts">
+        {counts.map(({ key, value, warning }) => (
+          <div key={key} data-warning={warning || undefined}>
+            <dt>{t(`backlog.metric_${key}`)}</dt>
+            <dd className="tnum">{value}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }
@@ -285,33 +256,32 @@ function AttentionCard({
       <CardHeader>
         <CardTitle render={<h2 />}>{t("project.dashboard_attention")}</CardTitle>
       </CardHeader>
-      {shown.length === 0 ? (
-        <p className="project-dashboard-attention-empty">{t("project.dashboard_attention_empty")}</p>
-      ) : (
-        <ul className="project-dashboard-attention">
-          {shown.map(({ task, reason, overdue }) => (
-            <li key={task.id}>
-              <button
-                type="button"
-                className="project-dashboard-attention-row tone-bad"
-                onClick={() => onOpenRecord(task.id)}
-              >
-                <span className="project-dashboard-attention-dot" aria-hidden="true" />
-                <span className="project-dashboard-attention-title" title={task.title}>
-                  <span className="code project-dashboard-attention-ref" translate="no">{taskRef(task)}</span>
-                  {task.title}
-                </span>
-                <span className="project-dashboard-attention-reason">
-                  {[
-                    reason === "blocked" ? t("backlog.statuses.blocked") : null,
-                    overdue ? `${t("backlog.metric_overdue")} ${formatDueDate(task.dueDate!)}` : null,
-                  ].filter(Boolean).join(" · ")}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="project-dashboard-attention">
+        {shown.map(({ task, reason, overdue }) => (
+          <li key={task.id}>
+            <button
+              type="button"
+              className="project-dashboard-attention-row tone-bad"
+              onClick={() => onOpenRecord(task.id)}
+            >
+              <span className="project-dashboard-attention-dot" aria-hidden="true" />
+              <span className="project-dashboard-attention-title" title={task.title}>
+                <span className="code project-dashboard-attention-ref" translate="no">{taskRef(task)}</span>
+                {task.title}
+              </span>
+              <span className="project-dashboard-attention-reason">
+                {[
+                  reason === "blocked" ? t("backlog.statuses.blocked") : null,
+                  overdue && task.dueDate ? `${t("backlog.metric_overdue")} ${formatDueDate(task.dueDate)}` : null,
+                ].filter(Boolean).join(" · ")}
+              </span>
+              {reason === "blocked" && task.blockerReason ? (
+                <span className="project-dashboard-attention-detail">{task.blockerReason}</span>
+              ) : null}
+            </button>
+          </li>
+        ))}
+      </ul>
       {/* The way to the rest appears only when the card held some back; with
           nothing hidden it repeated the Tasks tab one row above it. */}
       {hidden > 0 ? (

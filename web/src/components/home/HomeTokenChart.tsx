@@ -10,7 +10,6 @@ import { chartLabelIndices, niceTokenScale } from "../../lib/homeStats";
 export interface HomeTokenChartProps {
   tokens: HomeTokenStats | undefined;
   isLoading: boolean;
-  isError: boolean;
 }
 
 const EMPTY_BUCKETS = [] as const;
@@ -18,7 +17,7 @@ const EMPTY_BUCKETS = [] as const;
 /** Daily fresh token usage column chart in Relay's single data hue (--tag-2).
  *  Uses real HTML typography for y-ticks and x-labels so text stays a true 12px
  *  from 320px phones to 1440px desktops, with tap + hover + keyboard inspection. */
-export function HomeTokenChart({ tokens, isLoading, isError }: HomeTokenChartProps) {
+export function HomeTokenChart({ tokens, isLoading }: HomeTokenChartProps) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? "en";
   const [activeBucket, setActiveBucket] = useState<{ date: string; size: HomeTokenStats["bucketSize"] } | null>(null);
@@ -60,7 +59,7 @@ export function HomeTokenChart({ tokens, isLoading, isError }: HomeTokenChartPro
   const ticksDesc = [...scale.ticks].reverse();
 
   return (
-    <section className="home-card home-chart-card" aria-labelledby="home-token-chart-title">
+    <section className="home-chart-card" aria-labelledby="home-token-chart-title">
       <header className="home-card-header">
         <div className="home-card-heading">
           <h2 id="home-token-chart-title" className="home-card-title">{t("home.stats.chart_title")}</h2>
@@ -70,8 +69,6 @@ export function HomeTokenChart({ tokens, isLoading, isError }: HomeTokenChartPro
 
       {isLoading && !tokens ? (
         <div className="home-chart-skeleton" aria-hidden="true" />
-      ) : isError && !tokens ? (
-        <p className="home-card-empty">{t("home.stats.error")}</p>
       ) : (
         <>
           <div className="home-chart-body">

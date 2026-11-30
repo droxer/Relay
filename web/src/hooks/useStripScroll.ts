@@ -18,59 +18,87 @@ function horizontalScroller(from: HTMLElement): HTMLElement | null {
   return null;
 }
 
-/** Marks which ends of a sideways strip have more behind them, so CSS can
- *  fade exactly those edges (`data-more-start`, `data-more-end`). */
-function markEdges(strip: HTMLElement) {
-  const max = strip.scrollWidth - strip.clientWidth;
-  // The list's trailing padding is scrollable but holds no chip: a strip whose
-  // only overflow is that gutter has nothing more to reveal, and fading its
-  // last chip for it clipped "Organization" by two pixels.
-  const list = strip.lastElementChild;
-  const gutter = list instanceof HTMLElement ? parseFloat(getComputedStyle(list).paddingInlineEnd) || 0 : 0;
-  strip.toggleAttribute("data-more-start", strip.scrollLeft > 1);
-  strip.toggleAttribute("data-more-end", max - strip.scrollLeft - gutter > 1);
+function stripList(strip: HTMLElement): Element {
+  // SectionNav wraps its chips in a list. A TabsList holds its tabs directly.
+  const first = strip.firstElementChild;
+  return first?.tagName === "UL" ? first : strip;
+}
+
+/** Track overflowing items separately from scrollable padding. */
+function stripEdges(strip: HTMLElement, scroller = strip) {
+  const list = stripList(strip);
+  const left = scroller.getBoundingClientRect().left + scroller.clientLeft;
+  const right = left + scroller.clientWidth;
+  const first = list.firstElementChild?.getBoundingClientRect();
+  const last = list.lastElementChild?.getBoundingClientRect();
+  return {
+    left,
+    right,
+    moreStart: !!first && first.left < left - 1,
+    moreEnd: !!last && last.right > right + 1,
+  };
 }
 
 /**
- * A horizontal strip of tabs or chips (a section rail folded on a phone):
- * fades whichever edge has more to scroll to, and brings `activeSelector`
- * into view whenever `activeKey` changes.
- *
- * The selected item is centred rather than scrolled to the nearest edge.
- * "Nearest" parked the last chip flush against the right edge and left a
- * sliver of the first one behind on the left — "All open" selected read as a
- * stray "2" at the start of the row.
+ * Keep the selection clear of a strip's edge fades when the selection or
+ * layout changes. Scrolling by hand only updates the fades.
  */
 export function useStripScroll(ref: RefObject<HTMLElement | null>, activeKey: unknown, activeSelector = '[data-active="true"]') {
   useEffect(() => {
     const strip = ref.current;
     if (!strip) return;
-    const update = () => markEdges(strip);
-    update();
-    strip.addEventListener("scroll", update, { passive: true });
-    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(update) : null;
-    observer?.observe(strip);
-    return () => {
-      strip.removeEventListener("scroll", update);
-      observer?.disconnect();
+    const updateEdges = () => {
+      const { moreStart, moreEnd } = stripEdges(strip);
+      strip.toggleAttribute("data-more-start", moreStart);
+      strip.toggleAttribute("data-more-end", moreEnd);
     };
-  }, [ref]);
+    const revealActive = (selectionChanged = false) => {
+      const active = strip.querySelector<HTMLElement>(activeSelector);
+      if (!active) return;
+      const scroller = horizontalScroller(strip);
+      if (!scroller) {
+        if (selectionChanged) active.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+        return;
+      }
+      const { left, right, moreStart, moreEnd } = stripEdges(strip, scroller);
+      const width = scroller.clientWidth;
+      const item = active.getBoundingClientRect();
+      const visible = item.left >= left + (moreStart ? EDGE_FADE_PX : 0)
+        && item.right <= right - (moreEnd ? EDGE_FADE_PX : 0);
+      if (visible) return;
+      // Centre the selection where possible, so a neighbouring count doesn't
+      // become the only visible part of a chip at the edge.
+      const centre = scroller.scrollLeft + item.left - left - (width - item.width) / 2;
+      const offset = Math.max(0, Math.min(centre, scroller.scrollWidth - width));
+      if (Math.abs(scroller.scrollLeft - offset) > 1) scroller.scrollLeft = offset;
+    };
 
-  useEffect(() => {
-    const root = ref.current;
-    const active = root?.querySelector<HTMLElement>(activeSelector);
-    if (!root || !active) return;
-    const scroller = horizontalScroller(root);
-    if (!scroller) {
-      // Laid out vertically (a desktop rail): only its own list may move.
-      active.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-      return;
-    }
-    const box = scroller.getBoundingClientRect();
-    const item = active.getBoundingClientRect();
-    const visible = item.left >= box.left + EDGE_FADE_PX && item.right <= box.right - EDGE_FADE_PX;
-    if (visible) return;
-    const centre = scroller.scrollLeft + (item.left - box.left) - (box.width - item.width) / 2;
-    scroller.scrollLeft = Math.max(0, Math.min(centre, scroller.scrollWidth - scroller.clientWidth));
+    revealActive(true);
+    updateEdges();
+    strip.addEventListener("scroll", updateEdges, { passive: true });
+
+    // A translated label or a count can change the positions of later items
+    // even when the strip itself is still the same width.
+    const resize = typeof ResizeObserver === "function" ? new ResizeObserver(() => {
+      revealActive();
+      updateEdges();
+    }) : null;
+    const mutations = resize && typeof MutationObserver === "function" ? new MutationObserver(() => observeItems()) : null;
+    const observeItems = () => {
+      if (!resize) return;
+      const list = stripList(strip);
+      resize.disconnect();
+      resize.observe(strip);
+      for (const item of list.children) resize.observe(item);
+      mutations?.disconnect();
+      mutations?.observe(strip, { childList: true });
+      if (strip !== list) mutations?.observe(list, { childList: true });
+    };
+    observeItems();
+    return () => {
+      strip.removeEventListener("scroll", updateEdges);
+      resize?.disconnect();
+      mutations?.disconnect();
+    };
   }, [ref, activeKey, activeSelector]);
 }

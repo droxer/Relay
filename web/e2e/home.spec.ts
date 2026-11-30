@@ -85,7 +85,7 @@ async function serve(page: Page, theme: Theme, onboarding: Record<string, string
       await route.fulfill({ status: 204 });
       return;
     }
-    if (path.endsWith("/events")) {
+    if (path.includes("/threads/") && path.endsWith("/events")) {
       await route.fulfill({ status: 200, contentType: "text/event-stream", body: "" });
       return;
     }
@@ -135,7 +135,19 @@ async function serve(page: Page, theme: Theme, onboarding: Record<string, string
       };
     }
     if (path.includes("/threads/s-")) body = path.includes("s-migrate") ? migrate : path.includes("s-pricing") ? pricing : webhook;
-    if (path.includes("/tasks/t-")) body = tasks.find((item) => path.includes(item.id));
+    if (path.startsWith("/api/v1/tasks/t-")) {
+      const [, , , , id, resource] = path.split("/");
+      const record = tasks.find((item) => item.id === id);
+      if (record && !resource) body = { ...record, events: [], activity: [] };
+      if (resource === "events") body = { events: [] };
+      if (resource === "runs") body = { runs: [], taskId: id };
+      if (resource === "workflow-history") body = { threads: [] };
+      if (record && resource === "review") body = {
+        taskId: id, status: record.status, canAccept: record.status === "review",
+        revision: "a".repeat(64), goal: record.title, description: record.description,
+        sessionId: null, roundId: null, criteria: [], reports: [], artifacts: [], verification: "not_recorded", missing: [],
+      };
+    }
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   });
   return wire;
@@ -164,8 +176,13 @@ test("uses a compact Home Task list and full Project counts", async ({ page }) =
   await expect(billing).toContainText("20 tasks");
   await expect(page.getByRole("region", { name: "Upcoming" })).toContainText("Review the release checklist");
   await expect(queue(page)).toContainText("96 tasks have no project");
-  await expect(queue(page)).toContainText("Add retry budget to webhook sender");
+  const focus = queue(page).locator(".home-focus");
+  await expect(focus).toContainText("Add retry budget to webhook sender");
   expect(scopes).toEqual(["home"]);
+  await focus.getByRole("button", { name: "Review task" }).click();
+  await expect(page).toHaveURL(/t-retry\?tab=activity$/);
+  await expect(page.getByRole("tab", { name: "Activity", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".task-review")).toContainText("Add retry budget to webhook sender");
 });
 
 test("idle Home revalidates each compact collection once per poll", async ({ page }) => {
@@ -333,10 +350,32 @@ test("stacks into one column on a phone", async ({ page }, testInfo) => {
   await serve(page, "light");
   await page.goto("/home");
 
-  await expect(queue(page)).toBeVisible();
+  await expect(queue(page).getByRole("button", { name: "Open thread", exact: true })).toBeInViewport({ ratio: 1 });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   await page.screenshot({ path: testInfo.outputPath("home-phone.png"), fullPage: true });
+});
+
+test("keeps personal stats compact until expanded", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await serve(page, "dark");
+  await page.goto("/home");
+
+  const summary = page.locator(".home-stats-summary");
+  const chart = page.getByRole("region", { name: "Token usage over time" });
+  await expect(summary).toContainText("Tasks completed 3");
+  await expect(summary).toContainText("Agent runs 7");
+  await expect(chart).toBeHidden();
+
+  await summary.press("Enter");
+  await expect(chart).toBeVisible();
+  await page.getByRole("button", { name: "30 days", exact: true }).click();
+  await expect(page.getByRole("link", { name: /Tasks completed.*6/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "30 days", exact: true })).toHaveAttribute("aria-pressed", "true");
+
+  await summary.press("Enter");
+  await expect(chart).toBeHidden();
+  await expect(summary).toContainText("Tasks completed 6");
 });
 
 
@@ -444,6 +483,41 @@ test("a first-run account is pointed at setup, not told it is caught up", async 
  await focus.getByRole("button",{name:/Get started|Continue/}).click();
  // The wizard lives in a fresh thread's empty transcript, on the one global thread list.
  await expect(page).toHaveURL(/\/threads\/new$/);
+});
+
+test("a new account can reach setup without a composer taking up the narrow viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await serve(page, "light", {});
+  await page.route(/\/api\/v1\/threads(?:\?|$)/, route => route.fulfill({ json: { sessions: [] } }));
+  await page.route(/\/api\/v1\/agents(?:\?|$)/, route => route.fulfill({ json: { agents: [], onboardingAgents: [] } }));
+  await page.route(/\/api\/v1\/daemon-nodes(?:\?|$)/, route => route.fulfill({ json: { nodes: [] } }));
+  await page.route("**/api/v1/computer-authorizations/setup-command", route => route.fulfill({ json: {
+    installCommand: "relay setup", windowsInstallCommand: "relay setup",
+  } }));
+  await page.route("**/api/v1/auth/preferences", route => {
+    const { onboarding } = route.request().postDataJSON() as { onboarding: { dismissed?: boolean } };
+    return route.fulfill({ json: { user: {
+      id: "u", userId: "u", username: "fei", displayName: "Fei He", role: "user", theme: "light", language: "en",
+      onboarding: { introSeenAt: ago(0), ...(onboarding.dismissed ? { dismissedAt: ago(0) } : {}) },
+    } } });
+  });
+
+  await page.goto("/threads/new");
+  const guide = page.getByRole("region", { name: "How Relay works" });
+  const composer = page.locator("form.composer");
+  await expect(guide.getByRole("button", { name: "Start setup" })).toBeInViewport({ ratio: 1 });
+  await expect(composer).toBeHidden();
+  await guide.getByRole("button", { name: "Start setup" }).click();
+  const setup = page.getByRole("region", { name: "Connect a computer" });
+  await expect(setup).toBeVisible();
+  const steps = setup.locator(".onboarding-steps button");
+  await expect(steps).toHaveCount(3);
+  const topEdges = await steps.evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().top));
+  expect(new Set(topEdges).size).toBe(1);
+  await expect(composer).toBeHidden();
+  await setup.getByRole("button", { name: "Hide this guide" }).click();
+  await expect(setup).toBeHidden();
+  await expect(composer).toBeVisible();
 });
 
 for (const width of [1440, 375]) {

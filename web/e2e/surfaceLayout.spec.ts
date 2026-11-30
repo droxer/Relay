@@ -142,6 +142,445 @@ test("Activities shows Agent avatars for tasks and chats without overflowing", a
   }
 });
 
+test("a Skill preview gives the source room and can search a large bundle on a short phone", async ({ browser }, testInfo) => {
+  const viewport = { width: 320, height: 568 };
+  const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true });
+  try {
+    const page = await context.newPage();
+    const id = "release-steps";
+    const entry = "SKILL.md";
+    const selectedFile = "references/production-release-checklist-for-settlement.md";
+    const files = [entry, selectedFile, ...Array.from({ length: 30 }, (_, index) =>
+      `references/production-release-checklist-for-environment-${index + 1}.md`)].map(path => ({ path, bytes: 1024 }));
+    const detail = { id, ownerUserId: USER.id, namespace: "studio", name: id, slug: id, displayName: "Production release steps",
+      description: "Review and verify the release across every production environment.", visibility: "private", source: "authored",
+      currentRevisionId: "r1", stableRevisionId: "r1", createdAt: stamp, updatedAt: stamp,
+      revisions: [{ id: "r1", revision: 1, createdAt: stamp }], files, grantedAgentIds: [], assignments: [] };
+    const reads: Array<[string | null, string | null]> = [];
+    await page.route("**/api/**", async route => {
+      const url = new URL(route.request().url());
+      let body: unknown = { sessions: [], agents: [], teams: [], tasks: [], nodes: [], projects: [] };
+      if (url.pathname.endsWith("/auth/me")) body = { authenticated: true, user: { ...USER, theme: "dark" } };
+      if (url.pathname.endsWith("/skills")) body = { skills: [detail] };
+      if (url.pathname.endsWith(`/skills/${id}`)) body = detail;
+      if (url.pathname.endsWith(`/skills/${id}/files`)) {
+        const path = url.searchParams.get("path");
+        reads.push([path, url.searchParams.get("channel")]);
+        const content = path === entry ? "# Production release steps\n" + "\nReview the deployment evidence.\n".repeat(40)
+          : "# Settlement checks\n\nVerify the settlement queue before sending the report.";
+        body = { path, bytes: content.length, binary: false, truncated: false, content };
+      }
+      await route.fulfill({ json: body });
+    });
+
+    await page.goto(`/skills/${id}`);
+    const opener = page.getByRole("button", { name: entry, exact: true });
+    await opener.press("Enter");
+    const dialog = page.getByRole("dialog", { name: detail.displayName, exact: true });
+    const source = dialog.locator(".skill-preview-content");
+    await expect(source).toContainText("Review the deployment evidence.");
+    expect((await source.boundingBox())!.height).toBeGreaterThan(280);
+    await page.setViewportSize({ width: 844, height: 390 });
+    expect((await source.boundingBox())!.height).toBeGreaterThan(185);
+    await page.setViewportSize(viewport);
+
+    const choose = dialog.getByRole("button", { name: "Choose bundle file", exact: true });
+    const search = page.getByRole("combobox", { name: "Find a bundle file", exact: true });
+    await expect(choose).toContainText(entry);
+    expect((await choose.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await choose.press("Enter");
+    await expect(search).toBeFocused();
+    await search.fill("no-such-file");
+    await expect(page.getByText("No matching files", { exact: true })).toBeVisible();
+    await search.press("Escape");
+    await expect(search).toBeHidden();
+    await expect(choose).toBeFocused();
+    await expect(dialog).toBeVisible();
+
+    await choose.press("Enter");
+    await expect(search).toHaveValue("");
+    await search.fill("Settlement");
+    await expect(page.getByRole("option")).toHaveCount(1);
+    await expect(page.getByRole("option", { name: selectedFile, exact: true })).toBeInViewport({ ratio: 1 });
+    await search.press("Enter");
+    await expect(choose).toContainText(selectedFile);
+    await expect(source).toContainText("Verify the settlement queue");
+    expect(reads).toEqual([[entry, "latest"], [selectedFile, "latest"]]);
+    await page.screenshot({ path: testInfo.outputPath("skill-bundle-preview.png") });
+
+    await choose.tap();
+    await search.fill("skill.md");
+    await page.getByRole("option", { name: entry, exact: true }).tap();
+    await expect(source).toContainText("Review the deployment evidence.");
+    const close = dialog.getByRole("button", { name: "Close", exact: true });
+    await expect(close).toBeInViewport({ ratio: 1 });
+    await close.tap();
+    await expect(dialog).toBeHidden();
+  } finally {
+    await context.close();
+  }
+});
+
+test("an Agent's Skill preview uses the stable file list and source together", async ({ browser }) => {
+  const id = "rollout-checks";
+  const agent = { id: "skill-reader", displayName: "Reviewer", executorKind: "claude", availability: "ready", enabled: true,
+    version: 1, supervisorUserId: USER.id, modelPolicy: {}, skillPolicy: {}, toolPolicy: {}, placements: [],
+    skills: [{ source: "catalog", skillId: id, name: id, namespace: "studio", available: true, pin: "stable" }] };
+  const page = await openPage(browser, `/agents/${agent.id}?tab=skills`, false, undefined, undefined, { agents: [agent], agent });
+  try {
+    const reads: Array<[string, string | null]> = [];
+    const title = "Rollout checks";
+    const stableFile = "references/stable-checks.md";
+    const latestFile = "references/latest-checks.md";
+    await page.route(url => url.pathname.endsWith(`/skills/${id}`), route => {
+      const channel = new URL(route.request().url()).searchParams.get("channel");
+      reads.push(["manifest", channel]);
+      const files = ["SKILL.md", channel === "stable" ? stableFile : latestFile].map(path => ({ path, bytes: 22 }));
+      return route.fulfill({ json: { id, slug: id, displayName: title, stableRevisionId: "r1", currentRevisionId: "r2",
+        files, revisions: [{ id: "r2", revision: 2 }, { id: "r1", revision: 1 }] } });
+    });
+    await page.route(url => url.pathname.endsWith(`/skills/${id}/files`), route => {
+      const { searchParams } = new URL(route.request().url());
+      const path = searchParams.get("path") ?? "";
+      reads.push([path, searchParams.get("channel")]);
+      return route.fulfill({ json: { path, bytes: 22, binary: false, truncated: false, content: `Stable contents of ${path}` } });
+    });
+
+    await page.getByRole("button", { name: `studio/${id}`, exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: title, exact: true });
+    await expect(dialog).toContainText("Revision v1 · stable channel");
+    const source = dialog.locator(".skill-preview-content");
+    await expect(source).toContainText("Stable contents of SKILL.md");
+    await dialog.getByRole("button", { name: "Choose bundle file", exact: true }).click();
+    await expect(page.getByRole("option", { name: latestFile, exact: true })).toHaveCount(0);
+    await page.getByRole("option", { name: stableFile, exact: true }).click();
+    await expect(source).toContainText(`Stable contents of ${stableFile}`);
+    expect(reads).toEqual([["manifest", "stable"], ["SKILL.md", "stable"], [stableFile, "stable"]]);
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("the admin user directory keeps phone identities, filters, and actions reachable", async ({ browser }) => {
+  const name = "Ada Chen Release Engineering and Studio Operations";
+  const handle = "ada-release-engineering-studio-operations";
+  const owner = { id: "ada", handle, displayName: name, departmentName: "Release Engineering and Operations" };
+  const users = [owner, { id: "zoe", handle: "zoe", displayName: "Zoe" }];
+  const node = { ...computer, userId: owner.id, displayName: "Build computer" };
+  const page = await openPage(browser, "/admin/users", true, undefined, undefined, {
+    user: { ...USER, role: "admin" }, users, nodes: [node],
+    settings: { maxLocalComputersPerUser: 3, maxTaskRounds: 10 }, capabilities: { userEdits: true },
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
+  const card = page.locator('[data-user="ada"]');
+  const userName = card.getByText(name, { exact: true });
+  const userHandle = card.getByText(`@${handle}`, { exact: true });
+  const status = page.getByRole("combobox", { name: "Filter by status", exact: true });
+  const sort = page.getByRole("combobox", { name: "Sort order", exact: true });
+  const menu = card.getByRole("button", { name: `Actions for ${name}`, exact: true });
+  await expect(userName).toBeInViewport({ ratio: 1 });
+  await expect(userHandle).toBeInViewport({ ratio: 1 });
+  const nameLayout = await userName.evaluate(element => ({
+    fits: element.scrollWidth <= element.clientWidth + 1,
+    wraps: element.clientHeight > parseFloat(getComputedStyle(element).lineHeight),
+  }));
+  expect(nameLayout).toEqual({ fits: true, wraps: true });
+  expect(await userHandle.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+  await expect(card.getByRole("button")).toHaveCount(1);
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  expect((await menu.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await menu.tap();
+  await expect(page.getByRole("menuitem", { name: "Edit user", exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Delete user", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await expect(status).toBeInViewport({ ratio: 1 });
+  await expect(sort).toBeInViewport({ ratio: 1 });
+  await status.tap();
+  await page.getByRole("option", { name: "No computers · 1", exact: true }).tap();
+  await expect(status).toContainText("No computers · 1");
+  await expect(page.locator('[data-user="zoe"]')).toBeVisible();
+  await expect(card).toHaveCount(0);
+  await sort.tap();
+  await page.getByRole("option", { name: "Local limit ↓", exact: true }).tap();
+  await expect(page).toHaveURL(url => url.searchParams.get("userSort") === "-localLimit");
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(status).toBeHidden();
+  await expect(page.getByRole("group", { name: "Filter by status" }).getByRole("button", { name: /No computers/ }))
+    .toHaveAttribute("aria-pressed", "true");
+  await expect(sort).toBeVisible();
+  await page.getByRole("button", { name: "List view", exact: true }).click();
+  await expect(sort).toBeHidden();
+  await expect(page.getByRole("table", { name: "Users", exact: true })).toBeVisible();
+  await page.context().close();
+});
+
+test("the admin computer directory exposes every available status on a narrow phone", async ({ browser }) => {
+  const nodes = [
+    { ...computer, displayName: "Build computer" },
+    { ...computer, id: "idle", status: "stopped", online: false, displayName: "Stopped computer" },
+    { ...computer, id: "failed", status: "failed", userId: null, online: false, displayName: "Failed computer" },
+  ];
+  const page = await openPage(browser, "/admin/computers", true, undefined, undefined, {
+    user: { ...USER, role: "admin" }, nodes,
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
+  const status = page.getByRole("combobox", { name: "Filter by status", exact: true });
+  await expect(status).toContainText("All statuses · 3");
+  await expect(status).toBeInViewport({ ratio: 1 });
+  await status.tap();
+  await expect(page.getByRole("option")).toHaveCount(6);
+  await page.getByRole("option", { name: "Failed or stale · 1", exact: true }).tap();
+  await expect(status).toContainText("Failed or stale · 1");
+  await expect(page.getByText("Failed computer", { exact: true })).toBeVisible();
+  await expect(page.getByText("Build computer", { exact: true })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.context().close();
+});
+
+const emptyWaitlistBand = { total: 0, entries: [] };
+const emptyWaitlistBands = { waiting: emptyWaitlistBand, invited: emptyWaitlistBand, joined: emptyWaitlistBand, declined: emptyWaitlistBand };
+const invitationSettings = { maxLocalComputersPerUser: 3, maxTaskRounds: 10 };
+
+test("admin navigation keeps the current destination visible as phone labels and width change", async ({ browser }) => {
+  const page = await openPage(browser, "/admin/organization", true, undefined, undefined, {
+    user: { ...USER, role: "admin", language: "zh-CN" }, settings: invitationSettings,
+  });
+  let finishSettings = () => {};
+  const pendingSettings = new Promise<void>(resolve => { finishSettings = resolve; });
+  await page.route("**/api/v1/admin/settings", async route => {
+    await pendingSettings;
+    await route.fulfill({ json: { settings: invitationSettings, capabilities: { waitlist: true } } });
+  });
+
+  try {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.reload();
+    const organization = page.getByRole("link", { name: "组织", exact: true });
+    const navigation = page.getByRole("navigation").filter({ has: organization });
+    await expect(navigation.getByRole("link", { name: "邀请", exact: true })).toBeVisible();
+    await expect(organization).toHaveAttribute("aria-current", "page");
+    await expect(organization).toBeInViewport({ ratio: 1 });
+
+    finishSettings();
+    await expect(navigation.getByRole("link", { name: "等候名单", exact: true })).toBeVisible();
+    await expect(organization).toBeInViewport({ ratio: 1 });
+    await expect(navigation).not.toHaveAttribute("data-more-end");
+
+    const browseStart = await navigation.evaluate(async element => {
+      element.scrollLeft = 0;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return element.scrollLeft;
+    });
+    expect(browseStart).toBe(0);
+    await expect(navigation).toHaveAttribute("data-more-end");
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(organization).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 320, height: 568 });
+    await expect(organization).toHaveAttribute("aria-current", "page");
+    await expect(organization).toBeInViewport({ ratio: 1 });
+  } finally {
+    finishSettings();
+    await page.context().close();
+  }
+});
+
+test("admin invitations show delivery and actions beside the record on narrow screens", async ({ browser }) => {
+  const email = "release-coordination@engineering-and-studio-operations.example.test";
+  const useCase = "Review handover checklists before the weekly release and file the notes for every Project.";
+  const note = "Follow up about the handover pilot.";
+  const failure = "The recipient server temporarily rejected the message. Verify the address and retry delivery.";
+  const entry = {
+    id: "invited", email, name: "Morgan Lee", company: "Studio Operations", role: "Release lead", useCase,
+    source: "public web", status: "invited", inviteExpiresAt: "2026-12-31T00:00:00Z", inviteExpired: false,
+    createdAt: stamp, updatedAt: stamp, adminNote: note, lastDeliveryStatus: "failed", lastDeliveryError: failure,
+  };
+  const page = await openPage(browser, "/admin/waitlist", true, undefined, undefined, {
+    user: { ...USER, role: "admin" }, settings: invitationSettings, capabilities: { userEdits: true, waitlist: true },
+    bands: { ...emptyWaitlistBands, invited: { total: 1, entries: [entry] } },
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
+
+  let sent = 0;
+  let finishInvite = () => {};
+  const pendingInvite = new Promise<void>(resolve => { finishInvite = resolve; });
+  await page.route("**/api/v1/admin/waitlist/invited/invite", async route => {
+    sent++;
+    await pendingInvite;
+    return route.fulfill({ json: {
+      entry, inviteUrl: "https://relay.test/join#token=fixture-invite-link", delivery: { status: "failed", error: failure },
+    } });
+  });
+
+  try {
+    const record = page.locator('[data-waitlist-entry="invited"]');
+    const action = record.getByRole("button", { name: "More actions for Morgan Lee", exact: true });
+    const details = record.locator("summary").filter({ hasText: "Details" });
+    await expect(page.getByRole("list", { name: "Invited", exact: true })).toBeVisible();
+    await expect(record.getByText(email, { exact: true })).toBeVisible();
+    await expect(record.getByText("Email failed", { exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(record.getByText(failure, { exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(action).toBeInViewport({ ratio: 1 });
+    expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(record.getByText(useCase, { exact: true })).toBeHidden();
+    await details.tap();
+    await expect(record.getByText(useCase, { exact: true })).toBeVisible();
+    await expect(record.getByText(note, { exact: true })).toBeVisible();
+    expect(await record.evaluate(row => row.scrollWidth <= row.clientWidth + 1)).toBe(true);
+    await details.press("Enter");
+
+    await action.tap();
+    await page.getByRole("menuitem", { name: "Re-invite", exact: true }).tap();
+    await expect.poll(() => sent).toBe(1);
+    await page.setViewportSize({ width: 1000, height: 768 });
+    const table = page.getByRole("table", { name: "Invited", exact: true });
+    await expect(table).toBeVisible();
+    expect(await table.evaluate(element => element.parentElement!.scrollWidth <= element.parentElement!.clientWidth + 1)).toBe(true);
+    await expect(action).toBeDisabled();
+    await page.setViewportSize({ width: 320, height: 568 });
+    await expect(action).toBeDisabled();
+    finishInvite();
+
+    const reveal = page.getByRole("region", { name: "1 invite link created", exact: true });
+    await expect(reveal.getByRole("button", { name: "Copy invite link", exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(reveal.getByText(failure, { exact: true })).toBeVisible();
+    await reveal.getByRole("button", { name: "Dismiss", exact: true }).tap();
+    await expect(reveal).toBeHidden();
+    await expect(action).toBeEnabled();
+    expect(sent).toBe(1);
+  } finally {
+    finishInvite();
+    await page.context().close();
+  }
+});
+
+test("a failed direct invitation keeps the entered email and error beside retry", async ({ browser }) => {
+  const page = await openPage(browser, "/admin/waitlist", true, undefined, undefined, {
+    user: { ...USER, role: "admin" }, settings: invitationSettings,
+    capabilities: { userEdits: true, waitlist: true, inviteEmail: false }, bands: emptyWaitlistBands,
+  });
+  try {
+    await page.setViewportSize({ width: 320, height: 568 });
+    const writes: unknown[] = [];
+    await page.route("**/api/v1/admin/waitlist/invitations", route => {
+      const input = route.request().postDataJSON();
+      writes.push(input);
+      if (writes.length === 1) return route.fulfill({ status: 503, json: { detail: "Temporarily unavailable" } });
+      return route.fulfill({ json: {
+        entry: { id: "new", email: input.email, name: null },
+        inviteUrl: "https://relay.test/join#token=fixture-direct-invite", delivery: null,
+      } });
+    });
+    await page.getByRole("button", { name: "Create invite link", exact: true }).tap();
+    const drawer = page.getByRole("dialog", { name: "Invite someone", exact: true });
+    const email = drawer.getByRole("textbox", { name: "Email", exact: true });
+    const create = drawer.getByRole("button", { name: "Create invite link", exact: true });
+    await email.fill("jules@example.test");
+    await create.tap();
+    await expect(drawer.getByRole("alert").filter({ hasText: "Temporarily unavailable" })).toBeInViewport({ ratio: 1 });
+    await expect(email).toHaveValue("jules@example.test");
+    await expect(create).toBeInViewport({ ratio: 1 });
+    await create.tap();
+    await expect(drawer).toBeHidden();
+    await expect(page.getByRole("region", { name: "1 invite link created", exact: true })
+      .getByRole("button", { name: "Copy invite link", exact: true })).toBeInViewport({ ratio: 1 });
+    expect(writes).toEqual([{ email: "jules@example.test" }, { email: "jules@example.test" }]);
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("a sole Skill group starts open on a phone and can still be collapsed", async ({ browser }) => {
+  const skills = ["Audit", "Publish"].map(name => ({
+    id: name.toLowerCase(), ownerUserId: USER.id, namespace: "ops", name, slug: name.toLowerCase(), displayName: name,
+    description: "", visibility: "private", source: "authored", currentRevisionId: "rev", stableRevisionId: "rev",
+    createdAt: stamp, updatedAt: stamp,
+  }));
+  const page = await openPage(browser, "/skills", true, undefined, undefined, { skills });
+  const group = page.getByRole("button", { name: /^ops/ });
+  const audit = page.getByRole("button", { name: /^Audit/ });
+  await expect(group).toHaveAttribute("aria-expanded", "true");
+  await expect(audit).toBeVisible();
+  await group.click();
+  await expect(audit).toBeHidden();
+  const search = page.getByRole("searchbox", { name: "Search skills" });
+  await search.fill("audit");
+  await expect(audit).toBeVisible();
+  await search.clear();
+  await expect(group).toHaveAttribute("aria-expanded", "false");
+  await expect(audit).toBeHidden();
+  await page.context().close();
+});
+
+for (const touch of [false, true]) {
+  test(`thread details expose an offline computer on ${touch ? "phone" : "desktop"}`, async ({ browser }) => {
+    const title = "Rotate the signing key for every billing integration before the next release";
+    const page = await openPage(browser, "/threads/review-thread", touch, undefined, { title, daemonNodeId: computer.id }, {
+      nodes: [{ ...computer, displayName: "Build computer", online: false }],
+    });
+    const details = page.getByRole("button", { name: "Thread record · Computer offline" });
+    await details.click();
+    const panel = page.getByRole("dialog", { name: title });
+    await expect(panel).toContainText("Build computer");
+    await expect(panel).toContainText("Offline");
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await page.context().close();
+  });
+
+  test(`task rows disclose the blocking reason on ${touch ? "phone" : "desktop"}`, async ({ browser }) => {
+    const reason = "Waiting for the revised ledger export.";
+    const blocked = { ...task, status: "blocked", workflowStage: "running", blockerReason: reason };
+    const page = await openPage(browser, "/tasks", touch, undefined, undefined, { tasks: [blocked] });
+    const row = page.getByRole("row").filter({ hasText: blocked.title });
+    await expect(row.getByRole("link", { name: blocked.title })).toBeVisible();
+    await row.getByRole("button", { name: `Blocked: ${reason}` }).click();
+    await expect(page.getByRole("dialog", { name: "Blocked" })).toContainText(reason);
+    await page.context().close();
+  });
+}
+
+for (const touch of [true, false]) {
+  test(`narrow activities keep titles and time readable (${touch ? "touch" : "pointer"})`, async ({ browser }, testInfo) => {
+    const activities = ["before rollout", "after rollout"].map((when, index) => {
+      const title = `Verify the production reconciliation report for the European billing integration ${when}`;
+      return { ...session, id: `rollout-${index}`, title, taskGoal: title };
+    });
+    const page = await openPage(browser, "/threads", touch, undefined, undefined, { sessions: activities });
+    try {
+      await page.setViewportSize({ width: 320, height: 568 });
+      const list = page.locator(".conversation-list");
+      for (const activity of activities) {
+        const row = list.getByRole("listitem").filter({ hasText: activity.title });
+        const title = row.getByText(activity.title, { exact: true });
+        await expect(title).toBeInViewport({ ratio: 1 });
+        expect(await title.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+      }
+      const activity = activities[0];
+      const row = list.getByRole("listitem").filter({ hasText: activity.title });
+      const more = row.getByRole("button", { name: `More actions for ${activity.title}`, exact: true });
+      const timestamp = row.locator(".conversation-stamp");
+      await more.focus();
+      await expect(timestamp).toHaveCSS("opacity", "1");
+      expect(await row.evaluate(element => {
+        const box = element.querySelector(".conversation-name strong")!.getBoundingClientRect();
+        const action = element.querySelector(".conversation-more-btn")!.getBoundingClientRect();
+        return box.right <= action.left;
+      })).toBe(true);
+      await more.press("Enter");
+      await expect(page.getByRole("menuitem", { name: "Rename", exact: true })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(more).toBeFocused();
+      await expect(timestamp).toHaveCSS("opacity", "1");
+      await page.screenshot({ path: testInfo.outputPath("activity-titles.png") });
+    } finally {
+      await page.context().close();
+    }
+  });
+}
+
 for (const directory of [
   { path: "/threads", list: ".conversation-list", endpoint: "threads" },
   { path: "/tasks", list: ".issues-page .sec-main", endpoint: "tasks" },
@@ -317,15 +756,24 @@ for (const touch of [false, true]) {
   test(`new agent exposes runtime model choices ${touch ? "touch" : "desktop"}`, async ({ browser }) => {
     const page = await openPage(browser, "/agents", touch, undefined, undefined, {
       nodes: [{ ...computer, capabilities: ["agent-model", "endpoint-models"],
-        agents: { codex: "ready", claude: "ready" },
+        agents: { codex: "ready", claude: "ready", opencode: "ready", antigravity: "ready", pi: "ready" },
         agentModels: { codex: ["gpt-6-luna", "gpt-5.6-terra"], claude: ["opus", "sonnet"] },
       }],
     });
+    if (touch) await page.setViewportSize({ width: 320, height: 568 });
     await page.getByRole("button", { name: "New agent", exact: true }).first().click();
     await page.getByRole("combobox", { name: "Computer", exact: true }).click();
     await page.getByRole("option").first().click();
     await page.getByRole("radio", { name: "Codex", exact: true }).click();
     const model = page.locator('input[name="agent-model"]');
+    const role = page.getByRole("combobox", { name: "Role", exact: true });
+    await expect(role).toBeInViewport({ ratio: 1 });
+    await expect(model).toBeHidden();
+    const options = page.locator("summary").getByText("More options", { exact: true });
+    await expect(options).toBeInViewport({ ratio: 1 });
+    await role.click();
+    await page.getByRole("option", { name: "Software Engineer", exact: true }).click();
+    if (touch) await options.tap(); else await options.click();
     if (touch) await model.tap(); else await model.click();
     await expect(page.getByRole("option", { name: "gpt-6-luna", exact: true })).toBeVisible();
     await page.getByRole("option", { name: "gpt-6-luna", exact: true }).click();
@@ -335,6 +783,12 @@ for (const touch of [false, true]) {
     await page.getByRole("button", { name: "Show models", exact: true }).click();
     await expect(page.getByRole("option", { name: "opus", exact: true })).toBeVisible();
     await expect(page.getByRole("option", { name: "gpt-6-luna", exact: true })).toHaveCount(0);
+    await model.fill("invalid model");
+    await options.click();
+    await expect(model).toBeHidden();
+    await page.getByRole("button", { name: "Create agent", exact: true }).click();
+    await expect(model).toBeFocused();
+    await expect(model).toHaveAttribute("aria-invalid", "true");
     await page.context().close();
   });
 }
@@ -1142,6 +1596,7 @@ test("a task's file preview keeps its header actions inside it on a phone", asyn
      and the wrapped actions line was cut off by the header's overflow:hidden. */
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
+  const fileName = "release-verification-and-quarterly-production-rollout-handoff.md";
   const shipped = {
     id: "ship", title: "Ship the release", projectId: "launch", status: "review", description: "", priority: "normal",
     isRoutine: false, linkedSessionIds: [], ownerUserId: "review-user", createdAt: stamp, updatedAt: stamp, events: [], activity: [],
@@ -1151,7 +1606,7 @@ test("a task's file preview keeps its header actions inside it on a phone", asyn
     let body: unknown = { sessions: [], agents: [], teams: [], nodes: [computer], projects: [{ id: "launch", name: "Launch", enabled: true, members: [], ownerUserId: "review-user", computerId: "c", createdAt: stamp, updatedAt: stamp }], tasks: [shipped], sandboxes: [], skills: [], files: [], entries: [] };
     if (path.endsWith("/auth/me")) body = { authenticated: true, user: USER };
     if (path.endsWith("/tasks/ship")) body = shipped;
-    if (path.endsWith("/tasks/ship/artifacts")) body = { artifacts: [{ id: "notes", sessionId: "run", kind: "workspace_file", title: "release-notes.md", path: "artifacts/release-notes.md", contentType: "text/markdown", bytes: 100, createdAt: stamp }] };
+    if (path.endsWith("/tasks/ship/artifacts")) body = { artifacts: [{ id: "notes", sessionId: "run", kind: "workspace_file", title: fileName, path: `artifacts/${fileName}`, contentType: "text/markdown", bytes: 100, createdAt: stamp }] };
     if (path.endsWith("/threads/run/artifacts/notes")) {
       await route.fulfill({ status: 200, contentType: "text/plain", body: "# Release notes\n\nReady to ship." });
       return;
@@ -1162,9 +1617,11 @@ test("a task's file preview keeps its header actions inside it on a phone", asyn
   });
   await page.goto("/tasks/ship?project=launch&tab=workspace");
   const drawer = page.getByRole("dialog");
-  await drawer.getByRole("button", { name: /release-notes.md/ }).click();
+  await drawer.getByRole("button", { name: new RegExp(fileName) }).click();
   const header = drawer.locator(".artifact-preview-header");
   await expect(header).toBeVisible();
+  const title = header.getByText(fileName, { exact: true });
+  expect(await title.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   const [headerBox, downloadBox] = await Promise.all([header.boundingBox(), header.locator("a[download]").boundingBox()]);
   expect(downloadBox!.y + downloadBox!.height).toBeLessThanOrEqual(headerBox!.y + headerBox!.height + 1);
   expect(downloadBox!.x + downloadBox!.width).toBeLessThanOrEqual(headerBox!.x + headerBox!.width + 1);
@@ -1277,9 +1734,8 @@ test("the phone tab bar's More sheet sorts pages into the rail's sections", asyn
     .toHaveText(["Agents", "Workflows", "Skills"]);
   await expect(sheet.getByRole("region", { name: "Resources", exact: true }).getByRole("link"))
     .toHaveText(["Computers"]);
-  const controls = sheet.locator("button, a");
-  await expect(controls.first()).toHaveText("Search");
-  await expect(controls.last()).toHaveText("Sign out");
+  await expect(sheet.locator(".more-sheet-search")).toHaveText("Find pages and actions");
+  await expect(sheet.locator("button, a").last()).toHaveText("Sign out");
   for (const box of await sheet.locator(".more-sheet-row").evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().toJSON()))) {
     expect(box.height).toBeGreaterThanOrEqual(48);
     expect(box.x + box.width).toBeLessThanOrEqual(390);
@@ -1292,6 +1748,49 @@ test("the phone tab bar's More sheet sorts pages into the rail's sections", asyn
   await page.getByRole("button", { name: "More pages" }).tap();
   await expect(sheet.getByRole("region", { name: "Workforce", exact: true })
     .getByRole("link", { name: "Skills", exact: true })).toHaveAttribute("aria-current", "page");
+  await sheet.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  const close = sheet.getByRole("button", { name: "Close", exact: true });
+  await expect(close).toBeInViewport({ ratio: 1 });
+  await close.tap();
+  await expect(sheet).toBeHidden();
+  await page.context().close();
+});
+
+test("the phone command palette gives the results room and starts fresh when reopened", async ({ browser }) => {
+  const page = await openPage(browser, "/home", true);
+  await page.setViewportSize({ width: 320, height: 568 });
+  const more = page.getByRole("button", { name: "More pages" });
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  const input = palette.getByRole("combobox");
+  const open = async () => {
+    await more.tap();
+    await page.getByRole("button", { name: "Find pages and actions" }).tap();
+    await expect(input).toBeFocused();
+  };
+  await open();
+  await expect(palette.locator(".command-empty")).toHaveCSS("padding-top", "0px");
+  await expect(palette.getByRole("option", { name: "Home", exact: true })).toBeInViewport({ ratio: 1 });
+  await input.fill("zz-not-a-command");
+  await expect(palette.getByText("No matching commands")).toBeVisible();
+  await palette.getByRole("button", { name: "Close", exact: true }).tap();
+  await expect(palette).toBeHidden();
+  await open();
+  await expect(input).toHaveValue("");
+  await input.fill("keyboard");
+  await palette.getByRole("option", { name: "Keyboard shortcuts", exact: true }).tap();
+  const shortcuts = page.getByRole("dialog", { name: "Keyboard shortcuts", exact: true });
+  const closeShortcuts = shortcuts.getByRole("button", { name: "Close", exact: true });
+  await expect(closeShortcuts).toBeInViewport({ ratio: 1 });
+  await closeShortcuts.tap();
+  await expect(shortcuts).toBeHidden();
+  await open();
+  await input.fill("settings");
+  await expect(palette.getByRole("option")).toHaveCount(1);
+  const settings = palette.getByRole("option", { name: "Settings", exact: true });
+  await expect(settings).toBeVisible();
+  await expect(settings.locator("kbd")).toBeHidden();
+  await input.press("Enter");
+  await expect(page).toHaveURL(/\/settings\/notifications$/);
   await page.context().close();
 });
 

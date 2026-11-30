@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useDialogs } from "@/components/ui/DialogProvider";
 import { useMutationError } from "../../../hooks/useMutationError";
 import { MAX_INVITE_BATCH, MIN_INVITE_BATCH, parseInviteBatch } from "../../../lib/waitlist";
-import { AdminInvite, ICON } from "../../icons";
+import { AdminUsers, ICON } from "../../icons";
 import { WAITLIST_QUERY_KEY } from "./useWaitlistQueue";
 
 /** The suggested batch — small enough that an admin reads every link. */
@@ -59,7 +59,7 @@ export function InviteNextButton({ onInvited }: { onInvited: (results: WaitlistI
       aria-label={t("admin.waitlist.invite_next")}
       tooltip={t("admin.waitlist.invite_next")}
     >
-      <AdminInvite size={ICON.md} aria-hidden="true" />
+      <AdminUsers size={ICON.md} aria-hidden="true" />
       <span className="adm-create-action-label">{t("admin.waitlist.invite_next")}</span>
     </Button>
   );

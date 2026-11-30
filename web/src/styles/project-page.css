@@ -495,26 +495,24 @@ button.project-member-row:hover .project-member-row-open {
 .backlog-project-status {
   flex: 1;
   min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-  /* A strip that runs past its box fades out instead of cutting a label in
-     half; the list's end padding lets the last section clear the fade once
-     the reader scrolls to it. */
-  mask-image: linear-gradient(to right, black calc(100% - var(--sp-7)), transparent 100%);
-}
-
-.backlog-project-status::-webkit-scrollbar {
-  display: none;
 }
 
 .backlog-project-status .sec-nav {
   padding: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.backlog-project-status .sec-nav::-webkit-scrollbar {
+  display: none;
 }
 
 .backlog-project-status .sec-nav-list {
   flex-direction: row;
   gap: var(--sp-1);
-  padding-inline-end: var(--sp-7);
+  width: max-content;
+  padding-inline-end: var(--sp-1);
 }
 
 .backlog-project-status .sec-nav-btn {
@@ -536,8 +534,7 @@ button.project-member-row:hover .project-member-row-open {
   gap: var(--sp-2);
 }
 
-/* Dashboard: the steward, a rail of counts, then the issues that need a
-   look beside what the agents propose. */
+/* Dashboard: attention, project lead, progress, and planning. */
 .project-dashboard {
   display: grid;
   align-content: start;
@@ -575,34 +572,53 @@ button.project-member-row:hover .project-member-row-open {
   text-underline-offset: 4px;
 }
 
-/* Two columns that wrap on their own measure rather than at a viewport
-   breakpoint: the pane's width depends on the rail and any open record, so
-   the content decides when the proposals drop below the attention list. */
-.project-dashboard-body {
+.project-progress {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--sp-6);
+  align-items: center;
+  gap: var(--sp-2) var(--sp-6);
   min-width: 0;
+  padding-block: var(--sp-3);
+  border-block: var(--hairline-soft);
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
 }
 
-.project-dashboard-main {
-  display: grid;
-  flex: 1 1 26rem;
+.project-progress-completion {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex: 1 1 11rem;
   min-width: 0;
+  white-space: nowrap;
 }
 
-.project-dashboard-aside {
-  display: grid;
-  flex: 1 1 22rem;
-  gap: var(--sp-6);
-  min-width: 0;
+.project-progress-completion .adm-dash-bar {
+  max-width: 10rem;
 }
 
-/* A read-only project with nothing proposed leaves the column empty; the
-   attention list then takes the whole width. */
-.project-dashboard-aside:empty {
-  display: none;
+.project-progress-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-4);
+  margin: 0;
+}
+
+.project-progress-counts div {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-1);
+}
+
+.project-progress-counts dd {
+  margin: 0;
+  color: var(--ink-1);
+  font-weight: 600;
+}
+
+.project-progress-counts [data-warning] dd {
+  color: var(--err);
 }
 
 /* The proposals wear the Settings card grammar, filling their column. */
@@ -757,7 +773,7 @@ button.project-member-row:hover .project-member-row-open {
 .project-dashboard-attention-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas: "dot title" ". reason";
+  grid-template-areas: "dot title" ". reason" ". detail";
   align-items: center;
   column-gap: var(--sp-2);
   row-gap: var(--sp-0-5);
@@ -788,9 +804,12 @@ button.project-member-row:hover .project-member-row-open {
 
 .project-dashboard-attention-title {
   grid-area: title;
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 /* The row is the button, so the ref rides inside it as a label, not a link. */
@@ -809,24 +828,22 @@ button.project-member-row:hover .project-member-row-open {
   white-space: nowrap;
 }
 
-.project-dashboard-attention-empty {
-  margin: 0;
-  font: var(--type-body);
-  letter-spacing: var(--type-body-track);
+.project-dashboard-attention-detail {
+  grid-area: detail;
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font: var(--type-body-sm);
   color: var(--ink-3);
 }
 
-/* The admin rail goes two-up here, but its hairlines are keyed to the admin
-   tile slots; a plain four-tile rail needs them redrawn as a 2×2 grid. */
 @media (max-width: 900px) {
   .project-dashboard {
     gap: var(--sp-5);
     padding: var(--sp-4) var(--sp-4) var(--sp-6);
-  }
-
-  .project-dashboard-body,
-  .project-dashboard-aside {
-    gap: var(--sp-5);
   }
 
   /* Phone: the decision buttons share the row at touch height. */
@@ -837,14 +854,6 @@ button.project-member-row:hover .project-member-row-open {
   .project-dashboard-suggestion-actions [data-slot="button"] {
     flex: 1 1 0;
     min-height: var(--touch-target);
-  }
-
-  .project-dashboard .adm-dash-tile:nth-child(2n) {
-    border-right: none;
-  }
-
-  .project-dashboard .adm-dash-tile:nth-child(-n + 2) {
-    border-bottom: var(--hairline);
   }
 }
 
@@ -1326,10 +1335,6 @@ button.project-member-row:hover .project-member-row-open {
   overflow-y: auto;
 }
 
-.project-workspace-page .workspace-pane-head {
-  flex-shrink: 0;
-}
-
 @container record (max-width: 768px) {
   .project-workspace-page .workspace-panes {
     grid-template-columns: minmax(0, 1fr);
@@ -1341,43 +1346,9 @@ button.project-member-row:hover .project-member-row-open {
 }
 
 @container record (max-width: 640px) {
-  .project-workspace-page .workspace-pane-head {
-    flex-wrap: wrap;
-    gap: var(--sp-1);
-    padding-block: var(--sp-2);
-  }
-
-  .project-workspace-page .workspace-pane-head h2 {
-    flex: 1 0 100%;
-  }
-
-  .project-workspace-page .workspace-pane-head-actions {
-    width: 100%;
-    gap: var(--sp-1);
-  }
-
-  .project-workspace-page .workspace-preview-close {
-    margin-left: auto;
-    flex-shrink: 0;
-  }
-
-  .project-workspace-page .workspace-pane-head-actions .code-view-toggle {
-    padding-inline: var(--sp-2);
-  }
-
   .project-workspace-page .workspace-preview-body {
     --doc-inset-block: var(--sp-4);
     --doc-inset-inline: var(--sp-4);
-  }
-}
-
-@media (pointer: coarse) {
-  .project-workspace-page .workspace-pane-head-actions button {
-    min-height: var(--touch-target);
-  }
-
-  .project-workspace-page .workspace-preview-close {
-    min-width: var(--touch-target);
   }
 }
 

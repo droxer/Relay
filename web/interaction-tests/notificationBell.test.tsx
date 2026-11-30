@@ -1,15 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import { cloneElement, createElement } from "react";
+import { cloneElement, createElement, type ReactElement, type ReactNode } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import type { NotificationsController } from "@/hooks/useNotifications";
 import { notificationHref, notificationViews } from "@/lib/notifications";
 
 // A real base-ui Popover never opens under jsdom; render the panel inline.
 vi.mock("@/components/ui/popover", () => ({
-  Popover: ({ children }: any) => createElement("div", null, children),
-  PopoverTrigger: ({ render }: any) => cloneElement(render),
-  PopoverContent: ({ children }: any) => createElement("div", { role: "dialog" }, children),
+  Popover: ({ children }: { children: ReactNode }) => createElement("div", null, children),
+  PopoverTrigger: ({ render }: { render: ReactElement }) => cloneElement(render),
+  PopoverContent: ({ children }: { children: ReactNode }) => createElement("div", { role: "dialog" }, children),
 }));
 
 const notices = notificationViews([
@@ -98,10 +99,12 @@ describe("NotificationBell", () => {
     expect(value.markAllRead).toHaveBeenCalled();
   });
 
-  it("clears everything, or dismisses one notice without opening it", () => {
+  it("clears everything from the menu, or dismisses one notice without opening it", async () => {
+    const user = userEvent.setup();
     const value = controller();
     renderBell(value);
-    fireEvent.click(screen.getByRole("button", { name: "notifications.clear_all" }));
+    await user.click(screen.getByRole("button", { name: "notifications.more_actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "notifications.clear_all" }));
     expect(value.clearAll).toHaveBeenCalled();
     const [dismissFirst] = screen.getAllByRole("button", { name: "notifications.dismiss" });
     // The dismiss button sits beside the link, never inside it.
@@ -118,7 +121,7 @@ describe("NotificationBell", () => {
     expect(trigger.querySelector(".notif-bell-badge")).toBeNull();
     // Both act on the list, so an empty inbox offers neither.
     expect(screen.queryByRole("button", { name: "notifications.mark_all_read" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "notifications.clear_all" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "notifications.more_actions" })).toBeNull();
     fireEvent.click(screen.getByText("notifications.settings_link"));
     expect(onOpenSettings).toHaveBeenCalled();
   });

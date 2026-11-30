@@ -31,6 +31,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useMediaQuery } from "../hooks/useMediaQuery";
+import { OVERLAY_TAKEOVER_QUERY } from "../lib/breakpoints";
 
 export type { ThreadItem };
 
@@ -70,11 +71,7 @@ export const ThreadRow = memo(function ThreadRow({
   discussion = false, onSetDiscussionPin, discussionPinPending, discussionSelection, now,
 }: ThreadRowProps) {
   const { t, i18n } = useTranslation();
-  /* No hover on touch, so the hover-revealed pencil and cross would sit on
-     every row for good — two small targets that cost the title a third of
-     its width and put a delete one slip away from the row it ends. One
-     overflow glyph holds both there. */
-  const touch = useMediaQuery("(hover: none)");
+  const compact = useMediaQuery(`${OVERLAY_TAKEOVER_QUERY}, (hover: none)`);
   const { session } = item;
   // A run inside its queue grace reads as running everywhere on the row, in
   // step with the rail group groupThreads put it in.
@@ -125,7 +122,7 @@ export const ThreadRow = memo(function ThreadRow({
   const participantNames = faces.map((face) => face.name).join(", ");
   const rowLabel = [label, participantNames, projectLabel, originLabel, offlineLabel, stateLabel, stamp].filter(Boolean).join(" · ");
   const deleteEnabled = canDeleteThread(item);
-  const menuActions = (discussion || touch) && (onRename || onClose || onSetDiscussionPin);
+  const menuActions = (discussion || compact) && (onRename || onClose || onSetDiscussionPin);
   const PinIcon = session.discussionPinned ? ActionUnpin : ActionPin;
 
   // Live activity names the agent or the input it needs. Only linked work
@@ -155,9 +152,9 @@ export const ThreadRow = memo(function ThreadRow({
         }
       : tone === "attn"
         ? { tone: "attn", text: t("thread.statuses.waiting_for_human") }
-        : (hasLifecycle || touch) && session.status === "failed"
+        : (hasLifecycle || compact) && session.status === "failed"
           ? { tone: "err", text: t("thread.statuses.failed") }
-          : (hasLifecycle || touch) && session.status === "cancelled"
+          : (hasLifecycle || compact) && session.status === "cancelled"
             ? { tone: "idle", text: t("thread.statuses.cancelled") }
             : null;
 
@@ -214,29 +211,29 @@ export const ThreadRow = memo(function ThreadRow({
         <AvatarStack className="conversation-agents" items={faces} max={2} label={participantNames} />
         <span className="conversation-copy">
           <span className="conversation-topline">
-            {hasLifecycle ? <TaskStatusIcon status={iconStatus} />
-              /* A chat whose subline states its status — or any phone row,
-                 where a leading pill steals a third of the title's width —
-                 keeps only the badge's tinted mark. */
-              : <ThreadStatusBadge session={session} reading={reading} compact iconOnly={Boolean(faces.length || discussion || touch || (status && (subline || !visibleStatus)))} />}
-            <span className="conversation-name">
-              {item.origin ? (
-                /* An automation run carries the Automations nav glyph on its
-                   ref: an occurrence is numbered like any issue (`#12`), so
-                   without it a scheduled run reads as hand-filed work. */
-                <span
-                  className="conversation-ref tnum"
-                  data-kind={item.origin.kind}
-                  title={item.origin.kind === "routine" ? originKind : undefined}
-                >
-                  {item.origin.kind === "routine" ? <NavRoutine size={ICON.xs} aria-hidden="true" /> : null}
-                  {item.origin.ref}
-                </span>
-              ) : null}
-              <strong title={label}>{label}</strong>
-              {/* A property of the thread itself, so it rides the title and
-                  survives the hover swap that hides the timestamp. */}
-              {offlineMark}
+            <span className="conversation-identity">
+              {hasLifecycle ? <TaskStatusIcon status={iconStatus} />
+                /* A chat whose subline states its status — or any phone row,
+                   where a leading pill steals a third of the title's width —
+                   keeps only the badge's tinted mark. */
+                : <ThreadStatusBadge session={session} reading={reading} compact iconOnly={Boolean(faces.length || discussion || compact || (status && (subline || !visibleStatus)))} />}
+              <span className="conversation-name">
+                {item.origin ? (
+                  /* An automation run carries the Automations nav glyph on its
+                     ref: an occurrence is numbered like any issue (`#12`), so
+                     without it a scheduled run reads as hand-filed work. */
+                  <span
+                    className="conversation-ref tnum"
+                    data-kind={item.origin.kind}
+                    title={item.origin.kind === "routine" ? originKind : undefined}
+                  >
+                    {item.origin.kind === "routine" ? <NavRoutine size={ICON.xs} aria-hidden="true" /> : null}
+                    {item.origin.ref}
+                  </span>
+                ) : null}
+                <strong title={label}>{label}</strong>
+                {offlineMark}
+              </span>
             </span>
             {stamp ? (
               <span className="conversation-stamp tnum">

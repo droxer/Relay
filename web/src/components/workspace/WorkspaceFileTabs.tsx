@@ -40,7 +40,7 @@ export function WorkspaceFileTabs({
         value="artifacts"
         className={`workspace-files-tab${tab === "artifacts" ? " is-active" : ""}`}
       >
-        {t(projectFiles ? "workspace.tab_files" : "workspace.tab_artifacts")}
+        {t(projectFiles ? "workspace.browse" : "workspace.tab_artifacts")}
       </ToggleGroupItem>
       <ToggleGroupItem
         value="activities"

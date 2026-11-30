@@ -1,8 +1,18 @@
-/* ── Admin → Waitlist ────────────────────────────────────────────────────
-   The queue reuses the admin list grammar (grouped bands, compact tables,
-   the user rows' name/meta lines); this file only holds what a request row
-   has that a user row does not: what they would hand off, and the one fact
-   their band is read for. */
+/* ── Admin → Waitlist ──────────────────────────────────────────────────── */
+
+.adm-grouped-list .adm-waitlist-table[data-slot="table"] {
+  min-width: 0;
+}
+
+.adm-waitlist-table [data-slot="table-head"],
+.adm-waitlist-table [data-slot="table-cell"] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.adm-waitlist-table [data-slot="table-cell"] {
+  vertical-align: top;
+}
 
 /* The use case is free text up to 1000 characters; the row shows two lines
    and the full text rides in the title. */
@@ -18,7 +28,7 @@
 }
 
 .adm-waitlist-col-detail {
-  min-width: 14rem;
+  width: 32%;
 }
 
 .adm-waitlist-detail {
@@ -26,12 +36,86 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-2);
+  min-width: 0;
 }
 
 .adm-waitlist-when {
   font: var(--type-meta);
   letter-spacing: var(--type-meta-track);
   color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+
+.adm-waitlist-detail > .adm-waitlist-delivery-error {
+  flex-basis: 100%;
+}
+
+.adm-waitlist-records {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adm-waitlist-record {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-3) var(--sp-4);
+}
+
+.adm-waitlist-record + .adm-waitlist-record {
+  border-top: var(--hairline-soft);
+}
+
+.adm-waitlist-record-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.adm-waitlist-identity {
+  min-width: 0;
+}
+
+.adm-waitlist-record .adm-waitlist-action {
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  margin-block-start: calc(-1 * var(--sp-2));
+  margin-inline-end: calc(-1 * var(--sp-2));
+}
+
+.adm-waitlist-record-details > summary {
+  box-sizing: border-box;
+  width: fit-content;
+  min-height: var(--touch-target);
+  padding-block: var(--sp-3);
+  border-radius: var(--r-1);
+  color: var(--ink-2);
+  font: var(--type-label);
+  cursor: pointer;
+}
+
+.adm-waitlist-record-context,
+.adm-waitlist-record-context dl {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  color: var(--ink-2);
+  font: var(--type-body-sm);
+  overflow-wrap: anywhere;
+}
+
+.adm-waitlist-record-context :is(p, dd) {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.adm-waitlist-record-context dt {
+  margin-block-end: var(--sp-0-5);
+  color: var(--ink-1);
+  font: var(--type-label-strong);
 }
 
 /* The one-time reveal: a notice, then one copy row per minted link. */
@@ -39,12 +123,63 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
+  min-width: 0;
+  padding: var(--sp-4);
+  border: var(--hairline);
+  border-radius: var(--r-3);
+  background: var(--surface-1);
+  scroll-margin-block: var(--sp-4);
+}
+
+.adm-waitlist-reveal-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--sp-2) var(--sp-4);
+}
+
+.adm-waitlist-reveal-head h3 {
+  margin: 0;
+  color: var(--ink-1);
+  font: var(--type-label-strong);
+}
+
+.adm-waitlist-reveal-head p {
+  margin: var(--sp-1) 0 0;
+  color: var(--ink-3);
+  font: var(--type-body-sm);
 }
 
 .adm-waitlist-reveal-item {
   display: flex;
   flex-direction: column;
   gap: var(--sp-1);
+  min-width: 0;
+  padding-block-start: var(--sp-3);
+  border-top: var(--hairline-soft);
+}
+
+.adm-waitlist-reveal-item .adm-cred-row {
+  padding-block: 0;
+}
+
+.adm-waitlist-reveal-item .adm-cred-label {
+  font: var(--type-label);
+  overflow-wrap: anywhere;
+}
+
+.adm-waitlist-reveal-item .adm-cred-value-line {
+  align-items: flex-start;
+}
+
+.adm-waitlist-reveal-item .adm-copy-pill {
+  flex: none;
+}
+
+@media (max-width: 820px) {
+  .adm-waitlist-reveal :is(.adm-copy-pill, .adm-waitlist-reveal-dismiss) {
+    min-height: var(--touch-target);
+  }
 }
 
 /* Each invite's email outcome, with the provider's reason when it failed. */
@@ -60,8 +195,8 @@
 }
 
 .adm-waitlist-delivery-error {
-  font: var(--type-body);
-  letter-spacing: var(--type-body-track);
-  color: var(--err);
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
+  color: var(--ink-2);
   overflow-wrap: anywhere;
 }

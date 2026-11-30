@@ -33,7 +33,7 @@ function PaneHeader({
 }
 
 export function WorkspaceFilePanes({
-  path, roots = DEFAULT_WORKSPACE_FILE_ROOTS, rootLabel, scoped = false, selectedPath, files, content, view, setView, homeStatus, barActions,
+  path, roots = DEFAULT_WORKSPACE_FILE_ROOTS, rootLabel, scoped = false, selectedPath, files, content, view, setView, homeStatus, sourceComputer, barActions,
   openDirectory, onSelectFile, onRetry, onRetryPreview, onClosePreview,
 }: {
   path: string;
@@ -50,6 +50,7 @@ export function WorkspaceFilePanes({
   view: ComponentProps<typeof WorkspaceFileActions>["view"];
   setView: ComponentProps<typeof WorkspaceFileActions>["onViewChange"];
   homeStatus?: ReturnType<typeof workspaceHomeStatus>;
+  sourceComputer?: string;
   /** Surface-specific controls at the path bar's end, after the live source. */
   barActions?: ReactNode;
   openDirectory: (path: string) => void;
@@ -76,10 +77,10 @@ export function WorkspaceFilePanes({
             <WorkspacePathBreadcrumb path={path} rootLabel={rootLabel} rootPath={scopeRoot} onNavigate={openDirectory} />
             <div className="workspace-files-bar-end">
               {homeStatus?.kind === "live" ? (
-                <span className="workspace-home-status" title={homeStatus.nodeId || undefined}>
+                <span className="workspace-home-status" title={sourceComputer || homeStatus.nodeId || undefined}>
                   <StateMark tone="good" />
                   {t("workspace.source_live")}
-                  {homeStatus.nodeId ? <span className="workspace-home-node code">{homeStatus.nodeId}</span> : null}
+                  {sourceComputer ? <span className="workspace-home-computer" translate="no">{sourceComputer}</span> : null}
                 </span>
               ) : null}
               {barActions}

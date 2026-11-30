@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { OverlayCloseButton } from "@/components/ui/OverlayCloseButton";
 import { ResizeHandle } from "@/components/ui/ResizeHandle";
@@ -58,6 +58,10 @@ interface DrawerProps {
   children: ReactNode;
   /** Pinned action bar rendered as a flex sibling below the scroll body. */
   footer?: ReactNode;
+  /** Status kept above the pinned actions, visible from any scroll position. */
+  footerNotice?: ReactNode;
+  /** Restore focus to a trigger or fallback when the original control may unmount. */
+  finalFocus?: ComponentProps<typeof DialogContent>["finalFocus"];
   closeLabel?: string;
   /** Accessible name override. Defaults to `title` when it is a string. */
   ariaLabel?: string;
@@ -102,6 +106,8 @@ export function Drawer({
   width = "detail",
   children,
   footer,
+  footerNotice,
+  finalFocus,
   closeLabel,
   ariaLabel,
   bodyClassName,
@@ -191,6 +197,7 @@ export function Drawer({
                 ? panelRef.current ?? true
                 : panelRef.current?.querySelector<HTMLElement>("[data-modal-initial-focus]") ?? panelRef.current ?? true
             }
+            finalFocus={finalFocus}
           >
             <header className="adm-drawer-head" {...dragHandlers}>
               <div className="adm-drawer-head-text">
@@ -216,6 +223,7 @@ export function Drawer({
               />
             </header>
             <div className={`adm-drawer-body${bodyClassName ? ` ${bodyClassName}` : ""}`}>{children}</div>
+            {footerNotice ? <div className="adm-drawer-footer-notice">{footerNotice}</div> : null}
             {footer ? <footer className="adm-drawer-footer">{footer}</footer> : null}
             {/* The left edge doubles as a splitter: the drawer sits at the
                 viewport's inline-end, so it grows inline-start. Numeric

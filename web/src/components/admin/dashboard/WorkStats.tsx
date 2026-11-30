@@ -73,7 +73,7 @@ function WorkStatCard({
   segments: BarSegment[];
   barTotal: number;
   rows: StatRow[];
-  footer: string;
+  footer?: string;
   loading: boolean;
   error?: string | null;
 }) {
@@ -103,7 +103,7 @@ function WorkStatCard({
                   data-empty={row.value === 0 || undefined}
                 >
                   <dt className="adm-dash-stat-label">
-                    <span className="adm-dash-stat-dot" aria-hidden="true" />
+                    {row.tone || row.series ? <span className="adm-dash-stat-dot" aria-hidden="true" /> : null}
                     {row.label}
                   </dt>
                   <dd className="adm-dash-stat-value tnum" title={row.value.toLocaleString(i18n.language)}>
@@ -113,9 +113,11 @@ function WorkStatCard({
               ))}
             </dl>
           </div>
-          <CardFooter className="border-t adm-dash-work-footer">
-            <CardDescription render={<span />}>{footer}</CardDescription>
-          </CardFooter>
+          {footer ? (
+            <CardFooter className="border-t adm-dash-work-footer">
+              <CardDescription render={<span />}>{footer}</CardDescription>
+            </CardFooter>
+          ) : null}
         </>
       )}
     </Card>
@@ -128,7 +130,6 @@ export function WorkStatsRow({ data, loading, error }: WorkStatsRowProps) {
   const { projects, tasks, conversations } = data;
 
   const projectAll = projects.total + projects.archived;
-  const projectOtherEnabled = Math.max(0, projects.enabled - projects.activeInRange);
   const taskRest = tasks.backlog + tasks.cancelled;
 
   return (
@@ -138,22 +139,17 @@ export function WorkStatsRow({ data, loading, error }: WorkStatsRowProps) {
         badge={t("admin.v2.dash_work_projects_total", { count: projects.total })}
         barTotal={projectAll}
         segments={[
-          { key: "active", series: "1", count: projects.activeInRange },
-          { key: "enabled", tone: "good", count: projectOtherEnabled },
+          { key: "enabled", tone: "good", count: projects.enabled },
           { key: "disabled", tone: "warn", count: projects.disabled },
           { key: "archived", series: "rest", count: projects.archived },
         ]}
         rows={[
-          { key: "active", label: t("admin.v2.dash_work_projects_active"), value: projects.activeInRange, series: "1" },
-          { key: "created", label: t("admin.v2.dash_work_projects_created"), value: projects.created, series: "2" },
           { key: "enabled", label: t("admin.v2.dash_work_projects_enabled"), value: projects.enabled, tone: "good" },
+          { key: "disabled", label: t("admin.v2.dash_work_projects_disabled"), value: projects.disabled, tone: "warn" },
           { key: "archived", label: t("admin.v2.dash_work_projects_archived"), value: projects.archived, series: "rest" },
+          { key: "active", label: t("admin.v2.dash_work_projects_active"), value: projects.activeInRange },
+          { key: "created", label: t("admin.v2.dash_work_projects_created"), value: projects.created },
         ]}
-        footer={t("admin.v2.dash_work_projects_footer", {
-          enabled: format(projects.enabled),
-          disabled: format(projects.disabled),
-          archived: format(projects.archived),
-        })}
         loading={loading}
         error={error}
       />

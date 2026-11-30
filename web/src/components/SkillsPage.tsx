@@ -98,22 +98,14 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
   const phone = useMediaQuery(PHONE_QUERY);
   const selectedId = skillId ?? (phone ? null : skillsQuery.data?.skills[0]?.id ?? null);
   const [query, setQuery] = useState("");
-  const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(() => new Set());
+  const [groupExpansion, setGroupExpansion] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   const skillGroups = useMemo(() => groupSkills(skillsQuery.data?.skills ?? []), [skillsQuery.data]);
   const selectedGroupKey = skillGroups.find((group) => group.skills.some((item) => item.id === selectedId))?.key;
   const searching = Boolean(query.trim());
   const selectionKey = selectedGroupKey ? `${selectedGroupKey}:${selectedId}` : null;
   useKeyChange(selectionKey, () => {
-    if (selectedGroupKey && !searching) setExpandedGroups((current) => new Set(current).add(selectedGroupKey));
+    if (selectedGroupKey && !searching) setGroupExpansion((current) => new Map(current).set(selectedGroupKey, true));
   }, { from: null });
-
-  function toggleGroup(key: string) {
-    setExpandedGroups((current) => {
-      const next = new Set(current);
-      if (!next.delete(key)) next.add(key);
-      return next;
-    });
-  }
 
   const detailQuery = useSkill(selectedId);
   const [mode, setMode] = useState<CreateMode | null>(null);
@@ -402,7 +394,7 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
           <div className="skills-roster-groups">
             {visibleGroups.map((group) => {
               const label = group.label ?? ungroupedLabel;
-              const expanded = searching || expandedGroups.has(group.key);
+              const expanded = searching || (groupExpansion.get(group.key) ?? skillGroups.length === 1);
               const listId = `${drawerId}-group-${group.key}`;
               const groupLabel = (
                 <>
@@ -424,7 +416,7 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
                         className="skills-roster-group-label"
                         aria-expanded={expanded}
                         aria-controls={listId}
-                        onClick={() => toggleGroup(group.key)}
+                        onClick={() => setGroupExpansion((current) => new Map(current).set(group.key, !expanded))}
                       >
                         <DisclosureChevron className="skills-roster-group-chevron" size={ICON.xs} aria-hidden="true" />
                         {groupLabel}

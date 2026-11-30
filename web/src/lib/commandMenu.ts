@@ -13,7 +13,6 @@ export type CommandId =
   | "new-task"
   | "toggle-sidebar"
   | "toggle-theme"
-  | "open-preferences"
   | "shortcuts-help"
   | "get-started";
 
@@ -46,9 +45,11 @@ const NAV_COMMANDS: readonly { route: AppRoute; labelKey: string; hint: string; 
 
 export function buildCommands({
   isAdmin,
+  isPhone = false,
   t,
 }: {
   isAdmin: boolean;
+  isPhone?: boolean;
   t: (key: string, options?: Record<string, unknown>) => string;
 }): CommandItem[] {
   const navigate = NAV_COMMANDS
@@ -57,7 +58,7 @@ export function buildCommands({
     .map(({ route, labelKey, hint, keywords }): CommandItem => ({
       id: `go:${route}`,
       group: "navigate",
-      label: t("command.go_to", { name: t(labelKey) }),
+      label: t(labelKey),
       hint,
       keywords: [...keywords, t(labelKey).toLowerCase()],
     }));
@@ -84,23 +85,17 @@ export function buildCommands({
       label: t("onboarding.command"),
       keywords: ["get started", "onboarding", "setup", "guide", "tour", "help"],
     },
-    {
+    ...(!isPhone ? [{
       id: "toggle-sidebar",
       group: "view",
       label: t("command.toggle_sidebar"),
       keywords: ["sidebar", "sidenav", "collapse", "expand"],
-    },
+    } satisfies CommandItem] : []),
     {
       id: "toggle-theme",
       group: "view",
       label: t("command.toggle_theme"),
       keywords: ["theme", "dark", "light", "appearance"],
-    },
-    {
-      id: "open-preferences",
-      group: "view",
-      label: t("command.open_preferences"),
-      keywords: ["preferences", "settings"],
     },
     {
       id: "shortcuts-help",

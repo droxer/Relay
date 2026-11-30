@@ -133,6 +133,7 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
     open: drawerOpen,
     assignmentFocus,
     saving,
+    saveError,
     deleting,
     openForm: openTaskForm,
     editTask,
@@ -347,7 +348,8 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
      filter toolbar instead whenever it is showing — one band, not two. */
   // Keep filter controls mounted while changing a server-side filter or page.
   const showFilters = taskCount > 0 || (providedTasks === undefined && (loading || loadFailed));
-  const actionsInFilterBar = view === "board" && showFilters;
+  const statusInFilterBar = phone && view === "list";
+  const actionsInFilterBar = (view === "board" || statusInFilterBar) && showFilters;
 
   return (
     <TagFilterContext value={tagFilters.list}>
@@ -365,7 +367,7 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
               Dashboard tab, and on the board the lanes already name each status. */}
           {actionsInFilterBar ? null : (
             <div className="backlog-project-toolbar">
-              {view === "list" ? (
+              {view === "list" && !statusInFilterBar ? (
                 <div className="backlog-project-status">
                   <TaskStatusNav value={filters.status} counts={sectionCounts}
                     onChange={(status) => { setFilters({ ...filters, status }); setPage(1); }} />
@@ -380,6 +382,7 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
             <BacklogFiltersBar
               filters={filters}
               showSource={false}
+              includeStatus={statusInFilterBar}
               agents={logicalAgents}
               teams={teams}
               tags={tagOptions}
@@ -410,7 +413,7 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
           </div>
         ) : loading ? <p className="record-empty" role="status">{t("issues.loading")}</p> : showEmptyBoard ? (
           (() => {
-            const filtered = activeFilterCount({ ...filters, status: "all" }) > 0 || filters.query.trim().length > 0;
+            const filtered = activeFilterCount({ ...filters, status: statusInFilterBar ? filters.status : "all" }) > 0 || filters.query.trim().length > 0;
             return (
               <BoardEmpty
                 title={filtered ? t("backlog.no_match_title") : t("backlog.no_tasks_title")}
@@ -418,7 +421,7 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
                 createLabel={filtered || !openCreate ? undefined : t("backlog.new_task")}
                 onCreate={filtered ? undefined : openCreate}
                 clearLabel={filtered ? t("backlog.clear_filters") : undefined}
-                onClear={filtered ? () => setFilters({ ...initialFilters, status: filters.status }) : undefined}
+                onClear={filtered ? () => setFilters({ ...initialFilters, status: statusInFilterBar ? "all" : filters.status }) : undefined}
               />
             );
           })()
@@ -530,6 +533,7 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
             onCreateProject={onCreateProject ? () => onCreateProject((id) => setForm((current) => current ? { ...current, projectId: id } : current)) : undefined}
             teams={teams}
             saving={saving}
+            saveError={saveError}
             deleting={deleting}
             initialFocus={assignmentFocus ? "assignment" : "title"}
             title={form.id ? t("backlog.edit_task") : t("backlog.new_task")}

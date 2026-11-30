@@ -15,6 +15,7 @@ import {
   MarkLead,
   NavBack,
   NavComputer,
+  NavMore,
   NavTeams,
   NavWorkflows,
 } from "../icons";
@@ -24,6 +25,7 @@ import { RelayEmptyState } from "../RelayEmptyState";
 import { TonePill } from "../StatusPill";
 import { ListSkeleton } from "../ListSkeleton";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { WorkflowAgentFace } from "./WorkflowAgentFace";
 import { PredefinedWorkflowIcon } from "./PredefinedWorkflowIcon";
 
@@ -132,10 +134,19 @@ export function WorkflowDetail({
                   {t(workflow.enabled ? "workflows.disable" : "workflows.enable")}
                 </Button>
               ) : null}
-              <Button type="button" variant="ghost" size="dense" disabled={busy} onClick={onDelete}>
-                <AdminDelete size={ICON.sm} aria-hidden="true" />
-                {t("workflow.delete")}
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger disabled={busy} render={(
+                  <Button type="button" variant="ghost" size="icon-dense" aria-label={t("record.more_actions")}>
+                    <NavMore size={ICON.md} aria-hidden="true" />
+                  </Button>
+                )} />
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem danger onClick={onDelete}>
+                    <AdminDelete size={ICON.sm} aria-hidden="true" />
+                    {t("workflow.delete")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           )}
         />

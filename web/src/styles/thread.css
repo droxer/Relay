@@ -400,6 +400,14 @@
   gap: var(--sp-2);
 }
 
+.conversation-identity {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
 .conversation-name {
   min-width: 0;
   flex: 1;
@@ -499,19 +507,15 @@
   transition: opacity var(--t-fast) var(--ease);
 }
 
-.conversation-row:hover .conversation-stamp,
-.conversation-row:focus-within .conversation-stamp {
-  opacity: 0;
+@media (width > 820px) and (hover: hover) {
+  .conversation-row:hover .conversation-stamp,
+  .conversation-row:focus-within .conversation-stamp {
+    opacity: 0;
+  }
 }
 
-/* No hover on touch — the row actions stay visible instead of hiding
-   behind a hover state that never fires. The swap cannot stay a swap, though:
-   the actions are anchored over the timestamp so that hover trades one for
-   the other, and pinning them visible without hiding the stamp drew the
-   pencil and the cross straight on top of "17h ago" on every row. On touch
-   they leave the overlay and take their own slot at the end of the row, so
-   the timestamp and the actions are both legible and both reachable. */
-@media (hover: none) {
+/* The row menu has its own slot on narrow layouts and devices without hover. */
+@media (max-width: 820px), (hover: none) {
   .conversation-rename-btn,
   .conversation-remove-btn {
     opacity: 1;
@@ -532,6 +536,34 @@
   .conversation-more-btn {
     padding: 0;
     color: var(--ink-3);
+  }
+}
+
+@media (max-width: 820px) {
+  .conversation-topline {
+    justify-content: flex-start;
+    align-items: baseline;
+    flex-wrap: wrap;
+    row-gap: var(--sp-0-5);
+  }
+
+  .conversation-identity {
+    flex-basis: auto;
+    align-items: flex-start;
+    max-width: 100%;
+  }
+
+  .conversation-name {
+    align-items: baseline;
+  }
+
+  .conversation-name strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .conversation-stamp {
+    margin-inline-start: auto;
   }
 }
 

@@ -134,7 +134,7 @@ it("marks a task thread's state, including when it is settled", () => {
     expect(marks.length).toBe(1);
     expect(marks[0].getAttribute("data-status")).toBe(iconStatus);
     // Both row layouts keep status icons aligned before the title.
-    expect(container.querySelector(".conversation-topline")?.firstElementChild).toBe(marks[0]);
+    expect(container.querySelector(".conversation-identity")?.firstElementChild).toBe(marks[0]);
     screen.getByText(`Thread ${status}`);
   }
 });

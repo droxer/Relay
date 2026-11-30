@@ -14,6 +14,51 @@ function affiliation(entry: WaitlistEntry): string {
   return [entry.role, entry.company].filter(Boolean).join(" · ");
 }
 
+function entrySource(entry: WaitlistEntry, t: TFunction): string | undefined {
+  if (isAdminInvite(entry)) return t("admin.waitlist.invited_directly");
+  if (entry.source) return t("admin.waitlist.via", { source: entry.source });
+}
+
+function PersonIdentity({ entry, t, compact = false }: { entry: WaitlistEntry; t: TFunction; compact?: boolean }) {
+  const context = compact ? "" : affiliation(entry);
+  const source = compact ? undefined : entrySource(entry, t);
+  return (
+    <>
+      <p className="adm-emp-name" translate="no">{entry.name || entry.email}</p>
+      {entry.name || context || source ? <p className="adm-emp-meta">
+        {entry.name ? <span className="code" translate="no">{entry.email}</span> : null}
+        {context ? <span>{context}</span> : null}
+        {source ? <span>{source}</span> : null}
+      </p> : null}
+    </>
+  );
+}
+
+function RequestDetails({ entry, t }: { entry: WaitlistEntry; t: TFunction }) {
+  const context = affiliation(entry);
+  const source = entrySource(entry, t);
+  if (!context && !source && !entry.useCase && !entry.adminNote) return null;
+  return (
+    <details className="adm-waitlist-record-details">
+      <summary>{t("admin.waitlist.request_details")}</summary>
+      <div className="adm-waitlist-record-context">
+        {context ? <p>{context}</p> : null}
+        {source ? <p>{source}</p> : null}
+        {entry.useCase || entry.adminNote ? <dl>
+          {entry.useCase ? <div>
+            <dt>{t("admin.waitlist.col_use_case")}</dt>
+            <dd>{entry.useCase}</dd>
+          </div> : null}
+          {entry.adminNote ? <div>
+            <dt>{t("admin.waitlist.internal_note")}</dt>
+            <dd>{entry.adminNote}</dd>
+          </div> : null}
+        </dl> : null}
+      </div>
+    </details>
+  );
+}
+
 /** The fact each band is read for: when they asked, while waiting; whether
     the link still works and whether the mail went out, once invited. */
 function StatusDetail({ entry, t }: { entry: WaitlistEntry; t: TFunction }) {
@@ -48,21 +93,37 @@ function StatusDetail({ entry, t }: { entry: WaitlistEntry; t: TFunction }) {
 }
 
 /**
- * One status band's entries as a table, with its own header like the other
- * admin lists. Rows arrive already filtered, ordered oldest first, and paged
- * by the server, so this only lays them out. There is no per-row status: the
- * band above already says it.
+ * One status band's records. The compact list puts delivery and actions
+ * ahead of the application text. The table keeps columns for scanning.
  */
-export function WaitlistGroupTable({
+export function WaitlistGroupRecords({
   label,
   entries,
   onInvited,
+  compact,
 }: {
   label: string;
   entries: WaitlistEntry[];
   onInvited: (results: WaitlistInviteResult[]) => void;
+  compact: boolean;
 }) {
   const { t } = useTranslation();
+  if (compact) {
+    return (
+      <ul className="adm-waitlist-records" role="list" aria-label={label}>
+        {entries.map((entry) => (
+          <li key={entry.id} data-waitlist-entry={entry.id} className="adm-waitlist-record">
+            <div className="adm-waitlist-record-head">
+              <div className="adm-waitlist-identity"><PersonIdentity entry={entry} t={t} compact /></div>
+              <WaitlistActions entry={entry} onInvited={onInvited} />
+            </div>
+            <StatusDetail entry={entry} t={t} />
+            <RequestDetails entry={entry} t={t} />
+          </li>
+        ))}
+      </ul>
+    );
+  }
   return (
     <Table data-density="compact" aria-label={label} className="adm-waitlist-table">
       <TableHeader>
@@ -76,18 +137,7 @@ export function WaitlistGroupTable({
       <TableBody>
         {entries.map((entry) => (
           <TableRow key={entry.id} data-waitlist-entry={entry.id}>
-            <TableCell>
-              <p className="adm-emp-name" translate="no">{entry.name || entry.email}</p>
-              <p className="adm-emp-meta">
-                {entry.name ? <span className="code" translate="no">{entry.email}</span> : null}
-                {affiliation(entry) ? <span>{affiliation(entry)}</span> : null}
-                {isAdminInvite(entry) ? (
-                  <span>{t("admin.waitlist.invited_directly")}</span>
-                ) : entry.source ? (
-                  <span>{t("admin.waitlist.via", { source: entry.source })}</span>
-                ) : null}
-              </p>
-            </TableCell>
+            <TableCell><PersonIdentity entry={entry} t={t} /></TableCell>
             <TableCell>
               <p className="adm-waitlist-use-case" title={entry.useCase ?? undefined}>
                 {entry.useCase || <span className="ink-dim">{t("admin.waitlist.no_use_case")}</span>}

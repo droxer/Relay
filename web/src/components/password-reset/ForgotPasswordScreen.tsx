@@ -27,9 +27,9 @@ export function ForgotPasswordScreen() {
   return (
     <AuthCanvas mode="forgot-password">
       <div className="login-panel-head">
-        <h2 className="login-panel-title" id="forgot-title">
+        <h1 className="login-panel-title" id="forgot-title">
           {sent ? t("password_reset.sent_title") : t("password_reset.request_title")}
-        </h2>
+        </h1>
         {sent ? (
           <p className="login-note" role="status">{t("password_reset.sent_body")}</p>
         ) : enabled === false ? (

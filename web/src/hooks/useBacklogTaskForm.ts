@@ -49,7 +49,8 @@ export function useBacklogTaskForm({
 }) {
   const { t } = useTranslation();
   const { announce, confirm } = useDialogs();
-  const { updateTaskMutation, createTaskMutation, deleteTaskMutation } = useRelayMutations();
+  const [saveErrorKey, setSaveErrorKey] = useState<string | null>(null);
+  const { updateTaskMutation, createTaskMutation, deleteTaskMutation } = useRelayMutations({ onTaskSaveError: setSaveErrorKey });
   const [form, setForm] = useState<BacklogTaskFormState | null>(null);
   const [formBaseline, setFormBaseline] = useState<BacklogTaskFormState | null>(null);
   const [open, setOpen] = useState(false);
@@ -64,6 +65,7 @@ export function useBacklogTaskForm({
     const seeded = { ...next, projectId: seed?.projectId ?? next.projectId, computerId: seed?.computerId ?? next.computerId };
     setForm(seeded);
     setFormBaseline(seeded);
+    setSaveErrorKey(null);
     setOpen(true);
   }
 
@@ -134,6 +136,7 @@ export function useBacklogTaskForm({
     const bindsComputer = Boolean(form.id && !formBaseline?.computerId && !form.projectId && derivedComputerId);
     const intake = !form.projectId && !computerId && !form.sourceRoutineId;
     const keepRetiredWorkflow = form.assignedWorkflowId === RETIRED_WORKFLOW_ID && taskAssignmentUnchanged(form, formBaseline);
+    setSaveErrorKey(null);
     setSaving(true);
     try {
       const payload: import("../types").TaskMutationInput & { title: string } = {
@@ -159,7 +162,7 @@ export function useBacklogTaskForm({
       else await createTaskMutation.mutateAsync({ ...payload, ...(form.projectId ? { projectId: form.projectId } : {}), ...(computerId ? { computerId } : {}) });
       dismiss();
     } catch {
-      // mutation onError surfaces a toast; keep the drawer open for retry.
+      // The mutation reports the save error beside the submit control.
     } finally {
       setSaving(false);
     }
@@ -201,6 +204,7 @@ export function useBacklogTaskForm({
     open,
     assignmentFocus,
     saving,
+    saveError: saveErrorKey ? t(saveErrorKey) : null,
     deleting,
     openForm,
     editTask,

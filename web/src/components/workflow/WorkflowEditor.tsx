@@ -28,6 +28,7 @@ import {
   type WorkflowTeamDraft,
 } from "../../lib/workflowTeamDraft";
 import { Button } from "@/components/ui/button";
+import { Alert } from "@/components/ui/alert";
 import { useDialogs } from "@/components/ui/DialogProvider";
 import { Drawer } from "@/components/ui/Drawer";
 import { Field } from "@/components/ui/field";
@@ -81,7 +82,7 @@ export function WorkflowEditorForPreview({ workflow, ...props }: Omit<Props, "wo
   }
 
   return <Drawer open onClose={props.onClose} title={t("workflow.edit_title")}
-    subtitle={workflow.name} width="form" closeLabel={t("admin.v2.close_drawer")}>
+    subtitle={workflow.name} width="task" closeLabel={t("admin.v2.close_drawer")}>
     {record.isError ? <div role="alert">
       <p>{t("workflow.load_failed")}</p>
       <Button type="button" variant="outline" onClick={() => void record.refetch()}>{t("workspace.retry")}</Button>
@@ -111,9 +112,9 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
     [computers],
   );
   const isStandalone = !team && !project && !pickProject && (Boolean(workflow?.computerId || initialComputerId) || computers !== undefined);
-  const [selectedComputerId, setSelectedComputerId] = useState(
-    () => workflow?.computerId ?? initialComputerId ?? (standaloneComputers[0] ? stableComputerId(standaloneComputers[0]) : ""),
-  );
+  const [computerChoice, setComputerChoice] = useState<string>();
+  const selectedComputerId = computerChoice ?? workflow?.computerId ?? initialComputerId
+    ?? (standaloneComputers[0] ? stableComputerId(standaloneComputers[0]) : "");
   const selectedComputer = standaloneComputers.find((node) => stableComputerId(node) === selectedComputerId);
   const pickComputer = isStandalone && !workflow && standaloneComputers.length > 1;
   const [originalWorkflow] = useState(workflow);
@@ -143,13 +144,16 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
     ? draftFromTeam(originalWorkflow)
     : { name: "", steps: [emptyWorkflowStep([], stepAgents.find(agent => agent.id === (team?.leadAgentId ?? project?.leadAgentId))?.id ?? stepAgents[0]?.id ?? "")] });
   const [draft, setDraft] = useState<WorkflowTeamDraft>(saved);
+  const [expandedStepId, setExpandedStepId] = useState<string | undefined>(saved.steps[0]?.id);
   const [errors, setErrors] = useState<WorkflowDraftErrors | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const formId = useId();
+  const nameId = `${formId}-name`;
   const nameErrorId = useId();
+  const scopeHintId = useId();
   const stepsId = useId();
   const busy = saveMutation.isPending || deleteMutation.isPending;
   const changes = useMemo(() => workflowDraftUpdate(draft, saved), [draft, saved]);
@@ -175,17 +179,27 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
     if (errors) setErrors(judge(next, stepAgents.map(agent => agent.id)));
   }
 
-  function focusStep(index: number) {
-    // Keep keyboard focus with the card that moved, on its first live control.
+  function focusStep(index: number, selector: string) {
     window.requestAnimationFrame(() => {
-      listRef.current?.querySelectorAll<HTMLElement>(".workflow-step-card")[index]
-        ?.querySelector<HTMLElement>(".workflow-step-actions button:not(:disabled)")?.focus();
+      listRef.current?.children.item(index)?.querySelector<HTMLElement>(selector)?.focus();
     });
   }
 
   function addStep() {
     const previous = draft.steps.at(-1)?.agentId ?? stepAgents[0]?.id ?? "";
-    update({ ...draft, steps: [...draft.steps, emptyWorkflowStep(draft.steps, previous)] });
+    const step = emptyWorkflowStep(draft.steps, previous);
+    update({ ...draft, steps: [...draft.steps, step] });
+    setExpandedStepId(step.id);
+    focusStep(draft.steps.length, "[data-workflow-step-name]");
+  }
+
+  function removeStep(index: number) {
+    const removed = draft.steps[index];
+    const steps = draft.steps.filter(step => step.id !== removed.id);
+    const nextIndex = Math.min(index, steps.length - 1);
+    update({ ...draft, steps });
+    if (expandedStepId === removed.id) setExpandedStepId(steps[nextIndex]?.id);
+    focusStep(nextIndex, ".workflow-step-toggle");
   }
 
   async function requestClose() {
@@ -196,17 +210,23 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
+    setFailure(null);
     setSubmitted(true);
     const result = validateWorkflowDraft(draft, stepAgents.map(agent => agent.id));
     setErrors(result);
     if (!workflowDraftValid(result)) {
       if (result.name) nameRef.current?.focus();
-      else window.requestAnimationFrame(() => {
-        formRef.current?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus();
-      });
+      else {
+        const firstInvalid = draft.steps.findIndex(step => result.fields[step.id]);
+        if (firstInvalid >= 0) {
+          setExpandedStepId(draft.steps[firstInvalid].id);
+          focusStep(firstInvalid, "[aria-invalid='true']");
+        } else window.requestAnimationFrame(() => {
+          formRef.current?.querySelector<HTMLElement>("[aria-invalid='true'], [data-workflow-steps-error]")?.focus();
+        });
+      }
       return;
     }
-    setFailure(null);
     try {
       if (originalWorkflow) {
         if (dirty) {
@@ -253,7 +273,7 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
     }
   }
 
-  const computerLabel = selectedComputer ? stableComputerName(selectedComputer) : selectedComputerId || undefined;
+  const computerLabel = selectedComputer ? stableComputerName(selectedComputer) : undefined;
   const defaultInUse = Boolean(workflow && !isStandalone && teams.some(
     (item) => item.defaultWorkflowId === workflow.id || item.projectWorkflowDefaults?.[workflow.projectId ?? ""] === workflow.id,
   ));
@@ -262,10 +282,10 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
     <Drawer
       open={open}
       onClose={() => { void requestClose(); }}
-      kicker={team?.name ?? project?.name ?? computerLabel}
       title={workflow ? t("workflow.edit_title") : t("workflow.create_title")}
-      subtitle={workflow?.name}
+      subtitle={pickProject || pickComputer ? undefined : team?.name ?? project?.name ?? computerLabel}
       width="task"
+      footerNotice={failure ? <Alert variant="boxed">{failure}</Alert> : undefined}
       footer={
         <>
           <Button size="cta" type="button" variant="ghost" onClick={() => void requestClose()} disabled={busy}>
@@ -277,60 +297,66 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
         </>
       }
     >
-      <form ref={formRef} id={formId} className="workflow-editor" onSubmit={(event) => void submit(event)} noValidate>
-        {pickProject ? <Field label={t("workflow.project")} hint={t("workflow.project_hint")} wrapper="div">
-          <Select value={projectId} disabled={busy} onValueChange={value => {
-            if (!value || value === projectId) return;
-            const next = projects!.find(item => item.id === value);
-            if (!next) return;
-            setProjectId(value);
-            const allowed = enabledProjectAgentIds(next).filter(id => agents.some(agent => agent.id === id && agent.enabled && !agent.deletedAt));
-            // Scope changes never silently change the person responsible.
-            setErrors(judge(draft, allowed));
-          }}>
-            <SelectTrigger className="w-full" aria-label={t("workflow.project")}><SelectValue>{project?.name}</SelectValue></SelectTrigger>
-            <SelectContent>{projects!.map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent>
-          </Select>
-        </Field> : null}
-        {pickComputer ? <Field label={t("workflows.computer")} hint={t("workflows.computer_hint")} wrapper="div">
-          <Select value={selectedComputerId} disabled={busy} onValueChange={value => {
-            if (!value || value === selectedComputerId) return;
-            setSelectedComputerId(value);
-            const allowed = agents
-              .filter((agent) => agent.enabled && !agent.deletedAt && agentOnComputer({ placements: agent.placements ?? [] }, value))
-              .map((agent) => agent.id);
-            setErrors(judge(draft, allowed));
-          }}>
-            <SelectTrigger className="w-full" aria-label={t("workflows.computer")}><SelectValue>{computerLabel}</SelectValue></SelectTrigger>
-            <SelectContent>{standaloneComputers.map((node) => {
-              const id = stableComputerId(node);
-              return <SelectItem key={id} value={id}>{stableComputerName(node)}</SelectItem>;
-            })}</SelectContent>
-          </Select>
-        </Field> : isStandalone && !workflow && standaloneComputers.length === 0 ? (
-          <p className="project-empty-hint">{t("workflows.no_computers")}</p>
-        ) : null}
-        {failure ? <p role="alert" className="text-destructive">{failure}</p> : null}
-        <Field label={t("workflow.team_name")} error={shown.name ? t(`workflow.error_${shown.name}`, { limit: WORKFLOW_LIMITS.name }) : undefined} errorId={nameErrorId}>
-          <Input
-            ref={nameRef}
-            value={draft.name}
-            maxLength={WORKFLOW_LIMITS.name}
-            autoComplete="off"
-            disabled={busy}
-            data-modal-initial-focus
-            onChange={(event) => update({ ...draft, name: event.target.value })}
-            aria-invalid={Boolean(shown.name) || undefined}
-            aria-describedby={shown.name ? nameErrorId : undefined}
-          />
-        </Field>
+      <form ref={formRef} id={formId} className="workflow-editor workflow-editor-definition" onSubmit={(event) => void submit(event)} noValidate>
+        <div className="workflow-editor-identity" data-editable-scope={pickProject || pickComputer || undefined}>
+          {pickProject ? <Field label={t("workflow.project")} hint={<span id={scopeHintId}>{t("workflow.project_hint")}</span>} wrapper="div">
+            <Select value={projectId} disabled={busy} onValueChange={value => {
+              if (!value || value === projectId) return;
+              const next = projects!.find(item => item.id === value);
+              if (!next) return;
+              setProjectId(value);
+              const allowed = enabledProjectAgentIds(next).filter(id => agents.some(agent => agent.id === id && agent.enabled && !agent.deletedAt));
+              // Scope changes never silently change the person responsible.
+              setErrors(judge(draft, allowed));
+            }}>
+              <SelectTrigger className="w-full" aria-label={t("workflow.project")} aria-describedby={scopeHintId}><SelectValue>{project?.name}</SelectValue></SelectTrigger>
+              <SelectContent>{projects!.map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent>
+            </Select>
+          </Field> : null}
+          {pickComputer ? <Field label={t("workflows.computer")} hint={<span id={scopeHintId}>{t("workflows.computer_hint")}</span>} wrapper="div">
+            <Select value={selectedComputerId} disabled={busy} onValueChange={value => {
+              if (!value || value === selectedComputerId) return;
+              setComputerChoice(value);
+              const allowed = agents
+                .filter((agent) => agent.enabled && !agent.deletedAt && agentOnComputer({ placements: agent.placements ?? [] }, value))
+                .map((agent) => agent.id);
+              setErrors(judge(draft, allowed));
+            }}>
+              <SelectTrigger className="w-full" aria-label={t("workflows.computer")} aria-describedby={scopeHintId}><SelectValue>{computerLabel}</SelectValue></SelectTrigger>
+              <SelectContent>{standaloneComputers.map((node) => {
+                const id = stableComputerId(node);
+                return <SelectItem key={id} value={id}>{stableComputerName(node)}</SelectItem>;
+              })}</SelectContent>
+            </Select>
+          </Field> : isStandalone && !workflow && standaloneComputers.length === 0 ? (
+            <p className="project-empty-hint">{t("workflows.no_computers")}</p>
+          ) : null}
+          <Field label={t("workflow.team_name")} wrapper="div" htmlFor={nameId} required error={shown.name ? t(`workflow.error_${shown.name}`, { limit: WORKFLOW_LIMITS.name }) : undefined} errorId={nameErrorId}>
+            <Input
+              id={nameId}
+              ref={nameRef}
+              value={draft.name}
+              maxLength={WORKFLOW_LIMITS.name}
+              autoComplete="off"
+              disabled={busy}
+              required
+              data-modal-initial-focus
+              onChange={(event) => update({ ...draft, name: event.target.value })}
+              aria-invalid={Boolean(shown.name) || undefined}
+              aria-describedby={shown.name ? nameErrorId : undefined}
+            />
+          </Field>
+        </div>
 
         <section className="workflow-editor-steps" aria-labelledby={`${stepsId}-title`}>
-          <h3 id={`${stepsId}-title`} className="workflow-editor-steps-title">
-            {t("workflow.steps")}
-            <span className="tnum">{draft.steps.length}</span>
-          </h3>
-          {stepAgents.length === 0 ? <p className="project-empty-hint">{t(isStandalone ? "workflows.no_computer_agents" : "workflow.no_project_agents")}</p> : null}
+          <div className="workflow-editor-steps-head">
+            <h3 id={`${stepsId}-title`} className="workflow-editor-steps-title">{t("workflow.steps")}</h3>
+            <Button type="button" variant="outline" size="dense" className="workflow-editor-add" disabled={busy || atLimit} onClick={addStep}>
+              <ActionAdd size={ICON.sm} aria-hidden="true" />
+              {t("workflow.add_step")}
+            </Button>
+          </div>
+          {stepAgents.length === 0 && (!isStandalone || selectedComputerId) ? <p className="project-empty-hint">{t(isStandalone ? "workflows.no_computer_agents" : "workflow.no_project_agents")}</p> : null}
           <ol ref={listRef} className="workflow-step-list">
             {draft.steps.map((step, index) => (
               <WorkflowStepCard
@@ -341,32 +367,28 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
                 agents={stepAgents}
                 errors={shown.fields[step.id]}
                 disabled={busy}
+                expanded={expandedStepId === step.id}
+                onToggle={() => setExpandedStepId(expandedStepId === step.id ? undefined : step.id)}
                 onChange={(patch) => update({ ...draft, steps: replaceWorkflowStep(draft.steps, step.id, patch) })}
                 onMove={(to) => {
                   update({ ...draft, steps: moveWorkflowStep(draft.steps, index, to) });
-                  focusStep(to);
+                  focusStep(to, ".workflow-step-toggle");
                 }}
-                onRemove={() => update({ ...draft, steps: draft.steps.filter((item) => item.id !== step.id) })}
+                onRemove={() => removeStep(index)}
               />
             ))}
           </ol>
           {shown.steps ? (
-            <p role="alert" className="text-destructive">
+            <p role="alert" className="text-destructive" tabIndex={-1} data-workflow-steps-error>
               {t(`workflow.error_steps_${shown.steps}`, { max: WORKFLOW_LIMITS.steps })}
             </p>
           ) : null}
-          <div className="workflow-editor-add">
-            <Button type="button" variant="outline" size="dense" disabled={busy || atLimit} onClick={addStep}>
-              <ActionAdd size={ICON.sm} aria-hidden="true" />
-              {t("workflow.add_step")}
-            </Button>
-          </div>
         </section>
 
         <WorkflowLoopFields steps={draft.steps} disabled={busy} invalid={Boolean(shown.repeat)}
           onChange={steps => update({ ...draft, steps })} />
 
-        <p className="workflow-editor-note">{t("workflow.snapshot_note")}</p>
+        {workflow ? <p className="workflow-editor-note">{t("workflow.snapshot_note")}</p> : null}
 
         {workflow ? (
           <div className="adm-drawer-section">

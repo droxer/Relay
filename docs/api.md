@@ -173,7 +173,8 @@ Automation definitions and their active occurrences.
 Computer. A recorded workspace binding takes precedence. Unbound legacy work
 remains available for the browser to place or resolve from its Threads.
 `scope=project-dashboard&projectId=<id>&today=<YYYY-MM-DD>` returns Project
-issue totals, the user's flow usage, and up to five issues to review.
+issue totals, the user's flow usage, and up to five issues to review. Blocked
+issues include up to 240 characters of their recorded blocker reason when available.
 `openTaskCount` excludes done and cancelled Tasks. The Dashboard uses
 `attentionTotal` to count the remaining issues.
 `GET /tasks?view=summary&threadId=<id>` reads one Thread's originating Task,
@@ -1211,7 +1212,7 @@ The retired `org` visibility is migrated to `public` by `20261112_0124`;
 | :- | :- |
 | `GET /skills` | `{skills}` with the caller's granted-agent counts |
 | `POST /skills` | Metadata plus `files: [{path, contentBase64}]`; returns the created skill |
-| `GET /skills/{id}` | Skill, revision history, current file manifest, caller-owned granted agent IDs. Optional `revision_limit` (1–50) bounds the revisions and returns `nextRevisionBefore`. |
+| `GET /skills/{id}` | Skill, revision history, file manifest, and caller-owned granted agent IDs. The manifest uses `channel=latest` by default and accepts `channel=stable`. Optional `revision_limit` (1–50) bounds the history and returns `nextRevisionBefore`. |
 | `GET /skills/{id}/revisions?before={revision}&limit=10` | Older revisions below the exclusive revision number, with `nextRevisionBefore` or `null` |
 | `PATCH /skills/{id}` | `displayName`, `description`, or `visibility` |
 | `DELETE /skills/{id}` | Soft deletion; returns 204 |

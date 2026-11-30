@@ -53,9 +53,9 @@ export function ResetPasswordScreen() {
 
   return (
     <AuthCanvas mode="reset-password">
-      <h2 className="login-panel-title" id="reset-title">
+      <h1 className="login-panel-title" id="reset-title">
         {dead ? t("password_reset.dead_title") : t("password_reset.choose_title")}
-      </h2>
+      </h1>
       {dead ? (
         <>
           <p className="login-note">{t("password_reset.dead_body")}</p>
