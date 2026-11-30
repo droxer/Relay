@@ -1,5 +1,6 @@
 "use client";
 
+import { SectionShell, SectionRailPanel } from "./SectionShell";
 import { memo, useEffect, useEffectEvent, useMemo, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DashboardView } from "./admin/dashboard/DashboardView";
@@ -417,14 +418,14 @@ function AdminPageView({ currentUser, section, onSelectSection }: AdminPageProps
       : undefined;
 
   return (
-    <section
+    <SectionShell storageScope="admin"
       id="admin-panel"
       className="admin-console sec-shell"
       data-admin-view={view}
       aria-label={viewTitle}
       tabIndex={-1}
     >
-      <div className="sec-rail">
+      <SectionRailPanel>
         {/* Title alone, like every other list rail in the app (threads,
             agents, teams, projects). A kicker above it restated where the
             side navigation had already put the reader. */}
@@ -435,7 +436,7 @@ function AdminPageView({ currentUser, section, onSelectSection }: AdminPageProps
           layout="stacked"
         />
         <AdminViewToggle view={view} waitlistOpen={waitlistOpen} onChange={setView} />
-      </div>
+      </SectionRailPanel>
 
       <div className="sec-main">
         <PageHeader
@@ -572,7 +573,7 @@ function AdminPageView({ currentUser, section, onSelectSection }: AdminPageProps
         onUpdated={handleNodeUpdated}
         onSave={updateControlPanelDaemonNodeDisabledAgents}
       />
-    </section>
+    </SectionShell>
   );
 }
 

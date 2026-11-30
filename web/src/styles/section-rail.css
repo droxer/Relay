@@ -23,7 +23,7 @@
      step itself, --sec-header-h, is declared in roles.css. */
 
   display: grid;
-  grid-template-columns: minmax(200px, 240px) minmax(0, 1fr);
+  grid-template-columns: minmax(200px, min(var(--section-rail-width, 240px), max(200px, calc(100% - 320px)))) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   background: var(--surface-0);
   min-width: 0;
@@ -33,6 +33,7 @@
 }
 
 .sec-rail {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -45,8 +46,37 @@
   background: var(--surface-list);
 }
 
+.sec-shell[data-section-resizing="true"] {
+  cursor: col-resize;
+  user-select: none;
+}
+
+.section-rail-resize {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 0 auto;
+  width: var(--sp-1-5);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.section-rail-resize::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 2px;
+  background: transparent;
+  transition: background var(--t-fast) var(--ease);
+}
+
+.section-rail-resize:hover::after,
+.section-rail-resize:focus-visible::after,
+.sec-shell[data-section-resizing="true"] .section-rail-resize::after {
+  background: var(--line-strong);
+}
+
 /* The rail's own header names the surface; the content column's header names
-   the section. The rail is 240px at its widest, so it takes a tighter inset
+   the section. The rail starts at 240px, so it takes a tighter inset
    than --page-gutter; its height comes from the shared step above. */
 .sec-rail > .page-header {
   padding-inline: var(--sp-4);
@@ -150,6 +180,7 @@
 }
 
 @media (max-width: 820px) {
+  .section-rail-resize { display: none; }
   .sec-shell {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);

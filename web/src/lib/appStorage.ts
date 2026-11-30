@@ -215,6 +215,16 @@ export function writeThreadListWidth(width: number): void {
   writeLayoutValue(threadListWidthKey, String(width));
 }
 
+export type SectionRail = "tasks" | "automations" | "settings" | "admin";
+
+export function readSectionRailWidth(section: SectionRail): number | null {
+  return readLayoutWidth(`relay-web.sectionRailWidth.${section}`);
+}
+
+export function writeSectionRailWidth(section: SectionRail, width: number): void {
+  writeLayoutValue(`relay-web.sectionRailWidth.${section}`, String(width));
+}
+
 /** Dragged drawer width in px, keyed by the drawer's width role so all
  *  drawers sharing a role (every task record, every form) open at the width
  *  the user last chose. Null when that role was never resized. */
