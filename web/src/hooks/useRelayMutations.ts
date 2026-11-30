@@ -72,7 +72,9 @@ type ApplySetupTasksMutation = {
   onViewTasks?: () => void;
 };
 
-export function useRelayMutations() {
+export function useRelayMutations({ onTaskSaveError }: {
+  onTaskSaveError?: (messageKey: string) => void;
+} = {}) {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
   const { announce } = useDialogs();
@@ -161,6 +163,11 @@ export function useRelayMutations() {
   const onRelayError = (context: string, messageKey: string) => (error: unknown) => {
     reportMutationError(context, error, t(messageKey));
   };
+
+  function taskSaveError(context: string, error: unknown, key = "errors.save_task") {
+    if (onTaskSaveError) onTaskSaveError(key);
+    else onRelayError(context, key)(error);
+  }
 
   const renameSessionMutation = useMutation({
     mutationFn: ({ sessionId, title, token }: { sessionId: string; title: string } & TokenArg) =>
@@ -359,7 +366,7 @@ export function useRelayMutations() {
         || query.queryKey[TASKS_QUERY_KEY.length + 1] === "prerequisite-choices",
       });
     },
-    onError: onRelayError("Failed to create task", "errors.save_task"),
+    onError: (error) => taskSaveError("Failed to create task", error),
   });
 
   // Status, priority and due date are applied to the cache up front so a drag
@@ -412,7 +419,7 @@ export function useRelayMutations() {
           current?.map(task => task.id === taskId && task === optimistic ? previous : task));
       }
       const key = error instanceof RelayApiError ? taskFlowErrorKey(error.code) : undefined;
-      onRelayError("Failed to update task", key ?? "errors.save_task")(error);
+      taskSaveError("Failed to update task", error, key);
       invalidateTaskState(queryClient, [taskId]);
     },
   });

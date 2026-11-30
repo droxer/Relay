@@ -46,7 +46,7 @@ async function serve(page: Page, theme = "light", language = "en", runs: Record<
     if (path.endsWith("/tasks") && method === "POST") {
       const input = route.request().postDataJSON();
       saved.push(input);
-      body = { ...input, id: "new-task", ownerUserId: "u1", status: "backlog", createdAt: stamp, updatedAt: stamp, linkedSessionIds: [] };
+      body = { ...input, id: "new-task", ownerUserId: "u1", status: "backlog", createdAt: stamp, updatedAt: stamp, linkedSessionIds: [], events: [], activity: [] };
     }
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   });
@@ -75,10 +75,35 @@ for (const [name, viewport, theme, language] of [
   const overflow = await panel.evaluate(el => el.scrollWidth > el.clientWidth + 1);
   expect(overflow).toBe(false);
   await page.screenshot({ path: `../.impeccable/review/connections-${name}.png`, fullPage: true });
-  await page.getByRole("button", { name: language === "en" ? "Disconnect" : "断开连接", exact: true }).click();
+  const actions = page.getByRole("button", { name: language === "en" ? "Actions for Personal GitHub" : "Personal GitHub的操作", exact: true });
+  await actions.press("Enter");
+  await page.getByRole("menuitem", { name: language === "en" ? "Disconnect" : "断开连接", exact: true }).click();
   await expect(page.getByText(language === "en" ? /New service calls will stop/ : /后续服务调用将停止/)).toBeVisible();
   await page.getByRole("button", { name: language === "en" ? "Disconnect service" : "断开服务", exact: true }).click();
   await expect(page.getByText("octocat", { exact: true })).toHaveCount(0);
+});
+
+test("a narrow connection row keeps reconnect visible beside a long account identity", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await serve(page, "light", "en", [], true);
+  const address = "release-notes-for-studio-operations@example.test";
+  await page.route("**/api/v1/connections", route => route.fulfill({ json: { connections: [
+    { ...mailbox, label: address, identity: address, status: "reconnect_required" },
+  ] } }));
+  await page.route(`**/api/v1/connections/${mailbox.id}/usage`, route => route.fulfill({ json: { usage: [] } }));
+  await page.goto("/settings/connections");
+  const saved = page.getByRole("region", { name: "Your connections" });
+  await expect(saved.getByText("Reconnect needed", { exact: true })).toBeVisible();
+  const reconnect = saved.getByRole("button", { name: "Reconnect", exact: true });
+  await expect(reconnect).toBeInViewport({ ratio: 1 });
+  expect(await saved.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await reconnect.click();
+  const consent = saved.getByRole("group", { name: "Connect Gmail" });
+  await expect(consent).toBeVisible();
+  await saved.getByRole("button", { name: `Actions for ${address}` }).click();
+  await page.getByRole("menuitem", { name: "Disconnect", exact: true }).click();
+  await expect(consent).toBeHidden();
+  await expect(saved.getByRole("button", { name: "Disconnect service" })).toBeVisible();
 });
 
 test("Connect redirects to provider authentication", async ({ page }) => {
@@ -126,6 +151,44 @@ for (const automation of [false, true]) test(`connection access in a new ${autom
   } else {
     expect(saved[0].connectionGrants ?? []).toEqual([]);
   }
+});
+
+for (const automation of [false, true]) test(`narrow ${automation ? "automation" : "task"} form keeps save errors beside retry`, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const saved = await serve(page);
+  let attempts = 0;
+  await page.route("**/api/v1/tasks", (route) => {
+    if (route.request().method() === "POST" && ++attempts === 1) {
+      return route.fulfill({ status: 503, json: { detail: "Temporarily unavailable" } });
+    }
+    return route.fallback();
+  });
+  const name = automation ? "New automation" : "New task";
+  await page.goto(`/computers/device%3Au1%3Ahost/${automation ? "automations" : "tasks"}`);
+  await page.getByRole("button", { name, exact: true }).first().click();
+
+  const form = page.getByRole("dialog", { name, exact: true });
+  const goal = form.getByRole("textbox", { name: "Goal", exact: true });
+  const submit = form.getByRole("button", { name: automation ? "Create automation" : "Create task", exact: true });
+  await goal.fill("Summarize the Inbox");
+  if (automation) {
+    await expect(form.getByRole("radio", { name: "Schedule", exact: true })).toBeInViewport({ ratio: 1 });
+    const time = form.locator('input[name="automation-at"]');
+    await time.fill("");
+    await submit.click();
+    await expect(time).toBeFocused();
+    expect(attempts).toBe(0);
+    await time.fill("09:00");
+  }
+  await submit.click();
+  const alert = form.getByRole("alert").filter({ hasText: automation ? "Could not save the automation" : "Could not save the task" });
+  await expect(alert).toBeInViewport({ ratio: 1 });
+  await expect(submit).toBeInViewport({ ratio: 1 });
+  await expect(goal).toHaveValue("Summarize the Inbox");
+  await submit.click();
+  await expect(form).toBeHidden();
+  expect(attempts).toBe(2);
+  expect(saved[0]?.title).toBe("Summarize the Inbox");
 });
 
 for (const automation of [false, true]) test(`Inbox access in a new ${automation ? "automation" : "task"}`, async ({ page }) => {

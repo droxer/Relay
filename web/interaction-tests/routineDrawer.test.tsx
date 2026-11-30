@@ -94,7 +94,7 @@ function routine(extra: Partial<RoutineTaskFormState>): RoutineTaskFormState {
   return { ...emptyRoutineForm(user), ...extra };
 }
 
-const kindField = () => screen.getByText("automation.trigger_kind").closest("[data-slot='field']") as HTMLElement;
+const kindField = () => screen.getByRole("radiogroup", { name: "routine.schedule" });
 const kindOptions = () => within(kindField()).getAllByRole("radio").map((option) => option.textContent);
 const schedule = () => screen.getByRole("group", { name: "routine.schedule" });
 const enabledSwitch = () => within(schedule()).getByRole("switch", { name: "routine.enabled" });
@@ -102,7 +102,7 @@ const enabledHint = () => document.getElementById(enabledSwitch().getAttribute("
 
 it("groups the trigger, its schedule, and the enabled switch as one section", () => {
   render(<Form initial={{ ...emptyRoutineForm(user), projectId: "p" }} />);
-  expect(within(schedule()).getByText("automation.trigger_kind")).toBeTruthy();
+  expect(kindField()).toBeTruthy();
   expect(within(schedule()).getByText("automation.repeat")).toBeTruthy();
   expect(within(schedule()).getByText("automation.timezone")).toBeTruthy();
   expect(enabledSwitch()).toBeTruthy();
@@ -162,7 +162,7 @@ it("lists several triggers read-only and keeps them", () => {
   expect(screen.getByText("automation.multi_trigger_readonly")).toBeTruthy();
   expect(screen.getByText("automation.presets.weekday")).toBeTruthy();
   expect(screen.getByText("automation.kinds.webhook")).toBeTruthy();
-  expect(screen.queryByText("automation.trigger_kind")).toBeNull();
+  expect(screen.queryByRole("radiogroup", { name: "routine.schedule" })).toBeNull();
 });
 
 it("turns the switch on as active and off as paused", () => {
@@ -223,7 +223,7 @@ it("offers No project for an automation", () => {
 
 it("shows event filters and no schedule for task-event automations", () => {
   render(<Form initial={routine({ routineTriggers: [{ kind: "task_event", on: "status_changed" }] })} />);
-  expect(screen.getByText("automation.trigger_kind")).toBeTruthy();
+  expect(kindField()).toBeTruthy();
   const filters = screen.getByRole("group", { name: "automation.filters_legend" });
   expect(within(filters).getByText("automation.filter_from_status")).toBeTruthy();
   expect(screen.getByText("automation.filter_to_status")).toBeTruthy();

@@ -1,11 +1,5 @@
-/* Home — editorial 12-column personal workspace.
-   Grid math: max-width 1120px = 12 equal columns (~78.67px) + 11 × 16px (var(--sp-4)) gutters.
-   Row 1: 4 × span 3 (personal stats; seams at cols 3, 6, 9).
-   Row 2: span 6 (Up next queue) + span 6 (Token usage over time; seam at col 6).
-   Row 3: span 6 (Projects) + span 6 (Running now & Recently completed; seam at col 6).
-   Row 4: span 6 (Upcoming) + span 6 (Ready to start; seam at col 6).
-   One gutter (var(--sp-4)) horizontally and vertically; tonal panels on var(--surface-list)
-   with whisper var(--hairline-soft) borders, and var(--surface-1) for the primary chart. */
+/* Home: a 12-column workspace with the attention queue and upcoming work
+   first, followed by a full-width statistics disclosure. */
 
 .home-page {
   --home-completed: var(--ok);
@@ -87,10 +81,18 @@
   align-items: stretch;
 }
 
-.home-stats-band,
-.home-slot-full {
-  grid-column: 1 / -1;
+.home-slot-queue,
+.home-slot-upcoming {
+  align-self: start;
   min-width: 0;
+}
+
+.home-slot-queue {
+  grid-column: span 7;
+}
+
+.home-slot-upcoming {
+  grid-column: span 5;
 }
 
 .home-slot-half {
@@ -191,13 +193,6 @@ html[data-theme="dark"] .home-stats-periods {
   letter-spacing: var(--type-body-sm-track);
 }
 
-.home-section-title {
-  margin: 0;
-  font: var(--type-title);
-  letter-spacing: var(--type-title-track);
-  color: var(--ink-1);
-}
-
 .home-section-count {
   color: var(--ink-3);
   font: var(--type-meta);
@@ -226,21 +221,77 @@ html[data-theme="dark"] .home-stats-periods {
   border-top: var(--hairline-soft);
 }
 
-/* ── Row 1: Personal stats (4 × span 3) ──────────────────────────────── */
+/* ── Personal stats ────────────────────────────────────────────────── */
 
-.home-band-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3);
-  margin-bottom: var(--sp-3);
+.home-stats-band {
+  grid-column: 1 / -1;
+  min-width: 0;
+  border-block: var(--hairline-soft);
 }
 
-.home-band-heading {
+.home-stats-summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+  min-height: var(--touch-target);
+  padding: var(--sp-3) var(--sp-2);
+  list-style: none;
+  cursor: pointer;
+}
+
+.home-stats-summary::-webkit-details-marker {
+  display: none;
+}
+
+.home-stats-summary:hover {
+  background: var(--row-hover);
+}
+
+.home-stats-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--sp-2);
+  gap: var(--sp-1) var(--sp-2);
+}
+
+.home-section-title {
+  color: var(--ink-1);
+  font: var(--type-title);
+  letter-spacing: var(--type-title-track);
+}
+
+.home-stats-preview {
+  grid-area: 1 / 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-1) var(--sp-4);
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.home-stats-preview strong {
+  color: var(--ink-1);
+  font-weight: 600;
+}
+
+.home-stats-chevron {
+  grid-area: 1 / 3;
+  color: var(--ink-3);
+}
+
+.home-stats-band[open] .home-stats-chevron {
+  transform: rotate(180deg);
+}
+
+.home-stats-band[open] .home-stats-preview {
+  display: none;
+}
+
+.home-stats-content {
+  padding: var(--sp-2);
 }
 
 .home-stats-periods {
@@ -281,9 +332,9 @@ html[data-theme="dark"] .home-stats-periods {
 
 .home-stats-row {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: var(--sp-4);
-  align-items: stretch;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-2);
+  margin-block: var(--sp-3);
   transition: opacity var(--t-fast) var(--ease);
 }
 
@@ -291,20 +342,22 @@ html[data-theme="dark"] .home-stats-periods {
   opacity: 0.72;
 }
 
-.home-stat-card {
-  grid-column: span 3;
-  justify-content: space-between;
+.home-stat {
+  display: flex;
+  flex-direction: column;
   gap: var(--sp-2);
-  padding: var(--sp-4) var(--sp-5);
+  min-width: 0;
+  padding: var(--sp-3) var(--sp-2);
+  border-radius: var(--r-2);
   color: inherit;
   text-decoration: none;
 }
 
-a.home-stat-link:hover {
+a.home-stat:hover {
   background: var(--row-hover);
 }
 
-a.home-stat-link:hover .home-stat-label {
+a.home-stat:hover .home-stat-label {
   color: var(--ink-1);
 }
 
@@ -329,13 +382,10 @@ a.home-stat-link:hover .home-stat-label {
 }
 
 .home-stat-meta {
-  min-width: 0;
-  overflow: hidden;
   color: var(--ink-3);
   font: var(--type-meta);
   letter-spacing: var(--type-meta-track);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .home-stat-skeleton {
@@ -356,7 +406,7 @@ a.home-stat-link:hover .home-stat-label {
 }
 
 .home-stats-error {
-  flex-direction: row;
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-3);
@@ -366,7 +416,21 @@ a.home-stat-link:hover .home-stat-label {
   letter-spacing: var(--type-body-sm-track);
 }
 
-/* ── Daily token usage chart (Row 2 right, span 6) ───────────────────── */
+/* ── Daily token usage chart ────────────────────────────────────────── */
+
+.home-chart-card {
+  border-top: var(--hairline-soft);
+}
+
+.home-chart-card .home-card-header,
+.home-chart-card .home-chart-body,
+.home-chart-card .home-chart-footer {
+  padding-inline: var(--sp-2);
+}
+
+.home-chart-card .home-card-header {
+  border-bottom: 0;
+}
 
 .home-chart-body {
   position: relative;
@@ -531,7 +595,7 @@ a.home-stat-link:hover .home-stat-label {
   }
 }
 
-/* ── Up next (Row 2 left, span 9) ────────────────────────────────────── */
+/* ── Up next ────────────────────────────────────────────────────────── */
 
 .home-focus {
   border-bottom: var(--hairline-soft);
@@ -1062,18 +1126,25 @@ a.home-count:hover .home-count-label {
   margin: var(--sp-1) var(--sp-3) var(--sp-2);
 }
 
-/* ── Narrow container (<= 900px): 2×2 stats, stacked panels ──────────── */
+/* ── Narrow container (<= 900px): stacked panels ────────────────────── */
 
 .home-mobile-context { display: none; }
 
 @container (max-width: 900px) {
-  .home-stat-card {
-    grid-column: span 6;
-  }
-
+  .home-slot-queue,
+  .home-slot-upcoming,
   .home-slot-half,
   .home-slot-stack {
     grid-column: 1 / -1;
+  }
+
+  .home-stats-preview {
+    grid-area: 2 / 1 / auto / -1;
+    justify-content: flex-start;
+  }
+
+  .home-stats-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .home-mobile-context {
@@ -1152,7 +1223,11 @@ a.home-count:hover .home-count-label {
     width: 100%;
   }
 
-  .home-stats-row,
+  .home-stats-preview {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .home-board,
   .home-slot-stack {
     gap: var(--sp-3);
@@ -1180,16 +1255,6 @@ a.home-count:hover .home-count-label {
 
   .home-canvas > .page-header {
     margin-bottom: var(--sp-3);
-  }
-
-  .home-band-bar {
-    gap: var(--sp-2);
-    margin-bottom: var(--sp-2);
-  }
-
-  .home-stat-card {
-    gap: var(--sp-1);
-    padding: var(--sp-3);
   }
 
   .home-card-header,
@@ -1274,42 +1339,6 @@ a.home-count:hover .home-count-label {
 
   .home-finished-meta {
     grid-column: 2;
-  }
-}
-
-/* ── Ultra-narrow phone (<= 360px container, e.g. 320px WCAG floor) ──── */
-
-@container (max-width: 360px) {
-  .home-stat-card {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto auto;
-    column-gap: var(--sp-3);
-    row-gap: var(--sp-0-5);
-    align-items: center;
-  }
-
-  .home-stat-label {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  .home-stat-meta {
-    grid-column: 1;
-    grid-row: 2;
-  }
-
-  .home-stat-value,
-  .home-stat-missing,
-  .home-stat-skeleton {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    justify-self: end;
-  }
-
-  .home-stat-skeleton {
-    width: 4rem;
   }
 }
 

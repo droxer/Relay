@@ -709,8 +709,8 @@ there is, and it must be updated when a query is added. The app-wide tiers are
 everything else is a component tier (480 narrow phone and container ·
 640 compact panes and container · 768 container only · 900 dashboard/backlog
 medium, and where the space panel becomes an overlay · 1100 multi-pane →
-single pane · 1200 dashboard widest, the narrowest four-column shell · 1400
-thread metadata drops the computer chip). `designGrid.test.ts` checks the
+single pane · 1200 dashboard widest, the narrowest four-column shell).
+`designGrid.test.ts` checks the
 registry in both directions across `@media` and `@container`: a query with no
 row fails, and a row with no query fails. Two rules of thumb: a new query
 reuses a tier above rather than inventing a neighbour, and one component gets

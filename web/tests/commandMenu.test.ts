@@ -15,17 +15,12 @@ const LABELS: Record<string, string> = {
   "nav.admin": "Admin",
   "thread.new_thread": "New thread",
   "backlog.new_task": "New task",
-  "command.go_to": "Go to {{name}}",
   "command.toggle_sidebar": "Toggle sidebar",
   "command.toggle_theme": "Switch theme",
-  "command.open_preferences": "Open preferences",
   "command.shortcuts_help": "Keyboard shortcuts",
 };
 
-function fakeT(key: string, options?: Record<string, unknown>): string {
-  const template = LABELS[key] ?? key;
-  return template.replace(/\{\{(\w+)\}\}/g, (_, name) => String(options?.[name] ?? ""));
-}
+const fakeT = (key: string) => LABELS[key] ?? key;
 
 const adminCommands = buildCommands({ isAdmin: true, t: fakeT });
 const userCommands = buildCommands({ isAdmin: false, t: fakeT });
@@ -55,13 +50,19 @@ describe("buildCommands", () => {
 
   it("labels destinations through the nav translations", () => {
     const backlog = userCommands.find((command) => command.id === "go:backlog");
-    assert.equal(backlog?.label, "Go to Backlog");
+    assert.equal(backlog?.label, "Backlog");
   });
 
   it("includes creation and view commands", () => {
-    for (const id of ["new-thread", "new-task", "toggle-sidebar", "toggle-theme", "open-preferences", "shortcuts-help"]) {
+    for (const id of ["new-thread", "new-task", "toggle-sidebar", "toggle-theme", "shortcuts-help"]) {
       assert.ok(userCommands.some((command) => command.id === id), `missing ${id}`);
     }
+  });
+
+  it("shows one Settings destination and hides the sidebar command on phones", () => {
+    const phone = buildCommands({ isAdmin: false, isPhone: true, t: fakeT });
+    assert.deepEqual(filterCommands(phone, "settings").map((command) => command.id), ["go:settings"]);
+    assert.ok(!phone.some((command) => command.id === "toggle-sidebar"));
   });
 });
 

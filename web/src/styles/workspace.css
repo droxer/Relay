@@ -392,6 +392,7 @@
 }
 
 .workspace-pane-preview {
+  container: workspace-preview / inline-size;
   position: relative;
   border-right: 0;
   background: var(--surface-0);
@@ -409,6 +410,7 @@
 .workspace-pane-head {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: var(--sp-3);
   min-height: var(--control-h);
   border-bottom: var(--hairline-soft);
@@ -419,12 +421,10 @@
 .workspace-pane-head h2 {
   margin: 0;
   min-width: 0;
-  overflow: hidden;
   color: var(--ink-1);
   font: var(--type-name);
   letter-spacing: var(--type-name-track);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .workspace-pane-head > span {
@@ -449,6 +449,38 @@
 
 .workspace-preview-close:hover {
   color: var(--ink-1);
+}
+
+@container workspace-preview (max-width: 640px) {
+  .workspace-pane-head {
+    flex-wrap: wrap;
+    gap: var(--sp-1);
+    padding-block: var(--sp-2);
+  }
+
+  .workspace-pane-head h2 {
+    flex: 1 0 100%;
+  }
+
+  .workspace-pane-head-actions {
+    width: 100%;
+    gap: var(--sp-1);
+    flex-wrap: wrap;
+  }
+
+  .workspace-preview-close {
+    margin-inline-start: auto;
+  }
+
+  .workspace-pane-head-actions .code-view-toggle {
+    padding-inline: var(--sp-2);
+  }
+}
+
+@media (pointer: coarse) {
+  .workspace-pane-head-actions button {
+    min-height: var(--touch-target);
+  }
 }
 
 .workspace-pane-body {

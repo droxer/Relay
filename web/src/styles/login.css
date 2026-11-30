@@ -36,13 +36,16 @@
      centre on the same left margin inside the cover column. */
   --lg-cover-measure: 38rem;
 
-  /* The split. The cover takes the wider column — it carries a hero
-     headline and three lines of prose, the gate carries two fields. */
+  /* On desktop the brand bar and the story sit together at the center
+     of the cover column. The form spans the full height on the right. */
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  grid-template-rows: 1fr auto;
+  grid-template-rows: minmax(0, 1fr) auto auto minmax(0, 1fr) auto;
   grid-template-areas:
+    ".     panel"
+    "brand panel"
     "cover panel"
+    ".     panel"
     "foot  panel";
   min-height: 100vh;
   min-height: 100svh;
@@ -53,36 +56,36 @@
 
 /* ---------- The cover ------------------------------------------------ */
 
+.login-cover-head,
+.login-cover,
+.login-foot {
+  width: 100%;
+  max-width: var(--lg-cover-measure);
+  margin-inline: auto;
+  padding-inline: var(--sp-7);
+}
+
 .login-cover {
   grid-area: cover;
   display: flex;
   flex-direction: column;
-  justify-content: center;
   gap: var(--sp-6);
-  /* The cover's text column stops well short of the split so the headline
-     breaks on its own terms instead of against the hairline, and centres in
-     its half rather than hugging the viewport edge — past ~1600px the edge
-     placement left a void between the last proof line and the seam. The
-     foot repeats both values so the two boxes stay on one left margin. */
-  width: 100%;
-  max-width: var(--lg-cover-measure);
-  margin-inline: auto;
-  padding: var(--sp-8) var(--sp-7);
-  animation: rise var(--t-slow) var(--ease);
+  padding-block-end: var(--sp-8);
 }
 
 /* Brand left, repository right — the landing nav's two ends. */
 .login-cover-head {
+  grid-area: brand;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-4);
+  padding-block: var(--sp-8) var(--sp-6);
 }
 
 /* The repository door: muted until hovered, so it never competes with the
    gate's one action. Same mark-plus-label as the landing nav. */
-.login-github,
-.login-foot-github {
+.login-github {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-1-5);
@@ -93,8 +96,7 @@
   transition: color var(--t-fast) var(--ease);
 }
 
-.login-github:hover,
-.login-foot-github:hover {
+.login-github:hover {
   color: var(--lg-ink);
 }
 
@@ -410,10 +412,30 @@
   text-decoration-color: currentColor;
 }
 
-.login-optional {
-  color: var(--lg-muted);
-  text-transform: none;
-  letter-spacing: var(--track-0);
+.login-optional-details { border-block: var(--hairline-soft); }
+
+.login-optional-details > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--touch-target);
+  padding-inline: var(--sp-1);
+  font: var(--type-label);
+  cursor: pointer;
+  list-style: none;
+}
+
+.login-optional-details > summary::-webkit-details-marker { display: none; }
+.login-optional-details > summary:hover { background: var(--row-hover); }
+.login-optional-details > summary > svg { flex-shrink: 0; }
+.login-optional-details[open] > summary > svg { transform: rotate(90deg); }
+.login-optional { color: var(--lg-muted); }
+
+.login-optional-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding-block: var(--sp-2) var(--sp-4);
 }
 
 /* The textarea shares the field skin but sizes to its content. */
@@ -631,14 +653,7 @@
    duplicated markup, no hairline running under the gate. */
 .login-foot {
   grid-area: foot;
-  display: flex;
-  align-items: center;
-  /* The year beside the bare repository mark, as the landing foot pairs them. */
-  gap: var(--sp-3);
-  width: 100%;
-  max-width: var(--lg-cover-measure);
-  margin-inline: auto;
-  padding: 0 var(--sp-7) var(--sp-7);
+  padding-block-end: var(--sp-7);
 }
 
 .login-foot-meta {
@@ -649,26 +664,7 @@
 
 /* ---------- Motion --------------------------------------------------- */
 
-/* Staged entrance: the cover rises as one object, then its sections follow
-   on the shared --t-stagger ladder — the same choreography rule as the
-   transcript hero. The gate arrives on the same ladder one beat behind the
-   cover's headline, so the eye lands left before it lands right. The error
-   eases in on the same small travel instead of popping. */
 @media (prefers-reduced-motion: no-preference) {
-  .login-cover > *,
-  .login-panel-inner,
-  .login-foot {
-    --rise-from: var(--rise-sm);
-    animation: rise var(--t-slow) var(--ease) both;
-  }
-
-  .login-cover > header { animation-delay: calc(var(--t-stagger) * 1); }
-  .login-cover > .login-intro { animation-delay: calc(var(--t-stagger) * 2); }
-  .login-cover > .login-points,
-  .login-cover > .login-vignette { animation-delay: calc(var(--t-stagger) * 3); }
-  .login-panel-inner { animation-delay: calc(var(--t-stagger) * 3); }
-  .login-foot { animation-delay: calc(var(--t-stagger) * 4); }
-
   .login-error,
   .login-next {
     --rise-from: var(--rise-sm);
@@ -685,51 +681,65 @@
 
 /* ---------- Responsive ----------------------------------------------- */
 
-/* The app-wide phone tier. Below the split the canvas stacks: cover, gate,
-   foot. */
+/* Below the split, place the form just under the brand bar. */
 @media (max-width: 820px) {
   .login-screen {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto 1fr auto;
+    grid-template-rows: auto auto 1fr auto;
     grid-template-areas:
-      "cover"
+      "brand"
       "panel"
+      "cover"
       "foot";
   }
 
+  .login-cover-head,
   .login-cover,
   .login-foot {
     max-width: none;
+    padding-inline: var(--sp-6);
+  }
+
+  .login-cover-head {
+    padding-block: var(--sp-2);
+  }
+
+  .login-brand,
+  .login-github {
+    min-height: var(--touch-target);
   }
 
   .login-cover {
     gap: var(--sp-4);
-    padding: var(--sp-7) var(--sp-6) var(--sp-6);
+    padding-block: var(--sp-6);
   }
 
-  /* The points survive the stack. They were hidden when each was a
-     paragraph; at one short line each, three of them are what a phone
-     visitor actually needs — the form alone never says what this is for. */
+  .login-headline {
+    font: var(--type-heading);
+    letter-spacing: var(--type-heading-track);
+  }
+
   .login-points {
     gap: var(--sp-2);
-    padding-top: var(--sp-4);
+    padding-top: 0;
   }
 
   .login-panel {
     padding: var(--sp-6);
     border-left: 0;
-    border-top: 0;
-    box-shadow: none;
+    border-block: var(--hairline-soft);
   }
 
   .login-foot {
-    padding: var(--sp-5) var(--sp-6) var(--sp-6);
+    padding-block: 0 var(--sp-6);
   }
 }
 
 @media (max-width: 480px) {
-  .login-cover {
-    padding: var(--sp-6) var(--sp-4) var(--sp-5);
+  .login-cover-head,
+  .login-cover,
+  .login-foot {
+    padding-inline: var(--sp-4);
   }
 
   .login-panel {
@@ -740,9 +750,10 @@
      centre cleanly; fill it so the gate shares the cover's left edge. */
   .login-panel-inner {
     width: 100%;
+    gap: var(--sp-5);
   }
 
   .login-foot {
-    padding: var(--sp-4) var(--sp-4) var(--sp-5);
+    padding-block-end: var(--sp-5);
   }
 }

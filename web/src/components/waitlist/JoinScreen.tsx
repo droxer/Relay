@@ -57,9 +57,9 @@ export function JoinScreen({ onAuthenticated }: JoinScreenProps) {
 
   return (
     <AuthCanvas mode="join">
-      <h2 className="login-panel-title" id="join-title">
+      <h1 className="login-panel-title" id="join-title">
         {dead ? t("waitlist.join_dead_title") : t("waitlist.join_title")}
-      </h2>
+      </h1>
       {dead ? (
         <>
           <p className="login-note">{t("waitlist.join_dead_body")}</p>

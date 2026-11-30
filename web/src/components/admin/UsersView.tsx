@@ -27,6 +27,7 @@ import {
 } from "./helpers";
 import { UserCard } from "./UserCard";
 import { AdminLayoutToggle, type AdminLayout } from "./AdminLayoutToggle";
+import { AdminStatusFilters } from "./AdminStatusFilters";
 import { Alert } from "@/components/ui/alert";
 
 interface UsersViewProps {
@@ -164,29 +165,7 @@ export function UsersView({
 
   return (
     <div className="adm-view">
-      <div className="adm-view-controls">
-        <div className="adm-fleet-filters" role="group" aria-label={t("admin.v2.filter_label")}>
-          {/* A slice nobody is in is not a choice; All and the open one
-              always stay so the row never loses its anchor. */}
-          {FILTERS.filter((id) => id === "all" || id === filter || counts[id] > 0).map((id) => {
-            const active = filter === id;
-            return (
-              <Button
-                variant="ghost"
-                size="dense"
-                key={id}
-                type="button"
-                className="adm-fleet-chip"
-                data-active={active ? "true" : "false"}
-                aria-pressed={active}
-                onClick={() => { setFilter(id); setPage(1); }}
-              >
-                <span>{filterLabel(id, t)}</span>
-                <span className="adm-fleet-chip-count tnum">{counts[id]}</span>
-              </Button>
-            );
-          })}
-        </div>
+      <div className="adm-view-controls" data-layout={layout}>
         <SearchInput
           className="relay-search adm-search"
           inputClassName="adm-search-input"
@@ -196,8 +175,8 @@ export function UsersView({
           onChange={(event) => { setQuery(event.target.value); setPage(1); }}
           placeholder={t("admin.v2.search_users_placeholder")}
         />
-        {/* Sits with the layout toggle, not inside the filter chips: at the
-            widths it appears, it is the only way to sort at all. */}
+        <AdminStatusFilters filters={FILTERS} selected={filter} counts={counts} labelFor={id => filterLabel(id, t)}
+          onChange={id => { setFilter(id); setPage(1); }} />
         <SortMenu
           options={[
             { key: "user", label: t("admin.col_user") },
@@ -206,7 +185,7 @@ export function UsersView({
           ]}
           sort={sort}
           onSortChange={setSort}
-          label={t("admin.v2.nav_users", { defaultValue: "Users" })}
+          label={t("admin.v2.sort_label")}
         />
         <AdminLayoutToggle layout={layout} onChange={onLayoutChange} />
       </div>

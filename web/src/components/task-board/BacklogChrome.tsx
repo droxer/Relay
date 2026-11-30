@@ -8,7 +8,7 @@ import {
   ViewBoard,
   ViewList,
 } from "../icons";
-import { TASK_PRIORITIES, type BacklogFilters } from "../../lib/backlog";
+import { TASK_PRIORITIES, TASK_STATUSES, type BacklogFilters } from "../../lib/backlog";
 import { Button } from "@/components/ui/button";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { PHONE_QUERY } from "../MobileTopbarSlot";
@@ -48,7 +48,7 @@ export function formatDueDate(
     day: "numeric",
   }).format(date);
 }
-/** A filter one page adds to the backlog bar — the project on the backlog, the status on a project. */
+/** The project filter on the cross-project Tasks page. */
 interface ExtraBacklogFilter {
   field: FilterBarField;
   value: string;
@@ -67,6 +67,7 @@ export function BacklogFiltersBar({
   teams,
   tags = [],
   showSource = true,
+  includeStatus = false,
   onChange,
   actions,
 }: {
@@ -77,6 +78,7 @@ export function BacklogFiltersBar({
   tags?: readonly string[];
   /** Whether to offer the direct/automation source filter; a project board, which never lists automation runs, turns it off. */
   showSource?: boolean;
+  includeStatus?: boolean;
   onChange: (next: BacklogFilters) => void;
   /** The narrow-width sort control; see SortMenu. */
   sortMenu?: ReactNode;
@@ -88,7 +90,14 @@ export function BacklogFiltersBar({
 }) {
   const { t } = useTranslation();
   const extraFilterField = extraField?.field;
+  const keys: readonly (keyof BacklogFilters)[] = includeStatus ? ["status", ...BACKLOG_BAR_KEYS] : BACKLOG_BAR_KEYS;
   const fields = useMemo<FilterBarField[]>(() => [
+    ...(includeStatus ? [{
+      id: "status", label: t("backlog.status"), kind: "select" as const,
+      options: TASK_STATUSES.map((status) => ({
+        value: status, label: t(`backlog.statuses.${status}`), icon: <TaskStatusIcon status={status} />,
+      })),
+    }] : []),
     ...(extraFilterField ? [extraFilterField] : []),
     { id: "priority", label: t("backlog.priority"), kind: "select",
       options: TASK_PRIORITIES.map((priority) => ({ value: priority, label: t(`backlog.priorities.${priority}`) })) },
@@ -112,10 +121,10 @@ export function BacklogFiltersBar({
       { value: "direct", label: t("backlog.source_direct") },
       { value: "routine", label: t("backlog.source_routine") },
     ] }] : []),
-  ], [agents, teams, tags, filters.tag, t, extraFilterField, showSource]);
+  ], [agents, teams, tags, filters.tag, t, extraFilterField, showSource, includeStatus]);
   const selections = {
     ...(extraField ? { [extraField.field.id]: extraField.value } : {}),
-    ...selectionsFromState(filters, BACKLOG_BAR_KEYS),
+    ...selectionsFromState(filters, keys),
   };
 
   return (
@@ -129,15 +138,15 @@ export function BacklogFiltersBar({
       selections={selections}
       onSelectionsChange={(next) => {
         if (extraField && next[extraField.field.id] !== extraField.value) extraField.onChange(next[extraField.field.id]);
-        const bar = stateFromSelections(next, BACKLOG_BAR_KEYS, ["assignee"]);
-        if (BACKLOG_BAR_KEYS.some((key) => bar[key] !== filters[key])) onChange({ ...filters, ...bar } as BacklogFilters);
+        const bar = stateFromSelections(next, keys, ["assignee"]);
+        if (keys.some((key) => bar[key] !== filters[key])) onChange({ ...filters, ...bar } as BacklogFilters);
       }}
       onClear={() => {
         if (extraField && extraField.value !== "") extraField.onChange("");
-        onChange({ ...initialFilters, status: filters.status });
+        onChange({ ...initialFilters, status: includeStatus ? "all" : filters.status });
       }}
       clearableCount={
-        BACKLOG_BAR_KEYS.filter((key) => filters[key] !== "all" && filters[key] !== "").length
+        keys.filter((key) => filters[key] !== "all" && filters[key] !== "").length
         + (extraField && extraField.value !== "" ? 1 : 0)
       }
       trailing={sortMenu}

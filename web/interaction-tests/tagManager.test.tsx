@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, expect, it, vi } from "vitest";
 import { TagsSection } from "../src/components/settings/TagsSection";
@@ -21,8 +22,10 @@ function mount(element = <TagsSection />) {
   return client;
 }
 async function edit(action: string) {
+  const user = userEvent.setup();
   const badge = await screen.findByText("Bug");
-  fireEvent.click(within(badge.closest("li")!).getByRole("button", { name: `tags.manager.${action}` }));
+  await user.click(within(badge.closest("li")!).getByRole("button", { name: "tags.manager.actions_for" }));
+  await user.click(await screen.findByRole("menuitem", { name: `tags.manager.${action}` }));
 }
 it("searches the complete catalog and creates an unused tag", async () => {
   mount();
@@ -42,7 +45,7 @@ it("previews exclusions and applies only after confirmation, refreshing work cac
   await screen.findByText(/^Locked task/);
   expect(screen.getByText("tags.manager.reasons.project_not_owned")).toBeTruthy();
   expect(api.applyTagOperation).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "tags.manager.confirm" }));
+  fireEvent.click(screen.getByRole("button", { name: "tags.manager.action_title.delete" }));
   await waitFor(() => expect(api.applyTagOperation).toHaveBeenCalledWith({ operation: "delete", name: "Bug" }, "token"));
   await waitFor(() => expect(screen.queryByText("Bug")).toBeNull());
   expect(client.getQueryState(["relay", "tasks"])?.isInvalidated).toBe(true);
@@ -61,9 +64,9 @@ it("requires a fresh preview after stale apply", async () => {
   vi.mocked(api.applyTagOperation).mockRejectedValueOnce(new RelayApiError("tag_preview_stale", 409, "tag_preview_stale"));
   mount(); await edit("delete");
   fireEvent.click(screen.getByRole("button", { name: "tags.manager.preview" }));
-  fireEvent.click(await screen.findByRole("button", { name: "tags.manager.confirm" }));
+  fireEvent.click(await screen.findByRole("button", { name: "tags.manager.action_title.delete" }));
   await screen.findByText("tags.manager.error.tag_preview_stale");
-  expect(screen.queryByRole("button", { name: "tags.manager.confirm" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "tags.manager.action_title.delete" })).toBeNull();
   expect(screen.getByRole("button", { name: "tags.manager.preview" })).toBeTruthy();
 });
 it("offers saved unused names in task pickers", async () => {

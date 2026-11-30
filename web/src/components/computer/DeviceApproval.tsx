@@ -75,7 +75,7 @@ export function DeviceApproval({ code, user }: { code: string; user: CurrentUser
     return (
       <AuthCanvas mode="connect-computer">
         <div className="login-panel-head">
-          <h2 className="login-panel-title">{t("computer.device_expired_title")}</h2>
+          <h1 className="login-panel-title">{t("computer.device_expired_title")}</h1>
           <p className="login-note">{t("computer.device_expired_body")}</p>
         </div>
         <ComputersLink />
@@ -86,9 +86,9 @@ export function DeviceApproval({ code, user }: { code: string; user: CurrentUser
   return (
     <AuthCanvas mode="connect-computer">
       <div className="login-panel-head">
-        <h2 className="login-panel-title" id="device-approval-title">
+        <h1 className="login-panel-title" id="device-approval-title">
           {approved ? t("computer.device_approved_title") : t("computer.device_approval_title")}
-        </h2>
+        </h1>
         <p className="login-note" role={approved ? "status" : undefined}>
           {approved ? t("computer.device_approved") : t("computer.device_approval_lede")}
         </p>

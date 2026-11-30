@@ -112,7 +112,7 @@
 .adm-emp-col-identity { width: 34%; }
 /* Label + the reserved sort caret + cell padding for "Local limit". */
 .adm-emp-col-metric { width: 8rem; }
-.adm-emp-col-actions { width: 5rem; }
+.adm-emp-col-actions { width: 4rem; }
 /* A one-shot 'recently updated' marker, not live work — ink, drawn once on
    the --t-draw cadence (--live blue + the pulse cadences are reserved for
    live work). Rows are <tr> now, and a <tr> is not a reliable positioning
@@ -139,8 +139,9 @@ tr.is-pulse > td:first-child::after {
 
 .adm-emp-id-line {
   display: flex;
-  align-items: center;
-  gap: var(--sp-3);
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-3);
   min-width: 0;
 }
 
@@ -149,9 +150,9 @@ tr.is-pulse > td:first-child::after {
   letter-spacing: var(--type-name-track);
   margin: 0;
   color: var(--ink-1);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .adm-emp-meta {
@@ -169,6 +170,12 @@ tr.is-pulse > td:first-child::after {
   content: "·";
   margin-inline-end: var(--sp-1-5);
   color: var(--ink-4);
+}
+
+.adm-emp-meta > * {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .adm-emp-nodes {
@@ -300,7 +307,7 @@ tr.is-pulse > td:first-child::after {
 
 .adm-fleet-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
   gap: var(--sp-4);
 }
 
@@ -461,63 +468,60 @@ tr.is-pulse > td:first-child::after {
   flex: 1 1 15rem;
   min-width: 12rem;
   max-width: 320px;
-  margin-inline-start: auto;
 }
 
 .adm-layout-toggle {
   flex: 0 0 auto;
+  margin-inline-start: auto;
 }
 
-/* Phones: the list toolbar every other route uses — the filter chips as one
-   sideways strip with the sort menu at its end, then search across the full
-   width. Sort had a row of its own, which with the section tabs, the
-   Users/Invites tabs, the chips, and search put ~300px of controls above
-   the first card.
-   The search used to keep its desktop 320px basis (cutting its own
-   placeholder off), the sort menu sat at its text width, and a card/list
-   switch offered a table no phone can show (AdminPage pins cards). */
+.adm-view-controls > .adm-fleet-filter-select {
+  display: none;
+}
+
+.adm-view-controls[data-layout="card"] > .list-sort-menu {
+  display: flex;
+}
+
+/* Search spans the toolbar, with status and sort sharing a row beneath it. */
 @media (max-width: 820px) {
   .adm-view-controls {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--sp-2);
   }
 
-  .adm-view-controls > .adm-fleet-filters {
-    flex: 1 1 0;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .adm-view-controls > .adm-fleet-filters::-webkit-scrollbar {
+  .adm-view-controls > .adm-fleet-filters,
+  .adm-view-controls > .adm-layout-toggle {
     display: none;
   }
 
   .adm-view-controls > .adm-search {
-    order: 1;
-    flex: 1 1 100%;
+    grid-column: 1 / -1;
     max-width: none;
     min-width: 0;
     border-color: transparent;
     background: var(--control-fill);
   }
 
-  .adm-view-controls > :not(.adm-fleet-filters):not(.adm-search):not(.adm-layout-toggle):not(.list-sort-menu) {
-    flex: 1 1 100%;
-    min-width: 0;
+  .adm-view-controls > .adm-fleet-filter-select {
+    display: flex;
   }
 
-  .adm-view-controls > .list-sort-menu {
-    flex: none;
-  }
-
-  .adm-view-controls button[data-slot="select-trigger"] {
+  .adm-view-controls > button[data-slot="select-trigger"] {
+    width: 100%;
+    height: auto;
+    min-height: var(--touch-target);
     border-color: transparent;
     background: var(--control-fill);
+    white-space: normal;
   }
 
-  .adm-layout-toggle {
-    display: none;
+  .adm-view-controls > button > [data-slot="select-value"] {
+    display: block;
+    min-width: 0;
+    overflow: visible;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -548,19 +552,34 @@ tr.is-pulse > td:first-child::after {
   mask-image: none;
 }
 
+.adm-emp-card .adm-node-card-name,
+.adm-emp-card .adm-computer-chip-name {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.adm-emp-card .adm-computer-chip {
+  height: auto;
+  min-height: var(--chip-h);
+  padding-block: var(--sp-0-5);
+}
+
 .adm-emp-card-sub {
   display: flex;
+  align-self: stretch;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--sp-1-5);
+  gap: var(--sp-0-5) var(--sp-2);
   min-width: 0;
   color: var(--ink-3);
 }
 
-.adm-emp-card-sub > * {
+.adm-emp-card-sub > :is(.adm-node-card-handle, .adm-emp-card-dept) {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .adm-emp-card-dept {
@@ -568,12 +587,6 @@ tr.is-pulse > td:first-child::after {
   font: var(--type-meta);
   letter-spacing: var(--type-meta-track);
   color: var(--ink-3);
-}
-
-.adm-emp-card-dept::before {
-  content: "·";
-  margin-inline-end: var(--sp-1-5);
-  color: var(--ink-4);
 }
 
 /* Limits band: the two limits an admin sets, one row each — label left,
@@ -588,6 +601,19 @@ tr.is-pulse > td:first-child::after {
 
 .adm-emp-card .adm-node-card-identity {
   flex: 1 1 0;
+}
+
+.adm-user-menu {
+  flex: none;
+}
+
+@media (max-width: 820px) {
+  .adm-emp-card .adm-user-menu {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+    margin-block-start: calc(-1 * var(--sp-1));
+    margin-inline-end: calc(-1 * var(--sp-2));
+  }
 }
 
 .adm-emp-limit-rows {

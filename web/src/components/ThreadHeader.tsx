@@ -12,12 +12,7 @@ export function ThreadHeader({ taskThread = false, activeSession, facts, artifac
   /** A thread opened from a backlog task or a routine run. */
   taskThread?: boolean;
   activeSession: RelaySession | undefined;
-  /** The thread's coordinates — the room, the machine, the project, the last
-   *  movement — drawn as marks by `ThreadMeta`. They ride the header's own
-   *  row rather than a band beneath it: a record page can spend a row on its
-   *  facts, a conversation cannot, and the row it used to spend came out of
-   *  the transcript. The room used to be drawn here too, as a second bare
-   *  face stack beside the facts; it is part of the marks now. */
+  /** Task status and the thread details control. */
   facts?: ReactNode;
   artifactCount: number;
   spaceOpen: boolean;
@@ -27,13 +22,6 @@ export function ThreadHeader({ taskThread = false, activeSession, facts, artifac
   onBackToThreads: () => void;
 }) {
   const { t } = useTranslation();
-  /* No way back lives in this row anymore. The project fact in `ThreadMeta`
-     is a link to the project, which is the only place the reader was ever
-     going — and it is the project's NAME, not a nameless "back" arrow that
-     had to be read to find out where it led. A task thread gets nothing
-     either: its task is one browser-back away and named in the thread's own
-     origin line. What stays is the phone-only return to the thread list,
-     which the mobile top bar needs because the rail is off screen there. */
   return (
     <header className="chat-header">
       <div className="chat-title">

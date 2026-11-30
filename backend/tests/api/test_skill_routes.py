@@ -666,6 +666,24 @@ def test_viewer_can_preview_a_skill_file_without_downloading_the_bundle(client):
     assert response.status_code == 404
 
 
+def test_skill_detail_lists_files_for_the_preview_channel(client):
+    skill = publish(client, name="release-checks")
+    url = f"/api/v1/skills/{skill['id']}"
+    files = bundle(name="release-checks")["files"]
+    files.append({"path": "references/new-steps.md", "contentBase64": base64.b64encode(b"Reference steps").decode()})
+    response = client.post(f"{url}/revisions", json={"files": files})
+    assert response.status_code == 201, response.text
+
+    assert {item["path"] for item in client.get(url).json()["files"]} == {"SKILL.md", "references/new-steps.md"}
+    stable = client.get(url, params={"channel": "stable", "revision_limit": 1})
+    assert stable.status_code == 200, stable.text
+    assert [item["path"] for item in stable.json()["files"]] == ["SKILL.md"]
+    assert client.get(f"{url}/files", params={"channel": "stable", "path": "SKILL.md"}).status_code == 200
+    assert client.get(url, params={"channel": "missing"}).status_code == 422
+    login(client, "bob")
+    assert client.get(url, params={"channel": "stable"}).status_code == 404
+
+
 def test_preview_reports_binary_and_truncated_bundle_files(client):
     skill = publish(client, name="mixed")
     long_text = "x" * (200 * 1024)

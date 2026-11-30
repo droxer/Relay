@@ -1,5 +1,6 @@
 import { createContext, useContext, useState } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, expect, it, vi } from "vitest";
 import { WorkflowsPage } from "../src/components/WorkflowsPage";
@@ -190,6 +191,7 @@ it("shows an empty standalone catalog when there are no saved Workflows", async 
 });
 
 it("lists standalone workflows, inspects steps, toggles enabled, and deletes without any Team", async () => {
+  const user = userEvent.setup();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const onSelect = vi.fn();
   const { rerender } = render(
@@ -215,7 +217,8 @@ it("lists standalone workflows, inspects steps, toggles enabled, and deletes wit
   fireEvent.click(screen.getByRole("button", { name: "workflows.disable" }));
   await waitFor(() => expect(saveWorkflow).toHaveBeenCalledWith({ enabled: false }, "wf-1"));
 
-  fireEvent.click(screen.getByRole("button", { name: "workflow.delete" }));
+  await user.click(screen.getByRole("button", { name: "record.more_actions" }));
+  await user.click(await screen.findByRole("menuitem", { name: "workflow.delete" }));
   await waitFor(() => expect(deleteWorkflow).toHaveBeenCalledWith("wf-1"));
   expect(onSelect).toHaveBeenCalledWith(null);
 });
@@ -242,7 +245,7 @@ it("renames a legacy Workflow and preserves its version", async () => {
   const rename = await screen.findByRole("button", { name: "workflow.rename" });
   expect(screen.queryByRole("button", { name: "workflow.edit_steps" })).toBeNull();
   expect(screen.queryByRole("button", { name: "workflows.disable" })).toBeNull();
-  expect(screen.getByRole("button", { name: "workflow.delete" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "record.more_actions" })).toBeTruthy();
   fireEvent.click(rename);
   await waitFor(() => expect(saveWorkflow).toHaveBeenCalledWith({ name: "Renamed preset", expectedVersion: 1 }, workflow.id));
   expect(promptDialog).toHaveBeenCalledWith(expect.objectContaining({ defaultValue: workflow.name }));

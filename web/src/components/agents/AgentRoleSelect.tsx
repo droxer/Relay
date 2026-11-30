@@ -16,6 +16,7 @@ interface AgentRoleSelectProps {
   onChange: (role: AgentRole) => void;
   labelledBy: string;
   disabled?: boolean;
+  required?: boolean;
   triggerRef?: Ref<HTMLButtonElement>;
   errorId?: string;
   error?: boolean;
@@ -27,6 +28,7 @@ export function AgentRoleSelect({
   onChange,
   labelledBy,
   disabled = false,
+  required,
   triggerRef,
   errorId,
   error = false,
@@ -48,6 +50,7 @@ export function AgentRoleSelect({
         ref={triggerRef}
         className="w-full"
         aria-labelledby={labelledBy}
+        aria-required={required}
         aria-invalid={error || undefined}
         aria-describedby={error ? errorId : undefined}
       >

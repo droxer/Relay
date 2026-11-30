@@ -1,8 +1,8 @@
 "use client";
 
+import { useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { WaitlistInviteResult } from "../../../types";
-import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import { TonePill } from "../../StatusPill";
@@ -19,15 +19,23 @@ import { CredCopyRow } from "../CredCopyRow";
 export function InviteReveal({ invites, onDismiss }: { invites: WaitlistInviteResult[]; onDismiss: () => void }) {
   const { t } = useTranslation();
   const { copiedField, copy } = useCopyFeedback();
+  const titleId = useId();
+  const revealRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    revealRef.current?.scrollIntoView?.({ block: "start" });
+  }, [invites]);
+
   return (
-    <section className="adm-waitlist-reveal" aria-label={t("admin.waitlist.reveal_title", { count: invites.length })}>
-      <Alert variant="boxed" render={<div />}>
-        <span>{t("admin.waitlist.reveal_title", { count: invites.length })}</span>
-        <span className="adm-cred-hint">{t("admin.waitlist.reveal_once")}</span>
-        <Button type="button" variant="ghost" size="dense" onClick={onDismiss}>
+    <section ref={revealRef} className="adm-waitlist-reveal" aria-labelledby={titleId}>
+      <div className="adm-waitlist-reveal-head">
+        <div role="status">
+          <h3 id={titleId}>{t("admin.waitlist.reveal_title", { count: invites.length })}</h3>
+          {invites.length > 0 ? <p>{t("admin.waitlist.reveal_once")}</p> : null}
+        </div>
+        <Button type="button" variant="ghost" size="dense" className="adm-waitlist-reveal-dismiss" onClick={onDismiss}>
           {t("admin.v2.dismiss")}
         </Button>
-      </Alert>
+      </div>
       {invites.length === 0 ? (
         <p className="adm-cred-hint">{t("admin.waitlist.reveal_none")}</p>
       ) : invites.map(({ entry, inviteUrl, delivery }) => (

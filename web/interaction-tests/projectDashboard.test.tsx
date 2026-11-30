@@ -30,13 +30,11 @@ function renderDashboard(tasks: RelayTaskListItem[], client = new QueryClient())
   return { ...view, client, onOpenRecord, onOpenBoard };
 }
 
-const tileOf = (eyebrow: string) => screen.getByText(eyebrow).closest(".adm-dash-tile")!;
-
 it("subscribes to the task flow policy cache without requiring a fetch function", async () => {
   const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
   const { client, onOpenBoard } = renderDashboard([task({ id: "a" })]);
   // Project activity never presents a user limit as project capacity.
-  expect(tileOf("backlog.metric_active").querySelector(".adm-dash-tile-hint")).toBeNull();
+  expect(screen.queryByText("project.dashboard_user_wip")).toBeNull();
 
   act(() => {
     client.setQueryData(FLOW_POLICY_KEY, { wipLimit: 5, scope: "user" });
@@ -47,7 +45,6 @@ it("subscribes to the task flow policy cache without requiring a fetch function"
     expect(screen.getByText("project.dashboard_user_wip")).toBeTruthy();
   });
   expect(screen.getByText("backlog.metric_active").nextElementSibling?.textContent).toBe("0");
-  expect(tileOf("backlog.metric_active").querySelector(".adm-dash-tile-hint")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "project.dashboard_view_project_tasks" }));
   expect(onOpenBoard).toHaveBeenCalledOnce();
   expect(screen.queryByRole("link", { name: "project.dashboard_view_user_tasks" })).toBeNull();
@@ -56,17 +53,17 @@ it("subscribes to the task flow policy cache without requiring a fetch function"
 });
 
 it("shows an empty note and the way to the board when the project has no issues", () => {
-  const { container, onOpenBoard } = renderDashboard([]);
+  const { onOpenBoard } = renderDashboard([]);
   expect(screen.getByText("project.dashboard_empty")).toBeTruthy();
-  expect(container.querySelector(".adm-dash-kpis")).toBeNull();
+  expect(screen.queryByRole("group", { name: "backlog.metrics" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "project.dashboard_open_board" }));
   expect(onOpenBoard).toHaveBeenCalledOnce();
 });
 
-it("tones the blocked tile only while something is blocked", () => {
+it("emphasizes the blocked count only while something is blocked", () => {
   renderDashboard([task({ id: "a", status: "blocked" })]);
-  expect(tileOf("backlog.metric_blocked").classList.contains("tone-bad")).toBe(true);
-  expect(tileOf("backlog.metric_overdue").classList.contains("tone-bad")).toBe(false);
+  expect(screen.getByText("backlog.metric_blocked").parentElement?.hasAttribute("data-warning")).toBe(true);
+  expect(screen.getByText("backlog.metric_overdue").parentElement?.hasAttribute("data-warning")).toBe(false);
 });
 
 it("opens an issue that needs attention from the list", () => {
@@ -79,9 +76,10 @@ it("opens an issue that needs attention from the list", () => {
   expect(onOpenRecord).toHaveBeenCalledWith("stuck");
 });
 
-it("says so when nothing needs attention", () => {
+it("skips the attention section when there is nothing to resolve", () => {
   renderDashboard([task({ id: "a" })]);
-  expect(screen.getByText("project.dashboard_attention_empty")).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "project.dashboard_attention" })).toBeNull();
+  expect(screen.getByRole("group", { name: "backlog.metrics" })).toBeTruthy();
 });
 
 it("links on to the board only when it holds issues back", () => {

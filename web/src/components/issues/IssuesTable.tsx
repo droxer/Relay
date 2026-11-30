@@ -160,18 +160,21 @@ export function IssuesTable({
                     </a>
                     {intake && task.status !== "done" ? <Badge variant="warning" className="issue-intake-chip">{t("issues.needs_project")}</Badge> : null}
                     <TaskTagList tags={task.tags} max={1} />
-                    <TaskHoldupLine task={task} />
+                    <TaskHoldupLine task={task} compact className={showStatus ? "task-holdup--phone" : undefined} />
                   </div>
                 </TableCell>
                 {showStatus ? (
                   <TableCell className="issue-col-status">
-                    <InlineStatus
-                      task={task}
-                      labeled
-                      readOnly={!rowEdits}
-                      onChange={(status) => rowEdits?.changeStatus(task, status)}
-                      onToggleHold={() => { void rowEdits?.toggleHold(task); }}
-                    />
+                    <div className="task-status-cell">
+                      <InlineStatus
+                        task={task}
+                        labeled
+                        readOnly={!rowEdits}
+                        onChange={(status) => rowEdits?.changeStatus(task, status)}
+                        onToggleHold={() => { void rowEdits?.toggleHold(task); }}
+                      />
+                      <TaskHoldupLine task={task} compact className="task-holdup--desktop" />
+                    </div>
                   </TableCell>
                 ) : null}
                 {showProject ? (

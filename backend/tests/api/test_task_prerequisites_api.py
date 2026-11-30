@@ -564,7 +564,9 @@ def test_project_dashboard_counts_all_issues_and_only_hydrates_five_attention_ro
     scope = {"ownerUserId": project["ownerUserId"], "projectId": project["id"]}
     for i in range(9):
         store.create_task({**scope, "title": f"Old item {i}", "dueDate": f"2026-11-{i + 1:02}"})
-    hold = store.create_task({**scope, "title": "Held", "status": "blocked", "description": "Large text. " * 2000})
+    reason = "Waiting for a build report. " * 20
+    hold = store.create_task({**scope, "title": "Held", "description": "Large text. " * 2000})
+    store.append_event(hold["id"], relay_task_event("task.status", hold["id"], {"status": "blocked", "reason": reason}))
     store.create_task({**scope, "title": "In progress", "status": "running"})
     store.create_task({**scope, "title": "Finished", "status": "done", "dueDate": "2026-11-01"})
     store.create_task({**scope, "title": "Cancelled", "status": "cancelled", "dueDate": "2026-11-01"})
@@ -583,6 +585,8 @@ def test_project_dashboard_counts_all_issues_and_only_hydrates_five_attention_ro
     assert dashboard["attentionTotal"] == 10
     assert [entry["task"]["title"] for entry in dashboard["attention"]] == ["Held", "Old item 0", "Old item 1", "Old item 2", "Old item 3"]
     assert "description" not in dashboard["attention"][0]["task"]
+    assert dashboard["attention"][0]["task"]["blockerReason"] == reason[:240]
+    assert "blockerReason" not in dashboard["attention"][1]["task"]
     assert len(result.content) < 2_000
 
 

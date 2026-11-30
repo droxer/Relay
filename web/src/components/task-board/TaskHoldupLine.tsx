@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger, PopoverTitle, PopoverDescription } from "@/components/ui/popover";
 import { TaskStatusIcon } from "../TaskStatusIcon";
+import { ICON, StatusInfo } from "../icons";
 import { taskHoldup } from "../../lib/taskExceptions";
 import { waitingOnRefs } from "../../lib/taskPrerequisites";
 import { TASKS_QUERY_KEY } from "../../hooks/useRelayData";
@@ -18,31 +19,33 @@ import type { RelayTaskListItem, RelayTaskSummary } from "../../types";
  * "Blocked" without ever saying why. The glyph and the status word carry the
  * tone; the reason stays in body ink so a red paragraph never shouts.
  */
-export function TaskHoldupLine({ task, className, labeled = false }: {
+export function TaskHoldupLine({ task, className, labeled = false, compact = false }: {
   task: RelayTaskListItem;
   className?: string;
   /** Spell the status word. A tile needs it — its lane names another stage —
    *  but a row already has a Status column (or a status band) beside it. */
   labeled?: boolean;
+  compact?: boolean;
 }) {
   const { t } = useTranslation();
   const holdup = taskHoldup(task);
   if (!holdup) return null;
-  if (holdup.kind === "prerequisites") return <PrerequisiteHoldup task={task} className={className} labeled={labeled} />;
+  if (holdup.kind === "prerequisites") return <PrerequisiteHoldup task={task} className={className} labeled={labeled} compact={compact} />;
   const label = holdup.kind === "capacity" ? t("backlog.queued") : t(`backlog.statuses.${task.status}`);
   const text = holdup.kind === "capacity"
     ? t(task.dispatchOutcome?.code === "capacity_exhausted" ? "backlog.computer_capacity_wait" : "backlog.wip_wait")
     : holdup.text ?? t(holdup.kind === "blocked" ? "blocker.no_reason" : "blocker.no_question");
-  return <HoldupDisclosure task={task} className={className} labeled={labeled} label={label} text={text} kind={holdup.kind} missing={!holdup.text} />;
+  return <HoldupDisclosure task={task} className={className} labeled={labeled} compact={compact} label={label} text={text} kind={holdup.kind} missing={!holdup.text} />;
 }
 
 /** Waiting on prerequisites: named by ref, from the task list the row came
  *  from — read from the cache, not subscribed, since the row re-renders
  *  with that list anyway. */
-function PrerequisiteHoldup({ task, className, labeled }: {
+function PrerequisiteHoldup({ task, className, labeled, compact }: {
   task: RelayTaskListItem;
   className?: string;
   labeled: boolean;
+  compact: boolean;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -50,13 +53,14 @@ function PrerequisiteHoldup({ task, className, labeled }: {
   const tasks = new Map(cached.map((item) => [item.id, item]));
   const label = t("blocker.waiting_on_label");
   const text = t("blocker.waiting_on", { tasks: waitingOnRefs(task, tasks).join(", ") });
-  return <HoldupDisclosure task={task} className={className} labeled={labeled} label={label} text={text} kind="prerequisites" />;
+  return <HoldupDisclosure task={task} className={className} labeled={labeled} compact={compact} label={label} text={text} kind="prerequisites" />;
 }
 
-function HoldupDisclosure({ task, className, labeled, label, text, kind, missing = false }: {
+function HoldupDisclosure({ task, className, labeled, compact, label, text, kind, missing = false }: {
   task: RelayTaskListItem;
   className?: string;
   labeled: boolean;
+  compact: boolean;
   label: string;
   text: string;
   kind: string;
@@ -65,14 +69,18 @@ function HoldupDisclosure({ task, className, labeled, label, text, kind, missing
   return (
     <Popover>
       <PopoverTrigger
-        className={cn("task-holdup", className)}
+        className={cn("task-holdup", compact && "task-holdup--compact", className)}
         data-kind={kind}
-        aria-label={`${label}: ${text}`}
+        aria-label={kind === "capacity" ? text : `${label}: ${text}`}
         onClick={(event) => event.stopPropagation()}
       >
-        <TaskStatusIcon status={task.status} />
-        {labeled ? <span className="task-holdup-label">{label}</span> : null}
-        <span className={cn("task-holdup-text", missing && "task-holdup-text--none")}>{text}</span>
+        {compact ? <StatusInfo size={ICON.sm} aria-hidden="true" /> : (
+          <>
+            <TaskStatusIcon status={task.status} />
+            {labeled ? <span className="task-holdup-label">{label}</span> : null}
+            <span className={cn("task-holdup-text", missing && "task-holdup-text--none")}>{text}</span>
+          </>
+        )}
       </PopoverTrigger>
       <PopoverContent align="start" className="task-holdup-popover" onClick={(event) => event.stopPropagation()}>
         <PopoverTitle>{label}</PopoverTitle>

@@ -3,12 +3,6 @@
 import { userHandleOf } from "../../lib/userHandle";
 import { identityMonogram } from "../../lib/identity";
 import type { TFunction } from "i18next";
-import { Button } from "@/components/ui/button";
-import {
-  ActionEdit,
-  AdminDelete,
-  ICON,
-} from "../icons";
 import {
   userSummaryStatus,
   type UserNodeSummary,
@@ -16,6 +10,7 @@ import {
 import { UserComputers } from "./UserComputers";
 import { UserLimits } from "./UserLimits";
 import { UserStatusMark } from "./UserStatusMark";
+import { UserActionsMenu } from "./UserActionsMenu";
 
 interface UserCardProps {
   member: UserNodeSummary;
@@ -48,9 +43,7 @@ export function UserCard({
           {identityMonogram(member.displayName)}
         </span>
         <div className="adm-node-card-identity">
-          <span className="adm-node-card-name" translate="no" title={member.displayName}>{member.displayName}</span>
-          {/* Handle and department share one line: two short facts stacked
-              as two lines made the header the tallest part of the card. */}
+          <span className="adm-node-card-name" translate="no">{member.displayName}</span>
           <span className="adm-emp-card-sub">
             <span className="adm-node-card-handle code" translate="no">@{userHandleOf(member)}</span>
             {member.departmentName ? (
@@ -63,38 +56,9 @@ export function UserCard({
             </span>
           ) : null}
         </div>
-        {/* Actions sit beside the name so the footer can give the limits its
-            full width; at a card's width the two did not fit one line. */}
-        {onDelete || onEdit ? (
-          <div className="adm-node-card-actions">
-            {onEdit ? (
-              <Button
-                variant="icon"
-                size="icon-dense"
-                type="button"
-                className="adm-node-card-icon-btn"
-                onClick={() => onEdit(member.id)}
-                tooltip={t("admin.v2.edit_user_action")}
-              >
-                <ActionEdit size={ICON.sm} aria-hidden="true" />
-              </Button>
-            ) : null}
-            {onDelete ? (
-            <Button
-              variant="icon"
-              size="icon-dense"
-              type="button"
-              danger
-              className="adm-node-card-icon-btn"
-              onClick={() => onDelete(member.id)}
-              disabled={deletePending}
-              tooltip={t("admin.v2.delete_user_action")}
-            >
-              <AdminDelete size={ICON.sm} aria-hidden="true" />
-            </Button>
-            ) : null}
-          </div>
-        ) : null}
+        <UserActionsMenu name={member.displayName} deletePending={deletePending} t={t}
+          onEdit={onEdit ? () => onEdit(member.id) : undefined}
+          onDelete={onDelete ? () => onDelete(member.id) : undefined} />
       </header>
 
       <div className="adm-node-card-body">

@@ -60,6 +60,7 @@ it.each(AGENT_RUNTIME_DISPLAY_ORDER)("shows every reported model for the selecte
     });
     expect(screen.queryByRole("radio", { name: "Kimi" })).toBeNull();
     await user.click(screen.getByRole("radio", { name: agentLabel(kind) }));
+    await user.click(screen.getByText("backlog.more_options", { exact: true }));
     const input = screen.getByRole<HTMLInputElement>("combobox", { name: "agents_page.model_label" });
     expect(input.value).toBe("");
     await user.click(screen.getByRole("button", { name: "agents_page.model_browse" }));

@@ -515,13 +515,50 @@
 }
 .task-holdup-text--none { color: var(--ink-3); }
 
-/* In a list row it sits after the title and takes the slack, so the title
-   keeps its width and the reason gives way first. Its floor is capped at
-   40% of the row: a bare 12ch floor held in a project's narrower Task
-   column and squeezed the title to its first letters ("Mi…"). */
-.backlog-row-lead-main > .task-holdup {
-  flex: 1 1 0;
-  min-width: min(12ch, 40%);
+.task-status-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.task-holdup--compact {
+  flex: none;
+  justify-content: center;
+  width: var(--control-h-xs);
+  height: var(--control-h-xs);
+  border-radius: var(--r-2);
+  color: var(--ink-3);
+}
+
+.task-holdup--compact:hover {
+  background: var(--row-hover);
+  color: var(--ink-1);
+}
+
+.task-holdup--phone {
+  display: none;
+}
+
+@media (max-width: 820px) {
+  .task-holdup--desktop {
+    display: none;
+  }
+
+  .task-holdup--phone {
+    display: flex;
+  }
+
+  .task-holdup--compact {
+    position: absolute;
+    inset-block-start: var(--sp-1);
+    inset-inline-end: var(--sp-2);
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
+
+  .task-table .task-col-title:has(.task-holdup--compact) {
+    padding-inline-end: var(--touch-target);
+  }
 }
 
 .task-holdup--tile { margin-block-start: var(--sp-2); }

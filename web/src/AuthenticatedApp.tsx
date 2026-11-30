@@ -868,6 +868,7 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
             projectDashboard={projectDashboard}
             currentUser={user}
             onboardingPanel={onboardingPanel}
+            onboardingNeedsAgent={!onboarding.progress.done.agent}
             filteredThreads={directoryThreads}
             projects={projects}
             projectRows={directoryMode === "projects" ? directoryProjects : projects}

@@ -32,13 +32,13 @@ type KindChoice = RoutineTriggerKind | typeof NO_TRIGGER;
  * false (the server's switch) leaves only Schedule and Run now only — plus
  * the kind already saved, so an existing trigger still reads as itself.
  */
-export function TriggerKindField({ triggers, triggersEnabled = true, onChange }: {
+export function TriggerKindField({ labelId, triggers, triggersEnabled = true, onChange }: {
+  labelId: string;
   triggers: RoutineTrigger[];
   triggersEnabled?: boolean;
   onChange: (next: RoutineTrigger[]) => void;
 }) {
   const { t } = useTranslation();
-  const labelId = useId();
   const current = triggers[0]?.kind;
   const value: KindChoice = current ?? NO_TRIGGER;
   const kinds = TRIGGER_KINDS.filter((kind) => triggersEnabled || kind === "schedule" || kind === current);
@@ -48,15 +48,14 @@ export function TriggerKindField({ triggers, triggersEnabled = true, onChange }:
      reader weighs Schedule against an event without opening a menu. It is the
      field every other one below depends on, so it spans the form. */
   return (
-    <Field label={t("automation.trigger_kind")} labelId={labelId} wrapper="div" className="trigger-filters-wide">
-      <ChoiceGroup<KindChoice>
-        name="automation-trigger-kind"
-        aria-labelledby={labelId}
-        value={value}
-        onValueChange={(next) => onChange(next === NO_TRIGGER ? [] : [triggerForKind(next)])}
-        options={options.map((choice) => ({ value: choice, label: label(choice) }))}
-      />
-    </Field>
+    <ChoiceGroup<KindChoice>
+      className="trigger-filters-wide"
+      name="automation-trigger-kind"
+      aria-labelledby={labelId}
+      value={value}
+      onValueChange={(next) => onChange(next === NO_TRIGGER ? [] : [triggerForKind(next)])}
+      options={options.map((choice) => ({ value: choice, label: label(choice) }))}
+    />
   );
 }
 

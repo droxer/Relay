@@ -6,6 +6,7 @@
 .connection-identity { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); min-width: 0; overflow-wrap: anywhere; }
 .connection-identity > .pref-option-sub { max-width: 54ch; }
 .connection-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.connection-saved-actions { align-items: center; justify-content: flex-end; }
 .connection-impact { grid-column: 1 / -1; min-width: 0; display: grid; gap: var(--sp-3); padding: var(--sp-3); background: var(--surface-2); border-radius: var(--r-2); }
 .connection-impact a { overflow-wrap: anywhere; text-decoration: underline; }
 .connection-grants { border-block: var(--hairline); padding-block: var(--sp-3); min-width: 0; }
@@ -34,9 +35,12 @@
   .connection-grants-chevron { transition: none; }
 }
 @media (max-width: 640px) {
-  .connection-row { grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }
-  .connection-row > .connection-actions,
-  .connection-row > button { justify-self: start; margin-inline-start: calc(var(--icon-xl) + var(--sp-3)); }
-  .connection-actions { width: 100%; }
-  .connection-row > .connection-actions { width: auto; }
+  .connection-row { gap: var(--sp-3); }
+  .connection-row:not(.connection-saved-row) { grid-template-columns: minmax(0, 1fr); }
+  .connection-saved-row { align-items: start; column-gap: var(--sp-2); }
+  .connection-saved-actions { display: contents; }
+  .connection-menu-trigger { grid-area: 1 / 2; justify-self: end; }
+  .connection-reconnect { grid-column: 1 / -1; }
+  .connection-row > button,
+  .connection-reconnect { justify-self: start; margin-inline-start: calc(var(--icon-xl) + var(--sp-3)); }
 }

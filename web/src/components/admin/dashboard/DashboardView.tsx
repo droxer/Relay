@@ -146,7 +146,6 @@ export function DashboardView({
                 : workReady
                 ? t("admin.v2.dash_kpi_projects_hint", {
                     active: formatCompact(work.projects.activeInRange, i18n.language),
-                    created: formatCompact(work.projects.created, i18n.language),
                   })
                 : t("admin.v2.dash_current_inventory")
             }

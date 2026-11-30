@@ -203,6 +203,18 @@
   border-top: var(--hairline);
 }
 
+.adm-drawer-footer-notice {
+  flex: none;
+  max-height: min(25dvh, 8rem);
+  overflow-y: auto;
+  padding: var(--sp-3) var(--sp-7) 0;
+  border-top: var(--hairline);
+  background: var(--surface-3);
+  overflow-wrap: anywhere;
+}
+
+.adm-drawer-footer-notice + .adm-drawer-footer { border-top: 0; }
+
 /* ── Forms (drawer + auth) ────────────────────────────────────────── */
 .adm-form {
   display: flex;

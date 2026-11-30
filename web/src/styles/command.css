@@ -138,11 +138,14 @@
 
 .command-empty {
   margin: 0;
-  padding: var(--sp-6) var(--sp-4);
   text-align: center;
   color: var(--ink-3);
   font: var(--type-body);
   letter-spacing: var(--type-body-track);
+}
+
+.command-empty:not(:empty) {
+  padding: var(--sp-6) var(--sp-4);
 }
 
 .command-footer {
@@ -168,9 +171,17 @@
   padding-bottom: var(--sp-3);
 }
 
+.shortcuts-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4) var(--sp-2);
+}
+
 .shortcuts-title {
   margin: 0;
-  padding: var(--sp-4) var(--sp-4) var(--sp-2);
   color: var(--ink-1);
   font: var(--type-heading);
   letter-spacing: var(--type-heading-track);
@@ -228,6 +239,12 @@
 
 .command-close {
   display: none;
+}
+
+@media (pointer: coarse) {
+  .command-item .command-kbd {
+    display: none;
+  }
 }
 
 /* A phone keyboard has no Escape key. Keep an explicit dismissal beside

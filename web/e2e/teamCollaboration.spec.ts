@@ -141,7 +141,9 @@ test("standalone Workflows manage saved Workflows without built-in templates", a
   await expect(page.getByText("Existing clients remain compatible", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit steps", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Disable", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Delete workflow", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "More actions", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Delete workflow", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Rename workflow", exact: true }).click();
   const rename = page.getByRole("dialog", { name: "Rename workflow", exact: true });
   await rename.getByRole("textbox").fill("Renamed delivery");
@@ -154,9 +156,9 @@ test("standalone Workflows manage saved Workflows without built-in templates", a
   // Create a new standalone Workflow without any Team or Project.
   await page.getByRole("button", { name: "New workflow", exact: true }).click();
   const drawer = page.getByRole("dialog", { name: "New workflow" });
-  await drawer.getByLabel("Workflow name", { exact: true }).fill("Release Flow");
-  await drawer.getByLabel("Step name", { exact: true }).fill("Verify");
-  await drawer.getByLabel("Instructions", { exact: true }).fill("Own the API and regression tests");
+  await drawer.getByRole("textbox", { name: "Workflow name", exact: true }).fill("Release Flow");
+  await drawer.getByRole("textbox", { name: "Step name", exact: true }).fill("Verify");
+  await drawer.getByRole("textbox", { name: "Instructions", exact: true }).fill("Own the API and regression tests");
   await drawer.getByLabel(/^Acceptance criteria/).fill("Keep the build notes");
   await drawer.getByRole("button", { name: "Save workflow", exact: true }).click();
   await expect.poll(() => createdPayloads.at(-1)).toMatchObject({

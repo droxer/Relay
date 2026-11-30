@@ -33,8 +33,8 @@
 .task-col-due { width: 150px; }
 .task-col-assignee { width: 204px; min-width: 204px; }
 .task-col-actions { width: 176px; text-align: right; }
-/* The title is the one flexible track. Its link truncates with an ellipsis,
-   but under auto table layout a nowrap cell's min-content is the WHOLE title,
+/* The title is the one flexible track. Under auto table layout a nowrap
+   cell's min-content is the WHOLE title,
    so the table widened past its pane and the trailing columns slid out of
    view behind a scrollbar-less overflow (Assignee read "Platforn", Actions sat
    on the window edge). `max-width: 0` drops that min-content floor and
@@ -77,6 +77,15 @@ tr[data-slot="table-row"]:not([data-selected="true"]):hover {
   gap: var(--sp-3);
   min-width: 0;
   max-width: 100%;
+}
+
+.task-table:not(.routine-table) .task-col-title .backlog-row-title {
+  display: -webkit-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 /* Keep the record link usable when a long Project name competes for the title column. */
@@ -408,13 +417,11 @@ button.inline-field[aria-expanded="true"] {
     border-bottom: 0;
   }
 
-  /* Phones: one row — search, Add filter, then the Display glyph that holds
-     the group and sort menus (FilterDisplayMenu). Those menus used to wrap
-     onto a second row, which with the queue strip above put the first task
-     ~220px down a 844px screen. `display: contents` lets the search and its
-     neighbours line up as siblings of the chip group instead of as one
-     block; applied filter chips still wrap below. */
-  .backlog-filter-primary {
+  /* Keep the search and actions on the first line; applied rules wrap in
+     their own toolbar underneath. */
+  .backlog-filter-primary,
+  .backlog-filter-chips,
+  .backlog-filter-chips > [data-slot="filters"] {
     display: contents;
   }
 
@@ -428,13 +435,23 @@ button.inline-field[aria-expanded="true"] {
     min-width: 6rem;
   }
 
-  .backlog-filter-chips {
+  .backlog-filter-chips > [data-slot="filters"] > [data-slot="popover-trigger"],
+  .backlog-display-trigger {
     order: -1;
-    flex: 0 1 auto;
+    flex: none;
+  }
+
+  .backlog-filter-chips [role="toolbar"] {
+    order: 1;
+    flex: 1 0 100%;
     min-width: 0;
   }
 
-  .backlog-display-trigger {
+  .backlog-filter-chips [role="toolbar"]:empty {
+    display: none;
+  }
+
+  .backlog-filter-bar .backlog-filter-clear {
     flex: none;
   }
 
@@ -820,6 +837,11 @@ tr[data-selected="true"] > td:first-child {
   .task-table .task-col-due { order: 12; }
   .task-table .issue-col-project { order: 13; }
 
+  .routine-table .task-col-due { order: 9; }
+  .routine-table > tbody > tr[data-priority="normal"] > td[data-slot="table-cell"].task-col-priority {
+    display: none;
+  }
+
   /* The assignee closes the meta line at its natural width, wrapping cleanly
      when a long schedule timestamp precedes it rather than crushing to a
      few letters beside the action button. */
@@ -890,7 +912,7 @@ tr[data-selected="true"] > td:first-child {
     row-gap: var(--sp-1);
   }
 
-  .task-table .task-col-title .backlog-row-title {
+  .routine-table .task-col-title .backlog-row-title {
     display: -webkit-box;
     white-space: normal;
     -webkit-box-orient: vertical;

@@ -73,6 +73,11 @@
       max(env(safe-area-inset-left), var(--sp-4));
   }
 
+  .adm-drawer-footer-notice {
+    padding-right: max(env(safe-area-inset-right), var(--sp-4));
+    padding-left: max(env(safe-area-inset-left), var(--sp-4));
+  }
+
   .adm-drawer-footer [data-slot="button"],
   .adm-drawer-footer button {
     flex: 1 1 calc(50% - var(--sp-3));

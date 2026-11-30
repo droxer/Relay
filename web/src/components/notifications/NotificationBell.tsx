@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useId, useState, type HTMLAttributes, type MouseEvent } from "react";
+import { useEffect, useId, useRef, useState, type HTMLAttributes, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { ActionRemove, ICON, NavNotifications } from "../icons";
+import { ActionRemove, ICON, NavMore, NavNotifications } from "../icons";
 import { StateMark } from "../StateMark";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { NotificationsController } from "../../hooks/useNotifications";
 import type { NotificationTarget, NotificationView } from "../../lib/notifications";
@@ -57,6 +58,8 @@ export function NotificationBell({
   // while the person reads it.
   const [now, setNow] = useState(0);
   const headingId = useId();
+  const actionsButton = useRef<HTMLButtonElement>(null);
+  const settingsLink = useRef<HTMLAnchorElement>(null);
   const { observeInbox, unreadCount } = controller;
   useEffect(() => {
     if (open) return observeInbox();
@@ -106,38 +109,42 @@ export function NotificationBell({
       <PopoverContent side={side} align={align} className="notif-panel" aria-labelledby={headingId}>
         <header className="notif-head">
           <h2 id={headingId} className="notif-heading">{t("notifications.title")}</h2>
-          {/* Both actions act on the list, so an empty inbox shows neither. */}
           {controller.notices.length > 0 ? <div className="notif-actions">
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              className="notif-mark-all"
-              disabled={unreadCount === 0}
-              onClick={controller.markAllRead}
-            >
-              {t("notifications.mark_all_read")}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              className="notif-clear-all"
-              onClick={controller.clearAll}
-            >
-              {t("notifications.clear_all")}
-            </Button>
+            {unreadCount > 0 ? (
+              <Button type="button" variant="ghost" size="sm" onClick={event => {
+                if (event.detail === 0) actionsButton.current?.focus();
+                controller.markAllRead();
+              }}>
+                {t("notifications.mark_all_read")}
+              </Button>
+            ) : null}
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger render={(
+                <Button ref={actionsButton} type="button" variant="ghost" size="icon" aria-label={t("notifications.more_actions")}>
+                  <NavMore size={ICON.md} aria-hidden="true" />
+                </Button>
+              )} />
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem danger onClick={event => {
+                  if (event.detail === 0) settingsLink.current?.focus();
+                  controller.clearAll();
+                }}>{t("notifications.clear_all")}</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div> : null}
         </header>
-        <NotificationList
-          controller={controller}
-          hrefFor={hrefFor}
-          now={now}
-          locale={i18n.language}
-          onOpenNotice={openNotice}
-        />
+        <div className="notif-body">
+          <NotificationList
+            controller={controller}
+            hrefFor={hrefFor}
+            now={now}
+            locale={i18n.language}
+            onOpenNotice={openNotice}
+            focusFallback={() => settingsLink.current?.focus()}
+          />
+        </div>
         <footer className="notif-foot">
-          <a className="notif-settings-link" href={settingsHref} onClick={openSettings}>
+          <a ref={settingsLink} className="notif-settings-link" href={settingsHref} onClick={openSettings}>
             {t("notifications.settings_link")}
           </a>
         </footer>
@@ -152,12 +159,14 @@ function NotificationList({
   now,
   locale,
   onOpenNotice,
+  focusFallback,
 }: {
   controller: NotificationsController;
   hrefFor: (target: NotificationTarget) => string;
   now: number;
   locale: string;
   onOpenNotice: (event: MouseEvent<HTMLAnchorElement>, notice: NotificationView) => void;
+  focusFallback: () => void;
 }) {
   const { t } = useTranslation();
   const { notices } = controller;
@@ -173,47 +182,72 @@ function NotificationList({
     if (failure) return failure;
     return <p className="notif-empty" role="status">{t(controller.isPending ? "notifications.loading" : "notifications.empty")}</p>;
   }
+
+  function dismiss(event: MouseEvent<HTMLButtonElement>, notice: NotificationView) {
+    if (event.detail === 0) {
+      const row = event.currentTarget.closest("li");
+      const adjacent = row?.nextElementSibling ?? row?.previousElementSibling;
+      const button = adjacent?.querySelector<HTMLButtonElement>(".notif-dismiss");
+      if (button) button.focus();
+      else focusFallback();
+    }
+    controller.dismiss(notice);
+  }
+
   return (
     <>
       {failure}
       <ul className="notif-list">
         {notices.map((notice) => (
-          <li key={notice.id} className="notif-item" data-incident={notice.brief ? true : undefined}>
-            <a
-              className="notif-row"
-              href={hrefFor(notice.target)}
-              data-unread={notice.unread || undefined}
-              onClick={(event) => onOpenNotice(event, notice)}
-            >
-              {/* The row's one dot: toned while unread, settled once read. */}
-              <StateMark tone={notice.tone} shape={notice.unread ? undefined : "muted"} className="notif-mark" />
-              <span className="notif-copy">
-                <span className="notif-title">{t(notice.title.key, notice.title.params)}</span>
-                <span className="notif-detail" translate="no">{t(notice.detail.key, notice.detail.params)}</span>
-                {notice.brief ? <span className="notif-brief">{t(notice.brief.key, notice.brief.params)}</span> : null}
-              </span>
-              <time className="notif-time tnum" dateTime={notice.createdAt}>
-                {formatThreadStamp(notice.createdAt, locale, now)}
-              </time>
-              {notice.unread ? <span className="sr-only">{t("notifications.unread")}</span> : null}
-            </a>
-            {notice.diagnosticsHref ? <a className="notif-diagnostics" href={notice.diagnosticsHref} target="_blank" rel="noopener noreferrer">{t('notifications.transport_diagnostics')}</a> : null}
-            {/* A sibling of the link, never inside it: a button in an anchor is
-                invalid and its click would also follow the link. */}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              className="notif-dismiss"
-              aria-label={t("notifications.dismiss")}
-              title={t("notifications.dismiss")}
-              onClick={() => controller.dismiss(notice)}
-            >
-              <ActionRemove size={ICON.sm} aria-hidden="true" />
-            </Button>
-          </li>
+          <NotificationItem
+            key={notice.id}
+            notice={notice}
+            href={hrefFor(notice.target)}
+            stamp={formatThreadStamp(notice.createdAt, locale, now)}
+            onOpen={event => onOpenNotice(event, notice)}
+            onDismiss={event => dismiss(event, notice)}
+          />
         ))}
       </ul>
     </>
+  );
+}
+
+function NotificationItem({ notice, href, stamp, onOpen, onDismiss }: {
+  notice: NotificationView;
+  href: string;
+  stamp: string;
+  onOpen: (event: MouseEvent<HTMLAnchorElement>) => void;
+  onDismiss: (event: MouseEvent<HTMLButtonElement>) => void;
+}) {
+  const { t } = useTranslation();
+  const titleId = useId();
+  const subjectId = useId();
+  return (
+    <li className="notif-item" data-incident={notice.brief ? true : undefined}>
+      <a className="notif-row" href={href} data-unread={notice.unread || undefined} onClick={onOpen}>
+        <StateMark tone={notice.tone} shape={notice.unread ? undefined : "muted"} className="notif-mark" />
+        <span className="notif-copy">
+          <span className="notif-title" id={titleId}>{t(notice.title.key, notice.title.params)}</span>
+          <span className="notif-detail" id={subjectId} translate="no">{t(notice.detail.key, notice.detail.params)}</span>
+          {notice.brief ? <span className="notif-brief">{t(notice.brief.key, notice.brief.params)}</span> : null}
+          <time className="notif-time tnum" dateTime={notice.createdAt}>{stamp}</time>
+        </span>
+        {notice.unread ? <span className="sr-only">{t("notifications.unread")}</span> : null}
+      </a>
+      {notice.diagnosticsHref ? <a className="notif-diagnostics" href={notice.diagnosticsHref} target="_blank" rel="noopener noreferrer">{t("notifications.transport_diagnostics")}</a> : null}
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        className="notif-dismiss"
+        aria-label={t("notifications.dismiss")}
+        aria-describedby={`${titleId} ${subjectId}`}
+        title={t("notifications.dismiss")}
+        onClick={onDismiss}
+      >
+        <ActionRemove size={ICON.sm} aria-hidden="true" />
+      </Button>
+    </li>
   );
 }

@@ -64,6 +64,39 @@ test("routines filter by their own fields", async ({ page }) => {
   await expect(page.getByRole("option")).toHaveText([/^Trigger/, /^Agent/, /^Assignee/]);
 });
 
+test("the mobile task filter owns status without an extra toolbar", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockApi(page);
+  await page.goto("/computers/node%3Afilters/tasks");
+  await expect(page.locator(".backlog-project-status")).toHaveCount(0);
+  await page.getByRole("button", { name: "Add filter" }).click();
+  await page.getByRole("option", { name: /^Status/ }).click();
+  await page.getByRole("option", { name: "Backlog", exact: true }).click();
+  await expect(page).toHaveURL(/[?&]status=backlog\b/);
+  const chips = page.locator(".backlog-filter-chips");
+  await expect(chips.getByRole("button", { name: "Backlog", exact: true })).toBeVisible();
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const search = await page.locator(".backlog-filter-search-wrap").boundingBox();
+    const display = await page.locator(".backlog-display-trigger").boundingBox();
+    expect(Math.abs(search!.y + search!.height / 2 - display!.y - display!.height / 2)).toBeLessThan(1);
+  }
+  await chips.getByRole("button", { name: "Clear" }).click();
+  await expect(page).not.toHaveURL(/[?&]status=/);
+});
+
+test("the mobile automation filter owns state and shows the active chip", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockApi(page, { tasks: [{ ...task(3, "Weekly audit", "normal"), isRoutine: true, routineState: "paused" }] });
+  await page.goto("/computers/node%3Afilters/automations");
+  await expect(page.locator(".routine-page .sec-rail")).toHaveCount(0);
+  await page.getByRole("button", { name: "Add filter" }).click();
+  await page.getByRole("option", { name: /^Status/ }).click();
+  await page.getByRole("option", { name: "Paused", exact: true }).click();
+  await expect(page).toHaveURL(/[?&]state=paused\b/);
+  await expect(page.locator(".backlog-filter-chips").getByRole("button", { name: "Paused", exact: true })).toBeVisible();
+});
+
 test("the agent roster quick search filters agents and survives reload through the URL", async ({ page }) => {
   const agents = ["Ada", "Ben"].map((name) => ({
     id: name.toLowerCase(), displayName: name, executorKind: "codex", defaultRole: "implementer",

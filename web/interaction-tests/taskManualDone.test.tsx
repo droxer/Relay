@@ -172,7 +172,8 @@ it("keeps review tasks on the review acceptance dialog instead of the plain conf
   const user = userEvent.setup();
   renderTaskRecord(reviewTask, []);
 
-  await user.click(await screen.findByRole("button", { name: "decision.mark_done" }));
+  await user.click(await screen.findByRole("button", { name: "record.more_actions" }));
+  await user.click(await screen.findByRole("menuitem", { name: "decision.mark_done" }));
   await waitFor(() => expect(document.querySelector(".task-review-dialog")).toBeTruthy());
   expect(screen.queryByText("record.mark_done_confirm")).toBeNull();
   await waitFor(() => expect(getTaskReview).toHaveBeenCalledWith("T-review", expect.anything()));

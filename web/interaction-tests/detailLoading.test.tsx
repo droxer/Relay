@@ -28,7 +28,7 @@ function deferred<T>() {
 }
 function mount(preview: boolean, cached = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-  if (cached) client.setQueryData(["skills", skill.id], skill);
+  if (cached) client.setQueryData(preview ? ["skills", skill.id, "stable"] : ["skills", skill.id], skill);
   const view = render(<QueryClientProvider client={client}><DialogProvider>
     {preview
       ? <SkillPreviewDrawer skillId={skill.id} fallbackTitle="Skill" onClose={() => {}} />
@@ -47,7 +47,7 @@ it.each([false, true])("replaces detail skeletons with fetched content (preview=
   expect(loading.textContent).toBe("skills.loading_detail");
   expect(loading.querySelector('[aria-hidden="true"] .list-skeleton-bar')).toBeTruthy();
   await act(async () => { detail.resolve(skill); });
-  expect(await screen.findByText("Draft release notes")).toBeTruthy();
+  expect(await screen.findByText(preview ? "Release notes" : "Draft release notes")).toBeTruthy();
   await waitFor(() => expect(view.container.querySelector(".detail-skeleton")).toBeNull());
   view.unmount(); view.client.clear();
 });
@@ -71,7 +71,7 @@ it.each([false, true])("keeps cached details visible during a background refresh
   readSkillFile.mockResolvedValue({ content: "Instructions", bytes: 42 });
   const view = mount(preview, true);
   await waitFor(() => expect(getSkill).toHaveBeenCalled());
-  expect(screen.getByText("Draft release notes")).toBeTruthy();
+  expect(screen.getByText(preview ? "Release notes" : "Draft release notes")).toBeTruthy();
   expect(view.container.querySelector(".detail-skeleton--skill, .detail-skeleton--preview")).toBeNull();
   view.unmount(); view.client.clear();
 });

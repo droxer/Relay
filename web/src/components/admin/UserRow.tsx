@@ -9,7 +9,6 @@ import {
   type SortingState,
 } from "@tanstack/react-table";
 
-import { Button } from "@/components/ui/button";
 import { SortColumnButton } from "@/components/ui/SortableColumnHeader";
 import {
   Table,
@@ -21,10 +20,10 @@ import {
 } from "@/components/ui/table";
 import { userHandleOf } from "../../lib/userHandle";
 import { sortIndicator, type SortState } from "../../lib/listSort";
-import { ActionEdit, AdminDelete, ICON } from "../icons";
 import { TonePill } from "../StatusPill";
 import { UserComputers } from "./UserComputers";
 import { UserStatusMark } from "./UserStatusMark";
+import { UserActionsMenu } from "./UserActionsMenu";
 import {
   isOverLocalComputerLimit,
   localComputerUsageLabel,
@@ -195,32 +194,9 @@ export function UserTable({
           if (!edit && !del) return null;
           return (
             <div className="flex items-center justify-end">
-              {edit ? (
-                <Button variant="icon"
-                  size="icon-dense"
-                  type="button"
-                  className="adm-node-card-icon-btn"
-                  onClick={() => edit(member.id)}
-                  aria-label={say("admin.v2.edit_user_action")}
-                  title={say("admin.v2.edit_user_action")}
-                >
-                  <ActionEdit size={ICON.sm} aria-hidden="true" />
-                </Button>
-              ) : null}
-              {del ? (
-                <Button variant="icon"
-                  size="icon-dense"
-                  type="button"
-                  danger
-                  className="adm-node-card-icon-btn"
-                  onClick={() => del(member.id)}
-                  disabled={pending}
-                  aria-label={say("admin.v2.delete_user_action")}
-                  title={say("admin.v2.delete_user_action")}
-                >
-                  <AdminDelete size={ICON.sm} aria-hidden="true" />
-                </Button>
-              ) : null}
+              <UserActionsMenu name={member.displayName} deletePending={pending} t={say}
+                onEdit={edit ? () => edit(member.id) : undefined}
+                onDelete={del ? () => del(member.id) : undefined} />
             </div>
           );
         }}</UserCells.Read>,

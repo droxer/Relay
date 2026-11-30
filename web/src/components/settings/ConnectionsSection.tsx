@@ -3,8 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ConnectionProviderMark } from "../connections/ConnectionProviderMark";
-import { ICON } from "../icons";
+import { ICON, NavMore } from "../icons";
 import { mailProviderName, readConnectionResult } from "../../domain-types/connections";
 import { TASKS_QUERY_KEY } from "../../hooks/useRelayData";
 import { TASK_RECORD_QUERY_KEY } from "../../hooks/useTaskRecord";
@@ -39,6 +40,7 @@ export function ConnectionsSection() {
     ]);
   } });
   const requestAuthorization = (provider: string, id?: string) => {
+    setRemoving(null);
     authorize.reset();
     if (mailProviderName(provider)) setConsent({ provider, id });
     else {
@@ -64,6 +66,7 @@ export function ConnectionsSection() {
     void connections.refetch(); void providers.refetch();
   }}>{t("connections.retry")}</Button></div>;
   const records = connections.data?.connections ?? [];
+  const busy = authorize.isPending || disconnect.isPending;
   const connectedMailbox = outcome?.result === "connected"
     ? records.find(record => record.id === outcome.id && record.status === "connected" && mailProviderName(record.provider))
     : undefined;
@@ -77,7 +80,7 @@ export function ConnectionsSection() {
     <section aria-labelledby="your-connections">
       <h3 id="your-connections" className="pref-group-label">{t("connections.yours")}</h3>
       {!records.length && <p className="connections-hint">{t("connections.empty")}</p>}
-      {records.map(connection => <div className="connection-row" key={connection.id}>
+      {records.map(connection => <div className="connection-row connection-saved-row" key={connection.id}>
         <div className="connection-overview">
           <ConnectionProviderMark provider={connection.provider} size={ICON.xl} className="connection-provider-mark" />
           <div className="connection-identity">
@@ -88,10 +91,23 @@ export function ConnectionsSection() {
             <Badge variant={connection.status === "connected" ? "neutral" : "warning"}>{t(`connections.status.${connection.status}`)}</Badge>
           </div>
         </div>
-        <div className="connection-actions">
-          {connection.status !== "connected" && <Button type="button" variant="outline" disabled={authorize.isPending}
+        <div className="connection-actions connection-saved-actions">
+          {connection.status !== "connected" && <Button type="button" variant="outline" className="connection-reconnect" disabled={busy}
             onClick={() => requestAuthorization(connection.provider, connection.id)}>{t("connections.reconnect")}</Button>}
-          <Button type="button" variant="ghost" onClick={() => setRemoving(connection.id)}>{t("connections.disconnect")}</Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger disabled={busy} render={(
+              <Button type="button" variant="ghost" size="icon" className="connection-menu-trigger"
+                aria-label={t("connections.more_actions", { name: connection.label })}>
+                <NavMore size={ICON.md} aria-hidden="true" />
+              </Button>
+            )} />
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem danger onClick={() => {
+                setConsent(null);
+                setRemoving(connection.id);
+              }}>{t("connections.disconnect")}</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
         {confirmation(connection.provider, connection.id)}
         {removing === connection.id && <div className="connection-impact" role="group" aria-label={t("connections.disconnect")}>
@@ -106,7 +122,7 @@ export function ConnectionsSection() {
           </li>)}</ul>
           <div className="connection-actions">
             <Button type="button" variant="destructive" disabled={disconnect.isPending} onClick={() => disconnect.mutate(connection.id)}>{t("connections.confirm_disconnect")}</Button>
-            <Button type="button" variant="outline" onClick={() => setRemoving(null)}>{t("connections.cancel")}</Button>
+            <Button type="button" variant="outline" disabled={disconnect.isPending} onClick={() => setRemoving(null)}>{t("connections.cancel")}</Button>
           </div>
         </div>}
       </div>)}
@@ -120,7 +136,7 @@ export function ConnectionsSection() {
             <span className="pref-option-sub">{t(provider.configured ? `connections.provider_hint.${provider.id}` : "connections.not_configured")}</span>
           </div>
         </div>
-        {provider.configured && <Button type="button" variant="outline" disabled={authorize.isPending}
+        {provider.configured && <Button type="button" variant="outline" disabled={busy}
           aria-label={`${t("connections.connect")} ${provider.name}`}
           onClick={() => requestAuthorization(provider.id)}>{t(records.some(c => c.provider === provider.id) ? "connections.add_another" : "connections.connect")}</Button>}
         {confirmation(provider.id)}

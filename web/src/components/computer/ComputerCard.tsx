@@ -33,6 +33,7 @@ import {
   ActionKey,
   ActionRemove,
   AdminManageExecutors,
+  ChevronDownIcon,
   ICON,
   NavMore,
   NodeOwnershipIcon,
@@ -206,19 +207,9 @@ export function ComputerCard({
               />
             ) : null}
           </div>
-          {/* The separators are drawn by CSS on each item after the first, and each
-              item is nowrap: a wrapping flex row breaks between children, so
-              a separator ends up orphaned at the end of one line or the start
-              of the next. As inline text the break can only fall between
-              items. */}
-          <p className="computer-card-sub">
-            <span>{t(`admin.v2.node_sandbox_${sandbox}`)}</span>
-            {" "}<DaemonVersion node={node} t={t} />
-            {node.lastSeenAt && <> <span>{t("computer.last_seen", { time: formatRelativeTime(node.lastSeenAt, t) })}</span></>}
-          </p>
-          {/* The reader owns this machine, so the fix is theirs to make:
-              name the update status and the command together on one quiet line
-              under the sub-line instead of repeating it in a header pill. */}
+          {!online && node.lastSeenAt ? (
+            <p className="computer-card-sub">{t("computer.last_seen", { time: formatRelativeTime(node.lastSeenAt, t) })}</p>
+          ) : null}
           {hasClientUpdate(node) ? (
             <p className="computer-card-outdated">
               <span className="computer-card-outdated-label">
@@ -250,7 +241,7 @@ export function ComputerCard({
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={() => onManageExecutors(node)}>
                 <AdminManageExecutors size={ICON.sm} aria-hidden="true" />
-                {onRuntimeChange ? t("computer.runtime_details") : t("admin.v2.manage_executors")}
+                {onRuntimeChange ? t("computer.runtime_diagnostics") : t("admin.v2.manage_executors")}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => (onCopyId ? onCopyId(node) : void copyText(node.id))}>
                 <ActionCopy size={ICON.sm} aria-hidden="true" />
@@ -297,7 +288,6 @@ export function ComputerCard({
         </div>
       ) : null}
       {reportActions}
-      {onRuntimeChange ? runtimeSection : null}
 
       {/* Active work only appears while there is some: an idle machine says so
           through its presence pill, not through an empty section. */}
@@ -331,27 +321,36 @@ export function ComputerCard({
         </section>
       )}
 
-      {onRuntimeChange ? null : runtimeSection}
+      {node.queuedCommandCount > 0 ? (
+        <p className="computer-card-sub tnum">{t("computer.queued_count", { count: node.queuedCommandCount })}</p>
+      ) : null}
 
-      {/* The workspace path is looked up, not read: one quiet footer line.
-          The id is copied, never read, so it lives in the overflow menu. */}
-      <footer className="computer-card-meta">
-        {/* Labelled, so a missing path reads as a fact about the workspace
-            rather than a stray "Not reported"; only a real path is code. */}
-        <span className="computer-fact-label">{t("computer.fact_workspace")}</span>
-        {node.workspacePath ? (
-          <span className="code computer-fact-path" title={node.workspacePath}>
-            {pathSegments(node.workspacePath).map((segment, index) => (
-              <span key={`${index}:${segment}`}>{segment}</span>
-            ))}
-          </span>
-        ) : (
-          <span className="computer-fact-path computer-fact-path--unset">{t("computer.fact_unset")}</span>
-        )}
-        {node.queuedCommandCount > 0 ? (
-          <span className="tnum">{t("computer.queued_count", { count: node.queuedCommandCount })}</span>
-        ) : null}
-      </footer>
+      <details className="computer-card-details">
+        <summary className="computer-card-details-summary">
+          {t("computer.runtime_details")}
+          <ChevronDownIcon size={ICON.sm} aria-hidden="true" />
+        </summary>
+        <div className="computer-card-details-body">
+          {runtimeSection}
+          <p className="computer-card-sub">
+            <span>{t(`admin.v2.node_sandbox_${sandbox}`)}</span>
+            {" "}<DaemonVersion node={node} t={t} />
+            {online && node.lastSeenAt ? <> <span>{t("computer.last_seen", { time: formatRelativeTime(node.lastSeenAt, t) })}</span></> : null}
+          </p>
+          <div className="computer-card-meta">
+            <span className="computer-fact-label">{t("computer.fact_workspace")}</span>
+            {node.workspacePath ? (
+              <span className="code computer-fact-path" title={node.workspacePath}>
+                {pathSegments(node.workspacePath).map((segment, index) => (
+                  <span key={`${index}:${segment}`}>{segment}</span>
+                ))}
+              </span>
+            ) : (
+              <span className="computer-fact-path computer-fact-path--unset">{t("computer.fact_unset")}</span>
+            )}
+          </div>
+        </div>
+      </details>
     </article>
   );
 }

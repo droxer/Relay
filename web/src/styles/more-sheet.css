@@ -73,13 +73,27 @@
   background: var(--line-strong);
 }
 
+.more-sheet-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: var(--touch-target) minmax(0, 1fr) var(--touch-target);
+  align-items: center;
+  margin-block-end: var(--sp-3);
+  background: var(--surface-list);
+}
+
 .more-sheet-title {
-  margin: 0 0 var(--sp-4);
+  grid-column: 2;
+  margin: 0;
   color: var(--ink-1);
   font: var(--type-heading);
   letter-spacing: var(--type-heading-track);
   text-align: center;
 }
+
+.more-sheet-close { grid-column: 3; }
 
 /* Search, drawn as the field the palette opens with: a filled, borderless
    control like the phone list toolbar's search, with the label as its

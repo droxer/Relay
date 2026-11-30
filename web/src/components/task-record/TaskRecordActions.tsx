@@ -51,6 +51,7 @@ export function TaskRecordActions({
   // One action at a time: every button reads the same lock the record holds.
   const busy = busyAction !== null;
   const compact = phone && readingFile;
+  const manualDoneInMenu = compact || task.status === "review";
   /* Editing and deleting change the room too, so they go with the rest. An
      archived project keeps its records readable and nothing more. */
   if (readOnly) return null;
@@ -91,7 +92,7 @@ export function TaskRecordActions({
           {t("record.cancel_run")}
         </Button>
       ) : null}
-      {actions.includes("done") && !compact ? (
+      {actions.includes("done") && !manualDoneInMenu ? (
         <Button type="button" variant="outline" size="dense" disabled={busy} loading={busyAction === "done"} onClick={onDone}>
           {t("decision.mark_done")}
         </Button>
@@ -122,7 +123,7 @@ export function TaskRecordActions({
           }
         />
         <DropdownMenuContent align="end">
-          {compact && actions.includes("done") ? (
+          {manualDoneInMenu && actions.includes("done") ? (
             <DropdownMenuItem disabled={busy} onClick={onDone}>{t("decision.mark_done")}</DropdownMenuItem>
           ) : null}
           {compact && (actions.includes("run") || actions.includes("retry")) ? (

@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
   declineWaitlistEntry,
@@ -38,26 +37,31 @@ export function WaitlistActions({ entry, onInvited }: WaitlistActionsProps) {
   const { confirm, prompt } = useDialogs();
   const { reportMutationError } = useMutationError();
   const queryClient = useQueryClient();
-  const [pending, setPending] = useState(false);
   const name = entry.name || entry.email;
   // Declined is closed (it is what stops a person requeueing) and joined is
   // terminal; only the two open states can be invited or turned down.
   const isOpen = entry.status === "waiting" || entry.status === "invited";
-
-  async function run(action: () => Promise<void>, failure: string) {
-    setPending(true);
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: WAITLIST_QUERY_KEY });
-    } catch (error) {
+  // A row can remount as a compact record when the viewport changes. Keep
+  // its pending action tied to the entry so a second invite cannot rotate
+  // the link while the original request is still in flight.
+  const mutationKey = [...WAITLIST_QUERY_KEY, "action", entry.id];
+  const pending = useIsMutating({ mutationKey, exact: true }) > 0;
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: ({ action }: { action: () => Promise<void>; failure: string }) => action(),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: WAITLIST_QUERY_KEY }),
+    onError: (error, { failure }) => {
       reportMutationError(`Waitlist action failed: ${failure}`, error, t(`admin.waitlist.error_${failure}`));
-    } finally {
-      setPending(false);
-    }
+    },
+  });
+
+  function run(action: () => Promise<void>, failure: string) {
+    if (queryClient.isMutating({ mutationKey, exact: true })) return;
+    mutation.mutate({ action, failure });
   }
 
   function handleInvite() {
-    void run(async () => onInvited([await inviteWaitlistEntry(entry.id)]), "invite");
+    run(async () => onInvited([await inviteWaitlistEntry(entry.id)]), "invite");
   }
 
   async function handleDecline() {
@@ -66,7 +70,7 @@ export function WaitlistActions({ entry, onInvited }: WaitlistActionsProps) {
       message: t("admin.waitlist.decline_message"),
       confirmLabel: t("admin.waitlist.decline"),
     });
-    if (ok) void run(async () => { await declineWaitlistEntry(entry.id); }, "decline");
+    if (ok) run(async () => { await declineWaitlistEntry(entry.id); }, "decline");
   }
 
   async function handleNote() {
@@ -79,7 +83,7 @@ export function WaitlistActions({ entry, onInvited }: WaitlistActionsProps) {
     if (result === null) return;
     const note = result.trim().slice(0, WAITLIST_LIMITS.adminNote);
     if (note === (entry.adminNote ?? "")) return;
-    void run(async () => { await updateWaitlistNote(entry.id, note || null); }, "note");
+    run(async () => { await updateWaitlistNote(entry.id, note || null); }, "note");
   }
 
   async function handleErase() {
@@ -89,7 +93,7 @@ export function WaitlistActions({ entry, onInvited }: WaitlistActionsProps) {
       confirmLabel: t("admin.waitlist.erase"),
       tone: "danger",
     });
-    if (ok) void run(async () => { await eraseWaitlistEntry(entry.id); }, "erase");
+    if (ok) run(async () => { await eraseWaitlistEntry(entry.id); }, "erase");
   }
 
   return (
@@ -98,8 +102,9 @@ export function WaitlistActions({ entry, onInvited }: WaitlistActionsProps) {
         render={
           <Button
             type="button"
-            variant="icon"
+            variant="ghost"
             size="icon-dense"
+            className="adm-waitlist-action"
             disabled={pending}
             aria-label={t("admin.waitlist.more_actions", { name })}
             title={t("admin.waitlist.more_actions", { name })}

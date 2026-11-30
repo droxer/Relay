@@ -10,7 +10,8 @@
    list is the only registry there is; keep it honest when you add a query).
 
      360px   composer footer — minimum width for targets to share one row
-             with Stop or Send while keeping the agent or team name readable
+             with Stop or Send while keeping the agent or team name readable;
+             also the inbox container tier for timestamps below the subject
      420px   CONTAINER tier — narrow GitHub-import drawer fields and touch
              avatar pickers; fewer columns keep controls within their pane
      480px   narrow phone — backlog card grid, login stack; also a CONTAINER
@@ -23,7 +24,7 @@
              drops its state pill under the agent's duty, and where
              `project-discussions` wraps its search field full-width
      640px   compact — dashboard, admin shell, composer, workspace panes;
-             also a CONTAINER tier, where the `artifact-preview` header
+             also a CONTAINER tier, where the `artifact-preview` and `workspace-preview` headers
              wraps a file's actions under its name, where the
              `task-table` drops its Assignee column and row tags, and
              where a `workflow-row` stacks its step flow and closes on
@@ -50,7 +51,6 @@
              and workflows into two columns
     1200px   dashboard widest; SHELL — the narrowest viewport that can seat
              all four shell columns on their floors (1128px of them)
-    1400px   thread metadata hides the computer chip as the pane narrows
 
    Two rules of thumb: a new query should reuse a tier above rather than
    invent a neighbour (700/800/1024 were each ~20px from a real tier and have

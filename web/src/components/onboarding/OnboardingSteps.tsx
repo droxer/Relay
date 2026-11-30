@@ -58,10 +58,10 @@ function ConnectedComputer({ progress }: { progress: OnboardingProgress }) {
   return (
     <p className="onboarding-fact">
       <StatusOk size={ICON.sm} aria-hidden="true" />
-      {t("onboarding.computer.connected", {
+      <span>{t("onboarding.computer.connected", {
         name: progress.computer.name,
         runtimes: progress.computer.readyRuntimes.map(agentLabel).join(", "),
-      })}
+      })}</span>
     </p>
   );
 }

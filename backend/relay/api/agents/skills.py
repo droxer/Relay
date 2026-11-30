@@ -139,9 +139,11 @@ async def create_skill(request: Request, ctx: AppContextDep) -> dict[str, Any]:
 def get_skill(
     skill_id: str, request: Request, ctx: AppContextDep,
     revision_limit: int | None = Query(None, ge=1, le=50),
+    channel: str = "latest",
 ) -> dict[str, Any]:
     actor = request_actor(request, ctx.auth_store)
     skill = visible_skill(ctx, skill_id, actor["userId"])
+    revision_id = revision_for_channel(skill, channel)
     revision_page = (
         _revision_page(ctx, skill_id, revision_limit)
         if revision_limit is not None
@@ -159,7 +161,7 @@ def get_skill(
         ),
         "files": [
             {key: entry[key] for key in ("path", "sha256", "bytes")}
-            for entry in ctx.skill_store.revision_files(skill["currentRevisionId"])
+            for entry in ctx.skill_store.revision_files(revision_id)
         ],
     }
 

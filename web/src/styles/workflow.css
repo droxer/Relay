@@ -46,6 +46,19 @@
   min-width: 0;
 }
 
+.workflow-editor-identity {
+  display: grid;
+  align-items: start;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+@container drawer-body (min-width: 480px) {
+  .workflow-editor-identity[data-editable-scope] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .workflow-editor-lede,
 .workflow-editor-note {
   margin: 0;
@@ -77,18 +90,18 @@
   }
 }
 
-.workflow-editor-steps-title {
+.workflow-editor-steps-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--sp-2);
+}
+
+.workflow-editor-steps-title {
   margin: 0;
   color: var(--ink-1);
   font: var(--type-label-strong);
   letter-spacing: var(--type-label-strong-track);
-}
-
-.workflow-editor-steps-title .tnum {
-  color: var(--ink-3);
 }
 
 .workflow-step-list {
@@ -101,14 +114,21 @@
 
 .workflow-step-card {
   display: grid;
-  gap: var(--sp-3);
+  gap: var(--sp-2);
   min-width: 0;
-  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  padding: var(--sp-1-5) var(--sp-3);
   border: var(--hairline);
   border-radius: var(--r-3);
   /* No fill of its own: the editor sits on the drawer's top plane, where
      --surface-1 read sunken in dark and vanished in light. The hairline
      sets each step apart in both. */
+}
+
+.workflow-step-detail:not([hidden]) {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding-bottom: var(--sp-2);
 }
 
 .workflow-step-head {
@@ -118,17 +138,69 @@
   min-width: 0;
 }
 
-.workflow-step-title {
+.workflow-step-toggle {
   display: flex;
   flex: 1 1 auto;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  min-height: var(--control-h);
+  padding: var(--sp-1) var(--sp-1-5);
+  border: 0;
+  border-radius: var(--r-2);
+  background: none;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.workflow-step-toggle:hover {
+  background: var(--row-hover);
+}
+
+.workflow-step-chevron {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--ink-3);
+}
+
+.workflow-step-toggle[aria-expanded="true"] .workflow-step-chevron {
+  transform: rotate(180deg);
+}
+
+.workflow-step-title {
+  display: grid;
+  gap: var(--sp-0-5);
+  min-width: 0;
+  color: var(--ink-1);
+  font: var(--type-name);
+  letter-spacing: var(--type-name-track);
+}
+
+.workflow-step-summary {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-1) var(--sp-2);
   min-width: 0;
-  margin: 0;
-  color: var(--ink-1);
-  font: var(--type-name);
-  letter-spacing: var(--type-name-track);
+  color: var(--ink-3);
+  font: var(--type-body-sm);
+  overflow-wrap: anywhere;
+}
+
+.workflow-step-summary:empty {
+  display: none;
+}
+
+.workflow-step-owner {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.workflow-step-owner .workflow-agent-face {
+  flex: none;
 }
 
 .workflow-step-title-text {
@@ -176,10 +248,10 @@
   cursor: pointer;
 }
 
-.workflow-editor-add {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
+@media (width > 640px) {
+  .workflow-step-mobile-move {
+    display: none;
+  }
 }
 
 /* ---------- project section ---------- */
@@ -736,8 +808,23 @@
     display: none;
   }
 
+  .workflow-editor-definition {
+    gap: var(--sp-4);
+  }
+
+  .workflow-step-toggle,
+  .workflow-step-menu,
+  .workflow-step-flag,
+  .workflow-editor-add {
+    min-height: var(--touch-target);
+  }
+
+  .workflow-step-menu {
+    min-width: var(--touch-target);
+  }
+
   .workflow-step-card {
-    padding-inline: var(--sp-3);
+    padding-inline: var(--sp-2);
   }
 
 }

@@ -175,7 +175,7 @@ function IssuesPageView({
 
   const standaloneWorkflowChoices = useStandaloneWorkflowChoices(true);
   const {
-    form, formBaseline, setForm, open: drawerOpen, assignmentFocus, saving, deleting, projectChoice,
+    form, formBaseline, setForm, open: drawerOpen, assignmentFocus, saving, saveError, deleting, projectChoice,
     openForm, editTask, release, requestClose, submit, remove,
   } = useBacklogTaskForm({
     currentUser,
@@ -579,6 +579,7 @@ function IssuesPageView({
               : undefined}
             teams={teams}
             saving={saving}
+            saveError={saveError}
             deleting={deleting}
             initialFocus={assignmentFocus ? "assignment" : "title"}
             title={form.id ? t("issues.edit_issue") : t("issues.new_issue")}

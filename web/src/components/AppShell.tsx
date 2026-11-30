@@ -155,9 +155,6 @@ export function AppShell({
       case "toggle-theme":
         onThemeChange(theme === "light" ? "dark" : "light");
         break;
-      case "open-preferences":
-        onNavigateRoute("settings");
-        break;
       case "shortcuts-help":
         setShortcutsOpen(true);
         break;
@@ -198,8 +195,8 @@ export function AppShell({
   });
 
   const commands = useMemo(
-    () => buildCommands({ isAdmin, t }),
-    [isAdmin, t],
+    () => buildCommands({ isAdmin, isPhone, t }),
+    [isAdmin, isPhone, t],
   );
 
   const surfaceRoute = threadOpen && !notFound ? "main" : route;

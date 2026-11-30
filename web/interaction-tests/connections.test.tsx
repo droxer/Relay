@@ -1,4 +1,5 @@
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
@@ -19,22 +20,22 @@ vi.mock("../src/api-client/connections", async importOriginal => ({
   saveConnectionGrants: vi.fn(async () => ({})),
 }));
 
-function wrapper({ children }: { children: React.ReactNode }) {
+function Wrapper({ children }: { children: React.ReactNode }) {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }));
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
 it("shows the real connected GitHub identity and no other providers", async () => {
-  render(<ConnectionsSection />, { wrapper });
+  render(<ConnectionsSection />, { wrapper: Wrapper });
   expect(await screen.findByText("octocat")).toBeTruthy();
   expect(screen.queryByText("Slack")).toBeNull();
   expect(screen.queryByText("Gmail")).toBeNull();
-  expect(screen.getByRole("button", { name: "connections.disconnect" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "connections.more_actions" })).toBeTruthy();
 });
 
 it("selects explicit resources and read actions for a work draft", async () => {
   const onChange = vi.fn();
-  const view = render(<ConnectionGrantField value={[]} onChange={onChange} />, { wrapper });
+  const view = render(<ConnectionGrantField value={[]} onChange={onChange} />, { wrapper: Wrapper });
   fireEvent.click(await screen.findByText("connections.title"));
   fireEvent.click(await screen.findByRole("checkbox", { name: /Personal/ }));
   expect(onChange).toHaveBeenCalledWith([{ connectionId: "github-1", resources: [], actions: ["github.list_issues"] }]);
@@ -49,7 +50,7 @@ it("explains mail consent before leaving Settings and shows the deployment avail
     { id: "outlook", name: "Outlook", configured: false, actions: ["outlook.list_messages", "outlook.get_message"] },
   ] });
   vi.mocked(connectionsApi.startConnection).mockClear();
-  render(<ConnectionsSection />, { wrapper });
+  render(<ConnectionsSection />, { wrapper: Wrapper });
   expect(await screen.findByText("Outlook")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "connections.connect Outlook" })).toBeNull();
   fireEvent.click(await screen.findByRole("button", { name: "connections.connect Gmail" }));
@@ -64,7 +65,7 @@ it("requires an explicit list permission before allowing mail body access", asyn
       actions: ["gmail.list_messages", "gmail.get_message"] },
   ] });
   vi.mocked(connectionsApi.connectionResources).mockResolvedValueOnce({ resources: [{ id: "inbox", name: "Inbox" }], nextCursor: null });
-  const view = render(<ConnectionGrantField value={[]} onChange={onChange} />, { wrapper });
+  const view = render(<ConnectionGrantField value={[]} onChange={onChange} />, { wrapper: Wrapper });
   fireEvent.click(await screen.findByText("connections.title"));
   fireEvent.click(await screen.findByRole("checkbox", { name: /Gmail mailbox/ }));
   expect(onChange).toHaveBeenLastCalledWith([{ connectionId: "gmail-1", resources: [], actions: [] }]);
@@ -88,7 +89,7 @@ function composer(onSend = vi.fn(async () => true)) {
 it("keeps Connections out of the composer even when GitHub is connected", async () => {
   vi.mocked(connectionsApi.listConnections).mockClear();
   vi.mocked(connectionsApi.getConnectionGrants).mockClear();
-  render(composer(), { wrapper });
+  render(composer(), { wrapper: Wrapper });
   await screen.findByRole("textbox");
   expect(screen.queryByText("connections.title")).toBeNull();
   expect(connectionsApi.listConnections).not.toHaveBeenCalled();
@@ -97,14 +98,14 @@ it("keeps Connections out of the composer even when GitHub is connected", async 
 
 it("keeps a draft's grants visible after their connection is gone so they can be removed", async () => {
   vi.mocked(connectionsApi.listConnections).mockResolvedValueOnce({ connections: [] });
-  render(<ConnectionGrantField value={[{ connectionId: "gone", resources: ["octo/hello"], actions: ["github.list_issues"] }]} onChange={vi.fn()} />, { wrapper });
+  render(<ConnectionGrantField value={[{ connectionId: "gone", resources: ["octo/hello"], actions: ["github.list_issues"] }]} onChange={vi.fn()} />, { wrapper: Wrapper });
   expect(await screen.findByText("connections.title")).toBeTruthy();
 });
 
 it("sends ordinary messages without reading or changing Connection Grants", async () => {
   vi.mocked(connectionsApi.saveConnectionGrants).mockClear();
   const send = vi.fn(async () => true);
-  render(composer(send), { wrapper });
+  render(composer(send), { wrapper: Wrapper });
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "First message" } });
   fireEvent.submit(document.querySelector("form.composer")!);
   await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
@@ -119,7 +120,7 @@ it("keeps inherited Automation access read-only in the picker", async () => {
   vi.mocked(connectionsApi.getConnectionGrants).mockResolvedValueOnce({ targetType: "task", targetId: "occurrence", readOnly: true,
     grants: [{ id: "grant", revision: 1, connectionId: "github-1", resources: ["octo/hello"], actions: ["github.list_issues"] }] });
   const onChange = vi.fn();
-  render(<ConnectionGrantField targetType="task" targetId="occurrence" onChange={onChange} />, { wrapper });
+  render(<ConnectionGrantField targetType="task" targetId="occurrence" onChange={onChange} />, { wrapper: Wrapper });
   fireEvent.click(await screen.findByText("connections.title"));
   const resource = await screen.findByRole("checkbox", { name: "octo/hello" });
   fireEvent.click(resource);
@@ -132,7 +133,9 @@ it("disconnecting invalidates the actual task list and record caches", async () 
   client.setQueryData(["relay", "tasks"], []);
   client.setQueryData(["task-record", "task"], { id: "task" });
   const view = render(<QueryClientProvider client={client}><ConnectionsSection /></QueryClientProvider>);
-  fireEvent.click(await screen.findByRole("button", { name: "connections.disconnect" }));
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "connections.more_actions" }));
+  await user.click(await screen.findByRole("menuitem", { name: "connections.disconnect" }));
   fireEvent.click(await screen.findByRole("button", { name: "connections.confirm_disconnect" }));
   await waitFor(() => expect(client.getQueryState(["relay", "tasks"])?.isInvalidated).toBe(true));
   expect(client.getQueryState(["task-record", "task"])?.isInvalidated).toBe(true);

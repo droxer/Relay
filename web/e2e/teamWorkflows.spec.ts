@@ -287,9 +287,9 @@ for (const mobile of [false, true]) {
     await page.getByRole("button", { name: "New workflow", exact: true }).click();
     const drawer = page.getByRole("dialog", { name: "New workflow" });
     await expect(drawer.getByRole("combobox", { name: "Project", exact: true })).toHaveCount(0);
-    await drawer.getByLabel("Workflow name", { exact: true }).fill("Nightly release");
-    await drawer.getByLabel("Step name", { exact: true }).fill("Build");
-    await drawer.getByLabel("Instructions", { exact: true }).fill("Build the change");
+    await drawer.getByRole("textbox", { name: "Workflow name", exact: true }).fill("Nightly release");
+    await drawer.getByRole("textbox", { name: "Step name", exact: true }).fill("Build");
+    await drawer.getByRole("textbox", { name: "Instructions", exact: true }).fill("Build the change");
     await drawer.getByLabel(/^Acceptance criteria/).fill("Tests pass");
     await drawer.getByRole("button", { name: "Save workflow", exact: true }).click();
     await expect.poll(() => workflowWrites.at(-1)).toMatchObject({
@@ -302,12 +302,86 @@ for (const mobile of [false, true]) {
     await expect(page.getByText("Build the change", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Disable", exact: true }).click();
     await expect(page.getByRole("button", { name: "Enable", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Delete workflow", exact: true }).click();
+    await page.getByRole("button", { name: "More actions", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Delete workflow", exact: true }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete workflow", exact: true }).click();
     await expect(page.getByRole("button", { name: /Nightly release/ })).toHaveCount(0);
     expect(await page.locator("body").evaluate((el) => el.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
   });
 }
+
+test.describe("narrow Workflow editor", () => {
+  test.use({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
+
+  test("keeps step drafts, reveals the first error, and retries beside Save", async ({ page }) => {
+    const { workflowWrites } = await fixture(page, false, "light", 0, false, false, false, false, true);
+    await page.route("**/api/v1/daemon-nodes?*", route => route.fulfill({ json: { nodes: [
+      { id: "node", workspaceId: "host", computerId: "device:alice:host", userId: "alice", displayName: "Studio Mac", status: "ready", online: true, agents: { codex: "ready" }, activeRuns: [] },
+      { id: "second", workspaceId: "linux", computerId: "device:alice:linux", userId: "alice", displayName: "Release Box", status: "ready", online: true, agents: { codex: "ready" }, activeRuns: [] },
+    ] } }));
+    let attempts = 0;
+    await page.route("**/api/v1/workflows", route => {
+      if (route.request().method() === "POST" && ++attempts === 1) {
+        return route.fulfill({ status: 503, json: { detail: "Temporarily unavailable" } });
+      }
+      return route.fallback();
+    });
+    await page.goto("/workflows");
+    await page.getByRole("button", { name: "New workflow", exact: true }).tap();
+    const drawer = page.getByRole("dialog", { name: "New workflow" });
+    const computer = drawer.getByRole("combobox", { name: "Computer", exact: true });
+    const name = drawer.getByRole("textbox", { name: "Workflow name", exact: true });
+    const stepName = drawer.getByRole("textbox", { name: "Step name", exact: true });
+    const instructions = drawer.getByRole("textbox", { name: "Instructions", exact: true });
+    const criteria = drawer.getByRole("textbox", { name: /^Acceptance criteria/ });
+    const add = drawer.getByRole("button", { name: "Add step", exact: true });
+    const save = drawer.getByRole("button", { name: "Save workflow", exact: true });
+
+    await expect(computer).toContainText("Studio Mac");
+    await expect(drawer.getByText("Studio Mac", { exact: true })).toHaveCount(1);
+    await expect(stepName).toBeInViewport({ ratio: 1 });
+    await expect(add).toBeInViewport({ ratio: 1 });
+    await name.fill("Release checklist");
+    await stepName.fill("Build");
+    await add.tap();
+    await expect(stepName).toBeFocused();
+    await expect(stepName).toHaveValue("");
+    const build = drawer.getByRole("listitem", { name: "Build", exact: true });
+    await expect(build.getByRole("textbox")).toHaveCount(0);
+    await expect(build.getByText("Builder", { exact: true })).toBeVisible();
+
+    await stepName.fill("Review the release draft");
+    await instructions.fill("Inspect the release artifacts.");
+    await criteria.fill("Every artifact is present");
+    await drawer.getByRole("checkbox", { name: "Ask me before this step starts" }).check();
+    await save.tap();
+    await expect(build.getByRole("textbox", { name: "Instructions", exact: true })).toBeFocused();
+    await expect(instructions).toHaveAttribute("aria-invalid", "true");
+    expect(attempts).toBe(0);
+    const review = drawer.getByRole("listitem", { name: "Review the release draft", exact: true });
+    await expect(review.getByText("Approval", { exact: true })).toBeVisible();
+    await instructions.fill("Build the release artifacts.");
+    await criteria.fill("Build completes");
+
+    await review.getByRole("button", { name: "Actions for Step 2", exact: true }).tap();
+    await page.getByRole("menuitem", { name: "Move up", exact: true }).tap();
+    const reviewToggle = review.getByRole("button", { name: "Step 1 Review the release draft", exact: true });
+    await reviewToggle.tap();
+    await expect(instructions).toHaveValue("Inspect the release artifacts.");
+
+    await save.tap();
+    await expect(drawer.getByRole("alert").filter({ hasText: "Temporarily unavailable" })).toBeInViewport({ ratio: 1 });
+    await expect(save).toBeInViewport({ ratio: 1 });
+    await expect(name).toHaveValue("Release checklist");
+    await save.tap();
+    await expect(drawer).toBeHidden();
+    expect(attempts).toBe(2);
+    expect(workflowWrites[0]).toMatchObject({ computerId: "device:alice:host", workflowSteps: [
+      { name: "Review the release draft", instructions: "Inspect the release artifacts.", requiresApproval: true },
+      { name: "Build", instructions: "Build the release artifacts." },
+    ] });
+  });
+});
 
 test("a standalone Task selects, saves, and clears a standalone Workflow without Teams", async ({ page }) => {
   const { taskCreates, patches } = await fixture(page, false, "light", 1, false, false, true, false, true);
@@ -387,9 +461,9 @@ test("a Project creates an independent workflow with no Team required", async ({
   await page.getByRole("button", { name: "New workflow", exact: true }).click();
   const drawer = page.getByRole("dialog", { name: "New workflow" });
   await expect(drawer.getByRole("combobox", { name: "Team", exact: true })).toHaveCount(0);
-  await drawer.getByLabel("Workflow name", { exact: true }).fill("Ship it");
-  await drawer.getByLabel("Step name", { exact: true }).fill("Build");
-  await drawer.getByLabel("Instructions", { exact: true }).fill("Build the change");
+  await drawer.getByRole("textbox", { name: "Workflow name", exact: true }).fill("Ship it");
+  await drawer.getByRole("textbox", { name: "Step name", exact: true }).fill("Build");
+  await drawer.getByRole("textbox", { name: "Instructions", exact: true }).fill("Build the change");
   await drawer.getByLabel(/^Acceptance criteria/).fill("Tests pass");
   await drawer.getByRole("button", { name: "Save workflow", exact: true }).click();
   await expect.poll(() => workflowWrites.at(-1)?.projectId).toBe("web");

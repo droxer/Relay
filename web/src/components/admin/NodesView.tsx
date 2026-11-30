@@ -10,7 +10,6 @@ import {
   type SortingState,
 } from "@tanstack/react-table";
 import { RelayEmptyState } from "@/components/RelayEmptyState";
-import { Button } from "@/components/ui/button";
 import type { AgentName, ControlPanelDaemonNodeRecord, UserRecord } from "../../types";
 import {
   AdminNode,
@@ -41,6 +40,7 @@ import { isNodeOnline } from "./helpers";
 import { NodeCard } from "./NodeCard";
 import { NodeActionsCell, NodeUserCell, NodeIdentityCell, NodeRuntimesCell } from "./NodeRow";
 import { AdminLayoutToggle, type AdminLayout } from "./AdminLayoutToggle";
+import { AdminStatusFilters } from "./AdminStatusFilters";
 import { ListGroup } from "../ListGroup";
 import type { StateTone } from "../StateMark";
 import { useManualSortTable } from "../../hooks/useManualSortTable";
@@ -376,29 +376,7 @@ export function NodesView({ nodes, users, layout, onLayoutChange, onRevealCreden
 
   return (
     <div className="adm-view">
-      <div className="adm-view-controls">
-        <div className="adm-fleet-filters" role="group" aria-label={t("admin.v2.filter_label")}>
-          {/* A slice nobody is in is not a choice; All and the open one
-              always stay so the row never loses its anchor. */}
-          {FILTERS.filter((id) => id === "all" || id === filter || counts[id] > 0).map((id) => {
-            const active = filter === id;
-            return (
-              <Button
-                variant="ghost"
-                size="dense"
-                key={id}
-                type="button"
-                className="adm-fleet-chip"
-                data-active={active ? "true" : "false"}
-                aria-pressed={active}
-                onClick={() => setFilter(id)}
-              >
-                <span>{filterLabel(id, t)}</span>
-                <span className="adm-fleet-chip-count tnum">{counts[id]}</span>
-              </Button>
-            );
-          })}
-        </div>
+      <div className="adm-view-controls" data-layout={layout}>
         <SearchInput
           className="relay-search adm-search"
           inputClassName="adm-search-input"
@@ -408,17 +386,16 @@ export function NodesView({ nodes, users, layout, onLayoutChange, onRevealCreden
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t("admin.v2.search_nodes_placeholder")}
         />
-        {/* Sits with the layout toggle, not inside the filter chips: at the
-            widths it appears, it is the only way to sort at all. */}
+        <AdminStatusFilters filters={FILTERS} selected={filter} counts={counts} labelFor={id => filterLabel(id, t)} onChange={setFilter} />
         <SortMenu
           options={[
-                  { key: "node", label: t("admin.v2.col_node") },
-                  { key: "user", label: t("admin.v2.col_user") },
-                  { key: "runtimes", label: t("admin.v2.node_runtimes"), defaultDirection: "desc" as const },
+            { key: "node", label: t("admin.v2.col_node") },
+            { key: "user", label: t("admin.v2.col_user") },
+            { key: "runtimes", label: t("admin.v2.node_runtimes"), defaultDirection: "desc" as const },
         ]}
           sort={sort}
           onSortChange={setSort}
-          label={t("admin.v2.nav_computers")}
+          label={t("admin.v2.sort_label")}
         />
         <AdminLayoutToggle layout={layout} onChange={onLayoutChange} />
       </div>

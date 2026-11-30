@@ -49,21 +49,24 @@
   margin-left: auto;
 }
 
-/* The browse pane loses ~60% of its width the moment a preview opens, so the
-   source chip has to yield: the word ("Live" / "Snapshot") is the signal and
-   the node id is the detail, which truncates first and keeps its full value
-   in the title attribute. */
+/* Opening a preview narrows the browse pane. Truncate the computer name
+   first so the live status stays visible. */
 .workspace-files-bar-end .workspace-home-status {
   min-width: 0;
   overflow: hidden;
 }
 
-.workspace-files-bar-end .workspace-home-node {
+.workspace-files-bar-end .workspace-home-computer {
   min-width: 0;
-  max-width: 14ch;
+  max-width: 24ch;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.workspace-path-nav {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .workspace-path-crumb {
@@ -82,6 +85,11 @@
   align-items: center;
   gap: var(--sp-0-5);
   min-width: 0;
+  max-width: 100%;
+}
+
+.workspace-path-crumb li:has(.is-current) {
+  align-items: baseline;
 }
 
 .workspace-path-sep {
@@ -100,10 +108,17 @@
   font-family: var(--font-mono);
   letter-spacing: var(--type-code-track);
   font-size: var(--fs-2);
-  max-width: 160px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  height: auto;
+  line-height: var(--leading-code);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+button.workspace-path-segment {
+  flex-shrink: 1;
+  min-height: var(--control-h-xs);
 }
 
 .workspace-path-segment:hover {
@@ -116,6 +131,23 @@
   cursor: default;
 }
 
+.workspace-path-menu {
+  max-width: min(26rem, calc(100vw - var(--sp-6)));
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 820px) and (pointer: coarse) {
+  .workspace-path-menu {
+    max-width: none;
+  }
+}
+
+@media (pointer: coarse) {
+  button.workspace-path-segment {
+    min-height: var(--touch-target);
+  }
+}
+
 .workspace-home-status {
   display: inline-flex;
   align-items: center;
@@ -125,8 +157,6 @@
   letter-spacing: var(--type-meta-track);
   white-space: nowrap;
 }
-
-.workspace-home-node { color: var(--ink-3); }
 
 .workspace-file-error {
   display: grid;
@@ -202,6 +232,12 @@
   letter-spacing: var(--type-name-track);
 }
 
+/* The part that distinguishes similarly named files is often at the end. */
+.workspace-file-pick .workspace-pick-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .workspace-pick-meta {
   display: inline-flex;
   align-items: baseline;
@@ -213,7 +249,7 @@
 }
 
 /* The separator belongs to the date, so it leaves with it. */
-.workspace-pick-date::before {
+.workspace-pick-date:not(:empty)::before {
   content: " · ";
 }
 

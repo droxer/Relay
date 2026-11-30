@@ -254,10 +254,6 @@
    conversation. */
 .thread-space-panel .thread-space-files-bar,
 .thread-space-panel .artifact-preview-header {
-  /* `height: auto` first: .artifact-preview-header states a fixed --control-h
-     for the artifact drawer, where it is one bar under the drawer's own
-     header, and a fixed height ignores a min-height raised under it. */
-  height: auto;
   min-height: var(--header-h);
   padding-inline: var(--sp-4);
 }
@@ -274,12 +270,10 @@
 .thread-space-files-name {
   flex: 1 1 0;
   min-width: 0;
-  overflow: hidden;
   color: var(--ink-1);
   font: var(--type-label-strong);
   letter-spacing: var(--type-label-strong-track);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .thread-space-files-actions {
@@ -309,6 +303,7 @@
     order: 2;
     flex: 1 0 100%;
     justify-content: flex-end;
+    flex-wrap: wrap;
     margin-left: 0;
   }
 }

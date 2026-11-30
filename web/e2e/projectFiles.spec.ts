@@ -2,12 +2,18 @@ import { expect, test } from "@playwright/test";
 
 const stamp = "2026-09-01T00:00:00.000Z";
 const USER = { id: "review-user", userId: "review-user", username: "review", role: "user", theme: "light", language: "en" };
+const computer = {
+  id: "node-abcdef123456", workspaceId: "c-1", displayName: "Studio MacBook Pro", userId: USER.id,
+  online: true, stale: false, status: "ready", nodeLocation: "user-device", sandboxMode: "none",
+  agents: { codex: "ready" }, activeRuns: [],
+};
 const project = {
-  id: "proj-1", name: "Relay product development", ownerUserId: USER.id, computerId: "c-1",
+  id: "proj-1", name: "Relay product development", ownerUserId: USER.id, computerId: `device:${USER.id}:${computer.workspaceId}`,
   enabled: true, members: [], leadAgentId: null, version: 1,
   workspaceLayout: "project", workspaceSubpath: "projects/relay", createdAt: stamp, updatedAt: stamp,
 };
-const entries = ["docs", "src", "README.md", "quarterly-planning-notes-with-a-long-name.md", "package.json", "logo.svg"].map((name) => ({
+const rolloutFiles = ["before", "after"].map(when => `production-environment-verification-${when}-rollout.md`);
+const entries = ["docs", "src", "README.md", "package.json", "logo.svg", ...rolloutFiles].map((name) => ({
   name, path: name, kind: name.includes(".") ? "file" : "directory", bytes: 1200, updatedAt: stamp,
 }));
 const readme = `# Relay product development\n\nA long paragraph that should wrap nicely on a phone screen and not overflow the pane at all, even with long words like supercalifragilisticexpialidocious.\n\n| Column | Another column | Third |\n| --- | --- | --- |\n| a | b | c |\n\n\`\`\`ts\nexport const SOMETHING_VERY_LONG_IDENTIFIER = computeTheThing(withArguments, andMoreArguments, andEvenMore);\n\`\`\`\n`;
@@ -86,27 +92,101 @@ test("Activity loads one listing and previews a handoff from a historical direct
   expect(requests).toEqual([[".relay/threads/mixed", "activity"]]);
 });
 
+test("a deep Project file path stays readable and every ancestor remains reachable on a narrow phone", async ({ browser }) => {
+  const viewport = { width: 320, height: 568 };
+  const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true });
+  try {
+    const page = await context.newPage();
+    const parts = ["docs", "releases", "engineering-handoff", "production-rollout", "readiness-checklist",
+      "quarterly-deployment-evidence", "production-environment-verification"];
+    const deepPath = parts.join("/");
+    const reports = "release-summary.md";
+    await page.route("**/api/**", async route => {
+      const url = new URL(route.request().url());
+      let body: unknown = { sessions: [], agents: [], teams: [], tasks: [], nodes: [computer], projects: [project] };
+      if (url.pathname.endsWith("/auth/me")) body = { authenticated: true, user: { ...USER, theme: "dark" } };
+      if (url.pathname.endsWith(`/projects/${project.id}`)) body = { project };
+      if (url.pathname.endsWith("/workspace/files")) {
+        const path = url.searchParams.get("path") ?? "";
+        body = { projectId: project.id, scope: "shared", source: "live", nodeId: computer.id, path, exists: true,
+          entries: [{ name: reports, path: path ? `${path}/${reports}` : reports, kind: "file", bytes: 1200 }], generatedAt: stamp };
+      }
+      await route.fulfill({ json: body });
+    });
+
+    await page.goto(`/projects/${project.id}?tab=workspace&path=${encodeURIComponent(deepPath)}`);
+    const breadcrumb = page.getByRole("navigation", { name: "File path", exact: true });
+    const current = breadcrumb.locator('[aria-current="location"]');
+    const root = breadcrumb.getByRole("button", { name: "Project root", exact: true });
+    const ancestorMenu = breadcrumb.getByRole("button", { name: "Go to a parent folder", exact: true });
+    const file = page.getByRole("button", { name: new RegExp(reports) });
+    await expect(current).toHaveText(parts.at(-1)!);
+    expect(await current.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await expect(file).toBeInViewport({ ratio: 1 });
+    expect((await file.boundingBox())!.y).toBeLessThan(330);
+    await expect(root).toBeInViewport({ ratio: 1 });
+    await expect(ancestorMenu).toBeInViewport({ ratio: 1 });
+    expect((await ancestorMenu.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+    expect((await ancestorMenu.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+    await ancestorMenu.press("ArrowDown");
+    const firstAncestor = page.getByRole("menuitem", { name: parts[0], exact: true });
+    await expect(firstAncestor).toBeFocused();
+    await expect(page.getByRole("menuitem")).toHaveText(parts.slice(0, -1));
+    await page.keyboard.press("Escape");
+    await expect(ancestorMenu).toBeFocused();
+
+    await ancestorMenu.tap();
+    const menu = page.getByRole("menu");
+    expect((await menu.boundingBox())!.width).toBe(viewport.width);
+    const parent = page.getByRole("menuitem", { name: parts.at(-2), exact: true });
+    await expect(parent).toBeInViewport({ ratio: 1 });
+    await parent.tap();
+    await expect(current).toHaveText(parts.at(-2)!);
+    await expect(page).toHaveURL(url => url.searchParams.get("path") === parts.slice(0, -1).join("/"));
+    await root.tap();
+    await expect(current).toHaveText("Project root");
+    await expect(ancestorMenu).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
 for (const [label, width, height, touch] of [["small", 320, 640, true], ["phone", 390, 844, true], ["landscape", 844, 390, true], ["tablet", 820, 1180, true], ["compact", 1024, 768, false], ["laptop", 1280, 800, false], ["desktop", 1440, 900, false], ["wide", 2560, 1440, false]] as const) {
   test(`project file preview fits ${label}`, async ({ browser }, info) => {
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
     const page = await context.newPage();
+    const fileName = label === "small" ? rolloutFiles[0] : "README.md";
     await page.route("**/api/**", async (route) => {
       const url = new URL(route.request().url());
       let body: unknown = { sessions: [], agents: [], teams: [], tasks: [], nodes: [], projects: [project], sandboxes: [], skills: [] };
       if (url.pathname.endsWith("/auth/me")) body = { authenticated: true, user: USER };
+      if (url.pathname.endsWith("/daemon-nodes")) body = { nodes: [computer] };
       if (url.pathname.endsWith("/projects/proj-1")) body = project;
-      if (url.pathname.endsWith("/workspace/files")) body = { projectId: "proj-1", scope: "shared", source: "live", nodeId: "node-abcdef123456", path: "", exists: true, entries, generatedAt: stamp };
-      if (url.pathname.endsWith("/workspace/file")) body = { projectId: "proj-1", scope: "shared", source: "live", nodeId: "node-abcdef123456", path: "README.md", exists: true, isBinary: false, bytes: readme.length, content: readme + "\n\n" + "Long document paragraph.\n\n".repeat(100), truncated: false, limitBytes: 1000000, generatedAt: stamp };
+      if (url.pathname.endsWith("/workspace/files")) body = { projectId: "proj-1", scope: "shared", source: "live", nodeId: computer.id, path: "", exists: true, entries, generatedAt: stamp };
+      if (url.pathname.endsWith("/workspace/file")) body = { projectId: "proj-1", scope: "shared", source: "live", nodeId: computer.id, path: fileName, exists: true, isBinary: false, bytes: readme.length, content: readme + "\n\n" + "Long document paragraph.\n\n".repeat(100), truncated: false, limitBytes: 1000000, generatedAt: stamp };
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
     });
     await page.goto("/projects/proj-1?tab=workspace");
-    await page.getByRole("button").filter({ hasText: "README.md" }).click();
+    const browse = page.getByRole("region", { name: "Files", exact: true });
+    await expect(browse.getByRole("button", { name: "Browse", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(browse.getByRole("navigation", { name: "File path" })).toHaveText("Project root");
+    const computerName = browse.getByText(computer.displayName, { exact: true });
+    await expect(computerName).toBeVisible();
+    expect(await computerName.evaluate((name) => name.scrollWidth <= name.clientWidth)).toBe(true);
+    await expect(browse).not.toContainText(computer.id);
+    if (label === "small") {
+      for (const file of rolloutFiles) {
+        const name = browse.getByText(file, { exact: true });
+        expect(await name.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+      }
+    }
+    await page.getByRole("button").filter({ hasText: fileName }).click();
     const preview = page.locator(".workspace-pane-preview");
     await expect(preview.locator(".doc-prose")).toBeVisible();
-    const browse = page.locator(".workspace-pane-browse");
     if (await page.locator(".workspace-body").evaluate(el => el.clientWidth <= 768)) await expect(browse).toBeHidden();
     else await expect(browse).toBeVisible();
-    const heading = preview.getByRole("heading", { name: "README.md", exact: true });
+    const heading = preview.getByRole("heading", { name: fileName, exact: true });
     expect(await heading.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     const close = preview.getByRole("button", { name: "Close preview", exact: true });
     const closeBox = await close.boundingBox();

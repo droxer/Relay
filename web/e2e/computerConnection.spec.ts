@@ -47,12 +47,16 @@ test("saves one runtime at a time per personal computer and retries a failed wri
   const { writes, releaseFirstWrite } = await routePersonalRuntimes(page, "light", "en");
   await page.goto("/computers");
   const desk = page.locator(".computer-card").filter({ has: page.getByRole("heading", { name: "Desk", exact: true }) });
+  const laptop = page.locator(".computer-card").filter({ has: page.getByRole("heading", { name: "Laptop", exact: true }) });
   const codex = desk.getByRole("switch", { name: "Codex on Desk", exact: true });
   const claude = desk.getByRole("switch", { name: "Claude on Desk", exact: true });
   const laptopCodex = page.getByRole("switch", { name: "Codex on Laptop", exact: true });
   const laptopPi = page.getByRole("switch", { name: "Pi on Laptop", exact: true });
   const confirm = page.getByRole("button", { name: "Save runtime settings", exact: true });
 
+  await expect(codex).toBeHidden();
+  await desk.locator("summary").press("Enter");
+  await laptop.locator("summary").click();
   await expect(codex).toBeChecked();
   await expect(laptopPi).not.toBeChecked();
   await expect(laptopCodex).toHaveAccessibleDescription("Offline");
@@ -80,6 +84,8 @@ test("saves one runtime at a time per personal computer and retries a failed wri
   await expect(claude).not.toBeChecked();
 
   await page.reload();
+  await desk.locator("summary").click();
+  await laptop.locator("summary").click();
   await expect(codex).not.toBeChecked();
   await expect(claude).not.toBeChecked();
   await codex.click();
@@ -100,6 +106,7 @@ for (const theme of ["light", "dark"] as const) {
     await routePersonalRuntimes(page, theme, "zh-CN");
     await page.goto("/computers");
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await page.locator(".computer-card").filter({ hasText: "Desk" }).locator("summary").click();
     const row = page.locator(".computer-runtime-row").filter({ has: page.getByRole("switch", { name: "Desk上的 Google Antigravity" }) });
     const control = row.getByRole("switch");
 
@@ -274,9 +281,9 @@ for (const language of ["en", "zh-CN", "zh-TW"]) {
   test(`runtime hover guidance and keyboard diagnostics follow ${language}`, async ({ page }, testInfo) => {
     const diagnostic = "Codex check failed (exit code 1).\nOriginal CLI output: /usr/bin/codex";
     const labels = {
-      en: { hint: "The readiness check failed. Inspect the original diagnostic for details.", details: "Runtime details", original: "Original diagnostic" },
-      "zh-CN": { hint: "就绪检查失败。请展开原始诊断查看详情。", details: "运行时详情", original: "原始诊断" },
-      "zh-TW": { hint: "就緒檢查失敗。請展開原始診斷查看詳情。", details: "執行環境詳情", original: "原始診斷" },
+      en: { hint: "The readiness check failed. Inspect the original diagnostic for details.", diagnostics: "Runtime diagnostics", original: "Original diagnostic" },
+      "zh-CN": { hint: "就绪检查失败。请展开原始诊断查看详情。", diagnostics: "运行时诊断", original: "原始诊断" },
+      "zh-TW": { hint: "就緒檢查失敗。請展開原始診斷查看詳情。", diagnostics: "執行環境診斷", original: "原始診斷" },
     }[language]!;
     await page.route("**/api/**", async (route) => {
       const path = new URL(route.request().url()).pathname;
@@ -290,7 +297,7 @@ for (const language of ["en", "zh-CN", "zh-TW"]) {
     await expect(row).toHaveAttribute("title", new RegExp(labels.hint.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     expect(await row.getAttribute("title")).not.toContain(diagnostic);
     await page.locator(".computer-card-actions button").click();
-    await page.getByRole("menuitem", { name: labels.details, exact: true }).click();
+    await page.getByRole("menuitem", { name: labels.diagnostics, exact: true }).click();
     await expect(page.getByRole("dialog").getByRole("switch")).toHaveCount(0);
     const summary = page.locator(".adm-agent-toggle-diagnostic summary");
     await expect(summary).toHaveText(labels.original);

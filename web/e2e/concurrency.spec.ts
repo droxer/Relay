@@ -62,7 +62,10 @@ test("browser, backend and daemon queue overflow and resume after a real process
   expect(pids.every(alive)).toBe(true);
   expect(existsSync(markers[2])).toBe(false);
   await page.goto(`/projects/${projectIds[2]}?tab=tasks`);
-  await expect(page.getByText("Queued: this task will start automatically when an execution slot opens on its Computer.", { exact: true })).toBeVisible();
+  const queueMessage = "Queued: this task will start automatically when an execution slot opens on its Computer.";
+  const queueDetails = page.getByRole("button", { name: queueMessage, exact: true });
+  await queueDetails.click();
+  await expect(page.getByRole("dialog").getByText(queueMessage, { exact: true })).toBeVisible();
 
   // The UI requests cancellation; the daemon must prove child exit before
   // the scheduler can dispatch the waiting task without another Run click.
@@ -74,7 +77,9 @@ test("browser, backend and daemon queue overflow and resume after a real process
   const thirdPid = Number(readFileSync(markers[2], "utf8"));
   expect(alive(pids[1]) && alive(thirdPid)).toBe(true);
   await page.goto(`/projects/${projectIds[2]}?tab=tasks`);
-  await expect(page.getByText("Queued: this task will start automatically when an execution slot opens on its Computer.", { exact: true })).toHaveCount(0);
+  const taskRow = page.getByRole("row").filter({ hasText: tasks[2].title });
+  await expect(taskRow.getByRole("button", { name: "Status: Running. Change status", exact: true })).toBeVisible();
+  await expect(queueDetails).toHaveCount(0);
   for (const index of [1, 2]) {
     await page.goto(`/tasks/${tasks[index].id}`);
     await page.getByRole("button", { name: "Cancel run", exact: true }).click();

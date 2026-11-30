@@ -288,6 +288,10 @@
   padding-top: var(--sp-6);
 }
 
+.task-board-drawer-form--create > :not(.adm-form-section) + .task-drawer-schedule > .adm-form-legend {
+  padding-top: var(--sp-4);
+}
+
 /* Connections sits inside Details: its own top and bottom rules would
    double the section's hairline, and the native triangle read as a stray
    glyph. The summary takes the field-label voice with a chevron that turns,

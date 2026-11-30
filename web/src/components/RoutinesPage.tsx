@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAutomationPage } from "../hooks/useAutomationPage";
 import { useClientMounted } from "../hooks/useClientMounted";
+import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useMutationError } from "../hooks/useMutationError";
 import { useRelayMutations } from "../hooks/useRelayMutations";
 import { useUrlFilters } from "../hooks/useUrlFilters";
@@ -54,6 +55,7 @@ import {
   type TaskSelection,
 } from "../lib/taskSelection";
 import { PageHeader } from "./PageHeader";
+import { PHONE_QUERY } from "./MobileTopbarSlot";
 import { BoardEmpty } from "./BoardEmpty";
 import { TaskBoardHeaderActions } from "./TaskBoardHeaderActions";
 import { projectAutomationHref } from "../lib/projectAutomationRoute";
@@ -91,17 +93,20 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
   const { agents: logicalAgents } = useUserAgents(currentUser.userId);
   const { teams } = useTeams(currentUser.userId);
   const { t } = useTranslation();
+  const phone = useMediaQuery(PHONE_QUERY);
+  const stateInFilterBar = Boolean(projectId) || phone;
   const { announce, confirm } = useDialogs();
   const { reportMutationError } = useMutationError();
   const queryClient = useQueryClient();
   const mounted = useClientMounted();
+  const [saveErrorKey, setSaveErrorKey] = useState<string | null>(null);
   const {
     startTaskMutation,
     updateTaskMutation,
     createTaskMutation,
     deleteTaskMutation,
     deleteTasksMutation,
-  } = useRelayMutations();
+  } = useRelayMutations({ onTaskSaveError: setSaveErrorKey });
   // The filters live in the query string — same reasoning as the backlog's.
   const [filters, setFilters] = useUrlFilters(initialRoutineFilters, ROUTINE_FILTER_SPEC);
   const [form, setForm] = useState<RoutineTaskFormState | null>(null);
@@ -215,6 +220,7 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
     if (computerId) next = { ...next, projectId: undefined, computerId };
     setForm(next);
     setFormBaseline(next);
+    setSaveErrorKey(null);
     setDrawerOpen(true);
   }
 
@@ -263,6 +269,7 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
     if (readOnly || !form || !form.title.trim()) return;
     if (form.routineTriggers.some((trigger) => triggerError(trigger))) return;
     const keepRetiredWorkflow = form.assignedWorkflowId === RETIRED_WORKFLOW_ID && taskAssignmentUnchanged(form, formBaseline);
+    setSaveErrorKey(null);
     setSaving(true);
     try {
       const payload: import("../types").TaskMutationInput & { title: string } = {
@@ -283,7 +290,7 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
       else await createTaskMutation.mutateAsync({ ...payload, ...(form.projectId ? { projectId: form.projectId } : {}), ...(computerId ? { computerId } : {}) });
       dismissRoutineForm();
     } catch {
-      // mutation onError surfaces a toast; keep the drawer open for retry.
+      // The mutation reports the save error beside the submit control.
     } finally {
       setSaving(false);
     }
@@ -420,9 +427,7 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
       <SectionShell storageScope="automations" id="routine-panel" className={`routine-page ${projectId ? "routine-page--project" : "sec-shell"}`} aria-label={t("routine.title")} tabIndex={-1}>
         {computerId && !readOnly ? <UnplacedComputerWork computerId={computerId} tasks={unplacedTasks}
           page={unplaced} onPageChange={setUnplacedPage} /> : null}
-        {/* Projects already supply navigation. Only the standalone board
-            needs a rail; project lists expose state in their filter bar. */}
-        {!projectId ? <SectionRailPanel>
+        {!stateInFilterBar ? <SectionRailPanel>
           {/* Title + count, like every other rail in the app. No "Workspace"
               kicker: the sidebar group already says where the reader is. */}
           <PageHeader
@@ -460,7 +465,7 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
 
           <RoutineFiltersBar
             filters={filters}
-            includeState={Boolean(projectId)}
+            includeState={stateInFilterBar}
             agents={logicalAgents}
             tags={tagOptions}
             onChange={(next) => { setFilters(next); setPage(1); }}
@@ -545,6 +550,7 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
             onCreateProject={projectId || computerId ? undefined : () => setCreatingProject(true)}
             teams={teams}
             saving={saving}
+            saveError={saveErrorKey ? t(saveErrorKey === "errors.save_task" ? "routine.save_failed" : saveErrorKey) : null}
             deleting={deleting}
             initialFocus={assignmentFocus ? "assignment" : "title"}
             title={form.id ? t("routine.edit") : t("routine.new")}

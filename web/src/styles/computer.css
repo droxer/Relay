@@ -254,19 +254,6 @@
   color: var(--ink-4);
 }
 
-/* Phones: what the machine is on one line, when it was last heard from on
-   the next. Left to wrap, the break fell before the last item and opened
-   the second line on a stray "·". */
-@media (max-width: 640px) {
-  .computer-card-sub > span:last-child {
-    display: block;
-  }
-
-  .computer-card-sub > span:last-child::before {
-    content: none;
-  }
-}
-
 /* The client on this machine is older than the server: what to do about it,
    under the line that says what the machine is. */
 /* Supporting text, not a paragraph that out-shouts the name: the body-sm
@@ -425,6 +412,44 @@
 }
 
 /* ---- sections -------------------------------------------------------- */
+
+.computer-card-details {
+  border-top: var(--hairline-soft);
+  min-width: 0;
+}
+
+.computer-card-details-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-height: var(--touch-target);
+  padding-inline: var(--sp-1);
+  border-radius: var(--r-2);
+  color: var(--ink-2);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+  list-style: none;
+  cursor: pointer;
+}
+
+.computer-card-details-summary::-webkit-details-marker {
+  display: none;
+}
+
+.computer-card-details-summary:hover {
+  background: var(--row-hover);
+}
+
+.computer-card-details[open] .computer-card-details-summary > svg {
+  transform: rotate(180deg);
+}
+
+.computer-card-details-body {
+  display: grid;
+  gap: var(--sp-3);
+  padding-block: var(--sp-2) var(--sp-1);
+}
 
 .computer-card-section {
   display: flex;

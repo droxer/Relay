@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { joinWaitlist } from "../../api";
 import { AuthCanvas } from "../AuthCanvas";
+import { DisclosureChevron, ICON } from "../icons";
 import { PublicLink } from "./PublicLink";
 import { WaitlistVignette } from "./WaitlistVignette";
 import { publicRequestError } from "./waitlistErrors";
@@ -53,9 +54,9 @@ export function WaitlistScreen() {
   return (
     <AuthCanvas mode="waitlist" cover={cover}>
       <div className="login-panel-head">
-        <h2 className="login-panel-title" id="waitlist-title">
+        <h1 className="login-panel-title" id="waitlist-title">
           {submitted ? t("waitlist.confirm_title") : t("waitlist.title")}
-        </h2>
+        </h1>
         {submitted ? (
           <p className="login-note" role="status">{t("waitlist.confirm_body")}</p>
         ) : enabled === false ? (
@@ -81,7 +82,7 @@ function NextSteps() {
   const { t } = useTranslation();
   return (
     <section className="login-next" aria-labelledby="waitlist-next-title">
-      <h3 className="login-next-title" id="waitlist-next-title">{t("waitlist.next_title")}</h3>
+      <h2 className="login-next-title" id="waitlist-next-title">{t("waitlist.next_title")}</h2>
       <ol className="login-next-steps">
         {NEXT_STEPS.map((key) => <li key={key}>{t(key)}</li>)}
       </ol>
@@ -101,6 +102,7 @@ const OPTIONAL_FIELDS = [
 
 function WaitlistForm({ onSubmitted }: { onSubmitted: () => void }) {
   const { t, i18n } = useTranslation();
+  const optionalDetails = useRef<HTMLDetailsElement>(null);
   const [fields, setFields] = useState<WaitlistFields>(EMPTY_WAITLIST_FIELDS);
   const [honeypot, setHoneypot] = useState("");
   const [source] = useState(initialSource);
@@ -122,7 +124,11 @@ function WaitlistForm({ onSubmitted }: { onSubmitted: () => void }) {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
-    if (Object.keys(waitlistFieldProblems(fields)).length > 0) {
+    const invalidFields = Object.keys(waitlistFieldProblems(fields));
+    if (invalidFields.length > 0) {
+      if (optionalDetails.current && invalidFields.some((field) => field !== "email")) {
+        optionalDetails.current.open = true;
+      }
       setShowProblems(true);
       return;
     }
@@ -153,54 +159,62 @@ function WaitlistForm({ onSubmitted }: { onSubmitted: () => void }) {
           aria-describedby={problems.email ? "waitlist-email-error" : undefined}
         />
       </Field>
-      {OPTIONAL_FIELDS.map(({ field, label, autoComplete }) => (
-        <Field
-          key={field}
-          className="login-field"
-          label={<>{t(label)} <span className="login-optional">{t("waitlist.optional")}</span></>}
-          error={problemText(field)}
-          errorId={`waitlist-${field}-error`}
-        >
-          <Input
-            className="login-input"
-            name={field}
-            value={fields[field]}
-            onChange={(event) => update(field, event.target.value)}
-            autoComplete={autoComplete}
-            aria-invalid={problems[field] ? true : undefined}
-            aria-describedby={problems[field] ? `waitlist-${field}-error` : undefined}
-          />
-        </Field>
-      ))}
-      <Field
-        className="login-field"
-        label={<>{t("waitlist.use_case")} <span className="login-optional">{t("waitlist.optional")}</span></>}
-        error={problemText("useCase")}
-        errorId="waitlist-useCase-error"
-      >
-        <Textarea
-          className="login-input login-textarea"
-          name="useCase"
-          rows={3}
-          value={fields.useCase}
-          onChange={(event) => update("useCase", event.target.value)}
-          aria-invalid={problems.useCase ? true : undefined}
-          aria-describedby={problems.useCase ? "waitlist-useCase-error" : undefined}
-        />
-      </Field>
-      <div className="login-ideas" role="group" aria-labelledby="waitlist-ideas-label">
-        <span className="login-ideas-label" id="waitlist-ideas-label">{t("waitlist.ideas_label")}</span>
-        {USE_CASE_IDEAS.map((key) => (
-          <button
-            key={key}
-            type="button"
-            className="login-idea"
-            onClick={() => update("useCase", withUseCaseIdea(fields.useCase, t(key)))}
+      <details className="login-optional-details" ref={optionalDetails}>
+        <summary>
+          <DisclosureChevron size={ICON.sm} aria-hidden="true" />
+          <span>{t("waitlist.add_details")} <span className="login-optional">{t("waitlist.optional")}</span></span>
+        </summary>
+        <div className="login-optional-fields">
+          {OPTIONAL_FIELDS.map(({ field, label, autoComplete }) => (
+            <Field
+              key={field}
+              className="login-field"
+              label={t(label)}
+              error={problemText(field)}
+              errorId={`waitlist-${field}-error`}
+            >
+              <Input
+                className="login-input"
+                name={field}
+                value={fields[field]}
+                onChange={(event) => update(field, event.target.value)}
+                autoComplete={autoComplete}
+                aria-invalid={problems[field] ? true : undefined}
+                aria-describedby={problems[field] ? `waitlist-${field}-error` : undefined}
+              />
+            </Field>
+          ))}
+          <Field
+            className="login-field"
+            label={t("waitlist.use_case")}
+            error={problemText("useCase")}
+            errorId="waitlist-useCase-error"
           >
-            {t(key)}
-          </button>
-        ))}
-      </div>
+            <Textarea
+              className="login-input login-textarea"
+              name="useCase"
+              rows={3}
+              value={fields.useCase}
+              onChange={(event) => update("useCase", event.target.value)}
+              aria-invalid={problems.useCase ? true : undefined}
+              aria-describedby={problems.useCase ? "waitlist-useCase-error" : undefined}
+            />
+          </Field>
+          <div className="login-ideas" role="group" aria-labelledby="waitlist-ideas-label">
+            <span className="login-ideas-label" id="waitlist-ideas-label">{t("waitlist.ideas_label")}</span>
+            {USE_CASE_IDEAS.map((key) => (
+              <button
+                key={key}
+                type="button"
+                className="login-idea"
+                onClick={() => update("useCase", withUseCaseIdea(fields.useCase, t(key)))}
+              >
+                {t(key)}
+              </button>
+            ))}
+          </div>
+        </div>
+      </details>
       {/* The honeypot. Hidden from people and assistive tech alike, out of
           the tab order, and never autofilled — so anything in it was typed
           by something that reads the markup rather than the page. */}

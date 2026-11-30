@@ -71,7 +71,7 @@ export function HomeQueueItem({ item, actions, agentName, projectName, since, hr
         </a>
         <p className="home-item-why" title={why}>{homeItemSummary(why)}</p>
         <p className="home-item-meta">
-          <span className="home-item-kind">{kindLabel}</span>
+          {primary && item.kind === "review" ? null : <span className="home-item-kind">{kindLabel}</span>}
           {project ? <span>{project}</span> : null}
           {agent ? <span>{agent}</span> : null}
           <span>{since}</span>
@@ -116,6 +116,8 @@ function openLabel(item: HomeItem): string {
       return "home.open_thread";
     case "wait":
       return item.awaiting.sessionId ? "home.open_thread" : "home.open";
+    case "review":
+      return "home.open_review";
     case "offline":
       return "home.view_computer";
     case "untriaged":

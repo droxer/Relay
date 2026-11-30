@@ -228,7 +228,7 @@
   align-items: center;
   gap: var(--sp-3);
   padding: 0 var(--sp-4);
-  height: var(--control-h);
+  min-height: var(--control-h);
   border-bottom: var(--hairline);
   background: var(--surface-1);
   flex: 0 0 auto;
@@ -250,9 +250,7 @@
 .artifact-preview-header-title {
   flex: 1 1 0;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   font: var(--type-label-strong);
   letter-spacing: var(--type-label-strong-track);
   color: var(--ink-1);
@@ -269,17 +267,12 @@
   flex: 0 0 auto;
 }
 
-/* After the base header/close/actions rules on purpose: same specificity, so
-   the base `height` and `padding` would otherwise win and clip the wrapped
-   actions row. */
 /* Narrow pane: name (and close) on the first line, the file's actions on a
    second. In one row the view switch, Copy and Download squeezed the name to
    nothing and clipped Download off the edge. */
 @container artifact-preview (max-width: 640px) {
   .artifact-preview-header {
     flex-wrap: wrap;
-    height: auto;
-    min-height: var(--control-h);
     row-gap: var(--sp-1);
     padding-block: var(--sp-2);
   }

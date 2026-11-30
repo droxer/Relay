@@ -238,12 +238,14 @@ test("admin changes a user's task capacity from the default five", async ({ page
   let user = { id: "capacity-user", handle: "alice", displayName: "Alice", maxConcurrentTasks: null as number | null,
     effectiveMaxConcurrentTasks: 5, maxLocalComputers: null, effectiveMaxLocalComputers: 3, localComputerCount: 0 };
   const writes: Record<string, unknown>[] = [];
+  let attempts = 0;
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     let body: any = { users: [user], tasks: [], sessions: [], nodes: [], agents: [], teams: [], projects: [], sandboxes: [], entries: [], counts: {} };
     if (path.endsWith("/auth/me")) body = { authenticated: true, user: { id: "admin", userId: "admin", username: "admin", role: "admin", theme: "light", language: "en" } };
     if (path.endsWith("/admin/settings")) body = { settings: { maxLocalComputersPerUser: 3, maxTaskRounds: 10 }, capabilities: { userEdits: true, waitlist: false } };
     if (path.endsWith("/admin/users/capacity-user") && route.request().method() === "PATCH") {
+      if (++attempts === 1) return route.fulfill({ status: 503, json: { detail: "Temporarily unavailable" } });
       const patch = route.request().postDataJSON();
       writes.push(patch);
       user = { ...user, ...patch, effectiveMaxConcurrentTasks: patch.maxConcurrentTasks ?? 5 };
@@ -252,7 +254,8 @@ test("admin changes a user's task capacity from the default five", async ({ page
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   });
   await page.goto("/admin/users");
-  await page.getByRole("button", { name: "Edit user", exact: true }).click();
+  await page.getByRole("button", { name: "Actions for Alice", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Edit user", exact: true }).click();
   const input = page.getByLabel("Concurrent task limit", { exact: true });
   await expect(input).toHaveValue("5");
   await input.press("ArrowDown");
@@ -260,11 +263,17 @@ test("admin changes a user's task capacity from the default five", async ({ page
   await input.press("ArrowDown");
   await expect(input).toHaveValue("2");
   await page.screenshot({ path: test.info().outputPath("admin-task-capacity-desktop.png"), fullPage: true });
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 320, height: 568 });
   await input.scrollIntoViewIfNeeded();
   await expect(input).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("admin-task-capacity-mobile.png"), fullPage: true });
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "Edit user", exact: true });
+  const save = editor.getByRole("button", { name: "Save", exact: true });
+  await save.click();
+  await expect(editor.getByRole("alert").filter({ hasText: "Temporarily unavailable" })).toBeInViewport({ ratio: 1 });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await expect(input).toHaveValue("2");
+  await save.click();
   await expect.poll(() => writes.length).toBe(1);
   expect(writes[0].maxConcurrentTasks).toBe(2);
   await expect(page.locator('[data-user="capacity-user"]')).toContainText("2");
