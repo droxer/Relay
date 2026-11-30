@@ -292,6 +292,15 @@
   cursor: pointer;
 }
 
+.conversation-row-inner[data-has-agents="true"] {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--sp-2);
+}
+
+.conversation-agents {
+  --stack-ground: var(--surface-2);
+}
+
 /* Selection (wash + leading accent bar) comes from `.rail-row` in
    tokens/base.css — one definition shared with the agents and teams rails. */
 

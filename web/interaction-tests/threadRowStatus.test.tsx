@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { ThreadRow } from "../src/components/ThreadRow";
 import type { RelaySession, RelayTaskListItem, SessionSummary } from "../src/types";
@@ -41,6 +41,43 @@ function renderRow(item: ThreadItem, tone: "attn" | "run" | "idle", layout: "ful
   );
   return container;
 }
+
+it.each([false, true])("shows associated Agent avatars on Activities rows (task=%s)", (task) => {
+  const onSelect = vi.fn();
+  const participants = [
+    { id: "ada", displayName: "Ada", profileImageUrl: "/profile-images/ada.png" },
+    { id: "grace", displayName: "Grace", profileImageUrl: "/profile-images/grace.png" },
+  ];
+  const item: ThreadItem = {
+    session: session("avatars", "completed"), participants,
+    ...(task ? { origin: { kind: "backlog", taskId: "task", ref: "#1", title: "Task", status: "done" } } satisfies Partial<ThreadItem> : {}),
+  };
+  const { container } = render(<ul><ThreadRow item={item} tone="idle" selected={false} onSelect={onSelect} now={0} /></ul>);
+  const row = screen.getByRole("button", { name: /Thread avatars/ });
+  expect(row.getAttribute("aria-label")).toContain("Ada, Grace");
+  expect(container.querySelectorAll(".avatar-stack img")).toHaveLength(2);
+  expect(container.querySelector("img")?.getAttribute("src")).toBe(participants[0].profileImageUrl);
+  fireEvent.click(row);
+  expect(onSelect).toHaveBeenCalledWith("avatars");
+  fireEvent.error(container.querySelector("img")!);
+  expect(container.querySelector(".avatar-stack-face .identity-mark")).not.toBeNull();
+});
+
+it("folds a large room and keeps Agents without photos visible", () => {
+  const container = renderRow({
+    session: session("room", "completed"),
+    participants: ["Ada", "Grace", "Linus", "Margaret"].map(displayName => ({ id: displayName, displayName })),
+  }, "idle");
+  expect(container.querySelectorAll(".avatar-stack-face .identity-mark")).toHaveLength(2);
+  expect(container.querySelector(".avatar-stack-more")?.textContent).toBe("+2");
+  expect(container.querySelector(".avatar-stack-more")?.getAttribute("title")).toBe("Linus, Margaret");
+});
+
+it("uses runtime marks for legacy rows without a resolvable Agent roster", () => {
+  const container = renderRow({ session: session("legacy", "completed", { currentAgent: "codex" }) }, "idle");
+  expect(container.querySelector(".avatar-stack-face")?.getAttribute("title")).toBe("Codex");
+  expect(container.querySelector(".avatar-stack-face svg")).not.toBeNull();
+});
 
 it("keeps a done task's summary row out of needsYou with no waiting subline", () => {
   const [thread] = mergeSessionSummaries([], [{

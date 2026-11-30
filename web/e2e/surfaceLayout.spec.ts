@@ -98,6 +98,46 @@ const refreshProject = { id: "refresh-project", name: "Refresh project", ownerUs
   enabled: true, members: [], computerId: "node:layout", leadAgentId: null, version: 1,
   workspaceLayout: "project", workspaceSubpath: "projects/refresh-project", createdAt: stamp, updatedAt: stamp };
 
+test("Activities shows Agent avatars for tasks and chats without overflowing", async ({ browser }, testInfo) => {
+  const agents = ["Ada", "Grace", "Linus", "Margaret"].map((displayName, index) => ({
+    id: `avatar-${index}`, displayName, executorKind: "claude", enabled: true, availability: "ready",
+    supervisorUserId: USER.id, profileImageUrl: index === 0 ? "/avatars/agents/lorelei-09.svg" : "/missing-agent-avatar.png",
+    placements: [],
+  }));
+  const chat = { ...session, id: "avatar-chat", title: "Discuss the release with the Agent team", participantAgentIds: agents.map(agent => agent.id) };
+  const taskThread = { ...session, id: "avatar-task", title: "Check the release notes", participantAgentIds: [agents[0].id] };
+  for (const touch of [false, true]) {
+    const page = await openPage(browser, "/threads", touch, { "relay-web.threadListWidth": "240" }, undefined, {
+      agents, sessions: [chat, taskThread], tasks: [{ ...task, number: 12, linkedSessionIds: [taskThread.id] }],
+    });
+    const rows = page.locator(".conversation-row-inner");
+    const chatRow = rows.filter({ hasText: chat.title });
+    const taskRow = rows.filter({ hasText: taskThread.title });
+    await expect(chatRow.locator(".avatar-stack-more")).toHaveText("+2");
+    await expect(taskRow.locator(".conversation-agents img")).toHaveCount(1);
+    await expect(chatRow.locator(".avatar-stack-face").nth(1).locator(".identity-mark")).toBeVisible();
+    await expect(chatRow).toHaveAttribute("aria-label", /Ada, Grace, Linus, Margaret/);
+    // The fixture uses a real shipped preset so the image path and decode are checked too.
+    await expect.poll(() => taskRow.locator("img").evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+    await page.screenshot({ path: testInfo.outputPath(`activities-avatars-${touch ? "phone" : "desktop"}.png`) });
+    for (const row of [chatRow, taskRow]) {
+      const geometry = await row.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        const copy = el.querySelector(".conversation-copy")!.getBoundingClientRect();
+        const faces = el.querySelector(".conversation-agents")!.getBoundingClientRect();
+        const title = el.querySelector("strong")!.getBoundingClientRect();
+        return { fits: el.scrollWidth <= el.clientWidth + 1, separated: faces.right <= copy.left, right: box.right, copyRight: copy.right, titleWidth: title.width };
+      });
+      expect(geometry).toMatchObject({ fits: true, separated: true });
+      expect(geometry.copyRight).toBeLessThanOrEqual(geometry.right);
+      expect(geometry.titleWidth).toBeGreaterThan(24);
+    }
+    await taskRow.click();
+    await expect(page).toHaveURL(/avatar-task/);
+    await page.context().close();
+  }
+});
+
 for (const directory of [
   { path: "/threads", list: ".conversation-list", endpoint: "threads" },
   { path: "/tasks", list: ".issues-page .sec-main", endpoint: "tasks" },
