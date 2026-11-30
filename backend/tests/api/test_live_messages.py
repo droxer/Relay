@@ -134,6 +134,97 @@ def test_a_message_the_run_cannot_take_falls_back_to_stop_and_send(monkeypatch):
         ]
 
 
+def test_a_late_steer_failure_preserves_an_explicit_stop(monkeypatch):
+    monkeypatch.setattr(ThreadQueueDispatcher, "follow_requested_send", lambda *_: None)
+    with _world(monkeypatch) as (app, client, _here, _there):
+        node = _live_node(app)
+        solo = _agent(app, node, "Solo", "codex")
+        _sync(app, node)
+        tid, run = _running_thread(app, client, node, solo)
+        registry = app.state.registry
+        assert _enqueue_and_steer(client, tid, {"id": "q_stop", "text": "Hold this"}).status_code == 200
+        [steer] = registry.take_commands(node["id"], TOKEN)
+        assert client.post(f"/api/v1/threads/{tid}/cancellations", json={}).status_code == 202
+        registry.handle_event(node["id"], {
+            "type": "run.cancelled", "commandId": run["id"], "runId": run["runId"],
+            "sessionId": tid, "agent": run["agent"], "reason": "Stopped",
+        }, TOKEN)
+        assert _answer(client, node, steer, outcome="failed").status_code == 200
+
+        queue = client.get(f"/api/v1/threads/{tid}/queue").json()
+        assert queue == {"paused": True, "messages": [{"id": "q_stop", "text": "Hold this"}]}
+        asyncio.run(ThreadQueueDispatcher(app.state.context).dispatch(tid))
+        assert registry.take_commands(node["id"], TOKEN) == []
+
+
+def test_a_late_steer_failure_does_not_cancel_the_replacement_run(monkeypatch):
+    monkeypatch.setattr(ThreadQueueDispatcher, "follow_requested_send", lambda *_: None)
+    with _world(monkeypatch) as (app, client, _here, _there):
+        node = _live_node(app)
+        solo = _agent(app, node, "Solo", "codex")
+        _sync(app, node)
+        tid, run = _running_thread(app, client, node, solo)
+        registry = app.state.registry
+        assert _enqueue_and_steer(client, tid, {"id": "q_late", "text": "Send when free"}).status_code == 200
+        [steer] = registry.take_commands(node["id"], TOKEN)
+        registry.handle_event(node["id"], {
+            "type": "run.cancelled", "commandId": run["id"], "runId": run["runId"],
+            "sessionId": tid, "agent": run["agent"], "reason": "First run ended",
+        }, TOKEN)
+        assert client.post(f"/api/v1/threads/{tid}/messages", json={"text": "New turn"}).status_code == 202
+        [replacement] = registry.take_commands(node["id"], TOKEN)
+        assert replacement["type"] == "run.start"
+        assert _answer(client, node, steer, outcome="unavailable").status_code == 200
+
+        assert registry.take_commands(node["id"], TOKEN) == []
+        queue = client.get(f"/api/v1/threads/{tid}/queue").json()
+        assert queue["messages"] == [{"id": "q_late", "text": "Send when free"}]
+        assert "live" not in queue
+
+
+def test_a_delivered_steer_can_retry_after_a_failed_thread_write(monkeypatch):
+    monkeypatch.setattr(ThreadQueueDispatcher, "follow_requested_send", lambda *_: None)
+    with _world(monkeypatch) as (app, client, _here, _there):
+        node = _live_node(app)
+        solo = _agent(app, node, "Solo", "codex")
+        _sync(app, node)
+        tid, _run = _running_thread(app, client, node, solo)
+        assert _enqueue_and_steer(client, tid, {"id": "q_retry", "text": "Deliver once"}).status_code == 200
+        [steer] = app.state.registry.take_commands(node["id"], TOKEN)
+        append = app.state.session_store.append_event
+
+        def fail_delivery(thread_id, event, **options):
+            if event["type"] == "user.live_message":
+                raise RuntimeError("Injected live delivery write failure.")
+            return append(thread_id, event, **options)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(app.state.session_store, "append_event", fail_delivery)
+            assert _answer(client, node, steer, outcome="delivered", delivery="steer").status_code == 500
+        for _ in range(2):
+            assert _answer(client, node, steer, outcome="delivered", delivery="steer").status_code == 200
+
+        assert client.get(f"/api/v1/threads/{tid}/queue").json()["messages"] == []
+        thread = app.state.session_store.get_session(tid)
+        assert [event["text"] for event in thread["events"] if event["type"] == "user.live_message"] == ["Deliver once"]
+
+
+def test_a_mismatched_steer_answer_does_not_consume_the_command(monkeypatch):
+    monkeypatch.setattr(ThreadQueueDispatcher, "follow_requested_send", lambda *_: None)
+    with _world(monkeypatch) as (app, client, _here, _there):
+        node = _live_node(app)
+        solo = _agent(app, node, "Solo", "codex")
+        _sync(app, node)
+        tid, _run = _running_thread(app, client, node, solo)
+        assert _enqueue_and_steer(client, tid, {"id": "q_match", "text": "Match the active steer"}).status_code == 200
+        [steer] = app.state.registry.take_commands(node["id"], TOKEN)
+
+        assert _answer(client, node, steer, outcome="delivered", delivery="steer", targetCommandId="other").status_code == 409
+        assert _answer(client, node, steer, outcome="delivered", delivery="steer", leaseId="other").status_code == 409
+        assert _answer(client, node, steer, outcome="delivered", delivery="steer", leaseId=steer["leaseId"]).status_code == 200
+        assert client.get(f"/api/v1/threads/{tid}/queue").json()["messages"] == []
+
+
 @pytest.mark.parametrize("include_running_agent", [False, True])
 def test_a_message_for_another_agent_stops_the_run_instead(monkeypatch, include_running_agent):
     monkeypatch.setattr(ThreadQueueDispatcher, "follow_requested_send", lambda *_: None)

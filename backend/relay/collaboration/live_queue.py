@@ -20,7 +20,7 @@ from loguru import logger
 from ..core.daemon_capabilities import DAEMON_CAPABILITY_LIVE_MESSAGES, has_capability
 from ..core.ids import new_database_id
 from ..persistence.events import relay_event
-from .queue import _promote, _save_queue, queue_state
+from .queue import _promote, _save_queue, live_pending, queue_state
 
 # How long a handed-over message waits for its computer's answer before it is
 # sent after the run instead.
@@ -80,7 +80,7 @@ def send_live_message(ctx: Any, session: dict[str, Any], message_id: str) -> dic
             **({"logicalAgentId": run["logicalAgentId"]} if run.get("logicalAgentId") else {}),
         })
     except Exception:
-        _release(store, thread_id, message_id)
+        release_live_message(store, thread_id, command_id)
         raise
     logger.info("Live message handed to run", thread_id=thread_id, run_id=run["runId"], message_id=message_id)
     return state
@@ -100,16 +100,23 @@ def _claim(store: Any, thread_id: str, message_id: str, command_id: str) -> dict
         return state
 
 
-def _release(store: Any, thread_id: str, message_id: str) -> bool:
-    """Drop the handed-over mark; True when the message is still queued."""
+def release_live_message(store: Any, thread_id: str, command_id: str) -> tuple[bool, str | None]:
+    """Release the matching claim and return whether to follow it and who requested an immediate stop."""
     with store.mutation_scope(thread_id):
-        state = queue_state(store.get_session_header(thread_id))
-        if (state.get("live") or {}).get("id") != message_id:
-            return False
+        session = store.get_session_header(thread_id)
+        state = queue_state(session)
+        claim = state.get("live") or {}
+        if claim.get("commandId") != command_id:
+            return False, None
+        in_time = live_pending(state)
         state.pop("live", None)
         state.pop("steeringUntil", None)
         _save_queue(store, thread_id, state)
-        return any(m["id"] == message_id for m in state["messages"])
+        follow = (
+            not _closed(session) and not state["paused"] and bool(state.get("sendRequested"))
+            and any(message["id"] == claim.get("id") for message in state["messages"])
+        )
+        return follow, session.get("ownerUserId") if follow and in_time else None
 
 
 def record_delivered(store: Any, thread_id: str, command: dict[str, Any], delivery: str) -> bool:
@@ -122,7 +129,7 @@ def record_delivered(store: Any, thread_id: str, command: dict[str, Any], delive
     with store.mutation_scope(thread_id):
         session = store.get_session_header(thread_id)
         state = queue_state(session)
-        if (state.get("live") or {}).get("id") != message_id:
+        if (state.get("live") or {}).get("commandId") != command["id"]:
             return False
         message = next((m for m in state["messages"] if m["id"] == message_id), None)
         state.pop("live", None)
@@ -145,9 +152,3 @@ def record_delivered(store: Any, thread_id: str, command: dict[str, Any], delive
         store.append_event(thread_id, event, hydrate_events=False)
     logger.info("Live message delivered", thread_id=thread_id, message_id=message_id, delivery=delivery)
     return True
-
-
-def release_for_fallback(store: Any, thread_id: str, message_id: str) -> bool:
-    """The run could not take the message: drop the mark so stop-and-send can
-    promote it. True when the message is still queued and owed a send."""
-    return _release(store, thread_id, message_id)

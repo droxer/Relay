@@ -572,7 +572,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
   }
   let agentHealth = await discoverDaemonAgentHealth(environment, logger, sandboxId, runtimeSignal);
   let runtimeMetadataPending = true;
-  let startupMetadataRefreshDue = true;
+  let startupMetadataPublished = false;
   let agentInventory: Awaited<ReturnType<typeof discoverAgentInventory>> = {};
   const providerModelLists: ProviderListMemory = new Map();
   let agentDefaultModels: Partial<Record<AgentName, string>> = {};
@@ -630,9 +630,11 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
     // Registration carries the whole runtime inventory and the backend
     // writes it through; the short shared deadline would fail it forever on
     // a slow link.
+    const registration = buildRegistration();
     const response = await postJsonResponse<DaemonNodeRegistrationResponse>(
-      fetchFn, url, buildRegistration(), undefined, signal, REGISTRATION_TIMEOUT_MS,
+      fetchFn, url, registration, undefined, signal, REGISTRATION_TIMEOUT_MS,
     );
+    if (!registration.runtimeMetadataPending) startupMetadataPublished = true;
     registeredComputerId = response.computerId;
     for (const id of response.acknowledgedJournalIds ?? []) {
       // Acknowledgement accounts for the interrupted run, but is not exit
@@ -794,6 +796,12 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
     heartbeatFeatures = new Set(initialHeartbeatSettings?.features ?? enrolledHeartbeatSettings?.features ?? []);
     terminalOutbox.negotiate(heartbeatFeatures.has("durable-reports"), heartbeatFeatures.has("report-batches"));
     let lastRegisteredAt = Date.now();
+    let nextStartupMetadataAttemptAt = 0;
+    // A one-guest Computer must give queued runs the first chance to use its
+    // guest. Later arrivals can interrupt a startup discovery that is underway.
+    const prioritizeStartupRuns = environment.sandboxMode === "boxlite" && maxGuests === 1;
+    let firstStartupPoll = prioritizeStartupRuns;
+    let startupDiscoveryAbort: AbortController | undefined;
     const reportProvenExit = (record: ExecutionRecord, reason: string): boolean => {
       const event = {
         type: "run.cancelled",
@@ -947,34 +955,40 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
     // probing them would touch the credentials the running agent is using. A
     // BoxLite node probes inside a guest that is already up and, while busy,
     // skips the round while none is.
-    const refreshIdleRuntimesInBackground = async (): Promise<void> => {
-      const inUse = new Set(supervisor.commands().map(command => command.agent));
+    const refreshIdleRuntimesInBackground = async (startup: boolean, preempt?: AbortSignal): Promise<void> => {
+      const inUse = new Set(supervisor.commands(true).map(command => command.agent));
       const idle = AGENT_NAMES.filter((agent) => !inUse.has(agent));
       const keepInUse = <T>(fresh: Partial<Record<AgentName, T>>, prior: Partial<Record<AgentName, T>>) => ({
         ...Object.fromEntries(Object.entries(fresh).filter(([agent]) => !inUse.has(agent as AgentName))),
         ...Object.fromEntries(Object.entries(prior).filter(([agent]) => inUse.has(agent as AgentName))),
       }) as Partial<Record<AgentName, T>>;
       const signal = AbortSignal.any([runtimeSignal, AbortSignal.timeout(BUSY_RUNTIME_REFRESH_TIMEOUT_MS)]);
-      const commands = [...runtimeRefreshCommands].slice(0, 50);
+      // An explicit refresh requests new readiness checks as well as metadata.
+      const commands = startup ? [] : [...runtimeRefreshCommands].slice(0, 50);
       try {
-        const discoversStartupMetadata = runtimeMetadataPending;
-        const health = discoversStartupMetadata
-          ? Object.fromEntries(idle.map(agent => [agent, agentHealth[agent]]))
-          : await discoverDaemonAgentHealth(environment, logger, sandboxId, signal, idle, agentHealth);
-        const defaults: Partial<Record<AgentName, string>> = {};
-        const [inventory, models] = await Promise.all([
-          discoverAgentInventory(environment.execStream, signal, inventoryDiscoveryTimeoutMs),
-          discoverAgentModels(environment.execStream, readyAgents(health), signal, inventoryDiscoveryTimeoutMs, providerModelLists, defaults),
-        ]);
-        if (signal.aborted || stopping) return;
-        agentHealth = { ...agentHealth, ...health };
-        agentInventory = keepInUse(inventory, agentInventory);
-        agentModels = keepInUse(models, agentModels);
-        agentDefaultModels = keepInUse(defaults, agentDefaultModels);
-        runtimeMetadataPending = false;
+        // Keep the discovered snapshot when its upload failed. Publishing it
+        // again should be independent of guest availability.
+        if (!startup || runtimeMetadataPending) {
+          const discoverySignal = preempt ? AbortSignal.any([signal, preempt]) : signal;
+          const health = startup
+            ? Object.fromEntries(idle.map(agent => [agent, agentHealth[agent]]))
+            : await discoverDaemonAgentHealth(environment, logger, sandboxId, discoverySignal, idle, agentHealth);
+          const defaults: Partial<Record<AgentName, string>> = {};
+          const [inventory, models] = await Promise.all([
+            discoverAgentInventory(environment.execStream, discoverySignal, inventoryDiscoveryTimeoutMs),
+            discoverAgentModels(environment.execStream, readyAgents(health), discoverySignal, inventoryDiscoveryTimeoutMs, providerModelLists, defaults),
+          ]);
+          if (discoverySignal.aborted || stopping) return;
+          agentHealth = { ...agentHealth, ...health };
+          agentInventory = keepInUse(inventory, agentInventory);
+          agentModels = keepInUse(models, agentModels);
+          agentDefaultModels = keepInUse(defaults, agentDefaultModels);
+          runtimeMetadataPending = false;
+        }
         refreshedCommands = commands.map(([commandId, leaseId]) => ({ commandId, leaseId }));
-        const settings = discoversStartupMetadata
-          ? await withBackendReconnect(() => register(signal), logger, { sandboxId, what: "startup runtime metadata" }, { signal })
+        const settings = startup
+          ? await withBackendReconnect(() => register(signal), logger,
+            { sandboxId, what: "startup runtime metadata" }, { signal, confirmUnauthorized: true })
           : await register(signal);
         updateHeartbeatSettings(settings);
       } catch (error) {
@@ -983,14 +997,21 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
         });
       } finally {
         refreshedCommands = [];
-        // A failed attempt waits out the interval instead of retrying every
-        // poll; an unacknowledged refresh request is redelivered once its
-        // lease lapses.
-        for (const [commandId, leaseId] of commands) {
-          if (runtimeRefreshCommands.get(commandId) === leaseId) runtimeRefreshCommands.delete(commandId);
+        if (!preempt?.aborted) {
+          for (const [commandId, leaseId] of commands) {
+            if (runtimeRefreshCommands.get(commandId) === leaseId) runtimeRefreshCommands.delete(commandId);
+          }
+          lastRegisteredAt = Date.now();
+          nextStartupMetadataAttemptAt = lastRegisteredAt + STARTUP_METADATA_RETRY_MS;
         }
-        lastRegisteredAt = Date.now();
       }
+    };
+    const startRuntimeRefresh = (startup: boolean): void => {
+      startupDiscoveryAbort = startup && prioritizeStartupRuns && runtimeMetadataPending ? new AbortController() : undefined;
+      backgroundRuntimeRefresh = refreshIdleRuntimesInBackground(startup, startupDiscoveryAbort?.signal).finally(() => {
+        startupDiscoveryAbort = undefined;
+        backgroundRuntimeRefresh = undefined;
+      });
     };
     const diagnosticsSchedule = new DiagnosticsSchedule();
     diagnosticsTask = (async () => {
@@ -1204,24 +1225,30 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
         if (stopping) return { commands: [] };
         // Capability re-registration refreshes agent inventory independently
         // of the lightweight liveness heartbeat.
-        const runtimeRefreshDue = startupMetadataRefreshDue || runtimeRefreshCommands.size > 0 || Date.now() - lastRegisteredAt >= registrationRefreshIntervalMs;
+        const startup = !startupMetadataPublished;
+        const now = Date.now();
         const canProbeNow = environment.canProbeWithoutBooting?.() ?? true;
-        // Even an explicit refresh runs beside polling. An idle BoxLite guest
-        // may boot for the probe; do not admit new runs until that boot ends.
-        if (runtimeRefreshDue && (canProbeNow || supervisor.size === 0) && !backgroundRuntimeRefresh) {
-          startupMetadataRefreshDue = false;
-          backgroundRuntimeRefresh = refreshIdleRuntimesInBackground().finally(() => { backgroundRuntimeRefresh = undefined; });
+        const idle = supervisor.commands(true).length === 0;
+        if (!startup && !backgroundRuntimeRefresh && (canProbeNow || idle)
+          && (runtimeRefreshCommands.size > 0 || now - lastRegisteredAt >= registrationRefreshIntervalMs)) {
+          startRuntimeRefresh(false);
         }
-        const waitMs = recoveryPollPending ? 0 : commandPollWaitMs;
+        const waitMs = recoveryPollPending || firstStartupPoll ? 0 : commandPollWaitMs;
         const commandPollStartedAt = performance.now();
         let parsed: Awaited<ReturnType<typeof requestCommands>>;
         try {
-          parsed = await requestCommands(daemonCommandsUrl(backendUrl, sandboxId, {
+          const poll = requestCommands(daemonCommandsUrl(backendUrl, sandboxId, {
             waitSeconds: waitMs / 1000,
-            admitRuns: storageDecision.admit && (canProbeNow || !backgroundRuntimeRefresh),
+            admitRuns: storageDecision.admit && (canProbeNow || !backgroundRuntimeRefresh || startupDiscoveryAbort !== undefined
+              || (startup && !runtimeMetadataPending)),
             leaseSeconds: commandLeaseSeconds,
             activeCommandLeases: activeCommandLeases(),
           }), commandPollStartedAt, waitMs);
+          if (startup && !backgroundRuntimeRefresh && !firstStartupPoll && now >= nextStartupMetadataAttemptAt
+            && (!runtimeMetadataPending || (prioritizeStartupRuns ? idle : canProbeNow || idle))) {
+            startRuntimeRefresh(true);
+          }
+          parsed = await poll;
         } catch (error) {
           // Retry network errors and transient responses on the command
           // endpoint itself. Credential rejection has its own confirmation.
@@ -1253,6 +1280,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
         renewExecutionLeases(pollHeartbeat, leaseObservationStartedAt);
         backendUnreachable = false;
         recoveryPollPending = false;
+        firstStartupPoll = false;
         observe(() => monitor?.success("poll"));
         completedLongPoll = waitMs > 0 && elapsed >= waitMs;
         return parsed;
@@ -1290,7 +1318,8 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
             pollMadeProgress = postRejectedStart(command, detail) || pollMadeProgress;
             continue;
           }
-          const preparation = environment.canProbeWithoutBooting?.() === false ? backgroundRuntimeRefresh : undefined;
+          const preparation = startupMetadataPublished && environment.canProbeWithoutBooting?.() === false
+            ? backgroundRuntimeRefresh : undefined;
           const admission = supervisor.accept(command, sharedWorkspaceKey, signal => {
             if (!options.environment && sandboxMode === "none") configureRelayMcp({home:homedir(),stateDir,sandboxId,backendUrl,runtimes:[command.agent],env:process.env});
             return executeCommand(backendUrl, sandboxId, token, command, fetchFn, logger,
@@ -1315,6 +1344,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
             }
           } : undefined, preparation);
           if (admission === 'accepted') {
+            if (runtimeMetadataPending) startupDiscoveryAbort?.abort();
             pollMadeProgress = true;
             logger.info("command received", commandLogFields(sandboxId, command));
             setHealth("busy", commandLogFields(sandboxId, command));
@@ -2077,6 +2107,7 @@ export function jittered(periodMs: number, random = Math.random): number {
 }
 // A hung agent CLI must not wedge busy-time refreshes for the rest of the run.
 const BUSY_RUNTIME_REFRESH_TIMEOUT_MS = 2 * 60_000;
+const STARTUP_METADATA_RETRY_MS = 5_000;
 const MAX_COMMAND_LEASE_SECONDS = 60 * 60;
 const DEFAULT_COMMAND_LEASE_SECONDS = 90;
 /** Longer than a typical backend deploy, and well inside the backend's 15-minute idle reaper. */

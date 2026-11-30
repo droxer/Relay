@@ -90,6 +90,29 @@ def test_startup_reports_ready_before_default_model_discovery_finishes(alice) ->
     assert response["agents"][0]["modelPolicy"] == {"model": "current-model"}
 
 
+def test_a_retired_node_cannot_satisfy_the_replacement_nodes_metadata_gate(alice) -> None:
+    client, computer = alice
+    registry = client.app.state.registry
+    registration = {
+        "sandboxId": "node_alice", "userId": ALICE, "token": "node_token",
+        "workspaceId": "machine-alice", "workspacePath": "/workspace/alice",
+        "nodeLocation": "user-device", "protocolVersion": 1,
+        "supportedAgents": ["codex"], "agentHealth": {"codex": {"status": "ready"}},
+    }
+    registry.register({**registration, "agentDefaultModels": {"codex": "old-model"}, "status": "stopped"})
+    replacement = {**registration, "sandboxId": "node_alice_replacement", "status": "ready"}
+    registry.register({**replacement, "runtimeMetadataPending": True})
+    assert registry.get("node_alice")["retiredAt"]
+
+    assert client.get(OFFERS).json()["offers"] == []
+    answer = {"computerId": computer, "executorKinds": ["codex"]}
+    assert client.post(f"{OFFERS}/accept", json=answer).status_code == 409
+
+    registry.register({**replacement, "agentDefaultModels": {"codex": "replacement-model"}})
+    response = client.post(f"{OFFERS}/accept", json=answer).raise_for_status().json()
+    assert response["agents"][0]["modelPolicy"] == {"model": "replacement-model"}
+
+
 def test_agent_roster_can_include_offers_without_repeating_inventory_reads(alice, monkeypatch) -> None:
     client, _ = alice
     offers = client.get(OFFERS).json()["offers"]

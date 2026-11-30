@@ -79,7 +79,8 @@ describe("OutputEventBuffer", () => {
     assert.equal(emitted.some((text) => /[\uD800-\uDBFF]$|^[\uDC00-\uDFFF]/u.test(text)), false);
   });
 
-  it("holds the timed flush while delivery is busy and releases one coalesced batch", async () => {
+  it("holds the timed flush while delivery is busy and releases one coalesced batch", (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
     const emitted: string[] = [];
     let busy = true;
     const buffer = new OutputEventBuffer((entries) => emitted.push(entries.map((entry) => entry.text).join("")), {
@@ -89,9 +90,9 @@ describe("OutputEventBuffer", () => {
     });
 
     buffer.push("stdout", "one ");
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    t.mock.timers.tick(5);
     buffer.push("stdout", "two");
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    t.mock.timers.tick(20);
     assert.deepEqual(emitted, []);
 
     busy = false;
@@ -116,7 +117,8 @@ describe("OutputEventBuffer", () => {
     assert.deepEqual(emitted, ["abcd", "ef"]);
   });
 
-  it("flushes after the latency window", async () => {
+  it("flushes after the latency window", (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
     const emitted: string[] = [];
     const buffer = new OutputEventBuffer((entries) => emitted.push(entries.map((entry) => entry.text).join("")), {
       delayMs: 5,
@@ -124,23 +126,32 @@ describe("OutputEventBuffer", () => {
     });
 
     buffer.push("stdout", "live");
-    await new Promise((resolve) => setTimeout(resolve, 20));
-
+    t.mock.timers.tick(4);
+    assert.deepEqual(emitted, []);
+    t.mock.timers.tick(1);
     assert.deepEqual(emitted, ["live"]);
     buffer.close();
   });
 });
 
-it('busy capture still flushes within its maximum durability delay', async () => {
-  const emitted: unknown[] = [];
-  const buffer = new OutputEventBuffer(entries => emitted.push(entries), { delayMs: 1, maxDelayMs: 10, isBusy: () => true });
-  buffer.push('stdout', 'capture me');
-  await new Promise(resolve => setTimeout(resolve, 30));
-  assert.equal(emitted.length, 1);
+it("busy capture still flushes within its maximum durability delay", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const emitted: string[] = [];
+  const buffer = new OutputEventBuffer((entries) => emitted.push(...entries.map((entry) => entry.text)), {
+    delayMs: 1,
+    maxDelayMs: 10,
+    isBusy: () => true,
+  });
+  buffer.push("stdout", "capture me");
+  t.mock.timers.tick(1);
+  t.mock.timers.tick(8);
+  assert.deepEqual(emitted, []);
+  t.mock.timers.tick(1);
+  assert.deepEqual(emitted, ["capture me"]);
   buffer.close();
 });
 
-it("flushes held output as soon as the durable batch is acknowledged", async () => {
+it("flushes held output as soon as the durable batch is acknowledged", async (t) => {
   const { mkdtemp, rm } = await import("node:fs/promises");
   const { join } = await import("node:path");
   const { tmpdir } = await import("node:os");
@@ -156,6 +167,7 @@ it("flushes held output as soon as the durable batch is acknowledged", async () 
     const fetchFn = outbox.wrapFetch(send);
     const commandId = "pending-command";
     await outbox.retain({ type: "run.output.batch", commandId, entries: [{ stream: "stdout", text: "first", sequence: 0 }] }).durable;
+    t.mock.timers.enable({ apis: ["setTimeout"] });
     const emitted: string[] = [];
     const buffer = new OutputEventBuffer(entries => emitted.push(...entries.map(entry => entry.text)), {
       delayMs: 5, maxDelayMs: 10_000, isBusy: () => hasPendingOutput(fetchFn, commandId),
@@ -163,7 +175,7 @@ it("flushes held output as soon as the durable batch is acknowledged", async () 
     const unwatch = onOutputDrained(fetchFn, commandId, () => buffer.resume());
     try {
       buffer.push("stdout", "second");
-      await new Promise(resolve => setTimeout(resolve, 20));
+      t.mock.timers.tick(5);
       assert.deepEqual(emitted, []);
       await outbox.replay(send, "http://test/events", "token");
       assert.deepEqual(emitted, ["second"]);

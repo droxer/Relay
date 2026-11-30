@@ -327,11 +327,13 @@ class RunAdmissionMixin(RegistryState):
         self, sandbox_id: str, session_id: str, reason: str,
         *, actor_user_id: str | None = None,
         expected_run_request_id: str | None = None,
+        expected_command_id: str | None = None,
     ) -> dict[str, Any] | None:
         with self.dispatch_lock:
             return self._cancel_active_run_unlocked(
                 sandbox_id, session_id, reason, actor_user_id=actor_user_id,
                 expected_run_request_id=expected_run_request_id,
+                expected_command_id=expected_command_id,
             )
 
     def cancel_run_request_before_delivery(
@@ -386,12 +388,13 @@ class RunAdmissionMixin(RegistryState):
         self, sandbox_id: str, session_id: str, reason: str,
         *, actor_user_id: str | None = None,
         expected_run_request_id: str | None = None,
+        expected_command_id: str | None = None,
     ) -> dict[str, Any] | None:
-        target_command_id = None
+        target_command_id = expected_command_id
         if expected_run_request_id:
             request = self.daemon_store.get_run_request(expected_run_request_id)
             target_command_id = (request or {}).get("currentCommandId")
-            if not target_command_id:
+            if not target_command_id or (expected_command_id and target_command_id != expected_command_id):
                 return None
         active = next(
             (
