@@ -42,7 +42,10 @@ await runRelayDaemon({
   async fetchFn(url, init) {
     const response = await fetch(url, init);
     const path = new URL(String(url)).pathname;
-    if (response.ok && path.endsWith("/daemon-node-registrations")) trace("registered");
+    if (response.ok && path.endsWith("/daemon-node-registrations")) {
+      const { runtimeMetadataPending, status } = JSON.parse(init.body);
+      if (status !== "stopped") trace("registered", { pid: process.pid, runtimeMetadataPending });
+    }
     if (response.ok && path.endsWith("/commands")) {
       for (const command of (await response.clone().json()).commands ?? []) {
         if (command.type === "run.start") {

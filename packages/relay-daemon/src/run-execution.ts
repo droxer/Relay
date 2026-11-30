@@ -56,8 +56,9 @@ export async function executeCommand(
   environment: DaemonExecutionEnvironment,
   signal?: AbortSignal,
   echoAgentOutput = true,
-  settings: { outputBacklogBytes?: number; outputDrainTimeoutMs?: number } = {},
+  settings: { outputBacklogBytes?: number; outputDrainTimeoutMs?: number; commandReceivedAt?: number } = {},
 ): Promise<DaemonNodeEvent> {
+  const preparationStartedAt = performance.now();
   const eventUrl = relayApiUrl(backendUrl, `/daemon-nodes/${encodeURIComponent(sandboxId)}/events`);
   const state = { ...(command.state ?? initialAgentState(command.taskGoal)), workspace_scope: command.workspaceScope, round_result_run_id: command.runId };
   // Project runs share files concurrently. Keep their private outcomes separate
@@ -132,6 +133,7 @@ export async function executeCommand(
   // The lease pins the guest that mounts this workspace for the whole run, so
   // a concurrent run on another thread cannot recycle it mid-execution.
   const execution = await environment.acquireWorkspace(threadWorkspace.hostPath, signal);
+  const workspaceReadyAt = performance.now();
   const verificationCheck = command.verificationCheck;
   const managerToolAbort = new AbortController();
   let managerBridge: ReturnType<typeof createProjectManagerBridge> | undefined;
@@ -217,7 +219,9 @@ export async function executeCommand(
 
   async function runInWorkspace(execution: WorkspaceExecution): Promise<DaemonNodeEvent> {
     const candidate = verificationCheck ? await verificationCandidate(threadWorkspace.hostPath, signal) : null;
+    const readinessCheckStartedAt = performance.now();
     await execution.ensureAgentReady(command.agent, signal);
+    const readinessCheckedAt = performance.now();
     if (signal?.aborted) {
       return runCancelledEvent(command, signal.reason);
     }
@@ -484,23 +488,36 @@ export async function executeCommand(
     }
     // Snapshot document-type workspace files so a successful run can report
     // exactly what it created or changed (see generated-files.ts).
-    const workspaceSnapshot = await snapshotGeneratedFiles(threadWorkspace.hostPath, { ...scanOptions, signal });
+    let workspaceSnapshot: Awaited<ReturnType<typeof snapshotGeneratedFiles>>;
     let patch;
     let runtimeStartedAt: number;
+    let launchRequestedAt: number | undefined;
+    let executorStartedAt: number | undefined;
+    let firstOutputAt: number | undefined;
+    let runtimeReadyAt: number | undefined;
     let imageInput: Awaited<ReturnType<typeof materializeImages>> | undefined;
     const unwatchOutput = onOutputDrained(fetchFn, command.id, () => {
       if (!outputPostDrain) outputBuffer.resume();
     });
     try {
-      imageInput = await materializeImages({
-        attachments: command.attachments ?? [],
-        hostPath: threadWorkspace.hostPath,
-        executionPath: threadWorkspace.executionPath,
-        fetchImage: (id) => fetchFn(relayApiUrl(backendUrl,
-          `/daemon-nodes/${encodeURIComponent(sandboxId)}/attachments/${encodeURIComponent(id)}?commandId=${encodeURIComponent(command.id)}`),
-          { headers: { Authorization: `Bearer ${token}` }, signal: requestSignal(signal) }),
-      });
-      if (imageInput.images.length) runState = { ...runState, input_images: imageInput.images };
+      // Inputs are written under .relay/image-inputs, outside the artifact scan.
+      // Wait for both branches on failure so a completed download can be cleaned up.
+      const [snapshot, images] = await Promise.allSettled([
+        snapshotGeneratedFiles(threadWorkspace.hostPath, { ...scanOptions, signal }),
+        materializeImages({
+          attachments: command.attachments ?? [],
+          hostPath: threadWorkspace.hostPath,
+          executionPath: threadWorkspace.executionPath,
+          fetchImage: (id) => fetchFn(relayApiUrl(backendUrl,
+            `/daemon-nodes/${encodeURIComponent(sandboxId)}/attachments/${encodeURIComponent(id)}?commandId=${encodeURIComponent(command.id)}`),
+            { headers: { Authorization: `Bearer ${token}` }, signal: requestSignal(signal) }),
+        }),
+      ]);
+      if (images.status === "fulfilled") imageInput = images.value;
+      if (snapshot.status === "rejected") throw snapshot.reason;
+      if (images.status === "rejected") throw images.reason;
+      workspaceSnapshot = snapshot.value;
+      if (images.value.images.length) runState = { ...runState, input_images: images.value.images };
       if (command.reportExecutionStarted) {
         await postJsonWithRetry(fetchFn, eventUrl, {
           type: "run.executing",
@@ -519,7 +536,21 @@ export async function executeCommand(
       patch = await runWithPermissionPrompts(runState, execution, (promptState) => runAgentNode(command.agent, promptState, {
         ...options,
         piOutputMode,
-        onRuntimeStarted: command.reportRuntimeStartup ? () => { runtimeStarted = true; } : undefined,
+        execStream: (cmd, args, streamOptions) => {
+          launchRequestedAt ??= performance.now();
+          return execution.execStream(cmd, args, {
+            ...streamOptions,
+            onProcessStart: () => { executorStartedAt ??= performance.now(); },
+            stdoutRenderer: chunk => {
+              if (chunk) firstOutputAt ??= performance.now();
+              return streamOptions?.stdoutRenderer?.(chunk) ?? chunk;
+            },
+          });
+        },
+        onRuntimeStarted: command.reportRuntimeStartup ? () => {
+          runtimeReadyAt ??= performance.now();
+          runtimeStarted = true;
+        } : undefined,
       }));
     } catch (error) {
       execution.forgetAgentReady?.(command.agent);
@@ -528,6 +559,20 @@ export async function executeCommand(
       consumeProjectSetup(threadWorkspace.hostPath, state.project_setup?.file);
       throw error;
     } finally {
+      if (launchRequestedAt !== undefined) {
+        const ms = (duration: number) => Math.round(duration * 10) / 10;
+        const readinessMs = readinessCheckedAt - readinessCheckStartedAt;
+        logger.info("runtime startup timing", {
+          ...commandLogFields(sandboxId, command),
+          admissionMs: ms(preparationStartedAt - (settings.commandReceivedAt ?? preparationStartedAt)),
+          workspaceMs: ms(workspaceReadyAt - preparationStartedAt),
+          preparationMs: ms(launchRequestedAt - workspaceReadyAt - readinessMs),
+          readinessMs: ms(readinessMs),
+          ...(executorStartedAt === undefined ? {} : { launchToExecutorStartMs: ms(executorStartedAt - launchRequestedAt) }),
+          ...(runtimeReadyAt === undefined ? {} : { launchToRuntimeReadyMs: ms(runtimeReadyAt - launchRequestedAt) }),
+          ...(firstOutputAt === undefined ? {} : { launchToFirstStdoutMs: ms(firstOutputAt - launchRequestedAt) }),
+        });
+      }
       unwatchOutput();
       try { imageInput?.cleanup(); } catch (error) {
         logger.warn("Could not remove temporary image inputs", { ...commandLogFields(sandboxId, command), error: transportErrorDetail(error) });

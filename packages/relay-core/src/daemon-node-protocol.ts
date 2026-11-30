@@ -294,6 +294,8 @@ export interface DaemonNodeRegistration {
   executorCapabilities?: DaemonExecutorCapability[];
   capabilities?: DaemonNodeCapability[];
   agentHealth?: Partial<Record<AgentName, DaemonAgentHealth>>;
+  /** Readiness is current; inventory and model discovery are still running. */
+  runtimeMetadataPending?: true;
   agentInventory?: Partial<Record<AgentName, DaemonAgentInventory>>;
   /** Runtimes whose model calls go to a custom endpoint, not the vendor API. */
   customModelEndpoints?: AgentName[];

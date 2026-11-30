@@ -327,13 +327,14 @@ export async function execStream(
  * is verified. Never SIGKILL that supervisor: it owns the exit evidence. */
 export async function supervisedBoxExec(
   cmd: string, args: string[] = [],
-  options: { cwd?: string; stdoutRenderer?: StreamRenderer; stderrRenderer?: StreamRenderer; sink?: AgentOutputSink; signal?: AbortSignal; env?: Record<string, string> } = {},
+  options: { cwd?: string; stdoutRenderer?: StreamRenderer; stderrRenderer?: StreamRenderer; sink?: AgentOutputSink; signal?: AbortSignal; env?: Record<string, string>; onProcessStart?: () => void } = {},
   echo = false,
   box?: any,
 ): Promise<StreamExecResult> {
   if (options.signal?.aborted) return { exit_code: -1, stdout: "", stderr: "", error_message: "Execution cancelled before start." };
   const execution = await (box ?? activeBox()).exec("node", ["-e", GUEST_PROCESS_SUPERVISOR, cmd, ...args],
     options.env ? Object.entries(options.env) : null, false, null, null, options.cwd ?? null);
+  options.onProcessStart?.();
   return collectExecution(execution, echo, options.stdoutRenderer, options.stderrRenderer, options.sink, options.signal, {
     streamDrainMs: 5000,
     terminate: async () => { await execution.signal(15); },

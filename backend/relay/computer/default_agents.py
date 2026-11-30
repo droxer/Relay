@@ -93,6 +93,9 @@ def accept_default_agents(
     taken = _live_names(history)
     created = []
     nodes = computer_nodes(ctx, target_computer_id, user_id)
+    awaiting_metadata = ready_runtimes(nodes) - _runtimes_with_metadata(nodes)
+    if (requested - answered) & awaiting_metadata:
+        raise AgentCreationError("runtime_unavailable", "Runtime model discovery is still in progress.", 409)
     for executor_kind in AGENT_NAMES:
         if executor_kind not in requested or executor_kind in answered:
             continue
@@ -152,7 +155,8 @@ def ensure_default_agents(
 def _runtime_model_policy(nodes: list[dict[str, Any]], executor_kind: str) -> dict[str, str]:
     """Snapshot a ready runtime's reported default; never guess from its catalog."""
     for node in nodes:
-        if node.get("retiredAt") or (node.get("agents") or {}).get(executor_kind) != "ready":
+        if (node.get("retiredAt") or (node.get("agents") or {}).get(executor_kind) != "ready"
+                or (node.get("agentDetails") or {}).get(executor_kind, {}).get("metadataPending")):
             continue
         model = (node.get("agentDefaultModels") or {}).get(executor_kind)
         if isinstance(model, str) and is_model_id(model):
@@ -178,12 +182,19 @@ def _unanswered_runtimes(
     declined: set[tuple[str, str]],
 ) -> list[str]:
     answered = _seeded_runtimes(target_computer_id, history)
-    available = ready_runtimes(nodes)
+    available = _runtimes_with_metadata(nodes)
     return [
         kind
         for kind in AGENT_NAMES
         if kind in available and kind not in answered and (target_computer_id, kind) not in declined
     ]
+
+
+def _runtimes_with_metadata(nodes: list[dict[str, Any]]) -> set[str]:
+    return ready_runtimes(nodes) & {
+        kind for node in nodes for kind in ready_runtimes([node])
+        if not (node.get("agentDetails") or {}).get(kind, {}).get("metadataPending")
+    }
 
 
 def _seeded_runtimes(target_computer_id: str, history: Sequence[Mapping[str, Any]]) -> set[str]:

@@ -69,6 +69,27 @@ def test_a_connected_computer_offers_its_ready_runtimes(alice) -> None:
     assert client.get("/api/v1/agents").json()["agents"] == []
 
 
+def test_startup_reports_ready_before_default_model_discovery_finishes(alice) -> None:
+    client, computer = alice
+    registry = client.app.state.registry
+    registration = {
+        "sandboxId": "node_alice", "userId": ALICE, "token": "node_token",
+        "workspaceId": "machine-alice", "workspacePath": "/workspace/alice", "protocolVersion": 1,
+        "supportedAgents": ["codex"], "agentHealth": {"codex": {"status": "ready"}},
+    }
+    registry.register({**registration, "agentDefaultModels": {"codex": "previous-model"}})
+    pending = registry.register({**registration, "runtimeMetadataPending": True})
+    assert pending["agents"]["codex"] == "ready"
+    assert pending["agentDefaultModels"]["codex"] == "previous-model"
+    assert client.get(OFFERS).json()["offers"] == []
+    answer = {"computerId": computer, "executorKinds": ["codex"]}
+    assert client.post(f"{OFFERS}/accept", json=answer).status_code == 409
+
+    registry.register({**registration, "agentDefaultModels": {"codex": "current-model"}})
+    response = client.post(f"{OFFERS}/accept", json=answer).raise_for_status().json()
+    assert response["agents"][0]["modelPolicy"] == {"model": "current-model"}
+
+
 def test_agent_roster_can_include_offers_without_repeating_inventory_reads(alice, monkeypatch) -> None:
     client, _ = alice
     offers = client.get(OFFERS).json()["offers"]

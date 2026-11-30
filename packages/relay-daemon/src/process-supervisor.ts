@@ -22,6 +22,7 @@ export async function superviseLocalProcess(
     sink?: (text: string) => void;
     signal?: AbortSignal;
     env?: Record<string, string>;
+    onProcessStart?: () => void;
     cleanupTimeoutMs?: number;
     /** How long group cleanup may stay unverified before the daemon says so. */
     exitUnconfirmedAfterMs?: number;
@@ -63,6 +64,7 @@ export async function superviseLocalProcess(
       throw error;
     }
     const spawnedAt = Date.now();
+    if (options.onProcessStart) child.once("spawn", options.onProcessStart);
     // POSIX records the process group; Windows the tree's root pid, which its
     // descendants keep naming as parent even after it exits.
     if (!group && child.pid) hooks?.onSpawn?.(child.pid, spawnedAt);

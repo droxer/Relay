@@ -570,11 +570,13 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
     await logger.close?.();
     return;
   }
-  let agentHealth = await discoverDaemonAgentHealth(environment, logger, sandboxId, options.signal);
-  let agentInventory = await discoverAgentInventory(environment.execStream, options.signal, inventoryDiscoveryTimeoutMs);
+  let agentHealth = await discoverDaemonAgentHealth(environment, logger, sandboxId, runtimeSignal);
+  let runtimeMetadataPending = true;
+  let startupMetadataRefreshDue = true;
+  let agentInventory: Awaited<ReturnType<typeof discoverAgentInventory>> = {};
   const providerModelLists: ProviderListMemory = new Map();
   let agentDefaultModels: Partial<Record<AgentName, string>> = {};
-  let agentModels = await discoverAgentModels(environment.execStream, readyAgents(agentHealth), options.signal, inventoryDiscoveryTimeoutMs, providerModelLists, agentDefaultModels);
+  let agentModels: Awaited<ReturnType<typeof discoverAgentModels>> = {};
   const runtimeRefreshCommands = new Map<string, string>();
   let refreshedCommands: Array<{ commandId: string; leaseId: string }> = [];
   const hostOs = daemonHostOs(process.platform);
@@ -600,6 +602,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
     ...(unreportedExecutions.size > 0 ? { journaledCommandIds: [...unreportedExecutions].slice(0, JOURNAL_REPORT_LIMIT) } : {}),
     capabilities: [...DAEMON_ADVERTISED_CAPABILITIES],
     agentHealth,
+    ...(runtimeMetadataPending ? { runtimeMetadataPending: true as const } : {}),
     ...(Object.keys(agentInventory).length > 0 ? { agentInventory } : {}),
     customModelEndpoints: customModelEndpointAgents(),
     agentModels,
@@ -622,13 +625,13 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
     else logger.warn("Relay MCP setup needs attention; it will reconcile again", {status:status.status,code:status.code});
   };
   let registeredComputerId: string | undefined;
-  const register = async (): Promise<DaemonNodeHeartbeatSettings | undefined> => {
+  const register = async (signal = runtimeSignal): Promise<DaemonNodeHeartbeatSettings | undefined> => {
     const url = relayApiUrl(backendUrl, "/daemon-node-registrations");
     // Registration carries the whole runtime inventory and the backend
     // writes it through; the short shared deadline would fail it forever on
     // a slow link.
     const response = await postJsonResponse<DaemonNodeRegistrationResponse>(
-      fetchFn, url, buildRegistration(), undefined, runtimeSignal, REGISTRATION_TIMEOUT_MS,
+      fetchFn, url, buildRegistration(), undefined, signal, REGISTRATION_TIMEOUT_MS,
     );
     registeredComputerId = response.computerId;
     for (const id of response.acknowledgedJournalIds ?? []) {
@@ -954,17 +957,26 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
       const signal = AbortSignal.any([runtimeSignal, AbortSignal.timeout(BUSY_RUNTIME_REFRESH_TIMEOUT_MS)]);
       const commands = [...runtimeRefreshCommands].slice(0, 50);
       try {
-        const health = await discoverDaemonAgentHealth(environment, logger, sandboxId, signal, idle, agentHealth);
-        const inventory = await discoverAgentInventory(environment.execStream, signal, inventoryDiscoveryTimeoutMs);
+        const discoversStartupMetadata = runtimeMetadataPending;
+        const health = discoversStartupMetadata
+          ? Object.fromEntries(idle.map(agent => [agent, agentHealth[agent]]))
+          : await discoverDaemonAgentHealth(environment, logger, sandboxId, signal, idle, agentHealth);
         const defaults: Partial<Record<AgentName, string>> = {};
-        const models = await discoverAgentModels(environment.execStream, readyAgents(health), signal, inventoryDiscoveryTimeoutMs, providerModelLists, defaults);
+        const [inventory, models] = await Promise.all([
+          discoverAgentInventory(environment.execStream, signal, inventoryDiscoveryTimeoutMs),
+          discoverAgentModels(environment.execStream, readyAgents(health), signal, inventoryDiscoveryTimeoutMs, providerModelLists, defaults),
+        ]);
         if (signal.aborted || stopping) return;
         agentHealth = { ...agentHealth, ...health };
         agentInventory = keepInUse(inventory, agentInventory);
         agentModels = keepInUse(models, agentModels);
         agentDefaultModels = keepInUse(defaults, agentDefaultModels);
+        runtimeMetadataPending = false;
         refreshedCommands = commands.map(([commandId, leaseId]) => ({ commandId, leaseId }));
-        updateHeartbeatSettings(await register());
+        const settings = discoversStartupMetadata
+          ? await withBackendReconnect(() => register(signal), logger, { sandboxId, what: "startup runtime metadata" }, { signal })
+          : await register(signal);
+        updateHeartbeatSettings(settings);
       } catch (error) {
         logger.warn("busy runtime refresh failed; it will retry", {
           sandboxId, error: transportErrorDetail(error),
@@ -1192,11 +1204,12 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
         if (stopping) return { commands: [] };
         // Capability re-registration refreshes agent inventory independently
         // of the lightweight liveness heartbeat.
-        const runtimeRefreshDue = runtimeRefreshCommands.size > 0 || Date.now() - lastRegisteredAt >= registrationRefreshIntervalMs;
+        const runtimeRefreshDue = startupMetadataRefreshDue || runtimeRefreshCommands.size > 0 || Date.now() - lastRegisteredAt >= registrationRefreshIntervalMs;
         const canProbeNow = environment.canProbeWithoutBooting?.() ?? true;
         // Even an explicit refresh runs beside polling. An idle BoxLite guest
         // may boot for the probe; do not admit new runs until that boot ends.
         if (runtimeRefreshDue && (canProbeNow || supervisor.size === 0) && !backgroundRuntimeRefresh) {
+          startupMetadataRefreshDue = false;
           backgroundRuntimeRefresh = refreshIdleRuntimesInBackground().finally(() => { backgroundRuntimeRefresh = undefined; });
         }
         const waitMs = recoveryPollPending ? 0 : commandPollWaitMs;
@@ -1245,6 +1258,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
         return parsed;
       }, logger, { sandboxId, what: "command poll" }, pollControl);
       if (stopping) break;
+      const commandReceivedAt = performance.now();
       let pollMadeProgress = false;
       for (const command of body.commands ?? []) {
         if (command.type === "runtime.refresh") {
@@ -1283,6 +1297,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
               workspacePath, threadWorkspaces, environment, signal, echoAgentOutput, {
                 outputBacklogBytes: positiveIntEnv('RELAY_DAEMON_OUTPUT_BACKLOG_BYTES'),
                 outputDrainTimeoutMs: positiveIntEnv('RELAY_DAEMON_OUTPUT_DRAIN_TIMEOUT_MS'),
+                commandReceivedAt,
               });
           }, command.reportWorkspaceStatus ? async (blockingSessionId, signal) => {
             const statusSignal = AbortSignal.any([signal, runtimeSignal]);
@@ -1614,24 +1629,33 @@ async function discoverDaemonAgentHealth(
   previous?: Partial<Record<AgentName, DaemonAgentHealth>>,
 ): Promise<Partial<Record<AgentName, DaemonAgentHealth>>> {
   const health: Partial<Record<AgentName, DaemonAgentHealth>> = {};
-  for (const agent of agents) {
+  const probe = async (agent: AgentName): Promise<DaemonAgentHealth> => {
     const def = getAgent(agent);
     try {
       await environment.ensureAgentReady(agent, signal);
-      health[agent] = {
+      return {
         status: "ready",
         detail: `${def.displayName} preflight passed.`,
         adapter: "cli",
       };
     } catch (error) {
-      health[agent] = {
+      return {
         status: agentHealthStatusFor(error),
         detail: transportErrorDetail(error),
         adapter: "cli",
       };
     }
+  };
+  const concurrency = 2;
+  for (let index = 0; index < agents.length && !signal?.aborted; index += concurrency) {
+    const batch = agents.slice(index, index + concurrency);
+    const results = await Promise.all(batch.map(probe));
+    for (const [offset, agent] of batch.entries()) health[agent] = results[offset];
+  }
+  for (const agent of agents) {
     // Periodic refreshes repeat the same answer; log only what changed.
-    const current = health[agent]!;
+    const current = health[agent];
+    if (!current) continue;
     const before = previous?.[agent];
     if (before?.status === current.status && before.detail === current.detail) continue;
     if (current.status === "ready") logger.info("agent capability ready", { sandboxId, agent });

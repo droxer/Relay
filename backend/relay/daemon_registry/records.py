@@ -259,6 +259,8 @@ def agent_registration_state(
             limit = raw.get("maxConcurrentRuns")
             if type(limit) is int and limit > 0:
                 detail["maxConcurrentRuns"] = limit
+            if agents[agent] == "ready" and payload.get("runtimeMetadataPending") is True:
+                detail["metadataPending"] = True
             if detail:
                 details[agent] = detail
     return agents, details
