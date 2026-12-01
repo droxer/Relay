@@ -76,7 +76,7 @@
 
 .account-panel {
   border: var(--hairline);
-  border-radius: var(--r-2);
+  border-radius: var(--r-3);
   overflow: hidden;
 }
 

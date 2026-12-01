@@ -7,8 +7,8 @@ import { Children, type ComponentProps } from "react"
 import { cn } from "@/lib/utils"
 
 const badgeVariants = cva(
-  /* Standard badges use the 24px chip tier, 12px corners and 8px inline pad.
-     Compact badges use 20px height, 8px corners and 6px pad for dense title
+  /* Standard badges use the 24px chip tier, 6px (--r-2) corners and 8px inline pad.
+     Compact badges use 20px height, 4px (--r-1) corners and 6px pad for dense title
      lines. Both share the 12px/500 label and the same tone vocabulary. */
   "group/badge inline-flex min-w-0 max-w-full w-fit items-center justify-center gap-1 overflow-hidden border text-xs font-medium whitespace-nowrap transition-[color,box-shadow,border-color,background-color] duration-(--t-fast) ease-(--ease) focus-visible:ring-0 [&>svg]:shrink-0 [&>svg]:pointer-events-none [&>svg]:size-3",
   {

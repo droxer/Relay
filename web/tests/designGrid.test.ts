@@ -396,4 +396,41 @@ describe("design grid", () => {
     }
     assert.deepEqual(duplicates, [], "one selector, one owning sheet — overrides belong in an exempt late sheet");
   });
+
+  it("keeps floating menus, selects, popovers, and tooltips on one shared token contract", () => {
+    const readUi = (file: string) =>
+      readFileSync(path.join(repoRoot, "web", "src", "components", "ui", file), "utf8");
+
+    for (const file of ["select.tsx", "dropdown-menu.tsx", "popover.tsx"]) {
+      const source = readUi(file);
+      assert.match(source, /sideOffset\s*=\s*4\b/, `${file} must anchor at the 4px (--sp-1) offset`);
+      assert.match(source, /\brounded-lg\b/, `${file} popup must use container radius (--r-3 / rounded-lg)`);
+      assert.match(source, /\bbg-popover\b/, `${file} popup must paint on --popover`);
+      assert.match(source, /shadow-\(--shadow-2\)/, `${file} popup must use --shadow-2`);
+      assert.match(source, /z-\(--z-float\)/, `${file} popup must live on --z-float`);
+    }
+
+    for (const file of ["select.tsx", "dropdown-menu.tsx"]) {
+      const source = readUi(file);
+      assert.match(source, /\bbg-hairline\b/, `${file} separator must read bg-hairline`);
+      assert.match(source, /px-2 py-1\.5 text-xs font-medium text-muted-foreground/, `${file} group label must share the micro label recipe`);
+    }
+
+    const tooltip = readUi("tooltip.tsx");
+    assert.match(tooltip, /\brounded-md\b/, "tooltip.tsx must use control radius (--r-2 / rounded-md), not container rounded-lg");
+  });
+
+  it("keeps every surface border-radius on the radius token scale", () => {
+    const raw: string[] = [];
+    for (const { name, source } of surfaceSheets()) {
+      const clean = stripComments(source);
+      for (const m of clean.matchAll(/border-radius\s*:\s*([^;]+);/g)) {
+        const value = m[1].trim();
+        if (!/^(?:var\(--(?:r-[^)]+|composer-radius|ld-r-[^)]+)\)|0|50%|inherit|calc\()/.test(value)) {
+          raw.push(`${name}: border-radius: ${value}`);
+        }
+      }
+    }
+    assert.deepEqual(raw, [], `raw border-radius values bypass --r-1/2/3/full:\n  ${raw.join("\n  ")}`);
+  });
 });

@@ -483,10 +483,8 @@ function CascaderInput({
       data-slot="cascader-input-row"
       className={cn(
         "flex shrink-0 items-center gap-1",
-        /* Each style sizes a combobox search field only as a DIRECT child of
-           the popup; this row is nested, so the ladder is mirrored here rather
-           than hardcoding one height for all eight styles. */
-        "h-8"
+        /* Relay addition: pin search row height to the compact control tier. */
+        "h-(--control-h-sm)"
       )}
     >
       {showBack ? <CascaderBack /> : null}
