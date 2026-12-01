@@ -441,7 +441,7 @@ function AdminPageView({ currentUser, section, onSelectSection }: AdminPageProps
       <div className="sec-main">
         <PageHeader
           title={viewTitle}
-          titleAs="h2"
+          titleAs="h1"
           titleVariant="title"
           count={headerCount}
           topbarActions

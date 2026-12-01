@@ -25,7 +25,7 @@
 .adm-node-runtimes-marks {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--sp-2) var(--sp-5);
+  gap: var(--sp-1-5) var(--sp-3);
   min-width: 0;
 }
 
@@ -36,14 +36,17 @@
   min-width: 0;
 }
 
-/* Fixed runtime columns in the fleet list (`fleetRuntimeSlots`): every row
-   reserves the same slots in the same order, and a slot its computer lacks
-   stays empty, so a runtime never slides into Pi's place on the row above. */
+/* Wrapping runtime row in the fleet list: keeps every installed runtime
+   readable without clipping long names like "Google Antigravity" at the
+   column edge or leaving empty placeholder holes between marks. */
 .adm-node-runtimes-marks[data-slotted="true"] {
-  display: grid;
-  grid-auto-columns: minmax(5rem, max-content);
-  grid-auto-flow: column;
-  gap: var(--sp-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1-5) var(--sp-4);
+}
+
+.adm-node-runtimes-marks[data-slotted="true"] > .adm-runtime-readout.is-empty {
+  display: none;
 }
 
 /* The owner's card prints a failed runtime's state beside its ring (the
@@ -59,7 +62,8 @@
 
 .adm-runtime-name {
   color: var(--ink-1);
-  font: var(--type-meta);
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
 }
 
 /* The shared executor mark — [pip glyph] as one unit — used by the fleet card,

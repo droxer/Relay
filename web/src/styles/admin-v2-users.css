@@ -109,10 +109,10 @@
    fixed layout (list-group.css), so the narrow tracks are WIDTHS — sized for
    the longest header, zh-CN included — and the identity and computers
    columns share the rest. */
-.adm-emp-col-identity { width: 34%; }
-/* Label + the reserved sort caret + cell padding for "Local limit". */
-.adm-emp-col-metric { width: 8rem; }
-.adm-emp-col-actions { width: 4rem; }
+.adm-emp-col-identity { width: 36%; }
+/* Label + the reserved sort caret + cell padding for "Local limit" and stacked custom task capacity. */
+.adm-emp-col-metric { width: 10rem; }
+.adm-emp-col-actions { width: 3.5rem; }
 /* A one-shot 'recently updated' marker, not live work — ink, drawn once on
    the --t-draw cadence (--live blue + the pulse cadences are reserved for
    live work). Rows are <tr> now, and a <tr> is not a reliable positioning
@@ -137,11 +137,25 @@ tr.is-pulse > td:first-child::after {
   100% { opacity: 0; }
 }
 
+.adm-emp-row-id {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.adm-emp-row-identity {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
 .adm-emp-id-line {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--sp-1) var(--sp-3);
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
   min-width: 0;
 }
 
@@ -181,11 +195,12 @@ tr.is-pulse > td:first-child::after {
 .adm-emp-nodes {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--sp-2);
+  gap: var(--sp-1-5);
 }
 
 .adm-emp-no-nodes {
-  font-size: var(--fs-3);
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
   color: var(--ink-3);
 }
 
@@ -199,8 +214,8 @@ tr.is-pulse > td:first-child::after {
 .adm-node-chip {
   background: var(--control-fill);
   color: var(--ink-1);
-  font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
   transition: border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
 
@@ -249,13 +264,34 @@ tr.is-pulse > td:first-child::after {
   display: inline-flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: var(--sp-1);
+  gap: var(--sp-0-5);
   min-width: 3.5rem;
 }
 
+.adm-emp-metric-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}
+
 .adm-emp-ratio {
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
+  color: var(--ink-1);
+}
+
+.adm-emp-ratio.is-over {
+  color: var(--err);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+}
+
+.adm-emp-metric-sub {
   font: var(--type-meta);
   letter-spacing: var(--type-meta-track);
+  color: var(--ink-3);
+  white-space: nowrap;
 }
 
 /* `.tone-*` sets only the `--tone` variable (base.css). Do not add a broad
@@ -277,8 +313,8 @@ tr.is-pulse > td:first-child::after {
    control fill, the same "this one is on" wash the view toggle uses. */
 .adm-fleet-chip {
   gap: var(--sp-1-5);
-  font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
   color: var(--ink-3);
 }
 
@@ -329,16 +365,17 @@ tr.is-pulse > td:first-child::after {
 }
 
 .adm-node-history-head h2 {
-  font: var(--type-micro);
-  letter-spacing: var(--type-micro-track);
+  font: var(--type-label-strong);
+  letter-spacing: var(--type-label-strong-track);
+  color: var(--ink-1);
   margin: 0;
 }
 
 .adm-node-history-head p {
   margin: var(--sp-1) 0 0;
   color: var(--ink-3);
-  font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
 }
 
 .adm-node-history-count {
@@ -570,9 +607,15 @@ tr.is-pulse > td:first-child::after {
   align-self: stretch;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--sp-0-5) var(--sp-2);
+  gap: var(--sp-0-5) var(--sp-1-5);
   min-width: 0;
   color: var(--ink-3);
+}
+
+.adm-emp-card-sub > * + *::before {
+  content: "·";
+  margin-inline-end: var(--sp-1-5);
+  color: var(--ink-4);
 }
 
 .adm-emp-card-sub > :is(.adm-node-card-handle, .adm-emp-card-dept) {
@@ -620,7 +663,7 @@ tr.is-pulse > td:first-child::after {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: var(--sp-1-5);
+  gap: var(--sp-1);
   min-width: 0;
   margin: 0;
 }
@@ -634,8 +677,8 @@ tr.is-pulse > td:first-child::after {
 }
 
 .adm-emp-limit-label {
-  font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
   color: var(--ink-3);
   /* CJK labels can break at any character; keep each label one line. */
   white-space: nowrap;
@@ -649,8 +692,8 @@ tr.is-pulse > td:first-child::after {
   gap: var(--sp-1) var(--sp-2);
   margin: 0;
   min-width: 0;
-  font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
   color: var(--ink-1);
   white-space: nowrap;
 }
