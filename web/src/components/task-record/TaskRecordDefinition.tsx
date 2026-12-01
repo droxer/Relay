@@ -7,6 +7,20 @@ import { defaultWorkflowId, explicitTaskWorkflowId, projectWorkflowName } from "
 import { useWorkflowName } from "../workflow/WorkflowSelect";
 import { isWorkflowTeam } from "../../lib/workflowTeamDraft";
 import { taskAcceptancePolicy } from "../../lib/taskBoardForm";
+import { taskAttachmentUrl } from "../../api-client/tasks";
+import {
+  attachmentExtensionLabel,
+  fileExtension,
+  formatAttachmentSize,
+  isImageAttachment,
+} from "../../lib/taskAttachments";
+import {
+  ActionImport,
+  ArtifactFile,
+  ArtifactFileTable,
+  ArtifactSummary,
+  ICON,
+} from "../icons";
 import { TaskTagList } from "../TaskTags";
 import type { ReactNode } from "react";
 import type { RecordVariant } from "./recordVocabulary";
@@ -93,6 +107,8 @@ export function TaskRecordDefinition({
     { key: "updated", label: t("record.updated"), value: recordTimestamp(task.updatedAt, locale), meta: true },
   );
 
+  const attachments = variant === "task" && !task.sourceRoutineId ? (task.attachments ?? []) : [];
+
   return (
     <div className="record-definition">
       <section className="record-definition-doc" aria-label={t("backlog.description")}>
@@ -103,6 +119,59 @@ export function TaskRecordDefinition({
           <p className="record-empty">{t("record.no_description")}</p>
         )}
       </section>
+      {attachments.length > 0 ? (
+        <section className="record-definition-attachments" aria-label={t("backlog.attachments")}>
+          <h3 className="record-section-title">{t("backlog.attachments")}</h3>
+          <ul className="record-attachments-list">
+            {attachments.map((attachment) => {
+              const isImage = isImageAttachment(attachment.mediaType);
+              const previewUrl = taskAttachmentUrl({ taskId: task.id, attachmentId: attachment.id });
+              const downloadUrl = taskAttachmentUrl({ taskId: task.id, attachmentId: attachment.id, download: isImage });
+              return (
+                <li
+                  key={attachment.id}
+                  className={isImage ? "record-attachment-item record-attachment-item--image" : "record-attachment-item"}
+                >
+                  {isImage ? (
+                    <a
+                      className="record-attachment-preview"
+                      href={previewUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={t("backlog.attachment_preview_named", { filename: attachment.filename })}
+                    >
+                      <img src={previewUrl} alt={attachment.filename} loading="lazy" />
+                    </a>
+                  ) : (
+                    <div className="record-attachment-icon" aria-hidden="true">
+                      {recordAttachmentIcon(attachment.filename)}
+                    </div>
+                  )}
+                  <div className="record-attachment-info">
+                    <span className="record-attachment-name" title={attachment.filename}>
+                      {attachment.filename}
+                    </span>
+                    <span className="record-attachment-meta">
+                      {attachmentExtensionLabel(attachment.filename, attachment.mediaType)} · {formatAttachmentSize(attachment.bytes)}
+                    </span>
+                  </div>
+                  <div className="record-attachment-actions">
+                    <a
+                      className="record-attachment-download"
+                      href={downloadUrl}
+                      download={attachment.filename}
+                      aria-label={t("backlog.attachment_download_named", { filename: attachment.filename })}
+                    >
+                      <ActionImport size={ICON.xs} aria-hidden="true" />
+                      <span>{t("backlog.attachment_download")}</span>
+                    </a>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
       <section className="record-definition-facts" aria-label={t("record.tab_definition")}>
         <h3 className="record-section-title">{t("record.settings")}</h3>
         <dl className="record-facts">
@@ -116,6 +185,15 @@ export function TaskRecordDefinition({
       </section>
     </div>
   );
+}
+
+function recordAttachmentIcon(filename: string): ReactNode {
+  const ext = fileExtension(filename);
+  if (ext === "csv" || ext === "xlsx") return <ArtifactFileTable size={ICON.sm} aria-hidden="true" />;
+  if (ext === "pdf" || ext === "txt" || ext === "md" || ext === "docx" || ext === "pptx") {
+    return <ArtifactSummary size={ICON.sm} aria-hidden="true" />;
+  }
+  return <ArtifactFile size={ICON.sm} aria-hidden="true" />;
 }
 
 function recordTimestamp(value: string | undefined, locale: string): ReactNode {

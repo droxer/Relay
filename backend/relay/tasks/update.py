@@ -51,7 +51,7 @@ UNBLOCKED_WAIT_REASON = (
 )
 EMPTY_PATCH_DETAIL = (
     "PATCH requires title, description, priority, tags, dueDate, assigneeUserId, "
-    "assignedAgentId, assignedTeamId, projectId, or status."
+    "assignedAgentId, assignedTeamId, projectId, attachmentIds, or status."
 )
 BLOCKER_REASON_MAX_CHARS = 2000
 
@@ -364,6 +364,7 @@ def _ensure_patch_not_empty(
         and fields.collaboration_style is None
         and not move_project
         and "connectionGrants" not in body
+        and "attachmentIds" not in body
         and "computerId" not in body
     ):
         raise TaskRequestError(400, EMPTY_PATCH_DETAIL)

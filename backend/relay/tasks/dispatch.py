@@ -597,6 +597,7 @@ class TaskDispatcher:
     def _run_request(self, node: dict[str, Any]) -> dict[str, Any]:
         request: dict[str, Any] = {
             "taskGoal": task_goal_text(self.task),
+            "_taskAttachments": self.task.get("attachments", []),
             "assignments": self.run_assignments,
             "taskId": self.task["id"],
             "actorIsAdmin": self.actor["isAdmin"],

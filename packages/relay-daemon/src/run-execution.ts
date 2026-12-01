@@ -31,6 +31,7 @@ import {
 import { OutputEventBuffer, type BufferedOutput } from "./output-event-buffer.js";
 import { persistTerminalEvent, hasPendingOutput, onOutputDrained } from "./terminal-outbox.js";
 import { materializeImages } from "./image-attachments.js";
+import { materializeTaskAttachments } from "./task-attachments.js";
 import { importCodexGeneratedImages } from "./codex-generated-images.js";
 import { createRunMcpProxy, MANAGED_MCP_CONTEXT_ENV } from "./relay-mcp-managed.js";
 import { startNativeMcpBridge } from "./relay-mcp-native.js";
@@ -496,28 +497,54 @@ export async function executeCommand(
     let firstOutputAt: number | undefined;
     let runtimeReadyAt: number | undefined;
     let imageInput: Awaited<ReturnType<typeof materializeImages>> | undefined;
+    let taskInput: Awaited<ReturnType<typeof materializeTaskAttachments>> | undefined;
     const unwatchOutput = onOutputDrained(fetchFn, command.id, () => {
       if (!outputPostDrain) outputBuffer.resume();
     });
     try {
-      // Inputs are written under .relay/image-inputs, outside the artifact scan.
-      // Wait for both branches on failure so a completed download can be cleaned up.
-      const [snapshot, images] = await Promise.allSettled([
+      const inputWorkspace = { hostPath: threadWorkspace.hostPath, executionPath: threadWorkspace.executionPath };
+      const [snapshot, images, taskFiles] = await Promise.allSettled([
         snapshotGeneratedFiles(threadWorkspace.hostPath, { ...scanOptions, signal }),
         materializeImages({
+          ...inputWorkspace,
           attachments: command.attachments ?? [],
-          hostPath: threadWorkspace.hostPath,
-          executionPath: threadWorkspace.executionPath,
           fetchImage: (id) => fetchFn(relayApiUrl(backendUrl,
             `/daemon-nodes/${encodeURIComponent(sandboxId)}/attachments/${encodeURIComponent(id)}?commandId=${encodeURIComponent(command.id)}`),
             { headers: { Authorization: `Bearer ${token}` }, signal: requestSignal(signal) }),
         }),
+        materializeTaskAttachments({
+          ...inputWorkspace,
+          attachments: command.taskAttachments ?? [],
+          download: (id) => {
+            if (!command.leaseId) throw new Error("Task attachments require an active command lease.");
+            const query = new URLSearchParams({ commandId: command.id, leaseId: command.leaseId });
+            return fetchFn(relayApiUrl(backendUrl,
+              `/daemon-nodes/${encodeURIComponent(sandboxId)}/task-attachments/${encodeURIComponent(id)}?${query}`),
+              { headers: { Authorization: `Bearer ${token}` }, signal: requestSignal(signal) });
+          },
+        }),
       ]);
       if (images.status === "fulfilled") imageInput = images.value;
+      if (taskFiles.status === "fulfilled") taskInput = taskFiles.value;
       if (snapshot.status === "rejected") throw snapshot.reason;
       if (images.status === "rejected") throw images.reason;
+      if (taskFiles.status === "rejected") throw taskFiles.reason;
       workspaceSnapshot = snapshot.value;
-      if (images.value.images.length) runState = { ...runState, input_images: images.value.images };
+      const inputImages = images.value.images;
+      if (taskFiles.value.files.length) {
+        runState = { ...runState, task_attachment_files: taskFiles.value.files.map(({ attachment, path }) => ({
+          filename: attachment.filename, path,
+        })) };
+        if (getAgent(command.agent).nativeImageInput) {
+          for (const { attachment, path } of taskFiles.value.files) {
+            const { mediaType } = attachment;
+            if (mediaType === "image/png" || mediaType === "image/jpeg" || mediaType === "image/webp") {
+              inputImages.push({ path, mediaType });
+            }
+          }
+        }
+      }
+      if (inputImages.length) runState = { ...runState, input_images: inputImages };
       if (command.reportExecutionStarted) {
         await postJsonWithRetry(fetchFn, eventUrl, {
           type: "run.executing",
@@ -574,8 +601,10 @@ export async function executeCommand(
         });
       }
       unwatchOutput();
-      try { imageInput?.cleanup(); } catch (error) {
-        logger.warn("Could not remove temporary image inputs", { ...commandLogFields(sandboxId, command), error: transportErrorDetail(error) });
+      for (const input of [imageInput, taskInput]) {
+        try { input?.cleanup(); } catch (error) {
+          logger.warn("Could not remove temporary attachment inputs", { ...commandLogFields(sandboxId, command), error: transportErrorDetail(error) });
+        }
       }
       outputBuffer.close();
       await settleOutputPosts();

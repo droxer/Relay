@@ -8,6 +8,7 @@ from fastapi.responses import Response
 from loguru import logger
 
 from ...core.home_tasks import HOME_TASK_FIELDS
+from ...core.task_attachments import parse_task_attachment_ids
 from ...core.task_verification import CHECK_FIELD
 from ...security.home_snoozes import normalize_home_snoozes
 from ...tasks.review import task_review
@@ -191,6 +192,7 @@ def create_task(
     project_id = _request_body.project_id or None
     project = project_for_owner(ctx, project_id, owner, require_enabled=True)
     with task_request_errors(), connection_errors(), store_transaction(ctx.task_store.engine):
+        attachment_ids = parse_task_attachment_ids(body["attachmentIds"]) if "attachmentIds" in body else None
         task = create_task_record(
             ctx,
             actor,
@@ -204,6 +206,8 @@ def create_task(
                 project_session_fields=lambda selected: project_session_fields(ctx, selected),
             ),
         )
+        if attachment_ids is not None:
+            task = ctx.task_store.set_task_attachments(task["id"], actor["userId"], attachment_ids)
         if "connectionGrants" in body:
             connection_service(ctx).set_grants(owner, "automation" if task.get("isRoutine") else "task", task["id"], body["connectionGrants"])
         if task.get("isRoutine") and task.get("routineState") == "active":
@@ -257,6 +261,7 @@ def update_task(
         else None
     )
     with task_request_errors(), connection_errors(), store_transaction(ctx.task_store.engine):
+        attachment_ids = parse_task_attachment_ids(body["attachmentIds"]) if "attachmentIds" in body else None
         task = update_task_record(
             ctx,
             actor,
@@ -270,6 +275,8 @@ def update_task(
                 automation_store=ctx.automation_store,
             ),
         )
+        if attachment_ids is not None:
+            task = ctx.task_store.set_task_attachments(task_id, actor["userId"], attachment_ids)
         if "connectionGrants" in body:
             if task.get("sourceRoutineId"):
                 raise HTTPException(409, "connection_generated_task_read_only")

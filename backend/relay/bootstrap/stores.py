@@ -144,11 +144,12 @@ def session_store_from_env(root_dir: Path, blob_store: BlobStore | None = None) 
     return store
 
 
-def task_store_from_env(root_dir: Path) -> DatabaseTaskStore:
+def task_store_from_env(root_dir: Path, blob_store: BlobStore | None = None) -> DatabaseTaskStore:
     database_url = database_url_from_env(setting="database-only thread storage")
     store = DatabaseTaskStore(
         database_url,
         create_schema=database_url.startswith("sqlite"),
+        blob_store=blob_store,
     )
     store.verify_schema()
     return store
@@ -229,7 +230,7 @@ def build_stores(root_dir: Path, *, managed_node_provider: str = DEFAULT_MANAGED
     return Stores(
         blob=blob_store,
         sessions=session_store,
-        tasks=task_store_from_env(root_dir),
+        tasks=task_store_from_env(root_dir, blob_store),
         automations=automation_store_from_env(),
         daemon=daemon_store_from_env(),
         chat=chat_store_from_env(),

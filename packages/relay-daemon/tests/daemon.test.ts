@@ -59,7 +59,7 @@ import { importCodexGeneratedImages } from "../src/codex-generated-images.js";
 import { ThreadWorkspaceManager } from "../src/thread-workspace.js";
 import { GuestPool } from "../src/guest-pool.js";
 import type { ActiveOrchestratorSession } from "../src/sandbox-session.js";
-import { initialAgentState, AGENT_NAMES, type AgentName, type DaemonNodeCommand, type DaemonNodeEvent, type DaemonNodeRegistration, type DaemonNodeRunCommand, type StreamExecResult } from "relay-core";
+import { initialAgentState, AGENT_NAMES, type AgentName, type DaemonNodeCommand, type DaemonNodeEvent, type DaemonNodeRegistration, type DaemonNodeRunCommand, type StreamExecResult, type TaskAttachment } from "relay-core";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -2198,6 +2198,67 @@ test("Codex images saved outside the workspace are reported in Files for the pro
   assert.equal(files.get("artifacts/generated.png")?.contentType, "image/png");
   assert.equal(files.get("artifacts/generated.png")?.contentBase64, png.toString("base64"));
   assert.equal(files.get("artifacts/kept.png")?.contentBase64, Buffer.from("agent-selected output").toString("base64"));
+});
+
+for (const corrupt of [false, true]) test(`Daemon delivers Task attachments only after verifying bytes (corrupt=${corrupt})`, async (t) => {
+  const workspace = mkdtempSync(join(tmpdir(), "relay-task-inputs-"));
+  t.after(() => rmSync(workspace, { recursive: true, force: true }));
+  const image = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1cAAAAASUVORK5CYII=", "base64");
+  const source = Buffer.from("quantity\n73\n");
+  const payloads = new Map([
+    ["43d267e1-be64-4d71-9a4b-31ff74767ae5", { name: "diagram.png", mediaType: "image/png", data: image }],
+    ["6e61e836-26d4-4ba4-9b38-2bbcac44bc01", { name: "source.csv", mediaType: "text/csv", data: source }],
+  ] as const);
+  const attachments: TaskAttachment[] = [...payloads].map(([id, file]) => ({
+    id, filename: file.name, mediaType: file.mediaType, bytes: file.data.length,
+    sha256: createHash("sha256").update(file.data).digest("hex"),
+  }));
+  const command = {
+    ...runCommand("task-attachment-run"), workspacePath: workspace, leaseId: "lease_task",
+    taskGoal: "Read source.csv and report the quantity.", taskAttachments: attachments,
+  };
+  const workspaces = new ThreadWorkspaceManager(workspace, "none");
+  let launched = false;
+  const runtime = fakeEnvironment({ exec: async (_cmd, args) => {
+    const prompt = args?.join("\n") ?? "";
+    if (!prompt.includes("[Task attachments]")) return { exit_code: 0, stdout: "", stderr: "" };
+    launched = true;
+    assert.match(prompt, /Read source\.csv and report the quantity\./);
+    for (const file of payloads.values()) {
+      const match = prompt.match(new RegExp(`"filename":"${file.name}","path":("(?:[^"\\\\]|\\\\.)*")`));
+      assert.ok(match, file.name);
+      const path = JSON.parse(match[1]!);
+      assert.deepEqual(readFileSync(path), file.data);
+    }
+    return { exit_code: 0, stdout: "73\n", stderr: "" };
+  } });
+  const downloads: string[] = [];
+  const execution = executeCommand(
+    "http://relay.test", "sbx_test", "node_token", command,
+    async (url, init) => {
+      const request = new URL(String(url));
+      if (!request.pathname.includes("/task-attachments/")) return jsonResponse({ ok: true });
+      const id = request.pathname.split("/").at(-1);
+      const file = [...payloads].find(([key]) => key === id)?.[1];
+      assert.ok(id && file);
+      downloads.push(id);
+      assert.equal(request.searchParams.get("commandId"), command.id);
+      assert.equal(request.searchParams.get("leaseId"), command.leaseId);
+      assert.equal(new Headers(init?.headers).get("authorization"), "Bearer node_token");
+      return new Response(corrupt && file.name === "source.csv" ? Buffer.alloc(source.length) : file.data);
+    },
+    testLogger(), workspace, workspaces, runtime,
+  );
+  if (corrupt) {
+    await assert.rejects(execution, /failed integrity verification/);
+    assert.equal(launched, false);
+  } else {
+    const output = await execution;
+    assert.equal(output.type, "run.completed");
+    assert.equal(launched, true);
+  }
+  assert.deepEqual(downloads, attachments.map(({ id }) => id));
+  assert.deepEqual(readdirSync(join(workspaces.ensure(command.sessionId).hostPath, ".relay", "task-inputs")), []);
 });
 
 test("Codex image import follows the managed skill view's link to the guest Codex home", {

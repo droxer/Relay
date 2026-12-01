@@ -15,6 +15,9 @@ from ...core.daemon_capabilities import (
     DAEMON_CAPABILITY_NATIVE_RUNTIME_STARTUP,
     DAEMON_CAPABILITY_TASK_VERIFICATION,
 )
+from ...core.task_attachments import (
+    TASK_ATTACHMENTS_STATE_KEY, TaskAttachmentClientUpdateRequired, require_task_attachment_support,
+)
 from ...core.task_verification import CHECK_FIELD, CHECK_REVISION_FIELD
 from ...core.thread_attachments import IMAGE_ATTACHMENT_AGENTS
 from ..records import (
@@ -61,6 +64,11 @@ def _run_start_command(
     ) else None
     # A discussion uses the same directory without claiming Task execution.
     task_id = run_request.get("taskId")
+    task_attachments = (run_request.get("state") or {}).get(TASK_ATTACHMENTS_STATE_KEY) if task_id else None
+    try:
+        require_task_attachment_support(task_attachments or [], sandbox)
+    except TaskAttachmentClientUpdateRequired as error:
+        raise _DeliveryRefused(str(error)) from error
     check = (task_snapshot or {}).get(CHECK_FIELD) if task_id else None
     if check:
         assignments = run_request["assignments"]
@@ -118,6 +126,7 @@ def _run_start_command(
         **_optional_fields(sandbox, (("workspacePath", "workspacePath"),)),
         "state": state,
         **({"attachments": images} if images else {}),
+        **({"taskAttachments": task_attachments} if task_attachments else {}),
         "_runRequestId": run_request["id"],
         **({"_permissionMode": "yolo"} if task_yolo else {}),
         "reportWorkspaceStatus": True,

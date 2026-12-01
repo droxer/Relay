@@ -18,6 +18,7 @@ from ...collaboration.models import (
 )
 from ...sessions.controller import SessionController
 from ...core.run_request_ids import idempotent_run_request_id, message_receipt_event_id
+from ...core.task_attachments import TASK_ATTACHMENTS_STATE_KEY
 from .state import NodeBackendState
 from .ownership import _SOURCE_CHANGED_ERROR, assert_session_owned_by_user
 
@@ -299,6 +300,10 @@ class RunIdempotencyMixin(NodeBackendState):
             "sessionId": prepared["sessionId"],
             "taskId": prepared.get("taskId"),
             "_admissionId": prepared["id"],
+            **({
+                "_taskAttachments": state[TASK_ATTACHMENTS_STATE_KEY],
+                "taskGoal": prepared["taskGoal"],
+            } if state.get(TASK_ATTACHMENTS_STATE_KEY) and (manifest or {}).get("source") == "task" else {}),
             **({"_resumedPreparedNewThread": True} if resumes_new_thread else {}),
             **(
                 {"collaboration": {"manifest": manifest}}

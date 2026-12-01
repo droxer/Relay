@@ -260,6 +260,10 @@ def _apply_task_activity(task: dict[str, Any], event: dict[str, Any]) -> None:
     task["activity"] = [*task["activity"], event["activity"]]
 
 
+def _apply_task_attachments_set(task: dict[str, Any], event: dict[str, Any]) -> None:
+    task["attachments"] = [dict(item) for item in event["attachments"]]
+
+
 TaskEventHandler = Callable[[dict[str, Any], dict[str, Any]], None]
 
 
@@ -276,6 +280,7 @@ TASK_EVENT_HANDLERS: dict[str, TaskEventHandler] = {
     "task.workspace_bound": _apply_task_workspace_bound,
     "task.workspace_wait": _apply_task_workspace_wait,
     "task.updated": _apply_task_updated,
+    "task.attachments_set": _apply_task_attachments_set,
     "task.project_set": _apply_task_project_set,
     PREREQUISITES_EVENT: apply_prerequisites_set,
     NUMBERED_EVENT: apply_task_number,

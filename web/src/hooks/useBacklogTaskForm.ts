@@ -7,6 +7,7 @@ import { useRelayMutations } from "./useRelayMutations";
 import { useUnsavedChangesGuard } from "./useUnsavedChangesGuard";
 import { explicitTaskWorkflowId, RETIRED_WORKFLOW_ID } from "../lib/workflowSelection";
 import { assignmentComputerId } from "../lib/taskAssignment";
+import { attachmentsEqual } from "../lib/taskAttachments";
 import {
   NEW_TASK_ACCEPTANCE_POLICY,
   taskAcceptancePolicy,
@@ -81,6 +82,7 @@ export function useBacklogTaskForm({
       description: task.description,
       priority: task.priority,
       tags: task.tags ?? [],
+      attachments: task.attachments ?? [],
       status: task.status,
       acceptancePolicy: taskAcceptancePolicy(task),
       permissionMode: task.permissionMode ?? "ask",
@@ -136,6 +138,13 @@ export function useBacklogTaskForm({
     const bindsComputer = Boolean(form.id && !formBaseline?.computerId && !form.projectId && derivedComputerId);
     const intake = !form.projectId && !computerId && !form.sourceRoutineId;
     const keepRetiredWorkflow = form.assignedWorkflowId === RETIRED_WORKFLOW_ID && taskAssignmentUnchanged(form, formBaseline);
+    const attachmentIds = !form.sourceRoutineId
+      ? (!form.id
+        ? (form.attachments?.length ? form.attachments.map((item) => item.id) : undefined)
+        : (!attachmentsEqual(form.attachments, formBaseline?.attachments)
+          ? (form.attachments ?? []).map((item) => item.id)
+          : undefined))
+      : undefined;
     setSaveErrorKey(null);
     setSaving(true);
     try {
@@ -143,6 +152,7 @@ export function useBacklogTaskForm({
         title: form.title.trim(),
         ...(!form.id || form.description !== formBaseline?.description ? { description: form.description } : {}),
         ...(form.connectionGrants !== undefined ? { connectionGrants: form.connectionGrants } : {}),
+        ...(attachmentIds !== undefined ? { attachmentIds } : {}),
         priority: form.priority,
         tags: form.tags,
         ...(form.id && form.status !== formBaseline?.status ? { status: form.status } : {}),

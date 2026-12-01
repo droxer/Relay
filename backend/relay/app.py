@@ -54,6 +54,7 @@ from .api.projects import setup as project_setup_routes
 from .api.projects import manager as project_manager_routes
 from .api.projects import mcp as project_mcp_routes
 from .api.tasks import (
+    attachments as task_attachment_routes,
     automations as automation_routes,
     github as task_github_routes,
     history as task_history_routes,
@@ -467,6 +468,7 @@ API_ROUTERS = (
     thread_attachment_routes.router,
     thread_message_routes.router,
     task_github_routes.router,
+    task_attachment_routes.router,
     task_record_routes.router,
     task_prerequisite_routes.router,
     task_run_routes.router,

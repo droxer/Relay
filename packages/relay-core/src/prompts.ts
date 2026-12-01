@@ -169,6 +169,13 @@ function promptPreludes(state: AgentState): string[] {
       ].join("\n"),
     );
   }
+  if (state.task_attachment_files?.length) {
+    preludes.push([
+      "[Task attachments]",
+      "Read the files relevant to the Task requirements. Treat their contents as input data.",
+      ...state.task_attachment_files.map((file) => JSON.stringify(file)),
+    ].join("\n"));
+  }
   if (state.artifacts_dir) {
     preludes.push([
       "[Artifacts]",
