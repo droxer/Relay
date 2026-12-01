@@ -350,7 +350,7 @@
   gap: var(--sp-2);
   min-width: 0;
   min-height: var(--touch-target);
-  border-radius: var(--r-1);
+  border-radius: var(--r-2);
   cursor: pointer;
   list-style: none;
 }

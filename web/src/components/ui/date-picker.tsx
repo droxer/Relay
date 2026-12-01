@@ -73,7 +73,7 @@ function DatePicker({
           aria-disabled={readOnly || undefined}
           data-readonly={readOnly || undefined}
           className={cn(
-            "flex h-(--control-h) w-full min-w-0 items-center gap-2 rounded-md border border-field bg-background px-3 text-start text-sm text-foreground transition-[border-color] hover:border-field-hover",
+            "flex h-(--control-h) w-full min-w-0 items-center gap-2 rounded-md border border-field bg-background px-3 text-start text-sm text-foreground transition-[color,box-shadow,border-color] outline-none hover:border-field-hover focus-visible:border-ring focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-(--opacity-disabled) aria-invalid:border-destructive aria-invalid:[outline:var(--focus-outline-danger)] aria-invalid:[outline-offset:var(--focus-offset)]",
             // Read-only reads as a value, not a control: dashed edge, no field fill, no hover firming.
             "data-readonly:cursor-default data-readonly:border-dashed data-readonly:bg-transparent data-readonly:text-muted-foreground data-readonly:hover:border-field",
             canClear && "pe-9"
@@ -102,7 +102,7 @@ function DatePicker({
       {canClear ? (
         <button
           type="button"
-          className="absolute end-1 inline-flex size-(--control-h-xs) items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
+          className="absolute end-1 inline-flex size-(--control-h-xs) items-center justify-center rounded-md text-muted-foreground transition-[color,background-color] duration-(--t-fast) ease-(--ease) hover:bg-(--control-fill-hover) hover:text-foreground"
           aria-label={t("date_picker.clear")}
           onClick={() => {
             onValueChange("")

@@ -109,10 +109,10 @@
 }
 
 .role-level-badge--compact {
-  min-height: 16px;
-  padding-inline: 5px;
-  font-size: 10.5px;
-  line-height: 1;
+  min-height: var(--chip-h-compact);
+  padding-inline: var(--sp-1-5);
+  font-size: var(--fs-1);
+  line-height: var(--leading-none);
 }
 
 .role-level-badge[data-role-level="junior"] {

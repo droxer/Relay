@@ -2291,7 +2291,7 @@ const CHIP_CLASS =
   "text-foreground flex w-fit items-center justify-center gap-1 font-medium whitespace-nowrap bg-muted rounded-sm px-1.5 text-xs has-data-[slot=combobox-chip-remove]:pr-0 h-(--control-h-2xs)"
 
 const CHIP_REMOVE_CLASS =
-  "opacity-50 hover:opacity-100 -ml-1"
+  "opacity-(--opacity-disabled) hover:opacity-100 -ml-1"
 
 /** The floating panel's surface. The shared popup's `InputGroup` sizing is
  * left out (mirrored in `cascader-nav.tsx`), as are its `max-h-72` and
@@ -2579,7 +2579,7 @@ export interface CascaderContentProps
 function CascaderContent({
   className,
   side = "bottom",
-  sideOffset = 6,
+  sideOffset = 4,
   align = "start",
   alignOffset = 0,
   anchor,

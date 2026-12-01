@@ -48,11 +48,11 @@ const buttonVariants = cva(
            mode, where the red is dropped. */
         destructive:
           "border-destructive/45 text-destructive hover:border-destructive hover:bg-destructive hover:text-destructive-foreground focus-visible:border-destructive disabled:opacity-100 disabled:border-(--line-1) disabled:text-(--ink-4)",
-        /* Circular icon-only action — the source system's 40px button-icon-circular:
-           ink-3 idle; a control wash + line-2 + ink-1 on hover. Always paired
-           with the `icon` (--control-h) / `icon-dense` (--control-h-xs) sizes.
-           The `danger` modifier re-tints it to --err and adds the hairline that
-           keeps the destructive signal alive under forced-colors. */
+        /* Icon-only action — ink-3 idle; a control wash + line-2 + ink-1 on hover.
+           Always paired with the `icon` (--control-h) / `icon-dense` (--control-h-xs)
+           sizes, inheriting the base control radius (--r-2 / rounded-md). The `danger`
+           modifier re-tints it to --err and adds the hairline that keeps the destructive
+           signal alive under forced-colors. */
         icon: "text-(--ink-3) hover:border-(--line-2) hover:bg-(--control-fill-hover) hover:text-(--ink-1)",
       },
       size: {
@@ -60,8 +60,8 @@ const buttonVariants = cva(
            Coarse pointers keep the 44px hit area. */
         default:
           "h-(--control-h) gap-1.5 px-4 has-data-[icon=inline-end]:pr-4 has-data-[icon=inline-start]:pl-4",
-        xs: "h-(--control-h-2xs) gap-1 rounded-md px-3 in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3",
-        dense: "h-(--control-h-xs) gap-1 rounded-md px-4 in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
+        xs: "h-(--control-h-2xs) gap-1 px-3 in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3",
+        dense: "h-(--control-h-xs) gap-1 px-4 in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
         sm: "h-(--control-h-sm) gap-1.5 px-4",
         /* One step ABOVE `default`, on the --control-h-lg rung, for hero and
            dual-CTA pairs where the pill carries a marketing weight. */
@@ -74,9 +74,9 @@ const buttonVariants = cva(
            `icon-dense`/`icon-xs` remain the dense tiers for in-row chrome. */
         icon: "size-(--control-h)",
         "icon-xs":
-          "size-(--control-h-2xs) rounded-md in-data-[slot=button-group]:rounded-md [&_svg:not([class*='size-'])]:size-3",
+          "size-(--control-h-2xs) in-data-[slot=button-group]:rounded-md [&_svg:not([class*='size-'])]:size-3",
         "icon-dense":
-          "size-(--control-h-xs) rounded-md in-data-[slot=button-group]:rounded-md",
+          "size-(--control-h-xs) in-data-[slot=button-group]:rounded-md",
         "icon-sm": "size-(--control-h-sm)",
         "icon-lg": "size-(--control-h-lg)",
       },
