@@ -157,7 +157,7 @@ export function WorkflowsPage({
         <PageHeader
           title={t("workflows.title")}
           count={t("workflows.count", { count: workflows.length })}
-          titleAs="h2"
+          titleAs="h1"
           titleVariant="title"
           layout="stacked"
           topbarActions={selectedWorkflow ? "inactive" : true}

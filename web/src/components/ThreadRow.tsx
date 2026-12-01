@@ -202,13 +202,11 @@ export const ThreadRow = memo(function ThreadRow({
       )}
       <Button variant="ghost"
         className="conversation-row-inner"
-        data-has-agents={faces.length > 0 ? "true" : undefined}
         type="button"
         aria-label={rowLabel}
         aria-current={selected ? "page" : undefined}
         onClick={() => onSelect(session.id)}
       >
-        <AvatarStack className="conversation-agents" items={faces} max={2} label={participantNames} />
         <span className="conversation-copy">
           <span className="conversation-topline">
             <span className="conversation-identity">
@@ -241,22 +239,27 @@ export const ThreadRow = memo(function ThreadRow({
               </span>
             ) : null}
           </span>
-          {subline ? (
-            /* One muted line of words: status first, then where the work
-               lives. The tone is drawn once, by the title's status icon. */
-            <span className="conversation-subline">
-              {visibleStatus ? (
-                <span className="conversation-status" data-tone={visibleStatus.tone}>{visibleStatus.text}</span>
-              ) : null}
-              {context ? (
-                <span
-                  className={projectName ? "conversation-project" : "conversation-origin"}
-                  data-kind={projectName ? undefined : item.origin?.kind}
-                  title={contextLabel}
-                >
-                  {context}
+          {subline || faces.length > 0 ? (
+            <span className="conversation-foot">
+              {subline ? (
+                /* One muted line of words: status first, then where the work
+                   lives. The tone is drawn once, by the title's status icon. */
+                <span className="conversation-subline">
+                  {visibleStatus ? (
+                    <span className="conversation-status" data-tone={visibleStatus.tone}>{visibleStatus.text}</span>
+                  ) : null}
+                  {context ? (
+                    <span
+                      className={projectName ? "conversation-project" : "conversation-origin"}
+                      data-kind={projectName ? undefined : item.origin?.kind}
+                      title={contextLabel}
+                    >
+                      {context}
+                    </span>
+                  ) : null}
                 </span>
               ) : null}
+              <AvatarStack className="conversation-agents" items={faces} max={2} label={participantNames} />
             </span>
           ) : null}
         </span>

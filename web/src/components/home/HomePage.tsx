@@ -220,7 +220,7 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
                     <nav className="home-mobile-context" aria-label={t("home.plan.jump_to")}>
                       {running.length ? <a href="#home-running-title">{t("home.plan.running_jump", { count: running.length })}</a> : null}
                       {readyRest.length ? <a href="#home-ready-title">{t("home.plan.ready_jump", { count: readyRest.length })}</a> : null}
-                      <a href="#home-upcoming-title">{t("home.plan.upcoming_jump", { count: upcoming.length })}</a>
+                      {upcoming.length ? <a href="#home-upcoming-title">{t("home.plan.upcoming_jump", { count: upcoming.length })}</a> : null}
                       {blockers.length ? <a href="#home-blockers-title">{t("home.plan.blockers_jump", { count: blockers.length })}</a> : null}
                     </nav>
                   }
@@ -261,7 +261,7 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
                 onOpenThreads={() => void navigateToAppPath(hrefForRoute("main"))}
               />
 
-              <div className="home-slot-half">
+              <div className="home-slot-half home-slot-auto">
                 <ProjectsPanel
                   rows={projectRows}
                   nextLabel={nextLabel}

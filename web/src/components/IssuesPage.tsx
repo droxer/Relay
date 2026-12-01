@@ -389,7 +389,7 @@ function IssuesPageView({
     <TagFilterContext value={tagFilters.list}>
       <SectionShell storageScope="tasks" id="backlog-panel" className="backlog-page issues-page sec-shell" data-view={view} aria-label={t("issues.title")} tabIndex={-1}>
         <SectionRailPanel>
-          <PageHeader title={t("issues.title")} titleAs="h2"
+          <PageHeader title={t("issues.title")} titleAs="h1"
             count={loading ? undefined : t("issues.sub", { count: response?.issueCount ?? issues.length })} titleVariant="title" layout="stacked" />
           <IssueQueueNav value={queue} counts={counts} onChange={(next) => { setQueue(next); setPage(1); }} />
         </SectionRailPanel>

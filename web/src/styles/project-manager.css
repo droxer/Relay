@@ -32,11 +32,22 @@
   text-underline-offset: 4px;
 }
 
-.project-manager-line-role,
-.project-manager-line-empty {
+.project-manager-line-role {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-1);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--ink-4);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-manager-line-empty {
+  display: block;
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
@@ -66,6 +77,14 @@
    at 360px the name kept 30px, at 320px none and Change ran off the edge.
    The actions take their own row, Discuss stretched to a thumb-wide target. */
 @container (max-width: 480px) {
+  .project-manager-line.is-open > .project-manager-line-text {
+    flex-basis: 100%;
+  }
+
+  .project-manager-line.is-open .project-manager-line-empty {
+    white-space: normal;
+  }
+
   .project-manager-line:has(> [data-slot="badge"]) > .project-manager-line-text {
     flex: 1 0 calc(100% - var(--avatar-md) - var(--sp-4));
   }

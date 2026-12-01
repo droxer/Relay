@@ -208,7 +208,7 @@ function AgentsPageView({
         <PageHeader
           title={t("agents_page.title")}
           count={t("agents_page.sub", { count: activeAgents.length })}
-          titleAs="h2"
+          titleAs="h1"
           titleVariant="title"
           layout="stacked"
           topbarActions={detailAgent ? "inactive" : true}
