@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
+import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useProjectDiscussions, useProjectDiscussionPin } from "../hooks/useProjectDiscussions";
 import { useQueueClock } from "../hooks/useQueueClock";
 import { useUrlSearchState } from "../hooks/useUrlSearchState";
@@ -15,6 +16,7 @@ import { pruneSelection, selectionCheckState, toggleAllSelected, toggleSelected 
 import type { DaemonNodeMonitorRecord, RelaySession, UserAgent } from "../types";
 import { ActionAdd, ActionPin, ChevronDownIcon, ICON, NavThreads } from "./icons";
 import { ListSkeleton } from "./ListSkeleton";
+import { MobileTopbarActions, PHONE_QUERY } from "./MobileTopbarSlot";
 import { ThreadRow } from "./ThreadRow";
 import { TaskSelectionBar } from "./task-board/TaskSelection";
 import { Button } from "./ui/button";
@@ -41,6 +43,7 @@ export function ProjectDiscussionsPanel({
   discussing: boolean;
 }) {
   const { t } = useTranslation();
+  const phone = useMediaQuery(PHONE_QUERY);
   const [search, setSearch] = useUrlSearchState("q", "", (value) => value ?? "", (value) => value);
   const query = useDebouncedValue(search.trim(), 250);
   const discussions = useProjectDiscussions(projectId, query);
@@ -127,9 +130,58 @@ export function ProjectDiscussionsPanel({
       </DropdownMenu>
     </ButtonGroup>
   ) : newDiscussion;
+  /* On a phone, the create action moves into the top bar as the same bare "+"
+     every list route uses (folding lead discussion topics into its menu when
+     a lead is available), instead of leaving a filled split button in the
+     toolbar under the search field. */
+  const phoneActions = !onNewThread ? null : onDiscussWithLead ? (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={(
+          <Button
+            type="button"
+            variant="ghost"
+            className="page-header-icon-action page-header-icon-action--primary"
+            aria-label={t("project.discussions_new")}
+          >
+            <ActionAdd size={ICON.md} aria-hidden="true" />
+          </Button>
+        )}
+      />
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={onNewThread}>
+          <ActionAdd size={ICON.sm} aria-hidden="true" />
+          {t("project.discussions_new")}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem disabled={discussing} onClick={() => onDiscussWithLead()}>
+          {t("project.discussions_with_lead")}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {PROJECT_LEAD_TOPICS.map(topic => (
+          <DropdownMenuItem key={topic} disabled={discussing} onClick={() => onDiscussWithLead(topic)}>
+            {projectLeadTopicLabel(t, topic)}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  ) : (
+    <Button
+      type="button"
+      variant="ghost"
+      className="page-header-icon-action page-header-icon-action--primary"
+      tooltip={t("project.discussions_new")}
+      onClick={onNewThread}
+    >
+      <ActionAdd size={ICON.md} aria-hidden="true" />
+    </Button>
+  );
 
   return (
     <div className="project-discussions">
+      {phone && phoneActions && !selecting ? (
+        <MobileTopbarActions>{phoneActions}</MobileTopbarActions>
+      ) : null}
       {(!empty || filtered || selecting) && <div className="project-discussions-toolbar">
         <SearchInput
           className="list-filter-search"
@@ -157,7 +209,7 @@ export function ProjectDiscussionsPanel({
             {t(selecting ? "dialog.cancel" : "project.discussions_select")}
           </Button>
         )}
-        {!empty && !selecting && actions}
+        {!phone && !empty && !selecting && actions}
       </div>}
       {selecting && !empty && (
         <label className="project-discussions-select-all">
