@@ -11,6 +11,7 @@ from typing import Any
 from loguru import logger
 from ...collaboration.models import (
     COLLABORATION_MANIFEST_STATE_KEY,
+    RUNTIME_FAILURE_HANDOFF,
 )
 from ...collaboration.work import (
     WORK_PLAN_ERROR,
@@ -18,7 +19,10 @@ from ...collaboration.work import (
 )
 from ...collaboration.policy import (
     REPAIR_COUNT_STATE_KEY,
+    ROUND_RESULT_REJECTED_STATE_KEY,
+    ROUND_RESULT_STATE_KEY,
     advance_after_success,
+    allows_runtime_failure_handoff,
     decide_failure,
     next_work_transition,
 )
@@ -29,9 +33,19 @@ from ...projects.context import (
 )
 from ...collaboration.manifest import compile_assignment_work_graph, create_round_manifest
 from ...collaboration.delegation import DELEGATION_REFUSAL, compile_delegation
-from ...collaboration.policy import ROUND_RESULT_STATE_KEY
+from ...core.daemon_capabilities import (
+    DAEMON_CAPABILITY_AGENT_MODEL,
+    DAEMON_CAPABILITY_HANDOFF_VALIDATION,
+    DAEMON_CAPABILITY_RELAY_THREAD_RECORDS,
+    has_capability,
+)
+from ...core.project_roles import project_member_ids
+from ...core.thread_attachments import IMAGE_ATTACHMENT_AGENTS
 from ...projects.setup_result import completed_setup
+from ...sessions.controller import SessionController
+from ...sessions.handoff_context import capture_handoff_context
 from .run_cursor import advanced_run_cursor
+from .finalization import session_already_terminal
 from .. import config
 from ..records import (
     TERMINAL_CLAIM_ID_STATE_KEY,
@@ -41,6 +55,98 @@ from ..state import RegistryState
 
 
 class RunTransitionMixin(RegistryState):
+    def _runtime_handoff_target(
+        self, run_request: dict[str, Any], assignment: dict[str, Any],
+        sandbox: dict[str, Any], session: dict[str, Any],
+    ) -> dict[str, Any] | None:
+        if (
+            not self.runtime_handoff_candidates
+            or not allows_runtime_failure_handoff(run_request, session)
+            or not session.get("ownerUserId")
+            or not has_capability(sandbox, DAEMON_CAPABILITY_HANDOFF_VALIDATION)
+            or not has_capability(sandbox, DAEMON_CAPABILITY_RELAY_THREAD_RECORDS)
+        ):
+            return None
+        state = run_request.get("state") or {}
+        manifest = state.get(COLLABORATION_MANIFEST_STATE_KEY) or {}
+        project = manifest.get("projectSnapshot") or assignment.get("projectSnapshot")
+        project_id = (project or {}).get("projectId")
+        if session.get("projectId") and session["projectId"] != project_id:
+            return None
+        candidates = self.runtime_handoff_candidates(
+            {**assignment, "daemonNodeId": run_request["nodeId"]}, session["ownerUserId"], project_id,
+        )
+        if project:
+            members = project_member_ids(project)
+            candidates = [target for target in candidates if target["agentId"] in members]
+        if state.get("input_attachments"):
+            candidates = [target for target in candidates if target["executorKind"] in IMAGE_ATTACHMENT_AGENTS]
+        if not has_capability(sandbox, DAEMON_CAPABILITY_AGENT_MODEL):
+            candidates = [target for target in candidates if not target.get("agentModel")]
+        return min(
+            candidates,
+            key=lambda target: target["executorKind"] == assignment["executorKind"],
+            default=None,
+        )
+
+    def _handoff_after_runtime_failure(
+        self, run_request: dict[str, Any], terminal_claim_id: str, state: dict[str, Any],
+        source: dict[str, Any], target: dict[str, Any], event: dict[str, Any], controller: SessionController,
+    ) -> bool:
+        """Commit the successor assignment and its handoff together before delivery."""
+        session_id = run_request["sessionId"]
+        parent = state.get(COLLABORATION_MANIFEST_STATE_KEY) or {}
+        project = parent.get("projectSnapshot") or source.get("projectSnapshot")
+        round_id = f"round_handoff_{run_request['currentRunId']}"
+        target = {
+            **target,
+            **{key: source[key] for key in ("workObjective", "acceptanceCriteria", "expectedOutputs") if key in source},
+            "assignmentId": f"{round_id}_1",
+        }
+        assignments = compile_assignment_work_graph([target], purpose="accomplish", team_snapshot=None)
+        task_id = run_request.get("taskId")
+        with self.store.mutation_scope(session_id):
+            session = self.store.get_session(session_id)
+            if session_already_terminal(session):
+                self._finalize_for_terminal_session(
+                    run_request, event, terminal_claim_id, session, controller,
+                )
+                return True
+            task = self.task_store.get_task(task_id) if task_id and self.task_store else None
+            try:
+                context = capture_handoff_context(
+                    session, assignments[0],
+                    "The previous Agent's run failed. Check the shared workspace and continue the original request.",
+                    self.store, task=task, request_objective=run_request["taskGoal"],
+                )
+            except ValueError as error:
+                logger.info("Could not capture automatic handoff context", session_id=session_id, reason=str(error))
+                return False
+            manifest = create_round_manifest(
+                source=RUNTIME_FAILURE_HANDOFF, purpose="accomplish",
+                address={"kind": "members", "agentIds": [target["agentId"]]}, assignments=assignments,
+                team_snapshot=None, project_snapshot=project, collaboration_id=parent.get("collaborationId"),
+                round_id=round_id,
+            )
+            manifest.update({
+                "parentRoundId": parent.get("roundId"),
+                "humanStarted": is_human_started_round(parent),
+                "workScope": {"kind": "task", "taskId": task_id} if task_id else {"kind": "thread"},
+                "handoffContext": {**context, "sourceAgentId": source["agentId"]},
+            })
+            state = {key: value for key, value in state.items()
+                     if key not in (ROUND_RESULT_STATE_KEY, ROUND_RESULT_REJECTED_STATE_KEY, DELEGATION_REFUSAL)}
+            state[COLLABORATION_MANIFEST_STATE_KEY] = manifest
+            updated = self.daemon_store.update_run_request_if_claimed(
+                run_request["id"], TERMINAL_CLAIM_ID_STATE_KEY, terminal_claim_id,
+                {**advanced_run_cursor(0, state), "assignments": assignments},
+            )
+            if updated:
+                controller.record_collaboration_round_started(session_id, manifest, hydrate=False)
+        if updated:
+            self._follow_up_run_request(updated)
+        return True
+
     def _owes_round_result(self, run_request: dict[str, Any]) -> bool:
         """Whether the turn that just finished had to file the round's verdict."""
         return self._round_result_was_required(run_request) and self._assignment_reports_round_result(

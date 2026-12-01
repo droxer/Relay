@@ -11,6 +11,7 @@ from ...collaboration.models import (
     COLLABORATION_FINGERPRINT_STATE_KEY,
     COLLABORATION_MANIFEST_STATE_KEY,
     COLLABORATION_MESSAGE_RECEIPT_STATE_KEY,
+    RUNTIME_FAILURE_HANDOFF,
     CollaborationIdempotencyError,
     MessageReceiptUnavailableError,
     project_id_for_task_handoff,
@@ -155,7 +156,11 @@ class RunIdempotencyMixin(NodeBackendState):
         manifest = (run_request.get("state") or {}).get(
             COLLABORATION_MANIFEST_STATE_KEY
         )
-        if not isinstance(manifest, dict) or project_id_for_task_handoff(manifest, run_request.get("taskId")):
+        if (
+            not isinstance(manifest, dict)
+            or manifest.get("source") == RUNTIME_FAILURE_HANDOFF
+            or project_id_for_task_handoff(manifest, run_request.get("taskId"))
+        ):
             return self.registry.store.get_session(session["id"]) if hydrate else session
         agent_ids = [
             assignment["agentId"]

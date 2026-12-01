@@ -41,6 +41,19 @@ def _assert_delegation_grant(requester: dict[str, Any] | None, target: dict[str,
 
 
 class RunTargetValidationMixin(NodeBackendState):
+    def _runtime_handoff_candidates(
+        self, assignment: dict[str, Any], owner_id: str, project_id: str | None,
+    ) -> list[dict[str, Any]]:
+        if self.agent_store is None or self.agent_placement_store is None:
+            return []
+        source = self.agent_store.get_agent(assignment["agentId"])
+        if not source or source.get("deletedAt") or not source.get("enabled", True) or source.get("supervisorUserId") != owner_id:
+            return []
+        project = self.project_store.get_project(project_id) if project_id and self.project_store else None
+        if project_id and (not project or project.get("archivedAt") or not project.get("enabled", True)):
+            return []
+        return delegation_candidates(self, assignment, project=project, require_delegation_capability=False)
+
     def _validate_delegation_for_publication(self, requester_id: str, target_id: str) -> None:
         if self.agent_store is None:
             raise ValueError("Delegation requires logical agent validation.")

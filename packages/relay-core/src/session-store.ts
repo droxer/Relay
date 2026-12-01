@@ -269,7 +269,8 @@ export interface CollaborationRoundManifest {
     targetAgentId: string | null;
     targetExecutor: string;
     targetDisplayName: string | null;
-    decisionId: string;
+    decisionId?: string;
+    sourceAgentId?: string;
     sourceEventCount: number;
     sourceEventId: string | null;
     sourceRunId: string | null;

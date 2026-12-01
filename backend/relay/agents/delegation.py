@@ -25,6 +25,7 @@ def validate_delegation_targets(ctx: Any, agent: dict[str, Any], value: Any) -> 
 
 def delegation_candidates(
     ctx: Any, assignment: dict[str, Any], *, project: dict[str, Any] | None = None,
+    require_delegation_capability: bool = True,
 ) -> list[dict[str, Any]]:
     agent = ctx.agent_store.get_agent(assignment.get("agentId")) or {}
     if not agent.get("supervisorUserId"):
@@ -33,7 +34,7 @@ def delegation_candidates(
         return []
     nodes = ctx.registry.monitor_nodes()
     node = next((node for node in nodes if node["id"] == assignment["daemonNodeId"]), None)
-    if not has_capability(node, DAEMON_CAPABILITY_DIRECT_DELEGATION):
+    if require_delegation_capability and not has_capability(node, DAEMON_CAPABILITY_DIRECT_DELEGATION):
         return []
     candidates = []
     target_ids = agent.get("delegationAgentIds")

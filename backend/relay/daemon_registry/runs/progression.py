@@ -177,8 +177,15 @@ class RunProgressionMixin(RegistryState):
         if not turn.already_recorded:
             self._record_project_setup_result(run_request, turn.event)
         if turn.event["type"] == "run.failed":
+            # A lost delivery or a successful process whose output transport
+            # failed does not call for another Agent to repeat the work.
+            target = None
+            if not turn.event.get("_deliveryLost") and not turn.event.get("_requireUndelivered") and not (
+                turn.event.get("error") or ""
+            ).startswith("Daemon lost agent output:"):
+                target = self._runtime_handoff_target(run_request, turn.assignment, sandbox, session_before)
             self._finalize_failed_turn(
-                run_request, turn, terminal_claim_id, sandbox, controller, session_before
+                run_request, turn, terminal_claim_id, sandbox, controller, session_before, target,
             )
         elif turn.event["type"] == "run.cancelled":
             self._finalize_cancelled_turn(
@@ -252,9 +259,10 @@ class RunProgressionMixin(RegistryState):
         sandbox: dict[str, Any],
         controller: Any,
         session_before: dict[str, Any],
+        handoff_target: dict[str, Any] | None,
     ) -> None:
         event = turn.event
-        agent_log = event.get("agentLog") or event["error"]
+        agent_log = event.get("agentLog") or self.output_for_run(event["runId"]) or event["error"]
         exit_code = event.get("exitCode", 1)
         self.clear_run_output(event["runId"])
         next_state = (
@@ -266,7 +274,7 @@ class RunProgressionMixin(RegistryState):
                 _agent_completed_payload(
                     event, turn.assignment, status="failed", exit_code=exit_code, agent_log=agent_log
                 ),
-                fail_task=not bool(turn.assignment.get("delegatedByAgentId")),
+                fail_task=handoff_target is None and not bool(turn.assignment.get("delegatedByAgentId")),
             )
         )
         # Preserve deliverables when the agent process succeeded but the
@@ -277,6 +285,10 @@ class RunProgressionMixin(RegistryState):
             self._record_generated_workspace_artifacts(
                 sandbox, run_request, event, turn.artifact_snapshot, turn.assignment
             )
+        if handoff_target and self._handoff_after_runtime_failure(
+            run_request, terminal_claim_id, next_state, turn.assignment, handoff_target, event, controller,
+        ):
+            return
         self._fail_after_turn(
             run_request, terminal_claim_id, next_state, event["error"],
             turn.assignment, controller, session_before,
@@ -334,6 +346,15 @@ class RunProgressionMixin(RegistryState):
             reports_round_result=reports_round_result,
             reported_round_result=self._round_result(turn.event) if reports_round_result else None,
         )
+        if not decision.succeeded:
+            target = self._runtime_handoff_target(run_request, turn.assignment, sandbox, session_before)
+            if target:
+                outcome = f"{_agent_label(turn.assignment)} failed with exit code {turn.event['exitCode']}."
+                self._finalize_failed_turn(
+                    run_request, replace(turn, event={**turn.event, "error": outcome}),
+                    terminal_claim_id, sandbox, controller, session_before, target,
+                )
+                return
         check_result = None
         check = (run_request.get("state") or {}).get(CHECK_STATE_KEY)
         if check and decision.succeeded and (decision.round_result or {}).get("status") != "blocked":

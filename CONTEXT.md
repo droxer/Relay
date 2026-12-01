@@ -147,6 +147,14 @@ The User may restrict the requesting Agent's targets or disable delegation.
 _Avoid_: Handoff (which transfers the next turn without a return obligation),
 subagent (an Agent Runtime's own internal child, not a Logical Agent)
 
+**Handoff**:
+Transfers the next turn to another Logical Agent in the same Thread and
+workspace. An individual action round can hand off once after the daemon
+confirms a runtime failure. Automatic handoff uses the failing Agent's allowed
+targets and prefers a different Agent Runtime when one is eligible. The
+receiving Agent continues the original work with the failure and prior output
+in its handoff context.
+
 **Placement**:
 The active binding of one Logical Agent to one Agent Runtime on one stable
 Computer. The current Daemon Node is resolved at dispatch time and may be

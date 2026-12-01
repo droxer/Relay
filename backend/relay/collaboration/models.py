@@ -5,6 +5,7 @@ from typing import Any, Literal
 
 CollaborationPurpose = Literal["accomplish", "discuss", "review"]
 RecoveryKind = Literal["rerun", "handoff"]
+RUNTIME_FAILURE_HANDOFF = "runtime_failure_handoff"
 COLLABORATION_MANIFEST_STATE_KEY = "_relay_collaboration_manifest"
 COLLABORATION_FINGERPRINT_STATE_KEY = "_relay_collaboration_fingerprint"
 COLLABORATION_MESSAGE_RECEIPT_STATE_KEY = "_relay_message_receipt"

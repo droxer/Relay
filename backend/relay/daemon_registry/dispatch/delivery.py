@@ -10,6 +10,7 @@ from typing import Any
 from loguru import logger
 from ...collaboration.models import (
     COLLABORATION_MANIFEST_STATE_KEY,
+    RUNTIME_FAILURE_HANDOFF,
     project_id_for_task_handoff,
 )
 from ...core.ids import new_database_id, new_relay_id, now_iso
@@ -588,6 +589,9 @@ class AssignmentDeliveryMixin(RegistryState):
         agent_id = command.get("logicalAgentId")
         manifest = (request.get("state") or {}).get(COLLABORATION_MANIFEST_STATE_KEY) or {}
         context = manifest.get("handoffContext") or {}
+        runtime_handoff = manifest.get("source") == RUNTIME_FAILURE_HANDOFF
+        if runtime_handoff:
+            requester_id = context["sourceAgentId"]
         task_id = request.get("taskId")
         task_handoff = (
             project_id_for_task_handoff(manifest, task_id)
@@ -603,7 +607,7 @@ class AssignmentDeliveryMixin(RegistryState):
         # rows that govern permission locked until the command is claimable.
         with self.dispatch_scope([request["nodeId"]]), store_transaction(self.daemon_store.engine):
             refusal = self._publication_refusal(project_id, agent_id, requester_id)
-            if not task_handoff:
+            if not (task_handoff or runtime_handoff):
                 if refusal:
                     staged = self.daemon_store.get_command(command_id)
                     if staged and staged["status"] == "pending":
@@ -618,7 +622,7 @@ class AssignmentDeliveryMixin(RegistryState):
                         session = self.store.get_session_header(session_id)
                         actor = next((d.get("actorUserId") for d in session.get("decisions", [])
                                       if d.get("id") == context.get("decisionId")), None)
-                        SessionController(self.store).record_participants_joined(session_id, [agent_id], actor)
+                        SessionController(self.store).record_participants_joined(session_id, [agent_id], actor, hydrate=False)
                     return published
                 staged = self.daemon_store.get_command(command_id)
                 if refusal and staged and staged["status"] == "pending":
