@@ -85,6 +85,7 @@ export function MessageQueue({ messages, running, pending, paused, waiting, send
                             />
                           ) : null}
                           <span className="message-queue-recipient-name" translate={recipient ? "no" : undefined}>
+                            {recipient?.kind === "agent" ? <span className="message-queue-recipient-sigil" aria-hidden="true">@</span> : null}
                             {recipient?.name ?? t("queue.recipient_unavailable")}
                           </span>
                         </span>

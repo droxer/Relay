@@ -161,6 +161,10 @@ const ComposerView = forwardRef<ComposerHandle, {
   const addressedLogicalAgentId = activeTeamId && initializingThread
     ? null
     : parsed.addressAgentIds[0] ?? null;
+  const extraAddressedIds = addressedLogicalAgentId ? parsed.addressAgentIds.slice(1) : [];
+  const extraAddressedNames = extraAddressedIds
+    .map((id) => logicalAgents.find((agent) => agent.id === id)?.displayName)
+    .filter((name): name is string => Boolean(name));
   // A mention names one member, so it narrows a project round away from the
   // roster exactly the way picking that member in the footer would.
   const roomSelected = projectRoomSelected && !addressedLogicalAgentId;
@@ -512,6 +516,12 @@ const ComposerView = forwardRef<ComposerHandle, {
             />
           </div>
           </MentionPopup>
+          {parsed.blocked ? (
+            <p className="composer-mention-notice" role="status">
+              <span className="composer-mention-notice-dot" aria-hidden="true" />
+              <span>{t("composer.mention_blocked")}</span>
+            </p>
+          ) : null}
           <div className="composer-footer">
             {/* Who runs this round sits inside the card, beside the send
                 control — the agent is the choice the author keeps making for
@@ -519,7 +529,7 @@ const ComposerView = forwardRef<ComposerHandle, {
                 (the model picker's slot in Claude and Codex). Where the round
                 runs is environment, not a per-message choice: it trails the
                 card in the context row below. */}
-            <div className="composer-targets">
+            <div className="composer-targets" data-mention-addressed={addressedLogicalAgentId ? "" : undefined}>
               <ComposerImagePicker input={imageInput} disabled={readOnly || running || sendPending} unavailableReason={uploadUnavailableReason} />
               <AgentSelect
                 logicalAgents={logicalAgents}
@@ -534,6 +544,14 @@ const ComposerView = forwardRef<ComposerHandle, {
                 onRoomPicked={pickRoom}
                 running={running}
               />
+              {extraAddressedIds.length > 0 ? (
+                <span
+                  className="composer-mention-extra"
+                  title={extraAddressedNames.length > 0 ? extraAddressedNames.join(", ") : undefined}
+                >
+                  +{extraAddressedIds.length}
+                </span>
+              ) : null}
               {permissionMode ? (
                 <ComposerPermissionMode
                   mode={permissionMode}

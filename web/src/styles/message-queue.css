@@ -130,14 +130,18 @@
   min-width: 0;
   height: calc(var(--control-h-xs) - var(--sp-1) * 2);
   padding-inline: var(--sp-1) var(--sp-2);
-  border-radius: var(--r-full);
+  border-radius: var(--r-2);
   background: var(--control-fill-hover);
-  box-shadow: inset 0 0 0 var(--sp-hairline) var(--line-2);
+  box-shadow: inset 0 0 0 var(--sp-hairline) var(--line-1);
   color: var(--ink-1);
   font: var(--type-meta);
   font-weight: 500;
   letter-spacing: var(--type-meta-track);
   white-space: nowrap;
+}
+
+.message-queue-recipient-sigil {
+  color: var(--signature);
 }
 
 .message-queue-recipient[data-room],

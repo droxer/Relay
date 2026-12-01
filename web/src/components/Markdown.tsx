@@ -20,6 +20,16 @@ import { MarkdownFileLinks, MarkdownModeProvider, useMarkdownMode } from "./mark
 import { MarkdownFence } from "./markdown/MarkdownFence";
 import { MarkdownTable } from "./markdown/MarkdownTable";
 
+function renderMentionLabel(text: string): ReactNode {
+  if (!text.startsWith("@")) return text;
+  return (
+    <>
+      <span className="msg-mention-sigil">@</span>
+      {text.slice(1)}
+    </>
+  );
+}
+
 function renderMentionSegments(
   segments: Array<{ text: string; mention: boolean }>,
   keyPrefix = "",
@@ -35,16 +45,17 @@ function renderMentionSegments(
           key={`${keyPrefix}${index}`}
           type="button"
           className="msg-mention msg-mention-interactive"
+          aria-label={segment.text}
           translate="no"
           onClick={() => onMentionClick(targetName)}
         >
-          {segment.text}
+          {renderMentionLabel(segment.text)}
         </button>
       );
     }
     return (
       <span key={`${keyPrefix}${index}`} className="msg-mention" translate="no">
-        {segment.text}
+        {renderMentionLabel(segment.text)}
       </span>
     );
   });

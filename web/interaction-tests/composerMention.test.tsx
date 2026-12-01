@@ -211,3 +211,23 @@ it("offers the saved send separately from the next draft", async () => {
   rerender({ messageRetry: null });
   expect(field.value).toBe("New draft");
 });
+
+it("shows an inline notice when a leading @mention blocks sending", () => {
+  const { field } = setup();
+  fireEvent.change(field, { target: { value: "@Ghost check this" } });
+  const notice = screen.getByRole("status");
+  expect(notice.textContent).toContain("composer.mention_blocked");
+
+  fireEvent.change(field, { target: { value: "@Ada check this" } });
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+it("shows the extra recipient count beside the footer picker when multiple agents are mentioned", () => {
+  const { field } = setup();
+  fireEvent.change(field, { target: { value: "@Ada @Alan review this" } });
+  const extra = screen.getByText("+1");
+  expect(extra.getAttribute("title")).toBe("Alan");
+
+  fireEvent.change(field, { target: { value: "@Ada review this" } });
+  expect(screen.queryByText("+1")).toBeNull();
+});

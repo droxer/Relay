@@ -655,6 +655,8 @@
   border-radius: var(--r-3);
   background: var(--surface-3);
   box-shadow: var(--shadow-2);
+  --rise-from: var(--rise-sm);
+  animation: rise var(--t-fast) var(--ease);
 }
 
 .mention-option {
@@ -670,7 +672,9 @@
   letter-spacing: var(--type-label-track);
   text-align: left;
   cursor: pointer;
-  transition: background var(--t-fast) var(--ease);
+  transition:
+    background var(--t-fast) var(--ease),
+    box-shadow var(--t-fast) var(--ease);
 }
 
 .mention-option .roster-trigger-name {
@@ -680,9 +684,10 @@
 /* `data-highlighted`, not `data-active`: base-ui's Combobox marks the roving
    highlight with the former, so the old selector matched nothing and arrowing
    through the list — or accepting with Enter or Tab — moved a highlight the
-   author could not see. */
+   author could not see. The leading bronze bar anchors the keyboard cursor. */
 .mention-option[data-highlighted] {
   background: var(--accent);
+  box-shadow: inset var(--accent-bar-w) 0 0 var(--signature);
 }
 
 /* `[data-disabled]`, not `:disabled`: the row is a div with an option role,
@@ -694,6 +699,10 @@
   cursor: not-allowed;
 }
 
+.mention-option[data-disabled] .mention-option-mark {
+  opacity: var(--opacity-disabled);
+}
+
 .mention-option-mark {
   width: var(--icon-md);
   height: var(--icon-md);
@@ -702,26 +711,48 @@
 }
 
 .mention-option-reason {
+  display: inline-flex;
+  align-items: center;
+  height: var(--chip-h-compact);
   margin-left: auto;
+  padding-inline: var(--sp-1-5);
+  border-radius: var(--r-1);
+  box-shadow: inset 0 0 0 var(--sp-hairline) var(--line-1);
   color: var(--ink-4);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  white-space: nowrap;
+}
+
+.mention-option[data-highlighted]:not([data-disabled])::after {
+  content: "↵";
+  margin-left: auto;
+  color: var(--ink-3);
   font: var(--type-meta);
   letter-spacing: var(--type-meta-track);
 }
 
-/* The `@Name` pill inside the draft. Painted by the mirror layer, so it can
-   only carry background, radius, and shadow — anything that changed the text
-   metrics (padding, weight, letter-spacing) would shift the mirror off the
-   real glyphs above it. Width comes from a negative-margin/positive-padding
-   pair, which grows the box without moving the text inside it.
+@media (pointer: coarse) {
+  .mention-option[data-highlighted]:not([data-disabled])::after {
+    content: none;
+  }
+}
 
-   Achromatic on purpose: the palette reserves its one hue for live work, so an
-   addressed name reads as an ink wash rather than a Slack-blue link. */
+/* The `@Name` pill inside the draft. Painted by the mirror layer, so it can
+   only carry background, radius, vertical padding, and shadow — anything that
+   changed horizontal text metrics (inline padding, weight, letter-spacing)
+   would shift the mirror off the real glyphs above it. Width comes from a
+   negative-margin/positive-padding pair, which grows the box without moving
+   the text inside it.
+
+   Shares --r-1 and the quiet achromatic plate with .msg-mention so a draft
+   mention and a sent mention read as one continuous object. */
 .composer-mention-token {
   /* 1px, not more: two mentions are separated by a single space, and a wider
      bleed closes that gap so the pair reads as one plate. */
   margin-inline: calc(-1 * var(--sp-hairline));
-  padding-inline: var(--sp-hairline);
-  border-radius: var(--r-2);
+  padding: var(--sp-0-5) var(--sp-hairline);
+  border-radius: var(--r-1);
   background: var(--control-fill-hover);
   /* A pill split across two lines keeps its full shape on both halves. */
   box-decoration-break: clone;
@@ -730,10 +761,14 @@
 
 /* Visually bold eligible `@Agent` tokens inside the draft without shifting
    horizontal glyph metrics: painting a subtle sub-pixel shadow on the mirror
-   layer thickens the stroke while keeping caret and wrapping pixel-exact. */
+   layer thickens the stroke while keeping caret and wrapping pixel-exact.
+   The inset hairline and quiet bronze bottom edge confirm routing is resolved. */
 .composer-mention-token[data-eligible] {
   color: var(--ink-1);
   text-shadow: 0.35px 0 0 currentColor, -0.35px 0 0 currentColor;
+  box-shadow:
+    inset 0 0 0 var(--sp-hairline) var(--line-1),
+    inset 0 -1.5px 0 color-mix(in srgb, var(--signature) 55%, transparent);
 }
 
 /* Blocked mention: the send is disabled while this is in the draft, so it
@@ -749,6 +784,46 @@
     transparent 6px
   );
   box-shadow: inset 0 -1.5px 0 var(--warn);
+}
+
+/* Quiet inline reason shown inside the card when an unresolved or unavailable
+   `@mention` disables Send — so the author never has to hunt a disabled
+   button's tooltip to learn why the draft cannot go out. */
+.composer-mention-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  margin: 0;
+  padding: var(--sp-1) var(--composer-inline) var(--sp-2);
+  color: var(--warn-badge);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.composer-mention-notice-dot {
+  width: var(--dot-sm);
+  height: var(--dot-sm);
+  flex: none;
+  border-radius: var(--r-full);
+  background: var(--warn);
+}
+
+/* Multi-agent `@` addressing count beside the footer picker, so addressing
+   two or more agents in the draft reconciles with what the footer names. */
+.composer-mention-extra {
+  display: inline-flex;
+  align-items: center;
+  height: var(--chip-h-compact);
+  padding-inline: var(--sp-1-5);
+  border-radius: var(--r-1);
+  background: var(--control-fill);
+  box-shadow: inset 0 0 0 var(--sp-hairline) var(--line-1);
+  color: var(--ink-2);
+  font: var(--type-meta);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--type-meta-track);
+  white-space: nowrap;
 }
 
 .composer-images, .message-images {
