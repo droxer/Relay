@@ -433,7 +433,7 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
           <PageHeader
             title={t("routine.title")}
             count={loading ? undefined : t("routine.sub", { count: routineCount })}
-            titleAs="h2"
+            titleAs="h1"
             titleVariant="title"
             layout="stacked"
           />

@@ -292,12 +292,19 @@
   cursor: pointer;
 }
 
-.conversation-row-inner[data-has-agents="true"] {
-  grid-template-columns: auto minmax(0, 1fr);
+/* Second row under the title: muted status/project meta on the left,
+   participant avatars anchored to the right so variable avatar stack widths
+   never shift the title column. */
+.conversation-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--sp-2);
+  min-width: 0;
 }
 
 .conversation-agents {
+  margin-inline-start: auto;
   --stack-ground: var(--surface-2);
 }
 

@@ -231,7 +231,7 @@ export function ThreadListPanel({
         count={directoryMode === "projects"
           ? t("project.count", { count: projectCount })
           : t(paging?.hasMore ? "thread.count_more" : "thread.count", { count: threads.length })}
-        titleAs="h2"
+        titleAs={directoryMode === "projects" && selectedProjectId ? "h2" : "h1"}
         titleVariant="title"
         // No "Workspace" kicker over Projects: the sidebar group already
         // says where the reader is, and the eyebrow cost every rail a line.

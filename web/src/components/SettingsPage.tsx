@@ -75,7 +75,7 @@ export function SettingsPage({
             note on the control panel's rail. */}
         <PageHeader
           title={t("nav.settings")}
-          titleAs="h2"
+          titleAs="h1"
           titleVariant="title"
           layout="stacked"
         />

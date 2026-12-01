@@ -257,7 +257,10 @@ export function RoutineTable({
         header: () => <RoutineCells.Read>{(s) => sortHead("title", s.t("backlog.col_automation"))}</RoutineCells.Read>,
         cell: ({ row }) => <RoutineCells.Read>{(s) => {
           const task = row.original;
-          const projectName = s.projectNameFor(task);
+          const rawProjectName = s.projectNameFor(task);
+          const projectName = rawProjectName && rawProjectName.trim().toLowerCase() !== task.title.trim().toLowerCase()
+            ? rawProjectName
+            : undefined;
           /* A real href, so a routine can be opened in a new tab or copied;
              a plain click navigates in place. */
           return (

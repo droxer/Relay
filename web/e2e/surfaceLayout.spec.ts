@@ -124,18 +124,33 @@ test("Activities shows Agent avatars for tasks and chats without overflowing", a
     // The fixture uses a real shipped preset so the image path and decode are checked too.
     await expect.poll(() => taskRow.locator("img").evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
     await page.screenshot({ path: testInfo.outputPath(`activities-avatars-${touch ? "phone" : "desktop"}.png`) });
+    const geometries = [];
     for (const row of [chatRow, taskRow]) {
       const geometry = await row.evaluate(el => {
         const box = el.getBoundingClientRect();
         const copy = el.querySelector(".conversation-copy")!.getBoundingClientRect();
+        const identity = el.querySelector(".conversation-identity")!.getBoundingClientRect();
+        const topline = el.querySelector(".conversation-topline")!.getBoundingClientRect();
+        const subline = el.querySelector(".conversation-subline")?.getBoundingClientRect();
         const faces = el.querySelector(".conversation-agents")!.getBoundingClientRect();
         const title = el.querySelector("strong")!.getBoundingClientRect();
-        return { fits: el.scrollWidth <= el.clientWidth + 1, separated: faces.right <= copy.left, right: box.right, copyRight: copy.right, titleWidth: title.width };
+        return {
+          fits: el.scrollWidth <= el.clientWidth + 1,
+          belowTitle: faces.top >= topline.bottom - 1,
+          rightAligned: Math.abs(faces.right - copy.right) <= 1,
+          separatedFromSubline: subline ? subline.right <= faces.left + 1 : true,
+          identityLeft: identity.left,
+          right: box.right,
+          copyRight: copy.right,
+          titleWidth: title.width,
+        };
       });
-      expect(geometry).toMatchObject({ fits: true, separated: true });
+      expect(geometry).toMatchObject({ fits: true, belowTitle: true, rightAligned: true, separatedFromSubline: true });
       expect(geometry.copyRight).toBeLessThanOrEqual(geometry.right);
       expect(geometry.titleWidth).toBeGreaterThan(24);
+      geometries.push(geometry);
     }
+    expect(Math.abs(geometries[0].identityLeft - geometries[1].identityLeft)).toBeLessThanOrEqual(1);
     await taskRow.click();
     await expect(page).toHaveURL(/avatar-task/);
     await page.context().close();
