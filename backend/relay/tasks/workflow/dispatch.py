@@ -12,6 +12,7 @@ from ...agents.routing import AgentRoutingError, resolve_agent_assignments
 from ...collaboration.workflow_compilation import compile_workflow
 from ...core.computer_identity import computer_id
 from ...core.daemon_records import ComputerRunCapacityError
+from ...core.task_attachments import TaskAttachmentClientUpdateRequired, require_task_attachment_support
 from ...daemon_registry.dispatch.workflow_tasks import sync_workflow_task
 from ...persistence.engine import store_transaction
 from ...persistence.events import relay_task_event
@@ -69,6 +70,7 @@ def dispatch_task_workflow(
             ), key=lambda item: item['id'], default=None))
             if node is None:
                 raise ValueError("workflow_computer_unavailable")
+            require_task_attachment_support(task.get("attachments", []), node)
             roster = resolve_agent_assignments(
                 [{"agentId": aid} for aid in team["memberAgentIds"]], user_id=owner,
                 is_admin=False, agent_store=ctx.agent_store, placement_store=ctx.agent_placement_store,
@@ -96,7 +98,7 @@ def dispatch_task_workflow(
                 "projectId": project['id'] if project else None, "computerId": team['computerId'],
                 "workspacePath": node.get("workspacePath") or "/workspace",
                 "workspaceLayout": layout, "workspaceSubpath": subpath,
-                "taskGoal": task_goal_text(task),
+                "taskGoal": task_goal_text(claimed),
             }, compile_workflow(team, roster, run_id=run_id), task=claimed, continue_thread=True)
             sid = session["id"]
             ctx.task_store.link_session(task["id"], sid)
@@ -116,6 +118,8 @@ def dispatch_task_workflow(
         if isinstance(error, ComputerRunCapacityError):
             return _record_pending_failure(ctx, source, "capacity_exhausted")
         if isinstance(error, AgentRoutingError):
+            return _record_pending_failure(ctx, source, error.code, message=str(error))
+        if isinstance(error, TaskAttachmentClientUpdateRequired):
             return _record_pending_failure(ctx, source, error.code, message=str(error))
         code = error.detail if isinstance(error, TaskRequestError) else str(error)
         return _record_pending_failure(ctx, source, code)

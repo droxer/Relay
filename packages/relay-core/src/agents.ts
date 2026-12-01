@@ -71,6 +71,7 @@ export interface AgentDefinition {
   label: string;
   /** Whether the daemon must provision guest auth files before this agent can run. */
   needsGuestAuth: boolean;
+  nativeImageInput: boolean;
   skillDelivery: SkillDelivery;
   /** How live permission prompts reach a person on a local, native-policy run. */
   permissionPrompts: PermissionPromptSupport;
@@ -84,6 +85,7 @@ export interface AgentDefinition {
 export const AGENT_REGISTRY: Record<AgentName, AgentDefinition> = {
   claude: {
     name: "claude",
+    nativeImageInput: true,
     displayName: "Claude Code",
     initial: "C",
     maxFailures: 3,
@@ -114,6 +116,7 @@ export const AGENT_REGISTRY: Record<AgentName, AgentDefinition> = {
   },
   pi: {
     name: "pi",
+    nativeImageInput: false,
     displayName: "Pi",
     initial: "π",
     maxFailures: 2,
@@ -137,6 +140,7 @@ export const AGENT_REGISTRY: Record<AgentName, AgentDefinition> = {
   },
   codex: {
     name: "codex",
+    nativeImageInput: true,
     displayName: "Codex",
     initial: "X",
     maxFailures: 2,
@@ -166,6 +170,7 @@ export const AGENT_REGISTRY: Record<AgentName, AgentDefinition> = {
   },
   opencode: {
     name: "opencode",
+    nativeImageInput: false,
     displayName: "OpenCode",
     initial: "O",
     maxFailures: 2,
@@ -186,6 +191,7 @@ export const AGENT_REGISTRY: Record<AgentName, AgentDefinition> = {
   },
   antigravity: {
     name: "antigravity",
+    nativeImageInput: true,
     displayName: "Google Antigravity",
     initial: "A",
     maxFailures: 2,

@@ -80,8 +80,9 @@ export const DAEMON_NODE_SUPPORTED_PROTOCOL_VERSIONS: readonly number[] = [2, 1]
  * in its run.completed event, so the backend never has to walk the workspace
  * itself (which only works when they share a filesystem).
  */
-export type DaemonNodeCapability = "native-runtime-startup" | "durable-output-ack" | "durable-reports" | "report-cleanup" | "service-connections" | "image-attachments" | "runtime-refresh" | "generated-files" | "workspace-read-shared" | "workspace-list-thread-records" | "structured-agent-events" | "thread-workspaces" | "project-workspaces" | "project-workspace-delete" | "task-workspaces" | "round-result" | "workflow-results" | "work-results" | "direct-delegation" | "project-manager" | "project-manager-mcp" | "project-reader-mcp" | "relay-work-mcp" | "produced-files" | "handoff-validation" | "agent-skills" | "agent-model" | "endpoint-models" | "execution-journal-report" | "agent-resume" | "agent-continue" | "project-setup" | "project-links" | "artifact-layout" | "dot-thread-records" | "relay-thread-records" | "workspace-scope" | "project-workspace-scope" | "live-messages" | "task-verification";
+export type DaemonNodeCapability = "native-runtime-startup" | "durable-output-ack" | "durable-reports" | "report-cleanup" | "service-connections" | "image-attachments" | "runtime-refresh" | "generated-files" | "workspace-read-shared" | "workspace-list-thread-records" | "structured-agent-events" | "thread-workspaces" | "project-workspaces" | "project-workspace-delete" | "task-workspaces" | "round-result" | "workflow-results" | "work-results" | "direct-delegation" | "project-manager" | "project-manager-mcp" | "project-reader-mcp" | "relay-work-mcp" | "produced-files" | "handoff-validation" | "agent-skills" | "agent-model" | "endpoint-models" | "execution-journal-report" | "agent-resume" | "agent-continue" | "project-setup" | "project-links" | "artifact-layout" | "dot-thread-records" | "relay-thread-records" | "workspace-scope" | "project-workspace-scope" | "live-messages" | "task-verification" | "task-attachments";
 export const DAEMON_CAPABILITY_TASK_VERIFICATION: DaemonNodeCapability = "task-verification";
+export const DAEMON_CAPABILITY_TASK_ATTACHMENTS: DaemonNodeCapability = "task-attachments";
 /** Waits for backend output receipts with a 60s default drain budget and durable replay. */
 export const DAEMON_CAPABILITY_DURABLE_OUTPUT_ACK: DaemonNodeCapability = "durable-output-ack";
 export const DAEMON_CAPABILITY_DURABLE_REPORTS: DaemonNodeCapability = "durable-reports";
@@ -374,6 +375,27 @@ export interface ThreadImageAttachment {
   sha256: string;
 }
 
+export const TASK_ATTACHMENT_EXTENSIONS = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+  "application/pdf": "pdf",
+  "text/plain": "txt",
+  "text/markdown": "md",
+  "text/csv": "csv",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+} as const;
+
+export interface TaskAttachment {
+  id: string;
+  filename: string;
+  mediaType: keyof typeof TASK_ATTACHMENT_EXTENSIONS;
+  bytes: number;
+  sha256: string;
+}
+
 export interface TaskVerificationCheck {
   commit: string;
   path: string;
@@ -387,6 +409,7 @@ export type TaskVerificationResult = { check: TaskVerificationCheck; output: str
 export interface DaemonNodeRunCommand {
   connections?: Array<{ id: string; connectionId: string; resources: string[]; actions: string[]; revision: number }>;
   attachments?: ThreadImageAttachment[];
+  taskAttachments?: TaskAttachment[];
   id: string;
   type: "run.start";
   leaseId?: string;

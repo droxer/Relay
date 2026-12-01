@@ -10,6 +10,7 @@ from uuid import NAMESPACE_URL, uuid5
 from ...core.computer_identity import computer_id
 from ...core.daemon_capabilities import has_capability
 from ...core.daemon_records import ComputerRunCapacityError
+from ...core.task_attachments import TASK_ATTACHMENTS_STATE_KEY
 from ...core.team_workflows import REVIEW_FEEDBACK, REVIEW_VERDICT
 from ...core.workflows import snapshot_team_id
 from ...core.ids import new_database_id
@@ -46,7 +47,10 @@ def workflow_request_state(run: dict[str, Any], request: dict[str, Any]) -> dict
     """Keep the Task generation across steps/retries, discard terminal leases."""
     return {"_relay_workflow_admission": workflow_binding(run), **{
         key: value for key, value in request.get("state", {}).items()
-        if key in ("_relay_task_source_revision", "_relay_task_source_status", "_relay_task_execution_revision")
+        if key in (
+            "_relay_task_source_revision", "_relay_task_source_status", "_relay_task_execution_revision",
+            TASK_ATTACHMENTS_STATE_KEY,
+        )
     }}
 
 

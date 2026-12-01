@@ -270,6 +270,8 @@ class TaskWriteRows(TaskStoreState):
             )
             if claimed.rowcount != 1:
                 raise _TaskWriteConflict(task_id)
+            if deleting:
+                self._delete_task_attachments(conn, task_pk)
             write_issue_search(conn, task_pk, task, previous=row["snapshot"] or {})
             occurrence_ids = {
                 key for event in events if event.get("type") == "task.occurrence_created"

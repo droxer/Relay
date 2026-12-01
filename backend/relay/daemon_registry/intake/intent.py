@@ -14,6 +14,7 @@ from ...collaboration.models import (
     COLLABORATION_NEW_SESSION_STATE_KEY,
 )
 from ...core.computer_identity import computer_id
+from ...core.task_attachments import TASK_ATTACHMENTS_STATE_KEY, TaskAttachment, require_task_attachment_support
 from ...core.validation import valid_agent
 from ...sessions.agent_state import initial_agent_state
 from ...sessions.controller import SessionController
@@ -114,7 +115,7 @@ class RunIntentMixin(NodeBackendState):
             and manifest.get("source") == "task"
         )
         dispatch_task_goal = request["taskGoal"]
-        if continues_task:
+        if continues_task and not request.get("_taskAttachments"):
             # Task dispatch can resume a Thread without a new human turn.
             dispatch_task_goal = latest_user_turn_text(
                 current_session, fallback_goal=dispatch_task_goal,
@@ -255,6 +256,8 @@ class RunIntentMixin(NodeBackendState):
             state[COLLABORATION_MESSAGE_RECEIPT_STATE_KEY] = request["messageReceipt"]
         if request.get("attachments"):
             state["input_attachments"] = request["attachments"]
+        if task_id:
+            state[TASK_ATTACHMENTS_STATE_KEY] = request.get("_taskAttachments", [])
         return self.registry.prepare_run_request(
             sandbox_id,
             session_id,
@@ -266,6 +269,37 @@ class RunIntentMixin(NodeBackendState):
             request_id=run_request_id,
             start_index=resume.get("index", 0),
         )
+
+    def _with_task_attachments(
+        self, request: dict[str, Any], node: dict[str, Any], prepared: dict[str, Any] | None,
+    ) -> dict[str, Any]:
+        task_id = request.get("taskId")
+        if not isinstance(task_id, str) or not task_id:
+            return request
+        goal = request["taskGoal"]
+        if prepared is None:
+            files, goal = self._task_attachment_inputs(task_id, request.get("sessionId"), request, goal)
+        else:
+            files = (prepared.get("state") or {}).get(TASK_ATTACHMENTS_STATE_KEY, [])
+        require_task_attachment_support(files, node)
+        return {**request, "_taskAttachments": files, "taskGoal": goal}
+
+    def _task_attachment_inputs(
+        self, task_id: str, session_id: str | None, request: dict[str, Any], goal: str,
+    ) -> tuple[builtins.list[TaskAttachment], str]:
+        automatic_continuation = request.get("_continueTaskAttachments")
+        if "_taskAttachments" in request and not automatic_continuation:
+            return request["_taskAttachments"], goal
+        task_store = self.registry.task_store
+        if task_store is None:
+            return [], goal
+        task = task_store.get_task_record(task_id)
+        previous_id = (task.get("executionOwner") or {}).get("requestId")
+        previous = self.registry.daemon_store.get_run_request(previous_id) if previous_id else None
+        if previous and previous.get("sessionId") == session_id and previous.get("taskId") == task_id:
+            files = (previous.get("state") or {}).get(TASK_ATTACHMENTS_STATE_KEY, [])
+            return files, previous["taskGoal"] if files and automatic_continuation else goal
+        return task.get("attachments", []), goal
 
 
 def _latest_decision_kind_after_latest_user(session: dict[str, Any]) -> str | None:

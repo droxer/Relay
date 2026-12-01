@@ -9,6 +9,7 @@ from fastapi import HTTPException
 
 from ...automations.model import public_task_result, without_legacy_fields
 from ...collaboration.awaiting import with_awaiting
+from ...core.task_attachments import TaskAttachmentError
 from ...tasks.issue_triage import project_move_error
 from ...tasks.requests import (
     TaskRequestError,
@@ -28,6 +29,7 @@ def public_task(task: dict[str, Any]) -> dict[str, Any]:
     the folder its deliverables live in (`workspaceArtifactsDir`, null when
     the workspace itself is that folder)."""
     return {
+        "attachments": [],
         **with_awaiting(without_legacy_fields(task)),
         "workspaceArtifactsDir": task_artifacts_dir(task),
     }
@@ -52,6 +54,8 @@ def task_request_errors() -> Iterator[None]:
         yield
     except TaskRequestError as error:
         raise HTTPException(error.status, error.detail) from error
+    except TaskAttachmentError as error:
+        raise HTTPException(400, str(error)) from error
 
 
 def date_field(body: dict[str, Any], key: str) -> str | None:

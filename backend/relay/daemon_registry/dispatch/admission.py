@@ -24,6 +24,7 @@ from ...core.daemon_records import (
     TERMINAL_DAEMON_STATUSES, STOP_ACK_GRACE_SECONDS, STOP_ACK_LOST_STATE_KEY,
 )
 from ...core.ids import new_database_id
+from ...core.task_attachments import TASK_ATTACHMENTS_STATE_KEY
 from ...core.daemon_capabilities import (
     has_capability,
     DAEMON_CAPABILITY_WORK_RESULTS,
@@ -142,7 +143,10 @@ class RunAdmissionMixin(RegistryState):
             }
             # An expired prepared operation must keep its original generation,
             # even if a newer owner has since finished and released its slot.
-            for key in ("_relay_task_source_revision", "_relay_task_execution_revision", "_relay_task_source_status"):
+            for key in (
+                "_relay_task_source_revision", "_relay_task_execution_revision", "_relay_task_source_status",
+                TASK_ATTACHMENTS_STATE_KEY,
+            ):
                 if existing is not None and key in (existing.get("state") or {}):
                     state[key] = existing["state"][key]
         if existing and (existing.get("state") or {}).get(

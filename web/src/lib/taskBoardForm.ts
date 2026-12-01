@@ -1,11 +1,12 @@
 import type {
   AgentName, CollaborationStyle, CurrentUser, RelayTaskListItem, RoutinePauseReason, RoutineState, RoutineTrigger,
-  TaskMutationInput, TaskPriority, TaskStatus,
+  TaskAttachment, TaskMutationInput, TaskPriority, TaskStatus,
 } from "../types.js";
 import type { TaskPermissionMode } from "relay-core";
 
 import { defaultSchedule } from "./automationSchedule.ts";
 import { normalizeTriggerForSave, triggersEqual, triggersOf } from "./automationTrigger.ts";
+import { attachmentsEqual } from "./taskAttachments.ts";
 import { tagsEqual } from "./taskTags.ts";
 
 export type AcceptancePolicy = "human" | "automatic";
@@ -49,6 +50,7 @@ export type BacklogTaskFormState = TaskBoardFormBase & {
   variant: "backlog";
   status: TaskStatus;
   dueDate: string;
+  attachments?: TaskAttachment[];
 };
 
 export type RoutineTaskFormState = TaskBoardFormBase & {
@@ -68,6 +70,7 @@ export function emptyBacklogForm(currentUser: CurrentUser): BacklogTaskFormState
     acceptancePolicy: NEW_TASK_ACCEPTANCE_POLICY,
     priority: "normal",
     tags: [],
+    attachments: [],
     status: "backlog",
     dueDate: "",
     assigneeUserId: currentUser.userId ?? currentUser.username,
@@ -147,7 +150,7 @@ export function taskBoardFormsEqual(a: TaskBoardFormState, b: TaskBoardFormState
     return false;
   }
   if (a.variant === "backlog" && b.variant === "backlog") {
-    return a.status === b.status && a.dueDate === b.dueDate;
+    return a.status === b.status && a.dueDate === b.dueDate && attachmentsEqual(a.attachments, b.attachments);
   }
   if (a.variant === "routine" && b.variant === "routine") {
     return triggersEqual(a.routineTriggers, b.routineTriggers) && a.routineState === b.routineState;

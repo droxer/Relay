@@ -5,6 +5,7 @@ import { AutomationPauseBanner } from "./AutomationPauseBanner";
 import { ScheduleFields } from "./ScheduleFields";
 import { WebhookSecretPanel } from "./WebhookSecretPanel";
 import { TaskTagsField } from "./TaskTagsField";
+import { TaskAttachmentsField } from "./TaskAttachmentsField";
 import { ConnectionGrantField } from "../connections/ConnectionGrantField";
 import { validConnectionGrants } from "../../api-client/connections";
 import { describeTrigger, triggerError } from "../../lib/automationTrigger";
@@ -253,11 +254,13 @@ export function TaskDrawer({
   const projectTriggerRef = useRef<HTMLButtonElement>(null);
   const [projectError, setProjectError] = useState(false);
   const [titleError, setTitleError] = useState<string | null>(null);
+  const [attachmentsUploading, setAttachmentsUploading] = useState(false);
   // A saved record opens its options because changing them is a common edit.
   const [moreOpen, setMoreOpen] = useState(Boolean(form.id));
   useKeyChange(`${open}:${form.id ?? ""}`, () => {
     setKindChoice("agent");
     setAssignmentOpen(false);
+    setAttachmentsUploading(false);
     setMoreOpen(Boolean(form.id));
   });
   const settingsSummary = creatingTask ? "" : [
@@ -311,6 +314,7 @@ export function TaskDrawer({
       return;
     }
     if (!validConnectionGrants(form.connectionGrants)) return;
+    if (attachmentsUploading) return;
     if (workflowIssue || (form.assignedAgentId && !selectedAgent)) return;
     onSubmit(event);
   }
@@ -511,7 +515,7 @@ export function TaskDrawer({
           <Button type="button" variant="ghost" size="cta" onClick={onClose} disabled={busy}>
             {t("dialog.cancel")}
           </Button>
-          <Button type="submit" form={formId} variant="default" size="cta" loading={saving} disabled={deleting || Boolean(workflowIssue)}>
+          <Button type="submit" form={formId} variant="default" size="cta" loading={saving} disabled={deleting || attachmentsUploading || Boolean(workflowIssue)}>
             {saving ? t("admin.saving") : submitLabel}
           </Button>
           {creatingTask ? null : (
@@ -550,6 +554,16 @@ export function TaskDrawer({
             onChange={(event) => updateBase({ description: event.target.value })}
           />
         </Field>
+        {form.variant === "backlog" && !form.sourceRoutineId ? (
+          <TaskAttachmentsField
+            key={`${open}:${form.id ?? "new"}`}
+            taskId={form.id}
+            attachments={form.attachments ?? []}
+            disabled={busy}
+            onPendingChange={setAttachmentsUploading}
+            onChange={(attachments) => onChange({ ...form, attachments })}
+          />
+        ) : null}
         {projectField}
         {showAssignment ? assignmentField : null}
         {creatingTask && form.assignedWorkflowId && !form.assignedTeamId ? (

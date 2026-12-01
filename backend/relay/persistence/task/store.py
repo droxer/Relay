@@ -8,10 +8,13 @@ from sqlalchemy import (
     select,
 )
 
+from ..blob.store import BlobStore
 from ..engine import create_all_tables, shared_engine
 from ..listeners import ChangeListener
 from ..sql import metadata as shared_metadata
 from ..tables import tasks as tasks_tables
+from ..tables.task_attachments import task_attachments
+from .attachments import TaskAttachmentRows
 from .writes import TaskWriteRows
 from .dispatch import TaskDispatchRows
 from .routines import TaskRoutineRows
@@ -28,6 +31,7 @@ from ..tables import tags as tags_tables
 
 
 class DatabaseTaskStore(
+    TaskAttachmentRows,
     TaskWriteRows,
     TaskDispatchRows,
     TaskRoutineRows,
@@ -50,8 +54,9 @@ class DatabaseTaskStore(
     task_prerequisites = tasks_tables.task_prerequisites
     user_tags = tags_tables.user_tags
 
-    def __init__(self, database_url: str, *, create_schema: bool = False):
+    def __init__(self, database_url: str, *, create_schema: bool = False, blob_store: BlobStore | None = None):
         self.engine = shared_engine(database_url)
+        self.blob_store = blob_store
         # Only a running matcher drains the automation outbox; without one,
         # writing rows would grow the table forever. ``create_app`` turns this
         # off when the scheduler is disabled.
@@ -74,6 +79,7 @@ class DatabaseTaskStore(
         required_tables = {
             "tasks",
             "task_events",
+            "task_attachments",
             "task_sessions",
             "task_number_counters",
             "task_prerequisites",
@@ -90,6 +96,7 @@ class DatabaseTaskStore(
             for table in (
                 self.tasks,
                 self.events,
+                task_attachments,
                 self.task_sessions,
                 self.number_counters,
                 self.task_prerequisites,

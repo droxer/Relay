@@ -495,6 +495,14 @@ may download it only through an active run command naming that attachment,
 then materializes a temporary file visible to its Agent Runtime.
 _Avoid_: public image URL, artifact (an agent-produced deliverable)
 
+**Task Attachment**:
+A private file the owner adds to a Project or standalone Task. The Task event
+log records its attachment list. Each execution keeps the list it starts with
+through continuation and retry. A Daemon Node can fetch a file under a lease
+for a run command that names it. Relay retains the bytes until Task deletion
+so an earlier execution can still read its inputs after an edit.
+_Avoid_: artifact, workspace file, Thread image attachment
+
 
 **Queued Task**:
 A Task whose start is waiting for its responsible User's work-in-progress

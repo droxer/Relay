@@ -1372,6 +1372,33 @@ releasing WIP only after execution is settled. Cancelled tasks do not contribute
 to delivery metrics; explicitly reopen to Ready to continue them. See [the task lifecycle](guides/task-lifecycle.md) for
 transition, capacity, history compatibility, and migration policies.
 
+### Task attachments
+
+Project and standalone Tasks support up to four attachments of 10 MiB each.
+Relay accepts PNG, JPEG, WebP, PDF, UTF-8 text, Markdown, CSV, DOCX, XLSX,
+and PPTX. Each attachment has `id`, `filename`, `mediaType`, `bytes`,
+and `sha256` fields.
+
+- `POST /task-attachments?filename={filename}` accepts the raw file as its
+  body and returns attachment metadata. Staged uploads expire after one day.
+- `POST /tasks` and `PATCH /tasks/{id}` accept `attachmentIds` as an
+  ordered list. Each ID must belong to the Task owner. A staged ID binds to
+  one Task. On a PATCH, omit the field to keep the current list or send an
+  empty list to remove all attachments.
+- `GET /tasks/{id}` returns the current list in `attachments`. Existing
+  Tasks without files return an empty list.
+- `GET /tasks/{id}/attachments/{attachmentId}` returns bytes for the Task
+  owner while the attachment is on the Task. Images display inline. Add
+  `download=1` to download an image. Other file types download by default.
+
+A Task execution keeps the attachment list it starts with through Workflow
+steps, continuation, and retry. Relay retains removed files until Task
+deletion so earlier executions can still read their inputs. The Daemon Node
+must advertise `task-attachments` and must hold the active lease for the
+`run.start` command that names the attachment.
+When the Computer lacks this capability, Task start reports
+`dispatch.state=rejected` and `dispatch.code=task_attachment_client_update_required`.
+
 ### Task tool permissions
 
 `POST /tasks` and `PATCH /tasks/{id}` accept `permissionMode` with the value

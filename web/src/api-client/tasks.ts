@@ -9,6 +9,7 @@ import type {
   RoutineSchedule,
   StartTaskResponse,
   TaskArtifactsResponse,
+  TaskAttachment,
   TaskDeletionResponse,
   TaskEventsResponse,
   TaskFilesResponse,
@@ -254,4 +255,31 @@ export type SchedulePreview = { summary: string; next: string[] };
 
 export function previewSchedule(schedule: RoutineSchedule, signal?: AbortSignal): Promise<SchedulePreview> {
   return apiJson("/automations/schedule-preview", { method: "POST", body: { schedule }, signal });
+}
+
+export async function uploadTaskAttachment(file: File, signal?: AbortSignal): Promise<TaskAttachment> {
+  // WebKit can send an empty body for picker-backed Files (bug 319985).
+  // Send buffered bytes directly, bypassing File/Blob resolution in the
+  // network process (including for pages controlled by a service worker).
+  signal?.throwIfAborted();
+  const body = await file.arrayBuffer();
+  signal?.throwIfAborted();
+  const path = `/task-attachments?filename=${encodeURIComponent(file.name)}`;
+  const response = await fetchWithSession(relayApiEndpoint(path), {
+    method: "POST",
+    credentials: "include",
+    signal,
+    headers: { "Content-Type": file.type || "application/octet-stream" },
+    body,
+  });
+  return readApiResponse(response, "POST /task-attachments");
+}
+
+export function taskAttachmentUrl({ taskId, attachmentId, download }: {
+  taskId: string;
+  attachmentId: string;
+  download?: boolean;
+}): string {
+  const path = `/tasks/${encodeURIComponent(taskId)}/attachments/${encodeURIComponent(attachmentId)}`;
+  return relayApiEndpoint(download ? `${path}?download=1` : path);
 }

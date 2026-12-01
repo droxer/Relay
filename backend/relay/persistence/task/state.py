@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from typing import Any
 from typing import TYPE_CHECKING
 
+from ..blob.store import BlobStore
 from ..listeners import ChangeListener
 
 
@@ -17,11 +19,18 @@ class TaskStoreState:
     task_sessions: Any
     task_prerequisites: Any
     engine: Any
+    blob_store: BlobStore | None
     emit_automation_events: Any
     _thread_activity_changes: ChangeListener
 
     if TYPE_CHECKING:
         # Methods one mixin calls on another, declared so each type-checks alone.
+        def task_write_scope(self, task_id: str) -> AbstractContextManager[dict[str, Any]]:
+            ...
+
+        def _delete_task_attachments(self, conn: Any, task_id: str) -> None:
+            ...
+
         def _current_snapshot(self, conn: Any, row: Any) -> dict[str, Any]:
             ...
 

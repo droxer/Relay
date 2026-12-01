@@ -9,6 +9,7 @@ from typing import Any
 
 from ...collaboration.workflow_compilation import workflow_work_graph
 from ...collaboration.workflow_events import current_workflow_run
+from ...core.task_attachments import TASK_ATTACHMENTS_STATE_KEY
 from ...persistence.events import relay_event
 from ...persistence.resource_lock import resource_transaction
 from ..state import RegistryState
@@ -128,6 +129,7 @@ class WorkflowGateStagingMixin(RegistryState):
                 "state": {"_relay_workflow_admission": workflow_binding(run), **({
                     "_relay_task_source_revision": (task.get("executionOwner") or {}).get("revision", 0),
                     "_relay_task_source_status": task["status"],
+                    TASK_ATTACHMENTS_STATE_KEY: task.get("attachments", []),
                 } if task else {})},
                 **({"taskId": task["id"]} if task else {}),
             })

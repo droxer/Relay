@@ -7,6 +7,7 @@ from ..core.computer_identity import computer_id
 from ..core.daemon_records import ThreadRunActiveError
 from ..core.model_policy import policy_model
 from ..core.node_readiness import is_live_node
+from ..core.task_attachments import TaskAttachmentClientUpdateRequired
 from ..computer.access import is_personal_computer
 from ..daemon_registry.scheduling import node_accepts_run
 from ..persistence.agent.placements import placement_status
@@ -28,6 +29,8 @@ def dispatch_reason_code(code: str) -> str:
 
 
 def dispatch_failure_code(error: Exception) -> str:
+    if isinstance(error, TaskAttachmentClientUpdateRequired):
+        return error.code
     if isinstance(error, AgentRoutingError):
         return dispatch_reason_code(error.code)
     if isinstance(error, ThreadRunActiveError):

@@ -9,6 +9,7 @@ import type {
   RoutineOccurrenceTriggerKind,
   RoutineState,
   RoutineTrigger,
+  TaskAttachment,
   TaskPriority,
   TaskPermissionMode,
   TaskStatus,
@@ -19,8 +20,13 @@ import type { ArtifactIndexItem, ProducedFile } from "./artifacts.ts";
 import type { RunInput } from "./sessions.ts";
 import type { WorkspaceFileEntry } from "./workspace.ts";
 
-export type RelayTask = CoreTask & { hasCompletedOccurrence?: boolean; verificationCheck?: TaskVerificationCheck };
-export type RelayTaskListItem = CoreTaskListItem & Pick<RelayTask, "hasCompletedOccurrence" | "verificationCheck">;
+export type { TaskAttachment };
+export type RelayTask = CoreTask & {
+  attachments?: TaskAttachment[];
+  hasCompletedOccurrence?: boolean;
+  verificationCheck?: TaskVerificationCheck;
+};
+export type RelayTaskListItem = CoreTaskListItem & Pick<RelayTask, "attachments" | "hasCompletedOccurrence" | "verificationCheck">;
 
 export type TaskLiveStatus =
   | "ok"
@@ -159,6 +165,8 @@ export interface TaskMutationInput {
   priority?: TaskPriority;
   /** Replaces the task's tags; an empty list clears them. */
   tags?: string[];
+  /** Replaces the task's attachments; omit to preserve, [] to clear. */
+  attachmentIds?: string[];
   status?: TaskStatus;
   dueDate?: string;
   isRoutine?: boolean;

@@ -30,6 +30,7 @@ from ..collaboration.policy import (
 )
 from ..core.model_policy import is_model_id
 from ..core.runtime_status import AGENT_RUNTIME_STATUSES
+from ..core.task_attachments import TASK_ATTACHMENTS_STATE_KEY
 from ..core.models import (
     AGENT_NAMES,
 )
@@ -68,6 +69,7 @@ CARRIED_RUN_REQUEST_STATE_KEYS = frozenset(
         "_relay_workflow_admission",
         *WORK_STATE_KEYS,
         "input_attachments",
+        TASK_ATTACHMENTS_STATE_KEY,
         "_relay_task_source_revision",
         "_relay_task_source_status",
         "_relay_task_execution_revision",

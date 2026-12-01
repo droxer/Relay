@@ -669,6 +669,8 @@ class TaskScheduler(DispatchCandidates):
                     node_id,
                     {
                         "taskGoal": task_goal_text(task),
+                        "_taskAttachments": task.get("attachments", []),
+                        **({"_continueTaskAttachments": True} if session_id and awaits_continuation(task) else {}),
                         "assignments": assignments,
                         "taskId": task["id"],
                         "actorIsAdmin": True,
