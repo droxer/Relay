@@ -438,7 +438,7 @@
 .task-attachments-field {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2-5);
+  gap: var(--sp-2);
   min-width: 0;
 }
 
@@ -479,7 +479,7 @@
   display: grid;
   grid-template-columns: 2.5rem minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--sp-2-5);
+  gap: var(--sp-2);
   min-width: 0;
   padding: var(--sp-2);
   border: var(--hairline);
@@ -552,7 +552,7 @@
   flex-shrink: 0;
 }
 
-@container drawer-body (max-width: 380px) {
+@container drawer-body (max-width: 420px) {
   .task-attachment-row {
     grid-template-columns: 2.5rem minmax(0, 1fr);
     align-items: start;

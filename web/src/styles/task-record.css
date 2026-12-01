@@ -312,7 +312,7 @@
 .record-attachments-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp-2-5);
+  gap: var(--sp-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -325,7 +325,7 @@
   align-items: center;
   gap: var(--sp-3);
   min-width: 0;
-  padding: var(--sp-2-5);
+  padding: var(--sp-2);
   border: var(--hairline);
   border-radius: var(--r-2);
   background: var(--surface-1);
@@ -344,12 +344,6 @@
   background: var(--surface-0);
   color: var(--ink-3);
   flex-shrink: 0;
-}
-
-.record-attachment-preview:focus-visible,
-.record-attachment-download:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
 }
 
 .record-attachment-preview img {
@@ -395,7 +389,7 @@
   align-items: center;
   gap: var(--sp-1-5);
   min-height: var(--control-h-sm);
-  padding: 0 var(--sp-2-5);
+  padding: 0 var(--sp-2);
   border: var(--hairline);
   border-radius: var(--r-2);
   background: var(--surface-0);
