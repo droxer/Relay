@@ -43,18 +43,18 @@ export function UserCard({
           {identityMonogram(member.displayName)}
         </span>
         <div className="adm-node-card-identity">
-          <span className="adm-node-card-name" translate="no">{member.displayName}</span>
+          <div className="adm-emp-id-line">
+            <span className="adm-node-card-name" translate="no">{member.displayName}</span>
+            {key === "running" || key === "failed" ? (
+              <UserStatusMark member={member} t={t} />
+            ) : null}
+          </div>
           <span className="adm-emp-card-sub">
             <span className="adm-node-card-handle code" translate="no">@{userHandleOf(member)}</span>
             {member.departmentName ? (
               <span className="adm-emp-card-dept">{member.departmentName}</span>
             ) : null}
           </span>
-          {key === "running" || key === "failed" ? (
-            <span className="adm-node-card-state">
-              <UserStatusMark member={member} t={t} />
-            </span>
-          ) : null}
         </div>
         <UserActionsMenu name={member.displayName} deletePending={deletePending} t={t}
           onEdit={onEdit ? () => onEdit(member.id) : undefined}

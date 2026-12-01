@@ -19,6 +19,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { userHandleOf } from "../../lib/userHandle";
+import { identityMonogram } from "../../lib/identity";
 import { sortIndicator, type SortState } from "../../lib/listSort";
 import { TonePill } from "../StatusPill";
 import { UserComputers } from "./UserComputers";
@@ -125,25 +126,22 @@ export function UserTable({
         cell: ({ row }) => {
           const member = row.original;
           return (
-            <>
-              <div className="adm-emp-id-line">
-                <p className="adm-emp-name" translate="no">{member.displayName}</p>
-                <UserCells.Read>{(s) => <UserStatusMark member={member} t={s.t} />}</UserCells.Read>
+            <div className="adm-emp-row-id">
+              <span className="adm-node-avatar adm-emp-avatar" aria-hidden="true" translate="no">
+                {identityMonogram(member.displayName)}
+              </span>
+              <div className="adm-emp-row-identity">
+                <div className="adm-emp-id-line">
+                  <p className="adm-emp-name" translate="no">{member.displayName}</p>
+                  <UserCells.Read>{(s) => <UserStatusMark member={member} t={s.t} />}</UserCells.Read>
+                </div>
+                <p className="adm-emp-meta">
+                  <span translate="no">@{userHandleOf(member)}</span>
+                  {member.email ? <span translate="no">{member.email}</span> : null}
+                  {member.departmentName ? <span>{member.departmentName}</span> : null}
+                </p>
               </div>
-              {/* One quiet line of who they are. Task capacity joins it only
-                  when pinned for this user — the org default repeated on every
-                  row said nothing. */}
-              <p className="adm-emp-meta">
-                <span translate="no">@{userHandleOf(member)}</span>
-                {member.email ? <span translate="no">{member.email}</span> : null}
-                {member.departmentName ? <span>{member.departmentName}</span> : null}
-                {member.maxConcurrentTasks != null ? (
-                  <UserCells.Read>{(s) => <span>{s.t("admin.v2.task_capacity_summary", {
-                    count: taskCapacityOf(member),
-                  })}</span>}</UserCells.Read>
-                ) : null}
-              </p>
-            </>
+            </div>
           );
         },
       },
@@ -164,20 +162,29 @@ export function UserTable({
           return (
             <div className="adm-emp-metric">
               {/* The card's wording, so the two layouts read one number. */}
-              <span className={`adm-emp-ratio tnum ${isOverLocalComputerLimit(member) ? "" : "ink-dim"}`}>
-                {member.effectiveMaxLocalComputers === undefined
-                  ? localComputerUsageLabel(member)
-                  : s.t("admin.v2.emp_card_computers_value", {
-                    used: member.localComputerCount,
-                    limit: member.effectiveMaxLocalComputers,
+              <div className="adm-emp-metric-primary">
+                {isOverLocalComputerLimit(member) ? (
+                  <TonePill
+                    tone="bad"
+                    label={s.t("admin.v2.emp_limit_over_short")}
+                    title={s.t("admin.v2.emp_limit_over")}
+                  />
+                ) : null}
+                <span className={`adm-emp-ratio tnum ${isOverLocalComputerLimit(member) ? "is-over" : ""}`}>
+                  {member.effectiveMaxLocalComputers === undefined
+                    ? localComputerUsageLabel(member)
+                    : s.t("admin.v2.emp_card_computers_value", {
+                      used: member.localComputerCount,
+                      limit: member.effectiveMaxLocalComputers,
+                    })}
+                </span>
+              </div>
+              {member.maxConcurrentTasks != null ? (
+                <span className="adm-emp-metric-sub tnum">
+                  {s.t("admin.v2.task_capacity_summary", {
+                    count: taskCapacityOf(member),
                   })}
-              </span>
-              {isOverLocalComputerLimit(member) ? (
-                <TonePill
-                  tone="bad"
-                  label={s.t("admin.v2.emp_limit_over_short")}
-                  title={s.t("admin.v2.emp_limit_over")}
-                />
+                </span>
               ) : null}
             </div>
           );

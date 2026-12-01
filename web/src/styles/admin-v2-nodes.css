@@ -18,9 +18,9 @@
    The grouped tables use fixed layout (list-group.css): identity takes the
    largest share, actions a fixed track, and user and runtimes split the rest
    — the same x in every band. */
-.adm-node-col-identity { width: 34%; }
-.adm-node-col-user { width: 24%; }
-.adm-node-col-actions { width: 7rem; }
+.adm-node-col-identity { width: 32%; }
+.adm-node-col-user { width: 20%; }
+.adm-node-col-actions { width: 5rem; }
 
 .adm-node-row-id {
   display: flex;
@@ -115,8 +115,8 @@
   min-width: 0;
   max-width: 100%;
   flex: 1 1 auto;
-  font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
 }
 
 .adm-node-owner-mark {
@@ -162,9 +162,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
-  /* The card recipe (ui/card.tsx): --sp-5 padding on the --surface-1 card
-     plane — the same as /computers' .computer-card, the same entity. */
-  padding: var(--sp-5);
+  /* The card recipe (ui/card.tsx): --sp-4/--sp-5 padding on the --surface-1 card
+     plane — balanced vertical rhythm across peer fleet and user cards. */
+  padding: var(--sp-4) var(--sp-5);
   border: var(--hairline);
   border-radius: var(--r-3);
   background: var(--surface-1);
@@ -530,7 +530,7 @@
   /* Pin the action row to the bottom so footers align across a grid row of
      unequal-content cards (stretched to equal height by the grid). */
   margin-top: auto;
-  padding-top: var(--sp-3);
+  padding-top: var(--sp-2);
   border-top: var(--hairline-soft);
   font: var(--type-meta);
   letter-spacing: var(--type-meta-track);
@@ -543,6 +543,8 @@
   gap: var(--sp-2);
   min-width: 0;
   margin-top: auto;
+  padding-top: var(--sp-2);
+  border-top: var(--hairline-soft);
 }
 
 .adm-node-card-runtimes > .adm-node-runtimes {
