@@ -2,9 +2,10 @@ import { fireEvent, render, renderHook, screen, waitFor, within } from "@testing
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, expect, it, vi } from "vitest";
 import { ProjectWorkspacePage } from "../src/components/ProjectWorkspacePage";
+import { MobileTopbarSlotContext, PHONE_QUERY } from "../src/components/MobileTopbarSlot";
 import { DialogProvider } from "../src/components/ui/DialogProvider";
 import { removeCachedProjectDiscussion, usePrefetchProjectDiscussions } from "../src/hooks/useProjectDiscussions";
-import type { CurrentUser, ProjectRecord, RelayTaskListItem, SessionSummary } from "../src/types";
+import type { CurrentUser, ProjectRecord, RelayTaskListItem, SessionSummary, UserAgent } from "../src/types";
 
 const automations = vi.hoisted(() => ({ props: null as null | Record<string, unknown> }));
 vi.mock("../src/components/RoutinesPage", () => ({ RoutinesPage: (props: Record<string, unknown>) => { automations.props = props; return <div data-testid="project-automations" />; } }));
@@ -395,4 +396,116 @@ it("opens automations and their runs without leaving the project", async () => {
   open()(null);
   await waitFor(() => expect(new URLSearchParams(window.location.search).has("automation")).toBe(false));
   expect(screen.getByRole("tab", { name: "routine.title", selected: true })).toBeTruthy();
+});
+
+it("moves the Discussions create action into the mobile top bar as the shared bare plus", async () => {
+  window.history.replaceState({}, "", "/projects/p?tab=discussions");
+  const originalMatchMedia = window.matchMedia;
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: query === PHONE_QUERY,
+    media: query,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }));
+  const slot = document.createElement("div");
+  document.body.appendChild(slot);
+  try {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({
+      sessions: [discussion("first", "Release planning")],
+      nextCursor: null,
+    }));
+    const onNewThread = vi.fn();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const leadAgent: UserAgent = {
+      id: "lead-1", displayName: "Lead", executorKind: "codex",
+      skillPolicy: {}, toolPolicy: {}, modelPolicy: {},
+      enabled: true, version: 1, availability: "ready", placements: [],
+      createdAt: "2026-09-01T00:00:00Z", updatedAt: "2026-09-01T00:00:00Z",
+    };
+    const { rerender } = render(
+      <QueryClientProvider client={client}>
+        <DialogProvider>
+          <MobileTopbarSlotContext.Provider value={{ actions: slot, lead: null, title: null }}>
+            <ProjectWorkspacePage
+              project={project()} agents={[]} currentUser={user} computers={[]} tasks={[]}
+              onOpenThread={vi.fn()} onNewThread={onNewThread} onRenameThread={vi.fn()}
+              onCloseThread={vi.fn()} onDeleteDiscussions={vi.fn().mockResolvedValue([])}
+              onDeleted={vi.fn()} onBack={vi.fn()}
+            />
+          </MobileTopbarSlotContext.Provider>
+        </DialogProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByRole("button", { name: /Release planning/ })).toBeTruthy();
+    const toolbar = document.querySelector<HTMLElement>(".project-discussions-toolbar");
+    if (!toolbar) throw new Error("Discussion toolbar missing");
+    expect(within(toolbar).queryByRole("button", { name: "project.discussions_new" })).toBeNull();
+    const topbarPlus = within(slot).getByRole("button", { name: "project.discussions_new" });
+    expect(topbarPlus.className).toContain("page-header-icon-action--primary");
+    expect(topbarPlus.dataset.variant).toBe("ghost");
+    fireEvent.click(topbarPlus);
+    expect(onNewThread).toHaveBeenCalledWith("p");
+
+    // Entering selection mode hides the topbar create action; cancelling restores it.
+    fireEvent.click(within(toolbar).getByRole("button", { name: "project.discussions_select" }));
+    expect(within(slot).queryByRole("button", { name: "project.discussions_new" })).toBeNull();
+    fireEvent.click(within(toolbar).getByRole("button", { name: "dialog.cancel" }));
+    expect(within(slot).getByRole("button", { name: "project.discussions_new" })).toBeTruthy();
+
+    // With a lead, the topbar plus folds New discussion and lead topics into one menu.
+    rerender(
+      <QueryClientProvider client={client}>
+        <DialogProvider>
+          <MobileTopbarSlotContext.Provider value={{ actions: slot, lead: null, title: null }}>
+            <ProjectWorkspacePage
+              project={project({
+                leadAgentId: "lead-1",
+                members: [{ agentId: "lead-1", role: "lead", responsibilities: "Lead", enabled: true }],
+              })}
+              agents={[leadAgent]}
+              currentUser={user} computers={[]} tasks={[]}
+              onOpenThread={vi.fn()} onNewThread={onNewThread} onRenameThread={vi.fn()}
+              onCloseThread={vi.fn()} onDeleteDiscussions={vi.fn().mockResolvedValue([])}
+              onDeleted={vi.fn()} onBack={vi.fn()}
+            />
+          </MobileTopbarSlotContext.Provider>
+        </DialogProvider>
+      </QueryClientProvider>,
+    );
+    const menuTrigger = within(slot).getByRole("button", { name: "project.discussions_new" });
+    expect(menuTrigger.className).toContain("page-header-icon-action--primary");
+    fireEvent.click(menuTrigger);
+    const newItem = await screen.findByRole("menuitem", { name: "project.discussions_new" });
+    expect(screen.getByRole("menuitem", { name: "project.discussions_with_lead" })).toBeTruthy();
+    fireEvent.click(newItem);
+    expect(onNewThread).toHaveBeenCalledTimes(2);
+
+    const leadResponse = Promise.withResolvers<Response>();
+    fetchMock.mockImplementationOnce(() => leadResponse.promise);
+    fireEvent.click(menuTrigger);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "project.discussions_with_lead" }));
+    await waitFor(() => expect(client.isMutating()).toBe(1));
+    fireEvent.click(menuTrigger);
+    const createWhilePending = await screen.findByRole("menuitem", { name: "project.discussions_new" });
+    expect(createWhilePending.getAttribute("aria-disabled")).not.toBe("true");
+    for (const item of screen.getAllByRole("menuitem")) {
+      if (item !== createWhilePending) expect(item.getAttribute("aria-disabled")).toBe("true");
+    }
+    fireEvent.click(createWhilePending);
+    expect(onNewThread).toHaveBeenCalledTimes(3);
+
+    leadResponse.resolve(Response.json({ detail: "Unavailable" }, { status: 503 }));
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    fireEvent.click(menuTrigger);
+    const retryLead = await screen.findByRole("menuitem", { name: "project.discussions_with_lead" });
+    expect(retryLead.getAttribute("aria-disabled")).not.toBe("true");
+  } finally {
+    slot.remove();
+    window.matchMedia = originalMatchMedia;
+  }
 });
