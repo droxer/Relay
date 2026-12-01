@@ -140,8 +140,14 @@
   white-space: nowrap;
 }
 
+.message-queue-recipient[data-agent] {
+  background: var(--mention-fill);
+  box-shadow: none;
+  color: var(--mention-ink);
+}
+
 .message-queue-recipient-sigil {
-  color: var(--signature);
+  font-weight: 400;
 }
 
 .message-queue-recipient[data-room],

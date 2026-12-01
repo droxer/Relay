@@ -649,8 +649,9 @@
   min-width: min(280px, 100%);
   max-width: calc(100% - 2 * var(--composer-inline));
   flex-direction: column;
+  gap: var(--sp-0-5);
   overflow-y: auto;
-  padding: var(--sp-1);
+  padding: var(--sp-1-5);
   border: var(--hairline);
   border-radius: var(--r-3);
   background: var(--surface-3);
@@ -674,7 +675,7 @@
   cursor: pointer;
   transition:
     background var(--t-fast) var(--ease),
-    box-shadow var(--t-fast) var(--ease);
+    color var(--t-fast) var(--ease);
 }
 
 .mention-option .roster-trigger-name {
@@ -684,10 +685,10 @@
 /* `data-highlighted`, not `data-active`: base-ui's Combobox marks the roving
    highlight with the former, so the old selector matched nothing and arrowing
    through the list — or accepting with Enter or Tab — moved a highlight the
-   author could not see. The leading bronze bar anchors the keyboard cursor. */
+   author could not see. The soft bronze wash matches the `@Agent` pill the
+   selection will insert, keeping the picker in IM grammar. */
 .mention-option[data-highlighted] {
-  background: var(--accent);
-  box-shadow: inset var(--accent-bar-w) 0 0 var(--signature);
+  background: var(--mention-fill);
 }
 
 /* `[data-disabled]`, not `:disabled`: the row is a div with an option role,
@@ -704,8 +705,8 @@
 }
 
 .mention-option-mark {
-  width: var(--icon-md);
-  height: var(--icon-md);
+  width: var(--avatar-sm);
+  height: var(--avatar-sm);
   flex: none;
   border-radius: var(--r-full);
 }
@@ -727,7 +728,7 @@
 .mention-option[data-highlighted]:not([data-disabled])::after {
   content: "↵";
   margin-left: auto;
-  color: var(--ink-3);
+  color: var(--mention-ink);
   font: var(--type-meta);
   letter-spacing: var(--type-meta-track);
 }
@@ -745,30 +746,26 @@
    negative-margin/positive-padding pair, which grows the box without moving
    the text inside it.
 
-   Shares --r-1 and the quiet achromatic plate with .msg-mention so a draft
-   mention and a sent mention read as one continuous object. */
+   Shares --r-2 and --mention-fill with .msg-mention so a draft mention and a
+   sent mention read as one continuous IM pill. */
 .composer-mention-token {
   /* 1px, not more: two mentions are separated by a single space, and a wider
      bleed closes that gap so the pair reads as one plate. */
   margin-inline: calc(-1 * var(--sp-hairline));
   padding: var(--sp-0-5) var(--sp-hairline);
-  border-radius: var(--r-1);
-  background: var(--control-fill-hover);
+  border-radius: var(--r-2);
+  background: var(--mention-fill);
   /* A pill split across two lines keeps its full shape on both halves. */
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
 
-/* Visually bold eligible `@Agent` tokens inside the draft without shifting
+/* Visually emphasize eligible `@Agent` tokens inside the draft without shifting
    horizontal glyph metrics: painting a subtle sub-pixel shadow on the mirror
-   layer thickens the stroke while keeping caret and wrapping pixel-exact.
-   The inset hairline and quiet bronze bottom edge confirm routing is resolved. */
+   layer thickens the stroke while keeping caret and wrapping pixel-exact. */
 .composer-mention-token[data-eligible] {
   color: var(--ink-1);
-  text-shadow: 0.35px 0 0 currentColor, -0.35px 0 0 currentColor;
-  box-shadow:
-    inset 0 0 0 var(--sp-hairline) var(--line-1),
-    inset 0 -1.5px 0 color-mix(in srgb, var(--signature) 55%, transparent);
+  text-shadow: 0.3px 0 0 currentColor, -0.3px 0 0 currentColor;
 }
 
 /* Blocked mention: the send is disabled while this is in the draft, so it
