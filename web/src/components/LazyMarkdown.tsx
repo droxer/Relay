@@ -70,14 +70,29 @@ function PlainText({
               key={index}
               type="button"
               className="msg-mention msg-mention-interactive"
+              aria-label={segment.text}
               translate="no"
               onClick={() => onMentionClick(targetName)}
             >
-              {segment.text}
+              {segment.text.startsWith("@") ? (
+                <>
+                  <span className="msg-mention-sigil">@</span>
+                  {segment.text.slice(1)}
+                </>
+              ) : segment.text}
             </button>
           );
         }
-        return <span key={index} className="msg-mention" translate="no">{segment.text}</span>;
+        return (
+          <span key={index} className="msg-mention" translate="no">
+            {segment.text.startsWith("@") ? (
+              <>
+                <span className="msg-mention-sigil">@</span>
+                {segment.text.slice(1)}
+              </>
+            ) : segment.text}
+          </span>
+        );
       })}
     </p>
   );
