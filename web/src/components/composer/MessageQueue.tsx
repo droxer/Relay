@@ -75,7 +75,12 @@ export function MessageQueue({ messages, running, pending, paused, waiting, send
                     {shown.length ? shown.map(id => {
                       const recipient = recipients[id];
                       return (
-                        <span key={id} className="message-queue-recipient" data-unavailable={recipient ? undefined : true}>
+                        <span
+                          key={id}
+                          className="message-queue-recipient"
+                          data-agent={recipient?.kind === "agent" ? true : undefined}
+                          data-unavailable={recipient ? undefined : true}
+                        >
                           {recipient ? (
                             <ProfileImage
                               src={recipient.profileImageUrl}

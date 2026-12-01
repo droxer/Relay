@@ -685,40 +685,31 @@
   word-break: break-word;
 }
 
-/* Addressed `@Agent` tokens inside a sent turn: semibold name on a quiet
-   achromatic plate with a hairline ring, and the leading `@` sigil in
-   burnished bronze (--signature) so routing intent scans cleanly across both
-   agent prose (--surface-0) and user bubbles (--surface-2) without spending
-   the live-work hue. */
+/* Addressed `@Agent` mentions inside a sent turn: IM-style borderless soft
+   tinted pill in burnished bronze (--mention-fill / --mention-ink), so
+   mentions scan immediately as people/agents rather than inline `code` boxes
+   and blend naturally onto both agent prose (--surface-0) and user bubbles
+   (--surface-2). */
 .msg-mention {
   display: inline;
   padding: var(--sp-0-5) var(--sp-1-5);
-  border-radius: var(--r-1);
-  background: var(--control-fill);
-  box-shadow: inset 0 0 0 var(--sp-hairline) var(--line-1);
-  color: var(--ink-1);
-  font-weight: 600;
+  border-radius: var(--r-2);
+  background: var(--mention-fill);
+  color: var(--mention-ink);
+  font-weight: 500;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
 
-/* Inside a user bubble (--surface-2), step the mention plate onto --surface-1
-   so it lifts cleanly off the recessed bubble fill in both registers, matching
-   how inline code separates inside .msg-user. */
-.msg-user .msg-mention {
-  background: var(--surface-1);
-  box-shadow: inset 0 0 0 var(--sp-hairline) var(--line-1);
-}
-
 .msg-mention-sigil {
-  color: var(--signature);
-  font-weight: 500;
+  font-weight: 400;
 }
 
 /* Interactive mention buttons lay out as inline-block in browsers even with
    display: inline, so inheriting the tall transcript line-height would make
    clickable pills taller than static <span> mentions on the same line. */
 .msg-mention-interactive {
+  padding-block: var(--sp-hairline);
   border: 0;
   font-family: inherit;
   font-size: inherit;
@@ -727,21 +718,17 @@
   cursor: pointer;
   transition:
     background var(--t-fast) var(--ease),
-    box-shadow var(--t-fast) var(--ease);
+    color var(--t-fast) var(--ease);
 }
 
 .msg-mention-interactive:hover {
-  background: var(--control-fill-hover);
-  box-shadow: inset 0 0 0 var(--sp-hairline) var(--line-strong);
-}
-
-.msg-user .msg-mention-interactive:hover {
-  background: color-mix(in srgb, var(--ink-1) 6%, var(--surface-1));
-  box-shadow: inset 0 0 0 var(--sp-hairline) var(--line-strong);
+  background: var(--mention-fill-hover);
+  color: var(--mention-ink-hover);
 }
 
 .msg-mention-interactive:active {
-  box-shadow: inset 0 0 0 var(--stroke-w) var(--signature);
+  background: color-mix(in srgb, var(--signature) 26%, transparent);
+  color: var(--mention-ink-hover);
 }
 
 /* An automation run's opening turn (AutomationOpening). Nobody typed it, so

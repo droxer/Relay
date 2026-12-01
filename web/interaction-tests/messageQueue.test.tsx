@@ -7,6 +7,7 @@ it("expands a message without changing the queue and moves it only on explicit e
   render(<MessageQueue messages={[{ id: "q1", text: "@Reviewer Read this long instruction", addressAgentIds: ["a"] }]} running
     recipients={{ a: { name: "Reviewer", kind: "agent" } }} onSteer={vi.fn()} onEdit={onEdit} onRemove={vi.fn()} />);
   const preview = screen.getByRole("button", { name: /@Reviewer Read this long instruction/ });
+  expect(preview.querySelector(".message-queue-recipient[data-agent]")).toBeTruthy();
   expect(screen.getByText("Read this long instruction")).toBeTruthy();
   fireEvent.click(screen.getByText("Reviewer"));
   expect(preview.getAttribute("aria-expanded")).toBe("true");
