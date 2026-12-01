@@ -63,6 +63,7 @@ class ServerDaemonNodeBackend(
         self.agent_placement_store = agent_placement_store
         self.registry.logical_assignment_validator = self._validate_logical_assignment
         self.registry.delegation_publication_validator = self._validate_delegation_for_publication
+        self.registry.runtime_handoff_candidates = self._runtime_handoff_candidates
         self.registry.logical_skill_bundle_resolver = self._resolve_logical_skill_bundle
 
     def _resolve_logical_skill_bundle(

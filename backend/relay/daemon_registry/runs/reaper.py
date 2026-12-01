@@ -135,7 +135,7 @@ def lost_dispatch_event(
         "sessionId": command["sessionId"],
         "runId": command["runId"],
         "agent": command["agent"],
-        **({"reason": reason} if stopping else {"error": reason, "exitCode": 1}),
+        **({"reason": reason} if stopping else {"error": reason, "exitCode": 1, "_deliveryLost": True}),
     }
 
 

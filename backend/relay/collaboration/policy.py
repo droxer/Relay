@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from .models import COLLABORATION_MANIFEST_STATE_KEY
+from .models import COLLABORATION_MANIFEST_STATE_KEY, RUNTIME_FAILURE_HANDOFF
 from .styles import collaboration_snapshot
 from .work import (
     MAX_REPAIRS,
@@ -93,6 +93,19 @@ class FailureDecision:
     kind: Literal["repair", "continue", "fail"]
     next_index: int | None
     state: dict[str, Any]
+
+
+def allows_runtime_failure_handoff(run_request: dict[str, Any], session: dict[str, Any]) -> bool:
+    assignments = run_request["assignments"]
+    manifest = (run_request.get("state") or {}).get(COLLABORATION_MANIFEST_STATE_KEY) or {}
+    return (
+        len(assignments) == 1
+        and bool(assignments[0].get("agentId"))
+        and (assignments[0].get("mode") or "action") == "action"
+        and not (session.get("teamId") or session.get("projectLeadDiscussion"))
+        and not (manifest.get("teamSnapshot") or manifest.get("style") or manifest.get("projectSetup"))
+        and manifest.get("source") != RUNTIME_FAILURE_HANDOFF
+    )
 
 
 def decide_failure(

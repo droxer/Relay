@@ -40,14 +40,16 @@ def capture_handoff_context(
     store: ArtifactReader,
     *,
     task: dict[str, Any] | None = None,
+    request_objective: str | None = None,
 ) -> dict[str, Any]:
     events = session.get("events") or []
     objective = session.get("taskGoal") or ""
     for event in events:
         if event.get("type") == "user.message":
             objective = event.get("text") or ""
-    full_objective = objective
-    objective, goal_cut = _clip(objective, 6000)
+    full_objective = request_objective if request_objective is not None else objective
+    objective_in_history = objective != full_objective
+    objective, goal_cut = _clip(full_objective, 6000)
     instruction, note_cut = _clip((note or "").strip(), 4000)
     runs = {
         r["id"]: r for r in session.get("agentRuns", []) if include_run_in_continuity(r)
@@ -85,7 +87,7 @@ def capture_handoff_context(
         (i for i, e in enumerate(events) if e.get("type") == "user.message"), default=-1
     )
     for index, event in enumerate(events):
-        if event.get("type") == "user.message" and index != latest_user_index:
+        if event.get("type") == "user.message" and (index != latest_user_index or objective_in_history):
             blocks.append(f"[User]\n{event.get('text') or ''}")
         elif event.get("type") == "agent.completed":
             add_run(event.get("runId"))

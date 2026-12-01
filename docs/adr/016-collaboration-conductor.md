@@ -195,8 +195,17 @@ from process exit and human acceptance.
 
 ### Handoff evidence
 
+After the daemon confirms a runtime failure in an individual action round,
+Relay can hand off once to an eligible Logical Agent on the same Computer.
+Relay applies the source Agent's allowed targets and the current Project roster
+when applicable, and checks both again before publishing the command. It prefers
+a different Agent Runtime when available. The receiving assignment starts a
+handoff round in the same Thread and workspace under the original Task execution
+claim. The round records the failed run as its source. It requires a client with
+`handoff-validation` and `relay-thread-records` support.
+
 New handoff rounds include an optional versioned `handoffContext` linking the
-receiving assignment and decision to captured event boundaries, logical-agent
+receiving assignment and any human decision to captured event boundaries, logical-agent
 identity, runtime/workspace identity, run/artifact references, and bounded
 context excerpts. Prepared admission freezes this context; staging retries do
 not reconstruct it from newer session state. Older rounds without the field

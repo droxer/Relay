@@ -44,6 +44,7 @@ class RegistryState:
     dispatch_lock: GlobalDispatchLock
     logical_assignment_validator: Callable[[dict[str, Any]], None] | None
     delegation_publication_validator: Callable[[str, str], None] | None
+    runtime_handoff_candidates: Callable[[dict[str, Any], str, str | None], list[dict[str, Any]]] | None
     connection_grant_resolver: Callable[[dict[str, Any]], list[dict[str, Any]]] | None
     logical_skill_bundle_resolver: (
         Callable[[str, str | None], tuple[dict[str, Any] | None, list[dict[str, Any]]]] | None
@@ -142,6 +143,9 @@ class RegistryState:
         def _fail_run_request(self, run_request: dict[str, Any], outcome: str, *, delivery_never_sent: bool=False) -> None:
             ...
 
+        def _finalize_for_terminal_session(self, run_request: dict[str, Any], event: dict[str, Any], terminal_claim_id: str, session_before: dict[str, Any], controller: SessionController) -> None:
+            ...
+
         @staticmethod
         def _follow_up_backing_off(run_request: dict[str, Any]) -> bool:
             ...
@@ -180,6 +184,12 @@ class RegistryState:
             ...
 
         def _record_context_suggestions(self, run_request: dict[str, Any], event: dict[str, Any], assignment: dict[str, Any]) -> None:
+            ...
+
+        def _runtime_handoff_target(self, run_request: dict[str, Any], assignment: dict[str, Any], sandbox: dict[str, Any], session: dict[str, Any]) -> dict[str, Any] | None:
+            ...
+
+        def _handoff_after_runtime_failure(self, run_request: dict[str, Any], terminal_claim_id: str, state: dict[str, Any], source: dict[str, Any], target: dict[str, Any], event: dict[str, Any], controller: SessionController) -> bool:
             ...
 
         def _record_exit_unconfirmed(self, sandbox_id: str, command: dict[str, Any], event: dict[str, Any]) -> None:
