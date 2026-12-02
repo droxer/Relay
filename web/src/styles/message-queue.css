@@ -141,13 +141,15 @@
 }
 
 .message-queue-recipient[data-agent] {
-  background: var(--mention-fill);
+  padding-inline: 0 var(--sp-1);
+  background: transparent;
   box-shadow: none;
   color: var(--mention-ink);
+  font-weight: 600;
 }
 
 .message-queue-recipient-sigil {
-  font-weight: 400;
+  font-weight: 500;
 }
 
 .message-queue-recipient[data-room],

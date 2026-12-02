@@ -231,3 +231,18 @@ it("shows the extra recipient count beside the footer picker when multiple agent
   fireEvent.change(field, { target: { value: "@Ada review this" } });
   expect(screen.queryByText("+1")).toBeNull();
 });
+
+it("enables typographic mention ink for parsed mentions and pauses it during IME composition", () => {
+  const { field } = setup();
+  const wrap = field.closest(".composer-textarea-wrap");
+  expect(wrap?.hasAttribute("data-mention-ink")).toBe(false);
+
+  fireEvent.change(field, { target: { value: "@Ada hello" } });
+  expect(wrap?.hasAttribute("data-mention-ink")).toBe(true);
+
+  fireEvent.compositionStart(field);
+  expect(wrap?.hasAttribute("data-mention-ink")).toBe(false);
+
+  fireEvent.compositionEnd(field);
+  expect(wrap?.hasAttribute("data-mention-ink")).toBe(true);
+});

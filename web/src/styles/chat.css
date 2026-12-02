@@ -685,49 +685,40 @@
   word-break: break-word;
 }
 
-/* Addressed `@Agent` mentions inside a sent turn: IM-style borderless soft
-   tinted pill in burnished bronze (--mention-fill / --mention-ink), so
-   mentions scan immediately as people/agents rather than inline `code` boxes
-   and blend naturally onto both agent prose (--surface-0) and user bubbles
-   (--surface-2). */
+/* Addressed `@Agent` mentions inside a sent turn: pure typographic emphasis
+   (burnished bronze ink + semibold weight, no box or fill), matching Slack's
+   inline mention feel and keeping prose rhythm completely uninterrupted. */
 .msg-mention {
   display: inline;
-  padding: var(--sp-0-5) var(--sp-1-5);
-  border-radius: var(--r-2);
-  background: var(--mention-fill);
+  padding: 0;
+  background: transparent;
   color: var(--mention-ink);
-  font-weight: 500;
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
+  font-weight: 600;
 }
 
 .msg-mention-sigil {
-  font-weight: 400;
+  font-weight: 500;
 }
 
-/* Interactive mention buttons lay out as inline-block in browsers even with
-   display: inline, so inheriting the tall transcript line-height would make
-   clickable pills taller than static <span> mentions on the same line. */
 .msg-mention-interactive {
-  padding-block: var(--sp-hairline);
+  padding: 0;
   border: 0;
+  background: transparent;
   font-family: inherit;
   font-size: inherit;
-  line-height: var(--leading-tight);
+  line-height: inherit;
   vertical-align: baseline;
   cursor: pointer;
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
+  transition: color var(--t-fast) var(--ease);
 }
 
 .msg-mention-interactive:hover {
-  background: var(--mention-fill-hover);
   color: var(--mention-ink-hover);
+  text-decoration: underline;
+  text-underline-offset: var(--sp-0-5);
 }
 
 .msg-mention-interactive:active {
-  background: color-mix(in srgb, var(--signature) 26%, transparent);
   color: var(--mention-ink-hover);
 }
 

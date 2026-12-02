@@ -739,47 +739,38 @@
   }
 }
 
-/* The `@Name` pill inside the draft. Painted by the mirror layer, so it can
-   only carry background, radius, vertical padding, and shadow — anything that
-   changed horizontal text metrics (inline padding, weight, letter-spacing)
-   would shift the mirror off the real glyphs above it. Width comes from a
-   negative-margin/positive-padding pair, which grows the box without moving
-   the text inside it.
-
-   Shares --r-2 and --mention-fill with .msg-mention so a draft mention and a
-   sent mention read as one continuous IM pill. */
-.composer-mention-token {
-  /* 1px, not more: two mentions are separated by a single space, and a wider
-     bleed closes that gap so the pair reads as one plate. */
-  margin-inline: calc(-1 * var(--sp-hairline));
-  padding: var(--sp-0-5) var(--sp-hairline);
-  border-radius: var(--r-2);
-  background: var(--mention-fill);
-  /* A pill split across two lines keeps its full shape on both halves. */
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
+/* When the draft carries a parsed `@mention` and no IME composition is active,
+   let the mirror layer paint the colored/weighted glyphs so `@Agent` reads
+   as pure colored bold text (no box) while keeping caret and wrapping exact. */
+.composer-textarea-wrap[data-mention-ink] .composer-textarea {
+  color: transparent;
+  caret-color: var(--ink-1);
 }
 
-/* Visually emphasize eligible `@Agent` tokens inside the draft without shifting
-   horizontal glyph metrics: painting a subtle sub-pixel shadow on the mirror
-   layer thickens the stroke while keeping caret and wrapping pixel-exact. */
-.composer-mention-token[data-eligible] {
+.composer-textarea-wrap[data-mention-ink] .composer-textarea::selection {
+  background: color-mix(in srgb, var(--signature) 26%, transparent);
+  color: transparent;
+}
+
+.composer-textarea-wrap[data-mention-ink] .composer-highlight {
   color: var(--ink-1);
+}
+
+/* The `@Name` token inside the draft: pure typographic emphasis (color +
+   metric-safe stroke thickening, no box or fill) matching `.msg-mention`. */
+.composer-mention-token {
+  background: transparent;
+}
+
+.composer-textarea-wrap[data-mention-ink] .composer-mention-token[data-eligible] {
+  color: var(--mention-ink);
   text-shadow: 0.3px 0 0 currentColor, -0.3px 0 0 currentColor;
 }
 
-/* Blocked mention: the send is disabled while this is in the draft, so it
-   must not look like the settled ones. The hatched --warn wash mirrors the
-   sanctioned fleet-health stale treatment: the same tone, in the same
-   hatch, saying the same thing — "this is not settled yet". */
-.composer-mention-token:not([data-eligible]) {
-  background: repeating-linear-gradient(
-    -45deg,
-    color-mix(in srgb, var(--warn) 34%, transparent),
-    color-mix(in srgb, var(--warn) 34%, transparent) 3px,
-    transparent 3px,
-    transparent 6px
-  );
+/* Blocked mention: the send is disabled while this is in the draft, so keep a
+   clear warning color and underline without adding a boxed plate. */
+.composer-textarea-wrap[data-mention-ink] .composer-mention-token:not([data-eligible]) {
+  color: var(--warn-badge);
   box-shadow: inset 0 -1.5px 0 var(--warn);
 }
 

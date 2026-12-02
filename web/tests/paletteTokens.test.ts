@@ -968,20 +968,16 @@ describe("signature and tint hygiene", () => {
     }
   });
 
-  it("keeps @agent mention pills above 4.5:1 on transcript planes at rest and on hover", () => {
+  it("keeps @agent mention ink above 4.5:1 on transcript planes at rest and on hover", () => {
     const roles = stripStyleComments(readStyle("tokens/roles.css"));
     const restInkMix = roles.match(/--mention-ink:\s*color-mix\(in srgb, var\(--signature\) (\d+)%, var\(--ink-1\)\);/);
     const hoverInkMix = roles.match(/--mention-ink-hover:\s*color-mix\(in srgb, var\(--signature\) (\d+)%, var\(--ink-1\)\);/);
-    const restFillMix = roles.match(/--mention-fill:\s*color-mix\(in srgb, var\(--signature\) (\d+)%, transparent\);/);
-    const hoverFillMix = roles.match(/--mention-fill-hover:\s*color-mix\(in srgb, var\(--signature\) (\d+)%, transparent\);/);
     assert.ok(
-      restInkMix && hoverInkMix && restFillMix && hoverFillMix,
-      "roles.css must declare --mention-ink, --mention-ink-hover, --mention-fill, and --mention-fill-hover",
+      restInkMix && hoverInkMix,
+      "roles.css must declare --mention-ink and --mention-ink-hover",
     );
     const restInkWeight = Number(restInkMix[1]) / 100;
     const hoverInkWeight = Number(hoverInkMix[1]) / 100;
-    const restFillAlpha = Number(restFillMix[1]) / 100;
-    const hoverFillAlpha = Number(hoverFillMix[1]) / 100;
     for (const [label, register] of [["dark", darkRegister], ["light", lightRegister]] as const) {
       const signature = tokenIn(register, "--brand-lead");
       const ink1 = tokenIn(register, "--ink-1");
@@ -989,15 +985,13 @@ describe("signature and tint hygiene", () => {
       const hoverInk = composite(signature, ink1, hoverInkWeight);
       for (const plane of ["--surface-0", "--surface-1", "--surface-2"]) {
         const surface = tokenIn(register, plane);
-        const restBg = composite(signature, surface, restFillAlpha);
-        const hoverBg = composite(signature, surface, hoverFillAlpha);
         assert.ok(
-          contrast(restInk, restBg) >= 4.5,
-          `${label} --mention-ink on --mention-fill over ${plane} is ${contrast(restInk, restBg).toFixed(2)}:1`,
+          contrast(restInk, surface) >= 4.5,
+          `${label} --mention-ink on ${plane} is ${contrast(restInk, surface).toFixed(2)}:1`,
         );
         assert.ok(
-          contrast(hoverInk, hoverBg) >= 4.5,
-          `${label} --mention-ink-hover on --mention-fill-hover over ${plane} is ${contrast(hoverInk, hoverBg).toFixed(2)}:1`,
+          contrast(hoverInk, surface) >= 4.5,
+          `${label} --mention-ink-hover on ${plane} is ${contrast(hoverInk, surface).toFixed(2)}:1`,
         );
       }
     }
