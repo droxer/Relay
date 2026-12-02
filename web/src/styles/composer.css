@@ -319,29 +319,10 @@
     color var(--t-fast) var(--ease);
 }
 
-.composer-targets [data-slot="select-trigger"].chat-agent-select:has(.agent-role-label) {
-  height: auto;
-  min-height: var(--control-h-xs);
-  text-align: start;
-}
-
-.chat-agent-select .agent-role-label {
-  flex-wrap: wrap;
-  row-gap: var(--sp-0-5);
-  min-width: 0;
-  max-width: 100%;
-}
-
-.chat-agent-select .agent-role-meta-name {
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
-
 /* The selector above outranks a11y.css's touch floor, so restate it here.
    Ghost chrome has no frame, so the taller box changes nothing you see. */
 @media (pointer: coarse) {
-  :is(.composer-targets, .composer-meta) [data-slot="select-trigger"],
-  .composer-targets [data-slot="select-trigger"].chat-agent-select:has(.agent-role-label) {
+  :is(.composer-targets, .composer-meta) [data-slot="select-trigger"] {
     height: auto;
     min-height: var(--touch-target);
   }

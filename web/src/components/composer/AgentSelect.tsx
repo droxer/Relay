@@ -183,7 +183,7 @@ export function AgentSelect({ logicalAgents, activeLogicalAgentId, onLogicalAgen
         ) : activeTeam ? (
           <RosterTriggerValue team={activeTeam} />
         ) : activeLogicalAgent ? (
-          <RosterTriggerValue agent={activeLogicalAgent} hideBusyPulse={running} />
+          <RosterTriggerValue agent={activeLogicalAgent} hideBusyPulse={running} showRole={false} />
         ) : (
           <span className="chat-agent-select-unavailable">
             <StateMark tone="bad" />

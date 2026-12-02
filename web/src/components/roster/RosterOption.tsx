@@ -135,8 +135,9 @@ export function RosterTeamItem({ value, team, children, ...itemProps }: { value:
  *  readout belongs outside the trigger, so the two never repeat each other.
  *  `hideBusyPulse` silences the busy corner pip for a surface that already
  *  announces the same activity next to the trigger (the composer's running
- *  rail), so the two pulses don't repeat each other. */
-export function RosterTriggerValue({ agent, team, hideBusyPulse = false }: { agent?: AgentView; team?: TeamView; hideBusyPulse?: boolean }) {
+ *  rail), so the two pulses don't repeat each other. `showRole` lets compact
+ *  surfaces keep only the avatar and name without changing option rows. */
+export function RosterTriggerValue({ agent, team, hideBusyPulse = false, showRole = true }: { agent?: AgentView; team?: TeamView; hideBusyPulse?: boolean; showRole?: boolean }) {
   const { t } = useTranslation();
   if (team) {
     return (
@@ -147,13 +148,13 @@ export function RosterTriggerValue({ agent, team, hideBusyPulse = false }: { age
     );
   }
   if (agent) {
-    const role = agentRoleLabel(agent, t);
+    const role = showRole ? agentRoleLabel(agent, t) : "";
     return (
       <span className={cn("roster-trigger", hideBusyPulse && "roster-trigger--no-busy-pulse")}>
         <RosterAgentMark agent={agent} />
         <span className="agent-identity-copy" title={role ? `${agent.displayName} · ${role}` : agent.displayName}>
           <span className="roster-trigger-name" translate="no" data-agent-name>{agent.displayName}</span>
-          <AgentRoleMeta identity={agent} />
+          {showRole ? <AgentRoleMeta identity={agent} /> : null}
         </span>
       </span>
     );
