@@ -40,11 +40,14 @@ to this document.
   6px (`--r-2`), containers 10px (`--r-3`). Ordinary content stays flat.
   Floating chrome uses the shared hairline plus soft shadow. Full radii remain
   reserved for circles and capsules.
-- **Switzer + Space Mono typography.** Vendored **Switzer** (variable 300–700)
-  serves every interface role, with Simplified or Traditional Chinese faces
-  chosen by `<html lang>`; **Space Mono** is technical text only. Weight tiers
-  are 400/500/600. Spacing, control heights, touch targets, motion, workflows
-  and layout stay on the shared token scales.
+- **Switzer + JetBrains Mono typography.** Vendored **Switzer** (variable 300–700)
+  serves every interface role, with system UI fallbacks (`system-ui`,
+  `-apple-system`) ahead of legacy sans and Simplified/Traditional Chinese faces
+  chosen by `<html lang>`; **JetBrains Mono** (variable 400–600) carries code,
+  terminal output, commands, and logs. Weight tiers are 400/500/600. Spacing,
+  control heights, touch targets, mobile bottom sheets (`--r-sheet`,
+  `--ease-sheet`, `--t-sheet`), motion, workflows, and layout stay on the shared
+  token scales.
 
 Review both themes when changing tokens. The concept preview's C variant
 reads the production palette and role files; it is not a substitute for
@@ -68,8 +71,11 @@ Tailwind `@theme` machinery:
    (`--focus-outline` / `--focus-outline-danger` / `--focus-w` /
    `--focus-offset`), `--link` / `--link-hover`, the `--info` alias, and the
    interaction roles (`--row-hover`, `--line-strong` / `--line-drag`,
-   `--accent-bar*`, `--control-fill*`, `--control-border*`,
-   `--control-track`, `--field-on-overlay`, `--tone-line`).
+   `--ring-hairline` / `--ring-hairline-strong`, `--accent-bar*`,
+   `--control-fill` / `--control-fill-active` / `--control-fill-hover`,
+   `--control-border*`, `--control-track`, `--field-on-overlay`,
+   `--tone-line`, `--tone-tint`). Chromatic washes (`--tone-tint`,
+   `--tone-line`, `--mention-fill`) mix in `oklab` for perceptual uniformity.
 3. **`shadcn-bridge.css`** — the `@theme inline` block and
    `--background` / `--primary` / etc. aliases that shadcn/ui and Tailwind
    utilities consume. Utility names (`text-ink`, `border-hairline`,
@@ -138,31 +144,31 @@ Dark register / light register, matching `palette.css`:
 
 | Token | Dark | Light | Role |
 |---|---|---|---|
-| `--surface-0` | `#12171b` | `#e9eef2` | canvas |
-| `--surface-1` | `#1c242a` | `#fdfeff` | cards and panels |
-| `--surface-2` | `#26313a` | `#e2e9ee` | inset fills and hover wells |
-| `--surface-3` | `#2b3842` | `#ffffff` | floating surfaces |
-| `--surface-rail` | `#222c33` | `#e1e8ed` | navigation rail |
-| `--surface-list` | `#1c242a` | `#f6f9fa` | list pane |
-| `--surface-band` | `#222c33` | `#dee7ed` | group bands and Task board lane headers |
-| `--ink-1` | `#edf2f6` | `#141f27` | headings and emphasis |
-| `--ink-2` | `#d2dde6` | `#273640` | body |
-| `--ink-3` | `#bacbd7` | `#3a4b55` | secondary labels and neutral notices |
-| `--ink-4` | `#a3b5c3` | `#4d5d66` | timestamps and metadata |
-| `--line-1` | `#405361` | `#b7c3cc` | structural hairline |
-| `--line-2` | `#364653` | `#c8d3dc` | soft hairline |
-| `--action` | `#d3e0e9` | `#364b59` | primary action |
-| `--action-hover` | `#e3ebf1` | `#475e6d` | primary action hover |
-| `--on-action` | `#23313b` | `#ffffff` | primary action label |
-| `--link-ink` | `#edf2f6` | `#141f27` | links |
-| `--link-ink-strong` | `#ffffff` | `#0b141a` | link hover |
-| `--brand-lead` | `#ff8a3d` | `#b84400` | brand mark lead; `--signature` (focus ring, selection marker) |
-| `--ok` | `#7adb95` | `#0b6424` | success |
-| `--warn` | `#dec371` | `#8a5e09` | attention |
-| `--warn-badge` | `#dec371` | `#795209` | attention text over 8% warning tint |
-| `--err` | `#ffabbd` | `#ab0d40` | failure and destructive intent |
-| `--on-err` | `#23313b` | `#ffffff` | critical fill label |
-| `--live` | `#91b9f2` | `#2457c5` | live execution |
+| `--surface-0` | `#111111` | `#f5f5f4` | canvas |
+| `--surface-1` | `#191919` | `#ffffff` | cards and panels |
+| `--surface-2` | `#222222` | `#ecece9` | inset fills and hover wells |
+| `--surface-3` | `#282828` | `#ffffff` | floating surfaces |
+| `--surface-rail` | `#161616` | `#f5f5f4` | navigation rail |
+| `--surface-list` | `#191919` | `#fafaf9` | list pane |
+| `--surface-band` | `#1e1e1e` | `#ecece9` | group bands and Task board lane headers |
+| `--ink-1` | `#f2f2f0` | `#141413` | headings and emphasis |
+| `--ink-2` | `#d6d5d2` | `#2b2b29` | body |
+| `--ink-3` | `#b4b3af` | `#555450` | secondary labels and neutral notices |
+| `--ink-4` | `#94938f` | `#666560` | timestamps and metadata |
+| `--line-1` | `#363634` | `#e0dfdb` | structural hairline |
+| `--line-2` | `#2c2c2a` | `#eeedea` | soft hairline |
+| `--action` | `#f2f2f0` | `#181817` | primary action |
+| `--action-hover` | `#ffffff` | `#2e2e2c` | primary action hover |
+| `--on-action` | `#111111` | `#ffffff` | primary action label |
+| `--link-ink` | `#f2f2f0` | `#141413` | links |
+| `--link-ink-strong` | `#ffffff` | `#000000` | link hover |
+| `--brand-lead` | `#c8966e` | `#845734` | brand mark lead; `--signature` (focus ring, selection marker) |
+| `--ok` | `#70d68e` | `#12692f` | success |
+| `--warn` | `#e0ca5e` | `#7b6806` | attention |
+| `--warn-badge` | `#e0ca5e` | `#675604` | attention text over 8% warning tint |
+| `--err` | `#ff8b8f` | `#ad1443` | failure and destructive intent |
+| `--on-err` | `#1a1114` | `#ffffff` | critical fill label |
+| `--live` | `#82b4f5` | `#2356c4` | live execution |
 | `--ok-mark` | `#3dae69` | `#2f9a5a` | success chart/progress area mark |
 | `--warn-mark` | `#a98426` | `#c4950f` | attention chart/progress area mark (hatched) |
 | `--err-mark` | `#d2305a` | `#a5123f` | failure chart/progress area mark |
@@ -180,8 +186,8 @@ Dark register / light register, matching `palette.css`:
 | `--tag-6` | `#db7aa0` | `#ab3c6b` | tag `#` glyph: rose |
 | `--tag-7` | `#f59ec7` | `#a34c7d` | tag `#` glyph: blush |
 | `--tag-8` | `#68b7de` | `#246c96` | tag `#` glyph: sky |
-| `--elevation-shadow` | `rgba(8, 16, 23, 0.32)` | `rgba(37, 60, 80, 0.16)` | floating shadow color |
-| `--scrim` | `rgba(8, 16, 23, 0.6)` | `rgba(23, 35, 44, 0.24)` | overlay scrim |
+| `--elevation-shadow` | `rgba(0, 0, 0, 0.36)` | `rgba(20, 20, 20, 0.14)` | floating shadow color |
+| `--scrim` | `rgba(12, 12, 12, 0.56)` | `rgba(20, 20, 20, 0.24)` | overlay scrim |
 
 ### The surface ladder runs both ways
 
@@ -311,34 +317,37 @@ liveness surface changes.
 
 ## Typography
 
-**One sans** carries every role. **Space Grotesk** (`--font-sans`, variable
+**One sans** carries every role. **Switzer** (`--font-sans`, variable
 300–700) sets titles, navigation, buttons and conversation text;
 `--font-display` is the same stack, so the display tier is a size and weight
-decision, not a face decision. **Space Mono** Regular (`--font-mono`) carries
-code, commands and logs. Both are vendored as Latin-subset WOFF2 under
-`web/src/app/fonts/` with their `OFL-*.txt` licences and load through
+decision, not a face decision. **JetBrains Mono** (`--font-mono`, variable
+400–600) carries code, terminal output, commands and logs. Both are vendored as
+Latin-subset WOFF2 under `web/src/app/fonts/` with their licenses
+(`ITF-FFL-Switzer.txt`, `OFL-JetBrainsMono.txt`) and load through
 `next/font/local` with `font-display: swap`.
 
-`--font-sans` is `Space Grotesk, Arial, "Helvetica Neue"`, then `--font-cjk`,
-then the system faces (`system-ui, -apple-system, … sans-serif`) and the
-color-emoji faces. `--font-mono` is `Space Mono, ui-monospace, "SF Mono",
-Menlo, Consolas, …`, then `--font-cjk`, then `monospace`. `--font-cjk` is the
-Simplified set by default (`"PingFang SC"`, `"Hiragino Sans GB"`,
-`"Microsoft YaHei UI"`, `"Microsoft YaHei"`, `"Noto Sans SC"`) and the
-Traditional set under `html:lang(zh-TW)`, `zh-Hant` and `zh-HK`
-(`"PingFang TC"`, `"Microsoft JhengHei UI"`, `"Microsoft JhengHei"`,
-`"Noto Sans TC"`). The language switch keeps `<html lang>` current, so Han
-takes the right regional forms. Times, token counts and table figures stay in
-the interface face with tabular numerals (`.tnum`, `tabular-nums`).
+`--font-sans` is `Switzer`, then platform system UI faces (`system-ui,
+-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto`), then legacy sans
+(`"Helvetica Neue", Arial`), then `--font-cjk`, then `"Noto Sans", sans-serif`
+and the color-emoji faces. `--font-mono` is `JetBrains Mono, ui-monospace,
+"SF Mono", Menlo, Consolas, …`, then `--font-cjk`, then `monospace`.
+`--font-cjk` is the Simplified set by default (`"PingFang SC"`,
+`"Hiragino Sans GB"`, `"Microsoft YaHei UI"`, `"Microsoft YaHei"`,
+`"Noto Sans SC"`) and the Traditional set under `html:lang(zh-TW)`, `zh-Hant`
+and `zh-HK` (`"PingFang TC"`, `"Microsoft JhengHei UI"`,
+`"Microsoft JhengHei"`, `"Noto Sans TC"`). The language switch keeps
+`<html lang>` current, so Han takes the right regional forms. Times, token
+counts and table figures stay in the interface face with tabular numerals
+(`.tnum`, `tabular-nums`).
 
 | Use | Size / line | Weight |
 |---|---|---|
-| Page title | 24 / 32 | 600 |
+| Page title | 22 / 30 | 600 |
 | Panel title, task detail title | 16 / 24 | 600 |
-| Agent conversation | 16 / 26 | 400 |
+| Agent conversation | 14 / 23 (desktop) · 15 / 24 (mobile) | 400 |
 | Navigation, task lists, tables, forms | 14 / 22 | 400 text, 500 labels and buttons |
 | Timestamps, status meta | 12 / 18 | 400 |
-| Code, commands, logs | 13 / 20 | 400 |
+| Code, commands, logs | 13 / 20 | 400 (500–600 available for syntax emphasis) |
 
 The display face is chosen by **content origin, not by size**: a fixed UI noun
 (Threads, Backlog, a drawer title) takes the display tier, while
@@ -450,24 +459,26 @@ generated from `zh-CN` (OpenCC `cn`→`twp`) and kept key-for-key equal by
 `web/tests/zhTwCatalogue.test.ts`; the landing screenshots reuse the `-zh-CN`
 cuts until Traditional ones are shot.
 
-Space Grotesk (`SpaceGrotesk-Variable-Latin.woff2`, wght 300–700) and Space
-Mono Regular (`SpaceMono-Regular-Latin.woff2`) are vendored as **latin**
-subsets under `web/src/app/fonts/` with their OFL licences, loaded by
+Switzer (`Switzer-Variable-Latin.woff2`, wght 300–700) and JetBrains Mono
+(`JetBrainsMono-Variable-Latin.woff2`, wght 400–600) are vendored as **latin**
+subsets under `web/src/app/fonts/` with their licenses, loaded by
 `app/layout.tsx` as `--font-app-sans` and `--font-app-mono`. Han glyphs fall
 through to `--font-cjk`, which follows `<html lang>`.
 
 ## Geometry, elevation, motion
 
 - **Radii:** `--r-1` 4px for micro details; `--r-2` 6px for controls,
-  tabs, and badges; `--r-3` 10px for cards, drawers, dialogs, and panels.
-  `--r-full` is 9999px for actual circles/capsules. `--r-pill` (also
-  9999px) is the marketing CTA capsule — the landing page's
+  tabs, and badges (stepping to 8px on coarse-pointer phones); `--r-3` 10px for
+  cards, drawers, dialogs, and panels; `--r-sheet` 18px for mobile bottom
+  sheets (giving concentric `calc(var(--r-sheet) - var(--sp-2))` = 10px corners
+  on action-sheet rows). `--r-full` is 9999px for actual circles/capsules.
+  `--r-pill` (also 9999px) is the marketing CTA capsule — the landing page's
   `.landing-button`, as eveland.ai draws it — and never an app control; a
-  `Button` keeps `--r-2`. Tailwind's larger radius
-  names clamp to `--r-3`, and the bare `rounded` is pinned to `--r-1`; they
-  do not introduce additional geometry. The composer's input well uses the
-  same container corner (`--composer-radius` = `--r-3`, 16px), reused as the
-  awaiting-input dock's inset; do not multiply the radius scale.
+  `Button` keeps `--r-2`. Tailwind's larger radius names clamp to `--r-3`, and
+  the bare `rounded` is pinned to `--r-1`; they do not introduce additional
+  geometry. The composer's input well uses the same container corner
+  (`--composer-radius` = `--r-3`), reused as the awaiting-input dock's inset;
+  do not multiply the radius scale.
 - **Spacing:** 4px base — `--sp-1` 4 · `--sp-2` 8 · `--sp-3` 12 · `--sp-4`
   16 · `--sp-5` 20 · `--sp-6` 24 · `--sp-7` 32 · `--sp-8` 48. The scale stops
   there: the source system's 64/80px section rungs shipped with no call site
@@ -480,7 +491,9 @@ through to `--font-cjk`, which follows `<html lang>`.
   Vendored registry code (`components/reui`) keeps upstream half-steps and is
   lint-exempt; Relay-authored markup follows the rule.
   `--sp-row` (16px, compact 12px via `[data-density="compact"]`) sets row
-  rhythm; `--page-gutter` (32px, 24px at ≤ 820px) insets page chrome.
+  rhythm; `--page-gutter` (32px desktop, 16px at ≤ 820px) insets page chrome.
+  Safe-area insets (`--safe-top`, `--safe-right`, `--safe-bottom`,
+  `--safe-left`) and `--tabbar-h` (50px) live at `:root` in `palette.css`.
 - **Control heights:** a compact desktop ladder — `--control-h-2xs` 24 ·
   `--control-h-xs` 28 · `--control-h-sm` 32 · `--control-h` **36** ·
   `--control-h-lg` 40px. Pick by what the control sits in (inline glyph →
@@ -504,7 +517,8 @@ through to `--font-cjk`, which follows `<html lang>`.
   holds each to its scale.
 - **Opacity:** a state scale only — `--opacity-disabled` 0.6,
   `--opacity-dormant` 0.55, `--opacity-ghost` 0.45, `--opacity-mark` 0.8,
-  `--opacity-underlay` 0.92. Opacity never dims text: a quieter label is an
+  `--opacity-underlay` 0.92, and `--opacity-pressed` 0.6 for coarse-pointer
+  touch press dimming. Opacity never dims text: a quieter label is an
   `--ink-*` tier (`paletteTokens.test.ts` fails a rule that sets `color` and
   opacity < 1).
 - **Elevation:** ordinary cards stay flat, separated by surface and edge.
@@ -543,8 +557,9 @@ through to `--font-cjk`, which follows `<html lang>`.
   siblings inside an already-positioned component and must not be promoted
   to tokens.
 - **Motion:** `--ease` `cubic-bezier(0, 0, 0.2, 1)` (ease-out); `--t-fast`
-  150ms, `--t-slow` 250ms — the source system publishes no timings and
-  recommends 150–250ms for surface transitions. No spring, no overshoot.
+  150ms, `--t-slow` 250ms; mobile bottom sheets use `--ease-sheet`
+  `cubic-bezier(0.32, 0.72, 0, 1)` at `--t-sheet` 300ms for smooth native
+  deceleration. No spring, no overshoot.
   Tailwind's default transition timing and duration are pinned to `--ease`
   / `--t-fast` in `shadcn-bridge.css`, so a bare `transition` utility obeys
   them. Two loops are deliberately not eased: spinners rotate `linear` and

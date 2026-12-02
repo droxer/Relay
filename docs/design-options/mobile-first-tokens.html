@@ -1,0 +1,1320 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Relay · Mobile-First Tokens &amp; Font Selection Preview</title>
+  <link rel="stylesheet" href="../../web/src/styles/tokens/palette.css" />
+  <link rel="stylesheet" href="../../web/src/styles/tokens/roles.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    @font-face {
+      font-family: "SwitzerLocal";
+      src: url("../../web/src/app/fonts/Switzer-Variable-Latin.woff2") format("woff2");
+      font-weight: 300 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "JetBrainsMonoLocal";
+      src: url("../../web/src/app/fonts/JetBrainsMono-Variable-Latin.woff2") format("woff2");
+      font-weight: 400 600;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * { box-sizing: border-box; }
+
+    :root {
+      --preview-sans: "SwitzerLocal", "Switzer", system-ui, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+      --preview-mono: "JetBrainsMonoLocal", "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+      --preview-gutter: 24px;
+      --preview-fs-body: 14px;
+      --preview-lh-body: 1.64;
+      --preview-fs-input: 16px;
+      --preview-fs-code: 13px;
+      --preview-r-ctrl: 6px;
+      --preview-r-card: 10px;
+      --preview-r-sheet: 10px;
+      --preview-r-sheet-item: 2px;
+      --preview-ease-sheet: cubic-bezier(0, 0, 0.2, 1);
+      --preview-t-sheet: 250ms;
+      --preview-track-title: -0.02em;
+    }
+
+    body {
+      margin: 0;
+      background: var(--surface-0);
+      color: var(--ink-1);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .page {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 28px 24px 64px;
+    }
+
+    .top-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--line-1);
+    }
+
+    .top-head h1 {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      color: var(--ink-1);
+    }
+
+    .top-head p {
+      margin: 6px 0 0;
+      color: var(--ink-3);
+      max-width: 68ch;
+      font-size: 14px;
+    }
+
+    .head-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--line-1);
+      background: var(--surface-1);
+      color: var(--ink-2);
+      border-radius: 8px;
+      padding: 8px 13px;
+      font: 500 13px/1.2 inherit;
+      cursor: pointer;
+      transition: background 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+    }
+
+    .btn:hover {
+      background: var(--surface-2);
+      border-color: var(--line-strong);
+      color: var(--ink-1);
+    }
+
+    .btn[aria-pressed="true"] {
+      background: var(--action);
+      color: var(--on-action);
+      border-color: var(--action);
+    }
+
+    .btn:focus-visible {
+      outline: 2px solid var(--signature);
+      outline-offset: 2px;
+    }
+
+    /* Preset cards */
+    .presets {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 20px;
+    }
+
+    @media (max-width: 980px) {
+      .presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .presets { grid-template-columns: 1fr; }
+    }
+
+    .preset-card {
+      text-align: left;
+      padding: 14px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--line-1);
+      background: var(--surface-1);
+      color: var(--ink-1);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color 150ms ease-out, background 150ms ease-out;
+    }
+
+    .preset-card:hover {
+      border-color: var(--line-strong);
+      background: var(--surface-2);
+    }
+
+    .preset-card[aria-pressed="true"] {
+      border-color: var(--signature);
+      box-shadow: inset 0 0 0 1px var(--signature);
+      background: var(--surface-1);
+    }
+
+    .preset-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .preset-title {
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--ink-1);
+    }
+
+    .preset-badge {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--control-fill);
+      color: var(--ink-3);
+    }
+
+    .preset-card[aria-pressed="true"] .preset-badge {
+      background: color-mix(in srgb, var(--signature) 18%, transparent);
+      color: var(--signature);
+    }
+
+    .preset-desc {
+      font-size: 12px;
+      color: var(--ink-3);
+      line-height: 1.45;
+    }
+
+    /* Mix & Match controls */
+    .controls-panel {
+      margin-top: 16px;
+      padding: 16px;
+      border-radius: 10px;
+      border: 1px solid var(--line-1);
+      background: var(--surface-1);
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    @media (max-width: 980px) {
+      .controls-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .controls-panel { grid-template-columns: 1fr; }
+    }
+
+    .control-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-3);
+      margin-bottom: 6px;
+    }
+
+    .control-group select {
+      width: 100%;
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 6px;
+      border: 1px solid var(--field-border);
+      background: var(--surface-0);
+      color: var(--ink-1);
+      font: 500 13px/1.2 inherit;
+    }
+
+    .control-group select:focus-visible {
+      outline: 2px solid var(--signature);
+      outline-offset: 2px;
+    }
+
+    /* Phone Stage */
+    .stage {
+      margin-top: 28px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 390px));
+      justify-content: center;
+      gap: 32px;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      .stage {
+        grid-template-columns: minmax(0, 390px);
+      }
+    }
+
+    .phone-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .phone-caption {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--ink-3);
+      padding: 0 4px;
+    }
+
+    .phone-caption strong {
+      color: var(--ink-1);
+      font-weight: 600;
+    }
+
+    .phone {
+      width: 100%;
+      height: 760px;
+      border-radius: 40px;
+      border: 6px solid var(--line-1);
+      background: var(--surface-0);
+      color: var(--ink-2);
+      overflow: hidden;
+      position: relative;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      box-shadow: 0 24px 60px var(--elevation-shadow);
+      font-family: var(--preview-sans);
+      font-size: var(--preview-fs-body);
+      line-height: var(--preview-lh-body);
+    }
+
+    /* Status bar */
+    .ios-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 22px 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-1);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mobile-topbar {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr) auto;
+      align-items: center;
+      padding: 4px 8px 6px 4px;
+      border-bottom: 0.5px solid var(--line-1);
+      background: var(--surface-0);
+    }
+
+    .mobile-topbar--root {
+      grid-template-columns: minmax(0, 1fr) auto;
+      padding: 6px 8px 6px var(--preview-gutter);
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border: 0;
+      background: transparent;
+      color: var(--ink-2);
+      border-radius: var(--preview-r-ctrl);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      font: inherit;
+    }
+
+    .icon-btn:hover { background: var(--control-fill); color: var(--ink-1); }
+
+    .topbar-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1.5;
+      letter-spacing: var(--preview-track-title);
+      color: var(--ink-1);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Scroll body */
+    .phone-scroll {
+      overflow-y: auto;
+      padding: 16px var(--preview-gutter) 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      align-self: flex-start;
+      padding: 3px 9px;
+      border-radius: var(--preview-r-ctrl);
+      background: color-mix(in srgb, var(--live-mark) var(--tone-tint-strength), transparent);
+      color: var(--live);
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1.4;
+    }
+
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--live);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 28%, transparent);
+    }
+
+    .turn-user {
+      align-self: flex-end;
+      max-width: 86%;
+      padding: 10px 14px;
+      border-radius: var(--preview-r-card);
+      background: var(--surface-2);
+      color: var(--ink-1);
+      font-size: var(--preview-fs-body);
+      line-height: var(--preview-lh-body);
+    }
+
+    .turn-agent {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .turn-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--ink-4);
+    }
+
+    .turn-meta strong {
+      color: var(--ink-1);
+      font-weight: 500;
+      font-size: 13px;
+    }
+
+    .turn-agent p {
+      margin: 0;
+      color: var(--ink-2);
+    }
+
+    .inline-code {
+      font-family: var(--preview-mono);
+      font-size: var(--preview-fs-code);
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--surface-2);
+      color: var(--ink-1);
+    }
+
+    .code-fence {
+      border-radius: var(--preview-r-card);
+      border: 0.5px solid var(--line-1);
+      background: var(--surface-1);
+      overflow: hidden;
+    }
+
+    .code-fence-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 12px;
+      border-bottom: 0.5px solid var(--line-2);
+      font-family: var(--preview-mono);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-3);
+    }
+
+    .code-fence pre {
+      margin: 0;
+      padding: 10px 12px;
+      overflow-x: auto;
+      font-family: var(--preview-mono);
+      font-size: var(--preview-fs-code);
+      line-height: 1.54;
+      color: var(--ink-2);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tok-kw { color: var(--code-keyword); font-weight: 600; }
+    .tok-str { color: var(--code-string); }
+    .tok-decl { color: var(--code-declaration); font-weight: 500; }
+    .tok-num { color: var(--code-number); }
+    .tok-dim { color: var(--ink-3); font-style: italic; }
+
+    /* Docked composer */
+    .composer {
+      padding: 10px var(--preview-gutter) 18px;
+      border-top: 0.5px solid var(--line-2);
+      background: var(--surface-0);
+    }
+
+    .composer-well {
+      border: 1px solid var(--field-border);
+      border-radius: var(--preview-r-card);
+      background: var(--surface-1);
+      padding: 10px 12px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .composer-input {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      color: var(--ink-1);
+      font-family: var(--preview-sans);
+      font-size: var(--preview-fs-input);
+      line-height: 1.45;
+      outline: none;
+      resize: none;
+    }
+
+    .composer-input::placeholder { color: var(--ink-4); }
+
+    .composer-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .composer-target {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-3);
+      padding: 4px 8px;
+      border-radius: var(--preview-r-ctrl);
+      background: var(--control-fill);
+    }
+
+    .send-btn {
+      height: 36px;
+      min-width: 44px;
+      padding: 0 14px;
+      border: 0;
+      border-radius: var(--preview-r-ctrl);
+      background: var(--action);
+      color: var(--on-action);
+      font-family: var(--preview-sans);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Screen 2: Tasks & Action Sheet */
+    .search-field {
+      height: 44px;
+      border-radius: var(--preview-r-ctrl);
+      background: var(--control-fill);
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      gap: 8px;
+      color: var(--ink-4);
+      font-size: var(--preview-fs-input);
+    }
+
+    .group-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-3);
+      margin: 4px 0 -6px;
+    }
+
+    .task-list {
+      display: flex;
+      flex-direction: column;
+      border: 0.5px solid var(--line-1);
+      border-radius: var(--preview-r-card);
+      background: var(--surface-1);
+      overflow: hidden;
+    }
+
+    .task-row {
+      padding: 12px 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      border-bottom: 0.5px solid var(--line-2);
+      cursor: pointer;
+      transition: background 150ms ease-out;
+    }
+
+    .task-row:last-child { border-bottom: 0; }
+    .task-row:hover { background: var(--row-hover); }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      margin-top: 7px;
+      flex: none;
+    }
+    .dot-live { background: var(--live); }
+    .dot-warn { background: var(--warn); }
+    .dot-ok { background: var(--ok); }
+
+    .task-main { min-width: 0; flex: 1; }
+    .task-name {
+      font-weight: 500;
+      color: var(--ink-1);
+      font-size: var(--preview-fs-body);
+      line-height: 1.45;
+    }
+    .task-meta {
+      margin-top: 3px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--ink-4);
+      font-variant-numeric: tabular-nums;
+    }
+    .task-id {
+      font-family: var(--preview-mono);
+      font-size: 12px;
+      color: var(--ink-3);
+    }
+
+    .touch-cta-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .touch-btn {
+      flex: 1;
+      height: 44px;
+      border-radius: var(--preview-r-ctrl);
+      border: 1px solid var(--control-border);
+      background: var(--control-fill);
+      color: var(--ink-1);
+      font-family: var(--preview-sans);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .touch-btn--primary {
+      background: var(--action);
+      color: var(--on-action);
+      border-color: transparent;
+      font-weight: 600;
+    }
+
+    /* Bottom Tab Bar */
+    .tabbar {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      height: 58px;
+      padding: 4px 4px 10px;
+      border-top: 0.5px solid var(--line-2);
+      background: var(--surface-0);
+    }
+
+    .tab-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-4);
+    }
+    .tab-item.active { color: var(--ink-1); }
+
+    /* Bottom Action Sheet */
+    .sheet-backdrop {
+      position: absolute;
+      inset: 0;
+      background: var(--scrim);
+      display: flex;
+      align-items: flex-end;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--preview-t-sheet) var(--preview-ease-sheet);
+    }
+
+    .sheet-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .sheet {
+      width: 100%;
+      background: var(--surface-3);
+      border-top: 0.5px solid var(--line-1);
+      border-radius: var(--preview-r-sheet) var(--preview-r-sheet) 0 0;
+      padding: 8px 8px 18px;
+      transform: translateY(100%);
+      transition: transform var(--preview-t-sheet) var(--preview-ease-sheet);
+    }
+
+    .sheet-backdrop.open .sheet {
+      transform: translateY(0);
+    }
+
+    .sheet-grabber {
+      width: 36px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--line-strong);
+      margin: 2px auto 10px;
+    }
+
+    .sheet-item {
+      width: 100%;
+      min-height: 44px;
+      padding: 0 12px;
+      border: 0;
+      background: transparent;
+      color: var(--ink-1);
+      border-radius: var(--preview-r-sheet-item);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--preview-sans);
+      font-size: var(--preview-fs-body);
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .sheet-item:hover { background: var(--control-fill); }
+    .sheet-item.danger { color: var(--err); }
+    .sheet-item small { color: var(--ink-4); font-weight: 400; font-size: 12px; }
+
+    /* Token Readout */
+    .summary-card {
+      margin-top: 28px;
+      padding: 18px 20px;
+      border-radius: 10px;
+      border: 1px solid var(--line-1);
+      background: var(--surface-1);
+    }
+
+    .summary-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .summary-head h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink-1);
+    }
+
+    .token-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .token-chip {
+      font-family: var(--preview-mono);
+      font-size: 12px;
+      padding: 5px 9px;
+      border-radius: 6px;
+      background: var(--surface-0);
+      border: 0.5px solid var(--line-1);
+      color: var(--ink-2);
+    }
+
+    .token-chip span { color: var(--ink-4); }
+
+    .copy-status {
+      font-size: 12px;
+      color: var(--ok);
+      margin-left: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="top-head">
+      <div>
+        <h1>Relay · Mobile-First Tokens &amp; Font Preview</h1>
+        <p>
+          Compare presets or mix-and-match fonts, mobile reading scale, gutters, and bottom-sheet geometry
+          live on two 390px phone screens. Toggle Dark/Light and click <strong>Preview Action Sheet</strong>
+          to inspect the sheet curve and concentric item corners.
+        </p>
+      </div>
+      <div class="head-actions">
+        <button class="btn" id="toggle-theme" aria-pressed="true">Theme: Dark (Lunar)</button>
+        <button class="btn" id="toggle-lang" aria-pressed="false">Lang: EN</button>
+        <button class="btn" id="toggle-sheet" aria-pressed="true">Action Sheet: Open</button>
+      </div>
+    </header>
+
+    <section class="presets" aria-label="Preset options">
+      <button class="preset-card" data-preset="baseline" aria-pressed="false">
+        <div class="preset-top">
+          <span class="preset-title">Baseline · Current</span>
+          <span class="preset-badge">Today</span>
+        </div>
+        <div class="preset-desc">
+          Switzer + Space Mono (400). 14px body vs 16px input jump, 24px phone gutter, 10px sheet (2px inner items).
+        </div>
+      </button>
+
+      <button class="preset-card" data-preset="optionA" aria-pressed="true">
+        <div class="preset-top">
+          <span class="preset-title">Option A · Crisp Native</span>
+          <span class="preset-badge">Recommended</span>
+        </div>
+        <div class="preset-desc">
+          Switzer + Geist Mono (400–600). 15px reading / 16px inputs, 16px gutter, 8/12/18px sheet (10px items), 300ms sheet curve.
+        </div>
+      </button>
+
+      <button class="preset-card" data-preset="optionB" aria-pressed="false">
+        <div class="preset-top">
+          <span class="preset-title">Option B · Precision Dev</span>
+          <span class="preset-badge">Operator</span>
+        </div>
+        <div class="preset-desc">
+          Inter + JetBrains Mono (400–600). Ultra-legible code/IDs, 15px reading, 16px gutter, 8/12/16px sheet (8px items).
+        </div>
+      </button>
+
+      <button class="preset-card" data-preset="optionC" aria-pressed="false">
+        <div class="preset-top">
+          <span class="preset-title">Option C · Editorial iOS</span>
+          <span class="preset-badge">1:1 Comfort</span>
+        </div>
+        <div class="preset-desc">
+          Plus Jakarta Sans + IBM Plex Mono (400–600). Unified 16px body &amp; inputs (zero zoom/size jump), 16px gutter, 22px sheet (14px items).
+        </div>
+      </button>
+    </section>
+
+    <section class="controls-panel" aria-label="Mix and match individual tokens">
+      <div class="control-group">
+        <label for="sel-sans">UI Sans Font (--font-sans)</label>
+        <select id="sel-sans">
+          <option value="switzer">Switzer (Current, vendored)</option>
+          <option value="geist">Geist</option>
+          <option value="inter">Inter</option>
+          <option value="jakarta">Plus Jakarta Sans</option>
+          <option value="system">System Native (SF Pro / Roboto)</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="sel-mono">Mono / Code Font (--font-mono)</label>
+        <select id="sel-mono">
+          <option value="space">Space Mono (Current · 400 only)</option>
+          <option value="geist-mono">Geist Mono (400–600)</option>
+          <option value="jetbrains">JetBrains Mono (400–600)</option>
+          <option value="ibm">IBM Plex Mono (400–600)</option>
+          <option value="sys-mono">System Mono (SF Mono / Menlo)</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="sel-type">Mobile Reading Scale</label>
+        <select id="sel-type">
+          <option value="14">14px body / 16px input (Current)</option>
+          <option value="15">15px body / 16px input (Balanced)</option>
+          <option value="16">16px body / 16px input (1:1 Native)</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="sel-geom">Mobile Gutter &amp; Radii</label>
+        <select id="sel-geom">
+          <option value="current">24px gutter · 6/10px · 10px sheet (2px item)</option>
+          <option value="modern">16px gutter · 8/12px · 18px sheet (10px item)</option>
+          <option value="soft">16px gutter · 10/14px · 22px sheet (14px item)</option>
+        </select>
+      </div>
+    </section>
+
+    <main class="stage">
+      <!-- Phone 1: Conversation & Code -->
+      <div class="phone-wrap">
+        <div class="phone-caption">
+          <strong>1 · Agent Thread &amp; Code Block (390px)</strong>
+          <span id="chars-hint">Watch line wrapping &amp; input vs prose size</span>
+        </div>
+        <section class="phone" aria-label="Mobile thread preview">
+          <div>
+            <div class="ios-bar"><span>9:41</span><span>5G · 100%</span></div>
+            <div class="mobile-topbar">
+              <button class="icon-btn" aria-label="Back">←</button>
+              <h2 class="topbar-title" data-i18n="threadTitle">Fix token refresh on mobile Safari</h2>
+              <button class="icon-btn" aria-label="Artifacts">▤</button>
+            </div>
+          </div>
+
+          <div class="phone-scroll">
+            <div class="live-pill"><span class="live-dot"></span><span data-i18n="running">Cascade · Running 1m 24s</span></div>
+
+            <div class="turn-user" data-i18n="userMsg">
+              Check why the daemon poll resets on iOS resume and tighten the mobile sheet radius.
+            </div>
+
+            <div class="turn-agent">
+              <div class="turn-meta">
+                <strong>Cascade</strong>
+                <span>·</span>
+                <span>node-macbook-01</span>
+              </div>
+              <p data-i18n="agentP1">
+                Found two issues in <span class="inline-code">backend-fetch.ts</span>: stalled HTTP/2 streams wait 60s before reconnecting, and <span class="inline-code">calc(var(--r-3) - var(--sp-2))</span> collapses action-sheet rows to 2px.
+              </p>
+
+              <div class="code-fence">
+                <div class="code-fence-head">
+                  <span>packages/relay-daemon/src/backend-fetch.ts</span>
+                  <span>TS</span>
+                </div>
+                <pre><span class="tok-dim">// Reset stalled pool after 3 errors in 5m</span>
+<span class="tok-kw">export async function</span> <span class="tok-decl">pollCommands</span>(nodeId: <span class="tok-decl">string</span>) {
+  <span class="tok-kw">const</span> res = <span class="tok-kw">await</span> fetch(<span class="tok-str">`/api/v1/nodes/${nodeId}/poll`</span>);
+  <span class="tok-kw">if</span> (res.status === <span class="tok-num">503</span>) <span class="tok-kw">return</span> retryBackoff(<span class="tok-num">1500</span>);
+  <span class="tok-kw">return</span> res.json();
+}</pre>
+              </div>
+
+              <p data-i18n="agentP2">
+                All 18 unit tests pass. Ready to apply the mobile-first token adjustments once you pick a direction.
+              </p>
+            </div>
+          </div>
+
+          <div class="composer">
+            <div class="composer-well">
+              <textarea
+                class="composer-input"
+                rows="1"
+                data-i18n-placeholder="composerPh"
+                placeholder="Reply to Cascade… (16px zoom-safe)"
+              ></textarea>
+              <div class="composer-foot">
+                <span class="composer-target">@cascade · macbook-01</span>
+                <button class="send-btn" data-i18n="send">Send</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Phone 2: Tasks + Bottom Action Sheet -->
+      <div class="phone-wrap">
+        <div class="phone-caption">
+          <strong>2 · Tasks List &amp; Bottom Action Sheet (390px)</strong>
+          <span>Tap rows or toggle sheet</span>
+        </div>
+        <section class="phone" aria-label="Mobile tasks and sheet preview">
+          <div>
+            <div class="ios-bar"><span>9:41</span><span>5G · 100%</span></div>
+            <div class="mobile-topbar mobile-topbar--root">
+              <h2 class="topbar-title" data-i18n="tasksTitle">Tasks</h2>
+              <button class="icon-btn" id="open-sheet-btn" aria-label="Actions">⋯</button>
+            </div>
+          </div>
+
+          <div class="phone-scroll">
+            <div class="search-field">
+              <span>⌕</span>
+              <span data-i18n="searchPh">Search tasks, IDs, or #tags…</span>
+            </div>
+
+            <div class="group-label" data-i18n="inProgress">In progress · 3</div>
+            <div class="task-list">
+              <div class="task-row" data-open-sheet>
+                <span class="status-dot dot-live"></span>
+                <div class="task-main">
+                  <div class="task-name" data-i18n="t1">Modernize mobile design tokens &amp; mono font</div>
+                  <div class="task-meta">
+                    <span class="task-id">RLY-408</span>
+                    <span>Cascade</span>
+                    <span>2m ago</span>
+                  </div>
+                </div>
+              </div>
+              <div class="task-row" data-open-sheet>
+                <span class="status-dot dot-warn"></span>
+                <div class="task-main">
+                  <div class="task-name" data-i18n="t2">Review Fly Machine sandbox startup latency</div>
+                  <div class="task-meta">
+                    <span class="task-id">RLY-401</span>
+                    <span>Scout</span>
+                    <span>18m ago</span>
+                  </div>
+                </div>
+              </div>
+              <div class="task-row" data-open-sheet>
+                <span class="status-dot dot-ok"></span>
+                <div class="task-main">
+                  <div class="task-name" data-i18n="t3">Verify WCAG 4.5:1 contrast on Framed Sheet</div>
+                  <div class="task-meta">
+                    <span class="task-id">RLY-395</span>
+                    <span>Done</span>
+                    <span>1h ago</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="touch-cta-row">
+              <button class="touch-btn" id="preview-sheet-cta" data-i18n="openSheet">Preview Action Sheet</button>
+              <button class="touch-btn touch-btn--primary" data-i18n="newTask">New Task</button>
+            </div>
+          </div>
+
+          <nav class="tabbar" aria-label="Mobile navigation">
+            <div class="tab-item"><span>⌂</span><span>Home</span></div>
+            <div class="tab-item"><span>◎</span><span>Threads</span></div>
+            <div class="tab-item active"><span>☑</span><span>Tasks</span></div>
+            <div class="tab-item"><span>◫</span><span>Projects</span></div>
+            <div class="tab-item"><span>⋯</span><span>More</span></div>
+          </nav>
+
+          <div class="sheet-backdrop open" id="sheet-backdrop">
+            <div class="sheet" role="dialog" aria-label="Task actions">
+              <div class="sheet-grabber"></div>
+              <button class="sheet-item" data-close-sheet>
+                <span data-i18n="act1">Open task workspace</span>
+                <small>RLY-408</small>
+              </button>
+              <button class="sheet-item" data-close-sheet>
+                <span data-i18n="act2">Assign to agent</span>
+                <small>Cascade</small>
+              </button>
+              <button class="sheet-item" data-close-sheet>
+                <span data-i18n="act3">Copy task reference</span>
+                <small>⌘C</small>
+              </button>
+              <button class="sheet-item danger" data-close-sheet>
+                <span data-i18n="act4">Cancel run</span>
+                <small></small>
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <section class="summary-card" aria-live="polite">
+      <div class="summary-head">
+        <h2>Active Selection Tokens</h2>
+        <div>
+          <button class="btn" id="copy-choice">Copy Selection Summary</button>
+          <span class="copy-status" id="copy-status"></span>
+        </div>
+      </div>
+      <div class="token-chips" id="token-chips"></div>
+    </section>
+  </div>
+
+  <script>
+    const SANS_MAP = {
+      switzer: {
+        label: 'Switzer',
+        stack: '"SwitzerLocal", "Switzer", system-ui, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif',
+        track: '-0.02em',
+      },
+      geist: {
+        label: 'Geist',
+        stack: '"Geist", system-ui, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif',
+        track: '-0.02em',
+      },
+      inter: {
+        label: 'Inter',
+        stack: '"Inter", system-ui, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif',
+        track: '-0.015em',
+      },
+      jakarta: {
+        label: 'Plus Jakarta Sans',
+        stack: '"Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif',
+        track: '-0.015em',
+      },
+      system: {
+        label: 'System Native',
+        stack: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", sans-serif',
+        track: '-0.01em',
+      },
+    };
+
+    const MONO_MAP = {
+      space: {
+        label: 'Space Mono (retired)',
+        stack: '"Space Mono", ui-monospace, "SF Mono", Menlo, monospace',
+      },
+      'geist-mono': {
+        label: 'Geist Mono (400–600)',
+        stack: '"Geist Mono", ui-monospace, "SF Mono", Menlo, monospace',
+      },
+      jetbrains: {
+        label: 'JetBrains Mono (vendored, 400–600)',
+        stack: '"JetBrainsMonoLocal", "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace',
+      },
+      ibm: {
+        label: 'IBM Plex Mono (400–600)',
+        stack: '"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace',
+      },
+      'sys-mono': {
+        label: 'System Mono',
+        stack: 'ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace',
+      },
+    };
+
+    const TYPE_MAP = {
+      '14': { body: '14px', lh: '1.64', code: '13px', input: '16px', label: '14px body / 16px input' },
+      '15': { body: '15px', lh: '1.60', code: '13px', input: '16px', label: '15px body / 16px input' },
+      '16': { body: '16px', lh: '1.58', code: '13.5px', input: '16px', label: '16px unified (1:1)' },
+    };
+
+    const GEOM_MAP = {
+      current: {
+        gutter: '24px', rCtrl: '6px', rCard: '10px', rSheet: '10px', rItem: '2px',
+        ease: 'cubic-bezier(0, 0, 0.2, 1)', tSheet: '250ms',
+        label: '24px gutter · 6/10px · 10px sheet (2px item)',
+      },
+      modern: {
+        gutter: '16px', rCtrl: '8px', rCard: '12px', rSheet: '18px', rItem: '10px',
+        ease: 'cubic-bezier(0.32, 0.72, 0, 1)', tSheet: '300ms',
+        label: '16px gutter · 8/12px · 18px sheet (10px item)',
+      },
+      soft: {
+        gutter: '16px', rCtrl: '10px', rCard: '14px', rSheet: '22px', rItem: '14px',
+        ease: 'cubic-bezier(0.32, 0.72, 0, 1)', tSheet: '320ms',
+        label: '16px gutter · 10/14px · 22px sheet (14px item)',
+      },
+    };
+
+    const PRESETS = {
+      baseline: { sans: 'switzer', mono: 'space', type: '14', geom: 'current' },
+      optionA:  { sans: 'switzer', mono: 'geist-mono', type: '15', geom: 'modern' },
+      optionB:  { sans: 'inter',   mono: 'jetbrains',  type: '15', geom: 'modern' },
+      optionC:  { sans: 'jakarta', mono: 'ibm',        type: '16', geom: 'soft' },
+    };
+
+    const I18N = {
+      en: {
+        threadTitle: 'Fix token refresh on mobile Safari',
+        running: 'Cascade · Running 1m 24s',
+        userMsg: 'Check why the daemon poll resets on iOS resume and tighten the mobile sheet radius.',
+        agentP1: 'Found two issues in backend-fetch.ts: stalled HTTP/2 streams wait 60s before reconnecting, and calc(var(--r-3) - var(--sp-2)) collapses action-sheet rows to 2px.',
+        agentP2: 'All 18 unit tests pass. Ready to apply the mobile-first token adjustments once you pick a direction.',
+        composerPh: 'Reply to Cascade… (16px zoom-safe)',
+        send: 'Send',
+        tasksTitle: 'Tasks',
+        searchPh: 'Search tasks, IDs, or #tags…',
+        inProgress: 'In progress · 3',
+        t1: 'Modernize mobile design tokens & mono font',
+        t2: 'Review Fly Machine sandbox startup latency',
+        t3: 'Verify WCAG 4.5:1 contrast on Framed Sheet',
+        openSheet: 'Preview Action Sheet',
+        newTask: 'New Task',
+        act1: 'Open task workspace',
+        act2: 'Assign to agent',
+        act3: 'Copy task reference',
+        act4: 'Cancel run',
+      },
+      zh: {
+        threadTitle: '修复移动端 Safari 令牌刷新与浮层圆角',
+        running: 'Cascade · 运行中 1分24秒',
+        userMsg: '排查 iOS 切回前台时 daemon 轮询重置的原因，并优化移动端底部抽屉的圆角与留白。',
+        agentP1: '定位到两处问题：HTTP/2 连接挂起后会等待 60 秒才重连，且底部菜单项的圆角被计算为 2px，显得过于生硬。',
+        agentP2: '18 项单元测试已全部通过。选定字体与移动端 token 方向后即可直接落地。',
+        composerPh: '回复 Cascade…（16px 防 iOS 缩放）',
+        send: '发送',
+        tasksTitle: '任务',
+        searchPh: '搜索任务、编号或 #标签…',
+        inProgress: '进行中 · 3',
+        t1: '升级移动端设计 Token 与等宽字体',
+        t2: '评估 Fly Machine 云端沙箱启动耗时',
+        t3: '复核浅色 Framed Sheet 4.5:1 对比度',
+        openSheet: '预览底部操作表',
+        newTask: '新建任务',
+        act1: '打开任务工作区',
+        act2: '指派智能体',
+        act3: '复制任务编号',
+        act4: '终止当前运行',
+      },
+    };
+
+    const state = { ...PRESETS.optionA, preset: 'optionA', theme: 'dark', lang: 'en', sheetOpen: true };
+
+    const selSans = document.getElementById('sel-sans');
+    const selMono = document.getElementById('sel-mono');
+    const selType = document.getElementById('sel-type');
+    const selGeom = document.getElementById('sel-geom');
+    const chipsEl = document.getElementById('token-chips');
+    const sheetEl = document.getElementById('sheet-backdrop');
+    const toggleThemeBtn = document.getElementById('toggle-theme');
+    const toggleLangBtn = document.getElementById('toggle-lang');
+    const toggleSheetBtn = document.getElementById('toggle-sheet');
+
+    function applyState() {
+      const root = document.documentElement;
+      const sans = SANS_MAP[state.sans];
+      const mono = MONO_MAP[state.mono];
+      const type = TYPE_MAP[state.type];
+      const geom = GEOM_MAP[state.geom];
+
+      root.dataset.theme = state.theme;
+      root.lang = state.lang === 'zh' ? 'zh-CN' : 'en';
+
+      root.style.setProperty('--preview-sans', sans.stack);
+      root.style.setProperty('--preview-mono', mono.stack);
+      root.style.setProperty('--preview-track-title', state.lang === 'zh' ? '0' : sans.track);
+      root.style.setProperty('--preview-fs-body', type.body);
+      root.style.setProperty('--preview-lh-body', state.lang === 'zh' ? '1.74' : type.lh);
+      root.style.setProperty('--preview-fs-code', type.code);
+      root.style.setProperty('--preview-fs-input', type.input);
+      root.style.setProperty('--preview-gutter', geom.gutter);
+      root.style.setProperty('--preview-r-ctrl', geom.rCtrl);
+      root.style.setProperty('--preview-r-card', geom.rCard);
+      root.style.setProperty('--preview-r-sheet', geom.rSheet);
+      root.style.setProperty('--preview-r-sheet-item', geom.rItem);
+      root.style.setProperty('--preview-ease-sheet', geom.ease);
+      root.style.setProperty('--preview-t-sheet', geom.tSheet);
+
+      selSans.value = state.sans;
+      selMono.value = state.mono;
+      selType.value = state.type;
+      selGeom.value = state.geom;
+
+      document.querySelectorAll('[data-preset]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.preset === state.preset));
+      });
+
+      toggleThemeBtn.textContent = state.theme === 'dark' ? 'Theme: Dark (Lunar)' : 'Theme: Light (Framed Sheet)';
+      toggleThemeBtn.setAttribute('aria-pressed', String(state.theme === 'dark'));
+
+      toggleLangBtn.textContent = state.lang === 'en' ? 'Lang: EN' : 'Lang: 中文';
+      toggleLangBtn.setAttribute('aria-pressed', String(state.lang === 'zh'));
+
+      sheetEl.classList.toggle('open', state.sheetOpen);
+      toggleSheetBtn.textContent = state.sheetOpen ? 'Action Sheet: Open' : 'Action Sheet: Closed';
+      toggleSheetBtn.setAttribute('aria-pressed', String(state.sheetOpen));
+
+      const dict = I18N[state.lang];
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.dataset.i18n;
+        if (dict[key]) el.textContent = dict[key];
+      });
+      document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+        const key = el.dataset.i18nPlaceholder;
+        if (dict[key]) el.placeholder = dict[key];
+      });
+
+      const tokens = [
+        ['--font-sans', sans.label],
+        ['--font-mono', mono.label],
+        ['mobile body / input', type.label],
+        ['--page-gutter (mobile)', geom.gutter],
+        ['--r-2 / --r-3', `${geom.rCtrl} / ${geom.rCard}`],
+        ['--r-sheet / item', `${geom.rSheet} / ${geom.rItem}`],
+        ['--ease-sheet', `${geom.tSheet} ${geom.ease}`],
+      ];
+
+      chipsEl.replaceChildren(
+        ...tokens.map(([k, v]) => {
+          const el = document.createElement('div');
+          el.className = 'token-chip';
+          el.innerHTML = `<span>${k}:</span> ${v}`;
+          return el;
+        })
+      );
+    }
+
+    function detectPreset() {
+      for (const [key, p] of Object.entries(PRESETS)) {
+        if (p.sans === state.sans && p.mono === state.mono && p.type === state.type && p.geom === state.geom) {
+          return key;
+        }
+      }
+      return 'custom';
+    }
+
+    document.querySelectorAll('[data-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.preset;
+        Object.assign(state, PRESETS[key], { preset: key });
+        applyState();
+      });
+    });
+
+    [
+      [selSans, 'sans'],
+      [selMono, 'mono'],
+      [selType, 'type'],
+      [selGeom, 'geom'],
+    ].forEach(([el, prop]) => {
+      el.addEventListener('change', () => {
+        state[prop] = el.value;
+        state.preset = detectPreset();
+        applyState();
+      });
+    });
+
+    toggleThemeBtn.addEventListener('click', () => {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      applyState();
+    });
+
+    toggleLangBtn.addEventListener('click', () => {
+      state.lang = state.lang === 'en' ? 'zh' : 'en';
+      applyState();
+    });
+
+    function setSheet(open) {
+      state.sheetOpen = open;
+      applyState();
+    }
+
+    toggleSheetBtn.addEventListener('click', () => setSheet(!state.sheetOpen));
+    document.getElementById('open-sheet-btn').addEventListener('click', () => setSheet(true));
+    document.getElementById('preview-sheet-cta').addEventListener('click', () => setSheet(true));
+    document.querySelectorAll('[data-open-sheet]').forEach((el) => el.addEventListener('click', () => setSheet(true)));
+    document.querySelectorAll('[data-close-sheet]').forEach((el) => el.addEventListener('click', () => setSheet(false)));
+    sheetEl.addEventListener('click', (e) => { if (e.target === sheetEl) setSheet(false); });
+
+    document.getElementById('copy-choice').addEventListener('click', async () => {
+      const summary = [
+        `Preset: ${state.preset}`,
+        `Sans: ${SANS_MAP[state.sans].label}`,
+        `Mono: ${MONO_MAP[state.mono].label}`,
+        `Mobile Type: ${TYPE_MAP[state.type].label}`,
+        `Mobile Geometry: ${GEOM_MAP[state.geom].label}`,
+      ].join(' | ');
+      try {
+        await navigator.clipboard.writeText(summary);
+        document.getElementById('copy-status').textContent = 'Copied!';
+        setTimeout(() => { document.getElementById('copy-status').textContent = ''; }, 2000);
+      } catch {
+        document.getElementById('copy-status').textContent = summary;
+      }
+    });
+
+    applyState();
+  </script>
+</body>
+</html>

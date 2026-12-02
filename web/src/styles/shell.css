@@ -48,7 +48,7 @@
   min-height: 100dvh;
   overflow: hidden;
   background: var(--surface-0);
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   /* No transition on the track list: animating it re-laid out the whole app
      (rail, transcript, composer) on every frame of a sidebar collapse. The
      collapse is instant, like any other layout switch. */

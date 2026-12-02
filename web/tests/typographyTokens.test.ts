@@ -21,7 +21,7 @@ const readWebSource = (rel: string) => readFileSync(path.join(repoRoot, "web", "
 describe("local typography assets", () => {
   const VENDORED = [
     ["Switzer-Variable-Latin.woff2", "ITF-FFL-Switzer.txt"],
-    ["SpaceMono-Regular-Latin.woff2", "OFL-SpaceMono.txt"],
+    ["JetBrainsMono-Variable-Latin.woff2", "OFL-JetBrainsMono.txt"],
   ] as const;
 
   it("ships each vendored face locally with its license", () => {
@@ -63,7 +63,7 @@ describe("local typography assets", () => {
       const code = readWebSource(file).replace(/\/\*[\s\S]*?\*\//g, "");
       assert.doesNotMatch(
         code,
-        /Geist|IBM Plex|Optimistic VF|Montserrat|Mona Sans|Noto Sans (?:SC |TC )?Variable|--font-app-cjk/,
+        /Geist|Space Grotesk|Space Mono|IBM Plex|Optimistic VF|Montserrat|Mona Sans|Noto Sans (?:SC |TC )?Variable|--font-app-cjk/,
         `${file} still references a retired family`,
       );
     }
@@ -172,27 +172,27 @@ describe("application typography roles", () => {
     }
   });
 
-  it("wires Switzer for the interface, Space Mono for technical text, CJK by language", () => {
+  it("wires Switzer for the interface, JetBrains Mono for technical text, CJK by language", () => {
     const layout = readWebSource("app/layout.tsx");
     const palette = readWebSource("styles/tokens/palette.css");
 
     for (const [face, variable] of [
       ["Switzer-Variable-Latin.woff2", "--font-app-sans"],
-      ["SpaceMono-Regular-Latin.woff2", "--font-app-mono"],
+      ["JetBrainsMono-Variable-Latin.woff2", "--font-app-mono"],
     ]) {
       assert.match(layout, new RegExp(`src:\\s*["']\\./fonts/${face.replace(/\./g, "\\.")}["']`));
       assert.match(layout, new RegExp(`variable:\\s*["']${variable}["']`));
     }
     assert.match(layout, /className=\{`\$\{appSans\.variable\} \$\{appMono\.variable\}`\}/);
 
-    // Switzer, then Arial / Helvetica Neue, then the language's CJK
-    // faces, then the system faces; the color-emoji faces close the stack.
+    // Switzer, then platform system UI faces (SF Pro / Roboto), then legacy
+    // fallbacks and CJK; the color-emoji faces close the stack.
     assert.match(
       palette,
-      /--font-sans:\s*var\(--font-app-sans\),\s*"Switzer",\s*Arial,\s*"Helvetica Neue",\s*var\(--font-cjk\),\s*system-ui,/,
+      /--font-sans:\s*var\(--font-app-sans\),\s*"Switzer",\s*system-ui,\s*-apple-system,\s*BlinkMacSystemFont,/,
     );
     assert.match(palette, /--font-sans:[^;]*sans-serif,\s*"Apple Color Emoji",\s*"Segoe UI Emoji",\s*"Segoe UI Symbol",\s*"Noto Color Emoji";/);
-    assert.match(palette, /--font-mono:\s*var\(--font-app-mono\),\s*"Space Mono",\s*ui-monospace,[^;]*var\(--font-cjk\),\s*monospace;/);
+    assert.match(palette, /--font-mono:\s*var\(--font-app-mono\),\s*"JetBrains Mono",\s*ui-monospace,[^;]*var\(--font-cjk\),\s*monospace;/);
     assert.match(palette, /--font-display:\s*var\(--font-sans\);/);
 
     // Simplified faces by default, Traditional under zh-TW / zh-Hant / zh-HK.

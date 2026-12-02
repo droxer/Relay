@@ -616,7 +616,7 @@ tr[data-selected="true"] > td:first-child {
 .task-selection-bar {
   position: fixed;
   left: 50%;
-  bottom: max(env(safe-area-inset-bottom), var(--sp-5));
+  bottom: max(var(--safe-bottom), var(--sp-5));
   z-index: var(--z-float);
   transform: translateX(-50%);
   display: flex;

@@ -29,20 +29,20 @@
 
 .more-sheet {
   width: 100%;
-  max-height: calc(100dvh - env(safe-area-inset-top) - var(--sp-8));
+  max-height: calc(100dvh - var(--safe-top) - var(--sp-8));
   overflow-y: auto;
   overscroll-behavior: contain;
   padding:
     0
-    max(env(safe-area-inset-right), var(--sp-4))
-    max(env(safe-area-inset-bottom), var(--sp-4))
-    max(env(safe-area-inset-left), var(--sp-4));
+    max(var(--safe-right), var(--sp-4))
+    max(var(--safe-bottom), var(--sp-4))
+    max(var(--safe-left), var(--sp-4));
   border-top: var(--hairline);
-  border-radius: var(--r-3) var(--r-3) 0 0;
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   /* One step under the cards it holds, so the groups read as raised. */
   background: var(--surface-list);
   outline: none;
-  animation: more-sheet-in var(--t-slow) var(--ease) both;
+  animation: more-sheet-in var(--t-sheet) var(--ease-sheet) both;
   transition: transform var(--t-fast) var(--ease);
 }
 
@@ -53,7 +53,7 @@
 }
 
 .more-sheet[data-ending-style] {
-  animation: more-sheet-out var(--t-slow) var(--ease) forwards;
+  animation: more-sheet-out var(--t-slow) var(--ease-sheet) forwards;
 }
 
 /* The grabber: says the sheet can be pulled down, and is the drag handle.
@@ -118,7 +118,7 @@
 }
 
 .more-sheet-search:active {
-  filter: opacity(0.6);
+  filter: opacity(var(--opacity-pressed));
 }
 
 /* A section heading per rail group: the same names the desktop rail gives
@@ -188,7 +188,7 @@
 }
 
 .more-sheet-row:active {
-  background: var(--control-fill);
+  background: var(--control-fill-active);
 }
 
 .more-sheet-row > svg:first-child {

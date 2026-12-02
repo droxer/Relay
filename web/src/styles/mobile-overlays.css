@@ -48,17 +48,17 @@
   .adm-drawer-head {
     gap: var(--sp-3);
     padding:
-      max(env(safe-area-inset-top), var(--sp-4))
-      max(env(safe-area-inset-right), var(--sp-4))
+      max(var(--safe-top), var(--sp-4))
+      max(var(--safe-right), var(--sp-4))
       var(--sp-4)
-      max(env(safe-area-inset-left), var(--sp-4));
+      max(var(--safe-left), var(--sp-4));
   }
 
   .adm-drawer-body {
     padding: var(--sp-4);
-    padding-right: max(env(safe-area-inset-right), var(--sp-4));
-    padding-bottom: max(env(safe-area-inset-bottom), var(--sp-4));
-    padding-left: max(env(safe-area-inset-left), var(--sp-4));
+    padding-right: max(var(--safe-right), var(--sp-4));
+    padding-bottom: max(var(--safe-bottom), var(--sp-4));
+    padding-left: max(var(--safe-left), var(--sp-4));
     -webkit-overflow-scrolling: touch;
   }
 
@@ -68,14 +68,14 @@
     gap: var(--sp-3);
     padding:
       var(--sp-4)
-      max(env(safe-area-inset-right), var(--sp-4))
-      max(env(safe-area-inset-bottom), var(--sp-4))
-      max(env(safe-area-inset-left), var(--sp-4));
+      max(var(--safe-right), var(--sp-4))
+      max(var(--safe-bottom), var(--sp-4))
+      max(var(--safe-left), var(--sp-4));
   }
 
   .adm-drawer-footer-notice {
-    padding-right: max(env(safe-area-inset-right), var(--sp-4));
-    padding-left: max(env(safe-area-inset-left), var(--sp-4));
+    padding-right: max(var(--safe-right), var(--sp-4));
+    padding-left: max(var(--safe-left), var(--sp-4));
   }
 
   .adm-drawer-footer [data-slot="button"],
@@ -100,14 +100,14 @@
     bottom: calc(-1 * var(--sp-4));
     /* Full-bleed + inner padding track the body's safe-area inline padding so
        landscape notches neither clip the buttons nor break the bar's bleed. */
-    margin-right: calc(-1 * max(env(safe-area-inset-right), var(--sp-4)));
+    margin-right: calc(-1 * max(var(--safe-right), var(--sp-4)));
     margin-bottom: calc(-1 * var(--sp-4));
-    margin-left: calc(-1 * max(env(safe-area-inset-left), var(--sp-4)));
+    margin-left: calc(-1 * max(var(--safe-left), var(--sp-4)));
     padding:
       var(--sp-4)
-      max(env(safe-area-inset-right), var(--sp-4))
-      max(env(safe-area-inset-bottom), var(--sp-4))
-      max(env(safe-area-inset-left), var(--sp-4));
+      max(var(--safe-right), var(--sp-4))
+      max(var(--safe-bottom), var(--sp-4))
+      max(var(--safe-left), var(--sp-4));
   }
 
   .adm-form-actions [data-slot="button"],
@@ -130,7 +130,7 @@
   .dialog-viewport {
     align-items: flex-end;
     padding:
-      max(env(safe-area-inset-top), var(--sp-3))
+      max(var(--safe-top), var(--sp-3))
       var(--sp-3)
       0;
   }
@@ -138,10 +138,10 @@
   .dialog-modal {
     width: 100%;
     padding: var(--sp-4);
-    padding-bottom: max(env(safe-area-inset-bottom), var(--sp-4));
-    border-radius: var(--r-3) var(--r-3) 0 0;
+    padding-bottom: max(var(--safe-bottom), var(--sp-4));
+    border-radius: var(--r-sheet) var(--r-sheet) 0 0;
     /* Shared rise: accepts the full 0→1 fade (sheet-in's .72 opacity floor dropped). */
-    animation: rise var(--t-fast) var(--ease) both;
+    animation: rise var(--t-fast) var(--ease-sheet) both;
   }
 
   .dialog-modal[data-ending-style] {

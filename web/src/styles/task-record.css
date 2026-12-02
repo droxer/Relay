@@ -680,7 +680,7 @@
 
 @media (max-width: 820px) {
   .adm-drawer-head:has(+ .record-drawer-body) {
-    padding-top: max(env(safe-area-inset-top), var(--sp-3));
+    padding-top: max(var(--safe-top), var(--sp-3));
     padding-bottom: var(--sp-1);
   }
 
@@ -716,9 +716,9 @@
     margin: 0;
     padding:
       var(--sp-3)
-      max(env(safe-area-inset-right), var(--sp-4))
-      max(env(safe-area-inset-bottom), var(--sp-3))
-      max(env(safe-area-inset-left), var(--sp-4));
+      max(var(--safe-right), var(--sp-4))
+      max(var(--safe-bottom), var(--sp-3))
+      max(var(--safe-left), var(--sp-4));
     border-top: var(--hairline);
     background: var(--surface-0);
   }
@@ -736,7 +736,7 @@
 
   /* The docked bar must not sit on the record's last lines. */
   .record-drawer:has(.record-drawer-actions > [data-slot="button"]:not([aria-haspopup])) .workspace-body {
-    padding-bottom: calc(var(--touch-target) + 2 * var(--sp-3) + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--touch-target) + 2 * var(--sp-3) + var(--safe-bottom));
   }
 
   .record-drawer .workspace-body > [role="tabpanel"] {

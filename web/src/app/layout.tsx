@@ -17,9 +17,9 @@ import { Providers } from "./providers";
 // falls through the stacks in styles/tokens/palette.css to the platform's
 // Simplified / Traditional Chinese faces (chosen by <html lang>). Switzer
 // (variable wght 300-700) carries every interface role — titles, navigation,
-// buttons, conversation text; Space Mono Regular carries code, commands and
-// logs. next/font sizes a local fallback to each face's metrics, so the swap
-// after first paint does not shift layout.
+// buttons, conversation text; JetBrains Mono (variable wght 400-600) carries
+// code, terminal output, commands and logs. next/font sizes a local fallback
+// to each face's metrics, so the swap after first paint does not shift layout.
 const Switzer = localFont({
   src: "./fonts/Switzer-Variable-Latin.woff2",
   variable: "--font-app-sans",
@@ -30,10 +30,10 @@ const Switzer = localFont({
 const appSans = Switzer;
 
 const appMono = localFont({
-  src: "./fonts/SpaceMono-Regular-Latin.woff2",
+  src: "./fonts/JetBrainsMono-Variable-Latin.woff2",
   variable: "--font-app-mono",
   display: "swap",
-  weight: "400",
+  weight: "400 600",
   style: "normal",
 });
 
