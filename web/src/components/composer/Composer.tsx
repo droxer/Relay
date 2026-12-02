@@ -179,6 +179,7 @@ const ComposerView = forwardRef<ComposerHandle, {
     ?? (roomSelected && projectRoom?.projectLead ? t("project.roles.project_manager")
       : roomSelected && projectRoom?.agentIds.length ? t("composer.target_room") : activeAgentDisplayName);
   const highlightRef = useRef<HTMLDivElement | null>(null);
+  const [composing, setComposing] = useState(false);
   const mentions = useMentionAutocomplete({
     text: composerText,
     candidates: mentionCandidates,
@@ -434,7 +435,7 @@ const ComposerView = forwardRef<ComposerHandle, {
           <MentionPopup matches={mentions.matches} onPick={mentions.pick}>
           {/* The mirror sits under the textarea inside a positioned wrapper so
               the pills track the text through resize and scroll. */}
-          <div className="composer-textarea-wrap">
+          <div className="composer-textarea-wrap" data-mention-ink={parsed.mentions.length > 0 && !composing ? true : undefined}>
             <MentionHighlight ref={highlightRef} text={composerText} mentions={parsed.mentions} />
             {/* The shared Textarea, with the composer's own geometry on top:
                 this field is one of two grid-stacked layers (the other is the
@@ -508,6 +509,8 @@ const ComposerView = forwardRef<ComposerHandle, {
                   void imageInput.add(files);
                 }
               }}
+              onCompositionStart={() => setComposing(true)}
+              onCompositionEnd={() => setComposing(false)}
               onScroll={(e) => {
                 // A tall draft scrolls inside the textarea; the mirror has to
                 // follow or the pills detach from their names.

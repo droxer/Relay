@@ -50,15 +50,14 @@
      precise focus and mark details rather than as one more chrome hue. */
   --signature: var(--brand-lead);
 
-  /* Inline @agent mentions — IM-style borderless tinted pill on the brand's
-     burnished bronze signature, distinct from inline `code` boxes. Nudging
-     the ink slightly toward --ink-1 keeps mentions crisp alongside body prose
-     while both rest and hover clear WCAG AA (>= 5:1) against every transcript
-     surface in dark and light registers. */
+  /* Inline @agent mentions — typographic emphasis (color + weight, no box) on
+     the brand's burnished bronze signature, matching Slack-style inline
+     mentions. Both rest and hover ink clear WCAG AA (>= 6:1) directly against
+     every transcript surface in dark and light registers; --mention-fill is
+     reserved for the @ autocomplete popup's highlighted row. */
   --mention-ink: color-mix(in srgb, var(--signature) 85%, var(--ink-1));
   --mention-ink-hover: color-mix(in srgb, var(--signature) 65%, var(--ink-1));
   --mention-fill: color-mix(in srgb, var(--signature) 13%, transparent);
-  --mention-fill-hover: color-mix(in srgb, var(--signature) 21%, transparent);
   /* Selected-row accent bar — the achromatic inset marker down the leading
      edge of the active item in a drawer section or table. */
   --accent-bar: inset var(--accent-bar-w) 0 0 var(--ink-1);
