@@ -1069,7 +1069,7 @@ for (const [language, seniorBadge, seniorFull, seniorRole, juniorBadge, juniorRo
   ["en", "Sr", "Senior", "Code Reviewer", "Jr", "Architect"],
   ["zh-CN", "高级", "高级", "代码评审员", "初级", "架构师"],
 ] as const) {
-  test(`Agent role and level fit the composer and transcript on a phone (${language})`, async ({ browser }) => {
+  test(`Composer shows Agent name and avatar while popup and transcript keep roles on a phone (${language})`, async ({ browser }, testInfo) => {
     const agent = {
       id: "ada", displayName: "Ada", executorKind: "claude", availability: "ready",
       defaultRole: "reviewer", roleLevel: "senior", enabled: true, version: 1,
@@ -1089,28 +1089,34 @@ for (const [language, seniorBadge, seniorFull, seniorRole, juniorBadge, juniorRo
     await page.setViewportSize({ width: 375, height: 812 });
     const picker = page.locator(".chat-agent-select");
     await expect(picker.getByText("Ada", { exact: true })).toBeVisible();
-    for (const [identity, level, badgeText, roleName] of [
-      [picker, "senior", seniorBadge, seniorRole],
-      [page.locator(".msg-speaker"), "junior", juniorBadge, juniorRole],
-    ] as const) {
-      const badge = identity.locator(`[data-role-level="${level}"]`);
-      const label = identity.locator(".agent-role-meta-name");
-      await expect(badge).toBeVisible();
-      await expect(badge).toHaveText(badgeText);
-      await expect(label).toBeVisible();
-      await expect(label).toHaveText(roleName);
-      await expect(identity).not.toContainText(/Claude|provider\/layout-model/);
-      await expect.poll(() => label.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
-    }
+    await expect(picker.locator(".agent-state")).toBeVisible();
+    await expect(picker.locator(".agent-role-meta")).toHaveCount(0);
+    await expect(picker).not.toContainText(seniorRole);
+    await expect(picker).not.toContainText(/Claude|provider\/layout-model/);
+    const speaker = page.locator(".msg-speaker");
+    const badge = speaker.locator('[data-role-level="junior"]');
+    const label = speaker.locator(".agent-role-meta-name");
+    await expect(badge).toBeVisible();
+    await expect(badge).toHaveText(juniorBadge);
+    await expect(label).toBeVisible();
+    await expect(label).toHaveText(juniorRole);
+    await expect(speaker).not.toContainText(/Claude|provider\/layout-model/);
+    await expect.poll(() => label.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
     expect(await overhang(page, ".chat-agent-select")).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: testInfo.outputPath("composer-agent-phone.png") });
     await picker.press("ArrowDown");
     const option = page.getByRole("option").filter({ hasText: seniorRole });
     await expect(option).toBeVisible();
     await expect(option.locator('[data-role-level="senior"]')).toHaveText(seniorBadge);
     await expect(option).not.toContainText(/Claude|provider\/layout-model/);
     await option.press("Enter");
-    await expect(picker.locator('[data-role-level="senior"]')).toHaveText(seniorBadge);
-    await expect(picker.locator(".agent-role-meta-name")).toHaveText(seniorRole);
+    await expect(picker.getByText("Ada", { exact: true })).toBeVisible();
+    await expect(picker.locator(".agent-role-meta")).toHaveCount(0);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(picker.getByText("Ada", { exact: true })).toBeVisible();
+    expect(await overhang(page, ".chat-agent-select")).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: testInfo.outputPath("composer-agent-desktop.png") });
+    await page.setViewportSize({ width: 375, height: 812 });
     await page.locator(".composer-textarea").pressSequentially("@");
     const mentionOption = page.locator(".mention-popup").getByRole("option").filter({ hasText: seniorRole });
     await expect(mentionOption).toBeVisible();

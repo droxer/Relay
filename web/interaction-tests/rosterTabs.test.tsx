@@ -74,8 +74,15 @@ it.each(["task assignment", "conversation"] as const)("uses Agent roles and leve
     : <AgentSelect logicalAgents={agents} activeLogicalAgentId={bob.id} onLogicalAgentPicked={onPick} />);
 
   const trigger = screen.getByRole("combobox");
-  expect(trigger.textContent).toContain("role_levels.badge_senior");
-  expect(trigger.textContent).toContain("admin.v2.agent_role.reviewer");
+  expect(trigger.querySelector("[data-agent-name]")?.textContent).toBe("Bob");
+  expect(trigger.querySelector(".agent-state")).not.toBeNull();
+  if (surface === "conversation") {
+    expect(trigger.querySelector(".agent-role-meta")).toBeNull();
+    expect(trigger.textContent).not.toMatch(/role_levels|agent_role/);
+  } else {
+    expect(trigger.textContent).toContain("role_levels.badge_senior");
+    expect(trigger.textContent).toContain("admin.v2.agent_role.reviewer");
+  }
   trigger.focus();
   fireEvent.keyDown(trigger, { key: "ArrowDown" });
   const pinned = await screen.findByRole("option", { name: /Ada.*admin\.v2\.agent_role\.planner/ });
