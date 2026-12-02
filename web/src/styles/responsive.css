@@ -61,7 +61,7 @@
     grid-template-columns: minmax(0, 1fr);
     /* The sheet covers the whole viewport, so it owns the notch and the home
        indicator the shell's padding would otherwise have kept clear. */
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
     border-left: 0;
     background: var(--surface-0);
   }
@@ -72,16 +72,18 @@
 }
 
 @media (max-width: 820px) {
-  /* The desktop gutter is --sp-7 (32px). A phone cannot afford it: at 375px
-     that is 17% of the screen spent on margin, and the surfaces this token
-     insets — route headers, the backlog, the transcript — are the ones whose
-     content is already width-starved here. Pin the token rather than
-     unsetting it per surface, so all fourteen consumers step down together
-     and stay aligned with each other exactly as they do on desktop. */
+  /* The desktop gutter is --sp-7 (32px). On phones, align every route to one
+     16px (--sp-4) edge so content keeps maximum readable width and matches
+     the transcript, composer, and mobile topbar gutters. Step transcript prose
+     to 15px (--fs-reading-mobile) so reading copy sits closer to 16px touch
+     inputs. */
   :root {
-    --page-gutter: var(--sp-6);
-    /* The tab bar's rung: UITabBar's 49pt, rounded onto the 2px grid. */
-    --tabbar-h: 50px;
+    --page-gutter: var(--sp-4);
+    --fs-transcript: var(--fs-reading-mobile);
+    --leading-transcript: 1.6;
+    /* Gentle fluid scale for page titles & KPI numerals on small phones
+       (20px at 320px -> 22px at 688px+) so headers avoid awkward wraps. */
+    --fs-5: clamp(1.4286rem, 3.2vw, 1.5714rem);
   }
 
   .messenger-shell,
@@ -118,7 +120,7 @@
   /* Toasts must leave the phone's persistent navigation reachable. Modal
      feedback can use the viewport edge because its tab bar is inert. */
   body:has(.messenger-shell:not([data-mobile-chat])):not(:has([data-slot="dialog-content"])) [data-slot="toast-viewport"] {
-    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + var(--sp-4));
+    bottom: calc(var(--tabbar-h) + var(--safe-bottom) + var(--sp-4));
   }
 
   .mobile-topbar {
@@ -129,7 +131,7 @@
     align-items: center;
     gap: var(--sp-1);
     min-width: 0;
-    padding: max(env(safe-area-inset-top), var(--sp-1)) max(env(safe-area-inset-right), var(--sp-2)) var(--sp-1) max(env(safe-area-inset-left), var(--sp-4));
+    padding: max(var(--safe-top), var(--sp-1)) max(var(--safe-right), var(--sp-2)) var(--sp-1) max(var(--safe-left), var(--sp-4));
     border-bottom: var(--hairline);
     background: var(--surface-0);
     z-index: var(--z-drawer);
@@ -163,7 +165,7 @@
   }
 
   .mobile-topbar:has(> .mobile-topbar-lead:not(:empty)) {
-    padding-left: max(env(safe-area-inset-left), var(--sp-1));
+    padding-left: max(var(--safe-left), var(--sp-1));
   }
 
   /* Open conversation: the top bar replaces the in-panel .chat-header, which
@@ -508,7 +510,7 @@
     align-items: stretch;
     gap: 0;
     min-height: 0;
-    padding: 0 max(env(safe-area-inset-right), var(--sp-1)) env(safe-area-inset-bottom) max(env(safe-area-inset-left), var(--sp-1));
+    padding: 0 max(var(--safe-right), var(--sp-1)) var(--safe-bottom) max(var(--safe-left), var(--sp-1));
     border-top: var(--hairline-soft);
     border-right: 0;
     background: var(--surface-0);
@@ -584,7 +586,7 @@
      without a plate appearing behind the glyph. `filter`, not `opacity`:
      the tab's entrance animation holds opacity with fill-mode forwards. */
   .sidenav-panel .sidenav-btn:active {
-    filter: opacity(0.6);
+    filter: opacity(var(--opacity-pressed));
   }
 
   /* The desktop rail's left accent bar is a vertical-list cue; on a
@@ -764,7 +766,7 @@
   }
 
   .messenger-shell[data-mobile-chat] .composer {
-    padding-bottom: max(env(safe-area-inset-bottom), var(--sp-4));
+    padding-bottom: max(var(--safe-bottom), var(--sp-4));
   }
 
   .composer-footer {

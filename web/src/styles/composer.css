@@ -22,7 +22,7 @@
      chat panel is narrower than the --thread-measure cap on .composer-input-wrap —
      the common case — and the shadow gets clipped instead of reading as
      floating. */
-  padding: var(--sp-3) var(--composer-pad-x) max(var(--sp-4), env(safe-area-inset-bottom, 0px));
+  padding: var(--sp-3) var(--composer-pad-x) max(var(--sp-4), var(--safe-bottom));
   border-top: 0;
   background: transparent;
 }

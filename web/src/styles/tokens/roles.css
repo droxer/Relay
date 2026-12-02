@@ -33,6 +33,11 @@
      frame) writes `var(--stroke-w) solid` and says why beside it. */
   --hairline: var(--sp-hairline) solid var(--line-1);
   --hairline-soft: var(--sp-hairline) solid var(--line-2);
+  /* Inset hairline rings — box-shadow equivalents of --hairline / --line-strong
+     for elements whose layout cannot spend a border pixel (segmented controls,
+     pills, avatars, inputs). */
+  --ring-hairline: inset 0 0 0 var(--sp-hairline) var(--line-1);
+  --ring-hairline-strong: inset 0 0 0 var(--sp-hairline) var(--line-strong);
 
   /* Hairline under the pointer. Cards and rows that are themselves targets
      strengthen their edge on hover rather than washing their fill, so a hovered
@@ -57,7 +62,7 @@
      reserved for the @ autocomplete popup's highlighted row. */
   --mention-ink: color-mix(in srgb, var(--signature) 85%, var(--ink-1));
   --mention-ink-hover: color-mix(in srgb, var(--signature) 65%, var(--ink-1));
-  --mention-fill: color-mix(in srgb, var(--signature) 13%, transparent);
+  --mention-fill: color-mix(in oklab, var(--signature) 13%, transparent);
   /* Selected-row accent bar — the achromatic inset marker down the leading
      edge of the active item in a drawer section or table. */
   --accent-bar: inset var(--accent-bar-w) 0 0 var(--ink-1);
@@ -120,6 +125,7 @@
      hover step at 1.19–1.29:1 against that rest — perceptible everywhere,
      while still reading as a flat, low-chrome control. */
   --control-fill: color-mix(in srgb, var(--ink-1) 8%, transparent);
+  --control-fill-active: color-mix(in srgb, var(--ink-1) 12%, transparent);
   --control-fill-hover: color-mix(in srgb, var(--ink-1) 16%, transparent);
 
   /* Text fields sitting on a --surface-3 overlay (drawer, dialog, modal)
@@ -307,6 +313,7 @@
      is capped below to preserve label contrast. */
   :root {
     --control-fill: color-mix(in srgb, var(--ink-1) 18%, transparent);
+    --control-fill-active: color-mix(in srgb, var(--ink-1) 23%, transparent);
     --control-fill-hover: color-mix(in srgb, var(--ink-1) 28%, transparent);
   }
 
@@ -327,6 +334,7 @@
        mid-grey. Cap the washes at 16%/20% and lift --ink-2/--ink-3/--ink-4 so every
        tier keeps its ladder order and stays >= 4.5:1 on both rest and hover fills. */
     --control-fill: color-mix(in srgb, var(--ink-1) 16%, transparent);
+    --control-fill-active: color-mix(in srgb, var(--ink-1) 18%, transparent);
     --control-fill-hover: color-mix(in srgb, var(--ink-1) 20%, transparent);
     --ink-2: color-mix(in srgb, var(--dark-ink) 97%, var(--dark-surface));
     --ink-3: color-mix(in srgb, var(--dark-ink) 93%, var(--dark-surface));
@@ -349,9 +357,9 @@
 *,
 *::before,
 *::after {
-  --tone-line: color-mix(in srgb, var(--tone, var(--ink-1)) 35%, transparent);
+  --tone-line: color-mix(in oklab, var(--tone, var(--ink-1)) 35%, transparent);
   /* The status tint every badge, diff line and flagged row fills with.
-     Reads --tone-mark (higher chroma) when available so dark-mode pills stay
-     crisp dark tints instead of dusty washes, falling back to --tone. */
-  --tone-tint: color-mix(in srgb, var(--tone-mark, var(--tone, var(--ink-1))) var(--tone-tint-strength), transparent);
+     Reads --tone-mark (higher chroma) when available and mixes in oklab so
+     dark-mode pills stay crisp and perceptually uniform instead of dusty. */
+  --tone-tint: color-mix(in oklab, var(--tone-mark, var(--tone, var(--ink-1))) var(--tone-tint-strength), transparent);
 }

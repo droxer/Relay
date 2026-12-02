@@ -775,7 +775,7 @@ button.skills-roster-group-label:hover {
 
 @media (max-height: 500px) {
   .adm-drawer-body.skill-preview {
-    padding-block: var(--sp-3) max(env(safe-area-inset-bottom), var(--sp-3));
+    padding-block: var(--sp-3) max(var(--safe-bottom), var(--sp-3));
   }
 }
 

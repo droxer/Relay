@@ -27,7 +27,7 @@
   padding: 12%;
   border-radius: inherit;
   background: var(--surface-2);
-  box-shadow: inset 0 0 0 var(--sp-hairline) var(--line-1);
+  box-shadow: var(--ring-hairline);
   color: var(--ink-2);
 }
 
@@ -90,7 +90,7 @@
   width: var(--avatar-2xl);
   height: var(--avatar-2xl);
   border-radius: var(--r-3);
-  box-shadow: inset 0 0 0 var(--sp-hairline) var(--line-1);
+  box-shadow: var(--ring-hairline);
 }
 
 .profile-image-picker-visual > svg {
@@ -307,7 +307,7 @@
   border: 0;
   border-radius: var(--r-2);
   background: var(--surface-2);
-  box-shadow: inset 0 0 0 var(--sp-hairline) var(--line-1);
+  box-shadow: var(--ring-hairline);
   transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
 }
 

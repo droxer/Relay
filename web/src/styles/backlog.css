@@ -411,7 +411,7 @@
 
 .backlog-card-eyebrow .priority-badge[data-priority="high"] {
   background: var(--action-soft);
-  box-shadow: inset 0 0 0 var(--sp-hairline) var(--line-strong);
+  box-shadow: var(--ring-hairline-strong);
   color: var(--ink-1);
 }
 

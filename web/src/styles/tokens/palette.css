@@ -246,6 +246,7 @@
   --r-1: 4px;   /* micro: inline code, kbd, tags, swatches, nav items */
   --r-2: 6px;   /* controls: buttons, inputs, chips, badges, tabs, segments */
   --r-3: 10px;  /* containers: cards, drawers, modals, panels, popovers */
+  --r-sheet: 18px; /* mobile bottom sheets: concentric with inner items (calc(--r-sheet - --sp-2) = 10px) */
   --r-full: 9999px; /* true circles and capsules only: dots, pips, avatars, bars */
   --r-pill: 9999px; /* marketing CTAs only (eveland's capsule button); never an app control */
 
@@ -296,6 +297,9 @@
      scale — barely dimmed on purpose, because it is still the surface the
      user will come back to. */
   --opacity-underlay: 0.92;
+  /* Touch-press dimming for controls without a plate (bottom tab bar, filled
+     buttons on coarse pointers, more-sheet search). */
+  --opacity-pressed: 0.6;
 
   /* Spacing — 4px base, plus a micro tier below it. --sp-0-5/--sp-1-5 are
      the *only* sanctioned sub-4px gaps: they bind glyph-tight pairs (dot ↔
@@ -588,6 +592,13 @@
   --space-w-min: 288px;
   --space-w-cap: 30vw;
   --header-h: 52px; /* compact application header */
+  /* Mobile chrome & safe-area inset tokens — declared once at :root so
+     responsive, mobile-native, and mobile-overlays share one geometry source. */
+  --tabbar-h: 50px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
   /* How much ink a text-field edge carries (roles.css --field-border): the
      least that clears WCAG 1.4.11's 3:1 on every plane of this register. */
   --field-border-strength: 36%;
@@ -665,6 +676,9 @@
   --fs-document-subheading: 1.2857rem; /* 18px */
   /* Scale with font preferences while retaining the iOS focus-zoom floor. */
   --fs-input-touch: max(16px, var(--fs-title));
+  /* Mobile reading size (15px at default 14px root) — narrows the gap with
+     16px touch inputs on phones without bloating desktop chrome. */
+  --fs-reading-mobile: 1.0714rem;
   /* The thread transcript's reading size. The transcript is a chat column
      read beside the thread rail and the dossier, not a standalone document:
      on the 16px body rung with prose leading every line took ~28px and the
@@ -757,13 +771,16 @@
      - Switzer (--font-app-sans, variable 300-700) carries every interface role:
        titles, navigation, buttons, conversation text. --font-display is the
        same stack, kept as a token so display roles stay addressable.
-     - Space Mono (--font-app-mono, Regular only) is code, commands and logs.
-     Han falls through --font-cjk, which follows <html lang>: Simplified
-     Chinese faces by default, Traditional faces under zh-TW / zh-Hant / zh-HK. */
+     - JetBrains Mono (--font-app-mono, variable 400-600) is code, terminal
+       output, commands and logs.
+     System UI faces precede Arial/Helvetica Neue so non-subset glyphs fall back
+     to SF Pro / Roboto on mobile. Han falls through --font-cjk, which follows
+     <html lang>: Simplified Chinese faces by default, Traditional faces under
+     zh-TW / zh-Hant / zh-HK. */
   --font-cjk: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC";
-  --font-sans: var(--font-app-sans), "Switzer", Arial, "Helvetica Neue", var(--font-cjk), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-sans: var(--font-app-sans), "Switzer", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, var(--font-cjk), "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
   --font-display: var(--font-sans);
-  --font-mono: var(--font-app-mono), "Space Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", var(--font-cjk), monospace;
+  --font-mono: var(--font-app-mono), "JetBrains Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", var(--font-cjk), monospace;
 
   /* OpenType — the base feature recipe every face starts from. It is shared by
      Switzer, Space Mono and the platform fallbacks, and each face
@@ -778,10 +795,13 @@
      timings and recommends 150–250ms ease-out for surface transitions and
      300ms for accordion expand/collapse.
      --t-fast: state change under the pointer (hover, press, menu open).
-     --t-slow: entrances that cross real distance (sheets, first paint). */
+     --t-slow: entrances that cross real distance (sheets, first paint).
+     --ease-sheet / --t-sheet: mobile bottom-sheet presentation curve. */
   --ease: cubic-bezier(0, 0, 0.2, 1); /* ease-out */
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1); /* iOS/native sheet deceleration */
   --t-fast: 150ms;
   --t-slow: 250ms;
+  --t-sheet: 300ms;
 
   /* Ambient loops — "something is running". Two cadences only, so the same
      liveness reads at the same tempo on every surface.
