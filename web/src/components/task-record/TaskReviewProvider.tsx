@@ -2,11 +2,20 @@
 
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { useOptionalDialogs } from "@/components/ui/DialogProvider";
+import { navigateToAppPath, pathForAppState } from "../../lib/appRoute";
+import type { TaskReview } from "../../types";
 import { Button } from "../ui/button";
-import { Dialog, DialogBackdrop, DialogContent, DialogPortal, DialogTitle, DialogViewport } from "../ui/dialog";
+import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogPortal, DialogTitle, DialogViewport } from "../ui/dialog";
 import { TaskReviewPanel } from "./TaskReviewPanel";
 
-const TaskReviewContext = createContext<(taskId: string) => void>(() => {
+export interface TaskReviewTarget {
+  taskId: string;
+  title?: string;
+  ref?: string;
+}
+
+const TaskReviewContext = createContext<(taskId: string, context?: Omit<TaskReviewTarget, "taskId">) => void>(() => {
   throw new Error("Task acceptance must be used within <TaskReviewProvider>");
 });
 
@@ -18,22 +27,73 @@ export function useTaskReview() {
  * as the record. Selecting Done never writes a status on its own. */
 export function TaskReviewProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
-  const [taskId, setTaskId] = useState<string | null>(null);
-  const openReview = useCallback((id: string) => setTaskId(id), []);
-  const closeReview = () => setTaskId(null);
+  const dialogs = useOptionalDialogs();
+  const [target, setTarget] = useState<TaskReviewTarget | null>(null);
+  const [loadedGoal, setLoadedGoal] = useState<string | null>(null);
+
+  const openReview = useCallback((taskId: string, context?: Omit<TaskReviewTarget, "taskId">) => {
+    setLoadedGoal(null);
+    setTarget({ taskId, title: context?.title, ref: context?.ref });
+  }, []);
+
+  const closeReview = useCallback(() => {
+    setTarget(null);
+    setLoadedGoal(null);
+  }, []);
+
+  const handleBriefChange = useCallback((brief: TaskReview | undefined) => {
+    setLoadedGoal(brief?.goal ?? null);
+  }, []);
+
+  const handleAccepted = useCallback(() => {
+    const label = target?.title || loadedGoal;
+    closeReview();
+    dialogs?.announce({
+      message: label
+        ? t("backlog.drop_moved", { title: label, status: t("backlog.statuses.done") })
+        : t("notifications.task_done"),
+      tone: "success",
+    });
+  }, [closeReview, dialogs, loadedGoal, t, target?.title]);
+
+  const handleOpenThread = useCallback((sessionId: string) => {
+    closeReview();
+    navigateToAppPath(pathForAppState({ route: "main", mobileView: "chat", sessionId }));
+  }, [closeReview]);
+
+  const subtitle = target?.title || loadedGoal;
+
   return (
     <TaskReviewContext.Provider value={openReview}>
       {children}
-      <Dialog open={taskId !== null} onOpenChange={(open) => { if (!open) closeReview(); }}>
-        {taskId ? <DialogPortal>
+      <Dialog open={target !== null} onOpenChange={(open) => { if (!open) closeReview(); }}>
+        {target ? <DialogPortal>
           <DialogBackdrop className="dialog-backdrop" />
-          <DialogViewport className="dialog-viewport">
+          <DialogViewport className="dialog-viewport task-review-viewport">
             <DialogContent className="dialog-modal task-review-dialog" aria-describedby={undefined}>
-              <DialogTitle className="dialog-title">{t("task_review.title")}</DialogTitle>
-              <TaskReviewPanel key={taskId} taskId={taskId} onAccepted={closeReview} />
-              <div className="dialog-actions">
-                <Button type="button" variant="ghost" onClick={closeReview}>{t("dialog.cancel")}</Button>
-              </div>
+              <header className="task-review-dialog-head">
+                <div className="task-review-dialog-heading">
+                  <DialogTitle className="dialog-title">{t("task_review.title")}</DialogTitle>
+                  {target.ref || subtitle ? (
+                    <p className="task-review-dialog-sub">
+                      {target.ref ? <span className="code">{target.ref}</span> : null}
+                      {subtitle ? <span className="task-review-dialog-task">{subtitle}</span> : null}
+                    </p>
+                  ) : null}
+                </div>
+                <DialogClose render={<Button type="button" variant="ghost" size="sm" />}>
+                  {t("sheet.close")}
+                </DialogClose>
+              </header>
+              <TaskReviewPanel
+                key={target.taskId}
+                taskId={target.taskId}
+                inDialog
+                onCancel={closeReview}
+                onAccepted={handleAccepted}
+                onOpenThread={handleOpenThread}
+                onBriefChange={handleBriefChange}
+              />
             </DialogContent>
           </DialogViewport>
         </DialogPortal> : null}

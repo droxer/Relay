@@ -3846,7 +3846,18 @@
     "run_failed": "失敗",
     "run_cancelled": "已取消",
     "run_running": "執行中",
-    "snapshot_missing": "無可用快照"
+    "snapshot_missing": "無可用快照",
+    "cannot_accept": "此結果尚無法驗收。",
+    "verdict_not_recorded": "未驗證",
+    "verdict_pending": "待驗證",
+    "verdict_passed": "驗證通過",
+    "verdict_failed": "驗證失敗",
+    "verdict_error": "驗證出錯",
+    "report_count_one": "{{count}} 份報告",
+    "report_count_other": "{{count}} 份報告",
+    "artifact_count_one": "{{count}} 項交付物",
+    "artifact_count_other": "{{count}} 項交付物",
+    "attention_needed": "需要關注"
   },
   "account": {
     "title": "帳戶",

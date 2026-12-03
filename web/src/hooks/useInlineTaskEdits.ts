@@ -8,6 +8,7 @@ import { taskDropRejection } from "../lib/taskDrag";
 import { taskHoldAction } from "../lib/taskFlow";
 import { taskStartMutationInput } from "../lib/taskBoardForm";
 import { taskAssignmentEditable, taskAssignmentPatch, type TaskAssignmentChange } from "../lib/taskAssignment";
+import { taskRef } from "../lib/taskRef";
 import type { RelayTaskListItem, TaskPriority, TaskStatus } from "../types";
 
 export interface InlineTaskEdits {
@@ -41,7 +42,7 @@ export function useInlineTaskEdits({ readOnly = false }: { readOnly?: boolean } 
       }
       if (rejection) return;
       if (status === "done" && task.status === "review") {
-        openReview(task.id);
+        openReview(task.id, { title: task.title, ref: task.number != null ? taskRef(task) : undefined });
         return;
       }
       if (status === "running") {

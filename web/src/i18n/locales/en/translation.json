@@ -3932,7 +3932,18 @@
     "run_failed": "Failed",
     "run_cancelled": "Cancelled",
     "run_running": "Running",
-    "snapshot_missing": "Snapshot unavailable"
+    "snapshot_missing": "Snapshot unavailable",
+    "cannot_accept": "This result cannot be accepted yet.",
+    "verdict_not_recorded": "Unverified",
+    "verdict_pending": "Check pending",
+    "verdict_passed": "Check passed",
+    "verdict_failed": "Check failed",
+    "verdict_error": "Check error",
+    "report_count_one": "{{count}} report",
+    "report_count_other": "{{count}} reports",
+    "artifact_count_one": "{{count}} output",
+    "artifact_count_other": "{{count}} outputs",
+    "attention_needed": "Needs attention"
   },
   "account": {
     "title": "Account",

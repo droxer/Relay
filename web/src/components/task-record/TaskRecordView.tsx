@@ -3,6 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useTaskReview } from "./TaskReviewProvider";
+import { taskRef } from "../../lib/taskRef";
 import { useDialogs } from "@/components/ui/DialogProvider";
 import { Drawer } from "@/components/ui/Drawer";
 import { useRelayMutations } from "../../hooks/useRelayMutations";
@@ -136,7 +137,7 @@ export function TaskRecordView({
   async function markDone(): Promise<void> {
     if (busyAction || !task) return;
     if (task.status === "review") {
-      openReview(task.id);
+      openReview(task.id, { title: task.title, ref: task.number != null ? taskRef(task) : undefined });
       return;
     }
     const confirmed = await confirm({

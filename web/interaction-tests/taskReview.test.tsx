@@ -175,3 +175,34 @@ it("does not offer completion while executing or on a read-only surface", () => 
   showCompletion({ readOnly: true });
   expect((screen.getByText("Complete task") as HTMLButtonElement).disabled).toBe(true);
 });
+
+it("renders the review dialog without a duplicate summary and keeps actions in one footer", async () => {
+  vi.spyOn(api, "getTaskReview").mockResolvedValue(brief as Awaited<ReturnType<typeof api.getTaskReview>>);
+  const { container } = showCompletion();
+  fireEvent.click(screen.getByText("Complete task"));
+  await screen.findByText("Fixed CSV escaping");
+  expect(container.querySelector("details")).toBeNull();
+  expect(screen.getAllByText("task_review.title")).toHaveLength(1);
+  expect(screen.getByText("task_review.verdict_not_recorded")).toBeTruthy();
+  const foot = container.querySelector(".task-review-dialog-foot");
+  expect(foot).toBeTruthy();
+  expect(foot?.textContent).toContain("dialog.cancel");
+  expect(foot?.textContent).toContain("thread.lifecycle.request_changes");
+  expect(foot?.textContent).toContain("thread.lifecycle.accept");
+});
+
+it("explains why acceptance is disabled and differentiates stale-revision warnings from hard failures", async () => {
+  vi.spyOn(api, "getTaskReview").mockResolvedValueOnce({ ...brief, canAccept: false } as Awaited<ReturnType<typeof api.getTaskReview>>);
+  const first = show();
+  const accept = await screen.findByRole("button", { name: "thread.lifecycle.accept" });
+  const hint = screen.getByText("task_review.cannot_accept");
+  expect(accept.getAttribute("aria-describedby")).toBe(hint.id);
+  first.unmount();
+
+  vi.spyOn(api, "getTaskReview").mockResolvedValueOnce(brief as Awaited<ReturnType<typeof api.getTaskReview>>);
+  mutateAsync.mockRejectedValueOnce(new api.RelayApiError("Changed", 409, "task_review_changed"));
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "thread.lifecycle.accept" }));
+  const alert = await screen.findByRole("alert");
+  expect(alert.className).toContain("tone-warn");
+});
