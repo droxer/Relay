@@ -84,7 +84,7 @@ for (const mode of ["plan", "setup"] as const) {
     await page.goto("/projects/pricing");
     if (mode === "plan") {
       await expect(page.getByText("Ship pricing", { exact: true })).toBeVisible();
-      await page.getByRole("button", { name: "Initialize tasks from goal" }).click();
+      await page.getByRole("button", { name: "Plan tasks from goal" }).click();
       expect(starts).toEqual([{ mode: "plan" }]);
     }
     const review = page.getByRole("region", { name: "Project setup" });

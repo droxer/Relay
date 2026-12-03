@@ -31,7 +31,7 @@ test("recovery actions stay full-size controls under a finger", async ({ browser
   const page = await context.newPage();
   await serveRecoveryThread(page, "termination_unconfirmed");
   await page.goto("/threads/recovery-thread");
-  const link = page.getByRole("region", { name: "Next steps" }).getByRole("link", { name: "Open Computers" });
+  const link = page.getByRole("region", { name: "Next steps" }).getByRole("link", { name: "View computers" });
   await expect(link).toBeVisible();
   const [box, target] = await Promise.all([
     link.boundingBox(),
@@ -75,7 +75,7 @@ for (const reason of ["finalization_failed", "termination_unconfirmed"]) {
       expect(writes).toEqual(["/api/v1/threads/recovery-thread/execution/recovery"]);
     } else {
       await expect(panel.getByRole("button", { name: "Retry saving results" })).toHaveCount(0);
-      await panel.getByRole("link", { name: "Open Computers" }).click();
+      await panel.getByRole("link", { name: "View computers" }).click();
       await expect(page).toHaveURL(/\/computers$/);
       expect(writes).toEqual([]);
     }
@@ -90,15 +90,15 @@ test("reporting an agent gone asks first, then calls reconcile", async ({ page }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/threads/recovery-thread");
   const panel = page.getByRole("region", { name: "Next steps" });
-  await panel.getByRole("button", { name: "Report the agent as gone" }).click();
+  await panel.getByRole("button", { name: "Confirm agent stopped" }).click();
 
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("cannot be undone");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   expect(writes).toEqual([]);
 
-  await panel.getByRole("button", { name: "Report the agent as gone" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Report the agent as gone" }).click();
+  await panel.getByRole("button", { name: "Confirm agent stopped" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Confirm agent stopped" }).click();
   await expect(panel).toContainText("Reported. You can delete the thread now.");
   expect(writes).toEqual(["/api/v1/threads/recovery-thread/execution/reconcile"]);
 });
@@ -122,12 +122,12 @@ for (const computerOnline of [true, false]) {
     await page.goto("/threads/recovery-thread");
     const queued = page.getByRole("region", { name: "Queued", exact: true });
     await expect(queued).toBeVisible();
-    await expect(queued.getByRole("listitem")).toHaveText(["Sent", "In queue", "Running"]);
+    await expect(queued.getByRole("listitem")).toHaveText(["Sent", "Queued", "Running"]);
     await expect(queued).toContainText(computerOnline ? "Waiting for the run to start" : "is offline");
-    await expect(queued.getByRole("link", { name: "Open Computers" })).toHaveCount(computerOnline ? 0 : 1);
+    await expect(queued.getByRole("link", { name: "View computers" })).toHaveCount(computerOnline ? 0 : 1);
     await expect(page.getByRole("region", { name: "Next steps" })).toHaveCount(0);
     await expect(queued.getByRole("button", { name: "Retry saving results" })).toHaveCount(0);
-    await expect(queued.getByRole("button", { name: "Report the agent as gone" })).toHaveCount(0);
+    await expect(queued.getByRole("button", { name: "Confirm agent stopped" })).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath("queued-mobile.png") });
     expect(writes).toEqual([]);
   });
@@ -143,8 +143,8 @@ test("online computer with pending deletion keeps exit recovery visible", async 
   await expect(panel).toContainText("Computer online, agent stop unconfirmed");
   await expect(panel).toContainText("Deletion pending");
   await expect(panel).not.toContainText("Computer is not responding");
-  await expect(panel.getByRole("button", { name: "Report the agent as gone" })).toHaveCount(0);
-  await panel.getByRole("link", { name: "Open Computers" }).click();
+  await expect(panel.getByRole("button", { name: "Confirm agent stopped" })).toHaveCount(0);
+  await panel.getByRole("link", { name: "View computers" }).click();
   await expect(page).toHaveURL(/\/computers$/);
   expect(writes).toEqual([]);
 });
@@ -155,8 +155,8 @@ test("online computer with pending deletion keeps exit recovery visible", async 
    and both themes. */
 for (const reason of ["execution_lost", "execution_interrupted"]) {
   for (const [language, theme, title, action] of [
-    ["en", "light", reason === "execution_lost" ? "Computer has been offline too long" : "Computer restarted during this run", "Report the agent as gone"],
-    ["zh-CN", "dark", reason === "execution_lost" ? "电脑离线时间过长" : "运行期间电脑已重启", null],
+    ["en", "light", reason === "execution_lost" ? "Computer has been offline too long" : "Computer restarted during this run", "Confirm agent stopped"],
+    ["zh-CN", "dark", reason === "execution_lost" ? "电脑离线时间过长" : "运行期间电脑已重启", "确认智能体已停止"],
   ] as const) {
     test(`${reason} explains itself and offers report gone (${language}, ${theme})`, async ({ page }, testInfo) => {
       const session = sessionFor(reason);
@@ -173,7 +173,7 @@ for (const reason of ["execution_lost", "execution_interrupted"]) {
       await expect(panel).toBeVisible();
       // Two buttons at most: report gone is the only action this state allows.
       await expect(panel.getByRole("button")).toHaveCount(1);
-      if (action) await expect(panel.getByRole("button", { name: action })).toBeVisible();
+      await expect(panel.getByRole("button", { name: action })).toBeVisible();
       const text = await panel.innerText();
       expect(text).not.toMatch(/\b[a-z]+(_[a-z]+)+\b/);
       await page.screenshot({ path: testInfo.outputPath(`${reason}-${language}-${theme}.png`), fullPage: true });

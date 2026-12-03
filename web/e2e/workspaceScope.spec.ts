@@ -93,13 +93,13 @@ test("Task tool permissions reach a running Codex turn and can be changed in the
     const editor = page.getByRole("dialog", { name: "Edit task", exact: true });
     // Two options, so the editor shows them side by side (ChoiceGroup), not a select.
     await editor.getByRole("radiogroup", { name: "Tool permissions" })
-      .getByRole("radio", { name: "YOLO (auto-approve)", exact: true }).click();
+      .getByRole("radio", { name: "Allow automatically", exact: true }).click();
     await editor.getByRole("button", { name: "Save task", exact: true }).click();
     await expect.poll(async () => (await get(api, `/tasks/${task.id}`)).permissionMode).toBe("yolo");
 
     await page.goto(`${path}/threads/${sessionId}`);
     const mode = page.getByRole("combobox", { name: "Tool permissions" });
-    await expect(mode).toHaveText(/YOLO/);
+    await expect(mode).toContainText("Allow automatically");
     await page.getByRole("textbox", { name: `Message ${agent.displayName}`, exact: true }).fill("Permission probe");
     await page.getByRole("button", { name: "Send", exact: true }).click();
 
@@ -119,18 +119,18 @@ test("Task tool permissions reach a running Codex turn and can be changed in the
     const updated = await api.patch(`/api/v1/tasks/${task.id}`, { data: { permissionMode: "ask" } });
     expect(updated.ok(), await updated.text()).toBeTruthy();
     expect((await thread()).execution.permissionMode).toBe("yolo");
-    await expect(mode).toHaveText(/YOLO/);
-    await chooseMode("Ask for approval");
-    await expect(mode).toHaveText(/Ask/);
+    await expect(mode).toContainText("Allow automatically");
+    await chooseMode("Ask for permission");
+    await expect(mode).toContainText("Ask first");
     await answer("Blue");
     await expect(page.getByRole("button", { name: "Allow once", exact: true })).toBeVisible();
-    await chooseMode("YOLO · Auto-approve tool requests");
+    await chooseMode("Allow automatically");
     await expect(transcript).toContainText('pending: {"decision":"accept"}');
     await expect(page.getByText("Which shape?", { exact: true })).toBeVisible();
-    await chooseMode("Ask for approval");
-    await expect(mode).toHaveText(/Ask/);
+    await chooseMode("Ask for permission");
+    await expect(mode).toContainText("Ask first");
     await page.reload();
-    await expect(mode).toHaveText(/Ask/);
+    await expect(mode).toContainText("Ask first");
     await expect(page.getByText("Which shape?", { exact: true })).toBeVisible();
     await answer("Circle");
     await page.getByRole("button", { name: "Deny", exact: true }).click();
@@ -173,7 +173,7 @@ test("Project roster Automation exposes Run now and dashboard opens its own Task
       isRoutine: true, routineState: "active", routineTriggers: [] });
     automationId = automation.id;
     await page.goto(`/projects/${p.id}`);
-    await page.getByRole("button", { name: "View Project tasks", exact: true }).click();
+    await page.getByRole("button", { name: "View project tasks", exact: true }).click();
     await expect(page).toHaveURL(url => url.pathname === `/projects/${p.id}` && url.searchParams.get("tab") === "tasks");
     await page.goto(`/projects/${p.id}?tab=automations&automation=${automation.id}`);
     const record = page.getByRole("dialog", { name: automation.title, exact: true });

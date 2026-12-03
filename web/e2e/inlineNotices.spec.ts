@@ -61,7 +61,7 @@ test("the narrow inbox gives long notices room and puts bulk clearing in its men
   expect(cleared).toBe(0);
   await page.getByRole("menuitem", { name: "Clear all" }).click();
   await expect.poll(() => cleared).toBe(1);
-  await expect(inbox.getByText("You’re all caught up.")).toBeVisible();
+  await expect(inbox.getByText("No notifications")).toBeVisible();
   await context.close();
 });
 
@@ -125,7 +125,7 @@ test("the inbox shows complete subjects and keeps keyboard focus through read an
     await expect(rows).toHaveCount(1);
     await dismissSecond.press("Enter");
     await expect(inbox.getByRole("link", { name: "Notification settings" })).toBeFocused();
-    await expect(inbox.getByText("You’re all caught up.")).toBeVisible();
+    await expect(inbox.getByText("No notifications")).toBeVisible();
     expect(dismissed).toEqual(["n-0", "n-1"]);
   } finally {
     await context.close();

@@ -130,8 +130,8 @@ The board uses event-derived `startedAt` and `finishedAt`, not `updatedAt`:
 - SLE: the 85th percentile cycle time for the last 30 days when at least 20 samples
   exist. Until then, the displayed **8-day initial estimate** is explicitly labeled.
 
-Project activity counts only that project. A separate “Your WIP across projects”
-reading uses the server's `flowUsage: { userId, occupied }`, scoped to the signed-in
+Project activity counts only that project. The “Your tasks in progress across
+projects” count uses the server's `flowUsage: { userId, occupied }`, scoped to the signed-in
 user (including administrators), and links to that user's tasks across projects.
 It counts before list pagination and never presents project WIP as global capacity.
 

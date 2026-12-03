@@ -77,14 +77,14 @@ test("running project task confirms, sends PATCH {status: 'done'}, and updates v
 
   await page.goto(`/projects/${project.id}?tab=tasks`);
   await page.getByText("Running project task", { exact: true }).click();
-  const markDone = page.getByRole("button", { name: "Mark the work done", exact: true });
+  const markDone = page.getByRole("button", { name: "Mark as complete", exact: true });
   await expect(markDone).toBeVisible();
   await expect(page.getByRole("button", { name: "Cancel run", exact: true })).toBeVisible();
 
   // Cancel confirmation leaves task running with no PATCH.
   await markDone.click();
-  const dialog = page.getByRole("alertdialog", { name: "Mark the work done" });
-  await expect(dialog).toContainText("Mark this task done? Any active work will be asked to stop.");
+  const dialog = page.getByRole("alertdialog", { name: "Mark as complete" });
+  await expect(dialog).toContainText("Mark this task as complete? Relay will request a stop for any active work.");
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   expect(patches).toEqual([]);
@@ -92,9 +92,9 @@ test("running project task confirms, sends PATCH {status: 'done'}, and updates v
 
   // Confirm sends PATCH {"status":"done"} and updates visible state immediately.
   await markDone.click();
-  await page.getByRole("alertdialog", { name: "Mark the work done" }).getByRole("button", { name: "Mark the work done", exact: true }).click();
+  await page.getByRole("alertdialog", { name: "Mark as complete" }).getByRole("button", { name: "Mark as complete", exact: true }).click();
   await expect.poll(() => patches).toEqual([{ status: "done" }]);
-  await expect(page.getByRole("button", { name: "Mark the work done", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Mark as complete", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Cancel run", exact: true })).toHaveCount(0);
   await expect(page.locator("#task-record-panel").getByRole("button", { name: /^Status: Completed\./ })).toBeVisible();
 });
@@ -148,17 +148,17 @@ test("cancelled standalone task confirms, sends PATCH {status: 'done'}, and upda
   });
 
   await page.goto(`/tasks/${task.id}`);
-  const markDone = page.getByRole("button", { name: "Mark the work done", exact: true });
+  const markDone = page.getByRole("button", { name: "Mark as complete", exact: true });
   await expect(markDone).toBeVisible();
   await expect(page.getByRole("button", { name: /^Status: Cancelled\./ })).toBeVisible();
 
   await markDone.click();
-  const dialog = page.getByRole("alertdialog", { name: "Mark the work done" });
-  await expect(dialog).toContainText("Mark this task done? Any active work will be asked to stop.");
-  await dialog.getByRole("button", { name: "Mark the work done", exact: true }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Mark as complete" });
+  await expect(dialog).toContainText("Mark this task as complete? Relay will request a stop for any active work.");
+  await dialog.getByRole("button", { name: "Mark as complete", exact: true }).click();
 
   await expect.poll(() => patches).toEqual([{ status: "done" }]);
-  await expect(page.getByRole("button", { name: "Mark the work done", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Mark as complete", exact: true })).toHaveCount(0);
   await expect(page.locator("#task-record-panel").getByRole("button", { name: /^Status: Completed\./ })).toBeVisible();
 });
 

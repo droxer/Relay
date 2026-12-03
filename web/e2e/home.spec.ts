@@ -272,9 +272,9 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.getByRole("link", { name: "Home, 3 items need attention" })).toBeVisible();
 
     await expect(queue(page).locator(".home-band-title")).toHaveText([
-      "Needs attention", "Blocked", "When you have time",
+      "Needs attention", "Blocked", "Follow-up",
     ]);
-    await expect(queue(page).getByRole("heading", {name:"Start here"})).toBeVisible();
+    await expect(queue(page).getByRole("heading", {name:"Next action"})).toBeVisible();
     await expect(queue(page).locator(".home-item-title").filter({hasText:"Migrate billing tables"})).toHaveCount(1);
     await expect(page.getByRole("region", {name:"Upcoming"})).toContainText("Review the release checklist");
     await expect(queue(page).locator(".home-item-title").first()).toContainText("Migrate billing tables");
@@ -283,7 +283,7 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.getByRole("region", { name: "Running now" })).toContainText("paused for permission");
     await expect(page.getByRole("region", { name: "Running now" })).not.toContainText("Orphaned import");
     await expect(page.locator(".home-brief")).toContainText("1 run in progress");
-    // The header counts the Start here item too, so it agrees with the brief.
+    // The header counts the Next action item too, so it agrees with the brief.
     // The bands already say which items need the person: no tabs restate them,
     // and no status tiles repeat the queue.
     await expect(queue(page).locator(".home-section-count").first()).toHaveText("8");
@@ -318,7 +318,7 @@ test("takes a waiting question to its thread instead of answering from Home", as
   const row = queue(page).locator(".home-item").filter({ hasText: "Should the annual plan" });
   await expect(row.getByRole("button", { name: "Yearly total" })).toHaveCount(0);
   await expect(row.getByRole("textbox")).toHaveCount(0);
-  // Below Start here a row is opened by its title, the one link it carries.
+  // Below Next action a row is opened by its title, the one link it carries.
   await expect(row.getByRole("button", { name: "Open thread", exact: true })).toHaveCount(0);
   await row.locator(".home-item-title").click();
   // A project thread opens in its project room.
@@ -476,9 +476,9 @@ test("a first-run account is pointed at setup, not told it is caught up", async 
  await page.goto("/home");
  const focus=page.locator('.home-focus[data-focus="setup"]');
  // No run has finished, so whichever step the fixture reaches, setup is open.
- await expect(focus).toContainText(/\d of 3 done/);
+ await expect(focus).toContainText(/\d of 3 steps complete/);
  await expect(page.locator(".home-brief")).toContainText(/Setup: \d of 3 done/);
- await expect(page.locator(".home-brief")).not.toContainText("caught up");
+ await expect(page.locator(".home-brief")).not.toContainText("Nothing needs attention");
  await expect(queue(page)).not.toContainText("Nothing needs attention");
  await focus.getByRole("button",{name:/Get started|Continue/}).click();
  // The wizard lives in a fresh thread's empty transcript, on the one global thread list.

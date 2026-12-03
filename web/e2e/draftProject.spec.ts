@@ -51,7 +51,7 @@ function chat(page: Page) {
   const composer = page.locator("form.composer");
   return {
     composer,
-    project: composer.getByRole("combobox", { name: "Choose project", exact: true }),
+    project: composer.getByRole("combobox", { name: "Choose a project", exact: true }),
     message: composer.getByRole("textbox"),
     send: composer.getByRole("button", { name: "Send", exact: true }),
   };
@@ -201,7 +201,7 @@ test("the Project stays locked during the first send and an unconfirmed retry", 
   await message.fill("Retry in the same Project");
   await send.click();
   await expect(project).toBeDisabled();
-  const retry = page.getByRole("button", { name: "Retry send", exact: true });
+  const retry = page.getByRole("button", { name: "Resend message", exact: true });
   await expect(retry).toBeEnabled();
   await expect(project).toBeDisabled();
   status = 202;

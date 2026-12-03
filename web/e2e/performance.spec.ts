@@ -243,7 +243,7 @@ test("Agent Activity polls the head and loads older Threads only on request", as
   await expect(detail.getByRole("button", { name: older.title })).toHaveCount(0);
   expect(requests).toEqual([{ limit: "20", cursor: null, validator: null }]);
 
-  await detail.getByRole("button", { name: "Load older activities" }).click();
+  await detail.getByRole("button", { name: "Load older activity" }).click();
   await expect(detail.getByRole("button", { name: older.title })).toBeVisible();
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 250));
   await page.clock.runFor(16_000);
@@ -1205,7 +1205,7 @@ test("a missing deep link shows a retry without another conversation or an enabl
   await expect(page.locator(".transcript .msg")).toHaveCount(0);
   await expect(page.locator(".composer textarea")).toBeDisabled();
   missing = false;
-  await error.getByRole("button", { name: "Retry" }).click();
+  await error.getByRole("button", { name: "Try again" }).click();
   await expect(error).toHaveCount(0);
   await expect(page.locator(".agent-code").last()).toContainText("turn0");
 });
@@ -1235,7 +1235,7 @@ test("a thread summary stays visible when the conversation fails and can be retr
   await expect(error).toContainText("Conversation temporarily unavailable");
   await expect(log.locator(".msg")).toHaveCount(0);
   unavailable = false;
-  await error.getByRole("button", { name: "Retry" }).click();
+  await error.getByRole("button", { name: "Try again" }).click();
   await expect(log.locator(".agent-code").last()).toContainText("turn0");
   await expect(error).toHaveCount(0);
   expect(attempts).toBeGreaterThanOrEqual(2);

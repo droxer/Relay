@@ -1,13 +1,14 @@
 # Product labels
 
 Use [CONTEXT.md](../../CONTEXT.md) for domain meanings. These conventions apply to
-visible labels, accessible names, help text, and both supported languages.
+visible labels, accessible names, help text, and all supported languages.
 Translation keys and wire names may retain historical wording.
 
 - Use sentence case for headings, fields, and actions. Preserve product names
   and the role titles defined in the glossary.
-- Name surfaces consistently: Home, Threads, Tasks, Automations, Projects,
-  Agents, Teams, Computers, Skills, Settings, and Admin console.
+- Name surfaces consistently: Home, Activity, Tasks, Automations, Projects,
+  Agents, Teams, Computers, Skills, Settings, and Admin console. Activity is
+  the collection of threads, including chats, task runs, and automation runs.
 - Use **New task** (or another object) to open a creation form, **Create task**
   to submit it, and **Save task** to save edits. Use **Add agent** when adding
   an existing agent to a project or team.
@@ -19,7 +20,7 @@ Translation keys and wire names may retain historical wording.
 - Use **Status**, not State. Task statuses are Backlog, Ready, Running,
   Waiting for you, In review, Blocked, and Completed. **Needs attention**
   groups actionable work; it is not a stored task status.
-- In Threads, use **Today**, **Yesterday**, **This week**, **Last week**,
+- In Activity, use **Today**, **Yesterday**, **This week**, **Last week**,
   **Earlier this month**, **Last month**, and **Older** for last activity.
   These periods follow the viewer's local calendar. Weeks start on Monday.
 - Use **Start** to begin task work, **Run now** for an automation, **Retry**
@@ -27,7 +28,8 @@ Translation keys and wire names may retain historical wording.
   the distinction between Stop, Cancel, Delete, Disconnect, and Remove.
 - Use **Request changes** for review feedback. Use **Accept** for task
   acceptance and **Approve** for a held team step. Permission prompts retain
-  their separate Allow and Deny actions.
+  their separate Allow and Deny actions. Label tool permission modes **Ask for
+  permission** and **Allow automatically**.
 - Call Codex, Claude Code, Pi, and OpenCode **agent runtimes**. A runtime
   executes an agent; it is not an agent identity. Keep Placement where the
   binding itself is being managed.
@@ -36,6 +38,6 @@ Translation keys and wire names may retain historical wording.
 - Name destructive actions and retain their scope and consequences in the
   confirmation. Do not shorten away irreversibility, lost history, or effects
   on active work.
-- Keep interpolation variables and plural forms intact. Update English and
-  Simplified Chinese together, including eager public English copy when its
-  source strings change.
+- Keep interpolation variables and plural forms intact. Update English,
+  Simplified Chinese, and Traditional Chinese together, including eager
+  public English copy when its source strings change.

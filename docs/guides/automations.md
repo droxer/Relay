@@ -8,7 +8,8 @@ API fields retain `routine*` names.
 ## Configure and operate
 
 - Choose up to five triggers, combined with OR: schedule, Task event, run event,
-  or webhook. At most one webhook is allowed. No triggers means Run now only.
+  or webhook. At most one webhook is allowed. With no triggers, the automation
+  shows **Manual runs only**.
 - Schedules support hourly, daily, weekday, weekly, monthly, one-off, and
   five-field cron forms. Cron fires no more often than every 15 minutes.
   Select an IANA timezone; an unspecified zone uses

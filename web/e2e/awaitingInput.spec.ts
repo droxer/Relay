@@ -149,7 +149,7 @@ test("a gate stop offers the agent's own next steps below the response with a fr
   await expect(page.locator(".awaiting-input")).toHaveCount(0);
   await expect(page.getByText("A required step ended without reporting what it did.", { exact: true })).toHaveCount(0);
   await expect(page.getByPlaceholder("Answer Reviewer…")).toHaveCount(0);
-  const prompt = page.getByRole("region", { name: "Suggested next" });
+  const prompt = page.getByRole("region", { name: "Suggested next steps" });
   await expect(prompt.locator(".next-steps-item")).toHaveText(steps);
   await prompt.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
   await prompt.screenshot({ path: testInfo.outputPath("awaiting-check.png") });
@@ -165,11 +165,11 @@ test("a gate stop with no suggestions lets the person mark the task done", async
   await page.goto(`/threads/${session.id}`);
   const prompt = page.getByRole("region", { name: "Reviewer stopped before finishing" });
   await expect(prompt).toContainText("A required step failed to run.", { timeout: 3000 });
-  await expect(page.getByRole("region", { name: "Suggested next" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Suggested next steps" })).toHaveCount(0);
   const decide = page.waitForRequest((request) => request.method() === "POST" && new URL(request.url()).pathname.endsWith(`/threads/${session.id}/decisions`));
-  await prompt.getByRole("button", { name: "It’s finished. Mark #12 done" }).click();
+  await prompt.getByRole("button", { name: "Mark #12 as complete" }).click();
   expect((await decide).postDataJSON().kind).toBe("mark_done");
-  await expect(prompt.getByText("#12 is marked done.")).toBeVisible();
+  await expect(prompt.getByText("#12 marked as complete.")).toBeVisible();
 });
 
 test("a round limit with no suggestions can be answered on mobile when another Task owns the round", async ({ page }) => {
@@ -182,7 +182,7 @@ test("a round limit with no suggestions can be answered on mobile when another T
   await page.goto(`/threads/${session.id}`);
   const prompt = page.getByRole("region", { name: "Reviewer reached its round limit" });
   await expect(prompt).toBeVisible({ timeout: 3000 });
-  await expect(prompt.getByRole("button", { name: /Mark #12 done/ })).toHaveCount(0);
+  await expect(prompt.getByRole("button", { name: /Mark #12 as complete/ })).toHaveCount(0);
   await prompt.getByRole("button", { name: "Answer", exact: true }).click();
   const input = page.locator(".composer-input-wrap textarea");
   await expect(input).toBeFocused();
@@ -197,7 +197,7 @@ test("an approval sends the id of the Task's current wait", async ({ page }) => 
     awaiting: { kind: "approval", text: "Waiting for approval before the next step." },
   });
   await page.goto(`/threads/${session.id}`);
-  const prompt = page.getByRole("region", { name: "Reviewer is done. Approve to continue" });
+  const prompt = page.getByRole("region", { name: "Approve Reviewer’s work to continue" });
   const message = page.waitForRequest((request) => request.method() === "POST" && new URL(request.url()).pathname.endsWith(`/threads/${session.id}/messages`));
   await prompt.getByRole("button", { name: "Approve and continue" }).click();
   expect((await message).postDataJSON()).toMatchObject({ questionId: "wait-1", approve: true });
@@ -211,7 +211,7 @@ for (const kind of ["check", "budget"] as const) {
     });
     await page.goto(`/threads/${session.id}`);
     await expect(page.locator(".awaiting-input")).toHaveCount(0);
-    const offers = page.getByRole("region", { name: "Suggested next" });
+    const offers = page.getByRole("region", { name: "Suggested next steps" });
     await expect(offers).toBeVisible();
     const bounds = await offers.boundingBox();
     expect(bounds!.x).toBeGreaterThanOrEqual(0);
@@ -299,7 +299,7 @@ test("a finished turn offers its suggested next steps, one click each", async ({
   }, { status: "done", waitingReason: undefined });
   await page.goto(`/threads/${session.id}`);
   await expect(page.getByRole("region", { name: "Reviewer needs your answer" })).toHaveCount(0);
-  const offers = page.getByRole("region", { name: "Suggested next" });
+  const offers = page.getByRole("region", { name: "Suggested next steps" });
   await expect(offers.locator(".next-steps-item")).toHaveText(steps);
   await offers.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
   await offers.getByRole("button", { name: steps[1], exact: true }).hover();
