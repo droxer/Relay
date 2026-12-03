@@ -453,8 +453,13 @@ test("admin invitations show delivery and actions beside the record on narrow sc
     await page.setViewportSize({ width: 1000, height: 768 });
     const table = page.getByRole("table", { name: "Invited", exact: true });
     await expect(table).toBeVisible();
-    expect(await table.evaluate(element => element.parentElement!.scrollWidth <= element.parentElement!.clientWidth + 1)).toBe(true);
     await expect(action).toBeDisabled();
+    await expect(action).toBeInViewport({ ratio: 1 });
+    expect((await action.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+    expect(await table.evaluate(element => {
+      const container = element.parentElement!;
+      return container.scrollWidth - container.clientWidth;
+    })).toBeLessThanOrEqual(1);
     await page.setViewportSize({ width: 320, height: 568 });
     await expect(action).toBeDisabled();
     finishInvite();

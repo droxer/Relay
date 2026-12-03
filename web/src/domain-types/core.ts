@@ -63,6 +63,10 @@ export type {
 };
 
 export type RelaySession = CoreSession & {
+  artifactIndexStatus?: NonNullable<CoreSession["artifactIndexStatus"]> & {
+    /** Runs with workspace files still being indexed by the backend. */
+    pendingRunIds?: string[];
+  };
   taskActivity?: ThreadTaskActivity;
   /** The original run request acknowledged by a message send or replay. */
   messageRunRequestId?: string;
