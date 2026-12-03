@@ -12,6 +12,7 @@ from relay.projects.runtime import (
     project_styled_assignments,
     resolve_project_task_assignments,
 )
+from relay.collaboration.work import compile_proposed_plan
 
 
 def test_linked_project_routing_skips_an_older_sibling_daemon():
@@ -72,7 +73,43 @@ def test_project_roster_runs_lead_first_then_keeps_configured_order() -> None:
         "reviewer",
         "tester",
         "builder",
+        "lead",
     ]
+
+
+def test_project_crew_plan_has_an_explicit_lead_result_owner() -> None:
+    assignments = project_member_assignments(_project())
+    for index, assignment in enumerate(assignments):
+        assignment["assignmentId"] = f"assignment-{index}"
+    plan = [
+        {
+            "agentId": agent_id,
+            "objective": f"Complete {agent_id}'s scoped contribution",
+            "acceptanceCriteria": ["Report observable evidence"],
+            "expectedOutputs": ["Verified contribution"],
+        }
+        for agent_id in ("builder", "tester", "reviewer")
+    ]
+
+    compiled = compile_proposed_plan(assignments, plan, "project-round")
+
+    assert compiled[0]["agentId"] == "lead"
+    assert compiled[0]["coordinator"] is True
+    assert compiled[-1]["agentId"] == "lead"
+    assert compiled[-1]["synthesizer"] is True
+    assert not compiled[-1]["coordinator"]
+    assert [item["agentId"] for item in compiled[1:-1]] == ["builder", "tester", "reviewer"]
+
+
+def test_solo_project_lead_executes_once_and_owns_the_result() -> None:
+    project = _project()
+    project["members"] = [member for member in project["members"] if member["agentId"] == "lead"]
+
+    assignments = project_member_assignments(project)
+
+    assert len(assignments) == 1
+    assert assignments[0]["agentId"] == "lead"
+    assert assignments[0]["synthesizer"] is True
 
 
 def test_project_preset_accepts_legacy_placements_and_uses_agent_profiles():

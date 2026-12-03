@@ -86,6 +86,36 @@ def _mark_run_executing(client: TestClient, command: dict) -> None:
     assert response.status_code == 200, response.text
 
 
+def _complete_lead_synthesis(client: TestClient, first: dict, *, task_id: str) -> None:
+    task = client.get(f"/api/v1/tasks/{task_id}")
+    assert task.status_code == 200
+    assert task.json()["status"] == "running"
+    commands = client.get(
+        "/api/v1/daemon-nodes/sbx_alice/commands",
+        headers={"Authorization": "Bearer node_token"},
+    )
+    assert commands.status_code == 200
+    [final] = commands.json()["commands"]
+    assert final["logicalAgentId"] == first["logicalAgentId"]
+    assert final["runId"] != first["runId"]
+    _mark_run_executing(client, final)
+    completed = client.post(
+        "/api/v1/daemon-nodes/sbx_alice/events",
+        json={
+            "type": "run.completed",
+            "commandId": final["id"],
+            **({"leaseId": final["leaseId"]} if final.get("leaseId") else {}),
+            "sessionId": final["sessionId"],
+            "runId": final["runId"],
+            "agent": final["agent"],
+            "exitCode": 0,
+            "agentLog": "Lead verified the crew's contributions.",
+        },
+        headers={"Authorization": "Bearer node_token"},
+    )
+    assert completed.status_code == 200, completed.text
+
+
 def _create_agent(
     client: TestClient,
     user_id: str,
@@ -1007,6 +1037,7 @@ def test_task_start_runs_multi_agent_adaptive_pipeline(
         )
         assert completed_second.status_code == 200
 
+        _complete_lead_synthesis(client, first, task_id=created.json()["id"])
         task = client.get(f"/api/v1/tasks/{created.json()['id']}")
         assert task.status_code == 200
         assert task.json()["status"] == "review"
@@ -1157,6 +1188,7 @@ def test_unassigned_project_task_runs_the_project_roster(
             headers={"Authorization": "Bearer node_token"},
         )
         assert completed_second.status_code == 200, completed_second.text
+        _complete_lead_synthesis(client, first, task_id=created.json()["id"])
         finished = client.get(f"/api/v1/tasks/{created.json()['id']}")
         assert finished.status_code == 200
         assert finished.json()["status"] == "review"

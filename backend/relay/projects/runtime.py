@@ -354,7 +354,7 @@ def project_member_assignments(
     if selected_agent_ids is None:
         members = _ordered_members(members, project["leadAgentId"])
     project_snapshot = snapshot or project_runtime_snapshot(project)
-    return [
+    assignments = [
         {
             "agentId": member["agentId"],
             "role": member["role"],
@@ -367,6 +367,21 @@ def project_member_assignments(
         }
         for member in members
     ]
+    if mode == "action" and selected_agent_ids is None and assignments and assignments[0]["coordinator"]:
+        if len(assignments) == 1:
+            return [{**assignments[0], "synthesizer": True}]
+        return [
+            *assignments,
+            {
+                **assignments[0],
+                "coordinator": False,
+                "synthesizer": True,
+                "required": True,
+                "brief": "Verify the crew's contributions against the goal and report the final result, "
+                "including any unresolved work. " + assignments[0]["brief"],
+            },
+        ]
+    return assignments
 
 
 def project_thread_assignments(

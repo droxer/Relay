@@ -1460,7 +1460,10 @@ def test_project_room_run_expands_fixed_roster(monkeypatch) -> None:
         assert [item["agentId"] for item in manifest["assignments"]] == [
             lead["id"],
             reviewer["id"],
+            lead["id"],
         ]
+        assert manifest["assignments"][-1]["synthesizer"] is True
+        assert not manifest["assignments"][-1].get("coordinator")
         [command] = app.state.registry.take_commands(
             computer["id"], f"token_{computer['id']}"
         )
