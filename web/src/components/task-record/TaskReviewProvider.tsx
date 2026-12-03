@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useOptionalDialogs } from "@/components/ui/DialogProvider";
 import { navigateToAppPath, pathForAppState } from "../../lib/appRoute";
 import type { TaskReview } from "../../types";
 import { Button } from "../ui/button";
@@ -27,7 +27,7 @@ export function useTaskReview() {
  * as the record. Selecting Done never writes a status on its own. */
 export function TaskReviewProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
-  const { announce } = useDialogs();
+  const dialogs = useOptionalDialogs();
   const [target, setTarget] = useState<TaskReviewTarget | null>(null);
   const [loadedGoal, setLoadedGoal] = useState<string | null>(null);
 
@@ -48,13 +48,13 @@ export function TaskReviewProvider({ children }: { children: ReactNode }) {
   const handleAccepted = useCallback(() => {
     const label = target?.title || loadedGoal;
     closeReview();
-    announce({
+    dialogs?.announce({
       message: label
         ? t("backlog.drop_moved", { title: label, status: t("backlog.statuses.done") })
         : t("notifications.task_done"),
       tone: "success",
     });
-  }, [announce, closeReview, loadedGoal, t, target?.title]);
+  }, [closeReview, dialogs, loadedGoal, t, target?.title]);
 
   const handleOpenThread = useCallback((sessionId: string) => {
     closeReview();

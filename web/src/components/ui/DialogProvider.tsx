@@ -77,6 +77,10 @@ const DialogContext = createContext<DialogApi | null>(null);
    own. The 6s dwell matches the hand-rolled toast this replaced. */
 const TOAST_VISIBLE_MS = 6000;
 
+export function useOptionalDialogs(): DialogApi | null {
+  return useContext(DialogContext);
+}
+
 export function useDialogs(): DialogApi {
   const ctx = useContext(DialogContext);
   if (!ctx) throw new Error("useDialogs must be used within <DialogProvider>");
