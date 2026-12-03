@@ -5,7 +5,7 @@ minimal so it renders the same in every client. Anything a person typed (their
 name) is escaped before it reaches the HTML part.
 
 The HTML wears Relay's mark: a text wordmark whose two chevrons are the brand
-handoff (the action orange leading, the live blue trailing) and the one link
+handoff (bronze leading, live blue trailing) and the one link
 drawn as the action button. Mail clients ignore CSS variables and many drop
 SVG, so the light register's palette values are inlined here;
 tests/unit/test_email_brand_parity.py keeps them equal to palette.css.
@@ -83,13 +83,13 @@ _COPY = {
 
 # The light register of web/src/styles/tokens/palette.css (--action,
 # --on-action, --brand-lead, --live, --ink-1, --ink-3): mail is read on white.
-# The button is the ink plate; the orange is only the mark's lead chevron.
-BRAND_ACTION = "#181817"
+# The button uses the ink plate, and the leading chevron uses bronze.
+BRAND_ACTION = "#141413"
 BRAND_ON_ACTION = "#ffffff"
-BRAND_LEAD = "#845734"
-BRAND_LIVE = "#2356c4"
-BRAND_INK = "#141413"
-BRAND_MUTED = "#555450"
+BRAND_LEAD = "#7a4e2d"
+BRAND_LIVE = "#1d4eb8"
+BRAND_INK = "#111110"
+BRAND_MUTED = "#494844"
 
 _FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
 

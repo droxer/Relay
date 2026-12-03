@@ -164,7 +164,11 @@ def stop(sig, frame):
     (root / (role + ".stopped")).touch()
     sys.exit(0)
 signal.signal(signal.SIGTERM, stop)
-(root / (role + ".json")).write_text(json.dumps({"mode": os.environ.get("RELAY_BACKGROUND_MODE"), "pid": os.getpid()}))
+# The parent treats existence as readiness and may send SIGTERM immediately.
+ready = root / (role + ".json")
+pending = ready.with_suffix(".tmp")
+pending.write_text(json.dumps({"mode": os.environ.get("RELAY_BACKGROUND_MODE"), "pid": os.getpid()}))
+pending.replace(ready)
 while not all((root / (name + ".json")).exists() for name in ("worker", "serve")):
     time.sleep(0.01)
 if role == os.environ["PROCESS_TEST_EXIT_ROLE"]:
