@@ -219,7 +219,7 @@ describe("one live beat", () => {
     assert.deepEqual([...properties].sort(), ["opacity", "transform"]);
   });
 
-  it("puts every live dot on live-ring, resting at a visible halo", () => {
+  it("gives every live dot a calm, still halo without infinite pulse loops", () => {
     const hosts: Array<[string, RegExp]> = [
       ["task-status.css", /\.state-mark\[data-shape="live"\]::after \{([^}]*)\}/],
       ["inputs.css", /\.user-avatar\.running::before \{([^}]*)\}/],
@@ -228,9 +228,9 @@ describe("one live beat", () => {
     for (const [file, selector] of hosts) {
       const rule = readStyle(file).match(selector)?.[1];
       assert.ok(rule, `${file} lost its live dot rule`);
-      assert.match(rule, /animation: live-ring var\(--t-pulse\)/, `${file}: live dot must use live-ring`);
-      // The static style is what reduced motion settles on: a ring, not nothing.
+      assert.doesNotMatch(rule, /animation:.*infinite/, `${file}: live dot must stay still`);
       assert.match(rule, /opacity: 0\.4;/, `${file}: live ring must rest visible`);
+      assert.match(rule, /transform: scale\(1\.6\);/, `${file}: live ring must draw its halo`);
     }
   });
 

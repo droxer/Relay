@@ -10,6 +10,13 @@
    layout half of this rule lives on `.dialog-viewport`. */
 .dialog-backdrop {
   z-index: var(--z-dialog);
+  /* Centered overlays appear in place without fade lag; edge drawers keep
+     the shared scrim transition in overlay.css. */
+  animation: none;
+}
+
+.dialog-backdrop[data-ending-style] {
+  animation: none;
 }
 
 .dialog-viewport {
@@ -32,12 +39,7 @@
   background: var(--surface-3);
   border-radius: var(--r-3);
   box-shadow: var(--shadow-2);
-  animation: overlay-panel-in var(--t-fast) var(--ease) both;
   outline: none;
-}
-
-.dialog-modal[data-ending-style] {
-  animation: overlay-panel-out var(--t-fast) var(--ease) forwards;
 }
 
 .dialog-title-row {

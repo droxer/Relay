@@ -237,6 +237,7 @@
   /* True neutral depth follows the material of the active register. */
   --elevation-shadow: rgba(0, 0, 0, 0.56);
   --scrim: rgba(0, 0, 0, 0.68);
+  --scrim-nested: rgba(0, 0, 0, 0.4);
 
   /* ----- Register-invariant scales ----- */
 
@@ -913,6 +914,7 @@ html[data-theme="light"] {
 
   --elevation-shadow: rgba(16, 17, 18, 0.18);
   --scrim: rgba(16, 17, 18, 0.36);
+  --scrim-nested: rgba(16, 17, 18, 0.22);
 }
 
 /* CJK — the sans and mono stacks are NOT restated here: both end in

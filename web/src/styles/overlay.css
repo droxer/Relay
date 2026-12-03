@@ -65,8 +65,13 @@
   pointer-events: auto;
 }
 
-/* Stacked drawers — every layer uses the one scrim; nested backdrops
-   composite on top of each other, so depth darkens on its own. */
+/* Stacked modals — a second modal over an open drawer or dialog uses a
+   lighter nested scrim so the surface below visibly steps back without
+   turning the viewport pitch black. */
+.overlay-backdrop ~ .overlay-backdrop,
+.overlay-backdrop[data-nested] {
+  background: var(--scrim-nested);
+}
 
 /* Close affordance: geometry (36px, rounded-full) comes from the Button
    primitive via OverlayCloseButton; this class contributes only placement,

@@ -445,16 +445,10 @@
 /* Task and automation rows retain a lifecycle pip. Standalone conversations
    use their own labelled activity badge. */
 
-/* The live pip breathes in place instead of wearing the shared halo, which
-   rides 5px proud of the dot and has no room on a title line. Drawing in and
-   filling back out says "working" in its own 8px box, calmly. Reduced motion
-   is settled by a11y.css — the one-shot animation ends back at full size. */
+/* The rail pip stays still in its own 8px box without the outer halo, which
+   would clip inside the overflow-hidden subline. */
 .conversation-row .state-mark[data-shape="live"]::after {
   content: none;
-}
-
-.conversation-row .state-mark[data-shape="live"] {
-  animation: breathe var(--t-pulse) var(--ease-breathe) infinite;
 }
 
 .conversation-row-actions {

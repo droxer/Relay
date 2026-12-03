@@ -579,7 +579,6 @@
   border-radius: var(--r-full);
   opacity: 0.4;
   transform: scale(1.6);
-  animation: live-ring var(--t-pulse) var(--ease) infinite;
   pointer-events: none;
 }
 

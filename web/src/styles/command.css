@@ -12,6 +12,13 @@
    layout half of this rule lives on `.command-viewport`. */
 .command-backdrop {
   z-index: var(--z-dialog);
+  /* Command palette opens dozens of times an hour: appear in place with no
+     fade lag. */
+  animation: none;
+}
+
+.command-backdrop[data-ending-style] {
+  animation: none;
 }
 
 .command-viewport {
@@ -34,7 +41,6 @@
   background: var(--surface-3);
   border-radius: var(--r-3);
   box-shadow: var(--shadow-2);
-  animation: overlay-panel-in var(--t-fast) var(--ease) both;
   outline: none;
 }
 

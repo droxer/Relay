@@ -609,7 +609,6 @@
   border-radius: var(--r-full);
   opacity: 0.4;
   transform: scale(1.6);
-  animation: live-ring var(--t-pulse) var(--ease) infinite;
 }
 
 /* Bad is told by shape, not brightness: at the --dot-sm tier a solid --err

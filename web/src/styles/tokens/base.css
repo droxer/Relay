@@ -18,6 +18,9 @@
      stays a token so rules that add "tnum" can restate it (see .tnum below). */
   font-feature-settings: var(--font-features);
   text-rendering: optimizeLegibility;
+  /* Visual 1/8em gap at CJK↔Latin/digit boundaries without mutating copied
+     text; literal code/IDs opt out below. */
+  text-autospace: normal;
 }
 
 /* Subpixel thinning is a DARK-mode technique: on light glyphs over a dark
@@ -192,10 +195,6 @@ button {
   opacity: var(--opacity-disabled);
 }
 
-:where(button:not([data-slot])):not(:disabled):active {
-  translate: 0 1px;
-}
-
 /* Focus — single ring contract, drawn with `outline` so no ancestor's
    `overflow: hidden` can clip it (see roles.css). Element+pseudo selectors
    (not :where) so the ring outranks component chrome. forced-colors now only
@@ -308,6 +307,14 @@ button[data-danger]:focus-visible,
      self-defeating, and these are strings an operator may need to compare
      character by character. */
   letter-spacing: var(--type-code-track);
+  text-autospace: no-autospace;
+}
+
+code,
+pre,
+kbd,
+samp {
+  text-autospace: no-autospace;
 }
 
 /* Structural group label — the single register for "this names a section",

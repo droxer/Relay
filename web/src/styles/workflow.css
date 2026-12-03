@@ -623,10 +623,9 @@
   inset: 0;
   border-radius: var(--r-full);
   border: 1.5px solid var(--tone);
-  /* The settled halo reduced motion rests on. */
+  /* Calm, still halo matching every other live dot. */
   opacity: var(--opacity-ghost);
   transform: scale(1.6);
-  animation: live-ring var(--t-pulse) var(--ease) infinite;
   pointer-events: none;
 }
 

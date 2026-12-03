@@ -13,6 +13,8 @@ import {
 import { AgentSelect, type ProjectRoomOption } from "./AgentSelect";
 import { ComposerContextLine } from "./ComposerContext";
 import { useComposer } from "../../hooks/useComposer";
+import { useWorkingGrace } from "../../hooks/useWorkingGrace";
+import { StateMark } from "../StateMark";
 import type { ThreadMessageRetry } from "../../hooks/usePendingThreadMessage";
 import { useMentionAutocomplete } from "../../hooks/useMentionAutocomplete";
 import { parseMentions, replaceAddressRun, type MentionCandidate } from "../../lib/mentions";
@@ -407,8 +409,23 @@ const ComposerView = forwardRef<ComposerHandle, {
     />
   );
 
+  const workingVisible = useWorkingGrace(running, 5000, draftKey);
+
   return (
     <form className="composer" onSubmit={(e) => { e.preventDefault(); triggerSend(); }}>
+      {workingVisible && !prompt && !queue && !hasUnconfirmedSend ? (
+        <div className="composer-working-line" aria-live="off">
+          <div className="composer-working-inner">
+            <StateMark tone="live" />
+            <span className="composer-working-text">
+              {t("composer.working_here", {
+                agent: targetName,
+                defaultValue: `${targetName} is working`,
+              })}
+            </span>
+          </div>
+        </div>
+      ) : null}
       {prompt || queue || hasUnconfirmedSend ? (
         <div className="composer-dock">
           {prompt}

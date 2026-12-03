@@ -88,6 +88,7 @@
   --strip-fade-end: 0px;
   min-width: 0;
   padding: var(--sp-3) var(--sp-2);
+  user-select: none;
 }
 
 .sec-nav[data-more-start] { --strip-fade-start: var(--sp-8); }
@@ -136,7 +137,6 @@
   font: var(--type-label);
   letter-spacing: var(--type-label-track);
   text-align: start;
-  transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
 }
 
 .sec-nav-btn:hover {

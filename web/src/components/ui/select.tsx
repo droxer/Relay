@@ -84,6 +84,8 @@ function SelectContent({
         align={align}
         alignOffset={alignOffset}
         alignItemWithTrigger={alignItemWithTrigger}
+        collisionPadding={8}
+        collisionAvoidance={{ side: "flip", align: "shift", fallbackAxisSide: "none" }}
         className="isolate z-(--z-float)"
       >
         <SelectPrimitive.Popup
@@ -91,7 +93,7 @@ function SelectContent({
           data-align-trigger={alignItemWithTrigger}
           /* Match menu geometry: one 4px inset around 6px (--r-2) option corners
              inside the 10px (--r-3) shell, with the shared soft floating shadow. */
-          className={cn("relative isolate z-(--z-float) max-h-(--available-height) w-(--anchor-width) min-w-36 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-(--shadow-2) transition-[opacity,transform] duration-(--t-fast) ease-(--ease) data-[open]:opacity-100 data-[closed]:opacity-0 data-[closed]:scale-95", className )}
+          className={cn("relative isolate z-(--z-float) max-h-(--available-height) w-(--anchor-width) min-w-36 origin-(--transform-origin) overflow-x-hidden overflow-y-auto overscroll-contain rounded-lg bg-popover p-1 text-popover-foreground shadow-(--shadow-2) transition-[opacity,transform] duration-(--t-fast) ease-(--ease) data-[open]:opacity-100 data-[closed]:opacity-0 data-[closed]:scale-95", className )}
           {...props}
         >
           {header ? (

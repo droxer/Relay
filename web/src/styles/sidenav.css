@@ -18,6 +18,7 @@
   color: var(--ink-2);
   min-height: 0;
   overflow: hidden;
+  user-select: none;
 }
 
 .sidenav-panel[data-expanded="true"] {
@@ -253,9 +254,6 @@
   -webkit-appearance: none;
   appearance: none;
   cursor: pointer;
-  transition: color var(--t-fast) var(--ease),
-    background var(--t-fast) var(--ease),
-    border-color var(--t-fast) var(--ease);
   flex-shrink: 0;
 }
 

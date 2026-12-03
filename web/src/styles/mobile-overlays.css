@@ -127,6 +127,16 @@
   }
 
   /* ── Confirm / prompt dialogs (bottom sheet) ── */
+  /* On mobile, dialogs slide in as bottom sheets so their scrim fades with
+     the sheet instead of popping in instantaneously. */
+  .dialog-backdrop {
+    animation: overlay-backdrop-in var(--t-fast) var(--ease) both;
+  }
+
+  .dialog-backdrop[data-ending-style] {
+    animation: overlay-backdrop-out var(--t-fast) var(--ease) forwards;
+  }
+
   .dialog-viewport {
     align-items: flex-end;
     padding:

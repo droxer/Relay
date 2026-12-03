@@ -186,8 +186,8 @@
   opacity: var(--opacity-dormant);
 }
 
-/* The live dot wears the shared live-ring (tokens/base.css): a hairline ring
-   leaves its edge and fades, on transform/opacity only. */
+/* The live dot wears a calm, still --live halo (no looping pulse that
+   drains GPU or competes with reading when multiple agents work at once). */
 .state-mark[data-shape="live"] {
   --mark-accent: var(--live);
 }
@@ -200,7 +200,6 @@
   border: 1.5px solid var(--mark-accent);
   opacity: 0.4;
   transform: scale(1.6);
-  animation: live-ring var(--t-pulse) var(--ease) infinite;
   pointer-events: none;
 }
 

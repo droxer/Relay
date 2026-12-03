@@ -55,6 +55,7 @@
   top: 0;
   z-index: 3;
   background: var(--ld-canvas);
+  user-select: none;
 }
 
 .landing-nav-inner {
@@ -299,12 +300,11 @@
   background: var(--ld-canvas);
   color: var(--ld-ink);
   text-align: left;
-  transition: background var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+  user-select: none;
 }
 
 .landing-dial:hover {
   background: var(--ld-elevated);
-  transform: translateY(-1px);
 }
 
 .landing-dial-label {
@@ -340,7 +340,14 @@
   color: var(--ld-muted);
   font-size: var(--ld-fs-meta);
   font-weight: 500;
-  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+  user-select: none;
+}
+
+.landing-thread-outcome {
+  margin: var(--sp-2) 0 0;
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  color: var(--tone);
 }
 
 .landing-dial-opt.is-active {

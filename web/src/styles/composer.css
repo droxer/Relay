@@ -27,6 +27,44 @@
   background: transparent;
 }
 
+/* Zero-shift floating working line — sits over the transcript's bottom fade
+   with no reserved row height so the composer never jumps when an agent
+   starts or pauses between tool steps. */
+.composer-working-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  padding:
+    var(--sp-4)
+    max(var(--composer-pad-x), var(--safe-right))
+    var(--sp-1)
+    max(var(--composer-pad-x), var(--safe-left));
+  background: linear-gradient(to top, var(--surface-0) 45%, transparent);
+  pointer-events: none;
+  user-select: none;
+}
+
+.composer-working-inner {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  max-width: var(--thread-measure);
+  margin: 0 auto;
+  padding-inline: var(--sp-2);
+}
+
+.composer-working-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
 /* One rail, one vocabulary. Every surface answers the same two questions —
    who runs this round, and where — but only some of those answers are still
    open. The one the author can act on wears a control's chrome (a Select

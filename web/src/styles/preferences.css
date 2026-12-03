@@ -52,9 +52,6 @@
   text-align: left;
   justify-content: flex-start;
   cursor: pointer;
-  transition:
-    background var(--t-fast) var(--ease),
-    box-shadow var(--t-fast) var(--ease);
 }
 
 .pref-option-row:last-child {

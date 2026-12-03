@@ -487,7 +487,16 @@ export function LandingScreen({ onThemeChange }: { onThemeChange?: (theme: Theme
               <div data-ui="" className="landing-thread-card" aria-live="polite">
                 <div className="landing-thread-head">
                   <div className="landing-thread-title-group">
-                    <span className="landing-status-dot tone-live" aria-hidden="true" />
+                    <span
+                      className={`landing-status-dot ${
+                        gateDecision === "approved"
+                          ? "tone-good"
+                          : gateDecision === "changes"
+                            ? "tone-warn"
+                            : "tone-live"
+                      }`}
+                      aria-hidden="true"
+                    />
                     <span className="landing-thread-agent">{activePreset.agent}</span>
                   </div>
                   <span className="landing-thread-host">{activePreset.computer} · {activePreset.runtime}</span>
@@ -524,6 +533,16 @@ export function LandingScreen({ onThemeChange }: { onThemeChange?: (theme: Theme
                       {gateDecision === "changes" ? "Changes requested" : "Request changes"}
                     </button>
                   </div>
+                  {gateDecision !== "pending" ? (
+                    <p
+                      className={`landing-thread-outcome ${gateDecision === "approved" ? "tone-good" : "tone-warn"}`}
+                      role="status"
+                    >
+                      {gateDecision === "approved"
+                        ? `Approved · Shipping ${activePreset.branch} from ${activePreset.computer}`
+                        : `Returned to ${activePreset.agent} · Waiting for revised diff`}
+                    </p>
+                  ) : null}
                 </div>
               </div>
             </div>

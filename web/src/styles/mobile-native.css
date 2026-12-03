@@ -199,6 +199,13 @@
       opacity var(--t-sheet) var(--ease-sheet);
   }
 
+  /* When a select or menu sheet opens over an already-open modal/drawer, use
+     the lighter nested scrim so the surface behind stays legible. */
+  body:has(.overlay-backdrop) [data-slot="dropdown-menu-content"],
+  body:has(.overlay-backdrop) [data-slot="select-content"] {
+    box-shadow: 0 0 0 100vmax var(--scrim-nested);
+  }
+
   [data-slot="dropdown-menu-content"][data-starting-style],
   [data-slot="dropdown-menu-content"][data-ending-style],
   [data-slot="select-content"][data-starting-style],

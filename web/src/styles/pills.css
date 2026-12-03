@@ -26,6 +26,7 @@
   line-height: var(--icon-md);
   text-align: center;
   pointer-events: none;
+  user-select: none;
 }
 
 .spin { animation: spin var(--t-tick) linear infinite; }
