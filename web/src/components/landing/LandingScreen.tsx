@@ -358,13 +358,13 @@ export function LandingScreen({ onThemeChange }: { onThemeChange?: (theme: Theme
 
               {/* Unified live dispatch workbench — dials sit directly above the command they mutate */}
               <div data-ui="" className="landing-hero-workbench">
-                <div className="landing-hero-dials" role="group" aria-label="Live Relay dispatch controls">
+                <div className="landing-hero-dials" role="group" aria-label={t("landing.demo_dispatch_controls")}>
                   <button
                     type="button"
                     className="landing-dial landing-dial-left"
                     onClick={() => setComputerIndex((i) => (i + 1) % HERO_COMPUTERS.length)}
                   >
-                    <span className="landing-dial-label">Computer</span>
+                    <span className="landing-dial-label">{t("landing.demo_computer")}</span>
                     <span className="landing-dial-value">{activeComputer.host}</span>
                     <span className="landing-dial-meta">{activeComputer.env}</span>
                   </button>
@@ -374,13 +374,13 @@ export function LandingScreen({ onThemeChange }: { onThemeChange?: (theme: Theme
                     className="landing-dial landing-dial-mid"
                     onClick={() => setRuntimeIndex((i) => (i + 1) % LANDING_SUPPORTED_RUNTIMES.length)}
                   >
-                    <span className="landing-dial-label">Agent runtime</span>
+                    <span className="landing-dial-label">{t("landing.demo_runtime")}</span>
                     <span className="landing-dial-value">{activeRuntime}</span>
                     <span className="landing-dial-meta">{activeComputer.slots}</span>
                   </button>
 
-                  <div className="landing-dial landing-dial-right" role="group" aria-label="Permission mode">
-                    <span className="landing-dial-label">Tool gate</span>
+                  <div className="landing-dial landing-dial-right" role="group" aria-labelledby="landing-permission-label">
+                    <span className="landing-dial-label" id="landing-permission-label">{t("landing.demo_tool_permissions")}</span>
                     <div className="landing-dial-switch">
                       <button
                         type="button"
@@ -388,7 +388,7 @@ export function LandingScreen({ onThemeChange }: { onThemeChange?: (theme: Theme
                         aria-pressed={permissionMode === "ask"}
                         onClick={() => setPermissionMode("ask")}
                       >
-                        Ask me
+                        {t("landing.demo_ask_first")}
                       </button>
                       <button
                         type="button"
@@ -396,7 +396,7 @@ export function LandingScreen({ onThemeChange }: { onThemeChange?: (theme: Theme
                         aria-pressed={permissionMode === "yolo"}
                         onClick={() => setPermissionMode("yolo")}
                       >
-                        Auto
+                        {t("landing.demo_allow_automatically")}
                       </button>
                     </div>
                   </div>
@@ -406,10 +406,10 @@ export function LandingScreen({ onThemeChange }: { onThemeChange?: (theme: Theme
                   <div className="landing-dispatch-row">
                     <span className="landing-status-dot tone-live" aria-hidden="true" />
                     <span className="landing-dispatch-title">
-                      {activeRuntime} on {activeComputer.host}
+                      {t("landing.demo_runtime_on_computer", { runtime: activeRuntime, computer: activeComputer.host })}
                     </span>
                     <span className="landing-dispatch-badge">
-                      {permissionMode === "ask" ? "Pauses on tool calls" : "Auto-approves tools"}
+                      {t(permissionMode === "ask" ? "landing.demo_permission_ask" : "landing.demo_permission_allow")}
                     </span>
                   </div>
                   <pre className="landing-dispatch-cmd">
@@ -449,7 +449,7 @@ export function LandingScreen({ onThemeChange }: { onThemeChange?: (theme: Theme
         <section className="landing-split-stage" id={PRODUCT_ID} tabIndex={-1} aria-labelledby="landing-product-title">
           <div className="landing-split-half landing-split-input">
             <div className="landing-split-content" data-reveal="idle">
-              <div className="landing-preset-bar" role="group" aria-label="Sample task prompts">
+              <div className="landing-preset-bar" role="group" aria-label={t("landing.demo_sample_prompts")}>
                 {SHOWCASE_PROMPTS.map((item, index) => (
                   <button
                     key={item.id}
@@ -463,7 +463,7 @@ export function LandingScreen({ onThemeChange }: { onThemeChange?: (theme: Theme
                 ))}
               </div>
               <label className="landing-split-label" htmlFor="landing-live-prompt">
-                Hand a request to your computer
+                {t("landing.demo_task_prompt")}
               </label>
               <textarea
                 id="landing-live-prompt"
@@ -522,7 +522,7 @@ export function LandingScreen({ onThemeChange }: { onThemeChange?: (theme: Theme
                       aria-pressed={gateDecision === "approved"}
                       onClick={() => setGateDecision("approved")}
                     >
-                      {gateDecision === "approved" ? "Approved" : "Approve step"}
+                      {t(gateDecision === "approved" ? "landing.demo_approved" : "landing.demo_approve")}
                     </button>
                     <button
                       type="button"
@@ -530,7 +530,7 @@ export function LandingScreen({ onThemeChange }: { onThemeChange?: (theme: Theme
                       aria-pressed={gateDecision === "changes"}
                       onClick={() => setGateDecision("changes")}
                     >
-                      {gateDecision === "changes" ? "Changes requested" : "Request changes"}
+                      {t(gateDecision === "changes" ? "landing.demo_changes_requested" : "landing.demo_request_changes")}
                     </button>
                   </div>
                   {gateDecision !== "pending" ? (
@@ -886,16 +886,15 @@ export function LandingScreen({ onThemeChange }: { onThemeChange?: (theme: Theme
               </p>
             </div>
             <p className="landing-blank-sentence">
-              <span>Name your computer </span>
+              <label htmlFor="landing-computer-name">{t("landing.demo_computer_name")}</label>{" "}
               <input
+                id="landing-computer-name"
                 type="text"
                 className="landing-blank-input"
-                aria-label="Computer name"
                 placeholder="mac-studio"
                 value={starterHost}
                 onChange={(event) => setStarterHost(event.target.value)}
-              />
-              <span> and </span>
+              />{" "}
               <button type="submit" className="landing-blank-submit">
                 {t(ctas.primary.labelKey)}
               </button>

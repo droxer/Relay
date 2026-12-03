@@ -219,11 +219,11 @@ test("queued and cancelled tasks have distinct lanes and global capacity stays v
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   });
   await page.goto("/projects/p");
-  await expect(page.getByText("Your WIP across projects: 5 / 5")).toBeVisible();
-  await expect(page.getByRole("button", { name: "View Project tasks", exact: true })).toBeVisible();
+  await expect(page.getByText("Your tasks in progress across projects: 5 / 5")).toBeVisible();
+  await expect(page.getByRole("button", { name: "View project tasks", exact: true })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("capacity-desktop.png"), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByText("Your WIP across projects: 5 / 5")).toBeVisible();
+  await expect(page.getByText("Your tasks in progress across projects: 5 / 5")).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("capacity-mobile.png"), fullPage: true });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await openBoard(page, 7);

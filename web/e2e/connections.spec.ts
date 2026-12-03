@@ -93,7 +93,7 @@ test("a narrow connection row keeps reconnect visible beside a long account iden
   await page.route(`**/api/v1/connections/${mailbox.id}/usage`, route => route.fulfill({ json: { usage: [] } }));
   await page.goto("/settings/connections");
   const saved = page.getByRole("region", { name: "Your connections" });
-  await expect(saved.getByText("Reconnect needed", { exact: true })).toBeVisible();
+  await expect(saved.getByText("Reconnect required", { exact: true })).toBeVisible();
   const reconnect = saved.getByRole("button", { name: "Reconnect", exact: true });
   await expect(reconnect).toBeInViewport({ ratio: 1 });
   expect(await saved.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);

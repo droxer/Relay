@@ -516,6 +516,30 @@ export const dashboardTokens = {
   recentSessions: sessions.slice(0, 6).map((item, index) => ({ sessionId: item.id, userId: USER, taskGoal: item.title, updatedAt: item.updatedAt, ...usage(18_420 + index * 3_100, 3_960 + index * 540, 96_300 + index * 11_000) })),
 };
 
+function homeStats(params) {
+  const period = params.get("period") ?? "week";
+  const counts = usage(91_000, 49_000, 12_000);
+  return {
+    period,
+    startDate: period === "all" ? null : dateOnly(period === "30d" ? -29 : -6),
+    endDate: dateOnly(0),
+    timeZone: "UTC",
+    tasks: { completed: 3, created: 5, open: 8, inProgress: 2 },
+    conversations: { total: 6, chats: 4, projectChats: 3, standaloneChats: 1, taskRuns: 2, automationRuns: 0 },
+    runs: { total: 7, reported: 7, unreported: 0, runtimes: [{ agent: "claude", runs: 7, reportedRuns: 7, ...counts }] },
+    tokens: {
+      ...counts,
+      available: true,
+      bucketSize: "day",
+      daily: [
+        { date: dateOnly(-1), ...usage(32_000, 18_000, 4_000) },
+        { date: dateOnly(0), ...usage(59_000, 31_000, 8_000) },
+      ],
+      unreportedRuns: [],
+    },
+  };
+}
+
 /* ------------------------------------------------------------------ */
 /* Skills                                                              */
 /* ------------------------------------------------------------------ */
@@ -685,6 +709,7 @@ export function routeBody(pathname, params, language, theme = "dark") {
 
   if (path === "/auth/me") return { authenticated: true, user: currentUser(language, theme) };
   if (path === "/auth/status") return { bootstrapped: true, authenticated: true };
+  if (path === "/home/stats") return homeStats(params);
 
   if (path === "/threads") return { sessions };
   if (head === "threads" && id && !tail) return id === HERO_ID ? hero : byId(sessions, id);

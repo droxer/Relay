@@ -165,7 +165,7 @@ test("work in review docks a revision-bound review on the composer", async ({ pa
   const patches = await serve(page, "dark", "review");
   await page.goto(`/threads/${session.id}`);
 
-  const bar = page.getByRole("region", { name: "Review result" });
+  const bar = page.getByRole("region", { name: "Review task result" });
   // The compact panel keeps decisions visible and opens evidence on demand.
   await expect(bar.getByRole("button", { name: "Accept", exact: true })).toBeVisible();
   await bar.locator("summary").click();
@@ -184,7 +184,7 @@ test("work in review docks a revision-bound review on the composer", async ({ pa
 test("a changed review requires explicit refresh before acceptance", async ({ page }) => {
   const patches = await serve(page, "dark", "review", true);
   await page.goto(`/threads/${session.id}`);
-  const review = page.getByRole("region", { name: "Review result" });
+  const review = page.getByRole("region", { name: "Review task result" });
   await review.getByRole("button", { name: "Accept", exact: true }).click();
   await expect(review.getByRole("alert")).toContainText("The work changed");
   await expect(review.getByRole("button", { name: "Accept", exact: true })).toBeDisabled();
@@ -203,7 +203,7 @@ for (const [theme, width] of [["light", 1440], ["dark", 390]] as const) {
     await serve(page, theme, "review");
     await page.goto(`/tasks/${task.id}`);
     await page.getByRole("tab", { name: "Activity", exact: true }).click();
-    const review = page.getByRole("region", { name: "Review result" });
+    const review = page.getByRole("region", { name: "Review task result" });
     await expect(review.getByText("Delivered the explanation.")).toBeVisible();
     await expect(review.getByText("Agent-reported evidence")).toBeVisible();
     await expect(review.getByRole("button", { name: "Accept", exact: true })).toBeVisible();
