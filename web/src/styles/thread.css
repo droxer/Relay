@@ -584,7 +584,7 @@
   letter-spacing: var(--type-meta-track);
 }
 
-/* ===================== state-grouped sections ===================== */
+/* =================== status and activity sections =================== */
 .conversation-group + .conversation-group {
   margin-top: var(--sp-4);
 }
@@ -611,4 +611,19 @@
 
 .conversation-group-count {
   color: var(--ink-4);
+}
+
+.conversation-group[data-tone="idle"] + .conversation-group[data-tone="idle"] {
+  margin-top: var(--sp-2);
+}
+
+.conversation-group[data-tone="idle"] .conversation-group-label {
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.conversation-group[data-tone="idle"] .conversation-group-label::after {
+  content: "";
+  flex: 1;
+  border-block-start: var(--hairline-soft);
 }

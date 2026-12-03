@@ -19,6 +19,9 @@ Translation keys and wire names may retain historical wording.
 - Use **Status**, not State. Task statuses are Backlog, Ready, Running,
   Waiting for you, In review, Blocked, and Completed. **Needs attention**
   groups actionable work; it is not a stored task status.
+- In Threads, use **Today**, **Yesterday**, **This week**, **Last week**,
+  **Earlier this month**, **Last month**, and **Older** for last activity.
+  These periods follow the viewer's local calendar. Weeks start on Monday.
 - Use **Start** to begin task work, **Run now** for an automation, **Retry**
   to run work again, and **Try again** to retry loading or saving. Preserve
   the distinction between Stop, Cancel, Delete, Disconnect, and Remove.

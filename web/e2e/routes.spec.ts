@@ -277,7 +277,7 @@ for (const mobile of [false, true]) {
         if (reload) await page.reload();
         await expect(page).toHaveURL(url => url.pathname === surface.path);
         const rail = page.locator("#thread-panel");
-        await expect(rail.locator("h2.page-header-title")).toHaveText(surface.title);
+        await expect(rail.locator(".page-header-title")).toHaveText(surface.title);
         await expect(rail.locator(".conversation-row")).toHaveCount(surface.rows);
         await expect(rail.locator(".project-folder")).toHaveCount(surface.folders);
         await expect(page.locator(`.sidenav-nav [data-nav="${surface.selected}"]`)).toHaveAttribute("aria-current", "page");
@@ -348,6 +348,7 @@ test("project thread creation and mobile Back stay in Threads", async ({ page, i
 
 test("all thread routes share list controls, geometry, search and creation", async ({ page, isMobile }, testInfo) => {
   test.skip(isMobile, DESKTOP_SHELL);
+  await page.clock.setFixedTime(new Date("2026-12-03T12:00:00Z"));
   await serveRouteWork(page);
   let baseline: unknown;
   for (const path of ["/threads", "/projects/launch/threads/project-task", "/computers/route-computer/threads/task"]) {
@@ -360,7 +361,7 @@ test("all thread routes share list controls, geometry, search and creation", asy
     await measuredRow.scrollIntoViewIfNeeded();
     await expect(measuredRow).toContainText("Route other-chat");
     await expect(measuredRow.locator(".conversation-project")).toHaveText("Other project");
-    await expect(rail.locator('.conversation-group[data-tone="idle"] .conversation-group-label')).toHaveCount(0);
+    await expect(rail.getByRole("list", { name: "Last month", exact: true }).locator(".conversation-row")).toHaveCount(7);
     const layout = await rail.evaluate(element => {
       const style = (selector: string) => {
         const node = selector === ".conversation-row"

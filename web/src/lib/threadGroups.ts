@@ -59,3 +59,39 @@ export function groupThreads(
   // Array#sort is stable, so equal admission times keep newest-first order.
   return { needsYou, running, queued: queued.sort(byQueueOrder), idle };
 }
+
+/** Group settled rows by local calendar date, preserving their recency order. */
+export function groupThreadsByActivity(items: readonly ThreadItem[], now: number) {
+  const date = new Date(now);
+  const daysSinceMonday = (date.getDay() + 6) % 7;
+  const startOfDay = (daysAgo: number) => (
+    new Date(date.getFullYear(), date.getMonth(), date.getDate() - daysAgo).getTime()
+  );
+  const today = startOfDay(0);
+  const yesterday = startOfDay(1);
+  const thisWeek = startOfDay(daysSinceMonday);
+  const lastWeek = startOfDay(daysSinceMonday + 7);
+  const thisMonth = new Date(date.getFullYear(), date.getMonth(), 1).getTime();
+  const lastMonth = new Date(date.getFullYear(), date.getMonth() - 1, 1).getTime();
+  const groups = {
+    today: [] as ThreadItem[],
+    yesterday: [] as ThreadItem[],
+    this_week: [] as ThreadItem[],
+    last_week: [] as ThreadItem[],
+    earlier_this_month: [] as ThreadItem[],
+    last_month: [] as ThreadItem[],
+    older: [] as ThreadItem[],
+  };
+
+  for (const item of items) {
+    const updatedAt = Date.parse(item.session.updatedAt);
+    if (updatedAt >= today) groups.today.push(item);
+    else if (updatedAt >= yesterday) groups.yesterday.push(item);
+    else if (updatedAt >= thisWeek) groups.this_week.push(item);
+    else if (updatedAt >= lastWeek) groups.last_week.push(item);
+    else if (updatedAt >= thisMonth) groups.earlier_this_month.push(item);
+    else if (updatedAt >= lastMonth) groups.last_month.push(item);
+    else groups.older.push(item);
+  }
+  return groups;
+}
