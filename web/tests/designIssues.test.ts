@@ -202,12 +202,12 @@ describe("reviewed design regressions", () => {
        is the file header's job, one row down, where the project Files tab had
        been putting it all along. */
     const panel = readWeb("src/components/space/ThreadSpacePanel.tsx");
-    assert.match(panel, /<h2 className="thread-space-title">\{panelName\}<\/h2>/);
+    assert.match(panel, /<h2 className="thread-space-title"[^>]*>\s*\{fileRunId \? t\("space.reply_files"\) : panelName\}/);
     assert.ok(
       !/thread-space-header[\s\S]{0,400}onSelectArtifact\(null\)/.test(panel),
       "the panel header backs out of a file again, beside its close button",
     );
-    assert.match(panel, /<ArtifactPreviewHeader[\s\S]{0,300}onBack=\{\(\) => onSelectArtifact\(null\)\}/);
+    assert.match(panel, /<ArtifactPreviewHeader[\s\S]{0,350}onBack=\{\(\) => \{\s*setTab\("thread"\);\s*onSelectArtifact\(null\);/);
 
     // One back control, one spelling of it, on every surface a file opens on.
     for (const surface of [

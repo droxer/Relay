@@ -5,6 +5,8 @@ import {
   ArtifactFile,
   ArtifactFileCode,
   ArtifactFileImage,
+  ArtifactFileMarkdown,
+  ArtifactFilePdf,
   ArtifactFileTable,
   ArtifactOutput,
   ArtifactPlan,
@@ -12,24 +14,26 @@ import {
   ArtifactSummary,
   ArtifactTest,
 } from "../icons";
-import { extensionOf, imageMimeForFile, isMarkdownFile, languageForFile } from "../../lib/fileKinds";
+import { extensionOf, imageMimeForFile, isMarkdownFile, isPdfFile, languageForFile } from "../../lib/fileKinds";
 
 const TABLE_EXTENSIONS: ReadonlySet<string> = new Set(["csv", "tsv", "xls", "xlsx"]);
 
-/** The produced-file glyph for a file name: picture, source, table, or the
- *  plain sheet (Markdown and everything unrecognised). */
-export function WorkspaceFileIcon({ name, size }: { name: string; size: number }) {
-  if (imageMimeForFile(name)) return <ArtifactFileImage size={size} />;
+export function WorkspaceFileIcon({ name, contentType, size }: { name: string; contentType?: string; size: number }) {
+  const type = contentType?.split(";")[0].trim().toLowerCase();
+  if (type?.startsWith("image/") || imageMimeForFile(name)) return <ArtifactFileImage size={size} />;
+  if (type === "application/pdf" || isPdfFile(name)) return <ArtifactFilePdf size={size} />;
+  if (type === "text/markdown" || isMarkdownFile(name)) return <ArtifactFileMarkdown size={size} />;
   if (TABLE_EXTENSIONS.has(extensionOf(name))) return <ArtifactFileTable size={size} />;
-  if (!isMarkdownFile(name) && languageForFile(name)) return <ArtifactFileCode size={size} />;
+  if (languageForFile(name)) return <ArtifactFileCode size={size} />;
   return <ArtifactFile size={size} />;
 }
 
-export function ArtifactKindIcon({ kind, size, name }: {
+export function ArtifactKindIcon({ kind, size, name, contentType }: {
   kind: RelayArtifact["kind"];
   size: number;
   /** A workspace file's name, which picks its family's glyph. */
   name?: string;
+  contentType?: string;
 }) {
   switch (kind) {
     case "plan":
@@ -47,6 +51,6 @@ export function ArtifactKindIcon({ kind, size, name }: {
     case "agent_output":
       return <ArtifactOutput size={size} />;
     case "workspace_file":
-      return name ? <WorkspaceFileIcon name={name} size={size} /> : <ArtifactFile size={size} />;
+      return <WorkspaceFileIcon name={name ?? ""} contentType={contentType} size={size} />;
   }
 }

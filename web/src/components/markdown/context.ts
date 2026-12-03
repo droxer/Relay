@@ -30,6 +30,9 @@ export function useMarkdownMode(): MarkdownMode {
 }
 
 export const MarkdownFileLinks = createContext<{
+  sessionId: string;
+  preparing: boolean;
+  streaming: boolean;
   resolve: (href: string) => RelayArtifact | undefined;
   open: (artifact: RelayArtifact) => void;
 } | null>(null);

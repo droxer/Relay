@@ -14,11 +14,17 @@ import {
   type MarkdownVariant,
 } from "../lib/markdown";
 import { omit } from "../lib/omit";
+import { extensionOf } from "../lib/fileKinds";
+import { artifactFileName, artifactPreviewMode } from "../lib/artifactPreview";
 import { splitInlineMentions, splitLeadingMentionPrefix } from "../lib/mentions";
 import { threadFileLinkPath } from "../lib/threadFileLinks";
 import { MarkdownFileLinks, MarkdownModeProvider, useMarkdownMode } from "./markdown/context";
 import { MarkdownFence } from "./markdown/MarkdownFence";
 import { MarkdownTable } from "./markdown/MarkdownTable";
+import { ArtifactKindIcon, WorkspaceFileIcon } from "./artifact/ArtifactKindIcon";
+import { InlineArtifactImage } from "./artifact/InlineArtifactImage";
+import { ICON } from "./icons";
+import { useTranslation } from "react-i18next";
 
 function renderMentionLabel(text: string): ReactNode {
   if (!text.startsWith("@")) return text;
@@ -165,8 +171,51 @@ function markdownUrlTransform(url: string, key: string): string {
 
 function useFileLink(href: string | undefined) {
   const links = useContext(MarkdownFileLinks);
-  const artifact = href ? links?.resolve(href) : undefined;
-  return artifact && links ? { artifact, open: links.open } : undefined;
+  const path = href && links ? threadFileLinkPath(href) : undefined;
+  if (!href || !links || !path) return undefined;
+  const artifact = links.resolve(href);
+  if (!artifact && (!links.preparing || !extensionOf(path))) return undefined;
+  return { ...links, path, artifact };
+}
+
+function MarkdownFileReference({ file, label, imageAlt }: {
+  file: NonNullable<ReturnType<typeof useFileLink>>;
+  label: ReactNode;
+  imageAlt?: string;
+}) {
+  const { t } = useTranslation();
+  const { artifact } = file;
+  const thumbnail = artifact && imageAlt !== undefined && artifactPreviewMode(artifact) === "image" ? (
+    <InlineArtifactImage key={artifact.id} artifact={artifact} sessionId={file.sessionId} alt={imageAlt} />
+  ) : null;
+  const icon = (
+    <span className="md-file-icon" aria-hidden="true">
+      {artifact
+        ? <ArtifactKindIcon kind={artifact.kind} name={artifactFileName(artifact)} contentType={artifact.contentType} size={ICON.sm} />
+        : <WorkspaceFileIcon name={file.path} size={ICON.sm} />}
+    </span>
+  );
+  // Live prose is read through a debounced announcement. Ready files also
+  // have a focusable attachment control outside that aria-hidden subtree.
+  if (!artifact || file.streaming) {
+    return (
+      <span className="md-file-reference">
+        {thumbnail}
+        {icon}{label}{!artifact ? <span className="md-file-pending"> · {t("artifact.preparing_file")}</span> : null}
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className={`md-file-link${thumbnail ? " md-file-thumbnail" : ""}`}
+      onClick={() => file.open(artifact)}
+      aria-label={thumbnail ? imageAlt || artifact.title : undefined}
+    >
+      {thumbnail}
+      <span>{icon}{label}</span>
+    </button>
+  );
 }
 
 const MarkdownLink: NonNullable<Components["a"]> = ({ href, children, ...props }) => {
@@ -181,7 +230,7 @@ const MarkdownLink: NonNullable<Components["a"]> = ({ href, children, ...props }
   }
   if (kind === "fragment") return <a href={href} {...rest}>{label}</a>;
   if (file) {
-    return <button type="button" className="md-file-link" onClick={() => file.open(file.artifact)}>{label}</button>;
+    return <MarkdownFileReference file={file} label={label} />;
   }
   return <span className="md-link-inert" title={href || undefined}>{label}</span>;
 };
@@ -192,7 +241,8 @@ const MarkdownImage: NonNullable<Components["img"]> = ({ src, alt, ...props }) =
   const file = useFileLink(href);
   if (markdownLinkKind(href) !== "external") {
     if (file) {
-      return <button type="button" className="md-file-link" onClick={() => file.open(file.artifact)}>{alt || file.artifact.title}</button>;
+      const label = alt || file.artifact?.title || file.path.split("/").at(-1);
+      return <MarkdownFileReference file={file} label={label} imageAlt={alt ?? ""} />;
     }
     return <span className="md-image-inert" title={href || undefined}>{alt || href}</span>;
   }

@@ -2,7 +2,6 @@ import {
   ActionCopy,
   CheckIcon,
   ICON,
-  StreamAttachment,
 } from "./icons";
 import { relayApiEndpoint } from "../lib/apiOrigin";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -11,6 +10,8 @@ import type { TFunction } from "i18next";
 import { AgentMark } from "./AgentMark";
 import { AgentStream } from "./AgentStream";
 import { AttachmentMarker } from "./AttachmentMarker";
+import { ArtifactKindIcon } from "./artifact/ArtifactKindIcon";
+import { artifactFileName } from "../lib/artifactPreview";
 import { MarkdownContent } from "./LazyMarkdown";
 import { MarkdownFileLinks } from "./markdown/context";
 import type { ResolveThreadFileLink } from "../lib/threadFileLinks";
@@ -187,7 +188,7 @@ function ArtifactChip({ artifact, sessionId, onOpenArtifact }: { artifact: Relay
         aria-label={t("artifact.view_named", { title: artifact.title })}
       >
         <span className="artifact-chip-icon" aria-hidden="true">
-          <StreamAttachment size={ICON.sm} />
+          <ArtifactKindIcon kind={artifact.kind} name={artifactFileName(artifact)} contentType={artifact.contentType} size={ICON.sm} />
         </span>
         <span className="artifact-chip-copy">
           <span className="artifact-chip-kicker">
@@ -223,6 +224,8 @@ type MessageBlockProps = {
    * back to the name monogram, so this map only carries the exceptions. */
   logicalAgentImages?: Record<string, string>;
   onOpenArtifact?: (artifact: RelayArtifact) => void;
+  onOpenRunFiles?: (runId: string) => void;
+  preparingFiles?: boolean;
   resolveFileLink?: ResolveThreadFileLink;
   onRetryAgent?: (agent: AgentName, agentId?: string) => void;
   onResumeAgent?: (agent: AgentName, agentId?: string) => void;
@@ -246,6 +249,8 @@ export const MessageBlock = memo(function MessageBlock({
   logicalAgentNames,
   logicalAgentImages,
   onOpenArtifact,
+  onOpenRunFiles,
+  preparingFiles = false,
   resolveFileLink,
   onRetryAgent,
   onResumeAgent,
@@ -255,15 +260,19 @@ export const MessageBlock = memo(function MessageBlock({
   pickupFrom,
 }: MessageBlockProps) {
   const { t } = useTranslation();
-  const fileLinkRunId = message.kind === "agent" && !message.streaming ? message.runId : undefined;
+  const fileLinkRunId = message.kind === "agent" ? message.runId : undefined;
+  const streaming = message.kind === "agent" && message.streaming;
   const codexSessionId = message.kind === "agent" && message.agent === "codex" ? runIdentity?.runtimeSessionId : undefined;
   const fileLinks = useMemo(() => {
     if (!fileLinkRunId || !resolveFileLink || !onOpenArtifact) return null;
     return {
+      sessionId,
+      preparing: streaming || preparingFiles,
+      streaming,
       resolve: (href: string) => resolveFileLink(href, fileLinkRunId, codexSessionId),
       open: onOpenArtifact,
     };
-  }, [fileLinkRunId, codexSessionId, onOpenArtifact, resolveFileLink]);
+  }, [fileLinkRunId, codexSessionId, onOpenArtifact, resolveFileLink, sessionId, streaming, preparingFiles]);
   const mentionNames = useMemo(() => {
     if (!logicalAgentNames) return undefined;
     const names = Object.values(logicalAgentNames);
@@ -322,6 +331,7 @@ export const MessageBlock = memo(function MessageBlock({
   }
 
   if (message.kind === "agent") {
+    const attachments = message.attachments.filter((artifact) => artifact.kind !== "plan");
     const logicalName = message.agentId ? logicalAgentNames?.[message.agentId] : undefined;
     const agentName = logicalName ?? t("backlog.agent");
     const roleIdentity = {
@@ -372,15 +382,18 @@ export const MessageBlock = memo(function MessageBlock({
               pickupFrom={pickupFrom}
             />
           </MarkdownFileLinks.Provider>
+          <span className="sr-only" role="status">
+            {attachments.length > 0 ? t("artifact.files_ready", { count: attachments.length }) : null}
+          </span>
           {message.attachments.length > 0 ? (
             <div className="attachment-list">
               {message.attachments.filter((artifact) => artifact.kind === "plan").map((artifact) => (
                 <PlanCard key={artifact.id} artifact={artifact} sessionId={sessionId} agentDisplayNames={agentDisplayNames} />
               ))}
               <AttachmentMarker
-                artifacts={message.attachments.filter((artifact) => artifact.kind !== "plan")}
-                sessionId={sessionId}
+                artifacts={attachments}
                 onOpenArtifact={onOpenArtifact}
+                onOpenFileList={onOpenRunFiles ? () => onOpenRunFiles(message.runId) : undefined}
               />
             </div>
           ) : null}

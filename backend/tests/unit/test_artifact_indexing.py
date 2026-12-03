@@ -95,6 +95,7 @@ def test_completion_enqueues_once_never_indexes_inline() -> None:
             assert len(enqueued[0][3]) == 200
             status = session_store.artifact_index_status(session["id"])
             assert status["pending"] == 1
+            assert status["pendingRunIds"] == [command["runId"]]
             assert status["overflow"] == 0
 
     asyncio.run(flow())
@@ -127,6 +128,7 @@ def test_batch_cap_200_and_overflow_are_durable_and_counted() -> None:
         assert inserted == 2  # 200 + 50
         status = session_store.artifact_index_status(session["id"])
         assert status["pending"] == 2
+        assert status["pendingRunIds"] == ["run-1"]
         assert status["overflow"] == 50
         assert status["indexed"] == 0
         assert status["failed"] == 0
@@ -161,7 +163,9 @@ def test_worker_indexes_once_and_replay_creates_no_duplicates() -> None:
         assert drain_artifact_indexing(session_store) == 1
         artifacts = session_store.get_session(session["id"])["artifacts"]
         assert sorted(a["workspaceRelativePath"] for a in artifacts) == ["0.pdf", "1.pdf", "2.pdf"]
-        assert session_store.artifact_index_status(session["id"])["indexed"] == 1
+        status = session_store.artifact_index_status(session["id"])
+        assert status["indexed"] == 1
+        assert status["pendingRunIds"] == []
 
         # Re-claiming (as a crashed indexer would after its lease expires) and
         # draining again must not duplicate artifacts or events.

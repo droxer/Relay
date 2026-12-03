@@ -174,12 +174,15 @@ type ThreadsViewProps = {
   visibleArtifacts: RelayArtifact[];
   spaceOpen: boolean;
   spaceArtifactId: string | null;
+  spaceFileRunId: string | null;
   spaceWidth: number;
   threadListHidden: boolean;
   threadListWidth: number;
   onThreadListResize: (width: number, commit: boolean) => void;
   onThreadListResizeActive: (active: boolean) => void;
   onOpenArtifacts: (artifact?: RelayArtifact) => void;
+  onOpenRunFiles: (runId: string) => void;
+  onClearSpaceFileRun: () => void;
   onToggleSpace: () => void;
   onCloseSpace: () => void;
   onSelectSpaceArtifact: (artifactId: string | null) => void;
@@ -297,12 +300,15 @@ export function ThreadsView({
   visibleArtifacts,
   spaceOpen,
   spaceArtifactId,
+  spaceFileRunId,
   spaceWidth,
   threadListHidden,
   threadListWidth,
   onThreadListResize,
   onThreadListResizeActive,
   onOpenArtifacts,
+  onOpenRunFiles,
+  onClearSpaceFileRun,
   onToggleSpace,
   onCloseSpace,
   onSelectSpaceArtifact,
@@ -555,6 +561,7 @@ export function ThreadsView({
     return spaceSelectableItems.filter((item) => latest.has(item.artifact));
   }, [spaceSelectableItems, visibleArtifacts]);
   const threadArtifacts = activeSession?.artifacts;
+  const pendingFileRuns = activeSession?.artifactIndexStatus?.pendingRunIds;
   const resolveFileLink = useMemo(() => indexThreadFileLinks(threadArtifacts ?? []), [threadArtifacts]);
   const spaceShowProducer = useMemo(
     () => threadHasMultipleProducers(activeSession?.agentRuns),
@@ -802,6 +809,8 @@ export function ThreadsView({
                         logicalAgentNames={logicalAgentNames}
                         logicalAgentImages={logicalAgentImages}
                         onOpenArtifact={onOpenArtifacts}
+                        onOpenRunFiles={onOpenRunFiles}
+                        preparingFiles={msg.kind === "agent" && pendingFileRuns?.includes(msg.runId)}
                         resolveFileLink={resolveFileLink}
                         onRetryAgent={onRetryAgent}
                         onResumeAgent={onResumeAgent}
@@ -1008,6 +1017,8 @@ export function ThreadsView({
           selectableItems={spaceSelectableItems}
           showProducer={spaceShowProducer}
           selectedArtifactId={spaceArtifactId}
+          fileRunId={spaceFileRunId}
+          onClearFileRun={onClearSpaceFileRun}
           onSelectArtifact={onSelectSpaceArtifact}
           onClose={onCloseSpace}
           width={spaceWidth}

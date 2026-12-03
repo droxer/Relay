@@ -18,28 +18,40 @@ const report = file("a", "report.md");
 const data = file("b", "data.csv");
 
 it("renders nothing when a turn produced no files", () => {
-  const { container } = render(<AttachmentMarker artifacts={[]} sessionId="s" />);
+  const { container } = render(<AttachmentMarker artifacts={[]} />);
   expect(container.firstChild).toBeNull();
 });
 
 it("names a single file and opens it in the files panel", () => {
   const onOpenArtifact = vi.fn();
-  render(<AttachmentMarker artifacts={[report]} sessionId="s" onOpenArtifact={onOpenArtifact} />);
+  const { container } = render(<AttachmentMarker artifacts={[report]} onOpenArtifact={onOpenArtifact} />);
 
   fireEvent.click(screen.getByRole("button"));
 
   expect(screen.getByText("report.md")).toBeTruthy();
+  expect(container.querySelector(".lucide-file-text")).toBeTruthy();
   expect(onOpenArtifact).toHaveBeenCalledWith(report);
 });
 
-it("collapses several files into one count and opens the first", () => {
+it("opens the reply's file list from the grouped control", () => {
   const onOpenArtifact = vi.fn();
-  render(<AttachmentMarker artifacts={[report, data]} sessionId="s" onOpenArtifact={onOpenArtifact} />);
+  const onOpenFileList = vi.fn();
+  render(<AttachmentMarker artifacts={[report, data]} onOpenArtifact={onOpenArtifact} onOpenFileList={onOpenFileList} />);
 
   expect(screen.getAllByRole("button")).toHaveLength(1);
   expect(screen.getByText("artifact.inline_files")).toBeTruthy();
   fireEvent.click(screen.getByRole("button"));
-  expect(onOpenArtifact).toHaveBeenCalledWith(report);
+  expect(onOpenFileList).toHaveBeenCalledTimes(1);
+  expect(onOpenArtifact).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["spreadsheet.csv", "file-spreadsheet"],
+  ["report.pdf", "file-type"],
+  ["chart.svg", "file-image"],
+])("uses a file-type glyph on the reply's %s", (name, icon) => {
+  const { container } = render(<AttachmentMarker artifacts={[file("typed", name)]} />);
+  expect(container.querySelector(`.lucide-${icon}`)).toBeTruthy();
 });
 
 it("shows one marker after an agent turn instead of a chip per file", () => {

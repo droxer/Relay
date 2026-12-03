@@ -36,12 +36,9 @@ function rememberPaths(files: FilesByPath, artifact: RelayArtifact) {
 }
 
 export function indexThreadFileLinks(artifacts: readonly RelayArtifact[]) {
-  const thread = new Map<string, RelayArtifact>();
   const runs = new Map<string, { paths: FilesByPath; names: Map<string, RelayArtifact | null> }>();
   for (const artifact of artifacts) {
-    if (artifact.kind !== "workspace_file") continue;
-    rememberPaths(thread, artifact);
-    if (!artifact.agentRunId) continue;
+    if (artifact.kind !== "workspace_file" || !artifact.agentRunId) continue;
     let run = runs.get(artifact.agentRunId);
     if (!run) {
       run = { paths: new Map(), names: new Map() };
@@ -59,17 +56,19 @@ export function indexThreadFileLinks(artifacts: readonly RelayArtifact[]) {
 
   return (href: string, runId: string, codexSessionId?: string): RelayArtifact | undefined => {
     const path = threadFileLinkPath(href);
-    if (!path) return undefined;
     const run = runs.get(runId);
+    if (!path || !run) return undefined;
     // BoxLite uses /workspace; some runtimes describe their outputs under /mnt/data.
     const relative = path.replace(/^\/(?:workspace|mnt\/data)\//, "");
-    const exact = run?.paths.get(path) ?? run?.paths.get(relative) ?? thread.get(path) ?? thread.get(relative);
+    // While a new version is being indexed, the only matching path in the
+    // Thread may belong to a previous reply.
+    const exact = run.paths.get(path) ?? run.paths.get(relative);
     if (exact) return exact;
-    if (!relative.includes("/")) return run?.names.get(relative) ?? undefined;
+    if (!relative.includes("/")) return run.names.get(relative) ?? undefined;
     // Codex may link its original image path after Relay has imported it.
     const [directory, session, name] = path.split("/").slice(-3);
     if (directory === "generated_images" && session === codexSessionId && /\.(png|gif)$/i.test(name)) {
-      return run?.names.get(name) ?? undefined;
+      return run.names.get(name) ?? undefined;
     }
     return undefined;
   };

@@ -1,8 +1,10 @@
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useCallback, useEffect, useRef, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import type { RelayArtifact } from "relay-core";
 import { readArtifactText } from "../../api";
-import { artifactDownloadName, artifactRawHref, artifactShowsKind } from "../../lib/artifactPreview";
+import { artifactDownloadName, artifactFileName, artifactRawHref, artifactShowsKind } from "../../lib/artifactPreview";
+import { ArtifactKindIcon } from "./ArtifactKindIcon";
+import { ICON } from "../icons";
 import { ArtifactViewToggle, type ArtifactView } from "./ArtifactViewToggle";
 import { FilePaneBack } from "../workspace/FilePaneBack";
 import { Button } from "@/components/ui/button";
@@ -26,6 +28,8 @@ export function ArtifactPreviewHeader({
   onViewChange,
   onBack,
   onClose,
+  focusRef,
+  earlierVersion = false,
 }: {
   artifact: RelayArtifact;
   sessionId: string;
@@ -42,6 +46,8 @@ export function ArtifactPreviewHeader({
    *  surface's only chrome (the thread space panel); omitted where the
    *  container has a header of its own (the artifact drawer). */
   onClose?: () => void;
+  focusRef?: Ref<HTMLElement>;
+  earlierVersion?: boolean;
 }) {
   const { t } = useTranslation();
   const { announce } = useDialogs();
@@ -72,10 +78,19 @@ export function ArtifactPreviewHeader({
   }, [sessionId, artifact.id, announce, t]);
 
   return (
-    <header className="artifact-preview-header">
-      {onBack ? <FilePaneBack onClick={onBack} /> : null}
+    <header className="artifact-preview-header" ref={focusRef} tabIndex={focusRef ? -1 : undefined}
+      aria-label={focusRef ? artifact.title : undefined}>
+      {onBack ? <FilePaneBack onClick={onBack} showTooltip={!focusRef} /> : null}
       {showKind ? <span className={`artifact-kind-tag is-${artifact.kind}`}>{kindLabel}</span> : null}
-      <span className="artifact-preview-header-title">{artifact.title}</span>
+      <div className="artifact-preview-identity">
+        <span className="artifact-preview-glyph" aria-hidden="true">
+          <ArtifactKindIcon kind={artifact.kind} name={artifactFileName(artifact)} contentType={artifact.contentType} size={ICON.sm} />
+        </span>
+        <div className="artifact-preview-file">
+          <span className="artifact-preview-header-title">{artifact.title}</span>
+          {earlierVersion ? <span className="artifact-preview-version">{t("artifact.earlier_version")}</span> : null}
+        </div>
+      </div>
       {/* The switch belongs to the FILE, not to the panel around it: it used to
           sit in the panel header a row above, so the same control lived in two
           different places depending on which tab you reached the file

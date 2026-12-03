@@ -79,7 +79,7 @@
   padding: var(--sp-3) var(--sp-4);
   border-bottom: var(--hairline);
   color: var(--ink-2);
-  font: var(--type-meta);
+  font: var(--type-body-sm);
   overflow-wrap: anywhere;
 }
 
@@ -96,6 +96,8 @@
 }
 
 .thread-space-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
   margin: 0;
   color: var(--ink-1);
   font: var(--type-heading);

@@ -2,33 +2,38 @@ import { useTranslation } from "react-i18next";
 import type { RelayArtifact } from "relay-core";
 import { Button } from "@/components/ui/button";
 import { ICON, StreamAttachment } from "./icons";
+import { ArtifactKindIcon } from "./artifact/ArtifactKindIcon";
+import { artifactFileName } from "../lib/artifactPreview";
 
 export function AttachmentMarker({
   artifacts,
   onOpenArtifact,
+  onOpenFileList,
 }: {
   artifacts: RelayArtifact[];
-  sessionId?: string;
   onOpenArtifact?: (artifact: RelayArtifact) => void;
+  onOpenFileList?: () => void;
 }) {
   const { t } = useTranslation();
   const first = artifacts[0];
   if (!first) return null;
 
-  const label =
-    artifacts.length === 1
-      ? first.title
-      : t("artifact.inline_files", { count: artifacts.length });
+  const grouped = artifacts.length > 1;
+  const label = grouped ? t("artifact.inline_files", { count: artifacts.length }) : first.title;
 
   return (
     <Button
       variant="ghost"
       type="button"
       className="attachment-marker"
-      onClick={() => onOpenArtifact?.(first)}
+      onClick={grouped ? onOpenFileList : () => onOpenArtifact?.(first)}
       aria-label={t("artifact.view_named", { title: label })}
     >
-      <StreamAttachment size={ICON.sm} aria-hidden="true" />
+      {grouped ? <StreamAttachment size={ICON.sm} aria-hidden="true" /> : (
+        <span aria-hidden="true">
+          <ArtifactKindIcon kind={first.kind} name={artifactFileName(first)} contentType={first.contentType} size={ICON.sm} />
+        </span>
+      )}
       <span className="attachment-marker-label">{label}</span>
     </Button>
   );

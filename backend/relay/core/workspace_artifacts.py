@@ -7,9 +7,17 @@ projection both key files through ``workspace_file_key``.
 from __future__ import annotations
 
 from pathlib import PurePosixPath
-from typing import Any
+from typing import Any, TypedDict
 
 from .workspace_layout import THREAD_RECORDS_DIRS
+
+
+class ArtifactIndexStatus(TypedDict):
+    pending: int
+    indexed: int
+    failed: int
+    overflow: int
+    pendingRunIds: list[str]
 
 
 def is_thread_record_artifact(session: dict[str, Any], artifact: dict[str, Any]) -> bool:

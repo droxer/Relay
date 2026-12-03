@@ -497,7 +497,7 @@ export interface RelaySession {
   workspaceArtifactCount?: number;
   /** Backend indexing projection: pending/indexed/failed count batches;
    * overflow counts files beyond each run's first 200-item batch. */
-  artifactIndexStatus?: { pending: number; indexed: number; failed: number; overflow: number };
+  artifactIndexStatus?: { pending: number; indexed: number; failed: number; overflow: number; pendingRunIds?: string[] };
   decisions: HumanDecision[];
   collaborationRounds: CollaborationRoundManifest[];
   /** Monotonic count of authoritative collaboration rounds. */
