@@ -51,10 +51,15 @@
      it are --control-h-sm, so the search box is too. */
   height: var(--control-h-sm);
   padding: 0 var(--sp-2);
-  border: var(--hairline);
+  border: var(--sp-hairline) solid var(--field-border);
   border-radius: var(--r-2);
   background: var(--surface-1);
   color: var(--ink-3);
+  transition: border-color var(--t-fast) var(--ease);
+}
+
+.backlog-filter-search-wrap:hover {
+  border-color: var(--field-border-hover);
 }
 
 /* The wrap draws the one ring: the field inside is bare, so its own ring is
