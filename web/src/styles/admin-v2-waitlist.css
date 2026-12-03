@@ -14,6 +14,13 @@
   vertical-align: top;
 }
 
+@media (pointer: coarse) {
+  .adm-waitlist-table .adm-emp-col-actions {
+    /* The table's p-2 cell padding sits outside the full touch target. */
+    width: calc(var(--touch-target) + 2 * var(--sp-2));
+  }
+}
+
 /* The use case is free text up to 1000 characters; the row shows two lines
    and the full text rides in the title. */
 .adm-waitlist-use-case {

@@ -263,6 +263,32 @@ html:lang(zh-TW) .md-body blockquote {
   text-underline-offset: 2px;
 }
 
+.md-body .md-file-reference {
+  color: var(--ink-2);
+}
+
+.md-body .md-file-icon {
+  display: inline-block;
+  margin-inline-end: var(--sp-1);
+  vertical-align: -2px;
+}
+
+.md-body .md-file-pending {
+  color: var(--ink-2);
+  font: var(--type-body-sm);
+}
+
+.md-body button.md-file-thumbnail {
+  display: inline-block;
+}
+
+.md-body .md-artifact-image {
+  max-inline-size: min(100%, 26rem);
+  max-block-size: 16rem;
+  margin: 0 0 var(--sp-2);
+  object-fit: contain;
+}
+
 .md-body button.md-file-link {
   max-inline-size: 100%;
   padding: 0;

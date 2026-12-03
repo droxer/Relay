@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { RelayArtifact } from "relay-core";
@@ -9,12 +9,14 @@ import {
   artifactPreviewMode,
   artifactRawHref,
   artifactRenderMode,
+  artifactSvgSrc,
 } from "../../lib/artifactPreview";
 import { useArtifactBody } from "../../lib/useArtifactBody";
 import { CodeView, languageForFile } from "../CodeView";
 import { Markdown } from "../LazyMarkdown";
 import type { ArtifactView } from "./ArtifactViewToggle";
 import { PdfFrame } from "./PdfFrame";
+import { Button } from "@/components/ui/button";
 
 type DiffLineKind = "add" | "del" | "meta" | "hunk" | "context";
 
@@ -104,6 +106,33 @@ function blobToDataUrl(blob: Blob, type: string): Promise<string> {
   });
 }
 
+function ArtifactPreviewError({ error, onRetry }: { error?: unknown; onRetry: () => void }) {
+  const { t } = useTranslation();
+  const status = error instanceof Error && "status" in error ? error.status : undefined;
+  const message = status === 404 ? "workspace.preview_missing"
+    : status === 413 ? "artifact.preview_too_large"
+    : "artifact.preview_unavailable";
+  return (
+    <div className="artifact-viewer-status artifact-viewer-error">
+      <p role="alert">{t(message)}</p>
+      {status !== 404 && status !== 413 ? (
+        <Button type="button" variant="outline" size="dense" onClick={onRetry}>{t("workspace.retry")}</Button>
+      ) : null}
+    </div>
+  );
+}
+
+function ArtifactPreviewImage({ src, title, isSvg = false }: { src: string; title: string; isSvg?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return <ArtifactPreviewError onRetry={() => setFailed(false)} />;
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- static export; generated files have no known size
+    <img className={`artifact-image-preview${isSvg ? " is-svg" : ""}`} src={src} alt={title} decoding="async" onError={() => setFailed(true)} />
+  );
+}
+
 /** A PDF artifact, framed from its fetched bytes — the same `data:` framing the
  *  workspace file preview uses (see `PdfFrame` for why it is not sandboxed).
  *
@@ -121,13 +150,11 @@ function PdfPreview({ sessionId, artifact }: { sessionId: string; artifact: Rela
     retry: false,
   });
 
-  if (query.isError) {
-    const message = query.error instanceof Error ? query.error.message : String(query.error);
-    return <p className="artifact-viewer-status artifact-viewer-error">{t("artifact.preview_error", { message })}</p>;
-  }
-  if (!query.data) {
+  if (query.isFetching && !query.data) {
     return <p className="artifact-viewer-status" role="status">{t("artifact.loading_preview")}</p>;
   }
+  if (query.isError) return <ArtifactPreviewError error={query.error} onRetry={() => void query.refetch()} />;
+  if (!query.data) return <p className="artifact-viewer-status" role="status">{t("artifact.preview_empty")}</p>;
   return <PdfFrame src={query.data} title={artifact.title} />;
 }
 
@@ -149,10 +176,8 @@ function WorkspaceFileContent({
   if (renderMode === "svg") {
     // Match workspace previews: SVG stays in an image context, where embedded
     // scripts cannot execute, regardless of the download route's MIME type.
-    return (
-      // eslint-disable-next-line @next/next/no-img-element -- static export; untrusted SVG is isolated in an image
-      <img className="artifact-image-preview" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`} alt={artifact.title} />
-    );
+    const src = artifactSvgSrc(text);
+    return src ? <ArtifactPreviewImage key={artifact.id} src={src} title={artifact.title} isSvg /> : null;
   }
   return renderMode === "html" ? (
     <SandboxedHtml html={text} title={artifact.title} />
@@ -181,8 +206,7 @@ function WorkspaceFileBody({
   if (mode === "image" && !isSvg) {
     return (
       <div className="artifact-viewer-body">
-        {/* eslint-disable-next-line @next/next/no-img-element -- static export (no next/image optimizer); an agent-produced file of unknown size */}
-        <img className="artifact-image-preview" src={rawHref} alt={artifact.title} loading="lazy" decoding="async" />
+        <ArtifactPreviewImage key={artifact.id} src={rawHref} title={artifact.title} />
       </div>
     );
   }
@@ -194,17 +218,18 @@ function WorkspaceFileBody({
     );
   }
   if (wantsText) {
-    if (query.isLoading) {
+    if (query.isFetching && !query.data) {
       return <p className="artifact-viewer-status" role="status">{t("artifact.loading_preview")}</p>;
     }
-    if (query.isSuccess && query.data?.trim()) {
-      return (
-        <div className="artifact-viewer-body">
-          <WorkspaceFileContent artifact={artifact} text={query.data} view={view} />
-        </div>
-      );
+    if (query.isError) return <ArtifactPreviewError error={query.error} onRetry={() => void query.refetch()} />;
+    if (!query.data?.trim()) {
+      return <p className="artifact-viewer-status" role="status">{t("workspace.empty_file")}</p>;
     }
-    // Fetch failed or came back empty: fall through to the download hint.
+    return (
+      <div className="artifact-viewer-body">
+        <WorkspaceFileContent artifact={artifact} text={query.data} view={view} />
+      </div>
+    );
   }
   return (
     <div className="artifact-viewer-body">
@@ -233,17 +258,10 @@ export function ArtifactBody({
     return <WorkspaceFileBody artifact={artifact} sessionId={sessionId} view={view} />;
   }
 
-  if (query.isLoading) {
+  if (query.isFetching && !query.data) {
     return <p className="artifact-viewer-status" role="status">{t("artifact.loading_preview")}</p>;
   }
-  if (query.isError) {
-    const message = query.error instanceof Error ? query.error.message : String(query.error);
-    return (
-      <p className="artifact-viewer-status artifact-viewer-error">
-        {t("artifact.preview_error", { message })}
-      </p>
-    );
-  }
+  if (query.isError) return <ArtifactPreviewError error={query.error} onRetry={() => void query.refetch()} />;
   const text = query.data ?? "";
   if (!text.trim()) {
     return <p className="artifact-viewer-status" role="status">{t("artifact.preview_empty")}</p>;

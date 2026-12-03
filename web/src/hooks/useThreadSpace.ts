@@ -23,11 +23,13 @@ import { useKeyChange } from "./useKeyChange";
 interface ThreadSpace {
   open: boolean;
   artifactId: string | null;
+  fileRunId: string | null;
   /** True when the rail is collapsed to make room for the panel. */
   threadListHidden: boolean;
   selectArtifact: (artifactId: string | null) => void;
   setThreadListHidden: (hidden: boolean) => void;
-  openSpace: (artifactId?: string | null) => void;
+  openSpace: (artifactId?: string | null, fileRunId?: string) => void;
+  clearFileRun: () => void;
   closeSpace: () => void;
   toggleSpace: () => void;
 }
@@ -46,6 +48,8 @@ export function useThreadSpace(activeSessionId: string | undefined): ThreadSpace
     (value) => value,
   );
   const [threadListHidden, setThreadListHiddenState] = useState(false);
+  const [fileRunId, setFileRunId] = useState<string | null>(null);
+  const clearFileRun = useCallback(() => setFileRunId(null), []);
 
   // A header toggle is the user stating where they want the list, so it is
   // the one path that writes; open/close/session resets only apply it.
@@ -54,8 +58,9 @@ export function useThreadSpace(activeSessionId: string | undefined): ThreadSpace
     writeThreadListBesideSpace(!hidden);
   }, []);
 
-  const openSpace = useCallback((nextArtifactId: string | null = null) => {
+  const openSpace = useCallback((nextArtifactId: string | null = null, runId?: string) => {
     if (!activeSessionId) return;
+    setFileRunId(runId ?? null);
     setThreadListHiddenState(!readThreadListBesideSpace());
     // space=1 must land first: the canonical URL keeps ?artifact only while
     // the panel is open, so writing the selection first would drop it.
@@ -67,7 +72,8 @@ export function useThreadSpace(activeSessionId: string | undefined): ThreadSpace
     setOpen(false);
     setArtifactId(null);
     setThreadListHiddenState(false);
-  }, [setArtifactId, setOpen]);
+    clearFileRun();
+  }, [setArtifactId, setOpen, clearFileRun]);
 
   const toggleSpace = useCallback(() => {
     if (!activeSessionId) return;
@@ -83,16 +89,21 @@ export function useThreadSpace(activeSessionId: string | undefined): ThreadSpace
   // usePanelLayout.
   const mounted = useClientMounted();
   useKeyChange(mounted ? activeSessionId ?? "" : null, (key) => {
-    if (key !== null) setThreadListHiddenState(!readThreadListBesideSpace());
+    if (key !== null) {
+      setThreadListHiddenState(!readThreadListBesideSpace());
+      setFileRunId(null);
+    }
   }, { from: null });
 
   return {
     open,
     artifactId,
+    fileRunId,
     threadListHidden,
     selectArtifact: setArtifactId,
     setThreadListHidden,
     openSpace,
+    clearFileRun,
     closeSpace,
     toggleSpace,
   };

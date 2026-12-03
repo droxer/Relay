@@ -104,11 +104,12 @@ export function ThreadSpaceList({
               className={`thread-space-row rail-row${highlightedIds.has(artifact.id) ? " is-new" : ""}`}
               data-selected={artifact.id === selectedId ? "true" : undefined}
               data-kind={artifact.kind}
+              data-artifact-id={artifact.id}
               aria-current={artifact.id === selectedId || undefined}
               onClick={() => onSelect(artifact.id)}
             >
               <span className="thread-space-row-icon" aria-hidden="true">
-                <ArtifactKindIcon kind={artifact.kind} size={ICON.sm} name={artifactFileName(artifact)} />
+                <ArtifactKindIcon kind={artifact.kind} size={ICON.sm} name={artifactFileName(artifact)} contentType={artifact.contentType} />
               </span>
               <span className="thread-space-row-copy">
                 <span className="thread-space-row-title">{artifact.title}</span>

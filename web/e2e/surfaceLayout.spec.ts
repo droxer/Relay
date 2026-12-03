@@ -62,7 +62,7 @@ const longThreadEvents = Array.from({ length: 12 }, (_, turn) => {
   ];
 }).flat();
 
-async function openPage(browser: Browser, path: string, touch: boolean, layout?: Record<string, string>, thread?: Record<string, unknown>, fixtures?: Record<string, unknown>): Promise<Page> {
+async function openPage(browser: Browser, path: string, touch: boolean, layout?: Record<string, string>, thread?: Record<string, unknown>, fixtures?: Record<string, unknown>, prepare?: (page: Page) => Promise<void>): Promise<Page> {
   const viewport = touch ? { width: 390, height: 844 } : { width: 1440, height: 900 };
   // Desktop comparisons must override the phone project's touch defaults too.
   const context = await browser.newContext({
@@ -94,6 +94,7 @@ async function openPage(browser: Browser, path: string, touch: boolean, layout?:
     if (pathname.endsWith("/threads/review-thread")) body = { ...session, ...thread };
     await route.fulfill({ status: 200, contentType: "application/json", headers, body: JSON.stringify(body) });
   });
+  await prepare?.(page);
   await page.goto(path);
   return page;
 }
@@ -452,8 +453,13 @@ test("admin invitations show delivery and actions beside the record on narrow sc
     await page.setViewportSize({ width: 1000, height: 768 });
     const table = page.getByRole("table", { name: "Invited", exact: true });
     await expect(table).toBeVisible();
-    expect(await table.evaluate(element => element.parentElement!.scrollWidth <= element.parentElement!.clientWidth + 1)).toBe(true);
     await expect(action).toBeDisabled();
+    await expect(action).toBeInViewport({ ratio: 1 });
+    expect((await action.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+    expect(await table.evaluate(element => {
+      const container = element.parentElement!;
+      return container.scrollWidth - container.clientWidth;
+    })).toBeLessThanOrEqual(1);
     await page.setViewportSize({ width: 320, height: 568 });
     await expect(action).toBeDisabled();
     finishInvite();
@@ -1387,7 +1393,35 @@ test("opening the files panel narrows the conversation instead of cutting it", a
   await page.context().close();
 });
 
-for (const touch of [false, true]) test(`reply file links open the Files drawer (touch=${touch})`, async ({ browser }) => {
+const artifactViewports = [
+  { name: "compact phone", width: 320, height: 568, touch: true },
+  { name: "phone", width: 390, height: 844, touch: true },
+  { name: "phone landscape", width: 844, height: 390, touch: true },
+  { name: "tablet overlay edge", width: 900, height: 1180, touch: true },
+  { name: "tablet docked edge", width: 901, height: 1180, touch: true },
+  { name: "tablet landscape", width: 1024, height: 768, touch: true },
+  { name: "desktop", width: 1440, height: 900, touch: false },
+] as const;
+
+const artifactPresentations = artifactViewports.flatMap((viewport) => (
+  (["light", "dark"] as const).map((theme) => ({
+    ...viewport, theme, colorScheme: theme === "light" ? "dark" as const : "light" as const, resolved: theme,
+  }))
+));
+
+const systemArtifactPresentations = (["light", "dark"] as const).map((resolved) => ({
+  ...artifactViewports[3], theme: "system" as const, colorScheme: resolved, resolved,
+}));
+
+type ArtifactPresentation = typeof artifactPresentations[number] | typeof systemArtifactPresentations[number];
+
+async function setArtifactPresentation(page: Page, presentation: ArtifactPresentation) {
+  await page.setViewportSize({ width: presentation.width, height: presentation.height });
+  await page.emulateMedia({ colorScheme: presentation.colorScheme });
+}
+
+for (const presentation of [...artifactPresentations, ...systemArtifactPresentations]) test(`reply file links open Files on ${presentation.name} (${presentation.theme}/${presentation.resolved})`, async ({ browser }, testInfo) => {
+  const { touch, width, theme, resolved } = presentation;
   const runtimeSessionId = "11111111-1111-4111-8111-111111111111";
   const picturePath = "artifacts/季度 报告.png";
   const pictures = [
@@ -1401,40 +1435,197 @@ for (const touch of [false, true]) test(`reply file links open the Files drawer 
     "[Unindexed file](file:///missing.png) · [External reference](https://example.com)",
   ].join("\n\n");
   const stdout = JSON.stringify({ type: "item.completed", item: { type: "agent_message", text } }) + "\n";
-  const page = await openPage(browser, "/threads/review-thread", touch, undefined, {
-    agentRuns: [{ ...session.agentRuns[0], agent: "codex", runtimeSessionId }],
-    events: session.events.map((event) => ({
-      ...event, agent: "codex", ...(event.type === "agent.output" ? { text: stdout } : {}),
-    })),
-    artifacts: pictures,
-    artifactCount: pictures.length,
-  });
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aHnEAAAAASUVORK5CYII=", "base64");
   const apiOrigin = process.env.NEXT_PUBLIC_RELAY_API_ORIGIN?.replace(/\/+$/, "");
   const artifactPath = "/api/v1/threads/review-thread/artifacts/";
-  await page.route(`${apiOrigin ?? new URL(page.url()).origin}${artifactPath}*`, (route) => route.fulfill({
-    contentType: "image/png", body: png, headers: { "content-disposition": "attachment" },
-  }));
+  const page = await openPage(browser, "/threads/review-thread", touch, undefined, {
+    agentRuns: [{ ...session.agentRuns[0], agent: "codex", runtimeSessionId }],
+    events: [
+      ...session.events.map((event) => ({
+        ...event, agent: "codex", ...(event.type === "agent.output" ? { text: stdout } : {}),
+      })),
+      ...pictures.filter((picture) => picture.agentRunId === "run-1").map((artifact) => ({
+        id: `event-${artifact.id}`, type: "artifact.created", sessionId: session.id, timestamp: stamp, artifact,
+      })),
+    ],
+    artifacts: pictures,
+    artifactCount: pictures.length,
+  }, { user: { ...USER, theme } }, async (tab) => {
+    await setArtifactPresentation(tab, presentation);
+    await tab.route(`**${artifactPath}*`, (route) => route.fulfill({
+      contentType: "image/png", body: png, headers: { "content-disposition": "attachment" },
+    }));
+  });
 
   const transcript = page.locator(".msg-agent");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", resolved);
+  await expect(transcript.locator('img[alt="Image from Codex"]')).toHaveJSProperty("naturalWidth", 1);
   const chart = transcript.getByRole("button", { name: "Quarterly chart" });
+  await expect(chart.locator(".lucide-file-image")).toBeVisible();
   if (touch) await chart.tap();
   else await chart.press("Enter");
   await expect(page).toHaveURL(/space=1.*artifact=chart-original/);
   const drawer = page.locator(".thread-space-panel");
+  await expect(drawer).toHaveRole(width <= 900 ? "dialog" : "complementary");
   await expect(drawer.locator(".artifact-preview-header-title")).toHaveText("季度 报告.png");
+  await expect(drawer.getByText("Earlier version")).toBeVisible();
   await expect(drawer.getByRole("img", { name: "季度 报告.png" })).toHaveJSProperty("naturalWidth", 1);
   await expect(drawer.getByRole("button", { name: "Download", exact: true }))
     .toHaveAttribute("href", `${apiOrigin ?? ""}${artifactPath}chart-original`);
   await drawer.getByRole("button", { name: "Close", exact: true }).click();
 
+  await transcript.getByRole("button", { name: "View 2 files", exact: true }).click();
+  await expect(drawer.getByRole("heading", { name: "Files from this reply" })).toBeVisible();
+  const historicalRow = drawer.locator('[data-artifact-id="chart-original"]');
+  await expect(historicalRow).toBeVisible();
+  await expect(drawer.locator('[data-artifact-id="chart-newer"]')).toHaveCount(0);
+  await historicalRow.press("Enter");
+  await expect(drawer.locator(".artifact-preview-header")).toBeFocused();
+  await drawer.getByRole("button", { name: "Back to files", exact: true }).press("Enter");
+  await expect(historicalRow).toBeFocused();
+  await drawer.getByRole("button", { name: "All thread files", exact: true }).click();
+  await expect(drawer.locator('[data-artifact-id="chart-newer"]')).toBeVisible();
+  await drawer.getByRole("button", { name: "Close", exact: true }).click();
+
   await transcript.getByRole("button", { name: "Image from Codex" }).click();
   await expect(page).toHaveURL(/space=1.*artifact=codex-picture/);
   await expect(drawer.locator(".artifact-preview-header-title")).toHaveText("exec-chart.png");
+  if (theme === "system") {
+    await page.emulateMedia({ colorScheme: resolved === "light" ? "dark" : "light" });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", resolved === "light" ? "dark" : "light");
+    await expect(drawer.locator(".artifact-preview-header-title")).toHaveText("exec-chart.png");
+    await page.setViewportSize({ width: 901, height: presentation.height });
+    await expect(drawer).toHaveRole("complementary");
+    await expect(drawer.locator(".artifact-preview-header")).toBeFocused();
+    await page.setViewportSize({ width: 900, height: presentation.height });
+    await expect(drawer).toHaveRole("dialog");
+    await expect(drawer.locator(".artifact-preview-header")).toBeFocused();
+  }
+  await page.screenshot({ path: testInfo.outputPath("artifact-preview.png") });
   await drawer.getByRole("button", { name: "Close", exact: true }).click();
   await expect(transcript.getByText("Unindexed file")).toBeVisible();
   await expect(transcript.getByRole("button", { name: "Unindexed file" })).toHaveCount(0);
   await expect(transcript.getByRole("link", { name: "External reference" })).toHaveAttribute("target", "_blank");
+  await page.context().close();
+});
+
+for (const presentation of artifactPresentations.filter(({ width, touch }) => width === 320 || !touch)) test(`a repeated filename stays pending on ${presentation.name} (${presentation.theme})`, async ({ browser }, testInfo) => {
+  const oldFile = {
+    id: "previous-report", kind: "workspace_file", title: "report.md", path: "/workspace/artifacts/report.md",
+    workspaceRelativePath: "artifacts/report.md", agentRunId: "previous-run", contentType: "text/markdown",
+    createdAt: "2026-08-31T11:00:00.000Z",
+  };
+  const newFile = { ...oldFile, id: "new-report", agentRunId: "run-1", createdAt: stamp };
+  const message = "[Release report](sandbox:/workspace/artifacts/report.md)";
+  const text = JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: message }] } }) + "\n";
+  const [started, output, completed] = session.events;
+  const finish = { ...completed, timestamp: stamp };
+  const created = { id: "generated", type: "artifact.created", sessionId: session.id, timestamp: stamp, artifact: newFile };
+  const run = session.agentRuns[0];
+  const artifactIndexStatus = { pending: 1, indexed: 0, failed: 0, overflow: 0, pendingRunIds: ["run-1"] };
+  const thread = {
+    status: "running",
+    agentRuns: [{ ...run, status: "running", artifactIds: [] as string[] }],
+    artifacts: [oldFile],
+    artifactCount: 1,
+    eventCount: 2,
+    events: [started, { ...output, text }] as Record<string, unknown>[],
+    artifactIndexStatus: { ...artifactIndexStatus, pending: 0, pendingRunIds: [] as string[] },
+  };
+  const endRun = Promise.withResolvers<void>();
+  const indexFile = Promise.withResolvers<void>();
+  let connection = 0;
+  const page = await openPage(browser, "/threads/review-thread?space=1", presentation.touch, undefined, thread, {
+    sessions: [{ ...session, ...thread }],
+    user: { ...USER, theme: presentation.theme },
+  }, async (tab) => {
+    await setArtifactPresentation(tab, presentation);
+    await tab.route("**/api/**/threads/review-thread/events*", async (route) => {
+      const attempt = connection++;
+      if (attempt === 0) {
+        await endRun.promise;
+        thread.agentRuns = [{ ...run, artifactIds: [] }];
+        thread.events.push(finish);
+        thread.eventCount += 1;
+        thread.artifactIndexStatus = artifactIndexStatus;
+        return route.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify(finish)}\n\n` });
+      }
+      if (attempt === 1) {
+        await indexFile.promise;
+        thread.artifacts.push(newFile);
+        thread.agentRuns[0].artifactIds.push(newFile.id);
+        thread.events.push(created);
+        thread.eventCount += 1;
+        thread.artifactIndexStatus = { ...artifactIndexStatus, pending: 0, pendingRunIds: [], indexed: 1 };
+        return route.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify(created)}\n\n` });
+      }
+      return route.fulfill({ contentType: "text/event-stream", body: "" });
+    });
+    await tab.route("**/threads/review-thread/artifacts/new-report", (route) => route.fulfill({
+      contentType: "text/markdown", body: "# Report for the current run",
+    }));
+  });
+  try {
+    await expect(page.locator("html")).toHaveAttribute("data-theme", presentation.resolved);
+    const reply = page.locator(".msg-agent");
+    const drawer = page.locator(".thread-space-panel");
+    const link = reply.getByRole("button", { name: "Release report", exact: true });
+    await expect(reply.getByText("Preparing file…")).toBeVisible();
+    await expect(link).toHaveCount(0);
+    endRun.resolve();
+    await expect(drawer.getByRole("status")).toContainText("Preparing files…");
+    await expect(reply.getByText("Preparing file…")).toBeVisible();
+    await expect(link).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath("artifact-preparing.png") });
+    indexFile.resolve();
+    if (presentation.touch) await drawer.getByRole("button", { name: "Close", exact: true }).tap();
+    await expect(link).toBeVisible();
+    await expect(link.locator(".lucide-file-text")).toBeVisible();
+    await expect(reply.getByRole("status").filter({ hasText: "1 file ready" })).toHaveCount(1);
+    await link.click();
+    await expect(page).toHaveURL(/artifact=new-report/);
+    await expect(drawer.getByRole("heading", { name: "Report for the current run" })).toBeVisible();
+  } finally {
+    endRun.resolve();
+    indexFile.resolve();
+    await page.context().close();
+  }
+});
+
+for (const presentation of artifactPresentations) test(`artwork preview retries and fits on ${presentation.name} (${presentation.theme})`, async ({ browser }, testInfo) => {
+  const file = {
+    id: "release-artwork", sessionId: session.id, kind: "workspace_file", title: "release-artwork.svg",
+    path: "artifacts/release-artwork.svg", contentType: "image/svg+xml", createdAt: stamp,
+  };
+  const page = await openPage(browser, "/threads/review-thread", presentation.touch, undefined, { artifacts: [file], artifactCount: 1 },
+    { user: { ...USER, theme: presentation.theme } }, (tab) => setArtifactPresentation(tab, presentation));
+  let reads = 0;
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="160"><text x="24" y="38" font-size="24">Release coverage</text><rect x="24" y="64" width="552" height="48" rx="6" fill="#687694"/><text x="24" y="144" font-size="20">96% of checks passed</text></svg>';
+  await page.route(`**/threads/${session.id}/artifacts/${file.id}`, (route) => {
+    reads += 1;
+    return reads === 1 ? route.fulfill({ status: 503, body: "Unavailable" })
+      : route.fulfill({ contentType: "image/svg+xml", body: svg });
+  });
+  await page.getByRole("button", { name: "Toggle the files panel" }).click();
+  const drawer = page.locator(".thread-space-panel");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", presentation.resolved);
+  const fileRow = drawer.locator('[data-artifact-id="release-artwork"]');
+  if (presentation.touch) await fileRow.tap();
+  else await fileRow.press("Enter");
+  await expect(drawer.getByRole("alert")).toHaveText("Couldn’t load the preview.");
+  const retry = drawer.getByRole("button", { name: "Retry", exact: true });
+  if (presentation.touch) await retry.tap();
+  else await retry.press("Enter");
+  const image = drawer.getByRole("img", { name: file.title });
+  await expect(image).toHaveJSProperty("naturalWidth", 640);
+  await expect(image).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  expect(reads).toBe(2);
+  const bounds = await image.boundingBox();
+  const pane = await drawer.boundingBox();
+  expect(bounds).not.toBeNull();
+  expect(bounds!.x).toBeGreaterThan(pane!.x);
+  expect(bounds!.x + bounds!.width).toBeLessThan(pane!.x + pane!.width);
+  await page.screenshot({ path: testInfo.outputPath("artifact-preview-recovered.png") });
   await page.context().close();
 });
 

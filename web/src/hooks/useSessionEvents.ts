@@ -58,10 +58,10 @@ export function useSessionEvents(sessionId: string | undefined, enabled: boolean
     // backgrounded or occluded tab must still commit streamed output.
     const scheduler = createFrameScheduler(browserFrameSchedulerHost());
 
-    const refreshTerminalSnapshot = async (eventCount: number) => {
+    const refreshSnapshot = async (eventCount: number) => {
       try {
         let snapshot = await fetchSessionSnapshot(queryClient, sessionId);
-        // A detail request already in flight may predate the terminal frame.
+        // A detail request already in flight may predate this frame.
         if (observedSessionEventCount(snapshot) < eventCount) {
           snapshot = await fetchSessionSnapshot(queryClient, sessionId);
         }
@@ -96,16 +96,17 @@ export function useSessionEvents(sessionId: string | undefined, enabled: boolean
       }
       const terminal = events.some(event => event.type === "session.completed" || event.type === "session.failed"
         || (event.type === "session.status" && isTerminalSessionStatus(event.status)));
+      // Indexing starts when a run ends, even while other Agents keep the
+      // Thread open. Its progress is returned by the detail snapshot.
+      const runFinished = events.some(event => event.type === "agent.completed");
       const workChanged = events.some(event =>
         (event.type === "collaboration.round.started" && event.manifest.workScope?.kind === "task")
         || event.type === "workflow.step_finished" || event.type === "workflow.admission_blocked"
         || event.type === "workflow.interrupted");
-      if (terminal || workChanged) {
+      if (terminal || workChanged || runFinished) {
         const session = sessions?.find(item => item.id === sessionId);
-        if (session) {
-          invalidateThreadTaskState(queryClient, session);
-          if (terminal) void refreshTerminalSnapshot(observedSessionEventCount(session));
-        }
+        if (session && (terminal || workChanged)) invalidateThreadTaskState(queryClient, session);
+        if (session && (terminal || runFinished)) void refreshSnapshot(observedSessionEventCount(session));
       }
       for (const event of events) queued.delete(event.id);
     };

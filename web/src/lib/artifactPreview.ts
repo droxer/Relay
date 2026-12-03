@@ -8,6 +8,11 @@ export function artifactRawHref(sessionId: string, artifactId: string): string {
   return relayApiEndpoint(`/threads/${encodeURIComponent(sessionId)}/artifacts/${encodeURIComponent(artifactId)}`);
 }
 
+/** SVG stays inside an image context even when its raw MIME type is generic. */
+export function artifactSvgSrc(text: string | undefined): string | undefined {
+  return text?.trim() ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}` : undefined;
+}
+
 type WorkspaceFilePreviewMode = "image" | "pdf" | "html" | "text" | "none";
 
 /** How a generated workspace file can be previewed, from its content type. */

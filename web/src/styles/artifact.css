@@ -197,6 +197,13 @@
   background: var(--surface-2);
 }
 
+/* Generated diagrams use the document canvas in both themes so transparent
+   regions with default SVG text retain their contrast. */
+:is(.artifact-image-preview, .md-artifact-image).is-svg {
+  color-scheme: light;
+  background: var(--paper);
+}
+
 .artifact-frame-preview {
   display: block;
   width: 100%;
@@ -247,13 +254,34 @@
   color: var(--ink-1);
 }
 
-.artifact-preview-header-title {
+.artifact-preview-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
   flex: 1 1 0;
   min-width: 0;
+}
+
+.artifact-preview-glyph {
+  flex: none;
+  color: var(--ink-2);
+}
+
+.artifact-preview-file {
+  display: grid;
+  min-width: 0;
+}
+
+.artifact-preview-header-title {
   overflow-wrap: anywhere;
   font: var(--type-label-strong);
   letter-spacing: var(--type-label-strong-track);
   color: var(--ink-1);
+}
+
+.artifact-preview-version {
+  color: var(--ink-2);
+  font: var(--type-meta);
 }
 
 .artifact-preview-close {
@@ -325,6 +353,10 @@
 .artifact-viewer-error {
   color: var(--err);
 }
+
+.artifact-viewer-error > p {
+  margin: 0 0 var(--sp-2);
+}
 .artifact-viewer-body {
   min-width: 0;
 }
@@ -362,8 +394,12 @@
    reading above. */
 .artifact-viewer-body > .artifact-plain,
 .artifact-viewer-body > .artifact-terminal,
-.artifact-viewer-body > .artifact-diff,
+.artifact-viewer-body > .artifact-diff {
+  margin: var(--doc-inset-block) var(--doc-inset-inline);
+}
+
 .artifact-viewer-body:not(.is-bleed) > .artifact-image-preview {
+  width: min(calc(100% - 2 * var(--doc-inset-inline)), 960px);
   margin: var(--doc-inset-block) var(--doc-inset-inline);
 }
 

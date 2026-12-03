@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { artifactRenderMode } from "../../lib/artifactPreview";
 import {
@@ -58,6 +58,8 @@ export function ThreadSpacePanel({
   selectableItems = items,
   showProducer,
   selectedArtifactId,
+  fileRunId = null,
+  onClearFileRun,
   onSelectArtifact,
   onClose,
   width,
@@ -75,6 +77,8 @@ export function ThreadSpacePanel({
   selectableItems?: SpaceItem[];
   showProducer: boolean;
   selectedArtifactId: string | null;
+  fileRunId?: string | null;
+  onClearFileRun?: () => void;
   onSelectArtifact: (artifactId: string | null) => void;
   onClose: () => void;
   width: number;
@@ -83,6 +87,9 @@ export function ThreadSpacePanel({
 }) {
   const { t } = useTranslation();
   const selected = resolveSelectedSpaceItem(selectableItems, selectedArtifactId);
+  const listItems = fileRunId ? selectableItems.filter(({ artifact }) => (
+    artifact.agentRunId === fileRunId && artifact.kind !== "plan"
+  )) : items;
   const isOverlay = useMediaQuery(SPACE_OVERLAY_QUERY);
   /* Modal only where the panel actually covers the viewport — the same query
      responsive.css uses to make it `fixed`, so the two cannot drift. Above
@@ -122,6 +129,25 @@ export function ThreadSpacePanel({
     setUrlTab(next === "project" ? "project" : null);
   }, [setUrlTab]);
   const selectedId = selected?.artifact.id ?? null;
+  const panelRef = useRef<HTMLElement>(null);
+  const setPanel = useCallback((node: HTMLElement | null) => { panelRef.current = node; }, []);
+  const previewHeaderRef = useRef<HTMLElement>(null);
+  const listTitleRef = useRef<HTMLHeadingElement>(null);
+  const previousSelection = useRef<string | null>(null);
+  const previousFileRun = useRef<string | null>(null);
+  useEffect(() => {
+    const lastSelection = previousSelection.current;
+    const lastFileRun = previousFileRun.current;
+    previousSelection.current = selectedId;
+    previousFileRun.current = fileRunId;
+    if (selectedId) {
+      previewHeaderRef.current?.focus();
+    } else if (lastSelection || lastFileRun !== fileRunId) {
+      const rows = panelRef.current?.querySelectorAll<HTMLButtonElement>("[data-artifact-id]");
+      const previousRow = Array.from(rows ?? []).find((row) => row.dataset.artifactId === lastSelection);
+      (previousRow ?? listTitleRef.current)?.focus();
+    }
+  }, [selectedId, fileRunId, isOverlay]);
   useKeyChange(selectedId, () => setView("preview"));
   const renderMode = selected ? artifactRenderMode(selected.artifact) : "none";
   /* The project tab's open FILE, held here rather than inside the browser:
@@ -131,7 +157,7 @@ export function ThreadSpacePanel({
      the header does not care which folder you are in. */
   const [projectFile, setProjectFile] = useState("");
   useKeyChange(`${projectId ?? ""}\u0000${sessionId}`, () => setProjectFile(""));
-  const activeTab = resolveSpaceTab(tab, projectId, Boolean(selected));
+  const activeTab = resolveSpaceTab(tab, projectId, Boolean(selected || fileRunId));
   /* One chrome row, not two. A file's header carries the back control, the
      name, its actions and the close button, so a second row above it stating
      the panel's name would be 64px spent restating where you already are —
@@ -139,12 +165,18 @@ export function ThreadSpacePanel({
      the transcript beside it. The tab strip goes with it: drilled into a file,
      the Project / This thread switcher has nothing to switch. */
   const fileOpen = Boolean(selected) || (activeTab === "project" && Boolean(projectFile));
-  const showTabs = Boolean(projectId) && !fileOpen;
+  const showTabs = Boolean(projectId) && !fileOpen && !fileRunId;
   // The panel is named for what it holds: a project thread's panel is the
   // project's shared workspace, a solo thread's is just its own files. Same
   // word as the header pill that opened it.
   const panelName = projectId ? t("space.title_project") : t("space.title");
   const refreshProjectFiles = useRefreshProjectFiles(projectId ?? "");
+  const indexStatus = activeTab === "thread" && !fileOpen ? artifactIndexStatus : undefined;
+  const preparingFiles = fileRunId ? indexStatus?.pendingRunIds?.includes(fileRunId) : !!indexStatus?.pending;
+  const failedBatches = fileRunId ? 0 : indexStatus?.failed ?? 0;
+  const overflowFiles = fileRunId ? 0 : indexStatus?.overflow ?? 0;
+  const earlierVersion = selected?.artifact.kind === "workspace_file"
+    && !items.some(({ artifact }) => artifact.id === selectedId);
 
   /* Ceiling measured against the live transcript — read once per gesture and
      once per key press, never per pointer move. */
@@ -197,10 +229,16 @@ export function ThreadSpacePanel({
             its actions between those two controls. */}
         {fileOpen ? null : (
           <header className="thread-space-header">
-            <h2 className="thread-space-title">{panelName}</h2>
+            <h2 className="thread-space-title" ref={listTitleRef} tabIndex={-1}>
+              {fileRunId ? t("space.reply_files") : panelName}
+            </h2>
             {/* Refresh rides the header on the Project tab rather than a bar of
                 its own above the list: one chrome row, not two. */}
             <div className="thread-space-header-actions">
+              {fileRunId ? <Button type="button" variant="ghost" size="dense" onClick={() => {
+                setTab("thread");
+                onClearFileRun?.();
+              }}>{t("space.all_thread_files")}</Button> : null}
               {activeTab === "project" && projectId ? <RefreshFilesButton onClick={refreshProjectFiles} /> : null}
               <OverlayCloseButton label={t("sheet.close")} onClick={onClose} />
             </div>
@@ -223,11 +261,11 @@ export function ThreadSpacePanel({
           </TabsList>
         ) : null}
         <SpaceBody className="thread-space-body" showTabs={showTabs} value={activeTab}>
-          {artifactIndexStatus && (artifactIndexStatus.pending > 0 || artifactIndexStatus.failed > 0 || artifactIndexStatus.overflow > 0) ? (
+          {preparingFiles || failedBatches > 0 || overflowFiles > 0 ? (
             <div className="thread-space-index-status" role="status">
-              {artifactIndexStatus.pending > 0 ? <p>{t("space.index_pending", { count: artifactIndexStatus.pending })}</p> : null}
-              {artifactIndexStatus.failed > 0 ? <p>{t("space.index_failed", { count: artifactIndexStatus.failed })}</p> : null}
-              {artifactIndexStatus.overflow > 0 ? <p>{t("space.index_overflow", { count: artifactIndexStatus.overflow })}</p> : null}
+              {preparingFiles ? <p>{t("space.index_pending")}</p> : null}
+              {failedBatches > 0 ? <p>{t("space.index_failed", { count: failedBatches })}</p> : null}
+              {overflowFiles > 0 ? <p>{t("space.index_overflow", { count: overflowFiles })}</p> : null}
             </div>
           ) : null}
           {activeTab === "project" && projectId ? (
@@ -248,7 +286,12 @@ export function ThreadSpacePanel({
               <ArtifactPreviewHeader
                 artifact={selected.artifact}
                 sessionId={sessionId}
-                onBack={() => onSelectArtifact(null)}
+                focusRef={previewHeaderRef}
+                earlierVersion={earlierVersion}
+                onBack={() => {
+                  setTab("thread");
+                  onSelectArtifact(null);
+                }}
                 onClose={onClose}
                 /* The switch renders in the file's own header, beside its name
                    — the same row the workspace pane puts it in. A body with
@@ -260,7 +303,7 @@ export function ThreadSpacePanel({
                 <ArtifactBody artifact={selected.artifact} sessionId={sessionId} view={view} />
               </div>
             </div>
-          ) : isThreadSpaceEmpty(items) ? (
+          ) : isThreadSpaceEmpty(listItems) && preparingFiles ? null : isThreadSpaceEmpty(listItems) ? (
             <div className="thread-space-empty">
               <span className="thread-space-empty-mark" aria-hidden="true">
                 <ThreadSpaceToggle size={ICON.lg} />
@@ -282,7 +325,7 @@ export function ThreadSpacePanel({
             </div>
           ) : (
             <ThreadSpaceList
-              items={items}
+              items={listItems}
               showProducer={showProducer}
               selectedId={selectedArtifactId}
               onSelect={(artifactId) => onSelectArtifact(artifactId)}
@@ -295,7 +338,7 @@ export function ThreadSpacePanel({
 
   if (!isOverlay) {
     return (
-      <aside className="thread-space-panel" aria-label={t("space.panel_label")}>
+      <aside className="thread-space-panel" ref={setPanel} aria-label={t("space.panel_label")}>
         {panel}
       </aside>
     );
@@ -322,6 +365,11 @@ export function ThreadSpacePanel({
         <DialogContent
           render={<aside />}
           className="thread-space-panel"
+          ref={setPanel}
+          initialFocus={() => previewHeaderRef.current ?? null}
+          /* When the viewport grows, the docked panel takes over focus.
+             A genuine dismissal still restores focus to the opener. */
+          finalFocus={() => window.matchMedia(SPACE_OVERLAY_QUERY).matches ? null : false}
           aria-label={t("space.panel_label")}
         >
           {panel}

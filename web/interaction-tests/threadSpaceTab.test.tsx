@@ -72,7 +72,7 @@ describe("thread space tab", () => {
   });
 });
 
-it("shows pending, failed and overflow indexing with explicit units", () => {
+it("shows preparation in place of an empty file list", () => {
   window.history.replaceState({}, "", "/threads/one?space=1");
   render(<ThreadSpacePanel {...panel("one", null).props}
     artifactIndexStatus={{ pending: 2, indexed: 3, failed: 1, overflow: 50 }} />);
@@ -80,4 +80,5 @@ it("shows pending, failed and overflow indexing with explicit units", () => {
   expect(status.textContent).toContain("space.index_pending");
   expect(status.textContent).toContain("space.index_failed");
   expect(status.textContent).toContain("space.index_overflow");
+  expect(screen.queryByText("space.empty_title")).toBeNull();
 });

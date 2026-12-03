@@ -691,6 +691,7 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
   const handleRetryAgent = useStableEvent((agent: AgentName, agentId?: string) => { void retryAgentMessage(agent, agentId); });
   const handleResumeAgent = useStableEvent((agent: AgentName, agentId?: string) => { void resumeAgentMessage(agent, agentId); });
   const handleOpenThreadSpace = useStableEvent((artifact?: RelayArtifact) => space.openSpace(artifact?.id ?? null));
+  const handleOpenRunFiles = useStableEvent((runId: string) => space.openSpace(null, runId));
   // A pick in a started thread is remembered for it, so reopening the thread
   // keeps the last choice rather than resetting to the whole team.
   const rememberPick = () => {
@@ -923,12 +924,15 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
             visibleArtifacts={visibleArtifacts}
             spaceOpen={spaceVisible}
             spaceArtifactId={space.artifactId}
+            spaceFileRunId={space.fileRunId}
             spaceWidth={panels.spaceWidth}
             threadListHidden={isTaskThread || space.threadListHidden}
             threadListWidth={panels.threadListWidth}
             onThreadListResize={panels.resizeThreadList}
             onThreadListResizeActive={panels.setThreadListResizing}
             onOpenArtifacts={handleOpenThreadSpace}
+            onOpenRunFiles={handleOpenRunFiles}
+            onClearSpaceFileRun={space.clearFileRun}
             onToggleSpace={space.toggleSpace}
             onCloseSpace={space.closeSpace}
             onSelectSpaceArtifact={space.selectArtifact}

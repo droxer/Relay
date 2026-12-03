@@ -64,13 +64,15 @@ it("refreshes authoritative execution immediately after a terminal event, even a
   client.clear();
 });
 
-it("does not refresh execution when only an agent completes", () => {
+it("discovers pending files when an agent completes while the Thread stays live", async () => {
   const { client, view } = setup();
-  vi.mocked(getSession).mockClear();
-  act(() => sources[0].onmessage({ data: JSON.stringify({
+  const event = {
     id: "agent-end", type: "agent.completed", sessionId: "live", timestamp: "2026-09-09T00:00:00Z", runId: "run", status: "completed",
-  }) }));
-  expect(getSession).not.toHaveBeenCalled();
+  };
+  const artifactIndexStatus = { pending: 1, indexed: 0, failed: 0, overflow: 0, pendingRunIds: ["run"] };
+  vi.mocked(getSession).mockResolvedValueOnce({ ...initial, events: [event], artifactIndexStatus } as RelaySession);
+  await act(async () => sources[0].onmessage({ data: JSON.stringify(event) }));
+  expect(client.getQueryData<RelaySession[]>(key)?.[0].artifactIndexStatus).toEqual(artifactIndexStatus);
   view.unmount(); client.clear();
 });
 

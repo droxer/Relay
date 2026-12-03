@@ -137,9 +137,10 @@ describe("reply file links", () => {
   ];
   const resolve = indexThreadFileLinks(files);
 
-  it("opens the reply's version first and uses the newest exact path for other runs", () => {
+  it("opens the reply's version and keeps a newer reply from opening another run's file", () => {
     assert.equal(resolve("file:///C:/workspace/artifacts/report%20%231.md#L10", "run")?.id, "original");
-    assert.equal(resolve("./artifacts/report%20%231.md", "missing")?.id, "updated");
+    assert.equal(resolve("./artifacts/report%20%231.md", "missing"), undefined);
+    assert.equal(resolve("./artifacts/report%20%231.md", "another-run")?.id, "updated");
     assert.equal(resolve("sandbox:/mnt/data/report%20%231.md", "run")?.id, "original");
   });
 

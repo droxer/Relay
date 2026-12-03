@@ -14,11 +14,13 @@ so a receipt replay or a finalization retry never enqueues twice.
 from __future__ import annotations
 
 import json
+from collections import Counter
 from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import (
     and_,
+    case,
     func,
     insert,
     or_,
@@ -29,6 +31,7 @@ from sqlalchemy import (
 from ..db_time import require_db_time
 from ..engine import store_transaction
 from ...core.ids import new_database_id, now_iso
+from ...core.workspace_artifacts import ArtifactIndexStatus
 from .state import SessionStoreState
 
 
@@ -239,22 +242,28 @@ class SessionArtifactIndexingRows(SessionStoreState):
             )
             return result.rowcount > 0
 
-    def artifact_index_status(self, session_id: str) -> dict[str, int]:
-        """Pending/indexed/failed batch counts and queued overflow for a thread."""
+    def artifact_index_status(self, session_id: str) -> ArtifactIndexStatus:
+        """Batch counts and the runs whose files are still being prepared."""
+        batches = self.artifact_index_batches.c
+        pending_run = case(
+            (batches.status.in_((_PENDING, _INDEXING)), batches.run_id),
+            else_=None,
+        )
         with store_transaction(self.engine) as conn:
             session_pk = self._session_pk(conn, session_id)
             rows = conn.execute(
                 select(
-                    self.artifact_index_batches.c.status,
+                    batches.status,
+                    pending_run.label("pending_run"),
                     func.count().label("count"),
-                    func.coalesce(
-                        func.sum(self.artifact_index_batches.c.overflow_count), 0
-                    ).label("overflow"),
+                    func.coalesce(func.sum(batches.overflow_count), 0).label("overflow"),
                 )
-                .where(self.artifact_index_batches.c.session_id == session_pk)
-                .group_by(self.artifact_index_batches.c.status)
+                .where(batches.session_id == session_pk)
+                .group_by(batches.status, pending_run)
             ).mappings().all()
-        counts = {row["status"]: int(row["count"]) for row in rows}
+        counts: Counter[str] = Counter()
+        for row in rows:
+            counts[row["status"]] += int(row["count"])
         # pending includes batches currently being worked, so a reader never
         # sees a batch vanish between "queued" and "done".
         pending = counts.get(_PENDING, 0) + counts.get(_INDEXING, 0)
@@ -263,6 +272,7 @@ class SessionArtifactIndexingRows(SessionStoreState):
             "indexed": counts.get(_INDEXED, 0),
             "failed": counts.get(_FAILED, 0),
             "overflow": int(sum(row["overflow"] for row in rows)),
+            "pendingRunIds": sorted({row["pending_run"] for row in rows if row["pending_run"] is not None}),
         }
 
     def pending_artifact_index_batch_count(self) -> int:

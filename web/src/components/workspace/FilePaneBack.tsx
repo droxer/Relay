@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
  *  it keeps only the panel's own name and its close button, so the two rows
  *  no longer present what looked like a pair of back controls.
  */
-export function FilePaneBack({ onClick }: { onClick: () => void }) {
+export function FilePaneBack({ onClick, showTooltip = true }: { onClick: () => void; showTooltip?: boolean }) {
   const { t } = useTranslation();
   return (
     <Button
@@ -25,7 +25,8 @@ export function FilePaneBack({ onClick }: { onClick: () => void }) {
       size="icon-dense"
       type="button"
       className="file-pane-back"
-      tooltip={t("workspace.back_to_files")}
+      aria-label={t("workspace.back_to_files")}
+      tooltip={showTooltip ? t("workspace.back_to_files") : undefined}
       onClick={onClick}
     >
       <NavBack size={ICON.sm} aria-hidden="true" />
