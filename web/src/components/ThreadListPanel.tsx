@@ -10,7 +10,7 @@ import { ProjectMark } from "./ProjectMark";
 import { ResizeHandle } from "@/components/ui/ResizeHandle";
 import { RelayEmptyState } from "./RelayEmptyState";
 import { ThreadRow, type ThreadItem } from "./ThreadRow";
-import { groupThreads } from "../lib/threadGroups";
+import { groupThreads, groupThreadsByActivity } from "../lib/threadGroups";
 import { buildThreadWaitIndex } from "../lib/awaitingInput";
 import { limitThreadGroups, railLimitFor, RAIL_PAGE_SIZE } from "../lib/threads";
 import { useStableCallback } from "@/hooks/useStableCallback";
@@ -164,6 +164,10 @@ export function ThreadListPanel({
 
   const projectFiltered = directoryMode === "threads" && projectFilter !== THREAD_PROJECT_FILTER_ALL;
   const railWindow = useRailWindow(threads, tasks, now, selectedSessionId, `${projectFilter}\n${kindFilter}\n${query}`);
+  const activityGroups = useMemo(
+    () => groupThreadsByActivity(railWindow.groups.idle.items, now),
+    [railWindow.groups.idle.items, now],
+  );
   const projectFilterChoices = useMemo(() => [
     { value: THREAD_PROJECT_FILTER_ALL, label: t("thread.project_filter_all") },
     ...projectFilterOptions.map((option) => ({
@@ -175,31 +179,29 @@ export function ThreadListPanel({
   const renderThreads = () => {
     const { groups: limited, sentinelRef, limit } = railWindow;
     const sections = [
-      { key: "needsYou", tone: "attn", label: t("thread.group_needs_you"), group: limited.needsYou },
-      { key: "running", tone: "run", label: t("thread.group_running"), group: limited.running },
+      { key: "needsYou", tone: "attn", label: t("thread.group_needs_you"), ...limited.needsYou },
+      { key: "running", tone: "run", label: t("thread.group_running"), ...limited.running },
       // Admitted but not yet taken by a computer: its own line, so a run that
       // has not started never reads as one that is working.
-      { key: "queued", tone: "queued", label: t("thread.group_queued"), group: limited.queued },
-      // Settled conversations stay in the ordinary thread list; “Idle” would
-      // give standalone chats a lifecycle status they do not have.
-      { key: "idle", tone: "idle", label: t("nav.threads"), group: limited.idle },
+      { key: "queued", tone: "queued", label: t("thread.group_queued"), ...limited.queued },
+      ...Object.entries(activityGroups).map(([key, items]) => ({
+        key, tone: "idle" as const, label: t(`thread.activity_group.${key}`), items, total: null,
+      })),
     ] as const;
-    return [...sections.map(({ group, ...section }) => group.items.length > 0 ? (
-      <div key={section.key} className="conversation-group" data-tone={section.tone}>
-        {section.key !== "idle" && <div className="conversation-group-label">
-          <span>{section.label}</span>
+    return [...sections.map(({ key, tone, label, items, total }) => items.length > 0 ? (
+      <div key={key} className="conversation-group" data-tone={tone}>
+        <div className="conversation-group-label">
+          <span>{label}</span>
           {/* The group's full count, not the mounted rows — the rail mounts a
               window and grows it as the reader scrolls. */}
-          <span className="conversation-group-count tnum">{group.total}</span>
-        </div>}
-        {/* Rows are <li>s, so each group carries its own list. The group label
-            names it rather than sitting inside it — a heading is not a row. */}
-        <ul className="conversation-rows" aria-label={section.label}>
-          {group.items.map((item) => (
+          {total !== null && <span className="conversation-group-count tnum">{total}</span>}
+        </div>
+        <ul className="conversation-rows" aria-label={label}>
+          {items.map((item) => (
             <ThreadRow
               key={item.session.id}
               item={item}
-              tone={section.tone}
+              tone={tone}
               layout="full"
               selected={selectedSessionId === item.session.id}
               runStartingInTranscript={selectedRunStarting && selectedSessionId === item.session.id}

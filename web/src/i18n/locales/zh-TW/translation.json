@@ -534,6 +534,15 @@
     "group_needs_you": "待處理",
     "group_running": "執行中",
     "group_idle": "空閒",
+    "activity_group": {
+      "today": "今天",
+      "yesterday": "昨天",
+      "this_week": "本週",
+      "last_week": "上週",
+      "earlier_this_month": "本月較早",
+      "last_month": "上個月",
+      "older": "更早"
+    },
     "node_offline": "電腦離線",
     "origin_backlog": "任務執行：{{title}}",
     "origin_routine": "自動化執行：{{title}}",

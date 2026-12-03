@@ -548,6 +548,15 @@
     "group_needs_you": "Needs attention",
     "group_running": "Running",
     "group_idle": "Idle",
+    "activity_group": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "this_week": "This week",
+      "last_week": "Last week",
+      "earlier_this_month": "Earlier this month",
+      "last_month": "Last month",
+      "older": "Older"
+    },
     "node_offline": "Computer offline",
     "origin_backlog": "Task run: {{title}}",
     "origin_routine": "Automation run: {{title}}",

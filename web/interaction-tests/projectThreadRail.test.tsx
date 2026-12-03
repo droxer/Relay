@@ -29,7 +29,8 @@ it('shows the Thread list beside an open Project thread instead of Project folde
   expect(within(rail).getByRole('heading', { name: 'nav.threads' })).toBeTruthy();
   for (const session of sessions) expect(within(rail).getByText(session.title!)).toBeTruthy();
   expect(rail.querySelector('.project-folder')).toBeNull();
-  expect(rail.querySelector('.conversation-group[data-tone="idle"] .conversation-group-label')).toBeNull();
+  const activity = within(rail).getByRole('list', { name: /^thread\.activity_group\./ });
+  expect(within(activity).getAllByRole('listitem')).toHaveLength(sessions.length);
 });
 
 it('keeps the Project directory when no Thread is open', () => {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { groupThreads } from "../src/lib/threadGroups.js";
+import { groupThreads, groupThreadsByActivity } from "../src/lib/threadGroups.js";
 import { mergeSessionSummaries } from "../src/lib/sessionPollMerge.js";
 import type { ThreadItem } from "../src/lib/threads.js";
 import type { AgentName, RelaySession, RelayTaskListItem, SessionSummary } from "../src/types.js";
@@ -63,6 +63,57 @@ describe("groupThreads", () => {
       item("z", "waiting_for_human"),
     ]);
     assert.deepEqual(needsYou.map((c) => c.session.id), ["x", "z"]);
+  });
+});
+
+describe("groupThreadsByActivity", () => {
+  function activity(id: string, updatedAt: string): ThreadItem {
+    const base = item(id, "completed");
+    return { ...base, session: { ...base.session, updatedAt } };
+  }
+
+  it("uses local calendar boundaries and keeps rows in newest-first order", () => {
+    const groups = groupThreadsByActivity([
+      activity("morning", "2026-12-03T08:00:00"),
+      activity("midnight", "2026-12-03T00:00:00"),
+      activity("yesterday", "2026-12-02T23:59:59"),
+      activity("monday", "2026-11-30T00:00:00"),
+      activity("last-sunday", "2026-11-29T23:59:59"),
+      activity("last-month", "2026-11-22T23:59:59"),
+      activity("older", "2026-10-31T23:59:59"),
+      activity("unknown", ""),
+    ], new Date(2026, 11, 3, 9).getTime());
+
+    assert.deepEqual(Object.entries(groups).map(([key, items]) => [
+      key, items.map(({ session }) => session.id),
+    ]), [
+      ["today", ["morning", "midnight"]],
+      ["yesterday", ["yesterday"]],
+      ["this_week", ["monday"]],
+      ["last_week", ["last-sunday"]],
+      ["earlier_this_month", []],
+      ["last_month", ["last-month"]],
+      ["older", ["older", "unknown"]],
+    ]);
+  });
+
+  it("keeps Sunday in Yesterday on Monday and regroups after midnight", () => {
+    const sunday = activity("sunday", "2026-11-29T08:00:00");
+    assert.deepEqual(groupThreadsByActivity([sunday], new Date(2026, 10, 29, 23, 59).getTime()).today, [sunday]);
+    const monday = groupThreadsByActivity([sunday], new Date(2026, 10, 30).getTime());
+    assert.deepEqual(monday.yesterday, [sunday]);
+    assert.deepEqual(monday.last_week, []);
+  });
+
+  it("uses monthly ranges for activity older than last week", () => {
+    const lastWeek = activity("last-week", "2026-12-07T00:00:00");
+    const thisMonth = activity("this-month", "2026-12-01T00:00:00");
+    const lastMonth = activity("last-month", "2026-11-01T00:00:00");
+    const groups = groupThreadsByActivity([lastWeek, thisMonth, lastMonth], new Date(2026, 11, 17).getTime());
+
+    assert.deepEqual(groups.last_week, [lastWeek]);
+    assert.deepEqual(groups.earlier_this_month, [thisMonth]);
+    assert.deepEqual(groups.last_month, [lastMonth]);
   });
 });
 

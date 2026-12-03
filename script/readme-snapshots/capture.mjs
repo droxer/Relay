@@ -118,7 +118,7 @@ async function serveExport() {
 async function mockApi(page, language, theme, unmatched) {
   await page.route("**/api/v1/**", async (route) => {
     const url = new URL(route.request().url());
-    if (/\/threads\/[^/]+\/events$/.test(url.pathname)) {
+    if (url.pathname === "/api/v1/threads/activity/changes" || /\/threads\/[^/]+\/events$/.test(url.pathname)) {
       await route.fulfill({ status: 200, contentType: "text/event-stream", body: ": connected\n\n" });
       return;
     }
