@@ -7,9 +7,9 @@
 ## Overview
 
 Relay uses **Lunar and Bronze** (dark) paired with **Framed Sheet** (light),
-selected on 2026-11-25: true neutral charcoal dark surfaces (`#111111` canvas,
-`#191919` panels) and warm stone-framed light surfaces (`#f5f4f2` frame,
-`#ffffff` inset work sheets), with burnished bronze (`#c8966e` dark / `#845734`
+selected on 2026-11-25: true neutral charcoal dark surfaces (`#0c0c0c` canvas,
+`#171717` panels) and cool-neutral stone-framed light surfaces (`#efefec` frame,
+`#ffffff` inset work sheets), with burnished bronze (`#d4a077` dark / `#7a4e2d`
 light) drawn as the brand mark's lead relay track and `--signature` focus and
 selection marker. The executable source of truth is `web/src/styles/tokens/`;
 this is the canonical specification. [DESIGN.md](../DESIGN.md) is an entry point
@@ -23,10 +23,10 @@ to this document.
   selection: the focus ring, the selected-row bar and the rail and nav markers.
   It is never a fill, a link or a status colour.
 - **One primary action per view.** `--primary` reads `--action`: a chalk plate
-  (`#f2f2f0`) with lunar ink in dark mode, a near-black plate (`#181817`) with
+  (`#f6f6f4`) with lunar ink in dark mode, a near-black plate (`#141413`) with
   white ink in light mode. Secondary actions use outline or ghost treatments.
-- **Selection stays calm.** `--action-soft` is an 8% action wash in dark and
-  6% in light, accompanied by the bronze `--signature` marker. Links use the
+- **Selection stays calm.** `--action-soft` is a 10% action wash in dark and
+  9% in light, accompanied by the bronze `--signature` marker. Links use the
   text ramp; underlines distinguish links from ordinary text.
 - **Meta recedes.** The ink ramp spends its range: timestamps and metadata
   (`--ink-4`) sit well below body text while still clearing 4.5:1 on the
@@ -144,50 +144,50 @@ Dark register / light register, matching `palette.css`:
 
 | Token | Dark | Light | Role |
 |---|---|---|---|
-| `--surface-0` | `#111111` | `#f5f5f4` | canvas |
-| `--surface-1` | `#191919` | `#ffffff` | cards and panels |
-| `--surface-2` | `#222222` | `#ecece9` | inset fills and hover wells |
-| `--surface-3` | `#282828` | `#ffffff` | floating surfaces |
-| `--surface-rail` | `#161616` | `#f5f5f4` | navigation rail |
-| `--surface-list` | `#191919` | `#fafaf9` | list pane |
-| `--surface-band` | `#1e1e1e` | `#ecece9` | group bands and Task board lane headers |
-| `--ink-1` | `#f2f2f0` | `#141413` | headings and emphasis |
-| `--ink-2` | `#d6d5d2` | `#2b2b29` | body |
-| `--ink-3` | `#b4b3af` | `#555450` | secondary labels and neutral notices |
-| `--ink-4` | `#94938f` | `#666560` | timestamps and metadata |
-| `--line-1` | `#363634` | `#e0dfdb` | structural hairline |
-| `--line-2` | `#2c2c2a` | `#eeedea` | soft hairline |
-| `--action` | `#f2f2f0` | `#181817` | primary action |
-| `--action-hover` | `#ffffff` | `#2e2e2c` | primary action hover |
-| `--on-action` | `#111111` | `#ffffff` | primary action label |
-| `--link-ink` | `#f2f2f0` | `#141413` | links |
+| `--surface-0` | `#0c0c0c` | `#efefec` | canvas |
+| `--surface-1` | `#171717` | `#ffffff` | cards and panels |
+| `--surface-2` | `#212121` | `#e4e4e0` | inset fills and hover wells |
+| `--surface-3` | `#2a2a2a` | `#ffffff` | floating surfaces |
+| `--surface-rail` | `#121212` | `#efefec` | navigation rail |
+| `--surface-list` | `#171717` | `#f8f8f6` | list pane |
+| `--surface-band` | `#1e1e1e` | `#e6e6e2` | group bands and Task board lane headers |
+| `--ink-1` | `#f6f6f4` | `#111110` | headings and emphasis |
+| `--ink-2` | `#deddd9` | `#242422` | body |
+| `--ink-3` | `#bebdb8` | `#494844` | secondary labels and neutral notices |
+| `--ink-4` | `#9e9d98` | `#5c5b56` | timestamps and metadata |
+| `--line-1` | `#454542` | `#cbc9c4` | structural hairline |
+| `--line-2` | `#333330` | `#dcdad5` | soft hairline |
+| `--action` | `#f6f6f4` | `#141413` | primary action |
+| `--action-hover` | `#ffffff` | `#2c2c2a` | primary action hover |
+| `--on-action` | `#0c0c0c` | `#ffffff` | primary action label |
+| `--link-ink` | `#f6f6f4` | `#111110` | links |
 | `--link-ink-strong` | `#ffffff` | `#000000` | link hover |
-| `--brand-lead` | `#c8966e` | `#845734` | brand mark lead; `--signature` (focus ring, selection marker) |
-| `--ok` | `#70d68e` | `#12692f` | success |
-| `--warn` | `#e0ca5e` | `#7b6806` | attention |
-| `--warn-badge` | `#e0ca5e` | `#675604` | attention text over 8% warning tint |
-| `--err` | `#ff8b8f` | `#ad1443` | failure and destructive intent |
+| `--brand-lead` | `#d4a077` | `#7a4e2d` | brand mark lead; `--signature` (focus ring, selection marker) |
+| `--ok` | `#78de96` | `#0d5b26` | success |
+| `--warn` | `#e8d264` | `#6f5d04` | attention |
+| `--warn-badge` | `#e8d264` | `#5e4e03` | attention text over 8% warning tint |
+| `--err` | `#ff989c` | `#9c0e3a` | failure and destructive intent |
 | `--on-err` | `#1a1114` | `#ffffff` | critical fill label |
-| `--live` | `#82b4f5` | `#2356c4` | live execution |
-| `--ok-mark` | `#3dae69` | `#2f9a5a` | success chart/progress area mark |
-| `--warn-mark` | `#a98426` | `#c4950f` | attention chart/progress area mark (hatched) |
-| `--err-mark` | `#d2305a` | `#a5123f` | failure chart/progress area mark |
-| `--live-mark` | `#5e93e8` | `#3a76e0` | live chart/progress area mark |
-| `--code-keyword` | `#e0906a` | `#9c4221` | syntax: keywords, built-ins, types |
-| `--code-string` | `#a9c47c` | `#41601f` | syntax: strings, regexps, quotes |
-| `--code-number` | `#e3bf7a` | `#895e05` | syntax: numbers, literals, symbols |
-| `--code-declaration` | `#8ab4e6` | `#1f4f82` | syntax: function/class declarations |
-| `--code-attribute` | `#6cd2c8` | `#166b6b` | syntax: attributes, properties, variables |
-| `--tag-1` | `#73dfe0` | `#297b7d` | tag `#` glyph: lagoon |
-| `--tag-2` | `#50bda9` | `#1a7262` | tag `#` glyph: teal |
-| `--tag-3` | `#a8c768` | `#516f22` | tag `#` glyph: moss |
-| `--tag-4` | `#cbb057` | `#7b6616` | tag `#` glyph: ochre |
-| `--tag-5` | `#d4876a` | `#9c4f3b` | tag `#` glyph: clay |
-| `--tag-6` | `#db7aa0` | `#ab3c6b` | tag `#` glyph: rose |
-| `--tag-7` | `#f59ec7` | `#a34c7d` | tag `#` glyph: blush |
-| `--tag-8` | `#68b7de` | `#246c96` | tag `#` glyph: sky |
-| `--elevation-shadow` | `rgba(0, 0, 0, 0.36)` | `rgba(20, 20, 20, 0.14)` | floating shadow color |
-| `--scrim` | `rgba(12, 12, 12, 0.56)` | `rgba(20, 20, 20, 0.24)` | overlay scrim |
+| `--live` | `#8abbf8` | `#1d4eb8` | live execution |
+| `--ok-mark` | `#3fb86f` | `#2a9153` | success chart/progress area mark |
+| `--warn-mark` | `#b89029` | `#b88a0c` | attention chart/progress area mark (hatched) |
+| `--err-mark` | `#df3662` | `#a5123f` | failure chart/progress area mark |
+| `--live-mark` | `#669af0` | `#336fd9` | live chart/progress area mark |
+| `--code-keyword` | `#e89872` | `#923c1c` | syntax: keywords, built-ins, types |
+| `--code-string` | `#b2cd84` | `#3a5819` | syntax: strings, regexps, quotes |
+| `--code-number` | `#ebc782` | `#7d5403` | syntax: numbers, literals, symbols |
+| `--code-declaration` | `#92bcf0` | `#1a4778` | syntax: function/class declarations |
+| `--code-attribute` | `#74dbd1` | `#126161` | syntax: attributes, properties, variables |
+| `--tag-1` | `#7ae5e6` | `#237072` | tag `#` glyph: lagoon |
+| `--tag-2` | `#58c4b0` | `#156758` | tag `#` glyph: teal |
+| `--tag-3` | `#b0cf70` | `#48651d` | tag `#` glyph: moss |
+| `--tag-4` | `#d4b85e` | `#705c12` | tag `#` glyph: ochre |
+| `--tag-5` | `#dc8f72` | `#8f4633` | tag `#` glyph: clay |
+| `--tag-6` | `#e382a8` | `#9e3461` | tag `#` glyph: rose |
+| `--tag-7` | `#f7a4cb` | `#964272` | tag `#` glyph: blush |
+| `--tag-8` | `#70bfe6` | `#1e6189` | tag `#` glyph: sky |
+| `--elevation-shadow` | `rgba(0, 0, 0, 0.56)` | `rgba(16, 17, 18, 0.18)` | floating shadow color |
+| `--scrim` | `rgba(0, 0, 0, 0.68)` | `rgba(16, 17, 18, 0.36)` | overlay scrim |
 
 ### The surface ladder runs both ways
 
@@ -207,11 +207,11 @@ navigation planes in both themes. It also composites the colors a person
 actually sees:
 
 - Field borders mix `--ink-1` into transparency using
-  `--field-border-strength` (42% dark, 56% light), with 16 percentage points
+  `--field-border-strength` (42% dark, 54% light), with 16 percentage points
   added on hover. Each resulting boundary clears 3:1 against its background.
 - Semantic badges tint their background by 8%. Their foreground clears 4.5:1
-  both on plain rows and over the selection wash (`--action-soft`: 8% dark,
-  6% light). `--info` remains an alias of `--ink-3`.
+  both on plain rows and over the selection wash (`--action-soft`: 10% dark,
+  9% light). `--info` remains an alias of `--ink-3`.
 - Status hues retain their meanings after contrast tuning: green leads in
   `--ok`, red in `--err`, and gold descends r > g > b.
 

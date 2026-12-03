@@ -1,0 +1,1097 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Relay · Contrast Polish Design Options (Dark &amp; Light)</title>
+  <link rel="stylesheet" href="../../web/src/styles/tokens/palette.css" />
+  <link rel="stylesheet" href="../../web/src/styles/tokens/roles.css" />
+  <style>
+    @font-face {
+      font-family: "SwitzerLocal";
+      src: url("../../web/src/app/fonts/Switzer-Variable-Latin.woff2") format("woff2");
+      font-weight: 300 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "JetBrainsMonoLocal";
+      src: url("../../web/src/app/fonts/JetBrainsMono-Variable-Latin.woff2") format("woff2");
+      font-weight: 400 600;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * { box-sizing: border-box; }
+
+    :root {
+      --font-ui: "SwitzerLocal", "Switzer", system-ui, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+      --font-code: "JetBrainsMonoLocal", "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    }
+
+    body {
+      margin: 0;
+      background: var(--surface-0);
+      color: var(--ink-1);
+      font-family: var(--font-ui);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .page {
+      max-width: 1420px;
+      margin: 0 auto;
+      padding: 28px 24px 72px;
+    }
+
+    /* ── Header ─────────────────────────────────────────────── */
+    .top-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--line-1);
+    }
+
+    .top-head h1 {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      color: var(--ink-1);
+    }
+
+    .top-head p {
+      margin: 6px 0 0;
+      color: var(--ink-3);
+      max-width: 72ch;
+      font-size: 14px;
+    }
+
+    .head-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .seg {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--line-1);
+      gap: 2px;
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--ink-3);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font: 500 13px/1.2 var(--font-ui);
+      cursor: pointer;
+      transition: background 150ms ease-out, color 150ms ease-out;
+    }
+
+    .seg-btn:hover {
+      color: var(--ink-1);
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background: var(--action);
+      color: var(--on-action);
+    }
+
+    .seg-btn:focus-visible,
+    .preset-card:focus-visible,
+    .ui-btn:focus-visible,
+    .ui-input:focus-visible,
+    .composer-box:focus-within {
+      outline: 2px solid var(--signature);
+      outline-offset: 2px;
+    }
+
+    /* ── Preset selector cards ──────────────────────────────── */
+    .presets {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 20px;
+    }
+
+    @media (max-width: 1020px) {
+      .presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .presets { grid-template-columns: 1fr; }
+    }
+
+    .preset-card {
+      text-align: left;
+      padding: 14px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--line-1);
+      background: var(--surface-1);
+      color: var(--ink-1);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color 150ms ease-out, background 150ms ease-out, box-shadow 150ms ease-out;
+    }
+
+    .preset-card:hover {
+      border-color: var(--line-strong);
+      background: var(--surface-2);
+    }
+
+    .preset-card[aria-pressed="true"] {
+      border-color: var(--signature);
+      box-shadow: inset 0 0 0 1px var(--signature);
+    }
+
+    .preset-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .preset-title {
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--ink-1);
+    }
+
+    .preset-tag {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: var(--control-fill);
+      color: var(--ink-2);
+    }
+
+    .preset-tag--rec {
+      background: color-mix(in oklab, var(--signature) 18%, transparent);
+      color: var(--ink-1);
+      border: 1px solid color-mix(in oklab, var(--signature) 45%, transparent);
+    }
+
+    .preset-desc {
+      font-size: 12.5px;
+      color: var(--ink-3);
+      line-height: 1.45;
+    }
+
+    .preset-swatches {
+      display: flex;
+      gap: 4px;
+      margin-top: 4px;
+    }
+
+    .preset-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      border: 1px solid rgba(128, 128, 128, 0.35);
+    }
+
+    /* ── Preview stage ──────────────────────────────────────── */
+    .stage-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px;
+      margin-top: 24px;
+    }
+
+    .stage-grid[data-mode="both"] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    @media (max-width: 1120px) {
+      .stage-grid[data-mode="both"] {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .register-frame {
+      background: var(--surface-0);
+      color: var(--ink-2);
+      border: 1px solid var(--line-1);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .register-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      background: var(--surface-band);
+      border-bottom: 1px solid var(--line-1);
+      font-size: 12px;
+    }
+
+    .register-bar strong {
+      color: var(--ink-1);
+      font-weight: 600;
+    }
+
+    .metrics-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-family: var(--font-code);
+      font-size: 11.5px;
+      color: var(--ink-3);
+    }
+
+    .metrics-row span b {
+      color: var(--ink-1);
+      font-weight: 500;
+    }
+
+    /* ── Simulated Relay 3-Pane Shell ───────────────────────── */
+    .shell-sim {
+      display: grid;
+      grid-template-columns: 56px 220px minmax(0, 1fr);
+      min-height: 410px;
+      background: var(--surface-0);
+      border-bottom: 1px solid var(--line-1);
+    }
+
+    @media (max-width: 680px) {
+      .shell-sim {
+        grid-template-columns: 48px minmax(0, 1fr);
+      }
+      .sim-list { display: none; }
+    }
+
+    .sim-rail {
+      background: var(--surface-rail);
+      border-right: 0.5px solid var(--line-1);
+      padding: 12px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sim-brand {
+      width: 32px;
+      height: 32px;
+      border-radius: 7px;
+      background: var(--surface-0);
+      border: 1px solid var(--line-1);
+      display: grid;
+      place-items: center;
+      margin-bottom: 8px;
+    }
+
+    .sim-nav-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 6px;
+      display: grid;
+      place-items: center;
+      color: var(--ink-3);
+      font-size: 12px;
+      font-weight: 600;
+      border: 0.5px solid transparent;
+    }
+
+    .sim-nav-btn.is-active {
+      background: var(--action-soft);
+      color: var(--ink-1);
+    }
+
+    .sim-nav-btn.is-hover {
+      background: var(--row-hover);
+      color: var(--ink-2);
+    }
+
+    .sim-list {
+      background: var(--surface-list);
+      border-right: 0.5px solid var(--line-1);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .sim-list-head {
+      padding: 12px 14px;
+      border-bottom: 0.5px solid var(--line-1);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .sim-list-head h3 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink-1);
+    }
+
+    .sim-list-band {
+      padding: 6px 14px;
+      background: var(--surface-band);
+      border-bottom: 0.5px solid var(--line-2);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-3);
+    }
+
+    .sim-row {
+      padding: 10px 14px;
+      border-bottom: 0.5px solid var(--line-2);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .sim-row.is-selected {
+      background: var(--action-soft);
+      box-shadow: inset 2px 0 0 var(--ink-1);
+    }
+
+    .sim-row.is-hover {
+      background: var(--row-hover);
+    }
+
+    .sim-row-title {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-1);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sim-row-meta {
+      font-size: 12px;
+      color: var(--ink-4);
+    }
+
+    .sim-row.is-selected .sim-row-meta {
+      color: var(--ink-3);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      flex-shrink: 0;
+    }
+    .dot--live { background: var(--live); box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 22%, transparent); }
+    .dot--warn { background: var(--warn); }
+    .dot--ok { background: var(--ok); }
+
+    .sim-chat {
+      background: var(--surface-0);
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .sim-chat-head {
+      padding: 12px 18px;
+      border-bottom: 0.5px solid var(--line-1);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .sim-chat-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink-1);
+    }
+
+    .sim-transcript {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      flex: 1;
+    }
+
+    .sim-user-msg {
+      align-self: flex-end;
+      max-width: 85%;
+      background: var(--surface-1);
+      border: 0.5px solid var(--line-1);
+      border-radius: 10px;
+      padding: 10px 13px;
+      color: var(--ink-1);
+      font-size: 13.5px;
+    }
+
+    .sim-agent-msg {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sim-agent-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--ink-3);
+    }
+
+    .sim-agent-meta strong {
+      color: var(--ink-1);
+      font-weight: 600;
+    }
+
+    .sim-agent-meta time {
+      color: var(--ink-4);
+    }
+
+    .sim-prose {
+      color: var(--ink-2);
+      font-size: 13.5px;
+      line-height: 1.6;
+      margin: 0;
+    }
+
+    .sim-mention {
+      color: var(--mention-ink);
+      font-weight: 600;
+    }
+
+    .sim-code {
+      background: var(--surface-2);
+      border: 0.5px solid var(--line-1);
+      border-radius: 6px;
+      padding: 9px 12px;
+      font-family: var(--font-code);
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--ink-2);
+      overflow-x: auto;
+    }
+
+    .ck-kw { color: var(--code-keyword); }
+    .ck-str { color: var(--code-string); }
+    .ck-num { color: var(--code-number); }
+    .ck-decl { color: var(--code-declaration); }
+
+    .sim-composer-wrap {
+      padding: 10px 18px 16px;
+    }
+
+    .composer-box {
+      background: var(--surface-3);
+      border: 1px solid var(--control-border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .composer-box:hover {
+      border-color: var(--control-border-hover);
+    }
+
+    .composer-placeholder {
+      color: var(--ink-4);
+      font-size: 13.5px;
+    }
+
+    .composer-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* ── Controls, Badges, Cards & Surface Swatches ─────────── */
+    .surface-section {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      background: var(--surface-0);
+    }
+
+    .card-panel {
+      background: var(--surface-1);
+      border: 0.5px solid var(--line-1);
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .panel-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-3);
+    }
+
+    .row-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ui-btn {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 6px;
+      font: 500 13px/1 var(--font-ui);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background 150ms ease-out, border-color 150ms ease-out;
+    }
+
+    .ui-btn--primary {
+      background: var(--action);
+      color: var(--on-action);
+    }
+    .ui-btn--primary:hover { background: var(--action-hover); }
+
+    .ui-btn--secondary {
+      background: var(--control-fill);
+      color: var(--ink-1);
+    }
+    .ui-btn--secondary:hover { background: var(--control-fill-hover); }
+
+    .ui-btn--outline {
+      background: transparent;
+      border-color: var(--control-border);
+      color: var(--ink-1);
+    }
+    .ui-btn--outline:hover {
+      border-color: var(--control-border-hover);
+      background: var(--control-fill);
+    }
+
+    .ui-btn--ghost {
+      background: transparent;
+      color: var(--ink-2);
+    }
+    .ui-btn--ghost:hover {
+      background: var(--control-fill-hover);
+      color: var(--ink-1);
+    }
+
+    .ui-btn--danger {
+      background: transparent;
+      border-color: color-mix(in srgb, var(--err) 45%, transparent);
+      color: var(--err);
+    }
+    .ui-btn--danger:hover {
+      background: var(--err);
+      border-color: var(--err);
+      color: var(--on-err);
+    }
+
+    .ui-input {
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 6px;
+      border: 0.5px solid var(--field-border);
+      background: var(--surface-2);
+      color: var(--ink-1);
+      font: 400 13px/1 var(--font-ui);
+      min-width: 190px;
+    }
+    .ui-input:hover { border-color: var(--field-border-hover); }
+    .ui-input::placeholder { color: var(--ink-4); }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .pill--neutral { background: var(--control-fill); color: var(--ink-1); }
+    .pill--ok { background: color-mix(in srgb, var(--ok) 12%, transparent); color: var(--ok); }
+    .pill--live { background: transparent; border: 1px solid color-mix(in oklab, var(--live) 42%, transparent); color: var(--live); }
+    .pill--warn { background: color-mix(in srgb, var(--warn-badge) 12%, transparent); color: var(--warn-badge); }
+    .pill--err { background: color-mix(in srgb, var(--err) 12%, transparent); color: var(--err); }
+
+    .floating-demo {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface-3);
+      border-radius: 10px;
+      padding: 12px 14px;
+      box-shadow: var(--shadow-2);
+    }
+
+    .swatch-strip {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .swatch {
+      border-radius: 6px;
+      border: 0.5px solid var(--line-1);
+      overflow: hidden;
+      font-size: 11px;
+    }
+
+    .swatch-fill {
+      height: 24px;
+    }
+
+    .swatch-meta {
+      padding: 4px 6px;
+      background: var(--surface-1);
+      color: var(--ink-3);
+      font-family: var(--font-code);
+      font-size: 10.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="top-head">
+      <div>
+        <h1>Relay Contrast Polish · Design Options</h1>
+        <p>
+          Compare the previous baseline against three contrast-polished options across both
+          <strong>Lunar and Bronze (Dark)</strong> and <strong>Framed Sheet (Light)</strong>.
+          Toggle Side-by-Side to inspect both registers at once.
+        </p>
+      </div>
+      <div class="head-actions">
+        <div class="seg" role="group" aria-label="Theme mode">
+          <button type="button" class="seg-btn" data-view="both" aria-pressed="true">Side-by-Side</button>
+          <button type="button" class="seg-btn" data-view="dark" aria-pressed="false">Dark</button>
+          <button type="button" class="seg-btn" data-view="light" aria-pressed="false">Light</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="presets" id="presets" aria-label="Contrast presets"></section>
+
+    <main class="stage-grid" id="stage" data-mode="both"></main>
+  </div>
+
+  <script>
+    const PRESETS = [
+      {
+        id: "baseline",
+        title: "Baseline (Before)",
+        tag: "Previous",
+        desc: "Whisper-quiet hairlines (1.22–1.33:1), narrow surface steps (1.07–1.09:1), 4% row hover, and 16% control borders.",
+        dark: {
+          "--surface-0": "#111111", "--surface-1": "#191919", "--surface-2": "#222222", "--surface-3": "#282828",
+          "--surface-rail": "#161616", "--surface-list": "#191919", "--surface-band": "#1e1e1e",
+          "--ink-1": "#f2f2f0", "--ink-2": "#d6d5d2", "--ink-3": "#b4b3af", "--ink-4": "#94938f",
+          "--line-1": "#363634", "--line-2": "#2c2c2a",
+          "--action": "#f2f2f0", "--action-hover": "#ffffff", "--on-action": "#111111",
+          "--action-soft": "color-mix(in srgb, #f2f2f0 8%, transparent)",
+          "--brand-lead": "#c8966e", "--signature": "#c8966e",
+          "--ok": "#70d68e", "--warn": "#e0ca5e", "--warn-badge": "#e0ca5e", "--err": "#ff8b8f", "--on-err": "#1a1114", "--live": "#82b4f5",
+          "--code-keyword": "#e0906a", "--code-string": "#a9c47c", "--code-number": "#e3bf7a", "--code-declaration": "#8ab4e6",
+          "--row-hover": "color-mix(in srgb, #f2f2f0 4%, transparent)",
+          "--control-border": "color-mix(in srgb, #f2f2f0 16%, transparent)",
+          "--control-border-hover": "color-mix(in srgb, #f2f2f0 30%, transparent)",
+          "--control-fill": "color-mix(in srgb, #f2f2f0 8%, transparent)",
+          "--control-fill-hover": "color-mix(in srgb, #f2f2f0 16%, transparent)",
+          "--field-border": "color-mix(in srgb, #f2f2f0 36%, transparent)",
+          "--field-border-hover": "color-mix(in srgb, #f2f2f0 52%, transparent)",
+          "--line-strong": "color-mix(in srgb, #f2f2f0 20%, #363634)",
+          "--elevation-shadow": "rgba(0, 0, 0, 0.36)"
+        },
+        light: {
+          "--surface-0": "#f5f5f4", "--surface-1": "#ffffff", "--surface-2": "#ecece9", "--surface-3": "#ffffff",
+          "--surface-rail": "#f5f5f4", "--surface-list": "#fafaf9", "--surface-band": "#ecece9",
+          "--ink-1": "#141413", "--ink-2": "#2b2b29", "--ink-3": "#555450", "--ink-4": "#666560",
+          "--line-1": "#e0dfdb", "--line-2": "#eeedea",
+          "--action": "#181817", "--action-hover": "#2e2e2c", "--on-action": "#ffffff",
+          "--action-soft": "color-mix(in srgb, #181817 6%, transparent)",
+          "--brand-lead": "#845734", "--signature": "#845734",
+          "--ok": "#12692f", "--warn": "#7b6806", "--warn-badge": "#675604", "--err": "#ad1443", "--on-err": "#ffffff", "--live": "#2356c4",
+          "--code-keyword": "#9c4221", "--code-string": "#41601f", "--code-number": "#895e05", "--code-declaration": "#1f4f82",
+          "--row-hover": "color-mix(in srgb, #141413 4%, transparent)",
+          "--control-border": "color-mix(in srgb, #141413 16%, transparent)",
+          "--control-border-hover": "color-mix(in srgb, #141413 30%, transparent)",
+          "--control-fill": "color-mix(in srgb, #141413 8%, transparent)",
+          "--control-fill-hover": "color-mix(in srgb, #141413 16%, transparent)",
+          "--field-border": "color-mix(in srgb, #141413 48%, transparent)",
+          "--field-border-hover": "color-mix(in srgb, #141413 64%, transparent)",
+          "--line-strong": "color-mix(in srgb, #141413 20%, #e0dfdb)",
+          "--elevation-shadow": "rgba(20, 20, 20, 0.14)"
+        }
+      },
+      {
+        id: "option-a",
+        title: "Option A · Crisp Balanced",
+        tag: "Applied",
+        recommended: true,
+        desc: "Deeper canvas & stone frame, crisp hairlines (1.65–1.84:1), 22% control edges, and 9–10% selection washes. Calm yet unmistakable.",
+        dark: {
+          "--surface-0": "#0c0c0c", "--surface-1": "#171717", "--surface-2": "#212121", "--surface-3": "#2a2a2a",
+          "--surface-rail": "#121212", "--surface-list": "#171717", "--surface-band": "#1e1e1e",
+          "--ink-1": "#f6f6f4", "--ink-2": "#deddd9", "--ink-3": "#bebdb8", "--ink-4": "#9e9d98",
+          "--line-1": "#454542", "--line-2": "#333330",
+          "--action": "#f6f6f4", "--action-hover": "#ffffff", "--on-action": "#0c0c0c",
+          "--action-soft": "color-mix(in srgb, #f6f6f4 10%, transparent)",
+          "--brand-lead": "#d4a077", "--signature": "#d4a077",
+          "--ok": "#78de96", "--warn": "#e8d264", "--warn-badge": "#e8d264", "--err": "#ff989c", "--on-err": "#1a1114", "--live": "#8abbf8",
+          "--code-keyword": "#e89872", "--code-string": "#b2cd84", "--code-number": "#ebc782", "--code-declaration": "#92bcf0",
+          "--row-hover": "color-mix(in srgb, #f6f6f4 6%, transparent)",
+          "--control-border": "color-mix(in srgb, #f6f6f4 22%, transparent)",
+          "--control-border-hover": "color-mix(in srgb, #f6f6f4 38%, transparent)",
+          "--control-fill": "color-mix(in srgb, #f6f6f4 10%, transparent)",
+          "--control-fill-hover": "color-mix(in srgb, #f6f6f4 18%, transparent)",
+          "--field-border": "color-mix(in srgb, #f6f6f4 42%, transparent)",
+          "--field-border-hover": "color-mix(in srgb, #f6f6f4 58%, transparent)",
+          "--line-strong": "color-mix(in srgb, #f6f6f4 26%, #454542)",
+          "--elevation-shadow": "rgba(0, 0, 0, 0.56)"
+        },
+        light: {
+          "--surface-0": "#efefec", "--surface-1": "#ffffff", "--surface-2": "#e4e4e0", "--surface-3": "#ffffff",
+          "--surface-rail": "#efefec", "--surface-list": "#f8f8f6", "--surface-band": "#e6e6e2",
+          "--ink-1": "#111110", "--ink-2": "#242422", "--ink-3": "#494844", "--ink-4": "#5c5b56",
+          "--line-1": "#cbc9c4", "--line-2": "#dcdad5",
+          "--action": "#141413", "--action-hover": "#2c2c2a", "--on-action": "#ffffff",
+          "--action-soft": "color-mix(in srgb, #141413 9%, transparent)",
+          "--brand-lead": "#7a4e2d", "--signature": "#7a4e2d",
+          "--ok": "#0d5b26", "--warn": "#6f5d04", "--warn-badge": "#5e4e03", "--err": "#9c0e3a", "--on-err": "#ffffff", "--live": "#1d4eb8",
+          "--code-keyword": "#923c1c", "--code-string": "#3a5819", "--code-number": "#7d5403", "--code-declaration": "#1a4778",
+          "--row-hover": "color-mix(in srgb, #111110 6%, transparent)",
+          "--control-border": "color-mix(in srgb, #111110 22%, transparent)",
+          "--control-border-hover": "color-mix(in srgb, #111110 38%, transparent)",
+          "--control-fill": "color-mix(in srgb, #111110 10%, transparent)",
+          "--control-fill-hover": "color-mix(in srgb, #111110 18%, transparent)",
+          "--field-border": "color-mix(in srgb, #111110 54%, transparent)",
+          "--field-border-hover": "color-mix(in srgb, #111110 70%, transparent)",
+          "--line-strong": "color-mix(in srgb, #111110 26%, #cbc9c4)",
+          "--elevation-shadow": "rgba(16, 17, 18, 0.18)"
+        }
+      },
+      {
+        id: "option-b",
+        title: "Option B · Architectural Precision",
+        tag: "Sharper Chrome",
+        desc: "Stronger pane separation (#090909 / #e9e9e5), firmer structural lines (2.0–2.2:1), and 28% control edges built for bright displays.",
+        dark: {
+          "--surface-0": "#090909", "--surface-1": "#161616", "--surface-2": "#212121", "--surface-3": "#2c2c2c",
+          "--surface-rail": "#111111", "--surface-list": "#161616", "--surface-band": "#1e1e1e",
+          "--ink-1": "#f8f8f6", "--ink-2": "#e2e1dd", "--ink-3": "#c4c3be", "--ink-4": "#a5a49f",
+          "--line-1": "#52524e", "--line-2": "#3a3a37",
+          "--action": "#f8f8f6", "--action-hover": "#ffffff", "--on-action": "#090909",
+          "--action-soft": "color-mix(in srgb, #f8f8f6 12%, transparent)",
+          "--brand-lead": "#dba87e", "--signature": "#dba87e",
+          "--ok": "#80e69e", "--warn": "#eed86b", "--warn-badge": "#eed86b", "--err": "#ffa0a4", "--on-err": "#1a1114", "--live": "#93c2fb",
+          "--code-keyword": "#ee9e78", "--code-string": "#b8d48a", "--code-number": "#f0cd88", "--code-declaration": "#99c3f5",
+          "--row-hover": "color-mix(in srgb, #f8f8f6 7%, transparent)",
+          "--control-border": "color-mix(in srgb, #f8f8f6 28%, transparent)",
+          "--control-border-hover": "color-mix(in srgb, #f8f8f6 46%, transparent)",
+          "--control-fill": "color-mix(in srgb, #f8f8f6 12%, transparent)",
+          "--control-fill-hover": "color-mix(in srgb, #f8f8f6 21%, transparent)",
+          "--field-border": "color-mix(in srgb, #f8f8f6 48%, transparent)",
+          "--field-border-hover": "color-mix(in srgb, #f8f8f6 64%, transparent)",
+          "--line-strong": "color-mix(in srgb, #f8f8f6 30%, #52524e)",
+          "--elevation-shadow": "rgba(0, 0, 0, 0.64)"
+        },
+        light: {
+          "--surface-0": "#e9e9e5", "--surface-1": "#ffffff", "--surface-2": "#deded9", "--surface-3": "#ffffff",
+          "--surface-rail": "#e9e9e5", "--surface-list": "#f5f5f2", "--surface-band": "#e1e1dc",
+          "--ink-1": "#0d0d0c", "--ink-2": "#1f1f1d", "--ink-3": "#42413d", "--ink-4": "#55544f",
+          "--line-1": "#b8b6b0", "--line-2": "#ceccc6",
+          "--action": "#111110", "--action-hover": "#282826", "--on-action": "#ffffff",
+          "--action-soft": "color-mix(in srgb, #111110 11%, transparent)",
+          "--brand-lead": "#704526", "--signature": "#704526",
+          "--ok": "#0b5222", "--warn": "#645303", "--warn-badge": "#534402", "--err": "#910c35", "--on-err": "#ffffff", "--live": "#1846ab",
+          "--code-keyword": "#873517", "--code-string": "#334f14", "--code-number": "#714b02", "--code-declaration": "#163f6d",
+          "--row-hover": "color-mix(in srgb, #0d0d0c 7%, transparent)",
+          "--control-border": "color-mix(in srgb, #0d0d0c 28%, transparent)",
+          "--control-border-hover": "color-mix(in srgb, #0d0d0c 46%, transparent)",
+          "--control-fill": "color-mix(in srgb, #0d0d0c 11%, transparent)",
+          "--control-fill-hover": "color-mix(in srgb, #0d0d0c 20%, transparent)",
+          "--field-border": "color-mix(in srgb, #0d0d0c 60%, transparent)",
+          "--field-border-hover": "color-mix(in srgb, #0d0d0c 76%, transparent)",
+          "--line-strong": "color-mix(in srgb, #0d0d0c 30%, #b8b6b0)",
+          "--elevation-shadow": "rgba(16, 17, 18, 0.22)"
+        }
+      },
+      {
+        id: "option-c",
+        title: "Option C · Editorial High-Contrast",
+        tag: "Max Legibility",
+        desc: "Near-AAA ink hierarchy, bold architectural dividers (2.4–2.8:1), and unmistakable control boundaries for zero ambiguity.",
+        dark: {
+          "--surface-0": "#070707", "--surface-1": "#141414", "--surface-2": "#1f1f1f", "--surface-3": "#2b2b2b",
+          "--surface-rail": "#0f0f0f", "--surface-list": "#141414", "--surface-band": "#1c1c1c",
+          "--ink-1": "#fafaf8", "--ink-2": "#e8e7e3", "--ink-3": "#cecdc8", "--ink-4": "#b2b1ac",
+          "--line-1": "#5e5e59", "--line-2": "#43433f",
+          "--action": "#fafaf8", "--action-hover": "#ffffff", "--on-action": "#070707",
+          "--action-soft": "color-mix(in srgb, #fafaf8 14%, transparent)",
+          "--brand-lead": "#e2b188", "--signature": "#e2b188",
+          "--ok": "#88eea6", "--warn": "#f4df74", "--warn-badge": "#f4df74", "--err": "#ffa8ac", "--on-err": "#1a1114", "--live": "#9cc8fc",
+          "--code-keyword": "#f2a47e", "--code-string": "#c0dc92", "--code-number": "#f5d38f", "--code-declaration": "#a2caf8",
+          "--row-hover": "color-mix(in srgb, #fafaf8 8%, transparent)",
+          "--control-border": "color-mix(in srgb, #fafaf8 34%, transparent)",
+          "--control-border-hover": "color-mix(in srgb, #fafaf8 54%, transparent)",
+          "--control-fill": "color-mix(in srgb, #fafaf8 14%, transparent)",
+          "--control-fill-hover": "color-mix(in srgb, #fafaf8 24%, transparent)",
+          "--field-border": "color-mix(in srgb, #fafaf8 54%, transparent)",
+          "--field-border-hover": "color-mix(in srgb, #fafaf8 70%, transparent)",
+          "--line-strong": "color-mix(in srgb, #fafaf8 36%, #5e5e59)",
+          "--elevation-shadow": "rgba(0, 0, 0, 0.72)"
+        },
+        light: {
+          "--surface-0": "#e5e5e0", "--surface-1": "#ffffff", "--surface-2": "#d8d8d2", "--surface-3": "#ffffff",
+          "--surface-rail": "#e5e5e0", "--surface-list": "#f3f3ef", "--surface-band": "#dbdbd5",
+          "--ink-1": "#090908", "--ink-2": "#1a1a18", "--ink-3": "#3a3935", "--ink-4": "#4d4c47",
+          "--line-1": "#a8a6a0", "--line-2": "#c2c0b9",
+          "--action": "#090908", "--action-hover": "#242422", "--on-action": "#ffffff",
+          "--action-soft": "color-mix(in srgb, #090908 13%, transparent)",
+          "--brand-lead": "#663e20", "--signature": "#663e20",
+          "--ok": "#08491d", "--warn": "#5a4a02", "--warn-badge": "#4a3d01", "--err": "#84092f", "--on-err": "#ffffff", "--live": "#143e9c",
+          "--code-keyword": "#7d2f12", "--code-string": "#2b450f", "--code-number": "#664201", "--code-declaration": "#113761",
+          "--row-hover": "color-mix(in srgb, #090908 8%, transparent)",
+          "--control-border": "color-mix(in srgb, #090908 34%, transparent)",
+          "--control-border-hover": "color-mix(in srgb, #090908 54%, transparent)",
+          "--control-fill": "color-mix(in srgb, #090908 13%, transparent)",
+          "--control-fill-hover": "color-mix(in srgb, #090908 22%, transparent)",
+          "--field-border": "color-mix(in srgb, #090908 66%, transparent)",
+          "--field-border-hover": "color-mix(in srgb, #090908 82%, transparent)",
+          "--line-strong": "color-mix(in srgb, #090908 36%, #a8a6a0)",
+          "--elevation-shadow": "rgba(16, 17, 18, 0.26)"
+        }
+      }
+    ];
+
+    let activePresetId = "option-a";
+    let activeView = "both";
+
+    function ch(hex, i) {
+      const c = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    }
+    function lum(hex) {
+      return 0.2126 * ch(hex, 0) + 0.7152 * ch(hex, 1) + 0.0722 * ch(hex, 2);
+    }
+    function cr(a, b) {
+      const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+      return (hi + 0.05) / (lo + 0.05);
+    }
+
+    function styleString(vars) {
+      const base = Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(";");
+      return `${base};--shadow-2:0 0 0 0.5px ${vars["--line-1"]}, 0 12px 32px ${vars["--elevation-shadow"]};--mention-ink:color-mix(in srgb, ${vars["--signature"]} 85%, ${vars["--ink-1"]})`;
+    }
+
+    function renderRegister(theme, preset) {
+      const vars = preset[theme];
+      const worstPlane = theme === "dark" ? vars["--surface-3"] : vars["--surface-2"];
+      const sStep = cr(vars["--surface-0"], vars["--surface-1"]).toFixed(2);
+      const lStep = cr(vars["--line-1"], vars["--surface-1"]).toFixed(2);
+      const ink4Cr = cr(vars["--ink-4"], worstPlane).toFixed(2);
+      const sigCr = cr(vars["--brand-lead"], worstPlane).toFixed(2);
+      const label = theme === "dark" ? "Dark · Lunar and Bronze" : "Light · Framed Sheet";
+
+      return `
+        <section class="register-frame" style="${styleString(vars)}">
+          <div class="register-bar">
+            <strong>${label}</strong>
+            <div class="metrics-row">
+              <span>s0→s1 <b>${sStep}:1</b></span>
+              <span>line/s1 <b>${lStep}:1</b></span>
+              <span>ink-4 min <b>${ink4Cr}:1</b></span>
+              <span>sig min <b>${sigCr}:1</b></span>
+            </div>
+          </div>
+
+          <div class="shell-sim">
+            <aside class="sim-rail" aria-label="Navigation rail preview">
+              <div class="sim-brand" aria-hidden="true">
+                <svg viewBox="0 0 64 64" width="20" height="20">
+                  <path d="M14 12 H48 L43 22 H9 Z" fill="var(--ink-1)"/>
+                  <path d="M21 27 H55 L50 37 H16 Z" fill="var(--brand-lead)"/>
+                  <path d="M14 42 H48 L43 52 H9 Z" fill="var(--ink-1)"/>
+                </svg>
+              </div>
+              <div class="sim-nav-btn is-active" title="Threads">T</div>
+              <div class="sim-nav-btn is-hover" title="Tasks">K</div>
+              <div class="sim-nav-btn" title="Projects">P</div>
+              <div class="sim-nav-btn" title="Agents">A</div>
+            </aside>
+
+            <div class="sim-list">
+              <div class="sim-list-head">
+                <h3>Threads</h3>
+                <span class="pill pill--neutral">12</span>
+              </div>
+              <div class="sim-list-band">Running</div>
+              <div class="sim-row is-selected">
+                <div class="sim-row-title"><span class="dot dot--live"></span>Polish contrast tokens</div>
+                <div class="sim-row-meta">Claude · 2m ago</div>
+              </div>
+              <div class="sim-row is-hover">
+                <div class="sim-row-title"><span class="dot dot--warn"></span>Review deploy checks</div>
+                <div class="sim-row-meta">Needs input · 14m ago</div>
+              </div>
+              <div class="sim-row">
+                <div class="sim-row-title"><span class="dot dot--ok"></span>Sync PWA manifest icons</div>
+                <div class="sim-row-meta">Completed · 1h ago</div>
+              </div>
+            </div>
+
+            <div class="sim-chat">
+              <div class="sim-chat-head">
+                <span class="sim-chat-title">Polish contrast tokens</span>
+                <span class="pill pill--live"><span class="dot dot--live"></span>Running</span>
+              </div>
+              <div class="sim-transcript">
+                <div class="sim-user-msg">Increase contrast on both dark and light without losing the calm material feel.</div>
+                <div class="sim-agent-msg">
+                  <div class="sim-agent-meta">
+                    <strong>Design Lead</strong>
+                    <span>·</span>
+                    <time>15:08</time>
+                  </div>
+                  <p class="sim-prose">
+                    Stepped up surface separation, hairlines, and control edges across both registers.
+                    Handing off to <span class="sim-mention">@reviewer</span> for final verification.
+                  </p>
+                  <div class="sim-code"><span class="ck-kw">const</span> <span class="ck-decl">ratio</span> = contrast(<span class="ck-str">"--line-1"</span>, <span class="ck-str">"--surface-1"</span>); <span class="ck-num">// ${lStep}:1</span></div>
+                </div>
+              </div>
+              <div class="sim-composer-wrap">
+                <div class="composer-box">
+                  <div class="composer-placeholder">Message Design Lead or type @ to mention…</div>
+                  <div class="composer-foot">
+                    <span class="sim-row-meta">Runs on MacBook Pro · Relay</span>
+                    <button type="button" class="ui-btn ui-btn--primary">Send</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="surface-section">
+            <div class="card-panel">
+              <div class="panel-label">Controls, Inputs &amp; Status Badges (on --surface-1 card)</div>
+              <div class="row-wrap">
+                <button type="button" class="ui-btn ui-btn--primary">Save changes</button>
+                <button type="button" class="ui-btn ui-btn--secondary">Secondary</button>
+                <button type="button" class="ui-btn ui-btn--outline">Outline</button>
+                <button type="button" class="ui-btn ui-btn--ghost">Ghost</button>
+                <button type="button" class="ui-btn ui-btn--danger">Delete</button>
+                <input class="ui-input" type="text" placeholder="Filter tasks or agents…" aria-label="Filter preview" />
+              </div>
+              <div class="row-wrap">
+                <span class="pill pill--neutral">Queued</span>
+                <span class="pill pill--live"><span class="dot dot--live"></span>Running</span>
+                <span class="pill pill--ok">Completed</span>
+                <span class="pill pill--warn">Needs review</span>
+                <span class="pill pill--err">Blocked</span>
+              </div>
+            </div>
+
+            <div class="floating-demo">
+              <div>
+                <div style="font-weight:600;color:var(--ink-1);font-size:13.5px;">Floating Popover / Dialog (--surface-3)</div>
+                <div style="color:var(--ink-3);font-size:12.5px;">Elevated with --shadow-2 hairline and deepened shadow.</div>
+              </div>
+              <button type="button" class="ui-btn ui-btn--outline">Dismiss</button>
+            </div>
+
+            <div class="swatch-strip">
+              <div class="swatch"><div class="swatch-fill" style="background:var(--surface-0)"></div><div class="swatch-meta">s0 ${vars["--surface-0"]}</div></div>
+              <div class="swatch"><div class="swatch-fill" style="background:var(--surface-1)"></div><div class="swatch-meta">s1 ${vars["--surface-1"]}</div></div>
+              <div class="swatch"><div class="swatch-fill" style="background:var(--surface-2)"></div><div class="swatch-meta">s2 ${vars["--surface-2"]}</div></div>
+              <div class="swatch"><div class="swatch-fill" style="background:var(--line-1)"></div><div class="swatch-meta">l1 ${vars["--line-1"]}</div></div>
+              <div class="swatch"><div class="swatch-fill" style="background:var(--ink-3)"></div><div class="swatch-meta">i3 ${vars["--ink-3"]}</div></div>
+              <div class="swatch"><div class="swatch-fill" style="background:var(--brand-lead)"></div><div class="swatch-meta">sig ${vars["--brand-lead"]}</div></div>
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    function render() {
+      const preset = PRESETS.find((p) => p.id === activePresetId) || PRESETS[1];
+
+      // Sync outer page chrome to the active view's primary register
+      const outerTheme = activeView === "light" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", outerTheme);
+
+      const presetsEl = document.getElementById("presets");
+      presetsEl.innerHTML = PRESETS.map((p) => `
+        <button type="button" class="preset-card" data-preset="${p.id}" aria-pressed="${p.id === activePresetId}">
+          <div class="preset-head">
+            <span class="preset-title">${p.title}</span>
+            <span class="preset-tag ${p.recommended ? "preset-tag--rec" : ""}">${p.tag}</span>
+          </div>
+          <div class="preset-desc">${p.desc}</div>
+          <div class="preset-swatches">
+            <span class="preset-dot" style="background:${p.dark["--surface-0"]}" title="Dark canvas"></span>
+            <span class="preset-dot" style="background:${p.dark["--line-1"]}" title="Dark hairline"></span>
+            <span class="preset-dot" style="background:${p.dark["--brand-lead"]}" title="Dark bronze"></span>
+            <span class="preset-dot" style="background:${p.light["--surface-0"]}" title="Light stone"></span>
+            <span class="preset-dot" style="background:${p.light["--line-1"]}" title="Light hairline"></span>
+            <span class="preset-dot" style="background:${p.light["--brand-lead"]}" title="Light bronze"></span>
+          </div>
+        </button>
+      `).join("");
+
+      presetsEl.querySelectorAll("[data-preset]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activePresetId = btn.dataset.preset;
+          render();
+        });
+      });
+
+      const stage = document.getElementById("stage");
+      stage.setAttribute("data-mode", activeView);
+      if (activeView === "both") {
+        stage.innerHTML = renderRegister("dark", preset) + renderRegister("light", preset);
+      } else {
+        stage.innerHTML = renderRegister(activeView, preset);
+      }
+
+      document.querySelectorAll("[data-view]").forEach((btn) => {
+        btn.setAttribute("aria-pressed", String(btn.dataset.view === activeView));
+      });
+    }
+
+    document.querySelectorAll("[data-view]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeView = btn.dataset.view;
+        render();
+      });
+    });
+
+    render();
+  </script>
+</body>
+</html>
