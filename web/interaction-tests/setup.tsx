@@ -29,10 +29,13 @@ vi.mock("react-i18next", () => ({
 // Keep these tests focused on application lifecycles rather than portal animation.
 vi.mock("@/components/ui/dialog", () => {
   const Box = ({ children, render: _render, initialFocus: _focus, ...props }: any) => createElement("div", props, children);
+  const DialogClose = ({ children, render, ...props }: any) =>
+    render ? cloneElement(render, props, children) : createElement("button", { type: "button", ...props }, children);
   return {
     Dialog: ({ open, children }: any) => open ? children : null,
     DialogPortal: Box, DialogBackdrop: Box, DialogViewport: Box,
     DialogContent: Box, DialogTitle: Box, DialogDescription: Box,
+    DialogClose,
   };
 });
 vi.mock("@/components/ui/toast", () => ({ Toaster: () => null, toast: { add: vi.fn() } }));

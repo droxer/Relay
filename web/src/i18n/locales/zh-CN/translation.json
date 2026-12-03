@@ -3846,7 +3846,18 @@
     "run_failed": "失败",
     "run_cancelled": "已取消",
     "run_running": "执行中",
-    "snapshot_missing": "无可用快照"
+    "snapshot_missing": "无可用快照",
+    "cannot_accept": "此结果尚无法验收。",
+    "verdict_not_recorded": "未验证",
+    "verdict_pending": "待验证",
+    "verdict_passed": "验证通过",
+    "verdict_failed": "验证失败",
+    "verdict_error": "验证出错",
+    "report_count_one": "{{count}} 份报告",
+    "report_count_other": "{{count}} 份报告",
+    "artifact_count_one": "{{count}} 项交付物",
+    "artifact_count_other": "{{count}} 项交付物",
+    "attention_needed": "需要关注"
   },
   "account": {
     "title": "账户",
