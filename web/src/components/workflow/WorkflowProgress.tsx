@@ -21,6 +21,7 @@ import { useSheetDrag } from "../../hooks/useSheetDrag";
 import { DisclosureChevron, ICON } from "../icons";
 import { Button } from "../ui/button";
 import { WorkflowAgentFace } from "./WorkflowAgentFace";
+import { WorkflowGraph } from "./WorkflowGraph";
 import {
   Dialog, DialogBackdrop, DialogClose, DialogContent, DialogPortal,
   DialogTitle, DialogTrigger, DialogViewport,
@@ -146,15 +147,29 @@ export function WorkflowRunSummary({ run, agentName, agentImage }: RunViewProps)
 export function WorkflowProgress({ run, agentName, agentImage }: RunViewProps) {
   const { t } = useTranslation();
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
+  const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
   const touchSheet = useMediaQuery(TOUCH_SHEET_QUERY);
   const { offset: dragY, handlers: dragHandlers, reset: resetDrag } = useSheetDrag(() => setOpen(false), touchSheet);
   const block = workflowBlock(run);
   const reason = block && blockKey(block);
   const question = workflowQuestion(run);
   const done = completedWorkflowSteps(run);
+  const workflowTitle = typeof run.workflowSnapshot?.name === "string"
+    ? run.workflowSnapshot.name
+    : run.teamSnapshot.name || t("workflow.section_title");
+  const graphSubtitle = `${t(RUN_STATUS_KEY[run.status])} · ${t("workflow.progress_position", { done, total: run.assignments.length })}`;
+
+  const handleSelectStep = useCallback((stepId: string) => {
+    setSelectedStepId(stepId);
+    const reducedMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const target = scrollerRef.current?.querySelector<HTMLElement>(`[data-workflow-step-id="${CSS.escape(stepId)}"]`);
+    target?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "nearest" });
+  }, []);
 
   const revealLiveStep = useCallback((scroller: HTMLDivElement | null) => {
+    scrollerRef.current = scroller;
     if (!scroller || !touchSheet) return;
     const step = scroller.querySelector<HTMLElement>(LIVE_STEP);
     if (!step) return;
@@ -197,7 +212,23 @@ export function WorkflowProgress({ run, agentName, agentImage }: RunViewProps) {
                   {block?.kind === "result" && block.note ? <p className="workflow-timeline-meta">{block.note}</p> : null}
                   {question?.question ? <p className="workflow-timeline-meta">{question.question}</p> : null}
                 </div>
-                <WorkflowRunLedger run={run} agentName={agentName} agentImage={agentImage} />
+                <WorkflowGraph
+                  mode="run"
+                  title={workflowTitle}
+                  subtitle={graphSubtitle}
+                  run={run}
+                  agentName={agentName}
+                  agentImage={agentImage}
+                  selectedStepId={selectedStepId}
+                  onSelectStep={handleSelectStep}
+                  compact
+                />
+                <WorkflowRunLedger
+                  run={run}
+                  agentName={agentName}
+                  agentImage={agentImage}
+                  selectedStepId={selectedStepId}
+                />
               </div>
             </DialogContent>
           </DialogViewport>
@@ -208,7 +239,12 @@ export function WorkflowProgress({ run, agentName, agentImage }: RunViewProps) {
 }
 
 /** The run's frozen steps, attempts and decisions in their recorded order. */
-export function WorkflowRunLedger({ run, agentName, agentImage }: RunViewProps) {
+export function WorkflowRunLedger({
+  run,
+  agentName,
+  agentImage,
+  selectedStepId,
+}: RunViewProps & { selectedStepId?: string | null }) {
   const { t } = useTranslation();
   const states = workflowStepStates(run);
   const block = workflowBlock(run);
@@ -239,6 +275,8 @@ export function WorkflowRunLedger({ run, agentName, agentImage }: RunViewProps) 
         });
         return (
           <li key={assignment.workItemId} className="workflow-timeline-step" data-state={state}
+            data-workflow-step-id={assignment.workflowStepId}
+            data-selected={selectedStepId === assignment.workflowStepId ? "true" : undefined}
             aria-current={LIVE_STATES.has(state) && (!run.parallelSteps || position === run.currentIndex) ? "step" : undefined}>
             <div className="workflow-timeline-head">
               <span className="workflow-step-index tnum" aria-hidden="true">{position + 1}</span>

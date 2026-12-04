@@ -4320,6 +4320,18 @@
     "task_assignment_hint": "Choose an enabled standalone Workflow. Its Computer will be bound to this task."
   },
   "workflow": {
+    "graph_label": "Workflow graph",
+    "graph_controls": "Graph zoom controls",
+    "graph_fit": "Fit graph to view",
+    "graph_zoom_in": "Zoom in",
+    "graph_zoom_out": "Zoom out",
+    "graph_collapse": "Collapse",
+    "graph_show_all_steps": "Show all steps",
+    "graph_group_completed": "{{done}}/{{total}} steps completed",
+    "graph_group_steps_one": "{{count}} parallel step",
+    "graph_group_steps_other": "{{count}} parallel steps",
+    "graph_review_badge": "Review",
+    "graph_stage_summary": "{{stages}} stages · {{steps}} steps",
     "parallel_queued": "Queued",
     "execution": "Execution",
     "execution_sequential": "After previous stage",

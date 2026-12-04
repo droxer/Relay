@@ -4233,6 +4233,17 @@
     "task_assignment_hint": "選擇一個已啟用的獨立工作流，任務將自動綁定到其所在電腦。"
   },
   "workflow": {
+    "graph_label": "工作流程檢視",
+    "graph_controls": "檢視縮放控制",
+    "graph_fit": "符合檢視範圍",
+    "graph_zoom_in": "放大",
+    "graph_zoom_out": "縮小",
+    "graph_collapse": "收合",
+    "graph_show_all_steps": "顯示全部步驟",
+    "graph_group_completed": "已完成 {{done}}/{{total}} 個步驟",
+    "graph_group_steps": "{{count}} 個並行步驟",
+    "graph_review_badge": "審查",
+    "graph_stage_summary": "{{stages}} 個階段 · {{steps}} 個步驟",
     "parallel_queued": "排隊中",
     "execution": "執行方式",
     "execution_sequential": "等上一階段完成",
