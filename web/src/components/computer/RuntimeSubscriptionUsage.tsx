@@ -22,8 +22,8 @@ export function RuntimeSubscriptionUsage({ usage, t }: { usage?: Usage; t: TFunc
   return (
     <div className="computer-usage">
       <div className="computer-usage-heading">
-        <span>{t("computer.usage_title")}</span>
-        <time dateTime={usage.checkedAt} title={timestampTitle(usage.checkedAt, locale)}>
+        <span className="computer-usage-title">{t("computer.usage_title")}</span>
+        <time className="computer-usage-checked" dateTime={usage.checkedAt} title={timestampTitle(usage.checkedAt, locale)}>
           {t("computer.usage_checked", { time: compactDate(usage.checkedAt, locale) })}
         </time>
       </div>
@@ -32,11 +32,13 @@ export function RuntimeSubscriptionUsage({ usage, t }: { usage?: Usage; t: TFunc
           const limit = limitLabel(minutes, t);
           const label = group ? t("computer.usage_group_limit", { group, limit }) : limit;
           const used = t("computer.usage_percent", { percent: percentFormat.format(usedPercent / 100) });
+          const meterTone = usedPercent >= 100 ? "full" : usedPercent >= 85 ? "near" : undefined;
+          const valueTone = meterTone ?? (usedPercent === 0 ? "idle" : undefined);
           return (
             <li key={`${group ?? ""}-${minutes}-${index}`} className="computer-usage-window">
               <div className="computer-usage-value">
-                <span>{label}</span>
-                <span className="tnum">{used}</span>
+                <span className="computer-usage-label">{label}</span>
+                <span className="computer-usage-percent tnum" data-tone={valueTone}>{used}</span>
               </div>
               <meter
                 className="computer-usage-meter"
@@ -45,7 +47,7 @@ export function RuntimeSubscriptionUsage({ usage, t }: { usage?: Usage; t: TFunc
                 value={usedPercent}
                 aria-label={label}
                 aria-valuetext={used}
-                data-tone={usedPercent >= 100 ? "full" : usedPercent >= 85 ? "near" : undefined}
+                data-tone={meterTone}
               />
               {resetsAt ? (
                 <time className="computer-usage-reset" dateTime={resetsAt} title={timestampTitle(resetsAt, locale)}>
