@@ -52,30 +52,33 @@ Predefined Workflows are retired. Saved Tasks and Automations still dispatch in
 role order, and existing runs can finish. Create a Custom Workflow when
 assigning new work, or set one as the default in the Team's Workflow library.
 
-## Run two steps in parallel
+## Run steps in parallel
 
-In the Workflow editor choose **Run the first two steps in parallel**. Save four
-steps in this order:
+In the Workflow editor, open a step and choose **In parallel with previous step**
+under **Execution**. Mark more consecutive steps to extend that group. Choose
+**After previous stage** to start a new stage. You can put parallel groups
+anywhere in the Workflow and use multiple groups. Name the required outputs
+for each step in a group so later steps can use its findings.
 
-1. Two investigations assigned to different Agents. Name the outputs each
-   Agent must submit.
-2. A synthesis step that consumes both results and writes the shared
-   deliverable. Name its required outputs.
-3. A review step assigned to a different Agent from the synthesis step.
-   The reviewer records a pass or requests changes with specific findings.
+For example, prepare the Workspace, run requirements, code, and test checks
+in one parallel group, then combine their findings in a sequential step. Add
+another group for follow-up checks or choose **Independent review** on a step
+to require a verdict. Assign a review to an Agent who did not participate in
+the preceding stage.
 
-Parallel Workflows require an updated BoxLite Computer. The two investigation
-attempts receive private copies of the same captured workspace. They pass
-named outputs and evidence through their step reports. A copy excludes Git
-metadata, Relay control files, dependency directories, and symlinks, and is
-limited to 512 MiB and 30,000 entries. Review reads a new private copy after
-synthesis. Step reports list the versions of the results they consumed.
+Parallel groups and independent reviews require a BoxLite Computer with
+parallel Workflow support. Each member of a group receives a private copy of
+the same captured Workspace. Those copies exclude Git metadata, Relay control
+files, dependency directories, and symlinks and are limited to 512 MiB and
+30,000 entries. Members pass named outputs and evidence through step reports.
+Sequential steps can update the shared Workspace. The Computer's available
+capacity governs how many members start together.
 
-The Thread shows both branches, their outcomes, and the dependencies holding
-up subsequent steps. Retry a blocked step to keep the other branch's result.
-If the reviewer requests changes, choose **Rerun affected steps** and select an
-upstream step. Relay reruns that step and the steps that depend on it. The
-steps still use their saved approval gates.
+The next stage waits for every member of the current group to succeed. The
+Thread shows which steps are waiting and records the result versions each
+step consumed. Retrying a blocked step preserves successful sibling results.
+When an independent review requests changes, **Rerun affected steps** retries
+the selected upstream step and its dependents. Approval gates still apply.
 
 ## Repeat when a review requests changes
 

@@ -1,4 +1,4 @@
-"""State transitions for the two independent steps, their synthesis and review."""
+"""State transitions for isolated Workflow stages and independent reviews."""
 from __future__ import annotations
 
 from typing import Any
@@ -8,7 +8,16 @@ from ..workflow_compilation import retry_workflow_assignment
 
 
 def parallel_workflow_run(assignments: list[dict[str, Any]]) -> bool:
-    return bool(assignments and assignments[0].get("workflowReadOnly"))
+    return any(item.get("workflowReadOnly") for item in assignments)
+
+
+def workflow_review_attempt(run: dict[str, Any], index: int) -> bool:
+    assignment = run["assignments"][index]
+    if assignment.get("workflowReview"):
+        return True
+    # Frozen four-step Workflows encoded their review by position.
+    return bool(assignment.get("workflowReadOnly") and not assignment.get("workflowStageId")
+                and index == 3 and len(run["assignments"]) == 4)
 
 
 def project_parallel_workflow(run: dict[str, Any]) -> None:
@@ -52,7 +61,7 @@ def parallel_attempt_index(run: dict[str, Any], event: dict[str, Any]) -> int:
 
 
 def parallel_result(run: dict[str, Any], index: int, result: dict[str, Any]) -> dict[str, Any]:
-    if index != len(run["assignments"]) - 1 or result["status"] != "succeeded":
+    if not workflow_review_attempt(run, index) or result["status"] != "succeeded":
         return result
     if result["outputs"].get(REVIEW_VERDICT) == "pass":
         return result
@@ -86,12 +95,12 @@ def recover_parallel_step(
         retry_parallel_step(updated, index)
     elif kind == "answer" and status == "awaiting_input":
         retry_parallel_step(updated, index, answered=True)
-    elif kind == "rework" and index == len(current["assignments"]) - 1 and status == "blocked":
+    elif kind == "rework" and workflow_review_attempt(current, index) and status == "blocked":
         result: dict[str, Any] = next((item for item in reversed(current.get("attemptResults", []))
                        if item["assignmentId"] == step["assignmentId"]), {})
         if result.get("reason") != "workflow_review_changes_requested":
             raise ValueError("workflow_rework_requires_review")
-        target = next((i for i, item in enumerate(current["assignments"][:-1])
+        target = next((i for i, item in enumerate(current["assignments"][:index])
                        if item["workflowStepId"] == event.get("redoStepId")), None)
         if target is None:
             raise ValueError("workflow_rework_step_invalid")

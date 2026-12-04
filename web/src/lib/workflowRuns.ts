@@ -49,7 +49,7 @@ function currentAttempt(session: RelaySession, event: WorkflowAttemptBinding): W
 
 function startRun(session: RelaySession, event: Extract<WorkflowEvent, { type: "workflow.started" }>): RelaySession {
   const first = event.assignments[0];
-  if (!first?.teamSnapshot || first.workflowReadOnly) return owesSnapshot(session);
+  if (!first?.teamSnapshot || event.assignments.some(item => item.workflowReadOnly)) return owesSnapshot(session);
   const runs = session.workflowRuns ?? [];
   if (runs.some(run => run.workflowRunId === first.workflowRunId)) return session;
   const steps = first.teamSnapshot.workflowSteps ?? [];

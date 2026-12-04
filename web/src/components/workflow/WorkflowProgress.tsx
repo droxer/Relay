@@ -212,6 +212,8 @@ export function WorkflowRunLedger({ run, agentName, agentImage }: RunViewProps) 
   const { t } = useTranslation();
   const states = workflowStepStates(run);
   const block = workflowBlock(run);
+  const groups = [...new Set(run.assignments.flatMap(item => item.workflowStageId ? [item.workflowStageId] : []))];
+  const legacyParallel = run.parallelSteps && !groups.length && !run.assignments.some(item => item.workflowReview);
 
   return (
     <ol className="workflow-timeline">
@@ -219,6 +221,10 @@ export function WorkflowRunLedger({ run, agentName, agentImage }: RunViewProps) 
         const state = states[position];
         const results = (run.attemptResults ?? []).filter(result => result.workflowStepId === assignment.workflowStepId);
         const currentResult = results.find(result => result.assignmentId === assignment.assignmentId);
+        const role = assignment.workflowStageId
+          ? t("workflow.parallel_group", { number: groups.indexOf(assignment.workflowStageId) + 1 })
+          : assignment.workflowReview ? t("workflow.execution_review")
+          : legacyParallel ? t(workflowParallelRoleKey(position)) : null;
         const reason = state === "blocked" && block && !currentResult && position === run.currentIndex ? blockKey(block) : null;
         const waitingOn = run.parallelSteps && state === "pending"
           ? run.assignments.filter((item, index) => states[index] !== "done" && assignment.dependsOnWorkItemIds?.includes(item.workItemId))
@@ -242,7 +248,7 @@ export function WorkflowRunLedger({ run, agentName, agentImage }: RunViewProps) 
             <p className="workflow-timeline-meta workflow-timeline-owner">
               <WorkflowAgentFace imageUrl={agentImage?.(assignment.workOwnerAgentId)} />
               {agentName(assignment.workOwnerAgentId)}
-              {run.parallelSteps ? ` · ${t(workflowParallelRoleKey(position))}` : ""}
+              {role ? ` · ${role}` : ""}
               {assignment.workflowAttempt > 1 ? ` · ${t("workflow.attempt", { attempt: assignment.workflowAttempt })}` : ""}
               {assignment.awaitApproval ? ` · ${t("workflow.gate_badge")}` : ""}
             </p>

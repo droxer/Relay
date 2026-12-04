@@ -349,7 +349,10 @@ export interface WorkflowStepDefinition {
   requiresApproval: boolean;
   /** On a revise verdict, repeat from this earlier step through this review. */
   repeatOnChanges?: { fromStepId: string; maxIterations: number };
+  /** @deprecated The original four-step parallel Workflow format. */
   parallelWithPrevious?: boolean;
+  /** Join the previous stage, or form an independent review stage. */
+  executionMode?: "parallel" | "review";
 }
 
 /** One frozen attempt of a step. `workItemId` is stable per step;
@@ -367,6 +370,8 @@ export interface WorkflowAssignment {
   workObjective: string;
   dependsOnWorkItemIds?: string[];
   workflowReadOnly?: boolean;
+  workflowStageId?: string;
+  workflowReview?: boolean;
   awaitApproval: boolean;
   expectedOutputs: string[];
   acceptanceCriteria: string[];

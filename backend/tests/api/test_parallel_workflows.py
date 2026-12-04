@@ -49,6 +49,76 @@ def test_parallel_attempts_join_once_and_finish_after_review(monkeypatch):
         assert take(registry, node) == []
 
 
+def test_later_parallel_groups_respect_capacity_and_capture_separate_inputs(monkeypatch):
+    with workflow_world(monkeypatch) as (app, client, node, _, _, payload):
+        node = configure(app, node, payload)
+        seed = payload["workflowSteps"][0]
+        payload["workflowSteps"] = [
+            {**seed, "id": step_id, "agentId": payload["memberAgentIds"][index % 2],
+             **({"executionMode": "parallel"} if index in (2, 3, 6) else {}),
+             **({"executionMode": "review"} if index == 8 else {})}
+            for index, step_id in enumerate(("prepare", "a", "b", "c", "combine", "d", "e", "summarize", "verify", "publish"))
+        ]
+        del payload["workflowSteps"][8]["expectedOutputs"]
+        session = start(client, payload)
+        registry = app.state.registry
+        run = session["workflowRuns"][0]
+        assignments = run["assignments"]
+
+        def next_steps(*indices):
+            commands = {cmd["assignmentId"]: cmd for cmd in take(registry, node)}
+            assert set(commands) == {assignments[i]["assignmentId"] for i in indices}
+            return [commands[assignments[i]["assignmentId"]] for i in indices]
+
+        prepare, = next_steps(0)
+        assert "workflowIsolation" not in prepare
+        finish(registry, node, prepare, {"Design": "prepared"})
+        a, b = next_steps(1, 2)
+        assert a["workflowIsolation"] == b["workflowIsolation"]
+        assert "prepared" in b["state"]["assignment_brief"]
+        finish(registry, node, b, {"Design": "branch B"})
+        c, = next_steps(3)
+        assert c["workflowIsolation"] == a["workflowIsolation"]
+        assert "branch B" not in c["state"]["assignment_brief"]
+        finish(registry, node, c, {"Design": "branch C"})
+        next_steps()
+        finish(registry, node, a, {"Design": "branch A"})
+        combine, = next_steps(4)
+        assert "workflowIsolation" not in combine
+        assert all(f"branch {name}" in combine["state"]["assignment_brief"] for name in "ABC")
+        finish(registry, node, combine, {"Design": "combined"})
+        d, e = next_steps(5, 6)
+        assert d["workflowIsolation"] == e["workflowIsolation"] != a["workflowIsolation"]
+        finish(registry, node, d, {"Design": "branch D"})
+        finish(registry, node, e, {"Design": "branch E"})
+        summarize, = next_steps(7)
+        finish(registry, node, summarize, {"Design": "summary"})
+        verify, = next_steps(8)
+        finish(registry, node, verify, {"reviewVerdict": "revise", "reviewFeedback": "Clarify D"})
+        current = app.state.session_store.get_session(session["id"])
+        url = f"/api/v1/threads/{session['id']}/workflow-decisions"
+        request = decision(current, "rework")
+        assert client.post(url, json={**request, "redoStepId": "publish"}).status_code == 409
+        response = client.post(url, json={**request, "redoStepId": "d"})
+        assert response.status_code == 200, response.text
+        assignments = response.json()["workflowRuns"][0]["assignments"]
+        retried_d, = next_steps(5)
+        assert retried_d["workflowIsolation"] == d["workflowIsolation"]
+        finish(registry, node, retried_d, {"Design": "clarified D"})
+        summarize, = next_steps(7)
+        assert "branch E" in summarize["state"]["assignment_brief"]
+        assert "clarified D" in summarize["state"]["assignment_brief"]
+        finish(registry, node, summarize, {"Design": "revised summary"})
+        retried_verify, = next_steps(8)
+        assert retried_verify["workflowIsolation"] != verify["workflowIsolation"]
+        finish(registry, node, retried_verify, {"reviewVerdict": "pass"})
+        publish, = next_steps(9)
+        finish(registry, node, publish, {"Design": "published"})
+        current = app.state.session_store.get_session(session["id"])
+        assert current["status"] == "completed"
+        assert materialize_events(current["events"])["workflowRuns"] == current["workflowRuns"]
+
+
 def test_parallel_retry_preserves_sibling_and_cancel_drains_every_attempt(monkeypatch):
     with workflow_world(monkeypatch) as (app, client, node, _, _, payload):
         node = configure(app, node, payload)

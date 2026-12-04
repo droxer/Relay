@@ -11,7 +11,7 @@ from .workflow_selection import predefined_style
 FIELDS = frozenset({'name', 'projectId', 'ownerTeamId', 'computerId', 'workflowSteps', 'enabled'})
 
 STEP_PATCH_FIELDS = STEP_FIELDS - {'id'}
-OPTIONAL_STEP_FIELDS = frozenset({'kind', 'expectedOutputs', 'repeatOnChanges', 'parallelWithPrevious'})
+OPTIONAL_STEP_FIELDS = frozenset({'kind', 'expectedOutputs', 'repeatOnChanges', 'parallelWithPrevious', 'executionMode'})
 
 
 def apply_workflow_step_changes(steps: list[dict[str, Any]], changes: Any) -> list[dict[str, Any]]:
@@ -60,7 +60,7 @@ def workflow_preview(workflow: dict[str, Any]) -> dict[str, Any]:
             'id', 'name', 'projectId', 'ownerTeamId', 'computerId', 'teamId', 'enabled', 'createdAt', 'updatedAt', 'version', 'kind',
         ) if key in workflow},
         'workflowSteps': [
-            {key: step[key] for key in ('id', 'name', 'agentId', 'requiresApproval', 'parallelWithPrevious') if key in step}
+            {key: step[key] for key in ('id', 'name', 'agentId', 'requiresApproval', 'parallelWithPrevious', 'executionMode') if key in step}
             for step in workflow['workflowSteps']
         ],
     }

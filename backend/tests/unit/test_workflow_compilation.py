@@ -342,3 +342,25 @@ def test_parallel_workflow_rejects_ambiguous_shapes(change):
         steps[2]["parallelWithPrevious"] = True
     with pytest.raises(ValueError, match="workflow_parallel"):
         compile_run(team)
+
+
+@pytest.mark.parametrize("change", ["first_step", "missing_output", "review_with_writer", "review_same_agent", "repeat"])
+def test_configured_workflow_rejects_invalid_stage_policies(change):
+    team = definition()
+    first, second, third = team["workflowSteps"]
+    if change == "first_step":
+        first["executionMode"] = "parallel"
+    elif change == "missing_output":
+        second["executionMode"] = "parallel"
+        del first["expectedOutputs"]
+    elif change == "review_with_writer":
+        second["executionMode"] = "review"
+        third["executionMode"] = "parallel"
+    elif change == "review_same_agent":
+        second["executionMode"] = "review"
+        second["agentId"] = first["agentId"]
+    else:
+        second["executionMode"] = "parallel"
+        third["repeatOnChanges"] = {"fromStepId": first["id"], "maxIterations": 3}
+    with pytest.raises(ValueError, match="workflow_parallel"):
+        compile_run(team)

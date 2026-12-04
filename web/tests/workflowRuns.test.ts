@@ -84,6 +84,21 @@ describe("workflow event projection parity", () => {
     assert.equal(activeWorkflowRun(merged)?.revision, 1);
   });
 
+  it("fetches the Workflow snapshot when parallel steps occur after a sequential step", () => {
+    const scenario = fixture.progression;
+    const event = scenario.steps[0].event;
+    assert.equal(event.type, "workflow.started");
+    const [first, ...remaining] = event.assignments;
+    assert.notEqual(first.workflowReadOnly, true);
+    const next = applySessionEvent(base(scenario), {
+      ...event, assignments: [first, ...remaining.map(item => ({
+        ...item, workflowReadOnly: true, workflowStageId: remaining[0].workflowStepId,
+      }))],
+    });
+    assert.equal(workflowSnapshotDue(next), next.events.length);
+    assert.equal(activeWorkflowRun(next), undefined);
+  });
+
   it("marks a stale-revision decision as owing a snapshot instead of applying it", () => {
     const started = served(fixture.progression, 0);
     const event = { ...fixture.progression.steps[1].event, id: "evt-stale", expectedRevision: 7 } as RelaySession["events"][number];
