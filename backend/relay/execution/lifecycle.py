@@ -13,6 +13,7 @@ from typing import Any
 
 from loguru import logger
 
+from ..collaboration.workflow.parallel import parallel_attempt_index
 from ..collaboration.workflow_events import current_workflow_run
 
 from ..daemon_registry.dispatch.workflow_admission import workflow_binding, workflow_request_state
@@ -268,6 +269,22 @@ class ExecutionLifecycleService:
         self._stop = asyncio.Event()
         self._deletion_cursor: tuple[datetime, str] | None = None
 
+    @staticmethod
+    def _parallel_requests(
+        requests: list[dict[str, Any]], parent: dict[str, Any],
+    ) -> list[dict[str, Any]]:
+        return [item for item in requests if item.get("parentRequestId") == parent["id"]]
+
+    def _parallel_statuses(
+        self, session: dict[str, Any], requests: list[dict[str, Any]],
+        commands: dict[str, Any], online: bool | None, now: datetime,
+    ) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+        priorities = {"recovery_required": 0, "stopping": 1, "running": 2, "starting": 3,
+                      "finalizing": 4, "unresponsive": 5, "queued": 6, "terminal": 7}
+        statuses = [(item, execution_status(session, item, commands.get(item.get("currentCommandId", "")),
+                                             now=now, computer_online=online)) for item in requests]
+        return sorted(statuses, key=lambda pair: priorities[pair[1]["phase"]])
+
     def status(self, session: dict[str, Any]) -> dict[str, Any]:
         store = self.registry.daemon_store
         request = store.active_run_request_for_session_any_node(session["id"])
@@ -282,23 +299,37 @@ class ExecutionLifecycleService:
         node_id = (request or {}).get("nodeId") or (command or {}).get("nodeId")
         node = store.get_node(node_id) if node_id else None
         online = self.registry._liveness(node)["online"] if node else None
+        if request and request["state"].get("_relay_parallel_workflow"):
+            statuses = self._read_parallel_statuses(session, request, online)
+            if statuses:
+                return statuses[0][1]
         return execution_status(session, request, command, now=self.clock(), computer_online=online)
+
+    def _read_parallel_statuses(
+        self, session: dict[str, Any], parent: dict[str, Any], online: bool | None,
+    ) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+        store = self.registry.daemon_store
+        children = self._parallel_requests(store.list_active_run_requests(session_ids={session["id"]}), parent)
+        commands = store.get_commands({item["currentCommandId"] for item in children if item.get("currentCommandId")})
+        return self._parallel_statuses(session, children, commands, online, self.clock())
 
     def annotate(self, sessions: list[dict[str, Any]]) -> list[dict[str, Any]]:
         store = self.registry.daemon_store
         if not sessions:
             return []
         session_ids = {s["id"] for s in sessions}
-        requests = {
-            r["sessionId"]: r
-            for r in store.list_active_run_requests(session_ids=session_ids)
-        }
+        all_requests = store.list_active_run_requests(session_ids=session_ids)
+        requests = {item["sessionId"]: item for item in all_requests if not item.get("parentRequestId")}
+        children: dict[str, list[dict[str, Any]]] = {}
+        for item in all_requests:
+            if parent_id := item.get("parentRequestId"):
+                children.setdefault(parent_id, []).append(item)
         legacy = {
             r["sessionId"]: r for r in store.list_active_runs(session_ids=session_ids)
         }
         command_ids = {
             r["currentCommandId"]
-            for r in requests.values()
+            for r in all_requests
             if r.get("currentCommandId")
         }
         command_ids.update(
@@ -318,7 +349,9 @@ class ExecutionLifecycleService:
             node_id = (request or {}).get("nodeId") or (legacy.get(session["id"]) or {}).get("nodeId")
             node = nodes.get(node_id) if node_id else None
             online = self.registry._liveness(node)["online"] if node else None
-            result.append({**session, "execution": execution_status(session, request, command, now=now, computer_online=online)})
+            parallel_statuses = self._parallel_statuses(session, children.get(request["id"], []), commands, online, now) if request and request.get("id") in children else []
+            status = parallel_statuses[0][1] if parallel_statuses else execution_status(session, request, command, now=now, computer_online=online)
+            result.append({**session, "execution": status})
         return result
 
     def admission_scope(self):
@@ -367,6 +400,8 @@ class ExecutionLifecycleService:
         """Apply the assertion while the thread's admission lock is held."""
         session_id = session["id"]
         request = self.registry.daemon_store.active_run_request_for_session_any_node(session_id)
+        if request and request["state"].get("_relay_parallel_workflow"):
+            return self._reconcile_parallel_workflow(session, request, user_id)
         session = self.registry.store.append_event(session_id, relay_event(
             "session.execution_reconciled", session_id,
             {"actorUserId": user_id, "blockingReason": blocking_reason},
@@ -442,6 +477,50 @@ class ExecutionLifecycleService:
                     user_id=user_id, blocking_reason=blocking_reason)
         return self.status(session)
 
+    def _reconcile_parallel_workflow(
+        self, session: dict[str, Any], parent: dict[str, Any], user_id: str,
+    ) -> dict[str, Any]:
+        sid = session["id"]
+        store = self.registry.daemon_store
+        node = store.get_node(parent["nodeId"])
+        online = self.registry._liveness(node)["online"] if node else None
+        for attempt, status in self._read_parallel_statuses(session, parent, online):
+            if not status["canReportGone"]:
+                continue
+            command_id = attempt["currentCommandId"]
+            run_id = attempt["currentRunId"]
+            session = self.registry.store.append_event(sid, relay_event("session.execution_reconciled", sid, {
+                "actorUserId": user_id, "blockingReason": status["blockingReason"], "runId": run_id, "commandId": command_id,
+            }))
+            store.mark_command_cancelled(attempt["nodeId"], {
+                "commandId": command_id, "sessionId": sid, "runId": run_id,
+                "agent": attempt.get("currentAgent"), "reason": RECONCILED_ERROR,
+            })
+            store.retire_run_stops(attempt["nodeId"], command_id, RECONCILED_ERROR)
+            self.registry.clear_run_output(run_id)
+            self.registry.active_commands.pop(command_id, None)
+            self.registry._close_terminal_session_agent({
+                "type": "run.cancelled", "runId": run_id, "sessionId": sid,
+                "agent": attempt.get("currentAgent"), "reason": RECONCILED_ERROR, "exitCode": 130,
+            })
+            store.update_run_request(attempt["id"], {
+                "status": "cancelled", "state": {}, "error": RECONCILED_ERROR, **CLEARED_RUN_CURSOR,
+            })
+            if session["status"] not in TERMINAL and not session.get("deletionRequestedAt"):
+                run = current_workflow_run(session)
+                binding = workflow_binding(run, parallel_attempt_index(run, attempt["state"]["_relay_workflow_admission"]))
+                binding.pop("revision")
+                session = self.registry.store.append_event(sid, relay_event("workflow.interrupted", sid, {
+                    **binding, "expectedRevision": run["revision"], "actorUserId": user_id,
+                    "commandId": command_id, "runId": run_id,
+                }))
+        session = self.registry.store.get_session_header(sid)
+        if session["status"] in TERMINAL:
+            self.registry._settle_parallel_workflow_parent(parent, session["status"])
+        else:
+            sync_workflow_task(self.registry, parent, session)
+        return self.status(session)
+
     def request_delete(self, session_id: str, user_id: str) -> dict[str, Any] | None:
         with self.registry.dispatch_lock, self.admission_scope():
             session = self.registry.store.get_session(session_id)
@@ -462,7 +541,12 @@ class ExecutionLifecycleService:
             )
             controller = SessionController(self.registry.store, task_store=self.registry.task_store,
                                            task_id=task_id, task_execution_owner=task_owner)
-            if request:
+            if request and request["state"].get("_relay_parallel_workflow"):
+                session = self.registry.cancel_parallel_workflow(
+                    request, session, session.get("deletionRequestedBy") or session["ownerUserId"],
+                    "Thread deletion requested.",
+                )
+            elif request:
                 if request.get("status") != "finalizing":
                     cancelled = self.registry.cancel_run_request_before_delivery(request["id"], "Thread deletion requested.")
                     if not cancelled:

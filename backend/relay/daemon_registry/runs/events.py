@@ -327,6 +327,18 @@ class EventIngestMixin(RegistryState):
         run_request = self.daemon_store.get_run_request(command.get("_runRequestId"))
         if run_request:
             self._ensure_agent_started_for_command(run_request, command)
+            if run_request.get("parentRequestId") and not late_output:
+                with self.store.mutation_scope(event["sessionId"]):
+                    session = self.store.get_session_header(event["sessionId"])
+                    run = (session.get("workflowRuns") or [{}])[-1]
+                    binding = dict(run_request["state"]["_relay_workflow_admission"])
+                    binding.pop("revision")
+                    if (session["status"] == "running" and not session.get("deletionRequestedAt")
+                        and run.get("workflowRunId") == binding["workflowRunId"]
+                        and (run.get("parallelDelivery") or {}).get(binding["assignmentId"]) == "queued"):
+                        self.store.append_event(session["id"], relay_event("workflow.step_delivery", session["id"], {
+                            **binding, "expectedRevision": run["revision"], "delivery": "running",
+                        }), hydrate_events=False)
         self._record_handoff_delivery(command, "running")
         self._record_skipped_skills(command, event.get("skillsSkipped"))
         if not late_output:

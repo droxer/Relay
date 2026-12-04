@@ -15,7 +15,7 @@ def token_store(ctx: Any) -> DatabaseMcpTokenStore:
 def active_command(ctx: Any, command_id: str) -> dict[str, Any]:
     record = ctx.daemon_store.get_command(command_id)
     active = (
-        ctx.daemon_store.active_run_request_for_session_any_node(record["command"]["sessionId"])
+        ctx.daemon_store.run_request_for_command(command_id)
         if record else None
     )
     if (

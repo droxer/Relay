@@ -912,6 +912,7 @@ export function ThreadsView({
           permissionMode={activeSession
             ? activeSession.permissionMode ?? activeSession.execution?.permissionMode ?? inheritedPermissionMode ?? "ask"
             : undefined}
+          reservePermissionMode={transcriptVisible && !threadDetailsReady && !threadLoadError}
           permissionModePending={permissionModePending}
           onPermissionModeChange={!activeSession?.deletionRequestedAt
             && activeSession?.ownerUserId === (currentUser.userId ?? currentUser.username)

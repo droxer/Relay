@@ -4,6 +4,7 @@ from __future__ import annotations
 from contextlib import ExitStack
 from typing import Any
 
+from ...collaboration.workflow.parallel import parallel_attempt_index
 from ...collaboration.workflow_events import current_workflow_run
 from ...persistence.events import relay_event
 from ...persistence.engine import store_transaction
@@ -29,6 +30,11 @@ class WorkflowProgressionMixin(RegistryState):
                 # The caller's terminal-session branch owns these cases.
                 raise ValueError("workflow_session_closed")
             run = current_workflow_run(session)
+            if request.get("parentRequestId"):
+                self._finish_parallel_attempt(request, event, claim, session, run)
+                self.active_commands.pop(event["commandId"], None)
+                self.clear_run_output(event["runId"])
+                return
             if request["assignments"] != run["assignments"] or request["currentIndex"] != run["currentIndex"] or (
                 request["currentRunId"] != event["runId"] or request["currentCommandId"] != event["commandId"]
                 or request["state"].get("_relay_workflow_admission") != workflow_binding(run)
@@ -73,6 +79,55 @@ class WorkflowProgressionMixin(RegistryState):
         self.clear_run_output(event["runId"])
         if run["status"] == "ready":
             self._resume_workflow_admission(sid)
+
+    def _finish_parallel_attempt(
+        self, request: dict[str, Any], event: dict[str, Any], claim: str,
+        session: dict[str, Any], run: dict[str, Any],
+    ) -> None:
+        sid = session["id"]
+        parent = self.daemon_store.get_run_request(request["parentRequestId"])
+        if not parent or parent["id"] != workflow_request_id(run) or parent["status"] != "prepared":
+            raise ValueError("workflow_request_mismatch")
+        binding = dict(request["state"]["_relay_workflow_admission"])
+        if binding.get("workflowRunId") != run["workflowRunId"] or (
+            request["currentRunId"] != event["runId"] or request["currentCommandId"] != event["commandId"]
+        ):
+            raise ValueError("workflow_request_mismatch")
+        parallel_attempt_index(run, binding)
+        binding.pop("revision")
+        if request["state"].get("_relay_stop_command_id"):
+            event = {**event, "type": "run.cancelled"}
+        if not any(item["id"] == event["runId"] for item in session.get("agentRuns", [])):
+            command = self.daemon_store.get_command(event["commandId"])
+            if not command:
+                raise ValueError("workflow_command_missing")
+            self._ensure_agent_started_for_command(request, {**command["command"], "_nodeId": request["nodeId"]})
+        self._close_terminal_session_agent(event)
+        session = self.store.append_event(sid, relay_event("workflow.step_finished", sid, {
+            **binding, "expectedRevision": run["revision"], "terminalEvent": event, "reportDiagnostics": True,
+        }), hydrate_events=False)
+        self.daemon_store.update_run_request_if_claimed(
+            request["id"], TERMINAL_CLAIM_ID_STATE_KEY, claim, {"status": "completed", **CLEARED_RUN_CURSOR},
+        )
+        run = current_workflow_run(session)
+        parent = self.daemon_store.update_run_request(parent["id"], {
+            "status": "completed" if run["status"] == "completed" else "prepared",
+            "currentIndex": run["currentIndex"], "state": workflow_request_state(run, parent),
+        })
+        if run["status"] == "completed":
+            session = self.store.append_event(sid, relay_event("session.completed", sid, {
+                "outcome": "Workflow completed with all required recorded outputs.", "workOutcome": "done",
+            }), hydrate_events=False)
+        sync_workflow_task(self, parent, session)
+        self.daemon_store.mark_cancel_commands_completed(request["nodeId"], event["commandId"])
+        if run["status"] != "completed":
+            self._resume_workflow_admission(sid)
+
+    def _settle_parallel_workflow_parent(self, parent: dict[str, Any], status: str) -> None:
+        if any(item.get("parentRequestId") == parent["id"] for item in
+               self.daemon_store.list_active_run_requests(session_ids={parent["sessionId"]})):
+            return
+        self.daemon_store.update_run_request_if_status(parent["id"], "prepared", {"status": status})
 
     def _resume_workflow_admission(self, sid: str, *, recovery_request_id: str | None = None) -> None:
         """Resume only ledger-authorized work, never repair a failed attempt."""

@@ -4,7 +4,9 @@ import { useCallback, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { WorkflowAttemptResult, WorkflowRun } from "relay-core";
 import {
+  completedWorkflowSteps,
   currentWorkflowAssignment,
+  workflowParallelRoleKey,
   WORKFLOW_RESULT_REASONS,
   workflowBlock,
   workflowQuestion,
@@ -36,6 +38,7 @@ const RUN_STATUS_KEY: Record<WorkflowRun["status"], string> = {
 const STEP_STATE_KEY: Record<WorkflowStepState, string> = {
   done: "workflow.step_done",
   current: "workflow.step_running",
+  queued: "workflow.parallel_queued",
   waiting: "workflow.step_waiting",
   blocked: "workflow.step_blocked",
   cancelled: "workflow.step_cancelled",
@@ -48,7 +51,7 @@ const TOUCH_SHEET_QUERY = `${OVERLAY_TAKEOVER_QUERY} and (pointer: coarse)`;
 
 /** The step the run is on — or stopped at. The ledger marks it as the
  *  current step and highlights it (workflow.css). */
-const LIVE_STATES: ReadonlySet<WorkflowStepState> = new Set(["current", "waiting", "blocked"]);
+const LIVE_STATES: ReadonlySet<WorkflowStepState> = new Set(["current", "queued", "waiting", "blocked"]);
 
 /** That step is what a person opened the sheet to see; a 20-step ledger
  *  otherwise opens on step 1. */
@@ -69,7 +72,7 @@ function RecordedTime({ timestamp, lead = "" }: { timestamp?: string; lead?: str
   return <>{lead}<time dateTime={timestamp}>{new Date(timestamp).toLocaleString(i18n.language || undefined)}</time></>;
 }
 
-function AttemptResult({ result }: { result: WorkflowAttemptResult }) {
+function AttemptResult({ result, inputs }: { result: WorkflowAttemptResult; inputs?: string[] }) {
   const { t } = useTranslation();
   const reason = (WORKFLOW_RESULT_REASONS as readonly string[]).includes(result.reason ?? "")
     ? result.reason : "unknown";
@@ -86,6 +89,7 @@ function AttemptResult({ result }: { result: WorkflowAttemptResult }) {
       </p>
       {result.status === "question" && result.question ? <p className="workflow-timeline-reason">{result.question}</p> : null}
       {result.status === "blocked" ? <p className="workflow-timeline-reason">{t(`workflow.reason.${reason}`)}</p> : null}
+      {inputs?.length ? <p className="workflow-timeline-meta">{t("workflow.parallel_input_versions", { steps: inputs.join(t("workflow.list_separator")) })}</p> : null}
       {result.note ? <p className="workflow-timeline-reason">{result.note}</p> : null}
       {result.evidence?.length ? <ul className="workflow-timeline-evidence">{result.evidence.map((item, index) => <li key={index}>{item}</li>)}</ul> : null}
       {outputs.length ? (
@@ -111,7 +115,7 @@ type RunViewProps = {
 export function WorkflowRunSummary({ run, agentName, agentImage }: RunViewProps) {
   const { t } = useTranslation();
   const current = currentWorkflowAssignment(run);
-  const done = run.status === "completed" ? run.assignments.length : run.currentIndex;
+  const done = completedWorkflowSteps(run);
   const name = typeof run.workflowSnapshot?.name === "string" ? run.workflowSnapshot.name : run.teamSnapshot.name;
 
   return (
@@ -148,7 +152,7 @@ export function WorkflowProgress({ run, agentName, agentImage }: RunViewProps) {
   const block = workflowBlock(run);
   const reason = block && blockKey(block);
   const question = workflowQuestion(run);
-  const done = run.status === "completed" ? run.assignments.length : run.currentIndex;
+  const done = completedWorkflowSteps(run);
 
   const revealLiveStep = useCallback((scroller: HTMLDivElement | null) => {
     if (!scroller || !touchSheet) return;
@@ -215,10 +219,21 @@ export function WorkflowRunLedger({ run, agentName, agentImage }: RunViewProps) 
         const state = states[position];
         const results = (run.attemptResults ?? []).filter(result => result.workflowStepId === assignment.workflowStepId);
         const currentResult = results.find(result => result.assignmentId === assignment.assignmentId);
-        const reason = state === "blocked" && block && !currentResult ? blockKey(block) : null;
+        const reason = state === "blocked" && block && !currentResult && position === run.currentIndex ? blockKey(block) : null;
+        const waitingOn = run.parallelSteps && state === "pending"
+          ? run.assignments.filter((item, index) => states[index] !== "done" && assignment.dependsOnWorkItemIds?.includes(item.workItemId))
+              .map(item => workflowStepName(run, item))
+          : [];
+        const inputs = (result: WorkflowAttemptResult) => result.inputAssignmentIds?.flatMap(id => {
+          const input = run.attemptResults?.find(item => item.assignmentId === id);
+          const step = run.assignments.find(item => item.workflowStepId === input?.workflowStepId);
+          return input && step ? [t("workflow.parallel_input_version", {
+            step: workflowStepName(run, step), attempt: input.workflowAttempt,
+          })] : [];
+        });
         return (
           <li key={assignment.workItemId} className="workflow-timeline-step" data-state={state}
-            aria-current={LIVE_STATES.has(state) ? "step" : undefined}>
+            aria-current={LIVE_STATES.has(state) && (!run.parallelSteps || position === run.currentIndex) ? "step" : undefined}>
             <div className="workflow-timeline-head">
               <span className="workflow-step-index tnum" aria-hidden="true">{position + 1}</span>
               <span className="workflow-timeline-name">{workflowStepName(run, assignment)}</span>
@@ -227,11 +242,13 @@ export function WorkflowRunLedger({ run, agentName, agentImage }: RunViewProps) 
             <p className="workflow-timeline-meta workflow-timeline-owner">
               <WorkflowAgentFace imageUrl={agentImage?.(assignment.workOwnerAgentId)} />
               {agentName(assignment.workOwnerAgentId)}
+              {run.parallelSteps ? ` · ${t(workflowParallelRoleKey(position))}` : ""}
               {assignment.workflowAttempt > 1 ? ` · ${t("workflow.attempt", { attempt: assignment.workflowAttempt })}` : ""}
               {assignment.awaitApproval ? ` · ${t("workflow.gate_badge")}` : ""}
             </p>
             {reason ? <p className="workflow-timeline-reason">{t(reason[0], reason[1])}</p> : null}
-            {results.map(result => <AttemptResult key={result.assignmentId} result={result} />)}
+            {waitingOn.length ? <p className="workflow-timeline-meta">{t("workflow.parallel_waiting_on", { steps: waitingOn.join(t("workflow.list_separator")) })}</p> : null}
+            {results.map(result => <AttemptResult key={result.assignmentId} result={result} inputs={inputs(result)} />)}
             {[...run.gateDecisions, ...(run.recoveryDecisions ?? [])]
               .filter(decision => decision.workflowStepId === assignment.workflowStepId)
               .map((decision, index) => <div className="workflow-timeline-decision" key={decision.id ?? `${decision.kind}-${index}`}>

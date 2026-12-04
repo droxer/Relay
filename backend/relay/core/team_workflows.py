@@ -7,7 +7,7 @@ from typing import Any
 WORKFLOW_FIELDS = frozenset({"projectId", "workflowSteps"})
 STEP_FIELDS = frozenset({
     "id", "name", "agentId", "instructions", "expectedOutputs",
-    "acceptanceCriteria", "kind", "requiresApproval", "repeatOnChanges",
+    "acceptanceCriteria", "kind", "requiresApproval", "repeatOnChanges", "parallelWithPrevious",
 })
 MAX_WORKFLOW_ITERATIONS = 10
 MAX_WORKFLOW_OUTPUTS = 32
@@ -58,6 +58,16 @@ def normalize_workflow_steps(steps: Any, members: list[str]) -> list[dict[str, A
             has_loop = True
         normalized.append(step)
         earlier.add(step["id"])
+    parallel = [index for index, step in enumerate(normalized) if step.get("parallelWithPrevious")]
+    if parallel and (
+        parallel != [1] or len(normalized) != 4 or has_loop
+        or normalized[0]["agentId"] == normalized[1]["agentId"]
+        or normalized[2]["agentId"] == normalized[3]["agentId"]
+        or any(not step.get("expectedOutputs") for step in normalized[:3])
+        or any(step.get("kind") == "deployment" for step in normalized[:2] + normalized[3:])
+        or len(set(normalized[-1].get("expectedOutputs", [])) | {REVIEW_VERDICT, REVIEW_FEEDBACK}) > MAX_WORKFLOW_OUTPUTS
+    ):
+        raise ValueError("workflow_parallel_steps_invalid")
     return normalized
 
 
@@ -77,6 +87,9 @@ def _step(value: Any, members: list[str]) -> dict[str, Any]:
     approval = value.get("requiresApproval", False)
     if not isinstance(approval, bool):
         raise ValueError("requiresApproval must be a boolean.")
+    parallel = value.get("parallelWithPrevious", False)
+    if not isinstance(parallel, bool):
+        raise ValueError("workflow_parallel_steps_invalid")
     return {
         "id": step_id, "name": _text(value.get("name"), "name", 200),
         "agentId": agent_id, "instructions": _text(value.get("instructions"), "instructions", 8000),
@@ -85,6 +98,7 @@ def _step(value: Any, members: list[str]) -> dict[str, Any]:
            if "expectedOutputs" in value else {}),
         "acceptanceCriteria": _texts(value.get("acceptanceCriteria"), "acceptanceCriteria"),
         **({"kind": value["kind"]} if "kind" in value else {}),
+        **({"parallelWithPrevious": True} if parallel else {}),
         "requiresApproval": approval,
     }
 

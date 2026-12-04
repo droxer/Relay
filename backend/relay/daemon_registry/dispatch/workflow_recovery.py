@@ -23,6 +23,8 @@ class WorkflowRecoveryMixin(RegistryState):
             request = self.daemon_store.get_run_request(workflow_request_id(run))
             if not request or request["sessionId"] != sid or request["assignments"] != run["assignments"]:
                 raise ValueError("workflow_request_mismatch")
+            if "parallelSteps" in run:
+                return self._decide_parallel_recovery(session, request, decision)
             if decision["kind"] in ("retry", "answer"):
                 assert_workflow_task_owner(self, request, session)
                 # Prepared means either never delivered, or the terminal/reconcile
@@ -50,3 +52,54 @@ class WorkflowRecoveryMixin(RegistryState):
             }), hydrate_events=False)
             sync_workflow_task(self, request, session)
             return session
+
+    def _decide_parallel_recovery(
+        self, session: dict[str, Any], parent: dict[str, Any], decision: dict[str, Any],
+    ) -> dict[str, Any]:
+        sid = session["id"]
+        if decision["kind"] != "cancel":
+            assert_workflow_task_owner(self, parent, session)
+            if any(child["assignments"][0]["assignmentId"] == decision["assignmentId"]
+                   for child in self.daemon_store.list_active_run_requests(session_ids={sid})
+                   if child.get("parentRequestId") == parent["id"]):
+                raise ValueError("workflow_exit_evidence_required")
+        session = self.store.append_event(sid, relay_event("workflow.recovery_decided", sid, decision), hydrate_events=False)
+        run = current_workflow_run(session)
+        parent = self.daemon_store.update_run_request(parent["id"], {
+            "assignments": run["assignments"], "currentIndex": run["currentIndex"],
+            "state": workflow_request_state(run, parent),
+        })
+        if decision["kind"] != "cancel":
+            return self.admit_workflow_first_step(sid)
+        return self.cancel_parallel_workflow(parent, session, decision["actorUserId"], "Workflow cancelled by owner.")
+
+    def cancel_parallel_workflow(
+        self, parent: dict[str, Any], session: dict[str, Any], actor: str, reason: str,
+    ) -> dict[str, Any]:
+        sid = session["id"]
+        with self.dispatch_lock, self.dispatch_scope([parent["nodeId"]]), resource_transaction(
+            self.daemon_store.engine, f"workflow-gate:{sid}",
+        ), self.store.mutation_scope(sid):
+            current = self.daemon_store.get_run_request(parent["id"])
+            session = self.store.get_session_header(sid)
+            if not current or current["status"] != "prepared":
+                return session
+            return self._cancel_parallel_workflow_locked(current, session, actor, reason)
+
+    def _cancel_parallel_workflow_locked(
+        self, parent: dict[str, Any], session: dict[str, Any], actor: str, reason: str,
+    ) -> dict[str, Any]:
+        sid = session["id"]
+        if session["status"] not in ("completed", "cancelled", "failed"):
+            session = self.store.append_event(sid, relay_event("session.status", sid, {
+                "status": "cancelled", "phase": "cancelled", "actorUserId": actor,
+            }), hydrate_events=False)
+        for child in self.daemon_store.list_active_run_requests(session_ids={sid}):
+            if child.get("parentRequestId") != parent["id"]:
+                continue
+            if not self.cancel_run_request_before_delivery(child["id"], reason):
+                self.cancel_active_run(child["nodeId"], sid, reason, actor_user_id=actor,
+                                       expected_run_request_id=child["id"])
+        sync_workflow_task(self, parent, session)
+        self._settle_parallel_workflow_parent(parent, session["status"])
+        return session

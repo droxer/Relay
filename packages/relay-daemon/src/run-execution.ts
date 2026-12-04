@@ -27,6 +27,7 @@ import {
   THREAD_RECORDS_DIR,
   THREAD_RECORDS_DIRS,
   ThreadWorkspaceManager,
+  type ThreadWorkspace,
 } from "./thread-workspace.js";
 import { OutputEventBuffer, type BufferedOutput } from "./output-event-buffer.js";
 import { persistTerminalEvent, hasPendingOutput, onOutputDrained } from "./terminal-outbox.js";
@@ -42,6 +43,7 @@ import { liveRuns } from "./live-runs.js";
 import { permissionAdapterLaunch, stageGuestPermissionAdapter } from "./permission-adapters/index.js";
 import type { DaemonLogFields, DaemonLogger, DaemonExecutionEnvironment, WorkspaceExecution } from './index.js';
 import { commandLogFields, commandLeaseEventFields, runCancelledEvent } from './run-events.js';
+import { prepareWorkflowWorkspace } from "./workflow-snapshot.js";
 import { verificationCandidate, verifyTaskCandidate } from "./task-verification.js";
 const DEFAULT_OUTPUT_DRAIN_TIMEOUT_MS = 60_000;
 
@@ -57,7 +59,49 @@ export async function executeCommand(
   environment: DaemonExecutionEnvironment,
   signal?: AbortSignal,
   echoAgentOutput = true,
-  settings: { outputBacklogBytes?: number; outputDrainTimeoutMs?: number; commandReceivedAt?: number } = {},
+  settings: { outputBacklogBytes?: number; outputDrainTimeoutMs?: number; commandReceivedAt?: number; stateDir?: string } = {},
+): Promise<DaemonNodeEvent> {
+  if (command.workspacePath && !workspacePathsMatch(command.workspacePath, nodeWorkspacePath)) {
+    throw new Error(
+      `Daemon workspace mismatch: command expects ${command.workspacePath} but this daemon serves ${nodeWorkspacePath}.`,
+    );
+  }
+  const sourceWorkspace = command.workspaceLayout === "thread"
+    ? threadWorkspaces.ensure(command.sessionId)
+    : durableWorkspaceLayout(command.workspaceLayout)
+      ? threadWorkspaces.ensureSubpath(command.sessionId, requiredWorkspaceSubpath(command))
+      : threadWorkspaces.nodeRoot(command.sessionId);
+  const isolation = command.workflowIsolation;
+  if (isolation && (environment.sandboxMode !== "boxlite" || !settings.stateDir)) {
+    throw new Error("Parallel Workflow steps require an isolated BoxLite workspace.");
+  }
+  const privateWorkspace = isolation && settings.stateDir
+    ? await prepareWorkflowWorkspace(settings.stateDir, sourceWorkspace.hostPath, isolation, signal)
+    : undefined;
+  const workspace = privateWorkspace ? { ...sourceWorkspace, hostPath: privateWorkspace.path } : sourceWorkspace;
+  try {
+    return await executeInWorkspace(
+      backendUrl, sandboxId, token, command, fetchFn, logger, threadWorkspaces, workspace,
+      environment, signal, echoAgentOutput, settings,
+    );
+  } finally {
+    await privateWorkspace?.dispose();
+  }
+}
+
+async function executeInWorkspace(
+  backendUrl: string,
+  sandboxId: string,
+  token: string,
+  command: DaemonNodeRunCommand,
+  fetchFn: typeof fetch,
+  logger: DaemonLogger,
+  threadWorkspaces: ThreadWorkspaceManager,
+  threadWorkspace: ThreadWorkspace,
+  environment: DaemonExecutionEnvironment,
+  signal?: AbortSignal,
+  echoAgentOutput = true,
+  settings: { outputBacklogBytes?: number; outputDrainTimeoutMs?: number; commandReceivedAt?: number; stateDir?: string } = {},
 ): Promise<DaemonNodeEvent> {
   const preparationStartedAt = performance.now();
   const eventUrl = relayApiUrl(backendUrl, `/daemon-nodes/${encodeURIComponent(sandboxId)}/events`);
@@ -72,16 +116,6 @@ export async function executeCommand(
   if (state.round_result_file) state.round_result_file = roundResultPath;
   if (state.next_steps_file) state.next_steps_file = nextStepsPath;
   logger.info("run starting", commandLogFields(sandboxId, command));
-  if (command.workspacePath && !workspacePathsMatch(command.workspacePath, nodeWorkspacePath)) {
-    throw new Error(
-      `Daemon workspace mismatch: command expects ${command.workspacePath} but this daemon serves ${nodeWorkspacePath}.`,
-    );
-  }
-  const threadWorkspace = command.workspaceLayout === "thread"
-    ? threadWorkspaces.ensure(command.sessionId)
-    : durableWorkspaceLayout(command.workspaceLayout)
-      ? threadWorkspaces.ensureSubpath(command.sessionId, requiredWorkspaceSubpath(command))
-      : threadWorkspaces.nodeRoot(command.sessionId);
   // Validate before any receiver
   // preparation, cleanup, or agent execution can change the inherited files.
   const validation = validateHandoffWorkspace(threadWorkspace.hostPath, command);
@@ -659,7 +693,7 @@ export async function executeCommand(
     // Output delivery can fail after the agent process has successfully written
     // its deliverables. Preserve those files on the terminal failure event so
     // the backend can still index them for the thread Space.
-    const generatedFiles = next.last_exit_code === 0
+    const generatedFiles = !command.workflowIsolation && next.last_exit_code === 0
       ? await diffGeneratedFiles(threadWorkspace.hostPath, workspaceSnapshot, scanOptions)
       : [];
     if (outputPostFailure) {

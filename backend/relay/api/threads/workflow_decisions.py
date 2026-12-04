@@ -52,15 +52,15 @@ def assert_workflow_owner_session(
 
 def _validate_body(body: dict[str, Any]) -> None:
     kind = body.get("kind")
-    fields = _FIELDS | {"answer"} if kind == "answer" else _FIELDS
-    if set(body) != fields or kind not in ("approve", "reject", "retry", "cancel", "answer"):
+    fields = _FIELDS | {"answer"} if kind == "answer" else _FIELDS | {"redoStepId"} if kind == "rework" else _FIELDS
+    if set(body) != fields or kind not in ("approve", "reject", "retry", "cancel", "answer", "rework"):
         raise HTTPException(400, "workflow_gate_decision_invalid")
     if kind == "answer":
         try:
             body["answer"] = workflow_answer_text(body["answer"])
         except ValueError as error:
             raise HTTPException(400, str(error)) from error
-    for key in ("workflowRunId", "workflowStepId", "assignmentId"):
+    for key in ("workflowRunId", "workflowStepId", "assignmentId", *(("redoStepId",) if kind == "rework" else ())):
         value = body[key]
         if not isinstance(value, str) or not value.strip() or len(value) > 200:
             raise HTTPException(400, "workflow_gate_identity_invalid")
@@ -93,7 +93,7 @@ def workflow_decision(
         ctx.registry.daemon_store.engine, f"workflow-gate:{session_id}",
     ), ctx.session_store.mutation_scope(session_id):
         session = get_session_header_for_actor(ctx.session_store, session_id, {"userId": owner, "isAdmin": False})
-        if _request_body["kind"] in ("retry", "cancel", "answer"):
+        if _request_body["kind"] in ("retry", "cancel", "answer", "rework"):
             try:
                 result = ctx.registry.decide_workflow_recovery(session_id, {**_request_body, "actorUserId": owner})
             except ValueError as error:

@@ -266,7 +266,7 @@ export function useRelayMutations({ onTaskSaveError }: {
   const decideWorkflowMutation = useMutation({
     mutationFn: ({ sessionId, kind, binding, answer }: {
       sessionId: string;
-      kind: "approve" | "reject" | "retry" | "cancel" | "answer";
+      kind: "approve" | "reject" | "retry" | "cancel" | "answer" | "rework";
       binding: WorkflowAttemptBinding;
       answer?: string;
     }) => decideWorkflow(sessionId, kind, binding, answer),

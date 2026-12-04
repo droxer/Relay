@@ -17,6 +17,7 @@ import {
   emptyWorkflowStep,
   enabledProjectAgentIds,
   moveWorkflowStep,
+  setWorkflowParallel,
   replaceWorkflowStep,
   standaloneWorkflowInput,
   validateWorkflowDraft,
@@ -27,6 +28,7 @@ import {
   type WorkflowDraftErrors,
   type WorkflowTeamDraft,
 } from "../../lib/workflowTeamDraft";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { useDialogs } from "@/components/ui/DialogProvider";
@@ -155,6 +157,7 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
   const nameErrorId = useId();
   const scopeHintId = useId();
   const stepsId = useId();
+  const parallel = draft.steps.some(step => step.parallelWithPrevious);
   const busy = saveMutation.isPending || deleteMutation.isPending;
   const changes = useMemo(() => workflowDraftUpdate(draft, saved), [draft, saved]);
   const dirty = Object.keys(changes).length > 0;
@@ -188,14 +191,16 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
   function addStep() {
     const previous = draft.steps.at(-1)?.agentId ?? stepAgents[0]?.id ?? "";
     const step = emptyWorkflowStep(draft.steps, previous);
-    update({ ...draft, steps: [...draft.steps, step] });
+    const steps = [...draft.steps, step];
+    update({ ...draft, steps: parallel ? setWorkflowParallel(steps, true) : steps });
     setExpandedStepId(step.id);
     focusStep(draft.steps.length, "[data-workflow-step-name]");
   }
 
   function removeStep(index: number) {
     const removed = draft.steps[index];
-    const steps = draft.steps.filter(step => step.id !== removed.id);
+    const remaining = draft.steps.filter(step => step.id !== removed.id);
+    const steps = parallel ? setWorkflowParallel(remaining, true) : remaining;
     const nextIndex = Math.min(index, steps.length - 1);
     update({ ...draft, steps });
     if (expandedStepId === removed.id) setExpandedStepId(steps[nextIndex]?.id);
@@ -364,6 +369,7 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
                 step={step}
                 index={index}
                 count={draft.steps.length}
+                parallel={parallel}
                 agents={stepAgents}
                 errors={shown.fields[step.id]}
                 disabled={busy}
@@ -378,6 +384,19 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
               />
             ))}
           </ol>
+          <div className="workflow-parallel-setting">
+            <label className="workflow-step-flag">
+              <Checkbox checked={parallel} disabled={busy || draft.steps.some(step => step.repeatOnChanges)}
+                aria-describedby={`${stepsId}-parallel-hint`}
+                aria-invalid={shown.parallel || undefined}
+                onCheckedChange={checked => update({ ...draft, steps: setWorkflowParallel(draft.steps, checked === true) })} />
+              <span>{t("workflow.parallel_toggle")}</span>
+            </label>
+            <p id={`${stepsId}-parallel-hint`} className={shown.parallel ? "text-destructive" : "workflow-editor-note"}
+              role={shown.parallel ? "alert" : undefined}>
+              {t(draft.steps.some(step => step.repeatOnChanges) ? "workflow.parallel_loop_conflict" : "workflow.parallel_hint")}
+            </p>
+          </div>
           {shown.steps ? (
             <p role="alert" className="text-destructive" tabIndex={-1} data-workflow-steps-error>
               {t(`workflow.error_steps_${shown.steps}`, { max: WORKFLOW_LIMITS.steps })}
@@ -385,8 +404,8 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
           ) : null}
         </section>
 
-        <WorkflowLoopFields steps={draft.steps} disabled={busy} invalid={Boolean(shown.repeat)}
-          onChange={steps => update({ ...draft, steps })} />
+        {!parallel ? <WorkflowLoopFields steps={draft.steps} disabled={busy} invalid={Boolean(shown.repeat)}
+          onChange={steps => update({ ...draft, steps })} /> : null}
 
         {workflow ? <p className="workflow-editor-note">{t("workflow.snapshot_note")}</p> : null}
 

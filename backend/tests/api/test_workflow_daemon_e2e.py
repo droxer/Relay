@@ -246,3 +246,58 @@ def test_daemon_completes_criteria_only_steps_with_evidence(workflow_daemon):
     assert all("Required output names:" not in item["brief"] for item in launches)
     assert all("Acceptance criteria:" in item["brief"] for item in launches)
     assert "Emitted eight deterministic replies." in launches[1]["brief"]
+
+
+@pytest.mark.integration
+def test_parallel_task_resumes_after_server_restart_and_joins_both_reports(workflow_daemon):
+    h = workflow_daemon
+    h.stop_daemon()
+    h.profile["parallelWorkflow"] = True
+    h.daemon_options["maxConcurrentRuns"] = 2
+    (h.root / "profile.json").write_text(json.dumps(h.profile))
+    h.start_daemon()
+    h.wait_for_daemon()
+
+    second = h.post("/agents", {"displayName": "Second Investigator", "executorKind": "codex",
+                               "defaultRole": "researcher", "computerId": h.project["computerId"]}, 201)["agent"]
+    project_members = [*h.project["members"], {
+        "agentId": second["id"], "role": "implementer", "responsibilities": "Independent investigation",
+    }]
+    edited = h.client.patch(f"/api/v1/projects/{h.project['id']}", json={
+        "expectedVersion": h.project["version"], "members": project_members,
+    })
+    assert edited.status_code == 200, edited.text
+    definition = workflow_fields(h)
+    first, other, synthesis, review = definition["workflowSteps"]
+    other.update(agentId=second["id"], parallelWithPrevious=True)
+    synthesis.update(expectedOutputs=["Synthesis"])
+    review.update(agentId=second["id"], requiresApproval=False)
+    workflow = h.post("/workflows", definition, 201)["workflow"]
+    task = h.post("/tasks", {"title": "Investigate in parallel", "projectId": h.project["id"],
+                             "assignedWorkflowId": workflow["id"], "acceptancePolicy": "automatic"}, 201)
+    shared = h.root / "workspace" / h.project["workspaceSubpath"]
+    shared.mkdir(parents=True, exist_ok=True)
+    (shared / "input.txt").write_text("original shared input")
+    hold = h.root / "hold"
+    hold.touch()
+    session = h.post(f"/tasks/{task['id']}/runs", {}, 202)["session"]
+    sid = session["id"]
+
+    def launches():
+        return [item for item in h.traces() if item["kind"] == "launch" and item["sessionId"] == sid]
+
+    try:
+        eventually(lambda: len(launches()) == 2)
+        initial = launches()
+        assert all(item["source"] == "original shared input" for item in initial)
+        assert len({item["workspace"] for item in initial}) == 2
+        assert len(h.ctx.daemon_store.list_active_runs(h.node_id)) == 2
+        h.stop_server()
+        h.restart_server()
+    finally:
+        hold.unlink()
+    completed = wait_for(h, sid, 3, "completed")
+    assert len(launches()) == 4
+    assert len(completed["workflowRuns"][0]["attemptResults"]) == 4
+    assert h.ctx.task_store.get_task(task["id"])["status"] == "done"
+    assert (shared / "input.txt").read_text() == "original shared input"

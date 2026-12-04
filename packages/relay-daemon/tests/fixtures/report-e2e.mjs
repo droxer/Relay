@@ -72,7 +72,7 @@ const transport = async (url, init) => {
 };
 
 const environment = {
-  sandboxMode: 'none', ensureAgentReady: async () => {}, close: async () => {},
+  sandboxMode: profile.parallelWorkflow ? 'boxlite' : 'none', ensureAgentReady: async () => {}, close: async () => {},
   async acquireWorkspace(workspace) {
     return { ensureAgentReady: this.ensureAgentReady,
       execStream: (cmd, args, options) => this.execStream(cmd, args, { ...options, probeWorkspace: workspace }),
@@ -80,13 +80,18 @@ const environment = {
   },
   async execStream(_cmd, args, options) {
     if (args?.[1]?.includes("printf 'SKILL") || args?.[1]?.includes('emit()')) return { exit_code: 0, stdout: '', stderr: '' };
+    const prompt = args.join(' ');
     const command = [...commands.values()].find(item => !launched.has(item.id)
-      && resolve(profile.workspace, item.workspaceSubpath ?? `.threads/${item.sessionId}`) === resolve(options.probeWorkspace));
+      && (item.workflowIsolation ? prompt.includes(item.runId)
+        : resolve(profile.workspace, item.workspaceSubpath ?? `.threads/${item.sessionId}`) === resolve(options.probeWorkspace)));
     if (!command) throw new Error(`E2E cannot identify workspace ${options.probeWorkspace}`);
     launched.add(command.id);
     trace('launch', { commandId: command.id, runId: command.runId, sessionId: command.sessionId,
       priorConversation: command.state?.prior_conversation,
-      ...(profile.workflow ? { brief: command.state?.assignment_brief } : {}) });
+      ...(profile.workflow ? { brief: command.state?.assignment_brief } : {}),
+      ...(command.workflowIsolation ? { source: readFileSync(join(options.probeWorkspace, 'input.txt'), 'utf8'),
+        workspace: options.probeWorkspace } : {}) });
+    if (command.workflowIsolation) writeFileSync(join(options.probeWorkspace, 'input.txt'), command.runId);
     const stdout = [];
     for (let index = 0; index < 8 && !options.signal?.aborted; index++) {
       const chunk = JSON.stringify({ type: 'item.completed', item: { id: `reply-${index}`, type: 'agent_message', text: `E2E reply ${index} for ${command.runId}` } }) + '\n';
@@ -102,7 +107,6 @@ const environment = {
     }
     const control = join(options.probeWorkspace, '.relay');
     mkdirSync(control, { recursive: true });
-    const prompt = args.join(' ');
     let report = { status: 'done', runId: command.runId, work: { status: 'done' } };
     if (profile.workflow) {
       const example = /\[Finishing\][^\n]*\n[^\n]*\n(\{[^\n]+\})\n/.exec(prompt)?.[1];
@@ -140,7 +144,7 @@ const environment = {
 try {
   await runRelayDaemon({ backendUrl: profile.url, sandboxId: profile.nodeId, token: profile.token,
     workspaceId: profile.workspaceId, workspacePath: profile.workspace, stateDir: join(profile.root, 'state'),
-    sandbox: 'none', environment, fetchFn: transport, signal: stop.signal, preflight: false,
+    sandbox: profile.parallelWorkflow ? 'boxlite' : 'none', environment, fetchFn: transport, signal: stop.signal, preflight: false,
     pollIntervalMs: 20, shutdownGraceMs: 100, echoAgentOutput: false,
     ...profile.daemonOptions,
     logger: { info: (message, fields) => trace('info', { message, ...fields }),

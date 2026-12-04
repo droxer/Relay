@@ -16,7 +16,7 @@ from typing import Any
 from relay.persistence.session.reducer import (
     SESSION_EVENT_HANDLERS, apply_session_event, materialize_events,
 )
-from test_workflow_compilation import compile_run
+from test_workflow_compilation import compile_run, parallel_definition
 
 FIXTURE = Path(__file__).resolve().parents[3] / "web" / "tests" / "fixtures" / "workflow-events.json"
 SESSION = "ses-workflow"
@@ -48,7 +48,7 @@ def _finished(session: dict[str, Any], run_id: str, outputs: dict[str, str]) -> 
     }}
 
 
-def _scenario(progress: bool) -> dict[str, Any]:
+def _scenario(progress: bool, *, parallel: bool = False) -> dict[str, Any]:
     created = _event(0, "session.created", {
         "workspacePath": "/workspace", "taskGoal": "Ship", "participants": ["human"],
         "ownerUserId": "owner", "projectId": "project-1", "teamId": "team-1",
@@ -67,6 +67,13 @@ def _scenario(progress: bool) -> dict[str, Any]:
             "status": session["status"],
         }})
 
+    if parallel:
+        team = parallel_definition()
+        team["workflowSteps"][0]["requiresApproval"] = False
+        push("workflow.started", {"assignments": compile_run(team)})
+        push("workflow.step_delivery", {**_binding(session), "delivery": "queued"})
+        push("workflow.step_delivery", {**_binding(session), "delivery": "running"})
+        return {"base": base, "steps": steps}
     push("workflow.started", {"assignments": compile_run()})
     if not progress:
         push("workflow.gate_decided", {**_binding(session), "actorUserId": "owner", "kind": "reject"})
@@ -85,7 +92,7 @@ def _scenario(progress: bool) -> dict[str, Any]:
 
 
 def _fixture() -> dict[str, Any]:
-    return {"progression": _scenario(True), "rejection": _scenario(False)}
+    return {"progression": _scenario(True), "rejection": _scenario(False), "parallel": _scenario(True, parallel=True)}
 
 
 def test_web_workflow_fixture_matches_backend_reducer():

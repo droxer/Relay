@@ -125,6 +125,7 @@ DAEMON_CAPABILITY_LIVE_MESSAGES = "live-messages"
 DAEMON_CAPABILITY_AGENT_CONTINUE = "agent-continue"
 DAEMON_CAPABILITY_TASK_VERIFICATION = "task-verification"
 DAEMON_CAPABILITY_TASK_ATTACHMENTS = "task-attachments"
+DAEMON_CAPABILITY_PARALLEL_WORKFLOW = "parallel-workflow"
 
 # The backend can still serve the combined listing through ordinary commands,
 # stop-and-send stands in for live messages, and a transcript replay stands in
@@ -137,6 +138,7 @@ DAEMON_RECOGNIZED_CAPABILITIES = DAEMON_NODE_CAPABILITIES | {
     DAEMON_CAPABILITY_REPORT_CLEANUP,
     DAEMON_CAPABILITY_TASK_VERIFICATION,
     DAEMON_CAPABILITY_TASK_ATTACHMENTS,
+    DAEMON_CAPABILITY_PARALLEL_WORKFLOW,
 }
 
 

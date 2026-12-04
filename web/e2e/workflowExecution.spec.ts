@@ -32,11 +32,29 @@ function makeRun(id: string, status: WorkflowRun["status"], startedAt: string): 
   };
 }
 
-async function fixture(page: Page, language: string, { assignedWorkflowId, question }: {
+async function fixture(page: Page, language: string, { assignedWorkflowId, question, parallel, theme = "light" }: {
   assignedWorkflowId?: string;
   question?: string;
+  parallel?: boolean;
+  theme?: "light" | "dark";
 } = {}) {
   const current = makeRun("Release checklist", "awaiting_approval", "2026-11-18T03:00:00Z");
+  if (parallel) {
+    current.assignments = current.assignments.slice(0, 4);
+    current.teamSnapshot.workflowSteps = current.teamSnapshot.workflowSteps?.slice(0, 4);
+    const [first, second, synthesis] = current.assignments;
+    first.workflowReadOnly = true;
+    second.workflowReadOnly = true;
+    synthesis.dependsOnWorkItemIds = [first.workItemId, second.workItemId];
+    current.currentIndex = 0;
+    current.status = "ready";
+    current.parallelSteps = { "step-0": "ready", "step-1": "succeeded", "step-2": "pending", "step-3": "pending" };
+    current.parallelDelivery = { [first.assignmentId]: "running" };
+    current.attemptResults = [{
+      ...second, runId: "second-agent", commandId: "second-command", timestamp: stamp,
+      status: "succeeded", outputs: { Findings: "Evidence from support" },
+    }];
+  }
   if (question) {
     current.status = "awaiting_input";
     current.attemptResults!.push({
@@ -71,7 +89,7 @@ async function fixture(page: Page, language: string, { assignedWorkflowId, quest
     let body: unknown = { sessions, tasks: [task], projects: [project], agents: [agent], teams: [], nodes: [], workflows: [], skills: [] };
     const session = sessions.find(item => path.endsWith(`/threads/${item.id}`));
     if (session) body = session;
-    if (path.endsWith("/auth/me")) body = { authenticated: true, user: { id: "alice", userId: "alice", username: "Alice", role: "user", theme: "light", language } };
+    if (path.endsWith("/auth/me")) body = { authenticated: true, user: { id: "alice", userId: "alice", username: "Alice", role: "user", theme, language } };
     if (path.endsWith("/projects/release")) body = { project };
     if (path.endsWith("/tasks/ship")) body = task;
     if (path.endsWith("/tasks/ship/workflow-history")) body = { threads: sessions };
@@ -367,3 +385,27 @@ test.describe("on a phone held in the hand", () => {
     await expect(chevron).toHaveCSS("rotate", "90deg");
   });
 });
+
+
+for (const [theme, width] of [["dark", 390], ["light", 1440]] as const) {
+  test(`parallel Workflow progress shows both branches at ${width}px in ${theme} mode`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await fixture(page, "en", { parallel: true, theme });
+    await page.goto("/threads/release-2");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    const trigger = page.getByRole("button", { name: "View run details" });
+    await trigger.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.locator(".workflow-timeline-step")).toHaveCount(4);
+    await expect(dialog.locator(".workflow-timeline-step").nth(0)).toHaveAttribute("data-state", "current");
+    await expect(dialog.locator(".workflow-timeline-step").nth(1)).toHaveAttribute("data-state", "done");
+    await expect(dialog.getByText("Waiting for Release step 1", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Evidence from support", { exact: true })).toBeVisible();
+    expect(await dialog.getByRole("region", { name: "Run steps" }).evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: testInfo.outputPath("parallel-workflow.png") });
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  });
+}

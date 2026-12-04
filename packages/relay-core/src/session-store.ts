@@ -342,7 +342,6 @@ export interface WorkflowStepDefinition {
   name: string;
   agentId: string;
   instructions: string;
-  /** @deprecated Only retained for existing frozen workflow definitions. */
   expectedOutputs?: string[];
   acceptanceCriteria: string[];
   /** @deprecated Legacy metadata; new workflow steps have no classification. */
@@ -350,6 +349,7 @@ export interface WorkflowStepDefinition {
   requiresApproval: boolean;
   /** On a revise verdict, repeat from this earlier step through this review. */
   repeatOnChanges?: { fromStepId: string; maxIterations: number };
+  parallelWithPrevious?: boolean;
 }
 
 /** One frozen attempt of a step. `workItemId` is stable per step;
@@ -365,6 +365,8 @@ export interface WorkflowAssignment {
   agentDisplayName?: string;
   workOwnerAgentId: string;
   workObjective: string;
+  dependsOnWorkItemIds?: string[];
+  workflowReadOnly?: boolean;
   awaitApproval: boolean;
   expectedOutputs: string[];
   acceptanceCriteria: string[];
@@ -381,6 +383,7 @@ export interface WorkflowAttemptResult {
   commandId: string;
   timestamp: string;
   loopIteration?: number;
+  inputAssignmentIds?: string[];
   /** `question`: the step stopped to ask its owner; it reruns with the answer. */
   status: "succeeded" | "blocked" | "question";
   reason?: string;
@@ -404,7 +407,8 @@ export interface WorkflowAttemptBinding {
 
 export interface WorkflowDecisionRecord extends WorkflowAttemptBinding {
   id?: string;
-  kind: "approve" | "reject" | "retry" | "cancel" | "answer";
+  kind: "approve" | "reject" | "retry" | "cancel" | "answer" | "rework";
+  redoStepId?: string;
   /** The owner's answer to the step's question, on an `answer` decision. */
   answer?: string;
   actorUserId?: string;
@@ -429,6 +433,9 @@ export interface WorkflowRun {
   attemptResults?: WorkflowAttemptResult[];
   loop?: { startIndex: number; reviewIndex: number; iteration: number; maxIterations: number };
   admissionError?: string;
+  parallelAdmissionErrors?: Record<string, string>;
+  parallelDelivery?: Record<string, "queued" | "running">;
+  parallelSteps?: Record<string, "pending" | "ready" | "awaiting_approval" | "awaiting_input" | "blocked" | "succeeded">;
   startedAt: string;
 }
 
@@ -781,8 +788,9 @@ export type RelayEvent =
   | { id: string; type: "session.discussion_pin_changed"; sessionId: string; timestamp: string; pinned: boolean }
   | { id: string; type: "workflow.started"; sessionId: string; timestamp: string; assignments: WorkflowAssignment[]; actorUserId?: string }
   | ({ id: string; type: "workflow.gate_decided"; sessionId: string; timestamp: string; kind: "approve" | "reject"; actorUserId: string } & WorkflowAttemptBinding)
+  | ({ id: string; type: "workflow.step_delivery"; sessionId: string; timestamp: string; delivery: "queued" | "running" } & WorkflowAttemptBinding)
   | ({ id: string; type: "workflow.step_finished"; sessionId: string; timestamp: string; terminalEvent: Record<string, unknown>; reportDiagnostics?: true } & WorkflowAttemptBinding)
-  | ({ id: string; type: "workflow.recovery_decided"; sessionId: string; timestamp: string; kind: "retry" | "cancel" | "answer"; answer?: string; actorUserId: string } & WorkflowAttemptBinding)
+  | ({ id: string; type: "workflow.recovery_decided"; sessionId: string; timestamp: string; kind: "retry" | "cancel" | "answer" | "rework"; answer?: string; redoStepId?: string; actorUserId: string } & WorkflowAttemptBinding)
   | ({ id: string; type: "workflow.interrupted"; sessionId: string; timestamp: string; actorUserId: string } & WorkflowAttemptBinding)
   | ({ id: string; type: "workflow.admission_blocked"; sessionId: string; timestamp: string; reason: string } & WorkflowAttemptBinding);
 

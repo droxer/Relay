@@ -98,7 +98,7 @@ def stage_workflow_gate(
             if existing is not None:
                 if existing.get("ownerUserId") != owner or existing.get("teamId") != team_id or existing.get("taskGoal") != goal:
                     raise ValueError("workflow_request_conflict")
-                if current_workflow_run(existing)["status"] == "ready" and existing.get("status") not in ("completed", "failed", "cancelled"):
+                if (current_workflow_run(existing)["status"] == "ready" or "parallelSteps" in current_workflow_run(existing)) and existing.get("status") not in ("completed", "failed", "cancelled"):
                     existing = ctx.registry.admit_workflow_first_step(
                         session_id, validate=lambda snapshot: validate_workflow_write(ctx, owner, snapshot),
                     )
@@ -122,7 +122,7 @@ def stage_workflow_gate(
                 "workspaceLayout": "project", "workspaceSubpath": project["workspaceSubpath"],
                 "taskGoal": goal,
             }, assignments)
-            if current_workflow_run(session)["status"] == "ready" and session.get("status") not in ("completed", "failed", "cancelled"):
+            if (current_workflow_run(session)["status"] == "ready" or "parallelSteps" in current_workflow_run(session)) and session.get("status") not in ("completed", "failed", "cancelled"):
                 session = ctx.registry.admit_workflow_first_step(
                     session["id"], validate=lambda snapshot: validate_workflow_write(ctx, owner, snapshot),
                 )

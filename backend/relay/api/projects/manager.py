@@ -130,7 +130,7 @@ def manager_tool(sandbox_id: str, request: Request, ctx: AppContextDep, *, _requ
     if not record or record["nodeId"] != sandbox_id or record["status"] != "dispatched" or record.get("leaseId") != _request_body.get("leaseId"):
         raise HTTPException(409, "manager_command_inactive")
     command = record["command"]
-    active = ctx.daemon_store.active_run_request_for_session_any_node(command["sessionId"])
+    active = ctx.daemon_store.run_request_for_command(command_id)
     if not active or active.get("currentCommandId") != command_id or active.get("status") != "running":
         raise HTTPException(409, "manager_command_inactive")
     access = command_project_access(command.get("state", {}), command.get("logicalAgentId"))

@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import Any
 from uuid import NAMESPACE_URL, uuid5
 
+from ...collaboration.workflow.parallel import parallel_workflow_inputs
 from ...core.computer_identity import computer_id
 from ...core.daemon_capabilities import has_capability
 from ...core.daemon_records import ComputerRunCapacityError
@@ -15,6 +16,8 @@ from ...core.team_workflows import REVIEW_FEEDBACK, REVIEW_VERDICT
 from ...core.workflows import snapshot_team_id
 from ...core.ids import new_database_id
 from ...persistence.task.rules import compact_task_writes
+from ...persistence.engine import store_transaction
+from ...persistence.events import relay_event
 from ...persistence.resource_lock import resource_transaction
 from ...sessions.agent_state import initial_agent_state
 from ..scheduling import node_accepts_run
@@ -29,8 +32,8 @@ def workflow_request_id(run: dict[str, Any]) -> str:
     return str(uuid5(NAMESPACE_URL, "relay.workflow-request.v1:" + original))
 
 
-def workflow_binding(run: dict[str, Any]) -> dict[str, Any]:
-    first = run["assignments"][run["currentIndex"]]
+def workflow_binding(run: dict[str, Any], index: int | None = None) -> dict[str, Any]:
+    first = run["assignments"][run["currentIndex"] if index is None else index]
     return {**{key: first[key] for key in (
         "workflowRunId", "workflowStepId", "workflowAttempt", "assignmentId",
     )}, "revision": run["revision"]}
@@ -49,7 +52,7 @@ def workflow_request_state(run: dict[str, Any], request: dict[str, Any]) -> dict
         key: value for key, value in request.get("state", {}).items()
         if key in (
             "_relay_task_source_revision", "_relay_task_source_status", "_relay_task_execution_revision",
-            TASK_ATTACHMENTS_STATE_KEY,
+            TASK_ATTACHMENTS_STATE_KEY, "_relay_parallel_workflow",
         )
     }}
 
@@ -150,6 +153,21 @@ def _workflow_step_brief(run: dict[str, Any], first: dict[str, Any]) -> str:
         result for result in run.get("attemptResults", []) if result["status"] == "succeeded"
     ]
     loop_brief, predecessor_outputs = _loop_brief(run, predecessor_outputs)
+    if "parallelSteps" in run:
+        predecessor_outputs = parallel_workflow_inputs(run, first)
+        if first.get("workflowReadOnly"):
+            loop_brief = "Read the workspace snapshot and submit your deliverable in work.outputs. Workspace edits are private to this attempt.\n"
+        if first == run["assignments"][-1]:
+            loop_brief += (
+                "Review the synthesis and its evidence. Set work.outputs.reviewVerdict to pass or revise. "
+                "For revise, put actionable findings and the affected steps in work.outputs.reviewFeedback.\n"
+            )
+        rework = next((item for item in reversed(run.get("recoveryDecisions", [])) if item["kind"] == "rework"), None)
+        if rework:
+            feedback = next((item["outputs"].get(REVIEW_FEEDBACK) for item in run.get("attemptResults", [])
+                             if item["assignmentId"] == rework["assignmentId"]), None)
+            if feedback:
+                loop_brief += "Previous review findings: " + json.dumps(feedback, ensure_ascii=False) + "\n"
     parts = [
         first["brief"],
         "",
@@ -280,6 +298,8 @@ class WorkflowAdmissionMixin(RegistryState):
             if request.get("taskId") and self.task_store:
                 task_scope.enter_context(self.task_store.task_write_scope(request["taskId"]))
             assert_workflow_task_owner(self, request, session)
+            if "parallelSteps" in run:
+                return self._admit_parallel_workflow(session, request, validate)
             binding = workflow_binding(run)
             stored_binding = (request.get("state") or {}).get("_relay_workflow_admission") or {}
             expected = binding if request.get("currentCommandId") else {**binding, "revision": stored_binding.get("revision")}
@@ -343,3 +363,93 @@ class WorkflowAdmissionMixin(RegistryState):
             session = self.store.get_session_header(session_id)
             sync_workflow_task(self, delivered, session)
             return session
+
+
+    def _admit_parallel_workflow(
+        self, session: dict[str, Any], parent: dict[str, Any],
+        validate: Callable[[dict[str, Any]], None] | None,
+    ) -> dict[str, Any]:
+        sid = session["id"]
+        run = session["workflowRuns"][-1]
+        for index, step in enumerate(run["assignments"]):
+            if run["parallelSteps"][step["workflowStepId"]] != "ready":
+                continue
+            attempt_id = str(uuid5(NAMESPACE_URL, "relay.workflow-step.v1:" + step["assignmentId"]))
+            if self.daemon_store.get_run_request(attempt_id):
+                continue
+            try:
+                with store_transaction(self.daemon_store.engine) as connection, connection.begin_nested():
+                    self._dispatch_parallel_attempt(session, parent, run, index, attempt_id, validate)
+            except ComputerRunCapacityError:
+                continue
+            except ValueError as error:
+                if str(error) == "workflow_computer_unavailable":
+                    continue
+                binding = workflow_binding(run, index)
+                binding.pop("revision")
+                session = self.store.append_event(sid, relay_event("workflow.admission_blocked", sid, {
+                    **binding, "expectedRevision": run["revision"], "reason": str(error),
+                }), hydrate_events=False)
+                run = session["workflowRuns"][-1]
+        session = self.store.get_session_header(sid)
+        sync_workflow_task(self, parent, session)
+        return session
+
+    def _dispatch_parallel_attempt(
+        self, session: dict[str, Any], parent: dict[str, Any], run: dict[str, Any],
+        index: int, attempt_id: str, validate: Callable[[dict[str, Any]], None] | None,
+    ) -> None:
+        step = run["assignments"][index]
+        node_id = step["daemonNodeId"]
+        _validate_workflow_scope(session, run, step, self.project_store, validate)
+        if self.logical_assignment_validator is None:
+            raise ValueError("workflow_live_validator_required")
+        self.logical_assignment_validator(step)
+        sandbox = _assert_workflow_node_compatible(self._delivery_sandbox(node_id), session)
+        if sandbox.get("sandboxMode") != "boxlite" or not has_capability(sandbox, "parallel-workflow"):
+            raise ValueError("workflow_parallel_computer_required")
+        _assert_workflow_node_dispatchable(sandbox, self._liveness(sandbox), step["executorKind"])
+        if not node_accepts_run(sandbox, active_runs=self.daemon_store.list_active_runs(node_id),
+                                executor_kind=step["executorKind"]):
+            raise ComputerRunCapacityError("workflow_computer_unavailable")
+        binding = workflow_binding(run, index)
+        child = self.daemon_store.create_run_request({
+            "id": attempt_id, "parentRequestId": parent["id"], "sessionId": session["id"], "nodeId": node_id,
+            "taskGoal": parent["taskGoal"], "assignments": [step], "status": "running",
+            "state": {"_relay_workflow_admission": binding, **{
+                key: value for key, value in parent["state"].items() if key == TASK_ATTACHMENTS_STATE_KEY
+            }},
+        })
+        try:
+            command = self._prepare_run_start_command(
+                {**child, **({"taskId": parent["taskId"]} if parent.get("taskId") else {})},
+                step, sandbox, assignments=[step], index=0, node_id=node_id, run_id=attempt_id,
+            )
+        except _DeliveryRefused as error:
+            raise ValueError(error.message) from error
+        command["state"] = {**initial_agent_state(parent["taskGoal"]), **command["state"],
+                            "round_result_file": ".relay/round-result.json",
+                            "assignment_brief": _workflow_step_brief(run, step),
+                            "workflow_expected_outputs": step["expectedOutputs"]}
+        command["reportExecutionStarted"] = True
+        for key in ("prior_conversation", "resume_prior_conversation", "resume_session_id", "resume_mode"):
+            command["state"].pop(key, None)
+        if step.get("workflowReadOnly"):
+            command["workflowIsolation"] = {
+                "workflowRunId": step["workflowRunId"],
+                "snapshot": "review" if index == 3 else "investigation",
+                **({"revision": run["assignments"][2]["assignmentId"]} if index == 3 else {}),
+            }
+            manager = command["state"].pop("project_manager", None)
+            if manager:
+                command["state"]["project_reader"] = manager
+            command["state"].pop("next_steps_file", None)
+        delivered = self._dispatch_run_start(child, node_id, command)
+        linked = self.daemon_store.get_command(delivered["currentCommandId"]) if delivered.get("currentCommandId") else None
+        if not linked or linked["status"] != "queued":
+            raise ComputerRunCapacityError("workflow_computer_unavailable")
+
+        binding.pop("revision")
+        self.store.append_event(session["id"], relay_event("workflow.step_delivery", session["id"], {
+            **binding, "expectedRevision": run["revision"], "delivery": "queued",
+        }), hydrate_events=False)

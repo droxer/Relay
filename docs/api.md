@@ -2357,7 +2357,8 @@ these fields. Legacy Teams omit both fields and keep their existing behavior.
 | step `name` | Nonempty string, at most 200 characters; free text, not an Agent role. |
 | step `agentId` | Nonempty string, at most 128 characters; one pinned Team member. Repeated assignees across steps are allowed. |
 | step `instructions` | Nonempty string, at most 8,000 characters. |
-| step `expectedOutputs` | Deprecated compatibility field; omitted for new steps. Existing frozen runs retain their saved output requirements. |
+| step `expectedOutputs` | Named report outputs. Required on the first three steps of a Parallel Workflow. Existing frozen runs retain their saved output requirements. |
+| step `parallelWithPrevious` | Boolean. Set to `true` on the second step of a four-step Parallel Workflow. The first two steps use different Agents, and the fourth step has an Agent distinct from the third. The parallel group and the sequential review loop are mutually exclusive. |
 | step `acceptanceCriteria` | Required array of 1–32 nonempty strings, each at most 2,000 characters. Instructions, not proof of success. |
 | step `kind` | Deprecated compatibility metadata (`work` or `deployment`); omitted for new steps. Steps have no predefined type. |
 | step `requiresApproval` | Boolean; defaults to `false` for every step, independently of legacy `kind` metadata. This records future per-attempt gates; W1 cannot approve or execute them. |
@@ -2497,6 +2498,16 @@ return 409 and cannot publish two commands. `cancel` records the owner decision
 and cancels the workflow without requiring a valid live roster. Delivered
 execution reservations remain held until daemon exit or recorded human
 reconciliation; late success cannot advance a cancelled workflow.
+
+Parallel Workflow Runs use the same decision route. Each attempt still
+carries its own binding. Synthesis waits for both accepted investigations,
+and review waits for synthesis. The final review submits `work.outputs.reviewVerdict`
+with `pass` or `revise`, plus `reviewFeedback` when changes are requested.
+An owner can send `kind: "rework"` with the blocked review attempt binding and
+`redoStepId` from an upstream step. Relay allocates fresh attempts for the
+selected step and its dependent steps, retaining the other branch's output.
+`parallelSteps` and `parallelDelivery` describe step status and command delivery.
+Accepted results carry the `inputAssignmentIds` they consumed.
 
 The existing `/execution/reconcile` route additionally requires the workflow
 owner's real session. For an interrupted workflow that has not been cancelled,

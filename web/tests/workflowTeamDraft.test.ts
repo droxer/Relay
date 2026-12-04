@@ -7,6 +7,8 @@ import {
   moveWorkflowStep,
   newWorkflowStepId,
   projectWorkflowTeams,
+  setWorkflowParallel,
+  workflowDraftUpdate,
   validateWorkflowDraft,
   workflowDraftChanged,
   workflowDraftValid,
@@ -168,4 +170,18 @@ describe("workflowProjects", () => {
     assert.deepEqual(workflowProjects({ ...team, enabled: false }, [projectOf("p")], "alice"), []);
     assert.deepEqual(workflowProjects(team, [projectOf("p")], undefined), []);
   });
+});
+
+it("validates and saves the parallel group, required outputs, and removal of the group", () => {
+  const withOutputs = draft.steps.map(entry => ({ ...entry, expectedOutputs: "Evidence\nSummary" }));
+  const parallel = { ...draft, steps: setWorkflowParallel(withOutputs, true) };
+  const roster = ["designer", "builder", "lead"];
+  assert.equal(workflowDraftValid(validateWorkflowDraft(parallel, roster)), true);
+  const saved = workflowTeamInput(parallel, project).workflowSteps!;
+  assert.deepEqual(saved.map(item => item.parallelWithPrevious), [undefined, true, undefined, undefined]);
+  assert.deepEqual(saved[0].expectedOutputs, ["Evidence", "Summary"]);
+  const serial = { ...parallel, steps: setWorkflowParallel(parallel.steps, false) };
+  assert.equal(workflowDraftUpdate(serial, parallel).workflowStepChanges?.byId?.build?.parallelWithPrevious, false);
+  const incomplete = { ...parallel, steps: parallel.steps.slice(0, 3) };
+  assert.equal(validateWorkflowDraft(incomplete, roster).parallel, true);
 });

@@ -4,6 +4,7 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { WorkflowAgent } from "./WorkflowEditor";
 import type { WorkflowFieldError, WorkflowStepDraft, WorkflowStepField } from "../../lib/workflowTeamDraft";
+import { workflowParallelRoleKey } from "../../lib/workflowRuns";
 import { WORKFLOW_LIMITS } from "../../lib/workflowTeamDraft";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -29,6 +30,7 @@ type Props = {
   agents: readonly WorkflowAgent[];
   errors?: Partial<Record<WorkflowStepField, WorkflowFieldError>>;
   disabled?: boolean;
+  parallel?: boolean;
   expanded: boolean;
   onToggle: () => void;
   onChange: (patch: Partial<WorkflowStepDraft>) => void;
@@ -40,7 +42,7 @@ type Props = {
  *  record, and whether a person approves it first. Reordering is by buttons
  *  (and the phone's action sheet), never drag, so touch and keyboard both work. */
 export function WorkflowStepCard({
-  step, index, count, agents, errors = {}, disabled, expanded, onToggle, onChange, onMove, onRemove,
+  step, index, count, agents, errors = {}, disabled, parallel, expanded, onToggle, onChange, onMove, onRemove,
 }: Props) {
   const { t } = useTranslation();
   const uid = useId();
@@ -76,6 +78,9 @@ export function WorkflowStepCard({
               {!expanded && owner ? <span className="workflow-step-owner">
                 <WorkflowAgentFace imageUrl={owner.profileImageUrl} />
                 <span translate="no">{owner.displayName}</span>
+              </span> : null}
+              {parallel && index < 4 ? <span className="workflow-parallel-role">
+                {t(workflowParallelRoleKey(index))}
               </span> : null}
               {step.requiresApproval ? <span className="workflow-step-gate">{t("workflow.gate_badge")}</span> : null}
               {!expanded && needsAttention ? <span className="text-destructive">{t("workflow.step_needs_attention")}</span> : null}
@@ -175,6 +180,15 @@ export function WorkflowStepCard({
                 {...described("acceptanceCriteria", "criteria", id("criteria-hint"))}
               />
             </Field>
+            {parallel && index < 3 ? (
+              <Field label={t("workflow.parallel_outputs")} wrapper="div" htmlFor={id("outputs")} required
+                hint={<span id={id("outputs-hint")}>{t("team_work.one_per_line")}</span>}
+                error={errorText("expectedOutputs")} errorId={id("outputs-error")} className="workflow-step-wide">
+                <Textarea id={id("outputs")} rows={2} required disabled={disabled} value={step.expectedOutputs ?? ""}
+                  onChange={event => onChange({ expectedOutputs: event.target.value })}
+                  {...described("expectedOutputs", "outputs", id("outputs-hint"))} />
+              </Field>
+            ) : null}
           </div>
 
           <div className="workflow-step-policy">

@@ -250,6 +250,10 @@ class RunProgressionMixin(RegistryState):
             run_request["id"], TERMINAL_CLAIM_ID_STATE_KEY, terminal_claim_id,
             {"status": status, "error": session_before.get("finalOutcome")},
         )
+        if run_request.get("parentRequestId"):
+            parent = self.daemon_store.get_run_request(run_request["parentRequestId"])
+            if parent:
+                self._settle_parallel_workflow_parent(parent, status)
 
     def _finalize_failed_turn(
         self,

@@ -242,6 +242,7 @@ run_requests = Table(
     ),
     Column("session_id", entity_uuid_type(), nullable=False),
     Column("task_id", entity_uuid_type(), nullable=True),
+    Column("parent_request_id", entity_uuid_type(), nullable=True),
     Column("task_goal", Text, nullable=False),
     Column("assignments", json_type(), nullable=False),
     Column("current_index", Integer, nullable=False),
@@ -270,8 +271,8 @@ Index(
     "uq_daemon_run_requests_active_session",
     run_requests.c.session_id,
     unique=True,
-    postgresql_where=active_run_request,
-    sqlite_where=active_run_request,
+    postgresql_where=active_run_request & run_requests.c.parent_request_id.is_(None),
+    sqlite_where=active_run_request & run_requests.c.parent_request_id.is_(None),
 )
 
 _active_task_request = run_requests.c.task_id.is_not(None) & active_run_request

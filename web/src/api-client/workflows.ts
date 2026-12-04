@@ -140,6 +140,7 @@ function applyWorkflowUpdate(base: Workflow, update: Omit<WorkflowUpdate, "teamL
       ...(kind == null ? {} : { kind }),
       ...(expectedOutputs == null ? {} : { expectedOutputs }),
       ...(repeatOnChanges == null ? {} : { repeatOnChanges }),
+      ...(step.parallelWithPrevious ? { parallelWithPrevious: true } : {}),
     });
   }
   return { ...base, ...saved, workflowSteps: steps };

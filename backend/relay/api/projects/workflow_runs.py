@@ -91,7 +91,7 @@ def _start_custom_workflow(workflow_id: str, request: Request, ctx: AppContextDe
             if existing:
                 if existing.get('ownerUserId') != owner or existing.get('teamId') != team_id or existing.get('projectId') != project_id or existing.get('taskGoal') != goal:
                     raise ValueError('workflow_request_conflict')
-                if existing['workflowRuns'][0]['status'] == 'ready' and existing['status'] not in ('completed', 'failed', 'cancelled'):
+                if (existing['workflowRuns'][0]['status'] == 'ready' or 'parallelSteps' in existing['workflowRuns'][0]) and existing['status'] not in ('completed', 'failed', 'cancelled'):
                     return workflow_transcript(ctx.session_store, ctx.registry.admit_workflow_first_step(session_id))
                 return workflow_transcript(ctx.session_store, existing)
             team = ctx.team_store.get_team(team_id) if team_id else None
@@ -113,7 +113,7 @@ def _start_custom_workflow(workflow_id: str, request: Request, ctx: AppContextDe
                 'workspacePath': node.get('workspacePath') or '/workspace',
                 'workspaceSubpath': project['workspaceSubpath'], 'taskGoal': goal,
             }, assignments)
-            if session['workflowRuns'][0]['status'] == 'ready':
+            if (session['workflowRuns'][0]['status'] == 'ready' or 'parallelSteps' in session['workflowRuns'][0]):
                 session = ctx.registry.admit_workflow_first_step(session_id)
             return workflow_transcript(ctx.session_store, session)
     except ValueError as error:

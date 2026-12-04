@@ -623,3 +623,22 @@ for (const [language, leadLabel, participantsLabel] of [
     await expect(page.getByText("collab.turn_lead", { exact: true })).toHaveCount(0);
   });
 }
+
+for (const [theme, width] of [["light", 320], ["dark", 390], ["dark", 820], ["light", 1440]] as const) {
+  test(`parallel Workflow editor fits a ${width}px ${theme} viewport`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await fixture(page, false, theme, 0, false, false, false, false, true);
+    await page.goto("/workflows");
+    await page.getByRole("button", { name: "New workflow", exact: true }).click();
+    const drawer = page.getByRole("dialog", { name: "New workflow" });
+    const parallel = drawer.getByRole("checkbox", { name: "Run the first two steps in parallel" });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await parallel.focus();
+    await page.keyboard.press("Space");
+    await expect(parallel).toBeChecked();
+    await expect(drawer.getByText("Parallel investigation", { exact: true })).toBeVisible();
+    await expect(drawer.getByRole("textbox", { name: "Required outputs", exact: true })).toBeVisible();
+    await expect(drawer.getByRole("button", { name: "Save workflow", exact: true })).toBeInViewport();
+    expect(await drawer.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+  });
+}

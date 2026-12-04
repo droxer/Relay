@@ -74,6 +74,9 @@ class RegistryState:
         def _resume_workflow_admission(self, sid: str, *, recovery_request_id: str | None = None) -> None:
             ...
 
+        def _settle_parallel_workflow_parent(self, parent: dict[str, Any], status: str) -> None:
+            ...
+
         def _settle_prepared_request_for_missing_session(self, request_id: str) -> None:
             ...
 

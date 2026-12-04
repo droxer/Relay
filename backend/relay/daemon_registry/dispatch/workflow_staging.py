@@ -126,7 +126,8 @@ class WorkflowGateStagingMixin(RegistryState):
                 "id": workflow_request_id(run), "sessionId": session_id,
                 "nodeId": assignments[0]["daemonNodeId"], "taskGoal": payload["taskGoal"],
                 "assignments": run["assignments"], "status": "prepared", "currentIndex": 0,
-                "state": {"_relay_workflow_admission": workflow_binding(run), **({
+                "state": {"_relay_workflow_admission": workflow_binding(run),
+                          **({"_relay_parallel_workflow": True} if "parallelSteps" in run else {}), **({
                     "_relay_task_source_revision": (task.get("executionOwner") or {}).get("revision", 0),
                     "_relay_task_source_status": task["status"],
                     TASK_ATTACHMENTS_STATE_KEY: task.get("attachments", []),

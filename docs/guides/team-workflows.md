@@ -52,6 +52,31 @@ Predefined Workflows are retired. Saved Tasks and Automations still dispatch in
 role order, and existing runs can finish. Create a Custom Workflow when
 assigning new work, or set one as the default in the Team's Workflow library.
 
+## Run two steps in parallel
+
+In the Workflow editor choose **Run the first two steps in parallel**. Save four
+steps in this order:
+
+1. Two investigations assigned to different Agents. Name the outputs each
+   Agent must submit.
+2. A synthesis step that consumes both results and writes the shared
+   deliverable. Name its required outputs.
+3. A review step assigned to a different Agent from the synthesis step.
+   The reviewer records a pass or requests changes with specific findings.
+
+Parallel Workflows require an updated BoxLite Computer. The two investigation
+attempts receive private copies of the same captured workspace. They pass
+named outputs and evidence through their step reports. A copy excludes Git
+metadata, Relay control files, dependency directories, and symlinks, and is
+limited to 512 MiB and 30,000 entries. Review reads a new private copy after
+synthesis. Step reports list the versions of the results they consumed.
+
+The Thread shows both branches, their outcomes, and the dependencies holding
+up subsequent steps. Retry a blocked step to keep the other branch's result.
+If the reviewer requests changes, choose **Rerun affected steps** and select an
+upstream step. Relay reruns that step and the steps that depend on it. The
+steps still use their saved approval gates.
+
 ## Repeat when a review requests changes
 
 In the Custom Workflow editor, add at least two steps and choose a **Review step for the loop**.

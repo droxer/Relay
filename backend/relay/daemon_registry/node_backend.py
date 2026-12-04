@@ -381,6 +381,11 @@ class ServerDaemonNodeBackend(
             return None
         if expected_command_id and request and request.get("currentCommandId") != expected_command_id:
             return None
+        if request and request["state"].get("_relay_parallel_workflow"):
+            session = self.registry.store.get_session_header(session_id)
+            return self.registry.cancel_parallel_workflow(
+                request, session, actor_user_id or session["ownerUserId"], reason,
+            )
         if request and self.registry.cancel_run_request_before_delivery(request["id"], reason):
             # Nothing reached the daemon, so settle the thread and any linked
             # task immediately without waiting for a daemon exit.

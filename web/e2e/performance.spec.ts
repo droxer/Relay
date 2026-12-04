@@ -454,8 +454,10 @@ for (const scope of ["global", "project", "computer"] as const) {
   });
 }
 
-test("a mobile deep link keeps the composer docked while summary and detail arrive", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+// At 320px the permissions control wraps across desktop font configurations.
+for (const width of [390, 320]) {
+test(`a mobile deep link keeps the composer docked while summary and detail arrive (${width}px)`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   const thread = session("mobile-load", 0, 3);
   let releaseList!: () => void;
@@ -478,13 +480,16 @@ test("a mobile deep link keeps the composer docked while summary and detail arri
   try {
     await page.goto(`${workPath}/threads/${thread.id}`);
     const composer = page.locator("form.composer");
+    const permissions = composer.getByRole("combobox", { name: "Tool permissions" });
     await expect(composer).toBeVisible();
     const top = await composer.evaluate((element) => element.getBoundingClientRect().top);
     await expect(page.locator(".chat-panel--landing")).toHaveCount(0);
+    await expect(permissions).toBeHidden();
     const loading = page.getByRole("log").getByRole("status").filter({ hasText: "Loading conversation…" });
     await expect(loading).toBeVisible();
     releaseList();
     await expect(page.locator(".mobile-topbar")).toContainText(thread.title);
+    await expect(permissions).toContainText("Ask first");
     // A summary has a goal but no turns. Painting it now would insert a
     // temporary opening message that the full transcript then displaces.
     await expect(page.locator(".transcript .msg")).toHaveCount(0);
@@ -499,6 +504,7 @@ test("a mobile deep link keeps the composer docked while summary and detail arri
     releaseDetail();
   }
 });
+}
 
 for (const width of [1280, 390]) {
   test(`OpenCode text streams into one Markdown block before completion (${width}px)`, async ({ page }) => {

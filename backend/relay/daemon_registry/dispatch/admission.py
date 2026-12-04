@@ -360,6 +360,11 @@ class RunAdmissionMixin(RegistryState):
             ):
                 return None
             state = dict(request.get("state") or {})
+            if state.get("_relay_parallel_workflow") and any(
+                item.get("parentRequestId") == request_id
+                for item in self.daemon_store.list_active_run_requests(session_ids={request["sessionId"]})
+            ):
+                return None
             state.pop("_relay_dispatch_claim_id", None)
             state.pop("_relay_dispatch_claim_expires_at", None)
             cancelled = self.daemon_store.update_run_request_if_status(

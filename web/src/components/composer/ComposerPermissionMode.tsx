@@ -4,15 +4,21 @@ import { ComposerPermissionShield, ICON } from "../icons";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export function ComposerPermissionMode({ mode, pending, onChange }: {
-  mode: ThreadPermissionMode;
+  mode: ThreadPermissionMode | undefined;
   pending?: boolean;
   onChange?: (mode: ThreadPermissionMode) => void;
 }) {
   const { t } = useTranslation();
+  // Reserve the trigger's space while a deep link loads its permission mode.
+  const loading = mode === undefined;
   return (
-    <Select value={mode} onValueChange={(value) => { if (value) onChange?.(value); }} disabled={pending || !onChange}>
+    <Select
+      value={mode ?? "ask"}
+      onValueChange={(value) => { if (value) onChange?.(value); }}
+      disabled={loading || pending || !onChange}
+    >
       <SelectTrigger
-        className="composer-permission-mode"
+        className={loading ? "composer-permission-mode invisible" : "composer-permission-mode"}
         data-mode={mode}
         aria-label={t("composer.permission_mode")}
         aria-busy={pending || undefined}

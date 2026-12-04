@@ -49,7 +49,7 @@ function currentAttempt(session: RelaySession, event: WorkflowAttemptBinding): W
 
 function startRun(session: RelaySession, event: Extract<WorkflowEvent, { type: "workflow.started" }>): RelaySession {
   const first = event.assignments[0];
-  if (!first?.teamSnapshot) return owesSnapshot(session);
+  if (!first?.teamSnapshot || first.workflowReadOnly) return owesSnapshot(session);
   const runs = session.workflowRuns ?? [];
   if (runs.some(run => run.workflowRunId === first.workflowRunId)) return session;
   const steps = first.teamSnapshot.workflowSteps ?? [];
@@ -74,7 +74,7 @@ function startRun(session: RelaySession, event: Extract<WorkflowEvent, { type: "
 export function applyWorkflowEvent(session: RelaySession, event: WorkflowEvent): RelaySession {
   if (event.type === "workflow.started") return startRun(session, event);
   const run = currentAttempt(session, event);
-  if (!run) return owesSnapshot(session);
+  if (!run || run.parallelSteps) return owesSnapshot(session);
   const revision = run.revision + 1;
   switch (event.type) {
     case "workflow.gate_decided":
@@ -161,10 +161,30 @@ export function latestStepResult(run: WorkflowRun, stepId: string) {
   return run.attemptResults?.filter(result => result.workflowStepId === stepId).at(-1);
 }
 
-export type WorkflowStepState = "done" | "current" | "waiting" | "blocked" | "cancelled" | "pending";
+export type WorkflowStepState = "done" | "current" | "queued" | "waiting" | "blocked" | "cancelled" | "pending";
 
 /** Each frozen step's state, in saved order. */
+export function workflowParallelRoleKey(index: number): string {
+  return index < 2 ? "workflow.parallel_investigation" : index === 2 ? "workflow.parallel_synthesis" : "workflow.parallel_review";
+}
+
+export function completedWorkflowSteps(run: WorkflowRun): number {
+  return workflowStepStates(run).filter(state => state === "done").length;
+}
+
 export function workflowStepStates(run: WorkflowRun): WorkflowStepState[] {
+  if (run.parallelSteps) {
+    const states = run.parallelSteps;
+    return run.assignments.map(item => {
+      const status = states[item.workflowStepId];
+      if (status === "succeeded") return "done";
+      if (run.status === "cancelled") return "cancelled";
+      if (status === "ready") return run.parallelDelivery?.[item.assignmentId] === "running" ? "current" : "queued";
+      if (status === "blocked") return "blocked";
+      if (status === "awaiting_approval" || status === "awaiting_input") return "waiting";
+      return "pending";
+    });
+  }
   return run.assignments.map((_, index) => {
     if (run.status === "completed" || index < run.currentIndex) return "done";
     if (index > run.currentIndex) return run.status === "cancelled" ? "cancelled" : "pending";
@@ -203,6 +223,7 @@ export const WORKFLOW_RESULT_REASONS = [
   "workflow_outputs_too_large",
   "workflow_review_verdict_required",
   "workflow_review_feedback_required",
+  "workflow_review_changes_requested",
   "workflow_loop_limit_reached",
 ] as const;
 
@@ -217,7 +238,8 @@ export function workflowBlock(run: WorkflowRun): WorkflowBlock | undefined {
   if (run.status !== "blocked") return undefined;
   const current = currentWorkflowAssignment(run);
   if (!current) return undefined;
-  if (run.admissionError) return { kind: "admission", detail: run.admissionError };
+  const admissionError = run.parallelAdmissionErrors?.[current.workflowStepId] ?? run.admissionError;
+  if (admissionError) return { kind: "admission", detail: admissionError };
   const sameAttempt = (item: { assignmentId: string }) => item.assignmentId === current.assignmentId;
   if (run.interruptions?.some(sameAttempt)) return { kind: "interrupted" };
   const result = run.attemptResults?.filter(sameAttempt).at(-1);
@@ -225,7 +247,8 @@ export function workflowBlock(run: WorkflowRun): WorkflowBlock | undefined {
     const reason = (WORKFLOW_RESULT_REASONS as readonly string[]).includes(result.reason ?? "")
       ? result.reason as (typeof WORKFLOW_RESULT_REASONS)[number]
       : "unknown";
-    return { kind: "result", reason, ...(result.note ? { note: result.note } : {}) };
+    const note = reason === "workflow_review_changes_requested" ? result.outputs.reviewFeedback : result.note;
+    return { kind: "result", reason, ...(note ? { note } : {}) };
   }
   if (run.gateDecisions.some((decision) => sameAttempt(decision) && decision.kind === "reject")) return { kind: "rejected" };
   return { kind: "result", reason: "unknown" };

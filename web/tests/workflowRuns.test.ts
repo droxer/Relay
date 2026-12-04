@@ -21,7 +21,7 @@ type Scenario = { base: RelaySession; steps: Array<{ event: RelaySession["events
 // backend/tests/unit/test_workflow_client_parity.py.
 const fixture = JSON.parse(
   readFileSync(resolve("web/tests/fixtures/workflow-events.json"), "utf8"),
-) as Record<"progression" | "rejection", Scenario>;
+) as Record<"progression" | "rejection" | "parallel", Scenario>;
 
 /** Events only the backend can project; the client must refetch, not guess. */
 const SNAPSHOT_ONLY = new Set(["workflow.step_finished", "workflow.recovery_decided:retry"]);
@@ -61,13 +61,14 @@ describe("workflow event projection parity", () => {
       let session = base(scenario);
       scenario.steps.forEach((step, index) => {
         session = applySessionEvent(session, step.event);
+        const snapshotOnly = name === "parallel" || SNAPSHOT_ONLY.has(key(step.event));
         if (workflowSnapshotDue(session) !== undefined) {
-          assert.ok(SNAPSHOT_ONLY.has(key(step.event)), `${key(step.event)} must project locally`);
+          assert.ok(snapshotOnly, `${key(step.event)} must project locally`);
           // A refetch replaces the cached record with the served snapshot.
           session = mergeSessionSnapshotIntoSessions([session], served(scenario, index))[0];
           assert.equal(workflowSnapshotDue(session), undefined);
         } else {
-          assert.ok(!SNAPSHOT_ONLY.has(key(step.event)), `${key(step.event)} must not be guessed`);
+          assert.ok(!snapshotOnly, `${key(step.event)} must not be guessed`);
         }
         assert.deepEqual(projection(session), projection(step.expected), `after ${key(step.event)}`);
       });
