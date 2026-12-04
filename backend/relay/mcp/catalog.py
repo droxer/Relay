@@ -56,7 +56,7 @@ STOP_TASK_INPUT = {
     "properties": {**_TASK_CONTROL_FIELDS, "reason": {"type": "string", "maxLength": 2000}},
 }
 _WORKFLOW_REQUIREMENTS = {
-    "type": "array", "minItems": 1, "maxItems": 32,
+    "type": "array", "minItems": 0, "maxItems": 32,
     "items": {"type": "string", "minLength": 1, "maxLength": 2000},
 }
 CREATE_WORKFLOW_INPUT = {
@@ -71,7 +71,7 @@ CREATE_WORKFLOW_INPUT = {
             "type": "array", "minItems": 1, "maxItems": 64,
             "items": {
                 "type": "object",
-                "required": ["id", "name", "agentId", "instructions", "acceptanceCriteria"],
+                "required": ["id", "name", "agentId", "instructions"],
                 "additionalProperties": False,
                 "properties": {
                     "id": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9_-]+$"},

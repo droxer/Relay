@@ -84,3 +84,33 @@ it("does not expose saved predefined configuration in Project Collaboration", as
   expect(screen.queryByRole("heading", { name: /collab_style\.(build_review|lead_led)/ })).toBeNull();
   expect(screen.queryByRole("button", { name: "workflow.select_participants_named" })).toBeNull();
 });
+
+it("lets a new Workflow start from a starter template and save without acceptance criteria", async () => {
+  const close = vi.fn();
+  mount(<WorkflowEditor open project={project} workflow={null} teams={[]} agents={agents} onClose={close} />);
+  expect(screen.getByRole("region", { name: "workflow.graph_label" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "workflow.starter_build_review" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "workflow.team_name" }), { target: { value: "Review flow" } });
+  fireEvent.click(screen.getByRole("button", { name: "workflow.save" }));
+  await waitFor(() => expect(saveWorkflow).toHaveBeenCalledWith(expect.objectContaining({
+    name: "Review flow",
+    projectId: "p",
+    workflowSteps: [
+      expect.objectContaining({ name: "workflow.starter_step_build", acceptanceCriteria: [] }),
+      expect.objectContaining({
+        name: "workflow.starter_step_review",
+        acceptanceCriteria: [],
+        repeatOnChanges: expect.objectContaining({ maxIterations: 3 }),
+      }),
+    ],
+  }), undefined));
+  expect(close).toHaveBeenCalled();
+});
+
+it("adds a parallel step directly inside a stage", async () => {
+  mount(<WorkflowEditor open project={project} workflow={null} teams={[]} agents={agents} onClose={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: "workflow.add_parallel_step" }));
+  expect(screen.getByText("workflow.stage_parallel_badge")).toBeTruthy();
+  expect(screen.getByRole("checkbox", { name: "workflow.loop_toggle" }).getAttribute("aria-disabled")
+    ?? (screen.getByRole("checkbox", { name: "workflow.loop_toggle" }) as HTMLInputElement).disabled).toBeTruthy();
+});

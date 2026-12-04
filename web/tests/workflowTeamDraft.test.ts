@@ -2,13 +2,17 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  addParallelStepToStage,
+  buildWorkflowStarter,
   draftFromTeam,
   editableWorkflowSteps,
   emptyWorkflowStep,
   moveWorkflowStep,
   newWorkflowStepId,
   projectWorkflowTeams,
+  removeWorkflowStep,
   workflowStepGroups,
+  workflowStepStages,
   workflowDraftUpdate,
   validateWorkflowDraft,
   workflowDraftChanged,
@@ -119,16 +123,21 @@ describe("validateWorkflowDraft", () => {
     assert.ok(workflowDraftValid(validateWorkflowDraft(draft, ["designer", "builder", "lead"])));
   });
 
-  it("names each missing field and non-member agent per step", () => {
+  it("names each missing required field and non-member agent per step, allowing optional acceptance criteria", () => {
     const errors = validateWorkflowDraft({
       name: " ",
       steps: [step("a", "stranger", { name: "", instructions: " ", acceptanceCriteria: "\n" })],
     }, ["lead"]);
     assert.equal(errors.name, "required");
     assert.deepEqual(errors.fields.a, {
-      name: "required", agentId: "not_member", instructions: "required", acceptanceCriteria: "required",
+      name: "required", agentId: "not_member", instructions: "required",
     });
     assert.equal(workflowDraftValid(errors), false);
+    const minimal = validateWorkflowDraft({
+      name: "Quick",
+      steps: [step("a", "lead", { acceptanceCriteria: "" })],
+    }, ["lead"]);
+    assert.equal(workflowDraftValid(minimal), true);
   });
 
   it("requires at least one step", () => {
@@ -190,8 +199,41 @@ it("validates parallel groups anywhere and patches removed execution modes", () 
   assert.deepEqual(saved[1].expectedOutputs, ["Evidence", "Summary"]);
   const serial = { ...parallel, steps: steps.map(item => ({ ...item, executionMode: undefined })) };
   assert.equal(workflowDraftUpdate(serial, parallel).workflowStepChanges?.byId?.review?.executionMode, null);
-  const incomplete = { ...parallel, steps: steps.map((item, index) => index === 1 ? { ...item, expectedOutputs: "" } : item) };
-  assert.equal(validateWorkflowDraft(incomplete, roster).fields[steps[1].id].expectedOutputs, "required");
+  const withoutOutputs = { ...parallel, steps: steps.map((item, index) => index === 1 ? { ...item, expectedOutputs: "" } : item) };
+  assert.equal(workflowDraftValid(validateWorkflowDraft(withoutOutputs, roster)), true);
+});
+
+it("adds parallel steps inside a stage and preserves stage boundaries when removing a stage lead", () => {
+  const base = [step("a", "designer"), step("b", "builder")];
+  const { steps: withParallel, step: added } = addParallelStepToStage(base, 1, "lead");
+  assert.equal(added.executionMode, "parallel");
+  assert.deepEqual(workflowStepStages(withParallel).map(stage => stage.map(item => item.id)), [
+    ["a"], ["b", added.id],
+  ]);
+  const afterRemoveLead = removeWorkflowStep(withParallel, "b");
+  assert.deepEqual(workflowStepStages(afterRemoveLead).map(stage => stage.map(item => item.id)), [
+    ["a"], [added.id],
+  ]);
+  assert.equal(afterRemoveLead[1].executionMode, undefined);
+});
+
+it("builds valid starter templates for single, review loop, and parallel workflows", () => {
+  const copy = {
+    buildName: "Build", buildInstructions: "Implement",
+    reviewName: "Review", reviewInstructions: "Check",
+    branchAName: "A", branchAInstructions: "Do A",
+    branchBName: "B", branchBInstructions: "Do B",
+    combineName: "Combine", combineInstructions: "Merge",
+  };
+  const loopSteps = buildWorkflowStarter("build_review", ["designer", "builder"], copy);
+  assert.equal(loopSteps.length, 2);
+  assert.equal(loopSteps[1].repeatOnChanges?.fromStepId, loopSteps[0].id);
+  assert.equal(workflowDraftValid(validateWorkflowDraft({ name: "Loop", steps: loopSteps }, ["designer", "builder"])), true);
+
+  const parallelSteps = buildWorkflowStarter("parallel_review", ["designer", "builder"], copy);
+  assert.deepEqual(workflowStepStages(parallelSteps).map(stage => stage.length), [2, 1, 1]);
+  assert.equal(parallelSteps[3].executionMode, "review");
+  assert.equal(workflowDraftValid(validateWorkflowDraft({ name: "Parallel", steps: parallelSteps }, ["designer", "builder"])), true);
 });
 
 it("edits the original parallel Workflow without losing its independent review", () => {

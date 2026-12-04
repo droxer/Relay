@@ -77,7 +77,7 @@ def normalize_workflow_steps(steps: Any, members: list[str]) -> list[dict[str, A
             first = stage[0]
             if len(stage) > 1 and (
                 first.get("executionMode") == "review"
-                or any(step.get("kind") == "deployment" or not step.get("expectedOutputs") for step in stage)
+                or any(step.get("kind") == "deployment" for step in stage)
             ):
                 raise ValueError("workflow_parallel_steps_invalid")
             if first.get("executionMode") == "review" and (
@@ -122,13 +122,13 @@ def _step(value: Any, members: list[str]) -> dict[str, Any]:
         raise ValueError("workflow_parallel_steps_invalid")
     if "executionMode" in value and value["executionMode"] not in ("parallel", "review"):
         raise ValueError("workflow_parallel_steps_invalid")
+    outputs = _optional_texts(value["expectedOutputs"], "expectedOutputs") if "expectedOutputs" in value else []
     return {
         "id": step_id, "name": _text(value.get("name"), "name", 200),
         "agentId": agent_id, "instructions": _text(value.get("instructions"), "instructions", 8000),
-        # Preserve legacy requirements in frozen snapshots; new steps omit them.
-        **({"expectedOutputs": _texts(value["expectedOutputs"], "expectedOutputs")}
-           if "expectedOutputs" in value else {}),
-        "acceptanceCriteria": _texts(value.get("acceptanceCriteria"), "acceptanceCriteria"),
+        # Preserve explicit expected outputs; empty lists are omitted.
+        **({"expectedOutputs": outputs} if outputs else {}),
+        "acceptanceCriteria": _optional_texts(value.get("acceptanceCriteria", []), "acceptanceCriteria"),
         **({"kind": value["kind"]} if "kind" in value else {}),
         **({"parallelWithPrevious": True} if parallel else {}),
         **({"executionMode": value["executionMode"]} if "executionMode" in value else {}),
@@ -142,7 +142,9 @@ def _text(value: Any, field: str, limit: int) -> str:
     return value.strip()
 
 
-def _texts(value: Any, field: str) -> list[str]:
-    if not isinstance(value, list) or not 1 <= len(value) <= 32:
-        raise ValueError(f"{field} must contain 1 to 32 items.")
+def _optional_texts(value: Any, field: str) -> list[str]:
+    if value is None:
+        return []
+    if not isinstance(value, list) or len(value) > 32:
+        raise ValueError(f"{field} must contain at most 32 items.")
     return [_text(item, field, 2000) for item in value]

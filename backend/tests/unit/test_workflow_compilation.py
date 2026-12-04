@@ -344,15 +344,12 @@ def test_parallel_workflow_rejects_ambiguous_shapes(change):
         compile_run(team)
 
 
-@pytest.mark.parametrize("change", ["first_step", "missing_output", "review_with_writer", "review_same_agent", "repeat"])
+@pytest.mark.parametrize("change", ["first_step", "review_with_writer", "review_same_agent", "repeat"])
 def test_configured_workflow_rejects_invalid_stage_policies(change):
     team = definition()
     first, second, third = team["workflowSteps"]
     if change == "first_step":
         first["executionMode"] = "parallel"
-    elif change == "missing_output":
-        second["executionMode"] = "parallel"
-        del first["expectedOutputs"]
     elif change == "review_with_writer":
         second["executionMode"] = "review"
         third["executionMode"] = "parallel"
@@ -364,3 +361,17 @@ def test_configured_workflow_rejects_invalid_stage_policies(change):
         third["repeatOnChanges"] = {"fromStepId": first["id"], "maxIterations": 3}
     with pytest.raises(ValueError, match="workflow_parallel"):
         compile_run(team)
+
+
+def test_workflow_allows_optional_criteria_and_parallel_outputs():
+    team = definition()
+    first, second, third = team["workflowSteps"]
+    del first["acceptanceCriteria"]
+    second["acceptanceCriteria"] = []
+    second["executionMode"] = "parallel"
+    first.pop("expectedOutputs", None)
+    second.pop("expectedOutputs", None)
+    third["acceptanceCriteria"] = []
+    assignments = compile_run(team)
+    assert [item["acceptanceCriteria"] for item in assignments] == [[], [], []]
+    assert [item["expectedOutputs"] for item in assignments[:2]] == [[], []]

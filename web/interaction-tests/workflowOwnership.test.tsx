@@ -64,7 +64,7 @@ it("saves a repeat loop from the Workflow editor", async () => {
   const original = { ...workflow, workflowSteps: [...workflow.workflowSteps, review] };
   vi.mocked(saveWorkflow).mockResolvedValue({ workflow: original });
   mount(<WorkflowEditor open project={project} workflow={original} teams={[team]} agents={agents} onClose={vi.fn()} />);
-  fireEvent.click(screen.getByRole("option", { name: "Verify" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "workflow.loop_toggle" }));
   fireEvent.click(screen.getByRole("option", { name: "4" }));
   fireEvent.click(screen.getByRole("button", { name: "workflow.save" }));
   await waitFor(() => expect(saveWorkflow).toHaveBeenCalledWith({
@@ -82,7 +82,7 @@ it("removes a saved loop with the versioned Workflow update", async () => {
   const original = { ...workflow, version: 3, workflowSteps: [...workflow.workflowSteps, review] };
   vi.mocked(updateWorkflowDraft).mockResolvedValue({ workflow: original });
   mount(<WorkflowEditor open project={project} workflow={original} teams={[team]} agents={agents} onClose={vi.fn()} />);
-  fireEvent.click(screen.getByRole("option", { name: "workflow.loop_off" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "workflow.loop_toggle" }));
   fireEvent.click(screen.getByRole("button", { name: "workflow.save" }));
   await waitFor(() => expect(updateWorkflowDraft).toHaveBeenCalledWith(original, {
     workflowStepChanges: { byId: { review: { repeatOnChanges: null } } },
