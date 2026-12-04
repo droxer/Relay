@@ -13,11 +13,14 @@ import { computerId as stableComputerId, computerName as stableComputerName } fr
 import { agentOnComputer } from "../../lib/taskAssignment";
 import {
   WORKFLOW_LIMITS,
+  addParallelStepToStage,
+  buildWorkflowStarter,
   draftFromTeam,
   editableWorkflowSteps,
   emptyWorkflowStep,
   enabledProjectAgentIds,
   moveWorkflowStep,
+  removeWorkflowStep,
   replaceWorkflowStep,
   standaloneWorkflowInput,
   validateWorkflowDraft,
@@ -27,10 +30,12 @@ import {
   workflowInput,
   workflowStepGroups,
   workflowStepMode,
-  withoutFirstExecutionMode,
+  workflowStepStages,
   type WorkflowDraftErrors,
+  type WorkflowStarterKind,
   type WorkflowTeamDraft,
 } from "../../lib/workflowTeamDraft";
+import type { WorkflowGraphDefinitionStep } from "../../lib/workflowGraph";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { useDialogs } from "@/components/ui/DialogProvider";
@@ -38,6 +43,7 @@ import { Drawer } from "@/components/ui/Drawer";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ActionAdd, AdminDelete, ICON } from "../icons";
+import { WorkflowGraph } from "./WorkflowGraph";
 import { WorkflowStepCard } from "./WorkflowStepCard";
 import { WorkflowLoopFields } from "./WorkflowLoopFields";
 
@@ -65,6 +71,8 @@ type Props = {
   onClose: () => void;
   onDeleted?: () => void;
 };
+
+const STARTERS: readonly WorkflowStarterKind[] = ["single", "build_review", "parallel_review"];
 
 function isWorkflowDefinition(workflow: WorkflowPreview): workflow is Workflow {
   return workflow.workflowSteps.every(step => "instructions" in step && "acceptanceCriteria" in step);
@@ -142,17 +150,24 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
     const allowed = new Set(allowedAgentIds);
     return agents.filter((agent) => allowed.has(agent.id) && agent.enabled && !agent.deletedAt);
   }, [agents, allowedAgentIds]);
-  // A new workflow opens with one step owned by the Project lead; the person
-  // names it and adds the rest.
+  const orderedAgentIds = useMemo(() => {
+    const leadId = team?.leadAgentId ?? project?.leadAgentId;
+    const ids = stepAgents.map(agent => agent.id);
+    if (!leadId || !ids.includes(leadId)) return ids;
+    return [leadId, ...ids.filter(id => id !== leadId)];
+  }, [project?.leadAgentId, stepAgents, team?.leadAgentId]);
+  // A new workflow opens with one step owned by the lead/first agent; the
+  // person can switch to a starter pattern or add stages/parallel steps.
   const [saved] = useState<WorkflowTeamDraft>(() => originalWorkflow
     ? draftFromTeam(originalWorkflow)
-    : { name: "", steps: [emptyWorkflowStep([], stepAgents.find(agent => agent.id === (team?.leadAgentId ?? project?.leadAgentId))?.id ?? stepAgents[0]?.id ?? "")] });
+    : { name: "", steps: [emptyWorkflowStep([], orderedAgentIds[0] ?? "")] });
   const [draft, setDraft] = useState<WorkflowTeamDraft>(saved);
+  const [activeStarter, setActiveStarter] = useState<WorkflowStarterKind | null>(originalWorkflow ? null : "single");
   const [expandedStepId, setExpandedStepId] = useState<string | undefined>(saved.steps[0]?.id);
   const [errors, setErrors] = useState<WorkflowDraftErrors | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLOListElement>(null);
+  const stagesRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const formId = useId();
   const nameId = `${formId}-name`;
@@ -163,6 +178,25 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
   const parallel = legacyParallel || draft.steps.some(step => step.executionMode);
   const hasRepeat = draft.steps.some(step => step.repeatOnChanges);
   const groups = workflowStepGroups(draft.steps);
+  const stages = useMemo(() => workflowStepStages(draft.steps), [draft.steps]);
+  const stepIndexById = useMemo(
+    () => new Map(draft.steps.map((step, index) => [step.id, index])),
+    [draft.steps],
+  );
+  const graphSteps = useMemo<WorkflowGraphDefinitionStep[]>(
+    () => draft.steps.map((step, index) => ({
+      id: step.id,
+      name: step.name.trim() || t("workflow.step_label", { index: index + 1 }),
+      agentId: step.agentId,
+      requiresApproval: step.requiresApproval,
+      parallelWithPrevious: step.parallelWithPrevious,
+      executionMode: step.executionMode,
+      repeatOnChanges: step.repeatOnChanges,
+    })),
+    [draft.steps, t],
+  );
+  const agentName = (id: string) => agents.find(agent => agent.id === id)?.displayName ?? t("workflow.step_agent_placeholder");
+  const agentImage = (id: string) => agents.find(agent => agent.id === id)?.profileImageUrl;
   const busy = saveMutation.isPending || deleteMutation.isPending;
   const changes = useMemo(() => workflowDraftUpdate(draft, saved), [draft, saved]);
   const dirty = Object.keys(changes).length > 0;
@@ -181,30 +215,60 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
     };
   }
 
-  function update(next: WorkflowTeamDraft) {
+  function update(next: WorkflowTeamDraft, keepStarter = false) {
     setDraft(next);
+    if (!keepStarter) setActiveStarter(null);
     // Clear shown assignment or submission errors as the person fixes them.
     if (errors) setErrors(judge(next, stepAgents.map(agent => agent.id)));
   }
 
   function focusStep(index: number, selector: string) {
     window.requestAnimationFrame(() => {
-      listRef.current?.children.item(index)?.querySelector<HTMLElement>(selector)?.focus();
+      stagesRef.current?.querySelector<HTMLElement>(`[data-step-index="${index}"] ${selector}`)?.focus();
     });
   }
 
+  function applyStarter(kind: WorkflowStarterKind) {
+    const steps = buildWorkflowStarter(kind, orderedAgentIds, {
+      buildName: t("workflow.starter_step_build"),
+      buildInstructions: t("workflow.starter_step_build_instructions"),
+      reviewName: t("workflow.starter_step_review"),
+      reviewInstructions: t("workflow.starter_step_review_instructions"),
+      branchAName: t("workflow.starter_step_branch_a"),
+      branchAInstructions: t("workflow.starter_step_branch_a_instructions"),
+      branchBName: t("workflow.starter_step_branch_b"),
+      branchBInstructions: t("workflow.starter_step_branch_b_instructions"),
+      combineName: t("workflow.starter_step_combine"),
+      combineInstructions: t("workflow.starter_step_combine_instructions"),
+    });
+    setActiveStarter(kind);
+    update({ ...draft, steps }, true);
+    setExpandedStepId(steps[0]?.id);
+  }
+
   function addStep() {
-    const previous = draft.steps.at(-1)?.agentId ?? stepAgents[0]?.id ?? "";
+    const previous = draft.steps.at(-1)?.agentId ?? orderedAgentIds[0] ?? "";
     const step = emptyWorkflowStep(draft.steps, previous);
     update({ ...draft, steps: [...editableWorkflowSteps(draft.steps), step] });
     setExpandedStepId(step.id);
     focusStep(draft.steps.length, "[data-workflow-step-name]");
   }
 
+  function addParallelStep(stageIndex: number) {
+    if (busy || atLimit || hasRepeat) return;
+    const stageAgents = new Set(stages[stageIndex]?.map(step => step.agentId) ?? []);
+    const nextAgent = orderedAgentIds.find(id => !stageAgents.has(id)) ?? orderedAgentIds[0] ?? "";
+    const { steps, step } = addParallelStepToStage(draft.steps, stageIndex, nextAgent);
+    update({ ...draft, steps });
+    setExpandedStepId(step.id);
+    const addedIndex = steps.findIndex(item => item.id === step.id);
+    if (addedIndex >= 0) focusStep(addedIndex, "[data-workflow-step-name]");
+  }
+
   function removeStep(index: number) {
     const removed = draft.steps[index];
-    const remaining = editableWorkflowSteps(draft.steps).filter(step => step.id !== removed.id);
-    const steps = withoutFirstExecutionMode(remaining);
+    if (!removed) return;
+    const steps = removeWorkflowStep(draft.steps, removed.id);
     const nextIndex = Math.min(index, steps.length - 1);
     update({ ...draft, steps });
     if (expandedStepId === removed.id) setExpandedStepId(steps[nextIndex]?.id);
@@ -350,53 +414,150 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
               disabled={busy}
               required
               data-modal-initial-focus
-              onChange={(event) => update({ ...draft, name: event.target.value })}
+              placeholder={t("workflow.name_placeholder")}
+              onChange={(event) => update({ ...draft, name: event.target.value }, true)}
               aria-invalid={Boolean(shown.name) || undefined}
               aria-describedby={shown.name ? nameErrorId : undefined}
             />
           </Field>
         </div>
 
+        {!workflow && stepAgents.length > 0 ? (
+          <div className="workflow-starter-bar" role="group" aria-label={t("workflow.starter_label")}>
+            <span className="workflow-starter-label">{t("workflow.starter_label")}</span>
+            <div className="workflow-starter-chips">
+              {STARTERS.map(kind => (
+                <button
+                  key={kind}
+                  type="button"
+                  className="workflow-starter-chip"
+                  data-selected={activeStarter === kind ? "true" : undefined}
+                  aria-pressed={activeStarter === kind}
+                  disabled={busy}
+                  onClick={() => applyStarter(kind)}
+                >
+                  {t(`workflow.starter_${kind}`)}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {draft.steps.length > 0 ? (
+          <div className="workflow-editor-preview">
+            <WorkflowGraph
+              mode="definition"
+              title={draft.name.trim() || t("workflow.create_title")}
+              steps={graphSteps}
+              agentName={agentName}
+              agentImage={agentImage}
+              selectedStepId={expandedStepId ?? null}
+              onSelectStep={stepId => setExpandedStepId(stepId)}
+              compact
+              hideHeader
+            />
+          </div>
+        ) : null}
+
         <section className="workflow-editor-steps" aria-labelledby={`${stepsId}-title`}>
           <div className="workflow-editor-steps-head">
-            <h3 id={`${stepsId}-title`} className="workflow-editor-steps-title">{t("workflow.steps")}</h3>
-            <Button type="button" variant="outline" size="dense" className="workflow-editor-add" disabled={busy || atLimit} onClick={addStep}>
-              <ActionAdd size={ICON.sm} aria-hidden="true" />
-              {t("workflow.add_step")}
-            </Button>
+            <h3 id={`${stepsId}-title`} className="workflow-editor-steps-title">
+              {t("workflow.steps")}
+              <span className="workflow-editor-stage-meta tnum">
+                {t("workflow.graph_stage_summary", { stages: stages.length, steps: draft.steps.length })}
+              </span>
+            </h3>
           </div>
           {stepAgents.length === 0 && (!isStandalone || selectedComputerId) ? <p className="project-empty-hint">{t(isStandalone ? "workflows.no_computer_agents" : "workflow.no_project_agents")}</p> : null}
-          <ol ref={listRef} className="workflow-step-list">
-            {draft.steps.map((step, index) => (
-              <WorkflowStepCard
-                key={step.id}
-                step={step}
-                index={index}
-                count={draft.steps.length}
-                parallelGroup={groups.get(step.id)}
-                executionMode={workflowStepMode(step, index, legacyParallel)}
-                outputsRequired={groups.has(step.id) || (legacyParallel && index < 3)}
-                showOutputs={parallel}
-                onExecutionModeChange={index > 0 && !hasRepeat ? executionMode => update({
-                  ...draft, steps: replaceWorkflowStep(editableWorkflowSteps(draft.steps), step.id, { executionMode }),
-                }) : undefined}
-                agents={stepAgents}
-                errors={shown.fields[step.id]}
-                disabled={busy}
-                expanded={expandedStepId === step.id}
-                onToggle={() => setExpandedStepId(expandedStepId === step.id ? undefined : step.id)}
-                onChange={(patch) => update({ ...draft, steps: replaceWorkflowStep(draft.steps, step.id, patch) })}
-                onMove={(to) => {
-                  update({ ...draft, steps: moveWorkflowStep(draft.steps, index, to) });
-                  focusStep(to, ".workflow-step-toggle");
-                }}
-                onRemove={() => removeStep(index)}
-              />
-            ))}
-          </ol>
-          {draft.steps.length > 1 ? (
-            <p className={shown.parallel ? "text-destructive" : "workflow-editor-note"} role={shown.parallel ? "alert" : undefined}>
-              {t(shown.parallel ? "workflow.parallel_invalid" : hasRepeat ? "workflow.parallel_loop_conflict" : "workflow.parallel_hint")}
+
+          <div ref={stagesRef} className="workflow-stage-list">
+            {stages.map((stage, stageIndex) => {
+              const isParallelStage = stage.length > 1;
+              const isReviewStage = stage.length === 1 && workflowStepMode(stage[0], stepIndexById.get(stage[0].id) ?? 0, legacyParallel) === "review";
+              const canAddParallel = !busy && !atLimit && !hasRepeat && !isReviewStage;
+              return (
+                <div
+                  key={stage[0]?.id ?? stageIndex}
+                  className="workflow-stage-group"
+                  data-parallel={isParallelStage ? "true" : undefined}
+                >
+                  <div className="workflow-stage-head">
+                    <span className="workflow-stage-label">
+                      {t("workflow.stage_label", { index: stageIndex + 1 })}
+                      {isParallelStage ? (
+                        <span className="workflow-parallel-role">
+                          {t("workflow.stage_parallel_badge", { count: stage.length })}
+                        </span>
+                      ) : isReviewStage ? (
+                        <span className="workflow-parallel-role">{t("workflow.execution_review")}</span>
+                      ) : null}
+                    </span>
+                    {!isReviewStage ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="dense"
+                        className="workflow-stage-parallel-btn"
+                        disabled={!canAddParallel}
+                        tooltip={hasRepeat ? t("workflow.parallel_loop_conflict") : undefined}
+                        onClick={() => addParallelStep(stageIndex)}
+                      >
+                        <ActionAdd size={ICON.xs} aria-hidden="true" />
+                        {t("workflow.add_parallel_step")}
+                      </Button>
+                    ) : null}
+                  </div>
+                  <ol className="workflow-step-list">
+                    {stage.map((step) => {
+                      const index = stepIndexById.get(step.id) ?? 0;
+                      const mode = workflowStepMode(step, index, legacyParallel);
+                      const outputsRequired = legacyParallel && index < 3;
+                      const showOutputs = outputsRequired || Boolean(step.expectedOutputs?.trim());
+                      const canToggleReview = stageIndex > 0 && stage.length === 1 && !hasRepeat && !legacyParallel;
+                      return (
+                        <WorkflowStepCard
+                          key={step.id}
+                          step={step}
+                          index={index}
+                          count={draft.steps.length}
+                          parallelGroup={groups.get(step.id)}
+                          executionMode={mode}
+                          outputsRequired={outputsRequired}
+                          showOutputs={showOutputs}
+                          onIndependentReviewChange={canToggleReview ? enabled => update({
+                            ...draft,
+                            steps: replaceWorkflowStep(editableWorkflowSteps(draft.steps), step.id, {
+                              executionMode: enabled ? "review" : undefined,
+                            }),
+                          }) : undefined}
+                          agents={stepAgents}
+                          errors={shown.fields[step.id]}
+                          disabled={busy}
+                          expanded={expandedStepId === step.id}
+                          onToggle={() => setExpandedStepId(expandedStepId === step.id ? undefined : step.id)}
+                          onChange={(patch) => update({ ...draft, steps: replaceWorkflowStep(draft.steps, step.id, patch) })}
+                          onMove={(to) => {
+                            update({ ...draft, steps: moveWorkflowStep(draft.steps, index, to) });
+                            focusStep(to, ".workflow-step-toggle");
+                          }}
+                          onRemove={() => removeStep(index)}
+                        />
+                      );
+                    })}
+                  </ol>
+                </div>
+              );
+            })}
+          </div>
+
+          <Button type="button" variant="outline" size="dense" className="workflow-editor-add-stage" disabled={busy || atLimit} onClick={addStep}>
+            <ActionAdd size={ICON.sm} aria-hidden="true" />
+            {t("workflow.add_stage")}
+          </Button>
+
+          {shown.parallel ? (
+            <p className="text-destructive workflow-editor-note" role="alert">
+              {t("workflow.parallel_invalid")}
             </p>
           ) : null}
           {shown.steps ? (
@@ -406,8 +567,13 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
           ) : null}
         </section>
 
-        {!parallel ? <WorkflowLoopFields steps={draft.steps} disabled={busy} invalid={Boolean(shown.repeat)}
-          onChange={steps => update({ ...draft, steps })} /> : null}
+        <WorkflowLoopFields
+          steps={draft.steps}
+          disabled={busy}
+          blockedByParallel={parallel}
+          invalid={Boolean(shown.repeat)}
+          onChange={steps => update({ ...draft, steps })}
+        />
 
         {workflow ? <p className="workflow-editor-note">{t("workflow.snapshot_note")}</p> : null}
 

@@ -139,6 +139,124 @@ export function withoutFirstExecutionMode(steps: WorkflowStepDraft[]): WorkflowS
   return [{ ...steps[0], executionMode: undefined }, ...steps.slice(1)];
 }
 
+export type WorkflowStarterKind = "single" | "build_review" | "parallel_review";
+
+export type WorkflowStarterCopy = {
+  buildName: string;
+  buildInstructions: string;
+  reviewName: string;
+  reviewInstructions: string;
+  branchAName: string;
+  branchAInstructions: string;
+  branchBName: string;
+  branchBInstructions: string;
+  combineName: string;
+  combineInstructions: string;
+};
+
+/** Builds an immediately valid starter step structure for a new Workflow. */
+export function buildWorkflowStarter(
+  kind: WorkflowStarterKind,
+  agentIds: readonly string[],
+  copy: WorkflowStarterCopy,
+): WorkflowStepDraft[] {
+  const primary = agentIds[0] ?? "";
+  const secondary = agentIds[1] ?? primary;
+  if (kind === "single") {
+    return [emptyWorkflowStep([], primary)];
+  }
+  if (kind === "build_review") {
+    const build: WorkflowStepDraft = {
+      ...emptyWorkflowStep([], primary),
+      name: copy.buildName,
+      instructions: copy.buildInstructions,
+    };
+    const review: WorkflowStepDraft = {
+      ...emptyWorkflowStep([build], secondary),
+      name: copy.reviewName,
+      instructions: copy.reviewInstructions,
+      repeatOnChanges: { fromStepId: build.id, maxIterations: 3 },
+    };
+    return [build, review];
+  }
+  const branchA: WorkflowStepDraft = {
+    ...emptyWorkflowStep([], primary),
+    name: copy.branchAName,
+    instructions: copy.branchAInstructions,
+  };
+  const branchB: WorkflowStepDraft = {
+    ...emptyWorkflowStep([branchA], secondary),
+    name: copy.branchBName,
+    instructions: copy.branchBInstructions,
+    executionMode: "parallel",
+  };
+  const combine: WorkflowStepDraft = {
+    ...emptyWorkflowStep([branchA, branchB], primary),
+    name: copy.combineName,
+    instructions: copy.combineInstructions,
+  };
+  if (agentIds.length >= 2 && secondary !== primary) {
+    const review: WorkflowStepDraft = {
+      ...emptyWorkflowStep([branchA, branchB, combine], secondary),
+      name: copy.reviewName,
+      instructions: copy.reviewInstructions,
+      executionMode: "review",
+    };
+    return [branchA, branchB, combine, review];
+  }
+  return [branchA, branchB, combine];
+}
+
+export function removeWorkflowStep(steps: readonly WorkflowStepDraft[], stepId: string): WorkflowStepDraft[] {
+  const normalized = editableWorkflowSteps(steps);
+  const index = normalized.findIndex(step => step.id === stepId);
+  if (index < 0) return normalized;
+  const removed = normalized[index];
+  const next = normalized.filter(step => step.id !== stepId);
+  // Keep the remaining steps of a parallel stage in their own stage instead of
+  // merging them into the preceding stage when the stage's lead step is removed.
+  if (removed.executionMode !== "parallel" && next[index]?.executionMode === "parallel") {
+    next[index] = { ...next[index], executionMode: undefined };
+  }
+  const cleaned = withoutFirstExecutionMode(next);
+  const ids = new Set(cleaned.map(step => step.id));
+  return cleaned.map((step, idx) => {
+    if (!step.repeatOnChanges) return step;
+    if (idx === 0 || !ids.has(step.repeatOnChanges.fromStepId)) {
+      return { ...step, repeatOnChanges: undefined };
+    }
+    return step;
+  });
+}
+
+export function addParallelStepToStage(
+  steps: readonly WorkflowStepDraft[],
+  stageIndex: number,
+  agentId: string,
+): { steps: WorkflowStepDraft[]; step: WorkflowStepDraft } {
+  const normalized = editableWorkflowSteps(steps);
+  const stages = workflowStepStages(normalized);
+  const targetStage = stages[stageIndex];
+  const step: WorkflowStepDraft = {
+    ...emptyWorkflowStep(normalized, agentId),
+    executionMode: "parallel",
+  };
+  if (!targetStage?.length) {
+    const fallback = emptyWorkflowStep(normalized, agentId);
+    return { steps: [...normalized, fallback], step: fallback };
+  }
+  const lastInStage = targetStage[targetStage.length - 1];
+  const insertAt = normalized.findIndex(item => item.id === lastInStage.id) + 1;
+  const firstInStageId = targetStage[0].id;
+  const next = normalized.map(item => (
+    item.id === firstInStageId && item.executionMode === "review"
+      ? { ...item, executionMode: undefined }
+      : item
+  ));
+  next.splice(insertAt, 0, step);
+  return { steps: next, step };
+}
+
 export function replaceWorkflowStep(
   steps: readonly WorkflowStepDraft[],
   id: string,
@@ -169,7 +287,6 @@ export function validateWorkflowDraft(draft: WorkflowTeamDraft, allowedAgentIds:
   const legacyParallel = draft.steps.some(step => step.parallelWithPrevious);
   const parallel = legacyParallel || draft.steps.some(step => step.executionMode);
   const stages = workflowStepStages(draft.steps);
-  const grouped = new Set(stages.filter(stage => stage.length > 1).flatMap(stage => stage.map(step => step.id)));
   for (const [index, step] of draft.steps.entries()) {
     const field: WorkflowDraftErrors["fields"][string] = {};
     const stepName = step.name.trim();
@@ -181,11 +298,10 @@ export function validateWorkflowDraft(draft: WorkflowTeamDraft, allowedAgentIds:
     if (!instructions) field.instructions = "required";
     else if (instructions.length > WORKFLOW_LIMITS.instructions) field.instructions = "too_long";
     const criteria = lines(step.acceptanceCriteria);
-    if (!criteria.length) field.acceptanceCriteria = "required";
-    else if (criteria.length > WORKFLOW_LIMITS.lines) field.acceptanceCriteria = "too_many";
+    if (criteria.length > WORKFLOW_LIMITS.lines) field.acceptanceCriteria = "too_many";
     else if (criteria.some((entry) => entry.length > WORKFLOW_LIMITS.line)) field.acceptanceCriteria = "too_long";
     const outputs = lines(step.expectedOutputs ?? "");
-    if ((grouped.has(step.id) || (legacyParallel && index < 3)) && !outputs.length) field.expectedOutputs = "required";
+    if ((legacyParallel && index < 3) && !outputs.length) field.expectedOutputs = "required";
     else if (outputs.length > WORKFLOW_LIMITS.lines) field.expectedOutputs = "too_many";
     else if (outputs.some(entry => entry.length > WORKFLOW_LIMITS.line)) field.expectedOutputs = "too_long";
     if (Object.keys(field).length) errors.fields[step.id] = field;

@@ -23,7 +23,7 @@ from .workflow.parallel import (
     apply_parallel_delivery, parallel_attempt_index, parallel_result, parallel_workflow_inputs, parallel_workflow_run,
     project_parallel_workflow, recover_parallel_step, workflow_answer_text,
 )
-from .workflow_results import workflow_review_result, workflow_step_result
+from .workflow.results import workflow_review_result, workflow_step_result
 
 
 def active_workflow_run(session: dict[str, Any]) -> dict[str, Any] | None:
