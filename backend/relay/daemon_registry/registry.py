@@ -25,6 +25,7 @@ from .nodes.registration import NodeRegistrationMixin
 from .nodes.liveness import NodeLivenessMixin
 from .nodes.admin import NodeAdministrationMixin
 from .dispatch.commands import CommandQueueMixin
+from .dispatch.leases import CommandLeaseMixin
 from .dispatch.admission import RunAdmissionMixin
 from .dispatch.delivery import AssignmentDeliveryMixin
 from .dispatch.follow_up import FollowUpRetryMixin
@@ -37,7 +38,9 @@ from .runs.transitions import RunTransitionMixin
 from .runs.failure import RunFailureMixin
 from .runs.approval import ApprovalParkMixin
 from .runs.completion import RunCompletionMixin
+from .runs.delivery_events import RunDeliveryEventMixin
 from .runs.events import EventIngestMixin
+from .runs.permissions import RunPermissionMixin
 from .runs.reports import DurableReportMixin
 from .runs.reaper import RunReaperMixin
 from .locks import GlobalDispatchLock
@@ -54,6 +57,7 @@ class DaemonNodeRegistry(
     NodeLivenessMixin,
     NodeAdministrationMixin,
     CommandQueueMixin,
+    CommandLeaseMixin,
     RunAdmissionMixin,
     AssignmentDeliveryMixin,
     FollowUpRetryMixin,
@@ -66,6 +70,8 @@ class DaemonNodeRegistry(
     RunFailureMixin,
     RunCompletionMixin,
     ApprovalParkMixin,
+    RunDeliveryEventMixin,
+    RunPermissionMixin,
     EventIngestMixin,
     DurableReportMixin,
     RunReaperMixin,

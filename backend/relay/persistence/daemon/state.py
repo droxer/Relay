@@ -24,6 +24,9 @@ class DaemonStoreState:
         def _append_daemon_event(self, conn: Any, event: dict[str, Any]) -> None:
             ...
 
+        def _write_run(self, conn: Any, run: dict[str, Any]) -> None:
+            ...
+
         def _node_pk(self, conn: Any, node_id: str) -> str:
             ...
 

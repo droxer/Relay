@@ -283,7 +283,7 @@ migration.
     only the CLI and migrations import. Reducers live with their aggregate
     (`session/reducer.py`, `task/reducer.py`). The three largest database
     stores are assembled from one mixin per concern in their package —
-    `daemon/` (nodes, commands, run requests, workspace responses,
+    `daemon/` (nodes, command queue, leases, outcomes, run requests, workspace responses,
     maintenance, plus `rows.py`/`rules.py`), `session/` (lifecycle, events,
     deletion, artifacts, attachments, reads, metrics), `task/` (writes, dispatch,
     routines, links, reads, plus `events.py`/`rules.py`) — each with a `state.py` declaring
@@ -313,11 +313,12 @@ migration.
   - `backend/relay/daemon_registry/` — `DaemonNodeRegistry` (`registry.py`)
     is assembled from one mixin per concern, grouped by subpackage:
     `nodes/` (`registration.py`, `liveness.py`, `admin.py`), `dispatch/`
-    (`commands.py` — queue, leases, heartbeats; `admission.py`;
-    `delivery.py` with its pure `run_state.py`/`run_start.py`;
-    `follow_up.py`), and `runs/` (`progression.py` with its pure
+    (`commands.py` queues and polls commands, `leases.py` handles heartbeats
+    and renewals, `admission.py`, `follow_up.py`, and `delivery.py` with its
+    pure `run_state.py`/`run_start.py`), and `runs/` (`progression.py` with its pure
     `finalization.py`, `transitions.py`, `failure.py`, `completion.py`,
-    `events.py`, `reaper.py`, plus `artifacts.py` and `run_cursor.py`).
+    `events.py`, `delivery_events.py`, `permissions.py`, `reaper.py`,
+    plus `artifacts.py` and `run_cursor.py`).
     `state.py` declares their shared state, `config.py` the tunables (read
     as `config.NAME` so tests can patch them), `records.py` the pure record
     helpers, `scheduling.py` run capacity, `credentials.py` token checks,

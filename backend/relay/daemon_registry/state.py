@@ -195,9 +195,6 @@ class RegistryState:
         def _handoff_after_runtime_failure(self, run_request: dict[str, Any], terminal_claim_id: str, state: dict[str, Any], source: dict[str, Any], target: dict[str, Any], event: dict[str, Any], controller: SessionController) -> bool:
             ...
 
-        def _record_exit_unconfirmed(self, sandbox_id: str, command: dict[str, Any], event: dict[str, Any]) -> None:
-            ...
-
         def _record_follow_up_failure(self, run_request: dict[str, Any], error: Exception) -> None:
             ...
 
@@ -239,6 +236,9 @@ class RegistryState:
             ...
 
         def _track_active_command(self, sandbox_id: str, command: dict[str, Any]) -> None:
+            ...
+
+        def _renew_known_active_command_leases(self, sandbox_id: str, *, lease_seconds: float) -> None:
             ...
 
         def activate_run_request(self, request_id: str, *, task_goal: str | None=None, active_runs: list[dict[str, Any]] | None=None) -> dict[str, Any]:

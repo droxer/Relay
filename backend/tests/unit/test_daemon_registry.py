@@ -7003,10 +7003,11 @@ def test_backend_dispatch_loads_active_runs_once_for_all_assignments() -> None:
     ],
 )
 def test_daemon_store_reclaims_expired_command_leases(store_factory, monkeypatch) -> None:
-    # Both stores must see the same clock regardless of database/fs latency.
+    # Queue counts and lease claims must see the same clock.
     now = "2026-06-13T00:00:00.000Z"
-    # Every daemon store module reads the clock; freeze them all.
-    for module in ("daemon.commands", "daemon.maintenance", "daemon.nodes", "daemon.rules", "daemon.run_requests", "daemon.workspace_responses"):
+    for module in (
+        "daemon.commands", "daemon.command_leases", "daemon.nodes", "daemon.workspace_responses",
+    ):
         monkeypatch.setattr(f"relay.persistence.{module}.now_iso", lambda: now)
     with TemporaryDirectory() as root:
         store = store_factory(root)
@@ -7037,16 +7038,22 @@ def test_daemon_store_reclaims_expired_command_leases(store_factory, monkeypatch
             },
         )
 
+        assert store.queued_command_count("sbx_alice") == 1
+        assert store.queued_command_counts() == {"sbx_alice": 1}
         [first] = store.take_queued_commands("sbx_alice", lease_seconds=0.05)
         assert first["id"] == "00000000-0000-4000-8000-000000000040"
         assert first["status"] == "dispatched"
         assert first["attempt"] == 1
         assert first["leaseId"].startswith("lease_")
         assert first["leaseExpiresAt"]
+        assert store.queued_command_count("sbx_alice") == 0
+        assert store.queued_command_counts() == {}
         assert store.take_queued_commands("sbx_alice") == []
 
         now = "2026-06-13T00:00:00.080Z"
 
+        assert store.queued_command_count("sbx_alice") == 1
+        assert store.queued_command_counts() == {"sbx_alice": 1}
         [second] = store.take_queued_commands("sbx_alice", lease_seconds=0.05)
         assert second["id"] == "00000000-0000-4000-8000-000000000040"
         assert second["attempt"] == 2
