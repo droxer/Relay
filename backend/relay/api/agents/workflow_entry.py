@@ -11,7 +11,7 @@ from ...core.computer_identity import computer_id
 from ...core.workflow_selection import default_workflow_id, predefined_style
 from ...core.workflows import workflow_execution_snapshot
 from ...core.team_workflows import is_workflow_team
-from ...daemon_registry.dispatch.workflow_admission import workflow_request_id
+from ...daemon_registry.workflow.requests import workflow_request_id
 from ...sessions.controller import SessionController
 from ..bodies import string_field
 from ..deps import AppContextDep

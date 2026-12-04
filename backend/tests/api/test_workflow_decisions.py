@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from relay.collaboration.workflow_compilation import compile_workflow
+from relay.collaboration.workflow.compilation import compile_workflow
 from relay.persistence.events import relay_event
 from relay.persistence.session.reducer import materialize_events
 from test_team_workflows import workflow_world

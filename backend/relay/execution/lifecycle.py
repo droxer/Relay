@@ -14,10 +14,10 @@ from typing import Any
 from loguru import logger
 
 from ..collaboration.workflow.parallel import parallel_attempt_index
-from ..collaboration.workflow_events import current_workflow_run
+from ..collaboration.workflow.events import current_workflow_run
 
-from ..daemon_registry.dispatch.workflow_admission import workflow_binding, workflow_request_state
-from ..daemon_registry.dispatch.workflow_tasks import sync_workflow_task
+from ..daemon_registry.workflow.requests import workflow_binding, workflow_request_state
+from ..daemon_registry.workflow.tasks import sync_workflow_task
 from ..daemon_registry.runs.run_cursor import CLEARED_RUN_CURSOR
 from ..core.daemon_records import (
     EXECUTION_INTERRUPTED_STATE_KEY,

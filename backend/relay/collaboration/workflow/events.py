@@ -16,14 +16,15 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
-from ..core.team_workflows import REVIEW_VERDICT
-from ..core.workflows import snapshot_team_id
-from .workflow_compilation import workflow_work_graph, retry_workflow_assignment
-from .workflow.parallel import (
+from ...core.team_workflows import REVIEW_VERDICT
+from ...core.workflows import snapshot_team_id, workflow_thread_matches_snapshot
+from .attempts import retry_workflow_assignment
+from .compilation import workflow_work_graph
+from .parallel import (
     apply_parallel_delivery, parallel_attempt_index, parallel_result, parallel_workflow_inputs, parallel_workflow_run,
-    project_parallel_workflow, recover_parallel_step, workflow_answer_text,
+    project_parallel_workflow, recover_parallel_step,
 )
-from .workflow.results import workflow_review_result, workflow_step_result
+from .results import workflow_answer_text, workflow_review_result, workflow_step_result
 
 
 def active_workflow_run(session: dict[str, Any]) -> dict[str, Any] | None:
@@ -72,14 +73,13 @@ def apply_workflow_started(session: dict[str, Any], event: dict[str, Any]) -> No
     standalone = (snapshot.get('workflowRecordVersion') == 1 and not snapshot.get('projectId')
                   and not snapshot.get('ownerTeamId') and snapshot_team_id(snapshot) is None
                   and session.get('workspaceLayout') == 'task' and session.get('workspaceSubpath'))
-    for session_key, team_key in (
-        ("teamId", "id"), ("projectId", "projectId"),
-        ("ownerUserId", "ownerUserId"), ("computerId", "computerId"),
+    if (
+        not session.get("ownerUserId")
+        or not session.get("computerId")
+        or (not standalone and not session.get("projectId"))
+        or not workflow_thread_matches_snapshot(session, snapshot)
     ):
-        expected = snapshot_team_id(snapshot) if session_key == "teamId" else snapshot.get(team_key)
-        optional = session_key == 'teamId' or (session_key == 'projectId' and standalone)
-        if (not optional and not session.get(session_key)) or session.get(session_key) != expected:
-            raise ValueError("workflow_scope_mismatch")
+        raise ValueError("workflow_scope_mismatch")
     assignments = workflow_work_graph(assignments, team_snapshot=snapshot)
     if any(item["workflowAttempt"] != 1 for item in assignments):
         raise ValueError("workflow_initial_attempt_invalid")

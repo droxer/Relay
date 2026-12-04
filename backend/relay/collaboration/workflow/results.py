@@ -12,6 +12,13 @@ from ..policy import is_question, round_result_options
 from ..work import validate_work_result
 
 QUESTION_LIMIT = 2000
+ANSWER_LIMIT = 4000
+
+
+def workflow_answer_text(value: Any) -> str:
+    if not isinstance(value, str) or not value.strip() or len(value) > ANSWER_LIMIT:
+        raise ValueError("workflow_answer_invalid")
+    return value.strip()
 
 
 def _blocked(reason: str) -> dict[str, Any]:

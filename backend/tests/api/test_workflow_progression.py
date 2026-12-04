@@ -476,13 +476,13 @@ def test_answer_resumes_gated_step_without_second_approval(monkeypatch):
 
 
 def test_question_parks_linked_task_for_its_owner(monkeypatch):
-    from relay.daemon_registry.dispatch.workflow_tasks import sync_workflow_task
+    from relay.daemon_registry.workflow.tasks import sync_workflow_task
     calls = []
-    monkeypatch.setattr("relay.daemon_registry.dispatch.workflow_tasks.SessionController._update_task_status",
+    monkeypatch.setattr("relay.daemon_registry.workflow.tasks.SessionController._update_task_status",
                         lambda self, status, message, extra: calls.append(status))
     registry = type("R", (), {"task_store": type("T", (), {"get_task_record": lambda self, _id: {"status": "assigned", "executionOwner": None}})(),
                                "store": None})()
-    monkeypatch.setattr("relay.daemon_registry.dispatch.workflow_tasks.request_execution_owner", lambda request: None)
+    monkeypatch.setattr("relay.daemon_registry.workflow.tasks.request_execution_owner", lambda request: None)
     sync_workflow_task(registry, {"taskId": "task"}, {"id": "s", "workflowRuns": [{"status": "awaiting_input", "currentIndex": 0,
         "assignments": [{"assignmentId": "a"}], "attemptResults": [{"assignmentId": "a", "runId": "r",
         "status": "question", "question": "Which region?"}]}]})
@@ -491,8 +491,8 @@ def test_question_parks_linked_task_for_its_owner(monkeypatch):
 
 @pytest.mark.parametrize("exit_kind", ["answer", "cancel"])
 def test_workflow_question_projects_task_wait_and_clears_it(monkeypatch, exit_kind):
-    from relay.daemon_registry.dispatch.workflow_admission import workflow_request_id
-    from relay.daemon_registry.dispatch.workflow_tasks import sync_workflow_task
+    from relay.daemon_registry.workflow.requests import workflow_request_id
+    from relay.daemon_registry.workflow.tasks import sync_workflow_task
 
     with workflow_world(monkeypatch) as (app, client, node, _, project, payload):
         workflow = client.post("/api/v1/workflows", json={

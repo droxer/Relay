@@ -4,9 +4,9 @@ from copy import deepcopy
 import pytest
 from loguru import logger
 
-from relay.daemon_registry.dispatch.workflow_admission import workflow_request_id, workflow_request_state
+from relay.daemon_registry.workflow.requests import workflow_request_id, workflow_request_state
 from relay.daemon_registry.registry import DaemonNodeRegistry
-from relay.daemon_registry.runs import workflow
+from relay.daemon_registry.workflow import progression
 from relay.persistence.events import relay_event
 from store_fixtures import make_daemon_store, make_session_store
 from test_workflow_compilation import compile_run
@@ -193,7 +193,7 @@ def test_prepared_workflow_recovery_settles_session_deleted_after_admission_erro
     })
 
     get_header = sessions.get_session_header
-    resource_transaction = workflow.resource_transaction
+    resource_transaction = progression.resource_transaction
 
     def read_header_before_closure(session_id):
         header = get_header(session_id)
@@ -207,7 +207,7 @@ def test_prepared_workflow_recovery_settles_session_deleted_after_admission_erro
         return resource_transaction(engine, key)
 
     monkeypatch.setattr(sessions, "get_session_header", read_header_before_closure)
-    monkeypatch.setattr(workflow, "resource_transaction", delete_before_recording_admission_error)
+    monkeypatch.setattr(progression, "resource_transaction", delete_before_recording_admission_error)
     records = []
     sink = logger.add(lambda message: records.append(message.record), level="INFO")
     try:

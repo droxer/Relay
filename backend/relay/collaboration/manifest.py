@@ -14,7 +14,7 @@ from ..core.project_roles import round_manager_context
 from ..core.team_workflows import is_workflow_team
 from .styles import LEAD_LED, collaboration_snapshot
 from .templates import STYLE_POLICIES
-from .workflow_compilation import workflow_work_graph
+from .workflow.compilation import workflow_work_graph
 
 _WORKFLOW_ASSIGNMENT_FIELDS = (
     "workflowRunId", "workflowStepId", "workflowAttempt", "awaitApproval",

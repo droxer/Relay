@@ -4,22 +4,24 @@ from __future__ import annotations
 from contextlib import ExitStack
 from typing import Any
 
+from ...collaboration.workflow.events import current_workflow_run
 from ...collaboration.workflow.parallel import parallel_attempt_index
-from ...collaboration.workflow_events import current_workflow_run
-from ...persistence.events import relay_event
 from ...persistence.engine import store_transaction
+from ...persistence.events import relay_event
 from ...persistence.resource_lock import resource_transaction
-from ..dispatch.workflow_admission import workflow_binding, workflow_request_id, workflow_node_ids, workflow_request_state
 from ..records import TERMINAL_CLAIM_ID_STATE_KEY
-from ..dispatch.workflow_tasks import sync_workflow_task
+from ..runs.run_cursor import CLEARED_RUN_CURSOR
 from ..state import RegistryState
-from .run_cursor import CLEARED_RUN_CURSOR
+from .requests import (
+    workflow_binding, workflow_gate_lock_key, workflow_node_ids, workflow_request_id, workflow_request_state,
+)
+from .tasks import sync_workflow_task
 
 
 class WorkflowProgressionMixin(RegistryState):
     def _finalize_workflow_step(self, request: dict[str, Any], event: dict[str, Any], claim: str) -> None:
         sid = request["sessionId"]
-        with self.dispatch_scope(workflow_node_ids(self.store.get_session_header(sid))), resource_transaction(self.daemon_store.engine, f"workflow-gate:{sid}"), self.store.mutation_scope(sid):
+        with self.dispatch_scope(workflow_node_ids(self.store.get_session_header(sid))), resource_transaction(self.daemon_store.engine, workflow_gate_lock_key(sid)), self.store.mutation_scope(sid):
             request = self.daemon_store.update_run_request_if_claimed(
                 request["id"], TERMINAL_CLAIM_ID_STATE_KEY, claim, {},
             )
@@ -142,7 +144,7 @@ class WorkflowProgressionMixin(RegistryState):
                 return  # Capacity/liveness wait; no attempt has executed or failed.
             # Failed admission rolled back command publication. Persist the
             # blocker separately: recovery must not silently repair an attempt.
-            with resource_transaction(self.daemon_store.engine, f"workflow-gate:{sid}"), ExitStack() as scopes:
+            with resource_transaction(self.daemon_store.engine, workflow_gate_lock_key(sid)), ExitStack() as scopes:
                 try:
                     scopes.enter_context(self.store.mutation_scope(sid))
                 except KeyError:

@@ -33,7 +33,7 @@ from ...sessions.controller import SessionController
 from ...persistence.events import relay_task_event
 from ..runs.run_cursor import CLEARED_RUN_CURSOR
 from ..state import RegistryState
-from .workflow import assert_workflow_runtime_supported
+from ..workflow.guard import assert_workflow_runtime_supported
 
 
 class RunAdmissionMixin(RegistryState):

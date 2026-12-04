@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ...collaboration.workflow_events import current_workflow_run
+from ...collaboration.workflow.events import current_workflow_run
 from ...core.human_waits import question_id_for_run, wait_record
 from ...sessions.controller import SessionController
 from ...tasks.execution import request_execution_owner

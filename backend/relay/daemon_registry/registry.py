@@ -4,7 +4,7 @@ The registry admits nodes, queues their commands, and walks each run request
 through its collaboration round. It decides nothing about the round itself;
 ``collaboration/policy.py`` and ``work.py`` choose transitions and the
 registry applies them. The class is assembled from one mixin per concern,
-grouped into the ``nodes``, ``dispatch``, and ``runs`` subpackages (see
+grouped into the ``nodes``, ``dispatch``, ``runs``, and ``workflow`` subpackages (see
 ``state.py``); this module owns the shared state and the two lock levels
 (``locks.py``).
 """
@@ -28,10 +28,10 @@ from .dispatch.commands import CommandQueueMixin
 from .dispatch.admission import RunAdmissionMixin
 from .dispatch.delivery import AssignmentDeliveryMixin
 from .dispatch.follow_up import FollowUpRetryMixin
-from .dispatch.workflow_recovery import WorkflowRecoveryMixin
-from .dispatch.workflow_admission import WorkflowAdmissionMixin
-from .dispatch.workflow_staging import WorkflowGateStagingMixin
-from .runs.workflow import WorkflowProgressionMixin
+from .workflow.recovery import WorkflowRecoveryMixin
+from .workflow.admission import WorkflowAdmissionMixin
+from .workflow.staging import WorkflowGateStagingMixin
+from .workflow.progression import WorkflowProgressionMixin
 from .runs.progression import RunProgressionMixin
 from .runs.transitions import RunTransitionMixin
 from .runs.failure import RunFailureMixin

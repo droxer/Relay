@@ -205,3 +205,9 @@ def project_workflow_snapshot(definition: dict[str, Any], project: dict[str, Any
 
 def snapshot_team_id(snapshot: dict[str, Any]) -> str | None:
     return snapshot.get('teamId') if snapshot.get('workflowRecordVersion') == 1 else snapshot.get('id')
+
+
+def workflow_thread_matches_snapshot(thread: dict[str, Any], snapshot: dict[str, Any]) -> bool:
+    return thread.get("teamId") == snapshot_team_id(snapshot) and all(
+        thread.get(key) == snapshot.get(key) for key in ("ownerUserId", "projectId", "computerId")
+    )

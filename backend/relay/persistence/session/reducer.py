@@ -6,7 +6,7 @@ from collections.abc import Callable
 from copy import deepcopy
 from typing import Any
 
-from ...collaboration.workflow_events import (
+from ...collaboration.workflow.events import (
     apply_parallel_step_delivery,
     apply_workflow_gate_decided, apply_workflow_started, apply_workflow_step_finished,
     apply_workflow_recovery_decided, apply_workflow_interrupted, apply_workflow_admission_blocked,

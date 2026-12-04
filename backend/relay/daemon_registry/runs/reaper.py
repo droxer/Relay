@@ -34,7 +34,7 @@ from ..records import (
     TERMINAL_EVENT_STATE_KEY,
 )
 from ..state import RegistryState
-from ..dispatch.workflow import assert_workflow_runtime_supported
+from ..workflow.guard import assert_workflow_runtime_supported
 
 # A run whose reaping raises is retried on every reap tick, forever: reaping
 # failing is never exit evidence, so it must not release the reservation. To

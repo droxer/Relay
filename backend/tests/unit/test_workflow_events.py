@@ -8,7 +8,7 @@ from relay.persistence.events import relay_event
 from relay.persistence.session.reducer import apply_session_event, materialize_events
 from store_fixtures import make_session_store
 from test_workflow_compilation import compile_run
-from relay.collaboration.workflow_compilation import retry_workflow_assignment
+from relay.collaboration.workflow.attempts import retry_workflow_assignment
 
 
 @pytest.fixture

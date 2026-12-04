@@ -6,7 +6,7 @@ import pytest
 
 from task_setup import mark_task_ready
 from automation_helpers import DAILY_TRIGGERS
-from relay.daemon_registry.dispatch.workflow_admission import workflow_request_id
+from relay.daemon_registry.workflow.requests import workflow_request_id
 from test_task_workflows import start_task, take, task_workflow
 from test_team_workflows import workflow_world
 from test_workflow_progression import decision, finish
