@@ -6,7 +6,7 @@ import {
   StatusOk,
   StatusWarn,
 } from "./icons";
-import { memo, useMemo, useState } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { CodexCollaborationEvent } from "relay-core";
 
@@ -97,8 +97,10 @@ export function AgentStream({
     : t("agent_stream.empty_working");
   // The run stays `streaming` until the daemon posts `agent.completed`, which
   // lands after the CLI's own end-of-turn frame — don't keep pulsing "Working…"
-  // beneath a line that already says the agent finished.
-  const showActivity = streaming && liveTextIndex < 0 && !hasTerminalOutcome(segments);
+  // beneath a line that already says the agent finished, or under a live
+  // reasoning block that already pulses its own headline.
+  const trailingThinking = segments.at(-1)?.kind === "thinking";
+  const showActivity = streaming && liveTextIndex < 0 && !trailingThinking && !hasTerminalOutcome(segments);
   const collaborationNodes = useMemo(
     () => buildCollaborationTree(collaborations, { settled: !streaming }),
     [collaborations, streaming],
@@ -151,6 +153,7 @@ export function AgentStream({
           entries={item.entries}
           audits={audits.bySegment.size > 0 ? audits.bySegment : NO_AUDITS}
           live={streaming && item.entries.at(-1)!.index === segments.length - 1}
+          streaming={streaming}
         />
       ) : (
         <SegmentView
@@ -205,9 +208,10 @@ const SegmentView = memo(function SegmentView({
     );
   }
   if (segment.kind === "thinking") {
-    // Only the trailing block of a running stream is still being written; every
-    // earlier one has settled and collapses like any finished reasoning.
-    return <ThinkingSegment text={segment.text} live={streaming && last} />;
+    // Only the trailing block of a running stream is still being written;
+    // earlier blocks stay open in a bounded box until the turn settles so
+    // alternating thought/tool/prose never collapses content mid-stream.
+    return <ThinkingSegment text={segment.text} live={streaming && last} streaming={streaming} />;
   }
   if (segment.kind === "tool") {
     // A tool call is a single inline line — the tool name plus the file or
@@ -256,17 +260,26 @@ const SegmentView = memo(function SegmentView({
 
 // A run of tool calls and commands, folded behind a one-line summary ("Used 2
 // tools, ran 3 commands") so the log stops burying the answer it was working
-// towards. Same null-until-touched override as ThinkingSegment: a live group
-// is open — it is where the turn's visible progress is — and closes itself
-// when the next text arrives, unless the reader already chose.
+// towards. Same null-until-touched override as ThinkingSegment: while the turn
+// is streaming, groups stay open in a compact scrollable box so alternating
+// tools and prose never collapse height mid-stream; they fold once the turn
+// settles, unless the reader already chose.
 const ActivityGroup = memo(function ActivityGroup({
   entries,
   audits,
   live,
-}: { entries: ActivityEntry[]; audits: ReadonlyMap<string, PermissionAudit>; live: boolean }) {
+  streaming,
+}: { entries: ActivityEntry[]; audits: ReadonlyMap<string, PermissionAudit>; live: boolean; streaming: boolean }) {
   const { t } = useTranslation();
   const [override, setOverride] = useState<boolean | null>(null);
-  const open = override ?? live;
+  const autoOpen = override === null && streaming;
+  const open = override ?? streaming;
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (autoOpen && live && bodyRef.current) {
+      bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
+    }
+  }, [autoOpen, live, entries.length]);
   const { tools, commands } = activityCounts(entries.map((entry) => entry.segment));
   const summary = tools === 0
     ? t("agent_stream.activity_commands_only", { count: commands })
@@ -276,7 +289,7 @@ const ActivityGroup = memo(function ActivityGroup({
       ].filter(Boolean).join(t("agent_stream.activity_separator"));
 
   return (
-    <div className={`agent-activity ${open ? "is-open" : ""} ${live ? "is-live" : ""}`}>
+    <div className={`agent-activity ${open ? "is-open" : ""} ${live ? "is-live" : ""} ${autoOpen ? "is-auto-open" : ""}`}>
       <button
         type="button"
         className="agent-activity-header"
@@ -287,7 +300,7 @@ const ActivityGroup = memo(function ActivityGroup({
         <span className="agent-activity-summary">{summary}</span>
       </button>
       {open ? (
-        <div className="agent-activity-body">
+        <div className="agent-activity-body" ref={bodyRef}>
           {entries.map(({ key, segment }) => (
             <SegmentView key={key} segment={segment} audit={audits.get(key)} />
           ))}
@@ -314,17 +327,24 @@ const ActivityGroup = memo(function ActivityGroup({
 // a reader who opens a settled block keeps it open, one who closes a live block
 // keeps it closed, and one who has touched neither still gets the automatic
 // close when the run settles.
-const ThinkingSegment = memo(function ThinkingSegment({ text, live }: { text: string; live: boolean }) {
+const ThinkingSegment = memo(function ThinkingSegment({ text, live, streaming }: { text: string; live: boolean; streaming: boolean }) {
   const { t } = useTranslation();
   const [override, setOverride] = useState<boolean | null>(null);
   const sections = useMemo(() => reasoningOutline(text), [text]);
   const { label, steps } = useMemo(() => reasoningSummary(sections, { live }), [sections, live]);
-  const open = override ?? live;
+  const autoOpen = override === null && streaming;
+  const open = override ?? streaming;
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (autoOpen && live && bodyRef.current) {
+      bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
+    }
+  }, [autoOpen, live, text]);
 
   if (sections.length === 0) return null;
 
   return (
-    <div className={`agent-thinking ${open ? "is-open" : ""} ${live ? "is-live" : ""}`}>
+    <div className={`agent-thinking ${open ? "is-open" : ""} ${live ? "is-live" : ""} ${autoOpen ? "is-auto-open" : ""}`}>
       <button
         type="button"
         className="agent-thinking-header"
@@ -342,7 +362,7 @@ const ThinkingSegment = memo(function ThinkingSegment({ text, live }: { text: st
         ) : null}
       </button>
       {open ? (
-        <div className="agent-thinking-body">
+        <div className="agent-thinking-body" ref={bodyRef}>
           {sections.map((section, sectionIndex) => (
             <div className="agent-thinking-step" key={`step-${sectionIndex}`}>
               {section.title ? <p className="agent-thinking-title">{section.title}</p> : null}

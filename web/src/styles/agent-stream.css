@@ -233,6 +233,15 @@
   color: var(--ink-3);
 }
 
+/* While streaming, auto-opened reasoning and activity bodies stay bounded and
+   scroll internally instead of growing unboundedly and collapsing mid-stream. */
+.agent-thinking.is-auto-open > .agent-thinking-body,
+.agent-activity.is-auto-open > .agent-activity-body {
+  max-height: 7.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .agent-thinking-step + .agent-thinking-step {
   margin-top: var(--sp-2);
 }
@@ -533,9 +542,11 @@
   display: inline-block;
   width: 2px;
   height: 1em;
-  /* Off-scale optical nudges: 3px clears the last glyph, and -2px drops the
-     1em bar so it sits on the text baseline like a real caret. */
+  /* Off-scale optical nudges: 3px clears the last glyph, -5px cancels the
+     caret's advance width so it never wraps onto a phantom extra line, and
+     -2px drops the 1em bar onto the text baseline like a real caret. */
   margin-left: 3px;
+  margin-right: -5px;
   vertical-align: -2px;
   /* A caret blink is mechanical, not liveness, so it paints in ink — the
      blue --live fill is reserved for pulsing (--t-pulse) surfaces. */

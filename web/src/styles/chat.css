@@ -485,6 +485,12 @@
   contain-intrinsic-size: auto 160px;
 }
 
+/* A streaming turn grows every frame; keep it out of content-visibility
+   containment so intrinsic-size swaps never jitter live output. */
+.msg-agent.streaming {
+  content-visibility: visible;
+}
+
 .rail-node {
   position: relative;
   display: grid;

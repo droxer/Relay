@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { captureTranscriptAnchor, restoreTranscriptAnchor, sizeNewTurns, type TranscriptAnchor } from "../lib/transcriptAnchor";
 
 /**
@@ -81,8 +81,9 @@ export function useTranscriptPin(
     if (!el) return;
     const top = el.scrollTop;
     // More output can arrive before the scroll event from our last pin.
-    // That event must not turn off following just because the bottom moved.
-    if (atBottom.current && top === lastPinnedTop.current) return;
+    // That event must not turn off following just because the bottom moved,
+    // and sub-pixel DPR rounding must not mismatch the pinned offset.
+    if (atBottom.current && lastPinnedTop.current !== undefined && Math.abs(top - lastPinnedTop.current) < 1) return;
     lastPinnedTop.current = undefined;
     const distanceFromBottom = el.scrollHeight - top - el.clientHeight;
     atBottom.current = distanceFromBottom < BOTTOM_EPSILON;
@@ -123,14 +124,15 @@ export function useTranscriptPin(
     ));
   }, [scrollToBottom, sessionId]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     atBottom.current = true;
     anchor.current = null;
+    lastPinnedTop.current = undefined;
   }, [sessionId]);
 
   // The DOM node is written through the ref; `element` (its state twin) is in
-  // the deps only so attaching a node re-runs the pin.
-  useEffect(() => {
+  // the deps only so attaching a node re-runs the pin before paint.
+  useLayoutEffect(() => {
     if (atBottom.current) scrollToBottom();
   }, [element, messageCount, scrollToBottom, sessionId]);
 
@@ -139,10 +141,13 @@ export function useTranscriptPin(
     const content = el?.firstElementChild;
     if (!el || !content || typeof ResizeObserver === "undefined") return;
     // Runs after layout and before paint, so a shift is undone unseen.
+    // Observe both the viewport and content so composer/banner height changes
+    // also keep the transcript pinned to the bottom.
     const observer = new ResizeObserver(() => {
       if (atBottom.current) scrollToBottom();
       else keepReadingPosition();
     });
+    observer.observe(el);
     observer.observe(content);
     return () => observer.disconnect();
   }, [element, keepReadingPosition, scrollToBottom]);

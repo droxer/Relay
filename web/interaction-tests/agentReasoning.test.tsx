@@ -68,3 +68,32 @@ it("opens live reasoning on the step the agent is on now, and lets the reader cl
 
   expect(container.querySelector(".agent-thinking-body")).toBeNull();
 });
+
+it("keeps earlier reasoning open in a bounded box while streaming, then collapses on settle", () => {
+  const { container, rerender } = render(
+    <AgentStream
+      agent="codex"
+      stdout={REASONING}
+      stderr=""
+      streaming
+      collaborations={[]}
+    />,
+  );
+
+  const thinking = container.querySelector(".agent-thinking");
+  expect(thinking?.classList.contains("is-auto-open")).toBe(true);
+  expect(thinking?.classList.contains("is-live")).toBe(false);
+  expect(container.querySelector(".agent-thinking-body")).not.toBeNull();
+
+  rerender(
+    <AgentStream
+      agent="codex"
+      stdout={REASONING}
+      stderr=""
+      streaming={false}
+      collaborations={[]}
+    />,
+  );
+
+  expect(container.querySelector(".agent-thinking-body")).toBeNull();
+});
