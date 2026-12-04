@@ -467,8 +467,8 @@
 .workflow-run-summary[data-state="completed"] .workflow-progress-status { --tone: var(--ok); }
 
 .dialog-modal.workflow-run-dialog {
-  width: min(100%, 52rem);
-  max-height: min(100%, 48rem);
+  width: min(100%, 58rem);
+  max-height: min(100%, 50rem);
   gap: 0;
   overflow: clip;
   padding: 0;
@@ -1537,5 +1537,529 @@
 @media (pointer: coarse) {
   .workflow-rework > button {
     min-height: var(--touch-target);
+  }
+}
+
+/* ---------- workflow DAG graph visualization ---------- */
+
+.workflow-graph {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  border: var(--hairline);
+  border-radius: var(--r-3);
+  background: var(--surface-0);
+  overflow: hidden;
+}
+
+.workflow-run-dialog .workflow-graph {
+  margin: 0 var(--sp-3) var(--sp-3);
+}
+
+.workflow-graph-header {
+  display: grid;
+  gap: var(--sp-0-5);
+  padding: var(--sp-3) var(--sp-4) 0;
+  min-width: 0;
+}
+
+.workflow-graph-title {
+  color: var(--ink-1);
+  font: var(--type-label-strong);
+  letter-spacing: var(--type-label-strong-track);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workflow-graph-subtitle {
+  color: var(--ink-4);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workflow-graph-viewport {
+  position: relative;
+  overflow: auto;
+  min-width: 0;
+  padding: var(--sp-2) var(--sp-2) calc(var(--control-h-xs) + var(--sp-5));
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
+  cursor: grab;
+}
+
+.workflow-graph-viewport[data-dragging="true"] {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.workflow-graph[data-compact="true"] .workflow-graph-viewport {
+  padding-bottom: calc(var(--control-h-xs) + var(--sp-4));
+}
+
+.workflow-graph-viewport:focus-visible {
+  outline: 2px solid var(--signature);
+  outline-offset: -2px;
+}
+
+.workflow-graph-stage-box {
+  position: relative;
+  margin-inline: auto;
+}
+
+.workflow-graph-canvas {
+  position: relative;
+  transform-origin: top left;
+}
+
+.workflow-graph-edges {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.workflow-graph-edge {
+  fill: none;
+  stroke: var(--line-1);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  transition: stroke var(--t-fast) var(--ease);
+}
+
+.workflow-graph-edge-group[data-completed="true"] .workflow-graph-edge {
+  stroke: var(--ok-mark);
+}
+
+.workflow-graph-edge-group[data-kind="loop"] .workflow-graph-edge {
+  stroke: var(--ink-4);
+  stroke-dasharray: 4 4;
+}
+
+.workflow-graph-edge-arrow {
+  fill: none;
+  stroke: var(--ink-4);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.workflow-graph-port {
+  fill: var(--surface-1);
+  stroke: var(--line-1);
+  stroke-width: 1.5;
+}
+
+.workflow-graph-port[data-completed="true"] {
+  fill: var(--ok-mark);
+  stroke: var(--ok-mark);
+}
+
+.workflow-graph-loop-badge {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0 var(--sp-2);
+  border: var(--hairline);
+  border-radius: var(--r-full);
+  background: var(--surface-1);
+  color: var(--ink-3);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+  line-height: 1.6;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Single-step card */
+.workflow-graph-node {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-3);
+  border: var(--hairline);
+  border-radius: var(--r-2);
+  background: var(--surface-1);
+  color: var(--ink-1);
+  text-align: start;
+  cursor: pointer;
+  transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
+}
+
+.workflow-graph-node:hover {
+  border-color: var(--ink-4);
+  background: var(--surface-2);
+}
+
+.workflow-graph-node:focus-visible,
+.workflow-graph-row:focus-visible {
+  outline: 2px solid var(--signature);
+  outline-offset: 1px;
+}
+
+.workflow-graph-node[data-selected="true"],
+.workflow-graph-row[data-selected="true"] {
+  border-color: var(--signature);
+  background: var(--surface-2);
+  box-shadow: 0 0 0 var(--stroke-w) var(--signature);
+}
+
+.workflow-graph-node[data-state="current"] {
+  border-color: var(--live-mark);
+}
+
+.workflow-graph-node[data-state="blocked"] {
+  border-color: var(--err-mark);
+}
+
+.workflow-graph-node-lead {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.workflow-graph-node-text {
+  display: grid;
+  gap: var(--sp-0-5);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.workflow-graph-node-name {
+  color: var(--ink-1);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workflow-graph-node-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+  color: var(--ink-3);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+}
+
+.workflow-graph-node-owner {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workflow-graph-node-trail {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--sp-1-5);
+}
+
+.workflow-graph-duration {
+  color: var(--ink-4);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+  white-space: nowrap;
+}
+
+.workflow-graph-badge {
+  padding: 0 var(--sp-1-5);
+  border: var(--hairline-soft);
+  border-radius: var(--r-1);
+  background: var(--surface-2);
+  color: var(--ink-3);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+  white-space: nowrap;
+}
+
+.workflow-graph-gate-icon {
+  flex: none;
+  color: var(--warn-badge);
+}
+
+.workflow-graph-step-num {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: var(--hairline);
+  border-radius: var(--r-full);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+}
+
+.workflow-graph-icon {
+  flex: none;
+}
+
+.workflow-graph-icon[data-state="done"] { color: var(--ok); }
+.workflow-graph-icon[data-state="waiting"] { color: var(--warn); }
+.workflow-graph-icon[data-state="blocked"] { color: var(--err); }
+.workflow-graph-icon[data-state="cancelled"] { color: var(--ink-4); }
+
+.workflow-graph-dot {
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+  width: var(--dot-lg);
+  height: var(--dot-lg);
+  border-radius: var(--r-full);
+}
+
+.workflow-graph-dot--live {
+  background: var(--live);
+}
+
+.workflow-graph-dot--live::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-full);
+  border: 1.5px solid var(--live);
+  opacity: var(--opacity-ghost);
+  transform: scale(1.5);
+  pointer-events: none;
+}
+
+.workflow-graph-dot--queued {
+  border: 1.5px solid var(--ink-3);
+  background: transparent;
+}
+
+.workflow-graph-dot--pending {
+  border: 1.5px solid var(--line-1);
+  background: transparent;
+}
+
+/* Parallel group container with folder-tab header */
+.workflow-graph-group {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+}
+
+.workflow-graph-group-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  align-self: flex-start;
+  height: var(--control-h-2xs);
+  padding: 0 var(--sp-2);
+  border: var(--hairline);
+  border-bottom: 0;
+  border-radius: var(--r-2) var(--r-2) 0 0;
+  background: var(--surface-1);
+  color: var(--ink-2);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+  position: relative;
+  z-index: 1;
+  margin-bottom: -1px;
+}
+
+.workflow-graph-group-label {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.workflow-graph-group-toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-4);
+  font: inherit;
+  cursor: pointer;
+}
+
+.workflow-graph-group-toggle:hover {
+  color: var(--ink-1);
+}
+
+.workflow-graph-group-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 10px var(--sp-2);
+  border: var(--hairline);
+  border-radius: 0 var(--r-2) var(--r-2) var(--r-2);
+  background: var(--surface-1);
+}
+
+.workflow-graph-group-list {
+  display: grid;
+  gap: 6px;
+}
+
+.workflow-graph-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  height: 40px;
+  padding: 0 var(--sp-2);
+  border: var(--hairline-soft);
+  border-radius: var(--r-1);
+  background: var(--surface-0);
+  color: var(--ink-1);
+  text-align: start;
+  cursor: pointer;
+  transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
+}
+
+.workflow-graph-row:hover {
+  border-color: var(--ink-4);
+  background: var(--surface-2);
+}
+
+.workflow-graph-group-summary {
+  display: grid;
+  gap: var(--sp-1-5);
+  padding: 0 var(--sp-1-5);
+}
+
+.workflow-graph-group-summary-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.workflow-graph-group-summary-text {
+  color: var(--ink-1);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+}
+
+.workflow-graph-group-expand {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  cursor: pointer;
+}
+
+.workflow-graph-group-expand:hover {
+  color: var(--ink-1);
+  text-decoration: underline;
+}
+
+/* Bottom-right zoom / fit controls */
+.workflow-graph-controls {
+  position: absolute;
+  inset-inline-end: var(--sp-3);
+  inset-block-end: var(--sp-3);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  z-index: 2;
+}
+
+.workflow-graph-zoom-group {
+  display: inline-flex;
+  align-items: center;
+  border: var(--hairline);
+  border-radius: var(--r-1);
+  background: var(--surface-1);
+  overflow: hidden;
+}
+
+.workflow-graph-zoom-group .workflow-graph-control-btn {
+  border: 0;
+  border-radius: 0;
+}
+
+.workflow-graph-zoom-group .workflow-graph-control-btn + .workflow-graph-control-btn {
+  border-inline-start: var(--hairline-soft);
+}
+
+.workflow-graph-control-btn {
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-h-xs);
+  height: var(--control-h-xs);
+  padding: 0;
+  border: var(--hairline);
+  border-radius: var(--r-1);
+  background: var(--surface-1);
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+
+.workflow-graph-control-btn:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--ink-1);
+}
+
+.workflow-graph-control-btn:disabled {
+  color: var(--ink-4);
+  cursor: default;
+}
+
+/* Highlight selected step card / ledger row when clicked from the graph */
+.workflow-detail-step[data-selected="true"] .workflow-detail-card,
+.workflow-timeline-step[data-selected="true"] {
+  border-color: var(--signature);
+  box-shadow: 0 0 0 var(--stroke-w) var(--signature);
+}
+
+/* Mobile and narrow viewports */
+@media (max-width: 640px) {
+  .workflow-graph-header {
+    padding: var(--sp-2) var(--sp-3) 0;
+  }
+
+  .workflow-graph-subtitle {
+    white-space: normal;
+  }
+
+  .workflow-run-dialog .workflow-graph {
+    margin: 0 var(--sp-2) var(--sp-3);
+  }
+
+  .workflow-graph-controls {
+    inset-inline-end: var(--sp-2);
+    inset-block-end: var(--sp-2);
+  }
+}
+
+/* Touch devices: expand interactive graph controls to the 44px touch target */
+@media (pointer: coarse) {
+  .workflow-graph-viewport {
+    cursor: default;
+    padding-bottom: calc(var(--touch-target) + var(--sp-4));
+  }
+
+  .workflow-graph[data-compact="true"] .workflow-graph-viewport {
+    padding-bottom: calc(var(--touch-target) + var(--sp-4));
+  }
+
+  .workflow-graph-control-btn {
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
+
+  .workflow-graph-group-toggle,
+  .workflow-graph-group-expand {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--control-h-sm);
   }
 }

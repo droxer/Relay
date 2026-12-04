@@ -1,14 +1,16 @@
 "use client";
 
+import { useCallback, useRef, useState } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { WorkflowRun } from "relay-core";
 import { getTaskWorkflowHistory, getThreadWorkflow, RelayApiError, type ThreadWorkflow } from "../../api";
 import { pathForAppState } from "../../lib/appRoute";
 import { RELAY_POLL_INTERVALS_MS } from "../../lib/relayPolling";
-import { taskWorkflowSessionQueryKey } from "../../lib/workflowRuns";
+import { completedWorkflowSteps, taskWorkflowSessionQueryKey } from "../../lib/workflowRuns";
 import { ThreadWorkflowSlip } from "../composer/WorkflowSlip";
 import { DisclosureChevron, ICON } from "../icons";
+import { WorkflowGraph } from "../workflow/WorkflowGraph";
 import { WorkflowRunLedger, WorkflowRunSummary } from "../workflow/WorkflowProgress";
 import { RecordFailure } from "./RecordFailure";
 
@@ -113,7 +115,26 @@ function TaskWorkflowRun({ run, sessionId, showApproval, agentName, agentImage, 
   onOpenThread?: (sessionId: string) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
   const started = new Date(run.startedAt);
+  const done = completedWorkflowSteps(run);
+  const workflowTitle = typeof run.workflowSnapshot?.name === "string"
+    ? run.workflowSnapshot.name
+    : run.teamSnapshot.name || t("workflow.section_title");
+  const graphSubtitle = t("workflow.progress_position", { done, total: run.assignments.length });
+
+  const handleSelectStep = useCallback((stepId: string) => {
+    setSelectedStepId(stepId);
+    const details = detailsRef.current;
+    if (details && !details.open) details.open = true;
+    const reducedMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    requestAnimationFrame(() => {
+      const target = details?.querySelector<HTMLElement>(`[data-workflow-step-id="${CSS.escape(stepId)}"]`);
+      target?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "nearest" });
+    });
+  }, []);
+
   return (
     <article className="record-workflow-run">
       <WorkflowRunSummary run={run} agentName={agentName} agentImage={agentImage} />
@@ -131,12 +152,28 @@ function TaskWorkflowRun({ run, sessionId, showApproval, agentName, agentImage, 
       {showApproval ? (
         <ThreadWorkflowSlip key={run.revision} sessionId={sessionId} run={run} focusOnMount={false} />
       ) : null}
-      <details className="record-workflow-details">
+      <WorkflowGraph
+        mode="run"
+        title={workflowTitle}
+        subtitle={graphSubtitle}
+        run={run}
+        agentName={agentName}
+        agentImage={agentImage}
+        selectedStepId={selectedStepId}
+        onSelectStep={handleSelectStep}
+        compact
+      />
+      <details ref={detailsRef} className="record-workflow-details">
         <summary>
           <span>{t("workflow.run_steps")}</span>
           <DisclosureChevron size={ICON.sm} className="record-workflow-chevron" aria-hidden="true" />
         </summary>
-        <WorkflowRunLedger run={run} agentName={agentName} agentImage={agentImage} />
+        <WorkflowRunLedger
+          run={run}
+          agentName={agentName}
+          agentImage={agentImage}
+          selectedStepId={selectedStepId}
+        />
       </details>
     </article>
   );

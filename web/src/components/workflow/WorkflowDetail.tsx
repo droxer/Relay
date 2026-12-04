@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Workflow, WorkflowPreview } from "../../types";
-import { workflowStepGroups, workflowStepMode } from "../../lib/workflowTeamDraft";
+import { workflowStepGroups, workflowStepMode, workflowStepStages } from "../../lib/workflowTeamDraft";
 import {
   ActionApprove,
   ActionEdit,
@@ -28,6 +28,7 @@ import { ListSkeleton } from "../ListSkeleton";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { WorkflowAgentFace } from "./WorkflowAgentFace";
+import { WorkflowGraph } from "./WorkflowGraph";
 import { PredefinedWorkflowIcon } from "./PredefinedWorkflowIcon";
 
 type WorkflowDetailProps = {
@@ -70,7 +71,15 @@ export function WorkflowDetail({
   const isPredefined = workflow.kind === "predefined" || detail?.kind === "predefined";
   const steps = detail?.workflowSteps ?? workflow.workflowSteps;
   const groups = workflowStepGroups(steps);
+  const stages = useMemo(() => workflowStepStages(steps), [steps]);
   const legacyParallel = steps.some(step => step.parallelWithPrevious);
+  const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
+
+  const handleSelectStep = useCallback((stepId: string) => {
+    setSelectedStepId(stepId);
+    const reducedMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById(`workflow-step-${stepId}`)?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "nearest" });
+  }, []);
 
   const gateCount = useMemo(() => {
     if (isPredefined) {
@@ -297,6 +306,16 @@ export function WorkflowDetail({
                     <span className="workflow-detail-section-count tnum">{detail.workflowSteps.length}</span>
                   </h3>
                 </div>
+                <WorkflowGraph
+                  mode="definition"
+                  title={workflow.name}
+                  subtitle={t("workflow.graph_stage_summary", { stages: stages.length, steps: detail.workflowSteps.length })}
+                  steps={detail.workflowSteps}
+                  agentName={agentName}
+                  agentImage={agentImage}
+                  selectedStepId={selectedStepId}
+                  onSelectStep={handleSelectStep}
+                />
                 <ol className="workflow-detail-rail" aria-label={t("workflow.steps")}>
                   {detail.workflowSteps.map((step, index) => (
                     <li
@@ -304,6 +323,7 @@ export function WorkflowDetail({
                       id={`workflow-step-${step.id}`}
                       className="workflow-detail-step"
                       data-gate={step.requiresApproval ? "true" : undefined}
+                      data-selected={selectedStepId === step.id ? "true" : undefined}
                     >
                       <div className="workflow-detail-spine" aria-hidden="true">
                         <span className="workflow-detail-node tnum">{index + 1}</span>

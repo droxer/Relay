@@ -4233,6 +4233,17 @@
     "task_assignment_hint": "选择一个已启用的独立工作流，任务将自动绑定到其所在电脑。"
   },
   "workflow": {
+    "graph_label": "工作流视图",
+    "graph_controls": "视图缩放控制",
+    "graph_fit": "适配视图",
+    "graph_zoom_in": "放大",
+    "graph_zoom_out": "缩小",
+    "graph_collapse": "收起",
+    "graph_show_all_steps": "显示全部步骤",
+    "graph_group_completed": "已完成 {{done}}/{{total}} 个步骤",
+    "graph_group_steps": "{{count}} 个并行步骤",
+    "graph_review_badge": "审查",
+    "graph_stage_summary": "{{stages}} 个阶段 · {{steps}} 个步骤",
     "parallel_queued": "排队中",
     "execution": "执行方式",
     "execution_sequential": "等上一阶段完成",
