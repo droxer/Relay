@@ -773,6 +773,54 @@ for (const touch of [false, true]) {
   }
 }
 
+test("mobile composer keeps agent identity and permission mode compact while running", async ({ browser }) => {
+  const agent = {
+    id: "frontend", displayName: "gemini-4-neon", executorKind: "claude", availability: "ready",
+    defaultRole: "implementer", roleLabel: "Frontend Engineer", enabled: true, version: 1,
+    modelPolicy: { model: "provider/layout-model" }, skillPolicy: {}, toolPolicy: {},
+    computerId: "node:layout", supervisorUserId: "review-user",
+    placements: [{ id: "placement", daemonNodeId: "layout", computerId: "node:layout", desiredState: "active", status: "ready" }],
+  };
+  const running = {
+    ...session, status: "running", phase: "claude",
+    ownerAgentId: agent.id, participantAgentIds: [agent.id],
+    agentRuns: [{ ...session.agentRuns[0], logicalAgentId: agent.id, status: "running", completedAt: undefined }],
+    events: session.events.slice(0, 2) as Record<string, unknown>[], eventCount: 2,
+    permissionMode: "yolo",
+    execution: { phase: "running", executionConfirmed: true, permissionMode: "yolo" },
+  };
+  const page = await openPage(browser, "/threads/review-thread", true, undefined, running, {
+    sessions: [running], agents: [agent],
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const footer = page.locator(".composer-footer");
+  const picker = page.locator(".chat-agent-select");
+  const agentName = picker.locator("[data-agent-name]");
+  const roleLabel = picker.locator(".agent-role-meta-name");
+  const mode = page.getByRole("combobox", { name: "Tool permissions" });
+  const stop = page.locator(".composer-footer .send-button");
+
+  await expect(stop).toHaveText("Stop");
+  await expect(mode).toContainText("Allow automatically");
+  await expect(agentName).toBeVisible();
+  await expect(roleLabel).toBeVisible();
+
+  const footerBox = (await footer.boundingBox())!;
+  const nameBox = (await agentName.boundingBox())!;
+  const roleBox = (await roleLabel.boundingBox())!;
+  const modeBox = (await mode.boundingBox())!;
+  const stopBox = (await stop.boundingBox())!;
+
+  expect(nameBox.width).toBeGreaterThanOrEqual(40);
+  expect(roleBox.height).toBeLessThanOrEqual(24);
+  expect(footerBox.height).toBeLessThanOrEqual(120);
+  expect(modeBox.height).toBeGreaterThanOrEqual(44);
+  expect(modeBox.x + modeBox.width).toBeLessThanOrEqual(stopBox.x);
+  expect(await overhang(page, ".chat-agent-select")).toBeLessThanOrEqual(0);
+  expect(await overhang(page, ".composer-permission-mode")).toBeLessThanOrEqual(0);
+  await page.context().close();
+});
+
 for (const touch of [false, true]) {
   test(`new agent exposes runtime model choices ${touch ? "touch" : "desktop"}`, async ({ browser }) => {
     const page = await openPage(browser, "/agents", touch, undefined, undefined, {
