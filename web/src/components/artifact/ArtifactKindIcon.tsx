@@ -2,36 +2,22 @@ import type { RelayArtifact } from "relay-core";
 import {
   ArtifactCommand,
   ArtifactDiff,
-  ArtifactFile,
-  ArtifactFileCode,
-  ArtifactFileImage,
-  ArtifactFileMarkdown,
-  ArtifactFilePdf,
-  ArtifactFileTable,
   ArtifactOutput,
   ArtifactPlan,
   ArtifactReview,
   ArtifactSummary,
   ArtifactTest,
 } from "../icons";
-import { extensionOf, imageMimeForFile, isMarkdownFile, isPdfFile, languageForFile } from "../../lib/fileKinds";
-
-const TABLE_EXTENSIONS: ReadonlySet<string> = new Set(["csv", "tsv", "xls", "xlsx"]);
+import { FileFormatIcon } from "./FileFormatIcon";
 
 export function WorkspaceFileIcon({ name, contentType, size }: { name: string; contentType?: string; size: number }) {
-  const type = contentType?.split(";")[0].trim().toLowerCase();
-  if (type?.startsWith("image/") || imageMimeForFile(name)) return <ArtifactFileImage size={size} />;
-  if (type === "application/pdf" || isPdfFile(name)) return <ArtifactFilePdf size={size} />;
-  if (type === "text/markdown" || isMarkdownFile(name)) return <ArtifactFileMarkdown size={size} />;
-  if (TABLE_EXTENSIONS.has(extensionOf(name))) return <ArtifactFileTable size={size} />;
-  if (languageForFile(name)) return <ArtifactFileCode size={size} />;
-  return <ArtifactFile size={size} />;
+  return <FileFormatIcon name={name} contentType={contentType} size={size} />;
 }
 
 export function ArtifactKindIcon({ kind, size, name, contentType }: {
   kind: RelayArtifact["kind"];
   size: number;
-  /** A workspace file's name, which picks its family's glyph. */
+  /** A workspace file's name, which picks its official format icon. */
   name?: string;
   contentType?: string;
 }) {

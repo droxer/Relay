@@ -46,9 +46,18 @@ describe("workspaceFilePreviewMode", () => {
     assert.equal(workspaceFilePreviewMode("application/json"), "text");
   });
 
-  it("falls back to none for binary documents and missing types", () => {
-    assert.equal(workspaceFilePreviewMode("application/vnd.openxmlformats-officedocument.presentationml.presentation"), "none");
-    assert.equal(workspaceFilePreviewMode("application/zip"), "none");
+  it("maps office documents, archives, audio, video, and fonts to their preview modes", () => {
+    assert.equal(workspaceFilePreviewMode("application/vnd.openxmlformats-officedocument.presentationml.presentation"), "office");
+    assert.equal(workspaceFilePreviewMode("application/vnd.openxmlformats-officedocument.wordprocessingml.document"), "office");
+    assert.equal(workspaceFilePreviewMode("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), "office");
+    assert.equal(workspaceFilePreviewMode("application/zip"), "archive");
+    assert.equal(workspaceFilePreviewMode("audio/mpeg"), "audio");
+    assert.equal(workspaceFilePreviewMode("video/mp4"), "video");
+    assert.equal(workspaceFilePreviewMode("font/woff2"), "font");
+  });
+
+  it("falls back to none for opaque binaries and missing types", () => {
+    assert.equal(workspaceFilePreviewMode("application/octet-stream"), "none");
     assert.equal(workspaceFilePreviewMode(undefined), "none");
     assert.equal(workspaceFilePreviewMode(""), "none");
   });
@@ -70,14 +79,27 @@ describe("artifactPreviewMode", () => {
     assert.equal(artifactPreviewMode(artifact({ contentType: "text/markdown" })), "text");
   });
 
-  it("leaves unknown binaries without a preview", () => {
+  it("recognizes archives, office files, and media even when reported as octet-stream", () => {
     const archive = artifact({
       title: "bundle.zip",
       path: "/workspace/bundle.zip",
       workspaceRelativePath: "bundle.zip",
       contentType: "application/octet-stream",
     });
-    assert.equal(artifactPreviewMode(archive), "none");
+    assert.equal(artifactPreviewMode(archive), "archive");
+    assert.equal(artifactPreviewMode(artifact({ title: "deck.pptx", path: "deck.pptx", contentType: "application/octet-stream" })), "office");
+    assert.equal(artifactPreviewMode(artifact({ title: "clip.mp4", path: "clip.mp4", contentType: "application/octet-stream" })), "video");
+    assert.equal(artifactPreviewMode(artifact({ title: "voice.mp3", path: "voice.mp3", contentType: "application/octet-stream" })), "audio");
+  });
+
+  it("leaves unknown opaque binaries without a direct preview mode", () => {
+    const bin = artifact({
+      title: "firmware.bin",
+      path: "/workspace/firmware.bin",
+      workspaceRelativePath: "firmware.bin",
+      contentType: "application/octet-stream",
+    });
+    assert.equal(artifactPreviewMode(bin), "none");
   });
 });
 

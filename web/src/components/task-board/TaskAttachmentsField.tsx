@@ -18,13 +18,10 @@ import {
 } from "../../lib/taskAttachments";
 import {
   ActionRetry,
-  ArtifactFile,
-  ArtifactFileImage,
-  ArtifactFileTable,
-  ArtifactSummary,
   ICON,
   StreamAttachment,
 } from "../icons";
+import { WorkspaceFileIcon } from "../artifact/ArtifactKindIcon";
 
 type DraftAttachment = {
   key: string;
@@ -33,13 +30,7 @@ type DraftAttachment = {
 } & ({ status: "uploading" } | { status: "failed"; error: string });
 
 function attachmentIcon(filename: string, mediaType?: string) {
-  if (mediaType?.startsWith("image/")) return <ArtifactFileImage size={ICON.sm} aria-hidden="true" />;
-  const ext = fileExtension(filename);
-  if (ext === "csv" || ext === "xlsx") return <ArtifactFileTable size={ICON.sm} aria-hidden="true" />;
-  if (ext === "pdf" || ext === "txt" || ext === "md" || ext === "docx" || ext === "pptx") {
-    return <ArtifactSummary size={ICON.sm} aria-hidden="true" />;
-  }
-  return <ArtifactFile size={ICON.sm} aria-hidden="true" />;
+  return <WorkspaceFileIcon name={filename} contentType={mediaType} size={ICON.sm} />;
 }
 
 function isPreviewableImageFile(file: File): boolean {

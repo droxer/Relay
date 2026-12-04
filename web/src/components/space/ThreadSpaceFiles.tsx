@@ -21,6 +21,7 @@ import {
 import { WorkspaceFileActions } from "../workspace/WorkspaceFileActions";
 import { FilePaneBack } from "../workspace/FilePaneBack";
 import { ICON, NavRefresh } from "../icons";
+import { WorkspaceFileIcon } from "../artifact/ArtifactKindIcon";
 import { Button } from "@/components/ui/button";
 import { OverlayCloseButton } from "@/components/ui/OverlayCloseButton";
 
@@ -115,7 +116,10 @@ export function ThreadSpaceFiles({
       <div className="thread-space-files">
         <div className="thread-space-files-bar">
           <FilePaneBack onClick={() => setSelectedPath("")} />
-          <span className="thread-space-files-name">{selectedName}</span>
+          <span className="thread-space-files-identity">
+            <WorkspaceFileIcon name={selectedName} size={ICON.sm} />
+            <span className="thread-space-files-name">{selectedName}</span>
+          </span>
           {/* Same row, same controls, same order as the full-page pane
               (ProjectWorkspaceFiles) — a file behaves identically wherever it
               is opened. The language chip that used to sit here only restated

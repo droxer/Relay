@@ -4589,5 +4589,25 @@
     "clear_default": "Clear default",
     "preset_participants": "Participating Agents",
     "project_reviewer_required": "Select another eligible Project Agent for independent review, then retry."
+  },
+  "preview": {
+    "table_summary": "{{rows}} rows · {{columns}} columns",
+    "table_truncated": "Showing first {{shown}} of {{total}} rows",
+    "sheets_label": "Worksheet tabs",
+    "jsonl_summary_one": "{{count}} JSON line",
+    "jsonl_summary_other": "{{count}} JSON lines",
+    "notebook_summary": "{{cells}} cells · {{language}}",
+    "notebook_output_image": "Notebook output image",
+    "slides_summary_one": "{{count}} slide",
+    "slides_summary_other": "{{count}} slides",
+    "slide_number": "Slide {{number}}",
+    "slide_notes": "Speaker notes",
+    "truncated_binary": "This file exceeds the inline preview size limit. Download it to view the full contents.",
+    "archive_summary_one": "{{count}} entry · {{size}} uncompressed",
+    "archive_summary_other": "{{count}} entries · {{size}} uncompressed",
+    "font_error": "Could not load this font for preview.",
+    "inspect_hex": "Inspect bytes",
+    "hide_hex": "Hide bytes",
+    "hex_dump_label": "Hexadecimal byte preview"
   }
 }

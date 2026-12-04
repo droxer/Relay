@@ -1,0 +1,605 @@
+/* Rich file preview renderers shared across Sessions, Tasks, Projects, and
+   Automations: tables (CSV/TSV/XLSX/ODS), JSON trees, Office documents
+   (DOCX/PPTX/ODT/ODP), Jupyter notebooks, Mermaid diagrams, media players,
+   font specimens, ZIP archive explorers, and binary file cards. */
+
+.file-format-icon {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.file-preview-meta-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: var(--hairline);
+  background: var(--surface-2);
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+/* ---- Tabular (CSV / TSV / XLSX / ODS) ---- */
+
+.file-preview-table-wrap,
+.file-preview-workbook {
+  display: flex;
+  flex-direction: column;
+  border: var(--hairline);
+  border-radius: var(--r-2);
+  background: var(--surface-1);
+  overflow: hidden;
+}
+
+.file-preview-sheet-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  padding: var(--sp-1-5) var(--sp-2);
+  border-bottom: var(--hairline);
+  background: var(--surface-2);
+}
+
+.file-preview-sheet-tab {
+  border: var(--hairline);
+  border-radius: var(--r-1);
+  background: var(--surface-1);
+  color: var(--ink-2);
+  padding: var(--sp-1) var(--sp-2);
+  font: var(--type-label);
+  cursor: pointer;
+}
+
+.file-preview-sheet-tab.is-active {
+  border-color: var(--action);
+  color: var(--ink-1);
+  background: var(--action-soft);
+}
+
+.file-preview-table-scroll {
+  overflow: auto;
+  max-width: 100%;
+}
+
+.file-preview-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-2);
+  line-height: var(--leading-normal);
+  color: var(--ink-1);
+}
+
+.file-preview-table th,
+.file-preview-table td {
+  padding: var(--sp-1-5) var(--sp-2);
+  border-bottom: var(--hairline);
+  border-right: var(--hairline);
+  text-align: left;
+  vertical-align: top;
+  white-space: pre-wrap;
+  max-width: 36ch;
+  overflow-wrap: anywhere;
+}
+
+.file-preview-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-2);
+  color: var(--ink-1);
+  font-weight: 600;
+  z-index: 1;
+}
+
+.file-preview-table-rn {
+  width: 1%;
+  white-space: nowrap;
+  color: var(--ink-4);
+  background: var(--surface-2);
+  text-align: right;
+  user-select: none;
+}
+
+/* ---- JSON / JSONL tree ---- */
+
+.file-preview-json {
+  border: var(--hairline);
+  border-radius: var(--r-2);
+  background: var(--surface-1);
+  overflow: hidden;
+}
+
+.file-preview-json-tree {
+  padding: var(--sp-3);
+  font-family: var(--font-mono);
+  letter-spacing: var(--type-code-track);
+  font-size: var(--fs-code);
+  line-height: var(--leading-code);
+  overflow-x: auto;
+}
+
+.file-preview-json-branch,
+.file-preview-json-leaf {
+  line-height: 1.55;
+}
+
+.file-preview-json-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.file-preview-json-chevron {
+  display: inline-flex;
+  color: var(--ink-3);
+  transition: transform var(--t-fast) var(--ease);
+}
+
+.file-preview-json-chevron.is-open {
+  transform: rotate(90deg);
+}
+
+.file-preview-json-children {
+  padding-left: var(--sp-4);
+  border-left: var(--hairline);
+  margin-left: var(--sp-1-5);
+}
+
+.file-preview-json-key {
+  color: var(--code-attribute, var(--ink-1));
+}
+
+.file-preview-json-str {
+  color: var(--code-string, var(--ink-2));
+}
+
+.file-preview-json-num {
+  color: var(--code-number, var(--ink-2));
+}
+
+.file-preview-json-bool {
+  color: var(--code-keyword, var(--ink-2));
+}
+
+.file-preview-json-null,
+.file-preview-json-punct,
+.file-preview-json-more {
+  color: var(--ink-3);
+}
+
+/* ---- Jupyter Notebook ---- */
+
+.file-preview-notebook {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.file-preview-notebook-cells {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.file-preview-notebook-cell {
+  border: var(--hairline);
+  border-radius: var(--r-2);
+  background: var(--surface-1);
+  padding: var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.file-preview-notebook-gutter {
+  font-family: var(--font-mono);
+  letter-spacing: var(--type-code-track);
+  font-size: var(--fs-1);
+  color: var(--ink-3);
+}
+
+.file-preview-notebook-outputs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding-top: var(--sp-2);
+  border-top: var(--hairline);
+}
+
+.file-preview-notebook-output.is-error .artifact-plain {
+  color: var(--err);
+}
+
+/* ---- Mermaid ---- */
+
+.file-preview-mermaid {
+  padding: var(--sp-3);
+  border: var(--hairline);
+  border-radius: var(--r-2);
+  background: var(--surface-1);
+  overflow: auto;
+}
+
+/* ---- Office Document (DOCX / ODT) ---- */
+
+.file-preview-doc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-4) var(--sp-5);
+  border: var(--hairline);
+  border-radius: var(--r-2);
+  background: var(--surface-1);
+  color: var(--ink-1);
+  line-height: var(--leading-relaxed, 1.6);
+}
+
+.file-preview-doc-h1 {
+  font-size: var(--fs-5);
+  font-weight: 600;
+  margin-top: var(--sp-2);
+}
+
+.file-preview-doc-h2 {
+  font-size: var(--fs-4);
+  font-weight: 600;
+  margin-top: var(--sp-2);
+}
+
+.file-preview-doc-h3,
+.file-preview-doc-h4,
+.file-preview-doc-h5,
+.file-preview-doc-h6 {
+  font-size: var(--fs-3);
+  font-weight: 600;
+  margin-top: var(--sp-1-5);
+}
+
+.file-preview-doc-p {
+  margin: 0;
+  font-size: var(--fs-2);
+}
+
+.file-preview-doc-p.is-list-item {
+  padding-left: var(--sp-4);
+  position: relative;
+}
+
+.file-preview-doc-p.is-list-item::before {
+  content: "•";
+  position: absolute;
+  left: var(--sp-1-5);
+  color: var(--ink-3);
+}
+
+.file-preview-doc-img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--r-1);
+  border: var(--hairline);
+}
+
+/* ---- Presentations (PPTX / ODP) ---- */
+
+.file-preview-slides {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.file-preview-slide-card {
+  border: var(--hairline);
+  border-radius: var(--r-2);
+  background: var(--surface-1);
+  overflow: hidden;
+}
+
+.file-preview-slide-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: var(--hairline);
+  background: var(--surface-2);
+}
+
+.file-preview-slide-num {
+  font: var(--type-micro);
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.file-preview-slide-title {
+  margin: 0;
+  font-size: var(--fs-3);
+  font-weight: 600;
+  color: var(--ink-1);
+}
+
+.file-preview-slide-body {
+  padding: var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.file-preview-slide-list {
+  margin: 0;
+  padding-left: var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  font-size: var(--fs-2);
+  color: var(--ink-1);
+}
+
+.file-preview-slide-notes {
+  border-top: var(--hairline);
+  padding-top: var(--sp-2);
+  font-size: var(--fs-2);
+  color: var(--ink-3);
+}
+
+.file-preview-slide-notes summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+
+/* ---- Media (Audio / Video / Font) ---- */
+
+.file-preview-media-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border: var(--hairline);
+  border-radius: var(--r-2);
+  background: var(--surface-1);
+}
+
+.file-preview-media-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.file-preview-media-name {
+  font: var(--type-label-strong);
+  color: var(--ink-1);
+  overflow-wrap: anywhere;
+}
+
+.file-preview-audio {
+  width: 100%;
+}
+
+.file-preview-video-wrap {
+  display: flex;
+  justify-content: center;
+  background: var(--surface-2);
+  border: var(--hairline);
+  border-radius: var(--r-2);
+  overflow: hidden;
+}
+
+.file-preview-video {
+  max-width: 100%;
+  max-height: 70vh;
+  display: block;
+}
+
+.file-preview-font {
+  border: var(--hairline);
+  border-radius: var(--r-2);
+  background: var(--surface-1);
+  overflow: hidden;
+}
+
+.file-preview-font-sample {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-4);
+  color: var(--ink-1);
+  border-bottom: var(--hairline);
+  overflow-wrap: anywhere;
+}
+
+.file-preview-font-sample:last-child {
+  border-bottom: 0;
+}
+
+.file-preview-font-sample.is-xl {
+  font-size: 1.75rem;
+  line-height: 1.3;
+}
+
+.file-preview-font-sample.is-lg {
+  font-size: 1.25rem;
+  line-height: 1.4;
+}
+
+.file-preview-font-sample.is-md {
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.file-preview-font-sample.is-sm {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+/* ---- Archive (ZIP / JAR / WHL / EPUB) ---- */
+
+.file-preview-archive {
+  border: var(--hairline);
+  border-radius: var(--r-2);
+  background: var(--surface-1);
+  overflow: hidden;
+}
+
+.file-preview-archive-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.file-preview-archive-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1-5) var(--sp-3);
+  border-bottom: var(--hairline);
+  font-size: var(--fs-2);
+}
+
+.file-preview-archive-row:last-child {
+  border-bottom: 0;
+}
+
+.file-preview-archive-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink-3);
+}
+
+.file-preview-archive-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-1);
+}
+
+.file-preview-archive-size {
+  color: var(--ink-3);
+  font-size: var(--fs-1);
+  white-space: nowrap;
+}
+
+/* ---- Binary File Card + Hex Dump ---- */
+
+.file-preview-binary-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border: var(--hairline);
+  border-radius: var(--r-2);
+  background: var(--surface-1);
+}
+
+.file-preview-binary-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.file-preview-binary-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.file-preview-binary-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-0-5);
+  min-width: 0;
+  flex: 1;
+}
+
+.file-preview-binary-name {
+  color: var(--ink-1);
+  font: var(--type-label-strong);
+  overflow-wrap: anywhere;
+}
+
+.file-preview-binary-meta {
+  color: var(--ink-3);
+  font: var(--type-meta);
+}
+
+.file-preview-binary-note {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--fs-2);
+}
+
+.file-preview-hex {
+  font-family: var(--font-mono);
+  letter-spacing: var(--type-code-track);
+  font-size: var(--fs-1);
+  line-height: 1.5;
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--hairline);
+  border-radius: var(--r-1);
+  background: var(--surface-2);
+  overflow-x: auto;
+}
+
+.file-preview-hex-row {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  gap: var(--sp-3);
+  white-space: pre;
+}
+
+.file-preview-hex-offset {
+  color: var(--ink-4);
+}
+
+.file-preview-hex-bytes {
+  color: var(--ink-1);
+}
+
+.file-preview-hex-ascii {
+  color: var(--ink-3);
+}
+
+/* ---- Workspace preview header with format icon ---- */
+
+.workspace-pane-head-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.thread-space-files-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  min-width: 0;
+  flex: 1;
+}
+
+.artifact-viewer-body > .file-preview-table-wrap,
+.artifact-viewer-body > .file-preview-workbook,
+.artifact-viewer-body > .file-preview-json,
+.artifact-viewer-body > .file-preview-notebook,
+.artifact-viewer-body > .file-preview-mermaid,
+.artifact-viewer-body > .file-preview-doc,
+.artifact-viewer-body > .file-preview-slides,
+.artifact-viewer-body > .file-preview-media-card,
+.artifact-viewer-body > .file-preview-video-wrap,
+.artifact-viewer-body > .file-preview-font,
+.artifact-viewer-body > .file-preview-archive,
+.artifact-viewer-body > .file-preview-binary-card {
+  margin: var(--doc-inset-block) var(--doc-inset-inline);
+}
+
+.skill-preview-code {
+  min-height: 0;
+  overflow: auto;
+}

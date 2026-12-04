@@ -12,6 +12,7 @@ import {
   workspaceTabRootFor,
 } from "../../lib/workspaceFileTabs";
 import { ICON, NavMore, WorkspaceFile, WorkspaceFolder } from "../icons";
+import { WorkspaceFileIcon } from "../artifact/ArtifactKindIcon";
 import { WorkspaceEmpty, WorkspaceLoading } from "./WorkspacePrimitives";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -210,7 +211,7 @@ function WorkspaceFileRow({
       onClick={() => (isDirectory ? onOpenDirectory(entry.path) : onSelectFile(entry))}
     >
       <span className="workspace-file-icon" aria-hidden="true">
-        {isDirectory ? <WorkspaceFolder size={ICON.sm} /> : <WorkspaceFile size={ICON.sm} />}
+        {isDirectory ? <WorkspaceFolder size={ICON.sm} /> : <WorkspaceFileIcon name={entry.name} size={ICON.sm} />}
       </span>
       <span className="workspace-pick-title">{entry.name}</span>
       <span className="workspace-pick-meta tnum">

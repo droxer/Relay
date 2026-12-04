@@ -1,29 +1,57 @@
 import hljs from "highlight.js/lib/core";
 
+import awk from "highlight.js/lib/languages/awk";
 import bash from "highlight.js/lib/languages/bash";
 import c from "highlight.js/lib/languages/c";
+import clojure from "highlight.js/lib/languages/clojure";
+import cmake from "highlight.js/lib/languages/cmake";
 import cpp from "highlight.js/lib/languages/cpp";
 import csharp from "highlight.js/lib/languages/csharp";
 import css from "highlight.js/lib/languages/css";
+import dart from "highlight.js/lib/languages/dart";
 import diff from "highlight.js/lib/languages/diff";
 import dockerfile from "highlight.js/lib/languages/dockerfile";
+import dos from "highlight.js/lib/languages/dos";
+import elixir from "highlight.js/lib/languages/elixir";
+import erlang from "highlight.js/lib/languages/erlang";
+import fortran from "highlight.js/lib/languages/fortran";
 import go from "highlight.js/lib/languages/go";
+import graphql from "highlight.js/lib/languages/graphql";
+import groovy from "highlight.js/lib/languages/groovy";
+import haskell from "highlight.js/lib/languages/haskell";
 import ini from "highlight.js/lib/languages/ini";
 import java from "highlight.js/lib/languages/java";
 import javascript from "highlight.js/lib/languages/javascript";
 import json from "highlight.js/lib/languages/json";
+import julia from "highlight.js/lib/languages/julia";
 import kotlin from "highlight.js/lib/languages/kotlin";
+import latex from "highlight.js/lib/languages/latex";
 import less from "highlight.js/lib/languages/less";
+import lua from "highlight.js/lib/languages/lua";
+import makefile from "highlight.js/lib/languages/makefile";
 import markdown from "highlight.js/lib/languages/markdown";
+import matlab from "highlight.js/lib/languages/matlab";
+import nginx from "highlight.js/lib/languages/nginx";
+import nix from "highlight.js/lib/languages/nix";
+import objectivec from "highlight.js/lib/languages/objectivec";
+import ocaml from "highlight.js/lib/languages/ocaml";
+import perl from "highlight.js/lib/languages/perl";
 import php from "highlight.js/lib/languages/php";
+import powershell from "highlight.js/lib/languages/powershell";
+import properties from "highlight.js/lib/languages/properties";
+import protobuf from "highlight.js/lib/languages/protobuf";
 import python from "highlight.js/lib/languages/python";
+import r from "highlight.js/lib/languages/r";
 import ruby from "highlight.js/lib/languages/ruby";
 import rust from "highlight.js/lib/languages/rust";
+import scala from "highlight.js/lib/languages/scala";
 import scss from "highlight.js/lib/languages/scss";
 import shell from "highlight.js/lib/languages/shell";
 import sql from "highlight.js/lib/languages/sql";
 import swift from "highlight.js/lib/languages/swift";
 import typescript from "highlight.js/lib/languages/typescript";
+import vim from "highlight.js/lib/languages/vim";
+import wasm from "highlight.js/lib/languages/wasm";
 import xml from "highlight.js/lib/languages/xml";
 import yaml from "highlight.js/lib/languages/yaml";
 
@@ -31,30 +59,58 @@ import yaml from "highlight.js/lib/languages/yaml";
 // build plus an explicit list avoids pulling highlight.js's full grammar
 // bundle into the static export.
 const LANGUAGES: Record<string, Parameters<typeof hljs.registerLanguage>[1]> = {
+  awk,
   bash,
   c,
+  clojure,
+  cmake,
   cpp,
   csharp,
   css,
+  dart,
   diff,
   dockerfile,
+  dos,
+  elixir,
+  erlang,
+  fortran,
   go,
+  graphql,
+  groovy,
+  haskell,
   ini,
   java,
   javascript,
   json,
+  julia,
   kotlin,
+  latex,
   less,
+  lua,
+  makefile,
   markdown,
+  matlab,
+  nginx,
+  nix,
+  objectivec,
+  ocaml,
+  perl,
   php,
+  powershell,
+  properties,
+  protobuf,
   python,
+  r,
   ruby,
   rust,
+  scala,
   scss,
   shell,
   sql,
   swift,
   typescript,
+  vim,
+  wasm,
   xml,
   yaml,
 };
@@ -73,15 +129,23 @@ function ensureRegistered() {
 const LANGUAGE_ALIASES: Record<string, string> = {
   ts: "typescript",
   tsx: "typescript",
+  mts: "typescript",
+  cts: "typescript",
   js: "javascript",
   jsx: "javascript",
   mjs: "javascript",
   cjs: "javascript",
   py: "python",
+  pyi: "python",
+  pyw: "python",
   rb: "ruby",
   rs: "rust",
   kt: "kotlin",
+  kts: "kotlin",
   cc: "cpp",
+  cxx: "cpp",
+  hpp: "cpp",
+  hxx: "cpp",
   "c++": "cpp",
   patch: "diff",
   udiff: "diff",
@@ -90,11 +154,54 @@ const LANGUAGE_ALIASES: Record<string, string> = {
   html: "xml",
   htm: "xml",
   svg: "xml",
+  vue: "xml",
+  svelte: "xml",
+  astro: "xml",
+  plist: "xml",
   yml: "yaml",
   sh: "bash",
   zsh: "bash",
+  fish: "bash",
   md: "markdown",
+  mdx: "markdown",
   jsonc: "json",
+  jsonl: "json",
+  ndjson: "json",
+  toml: "ini",
+  cfg: "ini",
+  conf: "ini",
+  env: "properties",
+  gql: "graphql",
+  proto: "protobuf",
+  tex: "latex",
+  ps1: "powershell",
+  bat: "dos",
+  cmd: "dos",
+  pl: "perl",
+  ex: "elixir",
+  exs: "elixir",
+  mk: "makefile",
+  gradle: "groovy",
+  objc: "objectivec",
+  m: "objectivec",
+  mm: "objectivec",
+  sass: "scss",
+  clj: "clojure",
+  cljs: "clojure",
+  cljc: "clojure",
+  edn: "clojure",
+  erl: "erlang",
+  hrl: "erlang",
+  f: "fortran",
+  f90: "fortran",
+  f95: "fortran",
+  hs: "haskell",
+  lhs: "haskell",
+  jl: "julia",
+  ml: "ocaml",
+  mli: "ocaml",
+  wat: "wasm",
+  wast: "wasm",
 };
 
 /**

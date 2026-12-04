@@ -7,8 +7,10 @@ import {
   isHtmlFile,
   isMarkdownFile,
   isPdfFile,
+  isPlainTextFile,
   isRenderableFile,
   languageForFile,
+  languageForFileContent,
 } from "../src/lib/fileKinds.js";
 
 describe("extensionOf", () => {
@@ -32,7 +34,16 @@ describe("languageForFile", () => {
   it("maps known extensions and returns null for unknown ones", () => {
     assert.equal(languageForFile("app.tsx"), "tsx");
     assert.equal(languageForFile("notes.md"), "markdown");
+    assert.equal(languageForFile("Main.hs"), "haskell");
     assert.equal(languageForFile("data.bin"), null);
+  });
+
+  it("resolves language from MIME type or shebang for extensionless scripts", () => {
+    assert.equal(languageForFileContent("deploy", "#!/usr/bin/env bash\necho hi"), "bash");
+    assert.equal(languageForFileContent("worker", "#!/usr/bin/env python3\nprint(1)"), "python");
+    assert.equal(languageForFileContent("script", "const x = 1;", "application/javascript"), "javascript");
+    assert.equal(isPlainTextFile("run.log"), true);
+    assert.equal(isPlainTextFile("app.ts"), false);
   });
 });
 
