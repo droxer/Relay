@@ -414,6 +414,7 @@
 /* ---- sections -------------------------------------------------------- */
 
 .computer-card-details {
+  padding-top: var(--sp-1);
   border-top: var(--hairline-soft);
   min-width: 0;
 }
@@ -424,21 +425,31 @@
   justify-content: space-between;
   gap: var(--sp-2);
   min-height: var(--touch-target);
-  padding-inline: var(--sp-1);
+  margin-inline: calc(-1 * var(--sp-2));
+  padding-inline: var(--sp-2);
   border-radius: var(--r-2);
   color: var(--ink-2);
   font: var(--type-label);
   letter-spacing: var(--type-label-track);
   list-style: none;
   cursor: pointer;
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
 }
 
 .computer-card-details-summary::-webkit-details-marker {
   display: none;
 }
 
+.computer-card-details-summary > svg {
+  color: var(--ink-3);
+  transition: transform var(--t-fast) var(--ease);
+}
+
 .computer-card-details-summary:hover {
   background: var(--row-hover);
+  color: var(--ink-1);
 }
 
 .computer-card-details[open] .computer-card-details-summary > svg {
@@ -447,7 +458,7 @@
 
 .computer-card-details-body {
   display: grid;
-  gap: var(--sp-3);
+  gap: var(--sp-4);
   padding-block: var(--sp-2) var(--sp-1);
 }
 
@@ -584,8 +595,8 @@ button.computer-run-open:hover {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--sp-1) var(--sp-4);
-  padding: var(--sp-2) var(--sp-2) var(--sp-2) 0;
-  border-block-start: var(--stroke-w) solid var(--line-1);
+  padding: var(--sp-3) 0;
+  border-block-start: var(--hairline-soft);
 }
 
 .computer-runtime-name {
@@ -627,6 +638,8 @@ button.computer-run-open:hover {
   display: flex;
   align-items: center;
   gap: var(--sp-3);
+  /* Keep the switch's expanded 44px touch-target pseudo-element inside the row. */
+  padding-inline-end: var(--sp-2);
 }
 
 .computer-runtime-feedback {
@@ -638,16 +651,23 @@ button.computer-run-open:hover {
   color: var(--err);
 }
 
+/* Subscription usage sits inside a quiet recessed well so each runtime's
+   quota windows group tightly under their own row rather than floating loose
+   across the divider. Heading and values use the micro/meta ladder strictly:
+   500 for structural labels & figures, 400 in --ink-4 for timestamps and
+   unavailable footnotes. */
 .computer-usage,
 .computer-usage-unavailable {
   grid-column: 1 / -1;
   min-width: 0;
-  color: var(--ink-2);
-  font: var(--type-meta);
 }
 
 .computer-usage {
-  margin-block: var(--sp-2) var(--sp-1);
+  margin-block: var(--sp-2) 0;
+  padding: var(--sp-2) var(--sp-3) var(--sp-3);
+  border: var(--hairline-soft);
+  border-radius: var(--r-2);
+  background: color-mix(in srgb, var(--surface-0) 60%, var(--surface-1));
 }
 
 .computer-usage-heading,
@@ -659,28 +679,61 @@ button.computer-run-open:hover {
 
 .computer-usage-heading {
   flex-wrap: wrap;
+  align-items: baseline;
   margin-block-end: var(--sp-2);
+  padding-block-end: var(--sp-1-5);
+  border-block-end: var(--hairline-soft);
 }
 
-.computer-usage-heading > span,
-.computer-usage-value > :last-child {
-  color: var(--ink-1);
-  font-weight: 500;
+.computer-usage-title {
+  color: var(--ink-3);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
 }
 
-.computer-usage-value > :first-child {
+.computer-usage-checked {
+  color: var(--ink-4);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.computer-usage-value {
+  align-items: baseline;
+  align-self: end;
+}
+
+.computer-usage-label {
   min-width: 0;
+  color: var(--ink-2);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
   overflow-wrap: anywhere;
 }
 
-.computer-usage-value > :last-child {
+.computer-usage-percent {
+  color: var(--ink-1);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
   white-space: nowrap;
+}
+
+.computer-usage-percent[data-tone="idle"] {
+  color: var(--ink-3);
+}
+
+.computer-usage-percent[data-tone="near"] {
+  color: var(--warn);
+}
+
+.computer-usage-percent[data-tone="full"] {
+  color: var(--err);
 }
 
 .computer-usage-windows {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
-  gap: var(--sp-1) var(--sp-5);
+  row-gap: var(--sp-3);
+  column-gap: var(--sp-5);
   padding: 0;
   margin: 0;
   list-style: none;
@@ -690,20 +743,21 @@ button.computer-run-open:hover {
   display: grid;
   grid-row: span 3;
   grid-template-rows: subgrid;
+  row-gap: var(--sp-1-5);
   min-width: 0;
-  padding-block-end: var(--sp-1);
 }
 
 .computer-usage-meter {
   --usage-fill: var(--brand-lead);
+  --usage-track: color-mix(in srgb, var(--ink-1) 11%, transparent);
   display: block;
   appearance: none;
   inline-size: 100%;
-  block-size: var(--sp-1);
+  block-size: var(--sp-1-5);
   margin: 0;
   border: 0;
   border-radius: var(--r-full);
-  background: var(--line-1);
+  background: var(--usage-track);
 }
 
 .computer-usage-meter[data-tone="near"] { --usage-fill: var(--warn); }
@@ -713,7 +767,7 @@ button.computer-run-open:hover {
   height: 100%;
   border: 0;
   border-radius: inherit;
-  background: var(--line-1);
+  background: var(--usage-track);
 }
 
 .computer-usage-meter::-webkit-meter-optimum-value {
@@ -726,12 +780,18 @@ button.computer-run-open:hover {
   background: var(--usage-fill);
 }
 
-.computer-usage-reset,
-.computer-usage-unavailable {
-  font: var(--type-micro);
+.computer-usage-reset {
+  color: var(--ink-4);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
 }
 
-.computer-usage-unavailable { margin: 0; }
+.computer-usage-unavailable {
+  margin: var(--sp-0-5) 0 0;
+  color: var(--ink-4);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
 
 @media (max-width: 640px) {
   [data-runtime-controls] .computer-runtime-row {
