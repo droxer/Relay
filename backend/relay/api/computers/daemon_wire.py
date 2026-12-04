@@ -27,7 +27,7 @@ from ...daemon_registry.records import (
     UnknownDaemonNodeError,
 )
 from ...daemon_registry import config as registry_config
-from ...daemon_registry.dispatch.commands import HEARTBEAT_STATES
+from ...daemon_registry.dispatch.leases import HEARTBEAT_STATES
 from ...realtime.event_notifier import daemon_command_key, session_event_key
 from ..actors import (
     bearer_token,

@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import event
 
 from relay.core.ids import new_database_id
-from relay.persistence.daemon import commands as command_rows
+from relay.persistence.daemon import command_leases
 from store_fixtures import make_daemon_store
 
 
@@ -13,7 +13,7 @@ def test_lease_renewals_are_throttled_across_store_instances(tmp_path, monkeypat
     store.register_node({'id': 'node', 'status': 'ready', 'agents': {},
                          'createdAt': '2026-01-01T00:00:00Z', 'updatedAt': '2026-01-01T00:00:00Z'})
     clock = [datetime(2026, 11, 10, tzinfo=UTC)]
-    monkeypatch.setattr(command_rows, 'now_iso', lambda: clock[0].isoformat())
+    monkeypatch.setattr(command_leases, 'now_iso', lambda: clock[0].isoformat())
     leases = []
     for _ in range(2):
         command = {'id': new_database_id(), 'type': 'run.start', 'sessionId': 'session',

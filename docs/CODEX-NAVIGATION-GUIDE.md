@@ -68,6 +68,7 @@ relational columns, list summaries, and dashboard rows are projections.
 | Custom Workflow execution | `backend/relay/collaboration/workflow/` for compilation, events, and results. `backend/relay/daemon_registry/workflow/` for staging, admission, recovery, and progression. | `tasks/workflow/dispatch.py`, `api/threads/workflow_decisions.py`, Workflow API and daemon tests |
 | Agent routing and placement | `backend/relay/agents/routing.py` | agent routes, placement store, daemon registry scheduling |
 | Daemon admission and dispatch | `backend/relay/daemon_registry/node_backend.py` | `registry.py` and its mixins (`admission.py`, `delivery.py`, `progression.py`, …), `scheduling.py`, daemon protocol tests |
+| Daemon command delivery and heartbeat | `backend/relay/daemon_registry/dispatch/commands.py`, `leases.py` | `persistence/daemon/commands.py` stages and publishes commands, `command_leases.py` claims and renews them, and `command_outcomes.py` records outcomes |
 | Daemon command execution | `packages/relay-daemon/src/run-supervisor.ts`, `run-execution.ts` | `index.ts` wiring/recovery, `backend-transport.ts`, `background-task.ts`, `guest-pool.ts`, daemon tests |
 | Local agent execution and configuration | `packages/relay-daemon/src/local-runtime.ts`, `runtime-profile.ts` | `process-supervisor.ts`, `agent-inventory.ts`, installer/doctor tests |
 | CLI argv and prompt construction | `packages/relay-core/src/commands.ts`, `prompts.ts` | renderers, handoff tests, daemon execution |

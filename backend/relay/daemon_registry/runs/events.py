@@ -10,7 +10,7 @@ import time
 from functools import partial
 from typing import TYPE_CHECKING, Any
 from loguru import logger
-from ...core.daemon_records import RUNTIME_STARTED_COMMAND_STATE_KEY
+from ...core.daemon_records import EXIT_UNCONFIRMED_STATE_KEY, RUNTIME_STARTED_COMMAND_STATE_KEY
 from ...core.ids import now_iso
 from ...core.repeat_log import RepeatedFailureLog
 from ...persistence.tables.daemon import ACTIVE_RUN_REQUEST_STATUSES
@@ -262,7 +262,15 @@ class EventIngestMixin(RegistryState):
     def _handle_run_exit_unconfirmed(
         self, sandbox_id: str, command: dict[str, Any], event: dict[str, Any], late_output: bool
     ) -> None:
-        self._record_exit_unconfirmed(sandbox_id, command, event)
+        request_id = command.get("_runRequestId")
+        if not request_id or not self.daemon_store.mark_run_request_state(
+            request_id, EXIT_UNCONFIRMED_STATE_KEY
+        ):
+            return
+        logger.warning(
+            "Daemon cannot confirm a stopped run exited; it stays reserved",
+            node_id=sandbox_id, command_id=event["commandId"], run_id=event["runId"],
+        )
 
     def _handle_run_permission_requested(
         self, sandbox_id: str, command: dict[str, Any], event: dict[str, Any], late_output: bool

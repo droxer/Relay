@@ -2,12 +2,18 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from functools import partial
+from typing import Any
 
-from ..engine import after_store_commit, create_all_tables, shared_engine
+from sqlalchemy import insert
+
+from ..engine import after_store_commit, create_all_tables, shared_engine, store_transaction
 from ..sql import metadata as shared_metadata
 from ..tables import daemon as daemon_tables
 from .nodes import NodeRows
 from .observations import NodeObservationRows
+from .command_leases import CommandLeaseRows
+from .command_outcomes import CommandOutcomeRows
+from .rows import daemon_event_to_row
 from .commands import CommandQueueRows
 from .run_reads import DaemonRunReads
 from .run_requests import RunRequestRows
@@ -27,6 +33,8 @@ class DatabaseDaemonStore(
     NodeRows,
     NodeObservationRows,
     CommandQueueRows,
+    CommandLeaseRows,
+    CommandOutcomeRows,
     DaemonRunReads,
     RunRequestRows,
     WorkspaceResponseRows,
@@ -75,3 +83,10 @@ class DatabaseDaemonStore(
         self, listener: Callable[[str], None], *, database_channel: str
     ) -> None:
         self._thread_queue_changes.attach(listener, database_channel)
+
+    def append_daemon_event(self, event: dict[str, Any]) -> None:
+        with store_transaction(self.engine) as conn:
+            self._append_daemon_event(conn, event)
+
+    def _append_daemon_event(self, conn: Any, event: dict[str, Any]) -> None:
+        conn.execute(insert(self.events).values(**daemon_event_to_row(event)))
