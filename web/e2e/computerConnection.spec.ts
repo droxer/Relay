@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 
-async function routePersonalRuntimes(page: Page, theme: "light" | "dark", language: "en" | "zh-CN") {
+async function routePersonalRuntimes(page: Page, theme: "light" | "dark", language: "en" | "zh-CN", withUsage = false) {
   const base = {
     userId: "computer-user", online: true, stale: false, dispatchable: true,
     status: "ready", nodeLocation: "user-device", sandboxMode: "none",
@@ -8,7 +8,24 @@ async function routePersonalRuntimes(page: Page, theme: "light" | "dark", langua
     lastSeenAt: "2026-11-28T06:00:00.000Z", updatedAt: "2026-11-28T06:00:00.000Z",
   };
   const computers = [
-    { ...base, id: "desk", displayName: "Desk", agents: { codex: "ready", claude: "unresponsive", antigravity: "unresponsive" }, disabledAgents: [] as string[] },
+    { ...base, id: "desk", displayName: "Desk", agents: { codex: "ready", claude: "unresponsive", antigravity: "unresponsive" }, disabledAgents: [] as string[],
+      ...(withUsage ? { capabilities: ["runtime-refresh"], agentDetails: {
+        codex: { subscriptionUsage: {
+          checkedAt: "2026-12-04T05:00:00.000Z",
+          windows: [
+            { minutes: 300, usedPercent: 0, resetsAt: "2027-01-01T00:00:00.000Z" },
+            { minutes: 10080, usedPercent: 92, resetsAt: "2027-01-04T00:00:00.000Z" },
+          ],
+        } },
+        antigravity: { subscriptionUsage: {
+          checkedAt: "2026-12-04T05:00:00.000Z",
+          windows: [
+            { group: "Gemini", minutes: 300, usedPercent: 41.75, resetsAt: "2027-01-01T00:00:00.000Z" },
+            { group: "Claude and GPT models", minutes: 10080, usedPercent: 100, resetsAt: "2027-01-04T00:00:00.000Z" },
+          ],
+        } },
+      } } : {}),
+    },
     { ...base, id: "laptop", displayName: "Laptop", online: false, stale: true, dispatchable: false, agents: { codex: "ready", pi: "unknown" }, disabledAgents: ["pi"] },
   ];
   const writes: { id: string; disabledAgents: string[] }[] = [];
@@ -22,6 +39,12 @@ async function routePersonalRuntimes(page: Page, theme: "light" | "dark", langua
     }
     if (path.endsWith("/daemon-nodes")) {
       await route.fulfill({ json: { nodes: computers } });
+      return;
+    }
+    if (withUsage && path.includes("/runtime-refresh")) {
+      const usage = computers[0].agentDetails!.codex.subscriptionUsage;
+      usage.windows[0].usedPercent = 24;
+      await route.fulfill({ json: { commandId: "usage-refresh", status: "completed" } });
       return;
     }
     const node = computers.find(({ id }) => path.endsWith(`/daemon-nodes/${id}/disabled-agents`));
@@ -102,6 +125,38 @@ test("saves one runtime at a time per personal computer and retries a failed wri
 });
 
 for (const theme of ["light", "dark"] as const) {
+  test(`subscription usage fits phone, tablet and desktop in the ${theme} theme`, async ({ page }, testInfo) => {
+    await routePersonalRuntimes(page, theme, "en", true);
+    await page.goto("/computers");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    const card = page.locator(".computer-card").filter({ has: page.getByRole("heading", { name: "Desk" }) });
+    await card.locator("summary").click();
+    const codex = card.locator(".computer-runtime-row").filter({ has: page.getByRole("switch", { name: "Codex on Desk" }) });
+    const meter = codex.getByRole("meter", { name: "5-hour limit" });
+    await expect(meter).toHaveAttribute("aria-valuetext", "0% used");
+    await expect(codex.getByRole("meter", { name: "Weekly limit" })).toHaveAttribute("aria-valuetext", "92% used");
+    await expect(card.getByText("Subscription usage unavailable")).toHaveCount(1);
+    const geminiLimit = card.getByRole("meter", { name: "Gemini · 5-hour limit" });
+    const groupedLimit = card.getByRole("meter", { name: "Claude and GPT models · Weekly limit" });
+    await expect(groupedLimit).toHaveAttribute("aria-valuetext", "100% used");
+    await expect(codex.locator("time[datetime='2027-01-01T00:00:00.000Z']")).toContainText("Resets");
+    for (const width of [360, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(meter).toBeVisible();
+      await expect(groupedLimit).toBeVisible();
+      await expect(codex.getByRole("switch")).toBeVisible();
+      expect(await codex.evaluate((row) => row.scrollWidth <= row.clientWidth)).toBe(true);
+      expect(await card.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+      const first = (await geminiLimit.boundingBox())!;
+      const second = (await groupedLimit.boundingBox())!;
+      if (width === 360) expect(second.y).toBeGreaterThan(first.y + first.height);
+      else expect(second.y).toBe(first.y);
+      await card.screenshot({ path: testInfo.outputPath(`subscription-usage-${width}.png`) });
+    }
+    await card.getByRole("button", { name: "Refresh runtimes" }).click();
+    await expect(meter).toHaveAttribute("aria-valuetext", "24% used");
+  });
+
   test(`runtime controls fit phone, tablet and desktop in the ${theme} theme`, async ({ page }, testInfo) => {
     await routePersonalRuntimes(page, theme, "zh-CN");
     await page.goto("/computers");

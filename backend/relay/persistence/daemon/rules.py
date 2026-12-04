@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import Any
 from ..db_time import format_db_time
 from ..events import daemon_event
-from ...core.daemon_records import ComputerRunCapacityError, NODE_POLL_DRAINED_AT
+from ...core.daemon_records import ComputerRunCapacityError, NODE_POLL_DRAINED_AT, node_without_subscription_usage
 from ...core.ids import now_iso
 
 
@@ -100,7 +100,7 @@ def _node_for_event(node: dict[str, Any]) -> dict[str, Any]:
     """The stored node minus secrets: daemon events are audit, never pruned."""
     stored = _node_for_storage(node)
     stored.pop("nodeTokenSecret", None)
-    return stored
+    return node_without_subscription_usage(stored)
 
 
 # Advance on every heartbeat by design, so they say nothing about whether a

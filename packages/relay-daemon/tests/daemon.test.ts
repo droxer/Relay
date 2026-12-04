@@ -147,9 +147,9 @@ function runCommand(id = "cmd_1"): DaemonNodeRunCommand {
   };
 }
 
-/** The startup skill/MCP inventory sweep or the per-runtime model sweep. */
+/** Metadata sweeps also use execStream. Keep only real turns in run fixtures. */
 function isInventoryProbe(args: string[] | undefined): boolean {
-  return Boolean(args?.[1]?.includes("printf 'SKILL") || args?.[1]?.includes("emit()"));
+  return args?.some(arg => arg.includes("printf 'SKILL") || arg.includes("emit()") || arg.includes("subscription usage probe")) ?? false;
 }
 
 test("update pause accounts for an in-flight poll before acknowledging and stops further polls", { timeout: 10_000 }, async () => {
@@ -1275,14 +1275,20 @@ test("startup metadata publication retries a single HTTP 401 without probing aga
   const stop = new AbortController();
   const registrations: boolean[] = [];
   const discoveryCounts: number[] = [];
+  const usageReports: DaemonNodeRegistration["agentSubscriptionUsage"][] = [];
   let discoveries = 0;
   await runRelayDaemon({
     backendUrl: "http://relay.test", sandboxId: "startup-metadata-retry", userId: "alice", token: "fixture",
     workspacePath: process.cwd(), heartbeatIntervalMs: 60_000, preflight: false, pollIntervalMs: 5,
     logger: testLogger(), signal: AbortSignal.any([stop.signal, AbortSignal.timeout(2_500)]),
     environment: fakeEnvironment({
-      exec: async () => {
+      exec: async (_cmd, args) => {
         discoveries++;
+        if (args?.some(arg => arg.includes("antigravity subscription usage probe"))) {
+          return { exit_code: 0, stderr: "", stdout: JSON.stringify({ command: { data: { groups: [{
+            name: "Gemini", buckets: [{ id: "gemini-5h", remaining_fraction: 0.75 }],
+          }] } } }) };
+        }
         return { exit_code: 0, stdout: "", stderr: "" };
       },
     }),
@@ -1293,6 +1299,7 @@ test("startup metadata publication retries a single HTTP 401 without probing aga
         if (body.status !== "stopped") {
           registrations.push(body.runtimeMetadataPending === true);
           discoveryCounts.push(discoveries);
+          usageReports.push(body.agentSubscriptionUsage);
           if (registrations.length === 2) return jsonResponse({}, 401);
         }
       }
@@ -1303,6 +1310,9 @@ test("startup metadata publication retries a single HTTP 401 without probing aga
   assert.deepEqual(registrations, [true, false, false]);
   assert.ok(discoveryCounts[1] > 0);
   assert.equal(discoveryCounts[1], discoveryCounts[2]);
+  assert.deepEqual(usageReports[0], {});
+  assert.equal(usageReports[1]?.antigravity?.windows[0]?.usedPercent, 25);
+  assert.deepEqual(usageReports[2], usageReports[1]);
 });
 
 test("a run can preempt startup discovery on the only BoxLite guest", { timeout: 7_000 }, async (t) => {

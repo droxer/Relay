@@ -7806,12 +7806,22 @@ def test_repeat_registrations_do_not_grow_the_event_log() -> None:
         }
         for beat in range(5):
             store.register_node(
-                {**payload, "lastSeenAt": f"2026-07-30T00:0{beat}:00.000Z"}
+                {
+                    **payload,
+                    "lastSeenAt": f"2026-07-30T00:0{beat}:00.000Z",
+                    "agentDetails": {"claude": {"subscriptionUsage": {
+                        "checkedAt": f"2026-07-30T00:0{beat}:00.000Z",
+                        "windows": [{"minutes": 300, "usedPercent": beat}],
+                    }}},
+                }
             )
 
         events = stored_daemon_event_types(store)
 
         assert events.count("daemon.node.registered") == 1
+        node = store.get_node("sbx_alice")
+        assert node is not None
+        assert node["agentDetails"]["claude"]["subscriptionUsage"]["windows"][0]["usedPercent"] == 4
 
 
 def test_a_materially_changed_registration_is_still_recorded() -> None:

@@ -76,6 +76,38 @@ def test_web_computer_inventory_revalidates_while_only_age_changes(monkeypatch, 
     assert changed.json()["nodes"][0]["online"] is False
 
 
+def test_computer_inventory_reads_validated_runtime_subscription_usage(monkeypatch, tmp_path):
+    client = _client(monkeypatch, tmp_path)
+    owner = client.get("/api/v1/auth/me").json()["user"]["userId"]
+    registration = {
+        "sandboxId": "usage-node", "userId": owner, "token": "usage-node-token",
+        "workspacePath": "/usage-workspace", "protocolVersion": 1, "supportedAgents": ["codex"],
+    }
+    assert client.post("/api/v1/daemon-node-registrations", json=registration).status_code == 200
+    path = "/api/v1/daemon-nodes?view=web"
+    before = client.get(path)
+    checked = "2026-12-04T05:00:00.000Z"
+    window = {"minutes": 300, "usedPercent": 0, "resetsAt": "2026-12-04T10:00:00.000Z"}
+    reading = {"checkedAt": checked, "windows": [window]}
+    payload = {**registration, "agentSubscriptionUsage": {
+        "codex": {
+            **reading, "accountEmail": "private@example.com", "windows": [
+                {**window, "token": "provider-secret"}, {**window, "usedPercent": True},
+            ],
+        },
+    }}
+    assert client.post("/api/v1/daemon-node-registrations", json=payload).status_code == 200
+    after = client.get(path, headers={"If-None-Match": before.headers["etag"]})
+    assert after.status_code == 200
+    assert after.json()["nodes"][0]["agentDetails"]["codex"]["subscriptionUsage"] == reading
+    other_view = client.get("/api/v1/daemon-nodes").json()["nodes"][0]
+    assert "subscriptionUsage" not in other_view.get("agentDetails", {}).get("codex", {})
+    assert client.post("/api/v1/daemon-node-registrations", json={**registration, "runtimeMetadataPending": True}).status_code == 200
+    assert client.get(path).json()["nodes"][0]["agentDetails"]["codex"]["subscriptionUsage"] == reading
+    assert client.post("/api/v1/daemon-node-registrations", json=registration).status_code == 200
+    assert "subscriptionUsage" not in client.get(path).json()["nodes"][0].get("agentDetails", {}).get("codex", {})
+
+
 def test_thread_detail_revalidates_without_storing_transcripts_in_http_cache(monkeypatch, tmp_path):
     client = _client(monkeypatch, tmp_path)
     thread = client.post("/api/v1/threads", json={"taskGoal": "Write the brief"}).json()

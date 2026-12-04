@@ -168,9 +168,9 @@ class NodeLivenessMixin(RegistryState):
         self._refresh_persisted_liveness()
         return self._monitor_node_records(tuple(self.sandboxes.values()))
 
-    def monitor_nodes_for_user(self, user_id: str) -> list[dict[str, Any]]:
+    def monitor_nodes_for_user(self, user_id: str, *, include_subscription_usage: bool = False) -> list[dict[str, Any]]:
         records = self.daemon_store.list_nodes(user_id=user_id)
-        return self._monitor_persisted_scope(records)
+        return self._monitor_persisted_scope(records, include_subscription_usage=include_subscription_usage)
 
     def monitor_nodes_for_placements(self, placements: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
         computers: set[str] = set()
@@ -190,15 +190,21 @@ class NodeLivenessMixin(RegistryState):
         records = self.daemon_store.list_nodes_for_computers(computer_ids, legacy_node_ids or set())
         return self._monitor_persisted_scope(records)
 
-    def _monitor_persisted_scope(self, records: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        return self._monitor_node_records(self._persisted_node_observations(records), scoped=True)
+    def _monitor_persisted_scope(
+        self, records: list[dict[str, Any]], *, include_subscription_usage: bool = False,
+    ) -> list[dict[str, Any]]:
+        return self._monitor_node_records(
+            self._persisted_node_observations(records), scoped=True, include_subscription_usage=include_subscription_usage,
+        )
 
     def _persisted_node_observations(self, records: list[dict[str, Any]]) -> Iterable[dict[str, Any]]:
         # Ownership and token membership are read from storage on every scoped
         # read. Keep local heartbeat precision without touching the fleet cache.
         return (merge_node_observation(self.sandboxes.get(record["id"]), record) for record in records)
 
-    def _monitor_node_records(self, records: Iterable[dict[str, Any]], *, scoped: bool = False) -> list[dict[str, Any]]:
+    def _monitor_node_records(
+        self, records: Iterable[dict[str, Any]], *, scoped: bool = False, include_subscription_usage: bool = False,
+    ) -> list[dict[str, Any]]:
         visible = [record for record in records if record.get("status") != DAEMON_NODE_DELETED_STATUS]
         if scoped:
             node_ids = {record["id"] for record in visible}
@@ -220,7 +226,7 @@ class NodeLivenessMixin(RegistryState):
             liveness = self._liveness(sandbox)
             nodes.append(
                 {
-                    **public_sandbox_record(sandbox),
+                    **public_sandbox_record(sandbox, include_subscription_usage=include_subscription_usage),
                     "queuedCommandCount": queued_counts.get(sandbox["id"], 0),
                     "activeRuns": [
                         daemon_active_run(run)

@@ -6,6 +6,7 @@ import type {
   DaemonHostOs,
   DaemonNodeCapability,
   DaemonNodeSandboxMode,
+  RuntimeSubscriptionUsage,
 } from "./daemon-node-protocol.js";
 import type { AgentRole } from "./session-store.js";
 
@@ -40,6 +41,7 @@ export interface SandboxRecord {
     detail?: string;
     version?: string;
     adapter?: DaemonAgentAdapter;
+    subscriptionUsage?: RuntimeSubscriptionUsage;
   }>>;
   disabledAgents?: AgentName[];
   agentInventory?: Partial<Record<AgentName, DaemonAgentInventory>>;

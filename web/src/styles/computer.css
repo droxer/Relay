@@ -569,18 +569,10 @@ button.computer-run-open:hover {
 
 /* ---- runtimes -------------------------------------------------------- */
 
-/* Compact, wrapping name + status pairs; versions and diagnostics stay on hover. */
 .computer-runtime-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-3) var(--sp-6);
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.computer-runtime-list[data-compact="true"] {
-  gap: var(--sp-1-5) var(--sp-4);
 }
 
 .computer-runtime-list[data-compact="true"] .computer-runtime-name {
@@ -588,9 +580,12 @@ button.computer-run-open:hover {
 }
 
 .computer-runtime-row {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--sp-2);
+  gap: var(--sp-1) var(--sp-4);
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) 0;
+  border-block-start: var(--stroke-w) solid var(--line-1);
 }
 
 .computer-runtime-name {
@@ -605,17 +600,9 @@ button.computer-run-open:hover {
   letter-spacing: var(--type-body-track);
 }
 
-[data-runtime-controls] .computer-runtime-list {
-  display: block;
-}
-
 [data-runtime-controls] .computer-runtime-row {
-  display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   min-height: var(--touch-target);
-  gap: var(--sp-1) var(--sp-4);
-  padding: var(--sp-2) var(--sp-2) var(--sp-2) 0;
-  border-block-start: var(--stroke-w) solid var(--line-1);
 }
 
 [data-runtime-controls] .computer-runtime-name {
@@ -650,6 +637,101 @@ button.computer-run-open:hover {
 .computer-runtime-feedback[role="alert"] {
   color: var(--err);
 }
+
+.computer-usage,
+.computer-usage-unavailable {
+  grid-column: 1 / -1;
+  min-width: 0;
+  color: var(--ink-2);
+  font: var(--type-meta);
+}
+
+.computer-usage {
+  margin-block: var(--sp-2) var(--sp-1);
+}
+
+.computer-usage-heading,
+.computer-usage-value {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-1) var(--sp-3);
+}
+
+.computer-usage-heading {
+  flex-wrap: wrap;
+  margin-block-end: var(--sp-2);
+}
+
+.computer-usage-heading > span,
+.computer-usage-value > :last-child {
+  color: var(--ink-1);
+  font-weight: 500;
+}
+
+.computer-usage-value > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.computer-usage-value > :last-child {
+  white-space: nowrap;
+}
+
+.computer-usage-windows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--sp-1) var(--sp-5);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.computer-usage-window {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  min-width: 0;
+  padding-block-end: var(--sp-1);
+}
+
+.computer-usage-meter {
+  --usage-fill: var(--brand-lead);
+  display: block;
+  appearance: none;
+  inline-size: 100%;
+  block-size: var(--sp-1);
+  margin: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--line-1);
+}
+
+.computer-usage-meter[data-tone="near"] { --usage-fill: var(--warn); }
+.computer-usage-meter[data-tone="full"] { --usage-fill: var(--err); }
+
+.computer-usage-meter::-webkit-meter-bar {
+  height: 100%;
+  border: 0;
+  border-radius: inherit;
+  background: var(--line-1);
+}
+
+.computer-usage-meter::-webkit-meter-optimum-value {
+  border-radius: inherit;
+  background: var(--usage-fill);
+}
+
+.computer-usage-meter::-moz-meter-bar {
+  border-radius: inherit;
+  background: var(--usage-fill);
+}
+
+.computer-usage-reset,
+.computer-usage-unavailable {
+  font: var(--type-micro);
+}
+
+.computer-usage-unavailable { margin: 0; }
 
 @media (max-width: 640px) {
   [data-runtime-controls] .computer-runtime-row {

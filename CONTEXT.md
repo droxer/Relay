@@ -123,6 +123,9 @@ the required runtime.
 A Computer may bound concurrent runs separately for each Agent Runtime; all
 runtimes also share the Computer’s total run capacity. Logical Agents using the
 same runtime share that runtime’s capacity.
+A Computer can report subscription usage for the provider account connected to
+an Agent Runtime. The provider’s allowance can be shared across Computers and
+other clients signed in to the same account.
 A runtime is not an Agent and never creates one by registering. A connecting
 Computer *offers* a **Default Agent** per ready runtime — an ordinary Logical
 Agent named after the runtime — and its User accepts or declines each, once

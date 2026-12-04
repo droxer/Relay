@@ -87,6 +87,7 @@ import {
 } from "./sandbox-session.js";
 import { GuestPool, type GuestLease } from "./guest-pool.js";
 import { discoverAgentInventory } from "./agent-inventory.js";
+import { discoverSubscriptionUsage } from "./subscription-usage.js";
 import { discoverAgentModels, type ProviderListMemory } from "./agent-models.js";
 import { BoxLiteExecutionManager, type ExecutionManager } from "./execution.js";
 import { ensureLocalDevboxOci, prepareHostAgentSkills } from "./box.js";
@@ -574,6 +575,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
   let runtimeMetadataPending = true;
   let startupMetadataPublished = false;
   let agentInventory: Awaited<ReturnType<typeof discoverAgentInventory>> = {};
+  let agentSubscriptionUsage: Awaited<ReturnType<typeof discoverSubscriptionUsage>> = {};
   const providerModelLists: ProviderListMemory = new Map();
   let agentDefaultModels: Partial<Record<AgentName, string>> = {};
   let agentModels: Awaited<ReturnType<typeof discoverAgentModels>> = {};
@@ -604,6 +606,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
     agentHealth,
     ...(runtimeMetadataPending ? { runtimeMetadataPending: true as const } : {}),
     ...(Object.keys(agentInventory).length > 0 ? { agentInventory } : {}),
+    agentSubscriptionUsage,
     customModelEndpoints: customModelEndpointAgents(),
     agentModels,
     agentDefaultModels,
@@ -974,13 +977,16 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
             ? Object.fromEntries(idle.map(agent => [agent, agentHealth[agent]]))
             : await discoverDaemonAgentHealth(environment, logger, sandboxId, discoverySignal, idle, agentHealth);
           const defaults: Partial<Record<AgentName, string>> = {};
-          const [inventory, models] = await Promise.all([
+          const ready = readyAgents(health);
+          const [inventory, models, subscriptionUsage] = await Promise.all([
             discoverAgentInventory(environment.execStream, discoverySignal, inventoryDiscoveryTimeoutMs),
-            discoverAgentModels(environment.execStream, readyAgents(health), discoverySignal, inventoryDiscoveryTimeoutMs, providerModelLists, defaults),
+            discoverAgentModels(environment.execStream, ready, discoverySignal, inventoryDiscoveryTimeoutMs, providerModelLists, defaults),
+            discoverSubscriptionUsage(environment.execStream, ready, discoverySignal, inventoryDiscoveryTimeoutMs),
           ]);
           if (discoverySignal.aborted || stopping) return;
           agentHealth = { ...agentHealth, ...health };
           agentInventory = keepInUse(inventory, agentInventory);
+          agentSubscriptionUsage = keepInUse(subscriptionUsage, agentSubscriptionUsage);
           agentModels = keepInUse(models, agentModels);
           agentDefaultModels = keepInUse(defaults, agentDefaultModels);
           runtimeMetadataPending = false;

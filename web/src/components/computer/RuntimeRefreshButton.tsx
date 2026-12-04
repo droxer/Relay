@@ -7,8 +7,8 @@ import { Button } from "../ui/button";
 import { ICON, NavRefresh } from "../icons";
 import { useKeyChange } from "../../hooks/useKeyChange";
 
-export function RuntimeRefreshButton({ nodeId, online, supported, busy }: {
-  nodeId: string; online: boolean; supported: boolean; busy: boolean;
+export function RuntimeRefreshButton({ nodeId, online, supported, busy, onRefreshed }: {
+  nodeId: string; online: boolean; supported: boolean; busy: boolean; onRefreshed?: () => void;
 }) {
   const { t } = useTranslation();
   const [status, setStatus] = useState<"idle" | "pending" | "completed" | "failed">("idle");
@@ -30,7 +30,11 @@ export function RuntimeRefreshButton({ nodeId, online, supported, busy }: {
       try {
         const result = await getRuntimeRefresh(nodeId, commandId);
         if (stopped) return;
-        if (result.status === "completed") { setStatus("completed"); return; }
+        if (result.status === "completed") {
+          setStatus("completed");
+          onRefreshed?.();
+          return;
+        }
         if (result.status === "failed" || result.status === "cancelled") { setStatus("failed"); return; }
         timer = setTimeout(() => { void poll(); }, 2000);
       } catch {
@@ -39,7 +43,7 @@ export function RuntimeRefreshButton({ nodeId, online, supported, busy }: {
     };
     void poll();
     return () => { stopped = true; clearTimeout(timer); };
-  }, [nodeId, commandId]);
+  }, [nodeId, commandId, onRefreshed]);
   useEffect(() => {
     if (status !== "completed") return;
     const timer = setTimeout(() => {

@@ -336,6 +336,7 @@ export function ComputerPage({
               <li key={node.id}>
                 <LiveComputerCard
                   node={node}
+                  onRuntimeRefresh={onRetry}
                   runtimeChange={runtimeChanges[node.id]}
                   onRuntimeChange={isPersonalComputer(node)
                     ? (agent, enabled) => void handleRuntimeChange(node, agent, enabled)
