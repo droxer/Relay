@@ -49,6 +49,13 @@ export interface WorkflowGraphEdge {
   labelPoint?: WorkflowGraphPoint;
 }
 
+export type WorkflowGraphDefinitionStep = Pick<
+  WorkflowStep,
+  "id" | "name" | "agentId" | "requiresApproval" | "executionMode" | "parallelWithPrevious"
+> & {
+  repeatOnChanges?: WorkflowStep["repeatOnChanges"];
+};
+
 export interface WorkflowGraphLayout {
   stages: WorkflowGraphStageNode[];
   edges: WorkflowGraphEdge[];
@@ -230,7 +237,7 @@ function layoutStages(
 }
 
 export function buildDefinitionGraph(
-  steps: readonly WorkflowStep[],
+  steps: readonly WorkflowGraphDefinitionStep[],
   options?: WorkflowGraphOptions,
 ): WorkflowGraphLayout {
   const legacyParallel = steps.some(step => step.parallelWithPrevious);
