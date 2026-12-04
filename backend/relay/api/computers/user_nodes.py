@@ -46,7 +46,9 @@ def list_daemon_nodes(request: Request, ctx: AppContextDep, view: str = "") -> d
             inventory = present_computer_inventory(ctx, nodes, managed_ids=managed_ids)
             return {"nodes": _web_inventory(ctx, inventory) if view == "web" else inventory}
     if actor:
-        nodes = ctx.registry.monitor_nodes_for_user(actor["userId"])
+        nodes = ctx.registry.monitor_nodes_for_user(
+            actor["userId"], include_subscription_usage=view == "web" and bool(actor.get("account")),
+        )
         inventory = present_computer_inventory(ctx, nodes, owner_user_id=actor["userId"])
         return {"nodes": _web_inventory(ctx, inventory, owner_user_id=actor["userId"]) if view == "web" else inventory}
     raise HTTPException(401, "Authentication required.")

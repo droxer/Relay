@@ -137,8 +137,11 @@ class NodeRows(DaemonStoreState):
             .mappings()
             .all()
         )
-        return [_node_agent_identity(item) for item in current] != [
-            _node_agent_identity(item) for item in node_agent_rows(node, node_pk)
+        # Subscription readings advance with every refresh. Keep only the
+        # latest reading in the node row rather than appending an audit event.
+        return [_node_agent_identity(item, include_subscription_usage=False) for item in current] != [
+            _node_agent_identity(item, include_subscription_usage=False)
+            for item in node_agent_rows(node, node_pk)
         ]
 
     def register_node(self, sandbox: dict[str, Any], *, preserve_settings: bool = False) -> dict[str, Any]:

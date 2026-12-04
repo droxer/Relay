@@ -29,8 +29,10 @@ from ..collaboration.policy import (
     ROUND_RESULT_STATE_KEY,
 )
 from ..core.model_policy import is_model_id
+from ..core.daemon_records import node_without_subscription_usage
 from ..core.runtime_status import AGENT_RUNTIME_STATUSES
 from ..core.task_attachments import TASK_ATTACHMENTS_STATE_KEY
+from ..core.timestamps import parse_iso
 from ..core.models import (
     AGENT_NAMES,
 )
@@ -149,7 +151,7 @@ class LateOutputLeaseMismatchError(CommandEventMismatchError):
     """Retain late output for recovery without accepting an unverified lease."""
 
 
-def public_sandbox_record(sandbox: dict[str, Any]) -> dict[str, Any]:
+def public_sandbox_record(sandbox: dict[str, Any], *, include_subscription_usage: bool = False) -> dict[str, Any]:
     public = {
         k: v
         for k, v in sandbox.items()
@@ -172,6 +174,8 @@ def public_sandbox_record(sandbox: dict[str, Any]) -> dict[str, Any]:
     ):
         if isinstance(values := public.get(key), dict):
             public[key] = {kind: values[kind] for kind in AGENT_NAMES if kind in values}
+    if not include_subscription_usage:
+        public = node_without_subscription_usage(public)
     for key in ("supportedAgents", "disabledAgents", "customModelEndpoints"):
         if isinstance(values := public.get(key), list):
             public[key] = [kind for kind in values if kind in AGENT_NAMES]
@@ -220,6 +224,34 @@ def _string_metadata(value: Any, limit: int = 500) -> str | None:
     return text[:limit] if text else None
 
 
+def _subscription_timestamp(value: Any) -> str | None:
+    if isinstance(value, str) and value.endswith("Z") and "T" in value and len(value) <= 40 and parse_iso(value):
+        return value
+    return None
+
+
+def _subscription_usage(raw: Any) -> dict[str, Any] | None:
+    if not isinstance(raw, dict) or not (checked_at := _subscription_timestamp(raw.get("checkedAt"))):
+        return None
+    windows = []
+    entries = raw.get("windows")
+    for entry in entries[:12] if isinstance(entries, list) else []:
+        if not isinstance(entry, dict):
+            continue
+        minutes, percent = entry.get("minutes"), entry.get("usedPercent")
+        if not isinstance(minutes, int) or isinstance(minutes, bool) or not 1 <= minutes <= 525_600:
+            continue
+        if not isinstance(percent, (int, float)) or isinstance(percent, bool) or not 0 <= percent <= 100:
+            continue
+        window: dict[str, Any] = {"minutes": minutes, "usedPercent": percent}
+        if resets_at := _subscription_timestamp(entry.get("resetsAt")):
+            window["resetsAt"] = resets_at
+        if (group := _string_metadata(entry.get("group"), limit=80)) and group.isprintable():
+            window["group"] = group
+        windows.append(window)
+    return {"checkedAt": checked_at, "windows": windows} if windows else None
+
+
 def agent_registration_state(
     payload: dict[str, Any],
 ) -> tuple[dict[str, str], dict[str, dict[str, Any]]]:
@@ -240,6 +272,8 @@ def agent_registration_state(
     }
     agents: dict[str, str] = {}
     details: dict[str, dict[str, Any]] = {}
+    usage = payload.get("agentSubscriptionUsage")
+    custom_endpoints = custom_model_endpoints_state(payload)
     for agent in AGENT_NAMES:
         raw = capability_by_kind.get(agent) or (
             raw_health.get(agent) if isinstance(raw_health, dict) else None
@@ -265,6 +299,9 @@ def agent_registration_state(
                 detail["metadataPending"] = True
             if detail:
                 details[agent] = detail
+        if agents[agent] == "ready" and agent not in custom_endpoints and isinstance(usage, dict):
+            if subscription_usage := _subscription_usage(usage.get(agent)):
+                details.setdefault(agent, {})["subscriptionUsage"] = subscription_usage
     return agents, details
 
 

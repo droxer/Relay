@@ -94,6 +94,22 @@ def runtime_run_capacity(node: dict[str, Any], executor_kind: str) -> int:
     return min(total, raw) if type(raw) is int and raw > 0 else total
 
 
+def runtime_details_without_subscription_usage(details: Any) -> Any:
+    if isinstance(details, dict) and "subscriptionUsage" in details:
+        return {key: value for key, value in details.items() if key != "subscriptionUsage"} or None
+    return details
+
+
+def node_without_subscription_usage(node: dict[str, Any]) -> dict[str, Any]:
+    details = node.get("agentDetails")
+    if not isinstance(details, dict):
+        return node
+    return {**node, "agentDetails": {
+        agent: visible for agent, detail in details.items()
+        if (visible := runtime_details_without_subscription_usage(detail)) is not None
+    }}
+
+
 def assignment_runtime(request: dict[str, Any]) -> str | None:
     assignments = request.get("assignments") or []
     index = request.get("currentIndex", 0)

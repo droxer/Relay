@@ -8,6 +8,7 @@ import { computerId } from "../../lib/createAgent";
 import { computerWorkHref } from "../../lib/workspaceScope";
 import { navigateToAppPath } from "../../lib/appRoute";
 import { RuntimeRefreshButton } from "./RuntimeRefreshButton";
+import { RuntimeSubscriptionUsage } from "./RuntimeSubscriptionUsage";
 import { RuntimeMark } from "../RuntimeMark";
 import { StateMark } from "../StateMark";
 import { NodePresence } from "../admin/NodePresence";
@@ -75,6 +76,7 @@ export function ComputerCard({
   onRename,
   onManageExecutors,
   onRuntimeChange,
+  onRuntimeRefresh,
   runtimeChange,
   onCopyId,
   onShowToken,
@@ -89,6 +91,7 @@ export function ComputerCard({
   onRename: (node: ControlPanelDaemonNodeRecord) => void;
   onManageExecutors: (node: ControlPanelDaemonNodeRecord) => void;
   onRuntimeChange?: (agent: AgentName, enabled: boolean) => void;
+  onRuntimeRefresh?: () => void;
   runtimeChange?: RuntimeChange;
   onCopyId?: (node: ControlPanelDaemonNodeRecord) => void;
   onShowToken: (node: ControlPanelDaemonNodeRecord) => void;
@@ -125,7 +128,8 @@ export function ComputerCard({
         {online ? (
           <div className="computer-card-section-actions">
             <RuntimeRefreshButton nodeId={node.id} online={online}
-              supported={Boolean(node.capabilities?.includes("runtime-refresh"))} busy={activeRuns.length > 0} />
+              supported={Boolean(node.capabilities?.includes("runtime-refresh"))} busy={activeRuns.length > 0}
+              onRefreshed={onRuntimeRefresh} />
           </div>
         ) : null}
       </div>
@@ -382,6 +386,7 @@ function RuntimeRow({
   const presence = nodeAgentPresence(node, agent);
   const stateLabel = runtimeStateLabel(node, agent, showDisabledAsStatus, t);
   const detail = runtimeNotReadyDetail(node, agent, showDisabledAsStatus, t);
+  const usage = <RuntimeSubscriptionUsage usage={node.agentDetails?.[agent]?.subscriptionUsage} t={t} />;
 
   const tooltip = [labelForExecutor(agent), stateLabel, version, detail].filter(Boolean).join(" · ");
   // Print visible state text for any non-ready runtime on an online computer
@@ -412,6 +417,7 @@ function RuntimeRow({
         ) : phase === "failed" ? (
           <p className="computer-runtime-feedback" role="alert">{t("computer.runtime_save_failed")}</p>
         ) : null}
+        {usage}
       </li>
     );
   }
@@ -427,6 +433,7 @@ function RuntimeRow({
       <RuntimeMark agent={agent} presence={presence} tone={tone} variant="labeled" role="img" aria-label={stateLabel} title={stateLabel}>
         {showStateLabel ? <span className="runtime-mark-state" aria-hidden="true">{stateLabel}</span> : null}
       </RuntimeMark>
+      {usage}
     </li>
   );
 }

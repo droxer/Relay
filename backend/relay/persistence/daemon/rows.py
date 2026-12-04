@@ -9,6 +9,7 @@ from datetime import timedelta
 from typing import Any
 from ..db_time import format_db_time, parse_db_time, require_db_time
 from ...core.ids import new_database_id
+from ...core.daemon_records import runtime_details_without_subscription_usage
 
 
 def node_to_row(
@@ -46,7 +47,7 @@ def node_to_row(
     }
 
 
-def _node_agent_identity(row: Any) -> tuple[Any, ...]:
+def _node_agent_identity(row: Any, *, include_subscription_usage: bool = True) -> tuple[Any, ...]:
     """Comparable form of a daemon_node_agents row.
 
     Normalizes across the two sides being compared: values built in Python and
@@ -54,6 +55,8 @@ def _node_agent_identity(row: Any) -> tuple[Any, ...]:
     and `disabled` may arrive as 0/1.
     """
     details = row["details"]
+    if not include_subscription_usage:
+        details = runtime_details_without_subscription_usage(details)
     return (
         row["agent"],
         row["status"],

@@ -177,6 +177,15 @@ def registered_node_record(
         for key in ("agentInventory", "agentModels", "agentDefaultModels"):
             if key in prior:
                 agent_fields.setdefault(key, prior[key])
+        for agent, details in (prior.get("agentDetails") or {}).items():
+            if (
+                agent_fields["agents"].get(agent) == "ready"
+                and agent not in agent_fields.get("customModelEndpoints", ())
+                and isinstance(details, dict)
+                and (usage := details.get("subscriptionUsage"))
+            ):
+                current = agent_fields.setdefault("agentDetails", {}).setdefault(agent, {})
+                current.setdefault("subscriptionUsage", usage)
     retired_at = prior.get("retiredAt")
     max_concurrent_runs = registered_max_concurrent_runs(payload, existing)
     return {

@@ -38,6 +38,19 @@ export interface DaemonAgentHealth {
   adapter?: DaemonAgentAdapter;
 }
 
+export interface SubscriptionUsageWindow {
+  minutes: number;
+  usedPercent: number;
+  resetsAt?: string;
+  group?: string;
+}
+
+/** Account allowance reported by a provider at a particular check. */
+export interface RuntimeSubscriptionUsage {
+  checkedAt: string;
+  windows: SubscriptionUsageWindow[];
+}
+
 export type DaemonMcpTransport = "stdio" | "sse" | "http";
 
 /** A SKILL.md directory installed in an agent's home inside the node. */
@@ -296,6 +309,7 @@ export interface DaemonNodeRegistration {
   executorCapabilities?: DaemonExecutorCapability[];
   capabilities?: DaemonNodeCapability[];
   agentHealth?: Partial<Record<AgentName, DaemonAgentHealth>>;
+  agentSubscriptionUsage?: Partial<Record<AgentName, RuntimeSubscriptionUsage>>;
   /** Readiness is current; inventory and model discovery are still running. */
   runtimeMetadataPending?: true;
   agentInventory?: Partial<Record<AgentName, DaemonAgentInventory>>;

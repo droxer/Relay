@@ -1175,6 +1175,12 @@ for signed-in owners whose Computer has reported diagnostics. The browser view
 carries observation timestamps and liveness flags, so idle age counters do
 not invalidate its ETag.
 
+The signed-in Computer owner also receives `agentDetails[agent].subscriptionUsage`
+when the daemon can read the provider account's allowance. Each reading has a
+`checkedAt` timestamp and windows with `minutes`, `usedPercent`, and an optional
+`resetsAt` timestamp or model `group`. The daemon checks usage during runtime
+discovery and on runtime refresh. Provider credentials stay on the Computer.
+
 An owner can `POST /api/v1/daemon-nodes/{id}/report-cleanup` with
 `{action: "preview"}` to request live counts from a Computer advertising
 `report-cleanup`. It returns HTTP 202 with `{commandId}`. Poll

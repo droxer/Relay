@@ -136,6 +136,8 @@ export {
   type DaemonAgentHealth,
   type DaemonAgentHealthStatus,
   type DaemonExecutorCapability,
+  type RuntimeSubscriptionUsage,
+  type SubscriptionUsageWindow,
   type DaemonAgentInventory,
   type DaemonAgentMcpServer,
   type DaemonAgentSkill,
