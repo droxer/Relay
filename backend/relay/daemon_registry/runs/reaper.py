@@ -291,7 +291,8 @@ class RunReaperMixin(RegistryState):
             # Replay the durable intent if the coordinator died before
             # publishing its stable-id cancel command.
             self.cancel_active_run(
-                request["nodeId"], request["sessionId"], request.get("error") or "Run stopped."
+                request["nodeId"], request["sessionId"], request.get("error") or "Run stopped.",
+                expected_run_request_id=request["id"],
             )
         # Recovery decides on snapshot fields alone; the header is one row
         # read, where the full session replays every event on every pass.
@@ -340,6 +341,9 @@ class RunReaperMixin(RegistryState):
             self._settle_prepared_request_for_missing_session(request["id"])
             return
         if session.get("status") in TERMINAL_SESSION_STATUSES:
+            if request["state"].get("_relay_parallel_workflow"):
+                self._settle_parallel_workflow_parent(request, session["status"])
+                return
             self.daemon_store.update_run_request(
                 request["id"],
                 {
@@ -575,11 +579,13 @@ class RunReaperMixin(RegistryState):
             if isinstance(terminal_event, dict):
                 self._claim_and_advance_run_request(terminal_event)
                 return
+        parallel = bool(request.get("parentRequestId"))
+        if parallel:
+            self._hydrate_node(request["nodeId"])
         sandbox = self.sandboxes.get(request["nodeId"])
         if not sandbox:
-            self._fail_run_request(
-                request, f"Daemon node {request['nodeId']} disappeared."
-            )
+            if not parallel:
+                self._fail_run_request(request, f"Daemon node {request['nodeId']} disappeared.")
             return
         if command_record and self._settle_lost_dispatch(
             request,
@@ -592,8 +598,10 @@ class RunReaperMixin(RegistryState):
         # replica-local liveness must not make the run terminal.
         outcome = self._stale_run_outcome(request)
         if outcome:
-            self.cancel_active_run(request["nodeId"], request["sessionId"], outcome)
-            self._fail_run_request(request, outcome)
+            self.cancel_active_run(request["nodeId"], request["sessionId"], outcome,
+                                   expected_run_request_id=request["id"])
+            if not parallel:
+                self._fail_run_request(request, outcome)
 
     # -- lost dispatches ----------------------------------------------------
 

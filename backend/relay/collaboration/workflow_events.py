@@ -19,6 +19,10 @@ from typing import Any
 from ..core.team_workflows import REVIEW_VERDICT
 from ..core.workflows import snapshot_team_id
 from .workflow_compilation import workflow_work_graph, retry_workflow_assignment
+from .workflow.parallel import (
+    apply_parallel_delivery, parallel_attempt_index, parallel_result, parallel_workflow_inputs, parallel_workflow_run,
+    project_parallel_workflow, recover_parallel_step, workflow_answer_text,
+)
 from .workflow_results import workflow_review_result, workflow_step_result
 
 
@@ -103,6 +107,9 @@ def apply_workflow_started(session: dict[str, Any], event: dict[str, Any]) -> No
         # first run's goal is the thread's own.
         **({"taskGoal": event["taskGoal"]} if isinstance(event.get("taskGoal"), str) else {}),
     }
+    if parallel_workflow_run(assignments):
+        run["parallelSteps"] = {item["workflowStepId"]: "pending" for item in assignments}
+        project_parallel_workflow(run)
     session["workflowRuns"] = [*runs, run]
     session["activeWorkflowRunId"] = run_id
 
@@ -119,9 +126,11 @@ def apply_workflow_gate_decided(session: dict[str, Any], event: dict[str, Any]) 
         raise ValueError("workflow_run_missing")
     if type(event.get("expectedRevision")) is not int or event["expectedRevision"] != current["revision"]:
         raise ValueError("workflow_stale_revision")
-    if current["status"] != "awaiting_approval":
+    index = parallel_attempt_index(current, event) if "parallelSteps" in current else current["currentIndex"]
+    step_status = current.get("parallelSteps", {}).get(current["assignments"][index]["workflowStepId"], current["status"])
+    if step_status != "awaiting_approval":
         raise ValueError("workflow_gate_closed")
-    assignment = current["assignments"][current["currentIndex"]]
+    assignment = current["assignments"][index]
     for key in ("workflowStepId", "workflowAttempt", "assignmentId"):
         if type(event.get(key)) is not type(assignment[key]) or event.get(key) != assignment[key]:
             raise ValueError("workflow_attempt_mismatch")
@@ -131,6 +140,9 @@ def apply_workflow_gate_decided(session: dict[str, Any], event: dict[str, Any]) 
         raise ValueError("workflow_gate_decision_invalid")
     updated = deepcopy(current)
     updated["status"] = "ready" if event["kind"] == "approve" else "blocked"
+    if "parallelSteps" in updated:
+        updated["parallelSteps"][assignment["workflowStepId"]] = updated["status"]
+        project_parallel_workflow(updated)
     updated["revision"] += 1
     updated["gateDecisions"].append(deepcopy(event))
     session["workflowRuns"] = [updated if run is current else run for run in runs]
@@ -146,7 +158,8 @@ def current_workflow_attempt(session: dict[str, Any], event: dict[str, Any]) -> 
         raise ValueError("workflow_run_mismatch")
     if type(event.get("expectedRevision")) is not int or event["expectedRevision"] != current["revision"]:
         raise ValueError("workflow_stale_revision")
-    assignment = current["assignments"][current["currentIndex"]]
+    index = parallel_attempt_index(current, event) if "parallelSteps" in current else current["currentIndex"]
+    assignment = current["assignments"][index]
     for key in ("workflowStepId", "workflowAttempt", "assignmentId"):
         if type(event.get(key)) is not type(assignment[key]) or event.get(key) != assignment[key]:
             raise ValueError("workflow_attempt_mismatch")
@@ -155,9 +168,11 @@ def current_workflow_attempt(session: dict[str, Any], event: dict[str, Any]) -> 
 
 def apply_workflow_step_finished(session: dict[str, Any], event: dict[str, Any]) -> None:
     current = current_workflow_attempt(session, event)
-    if current["status"] != "ready":
+    parallel = "parallelSteps" in current
+    index = parallel_attempt_index(current, event) if parallel else current["currentIndex"]
+    assignment = current["assignments"][index]
+    if current.get("parallelSteps", {}).get(assignment["workflowStepId"], current["status"]) != "ready":
         raise ValueError("workflow_step_not_ready")
-    assignment = current["assignments"][current["currentIndex"]]
     evidence = event.get("terminalEvent")
     if not isinstance(evidence, dict) or not evidence.get("runId") or not evidence.get("commandId"):
         raise ValueError("workflow_terminal_evidence_required")
@@ -169,7 +184,8 @@ def apply_workflow_step_finished(session: dict[str, Any], event: dict[str, Any])
     # Replaying an older event must reconstruct the reason originally recorded.
     result = workflow_step_result(assignment, evidence, report_diagnostics=event.get("reportDiagnostics") is True)
     loop = current.get("loop")
-    index = current["currentIndex"]
+    if parallel:
+        result = parallel_result(current, index, result)
     loop_fields = {}
     if loop and loop["startIndex"] <= index <= loop["reviewIndex"]:
         loop_fields["loopIteration"] = loop["iteration"]
@@ -182,6 +198,15 @@ def apply_workflow_step_finished(session: dict[str, Any], event: dict[str, Any])
         "timestamp": event["timestamp"], **result,
     })
     updated["revision"] += 1
+    if parallel:
+        step = assignment["workflowStepId"]
+        updated["parallelSteps"][step] = "awaiting_input" if result["status"] == "question" else result["status"]
+        updated["attemptResults"][-1]["inputAssignmentIds"] = [
+            item["assignmentId"] for item in parallel_workflow_inputs(current, assignment)
+        ]
+        project_parallel_workflow(updated)
+        session["workflowRuns"] = [updated if run is current else run for run in session["workflowRuns"]]
+        return
     if result["status"] == "succeeded":
         if loop and index == loop["reviewIndex"] and result["outputs"][REVIEW_VERDICT] == "revise":
             start = loop["startIndex"]
@@ -204,20 +229,19 @@ def apply_workflow_step_finished(session: dict[str, Any], event: dict[str, Any])
     session["workflowRuns"] = [updated if run is current else run for run in session["workflowRuns"]]
 
 
-ANSWER_LIMIT = 4000
-
-
-def workflow_answer_text(value: Any) -> str:
-    if not isinstance(value, str) or not value.strip() or len(value) > ANSWER_LIMIT:
-        raise ValueError("workflow_answer_invalid")
-    return value.strip()
-
-
 def apply_workflow_recovery_decided(session: dict[str, Any], event: dict[str, Any]) -> None:
     current = current_workflow_attempt(session, event)
     if not event.get("actorUserId") or event["actorUserId"] != session.get("ownerUserId"):
         raise ValueError("workflow_owner_required")
     updated = deepcopy(current)
+    if "parallelSteps" in current and event["kind"] != "cancel":
+        if event["kind"] == "answer":
+            workflow_answer_text(event.get("answer"))
+        recover_parallel_step(current, updated, event)
+        updated["revision"] += 1
+        updated.setdefault("recoveryDecisions", []).append(deepcopy(event))
+        session["workflowRuns"] = [updated if run is current else run for run in session["workflowRuns"]]
+        return
     if event.get("kind") == "retry":
         if current["status"] != "blocked":
             raise ValueError("workflow_retry_requires_blocked_attempt")
@@ -249,21 +273,40 @@ def apply_workflow_recovery_decided(session: dict[str, Any], event: dict[str, An
 def apply_workflow_interrupted(session: dict[str, Any], event: dict[str, Any]) -> None:
     """An owner assertion makes this attempt retryable, never successful."""
     current = current_workflow_attempt(session, event)
-    if current["status"] != "ready" or event.get("actorUserId") != session.get("ownerUserId"):
+    index = parallel_attempt_index(current, event) if "parallelSteps" in current else current["currentIndex"]
+    step = current["assignments"][index]["workflowStepId"]
+    if current.get("parallelSteps", {}).get(step, current["status"]) != "ready" or event.get("actorUserId") != session.get("ownerUserId"):
         raise ValueError("workflow_reconciliation_invalid")
     updated = deepcopy(current)
     updated["status"] = "blocked"
     updated["revision"] += 1
     updated.setdefault("interruptions", []).append(deepcopy(event))
+    if "parallelSteps" in updated:
+        updated["parallelSteps"][step] = "blocked"
+        project_parallel_workflow(updated)
     session["workflowRuns"] = [updated if run is current else run for run in session["workflowRuns"]]
 
 
 def apply_workflow_admission_blocked(session: dict[str, Any], event: dict[str, Any]) -> None:
     current = current_workflow_attempt(session, event)
-    if current["status"] != "ready":
+    index = parallel_attempt_index(current, event) if "parallelSteps" in current else current["currentIndex"]
+    step = current["assignments"][index]["workflowStepId"]
+    if current.get("parallelSteps", {}).get(step, current["status"]) != "ready":
         raise ValueError("workflow_step_not_ready")
     updated = deepcopy(current)
     updated["status"] = "blocked"
+    if "parallelSteps" in updated:
+        updated["parallelSteps"][step] = "blocked"
+        project_parallel_workflow(updated)
     updated["revision"] += 1
-    updated["admissionError"] = str(event["reason"])[:2000]
+    if "parallelSteps" in updated:
+        updated.setdefault("parallelAdmissionErrors", {})[step] = str(event["reason"])[:2000]
+    else:
+        updated["admissionError"] = str(event["reason"])[:2000]
+    session["workflowRuns"] = [updated if run is current else run for run in session["workflowRuns"]]
+
+
+def apply_parallel_step_delivery(session: dict[str, Any], event: dict[str, Any]) -> None:
+    current = current_workflow_attempt(session, event)
+    updated = apply_parallel_delivery(current, event)
     session["workflowRuns"] = [updated if run is current else run for run in session["workflowRuns"]]

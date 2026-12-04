@@ -66,6 +66,9 @@ def _complete_if_task_scoped(
             return
     elif _active_round(session).get("workScope") != {"kind": "task", "taskId": task["id"]}:
         return
+    if run_request and run_request["state"].get("_relay_parallel_workflow"):
+        ctx.registry.cancel_parallel_workflow(run_request, session, actor_user_id, outcome)
+        return
     if run_request:
         cancelled = ctx.registry.cancel_run_request_before_delivery(run_request["id"], outcome)
         if not cancelled and ctx.registry.get(run_request["nodeId"]):

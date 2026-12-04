@@ -174,8 +174,13 @@ bound to one Computer. Its independent Tasks run in their own Task Workspace
 without a Team or Project; step Agents must belong to that User and be placed
 on that Computer. Existing Team- and Project-owned definitions retain their scopes.
 A **Custom Workflow** defines
-ordered steps, each with an Agent, instructions, acceptance criteria, and an
-optional approval gate. A Custom Workflow may repeat one sequence of consecutive
+steps with an Agent, instructions, acceptance criteria, and an optional
+approval gate. A **Parallel Workflow** is a Custom Workflow whose first two
+steps run independently on a BoxLite Computer, followed by one synthesis step
+and one independent review step. Investigation and review use isolated
+workspace copies. Synthesis writes the shared deliverable. The Workflow Run
+holds one Task execution reservation while each dispatched step holds its own
+attempt and capacity slot. A Custom Workflow may repeat one sequence of consecutive
 steps when its review step requests changes, up to its saved iteration limit.
 The owner manages it where it was created. A Team-owned Workflow runs with its owning Team through a direct Workflow Run.
 A standalone Team's default and Team-owned custom definitions can be migrated to

@@ -263,15 +263,22 @@ def retry_execution_recovery(session_id: str, request: Request, ctx: AppContextD
     daemon_store = cast(_RunRequestRecovery, ctx.daemon_store)
     with ctx.registry.dispatch_lock:
         run = daemon_store.active_run_request_for_session_any_node(session_id)
-        state = dict((run or {}).get("state") or {})
-        if run and run.get("status") == "finalizing" and state.get("_relay_recovery_required"):
-            claim = state.get(TERMINAL_CLAIM_ID_STATE_KEY)
-            if claim:
-                state.pop("_relay_recovery_required", None)
-                state.pop("_relay_finalization_retry_at", None)
-                state["_relay_finalization_attempts"] = 0
-                state[TERMINAL_CLAIM_EXPIRES_STATE_KEY] = datetime.now(UTC).isoformat()
-                daemon_store.update_run_request_if_claimed(run["id"], TERMINAL_CLAIM_ID_STATE_KEY, claim, {"state": state})
+        candidates = [run] if run else []
+        if run and run["state"].get("_relay_parallel_workflow"):
+            candidates = [
+                item for item in ctx.daemon_store.list_active_run_requests(session_ids={session_id})
+                if item.get("parentRequestId") == run["id"]
+            ]
+        for candidate in candidates:
+            state = dict(candidate.get("state") or {})
+            if candidate.get("status") == "finalizing" and state.get("_relay_recovery_required"):
+                claim = state.get(TERMINAL_CLAIM_ID_STATE_KEY)
+                if claim:
+                    state.pop("_relay_recovery_required", None)
+                    state.pop("_relay_finalization_retry_at", None)
+                    state["_relay_finalization_attempts"] = 0
+                    state[TERMINAL_CLAIM_EXPIRES_STATE_KEY] = datetime.now(UTC).isoformat()
+                    daemon_store.update_run_request_if_claimed(candidate["id"], TERMINAL_CLAIM_ID_STATE_KEY, claim, {"state": state})
     return ctx.execution_lifecycle.status(session)
 
 

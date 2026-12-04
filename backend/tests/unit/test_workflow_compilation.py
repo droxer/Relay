@@ -307,3 +307,38 @@ def test_criteria_only_workflow_compiles_without_expected_outputs():
     assignments = compile_run(team)
     assert all(item["expectedOutputs"] == [] for item in assignments)
     assert assignments[0]["acceptanceCriteria"] == ["Risks documented"]
+
+
+def parallel_definition():
+    team = definition()
+    steps = team["workflowSteps"]
+    steps[1]["parallelWithPrevious"] = True
+    steps.append({**steps[0], "id": "review-result", "name": "Review result", "agentId": "builder"})
+    return team
+
+
+def test_parallel_workflow_has_two_independent_steps_and_a_join():
+    assignments = compile_run(parallel_definition())
+    first, second, synthesis, review = assignments
+    assert not first["dependsOnWorkItemIds"]
+    assert not second["dependsOnWorkItemIds"]
+    assert synthesis["dependsOnWorkItemIds"] == [first["workItemId"], second["workItemId"]]
+    assert review["dependsOnWorkItemIds"] == [synthesis["workItemId"]]
+    assert [item.get("workflowReadOnly", False) for item in assignments] == [True, True, False, True]
+    assert set(review["expectedOutputs"]) >= {"reviewVerdict"}
+
+
+@pytest.mark.parametrize("change", ["missing_review", "same_agent", "misplaced", "extra_group"])
+def test_parallel_workflow_rejects_ambiguous_shapes(change):
+    team = parallel_definition()
+    steps = team["workflowSteps"]
+    if change == "missing_review":
+        steps.pop()
+    elif change == "same_agent":
+        steps[1]["agentId"] = steps[0]["agentId"]
+    elif change == "misplaced":
+        steps[0]["parallelWithPrevious"] = steps[1].pop("parallelWithPrevious")
+    else:
+        steps[2]["parallelWithPrevious"] = True
+    with pytest.raises(ValueError, match="workflow_parallel"):
+        compile_run(team)

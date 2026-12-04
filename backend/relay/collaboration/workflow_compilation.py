@@ -15,7 +15,7 @@ from copy import deepcopy
 from typing import Any
 from uuid import NAMESPACE_URL, uuid5
 
-from ..core.team_workflows import workflow_fields, normalize_workflow_steps
+from ..core.team_workflows import REVIEW_VERDICT, workflow_fields, normalize_workflow_steps
 
 # Copy only routing/Agent data. A legacy roster may contain lead planning,
 # synthesis, optional participation or repair authority; none applies here.
@@ -66,12 +66,22 @@ def compile_workflow(
         members[agent_id] = member
     snapshot = deepcopy({**team, **fields})
     compiled: list[dict[str, Any]] = []
-    for step in fields["workflowSteps"]:
+    steps = fields["workflowSteps"]
+    parallel = len(steps) == 4 and steps[1].get("parallelWithPrevious")
+    for index, step in enumerate(steps):
         resolved_member = members.get(step["agentId"])
         if resolved_member is None:
             raise ValueError("workflow_roster_assignee_missing")
         role = resolved_member.get("agentDefaultRole") or resolved_member.get("role")
         level = resolved_member.get("roleLevel")
+        predecessors = compiled
+        if parallel and index == 1:
+            predecessors = []
+        if parallel and index == 3:
+            predecessors = compiled[2:]
+        expected_outputs = list(step.get("expectedOutputs", []))
+        if parallel and index == 3 and REVIEW_VERDICT not in expected_outputs:
+            expected_outputs.append(REVIEW_VERDICT)
         compiled.append({
             **deepcopy({key: resolved_member[key] for key in _ROUTING_FIELDS if key in resolved_member}),
             **({"role": role} if snapshot.get("projectId") and role else {}),
@@ -92,8 +102,9 @@ def compile_workflow(
             "delegationAuthority": "conductor",
             "awaitApproval": step["requiresApproval"],
             "acceptanceCriteria": list(step["acceptanceCriteria"]),
-            "expectedOutputs": list(step.get("expectedOutputs", [])),
-            "dependsOnWorkItemIds": [item["workItemId"] for item in compiled],
+            "expectedOutputs": expected_outputs,
+            "dependsOnWorkItemIds": [item["workItemId"] for item in predecessors],
+            **({"workflowReadOnly": True} if parallel and index != 2 else {}),
             "teamSnapshot": deepcopy(snapshot),
             **({"workflowSnapshot": deepcopy(snapshot)} if snapshot.get("workflowRecordVersion") == 1 else {}),
         })

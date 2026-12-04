@@ -71,7 +71,7 @@ def computer_token(ctx: Any, sandbox_id: str, node_token: str | None, body: dict
             or command.get("leaseId") != body.get("leaseId")
         ):
             raise McpError(409, "Run lease is no longer active.")
-        active = ctx.daemon_store.active_run_request_for_session_any_node(command["command"]["sessionId"])
+        active = ctx.daemon_store.run_request_for_command(command_id)
         if not active or active.get("currentCommandId") != command_id or active.get("status") != "running":
             raise McpError(409, "Run lease is no longer active.")
         session = ctx.session_store.get_session_header(command["command"]["sessionId"])

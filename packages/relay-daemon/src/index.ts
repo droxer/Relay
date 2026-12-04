@@ -1327,6 +1327,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
                 outputBacklogBytes: positiveIntEnv('RELAY_DAEMON_OUTPUT_BACKLOG_BYTES'),
                 outputDrainTimeoutMs: positiveIntEnv('RELAY_DAEMON_OUTPUT_DRAIN_TIMEOUT_MS'),
                 commandReceivedAt,
+                stateDir,
               });
           }, command.reportWorkspaceStatus ? async (blockingSessionId, signal) => {
             const statusSignal = AbortSignal.any([signal, runtimeSignal]);

@@ -122,9 +122,16 @@ class RunRequestRows(DaemonStoreState):
                 )
                 if idempotent:
                     return idempotent
-                if any(
-                    item["sessionId"] == record["sessionId"] for item in active_requests
-                ):
+                parent_id = record.get("parentRequestId")
+                if parent_id:
+                    if record.get("taskId") or not any(
+                        item["id"] == parent_id and item["sessionId"] == record["sessionId"]
+                        and item["status"] == "prepared" and not item.get("currentCommandId")
+                        and item["state"].get("_relay_parallel_workflow")
+                        for item in active_requests
+                    ):
+                        raise ThreadRunActiveError(record["sessionId"])
+                elif any(item["sessionId"] == record["sessionId"] for item in active_requests):
                     raise ThreadRunActiveError(record["sessionId"])
                 _assert_node_run_request_capacity(
                     row_to_node(node_row), active_requests, record
@@ -228,7 +235,7 @@ class RunRequestRows(DaemonStoreState):
                 for request in self.list_active_run_requests(
                     node_id, session_ids={session_id}
                 )
-                if request["sessionId"] == session_id
+                if not request.get("parentRequestId")
             ),
             None,
         )
@@ -240,7 +247,7 @@ class RunRequestRows(DaemonStoreState):
             (
                 request
                 for request in self.list_active_run_requests(session_ids={session_id})
-                if request["sessionId"] == session_id
+                if not request.get("parentRequestId")
             ),
             None,
         )
@@ -379,20 +386,23 @@ class RunRequestRows(DaemonStoreState):
             preferred = preferred_workspace_session(conn, row["node_id"], session or {})
             if preferred and preferred != request["sessionId"]:
                 return None
-            # Deduplicate a published run and its still-dispatching request.
-            reservations = {str(item["session_id"]): item["agent"] for item in conn.execute(
-                select(self.runs.c.session_id, self.runs.c.agent).where(
-                    self.runs.c.node_id == row["node_id"],
-                    self.runs.c.status.in_(("pending", "running")),
-                )
-            ).mappings()}
+            # Count every command, including siblings in one Workflow Run.
+            # A staged command and its dispatch claim share the request ID.
+            reservations = {
+                str(item["run_request_id"] or item["command_id"] or item["id"]): item["agent"]
+                for item in conn.execute(
+                    select(self.runs.c.id, self.runs.c.command_id, self.runs.c.agent, self.commands.c.run_request_id)
+                    .select_from(self.runs.outerjoin(self.commands, self.commands.c.id == self.runs.c.command_id))
+                    .where(self.runs.c.node_id == row["node_id"], self.runs.c.status.in_(("pending", "running")))
+                ).mappings()
+            }
             for item in conn.execute(select(self.run_requests).where(
                 self.run_requests.c.node_id == row["node_id"],
                 self.run_requests.c.status == "dispatching",
                 self.run_requests.c.id != request_id,
             )).mappings():
-                reservations[str(item["session_id"])] = assignment_runtime(row_to_run_request(item))
-            reservations.pop(request["sessionId"], None)
+                reservations[str(item["id"])] = assignment_runtime(row_to_run_request(item))
+            reservations.pop(request_id, None)
             capacity = node["max_concurrent_runs"] or 1
             if len(reservations) >= max(1, capacity):
                 return None

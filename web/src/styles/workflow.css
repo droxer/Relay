@@ -1515,3 +1515,40 @@
     padding: var(--sp-3) var(--sp-4);
   }
 }
+
+.workflow-parallel-setting {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+  padding-block: var(--sp-1);
+}
+
+.workflow-parallel-setting > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.workflow-parallel-role {
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.workflow-rework {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.workflow-rework > :first-child {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+@media (pointer: coarse) {
+  .workflow-parallel-setting > label,
+  .workflow-rework > button {
+    min-height: 44px;
+  }
+}

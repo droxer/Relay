@@ -12,6 +12,8 @@ import {
 } from "../../lib/workflowRuns";
 import { ActionSend, ICON, NavMore } from "../icons";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useDialogs } from "@/components/ui/DialogProvider";
 import {
@@ -21,7 +23,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-type WorkflowDecision = "approve" | "reject" | "retry" | "cancel" | "answer";
+type WorkflowDecision = "approve" | "reject" | "retry" | "cancel" | "answer" | "rework";
 
 /** The backend's answer bound (`ANSWER_LIMIT` in `collaboration/workflow_events.py`). */
 const ANSWER_MAX_CHARS = 4000;
@@ -52,7 +54,7 @@ function blockText(t: Translate, block: WorkflowBlock): string {
  * menu behind a confirmation. Every answer is bound to the attempt shown
  * here; a stale one is refused by the server and the thread refreshes.
  */
-export function WorkflowSlip({ run, decide, focusOnMount = true }: {
+export function WorkflowSlip({ run: liveRun, decide, focusOnMount = true }: {
   run: WorkflowRun;
   decide: (kind: WorkflowDecision, binding: WorkflowAttemptBinding, answer?: string) => Promise<unknown>;
   focusOnMount?: boolean;
@@ -63,6 +65,15 @@ export function WorkflowSlip({ run, decide, focusOnMount = true }: {
   const headingId = useId();
   const [pending, setPending] = useState<WorkflowDecision | string | null>(null);
   const [draft, setDraft] = useState("");
+  const [selectedStep, setSelectedStep] = useState<string>();
+  const [reworkStep, setReworkStep] = useState<string>();
+  const actionable = liveRun.parallelSteps ? liveRun.assignments.flatMap((step, index) => {
+    const state = liveRun.parallelSteps?.[step.workflowStepId];
+    return state === "blocked" || state === "awaiting_approval" || state === "awaiting_input"
+      ? [{ step, index, state }] : [];
+  }) : [];
+  const selected = actionable.find(item => item.step.workflowStepId === selectedStep);
+  const run: WorkflowRun = selected ? { ...liveRun, currentIndex: selected.index, status: selected.state } : liveRun;
   const assignment = currentWorkflowAssignment(run);
   const binding = workflowDecisionBinding(run);
 
@@ -81,6 +92,7 @@ export function WorkflowSlip({ run, decide, focusOnMount = true }: {
   const gate = run.status === "awaiting_approval";
   const asked = workflowQuestion(run);
   const block = workflowBlock(run);
+  const rework = run.parallelSteps && block?.kind === "result" && block.reason === "workflow_review_changes_requested";
 
   // `pending` names the button pressed: a decision kind, or the option text answered.
   const act = async (kind: WorkflowDecision, answer?: string) => {
@@ -114,7 +126,7 @@ export function WorkflowSlip({ run, decide, focusOnMount = true }: {
         { kind: "approve", label: t("workflow.approve"), effect: t("workflow.approve_effect", position) },
         { kind: "reject", label: t("workflow.reject"), effect: t("workflow.reject_effect") },
       ]
-    : [
+    : rework ? [] : [
         { kind: "retry", label: t("workflow.retry"), effect: t("workflow.retry_effect", { attempt: assignment.workflowAttempt + 1 }) },
       ];
 
@@ -138,12 +150,44 @@ export function WorkflowSlip({ run, decide, focusOnMount = true }: {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      {actionable.length > 1 ? (
+        <Field label={t("workflow.parallel_attention")} wrapper="div">
+          <Select value={assignment.workflowStepId} disabled={pending !== null} onValueChange={value => {
+            setSelectedStep(value ?? undefined);
+            setDraft("");
+          }}>
+            <SelectTrigger aria-label={t("workflow.parallel_attention")} className="w-full"><SelectValue /></SelectTrigger>
+            <SelectContent>{actionable.map(item =>
+              <SelectItem key={item.step.workflowStepId} value={item.step.workflowStepId}>{workflowStepName(run, item.step)}</SelectItem>
+            )}</SelectContent>
+          </Select>
+        </Field>
+      ) : null}
       {asked ? (
         asked.question
           ? <blockquote className="awaiting-input-quote">{asked.question}</blockquote>
           : <p className="awaiting-input-quote" data-empty="true">{t("workflow.question_empty")}</p>
       ) : null}
       {block ? <p className="workflow-slip-reason">{blockText(t, block)}</p> : null}
+      {rework ? (
+        <>
+          {block.note ? <p className="workflow-slip-reason">{block.note}</p> : null}
+          <div className="workflow-rework">
+            <Field label={t("workflow.parallel_rework_step")} wrapper="div">
+              <Select value={reworkStep ?? ""} disabled={pending !== null} onValueChange={value => setReworkStep(value ?? undefined)}>
+                <SelectTrigger aria-label={t("workflow.parallel_rework_step")} className="w-full">
+                  <SelectValue placeholder={t("workflow.parallel_rework_pick")} />
+                </SelectTrigger>
+                <SelectContent>{run.assignments.slice(0, -1).map(step =>
+                  <SelectItem key={step.workflowStepId} value={step.workflowStepId}>{workflowStepName(run, step)}</SelectItem>
+                )}</SelectContent>
+              </Select>
+            </Field>
+            <Button type="button" size="dense" disabled={!reworkStep || pending !== null}
+              onClick={() => void act("rework", reworkStep)}>{t("workflow.parallel_rework_action")}</Button>
+          </div>
+        </>
+      ) : null}
       {gate && assignment.acceptanceCriteria.length ? (
         <p className="workflow-slip-reason">
           {t("workflow.gate_criteria", { criteria: assignment.acceptanceCriteria.join(t("workflow.list_separator")) })}

@@ -7,6 +7,7 @@ from copy import deepcopy
 from typing import Any
 
 from ...collaboration.workflow_events import (
+    apply_parallel_step_delivery,
     apply_workflow_gate_decided, apply_workflow_started, apply_workflow_step_finished,
     apply_workflow_recovery_decided, apply_workflow_interrupted, apply_workflow_admission_blocked,
 )
@@ -342,6 +343,7 @@ def _apply_queue(session: dict[str, Any], event: dict[str, Any]) -> None:
 SESSION_EVENT_HANDLERS: dict[str, SessionEventHandler] = {
     "workflow.started": apply_workflow_started,
     "workflow.step_finished": apply_workflow_step_finished,
+    "workflow.step_delivery": apply_parallel_step_delivery,
     "workflow.recovery_decided": apply_workflow_recovery_decided,
     "workflow.interrupted": apply_workflow_interrupted,
     "workflow.admission_blocked": apply_workflow_admission_blocked,

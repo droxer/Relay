@@ -102,7 +102,7 @@ def dispatch_task_workflow(
             }, compile_workflow(team, roster, run_id=run_id), task=claimed, continue_thread=True)
             sid = session["id"]
             ctx.task_store.link_session(task["id"], sid)
-            if session["workflowRuns"][-1]["status"] == "ready":
+            if (session["workflowRuns"][-1]["status"] == "ready" or "parallelSteps" in session["workflowRuns"][-1]):
                 session = registry.admit_workflow_first_step(sid)
             else:
                 request = registry.daemon_store.active_run_request_for_task(task["id"])
