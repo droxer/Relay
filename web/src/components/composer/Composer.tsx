@@ -103,6 +103,7 @@ const ComposerView = forwardRef<ComposerHandle, {
   onRuntimeNodeChange: (nodeId: string) => void;
   running: boolean;
   permissionMode?: ThreadPermissionMode;
+  reservePermissionMode?: boolean;
   permissionModePending?: boolean;
   onPermissionModeChange?: (mode: ThreadPermissionMode) => void;
   /** Agents `@` may name in this thread — the ones on its computer. Empty
@@ -128,7 +129,7 @@ const ComposerView = forwardRef<ComposerHandle, {
   initializingThread, contextPending = false, projectName, draftProject, projectRoom = null,
   projectRoomSelected = false, onProjectRoomPicked, readOnly = false,
   runtimeNodes, runtimeNodeId, selectedRuntimeNode, activeRuntimeNode, onRuntimeNodeChange,
-  running, permissionMode, permissionModePending, onPermissionModeChange,
+  running, permissionMode, reservePermissionMode, permissionModePending, onPermissionModeChange,
   mentionCandidates = [], onSend, messageRetry, queueMessageRetry, onCancelRun, onQueue, queuePending = false,
   prompt, queue, placeholder,
 }, ref) {
@@ -572,7 +573,7 @@ const ComposerView = forwardRef<ComposerHandle, {
                   +{extraAddressedIds.length}
                 </span>
               ) : null}
-              {permissionMode ? (
+              {permissionMode || reservePermissionMode ? (
                 <ComposerPermissionMode
                   mode={permissionMode}
                   pending={permissionModePending}
