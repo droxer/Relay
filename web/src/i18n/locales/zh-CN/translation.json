@@ -4499,5 +4499,22 @@
     "clear_default": "清除默认",
     "preset_participants": "参加的智能体",
     "project_reviewer_required": "请选择另一位符合条件的项目智能体进行独立评审，然后重试。"
+  },
+  "preview": {
+    "table_summary": "{{rows}} 行 · {{columns}} 列",
+    "table_truncated": "已显示前 {{shown}} 行（共 {{total}} 行）",
+    "sheets_label": "工作表标签",
+    "jsonl_summary": "共 {{count}} 条 JSON 记录",
+    "notebook_summary": "{{cells}} 个单元格 · {{language}}",
+    "notebook_output_image": "Notebook 输出图片",
+    "slides_summary": "共 {{count}} 页幻灯片",
+    "slide_number": "第 {{number}} 页",
+    "slide_notes": "演讲者备注",
+    "truncated_binary": "文件超出在线预览大小限制，请下载查看完整内容。",
+    "archive_summary": "共 {{count}} 项 · 解压后 {{size}}",
+    "font_error": "无法加载该字体进行预览。",
+    "inspect_hex": "查看字节",
+    "hide_hex": "收起字节",
+    "hex_dump_label": "十六进制字节预览"
   }
 }

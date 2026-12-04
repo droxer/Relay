@@ -4499,5 +4499,22 @@
     "clear_default": "清除預設",
     "preset_participants": "參與的代理",
     "project_reviewer_required": "請選擇另一位符合條件的專案代理進行獨立審查，然後重試。"
+  },
+  "preview": {
+    "table_summary": "{{rows}} 列 · {{columns}} 欄",
+    "table_truncated": "已顯示前 {{shown}} 列（共 {{total}} 列）",
+    "sheets_label": "工作表分頁",
+    "jsonl_summary": "共 {{count}} 筆 JSON 記錄",
+    "notebook_summary": "{{cells}} 個儲存格 · {{language}}",
+    "notebook_output_image": "Notebook 輸出圖片",
+    "slides_summary": "共 {{count}} 頁投影片",
+    "slide_number": "第 {{number}} 頁",
+    "slide_notes": "演講者備忘錄",
+    "truncated_binary": "檔案超出線上預覽大小限制，請下載檢視完整內容。",
+    "archive_summary": "共 {{count}} 項 · 解壓後 {{size}}",
+    "font_error": "無法載入該字型進行預覽。",
+    "inspect_hex": "檢視位元組",
+    "hide_hex": "收起位元組",
+    "hex_dump_label": "十六進位位元組預覽"
   }
 }

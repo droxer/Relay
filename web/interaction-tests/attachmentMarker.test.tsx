@@ -29,7 +29,7 @@ it("names a single file and opens it in the files panel", () => {
   fireEvent.click(screen.getByRole("button"));
 
   expect(screen.getByText("report.md")).toBeTruthy();
-  expect(container.querySelector(".lucide-file-text")).toBeTruthy();
+  expect(container.querySelector('.file-format-icon[data-format="markdown"]')).toBeTruthy();
   expect(onOpenArtifact).toHaveBeenCalledWith(report);
 });
 
@@ -46,12 +46,15 @@ it("opens the reply's file list from the grouped control", () => {
 });
 
 it.each([
-  ["spreadsheet.csv", "file-spreadsheet"],
-  ["report.pdf", "file-type"],
-  ["chart.svg", "file-image"],
-])("uses a file-type glyph on the reply's %s", (name, icon) => {
+  ["spreadsheet.csv", "csv"],
+  ["report.pdf", "pdf"],
+  ["chart.svg", "svg"],
+  ["proposal.docx", "word"],
+  ["budget.xlsx", "excel"],
+  ["deck.pptx", "powerpoint"],
+])("uses the official format icon on the reply's %s", (name, format) => {
   const { container } = render(<AttachmentMarker artifacts={[file("typed", name)]} />);
-  expect(container.querySelector(`.lucide-${icon}`)).toBeTruthy();
+  expect(container.querySelector(`.file-format-icon[data-format="${format}"]`)).toBeTruthy();
 });
 
 it("shows one marker after an agent turn instead of a chip per file", () => {

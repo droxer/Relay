@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { RelayArtifact } from "relay-core";
@@ -11,50 +11,22 @@ import {
   artifactRenderMode,
   artifactSvgSrc,
 } from "../../lib/artifactPreview";
+import { isPlainTextFile, languageForFileContent, officeDocumentKind } from "../../lib/fileKinds";
 import { useArtifactBody } from "../../lib/useArtifactBody";
-import { CodeView, languageForFile } from "../CodeView";
+import { CodeView } from "../CodeView";
 import { Markdown } from "../LazyMarkdown";
+import { ArchivePreview } from "../preview/ArchivePreview";
+import { BinaryFileCard } from "../preview/BinaryFileCard";
+import { DiffView } from "../preview/DiffView";
+import { JsonPreview } from "../preview/JsonPreview";
+import { AudioPreview, FontPreview, VideoPreview } from "../preview/MediaPreview";
+import { MermaidPreview } from "../preview/MermaidPreview";
+import { NotebookPreview } from "../preview/NotebookPreview";
+import { OfficePreview } from "../preview/OfficePreview";
+import { DelimitedTablePreview } from "../preview/TablePreview";
 import type { ArtifactView } from "./ArtifactViewToggle";
 import { PdfFrame } from "./PdfFrame";
 import { Button } from "@/components/ui/button";
-
-type DiffLineKind = "add" | "del" | "meta" | "hunk" | "context";
-
-function classifyDiffLine(line: string): DiffLineKind {
-  if (line.startsWith("+++") || line.startsWith("---") || line.startsWith("diff ") || line.startsWith("index ")) {
-    return "meta";
-  }
-  if (line.startsWith("@@")) return "hunk";
-  if (line.startsWith("+")) return "add";
-  if (line.startsWith("-")) return "del";
-  return "context";
-}
-
-/** Unified diff with per-line add/delete coloring and a gutter. */
-function DiffView({ text }: { text: string }) {
-  const { t } = useTranslation();
-  const lines = useMemo(() => text.split(/\r?\n/), [text]);
-  return (
-    <div className="artifact-diff" role="group" aria-label={t("artifact.kind.diff")}>
-      {lines.map((line, index) => {
-        const kind = classifyDiffLine(line);
-        const sign = kind === "add" ? "+" : kind === "del" ? "-" : " ";
-        // The gutter draws the sign, so the text drops its own leading
-        // +/-/space — it printed twice ("- -") and indented every line.
-        const body = kind === "add" || kind === "del" || (kind === "context" && line.startsWith(" "))
-          ? line.slice(1)
-          : line;
-        return (
-          <div key={index} className={`artifact-diff-line is-${kind}`}>
-            <span className="artifact-diff-ln" aria-hidden="true">{index + 1}</span>
-            <span className="artifact-diff-sign" aria-hidden="true">{sign}</span>
-            <span className="artifact-diff-text">{body || " "}</span>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
 
 /** Terminal-styled block for command logs and test output. */
 function TerminalBlock({ text }: { text: string }) {
@@ -158,8 +130,54 @@ function PdfPreview({ sessionId, artifact }: { sessionId: string; artifact: Rela
   return <PdfFrame src={query.data} title={artifact.title} />;
 }
 
-/** Text body of a generated workspace file. Renderable types (Markdown, HTML, SVG)
- *  answer to the view switch; everything else has only its source reading. */
+/** Fetches binary artifact bytes for client-side parsers (Office, ZIP, Fonts). */
+function ArtifactBinaryPreview({
+  sessionId,
+  artifact,
+  mode,
+}: {
+  sessionId: string;
+  artifact: RelayArtifact;
+  mode: "office" | "archive" | "font";
+}) {
+  const { t } = useTranslation();
+  const name = artifactFileName(artifact);
+  const query = useQuery({
+    queryKey: ["artifact-bytes", sessionId, artifact.id],
+    queryFn: async ({ signal }) => {
+      const blob = await readArtifactBlob(sessionId, artifact.id, signal);
+      return new Uint8Array(await blob.arrayBuffer());
+    },
+    staleTime: Infinity,
+    gcTime: 60 * 1000,
+    retry: false,
+  });
+
+  if (query.isFetching && !query.data) {
+    return <p className="artifact-viewer-status" role="status">{t("artifact.loading_preview")}</p>;
+  }
+  if (query.isError) return <ArtifactPreviewError error={query.error} onRetry={() => void query.refetch()} />;
+  if (!query.data || query.data.byteLength === 0) {
+    return <p className="artifact-viewer-status" role="status">{t("artifact.preview_empty")}</p>;
+  }
+
+  if (mode === "office") {
+    const kind = officeDocumentKind(name, artifact.contentType);
+    if (kind) return <OfficePreview bytes={query.data} kind={kind} />;
+  }
+  if (mode === "archive") {
+    return <ArchivePreview bytes={query.data} />;
+  }
+  if (mode === "font") {
+    return <FontPreview bytes={query.data} name={artifact.title || name} />;
+  }
+  return <BinaryFileCard name={artifact.title || name} contentType={artifact.contentType} bytesCount={artifact.bytes} bytes={query.data} />;
+}
+
+/** Text body of a generated workspace file. Renderable types (Markdown, HTML,
+ *  SVG, CSV/TSV, JSON, Mermaid, Diff, Notebook) answer to the view switch;
+ *  code files get syntax-highlighted CodeView; everything else falls back to
+ *  plain text. */
 function WorkspaceFileContent({
   artifact,
   text,
@@ -171,19 +189,30 @@ function WorkspaceFileContent({
 }) {
   const name = artifactFileName(artifact);
   const renderMode = artifactRenderMode(artifact);
-  if (renderMode === "none") return <pre className="artifact-plain">{text}</pre>;
-  if (view === "source") return <CodeView code={text} language={languageForFile(name)} />;
+  const language = languageForFileContent(name, text, artifact.contentType);
+
+  if (renderMode === "none") {
+    return isPlainTextFile(name) && !language
+      ? <pre className="artifact-plain">{text}</pre>
+      : <CodeView code={text} language={language} />;
+  }
+  if (view === "source") return <CodeView code={text} language={language} />;
   if (renderMode === "svg") {
     // Match workspace previews: SVG stays in an image context, where embedded
     // scripts cannot execute, regardless of the download route's MIME type.
     const src = artifactSvgSrc(text);
     return src ? <ArtifactPreviewImage key={artifact.id} src={src} title={artifact.title} isSvg /> : null;
   }
-  return renderMode === "html" ? (
-    <SandboxedHtml html={text} title={artifact.title} />
-  ) : (
-    <Markdown text={text} variant="document" />
-  );
+  if (renderMode === "html") return <SandboxedHtml html={text} title={artifact.title} />;
+  if (renderMode === "markdown") return <Markdown text={text} variant="document" />;
+  if (renderMode === "table") return <DelimitedTablePreview text={text} name={name} />;
+  if (renderMode === "json") return <JsonPreview text={text} name={name} />;
+  if (renderMode === "mermaid") return <MermaidPreview text={text} />;
+  if (renderMode === "diff") return <DiffView text={text} />;
+  if (renderMode === "notebook") return <NotebookPreview text={text} />;
+  return isPlainTextFile(name) && !language
+    ? <pre className="artifact-plain">{text}</pre>
+    : <CodeView code={text} language={language} />;
 }
 
 function WorkspaceFileBody({
@@ -201,7 +230,7 @@ function WorkspaceFileBody({
   const isSvg = artifactRenderMode(artifact) === "svg";
   const wantsText = mode === "html" || mode === "text" || isSvg;
   const query = useArtifactBody(sessionId, artifact.id, { enabled: wantsText });
-  const path = artifact.workspaceRelativePath ?? artifact.path;
+  const name = artifactFileName(artifact);
 
   if (mode === "image" && !isSvg) {
     return (
@@ -214,6 +243,27 @@ function WorkspaceFileBody({
     return (
       <div className="artifact-viewer-body">
         <PdfPreview sessionId={sessionId} artifact={artifact} />
+      </div>
+    );
+  }
+  if (mode === "audio") {
+    return (
+      <div className="artifact-viewer-body">
+        <AudioPreview src={rawHref} name={artifact.title || name} contentType={artifact.contentType} />
+      </div>
+    );
+  }
+  if (mode === "video") {
+    return (
+      <div className="artifact-viewer-body">
+        <VideoPreview src={rawHref} name={artifact.title || name} />
+      </div>
+    );
+  }
+  if (mode === "office" || mode === "archive" || mode === "font") {
+    return (
+      <div className="artifact-viewer-body">
+        <ArtifactBinaryPreview sessionId={sessionId} artifact={artifact} mode={mode} />
       </div>
     );
   }
@@ -233,8 +283,12 @@ function WorkspaceFileBody({
   }
   return (
     <div className="artifact-viewer-body">
-      <p className="artifact-viewer-status" role="status">{t("artifact.workspace_file_preview")}</p>
-      {path ? <pre className="artifact-plain">{path}</pre> : null}
+      <BinaryFileCard
+        name={artifact.title || name}
+        contentType={artifact.contentType}
+        bytesCount={artifact.bytes}
+        subtitle={t("artifact.workspace_file_preview")}
+      />
     </div>
   );
 }

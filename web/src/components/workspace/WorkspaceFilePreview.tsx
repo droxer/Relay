@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProjectWorkspaceFileResponse } from "../../types";
 import { formatBytes } from "../../lib/workspaceFormat";
@@ -12,11 +12,34 @@ import {
   isMarkdownFile,
   isPdfFile,
   isRenderableFile,
-  languageForFile,
 } from "../CodeView";
+import {
+  audioMimeForFile,
+  fontFormatForFile,
+  isDiffFile,
+  isJsonFile,
+  isMermaidFile,
+  isNotebookFile,
+  isPlainTextFile,
+  isTabularFile,
+  isZipArchiveFile,
+  languageForFileContent,
+  officeDocumentKind,
+  videoMimeForFile,
+} from "../../lib/fileKinds";
+import { base64ToBytes } from "../../lib/filePreviewParsers";
 import { Markdown } from "../LazyMarkdown";
 import type { ArtifactView } from "../artifact/ArtifactViewToggle";
 import { PdfFrame } from "../artifact/PdfFrame";
+import { ArchivePreview } from "../preview/ArchivePreview";
+import { BinaryFileCard } from "../preview/BinaryFileCard";
+import { DiffView } from "../preview/DiffView";
+import { JsonPreview } from "../preview/JsonPreview";
+import { AudioPreview, FontPreview, VideoPreview } from "../preview/MediaPreview";
+import { MermaidPreview } from "../preview/MermaidPreview";
+import { NotebookPreview } from "../preview/NotebookPreview";
+import { OfficePreview } from "../preview/OfficePreview";
+import { DelimitedTablePreview } from "../preview/TablePreview";
 import { useKeyChange } from "../../hooks/useKeyChange";
 import { Button } from "@/components/ui/button";
 import { isWorkspaceRetryableError } from "../../lib/workspaceHome";
@@ -27,8 +50,9 @@ import { isWorkspaceRetryableError } from "../../lib/workspaceHome";
 type WorkspaceFileResponseLike = Omit<ProjectWorkspaceFileResponse, "projectId">;
 
 /* One workspace file on screen — rendered when the type has a presentation,
-   source otherwise. Shared by the full-page workspace tab and the thread
-   output panel so a file reads the same wherever it is opened. */
+   source otherwise. Shared by the full-page workspace tab, task/automation
+   workspaces, and the thread output panel so a file reads the same wherever
+   it is opened. */
 
 /** Which reading a file opens on, and the reset when another file is picked.
  *
@@ -67,6 +91,16 @@ export function WorkspaceFilePreview({
   const renderable = isRenderableFile(name);
   const rendered = renderable && view === "preview";
 
+  const binaryBase64 = data?.isBinary ? (data.contentBase64 ?? null) : null;
+  const decodedBinaryBytes = useMemo(() => {
+    if (!binaryBase64) return null;
+    try {
+      return base64ToBytes(binaryBase64);
+    } catch {
+      return null;
+    }
+  }, [binaryBase64]);
+
   if (isLoading) {
     return <WorkspaceLoading label={t("workspace.loading_preview")} />;
   }
@@ -82,46 +116,127 @@ export function WorkspaceFilePreview({
     );
   }
   if (!data) return null;
+
   const imageMime = imageMimeForFile(name);
   // SVG is text on the wire, but has an image presentation. Keep it in an
   // img context so embedded scripts and markup cannot enter the app document.
   const svgSrc = rendered && imageMime === "image/svg+xml" && data.content?.trim()
     ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(data.content)}`
     : null;
+
   if (data.isBinary || svgSrc) {
-    const media = svgSrc
-      ? { kind: "image" as const, src: svgSrc }
-      : data.contentBase64
-      ? imageMime
-        ? { kind: "image" as const, src: `data:${imageMime};base64,${data.contentBase64}` }
-        : isPdfFile(name)
-          ? { kind: "pdf" as const, src: `data:application/pdf;base64,${data.contentBase64}` }
-          : null
-      : null;
-    if (!media) {
-      return <p className="artifact-viewer-status">{t("workspace.binary_file")}</p>;
+    const truncationNotice = data.truncated ? (
+      <p className="workspace-preview-truncated">
+        {t("workspace.file_truncated", { limit: formatBytes(data.limitBytes, i18n.language) })}
+      </p>
+    ) : null;
+
+    if (svgSrc) {
+      return (
+        <div className="workspace-preview-viewport is-bleed">
+          <div className="artifact-viewer-body is-bleed">
+            {/* eslint-disable-next-line @next/next/no-img-element -- static export; SVG stays in img context */}
+            <img className="artifact-image-preview" src={svgSrc} alt={name} />
+            {truncationNotice}
+          </div>
+        </div>
+      );
     }
+
+    if (data.contentBase64) {
+      if (imageMime) {
+        return (
+          <div className="workspace-preview-viewport is-bleed">
+            <div className="artifact-viewer-body is-bleed">
+              {/* eslint-disable-next-line @next/next/no-img-element -- static export (no next/image optimizer); a workspace file of unknown size */}
+              <img className="artifact-image-preview" src={`data:${imageMime};base64,${data.contentBase64}`} alt={name} />
+              {truncationNotice}
+            </div>
+          </div>
+        );
+      }
+      if (isPdfFile(name)) {
+        return (
+          <div className="workspace-preview-viewport is-bleed">
+            <div className="artifact-viewer-body is-bleed">
+              <PdfFrame title={name} src={`data:application/pdf;base64,${data.contentBase64}`} />
+              {truncationNotice}
+            </div>
+          </div>
+        );
+      }
+      const audioMime = audioMimeForFile(name);
+      if (audioMime) {
+        return (
+          <div className="workspace-preview-viewport">
+            <div className="artifact-viewer-body">
+              <AudioPreview src={`data:${audioMime};base64,${data.contentBase64}`} name={name} contentType={audioMime} />
+              {truncationNotice}
+            </div>
+          </div>
+        );
+      }
+      const videoMime = videoMimeForFile(name);
+      if (videoMime) {
+        return (
+          <div className="workspace-preview-viewport">
+            <div className="artifact-viewer-body">
+              <VideoPreview src={`data:${videoMime};base64,${data.contentBase64}`} name={name} />
+              {truncationNotice}
+            </div>
+          </div>
+        );
+      }
+      const officeKind = officeDocumentKind(name);
+      if (officeKind && decodedBinaryBytes) {
+        return (
+          <div className="workspace-preview-viewport">
+            <div className="artifact-viewer-body">
+              <OfficePreview bytes={decodedBinaryBytes} kind={officeKind} truncated={data.truncated} />
+              {truncationNotice}
+            </div>
+          </div>
+        );
+      }
+      if (isZipArchiveFile(name) && decodedBinaryBytes) {
+        return (
+          <div className="workspace-preview-viewport">
+            <div className="artifact-viewer-body">
+              <ArchivePreview bytes={decodedBinaryBytes} truncated={data.truncated} />
+              {truncationNotice}
+            </div>
+          </div>
+        );
+      }
+      if (fontFormatForFile(name) && decodedBinaryBytes) {
+        return (
+          <div className="workspace-preview-viewport">
+            <div className="artifact-viewer-body">
+              <FontPreview bytes={decodedBinaryBytes} name={name} />
+              {truncationNotice}
+            </div>
+          </div>
+        );
+      }
+    }
+
     return (
-      <div className="workspace-preview-viewport is-bleed">
-        <div className="artifact-viewer-body is-bleed">
-          {media.kind === "image" ? (
-            // eslint-disable-next-line @next/next/no-img-element -- static export (no next/image optimizer); a workspace file of unknown size
-            <img className="artifact-image-preview" src={media.src} alt={name} />
-          ) : (
-            <PdfFrame title={name} src={media.src} />
-          )}
-          {data.truncated ? (
-            <p className="workspace-preview-truncated">{t("workspace.file_truncated", { limit: formatBytes(data.limitBytes, i18n.language) })}</p>
-          ) : null}
+      <div className="workspace-preview-viewport">
+        <div className="artifact-viewer-body">
+          <BinaryFileCard name={name} bytesCount={data.bytes} bytes={decodedBinaryBytes} />
+          {truncationNotice}
         </div>
       </div>
     );
   }
+
   if (!data.content || !data.content.trim()) {
     return <p className="artifact-viewer-status">{t("workspace.empty_file")}</p>;
   }
+
   const showRendered = rendered;
   const bleed = showRendered && (isMarkdownFile(name) || isHtmlFile(name));
+  const codeLanguage = languageForFileContent(name, data.content) ?? (isPlainTextFile(name) ? "text" : null);
   return (
     <div className={`workspace-preview-viewport${bleed ? " is-bleed" : ""}`}>
       <div className={`artifact-viewer-body${bleed ? " is-bleed" : ""}`}>
@@ -129,8 +244,18 @@ export function WorkspaceFilePreview({
           <Markdown text={data.content} variant="document" />
         ) : showRendered && isHtmlFile(name) ? (
           <HtmlPreview html={data.content} title={name} />
+        ) : showRendered && isTabularFile(name) ? (
+          <DelimitedTablePreview text={data.content} name={name} />
+        ) : showRendered && isJsonFile(name) ? (
+          <JsonPreview text={data.content} name={name} />
+        ) : showRendered && isMermaidFile(name) ? (
+          <MermaidPreview text={data.content} />
+        ) : showRendered && isDiffFile(name) ? (
+          <DiffView text={data.content} />
+        ) : showRendered && isNotebookFile(name) ? (
+          <NotebookPreview text={data.content} />
         ) : (
-          <CodeView code={data.content} language={languageForFile(name)} />
+          <CodeView code={data.content} language={codeLanguage} />
         )}
         {data.truncated ? (
           <p className="workspace-preview-truncated">{t("workspace.file_truncated", { limit: formatBytes(data.limitBytes, i18n.language) })}</p>

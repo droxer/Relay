@@ -117,7 +117,7 @@ export function RecordArtifacts({ taskId, artifactsDir, revision }: {
                   onClick={() => { setSelectedId(artifact.id); setPreviewOpen(true); }}
                 >
                   <span className="record-artifact-icon" aria-hidden="true">
-                    <ArtifactKindIcon kind={artifact.kind} size={ICON.md} name={fileName} />
+                    <ArtifactKindIcon kind={artifact.kind} size={ICON.md} name={fileName} contentType={artifact.contentType} />
                   </span>
                   <span className="record-artifact-copy">
                     <span className="record-artifact-name">{artifact.title}</span>

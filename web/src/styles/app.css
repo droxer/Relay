@@ -27,6 +27,7 @@
 @import "./markdown.css" layer(relay);
 @import "./syntax.css" layer(relay);
 @import "./artifact.css" layer(relay);
+@import "./file-preview.css" layer(relay);
 @import "./thread-space.css" layer(relay);
 @import "./handoff.css" layer(relay);
 @import "./direct-delegation.css" layer(relay);

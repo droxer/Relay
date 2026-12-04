@@ -10,17 +10,14 @@ import { taskAcceptancePolicy } from "../../lib/taskBoardForm";
 import { taskAttachmentUrl } from "../../api-client/tasks";
 import {
   attachmentExtensionLabel,
-  fileExtension,
   formatAttachmentSize,
   isImageAttachment,
 } from "../../lib/taskAttachments";
 import {
   ActionImport,
-  ArtifactFile,
-  ArtifactFileTable,
-  ArtifactSummary,
   ICON,
 } from "../icons";
+import { WorkspaceFileIcon } from "../artifact/ArtifactKindIcon";
 import { TaskTagList } from "../TaskTags";
 import type { ReactNode } from "react";
 import type { RecordVariant } from "./recordVocabulary";
@@ -188,12 +185,7 @@ export function TaskRecordDefinition({
 }
 
 function recordAttachmentIcon(filename: string): ReactNode {
-  const ext = fileExtension(filename);
-  if (ext === "csv" || ext === "xlsx") return <ArtifactFileTable size={ICON.sm} aria-hidden="true" />;
-  if (ext === "pdf" || ext === "txt" || ext === "md" || ext === "docx" || ext === "pptx") {
-    return <ArtifactSummary size={ICON.sm} aria-hidden="true" />;
-  }
-  return <ArtifactFile size={ICON.sm} aria-hidden="true" />;
+  return <WorkspaceFileIcon name={filename} size={ICON.sm} />;
 }
 
 function recordTimestamp(value: string | undefined, locale: string): ReactNode {

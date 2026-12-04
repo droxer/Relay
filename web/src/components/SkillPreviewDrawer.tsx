@@ -7,6 +7,9 @@ import { readSkillFile } from "../api";
 import { SKILLS_QUERY_KEY, useSkill } from "../hooks/useSkills";
 import type { SkillFileSummary } from "../types";
 import { CheckIcon, ChevronDownIcon, ICON } from "./icons";
+import { WorkspaceFileIcon } from "./artifact/ArtifactKindIcon";
+import { CodeView } from "./CodeView";
+import { isPlainTextFile, languageForFileContent } from "../lib/fileKinds";
 import { Drawer } from "@/components/ui/Drawer";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -54,6 +57,7 @@ function SkillFilePicker({ files, path, onSelect }: {
         aria-label={label}
         aria-describedby={pathId}
       >
+        <WorkspaceFileIcon name={path} size={ICON.sm} />
         <span className="skill-preview-path code" id={pathId} translate="no">{path}</span>
         <ChevronDownIcon size={ICON.sm} aria-hidden="true" />
       </PopoverTrigger>
@@ -100,6 +104,7 @@ function SkillFilePicker({ files, path, onSelect }: {
                   if (event.pointerType === "touch") event.preventBaseUIHandler();
                 }}
               >
+                <WorkspaceFileIcon name={match} size={ICON.sm} />
                 <span className="code" translate="no">{match}</span>
                 {match === path ? <CheckIcon size={ICON.sm} aria-hidden="true" /> : null}
               </CommandItem>
@@ -183,7 +188,9 @@ export function SkillPreviewDrawer({
               {skill.files.length > 1 ? (
                 <SkillFilePicker files={skill.files} path={path} onSelect={setPath} />
               ) : (
-                <span className="skill-preview-path code" translate="no">{path}</span>
+                <span className="skill-preview-path code" translate="no">
+                  <WorkspaceFileIcon name={path} size={ICON.sm} /> {path}
+                </span>
               )}
               {file ? <span className="skill-preview-bytes">{bytes(file.bytes)}</span> : null}
             </div>
@@ -194,7 +201,12 @@ export function SkillPreviewDrawer({
             ) : file?.binary ? (
               <p className="skill-preview-state">{t("skills.preview_binary")}</p>
             ) : file ? (
-              <pre key={path} className="skill-preview-content" tabIndex={0} role="region" aria-label={path}><code>{file.content}</code></pre>
+              <div key={path} className="skill-preview-code" tabIndex={0} role="region" aria-label={path}>
+                <CodeView
+                  code={file.content}
+                  language={languageForFileContent(path, file.content) ?? (isPlainTextFile(path) ? "text" : null)}
+                />
+              </div>
             ) : null}
           </div>
           {file?.truncated ? (

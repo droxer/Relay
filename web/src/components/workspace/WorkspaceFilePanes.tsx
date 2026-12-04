@@ -4,6 +4,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { StateMark } from "../StateMark";
 import { ActionRemove, ICON } from "../icons";
+import { WorkspaceFileIcon } from "../artifact/ArtifactKindIcon";
 import { Button } from "@/components/ui/button";
 import { WorkspaceFileList, WorkspacePathBreadcrumb } from "./WorkspaceFileList";
 import { WorkspaceFilePreview } from "./WorkspaceFilePreview";
@@ -19,14 +20,19 @@ import type { workspaceHomeStatus } from "../../lib/workspaceHome";
 
 function PaneHeader({
   title,
+  icon,
   actions,
 }: {
   title: string;
+  icon?: ReactNode;
   actions?: ReactNode;
 }) {
   return (
     <header className="workspace-pane-head">
-      <h2>{title}</h2>
+      <div className="workspace-pane-head-title">
+        {icon}
+        <h2>{title}</h2>
+      </div>
       {actions ? <div className="workspace-pane-head-actions">{actions}</div> : null}
     </header>
   );
@@ -108,6 +114,7 @@ export function WorkspaceFilePanes({
               the extension already in the name. */}
           <PaneHeader
             title={selected.name}
+            icon={<WorkspaceFileIcon name={selected.name} size={ICON.sm} />}
             actions={(
               <>
                 <WorkspaceFileActions

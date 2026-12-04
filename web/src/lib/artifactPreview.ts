@@ -1,7 +1,23 @@
 import type { RelayArtifact } from "relay-core";
 
 import { relayApiEndpoint } from "./apiOrigin.ts";
-import { imageMimeForFile, isHtmlFile, isMarkdownFile, languageForFile } from "./fileKinds.ts";
+import {
+  audioMimeForFile,
+  fontFormatForFile,
+  imageMimeForFile,
+  isDiffFile,
+  isHtmlFile,
+  isJsonFile,
+  isMarkdownFile,
+  isMermaidFile,
+  isNotebookFile,
+  isPdfFile,
+  isTabularFile,
+  isZipArchiveFile,
+  languageForFile,
+  officeDocumentKind,
+  videoMimeForFile,
+} from "./fileKinds.ts";
 
 /** Raw download/streaming URL for an artifact body. */
 export function artifactRawHref(sessionId: string, artifactId: string): string {
@@ -13,33 +29,97 @@ export function artifactSvgSrc(text: string | undefined): string | undefined {
   return text?.trim() ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}` : undefined;
 }
 
-type WorkspaceFilePreviewMode = "image" | "pdf" | "html" | "text" | "none";
+export type WorkspaceFilePreviewMode =
+  | "image"
+  | "pdf"
+  | "html"
+  | "audio"
+  | "video"
+  | "office"
+  | "archive"
+  | "font"
+  | "text"
+  | "none";
+
+const TEXT_APPLICATION_MIMES: ReadonlySet<string> = new Set([
+  "application/json",
+  "application/ld+json",
+  "application/xml",
+  "application/xhtml+xml",
+  "application/javascript",
+  "application/x-javascript",
+  "application/typescript",
+  "application/x-yaml",
+  "application/yaml",
+  "application/toml",
+  "application/sql",
+  "application/graphql",
+  "application/x-sh",
+  "application/x-httpd-php",
+  "application/x-ndjson",
+]);
 
 /** How a generated workspace file can be previewed, from its content type. */
 export function workspaceFilePreviewMode(contentType: string | undefined): WorkspaceFilePreviewMode {
   const type = (contentType ?? "").toLowerCase().split(";")[0].trim();
+  if (!type) return "none";
   if (type.startsWith("image/")) return "image";
+  if (type.startsWith("audio/")) return "audio";
+  if (type.startsWith("video/")) return "video";
+  if (type.startsWith("font/")) return "font";
   if (type === "application/pdf") return "pdf";
   if (type === "text/html") return "html";
-  if (type.startsWith("text/") || type === "application/json") return "text";
+  if (officeDocumentKind("", type)) return "office";
+  if (isZipArchiveFile("", type)) return "archive";
+  if (type.startsWith("text/") || TEXT_APPLICATION_MIMES.has(type) || type.endsWith("+json") || type.endsWith("+xml")) {
+    return "text";
+  }
   return "none";
 }
 
 /** How a generated workspace file can be previewed. SVG also recognizes its
  *  filename because it is often reported as XML or plain text. Other files
- *  follow the content type, with a source filename fallback for files the
- *  daemon could only call `application/octet-stream`. */
+ *  follow the content type, with filename fallbacks for files the daemon could
+ *  only call `application/octet-stream` (source, PDFs, media, Office, archives,
+ *  fonts, Mermaid, CSV/TSV, notebooks). */
 export function artifactPreviewMode(artifact: RelayArtifact): WorkspaceFilePreviewMode {
   if (isSvgArtifact(artifact)) return "image";
+  const name = artifactFileName(artifact);
   const mode = workspaceFilePreviewMode(artifact.contentType);
   if (mode !== "none") return mode;
-  return languageForFile(artifactFileName(artifact)) ? "text" : "none";
+  if (imageMimeForFile(name)) return "image";
+  if (isPdfFile(name)) return "pdf";
+  if (audioMimeForFile(name)) return "audio";
+  if (videoMimeForFile(name)) return "video";
+  if (officeDocumentKind(name)) return "office";
+  if (isZipArchiveFile(name)) return "archive";
+  if (fontFormatForFile(name)) return "font";
+  if (isHtmlFile(name)) return "html";
+  if (
+    languageForFile(name)
+    || isTabularFile(name)
+    || isMermaidFile(name)
+    || isNotebookFile(name)
+    || isDiffFile(name)
+  ) {
+    return "text";
+  }
+  return "none";
 }
 
 /** Which rendered presentation an artifact has *in addition to* its source
  *  text. "none" means the source is the only reading of it, so the panel
  *  offers no view switch. */
-type ArtifactRenderMode = "markdown" | "html" | "svg" | "none";
+export type ArtifactRenderMode =
+  | "markdown"
+  | "html"
+  | "svg"
+  | "table"
+  | "json"
+  | "mermaid"
+  | "diff"
+  | "notebook"
+  | "none";
 
 function isSvgArtifact(artifact: RelayArtifact): boolean {
   return artifact.contentType?.toLowerCase().split(";")[0].trim() === "image/svg+xml"
@@ -58,8 +138,8 @@ export function artifactFileName(artifact: RelayArtifact): string {
 }
 
 /** Whether the artifact renders to something other than its source, and how.
- *  SVG and Markdown also recognize their filenames because they can arrive
- *  with a generic content type indistinguishable from source or a log. */
+ *  SVG, Markdown, CSV/TSV, JSON, Mermaid, Diff, and Notebooks also recognize
+ *  their filenames because they can arrive with a generic content type. */
 export function artifactRenderMode(artifact: RelayArtifact): ArtifactRenderMode {
   if (artifact.kind !== "workspace_file") {
     return MARKDOWN_KINDS.has(artifact.kind) ? "markdown" : "none";
@@ -67,12 +147,18 @@ export function artifactRenderMode(artifact: RelayArtifact): ArtifactRenderMode 
   if (isSvgArtifact(artifact)) return "svg";
   const mode = artifactPreviewMode(artifact);
   if (mode === "html") return "html";
-  // Raster images and PDFs have no source reading, and binaries have no preview at
-  // all — neither earns a switch.
+  // Raster images, PDFs, audio, video, Office docs, archives, fonts, and
+  // opaque binaries have no source reading — neither earns a switch.
   if (mode !== "text") return "none";
   const name = artifactFileName(artifact);
+  const type = (artifact.contentType ?? "").toLowerCase().split(";")[0].trim();
   if (isMarkdownFile(name)) return "markdown";
   if (isHtmlFile(name)) return "html";
+  if (isNotebookFile(name)) return "notebook";
+  if (isTabularFile(name) || type === "text/csv" || type === "text/tab-separated-values") return "table";
+  if (isJsonFile(name) || type === "application/json" || type === "application/x-ndjson") return "json";
+  if (isMermaidFile(name)) return "mermaid";
+  if (isDiffFile(name)) return "diff";
   return "none";
 }
 
