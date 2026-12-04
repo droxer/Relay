@@ -12,11 +12,11 @@ from ...core.workflow_selection import predefined_style
 from ...collaboration.models import RunIntent
 from ...collaboration.service import CollaborationConductor
 from ...collaboration.errors import CollaborationError
-from ...collaboration.workflow_events import current_workflow_run
+from ...collaboration.workflow.events import current_workflow_run
 from .workflows import owned_workflow_team
 
 from ...agents.routing import resolve_agent_assignments
-from ...collaboration.workflow_compilation import compile_workflow
+from ...collaboration.workflow.compilation import compile_workflow
 from ...core.team_workflows import is_workflow_team
 from ...core.workflows import workflow_execution_snapshot
 from ...core.computer_identity import computer_id

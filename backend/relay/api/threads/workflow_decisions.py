@@ -5,25 +5,22 @@ registry adapter rechecks live admission against the frozen ledger.
 """
 from __future__ import annotations
 
-from ...core.workflows import snapshot_team_id
-
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
-from ...collaboration.workflow_events import workflow_answer_text
+from ...collaboration.workflow.results import workflow_answer_text
+from ...core.workflows import workflow_thread_matches_snapshot
+from ...daemon_registry.workflow.requests import workflow_gate_lock_key, workflow_node_ids, workflow_request_id
+from ...daemon_registry.workflow.tasks import sync_workflow_task
 from ...persistence.events import relay_event
 from ...persistence.resource_lock import resource_transaction
 from ...security.request_auth import require_user_session
 from ...teams.workflow import validate_workflow_write
-from ...daemon_registry.dispatch.workflow_admission import workflow_node_ids
 from ..actors import chat_service_user_header, get_session_header_for_actor
 from ..bodies import JsonBodyDep
 from ..deps import AppContext, AppContextDep
 from .transcript import workflow_transcript
-
-from ...daemon_registry.dispatch.workflow_tasks import sync_workflow_task
-from ...daemon_registry.dispatch.workflow_admission import workflow_request_id
 
 router = APIRouter()
 _FIELDS = frozenset({
@@ -52,7 +49,11 @@ def assert_workflow_owner_session(
 
 def _validate_body(body: dict[str, Any]) -> None:
     kind = body.get("kind")
-    fields = _FIELDS | {"answer"} if kind == "answer" else _FIELDS | {"redoStepId"} if kind == "rework" else _FIELDS
+    fields = _FIELDS
+    if kind == "answer":
+        fields = fields | {"answer"}
+    elif kind == "rework":
+        fields = fields | {"redoStepId"}
     if set(body) != fields or kind not in ("approve", "reject", "retry", "cancel", "answer", "rework"):
         raise HTTPException(400, "workflow_gate_decision_invalid")
     if kind == "answer":
@@ -90,7 +91,7 @@ def workflow_decision(
     with ctx.registry.dispatch_lock, ctx.registry.dispatch_scope(
         workflow_node_ids(initial),
     ), resource_transaction(
-        ctx.registry.daemon_store.engine, f"workflow-gate:{session_id}",
+        ctx.registry.daemon_store.engine, workflow_gate_lock_key(session_id),
     ), ctx.session_store.mutation_scope(session_id):
         session = get_session_header_for_actor(ctx.session_store, session_id, {"userId": owner, "isAdmin": False})
         if _request_body["kind"] in ("retry", "cancel", "answer", "rework"):
@@ -111,10 +112,9 @@ def workflow_decision(
         if not run or session.get("activeWorkflowRunId") != run["workflowRunId"]:
             raise HTTPException(409, "workflow_run_mismatch")
         snapshot = run["teamSnapshot"]
-        if any(session.get(key) != (snapshot_team_id(snapshot) if key == "teamId" else snapshot.get(team_key)) for key, team_key in (
-            ("teamId", "id"), ("projectId", "projectId"),
-            ("computerId", "computerId"), ("ownerUserId", "ownerUserId"),
-        )) or (project is not None and project["computerId"] != snapshot["computerId"]):
+        if not workflow_thread_matches_snapshot(session, snapshot) or (
+            project is not None and project["computerId"] != snapshot["computerId"]
+        ):
             raise HTTPException(409, "workflow_scope_mismatch")
         try:
             if _request_body["kind"] == "approve":

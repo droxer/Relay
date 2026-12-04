@@ -4,7 +4,7 @@ from inspect import currentframe
 
 import pytest
 
-from relay.daemon_registry.dispatch.workflow_admission import workflow_request_id
+from relay.daemon_registry.workflow.requests import workflow_request_id
 from relay.persistence.daemon import run_requests
 from relay.persistence.events import relay_task_event
 from test_team_workflows import workflow_world

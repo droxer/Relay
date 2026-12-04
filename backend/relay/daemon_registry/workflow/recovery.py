@@ -3,18 +3,18 @@ from __future__ import annotations
 
 from typing import Any
 
-from ...collaboration.workflow_events import current_workflow_run
+from ...collaboration.workflow.events import current_workflow_run
 from ...persistence.events import relay_event
 from ...persistence.resource_lock import resource_transaction
 from ..state import RegistryState
-from .workflow_tasks import assert_workflow_task_owner, sync_workflow_task
-from .workflow_admission import workflow_request_id, workflow_node_ids, workflow_request_state
+from .requests import workflow_gate_lock_key, workflow_node_ids, workflow_request_id, workflow_request_state
+from .tasks import assert_workflow_task_owner, sync_workflow_task
 
 
 class WorkflowRecoveryMixin(RegistryState):
     def decide_workflow_recovery(self, sid: str, decision: dict[str, Any]) -> dict[str, Any]:
         with self.dispatch_lock, self.dispatch_scope(workflow_node_ids(self.store.get_session_header(sid))), resource_transaction(
-            self.daemon_store.engine, f"workflow-gate:{sid}",
+            self.daemon_store.engine, workflow_gate_lock_key(sid),
         ), self.store.mutation_scope(sid):
             session = self.store.get_session_header(sid)
             if not session.get("workflowRuns"):
@@ -78,7 +78,7 @@ class WorkflowRecoveryMixin(RegistryState):
     ) -> dict[str, Any]:
         sid = session["id"]
         with self.dispatch_lock, self.dispatch_scope([parent["nodeId"]]), resource_transaction(
-            self.daemon_store.engine, f"workflow-gate:{sid}",
+            self.daemon_store.engine, workflow_gate_lock_key(sid),
         ), self.store.mutation_scope(sid):
             current = self.daemon_store.get_run_request(parent["id"])
             session = self.store.get_session_header(sid)

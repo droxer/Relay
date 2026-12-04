@@ -46,7 +46,7 @@ from ..records import (
     ROUND_RESULT_RELATIVE_PATH,
 )
 from ..state import RegistryState
-from .workflow import assert_workflow_runtime_supported
+from ..workflow.guard import assert_workflow_runtime_supported
 from .run_state import (
     _DeliveryRefused,
     _persisted_agent_state,

@@ -46,7 +46,7 @@ def test_staging_refusal_cannot_leave_a_thread(runtime, invalid):
     elif invalid == "scope":
         body["projectId"] = "other-project"
     elif invalid == "initial_attempt":
-        from relay.collaboration.workflow_compilation import retry_workflow_assignment
+        from relay.collaboration.workflow.attempts import retry_workflow_assignment
         assignments[0] = retry_workflow_assignment(assignments[0])
     else:
         assignments[0]["brief"] = "Mutated instructions"

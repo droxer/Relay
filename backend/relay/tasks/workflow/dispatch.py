@@ -9,11 +9,11 @@ from typing import Any
 from uuid import NAMESPACE_URL, uuid5
 
 from ...agents.routing import AgentRoutingError, resolve_agent_assignments
-from ...collaboration.workflow_compilation import compile_workflow
+from ...collaboration.workflow.compilation import compile_workflow
 from ...core.computer_identity import computer_id
 from ...core.daemon_records import ComputerRunCapacityError
 from ...core.task_attachments import TaskAttachmentClientUpdateRequired, require_task_attachment_support
-from ...daemon_registry.dispatch.workflow_tasks import sync_workflow_task
+from ...daemon_registry.workflow.tasks import sync_workflow_task
 from ...persistence.engine import store_transaction
 from ...persistence.events import relay_task_event
 from ...persistence.protocols import TaskDispatchAssignment

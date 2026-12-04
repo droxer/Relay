@@ -9,7 +9,7 @@ from starlette.concurrency import run_in_threadpool
 
 from ...agents.routing import resolve_agent_assignments
 from ...collaboration.models import CollaborationIdempotencyError
-from ...collaboration.workflow_compilation import compile_workflow
+from ...collaboration.workflow.compilation import compile_workflow
 from ...core.computer_identity import computer_id
 from ...core.workflow_selection import WORKFLOW_RETIRED, predefined_style
 from ...persistence.sql import names_no_uuid_row

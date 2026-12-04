@@ -3,7 +3,8 @@ from copy import deepcopy
 
 import pytest
 
-from relay.collaboration.workflow_compilation import compile_workflow, retry_workflow_assignment
+from relay.collaboration.workflow.attempts import retry_workflow_assignment
+from relay.collaboration.workflow.compilation import compile_workflow
 
 
 def definition():

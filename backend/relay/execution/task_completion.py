@@ -3,7 +3,7 @@ from collections.abc import Callable
 from contextlib import nullcontext
 from typing import Any
 
-from ..collaboration.workflow_events import active_workflow_run
+from ..collaboration.workflow.events import active_workflow_run
 from ..persistence.events import relay_event
 from ..sessions.controller import SessionController
 from ..tasks.execution import manually_completed

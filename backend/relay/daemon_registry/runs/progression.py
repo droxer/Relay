@@ -39,7 +39,7 @@ from ..records import (
     TERMINAL_CLAIM_ID_STATE_KEY,
 )
 from ..state import RegistryState
-from ..dispatch.workflow import assert_workflow_runtime_supported
+from ..workflow.guard import assert_workflow_runtime_supported
 from .finalization import (
     FINALIZATION_ATTEMPTS_STATE_KEY,
     FINALIZATION_RETRY_AT_STATE_KEY,

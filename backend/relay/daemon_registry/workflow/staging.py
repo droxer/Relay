@@ -7,13 +7,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from ...collaboration.workflow_compilation import workflow_work_graph
-from ...collaboration.workflow_events import current_workflow_run
+from ...collaboration.workflow.compilation import workflow_work_graph
+from ...collaboration.workflow.events import current_workflow_run
 from ...core.task_attachments import TASK_ATTACHMENTS_STATE_KEY
 from ...persistence.events import relay_event
 from ...persistence.resource_lock import resource_transaction
 from ..state import RegistryState
-from .workflow_admission import workflow_request_id, workflow_binding
+from .requests import workflow_binding, workflow_gate_lock_key, workflow_request_id
 
 
 _THREAD_SCOPE_KEYS = (
@@ -82,16 +82,13 @@ class WorkflowGateStagingMixin(RegistryState):
         if reused:
             payload = {**payload, "id": reused}
         session_id = payload["id"]
-        with resource_transaction(engine, f"workflow-gate:{session_id}"):
+        with resource_transaction(engine, workflow_gate_lock_key(session_id)):
             try:
                 existing = self.store.get_session_header(session_id)
             except KeyError:
                 existing = None
             if existing is not None:
-                if any(existing.get(key) != payload.get(key) for key in (
-                    "ownerUserId", "teamId", "projectId", "computerId",
-                    "workspaceLayout", "workspaceSubpath",
-                )):
+                if any(existing.get(key) != payload.get(key) for key in _THREAD_SCOPE_KEYS):
                     raise ValueError("workflow_request_conflict")
                 runs = existing.get("workflowRuns") or []
                 if any(run["workflowRunId"] == run_id for run in runs):

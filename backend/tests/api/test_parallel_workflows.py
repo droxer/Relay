@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from relay.daemon_registry.dispatch.workflow_admission import workflow_request_id
+from relay.daemon_registry.workflow.requests import workflow_request_id
 from relay.persistence.session.reducer import materialize_events
 
 from automation_helpers import DAILY_TRIGGERS

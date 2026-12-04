@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from ...core.team_workflows import REVIEW_FEEDBACK, REVIEW_VERDICT
-from ..workflow_compilation import retry_workflow_assignment
+from .attempts import retry_workflow_assignment
 
 
 def parallel_workflow_run(assignments: list[dict[str, Any]]) -> bool:
@@ -121,11 +121,3 @@ def apply_parallel_delivery(
     if (prior, delivery) not in ((None, "queued"), ("queued", "running")):
         raise ValueError("workflow_step_delivery_invalid")
     return {**current, "parallelDelivery": {**history, event["assignmentId"]: delivery}}
-
-ANSWER_LIMIT = 4000
-
-
-def workflow_answer_text(value: Any) -> str:
-    if not isinstance(value, str) or not value.strip() or len(value) > ANSWER_LIMIT:
-        raise ValueError("workflow_answer_invalid")
-    return value.strip()
