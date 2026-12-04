@@ -113,7 +113,9 @@ export function useWorkflowName(workflowId?: string | null, projectId?: string |
 }
 
 function workflowPreviewSteps(workflow: Workflow) {
-  return workflow.workflowSteps.map(({ id, name, agentId, requiresApproval }) => ({ id, name, agentId, requiresApproval }));
+  return workflow.workflowSteps.map(({ id, name, agentId, requiresApproval, executionMode, parallelWithPrevious }) => ({
+    id, name, agentId, requiresApproval, executionMode, parallelWithPrevious,
+  }));
 }
 
 function workflowAgentIds(workflow: Workflow) {

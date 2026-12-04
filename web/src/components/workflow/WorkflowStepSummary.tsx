@@ -2,6 +2,7 @@
 
 import { useTranslation } from "react-i18next";
 import type { WorkflowStepPreview } from "../../types";
+import { workflowStepGroups } from "../../lib/workflowTeamDraft";
 import { DisclosureChevron } from "../icons";
 import { WorkflowAgentFace } from "./WorkflowAgentFace";
 
@@ -16,11 +17,13 @@ export function WorkflowStepSummary({ steps, agentName, agentImage, label }: {
   label?: string;
 }) {
   const { t } = useTranslation();
+  const groups = workflowStepGroups(steps);
   return (
     <ol className="collab-style-sequence workflow-flow" aria-label={label}>
       {steps.map((step, index) => (
         <li key={step.id} data-gate={step.requiresApproval || undefined}>
-          {index > 0 ? <DisclosureChevron aria-hidden="true" className="collab-style-arrow" /> : null}
+          {index > 0 && step.executionMode !== "parallel" && !step.parallelWithPrevious
+            ? <DisclosureChevron aria-hidden="true" className="collab-style-arrow" /> : null}
           <span className="collab-style-step">
             <WorkflowAgentFace imageUrl={agentImage?.(step.agentId)} />
             <span className="collab-style-step-text">
@@ -30,6 +33,9 @@ export function WorkflowStepSummary({ steps, agentName, agentImage, label }: {
               <span className="workflow-flow-owner">
                 <span className="collab-style-step-role">{agentName(step.agentId)}</span>
                 {step.requiresApproval ? <span className="workflow-step-gate">{t("workflow.gate_badge")}</span> : null}
+                {groups.has(step.id) ? <span className="workflow-parallel-role">
+                  {t("workflow.parallel_group", { number: groups.get(step.id) })}
+                </span> : null}
               </span>
             </span>
           </span>

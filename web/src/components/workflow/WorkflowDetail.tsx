@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { Workflow, WorkflowPreview } from "../../types";
+import { workflowStepGroups, workflowStepMode } from "../../lib/workflowTeamDraft";
 import {
   ActionApprove,
   ActionEdit,
@@ -68,6 +69,8 @@ export function WorkflowDetail({
 
   const isPredefined = workflow.kind === "predefined" || detail?.kind === "predefined";
   const steps = detail?.workflowSteps ?? workflow.workflowSteps;
+  const groups = workflowStepGroups(steps);
+  const legacyParallel = steps.some(step => step.parallelWithPrevious);
 
   const gateCount = useMemo(() => {
     if (isPredefined) {
@@ -309,6 +312,11 @@ export function WorkflowDetail({
                         <div className="workflow-detail-card-head">
                           <div className="workflow-detail-card-title-group">
                             <h4 className="workflow-detail-step-name">{step.name}</h4>
+                            {groups.has(step.id) ? <span className="workflow-parallel-role">
+                              {t("workflow.parallel_group", { number: groups.get(step.id) })}
+                            </span> : null}
+                            {workflowStepMode(step, index, legacyParallel) === "review"
+                              ? <span className="workflow-parallel-role">{t("workflow.execution_review")}</span> : null}
                             {step.requiresApproval ? (
                               <span className="workflow-step-gate workflow-detail-gate-pill">
                                 <ComposerPermissionShield size={ICON.xs} aria-hidden="true" />

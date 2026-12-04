@@ -7,7 +7,7 @@ from typing import Any
 WORKFLOW_FIELDS = frozenset({"projectId", "workflowSteps"})
 STEP_FIELDS = frozenset({
     "id", "name", "agentId", "instructions", "expectedOutputs",
-    "acceptanceCriteria", "kind", "requiresApproval", "repeatOnChanges", "parallelWithPrevious",
+    "acceptanceCriteria", "kind", "requiresApproval", "repeatOnChanges", "parallelWithPrevious", "executionMode",
 })
 MAX_WORKFLOW_ITERATIONS = 10
 MAX_WORKFLOW_OUTPUTS = 32
@@ -59,8 +59,9 @@ def normalize_workflow_steps(steps: Any, members: list[str]) -> list[dict[str, A
         normalized.append(step)
         earlier.add(step["id"])
     parallel = [index for index, step in enumerate(normalized) if step.get("parallelWithPrevious")]
+    has_modes = any("executionMode" in step for step in normalized)
     if parallel and (
-        parallel != [1] or len(normalized) != 4 or has_loop
+        parallel != [1] or len(normalized) != 4 or has_loop or has_modes
         or normalized[0]["agentId"] == normalized[1]["agentId"]
         or normalized[2]["agentId"] == normalized[3]["agentId"]
         or any(not step.get("expectedOutputs") for step in normalized[:3])
@@ -68,7 +69,36 @@ def normalize_workflow_steps(steps: Any, members: list[str]) -> list[dict[str, A
         or len(set(normalized[-1].get("expectedOutputs", [])) | {REVIEW_VERDICT, REVIEW_FEEDBACK}) > MAX_WORKFLOW_OUTPUTS
     ):
         raise ValueError("workflow_parallel_steps_invalid")
+    if has_modes:
+        if has_loop or normalized[0].get("executionMode"):
+            raise ValueError("workflow_parallel_steps_invalid")
+        previous: list[dict[str, Any]] = []
+        for stage in workflow_step_stages(normalized):
+            first = stage[0]
+            if len(stage) > 1 and (
+                first.get("executionMode") == "review"
+                or any(step.get("kind") == "deployment" or not step.get("expectedOutputs") for step in stage)
+            ):
+                raise ValueError("workflow_parallel_steps_invalid")
+            if first.get("executionMode") == "review" and (
+                first.get("kind") == "deployment"
+                or any(step["agentId"] == first["agentId"] for step in previous)
+                or len(set(first.get("expectedOutputs", [])) | {REVIEW_VERDICT, REVIEW_FEEDBACK}) > MAX_WORKFLOW_OUTPUTS
+            ):
+                raise ValueError("workflow_parallel_steps_invalid")
+            previous = stage
     return normalized
+
+
+def workflow_step_stages(steps: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    """Consecutive steps marked parallel join the stage that precedes them."""
+    stages: list[list[dict[str, Any]]] = []
+    for step in steps:
+        if stages and step.get("executionMode") == "parallel":
+            stages[-1].append(step)
+        else:
+            stages.append([step])
+    return stages
 
 
 def _step(value: Any, members: list[str]) -> dict[str, Any]:
@@ -90,6 +120,8 @@ def _step(value: Any, members: list[str]) -> dict[str, Any]:
     parallel = value.get("parallelWithPrevious", False)
     if not isinstance(parallel, bool):
         raise ValueError("workflow_parallel_steps_invalid")
+    if "executionMode" in value and value["executionMode"] not in ("parallel", "review"):
+        raise ValueError("workflow_parallel_steps_invalid")
     return {
         "id": step_id, "name": _text(value.get("name"), "name", 200),
         "agentId": agent_id, "instructions": _text(value.get("instructions"), "instructions", 8000),
@@ -99,6 +131,7 @@ def _step(value: Any, members: list[str]) -> dict[str, Any]:
         "acceptanceCriteria": _texts(value.get("acceptanceCriteria"), "acceptanceCriteria"),
         **({"kind": value["kind"]} if "kind" in value else {}),
         **({"parallelWithPrevious": True} if parallel else {}),
+        **({"executionMode": value["executionMode"]} if "executionMode" in value else {}),
         "requiresApproval": approval,
     }
 

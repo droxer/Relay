@@ -28,7 +28,31 @@ export type WorkflowStepDraft = {
   repeatOnChanges?: WorkflowStep["repeatOnChanges"];
   expectedOutputs?: string;
   parallelWithPrevious?: boolean;
+  executionMode?: WorkflowStep["executionMode"];
 };
+
+type WorkflowExecutionStep = Pick<WorkflowStep, "id" | "parallelWithPrevious" | "executionMode">;
+
+export function workflowStepStages<T extends WorkflowExecutionStep>(steps: readonly T[]): T[][] {
+  const stages: T[][] = [];
+  for (const step of steps) {
+    const previous = stages.at(-1);
+    if (previous && (step.executionMode === "parallel" || step.parallelWithPrevious)) previous.push(step);
+    else stages.push([step]);
+  }
+  return stages;
+}
+
+export function workflowStepGroups(steps: readonly WorkflowExecutionStep[]): Map<string, number> {
+  const groups = workflowStepStages(steps).filter(stage => stage.length > 1);
+  return new Map(groups.flatMap((stage, index) => stage.map(step => [step.id, index + 1])));
+}
+
+export function workflowStepMode(step: WorkflowExecutionStep, index: number, legacy: boolean): WorkflowStep["executionMode"] {
+  if (step.parallelWithPrevious) return "parallel";
+  if (legacy && index === 3) return "review";
+  return step.executionMode;
+}
 
 export type WorkflowTeamDraft = {
   name: string;
@@ -77,7 +101,6 @@ export function emptyWorkflowStep(
 }
 
 export function draftFromTeam(team: Pick<AgentTeam, "name" | "workflowSteps">): WorkflowTeamDraft {
-  const parallel = team.workflowSteps?.some(step => step.parallelWithPrevious);
   return {
     name: team.name,
     steps: (team.workflowSteps ?? []).map((step) => ({
@@ -89,24 +112,31 @@ export function draftFromTeam(team: Pick<AgentTeam, "name" | "workflowSteps">): 
       requiresApproval: step.requiresApproval,
       ...(step.repeatOnChanges ? { repeatOnChanges: step.repeatOnChanges } : {}),
       ...(step.parallelWithPrevious ? { parallelWithPrevious: true } : {}),
-      ...(parallel && step.expectedOutputs ? { expectedOutputs: step.expectedOutputs.join("\n") } : {}),
+      ...(step.executionMode ? { executionMode: step.executionMode } : {}),
+      ...(step.expectedOutputs ? { expectedOutputs: step.expectedOutputs.join("\n") } : {}),
     })),
   };
 }
 
 export function moveWorkflowStep(steps: readonly WorkflowStepDraft[], from: number, to: number): WorkflowStepDraft[] {
   if (from === to || from < 0 || to < 0 || from >= steps.length || to >= steps.length) return [...steps];
-  const next = [...steps];
+  const next = editableWorkflowSteps(steps);
   const [moved] = next.splice(from, 1);
   next.splice(to, 0, moved);
-  return steps.some(step => step.parallelWithPrevious) ? setWorkflowParallel(next, true) : next;
+  return withoutFirstExecutionMode(next);
 }
 
-export function setWorkflowParallel(steps: readonly WorkflowStepDraft[], enabled: boolean): WorkflowStepDraft[] {
-  return steps.map(({ parallelWithPrevious: _parallel, ...step }, index) => ({
-    ...step,
-    ...(enabled && index === Math.min(1, steps.length - 1) ? { parallelWithPrevious: true } : {}),
-  }));
+export function editableWorkflowSteps(steps: readonly WorkflowStepDraft[]): WorkflowStepDraft[] {
+  if (!steps.some(step => step.parallelWithPrevious)) return [...steps];
+  return steps.map(({ parallelWithPrevious, ...step }, index) => {
+    const executionMode = parallelWithPrevious ? "parallel" : index === 3 ? "review" : undefined;
+    return { ...step, executionMode };
+  });
+}
+
+export function withoutFirstExecutionMode(steps: WorkflowStepDraft[]): WorkflowStepDraft[] {
+  if (!steps[0]?.executionMode) return steps;
+  return [{ ...steps[0], executionMode: undefined }, ...steps.slice(1)];
 }
 
 export function replaceWorkflowStep(
@@ -136,7 +166,10 @@ export function validateWorkflowDraft(draft: WorkflowTeamDraft, allowedAgentIds:
   const allowed = new Set(allowedAgentIds);
   const previous = new Set<string>();
   let hasRepeat = false;
-  const parallel = draft.steps.some(step => step.parallelWithPrevious);
+  const legacyParallel = draft.steps.some(step => step.parallelWithPrevious);
+  const parallel = legacyParallel || draft.steps.some(step => step.executionMode);
+  const stages = workflowStepStages(draft.steps);
+  const grouped = new Set(stages.filter(stage => stage.length > 1).flatMap(stage => stage.map(step => step.id)));
   for (const [index, step] of draft.steps.entries()) {
     const field: WorkflowDraftErrors["fields"][string] = {};
     const stepName = step.name.trim();
@@ -152,7 +185,7 @@ export function validateWorkflowDraft(draft: WorkflowTeamDraft, allowedAgentIds:
     else if (criteria.length > WORKFLOW_LIMITS.lines) field.acceptanceCriteria = "too_many";
     else if (criteria.some((entry) => entry.length > WORKFLOW_LIMITS.line)) field.acceptanceCriteria = "too_long";
     const outputs = lines(step.expectedOutputs ?? "");
-    if (parallel && index < 3 && !outputs.length) field.expectedOutputs = "required";
+    if ((grouped.has(step.id) || (legacyParallel && index < 3)) && !outputs.length) field.expectedOutputs = "required";
     else if (outputs.length > WORKFLOW_LIMITS.lines) field.expectedOutputs = "too_many";
     else if (outputs.some(entry => entry.length > WORKFLOW_LIMITS.line)) field.expectedOutputs = "too_long";
     if (Object.keys(field).length) errors.fields[step.id] = field;
@@ -164,9 +197,13 @@ export function validateWorkflowDraft(draft: WorkflowTeamDraft, allowedAgentIds:
     }
     previous.add(step.id);
   }
-  if (parallel && (draft.steps.length !== 4 || hasRepeat
+  if (legacyParallel && (draft.steps.length !== 4
     || draft.steps[0]?.agentId === draft.steps[1]?.agentId
     || draft.steps[2]?.agentId === draft.steps[3]?.agentId)) errors.parallel = true;
+  if (parallel && (hasRepeat || draft.steps[0]?.executionMode || stages.some((stage, index) => {
+    if (stage[0].executionMode !== "review") return false;
+    return stage.length > 1 || stages[index - 1]?.some(step => step.agentId === stage[0].agentId);
+  }))) errors.parallel = true;
   return errors;
 }
 
@@ -206,7 +243,7 @@ export function workflowDraftUpdate(draft: WorkflowTeamDraft, saved: WorkflowTea
   const previous = workflowDraftFields(saved);
   const next = workflowDraftFields(draft);
   const originals = new Map(previous.workflowSteps.map(step => [step.id, step]));
-  const byId = Object.fromEntries(next.workflowSteps.flatMap(({ id, repeatOnChanges, parallelWithPrevious, expectedOutputs, ...fields }) => {
+  const byId = Object.fromEntries(next.workflowSteps.flatMap(({ id, repeatOnChanges, parallelWithPrevious, executionMode, expectedOutputs, ...fields }) => {
     const original = originals.get(id);
     const patch = Object.fromEntries(Object.entries(fields).filter(([key, value]) => {
       const before = original?.[key as keyof typeof fields];
@@ -216,10 +253,12 @@ export function workflowDraftUpdate(draft: WorkflowTeamDraft, saved: WorkflowTea
     const repeatChanged = repeatOnChanges?.fromStepId !== before?.fromStepId
       || repeatOnChanges?.maxIterations !== before?.maxIterations;
     const parallelChanged = Boolean(parallelWithPrevious) !== Boolean(original?.parallelWithPrevious);
+    const modeChanged = executionMode !== original?.executionMode;
     const outputsChanged = JSON.stringify(expectedOutputs) !== JSON.stringify(original?.expectedOutputs);
-    return Object.keys(patch).length || repeatChanged || parallelChanged || outputsChanged
+    return Object.keys(patch).length || repeatChanged || parallelChanged || modeChanged || outputsChanged
       ? [[id, { ...patch, ...(repeatChanged ? { repeatOnChanges: repeatOnChanges ?? null } : {}),
         ...(parallelChanged ? { parallelWithPrevious: parallelWithPrevious ?? false } : {}),
+        ...(modeChanged ? { executionMode: executionMode ?? null } : {}),
         ...(outputsChanged ? { expectedOutputs: expectedOutputs ?? null } : {}) }]]
       : [];
   }));
@@ -298,6 +337,7 @@ function workflowDraftFields(draft: WorkflowTeamDraft): Pick<WorkflowMutationInp
       requiresApproval: step.requiresApproval,
       ...(step.repeatOnChanges ? { repeatOnChanges: step.repeatOnChanges } : {}),
       ...(step.parallelWithPrevious ? { parallelWithPrevious: true } : {}),
+      ...(step.executionMode ? { executionMode: step.executionMode } : {}),
       ...(lines(step.expectedOutputs ?? "").length ? { expectedOutputs: lines(step.expectedOutputs ?? "") } : {}),
     })),
   };

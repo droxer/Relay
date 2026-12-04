@@ -300,7 +300,7 @@ export interface Workflow {
 
 export interface TeamWorkflow extends Workflow { teamId: string }
 
-export type WorkflowStepPreview = Pick<WorkflowStep, "id" | "name" | "agentId" | "requiresApproval">;
+export type WorkflowStepPreview = Pick<WorkflowStep, "id" | "name" | "agentId" | "requiresApproval" | "executionMode" | "parallelWithPrevious">;
 export type WorkflowPreview = Omit<Workflow, "workflowSteps" | "ownerUserId"> & { workflowSteps: WorkflowStepPreview[] };
 export type TeamWorkflowPreview = WorkflowPreview & { teamId: string };
 
@@ -317,10 +317,12 @@ export type StandaloneWorkflowChoice = Pick<Workflow, "id" | "name" | "enabled" 
 
 export type WorkflowMutationInput = Pick<Workflow, "name" | "projectId" | "workflowSteps" | "ownerTeamId" | "computerId"> & { enabled?: boolean };
 
-export type WorkflowStepFields = Partial<Omit<WorkflowStep, "id" | "kind" | "expectedOutputs" | "repeatOnChanges">> & {
+export type WorkflowStepFields = Partial<Omit<WorkflowStep, "id" | "kind" | "expectedOutputs" | "repeatOnChanges" | "executionMode" | "parallelWithPrevious">> & {
   kind?: WorkflowStep["kind"] | null;
   expectedOutputs?: string[] | null;
   repeatOnChanges?: WorkflowStep["repeatOnChanges"] | null;
+  executionMode?: WorkflowStep["executionMode"] | null;
+  parallelWithPrevious?: boolean | null;
 };
 export type WorkflowStepChanges = { byId?: Record<string, WorkflowStepFields>; order?: string[] };
 export type WorkflowDraftUpdate = { name?: string; workflowStepChanges?: WorkflowStepChanges };

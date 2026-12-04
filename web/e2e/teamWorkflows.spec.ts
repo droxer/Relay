@@ -120,7 +120,9 @@ async function fixture(
   const taskCreates: Record<string, unknown>[] = [];
   const preview = (workflow: Record<string, any>) => ({
     ...workflow,
-    workflowSteps: workflow.workflowSteps.map(({ id, name, agentId, requiresApproval }: Record<string, any>) => ({ id, name, agentId, requiresApproval })),
+    workflowSteps: workflow.workflowSteps.map(({ id, name, agentId, requiresApproval, executionMode }: Record<string, any>) => (
+      { id, name, agentId, requiresApproval, executionMode }
+    )),
   });
   await page.route("**/api/**", async (route) => {
     const { pathname: path, searchParams } = new URL(route.request().url());
@@ -627,18 +629,40 @@ for (const [language, leadLabel, participantsLabel] of [
 for (const [theme, width] of [["light", 320], ["dark", 390], ["dark", 820], ["light", 1440]] as const) {
   test(`parallel Workflow editor fits a ${width}px ${theme} viewport`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
-    await fixture(page, false, theme, 0, false, false, false, false, true);
+    const { workflowWrites } = await fixture(page, false, theme, 0, false, false, false, false, true);
     await page.goto("/workflows");
     await page.getByRole("button", { name: "New workflow", exact: true }).click();
     const drawer = page.getByRole("dialog", { name: "New workflow" });
-    const parallel = drawer.getByRole("checkbox", { name: "Run the first two steps in parallel" });
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-    await parallel.focus();
-    await page.keyboard.press("Space");
-    await expect(parallel).toBeChecked();
-    await expect(drawer.getByText("Parallel investigation", { exact: true })).toBeVisible();
-    await expect(drawer.getByRole("textbox", { name: "Required outputs", exact: true })).toBeVisible();
-    await expect(drawer.getByRole("button", { name: "Save workflow", exact: true })).toBeInViewport();
+    await drawer.getByRole("textbox", { name: "Workflow name", exact: true }).fill("Parallel after setup");
+    const add = drawer.getByRole("button", { name: "Add step", exact: true });
+    const save = drawer.getByRole("button", { name: "Save workflow", exact: true });
+    const names = ["Prepare", "Read requirements", "Inspect implementation", "Check tests"];
+    for (const [index, name] of names.entries()) {
+      if (index) await add.click();
+      await drawer.getByRole("textbox", { name: "Step name", exact: true }).fill(name);
+      await drawer.getByRole("textbox", { name: "Instructions", exact: true }).fill(name);
+      await drawer.getByRole("textbox", { name: /^Acceptance criteria/ }).fill("Document the evidence.");
+      if (index > 1) {
+        const execution = drawer.getByRole("combobox", { name: "Execution", exact: true });
+        await execution.press("Enter");
+        await page.getByRole("option", { name: "In parallel with previous step" }).click();
+        await drawer.getByRole("textbox", { name: "Required outputs", exact: true }).fill("Evidence");
+      }
+    }
+    await expect(drawer.getByText("Parallel group 1", { exact: true })).toHaveCount(3);
+    await drawer.getByRole("button", { name: "Step 2 Read requirements", exact: true }).click();
+    await drawer.getByRole("textbox", { name: "Required outputs", exact: true }).fill("Evidence");
+    await expect(save).toBeInViewport();
     expect(await drawer.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+    await save.click();
+    await expect(drawer).toBeHidden();
+    expect(workflowWrites[0]).toMatchObject({ workflowSteps: [
+      { name: "Prepare" }, { name: "Read requirements", expectedOutputs: ["Evidence"] },
+      { name: "Inspect implementation", executionMode: "parallel", expectedOutputs: ["Evidence"] },
+      { name: "Check tests", executionMode: "parallel", expectedOutputs: ["Evidence"] },
+    ] });
+    await page.goto("/workflows/wf_ship");
+    await expect(page.getByText("Parallel group 1", { exact: true })).toHaveCount(3);
   });
 }

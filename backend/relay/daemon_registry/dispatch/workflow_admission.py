@@ -7,7 +7,7 @@ from collections.abc import Callable
 from typing import Any
 from uuid import NAMESPACE_URL, uuid5
 
-from ...collaboration.workflow.parallel import parallel_workflow_inputs
+from ...collaboration.workflow.parallel import parallel_workflow_inputs, workflow_review_attempt
 from ...core.computer_identity import computer_id
 from ...core.daemon_capabilities import has_capability
 from ...core.daemon_records import ComputerRunCapacityError
@@ -148,7 +148,8 @@ def _loop_brief(
     return brief, predecessors
 
 
-def _workflow_step_brief(run: dict[str, Any], first: dict[str, Any]) -> str:
+def _workflow_step_brief(run: dict[str, Any], index: int) -> str:
+    first = run["assignments"][index]
     predecessor_outputs = [
         result for result in run.get("attemptResults", []) if result["status"] == "succeeded"
     ]
@@ -157,9 +158,9 @@ def _workflow_step_brief(run: dict[str, Any], first: dict[str, Any]) -> str:
         predecessor_outputs = parallel_workflow_inputs(run, first)
         if first.get("workflowReadOnly"):
             loop_brief = "Read the workspace snapshot and submit your deliverable in work.outputs. Workspace edits are private to this attempt.\n"
-        if first == run["assignments"][-1]:
+        if workflow_review_attempt(run, index):
             loop_brief += (
-                "Review the synthesis and its evidence. Set work.outputs.reviewVerdict to pass or revise. "
+                "Review the preceding work and its evidence. Set work.outputs.reviewVerdict to pass or revise. "
                 "For revise, put actionable findings and the affected steps in work.outputs.reviewFeedback.\n"
             )
         rework = next((item for item in reversed(run.get("recoveryDecisions", [])) if item["kind"] == "rework"), None)
@@ -351,7 +352,7 @@ class WorkflowAdmissionMixin(RegistryState):
                 # Dedicated workflow staging does not pass through generic
                 # intake, which normally supplies the AgentState defaults.
                 command["state"] = {**initial_agent_state(session["taskGoal"]), **command["state"]}
-                command["state"]["assignment_brief"] = _workflow_step_brief(run, first)
+                command["state"]["assignment_brief"] = _workflow_step_brief(run, run["currentIndex"])
                 expected_outputs = first["expectedOutputs"]
                 if (loop := run.get("loop")) and index == loop["reviewIndex"]:
                     expected_outputs = list(dict.fromkeys([*expected_outputs, REVIEW_VERDICT]))
@@ -429,16 +430,27 @@ class WorkflowAdmissionMixin(RegistryState):
             raise ValueError(error.message) from error
         command["state"] = {**initial_agent_state(parent["taskGoal"]), **command["state"],
                             "round_result_file": ".relay/round-result.json",
-                            "assignment_brief": _workflow_step_brief(run, step),
+                            "assignment_brief": _workflow_step_brief(run, index),
                             "workflow_expected_outputs": step["expectedOutputs"]}
         command["reportExecutionStarted"] = True
         for key in ("prior_conversation", "resume_prior_conversation", "resume_session_id", "resume_mode"):
             command["state"].pop(key, None)
         if step.get("workflowReadOnly"):
+            review = workflow_review_attempt(run, index)
+            group = step.get("workflowStageId")
+            revision = None
+            if group or step.get("workflowReview"):
+                predecessors = set(step["dependsOnWorkItemIds"])
+                inputs = [item["assignmentId"] for item in run["assignments"] if item["workItemId"] in predecessors]
+                # Each group shares one capture, and fresh predecessor attempts
+                # invalidate that capture during rework.
+                revision = str(uuid5(NAMESPACE_URL, json.dumps([group or step["workflowStepId"], inputs])))
+            elif review:
+                revision = run["assignments"][index - 1]["assignmentId"]
             command["workflowIsolation"] = {
                 "workflowRunId": step["workflowRunId"],
-                "snapshot": "review" if index == 3 else "investigation",
-                **({"revision": run["assignments"][2]["assignmentId"]} if index == 3 else {}),
+                "snapshot": "review" if review else "investigation",
+                **({"revision": revision} if revision else {}),
             }
             manager = command["state"].pop("project_manager", None)
             if manager:

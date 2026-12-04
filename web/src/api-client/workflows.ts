@@ -129,6 +129,7 @@ function applyWorkflowUpdate(base: Workflow, update: Omit<WorkflowUpdate, "teamL
       kind = current?.kind,
       expectedOutputs = current?.expectedOutputs,
       repeatOnChanges = current?.repeatOnChanges,
+      executionMode = current?.executionMode,
       ...patch
     } = fieldsForStep ?? {};
     const step = { ...current, ...patch, id };
@@ -141,6 +142,7 @@ function applyWorkflowUpdate(base: Workflow, update: Omit<WorkflowUpdate, "teamL
       ...(expectedOutputs == null ? {} : { expectedOutputs }),
       ...(repeatOnChanges == null ? {} : { repeatOnChanges }),
       ...(step.parallelWithPrevious ? { parallelWithPrevious: true } : {}),
+      ...(executionMode == null ? {} : { executionMode }),
     });
   }
   return { ...base, ...saved, workflowSteps: steps };

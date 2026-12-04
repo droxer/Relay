@@ -4,13 +4,12 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { WorkflowAgent } from "./WorkflowEditor";
 import type { WorkflowFieldError, WorkflowStepDraft, WorkflowStepField } from "../../lib/workflowTeamDraft";
-import { workflowParallelRoleKey } from "../../lib/workflowRuns";
 import { WORKFLOW_LIMITS } from "../../lib/workflowTeamDraft";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectGroup, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
   DropdownMenu,
@@ -30,7 +29,11 @@ type Props = {
   agents: readonly WorkflowAgent[];
   errors?: Partial<Record<WorkflowStepField, WorkflowFieldError>>;
   disabled?: boolean;
-  parallel?: boolean;
+  parallelGroup?: number;
+  executionMode?: WorkflowStepDraft["executionMode"];
+  outputsRequired?: boolean;
+  showOutputs?: boolean;
+  onExecutionModeChange?: (mode: WorkflowStepDraft["executionMode"]) => void;
   expanded: boolean;
   onToggle: () => void;
   onChange: (patch: Partial<WorkflowStepDraft>) => void;
@@ -42,7 +45,8 @@ type Props = {
  *  record, and whether a person approves it first. Reordering is by buttons
  *  (and the phone's action sheet), never drag, so touch and keyboard both work. */
 export function WorkflowStepCard({
-  step, index, count, agents, errors = {}, disabled, parallel, expanded, onToggle, onChange, onMove, onRemove,
+  step, index, count, agents, errors = {}, disabled, parallelGroup, executionMode,
+  outputsRequired, showOutputs, onExecutionModeChange, expanded, onToggle, onChange, onMove, onRemove,
 }: Props) {
   const { t } = useTranslation();
   const uid = useId();
@@ -79,8 +83,8 @@ export function WorkflowStepCard({
                 <WorkflowAgentFace imageUrl={owner.profileImageUrl} />
                 <span translate="no">{owner.displayName}</span>
               </span> : null}
-              {parallel && index < 4 ? <span className="workflow-parallel-role">
-                {t(workflowParallelRoleKey(index))}
+              {parallelGroup || executionMode === "review" ? <span className="workflow-parallel-role">
+                {parallelGroup ? t("workflow.parallel_group", { number: parallelGroup }) : t("workflow.execution_review")}
               </span> : null}
               {step.requiresApproval ? <span className="workflow-step-gate">{t("workflow.gate_badge")}</span> : null}
               {!expanded && needsAttention ? <span className="text-destructive">{t("workflow.step_needs_attention")}</span> : null}
@@ -180,11 +184,27 @@ export function WorkflowStepCard({
                 {...described("acceptanceCriteria", "criteria", id("criteria-hint"))}
               />
             </Field>
-            {parallel && index < 3 ? (
-              <Field label={t("workflow.parallel_outputs")} wrapper="div" htmlFor={id("outputs")} required
+            {onExecutionModeChange ? (
+              <Field label={t("workflow.execution")} wrapper="div" htmlFor={id("execution")} className="workflow-step-wide">
+                <Select value={executionMode ?? "sequential"} disabled={disabled}
+                  onValueChange={value => onExecutionModeChange(value === "parallel" || value === "review" ? value : undefined)}>
+                  <SelectTrigger id={id("execution")} className="w-full min-w-0">
+                    <SelectValue>{t(`workflow.execution_${executionMode ?? "sequential"}`)}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="sequential">{t("workflow.execution_sequential")}</SelectItem>
+                    <SelectItem value="parallel">{t("workflow.execution_parallel")}</SelectItem>
+                    <SelectItem value="review">{t("workflow.execution_review")}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
+            ) : null}
+            {showOutputs ? (
+              <Field label={t(outputsRequired ? "workflow.parallel_outputs" : "workflow.step_outputs")}
+                wrapper="div" htmlFor={id("outputs")} required={outputsRequired}
                 hint={<span id={id("outputs-hint")}>{t("team_work.one_per_line")}</span>}
                 error={errorText("expectedOutputs")} errorId={id("outputs-error")} className="workflow-step-wide">
-                <Textarea id={id("outputs")} rows={2} required disabled={disabled} value={step.expectedOutputs ?? ""}
+                <Textarea id={id("outputs")} rows={2} required={outputsRequired} disabled={disabled} value={step.expectedOutputs ?? ""}
                   onChange={event => onChange({ expectedOutputs: event.target.value })}
                   {...described("expectedOutputs", "outputs", id("outputs-hint"))} />
               </Field>

@@ -3,11 +3,12 @@ import { describe, it } from "node:test";
 
 import {
   draftFromTeam,
+  editableWorkflowSteps,
   emptyWorkflowStep,
   moveWorkflowStep,
   newWorkflowStepId,
   projectWorkflowTeams,
-  setWorkflowParallel,
+  workflowStepGroups,
   workflowDraftUpdate,
   validateWorkflowDraft,
   workflowDraftChanged,
@@ -92,13 +93,13 @@ describe("workflow draft editing", () => {
     assert.deepEqual(moveWorkflowStep(draft.steps, 0, -1).map((item) => item.id), draft.steps.map((item) => item.id));
   });
 
-  it("loads legacy deployment metadata without losing an explicit gate", () => {
+  it("keeps saved outputs and approval gates when loading legacy deployment steps", () => {
     const team = { name: "Ship it", workflowSteps: workflowTeamInput(draft, project).workflowSteps!.map((step) => ({
       ...step, kind: "deployment" as const, expectedOutputs: ["Legacy deliverable"],
     })) } as AgentTeam;
     const loaded = draftFromTeam(team);
     assert.ok(loaded.steps.every((step) => !("kind" in step)));
-    assert.ok(loaded.steps.every((step) => !("expectedOutputs" in step)));
+    assert.ok(loaded.steps.every((step) => step.expectedOutputs === "Legacy deliverable"));
     assert.equal(loaded.steps[3].requiresApproval, true);
     assert.equal(loaded.steps[0].requiresApproval, false);
   });
@@ -172,16 +173,32 @@ describe("workflowProjects", () => {
   });
 });
 
-it("validates and saves the parallel group, required outputs, and removal of the group", () => {
-  const withOutputs = draft.steps.map(entry => ({ ...entry, expectedOutputs: "Evidence\nSummary" }));
-  const parallel = { ...draft, steps: setWorkflowParallel(withOutputs, true) };
+it("validates parallel groups anywhere and patches removed execution modes", () => {
+  const [prepare, ...rest] = draft.steps;
+  const steps = [prepare,
+    ...rest.map((entry, index): WorkflowStepDraft => ({
+      ...entry, expectedOutputs: "Evidence\nSummary", executionMode: index ? "parallel" : undefined,
+    })),
+    step("combine", "designer"),
+    step("review", "builder", { executionMode: "review" }),
+  ];
+  const parallel = { ...draft, steps };
   const roster = ["designer", "builder", "lead"];
   assert.equal(workflowDraftValid(validateWorkflowDraft(parallel, roster)), true);
   const saved = workflowTeamInput(parallel, project).workflowSteps!;
-  assert.deepEqual(saved.map(item => item.parallelWithPrevious), [undefined, true, undefined, undefined]);
-  assert.deepEqual(saved[0].expectedOutputs, ["Evidence", "Summary"]);
-  const serial = { ...parallel, steps: setWorkflowParallel(parallel.steps, false) };
-  assert.equal(workflowDraftUpdate(serial, parallel).workflowStepChanges?.byId?.build?.parallelWithPrevious, false);
-  const incomplete = { ...parallel, steps: parallel.steps.slice(0, 3) };
-  assert.equal(validateWorkflowDraft(incomplete, roster).parallel, true);
+  assert.deepEqual([...workflowStepGroups(steps).keys()], rest.map(item => item.id));
+  assert.deepEqual(saved[1].expectedOutputs, ["Evidence", "Summary"]);
+  const serial = { ...parallel, steps: steps.map(item => ({ ...item, executionMode: undefined })) };
+  assert.equal(workflowDraftUpdate(serial, parallel).workflowStepChanges?.byId?.review?.executionMode, null);
+  const incomplete = { ...parallel, steps: steps.map((item, index) => index === 1 ? { ...item, expectedOutputs: "" } : item) };
+  assert.equal(validateWorkflowDraft(incomplete, roster).fields[steps[1].id].expectedOutputs, "required");
+});
+
+it("edits the original parallel Workflow without losing its independent review", () => {
+  const original = { ...draft, steps: draft.steps.map((item, index) => ({ ...item, parallelWithPrevious: index === 1 })) };
+  const steps = editableWorkflowSteps(original.steps);
+  assert.deepEqual(steps.map(item => item.executionMode), [undefined, "parallel", undefined, "review"]);
+  assert.deepEqual(workflowDraftUpdate({ ...original, steps }, original).workflowStepChanges?.byId?.build, {
+    parallelWithPrevious: false, executionMode: "parallel",
+  });
 });

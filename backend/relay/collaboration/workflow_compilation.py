@@ -15,7 +15,7 @@ from copy import deepcopy
 from typing import Any
 from uuid import NAMESPACE_URL, uuid5
 
-from ..core.team_workflows import REVIEW_VERDICT, workflow_fields, normalize_workflow_steps
+from ..core.team_workflows import REVIEW_VERDICT, workflow_fields, normalize_workflow_steps, workflow_step_stages
 
 # Copy only routing/Agent data. A legacy roster may contain lead planning,
 # synthesis, optional participation or repair authority; none applies here.
@@ -67,20 +67,30 @@ def compile_workflow(
     snapshot = deepcopy({**team, **fields})
     compiled: list[dict[str, Any]] = []
     steps = fields["workflowSteps"]
-    parallel = len(steps) == 4 and steps[1].get("parallelWithPrevious")
+    legacy_parallel = len(steps) == 4 and steps[1].get("parallelWithPrevious")
+    stage_by_step: dict[str, tuple[str | None, list[str]]] = {}
+    if any(step.get("executionMode") for step in steps):
+        previous_work: list[str] = []
+        for stage in workflow_step_stages(steps):
+            group_id = stage[0]["id"] if len(stage) > 1 else None
+            for step in stage:
+                stage_by_step[step["id"]] = (group_id, previous_work)
+            previous_work = [_identity(run_id, step["id"]) for step in stage]
     for index, step in enumerate(steps):
         resolved_member = members.get(step["agentId"])
         if resolved_member is None:
             raise ValueError("workflow_roster_assignee_missing")
         role = resolved_member.get("agentDefaultRole") or resolved_member.get("role")
         level = resolved_member.get("roleLevel")
-        predecessors = compiled
-        if parallel and index == 1:
-            predecessors = []
-        if parallel and index == 3:
-            predecessors = compiled[2:]
+        group_id, dependencies = stage_by_step.get(step["id"], (None, []))
+        if not stage_by_step:
+            predecessors = [] if legacy_parallel and index == 1 else (
+                compiled[2:] if legacy_parallel and index == 3 else compiled
+            )
+            dependencies = [item["workItemId"] for item in predecessors]
+        review = step.get("executionMode") == "review"
         expected_outputs = list(step.get("expectedOutputs", []))
-        if parallel and index == 3 and REVIEW_VERDICT not in expected_outputs:
+        if (review or (legacy_parallel and index == 3)) and REVIEW_VERDICT not in expected_outputs:
             expected_outputs.append(REVIEW_VERDICT)
         compiled.append({
             **deepcopy({key: resolved_member[key] for key in _ROUTING_FIELDS if key in resolved_member}),
@@ -103,8 +113,10 @@ def compile_workflow(
             "awaitApproval": step["requiresApproval"],
             "acceptanceCriteria": list(step["acceptanceCriteria"]),
             "expectedOutputs": expected_outputs,
-            "dependsOnWorkItemIds": [item["workItemId"] for item in predecessors],
-            **({"workflowReadOnly": True} if parallel and index != 2 else {}),
+            "dependsOnWorkItemIds": list(dependencies),
+            **({"workflowReadOnly": True} if group_id or review or (legacy_parallel and index != 2) else {}),
+            **({"workflowStageId": group_id} if group_id else {}),
+            **({"workflowReview": True} if review else {}),
             "teamSnapshot": deepcopy(snapshot),
             **({"workflowSnapshot": deepcopy(snapshot)} if snapshot.get("workflowRecordVersion") == 1 else {}),
         })
@@ -157,6 +169,8 @@ def workflow_work_graph(
         # Validate attempt identity, without interpreting it as authorization to
         # retry. The ledger records the decision that authorizes the attempt.
         retry_workflow_assignment(actual)
+        if (actual.keys() - contract.keys()).intersection({"workflowStageId", "workflowReview", "workflowReadOnly"}):
+            raise ValueError("workflow_assignment_contract_mismatch")
         for key, value in contract.items():
             if key in ("assignmentId", "workflowAttempt"):
                 continue

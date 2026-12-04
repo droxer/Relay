@@ -93,6 +93,8 @@ export function WorkflowSlip({ run: liveRun, decide, focusOnMount = true }: {
   const asked = workflowQuestion(run);
   const block = workflowBlock(run);
   const rework = run.parallelSteps && block?.kind === "result" && block.reason === "workflow_review_changes_requested";
+  const upstream = rework ? run.assignments.slice(0, run.currentIndex) : [];
+  const reworkTarget = upstream.find(step => step.workflowStepId === reworkStep)?.workflowStepId;
 
   // `pending` names the button pressed: a decision kind, or the option text answered.
   const act = async (kind: WorkflowDecision, answer?: string) => {
@@ -174,17 +176,17 @@ export function WorkflowSlip({ run: liveRun, decide, focusOnMount = true }: {
           {block.note ? <p className="workflow-slip-reason">{block.note}</p> : null}
           <div className="workflow-rework">
             <Field label={t("workflow.parallel_rework_step")} wrapper="div">
-              <Select value={reworkStep ?? ""} disabled={pending !== null} onValueChange={value => setReworkStep(value ?? undefined)}>
+              <Select value={reworkTarget ?? ""} disabled={pending !== null} onValueChange={value => setReworkStep(value ?? undefined)}>
                 <SelectTrigger aria-label={t("workflow.parallel_rework_step")} className="w-full">
                   <SelectValue placeholder={t("workflow.parallel_rework_pick")} />
                 </SelectTrigger>
-                <SelectContent>{run.assignments.slice(0, -1).map(step =>
+                <SelectContent>{upstream.map(step =>
                   <SelectItem key={step.workflowStepId} value={step.workflowStepId}>{workflowStepName(run, step)}</SelectItem>
                 )}</SelectContent>
               </Select>
             </Field>
-            <Button type="button" size="dense" disabled={!reworkStep || pending !== null}
-              onClick={() => void act("rework", reworkStep)}>{t("workflow.parallel_rework_action")}</Button>
+            <Button type="button" size="dense" disabled={!reworkTarget || pending !== null}
+              onClick={() => { if (reworkTarget) void act("rework", reworkTarget); }}>{t("workflow.parallel_rework_action")}</Button>
           </div>
         </>
       ) : null}

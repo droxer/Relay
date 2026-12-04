@@ -1516,18 +1516,6 @@
   }
 }
 
-.workflow-parallel-setting {
-  display: grid;
-  gap: var(--sp-1);
-  min-width: 0;
-  padding-block: var(--sp-1);
-}
-
-.workflow-parallel-setting > p {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
 .workflow-parallel-role {
   color: var(--ink-2);
   overflow-wrap: anywhere;
@@ -1547,7 +1535,6 @@
 }
 
 @media (pointer: coarse) {
-  .workflow-parallel-setting > label,
   .workflow-rework > button {
     min-height: var(--touch-target);
   }
