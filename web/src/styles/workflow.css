@@ -1553,6 +1553,10 @@
   overflow: hidden;
 }
 
+.workflow-graph[data-no-header="true"] {
+  grid-template-rows: minmax(0, 1fr);
+}
+
 .workflow-run-dialog .workflow-graph {
   margin: 0 var(--sp-3) var(--sp-3);
 }

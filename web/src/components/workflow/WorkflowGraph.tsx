@@ -3,10 +3,10 @@
 import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { WorkflowRun } from "relay-core";
-import type { WorkflowStep } from "../../types";
 import {
   buildDefinitionGraph,
   buildRunGraph,
+  type WorkflowGraphDefinitionStep,
   type WorkflowGraphLayout,
   type WorkflowGraphStageNode,
   type WorkflowGraphStepItem,
@@ -85,15 +85,16 @@ type WorkflowGraphBaseProps = {
   selectedStepId?: string | null;
   onSelectStep?: (stepId: string) => void;
   compact?: boolean;
+  hideHeader?: boolean;
 };
 
 export type WorkflowGraphProps =
-  | (WorkflowGraphBaseProps & { mode: "definition"; steps: readonly WorkflowStep[] })
+  | (WorkflowGraphBaseProps & { mode: "definition"; steps: readonly WorkflowGraphDefinitionStep[] })
   | (WorkflowGraphBaseProps & { mode: "run"; run: WorkflowRun });
 
 export function WorkflowGraph(props: WorkflowGraphProps) {
   const { t } = useTranslation();
-  const { title, subtitle, agentName, agentImage, selectedStepId, onSelectStep, compact = false } = props;
+  const { title, subtitle, agentName, agentImage, selectedStepId, onSelectStep, compact = false, hideHeader = false } = props;
   const viewportRef = useRef<HTMLDivElement>(null);
   const panStateRef = useRef<{ startX: number; startY: number; scrollLeft: number; scrollTop: number } | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -172,14 +173,17 @@ export function WorkflowGraph(props: WorkflowGraphProps) {
     <div
       className="workflow-graph"
       data-compact={compact ? "true" : undefined}
+      data-no-header={hideHeader ? "true" : undefined}
       data-mode={props.mode}
       role="region"
       aria-label={t("workflow.graph_label")}
     >
-      <div className="workflow-graph-header">
-        <span className="workflow-graph-title">{title}</span>
-        {subtitle ? <span className="workflow-graph-subtitle">{subtitle}</span> : null}
-      </div>
+      {!hideHeader ? (
+        <div className="workflow-graph-header">
+          <span className="workflow-graph-title">{title}</span>
+          {subtitle ? <span className="workflow-graph-subtitle">{subtitle}</span> : null}
+        </div>
+      ) : null}
 
       <div
         ref={viewportRef}

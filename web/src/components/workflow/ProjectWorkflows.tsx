@@ -14,7 +14,7 @@ import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ActionAdd, ActionStart, ICON } from "../icons";
-import { WorkflowStepSummary } from "./WorkflowStepSummary";
+import { WorkflowGraph } from "./WorkflowGraph";
 import { workflowProcessMeta } from "./processMeta";
 import { WorkflowEditorForPreview } from "./WorkflowEditor";
 
@@ -67,7 +67,16 @@ export function ProjectWorkflows({ project, agents, userId, readOnly, onOpenThre
                 <Button type="button" variant="outline" size="dense" disabled={!workflow.enabled} onClick={() => setStarting(workflow)}><ActionStart size={ICON.sm} aria-hidden="true" />{t("workflow.start")}</Button>
               </div> : null}
             </div>
-            <WorkflowStepSummary steps={workflow.workflowSteps} label={t("workflow.steps_of", { name: workflow.name })} agentName={agentName} agentImage={id => agents.find(agent => agent.id === id)?.profileImageUrl} />
+            <WorkflowGraph
+              mode="definition"
+              title={workflow.name}
+              subtitle={workflowProcessMeta(t, workflow.workflowSteps)}
+              steps={workflow.workflowSteps}
+              agentName={agentName}
+              agentImage={id => agents.find(agent => agent.id === id)?.profileImageUrl}
+              compact
+              hideHeader
+            />
             {availableTeams.length ? <p className="workflow-library-meta">{t("workflow.optional_teams", { names: availableTeams.map(team => team.name).join(", ") })}</p> : null}
           </li>;
         })}
