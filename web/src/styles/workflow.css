@@ -1549,6 +1549,6 @@
 @media (pointer: coarse) {
   .workflow-parallel-setting > label,
   .workflow-rework > button {
-    min-height: 44px;
+    min-height: var(--touch-target);
   }
 }
