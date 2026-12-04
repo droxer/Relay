@@ -60,6 +60,9 @@ under **Execution**. Mark more consecutive steps to extend that group. Choose
 anywhere in the Workflow and use multiple groups. Name the required outputs
 for each step in a group so later steps can use its findings.
 
+Project and standalone Tasks use the same groups on manual or scheduled runs.
+Automation occurrences use the groups in their assigned Workflow as well.
+
 For example, prepare the Workspace, run requirements, code, and test checks
 in one parallel group, then combine their findings in a sequential step. Add
 another group for follow-up checks or choose **Independent review** on a step

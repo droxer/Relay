@@ -1,8 +1,16 @@
 """Parallel workflow delivery, durable joins, and branch recovery."""
 from copy import deepcopy
+from datetime import UTC, datetime, timedelta
 
+import pytest
+
+from relay.daemon_registry.dispatch.workflow_admission import workflow_request_id
 from relay.persistence.session.reducer import materialize_events
 
+from automation_helpers import DAILY_TRIGGERS
+from task_setup import mark_task_ready
+from test_scheduled_workflows import occurrence_of, tick, workflow_session
+from test_task_workflows import start_task, take as take_task_commands
 from test_team_workflows import workflow_world
 from test_workflow_progression import decision, finish, start, take
 
@@ -11,7 +19,7 @@ def configure(app, node, payload):
     node = app.state.registry.register({
         **node, "sandboxId": node["id"], "token": "token_node_here",
         "protocolVersion": 1, "supportedAgents": ["codex", "claude"], "sandboxMode": "boxlite", "maxConcurrentRuns": 2,
-        "capabilities": [*node["capabilities"], "parallel-workflow"],
+        "capabilities": [*node["capabilities"], "parallel-workflow", "task-workspaces"],
     })
     first = payload["workflowSteps"][0]
     second = {**deepcopy(first), "id": "second", "agentId": payload["memberAgentIds"][1],
@@ -117,6 +125,77 @@ def test_later_parallel_groups_respect_capacity_and_capture_separate_inputs(monk
         current = app.state.session_store.get_session(session["id"])
         assert current["status"] == "completed"
         assert materialize_events(current["events"])["workflowRuns"] == current["workflowRuns"]
+
+
+@pytest.mark.parametrize("scope", ["project", "standalone"])
+@pytest.mark.parametrize("entry", ["manual", "scheduler", "automation"])
+def test_parallel_group_preserves_task_ownership_across_entry_points(monkeypatch, scope, entry):
+    with workflow_world(monkeypatch) as (app, client, node, _, project, payload):
+        node = configure(app, node, payload)
+        seed = payload["workflowSteps"][0]
+        binding = {"projectId": project["id"]} if scope == "project" else {"computerId": project["computerId"]}
+        response = client.post("/api/v1/workflows", json={
+            **binding, "name": "Parallel task checks", "workflowSteps": [
+                {**seed, "id": "prepare"},
+                {**seed, "id": "inspect"},
+                {**seed, "id": "verify", "executionMode": "parallel", "requiresApproval": True,
+                 "agentId": payload["memberAgentIds"][1]},
+                {**seed, "id": "combine"},
+            ],
+        })
+        assert response.status_code == 201, response.text
+        workflow = response.json()["workflow"]
+        response = client.post("/api/v1/tasks", json={
+            **binding, "title": "Run all checks", "assignedWorkflowId": workflow["id"],
+            **({"isRoutine": True, "routineState": "active", "routineTriggers": DAILY_TRIGGERS}
+               if entry == "automation" else {}),
+        })
+        assert response.status_code == 201, response.text
+        task = response.json()
+        if entry == "manual":
+            session = start_task(client, task)
+        else:
+            if entry == "automation":
+                assert app.state.task_scheduler.automations.tick(datetime.now(UTC) + timedelta(days=2)) >= 1
+                task = occurrence_of(app, task["id"])
+            else:
+                mark_task_ready(client, task)
+            assert tick(app).dispatched == 1
+            _, session = workflow_session(app, task["id"])
+
+        sid = session["id"]
+        registry = app.state.registry
+        request_id = workflow_request_id(session["workflowRuns"][0])
+        owner = app.state.task_store.get_task(task["id"])["executionOwner"]
+        assert owner["requestId"] == request_id
+        prepare, = take_task_commands(registry, node)
+        assert prepare["workspaceScope"]["taskId"] == task["id"]
+        if scope == "standalone":
+            assert prepare["workspaceSubpath"].startswith("tasks/")
+        finish(registry, node, prepare, {"Design": "prepared"})
+        inspect, = take_task_commands(registry, node)
+        assert inspect["workflowIsolation"]
+        assert inspect["workspaceSubpath"] == prepare["workspaceSubpath"]
+        current, session = workflow_session(app, task["id"])
+        assert current["status"] == "waiting_for_human"
+        assert current["executionOwner"] == owner
+        approved = client.post(f"/api/v1/threads/{sid}/workflow-decisions", json=decision(session, "approve"))
+        assert approved.status_code == 200, approved.text
+        verify, = take_task_commands(registry, node)
+        assert verify["workflowIsolation"] == inspect["workflowIsolation"]
+        assert verify["workspaceScope"]["taskId"] == task["id"]
+        finish(registry, node, verify, {"Design": "verified"})
+        assert take_task_commands(registry, node) == []
+        finish(registry, node, inspect, {"Design": "inspected"})
+        combine, = take_task_commands(registry, node)
+        assert all(result in combine["state"]["assignment_brief"] for result in ("verified", "inspected"))
+        finish(registry, node, combine, {"Design": "summary"})
+        completed, session = workflow_session(app, task["id"])
+        assert completed["status"] in ("done", "review")
+        assert completed["executionOwner"] == owner
+        assert completed["linkedSessionIds"] == [sid]
+        assert session["status"] == "completed"
+        assert app.state.daemon_store.active_run_request_for_task(task["id"]) is None
 
 
 def test_parallel_retry_preserves_sibling_and_cancel_drains_every_attempt(monkeypatch):
