@@ -7,9 +7,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..core.team_workflows import MAX_WORKFLOW_OUTPUTS, REVIEW_FEEDBACK, REVIEW_VERDICT
-from .policy import is_question, round_result_options
-from .work import validate_work_result
+from ...core.team_workflows import MAX_WORKFLOW_OUTPUTS, REVIEW_FEEDBACK, REVIEW_VERDICT
+from ..policy import is_question, round_result_options
+from ..work import validate_work_result
 
 QUESTION_LIMIT = 2000
 

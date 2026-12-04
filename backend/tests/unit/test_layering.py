@@ -76,7 +76,7 @@ POLICY_MODULES = frozenset(
         "relay.automations.schedule",
         "relay.collaboration.approvals",
         "relay.collaboration.workflow_events",
-        "relay.collaboration.workflow_results",
+        "relay.collaboration.workflow.results",
         "relay.collaboration.awaiting",
         "relay.collaboration.contracts",
         "relay.collaboration.delegation",

@@ -92,8 +92,8 @@
 .workflow-starter-chip {
   display: inline-flex;
   align-items: center;
-  min-height: 28px;
-  padding: 0 var(--sp-2-5);
+  min-height: var(--control-h-sm);
+  padding: 0 var(--sp-3);
   border: var(--hairline);
   border-radius: var(--r-full);
   background: transparent;
@@ -110,13 +110,14 @@
 }
 
 .workflow-starter-chip[data-selected="true"] {
-  border-color: var(--accent);
-  background: var(--accent-tint);
-  color: var(--accent);
+  --tone: var(--accent);
+  border-color: var(--tone);
+  background: var(--tone-tint);
+  color: var(--tone);
 }
 
 .workflow-starter-chip:disabled {
-  opacity: 0.5;
+  opacity: var(--opacity-disabled);
   cursor: not-allowed;
 }
 
@@ -150,7 +151,7 @@
 }
 
 .workflow-stage-group[data-parallel="true"] {
-  padding: var(--sp-2-5) var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
   border: var(--hairline);
   border-style: dashed;
   border-radius: var(--r-3);

@@ -3,7 +3,7 @@ from copy import deepcopy
 
 import pytest
 
-from relay.collaboration.workflow_results import workflow_step_result
+from relay.collaboration.workflow.results import workflow_step_result
 
 
 def completion(**patch):
