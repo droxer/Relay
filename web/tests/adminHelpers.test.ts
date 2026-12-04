@@ -168,7 +168,7 @@ describe("runtime status", () => {
   });
 
   it("orders any runtime list the same way", () => {
-    assert.deepEqual(orderNodeAgentNames(["opencode", "opencode", "claude", "pi", "codex"]), ["codex", "claude", "pi", "opencode"]);
+    assert.deepEqual(orderNodeAgentNames(["opencode", "opencode", "claude", "pi", "antigravity", "codex"]), ["codex", "claude", "antigravity", "opencode", "pi"]);
   });
 
   it("lists opt-in OpenCode only once the computer reports it installed", () => {
