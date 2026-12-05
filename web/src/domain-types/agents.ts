@@ -300,7 +300,7 @@ export interface Workflow {
 
 export interface TeamWorkflow extends Workflow { teamId: string }
 
-export type WorkflowStepPreview = Pick<WorkflowStep, "id" | "name" | "agentId" | "requiresApproval" | "executionMode" | "parallelWithPrevious">;
+export type WorkflowStepPreview = Pick<WorkflowStep, "id" | "name" | "agentId" | "requiresApproval" | "executionMode" | "parallelWithPrevious" | "repeatOnChanges">;
 export type WorkflowPreview = Omit<Workflow, "workflowSteps" | "ownerUserId"> & { workflowSteps: WorkflowStepPreview[] };
 export type TeamWorkflowPreview = WorkflowPreview & { teamId: string };
 

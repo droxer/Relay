@@ -272,8 +272,13 @@ def test_assignable_workflow_choices_exclude_team_owned_definitions_and_step_tex
 
 def test_project_workflow_previews_revalidate_without_step_contracts(monkeypatch):
     with workflow_world(monkeypatch) as (_, client, _, _, project, payload):
+        first, second = payload['workflowSteps']
+        steps = [
+            first,
+            {**second, 'repeatOnChanges': {'fromStepId': first['id'], 'maxIterations': 3}},
+        ]
         created = client.post('/api/v1/workflows', json={
-            'name': 'Feature delivery', 'projectId': project['id'], 'workflowSteps': payload['workflowSteps'],
+            'name': 'Feature delivery', 'projectId': project['id'], 'workflowSteps': steps,
         })
         assert created.status_code == 201, created.text
         workflow = created.json()['workflow']
@@ -285,9 +290,10 @@ def test_project_workflow_previews_revalidate_without_step_contracts(monkeypatch
         assert response.json()['view'] == 'preview'
         assert preview['updatedAt'] == workflow['updatedAt']
         assert preview['workflowSteps'] == [
-            {key: step[key] for key in ('id', 'name', 'agentId', 'requiresApproval')}
+            {key: step[key] for key in ('id', 'name', 'agentId', 'requiresApproval', 'repeatOnChanges') if key in step}
             for step in workflow['workflowSteps']
         ]
+        assert preview['workflowSteps'][1]['repeatOnChanges'] == {'fromStepId': first['id'], 'maxIterations': 3}
         unchanged = client.get(list_path, headers={'If-None-Match': response.headers['etag']})
         assert unchanged.status_code == 304 and not unchanged.content
         record = client.get(record_path)

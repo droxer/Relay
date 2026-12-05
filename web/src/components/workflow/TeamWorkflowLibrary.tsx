@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { WorkflowEditorForPreview, type WorkflowAgent } from "./WorkflowEditor";
 import type { WorkflowPreview } from "../../types";
-import { WorkflowStepSummary } from "./WorkflowStepSummary";
+import { WorkflowGraph } from "./WorkflowGraph";
 import { workflowProcessMeta } from "./processMeta";
 import { ActionAdd, ICON, NavProjects } from "../icons";
 
@@ -79,7 +79,7 @@ export function TeamWorkflowLibrary({ team, agents, userId }: { team: AgentTeam;
         const isDefault = team.projectWorkflowDefaults?.[workflow.projectId ?? ""] === workflow.id || team.defaultWorkflowId === workflow.id;
         const projectUrl = `/projects/${encodeURIComponent(workflow.projectId ?? "")}?tab=members`;
         const projectOwned = !workflow.ownerTeamId && Boolean(workflow.projectId);
-        return <li key={workflow.id} className="workflow-team-row workflow-project-row" data-kind="steps">
+        return <li key={workflow.id} className="workflow-team-row workflow-project-row" data-kind="steps" data-enabled={workflow.enabled}>
           <div className="workflow-project-row-head">
             <div className="workflow-library-main">
               <span className="workflow-team-row-name"><span className="workflow-library-name">{workflow.name}</span>{badge(t(workflow.ownerTeamId ? "workflow.team_owned" : "workflow.project_owned"))}{isDefault ? badge(t(workflow.ownerTeamId ? "workflow.default_badge" : "workflow.project_default")) : null}{!workflow.enabled ? badge(t("teams.disabled")) : null}</span>
@@ -95,7 +95,16 @@ export function TeamWorkflowLibrary({ team, agents, userId }: { team: AgentTeam;
               {!workflow.ownerTeamId ? <Button type="button" variant="ghost" size="dense" disabled={change.isPending || isDefault} onClick={() => apply(() => linkTeamWorkflow(team.id, workflow.id, false))}>{t("workflow.unassign")}</Button> : <Button type="button" variant="ghost" size="dense" onClick={() => setEditing({ workflow })}>{t("workflow.edit_steps")}</Button>}
             </div> : null}
           </div>
-          <WorkflowStepSummary steps={workflow.workflowSteps} label={t("workflow.steps_of", { name: workflow.name })} agentName={id => agents.find(agent => agent.id === id)?.displayName ?? t("project.member_unavailable")} agentImage={id => agents.find(agent => agent.id === id)?.profileImageUrl} />
+          <WorkflowGraph
+            mode="definition"
+            title={workflow.name}
+            subtitle={workflowProcessMeta(t, workflow.workflowSteps)}
+            steps={workflow.workflowSteps}
+            agentName={id => agents.find(agent => agent.id === id)?.displayName ?? t("project.member_unavailable")}
+            agentImage={id => agents.find(agent => agent.id === id)?.profileImageUrl}
+            compact
+            hideHeader
+          />
         </li>;
       })}
     </ul>

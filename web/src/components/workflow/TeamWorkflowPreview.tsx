@@ -7,7 +7,7 @@ import { predefinedStyle, teamWorkflowPreviews } from "../../lib/workflowSelecti
 import { ActionRetry, DisclosureChevron } from "../icons";
 import { PredefinedWorkflowIcon } from "./PredefinedWorkflowIcon";
 import { WorkflowAgentFace } from "./WorkflowAgentFace";
-import { WorkflowStepSummary } from "./WorkflowStepSummary";
+import { WorkflowGraph } from "./WorkflowGraph";
 import { useWorkflowName } from "./WorkflowSelect";
 
 /** One statement of a Team's Workflow, read or edited: its name and kind,
@@ -38,7 +38,17 @@ export function TeamWorkflowPreview({ team, workflowId, members, leadId, approva
     {style ? <>
       <p className="workflow-preview-hint">{t(`collab_style.${style}_hint`)}</p>
       <RoleSlots members={members} leadId={leadId} style={style} approval={approval} nameOf={nameOf} imageOf={imageOf} />
-    </> : custom ? <WorkflowStepSummary steps={custom.workflowSteps} agentName={nameOf} agentImage={imageOf} label={t("workflow.steps_of", { name: custom.name })} />
+    </> : custom ? (
+      <WorkflowGraph
+        mode="definition"
+        title={custom.name}
+        steps={custom.workflowSteps}
+        agentName={nameOf}
+        agentImage={imageOf}
+        compact
+        hideHeader
+      />
+    )
       : null}
   </div>;
 }

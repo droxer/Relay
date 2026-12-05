@@ -349,19 +349,8 @@ function WorkflowGraphStage({
     const stateLabel = step.state ? t(STEP_STATE_KEY[step.state]) : undefined;
     const ariaLabel = [step.name, stateLabel, owner].filter(Boolean).join(" · ");
 
-    return (
-      <button
-        type="button"
-        className="workflow-graph-node"
-        style={boxStyle}
-        data-state={step.state}
-        data-gate={step.requiresApproval ? "true" : undefined}
-        data-selected={selected ? "true" : undefined}
-        aria-pressed={onSelectStep ? selected : undefined}
-        aria-label={ariaLabel}
-        title={ariaLabel}
-        onClick={() => onSelectStep?.(step.id)}
-      >
+    const nodeContent = (
+      <>
         <span className="workflow-graph-node-lead">
           <StepStateGlyph state={step.state} index={step.index} />
           <span className="workflow-graph-node-text">
@@ -382,7 +371,38 @@ function WorkflowGraphStage({
             <span className="workflow-graph-badge">{t("workflow.graph_review_badge")}</span>
           ) : null}
         </span>
-      </button>
+      </>
+    );
+
+    if (onSelectStep) {
+      return (
+        <button
+          type="button"
+          className="workflow-graph-node"
+          style={boxStyle}
+          data-state={step.state}
+          data-gate={step.requiresApproval ? "true" : undefined}
+          data-selected={selected ? "true" : undefined}
+          aria-pressed={selected}
+          aria-label={ariaLabel}
+          title={ariaLabel}
+          onClick={() => onSelectStep(step.id)}
+        >
+          {nodeContent}
+        </button>
+      );
+    }
+
+    return (
+      <div
+        className="workflow-graph-node"
+        style={boxStyle}
+        data-state={step.state}
+        data-gate={step.requiresApproval ? "true" : undefined}
+        title={ariaLabel}
+      >
+        {nodeContent}
+      </div>
     );
   }
 
@@ -437,19 +457,8 @@ function WorkflowGraphStage({
               const owner = agentName(step.agentId);
               const stateLabel = step.state ? t(STEP_STATE_KEY[step.state]) : undefined;
               const ariaLabel = [step.name, stateLabel, owner].filter(Boolean).join(" · ");
-              return (
-                <button
-                  key={step.id}
-                  type="button"
-                  className="workflow-graph-row"
-                  data-state={step.state}
-                  data-gate={step.requiresApproval ? "true" : undefined}
-                  data-selected={selected ? "true" : undefined}
-                  aria-pressed={onSelectStep ? selected : undefined}
-                  aria-label={ariaLabel}
-                  title={ariaLabel}
-                  onClick={() => onSelectStep?.(step.id)}
-                >
+              const rowContent = (
+                <>
                   <span className="workflow-graph-node-lead">
                     <StepStateGlyph state={step.state} index={step.index} />
                     <span className="workflow-graph-node-name">{step.name}</span>
@@ -464,7 +473,36 @@ function WorkflowGraphStage({
                       <WorkflowAgentFace imageUrl={agentImage?.(step.agentId)} />
                     )}
                   </span>
-                </button>
+                </>
+              );
+              if (onSelectStep) {
+                return (
+                  <button
+                    key={step.id}
+                    type="button"
+                    className="workflow-graph-row"
+                    data-state={step.state}
+                    data-gate={step.requiresApproval ? "true" : undefined}
+                    data-selected={selected ? "true" : undefined}
+                    aria-pressed={selected}
+                    aria-label={ariaLabel}
+                    title={ariaLabel}
+                    onClick={() => onSelectStep(step.id)}
+                  >
+                    {rowContent}
+                  </button>
+                );
+              }
+              return (
+                <div
+                  key={step.id}
+                  className="workflow-graph-row"
+                  data-state={step.state}
+                  data-gate={step.requiresApproval ? "true" : undefined}
+                  title={ariaLabel}
+                >
+                  {rowContent}
+                </div>
               );
             })}
           </div>

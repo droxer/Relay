@@ -1,5 +1,5 @@
 import type { WorkflowAssignment, WorkflowRun } from "relay-core";
-import type { WorkflowStep } from "../types.ts";
+import type { WorkflowStepPreview } from "../types.ts";
 import { workflowStepMode, workflowStepStages } from "./workflowTeamDraft.ts";
 import { workflowStepName, workflowStepStates, type WorkflowStepState } from "./workflowRuns.ts";
 
@@ -49,12 +49,7 @@ export interface WorkflowGraphEdge {
   labelPoint?: WorkflowGraphPoint;
 }
 
-export type WorkflowGraphDefinitionStep = Pick<
-  WorkflowStep,
-  "id" | "name" | "agentId" | "requiresApproval" | "executionMode" | "parallelWithPrevious"
-> & {
-  repeatOnChanges?: WorkflowStep["repeatOnChanges"];
-};
+export type WorkflowGraphDefinitionStep = WorkflowStepPreview;
 
 export interface WorkflowGraphLayout {
   stages: WorkflowGraphStageNode[];

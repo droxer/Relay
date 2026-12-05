@@ -60,7 +60,14 @@ def workflow_preview(workflow: dict[str, Any]) -> dict[str, Any]:
             'id', 'name', 'projectId', 'ownerTeamId', 'computerId', 'teamId', 'enabled', 'createdAt', 'updatedAt', 'version', 'kind',
         ) if key in workflow},
         'workflowSteps': [
-            {key: step[key] for key in ('id', 'name', 'agentId', 'requiresApproval', 'parallelWithPrevious', 'executionMode') if key in step}
+            {
+                key: deepcopy(step[key])
+                for key in (
+                    'id', 'name', 'agentId', 'requiresApproval',
+                    'parallelWithPrevious', 'executionMode', 'repeatOnChanges',
+                )
+                if key in step
+            }
             for step in workflow['workflowSteps']
         ],
     }

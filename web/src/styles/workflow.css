@@ -568,17 +568,6 @@
   gap: var(--sp-1-5);
 }
 
-.workflow-flow .workflow-agent-face {
-  width: var(--avatar-sm);
-  height: var(--avatar-sm);
-}
-
-/* The step's order, small ahead of its name now the avatar is the owner's. */
-.workflow-flow-index {
-  margin-right: var(--sp-1);
-  color: var(--ink-3);
-}
-
 .workflow-progress-status {
   color: var(--tone, var(--ink-2));
   font: var(--type-label-strong);
@@ -1125,7 +1114,7 @@
   min-width: 0;
 }
 
-.workflow-project-row[data-enabled="false"] .workflow-flow {
+.workflow-project-row[data-enabled="false"] .workflow-graph {
   opacity: var(--opacity-disabled);
 }
 
@@ -1133,58 +1122,14 @@
   gap: var(--sp-0-5);
 }
 
-/* A saved workflow's steps reuse the role-slot tiles, numbered: one flow
-   grammar for predefined and custom processes. The gate rides inside the
-   step it guards, so "approve, then this step" reads in place.
-   The tiles sit on an even grid rather than a wrapping line: a wrapped line
-   strands a chevron at its start and leaves ragged tiles, while the numbers
-   already carry the order. One column on a phone, as many as fit elsewhere. */
-.workflow-flow {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
-  gap: var(--sp-2);
-  align-items: stretch;
-}
-
-.workflow-flow .collab-style-arrow {
-  display: none;
-}
-
-.workflow-flow .collab-style-step {
-  flex: 1 1 auto;
-  height: 100%;
-}
-
-/* A custom flow fills its plate so the grid has a width to divide. */
+/* A custom workflow graph fills its plate and uses a recessed inner radius. */
 .workflow-preview[data-kind="steps"] {
   justify-self: stretch;
 }
 
-.workflow-flow .collab-style-step-avatar {
-  width: var(--avatar-sm);
-  height: var(--avatar-sm);
-}
-
-.workflow-flow-owner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-0-5) var(--sp-1-5);
-  min-width: 0;
-}
-
-.workflow-flow .workflow-step-gate {
-  font: var(--type-micro);
-  letter-spacing: var(--type-micro-track);
-}
-
-.workflow-flow .collab-style-step-name {
-  overflow-wrap: break-word;
-}
-
-.workflow-flow li[data-gate] .collab-style-step {
-  --tone: var(--warn);
-  border-color: var(--tone-line);
+.workflow-preview[data-kind="steps"] .workflow-graph {
+  border: var(--hairline-soft);
+  border-radius: var(--r-2);
 }
 
 .workflow-project-row .workflow-library-name,
@@ -1814,11 +1759,14 @@
   background: var(--surface-1);
   color: var(--ink-1);
   text-align: start;
-  cursor: pointer;
   transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
 }
 
-.workflow-graph-node:hover {
+button.workflow-graph-node {
+  cursor: pointer;
+}
+
+button.workflow-graph-node:hover {
   border-color: var(--ink-4);
   background: var(--surface-2);
 }
@@ -2044,11 +1992,14 @@
   background: var(--surface-0);
   color: var(--ink-1);
   text-align: start;
-  cursor: pointer;
   transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
 }
 
-.workflow-graph-row:hover {
+button.workflow-graph-row {
+  cursor: pointer;
+}
+
+button.workflow-graph-row:hover {
   border-color: var(--ink-4);
   background: var(--surface-2);
 }
