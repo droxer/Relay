@@ -234,7 +234,7 @@ export function ChannelCreateForm({
           spellCheck={false}
           value={publicBaseUrl}
           onChange={(event) => onPublicBaseUrlChange(event.target.value)}
-          placeholder="https://relay.example.com…"
+          placeholder="https://relay.local…"
           aria-invalid={Boolean(fieldErrors.publicBaseUrl) || undefined}
           aria-describedby={fieldErrors.publicBaseUrl ? `${idPrefix}-public-base-url-error` : undefined}
         />

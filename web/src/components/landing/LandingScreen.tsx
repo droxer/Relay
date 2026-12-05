@@ -925,9 +925,6 @@ export function LandingScreen({ onThemeChange }: { onThemeChange?: (theme: Theme
               Pi · OpenCode<br />
               Google Antigravity
             </p>
-          </div>
-
-          <div className="landing-tile landing-tile-repo">
             <GithubLink className="landing-tile-repo-link" label={t("landing.github")}>
               <GithubMark size={ICON.md} />
               <span>droxer/Relay</span>

@@ -240,7 +240,7 @@ export function useFilterRuleDisplay<V, O>(
         : [rule.value]
 
   // Saved views: values the loader has never returned are resolved through the
-  // field's own `resolveValues`, so a restored chip reads "John Doe", not an id.
+  // field's own `resolveValues`, so a restored chip reads "Ada Lovelace", not an id.
   useFilterValueResolution(field, values)
 
   const pathText = formatFilterPath(

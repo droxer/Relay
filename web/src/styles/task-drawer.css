@@ -281,7 +281,7 @@
    its own. Painted as a background, not a border: a fieldset's legend
    notches its top border, and its padding lands below the legend. */
 .task-board-drawer-form > :not(.adm-form-section) + .adm-form-section {
-  background: linear-gradient(var(--line-2), var(--line-2)) top / 100% var(--sp-hairline) no-repeat;
+  background: linear-gradient(var(--line-2), var(--line-2)) top / 100% var(--sp-hairline) no-repeat; /* taste-skill-ignore: 1px solid hairline avoids fieldset legend border notch */
 }
 
 .task-board-drawer-form > :not(.adm-form-section) + .adm-form-section > .adm-form-legend {
@@ -340,7 +340,7 @@
 /* More options uses the section hairline and the same chevron as Connections. */
 .task-drawer-more {
   min-width: 0;
-  background: linear-gradient(var(--line-2), var(--line-2)) top / 100% var(--sp-hairline) no-repeat;
+  border-top: var(--hairline-soft);
   padding-top: var(--sp-2);
 }
 

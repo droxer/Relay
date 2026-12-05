@@ -18,6 +18,8 @@ import { teamAvailability } from "../lib/taskAssignment";
 import { teamContractChanged, teamMutationInput } from "../lib/teamForm";
 import type { AgentTeam, AgentTeamsResponse } from "../types";
 import {
+  ActionApprove,
+  ActionCopy,
   ActionEdit,
   AdminDelete,
   ICON,
@@ -270,7 +272,11 @@ function TeamProfile({
             />
           </div>
           <div className="agent-dossier-identity-copy">
-            <p className="agent-dossier-role">{t("teams.members")}: <span className="tnum">{team.members.length}</span></p>
+            <p className="agent-dossier-role">{team.name}</p>
+            <p className="agent-dossier-meta">
+              {t("teams.members")}: <span className="tnum">{team.members.length}</span>
+              {team.members.length > 0 ? ` · ${team.members.map((m) => m.displayName).join(", ")}` : ""}
+            </p>
           </div>
         </div>
         <div className="workspace-dossier-doc">
@@ -410,6 +416,16 @@ export function TeamWorkspacePage({
   onDeleted: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  const [copiedId, setCopiedId] = useState(false);
+  async function handleCopyId() {
+    try {
+      await navigator.clipboard?.writeText(team.id);
+      setCopiedId(true);
+      window.setTimeout(() => setCopiedId(false), 1800);
+    } catch {
+      // Clipboard may be unavailable in restricted contexts; ID stays selectable.
+    }
+  }
   const [pageTab, setPageTab] = useUrlSearchState("tab", "profile" as TeamPageTab, parseTeamTab, (value) => value === "profile" ? null : value, "push");
   const briefQuery = useWorkspaceActivity({ teamId: team.id }, pageTab === "activities");
   const threadCount = briefQuery.data?.sessions.length ?? 0;
@@ -462,7 +478,25 @@ export function TeamWorkspacePage({
     {
       key: "id",
       label: t("workspace.band_team_id"),
-      value: truncateId(team.id),
+      value: (
+        <span className="record-band-id-row">
+          <span className="record-band-id-text">{truncateId(team.id)}</span>
+          <button
+            type="button"
+            className="record-band-copy"
+            data-copied={copiedId ? "true" : undefined}
+            aria-label={copiedId ? t("admin.v2.copied") : t("admin.v2.copy")}
+            title={copiedId ? t("admin.v2.copied") : t("admin.v2.copy")}
+            onClick={() => void handleCopyId()}
+          >
+            {copiedId ? (
+              <ActionApprove size={ICON.xs} aria-hidden="true" />
+            ) : (
+              <ActionCopy size={ICON.xs} aria-hidden="true" />
+            )}
+          </button>
+        </span>
+      ),
       technical: true,
       title: team.id,
     },
