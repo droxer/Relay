@@ -2,6 +2,17 @@
 
 import { useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  AutomationListening,
+  AutomationOnDemand,
+  AutomationRunning,
+  AutomationScheduled,
+  ICON,
+  IdentityUser,
+  NavAgents,
+  NavBacklog,
+  NavRoutine,
+} from "../icons";
 import { RoutineStateIcon } from "../RoutineStateIcon";
 import { SectionNav, type SectionNavItem } from "../SectionNav";
 import { FiltersBar, type FilterBarField } from "../FiltersBar";
@@ -41,6 +52,14 @@ export const initialRoutineFilters: RoutineFilters = {
    these survive canonicalization. */
 /** The trigger filter's choices: each kind, and `none` for Run now only. */
 const TRIGGER_FILTER_VALUES = [...TRIGGER_KINDS, "none"] as const;
+
+const TRIGGER_FILTER_ICONS = {
+  schedule: AutomationScheduled,
+  task_event: NavBacklog,
+  run_event: AutomationRunning,
+  webhook: AutomationListening,
+  none: AutomationOnDemand,
+} as const;
 
 export const ROUTINE_FILTER_SPEC: FilterSpec<RoutineFilters> = {
   trigger: { param: "trigger", allowed: TRIGGER_FILTER_VALUES },
@@ -92,14 +111,17 @@ export function RoutineFiltersBar({ filters, agents, tags = [], onChange, sortMe
   const { t } = useTranslation();
   const keys: readonly (keyof RoutineFilters)[] = includeState ? ["state", ...ROUTINE_BAR_KEYS] : ROUTINE_BAR_KEYS;
   const fields = useMemo<FilterBarField[]>(() => [
-    ...(includeState ? [{ id: "state", label: t("routine.state"), kind: "select" as const,
+    ...(includeState ? [{ id: "state", label: t("routine.state"), kind: "select" as const, icon: <AutomationRunning size={ICON.sm} />,
       options: ROUTINE_STATE_ORDER.map((state) => ({ value: state, label: t(`routine.states.${state}`), icon: <RoutineStateIcon state={state} /> })) }] : []),
-    { id: "trigger", label: t("automation.trigger"), kind: "select",
-      options: TRIGGER_FILTER_VALUES.map((kind) => ({ value: kind, label: t(`automation.kinds.${kind}`) })) },
+    { id: "trigger", label: t("automation.trigger"), kind: "select", icon: <NavRoutine size={ICON.sm} />,
+      options: TRIGGER_FILTER_VALUES.map((kind) => {
+        const TriggerIcon = TRIGGER_FILTER_ICONS[kind];
+        return { value: kind, label: t(`automation.kinds.${kind}`), icon: <TriggerIcon size={ICON.sm} /> };
+      }) },
     ...[tagFilterField(tags, filters.tag, t("tags.label"))].filter((field) => field !== null),
-    { id: "agent", label: t("backlog.agent"), kind: "select",
+    { id: "agent", label: t("backlog.agent"), kind: "select", icon: <NavAgents size={ICON.sm} />,
       options: agents.map((agent) => ({ value: agent.id, label: agent.displayName, icon: <RosterAgentMark agent={agent} /> })) },
-    { id: "assignee", label: t("backlog.assignee_filter"), kind: "text" },
+    { id: "assignee", label: t("backlog.assignee_filter"), kind: "text", icon: <IdentityUser size={ICON.sm} /> },
   ], [agents, tags, filters.tag, t, includeState]);
 
   return (

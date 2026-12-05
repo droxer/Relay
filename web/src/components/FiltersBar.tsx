@@ -35,6 +35,7 @@ export interface FilterBarField {
   id: string;
   label: string;
   kind: SelectionKind;
+  icon?: ReactNode;
   options?: readonly { value: string; label: string; icon?: ReactNode }[];
 }
 
@@ -154,6 +155,7 @@ export function FiltersBar({
       id: field.id,
       label: field.label,
       type: field.kind,
+      icon: field.icon ? <span aria-hidden="true" className="contents">{field.icon}</span> : undefined,
       // An option's text already names it; an icon that labels itself (an
       // agent or team mark) would repeat that name to a screen reader, so the
       // icon is decorative here. `contents` keeps the wrapper out of layout.

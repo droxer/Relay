@@ -4,7 +4,17 @@ import { useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { type AgentTeam, type UserAgent, type TaskStatus } from "../../types";
 import {
+  ActionCalendar,
+  FilterAssignment,
+  FilterPriority,
+  FilterSource,
   ICON,
+  IdentityUser,
+  NavAgents,
+  NavBacklog,
+  NavRoutine,
+  NavTeams,
+  StatusOverdue,
   ViewBoard,
   ViewList,
 } from "../icons";
@@ -94,32 +104,33 @@ export function BacklogFiltersBar({
   const fields = useMemo<FilterBarField[]>(() => [
     ...(includeStatus ? [{
       id: "status", label: t("backlog.status"), kind: "select" as const,
+      icon: <NavBacklog size={ICON.sm} />,
       options: TASK_STATUSES.map((status) => ({
         value: status, label: t(`backlog.statuses.${status}`), icon: <TaskStatusIcon status={status} />,
       })),
     }] : []),
     ...(extraFilterField ? [extraFilterField] : []),
-    { id: "priority", label: t("backlog.priority"), kind: "select",
+    { id: "priority", label: t("backlog.priority"), kind: "select", icon: <FilterPriority size={ICON.sm} />,
       options: TASK_PRIORITIES.map((priority) => ({ value: priority, label: t(`backlog.priorities.${priority}`) })) },
     ...[tagFilterField(tags, filters.tag, t("tags.label"))].filter((field) => field !== null),
-    { id: "due", label: t("backlog.due"), kind: "select", options: [
-      { value: "overdue", label: t("backlog.overdue") },
+    { id: "due", label: t("backlog.due"), kind: "select", icon: <ActionCalendar size={ICON.sm} />, options: [
+      { value: "overdue", label: t("backlog.overdue"), icon: <StatusOverdue size={ICON.sm} /> },
       { value: "today", label: t("backlog.today") },
       { value: "next_week", label: t("backlog.next_week") },
       { value: "unscheduled", label: t("backlog.unscheduled") },
     ] },
-    { id: "agent", label: t("backlog.agent"), kind: "select",
+    { id: "agent", label: t("backlog.agent"), kind: "select", icon: <NavAgents size={ICON.sm} />,
       options: agents.map((agent) => ({ value: agent.id, label: agent.displayName, icon: <RosterAgentMark agent={agent} /> })) },
-    { id: "team", label: t("backlog.team_filter"), kind: "select",
+    { id: "team", label: t("backlog.team_filter"), kind: "select", icon: <NavTeams size={ICON.sm} />,
       options: teams.map((team) => ({ value: team.id, label: team.name, icon: <RosterTeamMark team={team} /> })) },
-    { id: "assignment", label: t("backlog.assignment_filter"), kind: "select", options: [
+    { id: "assignment", label: t("backlog.assignment_filter"), kind: "select", icon: <FilterAssignment size={ICON.sm} />, options: [
       { value: "assigned", label: t("backlog.with_assignment") },
       { value: "unassigned", label: t("backlog.without_assignment") },
     ] },
-    { id: "assignee", label: t("backlog.assignee_filter"), kind: "text" },
-    ...(showSource ? [{ id: "source", label: t("backlog.source"), kind: "select" as const, options: [
-      { value: "direct", label: t("backlog.source_direct") },
-      { value: "routine", label: t("backlog.source_routine") },
+    { id: "assignee", label: t("backlog.assignee_filter"), kind: "text", icon: <IdentityUser size={ICON.sm} /> },
+    ...(showSource ? [{ id: "source", label: t("backlog.source"), kind: "select" as const, icon: <FilterSource size={ICON.sm} />, options: [
+      { value: "direct", label: t("backlog.source_direct"), icon: <NavBacklog size={ICON.sm} /> },
+      { value: "routine", label: t("backlog.source_routine"), icon: <NavRoutine size={ICON.sm} /> },
     ] }] : []),
   ], [agents, teams, tags, filters.tag, t, extraFilterField, showSource, includeStatus]);
   const selections = {

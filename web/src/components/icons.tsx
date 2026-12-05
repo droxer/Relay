@@ -49,6 +49,7 @@ import {
   FolderPlus,
   Forward,
   Gauge,
+  GitBranch,
   GitCommitHorizontal,
   GripVertical,
   Hash,
@@ -99,8 +100,8 @@ import {
   Settings2,
   Shield,
   ShieldCheck,
+  SignalHigh,
   SlidersHorizontal,
-  SlidersVertical,
   Square,
   SquarePen,
   Star,
@@ -111,6 +112,8 @@ import {
   Trash2,
   TriangleAlert,
   Ungroup,
+  UserCheck,
+  UserPlus,
   UserRound,
   UsersRound,
   WifiOff,
@@ -433,7 +436,12 @@ export const ActionToggle = withStandardStroke(Power, "ActionToggle");
 export const AdminNode = withStandardStroke(Monitor, "AdminNode");
 export const AdminManageExecutors = withStandardStroke(Settings2, "AdminManageExecutors");
 // Vertical faders distinguish display options from the task-list destination.
-export const ActionDisplayOptions = withStandardStroke(SlidersVertical, "ActionDisplayOptions");
+export const ActionDisplayOptions = withStandardStroke(SlidersHorizontal, "ActionDisplayOptions");
+export const FilterPriority = withStandardStroke(SignalHigh, "FilterPriority");
+export const FilterAssignment = withStandardStroke(UserCheck, "FilterAssignment");
+export const FilterSource = withStandardStroke(GitBranch, "FilterSource");
+export const MetaUpdated = withStandardStroke(Clock3, "MetaUpdated");
+export const AdminBatchInvite = withStandardStroke(UserPlus, "AdminBatchInvite");
 export const AdminDelete = withStandardStroke(Trash2, "AdminDelete");
 export const AdminRestore = withStandardStroke(RotateCcw, "AdminRestore");
 export const AdminDashboard = withStandardStroke(LayoutDashboard, "AdminDashboard");

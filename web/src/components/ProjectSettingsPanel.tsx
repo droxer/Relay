@@ -12,9 +12,9 @@ import { Button } from "@/components/ui/button";
 import { useDialogs } from "@/components/ui/DialogProvider";
 import {
   ActionCalendar,
-  ActionRetry,
   AdminDelete,
   ICON,
+  MetaUpdated,
   NodeOwnershipIcon,
   WorkspaceFolder,
   type NodeOwnership,
@@ -226,7 +226,7 @@ export function ProjectSettingsPanel({
                 {t("admin.v2.agent_meta_created", { time: formatRelativeTime(project.createdAt, t) })}
               </time>
               <time dateTime={project.updatedAt} title={timestampTitle(project.updatedAt, i18n.language)}>
-                <ActionRetry size={ICON.xs} aria-hidden="true" />
+                <MetaUpdated size={ICON.xs} aria-hidden="true" />
                 {t("admin.v2.agent_meta_updated", { time: formatRelativeTime(project.updatedAt, t) })}
               </time>
             </div>

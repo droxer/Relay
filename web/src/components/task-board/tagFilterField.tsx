@@ -1,5 +1,6 @@
 import type { FilterBarField } from "../FiltersBar";
 import { hasTag } from "../../lib/taskTags";
+import { ICON, PrefTags } from "../icons";
 import { TagMark } from "../TaskTags";
 
 /**
@@ -12,5 +13,11 @@ import { TagMark } from "../TaskTags";
 export function tagFilterField(tags: readonly string[], active: string, label: string): FilterBarField | null {
   const choices = active !== "all" && active && !hasTag(tags, active) ? [...tags, active] : tags;
   if (!choices.length) return null;
-  return { id: "tag", label, kind: "select", options: choices.map((tag) => ({ value: tag, label: tag, icon: <TagMark tag={tag} /> })) };
+  return {
+    id: "tag",
+    label,
+    kind: "select",
+    icon: <PrefTags size={ICON.sm} />,
+    options: choices.map((tag) => ({ value: tag, label: tag, icon: <TagMark tag={tag} /> })),
+  };
 }

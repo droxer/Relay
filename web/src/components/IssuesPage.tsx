@@ -60,6 +60,7 @@ import {
   type TaskSelection,
 } from "../lib/taskSelection";
 import { PageHeader } from "./PageHeader";
+import { ICON, NavProjects } from "./icons";
 import { PullToRefresh } from "./PullToRefresh";
 import { BoardEmpty } from "./BoardEmpty";
 import { TaskBoardHeaderActions } from "./TaskBoardHeaderActions";
@@ -377,6 +378,7 @@ function IssuesPageView({
       id: "project",
       label: t("project.projects"),
       kind: "select" as const,
+      icon: <NavProjects size={ICON.sm} />,
       options: projects.filter((project) => !project.archivedAt || project.id === projectFilter)
         .map((project) => ({ value: project.id, label: project.name })),
     },
