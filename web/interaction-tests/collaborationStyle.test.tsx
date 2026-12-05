@@ -40,10 +40,14 @@ it("states a custom workflow in the same frame, with its steps and owners", () =
   expect(container.querySelector(".workflow-preview")?.getAttribute("data-kind")).toBe("steps");
   expect(screen.getByText("Ship")).toBeTruthy();
   expect(screen.getByText("workflow.custom")).toBeTruthy();
-  expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-    expect.stringContaining("agent-a"), expect.stringContaining("agent-b"),
+  const nodes = Array.from(container.querySelectorAll(".workflow-graph-node"));
+  expect(nodes.map((node) => node.textContent)).toEqual([
+    expect.stringMatching(/Build.*agent-a/),
+    expect.stringMatching(/Verify.*agent-b/),
   ]);
-  expect(screen.getByText("workflow.gate_badge")).toBeTruthy();
+  expect(nodes[0]?.getAttribute("data-gate")).toBeNull();
+  expect(nodes[1]?.getAttribute("data-gate")).toBe("true");
+  expect(nodes[1]?.querySelector(".workflow-graph-gate-icon")).toBeTruthy();
 });
 
 it("presents the team sequence as an ordered, readable preview", () => {

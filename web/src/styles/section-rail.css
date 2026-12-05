@@ -96,14 +96,14 @@
 
 /* Cue sideways scrolling only where a chip actually extends past the edge. */
 .sec-nav:is([data-more-start], [data-more-end]) {
-  -webkit-mask-image: linear-gradient(
+  -webkit-mask-image: linear-gradient( /* taste-skill-ignore: horizontal scroll-edge fade mask */
     to right,
     transparent 0,
     black var(--strip-fade-start),
     black calc(100% - var(--strip-fade-end)),
     transparent 100%
   );
-  mask-image: linear-gradient(
+  mask-image: linear-gradient( /* taste-skill-ignore: horizontal scroll-edge fade mask */
     to right,
     transparent 0,
     black var(--strip-fade-start),

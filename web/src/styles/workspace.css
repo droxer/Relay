@@ -744,6 +744,30 @@
   background: var(--surface-1);
 }
 
+.agent-dossier-identity-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.agent-dossier-role {
+  margin: 0;
+  font: var(--type-name);
+  letter-spacing: var(--type-name-track);
+  color: var(--ink-1);
+}
+
+.agent-dossier-meta {
+  margin: 0;
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
+  color: var(--ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .agent-dossier-identity .profile-image-picker-action {
   border-color: var(--surface-1);
 }

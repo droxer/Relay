@@ -8,7 +8,7 @@
    ===================================================================== */
 
 .backlog-page {
-  --backlog-lane-w: 272px;
+  --backlog-lane-w: 256px;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -144,7 +144,7 @@
   padding-bottom: var(--sp-2);
   /* `black` here is an alpha carrier for the mask, not a palette colour — it
      never paints. Kept as a keyword so it doesn't read as an untokenised hex. */
-  mask-image: linear-gradient(to right, black calc(100% - var(--sp-7)), transparent 100%);
+  mask-image: linear-gradient(to right, black calc(100% - var(--sp-7)), transparent 100%); /* taste-skill-ignore: horizontal scroll-edge fade mask */
 }
 
 /* Coarse pointers get 44px action icons (a11y.css) and card actions that are

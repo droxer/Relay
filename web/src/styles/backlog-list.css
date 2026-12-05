@@ -30,7 +30,11 @@
    lived. */
 .task-col-ref { width: 76px; min-width: 76px; white-space: nowrap; }
 .task-col-priority { width: 104px; }
-.task-col-due { width: 150px; }
+.task-col-due {
+  width: 150px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
 .task-col-assignee { width: 204px; min-width: 204px; }
 .task-col-actions { width: 176px; text-align: right; }
 /* The title is the one flexible track. Under auto table layout a nowrap
@@ -153,6 +157,11 @@ tr[data-slot="table-row"]:not([data-selected="true"]):hover {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-1);
+}
+
+.task-col-due .due-value,
+.task-col-due .inline-field {
+  justify-content: flex-end;
 }
 
 .due-overdue-mark { flex: none; }

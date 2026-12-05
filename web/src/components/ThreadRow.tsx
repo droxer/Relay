@@ -216,10 +216,10 @@ export const ThreadRow = memo(function ThreadRow({
           <span className="conversation-topline">
             <span className="conversation-identity">
               {hasLifecycle ? <TaskStatusIcon status={iconStatus} />
-                /* A chat whose subline states its status — or any phone row,
-                   where a leading pill steals a third of the title's width —
-                   keeps only the badge's tinted mark. */
-                : <ThreadStatusBadge session={session} reading={reading} compact iconOnly={Boolean(faces.length || discussion || compact || (status && (subline || !visibleStatus)))} />}
+                /* Keep every row in the rail aligned on one leading icon track
+                   so titles share a single left edge; status text lives in the
+                   subline and aria-label. */
+                : <ThreadStatusBadge session={session} reading={reading} compact iconOnly />}
               <span className="conversation-name">
                 {item.origin ? (
                   /* An automation run carries the Automations nav glyph on its

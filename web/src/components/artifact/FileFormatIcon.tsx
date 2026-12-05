@@ -389,7 +389,7 @@ function renderFormatSvg(id: FileFormatIconId, size: number) {
     case "audio":
       return (
         <svg {...svgProps}>
-          <rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="#8B5CF6" />
+          <rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="#0D9488" />
           <path d="M6.5 10.5v3M9.2 8v8M12 6.5v11M14.8 8.5v7M17.5 10.5v3" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" />
         </svg>
       );
@@ -414,7 +414,7 @@ function renderFormatSvg(id: FileFormatIconId, size: number) {
     case "font":
       return (
         <svg {...svgProps}>
-          <rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="#6366F1" />
+          <rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="#475569" />
           <path d="M6 16.5 9.2 7.5h1.9l3.2 9h-1.8l-.7-2.2H8.5l-.7 2.2H6Zm3-3.7h2.3L10.15 9.5 9 12.8Zm6.4 3.8c-1.1 0-1.8-.7-1.8-1.7 0-1.1.8-1.7 2.2-1.8l1.2-.1v-.4c0-.6-.4-1-1.1-1-.6 0-1 .3-1.1.8h-1.5c.1-1.2 1.1-2 2.7-2 1.7 0 2.6.8 2.6 2.2v3.9h-1.5v-.8c-.4.6-1 .9-1.7.9Zm.4-1.2c.7 0 1.2-.5 1.2-1.1v-.4l-1 .1c-.6.1-.9.3-.9.7 0 .4.3.7.7.7Z" fill="#FFFFFF" />
         </svg>
       );
@@ -449,7 +449,7 @@ function renderFormatSvg(id: FileFormatIconId, size: number) {
     case "code":
       return (
         <svg {...svgProps}>
-          <rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="#6366F1" />
+          <rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="#2563EB" />
           <path d="M9 8.5 5.5 12 9 15.5M15 8.5 18.5 12 15 15.5" fill="none" stroke="#FFFFFF" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );

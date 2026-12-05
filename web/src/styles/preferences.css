@@ -152,13 +152,13 @@
 }
 
 .pref-theme-swatch[data-tone="system"] {
-  background: linear-gradient(135deg, var(--light-canvas) 0 50%, var(--dark-canvas) 50% 100%);
+  background: linear-gradient(135deg, var(--light-canvas) 0 50%, var(--dark-canvas) 50% 100%); /* taste-skill-ignore: hard 50/50 split theme swatch */
 }
 
 .pref-theme-swatch[data-tone="system"]::after {
   /* The dot splits on the same diagonal as the swatch, so each half shows
      its own register's accent. */
-  background: linear-gradient(135deg, var(--light-action) 0 50%, var(--dark-action) 50% 100%);
+  background: linear-gradient(135deg, var(--light-action) 0 50%, var(--dark-action) 50% 100%); /* taste-skill-ignore: hard 50/50 split theme dot */
 }
 
 /* ── Language badges ──────────────────────────────────────────────────────── */

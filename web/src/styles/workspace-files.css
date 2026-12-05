@@ -302,8 +302,8 @@ button.workspace-path-segment {
 
 .workspace-file-up:hover {
   color: var(--ink-1);
-  /* The shared hover wash, layered over the same opaque rung. */
-  background: linear-gradient(var(--row-hover), var(--row-hover)), var(--surface-1);
+  /* The shared hover wash, blended over the same opaque rung. */
+  background: color-mix(in srgb, var(--ink-1) 4%, var(--surface-1));
 }
 
 /* ---- preview pane --------------------------------------------------- */
