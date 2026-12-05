@@ -65,19 +65,20 @@
   color: var(--ink-3);
 }
 
-/* The <ul> that actually holds rows — one per attention group in threads
-   mode, one per folder in projects mode. Same rhythm as .agents-roster-list
-   and .teams-list: rounded rows separated by a --sp-1 gutter. It was --sp-0-5
-   here, so the one rail with the most rows was also the only one whose rows
-   nearly touched — the comment claimed parity with the agent roster while
-   sitting at half its gutter. */
+/* The <ul> that holds each attention/date group's rows. Framed with a crisp
+   outer hairline and softer internal dividers — the same grammar as
+   .project-discussions — so every task or conversation reads as a distinct
+   row without needing heavy card chrome. No overflow: hidden so keyboard
+   focus rings on rows are never clipped; the end rows carry the inner radius. */
 .conversation-rows {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-1);
+  gap: 0;
   min-width: 0;
   margin: 0;
   padding: 0;
+  border: var(--hairline);
+  border-radius: var(--r-3);
   list-style: none;
 }
 
@@ -254,16 +255,24 @@
   /* Shell (position, flex, radius, no-overflow note, hover) is `.rail-row`
      in shell.css; only the row's own sizing and ink live here. */
   align-items: stretch;
-  /* .list-virtual supplies content-visibility; only the reserved height is
-     row-specific. Rows are no longer one height: a row with status to speak
-     keeps its meta line (~57px), a settled one collapses to the single-line
-     floor (~36px). `auto` means this length is only the guess before first
-     render — the browser remembers each row's real size after that — so it is
-     set to the taller case, which reserves rather than under-reserves.
-     Nested rows reserve their own size below. */
   contain-intrinsic-size: auto 57px;
+  border-radius: 0;
   background: transparent;
   color: var(--ink-1);
+}
+
+.conversation-row:first-child {
+  border-start-start-radius: calc(var(--r-3) - var(--sp-hairline));
+  border-start-end-radius: calc(var(--r-3) - var(--sp-hairline));
+}
+
+.conversation-row:last-child {
+  border-end-start-radius: calc(var(--r-3) - var(--sp-hairline));
+  border-end-end-radius: calc(var(--r-3) - var(--sp-hairline));
+}
+
+.conversation-row + .conversation-row {
+  border-top: var(--hairline-soft);
 }
 
 /* Full-width inner button — carries the grid layout and all interactive content */
@@ -273,17 +282,15 @@
   align-items: center;
   flex: 1;
   min-width: 0;
-  /* Full rows size to their content. The floor is what a single-line row
-     settles at — a settled thread drops its meta line entirely (see
-     threadRowMeta in lib/threads.ts), so this is now the common case rather
-     than the edge one, and it keeps those rows from collapsing tighter than
-     the tap target the rail needs. */
-  min-height: calc(var(--sp-row) * 2 + var(--sp-5));
+  /* Tighter vertical padding inside the hairline-divided group keeps title
+     and meta cohesive within each row while letting the divider separate
+     neighboring items. */
+  min-height: calc(var(--sp-2) * 2 + var(--sp-5));
   /* Geometry beats the Button base utilities: h-(--control-h) would pin the
      row at 40px and clip the meta line (the same override
      .agents-roster-row-select and .teams-list-row-select already carry). */
   height: auto;
-  padding: var(--sp-row) var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
   border: 0;
   border-radius: inherit;
   background: transparent;
@@ -373,6 +380,11 @@
   color: var(--err);
 }
 
+.conversation-kind {
+  flex: none;
+  color: var(--ink-3);
+}
+
 .conversation-project,
 .conversation-origin {
   flex: 0 1 auto;
@@ -381,17 +393,28 @@
   text-overflow: ellipsis;
 }
 
+/* Compact monospace tag for task and automation refs so #365 / ↻ #45
+   read apart from the title at a glance. */
 .conversation-ref {
   flex: none;
-  color: var(--ink-3);
-}
-
-/* An automation run's ref leads with the Automations glyph, so scheduled
-   work reads apart from hand-filed issues by shape, not hue. */
-.conversation-ref[data-kind="routine"] {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-1);
+  padding: var(--sp-0-5) var(--sp-1-5);
+  border: var(--hairline-soft);
+  border-radius: var(--r-1);
+  background: var(--surface-2);
+  color: var(--ink-3);
+  font: var(--type-meta);
+  font-family: var(--font-mono);
+  letter-spacing: var(--type-meta-track);
+  line-height: var(--leading-none);
+}
+
+/* An automation run's ref leads with the Automations glyph and a slightly
+   firmer hairline so scheduled work reads apart from hand-filed tasks. */
+.conversation-ref[data-kind="routine"] {
+  border-color: var(--line-1);
   color: var(--ink-2);
 }
 
@@ -456,7 +479,7 @@
   /* Full rows: anchored to the title line, exactly where the timestamp they
      replace sat — the hover swap reads as one element changing, not as
      chrome arriving from elsewhere. */
-  top: var(--sp-row);
+  top: var(--sp-2);
   right: var(--sp-2);
   display: flex;
   align-items: center;
@@ -587,10 +610,7 @@
   display: flex;
   align-items: baseline;
   gap: var(--sp-2);
-  /* --sp-3, not --page-gutter: the label must line up with the row TEXT
-     beneath it, and a row's text sits at list-padding + row-padding —
-     which together already equal the gutter. */
-  padding: var(--sp-2) var(--sp-3);
+  padding: 0 var(--sp-1) var(--sp-1-5);
   font: var(--type-micro);
   letter-spacing: var(--type-micro-track);
   color: var(--ink-3);
@@ -608,16 +628,5 @@
 }
 
 .conversation-group[data-tone="idle"] + .conversation-group[data-tone="idle"] {
-  margin-top: var(--sp-2);
-}
-
-.conversation-group[data-tone="idle"] .conversation-group-label {
-  align-items: center;
-  gap: var(--sp-3);
-}
-
-.conversation-group[data-tone="idle"] .conversation-group-label::after {
-  content: "";
-  flex: 1;
-  border-block-start: var(--hairline-soft);
+  margin-top: var(--sp-3);
 }

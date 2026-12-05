@@ -562,6 +562,7 @@
     "origin_routine": "Automation run: {{title}}",
     "origin_kind_backlog": "Task run",
     "origin_kind_routine": "Automation run",
+    "kind_chat": "Chat",
     "agent_working": "{{agent}} is working",
     "open_workspace": "Open thread workspace",
     "no_agent_yet": "No agent yet",

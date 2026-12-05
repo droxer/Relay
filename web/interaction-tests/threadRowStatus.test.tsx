@@ -193,12 +193,12 @@ it("hides the selected row's working label while the transcript shows startup", 
   expect(screen.getByText("thread.agent_working:Ada")).toBeTruthy();
 });
 
-it.each(["completed", "cancelled", "failed"])("gives a settled standalone %s conversation its own badge", (status) => {
+it.each(["completed", "cancelled", "failed"])("gives a settled standalone %s conversation its own badge and chat kind label", (status) => {
   const container = renderRow({ session: session("chat", status, { execution: { phase: "terminal" } as never }) }, "idle");
   expect(container.querySelector(".task-status-icon")).toBeNull();
   expect(container.querySelector(".thread-status-badge")?.getAttribute("data-state")).toBe(status === "completed" ? "ready" : status);
   expect(container.querySelector(".conversation-status")).toBeNull();
-  expect(container.querySelector(".conversation-subline")).toBeNull();
+  expect(container.querySelector(".conversation-kind")?.textContent).toBe("thread.kind_chat");
   expect(screen.getByRole("button", { name: /Thread chat/ }).getAttribute("aria-label")).not.toContain("thread.group_idle");
 });
 

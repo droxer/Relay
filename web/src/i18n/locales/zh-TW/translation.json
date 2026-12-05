@@ -548,6 +548,7 @@
     "origin_routine": "自動化執行：{{title}}",
     "origin_kind_backlog": "任務執行",
     "origin_kind_routine": "自動化執行",
+    "kind_chat": "會話",
     "agent_working": "{{agent}} 正在工作",
     "open_workspace": "開啟會話工作區",
     "no_agent_yet": "暫無智慧體",

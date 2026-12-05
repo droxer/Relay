@@ -168,10 +168,15 @@ export const ThreadRow = memo(function ThreadRow({
   const originContext = item.origin && showOrigin
     ? (item.origin.title.trim() === label.trim() ? originKind : item.origin.title)
     : undefined;
+  const chatKind = !hasLifecycle && !discussion ? t("thread.kind_chat") : undefined;
   const context = projectName ?? originContext;
   const contextLabel = projectName ? projectLabel : originLabel;
   const visibleStatus = runStartingInTranscript && status?.tone === "run" ? null : status;
-  const { subline } = threadRowMeta({ layout, hasStatus: Boolean(visibleStatus), hasContext: Boolean(context) });
+  const { subline } = threadRowMeta({
+    layout,
+    hasStatus: Boolean(visibleStatus),
+    hasContext: Boolean(context || chatKind),
+  });
 
   function handleClose() {
     if (discussion) onClose?.(session.id, label);
@@ -247,6 +252,9 @@ export const ThreadRow = memo(function ThreadRow({
                 <span className="conversation-subline">
                   {visibleStatus ? (
                     <span className="conversation-status" data-tone={visibleStatus.tone}>{visibleStatus.text}</span>
+                  ) : null}
+                  {chatKind ? (
+                    <span className="conversation-kind">{chatKind}</span>
                   ) : null}
                   {context ? (
                     <span
