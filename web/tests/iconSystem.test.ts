@@ -148,6 +148,7 @@ describe("icon system regressions", () => {
       "NavRoutine",
       "NavProjects",
       "NavAgents",
+      "NavWorkflows",
       "NavTeams",
       "NavComputer",
       "NavSkills",
@@ -167,5 +168,38 @@ describe("icon system regressions", () => {
     const queueGlyphs = [...queueBlock.matchAll(/:\s*([A-Za-z0-9]+),/g)].map((match) => match[1]);
     assert.ok(queueGlyphs.length >= 8, "IssueQueueNav must define all queue icons");
     assert.equal(new Set(queueGlyphs).size, queueGlyphs.length, "sibling issue queues must not share an icon");
+
+    const adminNav = ["AdminDashboard", "AdminUsers", "AdminInvite", "AdminNode", "AdminOrganization"];
+    const adminGlyphs = adminNav.map((name) => {
+      const match = icons.match(new RegExp(`export const ${name} = withStandardStroke\\(([A-Za-z0-9]+),`));
+      assert.ok(match, `${name} must be defined via withStandardStroke`);
+      return match[1];
+    });
+    assert.equal(new Set(adminGlyphs).size, adminGlyphs.length, "admin console rail icons must not share a Lucide glyph");
+
+    const settingsNav = ["IdentityUser", "AdminConnect", "NavNotifications", "PrefTags", "PrefAppearance"];
+    const settingsGlyphs = settingsNav.map((name) => {
+      const match = icons.match(new RegExp(`export const ${name} = withStandardStroke\\(([A-Za-z0-9]+),`));
+      assert.ok(match, `${name} must be defined via withStandardStroke`);
+      return match[1];
+    });
+    assert.equal(new Set(settingsGlyphs).size, settingsGlyphs.length, "settings rail icons must not share a Lucide glyph");
+
+    const automationStates = [
+      "AutomationAll",
+      "AutomationRunning",
+      "AutomationDue",
+      "AutomationScheduled",
+      "AutomationListening",
+      "AutomationOnDemand",
+      "StatusOk",
+      "AutomationPaused",
+    ];
+    const automationGlyphs = automationStates.map((name) => {
+      const match = icons.match(new RegExp(`export const ${name} = withStandardStroke\\(([A-Za-z0-9]+),`));
+      assert.ok(match, `${name} must be defined via withStandardStroke`);
+      return match[1];
+    });
+    assert.equal(new Set(automationGlyphs).size, automationGlyphs.length, "automation state filter icons must not share a Lucide glyph");
   });
 });

@@ -5,7 +5,7 @@ import { IdentityMark } from "./IdentityMark";
 import { ProfileImage } from "./ProfileImagePicker";
 import { taskAssigneeLabel } from "../lib/taskAssignment";
 import { useTranslation } from "react-i18next";
-import { ICON, NavRoutine } from "./icons";
+import { ICON, NavWorkflows } from "./icons";
 import { predefinedStyle } from "../lib/workflowSelection";
 import { PredefinedWorkflowIcon } from "./workflow/PredefinedWorkflowIcon";
 import { agentRoleLabel, type AgentRoleIdentity } from "../lib/agentRoleLabel";
@@ -36,7 +36,7 @@ export function TaskAssignee({
   return (
     <span className="task-assignee" data-unassigned={assigned ? "false" : "true"}>
       {workflow ? (
-        style ? <PredefinedWorkflowIcon style={style} /> : <NavRoutine size={ICON.sm} aria-label={t("workflow.assigned_workflow")} />
+        style ? <PredefinedWorkflowIcon style={style} /> : <NavWorkflows size={ICON.sm} aria-label={t("workflow.assigned_workflow")} />
       ) : assigned ? (
         <TaskExecutionBadge task={task} ready={ready} availability={availability} displayName={name} imageUrl={agentImageUrl} />
       ) : null}

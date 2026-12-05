@@ -5,16 +5,16 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import {
   ActionApprove,
-  ActionCalendar,
   ActionPrompt,
   ActionRoute,
   ActionSnooze,
   AdminInbox,
   AdminLocked,
+  ArtifactReview,
   ICON,
   NodeOffline,
   StatusError,
-  StatusOk,
+  StatusOverdue,
   StatusWarn,
   type GlyphProps,
 } from "../icons";
@@ -143,13 +143,13 @@ function describe(item: HomeItem, t: T): { Icon: ComponentType<GlyphProps>; tone
       if (item.awaiting.kind === "question") return { Icon: ActionPrompt, tone: "warn", kindLabel: t("home.kind.question") };
       return { Icon: StatusWarn, tone: "warn", kindLabel: t(`home.kind.${item.awaiting.kind}`) };
     case "review":
-      return { Icon: StatusOk, tone: "warn", kindLabel: t("home.kind.review") };
+      return { Icon: ArtifactReview, tone: "warn", kindLabel: t("home.kind.review") };
     case "blocked":
       return { Icon: StatusError, tone: "err", kindLabel: t("home.kind.blocked") };
     case "offline":
       return { Icon: NodeOffline, tone: "err", kindLabel: t("home.kind.offline") };
     case "overdue":
-      return { Icon: ActionCalendar, tone: "warn", kindLabel: t("home.kind.overdue") };
+      return { Icon: StatusOverdue, tone: "warn", kindLabel: t("home.kind.overdue") };
     case "untriaged":
       return { Icon: AdminInbox, tone: "mute", kindLabel: t("home.kind.untriaged") };
     case "suggested":

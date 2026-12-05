@@ -6,32 +6,38 @@ import {
   Activity,
   ArrowDown,
   ArrowLeft,
+  ArrowLeftRight,
   ArrowRightLeft,
   ArrowUp,
-  AtSign,
-  ListPlus,
-  SendHorizontal,
   ArrowUpRight,
+  AtSign,
   Bell,
-  BookOpen,
-  Bot,
-  FolderKanban,
-  ListTodo,
-  MessagesSquare,
-  Monitor,
-  Workflow,
+  Blocks,
+  Box,
+  Building2,
+  CalendarClock,
+  CalendarDays,
   Check,
+  Check as LucideCheck,
+  ChevronDown as LucideChevronDown,
+  ChevronLeft as LucideChevronLeft,
+  ChevronRight as LucideChevronRight,
+  ChevronsUpDown,
+  ChevronUp as LucideChevronUp,
   CircleAlert,
   CircleCheck,
+  CircleDashed,
+  CircleDot,
   CircleX,
-  Coins,
-  Copy,
-  CalendarDays,
   Clock3,
+  ClockAlert,
   Cloud,
   Columns3,
-  CircleDashed,
+  Copy,
+  CornerDownRight,
+  Cpu,
   Download,
+  EllipsisVertical,
   File,
   FileCode,
   FileDiff,
@@ -40,87 +46,86 @@ import {
   FileText,
   FileType,
   FolderClosed,
-  Rows3,
+  FolderPlus,
   Forward,
+  Gauge,
+  GitCommitHorizontal,
+  GripVertical,
   Hash,
   House,
-  Inbox,
   ImagePlus,
-  Play,
-  Pause,
-  Radio,
+  Inbox,
   Info,
   KeyRound,
   Languages,
   Laptop,
-  PanelsTopLeft,
-  Building2,
-  LayoutGrid,
   Layers,
+  LayoutDashboard,
+  LayoutGrid,
   Link2,
   ListChecks,
+  ListFilter,
+  ListFilterPlus,
+  ListPlus,
+  LoaderCircle,
   LockKeyhole,
-  Palette,
   LogOut,
+  MailPlus,
+  MessageSquareText,
+  Minus,
+  Monitor,
+  Moon,
   MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRight,
   Paperclip,
+  Pause,
   Pencil,
   Pin,
   PinOff,
-  Minus,
-  ArrowLeftRight,
-  CornerDownRight,
-  EllipsisVertical,
-  FolderPlus,
-  GripVertical,
-  ListFilter,
-  ListFilterPlus,
-  LoaderCircle,
-  MailPlus,
-  RotateCw,
-  SlidersHorizontal,
-  SlidersVertical,
-  Ungroup,
+  Play,
   Plus,
   Power,
+  Radio,
   RefreshCw,
   RotateCcw,
+  RotateCw,
+  Rows3,
   ScanEye,
   Search,
+  SendHorizontal,
   Settings,
-  Square,
-  Star,
   Settings2,
   Shield,
   ShieldCheck,
+  SlidersHorizontal,
+  SlidersVertical,
+  Square,
   SquarePen,
+  Star,
+  Sun,
+  SunMoon,
+  Tag,
   Terminal,
   Trash2,
+  TriangleAlert,
+  Ungroup,
   UserRound,
   UsersRound,
   WifiOff,
-  TriangleAlert,
+  Workflow,
   X,
-  Check as LucideCheck,
-  ChevronDown as LucideChevronDown,
-  ChevronLeft as LucideChevronLeft,
-  ChevronRight as LucideChevronRight,
-  ChevronsUpDown,
-  ChevronUp as LucideChevronUp,
   X as LucideX,
+  Zap,
   type LucideIcon,
   type LucideProps,
-  Moon,
-  Sun,
 } from "lucide-react";
 import { createElement, forwardRef, type ComponentProps } from "react";
 
 // Standard refined stroke for every icon in the product. Lucide defaults to
-// 2 which feels chunky next to the rest of the type; 1.75 reads as
-// engineering-precise without losing legibility at 13–18 px.
+// 2 which feels chunky next to the rest of the type; 1.5 matches modern
+// engineering-tool chrome (14–18 px) and aligns optically with TaskStatusIcon.
 /**
  * The prop surface a glyph accepts. Re-exported here so a caller that needs to
  * type an icon slot does not have to import from lucide-react to do it — the
@@ -129,7 +134,7 @@ import { createElement, forwardRef, type ComponentProps } from "react";
  */
 export type GlyphProps = Pick<LucideProps, "size" | "className">;
 
-export const ICON_STROKE = 1.75;
+export const ICON_STROKE = 1.5;
 
 // Large decorative strokes thin out as size grows so big glyphs (empty-state
 // illustrations, ~40px+) read at the same optical weight as the 1.75 chrome
@@ -205,22 +210,22 @@ function withStandardStroke(Icon: LucideIcon, displayName: string) {
 // Semantic exports. Anywhere we want to swap the underlying glyph, do it
 // here — no caller in the app has to know which lucide picture we chose.
 // This module is the only place allowed to import lucide-react: a glyph
-// reached for directly ships lucide's default stroke (2) next to our 1.75
+// reached for directly ships lucide's default stroke (2) next to our 1.5
 // chrome, and a second component can then pick a different picture for a
 // meaning that already has one.
 // Menu destinations use one outline family on Lucide's 24px grid, with
-// the same 1.75 stroke, rounded terminals and inherited state colour.
+// the same 1.5 stroke, rounded terminals and inherited state colour.
 // Keep navigation distinct from the identity marks used in roster avatars.
 export const NavHome = withStandardStroke(House, "NavHome");
-export const NavThreads = withStandardStroke(MessagesSquare, "NavThreads");
+export const NavThreads = withStandardStroke(MessageSquareText, "NavThreads");
 export const NavAdmin = withStandardStroke(Shield, "NavAdmin");
-export const NavBacklog = withStandardStroke(ListTodo, "NavBacklog");
-export const NavProjects = withStandardStroke(FolderKanban, "NavProjects");
-export const NavRoutine = withStandardStroke(Workflow, "NavRoutine");
+export const NavBacklog = withStandardStroke(CircleDot, "NavBacklog");
+export const NavProjects = withStandardStroke(Box, "NavProjects");
+export const NavRoutine = withStandardStroke(Zap, "NavRoutine");
 export const NavWorkflows = withStandardStroke(Workflow, "NavWorkflows");
-export const NavAgents = withStandardStroke(Bot, "NavAgents");
+export const NavAgents = withStandardStroke(Cpu, "NavAgents");
 export const NavTeams = withStandardStroke(UsersRound, "NavTeams");
-export const NavSkills = withStandardStroke(BookOpen, "NavSkills");
+export const NavSkills = withStandardStroke(Blocks, "NavSkills");
 export const NavPreferences = withStandardStroke(Settings, "NavPreferences");
 export const NavLogout = withStandardStroke(LogOut, "NavLogout");
 export const NavNotifications = withStandardStroke(Bell, "NavNotifications");
@@ -249,6 +254,9 @@ export const ActionSendStep = withStandardStroke(SendHorizontal, "ActionSendStep
 export const ActionAdoptStep = withStandardStroke(ListPlus, "ActionAdoptStep");
 export const ActionApprove = withStandardStroke(Check, "ActionApprove");
 export const ActionHandoff = withStandardStroke(Forward, "ActionHandoff");
+// Linear step-by-step workflow pipeline — node-on-track silhouette stays
+// distinct from email-forward handoff arrows.
+export const WorkflowPipeline = withStandardStroke(GitCommitHorizontal, "WorkflowPipeline");
 // Routing a turn to another agent — the two-way arrows read as "pass along",
 // matching the transcript handoff phase divider.
 export const ActionRoute = withStandardStroke(ArrowRightLeft, "ActionRoute");
@@ -269,7 +277,7 @@ export const ActionSnooze = withStandardStroke(Clock3, "ActionSnooze");
 // Automation filters use distinct silhouettes so status is legible without colour.
 export const AutomationAll = withStandardStroke(Layers, "AutomationAll");
 export const AutomationRunning = withStandardStroke(Activity, "AutomationRunning");
-export const AutomationDue = withStandardStroke(CircleAlert, "AutomationDue");
+export const AutomationDue = withStandardStroke(ClockAlert, "AutomationDue");
 export const AutomationScheduled = withStandardStroke(Clock3, "AutomationScheduled");
 export const AutomationListening = withStandardStroke(Radio, "AutomationListening");
 export const AutomationOnDemand = withStandardStroke(Play, "AutomationOnDemand");
@@ -319,8 +327,8 @@ export function NodeOwnershipIcon({
 }
 
 // Preferences category glyphs.
-export const PrefTags = withStandardStroke(Hash, "PrefTags");
-export const PrefAppearance = withStandardStroke(Palette, "PrefAppearance");
+export const PrefTags = withStandardStroke(Tag, "PrefTags");
+export const PrefAppearance = withStandardStroke(SunMoon, "PrefAppearance");
 export const PrefLanguage = withStandardStroke(Languages, "PrefLanguage");
 
 // Outcome markers, shared by every surface that reports one (stream status
@@ -332,6 +340,7 @@ export const StatusInfo = withStandardStroke(Info, "StatusInfo");
 export const StatusWarn = withStandardStroke(TriangleAlert, "StatusWarn");
 export const StatusError = withStandardStroke(CircleAlert, "StatusError");
 export const StatusCancelled = withStandardStroke(CircleX, "StatusCancelled");
+export const StatusOverdue = withStandardStroke(CalendarClock, "StatusOverdue");
 // Presence, not ownership. This lived in the ownership block above and
 // answered a different question there: a computer is a cloud or a laptop
 // whether or not it is reachable right now.
@@ -354,24 +363,22 @@ export const MarkLead = withStandardStroke(Star, "MarkLead");
 
 // Identity and metrics inside a transcript.
 export const IdentityUser = withStandardStroke(UserRound, "IdentityUser");
-export const MetricTokens = withStandardStroke(Coins, "MetricTokens");
+export const MetricTokens = withStandardStroke(Gauge, "MetricTokens");
 
 // Artifact library glyphs. The artifact strip is a kind *filter*, so every
 // kind needs its own picture: diff, summary and workspace file used to share
 // one FileText, collapsing three of the eight kinds into one silhouette. The
 // three paper-shaped kinds now separate by their mark — plus/minus for a
 // diff, ruled lines for written prose, blank sheet for a produced file.
-// A checklist an agent produced, NOT the backlog. This drew `ListTodo` — the
-// very picture `NavBacklog` uses — so one silhouette stood for both "the
-// workspace's task queue" and "this run's plan". `ListChecks` keeps the
-// list-of-tasks reading and leaves the checkbox-list shape to the rail.
+// A checklist an agent produced, NOT the tasks queue. `ListChecks` keeps the
+// structured-plan reading distinct from `NavBacklog`'s `CircleDot` issue mark.
 export const ArtifactPlan = withStandardStroke(ListChecks, "ArtifactPlan");
 export const ArtifactDiff = withStandardStroke(FileDiff, "ArtifactDiff");
 export const ArtifactReview = withStandardStroke(ScanEye, "ArtifactReview");
 export const ArtifactTest = withStandardStroke(CircleCheck, "ArtifactTest");
 export const ArtifactCommand = withStandardStroke(Terminal, "ArtifactCommand");
 export const ArtifactSummary = withStandardStroke(FileText, "ArtifactSummary");
-export const ArtifactOutput = withStandardStroke(Bot, "ArtifactOutput");
+export const ArtifactOutput = withStandardStroke(Cpu, "ArtifactOutput");
 export const ArtifactFile = withStandardStroke(File, "ArtifactFile");
 // A produced file's sheet takes its family's mark across the reply and Files.
 export const ArtifactFileImage = withStandardStroke(FileImage, "ArtifactFileImage");
@@ -429,7 +436,7 @@ export const AdminManageExecutors = withStandardStroke(Settings2, "AdminManageEx
 export const ActionDisplayOptions = withStandardStroke(SlidersVertical, "ActionDisplayOptions");
 export const AdminDelete = withStandardStroke(Trash2, "AdminDelete");
 export const AdminRestore = withStandardStroke(RotateCcw, "AdminRestore");
-export const AdminDashboard = withStandardStroke(PanelsTopLeft, "AdminDashboard");
+export const AdminDashboard = withStandardStroke(LayoutDashboard, "AdminDashboard");
 export const AdminUsers = withStandardStroke(UsersRound, "AdminUsers");
 export const AdminConnect = withStandardStroke(Link2, "AdminConnect");
 export const AdminLocked = withStandardStroke(LockKeyhole, "AdminLocked");

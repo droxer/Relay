@@ -3,7 +3,6 @@
 import { useTranslation } from "react-i18next";
 import { SectionNav, type SectionNavItem } from "../SectionNav";
 import {
-  ActionCalendar,
   ActionStart,
   AdminInbox,
   IdentityUser,
@@ -11,6 +10,7 @@ import {
   StatusCancelled,
   StatusError,
   StatusOk,
+  StatusOverdue,
 } from "../icons";
 import { ISSUE_QUEUES, type IssueQueue } from "../../lib/issueQueues";
 
@@ -21,7 +21,7 @@ const QUEUE_ICONS = {
   untriaged: AdminInbox,
   blocked: StatusError,
   running: ActionStart,
-  overdue: ActionCalendar,
+  overdue: StatusOverdue,
   open: NavBacklog,
   done: StatusOk,
   cancelled: StatusCancelled,
