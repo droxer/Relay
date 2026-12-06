@@ -225,10 +225,12 @@ class CommandLeaseRows(DaemonStoreState):
                 self.engine.dialect.name, commands.c.command, "_deliveryAcknowledged", True,
             )), else_=commands.c.command)
         with store_transaction(self.engine) as conn:
-            conn.execute(update(commands).where(
+            due_ids = conn.scalars(select(commands.c.id).where(
                 commands.c.node_id == self._node_pk(conn, node_id),
                 commands.c.status == "dispatched", eligible,
-            ).values(**values))
+            ).order_by(commands.c.id).with_for_update()).all()
+            if due_ids:
+                conn.execute(update(commands).where(commands.c.id.in_(due_ids)).values(**values))
 
     def command_lease_records(self, node_id: str, command_ids: set[str]) -> dict[str, dict[str, Any]]:
         if not command_ids:
