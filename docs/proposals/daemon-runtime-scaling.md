@@ -2,9 +2,9 @@
 
 Status: implementation in progress, 2026-11-12. Runtime admission, extracted live
 run supervision, HTTP retry/deadline transport, fail-closed critical background
-tasks, and independent guest/boot budgets are implemented. Storage offloading,
-complete lifecycle decomposition, production telemetry, and fleet rollout remain
-unfinished. Synthetic measurements below are not production capacity claims.
+tasks, and independent guest/boot budgets are implemented. Admission and normal
+terminal writes now flush asynchronously. Further storage work, complete
+lifecycle decomposition, production telemetry, and fleet rollout remain open.
 
 One Computer retains one Daemon Node. Logical Agents retain their Placement,
 while independent runs share the Computer's Agent Runtimes. The backend owns the
@@ -96,11 +96,11 @@ and no pending execution journal. Cold lookup pairs (one existing and one missin
 fence) stayed below 0.3 ms p99 at the three tested history sizes. This is a local
 smoke baseline with concurrent-load noise, not an isolated performance study.
 
-**Blocker to raising concurrency:** the 20-run burst exceeds the initial 600 ms
-control-loop budget for a 6-second heartbeat. Keep the current default of five;
-profile and offload synchronous persistence before recommending higher capacity.
-Near-quota outbox reconstruction, prolonged outages, real Agent Runtimes, supported
-host platforms, and representative production hardware still need characterization.
+The same synthetic workload with asynchronous admission and terminal capture
+measured p99 event-loop delay of approximately 15 / 22 / 43 ms, completing all
+100 runs at each capacity. The default remains five pending sustained tests
+with real Agent Runtimes, near-quota outbox reconstruction, prolonged outages,
+and the supported host platforms.
 
 ## Evidence and design priorities
 
@@ -112,7 +112,7 @@ observations, not measured production bottlenecks.
 | `packages/relay-daemon/src/index.ts` was 2,716 lines before this revision. `runRelayDaemon` coordinates registration, admission, recovery, polling, reporting, cancellation, and shutdown; `executeCommand` now lives in `run-execution.ts`. | Extract ownership of lifecycle transitions, not just blocks of code. Callers should not coordinate several maps and abort controllers to stop one run safely. |
 | `execution-journal.ts`, `admission-ledger.ts`, and `terminal-outbox.ts` already persist execution identity and reports. | Preserve these foundations. Replacing them with an in-memory queue would regress crash recovery. |
 | `terminal-outbox.ts` bounds output bytes and record count, prioritizes terminal reports through `report-order.ts`, and batches negotiated uploads. `report-storage.ts` stops admission and producers under pressure. | Backpressure and fair replay already exist. Improve their measurable latency and failure isolation rather than proposing them as missing features. |
-| Journal writes, admission fence writes/lookups, terminal retention, diagnostics, and some outbox work use synchronous filesystem operations. Output writes normally run asynchronously but spill synchronously above 4 MiB in flight. | Separate async loops still share an event loop. Slow storage can delay heartbeat, cancellation, and watchdog processing together. Measure event-loop delay under slow-disk and output-burst tests. |
+| Admission and normal terminal writes flush asynchronously. Journal evidence updates, fence lookups, startup restoration, and the output spill above 4 MiB still use synchronous operations. | Measure event-loop delay under slow-disk and output-burst tests before raising capacity. |
 | `AdmissionLedger.has` scans a hash bucket on a cache miss; resolved fences are deliberately retained indefinitely. Outbox construction enumerates and reads retained files. | Long-lived installation history and restart backlog are separate scaling dimensions from concurrent runs. Benchmark both before selecting a new storage format. |
 | `guest-pool.ts` supports its own capacity, but the daemon supplies run capacity. It retains idle guests and refuses to reuse an unconfirmed guest slot. | Expose a separate guest budget without weakening cleanup proof. Bound simultaneous boots as well as resident guests. |
 | The backend checks workspace contention in `daemon_registry/dispatch/delivery.py`; locally, admission precedes `WorkspaceRunGate.run`. | Backend avoidance is already present. Races or older peers can still leave admitted runs waiting locally; preserve a bounded fallback instead of adding an unbounded second queue. |

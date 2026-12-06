@@ -155,7 +155,7 @@ it("flushes held output as soon as the durable batch is acknowledged", async (t)
   const { mkdtemp, rm } = await import("node:fs/promises");
   const { join } = await import("node:path");
   const { tmpdir } = await import("node:os");
-  const { TerminalOutbox, hasPendingOutput, onOutputDrained } = await import("../src/terminal-outbox.js");
+  const { TerminalOutbox, hasPendingOutput, onOutputSettled } = await import("../src/terminal-outbox.js");
   const directory = await mkdtemp(join(tmpdir(), "relay-live-output-"));
   try {
     const outbox = new TerminalOutbox(directory);
@@ -172,7 +172,7 @@ it("flushes held output as soon as the durable batch is acknowledged", async (t)
     const buffer = new OutputEventBuffer(entries => emitted.push(...entries.map(entry => entry.text)), {
       delayMs: 5, maxDelayMs: 10_000, isBusy: () => hasPendingOutput(fetchFn, commandId),
     });
-    const unwatch = onOutputDrained(fetchFn, commandId, () => buffer.resume());
+    const unwatch = onOutputSettled(fetchFn, commandId, () => buffer.resume());
     try {
       buffer.push("stdout", "second");
       t.mock.timers.tick(5);

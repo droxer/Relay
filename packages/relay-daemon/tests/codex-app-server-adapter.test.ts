@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -36,6 +36,7 @@ process.on("SIGTERM", () => { log({ signal: "SIGTERM" }); process.exit(0); });
 async function playTurn() {
   note("turn/started", { threadId: thread, turn: { id: turn, status: "inProgress", items: [] } });
   if (mode === "hang") return;
+  if (mode === "closed-stdout") { require("node:fs").closeSync(1); return; }
   if (mode === "invalid_frames") {
     for (const value of [null, [], "noise", 42]) send(value);
   }
@@ -154,22 +155,45 @@ describe("Codex app-server adapter", () => {
     })));
   }
 
-  it("times out initialization and reaps the silent app-server", async () => {
+  it("fails an active turn when the app-server closes stdout but stays alive", async () => {
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    const result = await run(["--cwd", directory, "--", "test"], { FAKE_MODE: "closed-stdout" }, (event, stop) => {
+      if (event.type === "turn.started") deadline = setTimeout(stop, 1_500).unref();
+      if (event.type === "error") clearTimeout(deadline);
+    });
+    clearTimeout(deadline);
+    assert.equal(result.code, 1);
+    assert.ok(result.stdout.some(event => /closed its output stream/.test(String(event.message))));
+    assert.ok(result.log.some(entry => entry.signal === "SIGTERM"));
+  });
+
+  it("times out initialization and reaps the silent app-server", async (t) => {
     const silent = join(directory, "silent-codex");
+    const pidFile = join(directory, "runtime.pid");
     writeFileSync(silent, [
       "#!/bin/sh",
       "IFS= read -r initialize",
-      'printf "%s\\n" "$$" > runtime.pid',
+      'printf "%s\\n" "$$" > runtime.pid.tmp',
+      "mv runtime.pid.tmp runtime.pid",
       "while IFS= read -r request; do :; done",
     ].join("\n"), { mode: 0o755 });
-    const events: Record<string, unknown>[] = [];
-    const code = await runCodexTurn({ cwd: directory, config: [], prompt: "test" }, {
-      codexBin: silent, emit: (event) => events.push(event),
-      startupTimeoutMs: 750, signal: AbortSignal.timeout(4_000),
+    const ready = Promise.withResolvers<number>();
+    const watcher = watch(directory, { persistent: false }, (_event, filename) => {
+      if (filename === "runtime.pid") ready.resolve(Number(readFileSync(pidFile, "utf8")));
     });
-    assert.equal(code, 1);
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const events: Record<string, unknown>[] = [];
+    const run = runCodexTurn({ cwd: directory, config: [], prompt: "test" }, {
+      codexBin: silent, emit: (event) => events.push(event),
+      startupTimeoutMs: 750, signal: AbortSignal.timeout(10_000),
+    });
+    let pid: number;
+    try {
+      pid = await Promise.race([ready.promise, run.then(() => assert.fail("The app-server exited before receiving initialize."))]);
+      t.mock.timers.tick(750);
+      assert.equal(await run, 1);
+    } finally { watcher.close(); }
     assert.match(String(events[0]?.message), /starting Codex.*timed out/i);
-    const pid = Number(readFileSync(join(directory, "runtime.pid"), "utf8"));
     assert.ok(pid > 0);
     assert.throws(() => process.kill(pid, 0), { code: "ESRCH" });
   });

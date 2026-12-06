@@ -152,7 +152,7 @@ function buildLiveClaudeInvocation(
   launcher: NonNullable<PermissionPromptLaunch["liveLauncher"]>,
   workspacePath?: string,
 ): string {
-  const argv = [...claudeArgv, "--input-format", "stream-json"];
+  const argv = [...claudeArgv, "--input-format", "stream-json", "--replay-user-messages"];
   const run = (input: string[], prepare: string[] = []): string => runAsAgent(
     withSkillEnv(
       chainCommands([...prepare, ...envExports(launch.env), shellCommand([launcher.command, ...launcher.args, ...input, "--", ...argv])]),

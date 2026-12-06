@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { open, rename } from "node:fs/promises";
 import { join } from "node:path";
 import type { DaemonNodeCommand } from "relay-core";
-import { syncDirectory } from "./sync-directory.js";
+import { syncDirectory, syncDirectoryAsync } from "./sync-directory.js";
 import type { ExecutionEvidence } from "./exit-proof.js";
 import { isLinuxRunCgroup } from "./linux-run-cgroup.js";
 
@@ -105,9 +106,15 @@ export class ExecutionJournal {
     return true;
   }
 
-  commitPreparation(command: ExecutionCommand): boolean {
+  async prepareForAdmission(command: ExecutionCommand): Promise<boolean> {
+    if (this.has(command.id)) return false;
+    await this.writeAdmission(command, true);
+    return true;
+  }
+
+  async commitPreparation(command: ExecutionCommand): Promise<boolean> {
     if (this.admissionState(command) !== "prepared") return false;
-    this.recordCommand(command);
+    await this.writeAdmission(command);
     return true;
   }
 
@@ -116,9 +123,24 @@ export class ExecutionJournal {
   }
 
   private recordCommand(command: ExecutionCommand, prepared?: true): void {
+    this.write(this.commandRecord(command, prepared));
+  }
+
+  private commandRecord(command: ExecutionCommand, prepared?: true): JournalRecord {
     // Deliberately omit prompts, environment variables, and credentials.
     const { id, runId, sessionId, leaseId, agent } = command;
-    this.write({ id, runId, sessionId, leaseId, agent, recordedAt: new Date().toISOString(), prepared });
+    return { id, runId, sessionId, leaseId, agent, recordedAt: new Date().toISOString(), prepared };
+  }
+
+  private async writeAdmission(command: ExecutionCommand, prepared?: true): Promise<void> {
+    const temporary = join(this.directory, `${randomUUID()}.tmp`);
+    const handle = await open(temporary, "wx", 0o600);
+    try {
+      await handle.writeFile(JSON.stringify(this.commandRecord(command, prepared)));
+      await handle.sync();
+    } finally { await handle.close(); }
+    await rename(temporary, join(this.directory, this.filename(command.id)));
+    await syncDirectoryAsync(this.directory);
   }
 
   /** Add where the run executed, so a restarted daemon can look for it. */

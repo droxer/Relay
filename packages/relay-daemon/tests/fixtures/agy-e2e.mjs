@@ -61,10 +61,15 @@ for await (const line of createInterface({ input: process.stdin })) {
       const prompt = params.prompt[0].text;
       const task = prompt.split("[User]\n").at(-1);
       if (steering) {
-        if (task !== "RELAY_AGY_STEER" || params.sessionId !== steering.sessionId) {
+        if (!["RELAY_AGY_STEER", "RELAY_AGY_UNCERTAIN_STEER"].includes(task) || params.sessionId !== steering.sessionId) {
           throw new Error("Expected the steer in the active ACP session");
         }
-        respond(id, { stopReason: "end_turn" });
+        if (task === "RELAY_AGY_UNCERTAIN_STEER") {
+          emit({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "RELAY_AGY_APPLIED" } });
+          fail(id, "Steer acknowledgement unavailable");
+        } else {
+          respond(id, { stopReason: "end_turn" });
+        }
         const turn = steering;
         steering = undefined;
         const waitForReceipt = setInterval(() => {

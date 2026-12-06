@@ -45,10 +45,19 @@ export class LiveRuns {
       return { outcome: "failed", reason: `A live message must contain 1–${LIVE_MESSAGE_TEXT_LIMIT} characters.` };
     }
     if (!command.messageId) return { outcome: "failed", reason: "A live message needs an id." };
+    if (command.reportUnknownDelivery !== true) {
+      return { outcome: "unavailable", reason: "This backend cannot track uncertain live delivery." };
+    }
+    // A command from a previous attempt may have reached a runtime before
+    // this daemon restarted or before the run unregistered its channel.
     if (getAgent(command.agent).liveMessages.kind !== "adapter") {
       return { outcome: "unavailable", reason: "This runtime cannot take a message while it works." };
     }
     const channel = this.channels.get(command.commandId);
+    if ((command.attempt ?? 1) > 1) {
+      return await channel?.priorOutcome(command.messageId)
+        ?? { outcome: "unknown", reason: "The previous delivery attempt could not be confirmed." };
+    }
     if (!channel) return { outcome: "unavailable", reason: "This run is not taking messages on this computer." };
     return await channel.deliver(command.messageId, text);
   }

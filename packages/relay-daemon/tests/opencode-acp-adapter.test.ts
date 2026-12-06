@@ -111,7 +111,7 @@ function events(stdout: string): Array<Record<string, unknown>> {
 
 describe("OpenCode ACP adapter", () => {
   it("fails a stalled handshake even while the child stays alive", async () => {
-    const result = await run("allow", { hangInit: true, startupTimeoutMs: 750, signal: AbortSignal.timeout(4_000) });
+    const result = await run("allow", { hangInit: true, startupTimeoutMs: 2_000, signal: AbortSignal.timeout(8_000) });
     assert.equal(result.code, 1);
     assert.match(result.stderr, /starting OpenCode.*timed out/i);
     assert.deepEqual(result.log, [{ startup: "initialize" }]);

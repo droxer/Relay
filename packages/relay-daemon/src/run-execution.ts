@@ -6,13 +6,13 @@ import {
   postJsonWithRetry,
   isRejectedOutputBatch,
   eventPostRetryLogger,
+  Wakeup,
 } from './backend-transport.js';
 import { createHash } from "node:crypto";
 import { retryAfterMs } from "./transport-retry.js";
 import { durableWorkspaceLayout, requiredWorkspaceSubpath } from "./run-workspace.js";
 import { responseErrorDetail, transportErrorDetail } from "./http-error-detail.js";
 import { join, resolve, sep } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 import type { DaemonNodeEvent, DaemonNodeRunCommand, AgentName, AgentState, CodexCollaborationEvent } from "relay-core";
 import { diffGeneratedFiles, snapshotGeneratedFiles } from "./generated-files.js";
 import { consumeRoundResult, readRoundResult, ROUND_RESULT_RELATIVE_PATH } from "./round-result.js";
@@ -30,7 +30,7 @@ import {
   type ThreadWorkspace,
 } from "./thread-workspace.js";
 import { OutputEventBuffer, type BufferedOutput } from "./output-event-buffer.js";
-import { persistTerminalEvent, hasPendingOutput, onOutputDrained } from "./terminal-outbox.js";
+import { persistTerminalEvent, hasPendingOutput, hasQuarantinedOutput, onOutputSettled } from "./terminal-outbox.js";
 import { materializeImages } from "./image-attachments.js";
 import { materializeTaskAttachments } from "./task-attachments.js";
 import { importCodexGeneratedImages } from "./codex-generated-images.js";
@@ -294,6 +294,7 @@ async function executeInWorkspace(
     let outputPostHead = 0;
     let outputPostBacklogBytes = 0;
     let outputPostDrain: Promise<void> | undefined;
+    const outputWake = new Wakeup();
     // Output posts get their own abort so a finished run can stop waiting on
     // a backend that keeps failing them without cancelling the run itself.
     const outputAbort = new AbortController();
@@ -344,6 +345,7 @@ async function executeInWorkspace(
       outputPostDrain = drainOutputPosts().finally(() => {
         outputPostDrain = undefined;
         startOutputDrain();
+        outputWake.notify();
       });
     };
     const enqueueOutputPost = (
@@ -369,22 +371,21 @@ async function executeInWorkspace(
     // its output: the terminal event, not the transcript, releases the run.
     const settleOutputPosts = async (): Promise<void> => {
       if (!outputPostDrain && !hasPendingOutput(fetchFn, command.id)) return;
-      const waitForAcceptance = async (): Promise<void> => {
-        while (!outputDeliveryDeferred && !outputPostFailure && !outputBatchesRejected && !outputSignal.aborted) {
-          if (outputPostDrain) await outputPostDrain;
-          if (!hasPendingOutput(fetchFn, command.id)) return;
-          // Batched posts finish after local capture. Only outbox receipts
-          // prove that the backend accepted them, including on a slow link.
-          try { await delay(25, undefined, { signal: outputSignal }); } catch { return; }
+      const deadline = performance.now() + outputDrainTimeoutMs;
+      while (!outputDeliveryDeferred && !outputPostFailure && !outputBatchesRejected && !outputSignal.aborted) {
+        if (hasQuarantinedOutput(fetchFn, command.id)) {
+          outputDeliveryDeferred = true;
+          outputAbort.abort("The backend permanently refused retained output.");
+          return;
         }
-      };
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const deadline = new Promise<"timeout">((resolve) => {
-        timer = setTimeout(() => resolve("timeout"), outputDrainTimeoutMs);
-      });
-      const outcome = await Promise.race([waitForAcceptance().then(() => "drained" as const), deadline]);
-      clearTimeout(timer);
-      if (outcome === "drained") return;
+        if (!outputPostDrain && !hasPendingOutput(fetchFn, command.id)) return;
+        // Batched posts finish after local capture. Only the outbox can say
+        // when the backend accepted or permanently rejected the reports.
+        const remaining = deadline - performance.now();
+        if (remaining <= 0) break;
+        try { await outputWake.wait(remaining, outputSignal); } catch { return; }
+      }
+      if (outputDeliveryDeferred || outputPostFailure || outputBatchesRejected || outputSignal.aborted) return;
       outputDeliveryDeferred = true;
       logger.warn("output delivery stalled; reporting the run's outcome and leaving undelivered output for replay", {
         ...commandLogFields(sandboxId, command),
@@ -532,8 +533,9 @@ async function executeInWorkspace(
     let runtimeReadyAt: number | undefined;
     let imageInput: Awaited<ReturnType<typeof materializeImages>> | undefined;
     let taskInput: Awaited<ReturnType<typeof materializeTaskAttachments>> | undefined;
-    const unwatchOutput = onOutputDrained(fetchFn, command.id, () => {
-      if (!outputPostDrain) outputBuffer.resume();
+    const unwatchOutput = onOutputSettled(fetchFn, command.id, () => {
+      outputWake.notify();
+      if (!outputPostDrain && !hasPendingOutput(fetchFn, command.id)) outputBuffer.resume();
     });
     try {
       const inputWorkspace = { hostPath: threadWorkspace.hostPath, executionPath: threadWorkspace.executionPath };
@@ -634,14 +636,17 @@ async function executeInWorkspace(
           ...(firstOutputAt === undefined ? {} : { launchToFirstStdoutMs: ms(firstOutputAt - launchRequestedAt) }),
         });
       }
-      unwatchOutput();
       for (const input of [imageInput, taskInput]) {
         try { input?.cleanup(); } catch (error) {
           logger.warn("Could not remove temporary attachment inputs", { ...commandLogFields(sandboxId, command), error: transportErrorDetail(error) });
         }
       }
-      outputBuffer.close();
-      await settleOutputPosts();
+      try {
+        outputBuffer.close();
+        await settleOutputPosts();
+      } finally {
+        unwatchOutput();
+      }
     }
     const next = mergeAgentState(state, patch);
     // A failed exit may mean the runtime itself stopped working (signed out,

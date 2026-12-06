@@ -37,6 +37,13 @@ def live_pending(state: dict[str, Any]) -> bool:
     return (state.get("live") or {}).get("until", "") > datetime.now(UTC).isoformat()
 
 
+def pause_unknown_live_message(state: dict[str, Any]) -> None:
+    state.pop("live", None)
+    state.pop("steeringUntil", None)
+    state.pop("sendRequested", None)
+    state.update(paused=True, error="live_delivery_unknown")
+
+
 def _promote(state: dict[str, Any], message_id: str) -> None:
     if state.get("sending") or _steering(state):
         raise ValueError("This message is being sent. Wait for it to finish.")
@@ -46,6 +53,7 @@ def _promote(state: dict[str, Any], message_id: str) -> None:
         raise ValueError("This message was already changed on another device.")
     messages.insert(0, messages.pop(index))
     state.update(paused=False, sendRequested=True)
+    state.pop("live", None)
     state.pop("error", None)
     state.pop("steeringUntil", None)
 

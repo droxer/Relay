@@ -14,6 +14,7 @@ import { AcpConnection, asRecord, MethodNotFound, withAcpChild, type JsonRpcMess
 import { answerPermissionRequest, RunJsonWriter, SessionUpdateTranslator, type AskBroker } from "./acp-session-updates.js";
 import {
   askBroker,
+  LiveMessageDeliveryUnknown,
   listenForLiveMessages,
   NATIVE_RUNTIME_STARTUP_TIMEOUT_MS,
   runtimeEnv,
@@ -22,6 +23,7 @@ import {
 } from "./protocol.js";
 
 const ACP_PROTOCOL_VERSION = 1;
+const PROMPT_UPDATES = new Set(["agent_message_chunk", "agent_thought_chunk", "tool_call", "tool_call_update"]);
 
 export interface OpenCodeAcpOptions {
   /** The OpenCode executable; `opencode` on PATH by default. */
@@ -52,6 +54,7 @@ export async function runOpenCodeAcp(options: OpenCodeAcpOptions, io: OpenCodeAc
   if (io.signal?.aborted) return 130;
   const writer = new RunJsonWriter(io.stdout);
   const translator = new SessionUpdateTranslator(writer);
+  const progress: { acknowledge?: (sessionId: unknown) => void } = {};
   // A question still open when the prompt ends hangs up, so the broker
   // withdraws its prompt and no open socket keeps this process alive.
   const asks = new AbortController();
@@ -71,12 +74,16 @@ export async function runOpenCodeAcp(options: OpenCodeAcpOptions, io: OpenCodeAc
         signal,
         onRequest: async (message: JsonRpcMessage) => {
           if (message.method === "session/request_permission") {
+            progress.acknowledge?.(message.params?.sessionId);
             return await answerPermissionRequest(message.params ?? {}, translator, ask);
           }
           throw new MethodNotFound(`Method not found: ${String(message.method)}`);
         },
         onNotification: (message: JsonRpcMessage) => {
-          if (message.method === "session/update") translator.apply(asRecord(message.params?.update));
+          if (message.method !== "session/update") return;
+          const update = asRecord(message.params?.update);
+          if (PROMPT_UPDATES.has(String(update.sessionUpdate))) progress.acknowledge?.(message.params?.sessionId);
+          translator.apply(update);
         },
       },
       async (connection) => {
@@ -89,6 +96,7 @@ export async function runOpenCodeAcp(options: OpenCodeAcpOptions, io: OpenCodeAc
               clearTimeout(timer);
               writer.started();
             },
+            progress,
           );
           if (stopReason !== "end_turn") {
             reportFailure(io, writer, `OpenCode stopped the turn (${stopReason}).`);
@@ -117,6 +125,7 @@ async function runPrompt(
   options: OpenCodeAcpOptions,
   listen: Listen,
   onReady: () => void,
+  progress: { acknowledge?: (sessionId: unknown) => void },
 ): Promise<string> {
   await connection.request("initialize", {
     protocolVersion: ACP_PROTOCOL_VERSION,
@@ -132,13 +141,24 @@ async function runPrompt(
   // ACP has no steer. A person's message ends the turn in flight
   // (`session/cancel`) and becomes the next prompt of the same session, so
   // OpenCode keeps everything it did; the run ends with the last turn's reason.
-  const queued: string[] = [];
+  type FollowUp = { text: string; acknowledgement: ReturnType<typeof Promise.withResolvers<void>> };
+  const queued: FollowUp[] = [];
+  let active: FollowUp[] = [];
   let inFlight = false;
   let finished = false;
+  const confirmPrompt = (): void => {
+    for (const message of active) message.acknowledgement.resolve();
+    active = [];
+  };
+  // ACP sends the previous turn's output and tool updates before its reply.
+  // After that reply, matching updates can acknowledge the replacement turn.
+  progress.acknowledge = id => { if (inFlight && id === sessionId) confirmPrompt(); };
   const listener = listen(async (message) => {
     if (finished) throw new Error("OpenCode has no turn in progress to take the message.");
-    queued.push(message.text);
+    const acknowledgement = Promise.withResolvers<void>();
+    queued.push({ text: message.text, acknowledgement });
     if (inFlight) connection.notify("session/cancel", { sessionId });
+    await acknowledgement.promise;
     return "interrupt";
   });
   try {
@@ -151,11 +171,22 @@ async function runPrompt(
         prompt: [{ type: "text", text }],
       }));
       inFlight = false;
-      if (queued.length === 0) return typeof result.stopReason === "string" ? result.stopReason : "unknown";
-      text = queued.splice(0).join("\n\n");
+      const stopReason = typeof result.stopReason === "string" ? result.stopReason : "unknown";
+      if (stopReason === "end_turn") confirmPrompt();
+      else for (const message of active) {
+        message.acknowledgement.reject(new LiveMessageDeliveryUnknown(`OpenCode stopped the follow-up (${stopReason}).`));
+      }
+      if (queued.length === 0) return stopReason;
+      active = queued.splice(0);
+      text = active.map(message => message.text).join("\n\n");
     }
   } finally {
     finished = true;
+    delete progress.acknowledge;
+    for (const message of queued) message.acknowledgement.reject(new Error("OpenCode stopped before sending the next prompt."));
+    for (const message of active) {
+      message.acknowledgement.reject(new LiveMessageDeliveryUnknown("OpenCode stopped before acknowledging the follow-up."));
+    }
     listener?.close();
   }
 }

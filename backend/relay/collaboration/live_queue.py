@@ -6,8 +6,7 @@ agent that is working, the message is marked as handed over (`live`) and a
 `run.steer` command goes to the computer. Its `run.steered` answer settles the
 mark: a delivered message leaves the queue and enters the transcript as
 `user.live_message`; one the run could not take falls back to stop-and-send.
-A mark nobody answers expires, and the message is sent after the run like any
-other queued follow-up.
+An uncertain or missing answer pauses the queue for review.
 """
 
 from __future__ import annotations
@@ -20,10 +19,9 @@ from loguru import logger
 from ..core.daemon_capabilities import DAEMON_CAPABILITY_LIVE_MESSAGES, has_capability
 from ..core.ids import new_database_id
 from ..persistence.events import relay_event
-from .queue import _promote, _save_queue, live_pending, queue_state
+from .queue import _promote, _save_queue, live_pending, pause_unknown_live_message, queue_state
 
-# How long a handed-over message waits for its computer's answer before it is
-# sent after the run instead.
+# How long a handed-over message waits for its computer's answer.
 LIVE_ANSWER_SECONDS = 120
 
 
@@ -77,6 +75,7 @@ def send_live_message(ctx: Any, session: dict[str, Any], message_id: str) -> dic
             "agent": run["agent"],
             "messageId": message_id,
             "text": message["text"],
+            "reportUnknownDelivery": True,
             **({"logicalAgentId": run["logicalAgentId"]} if run.get("logicalAgentId") else {}),
         })
     except Exception:
@@ -117,6 +116,14 @@ def release_live_message(store: Any, thread_id: str, command_id: str) -> tuple[b
             and any(message["id"] == claim.get("id") for message in state["messages"])
         )
         return follow, session.get("ownerUserId") if follow and in_time else None
+
+
+def record_unknown_delivery(store: Any, thread_id: str, command_id: str) -> None:
+    with store.mutation_scope(thread_id):
+        state = queue_state(store.get_session_header(thread_id))
+        if (state.get("live") or {}).get("commandId") == command_id:
+            pause_unknown_live_message(state)
+            _save_queue(store, thread_id, state)
 
 
 def record_delivered(store: Any, thread_id: str, command: dict[str, Any], delivery: str) -> bool:

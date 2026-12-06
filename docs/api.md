@@ -2335,8 +2335,12 @@ user turn, but later runs see it in their conversation history). The command
 acknowledgement and Thread changes commit together. An `unavailable` or
 `failed` reply can stop the addressed run while the steer is pending.
 A reply after Stop leaves the queue paused. If a newer run is active, the
-message stays queued until the Thread is free. A message with no answer before
-`until` (two minutes) is sent after the run like any other queued follow-up.
+message stays queued until the Thread is free. An `unknown` reply or a missing
+reply at `until` (two minutes) pauses the queue with `error: "live_delivery_unknown"`.
+The message remains available for the person to review, remove, or explicitly
+send again. Backends that accept `unknown` set `reportUnknownDelivery: true`
+on `run.steer`. Updated Computers answer `unavailable` before handing an
+unnegotiated steer to a runtime.
 Without live delivery, `steer` stops the current execution and
 sends the message next.
 Enqueue retries use durable receipts, including after a message has been sent.

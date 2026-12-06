@@ -176,5 +176,28 @@ def test_antigravity_thread(tmp_path, monkeypatch, live):
             _, failed = _turn(harness, thread, "RELAY_AGY_FAILURE", 6, status="failed")
             assert failed["exitCode"] == 1
             assert "Provider refused the run" in failed["agentLog"]
+
+            new_thread = harness.post("/threads", {
+                "taskGoal": "Verify uncertain Antigravity delivery",
+                "daemonNodeId": harness.node_id,
+                "assignments": [{"agent": "antigravity", "agentId": harness.agent["id"]}],
+            }, 201)["id"]
+            queue = f"/threads/{new_thread}/queue"
+            _send(harness, new_thread, "RELAY_AGY_WAIT_FOR_STEER")
+            eventually(lambda: "RELAY_AGY_WORKING" in json.dumps(harness.session(new_thread)["events"]))
+            [new_cwd] = set(cwd.parent.iterdir()) - {cwd}
+            harness.post(queue, {"action": "enqueue", "id": "uncertain-steer", "text": "RELAY_AGY_UNCERTAIN_STEER"}, 200)
+            harness.post(queue, {"action": "steer", "id": "uncertain-steer"}, 200)
+
+            def held_queue():
+                response = harness.client.get(f"/api/v1{queue}").json()
+                return response if response.get("error") == "live_delivery_unknown" else None
+
+            held = eventually(held_queue)
+            assert held["paused"] and [message["id"] for message in held["messages"]] == ["uncertain-steer"]
+            assert harness.session(new_thread)["agentRuns"][-1]["status"] == "running"
+            (new_cwd / ".release-steered-turn").touch()
+            _, uncertain = _settled(harness, new_thread, 1)
+            assert "RELAY_AGY_APPLIED" in _reply(uncertain)
     finally:
         harness.close()

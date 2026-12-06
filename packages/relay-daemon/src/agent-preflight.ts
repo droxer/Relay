@@ -1,4 +1,4 @@
-import { getAgent, type AgentName } from "relay-core";
+import { getAgent, type AgentName, type PiOutputMode } from "relay-core";
 
 /** The agent's CLI is absent; distinct from a CLI that is present but not signed in. */
 export class AgentNotInstalledError extends Error {
@@ -86,6 +86,11 @@ export async function runBoundedPreflight(
   }
   if (timedOut()) throw unresponsiveError(agent, timeoutMs);
   if (result.exit_code !== 0) throw agentPreflightError(agent, result);
+}
+
+export function piModeFromHelp(help: string): PiOutputMode {
+  return /(?:^|\s)--mode(?:[=,\s]|$)/m.test(help) ? "json"
+    : /(?:^|\s)(?:-P|--print-streaming)(?:[=,\s]|$)/m.test(help) ? "streaming" : "print";
 }
 
 function unresponsiveError(agent: AgentName, timeoutMs: number): AgentUnresponsiveError {

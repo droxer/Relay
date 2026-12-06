@@ -176,6 +176,10 @@ export interface LiveMessage {
 /** Hands a message to the runtime and says how it was taken; throws when the runtime refused it. */
 export type LiveMessageHandler = (message: LiveMessage) => Promise<LiveMessageDelivery>;
 
+export class LiveMessageDeliveryUnknown extends Error {
+  override name = "LiveMessageDeliveryUnknown";
+}
+
 export interface LiveMessageListener {
   close(): void;
 }
@@ -198,7 +202,10 @@ export function listenForLiveMessages(
   socket.on("error", () => socket.destroy());
   socket.on("connect", () => socket.write(`${JSON.stringify({ secret: address.secret, kind: "listen" })}\n`));
   let buffer = "";
+  let closing = false;
+  let pending = 0;
   socket.on("data", (chunk: string) => {
+    if (closing) return;
     buffer += chunk;
     let newline: number;
     while ((newline = buffer.indexOf("\n")) >= 0) {
@@ -206,16 +213,24 @@ export function listenForLiveMessages(
       buffer = buffer.slice(newline + 1);
       const message = parseLiveMessage(line);
       if (!message) continue;
+      pending++;
       const reply = (fields: Record<string, unknown>): void => {
         if (!socket.destroyed) socket.write(`${JSON.stringify({ id: message.id, ...fields })}\n`);
+        if (--pending === 0 && closing) socket.end();
       };
       handler(message).then(
         (delivery) => reply({ delivery }),
-        (error: unknown) => reply({ error: error instanceof Error ? error.message : String(error) }),
+        (error: unknown) => reply({
+          error: error instanceof Error ? error.message : String(error),
+          ...(error instanceof LiveMessageDeliveryUnknown ? { unknown: true } : {}),
+        }),
       );
     }
   });
-  return { close: () => socket.destroy() };
+  return { close: () => {
+    closing = true;
+    if (pending === 0) socket.end();
+  } };
 }
 
 function parseLiveMessage(line: string): LiveMessage | undefined {

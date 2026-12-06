@@ -17,6 +17,7 @@ import { CodexExecEventTranslator, type ExecEvent } from "./codex-exec-events.js
 import type { PermissionAnswers, PermissionQuestionItem } from "relay-core";
 import {
   askBroker,
+  LiveMessageDeliveryUnknown,
   listenForLiveMessages,
   NATIVE_RUNTIME_STARTUP_TIMEOUT_MS,
   runtimeEnv,
@@ -78,12 +79,28 @@ export function parseCodexAdapterArgs(argv: string[]): CodexAdapterOptions {
 class RpcPeer {
   private nextId = 1;
   private readonly pending = new Map<number, { resolve(value: Json): void; reject(error: Error): void }>();
+  private closedError?: Error;
 
   constructor(
     private readonly child: ChildProcessByStdio<Writable, Readable, Readable>,
-    handlers: { notification(method: string, params: Json): void; request(method: string, params: Json): Promise<Json | undefined> },
+    handlers: {
+      notification(method: string, params: Json): void;
+      request(method: string, params: Json): Promise<Json | undefined>;
+      closed(error: Error): void;
+    },
   ) {
-    createInterface({ input: child.stdout, crlfDelay: Infinity }).on("line", (line) => {
+    const closed = (message: string): void => {
+      if (this.closedError) return;
+      const error = new LiveMessageDeliveryUnknown(message);
+      this.failAll(error);
+      handlers.closed(error);
+    };
+    const output = createInterface({ input: child.stdout, crlfDelay: Infinity });
+    output.on("close", () => closed("Codex app-server closed its output stream."));
+    output.on("error", error => closed(`Codex app-server output failed: ${error.message}`));
+    child.stdin.on("close", () => closed("Codex app-server closed its input stream."));
+    child.stdin.on("error", error => closed(`Codex app-server input failed: ${error.message}`));
+    output.on("line", (line) => {
       if (!line.trim()) return;
       let message: Json;
       try {
@@ -117,6 +134,7 @@ class RpcPeer {
   }
 
   request(method: string, params: Json): Promise<Json> {
+    if (this.closedError) return Promise.reject(this.closedError);
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
@@ -129,12 +147,13 @@ class RpcPeer {
   }
 
   failAll(error: Error): void {
+    this.closedError ??= error;
     for (const waiter of this.pending.values()) waiter.reject(error);
     this.pending.clear();
   }
 
   private send(message: Json): void {
-    if (this.child.stdin.writable) this.child.stdin.write(`${JSON.stringify(message)}\n`);
+    if (!this.closedError && this.child.stdin.writable) this.child.stdin.write(`${JSON.stringify(message)}\n`);
   }
 }
 
@@ -168,8 +187,6 @@ export async function runCodexTurn(
     stdio: ["pipe", "pipe", "pipe"],
     windowsHide: true,
   });
-  // A write racing the app-server's exit must not crash the adapter.
-  child.stdin.on("error", () => {});
   // app-server logs with ANSI colors; the run transcript keeps plain text.
   child.stderr.setEncoding("utf8").on("data", (chunk: string) => process.stderr.write(chunk.replace(ANSI_ESCAPE, "")));
   let settled = false;
@@ -201,6 +218,11 @@ export async function runCodexTurn(
     io.emit({ type: "turn.started" });
   };
   const peer = new RpcPeer(child, {
+    closed: error => {
+      if (settled) return;
+      io.emit({ type: "error", message: error.message });
+      settle(1);
+    },
     notification: (method, params) => {
       if (settled) return;
       if (method === "turn/started" && ownsThread(params)) {
@@ -226,7 +248,7 @@ export async function runCodexTurn(
   });
   child.on("exit", (code, signal) => {
     if (settled) return;
-    peer.failAll(new Error("codex app-server exited"));
+    peer.failAll(new LiveMessageDeliveryUnknown("Codex app-server exited before acknowledging the request."));
     io.emit({ type: "error", message: `codex app-server exited before the turn finished (${signal ?? `code ${code}`}).` });
     settle(1);
   });
@@ -282,7 +304,7 @@ export async function runCodexTurn(
     io.signal?.removeEventListener("abort", onAbort);
     listener?.close();
     asks.abort();
-    peer.failAll(new Error("The Codex turn ended."));
+    peer.failAll(new LiveMessageDeliveryUnknown("The Codex turn ended before acknowledging the request."));
     child.stdin.end();
     child.kill("SIGTERM");
     const kill = setTimeout(() => child.kill("SIGKILL"), KILL_GRACE_MS);

@@ -81,6 +81,8 @@ import {
   startOrchestratorSession,
   ensureAgentReady as ensureSandboxAgentReady,
   probeAgentReadiness,
+  forgetSandboxAgentReady,
+  sandboxPiOutputMode,
   resolveBoxliteHome,
   BoxliteRuntimeOwner,
 } from "./sandbox-session.js";
@@ -1330,7 +1332,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
           }
           const preparation = startupMetadataPublished && environment.canProbeWithoutBooting?.() === false
             ? backgroundRuntimeRefresh : undefined;
-          const admission = supervisor.accept(command, sharedWorkspaceKey, signal => {
+          const admission = await supervisor.accept(command, sharedWorkspaceKey, signal => {
             if (!options.environment && sandboxMode === "none") configureRelayMcp({home:homedir(),stateDir,sandboxId,backendUrl,runtimes:[command.agent],env:process.env});
             return executeCommand(backendUrl, sandboxId, token, command, fetchFn, logger,
               workspacePath, threadWorkspaces, environment, signal, echoAgentOutput, {
@@ -1852,8 +1854,10 @@ export function createBoxliteEnvironment(
       executionManager: manager,
     }),
   });
-  const workspaceExecution = (lease: GuestLease): WorkspaceExecution => ({
+  const workspaceExecution = (lease: GuestLease, signal?: AbortSignal): WorkspaceExecution => ({
     ensureAgentReady: (agent, signal) => ensureSandboxAgentReady(agent, undefined, signal, lease.manager),
+    piOutputMode: () => sandboxPiOutputMode(lease.manager, signal),
+    forgetAgentReady: (agent) => forgetSandboxAgentReady(lease.manager, agent),
     execStream: (cmd, args = [], execOptions = {}) => lease.manager.execStream(cmd, args, execOptions),
     release: lease.release,
   });
@@ -1892,7 +1896,7 @@ export function createBoxliteEnvironment(
     canProbeWithoutBooting: () => pool.hasBootedGuest(),
     execStream: (cmd, args = [], execOptions = {}) =>
       withAnyGuest(execOptions.signal, (lease) => lease.manager.execStream(cmd, args, execOptions)),
-    acquireWorkspace: async (hostWorkspace, signal) => workspaceExecution(await pool.acquire(hostWorkspace, signal)),
+    acquireWorkspace: async (hostWorkspace, signal) => workspaceExecution(await pool.acquire(hostWorkspace, signal), signal),
     // Agents only ever run inside this computer's guests, so once every guest
     // a previous daemon left behind is confirmed gone, so are its runs.
     async proveExited(records, signal) {

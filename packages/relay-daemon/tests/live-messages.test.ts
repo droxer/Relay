@@ -121,7 +121,7 @@ describe("live message channel", () => {
     assert.equal((await broker.liveMessages.deliver("msg-4", "late")).outcome, "unavailable");
   });
 
-  it("fails a message whose listener goes away before answering", async () => {
+  it("marks delivery unknown when a listener goes away before answering", async () => {
     const broker = await startPermissionBroker(brokerOptions());
     try {
       const { socket, secret } = brokerAddress(broker.env)!;
@@ -132,7 +132,7 @@ describe("live message channel", () => {
       const early = await Promise.race([delivery, new Promise((resolve) => setTimeout(() => resolve("pending"), 50))]);
       assert.equal(early, "pending");
       client.destroy();
-      assert.equal((await delivery).outcome, "failed");
+      assert.equal((await delivery).outcome, "unknown");
     } finally {
       await broker.close();
     }
@@ -142,7 +142,7 @@ describe("live message channel", () => {
 describe("live runs", () => {
   const steer = (overrides: Partial<DaemonNodeSteerCommand> = {}): DaemonNodeSteerCommand => ({
     id: "steer-1", type: "run.steer", leaseId: "lease-9", commandId: "cmd-1", sessionId: "session-1",
-    runId: "run-1", agent: "codex", messageId: "msg-1", text: "Prefer the smaller patch.", ...overrides,
+    runId: "run-1", agent: "codex", messageId: "msg-1", text: "Prefer the smaller patch.", reportUnknownDelivery: true, ...overrides,
   });
 
   it("answers unavailable for a run that has no live channel on this computer", async () => {
@@ -170,6 +170,9 @@ describe("live runs", () => {
       const event = await runs.steer(steer());
       assert.equal(event.outcome, "delivered");
       assert.equal(event.delivery, "steer");
+      assert.equal((await runs.steer(steer({ attempt: 2 }))).outcome, "delivered");
+      assert.equal((await runs.steer(steer({ messageId: "unseen", attempt: 2 }))).outcome, "unknown");
+      assert.equal((await runs.steer(steer({ reportUnknownDelivery: undefined }))).outcome, "unavailable");
       unregister();
       assert.equal((await runs.steer(steer({ messageId: "msg-2" }))).outcome, "unavailable");
     } finally {
@@ -254,7 +257,14 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   switch (message.method) {
     case "initialize": return send({ id: message.id, result: { protocolVersion: 1 } });
     case "session/new": return send({ id: message.id, result: { sessionId: "ses_1" } });
-    case "session/cancel": if (running !== undefined) { send({ id: running, result: { stopReason: "cancelled" } }); running = undefined; } return;
+    case "session/cancel":
+      if (running !== undefined) {
+        send(process.env.FAIL_CANCEL
+          ? { id: running, error: { code: -32603, message: "interrupt failed" } }
+          : { id: running, result: { stopReason: "cancelled" } });
+        running = undefined;
+      }
+      return;
     case "session/prompt":
       if (message.params.prompt[0].text === "do the thing") { running = message.id; return; }
       return send({ id: message.id, result: { stopReason: "end_turn" } });
@@ -263,6 +273,22 @@ createInterface({ input: process.stdin }).on("line", (line) => {
 `;
 
 describe("OpenCode live messages", () => {
+  it("refuses a message when the interrupt fails before the next prompt", async () => {
+    const opencode = script("opencode-failed-cancel", FAKE_OPENCODE);
+    const log = join(scratch, "opencode-failed-cancel.jsonl");
+    const { state, listen } = capturedListener();
+    const run = runOpenCodeAcp({ opencodeCommand: opencode, cwd: scratch, prompt: "do the thing" }, {
+      stdout: { write() {} }, stderr: { write() {} },
+      ask: async () => ({ behavior: "deny" }),
+      signal: AbortSignal.timeout(4_000),
+      env: { ...process.env, FAKE_LOG: log, FAIL_CANCEL: "1" }, listen,
+    });
+    await waitFor(() => logLines(log).some((entry) => entry.method === "session/prompt"), "the first prompt");
+    await assert.rejects(state.handler!({ id: "lost", text: "next" }), /before.*prompt/i);
+    assert.equal(await run, 1);
+    assert.equal(logLines(log).filter((entry) => entry.method === "session/prompt").length, 1);
+  });
+
   it("interrupts the turn in flight and continues the same session with the message", async () => {
     const opencode = script("opencode", FAKE_OPENCODE);
     const log = join(scratch, "opencode.jsonl");
@@ -306,6 +332,9 @@ const lines = createInterface({ input: process.stdin });
 lines.on("line", (line) => {
   const message = JSON.parse(line);
   appendFileSync(process.env.FAKE_LOG, JSON.stringify({ user: message.message.content[0].text }) + "\\n");
+  if (process.env.DROP_FOLLOWUP && message.message.content[0].text !== "first task") return;
+  process.stdout.write(JSON.stringify({ ...message, isReplay: true }) + "\\n");
+  if (process.env.DROP_FOLLOWUP) setTimeout(() => process.exit(0), 250);
   queue = queue.then(() => new Promise((resolve) => setTimeout(() => {
     process.stdout.write(JSON.stringify({ type: "assistant", message: { id: "m_" + message.message.content[0].text, content: [{ type: "text", text: "ok" }] } }) + "\\n");
     process.stdout.write(JSON.stringify({ type: "result", subtype: "success", usage: { input_tokens: 1, output_tokens: 1 } }) + "\\n");
@@ -316,6 +345,21 @@ lines.on("close", () => { appendFileSync(process.env.FAKE_LOG, JSON.stringify({ 
 `;
 
 describe("Claude live messages", () => {
+  it("leaves delivery unknown when Claude exits without acknowledging input", async () => {
+    const claude = script("claude-no-ack", FAKE_CLAUDE);
+    const log = join(scratch, "claude-no-ack.jsonl");
+    const { state, listen } = capturedListener();
+    const run = runClaudeStream({
+      initialMessages: [userMessage("first task")], argv: [claude, "-p", "--input-format", "stream-json"],
+    }, {
+      stdout: { write() {} }, signal: AbortSignal.timeout(4_000),
+      env: { ...process.env, FAKE_LOG: log, DROP_FOLLOWUP: "1" }, listen,
+    });
+    await waitFor(() => logLines(log).some((entry) => entry.user === "first task"), "the prompt");
+    await assert.rejects(state.handler!({ id: "lost", text: "next" }), { name: "LiveMessageDeliveryUnknown" });
+    assert.equal(await run, 0);
+  });
+
   it("answers a mid-turn message as the next turn and exits once every message has its result", async () => {
     const claude = script("claude", FAKE_CLAUDE);
     const log = join(scratch, "claude.jsonl");
@@ -337,6 +381,7 @@ describe("Claude live messages", () => {
     assert.deepEqual(entries.filter((entry) => entry.user).map((entry) => entry.user), ["first task", "also update the docs"]);
     // The broker's address never reached Claude.
     assert.equal(entries[0]!.permissionFile, null);
+    assert.doesNotMatch(stdout, /"isReplay"|"text":"(?:first task|also update the docs)"/);
     assert.equal(stdout.trim().split("\n").filter((line) => JSON.parse(line).type === "result").length, 2);
     await assert.rejects(state.handler!({ id: "msg-2", text: "too late" }), /finished its turn/);
   });

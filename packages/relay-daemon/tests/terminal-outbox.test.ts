@@ -362,6 +362,21 @@ test("output exposes durable completion while terminal retention is synchronous"
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+test("running daemons notify exit only after terminal capture is durable", async t => {
+  const root = mkdtempSync(join(tmpdir(), "relay-terminal-capture-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const exited: string[] = [];
+  const outbox = new TerminalOutbox(root, id => exited.push(id));
+  const event = { type: "run.completed", commandId: "cmd", exitCode: 0 };
+  const durable = outbox.capture(event);
+  assert.deepEqual(exited, []);
+  assert.equal(outbox.retain({ ...event, exitCode: 1 }).event.exitCode, 0);
+  assert.deepEqual(exited, []);
+  await durable;
+  assert.deepEqual(exited, ["cmd"]);
+  assert.equal([...new TerminalOutbox(root).terminalRecords()][0]?.event.exitCode, 0);
+});
+
 test("a failed capture is reported and never transmitted as durable output", async () => {
   const root = mkdtempSync(join(tmpdir(), "relay-write-error-"));
   const errors: Error[] = [];

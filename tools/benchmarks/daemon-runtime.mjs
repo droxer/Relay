@@ -31,20 +31,22 @@ try {
       journal, ledger, watchdog: new ExecutionWatchdog(), workspaceGate: new WorkspaceRunGate(directory),
       maxConcurrentRuns: capacity, runtimeLimits: {}, leaseDurationMs: 60_000,
       sandboxId: 'benchmark', logger: { info() {}, warn() {}, error() {}, output() {} },
-      report: async event => { await outbox.retain(event).durable; completed++; },
+      report: async event => { await outbox.capture(event); completed++; },
       exitUnconfirmed: async () => assert.fail('synthetic run has no child process'), onIdle() {},
     });
     const lag = monitorEventLoopDelay({ resolution: 10 });
     lag.enable(); await tick();
     const started = performance.now();
     for (let offset = 0; offset < 100; offset += capacity) {
+      const admissions = [];
       for (let slot = offset; slot < Math.min(offset + capacity, 100); slot++) {
         const id = `run-${slot}`;
         const command = { type: 'run.start', id, sessionId: id, runId: id, agent: 'codex' };
-        assert.equal(supervisor.accept(command, undefined, async () => ({
+        admissions.push(supervisor.accept(command, undefined, async () => ({
           type: 'run.completed', commandId: id, sessionId: id, runId: id, agent: 'codex',
-        })), 'accepted');
+        })));
       }
+      for (const admission of await Promise.all(admissions)) assert.equal(admission, 'accepted');
       await supervisor.settle();
       await new Promise(resolve => setImmediate(resolve));
     }

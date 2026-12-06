@@ -519,6 +519,8 @@ export interface DaemonNodeSteerCommand {
   /** The person's message id, echoed on `run.steered` so a retry stays one delivery. */
   messageId: string;
   text: string;
+  /** The backend can hold a message whose delivery could not be confirmed. */
+  reportUnknownDelivery?: boolean;
 }
 
 /** Most of a live message the daemon forwards to a runtime; mirrors the backend queue's limit. */
@@ -804,6 +806,7 @@ export type DaemonNodeEvent =
        * What became of a `run.steer`. `delivered` names how the runtime took it;
        * `unavailable` means the run has no live channel (or already ended) and
        * the message was not handed over; `failed` means the runtime refused it.
+       * `unknown` preserves the message for human review.
        */
       type: "run.steered";
       /** The `run.steer` command's own id. */
@@ -815,7 +818,7 @@ export type DaemonNodeEvent =
       runId: string;
       agent: AgentName;
       messageId: string;
-      outcome: "delivered" | "unavailable" | "failed";
+      outcome: "delivered" | "unavailable" | "failed" | "unknown";
       delivery?: LiveMessageDelivery;
       reason?: string;
     }

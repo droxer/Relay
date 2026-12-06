@@ -36,29 +36,29 @@ test('admission fences a run before execution and rejects duplicates and saturat
   let finish!: () => void;
   let executions = 0;
   const execute = async () => { executions++; await new Promise<void>(resolve => { finish = resolve; }); return done('a'); };
-  assert.equal(supervisor.accept(command('a'), 'a', execute), 'accepted');
+  assert.equal(await supervisor.accept(command('a'), 'a', execute), 'accepted');
   assert.equal(journal.has('a'), true);
   assert.equal(ledger.has('a'), true);
-  assert.equal(supervisor.accept(command('a'), 'a', execute), 'duplicate');
-  assert.equal(supervisor.accept(command('b'), 'b', execute), 'runtime-capacity');
+  assert.equal(await supervisor.accept(command('a'), 'a', execute), 'duplicate');
+  assert.equal(await supervisor.accept(command('b'), 'b', execute), 'runtime-capacity');
   await tick();
   assert.equal(executions, 1);
   finish();
   await supervisor.settle();
-  assert.equal(supervisor.accept(command('a'), 'a', execute), 'recovery-required');
+  assert.equal(await supervisor.accept(command('a'), 'a', execute), 'recovery-required');
 });
 
 test('workspace waiting occupies capacity and cancellation prevents execution', async t => {
   const { supervisor, root, reports } = fixture(t);
   let finish!: () => void;
-  supervisor.accept(command('a'), root, async () => {
+  await supervisor.accept(command('a'), root, async () => {
     await new Promise<void>(resolve => { finish = resolve; });
     return done('a');
   });
   await tick();
   let started = false;
-  supervisor.accept(command('b', 'claude'), root, async () => { started = true; return done('b'); });
-  assert.equal(supervisor.accept(command('c', 'claude'), 'other', async () => { throw Error('unexpected'); }), 'computer-capacity');
+  await supervisor.accept(command('b', 'claude'), root, async () => { started = true; return done('b'); });
+  assert.equal(await supervisor.accept(command('c', 'claude'), 'other', async () => { throw Error('unexpected'); }), 'computer-capacity');
   supervisor.cancel('b', 'stop');
   await tick();
   assert.equal(started, false);
@@ -69,42 +69,73 @@ test('workspace waiting occupies capacity and cancellation prevents execution', 
 
 test('durable terminal handoff frees capacity before a stalled upload finishes', async t => {
   const { supervisor } = fixture(t, 1);
-  supervisor.accept(command('a'), 'a', async () => {
+  await supervisor.accept(command('a'), 'a', async () => {
     supervisor.terminalStored('a');
     await new Promise<void>(resolve => { t.after(() => resolve()); });
     return done('a');
   });
   await tick();
   assert.equal(supervisor.commands(true).length, 0);
-  assert.equal(supervisor.accept(command('b'), 'b', async () => (done('b'))), 'accepted');
+  assert.equal(await supervisor.accept(command('b'), 'b', async () => (done('b'))), 'accepted');
 });
 
 test('a partial admission can resume after a restart without executing twice', async t => {
   const { supervisor, journal, ledger, root } = fixture(t);
-  const add = ledger.add.bind(ledger);
-  ledger.add = id => { add(id); throw Error('admission write reported an error'); };
+  const add = ledger.addForAdmission.bind(ledger);
+  ledger.addForAdmission = async (id, syncExisting) => { await add(id, syncExisting); throw Error('admission write reported an error'); };
   let starts = 0;
   const execute = async () => { starts++; return done('a'); };
-  assert.equal(supervisor.accept(command('a'), 'a', execute), 'admission-unavailable');
+  assert.equal(await supervisor.accept(command('a'), 'a', execute), 'admission-unavailable');
   await supervisor.settle();
   assert.equal(starts, 0);
   const { supervisor: restarted } = fixture(t, 2, root);
-  assert.equal(restarted.accept({ ...command('a'), leaseId: 'another-lease' }, 'a', execute), 'recovery-required');
-  assert.equal(restarted.accept(command('a'), 'a', execute), 'accepted');
+  assert.equal(await restarted.accept({ ...command('a'), leaseId: 'another-lease' }, 'a', execute), 'recovery-required');
+  assert.equal(await restarted.accept(command('a'), 'a', execute), 'accepted');
   await restarted.settle();
   assert.equal(starts, 1);
   assert.equal(journal.has('a'), true);
-  assert.equal(restarted.accept(command('a'), 'a', execute), 'recovery-required');
+  assert.equal(await restarted.accept(command('a'), 'a', execute), 'recovery-required');
+});
+
+test('a run reserves capacity but cannot start while its admission record is flushing', async t => {
+  const { supervisor, journal, reports } = fixture(t, 1);
+  const flush = Promise.withResolvers<void>();
+  const flushing = Promise.withResolvers<void>();
+  const commit = journal.commitPreparation.bind(journal);
+  t.mock.method(journal, 'commitPreparation', async (command: Parameters<typeof commit>[0]) => {
+    flushing.resolve();
+    await flush.promise;
+    return commit(command);
+  });
+  let started = false;
+  const first = supervisor.accept(command('a'), 'a', async () => {
+    started = true;
+    return done('a');
+  });
+  try {
+    await flushing.promise;
+    await tick();
+    assert.equal(started, false);
+    assert.equal(await supervisor.accept(command('b', 'claude'), 'b', async () => done('b')), 'computer-capacity');
+    assert.equal(supervisor.cancel('a', 'stop during flush'), true);
+  } finally {
+    flush.resolve();
+    await first;
+    await supervisor.settle();
+  }
+  assert.equal(await first, 'accepted');
+  assert.equal(started, false);
+  assert.deepEqual(reports, ['run.cancelled']);
 });
 
 test('drain closes admission and cancels preparation without waiting for discovery', async t => {
   const { supervisor, reports } = fixture(t);
   let started = false;
-  supervisor.accept(command('a'), 'a', async () => { started = true; return done('a'); }, undefined, new Promise(() => {}));
+  await supervisor.accept(command('a'), 'a', async () => { started = true; return done('a'); }, undefined, new Promise(() => {}));
   await tick();
   supervisor.closeAdmission();
   supervisor.stopAll('shutdown');
-  assert.equal(supervisor.accept(command('b'), 'b', async () => done('b')), 'draining');
+  assert.equal(await supervisor.accept(command('b'), 'b', async () => done('b')), 'draining');
   await supervisor.settle();
   assert.equal(started, false);
   assert.deepEqual(reports, ['run.cancelled']);
@@ -113,10 +144,10 @@ test('drain closes admission and cancels preparation without waiting for discove
 test('duplicate delivery refreshes the existing execution lease without restarting', async t => {
   const { supervisor } = fixture(t);
   let finish!: () => void;
-  supervisor.accept(command('a'), 'a', async () => { await new Promise<void>(resolve => { finish = resolve; }); return done('a'); });
+  await supervisor.accept(command('a'), 'a', async () => { await new Promise<void>(resolve => { finish = resolve; }); return done('a'); });
   await tick();
   const duplicate = { ...command('a'), leaseId: 'renewed', leaseExpiresAt: '2030-01-01T00:00:00Z', attempt: 2 };
-  assert.equal(supervisor.accept(duplicate, 'a', async () => { throw Error('must not run'); }), 'duplicate');
+  assert.equal(await supervisor.accept(duplicate, 'a', async () => { throw Error('must not run'); }), 'duplicate');
   assert.equal(supervisor.commands()[0]?.leaseId, 'renewed');
   finish(); await supervisor.settle();
 });
@@ -124,7 +155,7 @@ test('duplicate delivery refreshes the existing execution lease without restarti
 test('shutdown aborts a pending upload even after its terminal outcome is durable', async t => {
   const { supervisor } = fixture(t);
   let aborted = false;
-  supervisor.accept(command('a'), 'a', async signal => {
+  await supervisor.accept(command('a'), 'a', async signal => {
     supervisor.terminalStored('a');
     await new Promise<void>(resolve => {
       t.after(() => resolve());
@@ -148,7 +179,7 @@ for (const subpath of ['projects/a', 'links/repo']) {
     const pending = new Promise<void>(resolve => { release = resolve; });
     try {
       for (const [id, agent] of [['a', 'codex'], ['b', 'claude']] as const) {
-        assert.equal(supervisor.accept(
+        assert.equal(await supervisor.accept(
           { ...command(id, agent), workspaceLayout: 'project', workspaceSubpath: subpath },
           join(root, subpath),
           async () => { started.push(id); await pending; return done(id); },
@@ -158,7 +189,7 @@ for (const subpath of ['projects/a', 'links/repo']) {
       await tick();
       assert.deepEqual(started, ['a', 'b']);
       assert.deepEqual(waiting, []);
-      assert.equal(supervisor.accept(command('c', 'claude'), root, async () => done('c')), 'computer-capacity');
+      assert.equal(await supervisor.accept(command('c', 'claude'), root, async () => done('c')), 'computer-capacity');
     } finally {
       release();
       await supervisor.settle();
