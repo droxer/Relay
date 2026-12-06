@@ -208,10 +208,7 @@ const SegmentView = memo(function SegmentView({
     );
   }
   if (segment.kind === "thinking") {
-    // Only the trailing block of a running stream is still being written;
-    // earlier blocks stay open in a bounded box until the turn settles so
-    // alternating thought/tool/prose never collapses content mid-stream.
-    return <ThinkingSegment text={segment.text} live={streaming && last} streaming={streaming} />;
+    return <ThinkingSegment text={segment.text} live={streaming && last} />;
   }
   if (segment.kind === "tool") {
     // A tool call is a single inline line — the tool name plus the file or
@@ -260,10 +257,10 @@ const SegmentView = memo(function SegmentView({
 
 // A run of tool calls and commands, folded behind a one-line summary ("Used 2
 // tools, ran 3 commands") so the log stops burying the answer it was working
-// towards. Same null-until-touched override as ThinkingSegment: while the turn
-// is streaming, groups stay open in a compact scrollable box so alternating
-// tools and prose never collapse height mid-stream; they fold once the turn
-// settles, unless the reader already chose.
+// towards. While the turn is streaming, groups stay open in a compact
+// scrollable box so alternating tools and prose never collapse height
+// mid-stream. Groups fold when the turn settles unless the reader already
+// opened or closed them.
 const ActivityGroup = memo(function ActivityGroup({
   entries,
   audits,
@@ -310,59 +307,34 @@ const ActivityGroup = memo(function ActivityGroup({
   );
 });
 
-// Reasoning renders as one disclosure per block: a header row naming the step,
-// and — open — the steps themselves under a hairline rule (design-system.md
-// agent-turn). This is the shape every current agent surface converged on, and
-// it is the one the content asks for: a reasoning summary is a list of titled
-// steps, not a paragraph.
-//
-// The body is verbatim model output rather than prose to reflow — its own line
-// breaks carry the structure — so each line becomes a paragraph instead of
-// collapsing into one run-on block. That also keeps the live caret, which the
-// stylesheet hangs off the body's last `p`, tracking the end of the reasoning.
-//
-// A settled block is collapsed so a long deliberation cannot bury the answer.
-// A live one opens itself: it is where the turn's only visible progress is
-// happening. `open` is a null-until-touched override rather than a boolean, so
-// a reader who opens a settled block keeps it open, one who closes a live block
-// keeps it closed, and one who has touched neither still gets the automatic
-// close when the run settles.
-const ThinkingSegment = memo(function ThinkingSegment({ text, live, streaming }: { text: string; live: boolean; streaming: boolean }) {
+// The Runtime can emit original reasoning in a different language from its
+// messages to the user. Show those messages by default and let readers open
+// the original reasoning explicitly, even while it is still arriving.
+const ThinkingSegment = memo(function ThinkingSegment({ text, live }: { text: string; live: boolean }) {
   const { t } = useTranslation();
-  const [override, setOverride] = useState<boolean | null>(null);
+  const [open, setOpen] = useState(false);
   const sections = useMemo(() => reasoningOutline(text), [text]);
-  const { label, steps } = useMemo(() => reasoningSummary(sections, { live }), [sections, live]);
-  const autoOpen = override === null && streaming;
-  const open = override ?? streaming;
-  const bodyRef = useRef<HTMLDivElement | null>(null);
-  useLayoutEffect(() => {
-    if (autoOpen && live && bodyRef.current) {
-      bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
-    }
-  }, [autoOpen, live, text]);
+  const expanded = useMemo(() => open ? reasoningSummary(sections, { live }) : null, [open, sections, live]);
 
   if (sections.length === 0) return null;
 
   return (
-    <div className={`agent-thinking ${open ? "is-open" : ""} ${live ? "is-live" : ""} ${autoOpen ? "is-auto-open" : ""}`}>
+    <div className={`agent-thinking ${open ? "is-open" : ""} ${live ? "is-live" : ""}`}>
       <button
         type="button"
         className="agent-thinking-header"
+        aria-label={t("agent_stream.original_reasoning")}
         aria-expanded={open}
-        onClick={() => setOverride(!open)}
+        onClick={() => setOpen(!open)}
       >
         <DisclosureChevron size={ICON.xs} className="agent-thinking-chevron" aria-hidden="true" />
-        {/* The visible label is the step name, which does not say which tier it
-            belongs to; the marker that carries that is a glyph a screen reader
-            never reads out. */}
-        <span className="sr-only">{t("agent_stream.reasoning_label")}</span>
-        <span className="agent-thinking-headline">{label}</span>
-        {steps > 1 ? (
-          <span className="agent-thinking-steps">{t("agent_stream.reasoning_steps", { count: steps })}</span>
+        <span className="agent-thinking-headline">{expanded?.label || t("agent_stream.original_reasoning")}</span>
+        {expanded && expanded.steps > 1 ? (
+          <span className="agent-thinking-steps">{t("agent_stream.reasoning_steps", { count: expanded.steps })}</span>
         ) : null}
       </button>
       {open ? (
-        <div className="agent-thinking-body" ref={bodyRef}>
+        <div className="agent-thinking-body">
           {sections.map((section, sectionIndex) => (
             <div className="agent-thinking-step" key={`step-${sectionIndex}`}>
               {section.title ? <p className="agent-thinking-title">{section.title}</p> : null}

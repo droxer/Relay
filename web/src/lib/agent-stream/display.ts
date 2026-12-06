@@ -49,23 +49,8 @@ export function userVisibleAgentSegments(segments: AgentSegment[]): AgentSegment
   );
 }
 
-// A settled turn can carry thousands of characters of reasoning — one recorded
-// Claude run produced 14187 with no prose at all — which would bury the answer
-// it was reasoning towards. Settled reasoning therefore collapses behind a
-// single header row, the way every current agent surface presents it.
-//
-// The header is not a generic "Show reasoning": that hides an unknown quantity
-// of unknown text, and a turn with several such rows is a column of identical
-// controls. Reasoning summaries carry their own structure — Codex writes each
-// step as a bold title with an optional body, verified against a recorded run
-// — so the header names the step and counts the rest, and the expanded body
-// renders those titles as titles instead of leaving `**` in the transcript.
-//
-// Live reasoning is the exception to collapsing: while the block is the one
-// still growing it stays open, because a run can spend minutes reasoning
-// before it writes a word and collapsing that leaves the turn blank. Its
-// header names the step the agent is on now. It closes on its own once the run
-// settles, unless the reader has taken the disclosure over by then.
+// Native reasoning can carry its own titled steps. The expanded disclosure
+// uses those titles and keeps the Runtime's line breaks in the body.
 
 /** One step of a reasoning summary: its title, and the body lines under it. */
 type ReasoningSection = {
@@ -109,7 +94,7 @@ type ReasoningSummary = {
   steps: number;
 };
 
-/** The header line for a reasoning block.
+/** The header line for an expanded reasoning block.
  *
  * A live block is reporting progress, so it names the step the agent is on
  * now; a settled one is a record, so it names where the thinking started and

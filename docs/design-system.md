@@ -845,19 +845,16 @@ The terminal renderer's `⏺` glyph is drawn as a CSS dot on the web because
 the glyph falls back to the colour-emoji face in a browser. Consecutive tool
 and command lines fold into one activity group.
 
-- Reasoning is a **disclosure**, not a body of text with a toggle under it: a
-  header row names the step, and the open body lists the steps under a hairline
-  rule hung from the chevron's centre. A reasoning summary arrives as titled
-  steps (Codex writes each as a bold title with an optional body), so the titles
-  render as titles — never as `**` in the transcript.
+- Original reasoning is a **disclosure**. The open body lists the steps under a
+  hairline rule hung from the chevron's centre. Titles returned by the Agent
+  Runtime render as titles.
 - How many blocks a CLI emits is its own chunking, not the agent's train of
   thought, so adjacent reasoning merges into one disclosure. Only reasoning
   separated by real work — a tool call, a command, prose — starts a new one.
-- The collapsed header names the step the thinking **started** with and counts
-  the rest; a live one names the step the agent is on **now** and breathes on
-  the shared `blink` keyframe. Live reasoning opens itself, because it is often
-  the turn's only visible progress; a reader who opens or closes a block owns it
-  from then on.
+- The collapsed header reads **Original reasoning**, including during a live run.
+  The Agent Runtime's progress messages and reply appear directly in the
+  transcript. After the reader expands the original reasoning, the header names
+  the first settled step or the current live step and shows the step count.
 - Body lines stay verbatim: one line per paragraph, `pre-wrap`, never reflowed
   as Markdown — the model's own line breaks carry the structure.
 - Every finished turn closes with a **run receipt** (`RunReceipt.tsx`,

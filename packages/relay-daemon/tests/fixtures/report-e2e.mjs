@@ -18,6 +18,8 @@ const trace = (kind, fields = {}) => appendFileSync(join(profile.root, 'trace.js
 const commands = new Map();
 const launched = new Set();
 const usedFaults = new Set();
+const languageCasesPath = join(profile.root, 'language-cases.json');
+const languageCases = existsSync(languageCasesPath) ? JSON.parse(readFileSync(languageCasesPath, 'utf8')) : [];
 const stop = new AbortController();
 process.on('SIGTERM', () => stop.abort());
 process.on('SIGINT', () => stop.abort());
@@ -92,9 +94,22 @@ const environment = {
       ...(command.workflowIsolation ? { source: readFileSync(join(options.probeWorkspace, 'input.txt'), 'utf8'),
         workspace: options.probeWorkspace } : {}) });
     if (command.workflowIsolation) writeFileSync(join(options.probeWorkspace, 'input.txt'), command.runId);
+    const userRequest = prompt.split('[User]\n').at(-1);
+    const languageCase = languageCases.find(({ input }) => command.state.task_goal === input && userRequest.startsWith(input));
+    const hasLanguagePolicy = prompt.includes('Match the language and script')
+      && prompt.includes('latest substantive request for all user-facing prose')
+      && prompt.includes('progress updates, any visible reasoning summaries, and the final reply')
+      && prompt.includes('Honor explicit output language requests')
+      && prompt.includes('use brief progress messages in the same language');
+    const items = languageCase && hasLanguagePolicy ? [
+      { type: 'reasoning', text: 'Checking the approach in the original runtime language.' },
+      { type: 'agent_message', text: languageCase.progress },
+      { type: 'agent_message', text: languageCase.reply },
+    ] : Array.from({ length: 8 }, (_, index) => ({ type: 'agent_message', text: `E2E reply ${index} for ${command.runId}` }));
     const stdout = [];
-    for (let index = 0; index < 8 && !options.signal?.aborted; index++) {
-      const chunk = JSON.stringify({ type: 'item.completed', item: { id: `reply-${index}`, type: 'agent_message', text: `E2E reply ${index} for ${command.runId}` } }) + '\n';
+    for (const [index, item] of items.entries()) {
+      if (options.signal?.aborted) break;
+      const chunk = JSON.stringify({ type: 'item.completed', item: { id: `reply-${index}`, ...item } }) + '\n';
       stdout.push(chunk);
       const rendered = options.stdoutRenderer?.(chunk);
       if (rendered) options.sink?.(rendered);
@@ -134,7 +149,7 @@ const environment = {
     const resultFile = /When you stop, write `([^`]+)`/.exec(prompt)?.[1];
     if (!resultFile) throw new Error('E2E runtime prompt is missing its result path');
     report.work.note = 'E2E completed.';
-    report.work.evidence = ['Emitted eight deterministic replies.'];
+    report.work.evidence = [items.length === 8 ? 'Emitted eight deterministic replies.' : 'Emitted a reasoning summary and reply.'];
     writeFileSync(join(options.probeWorkspace, resultFile), JSON.stringify(report));
     trace('runtime-ended', { commandId: command.id, aborted: false });
     return { exit_code: 0, stdout: stdout.join(''), stderr: '' };
