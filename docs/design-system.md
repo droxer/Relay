@@ -19,15 +19,19 @@ to this document.
   warm stone surfaces keep chrome calm. Signal blue (`--live`) means live
   execution; green, gold and crimson retain success, attention and failure
   meanings. Burnished bronze (`--brand-lead`) is the interlocking relay-track
-  mark's lead track and, as `--signature`, the one line that marks focus and
-  selection: the focus ring, the selected-row bar and the rail and nav markers.
-  It is never a fill, a link or a status colour.
+  mark's lead track and, as `--signature`, the line that marks focus and
+  selection: the focus ring, and the workflow selection ring. Selected rows and
+  cards carry no bronze line — they are the `--action-soft` wash, and where the
+  surface offers a checkbox the checked box is the mark. It is never a fill, a
+  link or a status colour.
 - **One primary action per view.** `--primary` reads `--action`: a chalk plate
   (`#f6f6f4`) with lunar ink in dark mode, a near-black plate (`#141413`) with
   white ink in light mode. Secondary actions use outline or ghost treatments.
 - **Selection stays calm.** `--action-soft` is a 10% action wash in dark and
-  9% in light, accompanied by the bronze `--signature` marker. Links use the
-  text ramp; underlines distinguish links from ordinary text.
+  9% in light, and it carries selection on its own: task rows, board cards,
+  imported issues and the rails paint no leading bar and no bronze marker, and
+  the checked box is the row's mark wherever the surface offers one. Links use
+  the text ramp; underlines distinguish links from ordinary text.
 - **Meta recedes.** The ink ramp spends its range: timestamps and metadata
   (`--ink-4`) sit well below body text while still clearing 4.5:1 on the
   worst plane, so a row reads as name first, details second.
@@ -162,7 +166,7 @@ Dark register / light register, matching `palette.css`:
 | `--on-action` | `#0c0c0c` | `#ffffff` | primary action label |
 | `--link-ink` | `#f6f6f4` | `#111110` | links |
 | `--link-ink-strong` | `#ffffff` | `#000000` | link hover |
-| `--brand-lead` | `#d4a077` | `#7a4e2d` | brand mark lead; `--signature` (focus ring, selection marker) |
+| `--brand-lead` | `#d4a077` | `#7a4e2d` | brand mark lead; `--signature` (focus ring, workflow selection ring) |
 | `--ok` | `#78de96` | `#0d5b26` | success |
 | `--warn` | `#e8d264` | `#6f5d04` | attention |
 | `--warn-badge` | `#e8d264` | `#5e4e03` | attention text over 8% warning tint |
@@ -231,7 +235,7 @@ Ink chooses, hue reports, and the two never trade places:
 | ink (`--action`) | signature (`--signature` / `--brand-lead`) | blue (`--live`) |
 |---|---|---|
 | the primary action fill (default `Button`, one per view) | focus ring (`--focus-outline`) | composer running indicator |
-| selection wash (`--action-soft`) | the selected-row accent bar, active nav marker | task + backlog running rows |
+| selection wash (`--action-soft`) | workflow selection ring | task + backlog running rows |
 | checked checkbox / radio / switch, current pager page | center baton of the brand mark | agent stream activity, busy header |
 | | | thread pulse, streaming rail node, active run tab mark |
 | | | status pill on a running agent/node (TonePill `live`), the running status icon, running row accents |
@@ -287,9 +291,11 @@ deliberate — a reader who takes the rule literally will file them as bugs:
   `tone="brand"` (side nav, sign-in, landing, empty transcript) draw the three-bar
   Swiss Baton Cascade — monochrome `--ink-1` tracks bridged by a staggered
   `--brand-lead` burnished-bronze baton. Inside the app, `--signature` lends
-  `--brand-lead` to two thin-line jobs only: the focus ring (`--focus-outline`)
-  and the selected-item marker bar (`--accent-bar`, `.rail-row`). It is never a
-  fill, a link, or a status colour. `RelayMark`
+  `--brand-lead` to two thin-line jobs: the focus ring (`--focus-outline`) and
+  the workflow selection ring (`workflow.css`). It is never a selected-row bar —
+  the accent bar (`--accent-bar`) is achromatic `--ink-1`, not bronze, and
+  `.rail-row` paints no bar at all. It is never a fill, a link, or a status
+  colour. `RelayMark`
   inside working UI (transcript phase separators, generic empty states) keeps
   the default ink tone.
 - **Identity marks are neutral.** Agents and teams render as neutral class
@@ -629,8 +635,11 @@ tile (`.relay-empty-avatar` in `empty-state.css`), shared by the centered
   primary action, one per view; step every other button beside it down to
   `outline` or `ghost`.
 - Use `--action` for checked controls and the current page, and pair an action
-  fill with `--on-action`; use `--signature` for focus rings and selection bars.
-- Use `--action-soft` for selected rows and active navigation.
+  fill with `--on-action`; use `--signature` for focus rings and the workflow
+  selection ring.
+- Use `--action-soft` for selected rows and active navigation — it is the whole
+  of the selected state; where the surface offers a checkbox, the checked box
+  is the row's mark.
 - Give buttons, tab chips, and badges `--r-2`; reserve `--r-full` for
   actual circles and capsules, and `--r-pill` for marketing CTAs.
 - Carry status as dots/borders/text on the semantic tones; use `--info` for
@@ -661,7 +670,9 @@ tile (`.relay-empty-avatar` in `empty-state.css`), shared by the centered
 - Don't use a status colour as an action, or give a control, link, or status
   a hue to look branded — `--brand-lead` belongs to the mark alone.
 - Don't put a second filled primary button in a view, or make a selected row
-  a solid fill — selection is the bar plus the soft `--action-soft` wash.
+  a solid fill, or give it a leading bar — selection is the soft
+  `--action-soft` wash alone, and the checked box is the row's mark where the
+  surface has one.
 - Don't introduce a hue without a meaning. Ink is the action, selection, and
   wayfinding; blue is liveness, gold a person needed, crimson a failure, green
   done; the orange is the mark.
@@ -899,9 +910,10 @@ explains it is in parentheses.
    (the ink `--primary` plate); its siblings are `outline` / `ghost` /
    `destructive`. `--cta-fill` appears only on the composer send and the
    profile-image hover disc. (Overview)
-3. **Accent scope.** `--action` only for the primary fill and selection (bar,
-   checked control, current page, `::selection`, skip link); selected rows use
-   `--action-soft`, never a solid fill. `--live` only beside `--t-pulse`.
+3. **Accent scope.** `--action` only for the primary fill and selection
+   (checked control, current page, `::selection`, skip link); selected rows use
+   `--action-soft` alone — never a solid fill, never a leading bar. `--live`
+   only beside `--t-pulse`.
    `--link` only for prose anchors (underlined) and the focus ring.
    `--brand-lead` only in the brand mark and its watermarks. (Accent scope rule)
 4. **Status.** Status tones as text, dots, and borders; fills only in the
