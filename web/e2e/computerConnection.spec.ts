@@ -77,9 +77,10 @@ test("saves one runtime at a time per personal computer and retries a failed wri
   const laptopPi = page.getByRole("switch", { name: "Pi on Laptop", exact: true });
   const confirm = page.getByRole("button", { name: "Save runtime settings", exact: true });
 
-  await expect(codex).toBeHidden();
-  await desk.locator("summary").press("Enter");
-  await laptop.locator("summary").click();
+  // Runtime details are open on first paint, so the switches need no click.
+  await expect(codex).toBeVisible();
+  await expect(desk.locator("details.computer-card-details")).toHaveJSProperty("open", true);
+  await expect(laptop.locator("details.computer-card-details")).toHaveJSProperty("open", true);
   await expect(codex).toBeChecked();
   await expect(laptopPi).not.toBeChecked();
   await expect(laptopCodex).toHaveAccessibleDescription("Offline");
@@ -107,8 +108,8 @@ test("saves one runtime at a time per personal computer and retries a failed wri
   await expect(claude).not.toBeChecked();
 
   await page.reload();
-  await desk.locator("summary").click();
-  await laptop.locator("summary").click();
+  await expect(desk.locator("details.computer-card-details")).toHaveJSProperty("open", true);
+  await expect(laptop.locator("details.computer-card-details")).toHaveJSProperty("open", true);
   await expect(codex).not.toBeChecked();
   await expect(claude).not.toBeChecked();
   await codex.click();
@@ -130,7 +131,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.goto("/computers");
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     const card = page.locator(".computer-card").filter({ has: page.getByRole("heading", { name: "Desk" }) });
-    await card.locator("summary").click();
+    await expect(card.locator("details.computer-card-details")).toHaveJSProperty("open", true);
     const codex = card.locator(".computer-runtime-row").filter({ has: page.getByRole("switch", { name: "Codex on Desk" }) });
     const meter = codex.getByRole("meter", { name: "5-hour limit" });
     await expect(meter).toHaveAttribute("aria-valuetext", "0% used");
@@ -161,7 +162,8 @@ for (const theme of ["light", "dark"] as const) {
     await routePersonalRuntimes(page, theme, "zh-CN");
     await page.goto("/computers");
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-    await page.locator(".computer-card").filter({ hasText: "Desk" }).locator("summary").click();
+    await expect(page.locator(".computer-card").filter({ hasText: "Desk" }).locator("details.computer-card-details"))
+      .toHaveJSProperty("open", true);
     const row = page.locator(".computer-runtime-row").filter({ has: page.getByRole("switch", { name: "Desk上的 Google Antigravity" }) });
     const control = row.getByRole("switch");
 

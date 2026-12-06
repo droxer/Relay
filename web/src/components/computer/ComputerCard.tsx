@@ -329,7 +329,13 @@ export function ComputerCard({
         <p className="computer-card-sub tnum">{t("computer.queued_count", { count: node.queuedCommandCount })}</p>
       ) : null}
 
-      <details className="computer-card-details">
+      {/* Open on first paint: runtimes, isolation, daemon version and the
+          workspace path are what the reader came to this card for, and the
+          block used to hide all of it behind a click. `open` is the initial
+          state only — React leaves the attribute alone while it stays `true`,
+          so collapsing it survives the 3s nodes poll and every other
+          re-render. */}
+      <details className="computer-card-details" open>
         <summary className="computer-card-details-summary">
           {t("computer.runtime_details")}
           <ChevronDownIcon size={ICON.sm} aria-hidden="true" />

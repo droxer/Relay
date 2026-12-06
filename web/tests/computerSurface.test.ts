@@ -111,6 +111,25 @@ describe("My Computer record card", () => {
     assert.match(card, /aria-label=\{t\("computer\.more_actions"/);
   });
 
+  it("opens runtime details on first paint, and keeps the disclosure a quiet label", async () => {
+    // The block holds the runtimes, isolation, daemon version and workspace
+    // path — what the reader came to the card for. Hiding it behind a click
+    // made every visit start with a disclosure gesture.
+    const [card, styles] = await Promise.all([
+      read("web/src/components/computer/ComputerCard.tsx"),
+      read("web/src/styles/computer.css"),
+    ]);
+    assert.match(card, /<details className="computer-card-details" open>/);
+    // Open by default, the summary sits directly above the runtime section's
+    // own 16px/600 title, so it takes the card's quiet structural-label rung
+    // rather than competing with it as a second heading.
+    assert.match(
+      styles,
+      /\.computer-card-details-summary\s*\{[^}]*font:\s*var\(--type-micro\);/s,
+      "the disclosure must not out-shout the section heading below it",
+    );
+  });
+
   it("offers the counterpart to self-service enrollment", async () => {
     // Connecting a computer is self-service, so removing one must be too —
     // otherwise a mistyped workspace leaves a row only an admin can clear.
