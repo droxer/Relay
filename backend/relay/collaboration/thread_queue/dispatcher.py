@@ -13,7 +13,7 @@ from loguru import logger
 from ...core.thread_queue import queue_can_continue
 from ..errors import CollaborationError
 from ..models import MessageIntent
-from ..queue import _save_queue, live_pending, queue_state
+from ..queue import _save_queue, live_pending, pause_unknown_live_message, queue_state
 from ..service import CollaborationConductor
 
 
@@ -115,6 +115,8 @@ class ThreadQueueDispatcher:
         if (not state["messages"] or state["paused"] or not state.get("sendRequested")
                 or state.get("sending")):
             return None
+        if state.get("live"):
+            return not live_pending(state)
         return self.ctx.execution_lifecycle.status(session)["phase"] == "terminal"
 
     def _claim(self, thread_id: str) -> dict[str, Any] | None:
@@ -132,6 +134,11 @@ class ThreadQueueDispatcher:
             if live_pending(state):
                 # Handed to the live run; its computer's answer decides what happens next.
                 return None
+            if state.get("live"):
+                # A lost answer gives no evidence that the runtime refused it.
+                pause_unknown_live_message(state)
+                _save_queue(store, thread_id, state)
+                return None
             if state.get("sending"):
                 if state["leaseUntil"] > datetime.now(UTC).isoformat():
                     return None
@@ -143,10 +150,6 @@ class ThreadQueueDispatcher:
                 if not queue_can_continue(session):
                     return None
                 message = state["messages"][0]
-            if (state.get("live") or {}).get("id") == message["id"]:
-                # Its computer never answered: send it after the run instead.
-                state.pop("live")
-                state.pop("steeringUntil", None)
             state["sending"] = message["id"]
             state["leaseUntil"] = (datetime.now(UTC) + timedelta(minutes=5)).isoformat()
             _save_queue(store, thread_id, state)

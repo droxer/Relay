@@ -72,6 +72,7 @@ def test_a_delivered_message_joins_the_running_turn_without_stopping_it(monkeypa
 
         [steer] = registry.take_commands(node["id"], TOKEN)
         assert steer["type"] == "run.steer"
+        assert steer["reportUnknownDelivery"] is True
         assert (steer["commandId"], steer["runId"], steer["messageId"], steer["text"]) == (
             run["id"], run["runId"], "q_live", "Use the staging database.",
         )
@@ -132,6 +133,25 @@ def test_a_message_the_run_cannot_take_falls_back_to_stop_and_send(monkeypatch):
         assert [event["text"] for event in thread["events"] if event["type"] == "user.message"] == [
             "First turn", "Send after a stop",
         ]
+
+
+def test_unknown_live_delivery_preserves_the_message_without_stopping_or_resending(monkeypatch):
+    monkeypatch.setattr(ThreadQueueDispatcher, "follow_requested_send", lambda *_: None)
+    with _world(monkeypatch) as (app, client, _here, _there):
+        node = _live_node(app)
+        solo = _agent(app, node, "Solo", "claude")
+        _sync(app, node)
+        tid, _run = _running_thread(app, client, node, solo)
+        assert _enqueue_and_steer(client, tid, {"id": "q_unknown", "text": "Was this taken?"}).status_code == 200
+        [steer] = app.state.registry.take_commands(node["id"], TOKEN)
+        answered = _answer(client, node, steer, outcome="unknown", reason="acknowledgement lost")
+        assert answered.status_code == 200, answered.text
+        queue = client.get(f"/api/v1/threads/{tid}/queue").json()
+        assert [m["id"] for m in queue["messages"]] == ["q_unknown"]
+        assert queue["paused"] is True
+        assert queue.get("error")
+        assert "live" not in queue and "sendRequested" not in queue
+        assert app.state.registry.take_commands(node["id"], TOKEN) == []
 
 
 def test_a_late_steer_failure_preserves_an_explicit_stop(monkeypatch):
@@ -242,7 +262,7 @@ def test_a_message_for_another_agent_stops_the_run_instead(monkeypatch, include_
         assert (stop["type"], stop["commandId"]) == ("run.cancel", run["id"])
 
 
-def test_an_unanswered_message_is_sent_after_the_run(monkeypatch):
+def test_an_unanswered_message_is_held_after_the_run(monkeypatch):
     monkeypatch.setattr(ThreadQueueDispatcher, "follow_requested_send", lambda *_: None)
     with _world(monkeypatch) as (app, client, _here, _there):
         node = _live_node(app)
@@ -263,8 +283,11 @@ def test_an_unanswered_message_is_sent_after_the_run(monkeypatch):
         }, TOKEN)
         asyncio.run(ThreadQueueDispatcher(app.state.context).dispatch(tid))
         thread = store.get_session(tid)
-        assert [event["text"] for event in thread["events"] if event["type"] == "user.message"][-1] == "Did it arrive?"
-        assert "live" not in thread["messageQueue"]
+        assert [event["text"] for event in thread["events"] if event["type"] == "user.message"] == ["First turn"]
+        queue = thread["messageQueue"]
+        assert queue["paused"] is True
+        assert [m["id"] for m in queue["messages"]] == ["q_lost"]
+        assert "live" not in queue
 
 
 def test_an_invalid_answer_is_refused(monkeypatch):
@@ -272,7 +295,9 @@ def test_an_invalid_answer_is_refused(monkeypatch):
         node = _live_node(app)
         steer = {"id": "cmd_x", "commandId": "cmd_run", "sessionId": "ses_x", "runId": "run_x", "agent": "codex", "messageId": "q"}
         assert _answer(client, node, steer, outcome="maybe").status_code == 400
+        assert _answer(client, node, steer, outcome=["unknown"]).status_code == 400
         assert _answer(client, node, steer, outcome="delivered").status_code == 400
+        assert _answer(client, node, steer, outcome="delivered", delivery={}).status_code == 400
         # An answer for a command this backend never queued is acknowledged and ignored.
         assert _answer(client, node, steer, outcome="unavailable").status_code == 200
 

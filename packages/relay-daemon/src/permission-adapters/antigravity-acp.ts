@@ -3,7 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { asRecord, MethodNotFound, withAcpChild } from "./acp-connection.js";
 import { answerPermissionRequest, RunJsonWriter, SessionUpdateTranslator } from "./acp-session-updates.js";
-import { askBroker, listenForLiveMessages, NATIVE_RUNTIME_STARTUP_TIMEOUT_MS, runtimeEnv } from "./protocol.js";
+import { askBroker, LiveMessageDeliveryUnknown, listenForLiveMessages, NATIVE_RUNTIME_STARTUP_TIMEOUT_MS, runtimeEnv } from "./protocol.js";
 
 // Give the ACP peer less time to acknowledge than the broker's 30-second deadline.
 const STEER_REPLY_TIMEOUT_MS = 25_000;
@@ -103,6 +103,11 @@ async function main(): Promise<void> {
           const response = asRecord(await pendingSteer);
           if (response.stopReason !== "end_turn") throw new Error("Antigravity did not accept the live message.");
           return "steer";
+        } catch (error) {
+          // The request may still finish on the peer. Don't send a second
+          // overlapping steer or tell Relay it can automatically resend it.
+          acceptingSteer = false;
+          throw new LiveMessageDeliveryUnknown(error instanceof Error ? error.message : String(error));
         } finally {
           timeout.abort();
           pendingSteer = undefined;

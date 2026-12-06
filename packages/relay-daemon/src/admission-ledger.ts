@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { closeSync, fsyncSync, mkdirSync, openSync, readSync, fstatSync, writeSync } from 'node:fs';
+import { open } from 'node:fs/promises';
 import { join } from 'node:path';
-import { syncDirectory } from './sync-directory.js';
+import { syncDirectory, syncDirectoryAsync } from './sync-directory.js';
 
 /** Exact, durable command fences: fixed-size hashes on disk, bounded hot cache.
  * Resolved identities are never expired merely to reclaim memory. */
@@ -77,6 +78,26 @@ export class AdmissionLedger {
       fsyncSync(fd);
     } finally { closeSync(fd); }
     syncDirectory(this.directory);
+    this.remember(id);
+    this.unpersistedRestores.delete(id);
+  }
+
+  async addForAdmission(id: string, syncExisting: boolean): Promise<void> {
+    if (syncExisting) this.cache.delete(id);
+    const exists = this.hasDurableFence(id);
+    if (!exists || syncExisting) {
+      // A retry can see a hash left behind by a failed flush.
+      this.cache.delete(id);
+      const hash = this.identity(id);
+      const handle = await open(this.path(hash), exists ? 'r+' : 'a', 0o600);
+      try {
+        if (!exists && (await handle.write(hash)).bytesWritten !== hash.length) {
+          throw new Error('Admission ledger append was incomplete.');
+        }
+        await handle.sync();
+      } finally { await handle.close(); }
+      await syncDirectoryAsync(this.directory);
+    }
     this.remember(id);
     this.unpersistedRestores.delete(id);
   }

@@ -34,7 +34,14 @@ export class ReportOrder {
     const stream = this.streams.get(report.owner);
     if (!stream) return;
     if (--stream.count === 0) this.streams.delete(report.owner);
-    else this.trim(stream);
+    else {
+      while (!this.present.has(stream.entries.at(-1)!.key)) stream.entries.pop();
+      this.trim(stream);
+    }
+  }
+
+  lastOutput(owner: string): string | undefined {
+    return this.streams.get(owner)?.entries.at(-1)?.key;
   }
 
   private trim(stream: Stream): void {

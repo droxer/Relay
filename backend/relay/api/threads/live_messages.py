@@ -9,7 +9,7 @@ from __future__ import annotations
 from contextlib import ExitStack
 from typing import Any
 
-from ...collaboration.live_queue import record_delivered, release_live_message
+from ...collaboration.live_queue import record_delivered, record_unknown_delivery, release_live_message
 from ...daemon_registry.records import CommandEventMismatchError
 from ..deps import AppContext
 
@@ -54,6 +54,9 @@ def settle_live_message(ctx: AppContext, sandbox_id: str, event: dict[str, Any])
             return False
         if event["outcome"] == "delivered":
             record_delivered(ctx.session_store, thread_id, command, event["delivery"])
+            return False
+        if event["outcome"] == "unknown":
+            record_unknown_delivery(ctx.session_store, thread_id, command_id)
             return False
         follow, stop_requested_by = release_live_message(ctx.session_store, thread_id, command_id)
         if stop_requested_by:

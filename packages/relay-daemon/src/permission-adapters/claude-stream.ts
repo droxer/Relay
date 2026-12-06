@@ -7,15 +7,16 @@
 // next turn of the same session (verified on Claude Code 2.1.323), so the
 // delivery is `follow-up` and Claude keeps its context.
 //
-// Stdout passes through byte for byte: renderers, token usage, and resume
-// read exactly what plain `claude -p --output-format stream-json` prints.
+// Forward Claude's output frames, keeping the launcher-only input echoes
+// out of Relay's transcript and retained reports.
 // Usage: node claude-stream.js (--prompt <text> | --input-file <path>) -- <claude argv...>
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { nativeCommand } from "../native-command.js";
-import { listenForLiveMessages, runtimeEnv, type LiveMessageHandler, type LiveMessageListener } from "./protocol.js";
+import { LiveMessageDeliveryUnknown, listenForLiveMessages, runtimeEnv, type LiveMessageHandler, type LiveMessageListener } from "./protocol.js";
 
 export interface ClaudeStreamOptions {
   /** Stream-json user message lines to write first: the prompt, or a prepared image message. */
@@ -32,6 +33,7 @@ export interface ClaudeStreamIo {
 }
 
 const KILL_GRACE_MS = 2_000;
+const FOLLOW_UP_ACK_MS = 25_000;
 
 export function parseClaudeStreamArgs(argv: string[], readFile: (path: string) => string = (path) => readFileSync(path, "utf8")): ClaudeStreamOptions {
   const separator = argv.indexOf("--");
@@ -53,8 +55,8 @@ export function parseClaudeStreamArgs(argv: string[], readFile: (path: string) =
 }
 
 /** One stream-json user message line. */
-export function userMessage(text: string): string {
-  return JSON.stringify({ type: "user", message: { role: "user", content: [{ type: "text", text }] } });
+export function userMessage(text: string, uuid?: string): string {
+  return JSON.stringify({ type: "user", ...(uuid ? { uuid } : {}), message: { role: "user", content: [{ type: "text", text }] } });
 }
 
 /** Runs Claude until every message it was given has a result; resolves its exit code. */
@@ -69,7 +71,6 @@ export async function runClaudeStream(options: ClaudeStreamOptions, io: ClaudeSt
     stdio: ["pipe", "pipe", "inherit"],
     windowsHide: true,
   });
-  child.stdin.on("error", () => {});
   const exited = new Promise<number>((resolve) => {
     child.once("error", () => resolve(127));
     child.once("exit", (code, signal) => resolve(code ?? (signal ? 128 + signalNumber(signal) : 1)));
@@ -77,18 +78,35 @@ export async function runClaudeStream(options: ClaudeStreamOptions, io: ClaudeSt
 
   let awaiting = 0;
   let closing = false;
+  const acknowledgements = new Map<string, { resolve(): void; reject(error: Error): void }>();
+  const inputUnconfirmed = (): void => {
+    for (const ack of acknowledgements.values()) {
+      ack.reject(new LiveMessageDeliveryUnknown("Claude stopped acknowledging follow-up input."));
+    }
+    acknowledgements.clear();
+    finishInput();
+  };
   const send = (line: string): void => {
     awaiting += 1;
-    child.stdin.write(`${line}\n`);
+    child.stdin.write(`${line}\n`, error => { if (error) inputUnconfirmed(); });
   };
   const finishInput = (): void => {
     if (closing) return;
     closing = true;
     child.stdin.end();
   };
-  child.stdout.on("data", (chunk: Buffer) => io.stdout.write(chunk));
-  createInterface({ input: child.stdout, crlfDelay: Infinity }).on("line", (line) => {
-    if (!isResult(line)) return;
+  child.stdin.on("error", inputUnconfirmed);
+  child.stdin.on("close", inputUnconfirmed);
+  const output = createInterface({ input: child.stdout, crlfDelay: Infinity });
+  output.on("error", inputUnconfirmed);
+  output.on("line", (line) => {
+    const event = acknowledgementEvent(line);
+    if (event?.type === "user" && event.isReplay === true) {
+      if (typeof event.uuid === "string") acknowledgements.get(event.uuid)?.resolve();
+      return;
+    }
+    io.stdout.write(`${line}\n`);
+    if (event?.type !== "result") return;
     awaiting -= 1;
     // Every message has its answer: end input so Claude exits as `-p` would.
     if (awaiting <= 0) finishInput();
@@ -96,8 +114,19 @@ export async function runClaudeStream(options: ClaudeStreamOptions, io: ClaudeSt
 
   for (const line of options.initialMessages) send(line);
   const listener = (io.listen ?? ((handler) => listenForLiveMessages(handler, env)))(async (message) => {
-    if (closing) throw new Error("Claude has finished its turn and cannot take the message.");
-    send(userMessage(message.text));
+    if (closing || !child.stdin.writable) throw new Error("Claude has finished its turn and cannot take the message.");
+    const uuid = randomUUID();
+    const acknowledgement = Promise.withResolvers<void>();
+    acknowledgements.set(uuid, acknowledgement);
+    const deadline = setTimeout(inputUnconfirmed, FOLLOW_UP_ACK_MS);
+    deadline.unref();
+    try {
+      send(userMessage(message.text, uuid));
+      await acknowledgement.promise;
+    } finally {
+      clearTimeout(deadline);
+      acknowledgements.delete(uuid);
+    }
     return "follow-up";
   });
   const stop = (): void => {
@@ -110,16 +139,17 @@ export async function runClaudeStream(options: ClaudeStreamOptions, io: ClaudeSt
     return await exited;
   } finally {
     io.signal?.removeEventListener("abort", stop);
+    inputUnconfirmed();
     listener?.close();
   }
 }
 
-function isResult(line: string): boolean {
-  if (!line.includes('"result"')) return false;
+function acknowledgementEvent(line: string): { type?: unknown; isReplay?: unknown; uuid?: unknown } | undefined {
+  if (!line.includes('"result"') && !line.includes('"isReplay"')) return undefined;
   try {
-    return (JSON.parse(line) as { type?: unknown }).type === "result";
+    return JSON.parse(line);
   } catch {
-    return false;
+    return undefined;
   }
 }
 

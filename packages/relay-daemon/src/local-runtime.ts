@@ -8,7 +8,7 @@ import { localExitProven, windowsExitProven } from "./exit-proof.js";
 import { cleanupLinuxRunCgroup } from "./linux-run-cgroup.js";
 import { listWindowsProcesses } from "./windows-process-tree.js";
 import { runNativeScript, nativeCommand } from "./native-command.js";
-import { runBoundedPreflight } from "./agent-preflight.js";
+import { piModeFromHelp, runBoundedPreflight } from "./agent-preflight.js";
 
 /** Local CLI adapter. No registration, scheduling, or backend state lives here. */
 export function createLocalRuntime(): DaemonExecutionEnvironment {
@@ -76,8 +76,7 @@ export function createLocalRuntime(): DaemonExecutionEnvironment {
           });
           signal?.throwIfAborted();
           const help = result.stdout + result.stderr;
-          const mode = /(?:^|\s)--mode(?:[=,\s]|$)/m.test(help) ? "json"
-            : /(?:^|\s)(?:-P|--print-streaming)(?:[=,\s]|$)/m.test(help) ? "streaming" : "print";
+          const mode = piModeFromHelp(help);
           if (result.exit_code === 0 && executable && executable === piExecutableIdentity(root, env)) {
             piHelp = { executable, mode };
           }

@@ -43,7 +43,7 @@ export function hasPendingDurableReport(send: typeof fetch, body: unknown): bool
 }
 export function persistTerminalEvent(send: typeof fetch, body: unknown): Promise<void> {
   const event = body as Record<string, unknown> | null;
-  if (event && durable(event) && typeof event.commandId === 'string') return outboxes.get(send)?.retain(event).durable ?? Promise.resolve();
+  if (event && durable(event) && typeof event.commandId === 'string') return outboxes.get(send)?.capture(event) ?? Promise.resolve();
   return Promise.resolve();
 }
 export function queuesOutputForReplay(send: typeof fetch, body: unknown): boolean {
@@ -52,11 +52,22 @@ export function queuesOutputForReplay(send: typeof fetch, body: unknown): boolea
 export function hasPendingOutput(send: typeof fetch, commandId: string): boolean {
   return outboxes.get(send)?.hasPendingOutput(commandId) ?? false;
 }
-export function onOutputDrained(send: typeof fetch, commandId: string, listener: () => void): () => void {
-  return outboxes.get(send)?.onOutputDrained(commandId, listener) ?? (() => {});
+export function hasQuarantinedOutput(send: typeof fetch, commandId: string): boolean {
+  return outboxes.get(send)?.hasQuarantinedOutput(commandId) ?? false;
+}
+export function onOutputSettled(send: typeof fetch, commandId: string, listener: () => void): () => void {
+  return outboxes.get(send)?.onOutputSettled(commandId, listener) ?? (() => {});
 }
 export interface TerminalRecord { key: string; event: Record<string, unknown>; durable?: Promise<void> }
-interface RecordIndex { owner: string; sequence: number; terminal: boolean; bytes: number }
+interface RecordIndex { owner: string; sequence: number; lastSequence: number; terminal: boolean; bytes: number }
+
+function indexRecord(event: Record<string, unknown>, bytes: number): RecordIndex {
+  const first = sequence(event);
+  const lastSequence = event.type === 'run.output.batch'
+    ? Math.max(first, ...(event.entries as Array<{ sequence: number }>).map(entry => entry.sequence))
+    : first;
+  return { owner: owner(event), sequence: first, lastSequence, terminal: terminalTypes.has(String(event.type)), bytes };
+}
 export interface ReportRejection { status: number; detail: string; at?: string }
 
 function rejectionDetail(value: unknown): string {
@@ -99,7 +110,8 @@ export class TerminalOutbox {
   private readonly writes = new Map<string, { event: Record<string, unknown>; done: Promise<void>; bytes: number }>();
   private writingBytes = 0;
   private readonly outputCounts = new Map<string, number>();
-  private readonly outputDrainListeners = new Map<string, Set<() => void>>();
+  private readonly quarantinedOutputCounts = new Map<string, number>();
+  private readonly outputSettlementListeners = new Map<string, Set<() => void>>();
   private readonly positions = new Map<string, number>();
   private onPressure?: () => void;
   private onAcceptance?: () => void;
@@ -111,26 +123,39 @@ export class TerminalOutbox {
     private readonly maxOutputBytes = 1024 * 1024 * 1024, private readonly onWriteError?: (error: Error) => void) {
     mkdirSync(directory, { recursive: true, mode: 0o700 });
     this.releases = new ReceiptReleases(directory);
-    for (const name of readdirSync(directory)) {
+    const names = readdirSync(directory);
+    const rejectionNames = new Set(names.filter(name => name.endsWith('.rejected')));
+    for (const name of names) {
       // Interrupted temporary writes remain evidence and count toward quota.
-      const bytes = statSync(join(directory, name)).size;
-      this.bytes += bytes;
-      if (this.releases.restore(name, bytes) || !name.endsWith('.json')) continue;
+      const path = join(directory, name);
+      if (!name.endsWith('.json')) {
+        const bytes = statSync(path).size;
+        this.bytes += bytes;
+        this.releases.restore(name, bytes);
+        continue;
+      }
       const key = name.slice(0, -5);
+      let bytes: number | undefined;
       try {
-        const event = JSON.parse(readFileSync(join(directory, name), 'utf8')) as Record<string, unknown>;
+        const payload = readFileSync(path);
+        bytes = payload.length;
+        const event = JSON.parse(payload.toString('utf8')) as Record<string, unknown>;
         if (!event || !durable(event) || typeof event.commandId !== 'string') throw new Error('Invalid retained report.');
-        this.index.set(key, { owner: owner(event), sequence: sequence(event), terminal: terminalTypes.has(String(event.type)), bytes });
-        const rejection = join(directory, `${key}.rejected`);
-        if (existsSync(rejection)) this.rejected.set(key, readRejection(readFileSync(rejection, 'utf8')));
+        this.index.set(key, indexRecord(event, bytes));
+        const rejection = `${key}.rejected`;
+        if (rejectionNames.has(rejection)) this.rejected.set(key, readRejection(readFileSync(join(directory, rejection), 'utf8')));
       } catch {
         this.corrupt.add(key);
         this.fail(new Error(`Unreadable retained report ${key}; evidence preserved.`));
       }
+      this.bytes += bytes ?? statSync(path).size;
     }
     for (const [key, record] of this.index) {
       this.order.add(key, record);
-      if (!record.terminal) this.countOutput(record.owner, 1);
+      if (!record.terminal) {
+        this.countOutput(record.owner, 1);
+        if (this.rejected.has(key)) this.countOutput(record.owner, 1, this.quarantinedOutputCounts);
+      }
     }
   }
   negotiate(verified: boolean, batching = false, release = false): void {
@@ -142,24 +167,30 @@ export class TerminalOutbox {
   hasPendingOutput(commandId: string): boolean {
     return (this.outputCounts.get(commandId) ?? 0) > 0;
   }
-  onOutputDrained(commandId: string, listener: () => void): () => void {
-    const listeners = this.outputDrainListeners.get(commandId) ?? new Set();
-    this.outputDrainListeners.set(commandId, listeners);
+  hasQuarantinedOutput(commandId: string): boolean {
+    return this.quarantinedOutputCounts.has(commandId);
+  }
+  onOutputSettled(commandId: string, listener: () => void): () => void {
+    const listeners = this.outputSettlementListeners.get(commandId) ?? new Set();
+    this.outputSettlementListeners.set(commandId, listeners);
     listeners.add(listener);
     return () => {
       listeners.delete(listener);
-      if (!listeners.size) this.outputDrainListeners.delete(commandId);
+      if (!listeners.size) this.outputSettlementListeners.delete(commandId);
     };
+  }
+  private notifyOutputSettled(commandId: string): void {
+    for (const listener of this.outputSettlementListeners.get(commandId) ?? []) listener();
   }
   status(): { bytes: number; limitBytes: number; pending: number; quarantined: number; corrupt: number; persistenceFault: boolean; verified: boolean; accepted: number; quotaExceeded: boolean; capturingBytes: number; positions: Array<{ commandId: string; sequence: number }> } {
     return { bytes: this.bytes, limitBytes: this.maxOutputBytes, pending: this.index.size,
       quarantined: this.rejected.size, corrupt: this.corrupt.size, persistenceFault: this.persistenceFault, verified: this.strictAcknowledgements, accepted: this.accepted, quotaExceeded: this.quotaExceeded, capturingBytes: this.writingBytes, positions: [...this.positions].map(([commandId, sequence]) => ({ commandId, sequence })) };
   }
-  private countOutput(owner: string, delta: number): void {
+  private countOutput(owner: string, delta: number, counts = this.outputCounts): void {
     const commandId = String(JSON.parse(owner)[0]);
-    const count = (this.outputCounts.get(commandId) ?? 0) + delta;
-    if (count > 0) this.outputCounts.set(commandId, count);
-    else this.outputCounts.delete(commandId);
+    const count = (counts.get(commandId) ?? 0) + delta;
+    if (count > 0) counts.set(commandId, count);
+    else counts.delete(commandId);
   }
   private fail(error: unknown): void {
     this.persistenceFault = true;
@@ -203,7 +234,10 @@ export class TerminalOutbox {
   pending(): TerminalRecord[] {
     return [...this.index].sort((a, b) => a[1].owner.localeCompare(b[1].owner) || a[1].sequence - b[1].sequence).map(([key]) => this.read(key));
   }
-  retain(event: Record<string, unknown>): TerminalRecord {
+  capture(event: Record<string, unknown>): Promise<void> {
+    return this.retain(event, true).durable ?? Promise.resolve();
+  }
+  retain(event: Record<string, unknown>, asyncTerminal = false): TerminalRecord {
     if (terminalTypes.has(String(event.type))) event = terminalEventPayload(event);
     const output = outputTypes.has(String(event.type));
     const key = reportKey(event);
@@ -211,14 +245,8 @@ export class TerminalOutbox {
       if (!output && this.strictAcknowledgements) {
         // Include all captured output in the terminal receipt, including
         // cancellation/failure paths that bypass executeCommand's result.
-        let last: [string, RecordIndex] | undefined;
-        for (const entry of this.index) {
-          if (!entry[1].terminal && entry[1].owner === owner(event) && (!last || entry[1].sequence > last[1].sequence)) last = entry;
-        }
-        const tail = last ? this.read(last[0]).event : undefined;
-        const lastOutputSequence = tail?.type === 'run.output.batch'
-          ? Math.max(...(tail.entries as Array<{ sequence: number }>).map(entry => entry.sequence))
-          : tail ? Number(tail.sequence) : -1;
+        const tail = this.order.lastOutput(owner(event));
+        const lastOutputSequence = tail ? this.index.get(tail)!.lastSequence : -1;
         event = { ...event, lastOutputSequence };
       }
       const data = JSON.stringify(event);
@@ -242,21 +270,28 @@ export class TerminalOutbox {
       // A synchronous producer can emit a burst before async writes settle.
       // Spill that burst directly to disk instead of growing memory or losing
       // capture. Normal streaming keeps disk flushes off the event loop.
-      const synchronous = !output || this.writingBytes + bytes > 4 * 1024 * 1024;
+      const synchronous = (!output && !asyncTerminal) || this.writingBytes + bytes > 4 * 1024 * 1024;
       if (synchronous) this.write(join(this.directory, `${key}.json`), data);
       this.bytes += bytes;
-      this.index.set(key, { owner: owner(event), sequence: sequence(event), terminal: !output, bytes });
+      const record = indexRecord(event, bytes);
+      this.index.set(key, record);
       this.cleanupRevision = undefined;
-      this.order.add(key, this.index.get(key)!);
-      if (output) this.countOutput(owner(event), 1);
+      this.order.add(key, record);
+      if (output) this.countOutput(record.owner, 1);
+      const notifyTerminal = (): void => {
+        if (!output) this.onTerminal?.(String(event.commandId));
+      };
       if (!synchronous) {
         this.writingBytes += bytes;
         const done = this.writeOutput(key, data);
         this.writes.set(key, { event, done, bytes });
-        void done.then(() => { this.writingBytes -= bytes; this.writes.delete(key); }, () => { /* Unproven capture remains bounded and triggers protection. */ });
-      }
+        void done.then(() => {
+          this.writingBytes -= bytes;
+          this.writes.delete(key);
+          notifyTerminal();
+        }, () => { /* Unproven capture remains bounded and triggers protection. */ });
+      } else notifyTerminal();
     }
-    if (terminalTypes.has(String(event.type))) this.onTerminal?.(String(event.commandId));
     // First retained payload wins, including when a failed upload races a producer.
     return this.read(key);
   }
@@ -306,12 +341,10 @@ export class TerminalOutbox {
     const wasRejected = existsSync(rejection);
     if (wasRejected) { this.bytes -= statSync(rejection).size; rmSync(rejection); }
     if (wasRejected || !delivered) syncDirectory(this.directory);
-    this.rejected.delete(key);
+    if (this.rejected.delete(key) && !record.terminal) this.countOutput(record.owner, -1, this.quarantinedOutputCounts);
     if (!record.terminal) {
       const commandId = String(JSON.parse(record.owner)[0]);
-      if (!this.hasPendingOutput(commandId)) {
-        for (const listener of this.outputDrainListeners.get(commandId) ?? []) listener();
-      }
+      if (!this.hasPendingOutput(commandId)) this.notifyOutputSettled(commandId);
     }
   }
   quarantined(commandId: string, leaseId?: string): ({ reportId: string } & ReportRejection) | undefined {
@@ -342,6 +375,8 @@ export class TerminalOutbox {
     rmSync(path);
     syncDirectory(this.directory);
     this.rejected.delete(key);
+    const record = this.index.get(key);
+    if (record && !record.terminal) this.countOutput(record.owner, -1, this.quarantinedOutputCounts);
     this.cleanupRevision = undefined;
   }
   cleanupSnapshot(): ReportCleanupSnapshot {
@@ -417,6 +452,11 @@ export class TerminalOutbox {
     this.write(join(this.directory, `${key}.rejected`), data);
     this.bytes += Buffer.byteLength(data);
     this.rejected.set(key, rejection);
+    const record = this.index.get(key)!;
+    if (!record.terminal) {
+      this.countOutput(record.owner, 1, this.quarantinedOutputCounts);
+      this.notifyOutputSettled(String(JSON.parse(record.owner)[0]));
+    }
     this.cleanupRevision = undefined;
   }
   private blocked(record: TerminalRecord): boolean {

@@ -240,7 +240,7 @@ def _run_permission_withdrawn(value: dict[str, Any], envelope: EventFields) -> E
     return {"requestId": request_id, "reason": reason or "The run stopped waiting for an answer."}
 
 
-LIVE_MESSAGE_OUTCOMES = frozenset({"delivered", "unavailable", "failed"})
+LIVE_MESSAGE_OUTCOMES = frozenset({"delivered", "unavailable", "failed", "unknown"})
 LIVE_MESSAGE_DELIVERIES = frozenset({"steer", "follow-up", "interrupt"})
 LIVE_MESSAGE_REASON_MAX_CHARS = 500
 
@@ -251,10 +251,10 @@ def _run_steered(value: dict[str, Any], envelope: EventFields) -> EventFields:
     target = string_field(value, "targetCommandId")
     message_id = string_field(value, "messageId")
     outcome = value.get("outcome")
-    if not target or not message_id or outcome not in LIVE_MESSAGE_OUTCOMES:
+    if not target or not message_id or not isinstance(outcome, str) or outcome not in LIVE_MESSAGE_OUTCOMES:
         raise ValueError("invalid daemon run.steered event.")
     delivery = value.get("delivery")
-    if outcome == "delivered" and delivery not in LIVE_MESSAGE_DELIVERIES:
+    if outcome == "delivered" and (not isinstance(delivery, str) or delivery not in LIVE_MESSAGE_DELIVERIES):
         raise ValueError("a delivered live message must say how the runtime took it.")
     reason = string_field(value, "reason")[:LIVE_MESSAGE_REASON_MAX_CHARS]
     return {

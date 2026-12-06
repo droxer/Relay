@@ -193,7 +193,7 @@ export function useThreadQueue({ queueKey, threadId, running, awaitsPerson, comp
   return { messages: state.messages, enqueue, messageRetry, steer, edit, remove,
     removedAt: state.removed?.removedAt, undoRemove,
     pending, paused: state.paused, sending: outgoingMessageId(state), waiting: awaitsPerson && !running,
-    error: error ? t(error) : state.error ? t("queue.errors.dispatch") : query.isError ? t("queue.errors.unavailable") : null,
+    error: error ? t(error) : state.error ? t(state.error === "live_delivery_unknown" ? "queue.errors.live_delivery_unknown" : "queue.errors.dispatch") : query.isError ? t("queue.errors.unavailable") : null,
     resume: () => { void change("resume"); } };
 }
 

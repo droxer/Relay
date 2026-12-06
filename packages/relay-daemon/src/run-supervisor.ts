@@ -29,6 +29,7 @@ interface Run {
   release: AbortController;
   forceStop: AbortController;
   terminal: boolean;
+  admitted: boolean;
   promise: Promise<void>;
 }
 export type RunAdmission = 'accepted' | 'duplicate' | 'recovery-required' | 'admission-unavailable' | 'computer-capacity' | 'runtime-capacity' | 'draining';
@@ -66,30 +67,30 @@ export class RunSupervisor {
     await Promise.allSettled(executing.map(run => run.promise));
   }
 
-  accept(
+  async accept(
     command: DaemonNodeRunCommand,
     workspace: string | undefined,
     execute: (signal: AbortSignal) => Promise<DaemonNodeEvent>,
     onWaiting?: (blockingSessionId: string | null | undefined, signal: AbortSignal) => Promise<void>,
     preparation?: Promise<void>,
-  ): RunAdmission {
+  ): Promise<RunAdmission> {
     if (this.closed) return 'draining';
     const active = this.runs.get(command.id);
     if (active) {
       // Preserve the existing duplicate-dispatch lease refresh contract.
-      if (command.leaseId) active.command.leaseId = command.leaseId;
-      if (command.leaseExpiresAt) active.command.leaseExpiresAt = command.leaseExpiresAt;
-      if (command.attempt !== undefined) active.command.attempt = command.attempt;
+      if (active.admitted) {
+        if (command.leaseId) active.command.leaseId = command.leaseId;
+        if (command.leaseExpiresAt) active.command.leaseExpiresAt = command.leaseExpiresAt;
+        if (command.attempt !== undefined) active.command.attempt = command.attempt;
+      }
       return 'duplicate';
     }
+    let state: ReturnType<ExecutionJournal['admissionState']>;
     try {
-      const state = this.options.journal.admissionState(command);
+      state = this.options.journal.admissionState(command);
       if (state === 'fenced' || (state === 'new' && this.options.ledger.has(command.id))) return 'recovery-required';
       const wait = admissionWaitReason(this.commands(true), command.agent, this.options.maxConcurrentRuns, this.options.runtimeLimits);
       if (wait) return wait;
-      if (state === 'new' && !this.options.journal.prepare(command)) return 'recovery-required';
-      this.options.ledger.add(command.id, { syncExisting: state === 'prepared' });
-      if (!this.options.journal.commitPreparation(command)) return 'recovery-required';
     } catch (error) {
       // A failed read may hide a prior admission, and a failed write may
       // already have committed. Only a prepared record allows a later retry.
@@ -99,7 +100,7 @@ export class RunSupervisor {
     const controller = new AbortController();
     const release = new AbortController();
     const forceStop = new AbortController();
-    const run: Run = { command, controller, release, forceStop, terminal: false, promise: Promise.resolve() };
+    const run: Run = { command, controller, release, forceStop, terminal: false, admitted: false, promise: Promise.resolve() };
     this.runs.set(command.id, run);
     if (command.leaseId) this.options.watchdog.track(command.id, this.options.leaseDurationMs,
       () => controller.abort('Execution lease expired; stopping until ownership can be confirmed.'));
@@ -117,8 +118,33 @@ export class RunSupervisor {
         });
       },
     });
-    run.promise = this.execute(run, workspace, execute, onWaiting, preparation);
-    return 'accepted';
+    const persisted = this.persistAdmission(command, state === 'prepared');
+    run.promise = persisted.then(admission => {
+      if (admission !== 'accepted') {
+        this.finish(command.id);
+        return;
+      }
+      run.admitted = true;
+      return this.execute(run, workspace, execute, onWaiting, preparation);
+    });
+    return persisted;
+  }
+
+  private async persistAdmission(command: DaemonNodeRunCommand, prepared: boolean): Promise<RunAdmission> {
+    try {
+      if (!prepared && !await this.options.journal.prepareForAdmission(command)) return 'recovery-required';
+      await this.options.ledger.addForAdmission(command.id, prepared);
+      return await this.options.journal.commitPreparation(command) ? 'accepted' : 'recovery-required';
+    } catch (error) {
+      this.options.logger.error('run admission could not persist its execution fence', this.fields(command, error));
+      return 'admission-unavailable';
+    }
+  }
+
+  private finish(commandId: string): void {
+    this.runs.delete(commandId);
+    this.options.watchdog.forget(commandId);
+    this.options.onIdle();
   }
 
   private async execute(
@@ -157,9 +183,7 @@ export class RunSupervisor {
       try { await this.options.report(event, command, controller.signal); }
       catch (postError) { this.options.logger.error('terminal event post failed', this.fields(command, postError)); }
     } finally {
-      this.runs.delete(command.id);
-      this.options.watchdog.forget(command.id);
-      this.options.onIdle();
+      this.finish(command.id);
     }
   }
   private fields(command: DaemonNodeRunCommand, error?: unknown) {

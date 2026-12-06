@@ -380,9 +380,9 @@ advertise `durable-reports`; the backend advertises the matching feature plus
 remain the transport. Legacy peers continue working, but diagnostics mark their
 durability guarantee as unverified.
 
-Output is written to private report storage asynchronously, flushed, renamed,
-and directory-synced before transmission. Terminal evidence is written
-synchronously before its execution journal entry is cleared. Captures whose
+Output and normal run outcomes are written to private report storage, flushed,
+renamed, and directory-synced before transmission. Only durable terminal
+evidence clears the execution journal and frees local execution capacity. Captures whose
 flush has not completed are explicitly outside the crash-survival boundary.
 If journal cleanup fails, the daemon still replays the saved outcome and keeps
 the terminal evidence until local cleanup succeeds. Once the backend accepts
@@ -409,7 +409,9 @@ than retaining locks across unrelated Computers.
 
 Transient failures retry indefinitely with jitter, bounded request deadlines,
 and `Retry-After`. Permanent report rejections are quarantined with their bytes
-and reason intact. Only malformed input is a 400: unexpected processing
+and reason intact. A permanently rejected output report lets the run finish
+with `outputTruncated` without waiting out the output drain deadline.
+Only malformed input is a 400: unexpected processing
 exceptions, including `ValueError`, `TypeError`, and `KeyError` after validation,
 roll back their batch group and return a retryable 500. A thread missing when
 acquiring its mutation lock is a terminal 409 instead: an unaccepted report

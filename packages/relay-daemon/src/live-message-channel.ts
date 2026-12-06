@@ -17,7 +17,7 @@ const DELIVERIES: ReadonlySet<string> = new Set<LiveMessageDelivery>(["steer", "
 
 export type LiveMessageOutcome =
   | { outcome: "delivered"; delivery: LiveMessageDelivery }
-  | { outcome: "unavailable" | "failed"; reason: string };
+  | { outcome: "unavailable" | "failed" | "unknown"; reason: string };
 
 interface Pending {
   promise: Promise<LiveMessageOutcome>;
@@ -47,24 +47,25 @@ export class LiveMessageChannel {
       socket.destroy();
       return;
     }
-    this.listener?.destroy();
+    if (this.listener) {
+      this.failPending({ outcome: "unknown", reason: "The runtime listener changed before acknowledging the message." });
+      this.listener.destroy();
+    }
     this.listener = socket;
     this.buffer = "";
     socket.on("data", (chunk: string | Buffer) => this.read(socket, String(chunk)));
     socket.on("close", () => {
       if (this.listener !== socket) return;
       this.listener = undefined;
-      this.failPending({ outcome: "failed", reason: "The runtime stopped listening before it took the message." });
+      this.failPending({ outcome: "unknown", reason: "The runtime stopped listening before acknowledging the message." });
     });
     if (rest) this.read(socket, rest);
   }
 
   /** Hands one message to the runtime, once per id. */
   deliver(id: string, text: string): Promise<LiveMessageOutcome> {
-    const known = this.answered.get(id);
-    if (known) return Promise.resolve(known);
-    const inFlight = this.pending.get(id);
-    if (inFlight) return inFlight.promise;
+    const prior = this.priorOutcome(id);
+    if (prior) return prior;
     const listener = this.listener;
     if (this.closed || !listener || listener.destroyed) {
       return Promise.resolve({ outcome: "unavailable", reason: "This run cannot take a message while it works." });
@@ -72,7 +73,7 @@ export class LiveMessageChannel {
     let settle!: (outcome: LiveMessageOutcome) => void;
     const promise = new Promise<LiveMessageOutcome>((resolve) => { settle = resolve; });
     const timer = setTimeout(
-      () => this.finish(id, { outcome: "failed", reason: "The runtime did not take the message in time." }),
+      () => this.finish(id, { outcome: "unknown", reason: "The runtime did not acknowledge the message in time." }),
       this.ackTimeoutMs,
     );
     timer.unref?.();
@@ -87,10 +88,15 @@ export class LiveMessageChannel {
     return promise;
   }
 
+  priorOutcome(id: string): Promise<LiveMessageOutcome> | undefined {
+    const known = this.answered.get(id);
+    return known ? Promise.resolve(known) : this.pending.get(id)?.promise;
+  }
+
   /** Ends the channel with its run: every open message fails and later ones are unavailable. */
   close(): void {
     this.closed = true;
-    this.failPending({ outcome: "failed", reason: "The run ended before the runtime took the message." });
+    this.failPending({ outcome: "unknown", reason: "The run ended before acknowledging the message." });
     this.listener?.destroy();
     this.listener = undefined;
   }
@@ -139,7 +145,7 @@ function parseReply(line: string): { id: string; outcome: LiveMessageOutcome } |
     return { id: parsed.id, outcome: { outcome: "delivered", delivery: parsed.delivery as LiveMessageDelivery } };
   }
   const reason = typeof parsed.error === "string" && parsed.error ? parsed.error : "The runtime refused the message.";
-  return { id: parsed.id, outcome: { outcome: "failed", reason } };
+  return { id: parsed.id, outcome: { outcome: parsed.unknown === true ? "unknown" : "failed", reason } };
 }
 
 /** Whether a broker connection's first line asks to listen for live messages. */

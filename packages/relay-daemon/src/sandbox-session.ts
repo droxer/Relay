@@ -22,13 +22,15 @@ import {
   piBaseUrl,
   piModel,
   piProvider,
+  runAsAgent,
   section,
   setSessionGuestEnv,
   type AgentName,
   type AgentOutputSink,
+  type PiOutputMode,
 } from "relay-core";
 import { defaultExecutionManager, type ExecutionManager } from "./execution.js";
-import { runBoundedPreflight } from "./agent-preflight.js";
+import { piModeFromHelp, runBoundedPreflight } from "./agent-preflight.js";
 
 export interface OrchestratorSession {
   rootfsPath: string;
@@ -104,6 +106,7 @@ export class BoxliteRuntimeOwner {
 // Readiness is a property of one guest: a pooled guest booted fresh has none
 // of the auth files another guest's preflight installed.
 let readyAgentsByManager = new WeakMap<ExecutionManager, Set<AgentName>>();
+let piModes = new WeakMap<ExecutionManager, PiOutputMode>();
 
 function readyAgentsFor(executionManager: ExecutionManager): Set<AgentName> {
   let ready = readyAgentsByManager.get(executionManager);
@@ -143,8 +146,31 @@ export function resolveBoxliteHome(
 }
 
 export function resetAgentReadiness(executionManager?: ExecutionManager): void {
-  if (executionManager) readyAgentsByManager.delete(executionManager);
-  else readyAgentsByManager = new WeakMap();
+  if (executionManager) {
+    readyAgentsByManager.delete(executionManager);
+    piModes.delete(executionManager);
+  } else {
+    readyAgentsByManager = new WeakMap();
+    piModes = new WeakMap();
+  }
+}
+
+export function forgetSandboxAgentReady(executionManager: ExecutionManager, agent: AgentName): void {
+  readyAgentsFor(executionManager).delete(agent);
+  if (agent === "pi") piModes.delete(executionManager);
+}
+
+export async function sandboxPiOutputMode(executionManager: ExecutionManager, signal?: AbortSignal): Promise<PiOutputMode> {
+  signal?.throwIfAborted();
+  const cached = piModes.get(executionManager);
+  if (cached) return cached;
+  const timeout = AbortSignal.timeout(5_000);
+  const result = await executionManager.runShell(runAsAgent("pi --help"), signal ? AbortSignal.any([signal, timeout]) : timeout);
+  signal?.throwIfAborted();
+  if (result.exit_code !== 0 || timeout.aborted) return "print";
+  const mode = piModeFromHelp(result.stdout + result.stderr);
+  piModes.set(executionManager, mode);
+  return mode;
 }
 
 /**
@@ -164,7 +190,7 @@ export async function probeAgentReadiness(
   try {
     await runAgentPreflight(agent, signal, executionManager, { provisionSkills: false });
   } catch (error) {
-    readyAgentsFor(executionManager).delete(agent);
+    forgetSandboxAgentReady(executionManager, agent);
     throw error;
   }
 }

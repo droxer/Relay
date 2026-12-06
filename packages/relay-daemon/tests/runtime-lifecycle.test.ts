@@ -20,6 +20,7 @@ test("the daemon environment reuses one native runtime across thread workspace s
     return native;
   });
   const mounts: string[] = [];
+  let helpProbes = 0;
   const manager = {
     ensureImage: () => "/unused-rootfs",
     createSandbox: async (runtime, input) => {
@@ -34,7 +35,11 @@ test("the daemon environment reuses one native runtime across thread workspace s
     prepareAgentAuth: async () => {},
     prepareAgentSkills: async () => {},
     execStream: async () => { throw new Error("unused"); },
-    runShell: async () => ({ exit_code: 0, stdout: "", stderr: "" }),
+    runShell: async (command) => {
+      if (!command.includes("pi --help")) return { exit_code: 0, stdout: "", stderr: "" };
+      helpProbes++;
+      return { exit_code: 0, stdout: "  --mode <mode>", stderr: "" };
+    },
   } as ExecutionManager;
   const logger = {
     info() {}, warn() {}, error() {}, output() {},
@@ -49,12 +54,15 @@ test("the daemon environment reuses one native runtime across thread workspace s
     mkdirSync(workspace, { recursive: true });
     const lease = await environment.acquireWorkspace(workspace);
     await lease.ensureAgentReady("codex");
+    assert.equal(await lease.piOutputMode?.(), "json");
+    assert.equal(await lease.piOutputMode?.(), "json");
     lease.release();
     assert.equal(shutdowns, 0);
     assert.throws(() => acquireBoxliteHomeLock(home), /Another Relay orchestrator/);
   }
   assert.deepEqual(mounts, ["thread-a", "thread-b", "thread-a"].map(name => join(root, name)));
   assert.equal(created, 1);
+  assert.equal(helpProbes, 3, "one help check for each guest boot");
   await environment.close();
   await environment.close();
   assert.equal(shutdowns, 1);

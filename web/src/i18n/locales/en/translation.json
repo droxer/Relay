@@ -746,6 +746,7 @@
       "forbidden": "Only the thread owner can change this queue.",
       "change_failed": "Could not update the queue. Check your connection and try again. Your draft has been kept.",
       "unavailable": "Queue unavailable. Check your connection. Your draft has been kept.",
+      "live_delivery_unknown": "The runtime may have received this message. Check the thread before sending it again.",
       "dispatch": "The next message could not be sent. Check the thread and computer, then resume the queue."
     }
   },

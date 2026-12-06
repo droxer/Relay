@@ -2319,9 +2319,14 @@ test("Codex image import follows the managed skill view's link to the guest Code
   assert.deepEqual(readFileSync(join(workspacePath, "artifacts", "occurrence", "generated.gif")), gif);
 });
 
-for (const batching of [false, true]) test(`cloud-latency output is acknowledged before completion (batching=${batching})`, { timeout: 8000 }, async t => {
+for (const { batching, rejected } of [
+  { batching: false, rejected: false },
+  { batching: true, rejected: false },
+  { batching: true, rejected: true },
+]) test(`batch output completion handles its acknowledgement (batching=${batching}, rejected=${rejected})`, { timeout: 8000 }, async t => {
   const previousDrain = process.env.RELAY_DAEMON_OUTPUT_DRAIN_TIMEOUT_MS;
-  delete process.env.RELAY_DAEMON_OUTPUT_DRAIN_TIMEOUT_MS;
+  if (rejected) process.env.RELAY_DAEMON_OUTPUT_DRAIN_TIMEOUT_MS = "7000";
+  else delete process.env.RELAY_DAEMON_OUTPUT_DRAIN_TIMEOUT_MS;
   t.after(() => restoreEnv('RELAY_DAEMON_OUTPUT_DRAIN_TIMEOUT_MS', previousDrain));
   const root = mkdtempSync(join(tmpdir(), 'relay-cloud-drain-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -2330,11 +2335,16 @@ for (const batching of [false, true]) test(`cloud-latency output is acknowledged
   const command = { ...runCommand('cloud-drain'), leaseId: 'cloud-lease', workspacePath: root };
   let served = false;
   let accepted = false;
+  let denied = false;
+  let drainDeadlineReached = false;
   let acceptedAtCompletion = false;
   let completed: Extract<DaemonNodeEvent, { type: 'run.completed' }> | undefined;
   await runRelayDaemon({
     backendUrl: 'http://relay.test', sandboxId: 'cloud-drain', userId: 'alice', token: 'node_token',
-    workspacePath: root, stateDir: join(root, 'state'), logger: testLogger(), signal: stop.signal,
+    workspacePath: root, stateDir: join(root, 'state'), logger: {
+      ...testLogger(),
+      warn: (message) => { if (message.includes("output delivery stalled")) drainDeadlineReached = true; },
+    }, signal: stop.signal,
     pollIntervalMs: 5, shutdownGraceMs: 50,
     environment: { ...fakeEnvironment({ exec: async (_cmd, args, options) => {
       if (!isInventoryProbe(args)) options?.stdoutRenderer?.('cloud output\n');
@@ -2348,6 +2358,10 @@ for (const batching of [false, true]) test(`cloud-latency output is acknowledged
       if (path.endsWith('/commands')) { const commands = served ? [] : [command]; served = true; return jsonResponse({ commands }); }
       if (path.endsWith('/reports')) {
         const { reports } = await jsonBody<{ reports: Array<{ id: string; digest: string; body: string }> }>(init);
+        if (rejected) {
+          denied = reports.some(report => JSON.parse(report.body).type === 'run.output.batch');
+          return jsonResponse({ receipts: reports.map(report => ({ id: report.id, digest: report.digest, status: 400 })) });
+        }
         await new Promise(resolve => setTimeout(resolve, 600));
         if (reports.some(report => JSON.parse(report.body).type === 'run.output.batch')) accepted = true;
         return jsonResponse({ receipts: reports.map(report => ({ id: report.id, digest: report.digest, status: 200 })) });
@@ -2373,8 +2387,14 @@ for (const batching of [false, true]) test(`cloud-latency output is acknowledged
     },
   });
   assert.ok(completed, 'the successful agent must complete');
-  assert.equal(acceptedAtCompletion, true, 'completion must wait for backend acknowledgement');
-  assert.equal(completed.outputTruncated, undefined, 'ordinary cloud latency must not mark output truncated');
+  if (rejected) {
+    assert.equal(denied, true);
+    assert.equal(drainDeadlineReached, false);
+    assert.equal(completed.outputTruncated, true);
+  } else {
+    assert.equal(acceptedAtCompletion, true, 'completion must wait for backend acknowledgement');
+    assert.equal(completed.outputTruncated, undefined, 'ordinary cloud latency must not mark output truncated');
+  }
 });
 
 test("relay daemon completes a run whose output the backend keeps failing, and says so", { timeout: 10_000 }, async (t) => {
