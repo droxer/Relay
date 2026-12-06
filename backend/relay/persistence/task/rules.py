@@ -40,6 +40,7 @@ def apply_task_events(
     task = deepcopy(snapshot)
     task.pop("events", None)
     task.pop("activity", None)
+    task.pop("occurrenceIds", None)
     for event in events:
         task["updatedAt"] = event["timestamp"]
         if event["type"] == "task.activity":

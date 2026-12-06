@@ -78,7 +78,10 @@ def test_late_output_lease_mismatch_is_retryable_without_acceptance(tmp_path, le
                    for item in sessions.get_session(event["sessionId"])["events"])
 
 
-def test_two_registry_replicas_accept_one_effect_for_concurrent_copies(tmp_path):
+@pytest.mark.parametrize('batch', [False, True])
+def test_two_registry_replicas_accept_one_effect_for_concurrent_copies(tmp_path, batch):
+    import json
+    from relay.api.computers.daemon_reports import _accept_batch
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier
     registry, sessions, event = fixture(tmp_path)
@@ -86,9 +89,16 @@ def test_two_registry_replicas_accept_one_effect_for_concurrent_copies(tmp_path)
         pytest.skip('Cross-replica row locking requires PostgreSQL.')
     replica = DaemonNodeRegistry(make_session_store(tmp_path), make_daemon_store(tmp_path))
     barrier = Barrier(2)
+    body = json.dumps(event)
+    report = {'id': '0' * 64, 'digest': sha256(body.encode()).hexdigest(), 'body': body}
+
     def accept(target):
         barrier.wait(timeout=10)
-        target.handle_durable_report('node', event, 'secret', '0' * 64, 'b' * 64)
+        if batch:
+            [receipt] = _accept_batch(target, 'node', 'secret', [report])
+            assert receipt['status'] == 200
+        else:
+            target.handle_durable_report('node', event, 'secret', report['id'], report['digest'])
     with ThreadPoolExecutor(max_workers=2) as pool:
         list(pool.map(accept, (registry, replica)))
     output = [item for item in sessions.get_session(event['sessionId'])['events'] if item['type'] == 'agent.output']
@@ -411,8 +421,8 @@ def test_failed_replay_group_rolls_back_and_does_not_starve_another_run(tmp_path
     registry, sessions, first = fixture(tmp_path)
     _, _, second = fixture(tmp_path)
     original = registry.handle_durable_report
-    def fail_after_ingest(node_id, event, token, report_id, digest):
-        original(node_id, event, token, report_id, digest)
+    def fail_after_ingest(node_id, event, token, report_id, digest, stream=None):
+        original(node_id, event, token, report_id, digest, stream)
         if event['commandId'] == first['commandId']:
             raise failure('injected failure before group commit')
     monkeypatch.setattr(registry, 'handle_durable_report', fail_after_ingest)
@@ -779,10 +789,12 @@ def test_unaccepted_output_for_missing_thread_is_terminal_conflict(tmp_path, wir
 
 
 def _cancelled_with_newer_stop(tmp_path):
+    import json
+
     registry, _, event = fixture(tmp_path)
     terminal = {key: value for key, value in event.items() if key not in ('stream', 'sequence', 'text', 'replayed')}
     cancelled = {**terminal, 'type': 'run.cancelled', 'reason': 'Stopped.'}
-    registry.handle_durable_report('node', cancelled, 'secret', '1' * 64, 'c' * 64)
+    registry.handle_durable_report('node', cancelled, 'secret', '1' * 64, sha256(json.dumps(cancelled).encode()).hexdigest())
     stop = {'id': new_database_id(), 'type': 'run.cancel', 'commandId': cancelled['commandId'],
             'targetLeaseId': cancelled['leaseId'], 'sessionId': cancelled['sessionId'],
             'runId': cancelled['runId'], 'agent': 'codex', 'reason': 'Stopped.'}
@@ -791,11 +803,13 @@ def _cancelled_with_newer_stop(tmp_path):
 
 
 def test_a_replayed_cancel_report_settles_a_newer_stop_for_the_same_run(tmp_path):
+    import json
+
     # The daemon answers a stop for a run it no longer executes by replaying
     # the cancellation under its original identity. Without settling the stop
     # here, it is leased, expires, and is redelivered forever.
     registry, cancelled, stop = _cancelled_with_newer_stop(tmp_path)
-    registry.handle_durable_report('node', cancelled, 'secret', '1' * 64, 'c' * 64)
+    registry.handle_durable_report('node', cancelled, 'secret', '1' * 64, sha256(json.dumps(cancelled).encode()).hexdigest())
     assert registry.daemon_store.get_command(stop['id'])['status'] == 'completed'
     assert registry.daemon_store.take_queued_commands('node', lease_seconds=0) == []
 
@@ -805,8 +819,6 @@ def test_a_replayed_cancel_in_a_report_batch_settles_a_newer_stop(tmp_path):
     from relay.api.computers.daemon_reports import _accept_batch
     registry, cancelled, stop = _cancelled_with_newer_stop(tmp_path)
     body = json.dumps(cancelled)
-    # The receipt check before the per-report scope is the batch's short-cut.
-    registry.daemon_store.report_was_accepted = lambda *_args: True
     [receipt] = _accept_batch(registry, 'node', 'secret', [
         {'id': '1' * 64, 'digest': sha256(body.encode()).hexdigest(), 'body': body},
     ])
@@ -843,12 +855,14 @@ def test_new_output_reports_share_receipt_and_command_access(tmp_path):
         statements.append(statement)
 
     engine = registry.daemon_store.engine
+    conflicting_body = json.dumps({**output, "text": "Different payload"})
+    conflict = {**reports[0], "body": conflicting_body, "digest": sha256(conflicting_body.encode()).hexdigest()}
     sql_event.listen(engine, "before_cursor_execute", count)
     try:
-        receipts = _accept_batch(registry, "node", "secret", reports + [reports[0]])
+        receipts = _accept_batch(registry, "node", "secret", [reports[0], conflict, *reports[1:], reports[0]])
     finally:
         sql_event.remove(engine, "before_cursor_execute", count)
-    assert len(receipts) == 17 and {item["status"] for item in receipts} == {200}
+    assert [item["status"] for item in receipts] == [200, 409, *([200] * 16)]
     assert len([item for item in sessions.get_session(output["sessionId"])["events"]
                 if item["type"] == "agent.output"]) == 16
     assert sum("FROM daemon_report_receipts" in statement for statement in statements) <= 2

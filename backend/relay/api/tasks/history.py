@@ -24,8 +24,7 @@ router = APIRouter()
 
 
 def occurrence_file_records(ctx: AppContext, task: dict[str, Any], actor: Actor) -> list[dict[str, Any]]:
-    ids = (task.get("occurrenceIds") or []) if task.get("isRoutine") else []
-    return ctx.task_store.task_run_records(actor["userId"], ids, with_timing=False) if ids else []
+    return ctx.task_store.automation_file_records(task["id"], actor["userId"]) if task.get("isRoutine") else []
 
 
 def _rollup_position(cursor: str) -> tuple[datetime, str, int]:

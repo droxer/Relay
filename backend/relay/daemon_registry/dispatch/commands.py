@@ -59,15 +59,13 @@ def run_request_is_live(
     )
 
 
-def session_is_live(session: dict[str, Any] | None) -> bool:
-    return bool(session and session.get("status") not in TERMINAL_STATUSES)
+def session_is_live(status: str | None) -> bool:
+    return status is not None and status not in TERMINAL_STATUSES
 
 
-def suppressed_run_request_status(session: dict[str, Any] | None) -> str:
+def suppressed_run_request_status(status: str | None) -> str:
     """A suppressed run's request takes its session's terminal status, else cancelled."""
-    if session and session.get("status") in TERMINAL_STATUSES:
-        return session["status"]
-    return "cancelled"
+    return status if status in TERMINAL_STATUSES else "cancelled"
 
 
 def delivered_run_entry(sandbox_id: str, record: dict[str, Any]) -> dict[str, Any]:
@@ -284,12 +282,12 @@ class CommandQueueMixin(RegistryState):
             )
             return False
         try:
-            session = self.store.get_session(command["sessionId"])
+            status = self.store.session_status(command["sessionId"])
         except KeyError:
-            session = None
-        if run_request_is_live(run_request, command) and session_is_live(session):
+            status = None
+        if run_request_is_live(run_request, command) and session_is_live(status):
             return True
-        self._suppress_run_delivery(sandbox_id, record, run_request, session)
+        self._suppress_run_delivery(sandbox_id, record, run_request, status)
         return False
 
     def _suppress_run_delivery(
@@ -297,7 +295,7 @@ class CommandQueueMixin(RegistryState):
         sandbox_id: str,
         record: dict[str, Any],
         run_request: dict[str, Any] | None,
-        session: dict[str, Any] | None,
+        session_status: str | None,
     ) -> None:
         command = record["command"]
         reason = SUPPRESSED_RUN_REASON
@@ -317,7 +315,7 @@ class CommandQueueMixin(RegistryState):
             self.daemon_store.update_run_request_if_status(
                 run_request["id"],
                 run_request["status"],
-                {"status": suppressed_run_request_status(session), "error": reason},
+                {"status": suppressed_run_request_status(session_status), "error": reason},
             )
 
     def available_command_count(self, sandbox_id: str, token: str | None) -> int:

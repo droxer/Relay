@@ -30,6 +30,7 @@ class ComputerNotDispatchableError(ValueError):
         super().__init__(f"Sandbox {node_id} {reason}.")
 
 
+DAEMON_NODE_DELETED_STATUS = "deleted"
 TERMINAL_DAEMON_STATUSES = frozenset({"completed", "failed", "cancelled"})
 DISPATCH_CLAIM_ID_STATE_KEY = "_relay_dispatch_claim_id"
 DISPATCH_CLAIM_EXPIRES_STATE_KEY = "_relay_dispatch_claim_expires_at"

@@ -50,7 +50,7 @@ class TaskRoutineRows(TaskStoreState):
         with store_transaction(self.engine) as conn:
             row = (
                 conn.execute(
-                    select(self.tasks.c.id, self.tasks.c.snapshot, self.tasks.c.version)
+                    select(self.tasks.c.id, self._write_snapshot_column(conn), self.tasks.c.version)
                     .where(self.tasks.c.id == routine_id)
                     .with_for_update()
                 )

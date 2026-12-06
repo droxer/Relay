@@ -789,3 +789,26 @@ def test_skill_projection_backfill_matches_legacy_replay(migrated_schema, tmp_pa
     assert store.get_skill(legacy["id"]) == legacy
     assert store.get_skill(edited["id"]) == edited
     assert store.events(legacy["id"]) == events_before
+
+
+def test_compact_automation_snapshot_downgrade_restores_ordered_occurrence_history(migrated_schema):
+    from relay.persistence.task.store import DatabaseTaskStore
+
+    url, _ = migrated_schema
+    store = DatabaseTaskStore(url)
+    automation = store.create_task({"title": "Nightly", "isRoutine": True, "routineState": "active",
+                                    "assignedAgent": "codex"})
+    ids = [store.create_triggered_occurrence(automation["id"], run_date="2026-12-06",
+            trigger_kind="task_event", depth=0, context="")["id"] for _ in range(3)]
+    with store.engine.connect() as conn:
+        assert conn.scalar(text("SELECT NOT (snapshot ? 'occurrenceIds') FROM tasks WHERE id = :id"),
+                           {"id": automation["id"]})
+    config = Config(str(BACKEND_ROOT / "alembic.ini"))
+    config.set_main_option("script_location", str(BACKEND_ROOT / "migrations"))
+    command.downgrade(config, "20261204_0139")
+    with store.engine.connect() as conn:
+        assert conn.scalar(text("SELECT snapshot -> 'occurrenceIds' FROM tasks WHERE id = :id"),
+                           {"id": automation["id"]}) == ids
+    command.upgrade(config, "head")
+    assert store.active_automation_occurrence_id(automation["id"], None) in ids
+    assert store.get_task(automation["id"])["occurrenceIds"] == ids

@@ -14,6 +14,18 @@ occurrence events from old backend and worker replicas during the rollout.
 If a concurrent index build is interrupted, rerun the migration to replace the
 invalid index.
 
+Revision `20261206_0140` adds a concurrent partial index for queued and running
+occurrences. The scheduler uses the ledger to find active occurrences, including
+ones older than the latest ten runs. Task writers omit the occurrence ID array
+on the next write to each snapshot. Full Task reads reconstruct it from the
+authoritative events.
+
+Stop all Task writers before switching backend versions. Include the API,
+background worker, and dedicated daemon-ingest service if deployed. Apply the
+migration and restart them on the same release. On rollback, stop the writers
+and apply the downgrade before starting older code. The downgrade rebuilds the
+arrays that older schedulers read.
+
 ## Unacknowledged run cancellation
 
 `Cancelling active run` is recorded once after a durable stop command is
@@ -65,7 +77,9 @@ release so they keep the search projection current.
 - Managed capacity, attempts, enrollment grants, and profile images use the configured database. Managed lifecycle operations share validation with the local migration implementation. PostgreSQL advisory transaction locks isolate node mutations; capacity-policy changes have a separate policy lock. Profile images retain their existing 2 MiB limit, MIME validation, URLs, and ETags.
 - Recovery reads at most 100 active runs and claims at most 100 run requests per pass. PostgreSQL uses `SKIP LOCKED` with a five-second recovery lease; existing dispatch/finalization claims remain authoritative. Explicit run-request updates make changed work eligible for recovery again. Recovery no longer holds the fleet dispatch lock across its scan, and monitoring does not initiate recovery.
 - Retention visits at most 100 nodes and deletes at most 1,000 rows per command/run/event table per pass. It transfers IDs instead of command payloads and rotates node cursors. Partial indexes support terminal-record lookup. Admission and terminal transitions retain their existing synchronization.
-- SSE reconnects retain the existing event-ID contract and use a `(session_id, payload ->> 'id')` index. Sequence-based live reads are unchanged.
+- SSE reconnects use a `(session_id, payload ->> 'id')` index. Idle subscribers to the same Thread share each fallback version read within a process. The fallback uses the configured interval when PostgreSQL notifications are unavailable and waits at least five seconds while the bridge is connected.
+- Daemon report batches group receipt lookups and reuse the command and output cursor under the group transaction. The event writes, cursor, and receipts commit together. Run-start delivery checks Thread status from its current row.
+- The Computer notification watcher scans narrow pages and reads transport summaries once per page of offline Computers. Each new incident still commits under its Computer's transport lock.
 - Task dispatch batches run-request and capacity checks for each candidate page. A tick scans at most 100 candidates by default. If that budget is spent, the next tick resumes after the last scanned candidate.
 
 ## Deployment

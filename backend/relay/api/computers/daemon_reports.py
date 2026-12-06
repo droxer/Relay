@@ -1,6 +1,6 @@
 """Bounded replay batches with an independent durable receipt per report."""
 import json
-from contextlib import ExitStack
+from contextlib import nullcontext
 import re
 from hashlib import sha256
 from typing import Any
@@ -11,7 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from ...core.repeat_log import RepeatedFailureLog
 from ...daemon_registry.records import CommandEventMismatchError, DeletedDaemonNodeError, LateOutputLeaseMismatchError, UnknownDaemonNodeError
 from ...daemon_registry.runs.reports import ReportPredecessorMissing
-from ...persistence.daemon.reports import ReportReceiptConflict
+from ...persistence.daemon.reports import ReportReceiptConflict, matches_report_receipt
 from ..actors import bearer_token
 from ..bodies import json_body
 from ..deps import AppContextDep
@@ -26,6 +26,7 @@ def _accept_batch(registry: Any, sandbox_id: str, token: str | None, reports: li
     registry.assert_node_event_authorized(sandbox_id, token)
     receipts: list[dict[str, Any]] = []
     groups: dict[tuple[str, str], list[tuple[dict[str, str], dict[str, Any]]]] = {}
+    parsed = []
     for report in reports:
         try:
             event = daemon_node_event(json.loads(report['body']))
@@ -33,10 +34,13 @@ def _accept_batch(registry: Any, sandbox_id: str, token: str | None, reports: li
             parse_detail = str(error)[:200] if isinstance(error, ValueError) else 'Invalid daemon report payload.'
             receipts.append({'id': report['id'], 'digest': report['digest'], 'status': 400, 'detail': parse_detail})
             continue
+        parsed.append((report, event))
+    existing = registry.daemon_store.report_receipt_rows({(event['commandId'], report['id']) for report, event in parsed})
+    for report, event in parsed:
         # Retries may outlive command and thread history; acknowledge from
         # their bound receipts before acquiring a live thread mutation scope.
         try:
-            accepted = registry.daemon_store.report_was_accepted(sandbox_id, event['commandId'], report['id'], report['digest'])
+            accepted = matches_report_receipt(existing.get((event['commandId'], report['id'])), sandbox_id, report['digest'])
         except ReportReceiptConflict as error:
             receipts.append({'id': report['id'], 'digest': report['digest'], 'status': 409, 'detail': str(error)})
             continue
@@ -47,20 +51,19 @@ def _accept_batch(registry: Any, sandbox_id: str, token: str | None, reports: li
         streamed = event['type'] in {'run.output', 'run.output.batch', 'run.collaboration'}
         key = (event['sessionId'], event['commandId'] if streamed else report['id'])
         groups.setdefault(key, []).append((report, event))
-    for (session_id, _identity), group in groups.items():
+    for (session_id, identity), group in groups.items():
         streamed = group[0][1]['type'] in {'run.output', 'run.output.batch', 'run.collaboration'}
         group_receipts: list[dict[str, Any]] = []
         try:
-            with ExitStack() as stack:
-                if streamed:
-                    stack.enter_context(registry.dispatch_scope([sandbox_id]))
-                    stack.enter_context(registry.daemon_store.report_ingest_scope(sandbox_id))
-                    stack.enter_context(registry.report_session_scope(session_id))
+            scope = registry.report_stream_scope(
+                sandbox_id, token, session_id, identity, {report['id'] for report, _ in group},
+            ) if streamed else nullcontext()
+            with scope as stream:
                 for report, event in group:
                     status = 200
                     detail: str | None = None
                     try:
-                        registry.handle_durable_report(sandbox_id, event, token, report['id'], report['digest'])
+                        registry.handle_durable_report(sandbox_id, event, token, report['id'], report['digest'], stream)
                     except (ReportPredecessorMissing, LateOutputLeaseMismatchError) as error:
                         status = 503
                         detail = str(error)

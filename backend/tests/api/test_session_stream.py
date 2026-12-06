@@ -451,6 +451,7 @@ def test_fallback_tick_skips_the_page_read_when_the_version_is_unchanged() -> No
     from types import SimpleNamespace
 
     from relay.api.threads.events import _EventTail, _tail_has_news
+    from relay.realtime.event_notifier import SharedVersionProbe
 
     reads: list[str] = []
 
@@ -466,21 +467,21 @@ def test_fallback_tick_skips_the_page_read_when_the_version_is_unchanged() -> No
     ctx = SimpleNamespace(session_store=Store())
     caught_up = _EventTail(after_event_id=None, start=0.0, last_heartbeat=0.0,
                            next_sequence=4, woken=False)
-    assert asyncio.run(_tail_has_news(ctx, "s", caught_up)) is False
+    assert asyncio.run(_tail_has_news(ctx, "s", caught_up, SharedVersionProbe(), 1)) is False
     assert reads == ["version"]
 
     Store.version = 6
-    assert asyncio.run(_tail_has_news(ctx, "s", caught_up)) is True
+    assert asyncio.run(_tail_has_news(ctx, "s", caught_up, SharedVersionProbe(), 1)) is True
 
     woken = _EventTail(after_event_id=None, start=0.0, last_heartbeat=0.0,
                        next_sequence=4, woken=True)
     reads.clear()
-    assert asyncio.run(_tail_has_news(ctx, "s", woken)) is True
+    assert asyncio.run(_tail_has_news(ctx, "s", woken, SharedVersionProbe(), 1)) is True
     assert reads == [], "a publish already says there is news"
 
     first = _EventTail(after_event_id=None, start=0.0, last_heartbeat=0.0, woken=False)
-    assert asyncio.run(_tail_has_news(ctx, "s", first)) is True
-    assert asyncio.run(_tail_has_news(ctx, "gone", caught_up)) is None
+    assert asyncio.run(_tail_has_news(ctx, "s", first, SharedVersionProbe(), 1)) is True
+    assert asyncio.run(_tail_has_news(ctx, "gone", caught_up, SharedVersionProbe(), 1)) is None
 
 
 def test_idle_subscribers_share_thread_version_probes(monkeypatch):
@@ -491,26 +492,32 @@ def test_idle_subscribers_share_thread_version_probes(monkeypatch):
     from relay.realtime.event_notifier import KeyedEventNotifier
 
     reads = []
+    current_version = 1
 
     def version(thread_id):
         reads.append(thread_id)
-        return 1
+        return current_version
+
+    def page(*_args, after_sequence, **_kwargs):
+        events = [{"id": "missed-event"}] if after_sequence == 1 and current_version == 2 else []
+        return {"events": events, "status": "running", "nextSequence": current_version, "version": current_version}
 
     async def scenario():
+        nonlocal current_version
         notifier = KeyedEventNotifier()
         ctx = SimpleNamespace(auth_store=None, registry=None, control_plane_notifier=notifier,
                               notification_bridge=None, session_store=SimpleNamespace(
-                                  read_event_page=lambda *a, **k: {
-                                      "events": [], "status": "running", "nextSequence": 1, "version": 1,
-                                  }, session_version=version))
+                                  read_event_page=page, session_version=version))
         async def disconnected():
             return False
         request = SimpleNamespace(headers={}, query_params={}, is_disconnected=disconnected)
         responses = await asyncio.gather(*(routes.session_events("thread", request, ctx) for _ in range(8)))
 
         async def receive(response):
-            async for _ in response.body_iterator:
-                pass
+            async for frame in response.body_iterator:
+                if b"missed-event" in frame:
+                    return True
+            return False
 
         consumers = [asyncio.create_task(receive(response)) for response in responses]
         try:
@@ -518,11 +525,14 @@ def test_idle_subscribers_share_thread_version_probes(monkeypatch):
                 while notifier.waiter_count < len(consumers):
                     await asyncio.sleep(.001)
             await asyncio.sleep(.12)
+            assert 1 <= len(reads) <= 3
+            current_version = 2
+            async with asyncio.timeout(3):
+                assert all(await asyncio.gather(*consumers))
         finally:
             for task in consumers:
                 task.cancel()
             await asyncio.gather(*consumers, return_exceptions=True)
-        assert 1 <= len(reads) <= 3
 
     monkeypatch.setattr(routes, "request_actor_or_sandbox", lambda *args: {})
     monkeypatch.setattr(routes, "get_session_header_for_actor", lambda *args: {})

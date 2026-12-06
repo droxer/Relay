@@ -50,22 +50,44 @@ def record_transport(ctx: Any, node: dict[str, Any], snapshot: dict[str, Any]) -
     identity = computer_id(node)
     with resource_transaction(ctx.daemon_store.engine, "transport:" + identity):
         previous = ctx.daemon_store.transport_status(identity)
-        # The backend may already have opened the episode while the daemon was offline.
-        if previous and previous.get('incident') and not previous.get('recovered'):
-            snapshot = {**snapshot, 'incident': previous['incident']}
-        now_ms = int(datetime.now(UTC).timestamp() * 1000)
-        if previous and snapshot.get('incident') and not snapshot.get('causes') and snapshot.get('state') == 'healthy':
-            progressing = snapshot.get('pending', 0) == 0 or snapshot.get('accepted', 0) != previous.get('accepted', 0)
-            last_progress = now_ms if progressing else previous.get('lastProgressAt', 0)
-            healthy_since = previous.get('healthySince', now_ms)
-            if now_ms - last_progress > 10_000:
-                healthy_since = now_ms
-            snapshot = {**snapshot, 'healthySince': healthy_since, 'lastProgressAt': last_progress,
-                        'recovered': now_ms - healthy_since >= 10_000 and now_ms - last_progress <= 10_000}
-        snapshot = {**snapshot, 'nodeId': node['id'], 'computerId': identity,
-                    'receivedAt': datetime.now(UTC).isoformat(), 'diagnosticsPath': f"/api/v1/daemon-nodes/{node['id']}/transport"}
-        ctx.daemon_store.save_transport_status(identity, snapshot)
-        if snapshot.get('incident'):
-            accounts = [] if node.get('userId') else ctx.auth_store.list_accounts()
-            ctx.notification_store.update_incident(transport_notification_rows(node, accounts, snapshot))
+        return _save_transport(ctx, node, identity, previous, snapshot)
+
+
+def record_communication_loss(ctx: Any, node: dict[str, Any], last_seen: float, observed_at: float) -> None:
+    """Open the offline episode once, even when several watchers saw it."""
+    identity = computer_id(node)
+    with resource_transaction(ctx.daemon_store.engine, "transport:" + identity):
+        previous = ctx.daemon_store.transport_status(identity) or {}
+        causes = set(previous.get("causes", []))
+        if "communication" in causes:
+            return
+        incident = previous.get("incident") if not previous.get("recovered") else None
+        snapshot = {**previous, "incident": incident or str(uuid.uuid4()), "state": "retrying",
+                    "causes": sorted(causes | {"communication"}), "startedAt": last_seen,
+                    "observedAt": observed_at, "recovered": False}
+        _save_transport(ctx, node, identity, previous, snapshot)
+
+
+def _save_transport(
+    ctx: Any, node: dict[str, Any], identity: str,
+    previous: dict[str, Any] | None, snapshot: dict[str, Any],
+) -> dict[str, Any]:
+    # The backend may already have opened the episode while the daemon was offline.
+    if previous and previous.get('incident') and not previous.get('recovered'):
+        snapshot = {**snapshot, 'incident': previous['incident']}
+    now_ms = int(datetime.now(UTC).timestamp() * 1000)
+    if previous and snapshot.get('incident') and not snapshot.get('causes') and snapshot.get('state') == 'healthy':
+        progressing = snapshot.get('pending', 0) == 0 or snapshot.get('accepted', 0) != previous.get('accepted', 0)
+        last_progress = now_ms if progressing else previous.get('lastProgressAt', 0)
+        healthy_since = previous.get('healthySince', now_ms)
+        if now_ms - last_progress > 10_000:
+            healthy_since = now_ms
+        snapshot = {**snapshot, 'healthySince': healthy_since, 'lastProgressAt': last_progress,
+                    'recovered': now_ms - healthy_since >= 10_000 and now_ms - last_progress <= 10_000}
+    snapshot = {**snapshot, 'nodeId': node['id'], 'computerId': identity,
+                'receivedAt': datetime.now(UTC).isoformat(), 'diagnosticsPath': f"/api/v1/daemon-nodes/{node['id']}/transport"}
+    ctx.daemon_store.save_transport_status(identity, snapshot)
+    if snapshot.get('incident'):
+        accounts = [] if node.get('userId') else ctx.auth_store.list_accounts()
+        ctx.notification_store.update_incident(transport_notification_rows(node, accounts, snapshot))
     return snapshot

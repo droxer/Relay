@@ -93,3 +93,17 @@ def test_automation_history_is_available_without_growing_the_write_snapshot(stor
         snapshot = conn.scalar(select(store.tasks.c.snapshot).where(store.tasks.c.id == routine["id"]))
     assert not snapshot.get("occurrenceIds")
     assert store.get_task(routine["id"])["occurrenceIds"] == ids
+
+
+def test_automation_finds_active_run_behind_newer_completed_occurrences(store):
+    from relay.automations.firing import in_flight_occurrence
+
+    routine = _automation(store)
+    active = store.create_triggered_occurrence(routine["id"], run_date="2026-10-01",
+                                               trigger_kind="task_event", depth=0, context="")
+    for _ in range(11):
+        finished = store.create_triggered_occurrence(routine["id"], run_date="2026-10-02",
+                                                     trigger_kind="task_event", depth=0, context="")
+        store.update_task(finished["id"], {"status": "done"})
+
+    assert in_flight_occurrence(store, store.get_task(routine["id"]))["id"] == active["id"]

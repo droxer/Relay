@@ -12,7 +12,7 @@ from ...core.task_runs import RUN_TERMINAL_STATUSES
 from ..db_time import parse_db_time
 from ..engine import store_transaction
 from ..sql import names_no_uuid_row
-from ..tables.tasks import AUTOMATION_RUN_CREATED, AUTOMATION_RUN_SCHEDULE, LIVE_AUTOMATION_RUN
+from ..tables.tasks import AUTOMATION_RUN_CREATED, AUTOMATION_RUN_SCHEDULE, IN_FLIGHT_AUTOMATION_RUN, LIVE_AUTOMATION_RUN
 from .reducer import materialize_task_events
 from .state import TaskStoreState
 
@@ -24,6 +24,24 @@ EventPosition = tuple[datetime, str, int]
 
 
 class TaskOccurrenceReads(TaskStoreState):
+    def active_automation_occurrence_id(self, automation_id: str, owner: str | None) -> str | None:
+        tasks = self.tasks.c
+        statement = select(tasks.id).where(
+            literal_column(IN_FLIGHT_AUTOMATION_RUN), tasks.automation_id == automation_id,
+            tasks.owner_user_id == owner,
+        ).order_by(tasks.created_at.desc(), tasks.id.desc()).limit(1)
+        with store_transaction(self.engine) as conn:
+            return conn.scalar(statement)
+
+    def automation_file_records(self, automation_id: str, owner: str) -> list[dict[str, Any]]:
+        with store_transaction(self.engine) as conn:
+            tasks = self.tasks.c
+            ids = list(conn.scalars(select(tasks.id).where(
+                literal_column(LIVE_AUTOMATION_RUN), tasks.automation_id == automation_id,
+                tasks.owner_user_id == owner,
+            ).order_by(tasks.created_at, tasks.id)))
+            return self.task_run_records(owner, ids, with_timing=False)
+
     def task_run_records(
         self, owner: str, ids: list[str], *, with_timing: bool = True,
     ) -> list[dict[str, Any]]:
