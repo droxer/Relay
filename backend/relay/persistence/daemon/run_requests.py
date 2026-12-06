@@ -28,12 +28,14 @@ from ...core.daemon_records import (
     runtime_run_capacity,
     DISPATCH_CLAIM_EXPIRES_STATE_KEY,
     DISPATCH_CLAIM_ID_STATE_KEY,
+    RUNTIME_STARTED_COMMAND_STATE_KEY,
     TERMINAL_CLAIM_EXPIRES_STATE_KEY,
     TERMINAL_CLAIM_ID_STATE_KEY,
     TERMINAL_DAEMON_STATUSES,
     TERMINAL_EVENT_STATE_KEY,
     ThreadRunActiveError,
 )
+from ..sql import set_json_field
 from .rows import (
     lease_expires_at,
     row_to_command,
@@ -490,6 +492,26 @@ class RunRequestRows(DaemonStoreState):
             )
             self._notify_thread_queue_after_release(conn, current, updated)
         return updated
+
+    def record_run_progress(self, request_id: str, command_id: str, *, runtime_started: bool) -> bool:
+        """Advance only the active request whose current command reported progress."""
+        requests = self.run_requests
+        now = require_db_time(now_iso())
+        values: dict[str, Any] = {"current_progress_at": now, "updated_at": now, "recovery_after": None}
+        if runtime_started:
+            values["state"] = set_json_field(
+                self.engine.dialect.name, requests.c.state, RUNTIME_STARTED_COMMAND_STATE_KEY, command_id,
+            )
+        with store_transaction(self.engine) as conn:
+            row = conn.execute(update(requests).where(
+                requests.c.id == request_id, requests.c.current_command_id == command_id, active_run_request,
+            ).values(**values).returning(requests.c.node_id, requests.c.status)).one_or_none()
+            if row is None:
+                return False
+            self._append_daemon_event(conn, daemon_event("daemon.run_request.updated", {
+                "nodeId": row.node_id, "runRequestId": request_id, "status": row.status,
+            }))
+        return True
 
     def update_run_request_if_status(
         self, request_id: str, expected_status: str, patch: dict[str, Any],
