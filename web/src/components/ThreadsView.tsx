@@ -877,6 +877,12 @@ export function ThreadsView({
         <Composer
           key={currentUser.userId ?? currentUser.username}
           draftKey={threadDraftKey(currentUser, activeSession?.id)}
+          sessionId={activeSession?.id}
+          taskId={lifecycle.task?.id}
+          canEditConnections={!activeSession || (
+            !activeSession.deletionRequestedAt
+            && activeSession.ownerUserId === (currentUser.userId ?? currentUser.username)
+          )}
           ref={composerRef}
           logicalAgents={composerLogicalAgents}
           activeLogicalAgentId={activeLogicalAgentId}

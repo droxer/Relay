@@ -2,9 +2,9 @@
 
 Connections let a User authenticate an external service and explicitly select
 the resources and actions a Thread, Task, or Automation may use. Open
-**Settings → Connections**, connect a service, and choose it in a Task or
-Automation’s **Connections** section. The chat input box does not expose a
-Connections picker. Multiple external accounts are supported.
+**Settings → Connections**, connect a service, and choose it in a Thread or Task
+chat input’s **+** menu, or in a Task or Automation’s **Connections** section.
+Multiple external accounts are supported.
 
 | Service | Actions | Resources |
 | --- | --- | --- |

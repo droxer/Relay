@@ -23,8 +23,13 @@ function setup(overrides: Partial<ComponentProps<typeof Composer>> = {}) {
   return render(composer(overrides));
 }
 
+function openAddMenu() {
+  fireEvent.click(screen.getByRole("button", { name: "composer.add_menu.trigger" }));
+}
+
 it("disables upload for the Thread's outdated Computer and explains how to enable it", () => {
   const { container } = setup({ activeRuntimeNode: node(true) });
+  openAddMenu();
   expect((screen.getByRole("button", { name: "composer.attach_image" }) as HTMLButtonElement).disabled).toBe(true);
   expect((container.querySelector('input[type="file"]') as HTMLInputElement).disabled).toBe(true);
   const trigger = screen.getByRole("group", { name: "composer.attach_image" });
@@ -45,16 +50,19 @@ it("blocks screenshot paste and file-change events while leaving text messages e
 
 it("uses the selected Computer while composing a new Thread", () => {
   setup({ initializingThread: true, selectedRuntimeNode: node(true), activeRuntimeNode: node(false) });
+  openAddMenu();
   expect((screen.getByRole("button", { name: "composer.attach_image" }) as HTMLButtonElement).disabled).toBe(true);
 });
 
 it("keeps upload enabled for a current client or an older backend without the outdated flag", () => {
   setup({ activeRuntimeNode: node() });
+  openAddMenu();
   expect((screen.getByRole("button", { name: "composer.attach_image" }) as HTMLButtonElement).disabled).toBe(false);
 });
 
 it("keeps upload enabled when a compatible Computer has a newer client available", () => {
   setup({ activeRuntimeNode: { ...node(false), clientUpdateAvailable: true } });
+  openAddMenu();
   expect(screen.getByRole("button", { name: "composer.attach_image" })).toHaveProperty("disabled", false);
 });
 
@@ -63,6 +71,7 @@ it("blocks an image draft after switching to an outdated Computer and enables it
   vi.mocked(uploadThreadImage).mockResolvedValue({ id: "image-1", mediaType: "image/png", bytes: 3, sha256: "a".repeat(64) });
   const props = { initializingThread: true, selectedRuntimeNode: node(false), activeRuntimeNode: node(true) };
   const { container, rerender } = setup(props);
+  openAddMenu();
   expect((screen.getByRole("button", { name: "composer.attach_image" }) as HTMLButtonElement).disabled).toBe(false);
   fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [new File(["png"], "image.png", { type: "image/png" })] } });
   await waitFor(() => expect(container.querySelector(".composer-images img")).toBeTruthy());
@@ -78,6 +87,7 @@ it("removes an attached image and releases its preview URL", async () => {
   vi.stubGlobal("URL", { createObjectURL: () => "blob:preview", revokeObjectURL: revoke });
   vi.mocked(uploadThreadImage).mockResolvedValue({ id: "image-1", mediaType: "image/png", bytes: 3, sha256: "a".repeat(64) });
   const { container } = setup();
+  openAddMenu();
   fireEvent.click(screen.getByRole("button", { name: "composer.attach_image" }));
   fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [new File(["png"], "image.png", { type: "image/png" })] } });
   const remove = await screen.findByRole("button", { name: "composer.remove_image" });

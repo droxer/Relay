@@ -1,7 +1,13 @@
 import { forwardRef, memo, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { AgentTeam, CollaborationStyle, DaemonNodeMonitorRecord, UserAgent, ThreadMessageInput } from "../../types";
-import { ComposerImagePicker, ComposerImagePreviews, useComposerImages } from "./ComposerImages";
+import type { AgentTeam, CollaborationStyle, ConnectionGrant, DaemonNodeMonitorRecord, UserAgent, ThreadMessageInput } from "../../types";
+import { ComposerImagePreviews, useComposerImages } from "./ComposerImages";
+import {
+  ComposerAddMenu,
+  ComposerConnectionChips,
+  connectionRuntimeSupported,
+  useComposerConnections,
+} from "./ComposerAddMenu";
 import { defaultWorkflowId, RETIRED_WORKFLOW_ID } from "../../lib/workflowSelection";
 import { sendShortcutLabel } from "../../lib/sendShortcut";
 import {
@@ -60,13 +66,16 @@ export type ComposerSendOptions = {
  *  sent as written — a leading "@" is the agent's wording, not an address.
  *  `questionId`: the wait this message answers (see `AwaitingInput`).
  *  `approve`: the answer approves that wait's held step. */
-export type ComposerDispatchOptions = { userMessageId?: string; attachmentIds?: string[]; literal?: boolean; questionId?: string; approve?: boolean };
+export type ComposerDispatchOptions = { userMessageId?: string; attachmentIds?: string[]; connectionGrants?: ConnectionGrant[]; literal?: boolean; questionId?: string; approve?: boolean };
 
 // Message composer: textarea, agent control, and the send/cancel
 // control. Draft state stays inside this component so every
 // keystroke does not re-render the full application shell and transcript.
 const ComposerView = forwardRef<ComposerHandle, {
   draftKey?: string;
+  sessionId?: string;
+  taskId?: string | null;
+  canEditConnections?: boolean;
   logicalAgents: UserAgent[];
   activeLogicalAgentId: string | null;
   onLogicalAgentPicked: (agent: UserAgent) => void;
@@ -124,7 +133,7 @@ const ComposerView = forwardRef<ComposerHandle, {
   /** Replaces the default placeholder, e.g. to name who is being answered. */
   placeholder?: string;
 }>(function Composer({
-  draftKey, logicalAgents, activeLogicalAgentId, onLogicalAgentPicked,
+  draftKey, sessionId, taskId, canEditConnections = true, logicalAgents, activeLogicalAgentId, onLogicalAgentPicked,
   teams, activeTeamId, onTeamPicked, activeAgentDisplayName, selectedUser,
   initializingThread, contextPending = false, projectName, draftProject, projectRoom = null,
   projectRoomSelected = false, onProjectRoomPicked, readOnly = false,
@@ -142,6 +151,13 @@ const ComposerView = forwardRef<ComposerHandle, {
   const composer = useComposer(draftKey);
   const currentDraft = useRef({ key: draftKey, text: "" });
   const imageInput = useComposerImages(draftKey);
+  const connections = useComposerConnections({
+    draftKey,
+    sessionId: initializingThread ? undefined : sessionId,
+    taskId,
+    readOnly,
+    canEdit: canEditConnections,
+  });
   const uploadNode = initializingThread ? selectedRuntimeNode : activeRuntimeNode;
   const uploadUnavailableReason = uploadNode?.clientOutdated === true
     ? t("composer.upload_client_outdated")
@@ -245,8 +261,20 @@ const ComposerView = forwardRef<ComposerHandle, {
   // already drifted: the button also refused a staged thread with no computer
   // picked, but `triggerSend` did not, so the keyboard shortcut dispatched a round with no
   // runtime — the very bypass the mention comment below was added to close.
+  const targetAgent = !targetTeam && !roomSelected
+    ? logicalAgents.find((agent) => agent.id === (addressedLogicalAgentId ?? activeLogicalAgentId))
+    : undefined;
+  const connectionCompatibilityWarning = initializingThread && connections.grants.length > 0
+    ? uploadNode && !uploadNode.capabilities?.includes("service-connections")
+      ? t("composer.connections_client_outdated")
+      : targetAgent && !connectionRuntimeSupported(targetAgent.executorKind)
+        ? t("composer.connections_runtime_unsupported")
+        : undefined
+    : undefined;
   const cannotSendAsWritten = hasUnconfirmedSend || readOnly || contextPending
     || imageInput.busy
+    || connections.saving
+    || Boolean(connectionCompatibilityWarning)
     || (!!uploadUnavailableReason && imageInput.images.length > 0)
     || (!composerText.trim() && !imageInput.images.length)
     || (initializingThread && !projectName && !runtimeNodeId)
@@ -288,11 +316,13 @@ const ComposerView = forwardRef<ComposerHandle, {
         ...(literal ? { literal: true } : {}),
         ...(approve ? { approve: true } : {}),
         ...(imageInput.images.length ? { attachmentIds: imageInput.images.map(image => image.id) } : {}),
+        ...(initializingThread && connections.grants.length ? { connectionGrants: connections.grants } : {}),
       });
       if (sent === false) return false;
       if (!mounted.current) return true;
       if (currentDraft.current.key === draftKey) {
         imageInput.clear();
+        if (initializingThread) connections.clearDraft();
       }
       return true;
     } catch {
@@ -543,6 +573,7 @@ const ComposerView = forwardRef<ComposerHandle, {
               <span>{t("composer.mention_blocked")}</span>
             </p>
           ) : null}
+          <ComposerConnectionChips connections={connections} compatibilityWarning={connectionCompatibilityWarning} />
           <div className="composer-footer">
             {/* Who runs this round sits inside the card, beside the send
                 control — the agent is the choice the author keeps making for
@@ -551,7 +582,14 @@ const ComposerView = forwardRef<ComposerHandle, {
                 runs is environment, not a per-message choice: it trails the
                 card in the context row below. */}
             <div className="composer-targets" data-mention-addressed={addressedLogicalAgentId ? "" : undefined}>
-              <ComposerImagePicker input={imageInput} disabled={readOnly || running || sendPending} unavailableReason={uploadUnavailableReason} />
+              <ComposerAddMenu
+                imageInput={imageInput}
+                connections={connections}
+                disabled={readOnly || sendPending}
+                imageDisabled={readOnly || running || sendPending}
+                uploadUnavailableReason={uploadUnavailableReason}
+                running={running}
+              />
               <AgentSelect
                 logicalAgents={logicalAgents}
                 activeLogicalAgentId={addressedLogicalAgentId ?? activeLogicalAgentId}

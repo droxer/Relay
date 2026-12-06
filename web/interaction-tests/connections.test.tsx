@@ -79,11 +79,15 @@ it("requires an explicit list permission before allowing mail body access", asyn
   expect(onChange).toHaveBeenLastCalledWith([grant]);
 });
 
-function composer(onSend = vi.fn(async () => true)) {
+function composer(
+  onSend = vi.fn(async () => true),
+  overrides: Partial<React.ComponentProps<typeof Composer>> = {},
+) {
   return <Composer logicalAgents={[]} activeLogicalAgentId={null}
     onLogicalAgentPicked={vi.fn()} activeAgentDisplayName="Ada" selectedUser="u1" initializingThread={false}
     runtimeNodes={[]} runtimeNodeId="node" selectedRuntimeNode={null} activeRuntimeNode={null}
-    onRuntimeNodeChange={vi.fn()} running={false} onSend={onSend} onCancelRun={vi.fn()} />;
+    onRuntimeNodeChange={vi.fn()} running={false} onSend={onSend} onCancelRun={vi.fn()}
+    {...overrides} />;
 }
 
 it("keeps Connections out of the composer even when GitHub is connected", async () => {
@@ -140,4 +144,100 @@ it("disconnecting invalidates the actual task list and record caches", async () 
   await waitFor(() => expect(client.getQueryState(["relay", "tasks"])?.isInvalidated).toBe(true));
   expect(client.getQueryState(["task-record", "task"])?.isInvalidated).toBe(true);
   view.unmount(); client.clear();
+});
+
+it("selects a connection in a new Thread composer and sends connectionGrants", async () => {
+  const send = vi.fn(async () => true);
+  const readyNode = { id: "node", name: "Work computer", agents: { codex: "ready" }, capabilities: ["service-connections"] } as never;
+  const view = render(composer(send, { initializingThread: true, selectedRuntimeNode: readyNode }), { wrapper: Wrapper });
+
+  fireEvent.click(screen.getByRole("button", { name: "composer.add_menu.trigger" }));
+  fireEvent.click(await screen.findByRole("button", { name: /Personal/ }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: "octo/hello" }));
+  fireEvent.click(screen.getByRole("button", { name: "composer.add_menu.apply" }));
+
+  expect(await screen.findByRole("button", { name: "composer.remove_connection" })).toBeTruthy();
+
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Summarize open issues" } });
+  fireEvent.submit(document.querySelector("form.composer")!);
+  await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+  expect(send).toHaveBeenLastCalledWith(undefined, undefined, {
+    connectionGrants: [{ connectionId: "github-1", resources: ["octo/hello"], actions: ["github.list_issues"] }],
+  });
+  view.unmount();
+});
+
+it("loads and updates connections in an existing Task Thread composer", async () => {
+  vi.mocked(connectionsApi.getConnectionGrants).mockResolvedValueOnce({
+    targetType: "task",
+    targetId: "task-1",
+    readOnly: false,
+    grants: [{ id: "g1", revision: 1, connectionId: "github-1", resources: ["octo/hello"], actions: ["github.list_issues"] }],
+  });
+  vi.mocked(connectionsApi.saveConnectionGrants).mockResolvedValueOnce({
+    targetType: "task",
+    targetId: "task-1",
+    grants: [],
+  });
+  const view = render(composer(vi.fn(async () => true), { sessionId: "session-task-1", taskId: "task-1" }), { wrapper: Wrapper });
+
+  const remove = await screen.findByRole("button", { name: "composer.remove_connection" });
+  fireEvent.click(remove);
+  await waitFor(() => expect(connectionsApi.saveConnectionGrants).toHaveBeenCalledWith("thread", "session-task-1", []));
+  view.unmount();
+});
+
+it("keeps inherited Automation connections read-only in a Task Thread composer", async () => {
+  vi.mocked(connectionsApi.getConnectionGrants).mockResolvedValueOnce({
+    targetType: "task",
+    targetId: "occurrence-1",
+    readOnly: true,
+    grants: [{ id: "g1", revision: 1, connectionId: "github-1", resources: ["octo/hello"], actions: ["github.list_issues"] }],
+  });
+  const view = render(composer(vi.fn(async () => true), { sessionId: "session-occ-1", taskId: "occurrence-1" }), { wrapper: Wrapper });
+
+  expect(await screen.findByText("octo/hello")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "composer.remove_connection" })).toBeNull();
+  view.unmount();
+});
+
+it("shows quick search in the composer Connections list when many connections exist", async () => {
+  const manyConnections = [
+    { id: "gh-1", provider: "github", identity: "octocat", label: "Personal GitHub", status: "connected" as const, actions: ["github.list_issues"] },
+    { id: "gh-2", provider: "github", identity: "acme-bot", label: "Acme GitHub", status: "connected" as const, actions: ["github.list_issues"] },
+    { id: "gm-1", provider: "gmail", identity: "alice@example.com", label: "alice@example.com", status: "connected" as const, actions: ["gmail.list_messages", "gmail.get_message"] },
+    { id: "gm-2", provider: "gmail", identity: "ops@example.com", label: "ops@example.com", status: "connected" as const, actions: ["gmail.list_messages", "gmail.get_message"] },
+    { id: "ol-1", provider: "outlook", identity: "work@contoso.com", label: "work@contoso.com", tenantLabel: "Contoso", status: "connected" as const, actions: ["outlook.list_messages", "outlook.get_message"] },
+    { id: "ol-2", provider: "outlook", identity: "finance@contoso.com", label: "finance@contoso.com", tenantLabel: "Contoso", status: "connected" as const, actions: ["outlook.list_messages", "outlook.get_message"] },
+  ];
+  vi.mocked(connectionsApi.listConnections).mockResolvedValueOnce({ connections: manyConnections });
+  const view = render(composer(vi.fn(async () => true), { initializingThread: true }), { wrapper: Wrapper });
+
+  fireEvent.click(screen.getByRole("button", { name: "composer.add_menu.trigger" }));
+  const search = await screen.findByRole("searchbox", { name: "composer.add_menu.search_connections" });
+  expect(screen.getAllByRole("listitem")).toHaveLength(6);
+
+  fireEvent.change(search, { target: { value: "ops@example" } });
+  expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  expect(screen.getByRole("button", { name: /ops@example\.com/ })).toBeTruthy();
+
+  fireEvent.change(search, { target: { value: "nonexistent" } });
+  expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+  expect(screen.getByText("composer.add_menu.no_matching_connections")).toBeTruthy();
+
+  // Closing and reopening clears the filter.
+  fireEvent.click(screen.getByRole("button", { name: "composer.add_menu.trigger" }));
+  fireEvent.click(screen.getByRole("button", { name: "composer.add_menu.trigger" }));
+  expect((await screen.findByRole("searchbox", { name: "composer.add_menu.search_connections" }) as HTMLInputElement).value).toBe("");
+  expect(screen.getAllByRole("listitem")).toHaveLength(6);
+  view.unmount();
+});
+
+it("hides quick search in the composer Connections list when few connections exist", async () => {
+  const view = render(composer(vi.fn(async () => true), { initializingThread: true }), { wrapper: Wrapper });
+
+  fireEvent.click(screen.getByRole("button", { name: "composer.add_menu.trigger" }));
+  await screen.findByRole("button", { name: /Personal/ });
+  expect(screen.queryByRole("searchbox", { name: "composer.add_menu.search_connections" })).toBeNull();
+  view.unmount();
 });

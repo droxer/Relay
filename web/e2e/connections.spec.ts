@@ -215,10 +215,9 @@ for (const automation of [false, true]) test(`Inbox access in a new ${automation
   expect(saved[0].connectionGrants).toEqual([{ connectionId: mailbox.id, resources: ["inbox"], actions: mailbox.actions }]);
 });
 
-// Access is granted on tasks and automations, never from the chat composer:
-// a new thread's first message carries no connection grants even with a
-// service connected.
-test("the composer sends a new Thread without connection access", async ({ page }) => {
+// Without picking a Connection in the composer, a new Thread carries no
+// implicit connection grants even when a service is connected.
+test("the composer sends a new Thread without connection access by default", async ({ page }) => {
   const runs: Record<string, unknown>[] = [];
   await serve(page, "light", "en", runs);
   await page.goto("/computers/device%3Au1%3Ahost/threads");
@@ -230,4 +229,97 @@ test("the composer sends a new Thread without connection access", async ({ page 
   await composer.getByRole("button", { name: "Send", exact: true }).click();
   await expect.poll(() => runs.length).toBe(1);
   expect(runs[0].connectionGrants).toBeUndefined();
+});
+
+test("the Thread composer selects a Connection from the + menu and sends connectionGrants", async ({ page }) => {
+  const runs: Record<string, unknown>[] = [];
+  await serve(page, "light", "en", runs, true);
+  await page.goto("/computers/device%3Au1%3Ahost/threads");
+  const composer = page.locator(".composer").last();
+  await composer.getByRole("button", { name: "Add images or connections", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Attach images", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /Personal GitHub/ }).click();
+  await page.getByRole("checkbox", { name: "octo/hello", exact: true }).check();
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(composer.getByRole("button", { name: "Remove Personal GitHub", exact: true })).toBeVisible();
+
+  await composer.getByRole("textbox", { name: "Message Ada" }).fill("Summarize open issues");
+  await composer.getByRole("button", { name: "Send", exact: true }).click();
+  await expect.poll(() => runs.length).toBe(1);
+  expect(runs[0].connectionGrants).toEqual([
+    { connectionId: "github-1", resources: ["octo/hello"], actions: ["github.list_issues"] },
+  ]);
+});
+
+test("a Task Thread composer saves Connection changes to the Task", async ({ page }) => {
+  const grantSaves: Array<{ path: string; body: unknown }> = [];
+  await serve(page, "dark", "en", [], true);
+  const taskSession = {
+    id: "task-thread-1",
+    taskId: "task-1",
+    title: "Inbox triage",
+    taskGoal: "Inbox triage",
+    ownerUserId: "u1",
+    ownerAgentId: "agent",
+    daemonNodeId: "node",
+    computerId: "device:u1:host",
+    workspacePath: "/workspace",
+    status: "completed",
+    phase: "completed",
+    participants: ["human"],
+    events: [],
+    agentRuns: [],
+    artifacts: [],
+    decisions: [],
+    collaborationRounds: [],
+    createdAt: stamp,
+    updatedAt: stamp,
+  };
+  let currentGrants: unknown[] = [];
+  await page.route("**/api/v1/threads/task-thread-1**", route => route.fulfill({ json: taskSession }));
+  await page.route("**/api/v1/connection-grants/thread/task-thread-1", async route => {
+    if (route.request().method() === "PUT") {
+      const body = route.request().postDataJSON();
+      grantSaves.push({ path: new URL(route.request().url()).pathname, body });
+      currentGrants = body.grants ?? [];
+      return route.fulfill({ json: { grants: currentGrants, targetType: "task", targetId: "task-1", readOnly: false } });
+    }
+    return route.fulfill({ json: { grants: currentGrants, targetType: "task", targetId: "task-1", readOnly: false } });
+  });
+
+  await page.goto("/threads/task-thread-1");
+  const composer = page.locator(".composer").last();
+  await composer.getByRole("button", { name: "Add images or connections", exact: true }).click();
+  await page.getByRole("button", { name: /Gmail/ }).click();
+  await page.getByRole("checkbox", { name: "Inbox", exact: true }).check();
+  await page.getByRole("checkbox", { name: "List messages", exact: true }).check();
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+
+  await expect.poll(() => grantSaves.length).toBe(1);
+  expect(grantSaves[0].body).toEqual({
+    grants: [{ connectionId: mailbox.id, resources: ["inbox"], actions: ["gmail.list_messages"] }],
+  });
+  await expect(composer.getByRole("button", { name: "Remove Gmail", exact: true })).toBeVisible();
+});
+
+test("the composer + menu filters connections with quick search when many are connected", async ({ page }) => {
+  await serve(page, "dark", "en", [], true);
+  await page.route("**/api/v1/connections", route => route.fulfill({ json: { connections: [
+    connection,
+    { id: "github-2", provider: "github", label: "Work GitHub", identity: "work-octo", status: "connected", actions: ["github.list_issues"] },
+    mailbox,
+    { id: "gmail-2", provider: "gmail", label: "billing@example.com", identity: "billing@example.com", status: "connected", actions: mailbox.actions },
+    outlookMailbox,
+    { id: "outlook-2", provider: "outlook", label: "support@contoso.test", identity: "support@contoso.test", status: "connected", actions: outlookMailbox.actions },
+  ] } }));
+  await page.goto("/computers/device%3Au1%3Ahost/threads");
+  const composer = page.locator(".composer").last();
+  await composer.getByRole("button", { name: "Add images or connections", exact: true }).click();
+  const search = page.getByRole("searchbox", { name: "Search connections", exact: true });
+  await expect(search).toBeVisible();
+  await search.fill("billing");
+  await expect(page.getByRole("button", { name: /billing@example\.com/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Personal GitHub/ })).toHaveCount(0);
+  await search.fill("no-such-service");
+  await expect(page.getByText("No matching connections", { exact: true })).toBeVisible();
 });
