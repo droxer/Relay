@@ -30,7 +30,12 @@
    lived. */
 .task-table .task-col-select {
   width: var(--control-h-2xs);
-  padding-inline-start: 0;
+  /* The box sits off the table's leading edge by the focus ring's own reach
+     (--focus-offset plus --focus-w), because the table container scrolls
+     (`overflow-x: auto`) and clips whatever paints outside it: flush at 0 the
+     ring's leading stroke was cut off, leaving a three-sided ring on the one
+     control that selects a row. */
+  padding-inline-start: var(--sp-1-5);
   padding-inline-end: var(--sp-1);
 }
 .task-table th[data-slot="table-head"]:last-child,
@@ -612,31 +617,35 @@ button.inline-field[aria-expanded="true"] {
 /* The checkbox always holds its column so nothing shifts when a selection
    starts, and it stays visible — a hidden control is an undiscoverable one. */
 
-/* Selection is --action-soft plus the leading accent bar, the same grammar
-   .rail-row carries on the thread / agent / team rails (tokens/base.css). It
-   used to be --row-hover — byte-identical to the hover rule — so a selected
-   row was indistinguishable from a hovered one, and hovering an unselected
-   row made it look selected. The checkbox was doing all the work. Attribute
-   selector, not .backlog-row: routine rows carry data-selected too. */
+/* Selection is the --action-soft wash alone — the grammar .rail-row carries on
+   the thread / agent / team rails (tokens/base.css): calm and achromatic,
+   "without a coloured left stripe competing with content". It used to be
+   --row-hover — byte-identical to the hover rule — so a selected row was
+   indistinguishable from a hovered one, and hovering an unselected row made it
+   look selected; the wash then took a 2px --ink-1 bar inset on the leading
+   cell beside it. On a task table that leading cell IS the checkbox column, so
+   the bar drew a near-black rule down the very edge of the list, chained
+   unbroken across every selected row and sitting against the black checkboxes
+   next to it — it read as a stray border, not as selection. The checked box is
+   the row's mark now, and the wash is what separates selection from hover.
+   Attribute selector, not .backlog-row: routine rows carry data-selected too. */
 tr[data-selected="true"] {
   background: var(--action-soft);
   --agent-pip-surface: color-mix(in srgb, var(--action) var(--selection-wash-strength, 8%), var(--surface-sheet));
 }
 
-/* The accent bar used to be an ::after on a position:relative flex row; a
-   <tr> is not a reliable positioning context, so the bar is an inset shadow
-   on the leading cell instead — same stripe, same inset. */
-tr[data-selected="true"] > td:first-child {
-  box-shadow: var(--accent-bar);
-}
-
 /* Keep the card's plane under the wash so the tile and its avatar cutout
-   stay above the lane. Use the same selection marker as the list view. */
+   stay above the lane. Selection is the wash alone, the same grammar the list
+   rows above carry: the inset --ink-1 bar this rule used to add followed the
+   card's 10px radius and painted as a near-black arc hugging its leading
+   corners. A board card needs no stripe to read as selected — its checked box
+   in the head is the mark, and hover only strengthens the border
+   (backlog.css) rather than filling the plane, so the wash still separates a
+   selected tile from a hovered one. */
 .backlog-task[data-selected="true"] {
   --selected-card-surface: color-mix(in srgb, var(--action) var(--selection-wash-strength, 8%), var(--surface-1));
   --agent-pip-surface: var(--selected-card-surface);
   background: var(--selected-card-surface);
-  box-shadow: var(--accent-bar);
 }
 
 /* Floating, not docked into the page header: the header keeps its create and

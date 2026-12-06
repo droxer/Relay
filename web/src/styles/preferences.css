@@ -63,18 +63,19 @@
 }
 
 .pref-option-row.selected {
-  /* The shared selectable list-row recipe (--action-soft wash + leading
-     accent bar), same as .adm-assign-node.selected and the sidenav. */
+  /* The shared selectable list-row recipe — the --action-soft wash alone, the
+     grammar the task-list rows, the rails and the sidenav carry. This rule
+     used to add a leading --accent-bar beside the wash; down the edge of a
+     full-width option list it reads as a stray border rather than as
+     selection, and the row already renders its own PrefSelectedCheck glyph,
+     which is the mark now. Hover fills only an unselected row: the wash is
+     declared after `.pref-option-row:hover` at equal specificity, so a hovered
+     selected row keeps the wash. */
   background: var(--action-soft);
-  box-shadow: var(--accent-bar);
 }
 
 .pref-option-row:focus-visible {
   z-index: 1;
-}
-
-.pref-option-row.selected:focus-visible {
-  box-shadow: var(--accent-bar);
 }
 
 .pref-option-copy {
