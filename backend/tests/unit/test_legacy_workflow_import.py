@@ -52,3 +52,28 @@ def test_legacy_import_keeps_an_already_migrated_alternate_when_it_becomes_defau
     alternate = store.import_standalone_workflow(definition, alternate_id=alternate_id)
     assert store.import_standalone_workflow({**definition, 'id': team_id}, alternate_id=alternate_id) == alternate
     assert store.get_workflow(team_id) == first
+
+
+def test_workflow_rename_checks_only_its_scope(tmp_path, monkeypatch):
+    store = DatabaseWorkflowStore(f'sqlite:///{tmp_path}/workflows.db')
+    create_all_tables(store.engine)
+    owner = new_database_id()
+    payload = {
+        'computerId': 'device:owner:first',
+        'workflowSteps': [{
+            'id': 'run', 'name': 'Run', 'agentId': new_database_id(),
+            'instructions': 'Run the check', 'acceptanceCriteria': ['Verified'],
+        }],
+    }
+    target = store.save_workflow(owner, {**payload, 'name': 'Original'})
+    store.save_workflow(owner, {**payload, 'name': 'Straße'})
+    store.save_workflow(owner, {**payload, 'name': 'Other scope', 'computerId': 'device:owner:second'})
+
+    def unexpected_list(*args, **kwargs):
+        raise AssertionError("Workflow rename must not list the owner's definitions")
+
+    monkeypatch.setattr(store, "list_workflows", unexpected_list)
+    renamed = store.save_workflow(owner, {'name': 'Other scope'}, workflow_id=target['id'])
+    assert renamed['name'] == 'Other scope'
+    with pytest.raises(ValueError, match='workflow_name_taken'):
+        store.save_workflow(owner, {'name': 'STRASSE'}, workflow_id=target['id'])

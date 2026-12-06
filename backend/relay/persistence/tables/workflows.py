@@ -24,6 +24,12 @@ workflows = Table(
           postgresql_where=text('owner_team_id IS NOT NULL'), sqlite_where=text('owner_team_id IS NOT NULL')),
     Index('ix_workflows_live_project_name', 'project_id', 'name_key',
           postgresql_where=text('deleted_at IS NULL'), sqlite_where=text('deleted_at IS NULL')),
+    Index('ix_workflows_live_team_name', 'owner_team_id', 'owner_user_id', 'name_key',
+          postgresql_where=text('deleted_at IS NULL AND owner_team_id IS NOT NULL'),
+          sqlite_where=text('deleted_at IS NULL AND owner_team_id IS NOT NULL')),
+    Index('ix_workflows_live_computer_name', 'owner_user_id', 'computer_id', 'name_key',
+          postgresql_where=text('deleted_at IS NULL AND computer_id IS NOT NULL'),
+          sqlite_where=text('deleted_at IS NULL AND computer_id IS NOT NULL')),
 )
 links = Table(
     'team_workflow_links', metadata,

@@ -1,22 +1,26 @@
 import { useEffect, useMemo, useState } from "react";
-import { escapeCodeHtml, highlightIfLoaded, loadSyntax, syntaxLoaded } from "../lib/syntaxLoader";
+import { escapeCodeHtml, getLoadedSyntax, loadSyntax } from "../lib/syntaxLoader";
+
+export function useSyntax() {
+  const [syntax, setSyntax] = useState(getLoadedSyntax);
+  useEffect(() => {
+    if (syntax) return;
+    let current = true;
+    void loadSyntax().then(
+      (module) => { if (current) setSyntax(module); },
+      () => { /* Keep the code readable as plain text. */ },
+    );
+    return () => { current = false; };
+  }, [syntax]);
+  return syntax;
+}
 
 /** Syntax-highlighted HTML for `code`, rendered as escaped plain text for the
  *  one paint before highlight.js loads (see lib/syntaxLoader). */
 export function useHighlightedHtml(code: string, language?: string | null): string {
-  const [ready, setReady] = useState(syntaxLoaded);
-  useEffect(() => {
-    if (ready) return;
-    let live = true;
-    void loadSyntax().then(() => {
-      if (live) setReady(true);
-    });
-    return () => {
-      live = false;
-    };
-  }, [ready]);
+  const syntax = useSyntax();
   return useMemo(
-    () => (ready ? highlightIfLoaded(code, language) : escapeCodeHtml(code)),
-    [code, language, ready],
+    () => syntax ? syntax.highlightToHtml(code, language) : escapeCodeHtml(code),
+    [code, language, syntax],
   );
 }

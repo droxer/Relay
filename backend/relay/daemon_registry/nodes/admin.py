@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 from loguru import logger
+from ...core.daemon_records import DAEMON_NODE_DELETED_STATUS
 from ...core.computer_identity import computer_id, local_enrollment_key
 from ...core.ids import new_database_id, new_sandbox_id, now_iso
 from ...core.models import (
@@ -23,7 +24,6 @@ from ..scheduling import (
     normalize_agent_role_map,
 )
 from ..records import (
-    DAEMON_NODE_DELETED_STATUS,
     DAEMON_SANDBOX_MODES,
     WORKSPACE_DELETE_COMMAND,
     cleanup_node_rank,

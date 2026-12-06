@@ -8,6 +8,7 @@ from app_state_helpers import replace_app_context
 from relay.api.computers.daemon_events import daemon_node_event
 from relay.app import create_app
 from relay.daemon_registry.registry import DaemonNodeRegistry
+from store_fixtures import make_daemon_store, make_session_store
 
 
 def _node(registry, node_id, token):
@@ -127,24 +128,12 @@ def test_run_executing_skill_skip_parser_matches_protocol_and_bounds_fields():
         )
 
 
-class _SessionStore:
-    def __init__(self):
-        self.session = {"id": "session", "events": []}
-
-    def get_session(self, session_id):
-        return self.session
-
-    def append_event(self, session_id, event, **kwargs):
-        self.session["events"].append(event)
-        return self.session
-
-
-def test_skipped_notice_accepts_only_command_skills_and_is_idempotent():
-    store = _SessionStore()
-    registry = object.__new__(DaemonNodeRegistry)
-    registry.store = store
+def test_skipped_notice_accepts_only_command_skills_and_is_idempotent(tmp_path):
+    store = make_session_store(tmp_path)
+    registry = DaemonNodeRegistry(store, make_daemon_store(tmp_path))
+    thread = store.create_session({"workspacePath": "/workspace", "taskGoal": "Review"})
     command = {
-        "sessionId": "session",
+        "sessionId": thread["id"],
         "runId": "run",
         "agent": "codex",
         "skills": {"skills": [{"skillId": "allowed", "slug": "review"}]},
@@ -159,7 +148,7 @@ def test_skipped_notice_accepts_only_command_skills_and_is_idempotent():
     registry._record_skipped_skills(command, reported)
     registry._record_skipped_skills(command, reported)
     notices = [
-        event for event in store.session["events"] if event["type"] == "system.notice"
+        event for event in store.get_session(thread["id"])["events"] if event["type"] == "system.notice"
     ]
     assert len(notices) == 1
     assert {item["skillId"] for item in notices[0]["skillsSkipped"]} == {

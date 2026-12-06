@@ -15,7 +15,7 @@ vi.mock("../src/i18n", () => ({ default: { language: "en", changeLanguage: vi.fn
 vi.mock("../src/i18n/app", () => ({}));
 vi.mock("../src/hooks/useUserPreferences", () => ({ useUserPreferences: () => state.preferences }));
 vi.mock("../src/components/BuildUpdateNotice", () => ({ BuildUpdateNotice: () => null }));
-vi.mock("../src/lib/routeChunks", () => ({ preloadRouteChunk: vi.fn() }));
+vi.mock("../src/lib/routeChunks", () => ({ preloadRouteChunks: vi.fn() }));
 vi.mock("../src/components/AuthScreens", () => ({
   AuthScreens: ({ onAuthenticated }: { onAuthenticated: (user: CurrentUser) => void }) =>
     <button onClick={() => onAuthenticated(state.bob)}>Sign in as Bob</button>,

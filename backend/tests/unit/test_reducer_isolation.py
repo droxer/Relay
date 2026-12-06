@@ -40,10 +40,9 @@ def test_session_reducers_leave_the_source_snapshot_untouched() -> None:
 
 
 def test_task_reducers_leave_the_source_snapshot_untouched() -> None:
-    original = {"id": "t1", "occurrenceIds": [], "linkedSessionIds": [], "activity": []}
+    original = {"id": "t1", "linkedSessionIds": [], "activity": []}
     before = copy.deepcopy(original)
     for event in (
-        {"type": "task.occurrence_created", "timestamp": TS, "occurrenceId": "o1"},
         {"type": "task.session_linked", "timestamp": TS, "sessionId": "s1"},
         {"type": "task.activity", "timestamp": TS, "activity": {"kind": "note"}},
     ):

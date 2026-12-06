@@ -24,7 +24,7 @@ from itertools import batched
 from json import dumps
 from typing import Any
 
-from sqlalchemy import Text, and_, cast, delete, func, literal_column, select, update
+from sqlalchemy import Text, and_, cast, delete, func, literal_column, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
@@ -244,6 +244,33 @@ class DatabaseNotificationStore:
             ).all()
         return {key: state for key, state in rows}
 
+    def watch_states_for_subjects(self, subjects: set[str]) -> dict[str, str]:
+        if not subjects:
+            return {}
+        state = notification_watch_state.c
+        with store_transaction(self.engine) as conn:
+            rows = conn.execute(select(state.subject_key, state.state).where(state.subject_key.in_(subjects)))
+            return {key: value for key, value in rows}
+
+    def forget_missing_watch_subjects(
+        self, live: set[str], prefixes: tuple[str, ...], *, sweep_started: datetime, page_size: int,
+    ) -> None:
+        state = notification_watch_state.c
+        key = state.subject_key
+        old = state.updated_at < sweep_started
+        base = select(key).where(old, or_(*(key.startswith(prefix, autoescape=True) for prefix in prefixes)))
+        after = None
+        while True:
+            page = base if after is None else base.where(key > after)
+            with store_transaction(self.engine) as conn:
+                keys = list(conn.scalars(page.order_by(key).limit(page_size)))
+                stale = [subject for subject in keys if subject not in live]
+                if stale:
+                    conn.execute(delete(notification_watch_state).where(old, key.in_(stale)))
+            if len(keys) < page_size:
+                return
+            after = keys[-1]
+
     def claim_transition(
         self, subject_key: str, previous: str | None, state: str, rows: list[dict[str, Any]],
     ) -> bool:
@@ -280,8 +307,3 @@ class DatabaseNotificationStore:
         except _WatchStateChanged:
             return False
         return True
-
-    def forget_watch_states(self, keys: list[str]) -> None:
-        if keys:
-            with store_transaction(self.engine) as conn:
-                conn.execute(delete(notification_watch_state).where(notification_watch_state.c.subject_key.in_(keys)))

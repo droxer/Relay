@@ -117,7 +117,6 @@ DAEMON_SANDBOX_MODES = frozenset({"none", "boxlite"})
 
 # Status of a node an admin deleted. The row survives as a tombstone so a
 # daemon that is still running cannot resurrect the node by re-registering.
-DAEMON_NODE_DELETED_STATUS = "deleted"
 
 
 WORKSPACE_DELETE_COMMAND = "workspace.delete"

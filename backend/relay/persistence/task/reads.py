@@ -34,6 +34,7 @@ from ..workspace import workspace_task_scope
 from .rows import (
     compact_task_snapshot,
     compact_task_summary,
+    task_snapshot_without_occurrences,
 )
 from .state import TaskStoreState
 
@@ -191,9 +192,12 @@ class TaskReadRows(TaskStoreState):
         if names_no_uuid_row(self.engine, task_id):
             raise KeyError(task_id)
         with store_transaction(self.engine) as conn:
+            snapshot_column = self.tasks.c.snapshot
+            if not include_history:
+                snapshot_column = task_snapshot_without_occurrences(snapshot_column, conn.dialect.name).label("snapshot")
             row = (
                 conn.execute(
-                    select(self.tasks.c.id, self.tasks.c.snapshot, self.tasks.c.version).where(
+                    select(self.tasks.c.id, snapshot_column, self.tasks.c.version).where(
                         self.tasks.c.id == task_id
                     )
                 )

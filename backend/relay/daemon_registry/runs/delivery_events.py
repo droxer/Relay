@@ -17,9 +17,6 @@ class RunDeliveryEventMixin(RegistryState):
             return
         session_id = command["sessionId"]
         event_id = f"delivery_{command['runId']}_{status}"
-        session = self.store.get_session(session_id)
-        if any(event.get("id") == event_id for event in session.get("events", [])):
-            return
         event = relay_event(
             "collaboration.delivery",
             session_id,
@@ -31,7 +28,7 @@ class RunDeliveryEventMixin(RegistryState):
             },
         )
         event["id"] = event_id
-        self.store.append_event(session_id, event, hydrate_events=False)
+        self._append_delivery_notice(session_id, event)
 
     def _record_skipped_skills(
         self, command: dict[str, Any], daemon_skips: Any
@@ -69,9 +66,6 @@ class RunDeliveryEventMixin(RegistryState):
         if not skipped:
             return
         event_id = f"skills_skipped_{command['runId']}"
-        session = self.store.get_session(command["sessionId"])
-        if any(event.get("id") == event_id for event in session.get("events", [])):
-            return
         names = ", ".join(
             f"{item.get('slug') or item['skillId']} ({item['reason']})"
             for item in skipped
@@ -88,4 +82,9 @@ class RunDeliveryEventMixin(RegistryState):
             },
         )
         notice["id"] = event_id
-        self.store.append_event(command["sessionId"], notice, hydrate_events=False)
+        self._append_delivery_notice(command["sessionId"], notice)
+
+    def _append_delivery_notice(self, session_id: str, event: dict[str, Any]) -> None:
+        with self.store.mutation_scope(session_id):
+            if self.store.session_event(session_id, event["id"], event["type"]) is None:
+                self.store.append_event(session_id, event, hydrate_events=False)

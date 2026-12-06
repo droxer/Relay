@@ -21,13 +21,10 @@ from .model import has_webhook, is_active, schedule_triggers
 from .schedule import resolve_timezone, summarize
 from ..connections.service import ConnectionService
 from ..core.connections import ConnectionError
+from ..core.task_runs import AUTOMATION_IN_FLIGHT_STATUSES
 
 PENDING_TTL = timedelta(hours=24)
 RATE_WINDOW = timedelta(hours=1)
-IN_FLIGHT_STATUSES = frozenset({"backlog", "assigned", "queued", "running"})
-# Occurrences are appended in creation order, so an in-flight one is among the
-# newest. Bounding the scan keeps a long-lived routine's check constant-time.
-IN_FLIGHT_LOOKBACK = 10
 RATE_LIMITED = "rate_limited"
 # Consecutive failed occurrences before Relay pauses the automation.
 FAILURE_LIMIT = 3
@@ -49,14 +46,16 @@ def in_flight_occurrence(
     task_store: Any, routine: dict[str, Any], *, include_history: bool = False,
 ) -> dict[str, Any] | None:
     """The newest occurrence of ``routine`` still queued or running, if any."""
+    occurrence_id = task_store.active_automation_occurrence_id(routine["id"], routine.get("ownerUserId"))
+    if occurrence_id is None:
+        return None
     read = task_store.get_task if include_history else task_store.get_task_record
-    for occurrence_id in reversed((routine.get("occurrenceIds") or [])[-IN_FLIGHT_LOOKBACK:]):
-        try:
-            occurrence = read(occurrence_id)
-        except (KeyError, FileNotFoundError):
-            continue
-        if not occurrence.get("deletedAt") and occurrence.get("status") in IN_FLIGHT_STATUSES:
-            return occurrence
+    try:
+        occurrence = read(occurrence_id)
+    except KeyError:
+        return None
+    if not occurrence.get("deletedAt") and occurrence.get("status") in AUTOMATION_IN_FLIGHT_STATUSES:
+        return occurrence
     return None
 
 
@@ -128,7 +127,7 @@ class AutomationFiring:
                 return False
         if self._expire_pending(state, now, routine=routine):
             return False
-        if in_flight_occurrence(self.task_store, routine):
+        if self.task_store.active_automation_occurrence_id(routine_id, routine.get("ownerUserId")):
             return False
         if not triggered_target(routine, self.project_store):
             if not is_active(routine):

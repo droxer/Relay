@@ -6,6 +6,7 @@ from __future__ import annotations
 from datetime import date as _date
 from datetime import datetime, UTC
 from typing import Any
+from sqlalchemy import Text, func, literal_column
 from ...automations.model import listens, schedule_triggers, state_of
 from ..db_time import parse_db_time
 from ...core.ids import new_database_id
@@ -41,7 +42,7 @@ def compact_task_snapshot(
     snapshot = {
         key: value
         for key, value in task.items()
-        if key not in {"events", "activity", "eventCount", "activityCount"}
+        if key not in {"events", "activity", "eventCount", "activityCount", "occurrenceIds"}
     }
     events = task.get("events") or []
     activity = task.get("activity") or []
@@ -54,6 +55,13 @@ def compact_task_snapshot(
     elif "activity" in task:
         snapshot.pop("lastActivity", None)
     return snapshot
+
+
+def task_snapshot_without_occurrences(snapshot: Any, dialect: str) -> Any:
+    """Keep legacy occurrence arrays out of current-record reads and writes."""
+    if dialect == "postgresql":
+        return snapshot.op("-", return_type=snapshot.type)(literal_column("'occurrenceIds'", Text))
+    return func.json_remove(snapshot, "$.occurrenceIds", type_=snapshot.type)
 
 
 def task_to_row(

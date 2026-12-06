@@ -797,7 +797,10 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
       ?? enrolledHeartbeatSettings?.intervalMs
       ?? DEFAULT_LIVENESS_HEARTBEAT_MS;
     heartbeatFeatures = new Set(initialHeartbeatSettings?.features ?? enrolledHeartbeatSettings?.features ?? []);
-    terminalOutbox.negotiate(heartbeatFeatures.has("durable-reports"), heartbeatFeatures.has("report-batches"));
+    terminalOutbox.negotiate(
+      heartbeatFeatures.has("durable-reports"), heartbeatFeatures.has("report-batches"),
+      heartbeatFeatures.has("report-receipt-release"),
+    );
     let lastRegisteredAt = Date.now();
     let nextStartupMetadataAttemptAt = 0;
     // A one-guest Computer must give queued runs the first chance to use its
@@ -873,7 +876,10 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
         livenessHeartbeatIntervalMs = settings.intervalMs;
       }
       heartbeatFeatures = new Set(settings.features ?? []);
-      terminalOutbox.negotiate(heartbeatFeatures.has("durable-reports"), heartbeatFeatures.has("report-batches"));
+      terminalOutbox.negotiate(
+        heartbeatFeatures.has("durable-reports"), heartbeatFeatures.has("report-batches"),
+        heartbeatFeatures.has("report-receipt-release"),
+      );
     };
     const backendHeartbeatSupports = (feature: DaemonNodeHeartbeatFeature): boolean => heartbeatFeatures.has(feature);
     // While a command poll is open on a backend that renews liveness and

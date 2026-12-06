@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from collections import defaultdict
-from collections.abc import Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass, field
 from threading import Lock
 from typing import Any
 
@@ -30,6 +32,26 @@ def workspace_response_key(command_id: str) -> str:
     return f"workspace:{command_id}"
 
 
+@dataclass
+class SharedVersionProbe:
+    """Share one fallback read among the active subscribers to a Thread."""
+
+    subscribers: int = 0
+    _lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    _version: int | None = None
+    _observed_at: float = float("-inf")
+
+    async def read(self, read_version: Callable[[], Awaitable[int]], interval: float) -> int | None:
+        async with self._lock:
+            if time.monotonic() - self._observed_at >= interval:
+                try:
+                    self._version = await read_version()
+                except KeyError:
+                    self._version = None
+                self._observed_at = time.monotonic()
+            return self._version
+
+
 class KeyedEventNotifier:
     """Wake async waiters for one domain key without cross-key contention.
 
@@ -44,6 +66,7 @@ class KeyedEventNotifier:
             str, set[tuple[asyncio.AbstractEventLoop, asyncio.Future[int]]]
         ] = defaultdict(set)
         self._observers: dict[str, int] = defaultdict(int)
+        self._version_probes: dict[tuple[asyncio.AbstractEventLoop, str], SharedVersionProbe] = {}
         self._closed = False
         self._published = 0
         self._waits = 0
@@ -58,6 +81,22 @@ class KeyedEventNotifier:
     def version(self, key: str) -> int:
         with self._lock:
             return self._versions.get(key, 0)
+
+    @contextmanager
+    def version_probe(self, key: str) -> Iterator[SharedVersionProbe]:
+        identity = (asyncio.get_running_loop(), key)
+        with self._lock:
+            probe = self._version_probes.get(identity)
+            if probe is None:
+                probe = self._version_probes[identity] = SharedVersionProbe()
+            probe.subscribers += 1
+        try:
+            yield probe
+        finally:
+            with self._lock:
+                probe.subscribers -= 1
+                if probe.subscribers == 0:
+                    del self._version_probes[identity]
 
     @contextmanager
     def observe(self, key: str) -> Iterator[int]:

@@ -1018,7 +1018,7 @@ def test_command_poll_cannot_observe_run_before_request_links_command() -> None:
             self, command_id: str, *, request_id: str | None = None
         ) -> dict[str, object] | None:
             self.enqueued.set()
-            assert self.release_enqueue.wait(timeout=1)
+            assert self.release_enqueue.wait(timeout=5)
             return super().publish_command(command_id, request_id=request_id)
 
     with TemporaryDirectory() as root:
@@ -1054,11 +1054,17 @@ def test_command_poll_cannot_observe_run_before_request_links_command() -> None:
                     )
                 )
             )
-            assert daemon_store.enqueued.wait(timeout=1)
+            assert daemon_store.enqueued.wait(timeout=5)
             poll_future = executor.submit(
                 second_registry.take_commands, "sbx_alice", "node_token"
             )
-            [command] = poll_future.result(timeout=1)
+            try:
+                assert poll_future.result(timeout=5) == []
+            finally:
+                daemon_store.release_enqueue.set()
+            run_future.result(timeout=5)
+
+            [command] = second_registry.take_commands("sbx_alice", "node_token")
             assert (
                 second_registry.daemon_store.run_request_for_command(command["id"])
                 is not None
@@ -1069,9 +1075,6 @@ def test_command_poll_cannot_observe_run_before_request_links_command() -> None:
                     "agentRuns"
                 ]
             )
-
-            daemon_store.release_enqueue.set()
-            run_future.result(timeout=1)
 
 
 def test_dispatch_claim_prevents_reaper_from_creating_second_command() -> None:
@@ -1189,6 +1192,8 @@ def test_staged_command_is_published_after_dispatcher_crash() -> None:
             restarted = DaemonNodeRegistry(
                 make_session_store(root), DatabaseDaemonStore(database_url)
             )
+            assert restarted.take_commands("sbx_alice", "node_token") == []
+            restarted.reap_stale_runs()
             [command] = restarted.take_commands("sbx_alice", "node_token")
             assert command["taskGoal"] == "recover dispatch"
             assert (
@@ -1252,6 +1257,8 @@ def test_staged_command_is_relinked_after_dispatcher_crash_before_link() -> None
             assert staged is not None
 
             restarted = DaemonNodeRegistry(make_session_store(root), restarted_store)
+            assert restarted.take_commands("sbx_alice", "node_token") == []
+            restarted.reap_stale_runs()
             [command] = restarted.take_commands("sbx_alice", "node_token")
             assert command["id"] == staged["id"]
             assert (
@@ -4048,33 +4055,6 @@ def test_dispatch_scopes_do_not_serialize_unrelated_nodes() -> None:
         assert registry._dispatch_locks == {}
 
 
-def test_global_reaping_precedes_command_poll_node_scope(monkeypatch) -> None:
-    with TemporaryDirectory() as root:
-        registry = DaemonNodeRegistry(make_session_store(root), make_daemon_store(root))
-        registry.register(
-            {
-                "sandboxId": "sbx_alice",
-                "userId": "alice",
-                "token": "node_token",
-                "protocolVersion": 1,
-                "supportedAgents": ["codex"],
-                "capabilities": ["workspace-scope", "thread-workspaces"],
-                "status": "ready",
-            }
-        )
-        calls = []
-
-        def assert_no_node_lock(*, force: bool = True) -> None:
-            assert force is False
-            assert registry._dispatch_locks == {}
-            calls.append("reap")
-
-        monkeypatch.setattr(registry, "reap_stale_runs", assert_no_node_lock)
-
-        assert registry.take_commands("sbx_alice", "node_token") == []
-        assert calls == ["reap"]
-
-
 def test_cross_replica_node_hydration_precedes_node_scope(monkeypatch) -> None:
     with TemporaryDirectory() as root:
         database_url = f"sqlite:///{root}/daemon.db"
@@ -6784,7 +6764,7 @@ def test_explicit_heartbeat_renews_local_and_managed_node_leases(
 
         assert heartbeat["intervalMs"] == 3_000
         assert heartbeat["timeoutMs"] == 15_000
-        assert heartbeat["features"] == ["poll-liveness", "state", "durable-reports", "transport-status", "report-batches", "admission-retry"]
+        assert heartbeat["features"] == ["poll-liveness", "state", "durable-reports", "transport-status", "report-batches", "admission-retry", "report-receipt-release"]
         assert heartbeat["observedAt"] != "2020-01-01T00:00:00.000Z"
         assert registry.get(node_id)["status"] == "ready"
         assert registry.get(node_id)["nodeLocation"] == node_location
@@ -6989,7 +6969,7 @@ def test_backend_dispatch_loads_active_runs_once_for_all_assignments() -> None:
                 },
             )
 
-            assert daemon_store.active_run_calls == [None, None]
+            assert daemon_store.active_run_calls == [None]
 
     asyncio.run(run_flow())
 

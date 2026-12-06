@@ -13,11 +13,12 @@ import type { HomeSetupProgress } from "../lib/onboarding";
 import type { Language, Theme } from "../lib/appStorage";
 import type { ProjectCollectionStatus } from "../lib/projectPage";
 import type { AdminSection, AppRoute, MobileView, SettingsSection } from "../lib/viewTypes";
+import { loadComputerBacklog } from "../lib/routeChunks";
 
 const HomePage = lazy(() => import("./home/HomePage").then((m) => ({ default: m.HomePage })));
 const AdminPage = lazy(() => import("./AdminPage").then((m) => ({ default: m.AdminPage })));
 const ChannelsPage = lazy(() => import("./ChannelsPage").then((m) => ({ default: m.ChannelsPage })));
-const BacklogPage = lazy(() => import("./BacklogPage").then((m) => ({ default: m.BacklogPage })));
+const BacklogPage = lazy(() => loadComputerBacklog().then((module) => ({ default: module.BacklogPage })));
 const TasksWorkspace = lazy(() => import("./TasksWorkspace").then((m) => ({ default: m.TasksWorkspace })));
 const RoutinesPage = lazy(() => import("./RoutinesPage").then((m) => ({ default: m.RoutinesPage })));
 const AgentsPage = lazy(() => import("./AgentsPage").then((m) => ({ default: m.AgentsPage })));

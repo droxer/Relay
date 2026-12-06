@@ -346,22 +346,33 @@ def test_manual_coalesced_with_a_chain_keeps_its_depth_and_label(world) -> None:
     assert "Fired by: Manual (2 events)" in occurrence["description"]
 
 
-def test_in_flight_check_reads_only_recent_occurrences() -> None:
-    from relay.automations.firing import IN_FLIGHT_LOOKBACK, in_flight_occurrence
+def test_idle_automation_checks_the_ledger_with_one_bounded_query(world) -> None:
+    from sqlalchemy import event
+    from relay.automations.firing import in_flight_occurrence
 
-    class Store:
-        def __init__(self) -> None:
-            self.reads: list[str] = []
+    tasks, *_ = world
+    routine = _automation(tasks)
+    for _ in range(12):
+        run = tasks.create_triggered_occurrence(
+            routine["id"], run_date="2026-10-02", trigger_kind="task_event", depth=0, context="",
+        )
+        tasks.update_task(run["id"], {"status": "done"})
 
-        def get_task_record(self, task_id: str) -> dict:
-            self.reads.append(task_id)
-            return {"id": task_id, "status": "done"}
+    statements = []
 
-    store = Store()
-    routine = {"occurrenceIds": [f"occ_{index}" for index in range(500)]}
-    assert in_flight_occurrence(store, routine) is None
-    assert len(store.reads) == IN_FLIGHT_LOOKBACK
-    assert store.reads[0] == "occ_499"
+    def record(_conn, _cursor, statement, *_args):
+        if statement.startswith("SELECT"):
+            statements.append(statement)
+
+    event.listen(tasks.engine, "before_cursor_execute", record)
+    try:
+        assert in_flight_occurrence(tasks, routine) is None
+    finally:
+        event.remove(tasks.engine, "before_cursor_execute", record)
+
+    [lookup] = statements
+    assert "automation_id" in lookup and "status IN" in lookup and "LIMIT" in lookup
+    assert "snapshot" not in lookup
 
 
 @pytest.mark.parametrize("enabled, expected", [("1", True), ("0", False)])

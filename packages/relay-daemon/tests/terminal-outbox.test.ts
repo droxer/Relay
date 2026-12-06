@@ -700,3 +700,74 @@ test('live retry does not recreate a terminal report acknowledged by replay duri
   assert.equal(attempts, 2, 'only the failed live attempt and successful replay may reach the backend');
   assert.equal(outbox.status().pending, 0);
 });
+
+for (const batching of [false, true]) {
+  test(`acknowledged reports resume receipt retirement after restart (batching=${batching})`, async t => {
+    const root = mkdtempSync(join(tmpdir(), 'relay-outbox-release-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const url = 'http://backend/events';
+    const commandId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const generation = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const event = { type: 'run.cancelled', commandId, leaseId: 'lease' };
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+    const outbox = new TerminalOutbox(root);
+    outbox.negotiate(true, batching, true);
+    let journalCleared = false;
+    outbox.setTerminalCleanupHandler(() => journalCleared);
+    let identity = '';
+    const accept: typeof fetch = async (_url, init) => {
+      const headers = new Headers(init?.headers);
+      assert.equal(headers.get('X-Relay-Receipt-Release'), '1');
+      if (batching) {
+        const { reports } = JSON.parse(String(init?.body));
+        const [report] = reports;
+        identity = report.id;
+        return Response.json({ receipts: [{ id: identity, digest: report.digest, status: 200, releaseToken: generation }] });
+      }
+      identity = headers.get('X-Relay-Report-Id')!;
+      return new Response(null, { headers: {
+        'X-Relay-Report-Id': identity, 'X-Relay-Report-Digest': headers.get('X-Relay-Report-Digest')!,
+        'X-Relay-Receipt-Token': generation,
+      } });
+    };
+    if (batching) {
+      outbox.retain(event);
+      await outbox.replay(accept, url, 'token');
+    } else {
+      const response = await outbox.wrapFetch(accept)(url, { method: 'POST', body: JSON.stringify(event) });
+      assert.equal(response.status, 200);
+    }
+    assert.equal(outbox.status().pending, 1);
+    assert.match(readdirSync(root)[0], /\.json$/);
+    journalCleared = true;
+    t.mock.timers.tick(1_001);
+    await outbox.replay(async (_url, init) => {
+      assert.deepEqual(JSON.parse(String(init?.body)).reports, []);
+      // A reply from an older replica may acknowledge the HTTP request
+      // without confirming that it retired this receipt.
+      return Response.json({ receipts: [] });
+    }, url, 'token');
+    assert.equal(outbox.status().pending, 0);
+    assert.equal(readdirSync(root).length, 1);
+    assert.match(readdirSync(root)[0], /\.acked$/);
+
+    const restarted = new TerminalOutbox(root);
+    restarted.negotiate(true, batching, true);
+    assert.equal(restarted.status().pending, 0);
+    let releaseAttempts = 0;
+    const release = (confirmed: boolean): typeof fetch => async (releaseUrl, init) => {
+      releaseAttempts++;
+      assert.equal(releaseUrl, 'http://backend/reports');
+      assert.deepEqual(JSON.parse(String(init?.body)).releases, [{ commandId, id: identity, token: generation }]);
+      return Response.json({ receipts: [], ...(confirmed && { released: true }) });
+    };
+    await restarted.replay(release(false), url, 'token');
+    assert.equal(readdirSync(root).length, 1);
+    const retry = new TerminalOutbox(root);
+    retry.negotiate(true, batching, true);
+    await retry.replay(release(true), url, 'token');
+    assert.equal(releaseAttempts, 2);
+    assert.deepEqual(readdirSync(root), []);
+    assert.equal(retry.status().bytes, 0);
+  });
+}

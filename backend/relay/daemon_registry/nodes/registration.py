@@ -14,7 +14,7 @@ from ...core.models import (
     AGENT_NAMES,
     DAEMON_NODE_SUPPORTED_PROTOCOL_VERSIONS,
 )
-from ...core.daemon_records import EXECUTION_INTERRUPTED_STATE_KEY, NODE_POLL_DRAINED_AT
+from ...core.daemon_records import DAEMON_NODE_DELETED_STATUS, EXECUTION_INTERRUPTED_STATE_KEY, NODE_POLL_DRAINED_AT
 from ...core.daemon_capabilities import (
     DAEMON_RECOGNIZED_CAPABILITIES,
 )
@@ -27,7 +27,6 @@ from ..scheduling import (
 )
 from .. import config
 from ..records import (
-    DAEMON_NODE_DELETED_STATUS,
     DAEMON_SANDBOX_MODES,
     DeletedDaemonNodeError,
     agent_inventory_state,

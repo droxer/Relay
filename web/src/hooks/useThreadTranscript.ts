@@ -20,6 +20,7 @@ type TranscriptPin = ReturnType<typeof useTranscriptPin>;
 export function useThreadTranscript(
   activeSession: RelaySession | undefined,
   visibleNodes: DaemonNodeMonitorRecord[],
+  transcriptVisible: boolean,
   t: TFunction,
 ): {
   activeRunOwner: ReturnType<typeof findActiveRunOwnerForSession>;
@@ -44,7 +45,7 @@ export function useThreadTranscript(
     [visibleNodes, activeSession?.id],
   );
   const activeRun = activeRunOwner?.run;
-  const messages = useProjectedMessages(activeSession, t);
+  const messages = useProjectedMessages(transcriptVisible || pendingEcho ? activeSession : undefined, t);
   const pendingUserMessage = pendingEcho && !messages.some(
     (message) => message.kind === "user" && (message.id === pendingEcho.id || (operation?.openingTurn && message.id === `${activeSession?.id}:goal` && message.text === pendingEcho.text)),
   ) ? pendingEcho : null;

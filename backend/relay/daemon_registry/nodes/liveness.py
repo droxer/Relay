@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import time
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from datetime import datetime
 from typing import Any
 from loguru import logger
@@ -17,7 +17,9 @@ from ...core.ids import now_iso
 from ...core.models import (
     AGENT_NAMES,
 )
-from ...core.daemon_records import infer_node_location, node_finished_draining, NODE_POLL_DRAINED_AT
+from ...core.daemon_records import (
+    DAEMON_NODE_DELETED_STATUS, NODE_POLL_DRAINED_AT, infer_node_location, node_finished_draining,
+)
 from ...core.daemon_capabilities import (
     client_outdated,
 )
@@ -34,7 +36,6 @@ from ..scheduling import (
 )
 from .. import config
 from ..records import (
-    DAEMON_NODE_DELETED_STATUS,
     DeletedDaemonNodeError,
     UnknownDaemonNodeError,
     daemon_active_run,
@@ -167,6 +168,20 @@ class NodeLivenessMixin(RegistryState):
     def monitor_nodes(self) -> list[dict[str, Any]]:
         self._refresh_persisted_liveness()
         return self._monitor_node_records(tuple(self.sandboxes.values()))
+
+    def notification_node_pages(self, *, page_size: int) -> Iterator[list[dict[str, Any]]]:
+        after = None
+        while True:
+            records = self.daemon_store.notification_nodes_page(after=after, limit=page_size)
+            if not records:
+                return
+            yield [
+                {**node, "online": self._liveness(node)["online"]}
+                for node in self._persisted_node_observations(records)
+            ]
+            if len(records) < page_size:
+                return
+            after = records[-1]["id"]
 
     def monitor_nodes_for_user(self, user_id: str, *, include_subscription_usage: bool = False) -> list[dict[str, Any]]:
         records = self.daemon_store.list_nodes(user_id=user_id)

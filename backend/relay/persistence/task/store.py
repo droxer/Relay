@@ -20,6 +20,7 @@ from .dispatch import TaskDispatchRows
 from .routines import TaskRoutineRows
 from .links import TaskLinkRows
 from .prerequisites import TaskPrerequisiteRows
+from .occurrence_number import TaskOccurrenceNumberReads
 from .reads import TaskReadRows
 from .metrics import TaskMetricReads
 from .occurrences import TaskOccurrenceReads
@@ -38,6 +39,7 @@ class DatabaseTaskStore(
     TaskLinkRows,
     TaskPrerequisiteRows,
     TaskReadRows,
+    TaskOccurrenceNumberReads,
     TaskMetricReads,
     TaskOccurrenceReads,
     TaskIssueRows,

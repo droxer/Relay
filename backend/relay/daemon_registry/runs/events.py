@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import time
 from functools import partial
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 from loguru import logger
 from ...core.daemon_records import EXIT_UNCONFIRMED_STATE_KEY, RUNTIME_STARTED_COMMAND_STATE_KEY
@@ -81,11 +82,12 @@ class EventIngestMixin(RegistryState):
     }
 
     def _handle_event_unlocked(
-        self, sandbox_id: str, event: dict[str, Any], token: str | None
+        self, sandbox_id: str, event: dict[str, Any], token: str | None, *,
+        stream_record: dict[str, Any] | None = None, stream_sequences: dict[str, int] | None = None,
     ) -> None:
         self._assert_authorized(sandbox_id, token)
         self._mark_seen(sandbox_id)
-        record = self.daemon_store.get_command(event["commandId"])
+        record = stream_record if stream_record is not None else self.daemon_store.get_command(event["commandId"])
         if not record:
             self._log_no_active_command(sandbox_id, event)
             return
@@ -119,6 +121,9 @@ class EventIngestMixin(RegistryState):
         if event["type"] not in self._STREAMED_EVENT_TYPES:
             handler(sandbox_id, command, event, late_output)
             return
+        if stream_sequences is not None:
+            self._apply_streamed_event(sandbox_id, command, event, late_output, stream_sequences, handler)
+            return
         # Thread -> command matches admission's durable lock order. The
         # cursor and event commit together, independent of which replica
         # handles a retry. Cache only the cursor read inside this transaction.
@@ -127,23 +132,30 @@ class EventIngestMixin(RegistryState):
                 event["commandId"],
                 lambda: self._session_output_sequences(event["sessionId"], event["runId"]),
             ) as seen:
-                self.output_sequences[event["runId"]] = seen
-                self.output_sequences_hydrated.add(event["runId"])
-                if event.get('_durableReport'):
-                    entries = event['entries'] if event['type'] == 'run.output.batch' else [event]
-                    expected = seen.get('_durable', -1) + 1
-                    for entry in entries:
-                        if entry['sequence'] < expected:
-                            raise CommandEventMismatchError('Report sequence already accepted with another identity.')
-                        if entry['sequence'] != expected:
-                            raise ReportPredecessorMissing('Report predecessor is missing or sequence conflicts.')
-                        expected += 1
-                    seen['_durable'] = expected - 1
-                handler(sandbox_id, command, event, late_output)
+                self._apply_streamed_event(sandbox_id, command, event, late_output, seen, handler)
         except Exception:
             self.output_sequences.pop(event["runId"], None)
             self.output_sequences_hydrated.discard(event["runId"])
             raise
+
+    def _apply_streamed_event(
+        self, sandbox_id: str, command: dict[str, Any], event: dict[str, Any],
+        late_output: bool, seen: dict[str, int],
+        handler: Callable[[str, dict[str, Any], dict[str, Any], bool], None],
+    ) -> None:
+        if event.get('_durableReport'):
+            entries = event['entries'] if event['type'] == 'run.output.batch' else [event]
+            expected = seen.get('_durable', -1) + 1
+            for entry in entries:
+                if entry['sequence'] < expected:
+                    raise CommandEventMismatchError('Report sequence already accepted with another identity.')
+                if entry['sequence'] != expected:
+                    raise ReportPredecessorMissing('Report predecessor is missing or sequence conflicts.')
+                expected += 1
+            seen['_durable'] = expected - 1
+        self.output_sequences[event["runId"]] = seen
+        self.output_sequences_hydrated.add(event["runId"])
+        handler(sandbox_id, command, event, late_output)
 
     @staticmethod
     def _log_no_active_command(sandbox_id: str, event: dict[str, Any]) -> None:

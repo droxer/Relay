@@ -393,7 +393,14 @@ in one database transaction. Lost replies can therefore be retried safely on
 another backend replica, including after command history is pruned or a thread
 is deleted. These small node/identity/digest receipts are retained independently
 of that history; a retry acknowledges the original acceptance without applying
-the report again. Sequenced output cannot skip a missing predecessor; terminal
+the report again. Starting with daemon 0.1.27 and backend migration
+`20261206_0142`, the backend advertises `report-receipt-release`. After
+verifying an acknowledgement, the daemon renames the local record and flushes
+its directory before requesting receipt retirement. An interrupted retirement
+request is retried across restarts. The backend matches the Computer, report
+identity, and receipt generation. Receipts without a retirement confirmation,
+including those from older daemons, remain available for replay. PostgreSQL
+can reuse deleted receipt space through normal vacuuming. Sequenced output cannot skip a missing predecessor; terminal
 evidence and unrelated runs can still progress.
 Terminal acceptance commits the command's exit evidence and receipt together;
 workflow finalization then uses its own transactions. A finalization failure

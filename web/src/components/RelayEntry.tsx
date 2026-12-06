@@ -8,7 +8,7 @@ import i18n from "../i18n";
 import { deviceApprovalCode, isLandingPath, parseAppPath } from "../lib/appRoute";
 import { applyTheme, normalizeLanguage, readLanguage, readSignedInHint, readTheme, writeTheme, type Theme } from "../lib/appStorage";
 import { registerPwaServiceWorker } from "../lib/pwa";
-import { preloadRouteChunk } from "../lib/routeChunks";
+import { preloadRouteChunks } from "../lib/routeChunks";
 import { AuthChecking } from "./AuthChecking";
 import { preloadMarkdown } from "./LazyMarkdown";
 import { LandingScreen } from "./landing/LandingScreen";
@@ -48,6 +48,7 @@ export function RelayEntry() {
   const location = pathname === null ? null : parseAppPath(pathname);
   const onAuthPage = Boolean(location?.login || location?.publicPage);
   const signedIn = user !== null;
+  const admin = user?.role === "admin";
 
   useAuthRedirect({ ready: pathname !== null && authChecked, signedIn, pathname });
   useEffect(() => { void registerPwaServiceWorker(); }, []);
@@ -71,16 +72,21 @@ export function RelayEntry() {
     location !== null && !signedIn && !landing && (authChecked || onAuthPage));
 
   // The redirect above resolves returnTo before these downloads start.
-  // Route code and the user's catalogue can load beside the signed-in app.
+  // Load route code alongside the app and any route data requests.
   useEffect(() => {
-    if (!user || app) return;
-    const { route, sessionId, notFound } = parseAppPath(window.location.pathname);
+    if (!signedIn) return;
+    const destination = parseAppPath(window.location.pathname);
+    const { route, sessionId, notFound } = destination;
     const adminOnly = route === "admin" || route === "channels";
-    if (!notFound && (!adminOnly || user.role === "admin")
+    if (!notFound && (!adminOnly || admin)
       && !deviceApprovalCode(window.location.pathname, window.location.search)) {
-      preloadRouteChunk(route);
+      preloadRouteChunks(destination);
       if (sessionId) preloadMarkdown();
     }
+  }, [admin, pathname, signedIn]);
+
+  useEffect(() => {
+    if (!user || app) return;
     const language = normalizeLanguage(user.language);
     if (i18n.language !== language) void i18n.changeLanguage(language).catch(() => undefined);
   }, [app, user]);

@@ -23,6 +23,7 @@ from sqlalchemy import (
     text,
 )
 from ...core.task_capacity import WIP_EXEMPT_STATUSES, WIP_STARTED_STATUSES
+from ...core.task_runs import AUTOMATION_IN_FLIGHT_STATUSES
 from ..sql import database_id_column, entity_uuid_type, json_type, metadata
 
 # Two boolean keys sort high, normal (including legacy defaults), then low.
@@ -33,6 +34,7 @@ DISPATCH_DUE_DATE = "COALESCE(due_date, '9999-12-31')"
 AUTOMATION_RUN_SCHEDULE = "COALESCE(NULLIF(snapshot ->> 'scheduledFor', ''), snapshot ->> 'dueDate', '')"
 AUTOMATION_RUN_CREATED = "COALESCE(snapshot ->> 'createdAt', '')"
 LIVE_AUTOMATION_RUN = "deleted_at IS NULL AND automation_id IS NOT NULL"
+IN_FLIGHT_AUTOMATION_RUN = f"{LIVE_AUTOMATION_RUN} AND status IN ({', '.join(map(repr, AUTOMATION_IN_FLIGHT_STATUSES))})"
 
 
 def dispatch_index_where(dialect: str) -> Any:
@@ -115,6 +117,10 @@ tasks = Table(
         literal_column(AUTOMATION_RUN_SCHEDULE),
         literal_column(AUTOMATION_RUN_CREATED), "id",
         postgresql_where=text(LIVE_AUTOMATION_RUN), sqlite_where=text(LIVE_AUTOMATION_RUN),
+    ),
+    Index(
+        "ix_tasks_in_flight_automation", "automation_id", "owner_user_id", "created_at", "id",
+        postgresql_where=text(IN_FLIGHT_AUTOMATION_RUN), sqlite_where=text(IN_FLIGHT_AUTOMATION_RUN),
     ),
     Index("ix_tasks_assigned_agent_id", "assigned_agent_id"),
     Index("ix_tasks_assigned_team_id", "assigned_team_id"),
@@ -269,4 +275,17 @@ task_prerequisites = Table(
         primary_key=True,
     ),
     Index("ix_task_prerequisites_prerequisite", "prerequisite_task_id"),
+)
+
+
+automation_occurrences = Table(
+    "task_automation_occurrences",
+    metadata,
+    Column("automation_id", entity_uuid_type(), ForeignKey("tasks.id", ondelete="CASCADE"), primary_key=True),
+    # Retain the number when the occurrence is removed, including legacy links
+    # whose occurrence ID never had a Task row.
+    Column("occurrence_id", Text, primary_key=True),
+    Column("ordinal", BigInteger, nullable=False),
+    Column("event_sequence", BigInteger, nullable=False),
+    UniqueConstraint("automation_id", "ordinal", name="uq_task_automation_occurrence_ordinal"),
 )

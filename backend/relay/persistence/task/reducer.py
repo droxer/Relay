@@ -13,6 +13,12 @@ from ...tasks.prerequisites import PREREQUISITES_EVENT, apply_prerequisites_set
 from .numbering import NUMBERED_EVENT, apply_task_number
 
 
+def recorded_occurrence_ids(events: list[dict[str, Any]]) -> list[str]:
+    return list(dict.fromkeys(
+        event["occurrenceId"] for event in events if event.get("type") == "task.occurrence_created"
+    ))
+
+
 def materialize_task_events(events: list[dict[str, Any]]) -> dict[str, Any]:
     created = next(
         (event for event in events if event.get("type") == "task.created"), None
@@ -30,7 +36,7 @@ def materialize_task_events(events: list[dict[str, Any]]) -> dict[str, Any]:
         "permissionMode": created.get("permissionMode", DEFAULT_TASK_PERMISSION_MODE),
         "isRoutine": bool(created.get("isRoutine")),
         "linkedSessionIds": [],
-        "occurrenceIds": [],
+        "occurrenceIds": recorded_occurrence_ids(events),
         "activity": [],
         "createdAt": created["timestamp"],
         "updatedAt": created["timestamp"],
@@ -188,12 +194,6 @@ def _apply_task_dispatch_retry_cleared(
     task.pop("dispatchRetry", None)
 
 
-def _apply_task_occurrence_created(task: dict[str, Any], event: dict[str, Any]) -> None:
-    occurrence_id = event["occurrenceId"]
-    if occurrence_id not in task["occurrenceIds"]:
-        task["occurrenceIds"] = [*task["occurrenceIds"], occurrence_id]
-
-
 def _apply_task_round(task: dict[str, Any], event: dict[str, Any]) -> None:
     """Apply a round's verdict and what a continuation of it would need.
 
@@ -291,7 +291,6 @@ TASK_EVENT_HANDLERS: dict[str, TaskEventHandler] = {
     "task.dispatch_outcome": _apply_task_dispatch_outcome,
     "task.dispatch_retry": _apply_task_dispatch_retry,
     "task.dispatch_retry_cleared": _apply_task_dispatch_retry_cleared,
-    "task.occurrence_created": _apply_task_occurrence_created,
     "task.round": _apply_task_round,
     "task.status": _apply_task_status,
     "task.deleted": _apply_task_deleted,
