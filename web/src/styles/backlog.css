@@ -26,7 +26,7 @@
   gap: var(--sp-2) var(--sp-3);
   padding: var(--sp-2) var(--page-gutter);
   border-bottom: var(--hairline-soft);
-  background: var(--surface-0);
+  background: var(--surface-sheet);
 }
 
 .backlog-filter-primary {
@@ -194,7 +194,7 @@
    carried by a single hairline between lanes (see .backlog-lane-label's
    comment) and the lane-head's bottom rule. */
 .backlog-lane + .backlog-lane {
-  border-left: var(--hairline);
+  border-left: var(--hairline-soft);
 }
 
 /* Snapping re-snaps every small programmatic scrollLeft change back to the

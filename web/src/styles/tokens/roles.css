@@ -3,6 +3,14 @@
    originates a value. */
 
 :root {
+  /* Work-sheet canvas — the plane a route's content sits on.
+     In dark mode the sheet IS the lunar canvas (--surface-0); in light mode's
+     Framed Sheet register, the stone frame is --surface-0 and every work sheet
+     lifts onto crisp white (--surface-1). Sticky headers, filter bars, group
+     bands, and avatar pip cutouts inside a work sheet read this plane so they
+     never paint a stone-gray island on top of a white sheet. */
+  --surface-sheet: var(--surface-0);
+
   /* Info is not a color — neutral notice text. */
   --info: var(--ink-3);
 
@@ -297,6 +305,10 @@
   --type-name-track:          var(--track-body);
   --type-meta-track:          var(--track-body-sm);
   --type-title-content-track: var(--track-title);
+}
+
+html[data-theme="light"] {
+  --surface-sheet: var(--surface-1);
 }
 
 /* OS “increase contrast” — boost hairlines, body copy and the focus ring.

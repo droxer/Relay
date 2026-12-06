@@ -367,3 +367,35 @@ describe("project discussions tokens and styles", () => {
     assert.match(styles, /\.project-discussions-more\s+\[role="alert"\]\s*\{[^}]*margin:\s*0;[^}]*font:\s*var\(--type-body-sm\);[^}]*letter-spacing:\s*var\(--type-body-sm-track\);/s);
   });
 });
+
+describe("task list framed-sheet surface and column alignment", () => {
+  const stripComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
+
+  it("defines --surface-sheet for dark (:root) and light (Framed Sheet) registers", () => {
+    const roles = stripComments(readWeb("src/styles/tokens/roles.css"));
+    assert.match(roles, /:root\s*\{[^}]*--surface-sheet:\s*var\(--surface-0\);/s);
+    assert.match(roles, /html\[data-theme="light"\]\s*\{\s*--surface-sheet:\s*var\(--surface-1\);/);
+  });
+
+  it("keeps filter bar, sticky table header, and desktop group bands on --surface-sheet", () => {
+    const backlog = stripComments(readWeb("src/styles/backlog.css"));
+    const backlogList = stripComments(readWeb("src/styles/backlog-list.css"));
+    const listGroup = stripComments(readWeb("src/styles/list-group.css"));
+    const issues = stripComments(readWeb("src/styles/issues.css"));
+
+    assert.match(backlog, /\.backlog-filter-bar\s*\{[^}]*background:\s*var\(--surface-sheet\);/s);
+    assert.match(backlogList, /\.backlog-rows-head\s*>\s*th\s*\{[^}]*background:\s*var\(--surface-sheet\);/s);
+    assert.match(backlogList, /\.backlog-row\s*\{[^}]*--agent-pip-surface:\s*var\(--surface-sheet\);/s);
+    assert.match(listGroup, /\.list-group-band\s*\{[^}]*background:\s*var\(--surface-sheet\);/s);
+    assert.match(issues, /\.issues-band\s*>\s*td\s*\{[^}]*background:\s*var\(--surface-sheet\);/s);
+    assert.match(issues, /@media\s*\(max-width:\s*820px\)[\s\S]*\.task-table\s+\.issues-band\s*>\s*td\[data-slot="table-cell"\]\s*\{[^}]*background:\s*var\(--surface-band\);/s);
+  });
+
+  it("right-aligns the due sort column header to match its right-aligned cells", () => {
+    const issuesTable = readWeb("src/components/issues/IssuesTable.tsx");
+    const backlogRecords = readWeb("src/components/task-board/BacklogRecords.tsx");
+
+    assert.match(issuesTable, /head\("due",\s*t\("backlog\.due"\),\s*"task-col-due",\s*"end"\)/);
+    assert.match(backlogRecords, /sortHead\("due",\s*s\.t\("backlog\.due"\),\s*"end"\)/);
+  });
+});

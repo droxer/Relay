@@ -38,7 +38,7 @@
      (palette.css), and this is a padded surface, not a pairing. */
   padding: var(--sp-2) var(--sp-3);
   border-bottom: var(--hairline-soft);
-  background: var(--surface-0);
+  background: var(--surface-sheet);
 }
 
 /* Same contract as the row rail: the mark never picks its own colour, so the
