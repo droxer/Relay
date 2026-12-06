@@ -484,7 +484,7 @@ export function ComposerAddMenu({
                                   }}
                                 >
                                   <span className="composer-add-icon">
-                                    <ConnectionProviderMark provider={connection.provider} size={18} className="composer-add-mark" />
+                                    <ConnectionProviderMark provider={connection.provider} size={ICON.lg} className="composer-add-mark" />
                                   </span>
                                   <span className="composer-add-copy">
                                     <span className="composer-add-name">{connectionDisplayName(connection)}</span>
@@ -635,7 +635,7 @@ function ConnectionScopeView({
         >
           <NavBack size={ICON.sm} aria-hidden="true" />
         </Button>
-        <ConnectionProviderMark provider={connection.provider} size={18} className="composer-add-mark" />
+        <ConnectionProviderMark provider={connection.provider} size={ICON.lg} className="composer-add-mark" />
         <div className="composer-add-scope-title">
           <span className="composer-add-name">{connectionDisplayName(connection)}</span>
           <span className="composer-add-desc">{connection.identity}</span>
@@ -784,7 +784,7 @@ export function ComposerConnectionChips({
                   onClick={() => { if (record) connections.openForConnection(record.id); }}
                 >
                   {record ? (
-                    <ConnectionProviderMark provider={record.provider} size={14} className="composer-connection-chip-mark" />
+                    <ConnectionProviderMark provider={record.provider} size={ICON.sm} className="composer-connection-chip-mark" />
                   ) : (
                     <AdminConnect size={ICON.xs} aria-hidden="true" />
                   )}
@@ -799,7 +799,7 @@ export function ComposerConnectionChips({
                     aria-label={t("composer.remove_connection", { name })}
                     onClick={() => void connections.removeGrant(grant.connectionId)}
                   >
-                    <ActionRemove size={12} aria-hidden="true" />
+                    <ActionRemove size={ICON.xs} aria-hidden="true" />
                   </button>
                 ) : null}
               </div>
