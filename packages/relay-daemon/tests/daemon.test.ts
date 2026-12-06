@@ -7701,6 +7701,60 @@ test('control-report capture failure protects storage without crashing command p
   assert.ok(warnings.includes('cancel acknowledgement capture failed'));
 });
 
+test('malformed command poll replies retry without draining an active run', { timeout: 5_000 }, async t => {
+  const workspace = mkdtempSync(join(tmpdir(), 'relay-malformed-poll-'));
+  t.after(() => rmSync(workspace, { recursive: true, force: true }));
+  const stop = new AbortController();
+  t.after(() => stop.abort());
+  let started!: () => void;
+  const executing = new Promise<void>(resolve => { started = resolve; });
+  let finish!: () => void;
+  const released = new Promise<void>(resolve => { finish = resolve; });
+  const events: DaemonNodeEvent[] = [];
+  let polls = 0;
+  const replies: unknown[] = [
+    { commands: [{ ...runCommand('malformed-poll-run'), workspacePath: workspace }] },
+    { commands: {} },
+    { commands: [null] },
+    { commands: [], heartbeat: { commandLeases: [null] } },
+  ];
+  await runRelayDaemon({
+    backendUrl: 'http://relay.test', sandboxId: 'malformed-poll', userId: 'alice', token: 'fixture',
+    workspacePath: workspace, pollIntervalMs: 1, preflight: false, signal: stop.signal, logger: testLogger(),
+    environment: fakeEnvironment({ exec: async (_cmd, args, options) => {
+      if (!isInventoryProbe(args)) {
+        started();
+        await Promise.race([released, new Promise<void>(resolve => {
+          if (options?.signal?.aborted) resolve();
+          else options?.signal?.addEventListener('abort', () => resolve(), { once: true });
+        })]);
+      }
+      return { exit_code: 0, stdout: '', stderr: '' };
+    } }),
+    fetchFn: async (url, init) => {
+      const path = new URL(String(url)).pathname;
+      if (path.endsWith('/daemon-node-registrations')) return jsonResponse({});
+      if (path.endsWith('/commands')) {
+        const reply = polls++;
+        if (reply > 0) await executing;
+        if (reply < replies.length) return jsonResponse(replies[reply]);
+        finish();
+        return jsonResponse({ commands: [] });
+      }
+      if (path.endsWith('/events')) {
+        const event = await jsonBody<DaemonNodeEvent>(init);
+        events.push(event);
+        if (event.type === 'run.completed') stop.abort();
+        return jsonResponse({ ok: true });
+      }
+      throw Error(`unexpected URL ${url}`);
+    },
+  });
+  assert.ok(polls > replies.length);
+  assert.deepEqual(events.filter(event => ['run.completed', 'run.failed', 'run.cancelled'].includes(event.type))
+    .map(event => event.type), ['run.completed']);
+});
+
 test('an unexpected fatal poll response drains active execution before rejecting', { timeout: 5_000 }, async t => {
   const workspace = mkdtempSync(join(tmpdir(), 'relay-fatal-poll-'));
   t.after(() => rmSync(workspace, { recursive: true, force: true }));
@@ -7744,6 +7798,36 @@ test('an unexpected fatal poll response drains active execution before rejecting
   assert.equal(cancelled, true);
   assert.equal(closed, true);
   assert.ok(events.some(event => event.type === 'run.cancelled'));
+});
+
+test('an unexpected terminal replay failure drains and rejects so the service can restart', { timeout: 5_000 }, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'relay-replay-failure-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const stop = new AbortController();
+  t.after(() => stop.abort());
+  const failure = new Error('replay failed unexpectedly');
+  t.mock.method(TerminalOutbox.prototype, 'replay', async () => { throw failure; });
+  let closed = false;
+  let stopped = false;
+  const environment = fakeEnvironment();
+  environment.close = async () => { closed = true; };
+  await assert.rejects(runRelayDaemon({
+    backendUrl: 'http://relay.test', sandboxId: 'replay-failure', userId: 'alice', token: 'fixture',
+    workspacePath: root, stateDir: join(root, 'state'), preflight: false, signal: stop.signal,
+    logger: testLogger(), environment,
+    fetchFn: async (url, init) => {
+      const path = new URL(String(url)).pathname;
+      if (path.endsWith('/daemon-node-registrations')) {
+        const body = await jsonBody<DaemonNodeRegistration>(init);
+        if (body.status === 'stopped') stopped = true;
+        return jsonResponse({});
+      }
+      if (path.endsWith('/commands')) return jsonResponse({ commands: [] });
+      throw Error(`unexpected URL ${url}`);
+    },
+  }), { message: 'terminal replay stopped', cause: failure });
+  assert.equal(stopped, true);
+  assert.equal(closed, true);
 });
 
 test("a damaged admission shard leaves an unrelated run and polling active", { timeout: 5_000 }, async t => {

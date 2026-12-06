@@ -202,7 +202,9 @@ successful heartbeat clears it. An open command poll keeps its own deadline
 through heartbeat failures and recoveries.
 
 A command poll's deadline covers headers and the full response body, allowing
-two seconds beyond its requested server wait. After a transient poll failure,
+two seconds beyond its requested server wait. An invalid command envelope or
+malformed lease observation counts as a transient poll failure and leaves active
+runs on their current lease policy. After a transient poll failure,
 the daemon retries with zero server wait and a two-second deadline until a poll
 succeeds. A heartbeat that gets through after a failure ends the poll loop's
 ordinary backoff. An explicit `Retry-After` remains a minimum for the failed
@@ -472,12 +474,11 @@ Override those physical thresholds with
 and `RELAY_DAEMON_REPORT_FREE_RESUME_BYTES` (stop < admission < resume).
 
 The daemon supervises its heartbeat and report-replay loops. Expected transport
-failures follow their retry policy. An unexpected loop exit logs a failure and
-drains the daemon, closing admission and requesting execution shutdown; it cannot
-leave the Computer accepting new work with no heartbeat or replay loop. A fatal
-poll/re-registration failure also drains before returning its error. Pending
-reports remain on disk for the next start. Cancelling a retry during shutdown
-does not change an already durable terminal outcome.
+failures follow their retry policy. An unexpected loop exit closes admission,
+drains active runs, and returns a failure so the installed service can restart
+the daemon. A fatal poll or re-registration failure also drains before returning
+its error. Pending reports remain on disk for the next start. Cancelling a retry
+during shutdown does not change an already durable terminal outcome.
 
 The **Reports** section on the Computers page shows the retained queue and its
 quarantined count. On a connected Computer with a current client, its owner can
