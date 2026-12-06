@@ -584,19 +584,17 @@
   margin-top: calc(var(--sp-2) - var(--sp-7));
 }
 
-/* Clear round and speaker boundaries when no phase divider sits between turns:
-   draws a quiet hairline centred inside the existing --sp-7 flex gap so
-   prepending older history pages never alters a turn's box height or shifts
-   the reading anchor. */
-.transcript-turn + .transcript-turn:not(:has(> .transcript-phase)) > .msg-user::before,
-.transcript-turn:has(> .msg-agent) + .transcript-turn:not(:has(> .transcript-phase)) > .msg-agent:not(.grouped)::before {
-  content: "";
-  position: absolute;
-  top: calc(-1 * var(--sp-4));
-  inset-inline: 0;
+/* Quiet structural hairline between rounds and distinct ungrouped speakers.
+   Rendered as a sibling outside .msg so content-visibility: auto on .msg
+   never clips it, and pulled inside the --sp-7 flex gap so the boundary sits
+   at a balanced 20px above and below the rule (40px total vs 32px within a
+   paired user prompt and agent reply). */
+.transcript-turn-separator {
+  flex: none;
   height: var(--sp-hairline);
-  background: var(--line-2);
-  pointer-events: none;
+  margin: calc(var(--sp-5) - var(--sp-7)) 0;
+  border: 0;
+  background: var(--line-1);
 }
 
 .turn-body {

@@ -52,7 +52,7 @@ import { TaskReviewPanel } from "./task-record/TaskReviewPanel";
 import { MessageBlock, isGroupedContinuation, type DerivedMessage } from "./MessageBlock";
 import { DirectDelegationCard } from "./DirectDelegationCard";
 import { directDelegations } from "../lib/directDelegations";
-import { handoffSource, phaseDividerLabel } from "../lib/projectMessages";
+import { handoffSource, hasTurnSeparator, phaseDividerLabel } from "../lib/projectMessages";
 import { parseAutomationOpening } from "../lib/automationOpening";
 import { threadOriginIndex } from "../lib/threads";
 import { threadPanelLayout } from "../lib/threadPanel";
@@ -766,7 +766,9 @@ export function ThreadsView({
                   // Grouping and dividers read neighbours, so they index the
                   // full transcript, not the mounted slice.
                   const i = transcriptStart + offset;
+                  const grouped = isGroupedContinuation(displayMessages, i) && !(msg.kind === "agent" && runSlots.get(msg.runId));
                   const phaseLabel = phaseDividerLabel(displayMessages, i, t);
+                  const showTurnSeparator = !phaseLabel && hasTurnSeparator(displayMessages, i, { grouped });
                   const source = handoffSource(displayMessages, i);
                   const isHandoff = source !== undefined;
                   const PhaseIcon = msg.kind === "agent" && isHandoff ? ActionRoute : null;
@@ -784,6 +786,8 @@ export function ThreadsView({
                             {phaseLabel}
                           </span>
                         </div>
+                      ) : showTurnSeparator ? (
+                        <hr className="transcript-turn-separator" aria-hidden="true" />
                       ) : null}
                       <MessageBlock
                         message={msg}
@@ -792,7 +796,7 @@ export function ThreadsView({
                         slotLabel={msg.kind === "agent" && runSlots.get(msg.runId) ? `collab_style.turn_${runSlots.get(msg.runId)}` : undefined}
                         styleFallback={msg.kind === "agent" && fallbackRuns.has(msg.runId)}
                         sessionId={activeSession?.id ?? ""}
-                        grouped={isGroupedContinuation(displayMessages, i) && !(msg.kind === "agent" && runSlots.get(msg.runId))}
+                        grouped={grouped}
                         agentDisplayNames={agentDisplayNames}
                         logicalAgentNames={logicalAgentNames}
                         logicalAgentImages={logicalAgentImages}
