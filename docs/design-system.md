@@ -150,13 +150,13 @@ Dark register / light register, matching `palette.css`:
 | `--surface-3` | `#2a2a2a` | `#ffffff` | floating surfaces |
 | `--surface-rail` | `#121212` | `#efefec` | navigation rail |
 | `--surface-list` | `#171717` | `#f8f8f6` | list pane |
-| `--surface-band` | `#1e1e1e` | `#e6e6e2` | group bands and Task board lane headers |
+| `--surface-band` | `#1e1e1e` | `#f4f4f1` | group bands and Task board lane headers |
 | `--ink-1` | `#f6f6f4` | `#111110` | headings and emphasis |
 | `--ink-2` | `#deddd9` | `#242422` | body |
 | `--ink-3` | `#bebdb8` | `#494844` | secondary labels and neutral notices |
 | `--ink-4` | `#9e9d98` | `#5c5b56` | timestamps and metadata |
-| `--line-1` | `#454542` | `#cbc9c4` | structural hairline |
-| `--line-2` | `#333330` | `#dcdad5` | soft hairline |
+| `--line-1` | `#454542` | `#dcdad5` | structural hairline |
+| `--line-2` | `#333330` | `#eae9e5` | soft hairline |
 | `--action` | `#f6f6f4` | `#141413` | primary action |
 | `--action-hover` | `#ffffff` | `#2c2c2a` | primary action hover |
 | `--on-action` | `#0c0c0c` | `#ffffff` | primary action label |

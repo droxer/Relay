@@ -484,7 +484,7 @@
   gap: var(--sp-3);
   min-width: 0;
   padding: var(--sp-4);
-  border: var(--hairline);
+  border: var(--hairline-soft);
   border-radius: var(--r-3);
   background: var(--surface-1);
   transition: border-color var(--t-fast) var(--ease);

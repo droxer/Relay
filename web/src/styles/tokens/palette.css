@@ -852,8 +852,8 @@ html[data-theme="light"] {
   /* Framed sheet: sidebar and chrome share the stone ground; list sits cleanly between frame and white sheets. */
   --surface-rail: #efefec;
   --surface-list: #f8f8f6;
-  /* Group and lane headers sit on a recessed stone band. */
-  --surface-band: #e6e6e2;
+  /* Group and lane headers sit on a quiet stone tint. */
+  --surface-band: #f4f4f1;
 
   /* Neutral text; every tier clears AA with headroom on recessed fills and 9% selection washes. */
   --ink-1: #111110; /* charcoal ink */
@@ -861,9 +861,9 @@ html[data-theme="light"] {
   --ink-3: #494844; /* secondary — distinct step below body, clears AA on selected --surface-2 */
   --ink-4: #5c5b56; /* timestamps, meta — clears 5.3:1 on --surface-2 and 3.0:1 chart rest series */
 
-  /* Crisp structural hairlines (1.65:1 on white, 1.44:1 on stone). */
-  --line-1: #cbc9c4; /* hairline */
-  --line-2: #dcdad5; /* hairline-soft */
+  /* Quiet structural hairlines (1.40:1 on white, 1.21:1 on stone). */
+  --line-1: #dcdad5; /* hairline */
+  --line-2: #eae9e5; /* hairline-soft */
 
   /* Near-black primary action with white ink; selection is a clear 9% wash. */
   --action: #141413;

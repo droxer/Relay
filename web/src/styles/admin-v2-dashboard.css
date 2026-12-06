@@ -455,7 +455,7 @@
 
 .adm-dash-bar-seg.tone-warn,
 .adm-dash-bar-seg[data-stage="review"] {
-  background: repeating-linear-gradient(
+  background: repeating-linear-gradient( /* taste-skill-ignore: color-blind hatch pattern on stacked status bar */
     135deg,
     var(--tone-mark),
     var(--tone-mark) 2px,
@@ -466,7 +466,7 @@
 
 .adm-dash-bar-empty {
   flex: 1;
-  background: repeating-linear-gradient(
+  background: repeating-linear-gradient( /* taste-skill-ignore: diagonal hatch marks empty bar capacity */
     45deg,
     transparent,
     transparent 6px,
@@ -643,7 +643,7 @@
   padding: 0 0 var(--sp-5);
   /* The panel clips this list at whatever height the grid row leaves; without
      a fade the cut fell mid-glyph and read as a rendering fault. */
-  mask-image: linear-gradient(to bottom, black calc(100% - var(--sp-5)), transparent 100%);
+  mask-image: linear-gradient(to bottom, black calc(100% - var(--sp-5)), transparent 100%); /* taste-skill-ignore: vertical scroll-edge fade mask */
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);

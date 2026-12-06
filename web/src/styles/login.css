@@ -245,9 +245,9 @@
      field (`border-field` on the Input primitive). */
   border: 0.5px solid var(--field-border);
   border-radius: var(--r-2);
-  /* A real fill tone (not a near-canvas tint) so the field reads as a well
-     to type into, not just a hairline outline on empty space. */
-  background: var(--lg-elevated);
+  /* Crisp surface fill so the field reads as a clean input on the white panel
+     rather than a heavy grey box. */
+  background: var(--surface-1);
   color: var(--lg-ink);
   /* The one field text size (14px), in the sans every in-app field uses. */
   font-family: var(--font-sans);
@@ -287,7 +287,7 @@
 
 .login-input:-webkit-autofill {
   -webkit-text-fill-color: var(--lg-ink);
-  -webkit-box-shadow: 0 0 0 1000px var(--lg-elevated) inset;
+  -webkit-box-shadow: 0 0 0 1000px var(--surface-1) inset;
   transition: background-color 9999s ease-out;
 }
 

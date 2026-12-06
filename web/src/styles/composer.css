@@ -40,7 +40,7 @@
     max(var(--composer-pad-x), var(--safe-right))
     var(--sp-1)
     max(var(--composer-pad-x), var(--safe-left));
-  background: linear-gradient(to top, var(--surface-0) 45%, transparent);
+  background: linear-gradient(to top, var(--surface-0) 45%, transparent); /* taste-skill-ignore: transcript bottom fade above composer */
   pointer-events: none;
   user-select: none;
 }

@@ -42,7 +42,7 @@ export function faviconState(items: readonly ThreadItem[], tasks: ThreadWaitSour
  * chrome follows the browser/OS scheme, so the SVG swaps registers itself. */
 export const FAVICON_INK_LIGHT = {
   canvas: "#efefec",
-  outline: "#cbc9c4",
+  outline: "#dcdad5",
   action: "#7a4e2d",
   live: "#1d4eb8",
   unlit: "#111110",
