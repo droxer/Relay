@@ -130,7 +130,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
   async function sendMessage(
     requestedStyle?: import("../types").CollaborationStyle,
     intent: import("../types").ThreadMessageInput["intent"] = "accomplish",
-    { literal = false, questionId, approve = false, attachmentIds = [], userMessageId: queuedMessageId }: import("../components/composer/Composer").ComposerDispatchOptions = {},
+    { literal = false, questionId, approve = false, attachmentIds = [], connectionGrants, userMessageId: queuedMessageId }: import("../components/composer/Composer").ComposerDispatchOptions = {},
   ) {
     const raw = composerRef.current?.getText().trim() ?? "";
     if ((!raw && !attachmentIds.length) || !selectedUser || threadRunning || projectDispatchDisabled || pending.read()) return false;
@@ -208,7 +208,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
     // Echo the turn immediately. For a continued session we mint the message id
     // here and hand it to the backend so the persisted event reconciles by id.
     const messageOperationKey = threadMessageOperationKey({
-      sessionId: sessionId ?? JSON.stringify([sendKey, pendingTeam?.id, requestedStyle, activeProject?.id, selectedThreadNodeId]),
+      sessionId: sessionId ?? JSON.stringify([sendKey, pendingTeam?.id, requestedStyle, activeProject?.id, selectedThreadNodeId, connectionGrants ?? []]),
       attachmentIds,
       text: goal,
       intent,
@@ -234,6 +234,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
       : { kind: "create", id: userMessageId, text: raw, input: {
           taskGoal: goal,
           attachmentIds,
+          ...(connectionGrants?.length ? { connectionGrants } : {}),
           userMessageId,
           idempotencyKey: userMessageId,
           ...(activeProject ? { projectId: activeProject.id } : {}),
