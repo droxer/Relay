@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import type { TFunction } from "i18next";
 
-import { isGroupedContinuation, phaseDividerLabel, projectMessages, ProjectMessagesAccumulator } from "../src/lib/projectMessages.js";
+import { hasTurnSeparator, isGroupedContinuation, phaseDividerLabel, projectMessages, ProjectMessagesAccumulator, type DerivedMessage } from "../src/lib/projectMessages.js";
 import {
   buildExecutorDisplayNameMap,
   buildLogicalAgentNameMap,
@@ -1313,5 +1313,91 @@ describe("isolated incremental projections", () => {
 
     const stdout = (messages: typeof initial) => messages.find((message) => message.kind === "agent")?.stdout;
     assert.deepEqual([initial, discarded.messages, kept.messages, revised].map(stdout), ["", "Discard", "Keep", "Revise"]);
+  });
+});
+
+describe("hasTurnSeparator", () => {
+  const userMsg = (id: string, live = false): DerivedMessage => ({
+    kind: "user",
+    id,
+    timestamp,
+    text: `Prompt ${id}`,
+    ...(live ? { live: true } : {}),
+  });
+  const agentMsg = (
+    id: string,
+    agentId: string,
+    followUp?: Extract<DerivedMessage, { kind: "agent" }>["followUp"],
+  ): DerivedMessage => ({
+    kind: "agent",
+    id,
+    timestamp,
+    agent: "codex",
+    agentId,
+    runId: `run_${id}`,
+    streaming: false,
+    stdout: "ok",
+    stderr: "",
+    collaborations: [],
+    attachments: [],
+    ...(followUp ? { followUp } : {}),
+  });
+  const systemMsg = (id: string): DerivedMessage => ({
+    kind: "system",
+    id,
+    timestamp,
+    tone: "info",
+    label: "System note",
+  });
+
+  it("separates rounds on new user prompts while keeping user/agent pairs together", () => {
+    const messages: DerivedMessage[] = [
+      userMsg("u1"),
+      agentMsg("a1", "agt_ada"),
+      userMsg("u2"),
+      agentMsg("a2", "agt_ada"),
+    ];
+    assert.equal(hasTurnSeparator(messages, 0), false);
+    assert.equal(hasTurnSeparator(messages, 1), false);
+    assert.equal(hasTurnSeparator(messages, 2), true);
+    assert.equal(hasTurnSeparator(messages, 3), false);
+  });
+
+  it("does not separate live mid-stream user messages or leading system-only prefixes", () => {
+    const leadingSystem: DerivedMessage[] = [systemMsg("s0"), userMsg("u1")];
+    assert.equal(hasTurnSeparator(leadingSystem, 0), false);
+    assert.equal(hasTurnSeparator(leadingSystem, 1), false);
+
+    const liveInterrupt: DerivedMessage[] = [
+      userMsg("u1"),
+      agentMsg("a1", "agt_ada"),
+      userMsg("u2", true),
+    ];
+    assert.equal(hasTurnSeparator(liveInterrupt, 2), false);
+  });
+
+  it("separates ungrouped same-agent turns, skips grouped continuations and handoffs", () => {
+    const messages: DerivedMessage[] = [
+      userMsg("u1"),
+      agentMsg("a1", "agt_ada"),
+      agentMsg("a2", "agt_ada"),
+      agentMsg("a3", "agt_ada", "report_reminder"),
+      agentMsg("a4", "agt_bob"),
+    ];
+    assert.equal(hasTurnSeparator(messages, 2, { grouped: true }), false);
+    assert.equal(hasTurnSeparator(messages, 2, { grouped: false }), true);
+    assert.equal(hasTurnSeparator(messages, 3, { grouped: false }), true);
+    assert.equal(hasTurnSeparator(messages, 4, { grouped: false }), false);
+  });
+
+  it("never separates system rows and preserves round separation across an intervening system row", () => {
+    const messages: DerivedMessage[] = [
+      userMsg("u1"),
+      agentMsg("a1", "agt_ada"),
+      systemMsg("s1"),
+      userMsg("u2"),
+    ];
+    assert.equal(hasTurnSeparator(messages, 2), false);
+    assert.equal(hasTurnSeparator(messages, 3), true);
   });
 });

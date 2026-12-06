@@ -144,6 +144,26 @@ export function phaseDividerLabel(
   return handoffSource(messages, index) ? t("transcript.phase_handoff") : null;
 }
 
+/** Whether a quiet hairline separator should sit above `messages[index]`:
+ *  starts a new round (any non-live user turn after the first) or separates
+ *  distinct non-grouped turns from the same agent when no Handoff divider is
+ *  shown, while keeping a user prompt paired with the agent reply beneath it. */
+export function hasTurnSeparator(
+  messages: DerivedMessage[],
+  index: number,
+  options?: { grouped?: boolean },
+): boolean {
+  if (index <= 0) return false;
+  const message = messages[index];
+  if (!message || message.kind === "system") return false;
+  const prev = previousTranscriptTurn(messages, index);
+  if (!prev) return false;
+  if (message.kind === "user") return !message.live;
+  if (options?.grouped) return false;
+  if (handoffSource(messages, index)) return false;
+  return prev.kind === "agent";
+}
+
 // A JSONL line carrying an agent-protocol envelope. Used to place an agent log
 // that arrived without stream markers: stream records are the agent's own
 // output, so filing them as stderr would render a healthy run as a wall of
