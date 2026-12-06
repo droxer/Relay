@@ -7,11 +7,12 @@ cycle.
 
 from __future__ import annotations
 
+import json
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import JSON, Column, MetaData, Text, Uuid
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import JSON, Column, MetaData, Text, Uuid, func, literal
+from sqlalchemy.dialects.postgresql import JSONB, array
 
 from ..core.ids import new_database_id
 
@@ -59,6 +60,13 @@ def json_type() -> Any:
     differently.
     """
     return JSON().with_variant(JSONB(), "postgresql")
+
+
+def set_json_field(dialect: str, column: Any, key: str, value: str | bool) -> Any:
+    """Set one object key in place without transferring the document."""
+    if dialect == "postgresql":
+        return func.jsonb_set(column, array([key]), literal(value, type_=JSONB))
+    return func.json_set(column, f'$.{json.dumps(key)}', func.json(json.dumps(value)))
 
 
 def database_id_column() -> Column[Any]:

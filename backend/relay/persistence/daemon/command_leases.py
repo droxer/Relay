@@ -5,14 +5,15 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import bindparam, func, select, true, update
+from sqlalchemy import case, func, select, true, tuple_, update
 from sqlalchemy.sql.elements import ColumnElement
 
 from ...core.daemon_records import NODE_POLL_DRAINED_AT
 from ...core.ids import new_relay_id, now_iso
-from ..db_time import parse_db_time, require_db_time
+from ..db_time import format_db_time, parse_db_time, require_db_time
 from ..engine import store_transaction
 from ..events import daemon_event
+from ..sql import set_json_field
 from .rows import command_to_row, lease_expires_at, row_to_command
 from .state import DaemonStoreState
 
@@ -206,41 +207,40 @@ class CommandLeaseRows(DaemonStoreState):
         # lives in SQL so independent registry replicas share the throttle and
         # frequent health probes do not take command-row locks unnecessarily.
         due_at = require_db_time(lease_expires_at(now, lease_seconds * 2 / 3))
-        explicit = [key for key, lease in requested.items() if lease is not None]
-        due = self.commands.c.lease_expires_at <= due_at
-        if explicit:
-            due = due | (
-                self.commands.c.id.in_(explicit)
-                & self.commands.c.command["_deliveryAcknowledged"].as_boolean().is_not(True)
-            )
+        commands = self.commands
+        legacy_ids = [key for key, lease in requested.items() if lease is None]
+        explicit_leases = [(key, lease) for key, lease in requested.items() if lease is not None]
+        due = commands.c.lease_expires_at <= due_at if lease_seconds > 0 else true()
+        eligible = commands.c.id.in_(legacy_ids) & due
+        values: dict[str, Any] = {
+            "updated_at": require_db_time(now),
+            "lease_expires_at": require_db_time(lease_expires_at(now, lease_seconds)),
+        }
+        if explicit_leases:
+            matched = tuple_(commands.c.id, commands.c.lease_id).in_(explicit_leases)
+            unacknowledged = commands.c.command["_deliveryAcknowledged"].as_boolean().is_not(True)
+            eligible |= matched & (due | unacknowledged)
+            acknowledge = commands.c.id.in_([key for key, _ in explicit_leases]) & unacknowledged
+            values["command"] = case((acknowledge, set_json_field(
+                self.engine.dialect.name, commands.c.command, "_deliveryAcknowledged", True,
+            )), else_=commands.c.command)
         with store_transaction(self.engine) as conn:
-            node_pk = self._node_pk(conn, node_id)
-            rows = conn.execute(
-                select(self.commands)
-                .where(self.commands.c.node_id == node_pk)
-                .where(self.commands.c.id.in_(requested))
-                .where(self.commands.c.status == "dispatched")
-                .where(due if lease_seconds > 0 else true())
-                .with_for_update()
-            ).mappings().all()
-            renewals = []
-            acknowledgements = []
-            for row in rows:
-                expected = requested[str(row["id"])]
-                if expected is not None and row["lease_id"] != expected:
-                    continue
-                values = {"renew_id": row["id"], "renewed_at": require_db_time(now),
-                          "expires_at": require_db_time(lease_expires_at(now, lease_seconds))}
-                if expected is not None and not row["command"].get("_deliveryAcknowledged"):
-                    acknowledgements.append({**values, "ack_command": {
-                        **row["command"], "_deliveryAcknowledged": True,
-                    }})
-                else:
-                    renewals.append(values)
-            statement = update(self.commands).where(self.commands.c.id == bindparam("renew_id")).values(
-                updated_at=bindparam("renewed_at"), lease_expires_at=bindparam("expires_at"),
-            )
-            if renewals:
-                conn.execute(statement, renewals)
-            if acknowledgements:
-                conn.execute(statement.values(command=bindparam("ack_command")), acknowledgements)
+            conn.execute(update(commands).where(
+                commands.c.node_id == self._node_pk(conn, node_id),
+                commands.c.status == "dispatched", eligible,
+            ).values(**values))
+
+    def command_lease_records(self, node_id: str, command_ids: set[str]) -> dict[str, dict[str, Any]]:
+        if not command_ids:
+            return {}
+        commands = self.commands
+        with store_transaction(self.engine) as conn:
+            rows = conn.execute(select(
+                commands.c.id, commands.c.status, commands.c.lease_id,
+                commands.c.lease_expires_at, commands.c.run_request_id,
+            ).where(commands.c.node_id == node_id, commands.c.id.in_(command_ids))).mappings()
+            return {str(row["id"]): {
+                "status": row["status"], "leaseId": row["lease_id"],
+                "leaseExpiresAt": format_db_time(row["lease_expires_at"]),
+                "runRequestId": row["run_request_id"],
+            } for row in rows}

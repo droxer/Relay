@@ -11,8 +11,7 @@ from functools import partial
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 from loguru import logger
-from ...core.daemon_records import EXIT_UNCONFIRMED_STATE_KEY, RUNTIME_STARTED_COMMAND_STATE_KEY
-from ...core.ids import now_iso
+from ...core.daemon_records import EXIT_UNCONFIRMED_STATE_KEY
 from ...core.repeat_log import RepeatedFailureLog
 from ...persistence.tables.daemon import ACTIVE_RUN_REQUEST_STATUSES
 from ...tasks.execution import request_execution_owner
@@ -290,7 +289,7 @@ class EventIngestMixin(RegistryState):
         if late_output:
             return
         self._record_permission_request(sandbox_id, command, event)
-        self._note_run_progress(command)
+        self._note_run_progress(command.get("_runRequestId"), command["id"])
 
     def _handle_run_permission_withdrawn(
         self, sandbox_id: str, command: dict[str, Any], event: dict[str, Any], late_output: bool
@@ -362,7 +361,7 @@ class EventIngestMixin(RegistryState):
         self._record_handoff_delivery(command, "running")
         self._record_skipped_skills(command, event.get("skillsSkipped"))
         if not late_output:
-            self._note_run_progress(command)
+            self._note_run_progress(command.get("_runRequestId"), command["id"])
 
     def _handle_run_output(
         self, sandbox_id: str, command: dict[str, Any], event: dict[str, Any], late_output: bool
@@ -388,7 +387,7 @@ class EventIngestMixin(RegistryState):
         seen[event["stream"]] = event["sequence"]
         after_store_commit(self.daemon_store.engine, lambda: self._append_run_output(event["runId"], event["text"]))
         if not late_output:
-            self._note_run_progress(command)
+            self._note_run_progress(command.get("_runRequestId"), command["id"])
 
     def _handle_run_output_batch(
         self, sandbox_id: str, command: dict[str, Any], event: dict[str, Any], late_output: bool
@@ -426,7 +425,7 @@ class EventIngestMixin(RegistryState):
                 partial(self._append_run_output, event["runId"], entry["text"]),
             )
         if not late_output:
-            self._note_run_progress(command, runtime_started=runtime_started)
+            self._note_run_progress(command.get("_runRequestId"), command["id"], runtime_started=runtime_started)
 
     def _handle_run_collaboration(
         self, sandbox_id: str, command: dict[str, Any], event: dict[str, Any], late_output: bool
@@ -461,7 +460,7 @@ class EventIngestMixin(RegistryState):
         )
         seen["collaboration"] = event["sequence"]
         if not late_output:
-            self._note_run_progress(command)
+            self._note_run_progress(command.get("_runRequestId"), command["id"])
 
     def _handle_run_terminal(
         self, sandbox_id: str, command: dict[str, Any], event: dict[str, Any], late_output: bool
@@ -564,14 +563,8 @@ class EventIngestMixin(RegistryState):
         )
         return self.daemon_store.mark_command_failed(sandbox_id, event)
 
-    def _note_run_progress(self, command: dict[str, Any], *, runtime_started: bool = False) -> None:
-        """Record that the command's run is still doing something.
-
-        Streaming output is the only signal a long agent turn gives between
-        dispatch and its terminal event. Without it the reaper judges every run
-        by its dispatch time and cancels work that is plainly alive.
-        """
-        request_id = command.get("_runRequestId")
+    def _note_run_progress(self, request_id: str | None, command_id: str, *, runtime_started: bool = False) -> None:
+        """Throttle progress writes from output and matching daemon leases."""
         if not isinstance(request_id, str) or not request_id:
             return
         now = time.monotonic()
@@ -582,23 +575,10 @@ class EventIngestMixin(RegistryState):
             and now - last < config.DAEMON_RUN_PROGRESS_PERSIST_INTERVAL_SECONDS
         ):
             return
-        request = self.daemon_store.get_run_request(request_id)
-        # Only the run this command belongs to may extend its own deadline; a
-        # late chunk from a superseded command must not revive the request.
-        if not request or request.get("currentCommandId") != command["id"]:
-            self._last_progress_persisted_at.pop(request_id, None)
-            return
-        if request.get("status") not in ACTIVE_RUN_REQUEST_STATUSES:
+        if not self.daemon_store.record_run_progress(request_id, command_id, runtime_started=runtime_started):
             self._last_progress_persisted_at.pop(request_id, None)
             return
         self._last_progress_persisted_at[request_id] = now
-        patch: dict[str, Any] = {"currentProgressAt": now_iso()}
-        if runtime_started:
-            patch["state"] = {
-                **(request.get("state") or {}),
-                RUNTIME_STARTED_COMMAND_STATE_KEY: command["id"],
-            }
-        self.daemon_store.update_run_request(request_id, patch)
 
     def output_for_run(self, run_id: str) -> str:
         return "".join(self.outputs.get(run_id, []))

@@ -14,6 +14,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from relay.core.daemon_records import RUNTIME_STARTED_COMMAND_STATE_KEY
 from relay.daemon_registry.registry import DaemonNodeRegistry
 from relay.daemon_registry.records import daemon_active_run
 from relay.daemon_registry.node_backend import ServerDaemonNodeBackend
@@ -6025,21 +6026,49 @@ def test_run_progress_is_persisted_at_most_once_per_interval() -> None:
             [request] = daemon_store.list_active_run_requests("sbx_alice")
             assert request.get("currentProgressAt")
 
+            replacement_id = new_database_id()
+            daemon_store.update_run_request(request["id"], {"currentCommandId": replacement_id})
+            registry._note_run_progress(request["id"], command["id"], runtime_started=True)
+            unchanged = daemon_store.get_run_request(request["id"])
+            assert unchanged["currentProgressAt"] == request["currentProgressAt"]
+            assert unchanged["state"] == request["state"]
+
+            registry._note_run_progress(request["id"], replacement_id, runtime_started=True)
+            assert daemon_store.get_run_request(request["id"])["state"] == {
+                **request["state"], RUNTIME_STARTED_COMMAND_STATE_KEY: replacement_id,
+            }
+
     asyncio.run(run_flow())
 
 
 @pytest.mark.parametrize("renewal_due", [False, True])
 def test_running_heartbeat_reads_only_lease_fields(tmp_path, renewal_due):
-    _sessions, tasks, registry = _round_result_registry(tmp_path)
-    command = asyncio.run(_run_task_round(
-        registry, ServerDaemonNodeBackend(registry), tasks.create_task({"title": "Running"})["id"],
-    ))
-    daemons = registry.daemon_store
-    leases = [(command["id"], command["leaseId"])]
-    registry.heartbeat("sbx_alice", "node_token", leases)
+    daemons = make_daemon_store(tmp_path)
+    sessions = make_session_store(tmp_path)
+    registry = DaemonNodeRegistry(sessions, daemons)
+    node_id, command_id = new_database_id(), new_database_id()
+    session_id = sessions.create_session({"taskGoal": "Running", "workspacePath": "/work"})["id"]
+    registry.register({
+        "sandboxId": node_id, "token": "node_token", "status": "ready",
+        "supportedAgents": ["codex"], "protocolVersion": 1,
+    })
+    request = daemons.create_run_request({
+        "nodeId": node_id, "sessionId": session_id, "taskGoal": "Running", "state": {"keep": True},
+        "assignments": [{"executorKind": "codex", "mode": "action"}], "currentCommandId": command_id,
+    })
+    daemons.enqueue_command(node_id, {
+        "id": command_id, "type": "run.start", "sessionId": session_id, "runId": new_database_id(),
+        "agent": "codex", "taskGoal": "Running", "_runRequestId": request["id"],
+    })
+    [claimed] = daemons.take_queued_commands(node_id)
+    leases = [(command_id, claimed["leaseId"])]
+    assert registry.heartbeat(node_id, "node_token", [(command_id, "wrong-lease")])["commandLeases"] == []
+    assert "_deliveryAcknowledged" not in daemons.get_command(command_id)["command"]
+    registry.heartbeat(node_id, "node_token", leases)
+    assert daemons.get_command(command_id)["command"]["_deliveryAcknowledged"] is True
     if renewal_due:
         with daemons.engine.begin() as conn:
-            conn.execute(update(daemons.commands).where(daemons.commands.c.id == command["id"])
+            conn.execute(update(daemons.commands).where(daemons.commands.c.id == command_id)
                          .values(lease_expires_at=datetime.now(UTC) - timedelta(seconds=1)))
     registry._last_progress_persisted_at.clear()
     statements = []
@@ -6048,15 +6077,19 @@ def test_running_heartbeat_reads_only_lease_fields(tmp_path, renewal_due):
     def capture(_conn, _cursor, statement, _parameters, _context, _many):
         statements.append(statement)
 
-    heartbeat = registry.heartbeat("sbx_alice", "node_token", leases)
+    heartbeat = registry.heartbeat(node_id, "node_token", leases)
 
-    assert heartbeat["commandLeases"][0]["leaseId"] == command["leaseId"]
+    lease = heartbeat["commandLeases"][0]
+    assert lease["leaseId"] == claimed["leaseId"]
+    if renewal_due:
+        assert datetime.fromisoformat(lease["leaseExpiresAt"]) > datetime.now(UTC)
     assert not heartbeat["settledCommandIds"]
     command_reads = [sql.partition("FROM daemon_commands")[0] for sql in statements
                      if sql.startswith("SELECT") and "FROM daemon_commands" in sql]
     assert command_reads
     assert all("daemon_commands.command," not in columns for columns in command_reads)
     assert not any(sql.startswith("SELECT") and "FROM daemon_run_requests" in sql for sql in statements)
+    assert daemons.get_run_request(request["id"])["currentProgressAt"]
 
 
 def test_workspace_path_comparison_does_not_follow_symlinks() -> None:

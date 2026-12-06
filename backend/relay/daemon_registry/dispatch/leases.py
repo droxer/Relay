@@ -99,10 +99,10 @@ class CommandLeaseMixin(RegistryState):
         accepted = []
         settled = []
         if records is None:
-            records = self._command_lease_records(command_leases)
+            records = self._command_lease_records(sandbox_id, command_leases)
         for command_id, lease_id in dict(command_leases).items():
             record = records.get(command_id)
-            if not record or record.get("nodeId") != sandbox_id:
+            if not record:
                 continue
             if record.get("status") in ("completed", "failed", "cancelled"):
                 settled.append(command_id)
@@ -147,23 +147,22 @@ class CommandLeaseMixin(RegistryState):
             # Output is not: an agent can spend twenty minutes in a build or a
             # single slow tool call without printing a line, and judging it by
             # output alone reaps work that is plainly alive.
-            records = self._command_lease_records(renewable)
+            records = self._command_lease_records(sandbox_id, renewable)
             for command_id, lease_id in renewable:
                 record = records.get(command_id)
-                if (record and record.get('nodeId') == sandbox_id
-                        and record.get('status') == 'dispatched'
+                if (record and record.get('status') == 'dispatched'
                         and (lease_id is None or record.get('leaseId') == lease_id)):
-                    self._note_run_progress(record['command'])
+                    self._note_run_progress(record['runRequestId'], command_id)
             return records
         return {}
 
     def _command_lease_records(
-        self, command_leases: list[tuple[str, str | None]],
+        self, sandbox_id: str, command_leases: list[tuple[str, str | None]],
     ) -> dict[str, dict[str, Any]]:
         ids = list(dict(command_leases))
         records = {}
         for offset in range(0, len(ids), 50):
-            records.update(self.daemon_store.get_commands(set(ids[offset:offset + 50])))
+            records.update(self.daemon_store.command_lease_records(sandbox_id, set(ids[offset:offset + 50])))
         return records
 
     def _renew_known_active_command_leases(
