@@ -312,9 +312,7 @@ def test_scheduler_shutdown_waits_for_worker(tmp_path, monkeypatch):
     asyncio.run(run())
 
 
-def test_delivering_a_run_start_reads_only_thread_status(tmp_path):
-    import time
-
+def test_delivering_a_run_start_reads_only_thread_status(tmp_path, monkeypatch):
     from relay.core.ids import new_database_id
     from relay.daemon_registry.registry import DaemonNodeRegistry
     from store_fixtures import make_daemon_store, make_session_store
@@ -332,7 +330,11 @@ def test_delivering_a_run_start_reads_only_thread_status(tmp_path):
                                          "currentCommandId": command["id"], "taskGoal": "Review",
                                          "assignments": [{"agent": "codex"}]})
     daemons.enqueue_command(node_id, {**command, "_runRequestId": request["id"]})
-    registry._last_reap_at = time.monotonic()
+
+    def unexpected_reap(*args, **kwargs):
+        raise AssertionError("Command polling must leave global recovery to the lifecycle worker")
+
+    monkeypatch.setattr(registry, "reap_stale_runs", unexpected_reap)
     statements = capture_sql(sessions)
     assert registry.take_commands(node_id, "secret", limit=1)[0]["id"] == command["id"]
     thread_reads = [sql for sql in statements if sql.startswith("SELECT sessions.") or "FROM session_events" in sql]
@@ -379,3 +381,29 @@ def test_notification_watcher_batches_offline_transport_reads(tmp_path):
     assert all("daemon_node_agents" not in statement and "daemon_commands" not in statement
                and "daemon_runs" not in statement for statement in statements)
     assert notifications.list_for_user(owner)["notifications"] == [incident]
+
+
+def test_delivery_projections_use_exact_thread_events(tmp_path, monkeypatch):
+    from relay.daemon_registry.registry import DaemonNodeRegistry
+    from store_fixtures import make_daemon_store, make_session_store
+
+    sessions = make_session_store(tmp_path)
+    registry = DaemonNodeRegistry(sessions, make_daemon_store(tmp_path))
+    thread_id = sessions.create_session({"workspacePath": "/workspace", "taskGoal": "Review"})["id"]
+    command = {
+        "sessionId": thread_id, "runId": "run", "assignmentId": "assignment", "agent": "codex",
+        "reportExecutionStarted": True, "delivery": {"roundId": "round"},
+        "_skillsSkipped": [{"skillId": "skill", "slug": "test-skill", "reason": "unavailable"}],
+    }
+
+    def unexpected_hydration(*args, **kwargs):
+        raise AssertionError("Recording delivery must not read the Thread history")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(sessions, "get_session", unexpected_hydration)
+        for _ in range(2):
+            registry._record_handoff_delivery(command, "started")
+            registry._record_skipped_skills(command, [])
+    events = sessions.get_session(thread_id)["events"]
+    ids = [event["id"] for event in events]
+    assert ids.count("delivery_run_started") == ids.count("skills_skipped_run") == 1

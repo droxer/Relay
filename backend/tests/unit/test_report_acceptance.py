@@ -868,3 +868,80 @@ def test_new_output_reports_share_receipt_and_command_access(tmp_path):
     assert sum("FROM daemon_report_receipts" in statement for statement in statements) <= 2
     assert sum("FROM daemon_commands" in statement for statement in statements) <= 2
     assert sum(statement.startswith("UPDATE daemon_commands SET command=") for statement in statements) == 1
+
+
+@pytest.mark.parametrize("wire", ["events", "reports"])
+@pytest.mark.parametrize("prune", [False, True])
+def test_receipt_retires_only_with_matching_generation_and_computer(tmp_path, wire, prune):
+    import json
+    from dataclasses import replace
+
+    from fastapi.testclient import TestClient
+    from relay.app import create_app
+
+    registry, _, output = fixture(tmp_path)
+    event = {
+        **{key: value for key, value in output.items() if key not in ("stream", "sequence", "text", "replayed")},
+        "type": "run.cancelled", "reason": "Stopped.", "lastOutputSequence": -1,
+    }
+    registry.register({"sandboxId": "other", "token": "other-secret", "workspacePath": "/other",
+                       "protocolVersion": 2, "supportedAgents": ["codex"]})
+    app = create_app(str(tmp_path / "app"))
+    app.state.context = replace(app.state.context, registry=registry)
+    client = TestClient(app)
+    reports_url = "/api/v1/daemon-nodes/node/reports"
+    body = json.dumps(event)
+    report = {"body": body, "id": "a" * 64, "digest": sha256(body.encode()).hexdigest()}
+    auth = {"Authorization": "Bearer secret"}
+
+    def accept():
+        headers = {**auth, "X-Relay-Receipt-Release": "1"}
+        if wire == "events":
+            response = client.post(reports_url.replace("/reports", "/events"), content=body, headers={
+                **headers, "Content-Type": "application/json", "X-Relay-Report-Id": report["id"],
+                "X-Relay-Report-Digest": report["digest"],
+            })
+            assert response.status_code == 200, response.text
+            return response.headers["X-Relay-Receipt-Token"]
+        response = client.post(reports_url, json={"reports": [report]}, headers=headers)
+        assert response.status_code == 200, response.text
+        return response.json()["receipts"][0]["releaseToken"]
+
+    if prune:
+        # Simulate a receipt accepted by a pre-upgrade backend. The first
+        # verified retry through the new protocol gives it a generation.
+        from relay.persistence.tables.daemon_reports import report_receipts
+        from sqlalchemy import update
+
+        registry.handle_durable_report("node", event, "secret", report["id"], report["digest"])
+        with registry.daemon_store.engine.begin() as conn:
+            conn.execute(update(report_receipts).where(report_receipts.c.report_id == report["id"])
+                         .values(release_token=None))
+
+    generation = accept()
+    assert accept() == generation
+    release = {"commandId": event["commandId"], "id": report["id"], "token": generation}
+
+    def release_at(url, release, headers):
+        response = client.post(url, json={"releases": [release]}, headers=headers)
+        assert response.status_code == 200, response.text
+        assert response.json()["released"] is True
+
+    release_at(reports_url.replace("/node/", "/other/"), release, {"Authorization": "Bearer other-secret"})
+    release_at(reports_url, {**release, "token": new_database_id()}, auth)
+    assert accept() == generation
+    if prune:
+        assert registry.daemon_store.prune_terminal_records(0, 0)["commands"] == 1
+        assert accept() == generation  # The original acknowledgement may have been lost.
+    release_at(reports_url, release, auth)
+    assert not registry.daemon_store.report_was_accepted("node", event["commandId"], report["id"], report["digest"])
+    stop = {"id": new_database_id(), "type": "run.cancel", "commandId": event["commandId"],
+            "targetLeaseId": event["leaseId"], "sessionId": event["sessionId"],
+            "runId": event["runId"], "agent": event["agent"], "reason": "Stopped again."}
+    registry.daemon_store.enqueue_command("node", stop)
+    assert [command["id"] for command in registry.daemon_store.take_queued_commands("node")] == [stop["id"]]
+    second = accept()
+    assert registry.daemon_store.get_command(stop["id"])["status"] == "completed"
+    assert second != generation
+    release_at(reports_url, release, auth)
+    assert accept() == second
