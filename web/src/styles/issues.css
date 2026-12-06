@@ -15,9 +15,13 @@
   position: sticky;
   top: var(--list-head-h);
   z-index: 1;
-  padding: var(--sp-2) var(--sp-3);
+  padding: var(--sp-2) 0;
   border-bottom: var(--hairline-soft);
-  background: var(--surface-band);
+  background: var(--surface-sheet);
+}
+
+.issues-group + .issues-group .issues-band > td {
+  padding-top: var(--sp-5);
 }
 
 .issues-band { --row-accent: var(--ink-3); }
@@ -74,6 +78,11 @@
   .task-table .issues-band > td[data-slot="table-cell"] {
     padding: var(--sp-2) var(--sp-4);
     border-bottom: 0;
+    background: var(--surface-band);
+  }
+
+  .issues-group + .issues-group .issues-band > td {
+    padding-top: var(--sp-2);
   }
 
   /* Project names can be much longer than a phone row. Keep the whole

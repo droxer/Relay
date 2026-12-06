@@ -28,14 +28,24 @@
    lengths, not scale steps: the design grid bans arbitrary bracket values in
    component classes, so the tracks live here where column geometry always
    lived. */
-.task-col-ref { width: 76px; min-width: 76px; white-space: nowrap; }
-.task-col-priority { width: 104px; }
+.task-table .task-col-select {
+  width: var(--control-h-2xs);
+  padding-inline-start: 0;
+  padding-inline-end: var(--sp-1);
+}
+.task-table th[data-slot="table-head"]:last-child,
+.task-table td[data-slot="table-cell"]:last-child {
+  padding-inline-end: 0;
+}
+.task-col-ref { width: 64px; min-width: 64px; white-space: nowrap; }
+.task-col-priority { width: 84px; }
 .task-col-due {
-  width: 150px;
+  width: 112px;
+  min-width: 96px;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.task-col-assignee { width: 204px; min-width: 204px; }
+.task-col-assignee { width: 188px; min-width: 188px; }
 .task-col-actions { width: 176px; text-align: right; }
 /* The title is the one flexible track. Under auto table layout a nowrap
    cell's min-content is the WHOLE title,
@@ -52,11 +62,11 @@
   position: sticky;
   top: 0;
   z-index: 2;
-  background: var(--surface-0);
+  background: var(--surface-sheet);
 }
 
 .backlog-row {
-  --agent-pip-surface: var(--surface-0);
+  --agent-pip-surface: var(--surface-sheet);
   --row-accent: var(--ink-3);
 }
 .backlog-row[data-status="running"] { --row-accent: var(--live); }
@@ -67,7 +77,7 @@
 
 /* Match the table primitive's translucent hover wash on an unselected row. */
 tr[data-slot="table-row"]:not([data-selected="true"]):hover {
-  --agent-pip-surface: color-mix(in srgb, var(--ink-1) 4%, var(--surface-0));
+  --agent-pip-surface: color-mix(in srgb, var(--ink-1) 4%, var(--surface-sheet));
 }
 
 /* The leading rail is a .state-mark; the row owns the accent so the mark and
@@ -338,6 +348,16 @@ tr[data-routine-state="paused"] .backlog-row-title,
 .inline-field--assignee > svg { display: none; }
 .inline-field--static { cursor: default; }
 
+/* Pull desktop inline controls flush with their column headers while keeping
+   their horizontal hover-pill padding intact. */
+.task-table td[data-slot="table-cell"] .inline-field:not(.inline-field--icon) {
+  margin-inline-start: calc(var(--sp-1) * -1);
+}
+.task-table td[data-slot="table-cell"].task-col-due .inline-field {
+  margin-inline-start: 0;
+  margin-inline-end: calc(var(--sp-1) * -1);
+}
+
 button.inline-field:hover,
 button.inline-field[aria-expanded="true"] {
   background: var(--control-fill-hover);
@@ -506,7 +526,7 @@ button.inline-field[aria-expanded="true"] {
 
 .routine-page {
   /* Flat canvas — no top wash; the list reads as a single plane. */
-  background: var(--surface-0);
+  background: var(--surface-sheet);
 }
 
 /* The rail already dims an empty section; on this rail its "0" goes too, so
@@ -600,7 +620,7 @@ button.inline-field[aria-expanded="true"] {
    selector, not .backlog-row: routine rows carry data-selected too. */
 tr[data-selected="true"] {
   background: var(--action-soft);
-  --agent-pip-surface: color-mix(in srgb, var(--action) var(--selection-wash-strength, 8%), var(--surface-0));
+  --agent-pip-surface: color-mix(in srgb, var(--action) var(--selection-wash-strength, 8%), var(--surface-sheet));
 }
 
 /* The accent bar used to be an ::after on a position:relative flex row; a
@@ -862,11 +882,17 @@ tr[data-selected="true"] > td:first-child {
     margin-right: 0;
   }
 
+  .task-table td[data-slot="table-cell"] .inline-field:not(.inline-field--icon),
+  .task-table td[data-slot="table-cell"].task-col-due .inline-field {
+    margin-inline: 0;
+  }
+
   .task-table .task-col-assignee .inline-field {
     height: auto;
     min-height: 0;
     max-width: 100%;
     min-width: 0;
+    margin-inline: 0;
     padding: 0;
   }
 
@@ -889,6 +915,7 @@ tr[data-selected="true"] > td:first-child {
   }
 
   .task-table .issue-col-status .inline-field {
+    margin-inline: 0;
     padding: 0;
   }
 

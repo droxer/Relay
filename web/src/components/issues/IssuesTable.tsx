@@ -77,11 +77,11 @@ export function IssuesTable({
   const showProject = groupBy !== "project";
   const columnCount = 6 + Number(showStatus) + Number(showProject);
 
-  function head(key: IssueSortKey, label: string, className?: string): ReactNode {
+  function head(key: IssueSortKey, label: string, className?: string, align: "start" | "end" = "start"): ReactNode {
     const { active, direction, ariaSort } = sortIndicator(sort, key);
     return (
       <TableHead className={className} aria-sort={sort?.key === key ? ariaSort : undefined}>
-        <SortColumnButton label={label} sortKey={key} onSort={onSort} align="start" active={active} direction={direction} />
+        <SortColumnButton label={label} sortKey={key} onSort={onSort} align={align} active={active} direction={direction} />
       </TableHead>
     );
   }
@@ -109,7 +109,7 @@ export function IssuesTable({
           {showProject ? head("project", t("issues.col_project"), "issue-col-project") : null}
           {head("priority", t("backlog.priority"), "task-col-priority")}
           {head("assignee", t("backlog.assignee"), "task-col-assignee")}
-          {head("due", t("backlog.due"), "task-col-due")}
+          {head("due", t("backlog.due"), "task-col-due", "end")}
         </TableRow>
       </TableHeader>
       {groups.map((group) => (

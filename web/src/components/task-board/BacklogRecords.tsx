@@ -240,7 +240,7 @@ export function BacklogTaskList({
     [sort],
   );
 
-  function sortHead(key: BacklogSortKey, label: string): ReactNode {
+  function sortHead(key: BacklogSortKey, label: string, align: "start" | "end" = "start"): ReactNode {
     const { active, direction } = sortIndicator(sort, key);
     return (
       <BacklogCells.Read>
@@ -249,7 +249,7 @@ export function BacklogTaskList({
             label={label}
             sortKey={key}
             onSort={s.onSort}
-            align="start"
+            align={align}
             active={active}
             direction={direction}
           />
@@ -366,7 +366,7 @@ export function BacklogTaskList({
     {
       id: "due",
       meta: { headClass: "task-col-due", cellClass: "task-col-due" } satisfies ColumnChrome,
-      header: () => <BacklogCells.Read>{(s) => sortHead("due", s.t("backlog.due"))}</BacklogCells.Read>,
+      header: () => <BacklogCells.Read>{(s) => sortHead("due", s.t("backlog.due"), "end")}</BacklogCells.Read>,
       cell: ({ row }) => <BacklogCells.Read>{(s) => (
         <InlineDue
           task={row.original}
