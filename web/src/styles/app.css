@@ -20,10 +20,6 @@
 @import "./detail-skeleton.css" layer(relay);
 @import "./collab-style.css" layer(relay);
 @import "./agent-stream.css" layer(relay);
-/* KaTeX's own stylesheet, pulled into `relay` so markdown.css can override its
-   display-equation spacing by source order. Unlayered it would outrank every
-   app rule and the adjustments below it would silently do nothing. */
-@import "katex/dist/katex.min.css" layer(relay);
 @import "./markdown.css" layer(relay);
 @import "./syntax.css" layer(relay);
 @import "./artifact.css" layer(relay);

@@ -211,13 +211,12 @@ describe("markdown pipeline", () => {
 describe("markdown component wiring", () => {
   const source = readWeb("src/components/Markdown.tsx");
 
-  it("builds the plugin lists once at module scope", () => {
-    // A fresh array literal per render is a new identity, which makes
-    // react-markdown rebuild its processor on every streamed token.
+  it("reuses plugin lists across streamed Markdown renders", () => {
     assert.match(source, /const REMARK_PLUGINS[^=]*=/);
     assert.match(source, /const REHYPE_PLUGINS[^=]*=/);
     assert.match(source, /remarkPlugins=\{REMARK_PLUGINS\}/);
-    assert.match(source, /rehypePlugins=\{REHYPE_PLUGINS\}/);
+    assert.match(source, /mathRequest \?\?= import\("\.\/markdown\/katex"\)/);
+    assert.match(source, /return hasMath \? plugins \?\? REHYPE_PLUGINS : REHYPE_PLUGINS/);
   });
 
   it("never enables raw HTML or trusted KaTeX", () => {
@@ -303,7 +302,7 @@ describe("markdown stylesheet", () => {
   });
 
   it("loads KaTeX inside the relay layer so app rules can still win", () => {
-    assert.match(readWeb("src/styles/app.css"), /@import "katex\/dist\/katex\.min\.css" layer\(relay\)/);
+    assert.match(readWeb("src/styles/katex.css"), /@import "katex\/dist\/katex\.min\.css" layer\(relay\)/);
   });
 
   it("caps transcript prose at a reading measure while wide blocks keep the column", () => {

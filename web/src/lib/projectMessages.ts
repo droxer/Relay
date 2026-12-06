@@ -230,11 +230,11 @@ type RunStreams = { stdout: string; stderr: string };
 type RunProjectionState = RunStreams & {
   /** The run's current (latest) block. */
   index: number;
-  attachmentIds: Set<string>;
+  attachmentIds: ReadonlySet<string>;
   /** The run's whole output; its current block shows it from the offsets. */
   stdoutStart: number;
   stderrStart: number;
-  collaborations: CodexCollaborationEvent[];
+  collaborations: readonly CodexCollaborationEvent[];
   /** Keep the streamed output and its cut for replay after completion. */
   completedOutput?: { streamed: RunStreams; fallback: RunStreams; streamedStdoutStart: number };
   /** For a steered Antigravity run, keep the original cuts even when recovery
@@ -302,41 +302,33 @@ export class ProjectMessagesAccumulator {
   private windowRunAgentIds?: ReadonlyMap<string, AgentRun["logicalAgentId"]>;
   private out: DerivedMessage[] = [];
   private snapshot: DerivedMessage[] = [];
-  private readonly runState = new Map<string, RunProjectionState>();
+  private runState = new Map<string, RunProjectionState>();
   /** Open permission prompts by id: the resolution names only the id. */
-  private readonly prompts = new Map<string, OpenPrompt>();
+  private prompts = new Map<string, OpenPrompt>();
 
   /** Derive the next projection without changing this committed accumulator. */
   advance(session: RelaySession | undefined, t: TFunction): { accumulator: ProjectMessagesAccumulator; messages: DerivedMessage[] } {
     const next = new ProjectMessagesAccumulator();
-    next.sessionId = this.sessionId;
-    next.taskGoal = this.taskGoal;
-    next.createdAt = this.createdAt;
-    next.translator = this.translator;
-    next.processedEvents = this.processedEvents;
-    next.lastEventId = this.lastEventId;
-    next.eventStart = this.eventStart;
-    next.transcriptRevision = this.transcriptRevision;
-    next.windowRunAgentIds = this.windowRunAgentIds;
-    next.out = [...this.out];
-    next.snapshot = this.snapshot;
-    for (const [requestId, prompt] of this.prompts) next.prompts.set(requestId, prompt);
-    for (const [runId, state] of this.runState) {
-      next.runState.set(runId, {
-        ...state,
-        attachmentIds: new Set(state.attachmentIds),
-        collaborations: [...state.collaborations],
-      });
+    if (session && this.canAppend(session, t)) {
+      next.sessionId = this.sessionId;
+      next.taskGoal = this.taskGoal;
+      next.createdAt = this.createdAt;
+      next.translator = this.translator;
+      next.processedEvents = this.processedEvents;
+      next.lastEventId = this.lastEventId;
+      next.eventStart = this.eventStart;
+      next.transcriptRevision = this.transcriptRevision;
+      next.windowRunAgentIds = this.windowRunAgentIds;
+      next.out = [...this.out];
+      next.snapshot = this.snapshot;
+      next.prompts = new Map(this.prompts);
+      next.runState = new Map(this.runState);
     }
     return { accumulator: next, messages: next.update(session, t) };
   }
 
-  update(session: RelaySession | undefined, t: TFunction): DerivedMessage[] {
-    if (!session) {
-      this.clear();
-      return [];
-    }
-    const appendOnly = this.sessionId === session.id
+  private canAppend(session: RelaySession, t: TFunction): boolean {
+    return this.sessionId === session.id
       && this.taskGoal === session.taskGoal
       && this.createdAt === session.createdAt
       && this.eventStart === session.eventStart
@@ -344,6 +336,21 @@ export class ProjectMessagesAccumulator {
       && this.translator === t
       && this.processedEvents <= session.events.length
       && (this.processedEvents === 0 || session.events[this.processedEvents - 1]?.id === this.lastEventId);
+  }
+
+  // Projection branches share historical runs. Copy only a run being changed.
+  private editRun(runId: string, state: RunProjectionState): RunProjectionState {
+    const editable = { ...state };
+    this.runState.set(runId, editable);
+    return editable;
+  }
+
+  update(session: RelaySession | undefined, t: TFunction): DerivedMessage[] {
+    if (!session) {
+      this.clear();
+      return [];
+    }
+    const appendOnly = this.canAppend(session, t);
     if (!appendOnly) this.initialize(session, t);
 
     let changed = !appendOnly;
@@ -435,9 +442,10 @@ export class ProjectMessagesAccumulator {
    * it, so the run's output continues in a new block after the message
    * instead of growing the block above it. */
   private continueRunAfterLiveMessage(runId: string, eventId: string, timestamp: string): void {
-    const state = this.runState.get(runId);
-    const block = state ? this.out[state.index] : undefined;
-    if (!state || block?.kind !== "agent" || !block.streaming) return;
+    const existing = this.runState.get(runId);
+    const block = existing ? this.out[existing.index] : undefined;
+    if (!existing || block?.kind !== "agent" || !block.streaming) return;
+    const state = this.editRun(runId, existing);
     const priorIndex = state.index;
     const stdoutStart = lineBoundary(state.stdout, state.stdoutStart);
     const stderrStart = lineBoundary(state.stderr, state.stderrStart);
@@ -522,8 +530,9 @@ export class ProjectMessagesAccumulator {
     t: TFunction,
   ): boolean {
     const { index, created } = this.ensureRun(event.runId, event.agent, event.timestamp);
-    const state = this.runState.get(event.runId);
-    if (!state) return created;
+    const existing = this.runState.get(event.runId);
+    if (!existing) return created;
+    const state = this.editRun(event.runId, existing);
     const entries = event.type === "agent.output" ? [event] : event.entries;
     const completed = state.completedOutput;
     const output = completed ? { ...completed.streamed } : state;
@@ -590,10 +599,11 @@ export class ProjectMessagesAccumulator {
         const ensured = this.ensureRun(event.runId, event.agent, event.timestamp);
         const state = this.runState.get(event.runId);
         if (!state) return ensured.created;
-        state.collaborations.push(event.collaboration);
+        const collaborations = [...state.collaborations, event.collaboration];
+        this.runState.set(event.runId, { ...state, collaborations });
         const block = this.out[ensured.index];
         if (block.kind === "agent") {
-          this.out[ensured.index] = { ...block, collaborations: [...state.collaborations] };
+          this.out[ensured.index] = { ...block, collaborations };
           return true;
         }
         return ensured.created;
@@ -605,7 +615,7 @@ export class ProjectMessagesAccumulator {
         if (runId && state) {
           const block = this.out[state.index];
           if (!state.attachmentIds.has(event.artifact.id) && block.kind === "agent") {
-            state.attachmentIds.add(event.artifact.id);
+            this.runState.set(runId, { ...state, attachmentIds: new Set([...state.attachmentIds, event.artifact.id]) });
             this.out[state.index] = { ...block, attachments: [...block.attachments, event.artifact] };
             return true;
           }
@@ -675,8 +685,9 @@ export class ProjectMessagesAccumulator {
         return true;
       case "agent.completed": {
         const ensured = this.ensureRun(event.runId, event.agent, event.timestamp);
-        const state = this.runState.get(event.runId);
-        if (!state) return ensured.created;
+        const existing = this.runState.get(event.runId);
+        if (!existing) return ensured.created;
+        const state = this.editRun(event.runId, existing);
         if (event.agentLog) {
           state.completedOutput = {
             streamed: state.completedOutput?.streamed ?? { stdout: state.stdout, stderr: state.stderr },

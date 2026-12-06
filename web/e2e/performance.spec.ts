@@ -43,6 +43,9 @@ const LONG_THREAD = session("s-0", 0, 150);
 const markdownSignatures = ["KaTeX parse error", "highlightAuto", "micromark"];
 const appSignature = "Manage users, computers, and organization settings.";
 const appStylesSignature = ".adm-dash-kpis";
+const threadComposerSignature = "composer-textarea-wrap";
+const katexStylesSignature = "KaTeX_Main";
+const projectWorkspaceSignature = "project-tasks-tab-count";
 const emptyHomeStats: HomeStatsResponse = {
   period: "week", startDate: null, endDate: null, timeZone: "UTC",
   tasks: { completed: 0, created: 0, open: 0, inProgress: 0 },
@@ -1012,7 +1015,7 @@ for (const { path, panel } of [
   { path: "/home", panel: "#home-panel" },
   { path: "/settings/language", panel: "#settings-panel" },
 ]) {
-  test(`signed-in ${path} starts without mounting a Thread or loading Markdown`, async ({ page }) => {
+  test(`signed-in ${path} starts without downloading the Thread composer or Markdown`, async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem("relay-web.signedIn", "1");
       const observer = new MutationObserver(() => {
@@ -1034,8 +1037,52 @@ for (const { path, panel } of [
     await expect(page.locator(panel)).toBeVisible();
     await page.waitForLoadState("networkidle");
     await expect(page.locator("html")).not.toHaveAttribute("data-startup-thread", "mounted");
-    const code = (await Promise.all(assets.values())).join("\n");
-    for (const signature of markdownSignatures) expect(code).not.toContain(signature);
+    const script = (await Promise.all([...assets].filter(([path]) => path.endsWith(".js")).map(([, body]) => body))).join("\n");
+    const css = (await Promise.all([...assets].filter(([path]) => path.endsWith(".css")).map(([, body]) => body))).join("\n");
+    for (const signature of [...markdownSignatures, threadComposerSignature]) expect(script).not.toContain(signature);
+    expect(css).not.toContain(katexStylesSignature);
+  });
+}
+
+test("a Project workspace downloads its code while the Project list is pending", async ({ page }) => {
+  const project = { id: "perf-project", name: "Sample project", computerId: "node:perf-node", ownerUserId: USER_ID,
+    enabled: true, members: [], workspaceLayout: "project", version: 1, createdAt: hoursAgo(2), updatedAt: hoursAgo(1) };
+  const index = Promise.withResolvers<void>();
+  const assets = watchStartupAssets(page);
+  await page.route("**/api/**", async route => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname.endsWith("/auth/me")) return route.fulfill({ json: { authenticated: true, user: USER } });
+    if (pathname.endsWith("/projects")) await index.promise;
+    return route.fulfill({ json: { agents: [], teams: [], nodes: [computer], sessions: [], projects: [project], tasks: [], homeTaskNeedsYou: 0 } });
+  });
+
+  try {
+    await page.goto(`/projects/${project.id}?tab=tasks`);
+    await expect.poll(async () => {
+      const scripts = [...assets].filter(([path]) => path.endsWith(".js"));
+      return (await Promise.all(scripts.map(([, body]) => body))).some(body => body.includes(projectWorkspaceSignature));
+    }).toBe(true);
+  } finally {
+    index.resolve();
+  }
+  await expect(page.locator(".project-workspace-page")).toContainText(project.name);
+});
+
+for (const [notation, math] of [["dollar delimiters", "$$\nx^2\n$$"], ["an encoded math fence", "~~~m&#97;th\ny^2\n~~~"]]) {
+  test(`a Thread renders display math from ${notation} without loading the syntax highlighter`, async ({ page }) => {
+    await mockApi(page);
+    const assets = watchStartupAssets(page);
+    await page.route("**/api/v1/threads/math?*", route => route.fulfill({
+      json: { ...session("math", 0), taskGoal: `A display equation\n\n${math}` },
+    }));
+    await page.goto("/threads/math");
+    await expect(page.locator(".composer-textarea")).toBeVisible();
+    const equation = page.locator(".md-body .katex-display");
+    await expect(equation.locator(".katex-html")).toBeVisible();
+    await expect(equation.locator(".katex-mathml")).toHaveCSS("position", "absolute");
+    await expect(equation).toHaveCSS("overflow-x", "auto");
+    await page.waitForLoadState("networkidle");
+    expect((await Promise.all(assets.values())).join("\n")).not.toContain("highlightAuto");
   });
 }
 
@@ -1059,11 +1106,15 @@ test("sign-in resumes a protected Thread and renders its code blocks", async ({ 
   await form.locator('input[name="password"]').fill("browser fixture");
   await form.getByRole("button", { name: "Sign in" }).click();
   await expect(page.locator(".agent-code").last()).toContainText("turn149");
+  await expect(page.locator(".agent-code").last().locator(".hljs-keyword").first()).toHaveText("export");
   expect(new URL(page.url()).pathname).toMatch(/\/threads\/s-0$/);
   const code = (await Promise.all(assets.values())).join("\n");
   expect(code).toContain(appSignature);
   expect(code).toContain(appStylesSignature);
-  for (const signature of markdownSignatures) expect(code).toContain(signature);
+  expect(code).toContain("micromark");
+  expect(code).toContain("highlightAuto");
+  expect(code).not.toContain("KaTeX parse error");
+  expect(code).not.toContain(katexStylesSignature);
 });
 
 test("the eager bundle ships no markdown pipeline, syntax grammars or unused locales", async ({ page, request }) => {
