@@ -5969,7 +5969,7 @@ def test_a_silent_run_stays_alive_while_its_daemon_holds_the_lease() -> None:
     asyncio.run(run_flow())
 
 
-def test_run_progress_is_persisted_at_most_once_per_interval(monkeypatch) -> None:
+def test_run_progress_is_persisted_at_most_once_per_interval() -> None:
     async def run_flow() -> None:
         with TemporaryDirectory() as root:
             session_store = make_session_store(root)
@@ -5997,16 +5997,12 @@ def test_run_progress_is_persisted_at_most_once_per_interval(monkeypatch) -> Non
                 },
             )
             [command] = registry.take_commands("sbx_alice", "node_token")
-            writes = 0
-            original = daemon_store.update_run_request
+            writes = []
 
-            def counting_update(request_id, patch):
-                nonlocal writes
-                if "currentProgressAt" in patch:
-                    writes += 1
-                return original(request_id, patch)
-
-            monkeypatch.setattr(daemon_store, "update_run_request", counting_update)
+            @event.listens_for(daemon_store.engine, "before_cursor_execute")
+            def observe_progress(_conn, _cursor, statement, _parameters, _context, _many):
+                if statement.startswith("UPDATE daemon_run_requests") and "current_progress_at" in statement:
+                    writes.append(statement)
             for sequence in range(25):
                 registry.handle_event(
                     "sbx_alice",
@@ -6023,11 +6019,44 @@ def test_run_progress_is_persisted_at_most_once_per_interval(monkeypatch) -> Non
                     "node_token",
                 )
 
-            assert writes == 1
+            assert len(writes) == 1
+            assert "assignments=" not in writes[0]
+            assert "current_command_id =" in writes[0].partition("WHERE")[2]
             [request] = daemon_store.list_active_run_requests("sbx_alice")
             assert request.get("currentProgressAt")
 
     asyncio.run(run_flow())
+
+
+@pytest.mark.parametrize("renewal_due", [False, True])
+def test_running_heartbeat_reads_only_lease_fields(tmp_path, renewal_due):
+    _sessions, tasks, registry = _round_result_registry(tmp_path)
+    command = asyncio.run(_run_task_round(
+        registry, ServerDaemonNodeBackend(registry), tasks.create_task({"title": "Running"})["id"],
+    ))
+    daemons = registry.daemon_store
+    leases = [(command["id"], command["leaseId"])]
+    registry.heartbeat("sbx_alice", "node_token", leases)
+    if renewal_due:
+        with daemons.engine.begin() as conn:
+            conn.execute(update(daemons.commands).where(daemons.commands.c.id == command["id"])
+                         .values(lease_expires_at=datetime.now(UTC) - timedelta(seconds=1)))
+    registry._last_progress_persisted_at.clear()
+    statements = []
+
+    @event.listens_for(daemons.engine, "before_cursor_execute")
+    def capture(_conn, _cursor, statement, _parameters, _context, _many):
+        statements.append(statement)
+
+    heartbeat = registry.heartbeat("sbx_alice", "node_token", leases)
+
+    assert heartbeat["commandLeases"][0]["leaseId"] == command["leaseId"]
+    assert not heartbeat["settledCommandIds"]
+    command_reads = [sql.partition("FROM daemon_commands")[0] for sql in statements
+                     if sql.startswith("SELECT") and "FROM daemon_commands" in sql]
+    assert command_reads
+    assert all("daemon_commands.command," not in columns for columns in command_reads)
+    assert not any(sql.startswith("SELECT") and "FROM daemon_run_requests" in sql for sql in statements)
 
 
 def test_workspace_path_comparison_does_not_follow_symlinks() -> None:
