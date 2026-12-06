@@ -8,7 +8,6 @@ import {
   withBackendReconnect,
   postJson,
   postJsonResponse,
-  postJsonRequest,
   postJsonWithRetry,
   isTransientStatus,
   eventPostRetryLogger,
@@ -43,7 +42,7 @@ import { legacyUserId, userIdFromEnv } from "./legacy-names.js";
 import { loadManagedEnrollment, saveManagedEnrollment } from "./managed-enrollment.js";
 import { createLocalRuntime, localProcessExecStream } from "./local-runtime.js";
 import { AgentNotInstalledError, AgentUnresponsiveError } from "./agent-preflight.js";
-import { responseErrorDetail, transportErrorDetail } from "./http-error-detail.js";
+import { consumeResponseBody, responseErrorDetail, transportErrorDetail } from "./http-error-detail.js";
 export { localProcessExecStream } from "./local-runtime.js";
 import {
   accessSync,
@@ -754,6 +753,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
   watchdogTimer.unref();
   let heartbeatTask: Promise<void> | undefined;
   let outboxTask: Promise<void> | undefined;
+  let backgroundFailure: Error | undefined;
   let exitRecheckTask: Promise<void> | undefined;
   let diagnosticsTask: Promise<void> | undefined;
   const commandTasks = new CommandTasks(runtimeSignal, (error, key) => {
@@ -1027,7 +1027,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
           const snapshot = { ...monitor?.snapshot(), ...terminalOutbox.status(), runs: [...new Set(supervisor.commands().map(command => command.runId).concat(retainedRuns.map(run => run.runId)))].slice(0, 200) };
           writePrivateDiagnostic(join(stateDir, 'transport-diagnostics.json'), snapshot);
           if (heartbeatFeatures.has('transport-status') && diagnosticsSchedule.due(snapshot, performance.now())) {
-            await postJsonRequest(rawFetch, relayApiUrl(backendUrl, `/daemon-nodes/${encodeURIComponent(sandboxId)}/transport`), snapshot, token, runtimeSignal);
+            await postJson(rawFetch, relayApiUrl(backendUrl, `/daemon-nodes/${encodeURIComponent(sandboxId)}/transport`), snapshot, token, runtimeSignal);
             diagnosticsSchedule.sent(snapshot, performance.now());
           }
         } catch (error) {
@@ -1036,15 +1036,17 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
         await delay(1000, runtimeSignal);
       }
     })().catch(() => undefined);
+    const failBackgroundTask = (message: string, error: unknown): void => {
+      backgroundFailure = new Error(message, { cause: error });
+      logger.error(`${message}; draining daemon`, { sandboxId, error: transportErrorDetail(error) });
+      shutdown("external", false);
+    };
     outboxTask = superviseBackgroundTask("terminal replay", runtimeSignal, async () => {
       while (!runtimeSignal.aborted) {
         await terminalOutbox.replay(rawFetch, relayApiUrl(backendUrl, `/daemon-nodes/${encodeURIComponent(sandboxId)}/events`), token, runtimeSignal);
         await delay(50 + Math.random() * 50, runtimeSignal);
       }
-    }, error => {
-      logger.error("terminal replay stopped; draining daemon", { error: transportErrorDetail(error) });
-      shutdown("external", false);
-    });
+    }, error => failBackgroundTask("terminal replay stopped", error));
     const heartbeatPeriodMs = (): number => Math.min(livenessHeartbeatIntervalMs, commandLeaseSeconds * 1000 / 3);
     const heartbeatRequestTimeoutMs = (): number => Math.max(MIN_HEARTBEAT_REQUEST_TIMEOUT_MS, heartbeatPeriodMs());
     heartbeatTask = superviseBackgroundTask("liveness heartbeat", runtimeSignal, async () => {
@@ -1106,11 +1108,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
         shutdown("external", false);
         return;
       }
-      logger.error("liveness heartbeat stopped; draining daemon", {
-        sandboxId,
-        error: transportErrorDetail(error),
-      });
-      shutdown("external", false);
+      failBackgroundTask("liveness heartbeat stopped", error);
     });
     // Capacity refusals attest non-execution and may be retried by a negotiated
     // backend; other refusals fail in place. The post is never allowed
@@ -1206,7 +1204,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
           const detail = `Command poll failed: ${response.status} ${await responseErrorDetail(response)}`;
           throw new DaemonHttpError(detail, response.status, retryAfterMs(response.headers.get("Retry-After")));
         }
-        return await response.json() as { commands?: DaemonNodeCommand[]; heartbeat?: DaemonNodeHeartbeatSettings; processingMs?: number };
+        return commandPollResponse(await response.json());
       } catch (error) {
         // Fetch can report a generic abort while reading a response body.
         if (signal.aborted && !(error instanceof DaemonHttpError)) throw signal.reason;
@@ -1493,13 +1491,12 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
       await shutdownPromise;
       return;
     }
-    if ((error instanceof DaemonStoppedError || runtimeSignal.aborted || stopping) && shutdownPromise) {
+    if (!(shutdownPromise && (error instanceof DaemonStoppedError || runtimeSignal.aborted || stopping))) {
+      shutdown("external", false);
       await shutdownPromise;
-      return;
+      throw error;
     }
-    shutdown("external", false);
     await shutdownPromise;
-    throw error;
   } finally {
     if (!shutdownController.signal.aborted) shutdownController.abort("Daemon loop ended.");
     stopWakeWatch?.();
@@ -1513,6 +1510,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
     await backgroundRuntimeRefresh;
     cleanupShutdownListeners();
   }
+  if (backgroundFailure) throw backgroundFailure;
 }
 
 export async function runRelayDaemonDoctor(options: DaemonRuntimeOptions = {}): Promise<DaemonDoctorReport> {
@@ -1721,6 +1719,7 @@ async function checkBackendReachable(fetchFn: typeof fetch, backendUrl: string, 
   if (!response.ok) {
     throw new DaemonHttpError(`GET ${url} failed: ${response.status} ${await responseErrorDetail(response)}`, response.status, retryAfterMs(response.headers.get("Retry-After")));
   }
+  await consumeResponseBody(response);
 }
 
 function checkWorkspace(workspacePath: string): void {
@@ -2166,6 +2165,38 @@ function validHeartbeatSettings(
   if (!value || !Number.isFinite(value.intervalMs) || value.intervalMs <= 0) return undefined;
   if (!Number.isFinite(value.timeoutMs) || value.timeoutMs <= value.intervalMs) return undefined;
   return value;
+}
+
+interface CommandPollResponse {
+  commands?: DaemonNodeCommand[];
+  heartbeat?: DaemonNodeHeartbeatSettings;
+  processingMs?: number;
+}
+
+function commandPollResponse(value: unknown): CommandPollResponse {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid command poll response.");
+  const body = value as CommandPollResponse;
+  const { commands, heartbeat } = body;
+  // Validate the fields the poll loop uses before handing commands to their handlers.
+  if (commands !== undefined && (!Array.isArray(commands) || commands.some(command =>
+    !command || typeof command.id !== "string" || typeof command.type !== "string"
+    || ("workspaceSubpath" in command && command.workspaceSubpath != null && typeof command.workspaceSubpath !== "string")
+    || ("sessionId" in command && command.sessionId != null && typeof command.sessionId !== "string")))) {
+    throw new Error("Invalid command list in poll response.");
+  }
+  if (heartbeat !== undefined && (!heartbeat || typeof heartbeat !== "object" || Array.isArray(heartbeat))) {
+    throw new Error("Invalid heartbeat in command poll response.");
+  }
+  const { commandLeases, settledCommandIds } = heartbeat ?? {};
+  if (commandLeases !== undefined && (!Array.isArray(commandLeases) || commandLeases.some(lease =>
+    !lease || typeof lease.commandId !== "string" || typeof lease.leaseExpiresAt !== "string"))) {
+    throw new Error("Invalid command leases in poll response.");
+  }
+  if (settledCommandIds !== undefined && (!Array.isArray(settledCommandIds)
+    || settledCommandIds.some(id => typeof id !== "string"))) {
+    throw new Error("Invalid settled commands in poll response.");
+  }
+  return body;
 }
 
 function normalizeBaseUrl(value: string): string {

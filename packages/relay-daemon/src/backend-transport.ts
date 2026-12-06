@@ -1,6 +1,6 @@
 import type { DaemonLogger, DaemonLogFields } from './index.js';
 import { persistTerminalEvent, queuesOutputForReplay, hasPendingDurableReport } from './terminal-outbox.js';
-import { responseErrorDetail, transportErrorDetail } from './http-error-detail.js';
+import { consumeResponseBody, responseErrorDetail, transportErrorDetail } from './http-error-detail.js';
 import { retryAfterMs } from './transport-retry.js';
 
 const REQUEST_TIMEOUT_MS = 2_000;
@@ -180,7 +180,8 @@ export async function withBackendReconnect<T>(
 }
 
 export async function postJson(fetchFn: typeof fetch, url: string, body: unknown, token?: string, signal?: AbortSignal): Promise<void> {
-  await postJsonRequest(fetchFn, url, body, token, signal);
+  const response = await postJsonRequest(fetchFn, url, body, token, signal);
+  await consumeResponseBody(response);
 }
 
 export async function postJsonResponse<T>(
@@ -295,7 +296,22 @@ export async function postJsonWithRetry(
   }
 }
 
+const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
+
 export function delay(ms: number, signal?: AbortSignal): Promise<void> {
+  return ms > MAX_TIMER_DELAY_MS ? delayUntil(performance.now() + ms, signal) : timerDelay(ms, signal);
+}
+
+async function delayUntil(deadline: number, signal?: AbortSignal): Promise<void> {
+  let remaining = deadline - performance.now();
+  while (remaining > 0) {
+    // Node schedules an oversized timeout after one millisecond.
+    await timerDelay(Math.min(remaining, MAX_TIMER_DELAY_MS), signal);
+    remaining = deadline - performance.now();
+  }
+}
+
+function timerDelay(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
       reject(new Error("Delay aborted."));

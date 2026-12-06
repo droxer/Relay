@@ -1,5 +1,6 @@
 /** Bound for the response text a daemon error message keeps. */
 export const ERROR_DETAIL_LIMIT = 200;
+const RESPONSE_BODY_READ_LIMIT = 16 * 1024;
 
 /**
  * Summarizes an error response body for logs. A proxy's error page (such as
@@ -17,8 +18,31 @@ export function errorBodyDetail(body: string): string {
 }
 
 export async function responseErrorDetail(response: Response): Promise<string> {
-  const body = await response.text().catch(() => "");
-  return errorBodyDetail(body);
+  const decoder = new TextDecoder();
+  let detail = "";
+  await consumeResponseBody(response, chunk => { detail += decoder.decode(chunk, { stream: true }); });
+  return errorBodyDetail(detail + decoder.decode());
+}
+
+/** Drain small acknowledgements for connection reuse and cancel larger bodies. */
+export async function consumeResponseBody(response: Response, onChunk?: (chunk: Uint8Array) => void): Promise<void> {
+  if (!response.body || response.body.locked || response.bodyUsed) return;
+  const reader = response.body.getReader();
+  try {
+    let remaining = RESPONSE_BODY_READ_LIMIT;
+    while (remaining > 0) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      onChunk?.(value.subarray(0, remaining));
+      remaining -= value.byteLength;
+    }
+  } catch {
+    // The status and any prefix already read remain usable after a body error.
+  } finally {
+    // A cloned body may wait for the other branch before cancellation settles.
+    void reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
 }
 
 const HTTP2_RESET_NAMES = [
