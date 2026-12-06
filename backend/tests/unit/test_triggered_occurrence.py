@@ -80,3 +80,16 @@ def test_allow_paused_fires_an_owner_paused_routine_but_not_a_deleted_one(store)
     store.delete_task(gone["id"])
     assert store.create_triggered_occurrence(gone["id"], run_date="2026-10-02", trigger_kind="manual",
                                              depth=0, context="", allow_paused=True) is None
+
+
+def test_automation_history_is_available_without_growing_the_write_snapshot(store):
+    from sqlalchemy import select
+
+    routine = _automation(store)
+    ids = [store.create_triggered_occurrence(routine["id"], run_date="2026-10-02",
+            trigger_kind="task_event", depth=0, context="")["id"] for _ in range(12)]
+
+    with store.engine.connect() as conn:
+        snapshot = conn.scalar(select(store.tasks.c.snapshot).where(store.tasks.c.id == routine["id"]))
+    assert not snapshot.get("occurrenceIds")
+    assert store.get_task(routine["id"])["occurrenceIds"] == ids

@@ -825,3 +825,32 @@ def test_stopping_a_run_that_already_ended_sends_no_stop(tmp_path):
     assert registry.cancel_active_run('node', cancelled['sessionId'], 'Stopped again.') is not None
     assert registry.daemon_store.pending_commands_of_type('node', 'run.cancel') == []
     assert cancelled['commandId'] not in registry.active_commands
+
+
+def test_new_output_reports_share_receipt_and_command_access(tmp_path):
+    import json
+    from sqlalchemy import event as sql_event
+    from relay.api.computers.daemon_reports import _accept_batch
+
+    registry, sessions, output = fixture(tmp_path)
+    reports = []
+    for sequence in range(16):
+        body = json.dumps({**output, "sequence": sequence})
+        reports.append({"id": f"{sequence:064x}", "digest": sha256(body.encode()).hexdigest(), "body": body})
+    statements = []
+
+    def count(_conn, _cursor, statement, *_args):
+        statements.append(statement)
+
+    engine = registry.daemon_store.engine
+    sql_event.listen(engine, "before_cursor_execute", count)
+    try:
+        receipts = _accept_batch(registry, "node", "secret", reports + [reports[0]])
+    finally:
+        sql_event.remove(engine, "before_cursor_execute", count)
+    assert len(receipts) == 17 and {item["status"] for item in receipts} == {200}
+    assert len([item for item in sessions.get_session(output["sessionId"])["events"]
+                if item["type"] == "agent.output"]) == 16
+    assert sum("FROM daemon_report_receipts" in statement for statement in statements) <= 2
+    assert sum("FROM daemon_commands" in statement for statement in statements) <= 2
+    assert sum(statement.startswith("UPDATE daemon_commands SET command=") for statement in statements) == 1

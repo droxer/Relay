@@ -481,3 +481,50 @@ def test_fallback_tick_skips_the_page_read_when_the_version_is_unchanged() -> No
     first = _EventTail(after_event_id=None, start=0.0, last_heartbeat=0.0, woken=False)
     assert asyncio.run(_tail_has_news(ctx, "s", first)) is True
     assert asyncio.run(_tail_has_news(ctx, "gone", caught_up)) is None
+
+
+def test_idle_subscribers_share_thread_version_probes(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+
+    from relay.api.threads import events as routes
+    from relay.realtime.event_notifier import KeyedEventNotifier
+
+    reads = []
+
+    def version(thread_id):
+        reads.append(thread_id)
+        return 1
+
+    async def scenario():
+        notifier = KeyedEventNotifier()
+        ctx = SimpleNamespace(auth_store=None, registry=None, control_plane_notifier=notifier,
+                              notification_bridge=None, session_store=SimpleNamespace(
+                                  read_event_page=lambda *a, **k: {
+                                      "events": [], "status": "running", "nextSequence": 1, "version": 1,
+                                  }, session_version=version))
+        async def disconnected():
+            return False
+        request = SimpleNamespace(headers={}, query_params={}, is_disconnected=disconnected)
+        responses = await asyncio.gather(*(routes.session_events("thread", request, ctx) for _ in range(8)))
+
+        async def receive(response):
+            async for _ in response.body_iterator:
+                pass
+
+        consumers = [asyncio.create_task(receive(response)) for response in responses]
+        try:
+            async with asyncio.timeout(3):
+                while notifier.waiter_count < len(consumers):
+                    await asyncio.sleep(.001)
+            await asyncio.sleep(.12)
+        finally:
+            for task in consumers:
+                task.cancel()
+            await asyncio.gather(*consumers, return_exceptions=True)
+        assert 1 <= len(reads) <= 3
+
+    monkeypatch.setattr(routes, "request_actor_or_sandbox", lambda *args: {})
+    monkeypatch.setattr(routes, "get_session_header_for_actor", lambda *args: {})
+    monkeypatch.setattr(routes, "_STREAM_FALLBACK_SECONDS", .08)
+    asyncio.run(scenario())
