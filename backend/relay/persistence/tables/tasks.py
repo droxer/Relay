@@ -276,3 +276,16 @@ task_prerequisites = Table(
     ),
     Index("ix_task_prerequisites_prerequisite", "prerequisite_task_id"),
 )
+
+
+automation_occurrences = Table(
+    "task_automation_occurrences",
+    metadata,
+    Column("automation_id", entity_uuid_type(), ForeignKey("tasks.id", ondelete="CASCADE"), primary_key=True),
+    # Retain the number when the occurrence is removed, including legacy links
+    # whose occurrence ID never had a Task row.
+    Column("occurrence_id", Text, primary_key=True),
+    Column("ordinal", BigInteger, nullable=False),
+    Column("event_sequence", BigInteger, nullable=False),
+    UniqueConstraint("automation_id", "ordinal", name="uq_task_automation_occurrence_ordinal"),
+)

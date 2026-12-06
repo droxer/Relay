@@ -4048,33 +4048,6 @@ def test_dispatch_scopes_do_not_serialize_unrelated_nodes() -> None:
         assert registry._dispatch_locks == {}
 
 
-def test_global_reaping_precedes_command_poll_node_scope(monkeypatch) -> None:
-    with TemporaryDirectory() as root:
-        registry = DaemonNodeRegistry(make_session_store(root), make_daemon_store(root))
-        registry.register(
-            {
-                "sandboxId": "sbx_alice",
-                "userId": "alice",
-                "token": "node_token",
-                "protocolVersion": 1,
-                "supportedAgents": ["codex"],
-                "capabilities": ["workspace-scope", "thread-workspaces"],
-                "status": "ready",
-            }
-        )
-        calls = []
-
-        def assert_no_node_lock(*, force: bool = True) -> None:
-            assert force is False
-            assert registry._dispatch_locks == {}
-            calls.append("reap")
-
-        monkeypatch.setattr(registry, "reap_stale_runs", assert_no_node_lock)
-
-        assert registry.take_commands("sbx_alice", "node_token") == []
-        assert calls == ["reap"]
-
-
 def test_cross_replica_node_hydration_precedes_node_scope(monkeypatch) -> None:
     with TemporaryDirectory() as root:
         database_url = f"sqlite:///{root}/daemon.db"
@@ -6784,7 +6757,7 @@ def test_explicit_heartbeat_renews_local_and_managed_node_leases(
 
         assert heartbeat["intervalMs"] == 3_000
         assert heartbeat["timeoutMs"] == 15_000
-        assert heartbeat["features"] == ["poll-liveness", "state", "durable-reports", "transport-status", "report-batches", "admission-retry"]
+        assert heartbeat["features"] == ["poll-liveness", "state", "durable-reports", "transport-status", "report-batches", "admission-retry", "report-receipt-release"]
         assert heartbeat["observedAt"] != "2020-01-01T00:00:00.000Z"
         assert registry.get(node_id)["status"] == "ready"
         assert registry.get(node_id)["nodeLocation"] == node_location

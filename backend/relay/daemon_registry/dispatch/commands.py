@@ -134,9 +134,6 @@ class CommandQueueMixin(RegistryState):
         admit_runs: bool = True,
         recover_delivery: bool = False,
     ) -> list[dict[str, Any]]:
-        # Global recovery runs before the node scope so command polling never
-        # inverts the terminal-event lock order (global -> node).
-        self.reap_stale_runs(force=False)
         self._hydrate_node(sandbox_id)
         with self.dispatch_scope([sandbox_id]):
             return self._take_commands_unlocked(

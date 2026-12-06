@@ -792,14 +792,24 @@ def test_skill_projection_backfill_matches_legacy_replay(migrated_schema, tmp_pa
 
 
 def test_compact_automation_snapshot_downgrade_restores_ordered_occurrence_history(migrated_schema):
+    from relay.persistence.events import relay_task_event
     from relay.persistence.task.store import DatabaseTaskStore
 
     url, _ = migrated_schema
     store = DatabaseTaskStore(url)
     automation = store.create_task({"title": "Nightly", "isRoutine": True, "routineState": "active",
                                     "assignedAgent": "codex"})
-    ids = [store.create_triggered_occurrence(automation["id"], run_date="2026-12-06",
+    automation_id = automation["id"]
+    missing = "11111111-1111-4111-8111-111111111111"
+    store.append_event(automation_id, relay_task_event(
+        "task.occurrence_created", automation_id, {"occurrenceId": missing},
+    ))
+    ids = [store.create_triggered_occurrence(automation_id, run_date="2026-12-06",
             trigger_kind="task_event", depth=0, context="")["id"] for _ in range(3)]
+    store.append_event(automation_id, relay_task_event(
+        "task.occurrence_created", automation_id, {"occurrenceId": ids[0]},
+    ))
+    assert [store.automation_occurrence_number(automation_id, item) for item in ids] == [2, 3, 4]
     with store.engine.connect() as conn:
         assert conn.scalar(text("SELECT NOT (snapshot ? 'occurrenceIds') FROM tasks WHERE id = :id"),
                            {"id": automation["id"]})
@@ -808,7 +818,8 @@ def test_compact_automation_snapshot_downgrade_restores_ordered_occurrence_histo
     command.downgrade(config, "20261204_0139")
     with store.engine.connect() as conn:
         assert conn.scalar(text("SELECT snapshot -> 'occurrenceIds' FROM tasks WHERE id = :id"),
-                           {"id": automation["id"]}) == ids
+                           {"id": automation_id}) == [missing, *ids]
     command.upgrade(config, "head")
     assert store.active_automation_occurrence_id(automation["id"], None) in ids
-    assert store.get_task(automation["id"])["occurrenceIds"] == ids
+    assert store.get_task(automation_id)["occurrenceIds"] == [missing, *ids]
+    assert [store.automation_occurrence_number(automation_id, item) for item in ids] == [2, 3, 4]

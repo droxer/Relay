@@ -18,6 +18,7 @@ from sqlalchemy import (
 from .reducer import materialize_task_events
 from ..engine import store_transaction
 from .numbering import number_task_events
+from .occurrence_number import project_automation_occurrences
 from .rules import (
     apply_task_events,
 )
@@ -85,6 +86,7 @@ class TaskRoutineRows(TaskStoreState):
                 *(task_event_to_row(occurrence_row["id"], i, event) for i, event in enumerate(occurrence_events)),
                 *(task_event_to_row(task_pk, i, event) for i, event in enumerate(routine_events, start=sequence)),
             ]))
+            project_automation_occurrences(conn, task_pk)
             updated = apply_task_events(routine, routine_events, version=sequence)
             conn.execute(
                 update(self.tasks)

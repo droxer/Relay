@@ -5,6 +5,7 @@ import { open, rename } from 'node:fs/promises';
 import { setImmediate as yieldToDaemon } from 'node:timers/promises';
 import type { ReportCleanupResult, ReportCleanupScope, ReportCleanupSnapshot } from 'relay-core';
 import { ReportOrder } from './report-order.js';
+import { ReceiptReleases, receiptRelease, type ReceiptRelease } from './receipt-releases.js';
 import { retryAfterMs } from './transport-retry.js';
 import { syncDirectory, syncDirectoryAsync } from './sync-directory.js';
 import { sendTerminalEvent, terminalEventPayload } from './terminal-event-payload.js';
@@ -86,7 +87,10 @@ export class TerminalOutbox {
   private replayFailures = 0;
   private readonly retryAt = new Map<string, number>();
   private readonly deliveries = new Set<string>();
-  private readonly acceptedTerminalsAwaitingCleanup = new Set<string>();
+  private readonly acceptedTerminalsAwaitingCleanup = new Map<string, ReceiptRelease | undefined>();
+  private readonly releases: ReceiptReleases;
+  private receiptReleaseEnabled = false;
+  private releaseAfter = 0;
   private batching = false;
   private accepted = 0;
   private bytes = 0;
@@ -106,15 +110,17 @@ export class TerminalOutbox {
   constructor(private readonly directory: string, private readonly onTerminal?: (commandId: string) => void,
     private readonly maxOutputBytes = 1024 * 1024 * 1024, private readonly onWriteError?: (error: Error) => void) {
     mkdirSync(directory, { recursive: true, mode: 0o700 });
+    this.releases = new ReceiptReleases(directory);
     for (const name of readdirSync(directory)) {
       // Interrupted temporary writes remain evidence and count toward quota.
-      this.bytes += statSync(join(directory, name)).size;
-      if (!name.endsWith('.json')) continue;
+      const bytes = statSync(join(directory, name)).size;
+      this.bytes += bytes;
+      if (this.releases.restore(name, bytes) || !name.endsWith('.json')) continue;
       const key = name.slice(0, -5);
       try {
         const event = JSON.parse(readFileSync(join(directory, name), 'utf8')) as Record<string, unknown>;
         if (!event || !durable(event) || typeof event.commandId !== 'string') throw new Error('Invalid retained report.');
-        this.index.set(key, { owner: owner(event), sequence: sequence(event), terminal: terminalTypes.has(String(event.type)), bytes: statSync(join(directory, name)).size });
+        this.index.set(key, { owner: owner(event), sequence: sequence(event), terminal: terminalTypes.has(String(event.type)), bytes });
         const rejection = join(directory, `${key}.rejected`);
         if (existsSync(rejection)) this.rejected.set(key, readRejection(readFileSync(rejection, 'utf8')));
       } catch {
@@ -127,7 +133,11 @@ export class TerminalOutbox {
       if (!record.terminal) this.countOutput(record.owner, 1);
     }
   }
-  negotiate(verified: boolean, batching = false): void { this.strictAcknowledgements = verified; this.batching = verified && batching; }
+  negotiate(verified: boolean, batching = false, release = false): void {
+    this.strictAcknowledgements = verified;
+    this.batching = verified && batching;
+    this.receiptReleaseEnabled = verified && release;
+  }
   usesBatching(): boolean { return this.batching; }
   hasPendingOutput(commandId: string): boolean {
     return (this.outputCounts.get(commandId) ?? 0) > 0;
@@ -151,7 +161,10 @@ export class TerminalOutbox {
     if (count > 0) this.outputCounts.set(commandId, count);
     else this.outputCounts.delete(commandId);
   }
-  private fail(error: Error): void { this.persistenceFault = true; this.onWriteError?.(error); }
+  private fail(error: unknown): void {
+    this.persistenceFault = true;
+    this.onWriteError?.(error instanceof Error ? error : new Error(String(error)));
+  }
   private write(path: string, data: string): void {
     const temporary = `${path}.${randomUUID()}.tmp`;
     try {
@@ -160,7 +173,7 @@ export class TerminalOutbox {
       renameSync(temporary, path);
       syncDirectory(this.directory);
     } catch (error) {
-      this.fail(error instanceof Error ? error : new Error(String(error)));
+      this.fail(error);
       throw error;
     }
   }
@@ -178,7 +191,7 @@ export class TerminalOutbox {
       await rename(temporary, path);
       await syncDirectoryAsync(this.directory);
     } catch (error) {
-      this.fail(error instanceof Error ? error : new Error(String(error)));
+      this.fail(error);
       throw error;
     }
   }
@@ -212,11 +225,11 @@ export class TerminalOutbox {
       const bytes = Buffer.byteLength(data);
       // Stop producers at 90%, while allowing their bounded shutdown output
       // into the reserve. Keep the final 3% for exit evidence.
-      if (output && (this.bytes + bytes >= this.maxOutputBytes * 0.9 || this.index.size >= 65_536)) {
+      if (output && (this.bytes + bytes >= this.maxOutputBytes * 0.9 || this.index.size + this.releases.size >= 65_536)) {
         this.quotaExceeded = true;
         this.onPressure?.();
       }
-      if (output && (this.bytes + bytes > this.maxOutputBytes * 0.97 || this.index.size >= 66_560)) {
+      if (output && (this.bytes + bytes > this.maxOutputBytes * 0.97 || this.index.size + this.releases.size >= 66_560)) {
         const error = new Error('Durable output storage limit exceeded; capture is incomplete.');
         this.fail(error);
         throw error;
@@ -249,7 +262,7 @@ export class TerminalOutbox {
   }
   hasPendingReport(event: Record<string, unknown>): boolean { return this.index.has(reportKey(event)); }
   async flush(): Promise<void> { await Promise.all([...this.writes.values()].map(write => write.done)); }
-  private acknowledge(key: string, delivered = true): void {
+  private acknowledge(key: string, delivered = true, proof = this.acceptedTerminalsAwaitingCleanup.get(key)): void {
     const record = this.index.get(key);
     if (!record) return;
     if (delivered && !this.acceptedTerminalsAwaitingCleanup.has(key)) {
@@ -270,13 +283,18 @@ export class TerminalOutbox {
       && !this.beforeTerminalRemoval(String(JSON.parse(record.owner)[0]))) {
       // Keep the terminal proof across restart until the stale journal entry
       // is gone. The backend already accepted it, so retry only local cleanup.
-      this.acceptedTerminalsAwaitingCleanup.add(key);
+      this.acceptedTerminalsAwaitingCleanup.set(key, proof);
       this.retryAt.set(key, Date.now() + 1_000);
       return;
     }
-    // A crash before cleanup persists simply replays a durably accepted identity.
-    rmSync(join(this.directory, `${key}.json`), { force: true });
-    this.bytes -= record.bytes;
+    if (delivered && proof) {
+      try { this.bytes -= this.releases.acknowledge(key, proof, record.bytes); }
+      catch (error) { this.fail(error); throw error; }
+    } else {
+      // A crash before cleanup persists simply replays a durably accepted identity.
+      rmSync(join(this.directory, `${key}.json`), { force: true });
+      this.bytes -= record.bytes;
+    }
     if (this.bytes < this.maxOutputBytes * 0.5) this.quotaExceeded = false;
     if (!record.terminal) this.countOutput(record.owner, -1);
     this.order.remove(key, record);
@@ -437,6 +455,7 @@ export class TerminalOutbox {
       const headers = new Headers(request?.headers);
       headers.set('X-Relay-Report-Id', sentReportId);
       headers.set('X-Relay-Report-Digest', sentDigest);
+      if (this.receiptReleaseEnabled) headers.set('X-Relay-Receipt-Release', '1');
       return send(url, { ...request, headers });
     };
     const request = { ...init, body: originalBody };
@@ -459,7 +478,10 @@ export class TerminalOutbox {
         await response.body?.cancel();
         return new Response('Missing durable acceptance proof.', { status: 503 });
       }
-      this.acknowledge(record.key);
+      const proof = this.receiptReleaseEnabled
+        ? receiptRelease(String(event.commandId), sentReportId, response.headers.get('X-Relay-Receipt-Token'))
+        : undefined;
+      this.acknowledge(record.key, true, proof);
     } else if (permanentlyRejected(response.status)) this.quarantine(record.key, response.status, await responseErrorDetail(response.clone()));
     else this.retryAt.set(record.key, Date.now() + retryAfterMs(response.headers.get("Retry-After")));
     return response;
@@ -505,7 +527,6 @@ export class TerminalOutbox {
       this.deliveries.add(key);
       bytes += size;
     }
-    if (!reports.length) return;
     try {
       await this.sendReplayBatch(send, eventUrl, token, reports, signal);
     } finally {
@@ -521,8 +542,21 @@ export class TerminalOutbox {
   private async sendReplayBatch(send: typeof fetch, eventUrl: string, token: string,
     reports: Array<{ id: string; digest: string; body: string }>, signal?: AbortSignal,
   ): Promise<void> {
+    const releases = this.receiptReleaseEnabled && Date.now() >= this.releaseAfter
+      ? await this.releases.ready(key => this.index.has(key)).catch(error => {
+        this.fail(error);
+        this.releaseAfter = Date.now() + REPORT_RETRY_MIN_MS;
+        return [];
+      })
+      : [];
+    if (!reports.length && !releases.length) return;
+    // Release failure has its own backoff so a mixed-version backend can
+    // continue receiving new reports during a rollout or rollback.
+    if (releases.length) this.releaseAfter = Date.now() + REPORT_RETRY_MIN_MS;
     const response = await send(eventUrl.replace(/\/events$/, '/reports'), { method: 'POST', headers: {
-      'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ reports }),
+      'Content-Type': 'application/json', Authorization: `Bearer ${token}`,
+      ...(this.receiptReleaseEnabled ? { 'X-Relay-Receipt-Release': '1' } : {}),
+    }, body: JSON.stringify({ reports, ...(releases.length ? { releases: releases.map(([, item]) => item.receipt) } : {}) }),
       signal: reportSignal(signal),
     });
     const sendIndividually = async (key: string) => {
@@ -555,14 +589,27 @@ export class TerminalOutbox {
       await response.body?.cancel();
       return;
     }
-    const result = await response.json() as { receipts?: Array<{ id: string; digest: string; status: number; detail?: string }> };
+    const result = await response.json() as {
+      released?: boolean;
+      receipts?: Array<{ id: string; digest: string; status: number; detail?: string; releaseToken?: string }>;
+    };
+    if (result.released === true && releases.length) {
+      this.bytes -= this.releases.confirm(releases, error => this.fail(error));
+      if (this.bytes < this.maxOutputBytes * 0.5) this.quotaExceeded = false;
+      this.releaseAfter = 0;
+    }
     this.replayFailures = 0;
     const expected = new Map(reports.map(report => [report.id, report.digest]));
     for (const receipt of result.receipts ?? []) {
       if (expected.get(receipt.id) !== receipt.digest) continue;
       expected.delete(receipt.id);
-      if (receipt.status === 200) this.acknowledge(receipt.id);
-      else if (receipt.status === 409 && this.index.get(receipt.id)?.terminal) {
+      if (receipt.status === 200) {
+        const record = this.index.get(receipt.id);
+        const proof = record && this.receiptReleaseEnabled
+          ? receiptRelease(JSON.parse(record.owner)[0], receipt.id, receipt.releaseToken)
+          : undefined;
+        this.acknowledge(receipt.id, true, proof);
+      } else if (receipt.status === 409 && this.index.get(receipt.id)?.terminal) {
         // Batch receipts carry no rejection detail. Probe individually so only
         // an explicit identity collision can use the payload-bound fallback.
         await sendIndividually(receipt.id);
@@ -593,10 +640,15 @@ export class TerminalOutbox {
           catch { this.retryAt.set(key, Date.now() + 1_000); }
         } else ordered.push([key, this.index.get(key)!]);
       }
-      if (this.batching) {
+      if (this.batching && !paused) {
         try { await this.replayBatch(send, eventUrl, token, ordered, signal); }
         catch { if (!signal?.aborted) this.deferReplay(); }
         return;
+      }
+      if (!paused && this.receiptReleaseEnabled && this.releases.size) {
+        // Individual delivery is still available when the batch feature is off.
+        try { await this.sendReplayBatch(send, eventUrl, token, [], signal); }
+        catch { /* Proofs stay on disk and continue retrying independently. */ }
       }
       let attempts = 0;
       for (const [key] of ordered) {

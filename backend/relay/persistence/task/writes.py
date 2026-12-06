@@ -27,6 +27,7 @@ from ...notifications.rules import task_notification_rows
 from ..automation.store import insert_outbox_rows, task_outbox_rows
 from ..notification.store import insert_notification_rows
 from .flow import wip_count_query, user_wip_limit
+from .occurrence_number import project_automation_occurrences
 from .reducer import materialize_task_events, recorded_occurrence_ids
 from ...core.ids import new_database_id, now_iso
 from ..events import relay_task_event
@@ -304,6 +305,8 @@ class TaskWriteRows(TaskStoreState):
                         .where(self.task_sessions.c.task_id == task_pk)
                         .where(self.task_sessions.c.session_id == event["sessionId"])
                     )
+            if occurrence_ids or any(event.get("type") == "task.occurrence_created" for event in events):
+                project_automation_occurrences(conn, task_pk)
             if self.emit_automation_events:
                 insert_outbox_rows(conn, task_outbox_rows(current, task))
             insert_notification_rows(conn, task_notification_rows(current, task, events))

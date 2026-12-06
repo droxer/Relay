@@ -48,8 +48,9 @@ processes. `--data-dir` is accepted by the worker.
 `RELAY_BACKGROUND_MODE=embedded` remains the default for compatibility and
 SQLite-backed tests. It runs the existing periodic loops inside the API and
 does not use Procrastinate. In external mode the API starts no task-scheduler,
-computer-notification, or execution-recovery loop. It still produces durable
-automation outbox events. Keep `RELAY_TASK_SCHEDULER_ENABLED=1` on both
+computer-notification, or execution-recovery loop. The worker owns fleet-wide run recovery in
+external mode. Command polls and run admission remain scoped to their
+Computers. The API still produces durable automation outbox events. Keep `RELAY_TASK_SCHEDULER_ENABLED=1` on both
 processes when scheduling is desired; setting it to `0` disables scheduling
 and task/session automation event production, regardless of background mode.
 

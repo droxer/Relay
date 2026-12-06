@@ -4,6 +4,7 @@ from contextlib import nullcontext
 import re
 from hashlib import sha256
 from typing import Any
+from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
@@ -22,7 +23,10 @@ router = APIRouter()
 _group_failures = RepeatedFailureLog()
 
 
-def _accept_batch(registry: Any, sandbox_id: str, token: str | None, reports: list[dict[str, str]]) -> list[dict[str, Any]]:
+def _accept_batch(
+    registry: Any, sandbox_id: str, token: str | None, reports: list[dict[str, str]], *,
+    release_tokens: bool = False,
+) -> list[dict[str, Any]]:
     registry.assert_node_event_authorized(sandbox_id, token)
     receipts: list[dict[str, Any]] = []
     groups: dict[tuple[str, str], list[tuple[dict[str, str], dict[str, Any]]]] = {}
@@ -93,7 +97,34 @@ def _accept_batch(registry: Any, sandbox_id: str, token: str | None, reports: li
             group_receipts = [{'id': report['id'], 'digest': report['digest'], 'status': 500,
                                'detail': 'Report processing failed; retry later.'} for report, _event in group]
         receipts.extend(group_receipts)
+    if release_tokens:
+        accepted_ids = {(receipt['id'], receipt['digest']) for receipt in receipts if receipt['status'] == 200}
+        tokens = registry.daemon_store.report_release_tokens(sandbox_id, {
+            (event['commandId'], report['id'], report['digest']) for report, event in parsed
+            if (report['id'], report['digest']) in accepted_ids
+        })
+        for receipt in receipts:
+            if receipt['status'] == 200 and (generation := tokens.get((receipt['id'], receipt['digest']))):
+                receipt['releaseToken'] = generation
     return receipts
+
+
+def _receipt_releases(values: Any) -> set[tuple[str, str, str]]:
+    if not isinstance(values, list) or len(values) > 50:
+        raise HTTPException(400, 'Expected at most 50 receipt releases.')
+    releases = set()
+    for value in values:
+        try:
+            if not isinstance(value, dict):
+                raise ValueError('Invalid receipt release.')
+            command, identity, generation = (value.get(key) for key in ('commandId', 'id', 'token'))
+            if (not isinstance(command, str) or not isinstance(identity, str) or not isinstance(generation, str)
+                    or not re.fullmatch(r'[0-9a-f]{64}', identity)):
+                raise ValueError('Invalid receipt release.')
+            releases.add((str(UUID(command)), identity, str(UUID(generation))))
+        except ValueError as error:
+            raise HTTPException(400, 'Invalid receipt release.') from error
+    return releases
 
 
 @router.post('/daemon-nodes/{sandbox_id}/reports')
@@ -108,9 +139,10 @@ async def daemon_reports(sandbox_id: str, request: Request, ctx: AppContextDep) 
     except UnknownDaemonNodeError as error:
         raise HTTPException(404, 'Computer not found.') from error
     body = await json_body(request)
-    reports = body.get('reports')
-    if not isinstance(reports, list) or not 1 <= len(reports) <= 50:
-        raise HTTPException(400, 'Expected 1 to 50 reports.')
+    reports = body.get('reports', [])
+    releases = _receipt_releases(body.get('releases', []))
+    if not isinstance(reports, list) or len(reports) > 50 or not (reports or releases):
+        raise HTTPException(400, 'Expected 1 to 50 reports or receipt releases.')
     for report in reports:
         if not isinstance(report, dict) or not isinstance(report.get('body'), str) or not isinstance(report.get('id'), str) or not re.fullmatch(r'[0-9a-f]{64}', report['id']) or report.get('digest') != sha256(report['body'].encode()).hexdigest():
             raise HTTPException(400, 'Invalid report identity or payload digest.')
@@ -125,5 +157,10 @@ async def daemon_reports(sandbox_id: str, request: Request, ctx: AppContextDep) 
                 request.state.run_id = value.get('runId')
         except (ValueError, TypeError) as error:
             raise HTTPException(400, 'Invalid report payload.') from error
-    receipts = await run_in_threadpool(_accept_batch, ctx.registry, sandbox_id, token, reports)
-    return {'receipts': receipts}
+    if releases:
+        await run_in_threadpool(ctx.registry.daemon_store.release_report_receipts, sandbox_id, releases)
+    receipts = await run_in_threadpool(
+        _accept_batch, ctx.registry, sandbox_id, token, reports,
+        release_tokens=request.headers.get('X-Relay-Receipt-Release') == '1',
+    ) if reports else []
+    return {'receipts': receipts, **({'released': True} if releases else {})}

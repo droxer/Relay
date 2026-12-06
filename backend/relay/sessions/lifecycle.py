@@ -73,18 +73,12 @@ class SessionLifecycleMixin(SessionControllerState):
     def _task_thread_title(self) -> str | None:
         if not self.task_store or not self.task_id:
             return None
-        task = self.task_store.get_task(self.task_id)
+        task = self.task_store.get_task_record(self.task_id)
         title = task["title"]
-        routine_id = task.get("sourceRoutineId")
-        if routine_id:
-            try:
-                routine = self.task_store.get_task(routine_id)
-            except KeyError:
-                # Legacy occurrences can outlive their Automation record.
-                return title
-            occurrence_ids = routine.get("occurrenceIds", [])
-            if self.task_id in occurrence_ids:
-                return f"{title} #{occurrence_ids.index(self.task_id) + 1}"
+        if routine_id := task.get("sourceRoutineId"):
+            number = self.task_store.automation_occurrence_number(routine_id, self.task_id)
+            if number is not None:
+                return f"{title} #{number}"
         return title
 
     def reopen_expired_admission(self, session_id: str) -> dict[str, Any]:

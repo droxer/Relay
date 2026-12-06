@@ -1163,6 +1163,16 @@ HTTP 200 alone does not acknowledge any individual report. Output sequences
 for one run commit as a group; an unexpected group failure rolls them back
 and returns individual 500 statuses without starving unrelated groups.
 
+When the heartbeat advertises `report-receipt-release` (migration
+`20261206_0142`), a daemon can send `X-Relay-Receipt-Release: 1` to opt in.
+A verified acknowledgement may include its receipt generation in
+`X-Relay-Receipt-Token` for single events or `releaseToken` for batch
+receipts. After durably removing its local record from replay, the daemon can
+send up to 50 `releases: [{commandId, id, token}]` to the same `/reports`
+endpoint, by itself or alongside reports. The backend retires only matching
+receipts for the authenticated Computer and returns `released: true` after
+commit. Retrying a release of the same generation is safe.
+
 `POST /api/v1/daemon-nodes/{id}/transport` accepts bounded, token-authenticated
 transport diagnostics. `GET` on the same path requires the personal Computer's
 owner or an admin for shared hardware. Snapshots include queue bytes, pending
