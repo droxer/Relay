@@ -358,16 +358,19 @@ def test_notification_watcher_batches_offline_transport_reads(tmp_path):
     registry = DaemonNodeRegistry(sessions, daemons)
     notifications = DatabaseNotificationStore(str(daemons.engine.url))
     owner = auth.ensure_user("watcher")["id"]
-    for _ in range(12):
+    for index in range(12):
         node = registry.register({"sandboxId": new_database_id(), "token": "secret", "protocolVersion": 2,
                                   "userId": owner, "supportedAgents": ["codex"],
                                   "capabilities": sorted(DAEMON_NODE_CAPABILITIES)})
-        daemons.save_transport_status(computer_id(node), {"state": "retrying", "causes": ["communication"]})
+        if index:
+            daemons.save_transport_status(computer_id(node), {"state": "retrying", "causes": ["communication"]})
     with daemons.engine.begin() as conn:
         conn.execute(update(daemons.nodes).values(last_seen_at=datetime.now(UTC) - timedelta(minutes=2)))
     registry = DaemonNodeRegistry(sessions, daemons)
     watcher = ComputerNotificationWatcher(registry, auth, notifications)
     watcher.tick()
+    [incident] = notifications.list_for_user(owner)["notifications"]
+    assert incident["data"]["causes"] == ["communication"]
     statements = capture_sql(daemons)
 
     watcher.tick()
@@ -375,3 +378,4 @@ def test_notification_watcher_batches_offline_transport_reads(tmp_path):
     assert sum("FROM daemon_transport_state" in statement for statement in statements) == 1
     assert all("daemon_node_agents" not in statement and "daemon_commands" not in statement
                and "daemon_runs" not in statement for statement in statements)
+    assert notifications.list_for_user(owner)["notifications"] == [incident]
