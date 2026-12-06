@@ -506,7 +506,7 @@
      than as a half-drawn glyph. The mask sits on the region's box, which is
      empty whenever the chips fit, so a card with room to spare shows no fade
      at all — `black` is the mask's alpha carrier, not a palette colour. */
-  mask-image: linear-gradient(to bottom, black calc(100% - var(--sp-3)), transparent 100%);
+  mask-image: linear-gradient(to bottom, black calc(100% - var(--sp-3)), transparent 100%); /* taste-skill-ignore: vertical overflow fade mask */
 }
 
 /* The region clips; its rows never shrink. They are flex items, so without

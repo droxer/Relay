@@ -163,7 +163,7 @@ function renderFormatSvg(id: FileFormatIconId, size: number) {
     case "json":
       return (
         <svg {...svgProps}>
-          <rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="#F59E0B" />
+          <rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="#D9820B" />
           <path
             d="M9.8 6.8c-1.4 0-2 .7-2 2v1.6c0 .8-.4 1.3-1.2 1.6.8.3 1.2.8 1.2 1.6v1.6c0 1.3.6 2 2 2v-1.5c-.5 0-.7-.3-.7-.8v-1.5c0-.9-.4-1.5-1.1-1.4.7-.1 1.1-.6 1.1-1.4V9.1c0-.5.2-.8.7-.8V6.8Zm4.4 0v1.5c.5 0 .7.3.7.8v1.5c0 .8.4 1.3 1.1 1.4-.7-.1-1.1.5-1.1 1.4v1.5c0 .5-.2.8-.7.8v1.5c1.4 0 2-.7 2-2v-1.6c0-.8.4-1.3 1.2-1.6-.8-.3-1.2-.8-1.2-1.6V8.8c0-1.3-.6-2-2-2Z"
             fill="#FFFFFF"
@@ -449,7 +449,7 @@ function renderFormatSvg(id: FileFormatIconId, size: number) {
     case "code":
       return (
         <svg {...svgProps}>
-          <rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="#2563EB" />
+          <rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="#1D4EB8" />
           <path d="M9 8.5 5.5 12 9 15.5M15 8.5 18.5 12 15 15.5" fill="none" stroke="#FFFFFF" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );

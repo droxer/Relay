@@ -421,11 +421,11 @@ html:lang(zh-TW) .md-body blockquote {
      away, revealing it. The result is a shadow on precisely the sides that have
      more content — no JS, no scroll listener. */
   background:
-    linear-gradient(to right, var(--surface-0) 40%, transparent) 0 0 / var(--sp-6) 100% no-repeat local,
-    linear-gradient(to left, var(--surface-0) 40%, transparent) 100% 0 / var(--sp-6) 100% no-repeat local,
-    radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--ink-1) 22%, transparent), transparent)
+    linear-gradient(to right, var(--surface-0) 40%, transparent) 0 0 / var(--sp-6) 100% no-repeat local, /* taste-skill-ignore: pure-CSS scroll shadow cover */
+    linear-gradient(to left, var(--surface-0) 40%, transparent) 100% 0 / var(--sp-6) 100% no-repeat local, /* taste-skill-ignore: pure-CSS scroll shadow cover */
+    radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--ink-1) 22%, transparent), transparent) /* taste-skill-ignore: pure-CSS scroll edge shadow */
       0 0 / var(--sp-4) 100% no-repeat scroll,
-    radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--ink-1) 22%, transparent), transparent)
+    radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--ink-1) 22%, transparent), transparent) /* taste-skill-ignore: pure-CSS scroll edge shadow */
       100% 0 / var(--sp-4) 100% no-repeat scroll;
 }
 
@@ -437,10 +437,10 @@ html:lang(zh-TW) .md-body blockquote {
 html[data-theme="light"] .transcript .md-table {
   background-color: var(--surface-1);
   background-image:
-    linear-gradient(to right, var(--surface-1) 40%, transparent),
-    linear-gradient(to left, var(--surface-1) 40%, transparent),
-    radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--ink-1) 22%, transparent), transparent),
-    radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--ink-1) 22%, transparent), transparent);
+    linear-gradient(to right, var(--surface-1) 40%, transparent), /* taste-skill-ignore: pure-CSS scroll shadow cover */
+    linear-gradient(to left, var(--surface-1) 40%, transparent), /* taste-skill-ignore: pure-CSS scroll shadow cover */
+    radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--ink-1) 22%, transparent), transparent), /* taste-skill-ignore: pure-CSS scroll edge shadow */
+    radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--ink-1) 22%, transparent), transparent); /* taste-skill-ignore: pure-CSS scroll edge shadow */
 }
 
 
