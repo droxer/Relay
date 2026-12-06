@@ -1,6 +1,5 @@
-import { isValidElement, memo, useContext, useMemo, type ComponentProps, type ReactElement, type ReactNode } from "react";
+import { isValidElement, memo, useContext, useEffect, useMemo, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
 import ReactMarkdown, { defaultUrlTransform, type Components } from "react-markdown";
-import rehypeKatex from "rehype-katex";
 import rehypeSlug from "rehype-slug";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
@@ -263,14 +262,39 @@ const REMARK_PLUGINS: MarkdownOptions["remarkPlugins"] = [
   [remarkMath, { singleDollarTextMath: false }],
 ];
 
-// No rehype-raw: Markdown here is agent-authored and therefore untrusted, so
-// embedded HTML stays escaped. KaTeX runs with trust off for the same reason —
-// \htmlClass and friends would reopen exactly that door.
-const REHYPE_PLUGINS: MarkdownOptions["rehypePlugins"] = [
-  [rehypeKatex, { throwOnError: false, trust: false, output: "htmlAndMathml" }],
-  // Stable heading ids so a long document preview can be deep-linked.
-  rehypeSlug,
-];
+type RehypePlugins = NonNullable<MarkdownOptions["rehypePlugins"]>;
+// Keep raw HTML escaped, and give headings stable links in document previews.
+const REHYPE_PLUGINS: RehypePlugins = [rehypeSlug];
+const POSSIBLE_MATH_FENCE = /(?:^|[^`~])(?:`{3,}|~{3,})[ \t]*(?:math(?=[\s&]|$)|[^\s`~]*&)/;
+let mathPlugins: RehypePlugins | undefined;
+let mathRequest: Promise<RehypePlugins> | undefined;
+
+function useMathPlugins(text: string) {
+  // remark-math sees normalized dollar delimiters. rehype-katex also accepts
+  // ```math fences, including info strings with an HTML character reference.
+  const hasMath = text.includes("$$") || POSSIBLE_MATH_FENCE.test(text);
+  const [plugins, setPlugins] = useState(() => mathPlugins);
+  useEffect(() => {
+    if (!hasMath || plugins) return;
+    let current = true;
+    mathRequest ??= import("./markdown/katex").then(
+      ({ default: katex }) => (mathPlugins = [
+        [katex, { throwOnError: false, trust: false, output: "htmlAndMathml" }],
+        ...REHYPE_PLUGINS,
+      ]),
+      (error: unknown) => {
+        mathRequest = undefined;
+        throw error;
+      },
+    );
+    void mathRequest.then(
+      (loaded) => { if (current) setPlugins(loaded); },
+      () => { /* Keep the source readable if the math chunk is unavailable. */ },
+    );
+    return () => { current = false; };
+  }, [hasMath, plugins]);
+  return hasMath ? plugins ?? REHYPE_PLUGINS : REHYPE_PLUGINS;
+}
 
 // Shared GitHub-flavored Markdown renderer. A fenced code block always arrives
 // as <pre><code>, inline code as a bare <code> — so the block chrome lives in
@@ -284,6 +308,8 @@ const MARKDOWN_COMPONENTS: Components = {
     const code = isValidElement<CodeProps>(children)
       ? (children as ReactElement<CodeProps>)
       : null;
+    // Expose the TeX source while its renderer is loading.
+    if (code?.props.className?.split(" ").includes("language-math")) return <pre>{children}</pre>;
     const text = normalizeOverEscapedQuotes(nodeText(code?.props.children).replace(/\n$/, ""));
     return <MarkdownFence code={text} language={fenceLanguage(code?.props.className)} />;
   },
@@ -361,6 +387,8 @@ export const MarkdownContent = memo(function MarkdownContent({
   mentionableNames?: ReadonlyMap<string, string>;
   onMentionClick?: (displayName: string) => void;
 }) {
+  const normalized = normalizeMathDelimiters(text);
+  const rehypePlugins = useMathPlugins(normalized);
   const mode = useMemo(
     () => ({ live, leadingMentions, inlineMentionNames, mentionableNames, onMentionClick }),
     [live, leadingMentions, inlineMentionNames, mentionableNames, onMentionClick],
@@ -369,11 +397,11 @@ export const MarkdownContent = memo(function MarkdownContent({
     <MarkdownModeProvider value={mode}>
       <ReactMarkdown
         remarkPlugins={REMARK_PLUGINS}
-        rehypePlugins={REHYPE_PLUGINS}
+        rehypePlugins={rehypePlugins}
         components={demoteHeadings ? DEMOTED_MARKDOWN_COMPONENTS : MARKDOWN_COMPONENTS}
         urlTransform={markdownUrlTransform}
       >
-        {normalizeMathDelimiters(text)}
+        {normalized}
       </ReactMarkdown>
     </MarkdownModeProvider>
   );

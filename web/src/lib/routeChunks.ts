@@ -1,9 +1,13 @@
-import type { AppRoute } from "./viewTypes.ts";
+import type { AppLocationState } from "./appRoute";
+import type { AppRoute } from "./viewTypes";
+
+export const loadThreadsView = () => import("../components/ThreadsView");
+export const loadProjectWorkspace = () => import("../components/ProjectWorkspacePage");
+export const loadComputerBacklog = () => import("../components/BacklogPage");
 
 /* The code each work route needs beyond the app chunk, as the same dynamic
    imports WorkRoutePage's lazy components use: Turbopack puts both references
-   in one chunk, so a prefetch here is the chunk the page then renders from.
-   The threads surface (`main`, `projects`) is part of the app chunk already. */
+   in one chunk, so a prefetch here is the chunk the page then renders from. */
 const ROUTE_CHUNKS: Partial<Record<AppRoute, () => Promise<unknown>>> = {
   home: () => import("../components/home/HomePage"),
   admin: () => import("../components/AdminPage"),
@@ -20,6 +24,15 @@ const ROUTE_CHUNKS: Partial<Record<AppRoute, () => Promise<unknown>>> = {
 /** Start fetching the route's own chunk now, beside the app chunk, instead
     of after the app has mounted and asked for it. A failure is the lazy
     component's to report when it renders. */
-export function preloadRouteChunk(route: AppRoute): void {
-  void ROUTE_CHUNKS[route]?.().catch(() => undefined);
+export function preloadRouteChunks(location: AppLocationState): void {
+  const { route, computerId, projectId, sessionId, composingNew } = location;
+  if (route === "main" || route === "projects" || sessionId) {
+    void loadThreadsView().catch(() => undefined);
+    if (route === "projects" && projectId && !sessionId && !composingNew) {
+      void loadProjectWorkspace().catch(() => undefined);
+    }
+    return;
+  }
+  const load = route === "backlog" && computerId ? loadComputerBacklog : ROUTE_CHUNKS[route];
+  void load?.().catch(() => undefined);
 }

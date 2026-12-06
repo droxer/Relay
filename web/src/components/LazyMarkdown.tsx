@@ -2,11 +2,8 @@ import { lazy, Suspense, useState } from "react";
 import type { MarkdownVariant } from "../lib/markdown";
 import { splitInlineMentions, splitLeadingMentionPrefix } from "../lib/mentions";
 
-/* The markdown pipeline — react-markdown, remark/rehype, KaTeX, highlight.js —
-   is ~570 KB of script. It sat in the eager bundle because the default route
-   imports the transcript, so every page load paid for it, including pages
-   that never render a message. It now loads when markdown first renders, and
-   preloadMarkdown() lets a surface that is about to need it start early. */
+/* Keep the Markdown pipeline off pages that never render a message.
+   preloadMarkdown() lets a conversation start that download early. */
 
 type MarkdownModule = typeof import("./Markdown");
 

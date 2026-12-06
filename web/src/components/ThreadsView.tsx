@@ -18,7 +18,6 @@ import {
   displayNameForExecutor,
   labelForAgentRun,
 } from "../lib/agentDisplayNames";
-import { preloadMarkdown } from "./LazyMarkdown";
 import { threadAgentName } from "../lib/threadBand";
 import { useTranscriptWindow } from "../hooks/useTranscriptWindow";
 import type { ReadingPosition } from "../hooks/useTranscriptPin";
@@ -80,13 +79,13 @@ import { buildSpaceItems, threadHasMultipleProducers } from "../lib/threadSpace"
 import { latestThreadArtifacts } from "../lib/threadArtifacts";
 import { indexThreadFileLinks } from "../lib/threadFileLinks";
 import { ProjectDrawer } from "./ProjectDrawer";
-// The project page carries the whole task board (records, board, filters,
-// date picker); load it with the first project opened, not with every thread.
-const ProjectWorkspacePage = lazy(() => import("./ProjectWorkspacePage").then((m) => ({ default: m.ProjectWorkspacePage })));
+import { loadProjectWorkspace } from "../lib/routeChunks";
 import { RelayEmptyState } from "./RelayEmptyState";
 import { DetailSkeleton } from "./DetailSkeleton";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+
+const ProjectWorkspacePage = lazy(() => loadProjectWorkspace().then((module) => ({ default: module.ProjectWorkspacePage })));
 
 /** The project pane while its record, or the page's own code, is on the way. */
 function ProjectLoadingState() {
@@ -390,17 +389,6 @@ export function ThreadsView({
     activeSessionId, displayMessages.length, eventStart, Boolean(activeSession?.events.length), readingPosition,
     transcriptVisible && hasEarlierMessages && !earlierFailed ? loadEarlier : undefined,
   );
-  // A thread is about to render markdown: start the pipeline download now so
-  // the first turn rarely shows its plain-text fallback. A brand-new empty
-  // thread renders none, so it waits for its first turn (or the run that
-  // will produce it) before fetching the pipeline. A visible conversation
-  // can warm Markdown while its initial data is still loading.
-  const hasTranscript = Boolean(activeSession) && (running || displayMessages.length > 0
-    || (activeSession?.events.length ?? 0) > 0 || (activeSession?.agentRuns.length ?? 0) > 0);
-  const transcriptLikely = transcriptVisible && (hasTranscript || threadsLoading);
-  useEffect(() => {
-    if (transcriptLikely) preloadMarkdown();
-  }, [transcriptLikely]);
   const agentDisplayNames = useMemo(() => buildExecutorDisplayNameMap(logicalAgents), [logicalAgents]);
   const logicalAgentNames = useMemo(() => buildLogicalAgentNameMap(logicalAgents), [logicalAgents]);
   const mentionableAgentIds = useMemo(

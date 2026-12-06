@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { logout, reconcileExecution, retryExecutionRecovery } from "./api";
@@ -64,7 +64,7 @@ import { AppShell, RouteFallback } from "./components/AppShell";
 import { computerId as stableComputerId, computerName } from "./lib/createAgent";
 import { sessionComputer } from "./lib/workspaceScope";
 import { useWorkspaceRoute } from "./hooks/useWorkspaceRoute";
-import { ThreadsView } from "./components/ThreadsView";
+import { loadThreadsView } from "./lib/routeChunks";
 import { OnboardingPanel } from "./components/onboarding/OnboardingPanel";
 import { DefaultAgentsPrompt } from "./components/computer/DefaultAgentsPrompt";
 import { useOnboarding } from "./hooks/useOnboarding";
@@ -85,6 +85,7 @@ import type { NotificationBellBinding } from "./components/notifications/Notific
 import type { MobileView } from "./lib/viewTypes";
 
 type UserPreferences = ReturnType<typeof useUserPreferences>;
+const ThreadsView = lazy(() => loadThreadsView().then((module) => ({ default: module.ThreadsView })));
 
 interface AuthenticatedAppProps {
   user: CurrentUser;
@@ -525,7 +526,7 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
     threadRunning,
     displayMessages,
     transcript,
-  } = useThreadTranscript(activeSession, visibleNodes, t);
+  } = useThreadTranscript(activeSession, visibleNodes, transcriptVisible, t);
 
   const activeThreadLabel = showProjectOverview && activeProject
     ? activeProject.name

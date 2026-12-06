@@ -29,7 +29,7 @@ vi.mock("../src/App", () => ({
   },
 }));
 vi.mock("../src/components/AuthScreens", () => ({ AuthScreens: () => <p>sign-in screen</p> }));
-vi.mock("../src/lib/routeChunks", () => ({ preloadRouteChunk: vi.fn() }));
+vi.mock("../src/lib/routeChunks", () => ({ preloadRouteChunks: vi.fn() }));
 vi.mock("../src/components/landing/LandingScreen", () => ({ LandingScreen: () => <p>landing page</p> }));
 
 const user = { id: "account-1", userId: "u-1", username: "ada", role: "user" } satisfies CurrentUser;

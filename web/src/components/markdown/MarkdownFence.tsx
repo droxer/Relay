@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { shouldRenderDiagram } from "../../lib/markdown";
-import { highlightLiveToHtml, highlightToHtml } from "../../lib/syntax";
+import { useSyntax } from "../../hooks/useHighlightedHtml";
 import {
   ActionCopy,
   CheckIcon,
@@ -53,13 +53,16 @@ function CopyFenceButton({ text }: { text: string }) {
   );
 }
 
-function LiveFenceBody({ code, language }: { code: string; language: string | null }) {
-  const { settled, tail } = highlightLiveToHtml(code, language);
+function FenceBody({ code, language, live }: { code: string; language: string | null; live: boolean }) {
+  const syntax = useSyntax();
+  if (!syntax) return <code className="hljs">{code}</code>;
+  if (!live) return <code className="hljs" dangerouslySetInnerHTML={{ __html: syntax.highlightToHtml(code, language) }} />;
+  const { settled, tail } = syntax.highlightLiveToHtml(code, language);
   return (
-    <>
+    <code className="hljs">
       <span dangerouslySetInnerHTML={{ __html: settled }} />
       {tail}
-    </>
+    </code>
   );
 }
 
@@ -77,15 +80,9 @@ export function MarkdownFence({ code, language }: { code: string; language: stri
   // Short live fences cache their complete lines while the tail grows. Long
   // fences stay plain while streaming to bound parser work; settled fences
   // receive one full highlight.
-  const fence = live ? (
+  const fence = (
     <pre className="agent-code code">
-      <code className="hljs">
-        <LiveFenceBody code={code} language={language} />
-      </code>
-    </pre>
-  ) : (
-    <pre className="agent-code code">
-      <code className="hljs" dangerouslySetInnerHTML={{ __html: highlightToHtml(code, language) }} />
+      <FenceBody code={code} language={language} live={live} />
     </pre>
   );
 

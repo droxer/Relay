@@ -1300,4 +1300,18 @@ describe("isolated incremental projections", () => {
     assert.equal(next.messages.at(-1)?.kind, "user");
     assert.deepEqual(next.messages.filter((message) => message.kind === "user").map((message) => message.text), ["Goal", "Keep me"]);
   });
+
+  it("keeps output isolated when two projections extend the same live run", () => {
+    const run = { sessionId: "ses_1", runId: "run_1", agent: "codex", timestamp } as const;
+    const started = { ...run, type: "agent.started", id: "start" } as const;
+    const output = { ...run, type: "agent.output", stream: "stdout", sequence: 0 } as const;
+    const committed = new ProjectMessagesAccumulator();
+    const initial = committed.update(session([started]), t);
+    const discarded = committed.advance(session([started, { ...output, id: "discarded", text: "Discard" }]), t);
+    const kept = committed.advance(session([started, { ...output, id: "kept", text: "Keep" }]), t);
+    const revised = committed.update(session([started, { ...output, id: "revised", text: "Revise" }]), t);
+
+    const stdout = (messages: typeof initial) => messages.find((message) => message.kind === "agent")?.stdout;
+    assert.deepEqual([initial, discarded.messages, kept.messages, revised].map(stdout), ["", "Discard", "Keep", "Revise"]);
+  });
 });
