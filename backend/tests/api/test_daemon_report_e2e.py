@@ -1,5 +1,6 @@
 """Cross-language regression coverage; build the daemon packages before running."""
 import json
+import os
 import subprocess
 from uuid import uuid4
 
@@ -18,6 +19,59 @@ def real_daemon(tmp_path, monkeypatch):
         yield harness
     finally:
         harness.close()
+
+
+@pytest.mark.integration
+def test_task_and_thread_output_follow_the_users_language(tmp_path, monkeypatch):
+    title = "Release checks"
+    description = "列出两项发布检查"
+    task = {"input": f"{title}\n\n{description}", "progress": "先检查构建结果。", "reply": "请检查构建结果和部署日志。"}
+    first = {"input": "请解释为什么天空是蓝色的。", "progress": "从光的散射讲起。", "reply": "空气分子更容易散射蓝光。"}
+    followup = {"input": "Et pourquoi le coucher du soleil est-il rouge ?",
+                "progress": "Vérifier la distance parcourue par la lumière.",
+                "reply": "Au coucher du soleil, la lumière traverse davantage d’atmosphère."}
+    override = {"input": "Please give a short answer in Japanese.",
+                "progress": "日本語で要点をまとめる。", "reply": "青い光は遠くまで届きにくくなります。"}
+    (tmp_path / "language-cases.json").write_text(json.dumps([task, first, followup, override]), encoding="utf8")
+    browser = os.environ.get("RELAY_OUTPUT_LANGUAGE_BROWSER") == "1"
+    if browser:
+        web = ROOT / "web/out"
+        assert (web / "index.html").is_file(), "Build the web export before running the browser check."
+        monkeypatch.setenv("RELAY_WEB_UI_DIST_DIR", str(web))
+    h = DaemonE2E(tmp_path, monkeypatch)
+    try:
+        h.setup()
+        record = h.post("/tasks", {"title": title, "description": description,
+                       "projectId": h.project["id"], "assignedAgentId": h.agent["id"],
+                       "acceptancePolicy": "automatic"}, 201)
+        task_thread = h.post(f"/tasks/{record['id']}/runs", {}, 202)["session"]["id"]
+
+        def assert_output(run, expected):
+            log = run["agentLog"]
+            items = [json.loads(line)["item"] for line in log.splitlines() if line.startswith('{"type":"item.completed"')]
+            assert [(item["type"], item["text"]) for item in items] == [
+                ("reasoning", "Checking the approach in the original runtime language."),
+                ("agent_message", expected["progress"]),
+                ("agent_message", expected["reply"]),
+            ]
+
+        assert_output(h.settled(task_thread, 1)["agentRuns"][0], task)
+        thread = h.post("/threads", {"taskGoal": "New conversation", "daemonNodeId": h.node_id,
+                        "assignments": [{"agent": "codex", "agentId": h.agent["id"]}]}, 201)["id"]
+        turns = [first, followup, override]
+        if browser:
+            subprocess.run(["node", str(ROOT / "web/e2e/output-language-browser.mjs"), h.url, task_thread, thread,
+                            json.dumps(task), json.dumps(turns)], cwd=ROOT, check=True, timeout=75)
+            session = h.settled(thread, len(turns))
+            for run, turn in zip(session["agentRuns"], turns, strict=True):
+                assert_output(run, turn)
+        else:
+            for index, turn in enumerate(turns, start=1):
+                h.post(f"/threads/{thread}/messages", {"text": turn["input"],
+                       "addressAgentId": h.agent["id"], "intent": "discuss"}, 202)
+                assert_output(h.settled(thread, index)["agentRuns"][-1], turn)
+    finally:
+        h.close()
 
 
 @pytest.mark.integration

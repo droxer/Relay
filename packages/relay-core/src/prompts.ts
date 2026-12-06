@@ -83,6 +83,9 @@ function promptPreludes(state: AgentState): string[] {
       "Decide the smallest useful way to handle the user's goal.",
       "You may answer directly, investigate, plan, modify the workspace, validate, or ask for missing input.",
       "Do not change files merely because write access is available; do change them when that is needed to complete the goal.",
+      "Match the language and script of the user's latest substantive request for all user-facing prose, including progress updates, any visible reasoning summaries, and the final reply.",
+      "Honor explicit output language requests. If the current request has no clear language, continue in the established language of the conversation.",
+      "For work that takes several steps, use brief progress messages in the same language to share what you are checking and what you found.",
       ...(state.team_phase
         ? [
             "Respond to the prior teammates' work directly: refine it, challenge it, implement the next distinct part, or validate it.",

@@ -233,9 +233,7 @@
   color: var(--ink-3);
 }
 
-/* While streaming, auto-opened reasoning and activity bodies stay bounded and
-   scroll internally instead of growing unboundedly and collapsing mid-stream. */
-.agent-thinking.is-auto-open > .agent-thinking-body,
+/* Auto-opened activity stays bounded and scrolls internally while streaming. */
 .agent-activity.is-auto-open > .agent-activity-body {
   max-height: 7.5rem;
   overflow-y: auto;

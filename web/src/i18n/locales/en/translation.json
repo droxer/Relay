@@ -2475,6 +2475,7 @@
     "stderr_omitted_one": "… {{count}} earlier stderr line",
     "stderr_omitted_other": "… {{count}} earlier stderr lines",
     "reasoning_label": "Reasoning",
+    "original_reasoning": "Original reasoning",
     "reasoning_steps_one": "{{count}} step",
     "reasoning_steps_other": "{{count}} steps",
     "command_expand_one": "Show {{count}} more line",

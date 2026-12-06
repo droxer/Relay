@@ -16,14 +16,15 @@ const REASONING = [
     },
   },
   { type: "item.completed", item: { id: "r2", type: "reasoning", text: "**Switching to python3**" } },
-  { type: "item.completed", item: { id: "m1", type: "agent_message", text: "Installed." } },
+  { type: "item.completed", item: { id: "m1", type: "agent_message", text: "已完成安装。" } },
 ]
   .map((event) => JSON.stringify(event))
   .join("\n");
 
-// While the run is live the answer has not arrived yet, so reasoning is the
-// trailing block — the only visible progress the turn has.
-const LIVE_REASONING = REASONING.split("\n").slice(0, 2).join("\n");
+const LIVE_REASONING = [
+  JSON.stringify({ type: "item.completed", item: { id: "update", type: "agent_message", text: "我会先检查安装环境。" } }),
+  ...REASONING.split("\n").slice(0, 2),
+].join("\n");
 
 function renderStream(streaming: boolean) {
   return render(
@@ -37,12 +38,14 @@ function renderStream(streaming: boolean) {
   );
 }
 
-it("collapses a settled turn's reasoning into one header naming the first step", async () => {
+it("keeps original reasoning folded and shows the reply when the turn settles", async () => {
   const { container } = renderStream(false);
 
   const headers = screen.getAllByRole("button", { expanded: false });
   expect(headers).toHaveLength(1);
-  expect(within(headers[0]!).getByText("Installing curated skill")).toBeTruthy();
+  expect(within(headers[0]!).getByText("agent_stream.original_reasoning")).toBeTruthy();
+  expect(screen.getByText("已完成安装。")).toBeTruthy();
+  expect(screen.queryByText("Installing curated skill")).toBeNull();
   expect(container.querySelector(".agent-thinking-body")).toBeNull();
 
   await userEvent.click(headers[0]!);
@@ -57,10 +60,15 @@ it("collapses a settled turn's reasoning into one header naming the first step",
   expect(container.textContent).not.toContain("**");
 });
 
-it("opens live reasoning on the step the agent is on now, and lets the reader close it", async () => {
+it("shows the Runtime's progress while live reasoning waits for the reader to open it", async () => {
   const { container } = renderStream(true);
 
-  const header = screen.getByRole("button", { expanded: true });
+  const header = screen.getByRole("button", { name: "agent_stream.original_reasoning", expanded: false });
+  expect(screen.getByText("我会先检查安装环境。")).toBeTruthy();
+  expect(container.querySelector(".agent-thinking-body")).toBeNull();
+
+  await userEvent.click(header);
+
   expect(within(header).getByText("Switching to python3")).toBeTruthy();
   expect(container.querySelector(".agent-thinking-body")).not.toBeNull();
 
@@ -69,7 +77,7 @@ it("opens live reasoning on the step the agent is on now, and lets the reader cl
   expect(container.querySelector(".agent-thinking-body")).toBeNull();
 });
 
-it("keeps earlier reasoning open in a bounded box while streaming, then collapses on settle", () => {
+it("keeps earlier reasoning folded while the reply streams and on settle", () => {
   const { container, rerender } = render(
     <AgentStream
       agent="codex"
@@ -81,9 +89,8 @@ it("keeps earlier reasoning open in a bounded box while streaming, then collapse
   );
 
   const thinking = container.querySelector(".agent-thinking");
-  expect(thinking?.classList.contains("is-auto-open")).toBe(true);
   expect(thinking?.classList.contains("is-live")).toBe(false);
-  expect(container.querySelector(".agent-thinking-body")).not.toBeNull();
+  expect(container.querySelector(".agent-thinking-body")).toBeNull();
 
   rerender(
     <AgentStream
