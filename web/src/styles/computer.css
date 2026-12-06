@@ -419,6 +419,11 @@
   min-width: 0;
 }
 
+/* The disclosure, not a heading. Open by default, this row sits directly
+   above the runtime section's own title, so it takes the card's quiet
+   structural-label rung (--type-micro, like .computer-card-section-title and
+   .computer-fact-label) instead of competing with the 16px/600 section
+   heading below it. */
 .computer-card-details-summary {
   display: flex;
   align-items: center;
@@ -428,9 +433,9 @@
   margin-inline: calc(-1 * var(--sp-2));
   padding-inline: var(--sp-2);
   border-radius: var(--r-2);
-  color: var(--ink-2);
-  font: var(--type-label);
-  letter-spacing: var(--type-label-track);
+  color: var(--ink-3);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
   list-style: none;
   cursor: pointer;
   transition:
