@@ -437,14 +437,13 @@ async def dataset(url, *, scale: int, requests: int, pool_size: int, overflow: i
                             )
                         )
                 with engine.connect() as conn:
-                    single_occurrence = conn.scalar(
-                        select(func.count())
-                        .select_from(task_rows)
-                        .where(
-                            task_rows.c.is_routine.is_(True),
-                            func.jsonb_array_length(task_rows.c.snapshot["occurrenceIds"]) == 1,
-                        )
+                    single_run_parents = (
+                        select(task_rows.c.automation_id)
+                        .where(task_rows.c.automation_id.is_not(None))
+                        .group_by(task_rows.c.automation_id)
+                        .having(func.count() == 1)
                     )
+                    single_occurrence = conn.scalar(select(func.count()).select_from(single_run_parents.subquery()))
                 if results[-1]["automation"]["fired"] != counts["routines"] or single_occurrence != counts["routines"]:
                     raise RuntimeError("Probe broadcast did not create exactly one occurrence per routine")
                 return {

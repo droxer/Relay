@@ -328,7 +328,7 @@ export interface DaemonNodeRegistration {
  * poll already renews liveness and leases, so a daemon may skip beats while
  * one is in flight. `state`: the heartbeat body may carry `state`.
  */
-export type DaemonNodeHeartbeatFeature = "poll-liveness" | "state" | "durable-reports" | "transport-status" | "report-batches" | "admission-retry";
+export type DaemonNodeHeartbeatFeature = "poll-liveness" | "state" | "durable-reports" | "transport-status" | "report-batches" | "admission-retry" | "report-receipt-release";
 
 export type DaemonNodeHeartbeatState = "ready" | "draining" | "stopped";
 

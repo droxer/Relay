@@ -29,7 +29,6 @@ from collections.abc import Callable
 from datetime import datetime, timedelta, UTC
 from typing import Any
 from types import SimpleNamespace
-import uuid
 
 from loguru import logger
 
@@ -37,7 +36,7 @@ from ..core.daemon_capabilities import DAEMON_NODE_CAPABILITIES, missing_capabil
 from ..core.client_version import client_update_available, client_version_key
 from ..core.computer_identity import computer_id
 from ..core.timestamps import iso_epoch_ms
-from ..computer.transport import record_transport
+from ..computer.transport import record_communication_loss
 from ..persistence.notification.store import WatchTransition
 from .rules import client_outdated_rows, computer_status_rows
 
@@ -51,6 +50,7 @@ PRUNE_EVERY_SECONDS = 3600.0
 # Longer than a daemon's 10 s reconnect ceiling, with room for a slow restart.
 OFFLINE_CONFIRM_SECONDS = 60.0
 STOP_TIMEOUT_SECONDS = 30.0
+WATCH_PAGE_SIZE = 100
 
 
 def recipient_id(account: dict[str, Any]) -> str:
@@ -106,45 +106,58 @@ class ComputerNotificationWatcher:
         })
 
     def tick(self) -> None:
-        # Placeholders that never registered have no liveness or client to report.
-        nodes = [node for node in self.registry.monitor_nodes() if node.get("lastSeenAt")]
-        online_states = self.store.watch_states(ONLINE_PREFIX)
-        outdated_states = self.store.watch_states(OUTDATED_PREFIX)
-        release_states = self.store.watch_states(RELEASE_PREFIX) if self.bundled_client_version else {}
-        release = self.bundled_client_version() if nodes and self.bundled_client_version else None
-        for node in nodes:
-            try:
-                if 'durable-reports' in (node.get('capabilities') or []) and hasattr(self.registry, 'daemon_store'):
-                    self._observe_transport(node)
-                else:
-                    self._observe_online(node, online_states.get(ONLINE_PREFIX + node["id"]))
-                release_subject = RELEASE_PREFIX + computer_id(node)
-                self._observe_client(node, outdated_states.get(OUTDATED_PREFIX + node["id"]), release,
-                                     release_subject, release_states.get(release_subject))
-            except Exception:  # noqa: BLE001 - watch loop supervisor: one bad node or tick must not stop the watcher
-                logger.exception("Computer notification check failed", node_id=node.get("id"))
-        present = {node["id"] for node in nodes}
+        sweep_started = datetime.now(UTC)
+        live: set[str] = set()
+        release = self.bundled_client_version() if self.bundled_client_version else None
+        prefixes = (ONLINE_PREFIX, OUTDATED_PREFIX, RELEASE_PREFIX) if self.bundled_client_version else (
+            ONLINE_PREFIX, OUTDATED_PREFIX,
+        )
+        for page in self.registry.notification_node_pages(page_size=WATCH_PAGE_SIZE):
+            nodes = [(node, computer_id(node)) for node in page]
+            subjects = {
+                subject
+                for node, identity in nodes
+                for subject in (ONLINE_PREFIX + node["id"], OUTDATED_PREFIX + node["id"], RELEASE_PREFIX + identity)
+            }
+            live.update(subjects)
+            states = self.store.watch_states_for_subjects(subjects)
+            self._observe_page(nodes, states, release)
         self._offline_since = {
-            node_id: since for node_id, since in self._offline_since.items() if node_id in present
+            node_id: since for node_id, since in self._offline_since.items() if ONLINE_PREFIX + node_id in live
         }
-        live = {prefix + node_id for node_id in present for prefix in (ONLINE_PREFIX, OUTDATED_PREFIX)}
-        live.update(RELEASE_PREFIX + computer_id(node) for node in nodes)
-        self.store.forget_watch_states(sorted((online_states.keys() | outdated_states.keys() | release_states.keys()) - live))
+        self.store.forget_missing_watch_subjects(
+            live, prefixes, sweep_started=sweep_started, page_size=WATCH_PAGE_SIZE,
+        )
         self._prune()
 
-    def _observe_transport(self, node: dict[str, Any]) -> None:
-        last_seen = iso_epoch_ms(node.get('lastSeenAt'))
+    def _observe_page(
+        self, nodes: list[tuple[dict[str, Any], str]], states: dict[str, str], release: str | None,
+    ) -> None:
         now = datetime.now(UTC).timestamp() * 1000
-        if last_seen is None or node.get('online') or now - last_seen < 60_000:
-            return
-        previous = self.registry.daemon_store.transport_status(computer_id(node)) or {}
-        if 'communication' in previous.get('causes', []):
-            return
-        snapshot = {**previous, 'incident': previous.get('incident') if not previous.get('recovered') else None,
-                    'state': 'retrying', 'causes': sorted(set(previous.get('causes', [])) | {'communication'}),
-                    'startedAt': last_seen, 'observedAt': now, 'recovered': False}
-        snapshot['incident'] = snapshot.get('incident') or str(uuid.uuid4())
-        record_transport(SimpleNamespace(daemon_store=self.registry.daemon_store, notification_store=self.store, auth_store=self.auth_store), node, snapshot)
+        daemon_store = getattr(self.registry, "daemon_store", None)
+        offline: dict[str, float] = {}
+        if daemon_store is not None:
+            for node, _ in nodes:
+                last_seen = iso_epoch_ms(node.get("lastSeenAt"))
+                if (not node.get("online") and "durable-reports" in (node.get("capabilities") or [])
+                    and last_seen is not None and now - last_seen >= 60_000):
+                    offline[node["id"]] = last_seen
+        summaries = {}
+        if daemon_store is not None and offline:
+            summaries = daemon_store.transport_summaries({identity for node, identity in nodes if node["id"] in offline})
+        ctx = SimpleNamespace(daemon_store=daemon_store, notification_store=self.store, auth_store=self.auth_store)
+        for node, identity in nodes:
+            try:
+                if daemon_store is not None and "durable-reports" in (node.get("capabilities") or []):
+                    if node["id"] in offline and "communication" not in summaries.get(identity, {}).get("causes", []):
+                        record_communication_loss(ctx, node, offline[node["id"]], now)
+                else:
+                    self._observe_online(node, states.get(ONLINE_PREFIX + node["id"]))
+                release_subject = RELEASE_PREFIX + identity
+                self._observe_client(node, states.get(OUTDATED_PREFIX + node["id"]), release,
+                                     release_subject, states.get(release_subject))
+            except Exception:  # noqa: BLE001 - a bad Computer must not skip the rest of the page
+                logger.exception("Computer notification check failed", node_id=node.get("id"))
 
     def _observe_online(self, node: dict[str, Any], previous: str | None) -> None:
         current = node_online_state(node)

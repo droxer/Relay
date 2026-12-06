@@ -221,6 +221,15 @@ class SessionReadRows(SessionStoreState):
             raise KeyError(session_id)
         return int(version)
 
+    def session_status(self, session_id: str) -> str:
+        """Read only the current status used to screen a queued command."""
+        session_pk = _canonical_database_session_id(session_id)
+        with store_transaction(self.engine) as conn:
+            status = conn.scalar(select(self.sessions.c.status).where(self.sessions.c.id == session_pk))
+        if status is None:
+            raise KeyError(session_id)
+        return str(status)
+
     def list_session_workflows(self, session_ids: list[str], owner_user_id: str) -> list[dict[str, Any]]:
         ids = []
         for session_id in session_ids:

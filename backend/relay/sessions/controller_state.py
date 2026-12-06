@@ -63,7 +63,7 @@ class SessionControllerState:
     def _link_task_session(self, session_id: str) -> None:
         if not self.task_store or not self.task_id:
             return
-        task = self.task_store.get_task(self.task_id)
+        task = self.task_store.get_task_record(self.task_id)
         if session_id not in task["linkedSessionIds"]:
             self.task_store.link_session(self.task_id, session_id)
 

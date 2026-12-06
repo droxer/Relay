@@ -568,12 +568,21 @@ async def daemon_events(
             )
             if accepted:
                 await run_in_threadpool(ctx.registry.settle_acknowledged_stop, sandbox_id, event)
-                response.headers['X-Relay-Report-Id'] = report_id
-                response.headers['X-Relay-Report-Digest'] = report_digest
-                return {"ok": True}
-            await run_in_threadpool(ctx.registry.handle_durable_report, sandbox_id, event, bearer_token(request), report_id, report_digest)
+            else:
+                await run_in_threadpool(
+                    ctx.registry.handle_durable_report, sandbox_id, event, bearer_token(request), report_id, report_digest,
+                )
             response.headers['X-Relay-Report-Id'] = report_id
             response.headers['X-Relay-Report-Digest'] = report_digest
+            if request.headers.get('X-Relay-Receipt-Release') == '1':
+                generations = await run_in_threadpool(
+                    ctx.registry.daemon_store.report_release_tokens,
+                    sandbox_id, {(event["commandId"], report_id, report_digest)},
+                )
+                if generation := generations.get((report_id, report_digest)):
+                    response.headers['X-Relay-Receipt-Token'] = generation
+            if accepted:
+                return {"ok": True}
         else:
             await run_in_threadpool(ctx.registry.handle_event, sandbox_id, event, bearer_token(request))
         logger.debug(

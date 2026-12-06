@@ -310,3 +310,100 @@ def test_scheduler_shutdown_waits_for_worker(tmp_path, monkeypatch):
         assert finished.is_set()
 
     asyncio.run(run())
+
+
+def test_delivering_a_run_start_reads_only_thread_status(tmp_path, monkeypatch):
+    from relay.core.ids import new_database_id
+    from relay.daemon_registry.registry import DaemonNodeRegistry
+    from store_fixtures import make_daemon_store, make_session_store
+
+    sessions = make_session_store(tmp_path)
+    daemons = make_daemon_store(tmp_path)
+    registry = DaemonNodeRegistry(sessions, daemons)
+    node_id = new_database_id()
+    registry.register({"sandboxId": node_id, "token": "secret", "protocolVersion": 2,
+                       "supportedAgents": ["codex"]})
+    thread_id = sessions.create_session({"workspacePath": "/workspace", "taskGoal": "Review"})["id"]
+    command = {"id": new_database_id(), "type": "run.start", "sessionId": thread_id,
+               "runId": new_database_id(), "agent": "codex", "taskGoal": "Review"}
+    request = daemons.create_run_request({"nodeId": node_id, "sessionId": thread_id,
+                                         "currentCommandId": command["id"], "taskGoal": "Review",
+                                         "assignments": [{"agent": "codex"}]})
+    daemons.enqueue_command(node_id, {**command, "_runRequestId": request["id"]})
+
+    def unexpected_reap(*args, **kwargs):
+        raise AssertionError("Command polling must leave global recovery to the lifecycle worker")
+
+    monkeypatch.setattr(registry, "reap_stale_runs", unexpected_reap)
+    statements = capture_sql(sessions)
+    assert registry.take_commands(node_id, "secret", limit=1)[0]["id"] == command["id"]
+    thread_reads = [sql for sql in statements if sql.startswith("SELECT sessions.") or "FROM session_events" in sql]
+    assert thread_reads
+    assert all("session_events" not in sql and "sessions.snapshot" not in sql for sql in thread_reads)
+
+
+def test_notification_watcher_batches_offline_transport_reads(tmp_path):
+    from datetime import UTC, datetime, timedelta
+
+    from relay.core.computer_identity import computer_id
+    from relay.core.daemon_capabilities import DAEMON_NODE_CAPABILITIES
+    from relay.core.ids import new_database_id
+    from relay.daemon_registry.registry import DaemonNodeRegistry
+    from relay.notifications.watcher import ComputerNotificationWatcher
+    from relay.persistence.notification.store import DatabaseNotificationStore
+    from sqlalchemy import update
+    from store_fixtures import make_auth_store, make_daemon_store, make_session_store
+
+    sessions = make_session_store(tmp_path)
+    daemons = make_daemon_store(tmp_path)
+    auth = make_auth_store(tmp_path)
+    registry = DaemonNodeRegistry(sessions, daemons)
+    notifications = DatabaseNotificationStore(str(daemons.engine.url))
+    owner = auth.ensure_user("watcher")["id"]
+    for index in range(12):
+        node = registry.register({"sandboxId": new_database_id(), "token": "secret", "protocolVersion": 2,
+                                  "userId": owner, "supportedAgents": ["codex"],
+                                  "capabilities": sorted(DAEMON_NODE_CAPABILITIES)})
+        if index:
+            daemons.save_transport_status(computer_id(node), {"state": "retrying", "causes": ["communication"]})
+    with daemons.engine.begin() as conn:
+        conn.execute(update(daemons.nodes).values(last_seen_at=datetime.now(UTC) - timedelta(minutes=2)))
+    registry = DaemonNodeRegistry(sessions, daemons)
+    watcher = ComputerNotificationWatcher(registry, auth, notifications)
+    watcher.tick()
+    [incident] = notifications.list_for_user(owner)["notifications"]
+    assert incident["data"]["causes"] == ["communication"]
+    statements = capture_sql(daemons)
+
+    watcher.tick()
+
+    assert sum("FROM daemon_transport_state" in statement for statement in statements) == 1
+    assert all("daemon_node_agents" not in statement and "daemon_commands" not in statement
+               and "daemon_runs" not in statement for statement in statements)
+    assert notifications.list_for_user(owner)["notifications"] == [incident]
+
+
+def test_delivery_projections_use_exact_thread_events(tmp_path, monkeypatch):
+    from relay.daemon_registry.registry import DaemonNodeRegistry
+    from store_fixtures import make_daemon_store, make_session_store
+
+    sessions = make_session_store(tmp_path)
+    registry = DaemonNodeRegistry(sessions, make_daemon_store(tmp_path))
+    thread_id = sessions.create_session({"workspacePath": "/workspace", "taskGoal": "Review"})["id"]
+    command = {
+        "sessionId": thread_id, "runId": "run", "assignmentId": "assignment", "agent": "codex",
+        "reportExecutionStarted": True, "delivery": {"roundId": "round"},
+        "_skillsSkipped": [{"skillId": "skill", "slug": "test-skill", "reason": "unavailable"}],
+    }
+
+    def unexpected_hydration(*args, **kwargs):
+        raise AssertionError("Recording delivery must not read the Thread history")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(sessions, "get_session", unexpected_hydration)
+        for _ in range(2):
+            registry._record_handoff_delivery(command, "started")
+            registry._record_skipped_skills(command, [])
+    events = sessions.get_session(thread_id)["events"]
+    ids = [event["id"] for event in events]
+    assert ids.count("delivery_run_started") == ids.count("skills_skipped_run") == 1

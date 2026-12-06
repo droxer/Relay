@@ -81,7 +81,7 @@ class DatabaseWorkflowStore:
             raise KeyError(workflow_id)
         if old and old['ownerUserId'] != owner:
             raise ValueError('workflow_owner_required')
-        with resource_transaction(self.engine, self._scope_key(old or payload, owner)):
+        with resource_transaction(self.engine, self._scope_key(old or payload, owner)) as conn:
             current = self.get_workflow(workflow_id) if workflow_id else None
             if workflow_id and not current:
                 raise KeyError(workflow_id)
@@ -89,10 +89,16 @@ class DatabaseWorkflowStore:
                 raise ValueError('workflow_version_conflict')
             definition = project_workflow_definition(owner, payload, current=current)
             if not current or current['name'].casefold() != definition['name'].casefold():
-                if any(value['id'] != definition['id'] and value['name'].casefold() == definition['name'].casefold()
-                       for value in self.list_workflows(owner)
-                       if value.get('projectId') == definition.get('projectId') and value.get('ownerTeamId') == definition.get('ownerTeamId')
-                       and value.get('computerId') == definition.get('computerId')):
+                matching = select(workflows.c.id).where(
+                    workflows.c.deleted_at.is_(None),
+                    workflows.c.owner_user_id == owner,
+                    workflows.c.name_key == definition['name'].casefold(),
+                    workflows.c.project_id == definition.get('projectId'),
+                    workflows.c.owner_team_id == definition.get('ownerTeamId'),
+                    workflows.c.computer_id == definition.get('computerId'),
+                    workflows.c.id != definition['id'],
+                ).limit(1)
+                if conn.scalar(matching) is not None:
                     raise ValueError('workflow_name_taken')
             if current and current['enabled'] and not definition['enabled']:
                 self.assert_not_default(current['id'])

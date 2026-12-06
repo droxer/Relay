@@ -8,6 +8,7 @@ report_receipts = Table(
     Column('report_id', Text, primary_key=True),
     Column('node_id', Text, nullable=False),
     Column('digest', Text, nullable=False),
+    Column('release_token', entity_uuid_type(), nullable=True),
 )
 
 transport_state = Table(

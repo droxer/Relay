@@ -304,8 +304,8 @@ class FakeRegistry:
     def __init__(self, nodes: list[dict[str, Any]]) -> None:
         self.nodes = nodes
 
-    def monitor_nodes(self) -> list[dict[str, Any]]:
-        return self.nodes
+    def notification_node_pages(self, *, page_size: int):
+        yield [node for node in self.nodes if node.get("lastSeenAt")]
 
 
 class FakeAuth:

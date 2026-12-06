@@ -19,7 +19,7 @@ from sqlalchemy import (
     update,
 )
 from sqlalchemy.exc import IntegrityError
-from ..db_time import require_db_time
+from ..db_time import format_db_time, require_db_time
 from ..events import daemon_event
 from ...core.ids import now_iso
 from ..engine import store_transaction
@@ -35,7 +35,9 @@ from .rules import (
     preserve_node_poll,
     preserve_node_retirement,
 )
-from ...core.daemon_records import assigned_node_location, node_finished_draining, NODE_POLL_DRAINED_AT
+from ...core.daemon_records import (
+    DAEMON_NODE_DELETED_STATUS, NODE_POLL_DRAINED_AT, assigned_node_location, node_finished_draining,
+)
 from .rows import (
     _node_agent_identity,
     apply_node_agents,
@@ -497,6 +499,31 @@ class NodeRows(DaemonStoreState):
             statement = statement.where(self.nodes.c.ui_token_hash == ui_token_hash)
         with store_transaction(self.engine) as conn:
             return self._read_node_rows(conn, statement)
+
+    def notification_nodes_page(self, *, after: str | None, limit: int) -> list[dict[str, Any]]:
+        """Liveness, client, and recipient fields for registered Computers."""
+        nodes = self.nodes.c
+        statement = select(
+            nodes.id, nodes.user_id.label("userId"), nodes.display_name.label("displayName"),
+            nodes.workspace_id.label("workspaceId"),
+            nodes.managed_node_id.label("managedNodeId"), nodes.node_location.label("nodeLocation"),
+            nodes.status, nodes.capabilities,
+            nodes.client_version.label("clientVersion"), nodes.last_seen_at.label("lastSeenAt"),
+            nodes.updated_at.label("updatedAt"), nodes.last_poll_at.label("lastPollAt"),
+            nodes.retired_at.label("retiredAt"),
+        ).where(nodes.last_seen_at.is_not(None), nodes.status != DAEMON_NODE_DELETED_STATUS)
+        if after is not None:
+            statement = statement.where(nodes.id > after)
+        with store_transaction(self.engine) as conn:
+            rows = conn.execute(statement.order_by(nodes.id).limit(limit)).mappings().all()
+        return [
+            {
+                **{key: value for key, value in row.items() if value is not None},
+                **{key: format_db_time(row[key]) for key in ("lastSeenAt", "updatedAt", "lastPollAt", "retiredAt")
+                   if row[key] is not None},
+                "id": str(row["id"]),
+            } for row in rows
+        ]
 
     def list_nodes_for_computers(
         self, computer_ids: set[str], node_ids: set[str],

@@ -14,7 +14,7 @@ from starlette.concurrency import run_in_threadpool
 
 from ...core.settings import StreamSettings
 from ...persistence.listeners import thread_activity_key
-from ...realtime.event_notifier import session_event_key
+from ...realtime.event_notifier import SharedVersionProbe, session_event_key
 from ..actors import (
     get_session_header_for_actor,
     request_actor,
@@ -32,6 +32,7 @@ TERMINAL_SESSION_STATUSES = frozenset({"completed", "failed", "cancelled"})
 # final hop before the browser; its knobs are validated in core/settings.py.
 _STREAM_SETTINGS = StreamSettings.from_env()
 _STREAM_FALLBACK_SECONDS = _STREAM_SETTINGS.fallback_seconds
+_STREAM_CONNECTED_FALLBACK_SECONDS = 5.0
 _STREAM_EVENT_PAGE_LIMIT = _STREAM_SETTINGS.event_page_limit
 _STREAM_EVENT_PAGE_BYTES = 1024 * 1024
 _STREAM_HEARTBEAT_SECONDS = 15.0
@@ -98,7 +99,16 @@ async def _read_tail_page(
     return page, frames
 
 
-async def _tail_has_news(ctx: AppContext, session_id: str, tail: _EventTail) -> bool | None:
+def _fallback_seconds(ctx: AppContext) -> float:
+    bridge = ctx.notification_bridge
+    if bridge and bridge.stats()["connected"]:
+        return max(_STREAM_FALLBACK_SECONDS, _STREAM_CONNECTED_FALLBACK_SECONDS)
+    return _STREAM_FALLBACK_SECONDS
+
+
+async def _tail_has_news(
+    ctx: AppContext, session_id: str, tail: _EventTail, probe: SharedVersionProbe, interval: float,
+) -> bool | None:
     """Whether a page read is worth it; None once the thread is gone.
 
     After a wake it always is. After a fallback timeout, compare the thread's
@@ -107,11 +117,10 @@ async def _tail_has_news(ctx: AppContext, session_id: str, tail: _EventTail) -> 
     """
     if tail.woken or tail.next_sequence is None:
         return True
-    try:
-        version = await run_in_threadpool(ctx.session_store.session_version, session_id)
-    except KeyError:
-        return None
-    return version > tail.next_sequence
+    version = await probe.read(
+        lambda: run_in_threadpool(ctx.session_store.session_version, session_id), interval,
+    )
+    return None if version is None else version > tail.next_sequence
 
 
 def _finished_frame(page: dict[str, Any]) -> bytes | None:
@@ -136,9 +145,9 @@ def _timer_frames(tail: _EventTail, status: Any, now: float) -> tuple[list[bytes
     return frames, False
 
 
-def _tail_wait_seconds(tail: _EventTail, now: float) -> float:
+def _tail_wait_seconds(tail: _EventTail, now: float, fallback_seconds: float) -> float:
     wait_seconds = min(
-        _STREAM_FALLBACK_SECONDS,
+        fallback_seconds,
         _STREAM_HEARTBEAT_SECONDS - (now - tail.last_heartbeat),
         _STREAM_MAX_SECONDS - (now - tail.start),
     )
@@ -189,44 +198,46 @@ async def session_events(
         tail = _open_event_tail(request)
         notification_key = session_event_key(session_id)
         notifier = ctx.control_plane_notifier
-        while not await request.is_disconnected():
-            with notifier.observe(notification_key) as observed_version:
-                has_news = await _tail_has_news(ctx, session_id, tail)
-                if has_news is None:
-                    return
-                read_again = False
-                if has_news:
-                    result = await _read_tail_page(ctx, session_id, tail)
-                    if result is None:
+        with notifier.version_probe(notification_key) as probe:
+            while not await request.is_disconnected():
+                with notifier.observe(notification_key) as observed_version:
+                    interval = _fallback_seconds(ctx)
+                    has_news = await _tail_has_news(ctx, session_id, tail, probe, interval)
+                    if has_news is None:
                         return
-                    page, event_frames = result
-                    for frame in event_frames:
+                    read_again = False
+                    if has_news:
+                        result = await _read_tail_page(ctx, session_id, tail)
+                        if result is None:
+                            return
+                        page, event_frames = result
+                        for frame in event_frames:
+                            yield frame
+                        if event_frames:
+                            tail.last_heartbeat = time.monotonic()
+                            # Keep draining a backlog. Also reread the status if
+                            # events arrived between the page's version and row reads.
+                            read_again = page["nextSequence"] != page["version"]
+                        finished = _finished_frame(page)
+                        if finished is not None:
+                            yield finished
+                            return
+                    now = time.monotonic()
+                    frames, timed_out = _timer_frames(tail, tail.status, now)
+                    for frame in frames:
                         yield frame
-                    if event_frames:
-                        tail.last_heartbeat = time.monotonic()
-                        # Keep draining a backlog. Also reread the status if
-                        # events arrived between the page's version and row reads.
-                        read_again = page["nextSequence"] != page["version"]
-                    finished = _finished_frame(page)
-                    if finished is not None:
-                        yield finished
+                    if timed_out:
                         return
-                now = time.monotonic()
-                frames, timed_out = _timer_frames(tail, tail.status, now)
-                for frame in frames:
-                    yield frame
-                if timed_out:
-                    return
-                if read_again:
-                    tail.woken = True
-                    continue
-                # The observation predates the page read and frame sends, so
-                # wait still sees a commit that raced with either operation.
-                tail.woken = await notifier.wait(
-                    notification_key, observed_version, timeout=_tail_wait_seconds(tail, now)
-                )
-            if tail.woken:
-                await asyncio.sleep(_STREAM_COALESCE_SECONDS)
+                    if read_again:
+                        tail.woken = True
+                        continue
+                    # The observation predates the page read and frame sends, so
+                    # wait still sees a commit that raced with either operation.
+                    tail.woken = await notifier.wait(
+                        notification_key, observed_version, timeout=_tail_wait_seconds(tail, now, interval)
+                    )
+                if tail.woken:
+                    await asyncio.sleep(_STREAM_COALESCE_SECONDS)
 
     return StreamingResponse(
         event_stream(),

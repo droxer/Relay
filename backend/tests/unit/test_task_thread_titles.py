@@ -17,13 +17,17 @@ def test_task_thread_uses_full_task_title_and_keeps_goal(tmp_path):
     assert tasks.get_task(task["id"])["linkedSessionIds"] == [session["id"]]
 
 
-def test_automation_thread_numbers_are_stable_after_later_runs(tmp_path):
+def test_automation_thread_numbers_are_stable_after_later_runs(tmp_path, monkeypatch):
     tasks = make_task_store(tmp_path)
     sessions = make_session_store(tmp_path)
     routine = tasks.create_task({"title": "每日检查", "isRoutine": True, "routineState": "active", "assignedAgent": "codex"})
     occurrences = [tasks.create_triggered_occurrence(
         routine["id"], run_date="2026-11-12", trigger_kind=kind, depth=0, context=""
     ) for kind in ("manual", "schedule", "event")]
+    def unexpected_hydration(task_id):
+        raise AssertionError(f"Thread title read hydrated Task {task_id}")
+
+    monkeypatch.setattr(tasks, "get_task", unexpected_hydration)
     for number, occurrence in enumerate(occurrences, 1):
         assert occurrence is not None
         controller = SessionController(sessions, task_store=tasks, task_id=occurrence["id"])

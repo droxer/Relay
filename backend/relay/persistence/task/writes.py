@@ -27,7 +27,8 @@ from ...notifications.rules import task_notification_rows
 from ..automation.store import insert_outbox_rows, task_outbox_rows
 from ..notification.store import insert_notification_rows
 from .flow import wip_count_query, user_wip_limit
-from .reducer import materialize_task_events
+from .occurrence_number import project_automation_occurrences
+from .reducer import materialize_task_events, recorded_occurrence_ids
 from ...core.ids import new_database_id, now_iso
 from ..events import relay_task_event
 from ..engine import after_store_commit, publish_database_notification, store_transaction
@@ -48,6 +49,7 @@ from .events import (
 from .rows import (
     compact_task_snapshot,
     task_event_to_row,
+    task_snapshot_without_occurrences,
     task_to_row,
 )
 from .state import TaskStoreState
@@ -70,7 +72,7 @@ class TaskWriteRows(TaskStoreState):
                 row = (
                     conn.execute(
                         select(
-                            self.tasks.c.id, self.tasks.c.snapshot, self.tasks.c.version
+                            self.tasks.c.id, self._write_snapshot_column(conn), self.tasks.c.version
                         ).where(self.tasks.c.id == task_id)
                     )
                     .mappings()
@@ -208,7 +210,7 @@ class TaskWriteRows(TaskStoreState):
                 self._lock_session_for_link(conn, skip_linked_session_id)
             row = (
                 conn.execute(
-                    select(self.tasks.c.id, self.tasks.c.snapshot, self.tasks.c.version)
+                    select(self.tasks.c.id, self._write_snapshot_column(conn), self.tasks.c.version)
                     .where(self.tasks.c.id == task_id)
                     .with_for_update()
                 )
@@ -303,6 +305,8 @@ class TaskWriteRows(TaskStoreState):
                         .where(self.task_sessions.c.task_id == task_pk)
                         .where(self.task_sessions.c.session_id == event["sessionId"])
                     )
+            if occurrence_ids or any(event.get("type") == "task.occurrence_created" for event in events):
+                project_automation_occurrences(conn, task_pk)
             if self.emit_automation_events:
                 insert_outbox_rows(conn, task_outbox_rows(current, task))
             insert_notification_rows(conn, task_notification_rows(current, task, events))
@@ -321,6 +325,9 @@ class TaskWriteRows(TaskStoreState):
             event_types=[event.get("type") for event in events],
         )
         return task
+
+    def _write_snapshot_column(self, conn: Any) -> Any:
+        return task_snapshot_without_occurrences(self.tasks.c.snapshot, conn.dialect.name).label("snapshot")
 
     def _current_snapshot(self, conn: Any, row: Any) -> dict[str, Any]:
         task_pk = row["id"]
@@ -386,6 +393,7 @@ class TaskWriteRows(TaskStoreState):
             },
             "events": events,
             "activity": [e["activity"] for e in events if e["type"] == "task.activity"],
+            "occurrenceIds": recorded_occurrence_ids(events),
         }
 
     def delete_task(

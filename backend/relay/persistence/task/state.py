@@ -34,6 +34,9 @@ class TaskStoreState:
         def _current_snapshot(self, conn: Any, row: Any) -> dict[str, Any]:
             ...
 
+        def _write_snapshot_column(self, conn: Any) -> Any:
+            ...
+
         def _ensure_task_session(self, conn: Any, task_pk: str, session_id: str, timestamp: str) -> None:
             ...
 
