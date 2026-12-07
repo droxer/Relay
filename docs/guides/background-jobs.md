@@ -83,6 +83,8 @@ Termination is forwarded to both, with a 30-second shutdown limit.
 | `relay.scheduler` | 10 seconds | Existing automation tick and task dispatch, including project tasks |
 | `relay.computer_notifications` | 15 seconds | Computer liveness/version transitions and notification pruning |
 | `relay.execution_recovery` | 5 seconds | Existing execution evidence and pending-deletion recovery |
+| `relay.artifact_index` | 5 seconds | Publish generated artifact metadata and snapshot bytes |
+| `relay.artifact_deletion` | 1 minute | Delete R2 snapshots after their database restore window |
 | `relay.recover_stalled_jobs` | 1 minute | Release abandoned control-check jobs after worker heartbeat loss |
 | `relay.prune_jobs` | 1 hour | Remove terminal control jobs older than 7 days |
 

@@ -77,6 +77,7 @@ export function RecordHistory({
   const entries = page ? taskHistoryEntries(page.events, taskId, page.previousStatus ? Infinity : undefined, page.previousStatus) : [];
   const older = page?.nextBefore;
   const threadLinkIds = threadLinkEntryIds(entries);
+  const renderedDays = new Set<string>();
 
   return (
     <section className="record-timeline" aria-label={t("backlog.history_title")}>
@@ -95,9 +96,12 @@ export function RecordHistory({
       ) : (
         <div className="record-timeline-days">
           {historyDays(entries).map((day) => {
-            const headingId = `record-history-${taskId}-${day.key}`;
+            // Clock skew can put a second group for the same day on one page.
+            const key = renderedDays.has(day.key) ? `${day.key}-${day.entries[0].id}` : day.key;
+            renderedDays.add(day.key);
+            const headingId = `record-history-${taskId}-${key}`;
             return (
-              <section key={day.key} className="record-timeline-day" aria-labelledby={headingId}>
+              <section key={headingId} className="record-timeline-day" aria-labelledby={headingId}>
                 <h4 id={headingId} className="record-timeline-day-label">
                   {historyDayLabel(day.timestamp, i18n.language, t)}
                 </h4>

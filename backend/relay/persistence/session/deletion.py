@@ -15,8 +15,8 @@ from sqlalchemy import (
     select,
     tuple_,
 )
-from .artifact_blobs import delete_session_blobs
-from ..db_time import parse_db_time
+from .artifact_deletions import enqueue_artifact_deletion
+from ..db_time import require_db_time
 from ..engine import after_store_commit, store_transaction
 from ...core.ids import new_database_id, now_iso
 from ..tables.attachments import attachments
@@ -48,9 +48,6 @@ class SessionDeletionRows(SessionStoreState):
                 delete(self.events).where(self.events.c.session_id == session_pk)
             )
             conn.execute(delete(self.sessions).where(self.sessions.c.id == session_pk))
-            after_store_commit(
-                self.engine, lambda: delete_session_blobs(self.blob_store, session_id)
-            )
 
     def _insert_tombstone(
         self,
@@ -59,6 +56,7 @@ class SessionDeletionRows(SessionStoreState):
         snapshot: dict[str, Any],
         deleted_by: str | None,
     ) -> None:
+        deleted_at = require_db_time(now_iso())
         conn.execute(
             delete(self.tombstones).where(self.tombstones.c.session_id == session_pk)
         )
@@ -70,9 +68,16 @@ class SessionDeletionRows(SessionStoreState):
                 title=snapshot.get("title"),
                 owner_user_id=snapshot.get("ownerUserId"),
                 deleted_by=deleted_by,
-                deleted_at=parse_db_time(now_iso()),
+                deleted_at=deleted_at,
             )
         )
+        if self.blob_store is not None or conn.scalar(
+            select(self.artifacts.c.id).where(
+                self.artifacts.c.session_id == session_pk,
+                self.artifacts.c.metadata["blobKey"].as_string().is_not(None),
+            ).limit(1)
+        ) is not None:
+            enqueue_artifact_deletion(conn, session_pk, deleted_at)
 
     def delete_session_with_task_unlinks(
         self, session_id: str, task_store: Any, *, deleted_by: str | None = None
@@ -136,9 +141,6 @@ class SessionDeletionRows(SessionStoreState):
                 delete(self.events).where(self.events.c.session_id == session_pk)
             )
             conn.execute(delete(self.sessions).where(self.sessions.c.id == session_pk))
-            after_store_commit(
-                self.engine, lambda: delete_session_blobs(self.blob_store, session_id)
-            )
         return True
 
     def list_pending_deletion_ids(

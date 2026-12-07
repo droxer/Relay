@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -836,6 +836,33 @@ def test_task_lifecycle_retains_status_and_thread_boundaries(project_context, mo
     assert response.json() == {"events": expected}
     assert len(response.content) < 1_000
     assert TestClient(app).get(route, params={"view": "lifecycle"}).status_code == 401
+
+
+@pytest.mark.parametrize("snapshot_only", [False, True])
+def test_activity_uses_event_sequence_when_timestamps_move_backwards(project_context, snapshot_only):
+    app, client, project = project_context
+    task = _task(client, project, "Activity after clock skew")
+    task_id = task["id"]
+    created_at = datetime.fromisoformat(task["createdAt"])
+    store = app.state.task_store
+    for status, seconds in (("running", 2), ("review", 1)):
+        store.append_event(task_id, relay_task_event("task.status", task_id, {
+            "status": status, "timestamp": (created_at + timedelta(seconds=seconds)).isoformat(),
+        }))
+    assert store.get_task_record(task_id)["status"] == "review"
+    if snapshot_only:
+        snapshot = store.get_task(task_id)
+        with store.engine.begin() as conn:
+            conn.execute(update(store.tasks).where(store.tasks.c.id == task_id).values(snapshot=snapshot))
+            conn.execute(delete(store.events).where(store.events.c.task_id == task_id))
+
+    route = f"/api/v1/tasks/{task_id}/events"
+    first = client.get(route, params={"view": "activity", "limit": 1}).json()
+    assert [event["status"] for event in first["events"]] == ["review"]
+    assert first["previousStatus"] == "running"
+    older = client.get(route, params={"view": "activity", "limit": 1, "before": first["nextBefore"]}).json()
+    assert [event["status"] for event in older["events"]] == ["running"]
+    assert older["previousStatus"] == "backlog"
 
 
 def test_snapshot_only_task_activity_honors_limit_and_cursor(project_context, monkeypatch):

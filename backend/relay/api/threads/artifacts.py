@@ -12,7 +12,7 @@ from ...core.ids import new_database_id
 from ...core.workspace_artifacts import is_workspace_artifact
 from ...tasks.workspace import recorded_session_workspace
 from ..actors import (
-    get_session_for_actor,
+    get_session_header_for_actor,
     request_actor_or_sandbox,
 )
 from ..computers.workspace_transport import (
@@ -37,7 +37,7 @@ async def read_artifact(
         request_actor_or_sandbox, request, ctx.auth_store, ctx.registry
     )
     session = await run_in_threadpool(
-        get_session_for_actor, ctx.session_store, session_id, actor
+        get_session_header_for_actor, ctx.session_store, session_id, actor
     )
     artifact = session_artifact(session, artifact_id)
     if artifact and is_workspace_artifact(artifact):

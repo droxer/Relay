@@ -243,9 +243,8 @@ artifact_index_batches = Table(
     Column("run_id", Text, nullable=False),
     Column("sequence", BigInteger, nullable=False),
     Column("agent_id", Text, nullable=True),
-    # Each item is an artifact dict (pre-minted id, path, relativePath, …)
-    # plus its snapshot bytes as contentBase64, so the indexer can re-create
-    # the artifact row without re-reading the daemon report.
+    # Pending work holds pre-minted artifact records and snapshot bytes. Once
+    # indexed, only the batch identity and status are needed for receipt replay.
     Column("items", json_type(), nullable=False),
     Column("status", Text, nullable=False),
     Column("attempts", BigInteger, nullable=False, server_default="0"),
@@ -269,4 +268,17 @@ artifact_index_batches = Table(
     ),
     Index("ix_session_artifact_index_batches_status", "status"),
     Index("ix_session_artifact_index_batches_claimed", "claimed_at"),
+)
+
+
+artifact_deletions = Table(
+    "session_artifact_deletions",
+    metadata,
+    # This work must survive removal of the Thread row.
+    Column("session_id", entity_uuid_type(), primary_key=True),
+    Column("deleted_at", DateTime(timezone=True), nullable=False),
+    Column("available_at", DateTime(timezone=True), nullable=False),
+    Column("lease_token", entity_uuid_type(), nullable=True),
+    Column("attempts", BigInteger, nullable=False, server_default="0"),
+    Index("ix_session_artifact_deletions_due", "deleted_at", "available_at", "session_id"),
 )

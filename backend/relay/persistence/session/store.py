@@ -23,7 +23,9 @@ from .lifecycle import SessionLifecycleRows
 from .events import SessionEventRows
 from .deletion import SessionDeletionRows
 from .artifacts import SessionArtifactRows
+from .artifact_deletions import SessionArtifactDeletionRows
 from .artifact_indexing import SessionArtifactIndexingRows
+from .artifact_backfill import backfill_sqlite_artifact_storage
 from .attachments import SessionAttachmentRows
 from .reads import SessionReadRows
 from .messages import SessionMessageRows
@@ -37,13 +39,14 @@ class DatabaseSessionStore(
     SessionEventRows,
     SessionDeletionRows,
     SessionArtifactRows,
+    SessionArtifactDeletionRows,
     SessionArtifactIndexingRows,
     SessionAttachmentRows,
     SessionReadRows,
     SessionMessageRows,
     SessionMetricRows,
 ):
-    REQUIRED_SCHEMA_REVISION = "20261103_0109"
+    REQUIRED_SCHEMA_REVISION = "20261207_0143"
     metadata = shared_metadata
 
     sessions = sessions_tables.sessions
@@ -73,6 +76,8 @@ class DatabaseSessionStore(
         self._event_changes = ChangeListener("Session event")
         if create_schema:
             create_all_tables(self.engine)
+            if self.engine.dialect.name == "sqlite":
+                backfill_sqlite_artifact_storage(self.engine)
 
     def set_event_listener(
         self, listener: Callable[[str], None], *, database_channel: str | None = None
@@ -98,6 +103,7 @@ class DatabaseSessionStore(
             "session_tombstones",
             "session_workspace_files",
             "session_artifact_index_batches",
+            "session_artifact_deletions",
         }
         missing = required_tables.difference(schema.get_table_names())
         if missing:
@@ -115,6 +121,7 @@ class DatabaseSessionStore(
                 self.tombstones,
                 self.workspace_files,
                 self.artifact_index_batches,
+                sessions_tables.artifact_deletions,
             )
         }
         for table_name, expected in required_columns.items():

@@ -17,7 +17,7 @@ from tempfile import TemporaryDirectory
 from typing import Any
 
 import pytest
-from sqlalchemy import event, update
+from sqlalchemy import event, select, update
 
 from relay.daemon_registry.registry import DaemonNodeRegistry
 from relay.daemon_registry.node_backend import ServerDaemonNodeBackend
@@ -423,6 +423,43 @@ def _artifact_item(artifact_id: str, content: bytes) -> dict[str, Any]:
         "workspaceRelativePath": "a.pdf",
         "contentBase64": base64.b64encode(content).decode("ascii"),
     }
+
+
+def test_indexed_batch_releases_bytes_and_preserves_replay_receipt(tmp_path) -> None:
+    blobs = MemoryBlobStore()
+    store = DatabaseSessionStore(f"sqlite:///{tmp_path}/relay.db", create_schema=True, blob_store=blobs)
+    session = store.create_session({"taskGoal": "produce", "workspacePath": "/ws"})
+    content = b"snapshot retained in object storage"
+    item = _artifact_item(ARTIFACT_ID, content)
+    assert store.enqueue_workspace_artifacts(session["id"], "run-1", None, [item]) == 1
+    assert ArtifactIndexWorker(store).tick() == 1
+
+    assert store.read_artifact_content(session["id"], ARTIFACT_ID) == content
+    assert store.artifact_index_status(session["id"])["indexed"] == 1
+    assert store.enqueue_workspace_artifacts(session["id"], "run-1", None, [item]) == 0
+    with store_transaction(store.engine) as conn:
+        assert conn.scalar(select(store.artifact_index_batches.c["items"])) == []
+
+
+def test_indexing_artifacts_does_not_read_the_thread_event_log(tmp_path) -> None:
+    store = make_session_store(tmp_path)
+    session = store.create_session({"taskGoal": "produce", "workspacePath": "/ws"})
+    other = {**_artifact_item("33333333-3333-4333-8333-333333333333", b"other"), "workspaceRelativePath": "b.pdf"}
+    store.enqueue_workspace_artifacts(session["id"], "run-1", None, [_artifact_item(ARTIFACT_ID, b"first"), other])
+    event_reads = []
+
+    def track_reads(_conn, _cursor, statement, _parameters, _context, _executemany):
+        if statement.startswith("SELECT") and "FROM session_events" in statement:
+            event_reads.append(statement)
+
+    event.listen(store.engine, "before_cursor_execute", track_reads)
+    try:
+        assert ArtifactIndexWorker(store).tick() == 1
+    finally:
+        event.remove(store.engine, "before_cursor_execute", track_reads)
+    assert not event_reads
+    assert store.read_artifact_content(session["id"], ARTIFACT_ID) == b"first"
+    assert store.read_artifact_content(session["id"], other["id"]) == b"other"
 
 
 def _expire_lease(store: Any, batch_id: str) -> None:

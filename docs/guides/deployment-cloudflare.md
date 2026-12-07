@@ -217,9 +217,10 @@ Two kinds of bytes can live in R2:
   they live on disk under `<data dir>/skills/objects`, which is the one reason
   the backend would need a volume.
 
-With R2 both go to the bucket (`session-artifacts/…`, `skills/objects/…`) and
-Postgres keeps only keys and SHA-256 digests, so the backend needs no volume.
-Profile images stay in Postgres: they are small and bounded.
+With R2, generated snapshots and skill bundles go to the bucket
+(`session-artifacts/…`, `skills/objects/…`). Postgres keeps their keys and
+SHA-256 digests. If a generated snapshot upload fails, Relay stores its bytes
+in Postgres. Profile images also stay in Postgres.
 
 The scripted deployment in `deploy/deploy.sh` requires R2 because its API and
 background worker are separate Railway services. Both use the same bucket.
@@ -245,10 +246,18 @@ first split release; see [the upgrade steps](../../deploy/README.md#upgrade-from
    to that jurisdiction's endpoint.
 
 The backend refuses to start if `RELAY_BLOB_STORE=r2` is missing any of these.
-New snapshots and skill bundles go to R2 from then on. Deleting a thread
-deletes its objects (`session-artifacts/<thread>/`). Do not switch back to
-`database` while R2 holds data: snapshots would fall back to a live read from
-their computer, and skill bundles would be missing.
+New snapshots and skill bundles go to R2 from then on. Deleting a Thread
+removes it from Relay immediately and schedules cleanup of
+`session-artifacts/<thread>/`. The worker keeps those objects for
+`RELAY_ARTIFACT_DELETE_RETENTION_DAYS` after deletion (366 by default, covering
+the 365-day monthly backup window below). Set an override on the API service
+before configuring its worker so they share the same setting. Keep the window
+longer than the oldest database backup you intend to restore. Use Relay’s
+cleanup worker to retire those objects, since a bucket lifecycle rule based on
+object creation time can expire files still referenced by active Threads.
+
+Keep the R2 configuration enabled while the bucket holds snapshots and skill
+bundles that Relay serves.
 
 **Moving existing bytes.** Snapshots already in Postgres keep being served
 from there, and skill bundles in the data dir are copied to R2 the first time
@@ -325,10 +334,13 @@ pg_restore --no-owner --no-privileges --dbname=relay_restore relay-<timestamp>.d
 DATABASE_URL=postgresql://.../relay_restore alembic -c backend/alembic.ini upgrade head
 ```
 
-To restore over the live database instead, stop the backend first and add
-`--clean --if-exists`. Artifact snapshots and skill bundles live in the R2
-buckets from section 6, not in the dump; keys in a restored database still
-point at them.
+To restore over the live database, stop the API and background worker first and
+add `--clean --if-exists`. Verify representative archived artifact downloads
+before resuming cleanup. If the previous deployment will keep running during a
+restore drill, use a separate bucket copy for the restored deployment so the
+two workers cannot delete each other's objects. Backups older than the snapshot
+cleanup window require a separate copy of the artifact bucket. The window
+cannot recover objects already removed before this policy took effect.
 
 ## 8. The web UI
 

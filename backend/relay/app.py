@@ -116,6 +116,7 @@ from .accounts.waitlist import WaitlistService
 from .tasks.flow import wip_limit
 from .execution.lifecycle import ExecutionLifecycleService
 from .execution.artifact_indexing import ArtifactIndexWorker
+from .execution.artifact_deletion import ArtifactDeletionWorker
 from .core.settings import AppSettings
 from .migrations_runtime.default_agents import seed_default_agents_at_startup
 from .migrations_runtime.abandoned_sessions import settle_abandoned_sessions_at_startup
@@ -260,7 +261,14 @@ def create_app(
         if settings.artifact_index_enabled
         else None
     )
-    loops = (execution_lifecycle, computer_notifications, artifact_indexer, scheduler) if mode == "embedded" else ()
+    artifact_deletion = (
+        ArtifactDeletionWorker(stores.sessions, retention_days=settings.artifact_delete_retention_days)
+        if stores.blob is not None else None
+    )
+    loops = (
+        (execution_lifecycle, computer_notifications, artifact_indexer, artifact_deletion, scheduler)
+        if mode == "embedded" else ()
+    )
     services = [service for service in (notification_bridge, *loops) if service and not ingest_only]
 
     mcp_http: RelayMcpHttp | None = None
@@ -307,6 +315,7 @@ def create_app(
         password_reset=password_reset,
         connections=connections,
         artifact_indexer=artifact_indexer,
+        artifact_deletion=artifact_deletion,
     )
     if scheduler is not None:
         thread_queue = ThreadQueueDispatcher(app.state.context)
@@ -382,6 +391,7 @@ def _publish_state(
     password_reset: PasswordResetService,
     connections: ConnectionService,
     artifact_indexer: ArtifactIndexWorker | None = None,
+    artifact_deletion: ArtifactDeletionWorker | None = None,
 ) -> None:
     """Build the one ``AppContext`` request handlers read (see api/deps.py).
 
@@ -433,6 +443,7 @@ def _publish_state(
     state.task_scheduler = scheduler
     state.computer_notifications = computer_notifications
     state.artifact_indexer = artifact_indexer
+    state.artifact_deletion = artifact_deletion
 
 # Order matters: within each router group, a route registered earlier wins a
 # path both could match. A domain split across modules lists its routers in

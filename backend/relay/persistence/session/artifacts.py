@@ -20,6 +20,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from .artifact_blobs import artifact_blob_key, blob_metadata, read_blob_snapshot
+from .artifact_deletions import enqueue_artifact_deletion
 from ..db_time import format_db_time, parse_db_time
 from .reducer import apply_session_event
 from ...core.ids import new_database_id, now_iso
@@ -190,9 +191,7 @@ class SessionArtifactRows(SessionStoreState):
         self, session_id: str, payload: dict[str, Any]
     ) -> tuple[dict[str, Any], dict[str, Any]]:
         artifact, extension, body = self._new_artifact_record(session_id, payload)
-        session = self._insert_artifact_with_event(
-            session_id, artifact, {"extension": extension}, content=body
-        )
+        self._insert_artifact_with_event(session_id, artifact, {"extension": extension}, content=body)
         logger.debug(
             "Database artifact created",
             session_id=session_id,
@@ -200,10 +199,11 @@ class SessionArtifactRows(SessionStoreState):
             kind=payload.get("kind"),
             bytes=artifact["bytes"],
         )
-        return artifact, session
+        return artifact, self.get_session(session_id)
 
     def index_workspace_artifact(
-        self, session_id: str, artifact: dict[str, Any], content: bytes | None
+        self, session_id: str, artifact: dict[str, Any], content: bytes | None, *,
+        hydrate_events: bool = True,
     ) -> tuple[dict[str, Any], dict[str, Any]]:
         """Record a generated workspace file with an optional content snapshot.
 
@@ -230,13 +230,18 @@ class SessionArtifactRows(SessionStoreState):
                 session_id, artifact, metadata, content=encoded
             )
         except KeyError:
-            # The thread no longer exists, so no committed row can reference
-            # this deterministic key. Any other failure leaves the blob alone:
-            # the id is pre-minted and stable across re-claims, so a concurrent
-            # indexer may already have committed the exact same key, and
-            # discarding it would orphan that committed row's snapshot.
+            # A restored database may still need this key if the Thread was
+            # deleted. Any other insert failure leaves the blob alone: another
+            # claim may already have committed the same deterministic key.
             if blob_key is not None:
-                self._discard_blob(blob_key)
+                with store_transaction(self.engine) as conn:
+                    deleted_at = conn.scalar(select(self.tombstones.c.deleted_at).where(
+                        self.tombstones.c.session_id == session_id,
+                    ))
+                    if deleted_at is not None:
+                        enqueue_artifact_deletion(conn, session_id, deleted_at)
+                if deleted_at is None:
+                    self._discard_blob(blob_key)
             raise
         logger.debug(
             "Database workspace artifact indexed",
@@ -244,7 +249,7 @@ class SessionArtifactRows(SessionStoreState):
             artifact_id=artifact["id"],
             snapshot=content is not None,
         )
-        return artifact, session
+        return artifact, self.get_session(session_id) if hydrate_events else session
 
     def _insert_artifact_with_event(
         self,
@@ -272,8 +277,6 @@ class SessionArtifactRows(SessionStoreState):
             if not row:
                 raise KeyError(session_id)
             session_pk = row["id"]
-            if event.get("type") == "session.deletion_requested" and (row["snapshot"] or {}).get("deletionRequestedAt"):
-                return row["snapshot"]
             # The artifact id is pre-minted at enqueue time and stable across
             # re-claims, so a concurrent indexer that won the race (the lease
             # expired mid-upload) already committed this exact row and its
@@ -293,7 +296,7 @@ class SessionArtifactRows(SessionStoreState):
                 .on_conflict_do_nothing(index_elements=[self.artifacts.c.id])
             )
             if insert_result.rowcount == 0:
-                return self.get_session(session_id)
+                return compact_session_snapshot(row["snapshot"] or {}, event_count=int(row["version"] or 0))
             sequence = int(row["version"] or 0)
             conn.execute(
                 insert(self.events).values(
@@ -317,17 +320,16 @@ class SessionArtifactRows(SessionStoreState):
                 )
             )
             self._index_workspace_files(conn, session_pk, session, [artifact])
-        return self.get_session(session_id)
+        return session
 
     def _upload_snapshot(
         self, session_id: str, artifact: dict[str, Any], content: bytes
     ) -> str | None:
         """Upload a snapshot before its row exists; None keeps it inline.
 
-        Uploading first means a committed row never points at bytes that are
-        not there yet. A failed upload (a missing bucket, an R2 outage) falls
-        back to the database, because indexing runs inside run finalization
-        and raising here would leave the run finalizing forever.
+        Uploading first ensures the row references bytes that already exist.
+        If a bucket is unavailable, store the snapshot inline so the
+        indexing worker can still finish publishing the artifact.
         """
         assert self.blob_store is not None
         key = artifact_blob_key(session_id, artifact["id"])

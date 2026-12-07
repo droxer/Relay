@@ -204,7 +204,7 @@ class RunCompletionMixin(RegistryState):
                 else None
             )
             if hasattr(self.store, "index_workspace_artifact"):
-                self.store.index_workspace_artifact(session_id, artifact, content)
+                self.store.index_workspace_artifact(session_id, artifact, content, hydrate_events=False)
             else:
                 self.store.append_event(
                     session_id,

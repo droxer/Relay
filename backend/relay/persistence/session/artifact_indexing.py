@@ -200,7 +200,12 @@ class SessionArtifactIndexingRows(SessionStoreState):
                 update(self.artifact_index_batches)
                 .where(self.artifact_index_batches.c.id == batch_id)
                 .where(self.artifact_index_batches.c.lease_token == lease_token)
-                .values(status=_INDEXED, updated_at=_db_now())
+                # Keep the run/batch identity for replay and the counters for
+                # status reads. Indexed artifact rows now own the snapshots.
+                .values(
+                    status=_INDEXED, items=[], claimed_at=None, lease_token=None,
+                    last_error=None, updated_at=_db_now(),
+                )
             )
             return result.rowcount > 0
 
@@ -294,7 +299,7 @@ class SessionArtifactIndexingRows(SessionStoreState):
     ) -> set[str]:
         """The run's already-indexed workspace-relative paths, for dedupe."""
         try:
-            session = self.get_session(session_id)
+            session = self.get_session_header(session_id)
         except KeyError:
             return set()
         return {
