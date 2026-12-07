@@ -68,7 +68,9 @@ export function HomeTokenChart({ tokens, isLoading }: HomeTokenChartProps) {
       </header>
 
       {isLoading && !tokens ? (
-        <div className="home-chart-skeleton" aria-hidden="true" />
+        <div className="home-chart-skeleton" role="status" aria-live="polite" aria-busy="true">
+          <span className="sr-only">{t("home.plan.loading")}</span>
+        </div>
       ) : (
         <>
           <div className="home-chart-body">

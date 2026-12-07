@@ -2,6 +2,7 @@
 
 
 import { TASK_FLOW_STAGES, isFlowStage, taskWorkflowStage, type TaskWorkflowStage } from "../lib/taskFlow";
+import { ListSkeleton } from "./ListSkeleton";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useEffectEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -411,7 +412,7 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
             <span>{t("issues.load_failed")}</span>
             <Button variant="ghost" onClick={() => void result.refetch()}>{t("project.retry")}</Button>
           </div>
-        ) : loading ? <p className="record-empty" role="status">{t("issues.loading")}</p> : showEmptyBoard ? (
+        ) : loading ? <ListSkeleton label={t("issues.loading")} /> : showEmptyBoard ? (
           (() => {
             const filtered = activeFilterCount({ ...filters, status: statusInFilterBar ? filters.status : "all" }) > 0 || filters.query.trim().length > 0;
             return (

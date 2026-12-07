@@ -393,7 +393,9 @@ a.home-stat:hover .home-stat-label {
   width: 56%;
   height: var(--fs-5);
   border-radius: var(--r-1);
-  background: var(--surface-2);
+  background: var(--skeleton-fill);
+  --blink-from: 0.45;
+  animation: blink var(--t-pulse) var(--ease-breathe) infinite;
 }
 
 .home-stat-meta-skeleton {
@@ -401,8 +403,11 @@ a.home-stat:hover .home-stat-label {
   width: 72%;
   height: var(--fs-1);
   border-radius: var(--r-1);
-  background: var(--surface-2);
+  background: var(--skeleton-fill);
   vertical-align: middle;
+  --blink-from: 0.45;
+  animation: blink var(--t-pulse) var(--ease-breathe) infinite;
+  animation-delay: calc(var(--t-stagger) * 1);
 }
 
 .home-stats-error {
@@ -581,10 +586,19 @@ a.home-stat:hover .home-stat-label {
   height: 186px;
   margin: var(--sp-4) var(--sp-5);
   border-radius: var(--r-2);
-  background: var(--surface-2);
+  background: var(--skeleton-fill);
+  --blink-from: 0.45;
+  animation: blink var(--t-pulse) var(--ease-breathe) infinite;
+  animation-delay: calc(var(--t-stagger) * 2);
 }
 
 @media (forced-colors: active) {
+  .home-stat-skeleton,
+  .home-stat-meta-skeleton,
+  .home-chart-skeleton {
+    outline: 1px solid GrayText;
+  }
+
   .home-stats-period[aria-pressed="true"] {
     border-color: Highlight;
   }

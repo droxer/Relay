@@ -80,7 +80,7 @@ it("opens the app after confirming a remembered session", async () => {
   expect(screen.queryByText("landing page")).toBeNull();
   await act(async () => { confirmSession(); });
   expect(await screen.findByText("relay app")).toBeTruthy();
-  expect(screen.queryByRole("status")).toBeNull();
+  expect(document.querySelector(".entry-skeleton--delayed")).toBeNull();
   expect(screen.queryByText("landing page")).toBeNull();
 });
 
@@ -108,7 +108,7 @@ it("shows sign-in when the visitor follows the landing page link", async () => {
     window.history.pushState(null, "", "/login");
     window.dispatchEvent(new Event(APP_NAVIGATION_EVENT));
   });
-  expect(screen.queryByRole("status")).toBeNull();
+  expect(document.querySelector(".entry-skeleton--delayed")).toBeNull();
   expect(await screen.findByText("sign-in screen")).toBeTruthy();
   expect(screen.queryByText("relay app")).toBeNull();
 });

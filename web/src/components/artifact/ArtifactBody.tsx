@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { DetailSkeleton } from "../DetailSkeleton";
 import type { RelayArtifact } from "relay-core";
 
 import { readArtifactBlob } from "../../api";
@@ -123,7 +124,7 @@ function PdfPreview({ sessionId, artifact }: { sessionId: string; artifact: Rela
   });
 
   if (query.isFetching && !query.data) {
-    return <p className="artifact-viewer-status" role="status">{t("artifact.loading_preview")}</p>;
+    return <DetailSkeleton variant="file" label={t("artifact.loading_preview")} />;
   }
   if (query.isError) return <ArtifactPreviewError error={query.error} onRetry={() => void query.refetch()} />;
   if (!query.data) return <p className="artifact-viewer-status" role="status">{t("artifact.preview_empty")}</p>;
@@ -154,7 +155,7 @@ function ArtifactBinaryPreview({
   });
 
   if (query.isFetching && !query.data) {
-    return <p className="artifact-viewer-status" role="status">{t("artifact.loading_preview")}</p>;
+    return <DetailSkeleton variant="file" label={t("artifact.loading_preview")} />;
   }
   if (query.isError) return <ArtifactPreviewError error={query.error} onRetry={() => void query.refetch()} />;
   if (!query.data || query.data.byteLength === 0) {
@@ -269,7 +270,7 @@ function WorkspaceFileBody({
   }
   if (wantsText) {
     if (query.isFetching && !query.data) {
-      return <p className="artifact-viewer-status" role="status">{t("artifact.loading_preview")}</p>;
+      return <DetailSkeleton variant="file" label={t("artifact.loading_preview")} />;
     }
     if (query.isError) return <ArtifactPreviewError error={query.error} onRetry={() => void query.refetch()} />;
     if (!query.data?.trim()) {
@@ -313,7 +314,7 @@ export function ArtifactBody({
   }
 
   if (query.isFetching && !query.data) {
-    return <p className="artifact-viewer-status" role="status">{t("artifact.loading_preview")}</p>;
+    return <DetailSkeleton variant="file" label={t("artifact.loading_preview")} />;
   }
   if (query.isError) return <ArtifactPreviewError error={query.error} onRetry={() => void query.refetch()} />;
   const text = query.data ?? "";

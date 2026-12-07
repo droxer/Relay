@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { ListSkeleton } from "../ListSkeleton";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/Drawer";
@@ -254,7 +255,7 @@ export function TagsSection() {
         <Alert>{t("tags.manager.load_failed")}</Alert>
         <Button type="button" variant="outline" loading={catalog.isFetching} onClick={() => void catalog.refetch()}>{t("tags.manager.retry")}</Button>
       </div>
-    ) : <p role="status">{t("tags.manager.loading")}</p>;
+    ) : <ListSkeleton compact rows={4} label={t("tags.manager.loading")} />;
   }
   const entries = catalog.data.tags;
   const shown = filterTagEntries(entries, search);

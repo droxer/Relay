@@ -108,7 +108,8 @@ it("keeps loading token usage unavailable instead of showing zero or an empty re
   vi.mocked(getDashboardTokens).mockImplementationOnce(() => new Promise(() => {}));
   show();
   const tile = screen.getByText("admin.v2.dash_kpi_tokens").closest(".adm-dash-tile")!;
-  expect(tile.textContent).toContain("—");
+  expect(tile.querySelector(".adm-kpi-skeleton")).toBeTruthy();
+  expect(tile.textContent).toContain("admin.v2.dash_loading");
   expect(screen.queryByText("admin.v2.dash_tokens_empty")).toBeNull();
   await waitFor(() => expect(getDashboardTokens).toHaveBeenCalledTimes(1));
 });

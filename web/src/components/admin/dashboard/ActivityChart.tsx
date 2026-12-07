@@ -75,36 +75,42 @@ export function ActivityChart({ daily, ready, error, className, bucketSize }: Ac
           />
         ) : null}
       </CardHeader>
-      <StackedBarChart
-        columns={columns}
-        series={series}
-        format={format}
-        floor={4}
-        barRatio={0.58}
-        labelEvery={Math.max(1, Math.ceil(columns.length / (bucketSize && bucketSize !== "day" ? 4 : 7)))}
-        ariaLabel={t("admin.v2.dash_sessions_title")}
-        totalLabel={(column, total) => t("admin.v2.dash_chart_tip_total", { date: column.label, total: format(total) })}
-      />
-      {hasData ? (
-        <ul className="sr-only">
-          {outcomes.map((day) => (
-            <li key={day.date}>
-              {`${formatChartDate(day.date, i18n.language, bucketSize)}: ${day.total} · ${labels.completed} ${day.completed}, ${labels.failed} ${day.failed}, ${labels.other} ${day.other}`}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      <CardFooter className="border-t">
-        <CardDescription render={<span />}>
-          {error
-            ? error
-            : ready
-            ? dataPeak > 0
-              ? t(`admin.v2.dash_sessions_hint_${bucketSize ?? "day"}`, { count: dataPeak })
-              : t("admin.v2.dash_sessions_empty")
-            : t("admin.v2.dash_loading")}
-        </CardDescription>
-      </CardFooter>
+      {!ready && !error ? (
+        <div className="adm-chart-skeleton" role="status" aria-live="polite" aria-busy="true">
+          <span className="sr-only">{t("admin.v2.dash_loading")}</span>
+        </div>
+      ) : (
+        <>
+          <StackedBarChart
+            columns={columns}
+            series={series}
+            format={format}
+            floor={4}
+            barRatio={0.58}
+            labelEvery={Math.max(1, Math.ceil(columns.length / (bucketSize && bucketSize !== "day" ? 4 : 7)))}
+            ariaLabel={t("admin.v2.dash_sessions_title")}
+            totalLabel={(column, total) => t("admin.v2.dash_chart_tip_total", { date: column.label, total: format(total) })}
+          />
+          {hasData ? (
+            <ul className="sr-only">
+              {outcomes.map((day) => (
+                <li key={day.date}>
+                  {`${formatChartDate(day.date, i18n.language, bucketSize)}: ${day.total} · ${labels.completed} ${day.completed}, ${labels.failed} ${day.failed}, ${labels.other} ${day.other}`}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <CardFooter className="border-t">
+            <CardDescription render={<span />}>
+              {error
+                ? error
+                : dataPeak > 0
+                  ? t(`admin.v2.dash_sessions_hint_${bucketSize ?? "day"}`, { count: dataPeak })
+                  : t("admin.v2.dash_sessions_empty")}
+            </CardDescription>
+          </CardFooter>
+        </>
+      )}
     </Card>
   );
 }

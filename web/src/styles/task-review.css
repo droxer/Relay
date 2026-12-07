@@ -245,47 +245,6 @@
   font-weight: 500;
 }
 
-/* Loading skeleton — matches workspace-dossier / list-skeleton breathing tempo
-   and reserves realistic height so the modal does not jump when evidence arrives. */
-.task-review-skeleton {
-  display: grid;
-  gap: var(--sp-4);
-  padding-block: var(--sp-1);
-}
-
-.task-review-skeleton-block {
-  display: grid;
-  gap: var(--sp-2);
-}
-
-.task-review-skeleton-bar {
-  height: 0.875rem;
-  width: 100%;
-  border-radius: var(--r-1);
-  background: var(--surface-2);
-  --blink-from: 0.45;
-  animation: blink var(--t-pulse) var(--ease-breathe) infinite;
-}
-
-.task-review-skeleton-bar--pill {
-  height: 1.5rem;
-  width: 11rem;
-  border-radius: var(--r-2);
-}
-
-.task-review-skeleton-bar--head {
-  height: 0.75rem;
-  width: 8rem;
-}
-
-.task-review-skeleton-bar--mid {
-  width: 72%;
-}
-
-.task-review-skeleton-bar--short {
-  width: 48%;
-}
-
 .task-review-actions,
 .task-review-error {
   display: flex;

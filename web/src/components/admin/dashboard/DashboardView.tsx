@@ -81,11 +81,15 @@ export function DashboardView({
             slot="sessions"
             eyebrow={t("admin.v2.dash_kpi_sessions")}
             value={sessionsReady ? formatCompact(sessions.total, i18n.language) : dash}
+            loading={sessionsQuery.isLoading}
+            loadingLabel={t("admin.v2.dash_loading")}
           />
           <KpiTile
             slot="conversations"
             eyebrow={t("admin.v2.dash_kpi_conversations")}
             value={workReady ? formatCompact(work.conversations.chats, i18n.language) : dash}
+            loading={workQuery.isLoading}
+            loadingLabel={t("admin.v2.dash_loading")}
             hint={
               workQuery.isError
                 ? t("workspace.load_failed")
@@ -101,6 +105,8 @@ export function DashboardView({
             slot="tasks"
             eyebrow={t("admin.v2.dash_kpi_tasks")}
             value={workReady ? formatCompact(work.tasks.created, i18n.language) : dash}
+            loading={workQuery.isLoading}
+            loadingLabel={t("admin.v2.dash_loading")}
             hint={
               workQuery.isError
                 ? t("workspace.load_failed")
@@ -117,6 +123,8 @@ export function DashboardView({
               slot="tokens"
               eyebrow={t("admin.v2.dash_kpi_tokens")}
               value={tokens.isError || tokens.isLoading ? dash : formatCompact(tokens.fresh, i18n.language)}
+              loading={tokens.isLoading}
+              loadingLabel={t("admin.v2.dash_loading")}
               hint={tokens.isError ? t("workspace.load_failed") : t("admin.v2.dash_kpi_tokens_hint")}
             />
           ) : null}
@@ -127,6 +135,8 @@ export function DashboardView({
             slot="success"
             eyebrow={t("admin.v2.dash_kpi_success")}
             value={sessionsReady && rate !== null ? percent.format(rate) : dash}
+            loading={sessionsQuery.isLoading}
+            loadingLabel={t("admin.v2.dash_loading")}
             hint={
               sessionsReady && rate !== null
                 ? t("admin.v2.dash_kpi_success_hint", {
@@ -140,6 +150,8 @@ export function DashboardView({
             slot="projects"
             eyebrow={t("admin.v2.dash_kpi_projects")}
             value={workReady ? formatCompact(work.projects.total, i18n.language) : dash}
+            loading={workQuery.isLoading}
+            loadingLabel={t("admin.v2.dash_loading")}
             hint={
               workQuery.isError
                 ? t("workspace.load_failed")
@@ -155,6 +167,8 @@ export function DashboardView({
             slot="nodes"
             eyebrow={t("admin.v2.dash_kpi_nodes")}
             value={nodesReady ? formatCompact(metrics.total, i18n.language) : dash}
+            loading={!nodesReady && Boolean(inventoryLoading)}
+            loadingLabel={t("admin.v2.dash_loading")}
             hint={
               fleet.total > 0
                 ? t("admin.v2.dash_kpi_nodes_hint", { running: fleetCount("running"), ready: fleetCount("ready") })
@@ -165,6 +179,8 @@ export function DashboardView({
             slot="agents"
             eyebrow={t("admin.v2.dash_kpi_agents")}
             value={agentsQuery.isSuccess ? formatCompact(agentsQuery.data, i18n.language) : dash}
+            loading={agentsQuery.isLoading}
+            loadingLabel={t("admin.v2.dash_loading")}
             hint={agentsQuery.isError ? t("workspace.load_failed") : t("admin.v2.dash_current_inventory")}
           />
         </section>

@@ -1,6 +1,7 @@
 "use client";
 
 import { SectionShell, SectionRailPanel } from "./SectionShell";
+import { ListSkeleton } from "./ListSkeleton";
 import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
@@ -489,7 +490,7 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
               <span>{t("routine.load_failed")}</span>
               <Button type="button" variant="ghost" onClick={() => void result.refetch()}>{t("project.retry")}</Button>
             </div>
-          ) : loading ? <p className="record-empty" role="status">{t("routine.loading")}</p>
+          ) : loading ? <ListSkeleton label={t("routine.loading")} />
           : filteredTasks.length === 0 ? (
             <BoardEmpty feature="routines"
               title={routineCount === 0 ? t("routine.no_routines_title") : t("routine.no_match_title")}

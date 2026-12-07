@@ -29,6 +29,7 @@ import { RelayEmptyState } from "./RelayEmptyState";
 import { Button } from "@/components/ui/button";
 import { CreateAgentDialog } from "./agents/CreateAgentDialog";
 import { ListSkeleton } from "./ListSkeleton";
+import { DetailSkeleton } from "./DetailSkeleton";
 import { ListRailResizeHandle } from "@/components/ListRailResize";
 import { RELAY_POLL_INTERVALS_MS } from "../lib/relayPolling";
 
@@ -316,7 +317,7 @@ function AgentsPageView({
             ) : detailQuery.isError ? (
               <RelayEmptyState feature="agents" title={t("workspace.load_failed")} body={detailQuery.error.message}
                 actions={<Button type="button" variant="outline" onClick={() => void refetchRecord()}>{t("workspace.retry")}</Button>} />
-            ) : <ListSkeleton label={t("admin.loading")} />}
+            ) : <DetailSkeleton variant="record" label={t("admin.loading")} />}
           </>
         ) : (
           <RelayEmptyState feature="agents"

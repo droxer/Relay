@@ -58,6 +58,7 @@ export function ThreadListPanel({
   workspaceNavigation,
   directoryMode,
   threads,
+  threadsLoading = false,
   tasks,
   projects,
   projectsStatus,
@@ -88,6 +89,7 @@ export function ThreadListPanel({
   workspaceNavigation?: ReactNode;
   directoryMode: "threads" | "projects";
   threads: ThreadItem[];
+  threadsLoading?: boolean;
   /** Read with the threads to say which wait on a person — the same rule the
    *  thread's own prompt follows (`threadAwaitsHuman`). */
   tasks: readonly RelayTaskListItem[];
@@ -390,6 +392,8 @@ export function ThreadListPanel({
               )}
             />
           ) : null
+        ) : threadsLoading && threads.length === 0 ? (
+          <ListSkeleton label={t("thread.transcript_loading")} />
         ) : threads.length === 0 && kindFilter !== THREAD_KIND_FILTER_ALL && !projectFiltered ? (
           <RelayEmptyState feature="threads"
             className="conversation-empty"

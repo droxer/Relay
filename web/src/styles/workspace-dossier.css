@@ -255,8 +255,14 @@
   /* Breathes like the list skeleton (list-skeleton.css) rather than
      sweeping a shimmer across: one loading motion everywhere. */
   --blink-from: 0.45;
-  background: var(--surface-2);
+  background: var(--skeleton-fill);
   animation: blink var(--t-pulse) var(--ease-breathe) infinite;
+}
+
+@media (forced-colors: active) {
+  .workspace-skeleton {
+    outline: 1px solid GrayText;
+  }
 }
 
 .workspace-skeleton-pane {

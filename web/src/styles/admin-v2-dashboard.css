@@ -907,3 +907,31 @@
 .adm-runtime-stats--inventory th:first-child { width: 34%; }
 .adm-runtime-stats--inventory th,
 .adm-runtime-stats--inventory td { padding-inline: 0; }
+
+/* Unified breathing skeletons for KPI readings and dashboard charts. */
+.adm-kpi-skeleton {
+  display: block;
+  width: 56%;
+  height: var(--fs-6);
+  border-radius: var(--r-1);
+  background: var(--skeleton-fill);
+  --blink-from: 0.45;
+  animation: blink var(--t-pulse) var(--ease-breathe) infinite;
+}
+
+.adm-chart-skeleton {
+  width: 100%;
+  height: 186px;
+  border-radius: var(--r-2);
+  background: var(--skeleton-fill);
+  --blink-from: 0.45;
+  animation: blink var(--t-pulse) var(--ease-breathe) infinite;
+  animation-delay: calc(var(--t-stagger) * 1);
+}
+
+@media (forced-colors: active) {
+  .adm-kpi-skeleton,
+  .adm-chart-skeleton {
+    outline: 1px solid GrayText;
+  }
+}

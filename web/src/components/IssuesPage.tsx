@@ -1,6 +1,7 @@
 "use client";
 
 import { SectionShell, SectionRailPanel } from "./SectionShell";
+import { ListSkeleton } from "./ListSkeleton";
 import { useCallback, memo, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useRelayMutations } from "../hooks/useRelayMutations";
@@ -461,7 +462,7 @@ function IssuesPageView({
             )}
           />
 
-          {loading ? <p className="record-empty" role="status">{t("issues.loading")}</p>
+          {loading ? <ListSkeleton label={t("issues.loading")} />
           : loadFailed && !response ? null
           : visible.length === 0 ? (
             <BoardEmpty

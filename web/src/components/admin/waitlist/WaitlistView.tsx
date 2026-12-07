@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ListSkeleton } from "../../ListSkeleton";
 import type { WaitlistInviteResult } from "../../../types";
 import { SearchInput } from "@/components/ui/search-input";
 import { Pagination } from "@/components/ui/Pagination";
@@ -77,7 +78,7 @@ export function WaitlistView({ waitlistOpen, invites, onInvited, onDismissInvite
       ) : null}
 
       {!queue.loaded ? (
-        <div className="route-loading" role="status" aria-live="polite">{t("admin.loading")}</div>
+        <ListSkeleton label={t("admin.loading")} />
       ) : queue.empty ? (
         <RelayEmptyState
           className="adm-users-empty"

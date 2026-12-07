@@ -1,3 +1,5 @@
+import { cn } from "@/lib/utils";
+
 const DEFAULT_ROWS = 6;
 
 /**
@@ -6,9 +8,24 @@ const DEFAULT_ROWS = 6;
  * rows that arrive settle into place instead of replacing a sentence. The
  * bars breathe (list-skeleton.css); the label is what a screen reader hears.
  */
-export function ListSkeleton({ label, rows = DEFAULT_ROWS }: { label: string; rows?: number }) {
+export function ListSkeleton({
+  label,
+  rows = DEFAULT_ROWS,
+  compact = false,
+  className,
+}: {
+  label: string;
+  rows?: number;
+  compact?: boolean;
+  className?: string;
+}) {
   return (
-    <div className="list-skeleton" role="status" aria-live="polite">
+    <div
+      className={cn("list-skeleton", compact && "list-skeleton--compact", className)}
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+    >
       <span className="sr-only">{label}</span>
       {Array.from({ length: rows }, (_, index) => (
         <div className="list-skeleton-row" key={index} aria-hidden="true">

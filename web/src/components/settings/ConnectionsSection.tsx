@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { ListSkeleton } from "../ListSkeleton";
+import { DetailSkeleton } from "../DetailSkeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -61,7 +63,7 @@ export function ConnectionsSection() {
       </div>
     </div>
   );
-  if (connections.isPending || providers.isPending) return <p role="status">{t("connections.loading")}</p>;
+  if (connections.isPending || providers.isPending) return <ListSkeleton compact rows={3} label={t("connections.loading")} />;
   if (connections.error || providers.error) return <div role="alert">{t("connections.load_failed")} <Button variant="outline" onClick={() => {
     void connections.refetch(); void providers.refetch();
   }}>{t("connections.retry")}</Button></div>;
@@ -112,7 +114,7 @@ export function ConnectionsSection() {
         {confirmation(connection.provider, connection.id)}
         {removing === connection.id && <div className="connection-impact" role="group" aria-label={t("connections.disconnect")}>
           <p>{t("connections.disconnect_body", { identity: connection.label })}</p>
-          {usage.isPending ? <p role="status">{t("connections.loading")}</p> : usage.error
+          {usage.isPending ? <DetailSkeleton variant="section" label={t("connections.loading")} /> : usage.error
             ? <p role="alert">{t("connections.usage_failed")}</p>
             : <p>{t("connections.used_by", { count: usage.data?.usage.length ?? 0 })}</p>}
           <ul>{usage.data?.usage.map(item => <li key={`${item.targetType}:${item.targetId}`}>

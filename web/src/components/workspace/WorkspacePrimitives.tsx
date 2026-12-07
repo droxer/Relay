@@ -7,6 +7,7 @@ import type { WorkspaceActivityResponse, WorkspaceBriefSession, WorkspaceBriefTa
 import { PriorityBadge } from "../PriorityBadge";
 import { TaskStatusIcon } from "../TaskStatusIcon";
 import { RelayEmptyState } from "@/components/RelayEmptyState";
+import { DetailSkeleton } from "@/components/DetailSkeleton";
 import { Button } from "@/components/ui/button";
 
 /* Shared workspace inspection primitives — the empty/loading/activity
@@ -55,38 +56,12 @@ export function WorkspaceEmpty({
   );
 }
 
-export function WorkspaceLoading({ label }: { label: string }) {
-  return (
-    <div className="workspace-loading" role="status" aria-live="polite">
-      <div className="workspace-loading-bar" aria-hidden="true" />
-      <span>{label}</span>
-    </div>
-  );
-}
-
-/* The three sections below used to take `panelId` / `labelledBy` and paint
-   `role="tabpanel"` on themselves, because the pages that render them wired
-   their tabs by hand. They are inside a `TabsContent` now, which IS the panel
-   and owns the id wiring — a second `role="tabpanel"` nested in the first
-   would be the bug, not the feature. */
-
 /** Skeleton for the activities tab while the brief loads. */
 export function ActivitiesSkeleton() {
   const { t } = useTranslation();
   return (
-    <div
-      className="workspace-inspect workspace-activities"
-      aria-busy="true"
-    >
-      <span className="sr-only" role="status">{t("workspace.loading")}</span>
-      <div className="workspace-activity-sections">
-        {Array.from({ length: 2 }, (_, index) => (
-          <div key={index} className="workspace-activity-section workspace-skeleton-pane">
-            <div className="workspace-skeleton workspace-skeleton-line" />
-            <div className="workspace-skeleton workspace-skeleton-line short" />
-          </div>
-        ))}
-      </div>
+    <div className="workspace-inspect workspace-activities">
+      <DetailSkeleton variant="section" label={t("workspace.loading")} />
     </div>
   );
 }

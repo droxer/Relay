@@ -16,9 +16,11 @@ interface KpiTileProps {
   /** A status hue for a reading that is a problem when nonzero. Most tiles
    *  carry none; the value stays ink. */
   tone?: "bad" | "warn";
+  loading?: boolean;
+  loadingLabel?: string;
 }
 
-export function KpiTile({ eyebrow, value, slot, visual, delta, hint, tone }: KpiTileProps) {
+export function KpiTile({ eyebrow, value, slot, visual, delta, hint, tone, loading = false, loadingLabel }: KpiTileProps) {
   const hasFoot = Boolean(delta || hint);
   const slotClass = slot ? ` adm-dash-tile--${slot}` : "";
   const toneClass = tone ? ` adm-dash-tile--toned tone-${tone}` : "";
@@ -26,14 +28,22 @@ export function KpiTile({ eyebrow, value, slot, visual, delta, hint, tone }: Kpi
     <div
       className={`adm-dash-tile${slotClass}${toneClass}`}
       data-kpi-slot={slot}
+      aria-busy={loading || undefined}
     >
       <div className="adm-dash-tile-eyebrow">
         <i className="adm-dash-tile-key" aria-hidden="true" />
         {eyebrow}
       </div>
       <div className="adm-dash-tile-reading">
-        <div className="adm-dash-tile-value tnum">{value}</div>
-        {visual ? <div className="adm-dash-tile-visual">{visual}</div> : null}
+        {loading ? (
+          <div className="adm-dash-tile-value" role="status" aria-live="polite">
+            <span className="sr-only">{loadingLabel}</span>
+            <span className="adm-kpi-skeleton" aria-hidden="true" />
+          </div>
+        ) : (
+          <div className="adm-dash-tile-value tnum">{value}</div>
+        )}
+        {!loading && visual ? <div className="adm-dash-tile-visual">{visual}</div> : null}
       </div>
       {hasFoot ? (
         <div className="adm-dash-tile-foot">

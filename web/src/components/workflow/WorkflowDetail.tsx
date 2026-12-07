@@ -24,7 +24,7 @@ import { MobileTopbarBack } from "../MobileTopbarSlot";
 import { PageHeader } from "../PageHeader";
 import { RelayEmptyState } from "../RelayEmptyState";
 import { TonePill } from "../StatusPill";
-import { ListSkeleton } from "../ListSkeleton";
+import { DetailSkeleton } from "../DetailSkeleton";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { WorkflowAgentFace } from "./WorkflowAgentFace";
@@ -213,7 +213,7 @@ export function WorkflowDetail({
             </dl>
 
             {isPending ? (
-              <ListSkeleton label={t("workflow.loading")} />
+              <DetailSkeleton variant="record" label={t("workflow.loading")} />
             ) : isError ? (
               <RelayEmptyState
                 feature="workflows"

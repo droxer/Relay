@@ -399,3 +399,53 @@ describe("task list framed-sheet surface and column alignment", () => {
     assert.match(backlogRecords, /sortHead\("due",\s*s\.t\("backlog\.due"\),\s*"end"\)/);
   });
 });
+
+describe("unified breathing loading skeletons", () => {
+  const stripComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
+
+  it("defines a theme- and plane-independent --skeleton-fill token with contrast boost", () => {
+    const roles = stripComments(readWeb("src/styles/tokens/roles.css"));
+    assert.match(roles, /--skeleton-fill:\s*color-mix\(in srgb,\s*var\(--ink-1\)\s*10%,\s*transparent\);/);
+    assert.match(roles, /@media\s*\(prefers-contrast:\s*more\)[\s\S]*?--skeleton-fill:\s*color-mix\(in srgb,\s*var\(--ink-1\)\s*18%,\s*transparent\);/);
+  });
+
+  it("retires the sliding workspace-loading bar in favor of shared breathing skeletons", () => {
+    const workspaceFilesCss = stripComments(readWeb("src/styles/workspace-files.css"));
+    const workspacePrimitives = readWeb("src/components/workspace/WorkspacePrimitives.tsx");
+    assert.doesNotMatch(workspaceFilesCss, /workspace-loading-slide|\.workspace-loading-bar/);
+    assert.doesNotMatch(workspacePrimitives, /export function WorkspaceLoading\b/);
+  });
+
+  it("uses unified blink breathing and forced-colors outline across all skeleton stylesheets", () => {
+    for (const sheetPath of [
+      "src/styles/list-skeleton.css",
+      "src/styles/auth-gate.css",
+      "src/styles/home.css",
+      "src/styles/admin-v2-dashboard.css",
+      "src/styles/workspace-dossier.css",
+    ]) {
+      const css = stripComments(readWeb(sheetPath));
+      assert.match(css, /background:\s*var\(--skeleton-fill\);/, `${sheetPath} must use --skeleton-fill`);
+      assert.match(css, /animation:\s*blink\s+var\(--t-pulse\)\s+var\(--ease-breathe\)\s+infinite;/, `${sheetPath} must breathe on blink`);
+      assert.match(css, /@media\s*\(forced-colors:\s*active\)[\s\S]*?outline:\s*1px solid GrayText;/, `${sheetPath} must support forced-colors`);
+    }
+  });
+
+  it("uses ListSkeleton / DetailSkeleton across routes, lists, records, and previews", () => {
+    for (const [path, pattern] of [
+      ["src/components/AppShell.tsx", /<DetailSkeleton[\s\S]*?variant="page"/],
+      ["src/components/ThreadsView.tsx", /<DetailSkeleton\s+variant="transcript"/],
+      ["src/components/BacklogPage.tsx", /<ListSkeleton\s+label=\{t\("issues\.loading"\)\}/],
+      ["src/components/IssuesPage.tsx", /<ListSkeleton\s+label=\{t\("issues\.loading"\)\}/],
+      ["src/components/RoutinesPage.tsx", /<ListSkeleton\s+label=\{t\("routine\.loading"\)\}/],
+      ["src/components/task-record/TaskRecordView.tsx", /<DetailSkeleton\s+variant="record"/],
+      ["src/components/admin/UsersView.tsx", /<ListSkeleton\s+label=\{t\("admin\.loading"\)\}/],
+      ["src/components/admin/waitlist/WaitlistView.tsx", /<ListSkeleton\s+label=\{t\("admin\.loading"\)\}/],
+      ["src/components/artifact/ArtifactBody.tsx", /<DetailSkeleton\s+variant="file"/],
+      ["src/components/workspace/WorkspaceFileList.tsx", /<ListSkeleton\s+compact/],
+      ["src/components/workspace/WorkspaceFilePreview.tsx", /<DetailSkeleton\s+variant="file"/],
+    ] as const) {
+      assert.match(readWeb(path), pattern, `${path} must render unified skeleton`);
+    }
+  });
+});

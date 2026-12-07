@@ -175,7 +175,14 @@ export function HomeStatsPanel({
           </div>
         ) : (
           <>
-            <div className="home-stats-row" data-updating={isFetching && stats ? "true" : undefined}>
+            <div
+              className="home-stats-row"
+              data-updating={isFetching && stats ? "true" : undefined}
+              aria-busy={isLoading && !stats ? "true" : undefined}
+            >
+              {isLoading && !stats ? (
+                <span className="sr-only" role="status" aria-live="polite">{t("home.plan.loading")}</span>
+              ) : null}
               {metrics.map(({ label, value, meta, link, title }) => {
                 const content = (
                   <>

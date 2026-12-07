@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { DetailSkeleton } from "../DetailSkeleton";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { NOTIFICATION_KINDS, type NotificationKind } from "../../api";
@@ -54,10 +55,13 @@ function KindToggles() {
   const { t } = useTranslation();
   const { preferences, isPending, isError, isFetching, retry, isSaving, setKindEnabled } = useNotificationPreferences();
   if (!preferences) {
+    if (isPending) {
+      return <DetailSkeleton variant="section" label={t("notifications.prefs_loading")} />;
+    }
     return (
       <div>
         <p className="notif-pref-status" role={isError ? "alert" : "status"}>
-          {isPending ? t("notifications.prefs_loading") : isError ? t("notifications.prefs_load_failed") : null}
+          {isError ? t("notifications.prefs_load_failed") : null}
         </p>
         {isError ? (
           <Button type="button" variant="outline" onClick={retry} loading={isFetching}>

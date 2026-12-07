@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
+import { ListSkeleton } from "../../ListSkeleton";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { TokenUsageState } from "../../../hooks/useTokenUsage";
@@ -26,7 +27,7 @@ export function RuntimeUsage({ snapshot }: { snapshot: TokenUsageState }) {
         <CardDescription>{t("admin.v2.dash_runtime_usage_hint")}</CardDescription>
       </CardHeader>
       {snapshot.isError ? <CardDescription role="alert">{t("workspace.load_failed")}</CardDescription>
-        : snapshot.isLoading ? <CardDescription role="status">{t("admin.v2.dash_loading")}</CardDescription>
+        : snapshot.isLoading ? <ListSkeleton compact rows={3} label={t("admin.v2.dash_loading")} />
         : rows.length === 0 ? <CardDescription>{t("admin.v2.dash_runtime_empty")}</CardDescription>
         : <Table className="adm-runtime-stats">
           <TableCaption className="sr-only">{t("admin.v2.dash_runtime_usage")}</TableCaption>
@@ -60,7 +61,7 @@ export function RuntimeInventory({ nodes, loading, error }: {
         <CardDescription>{t("admin.v2.dash_runtime_inventory_hint")}</CardDescription>
       </CardHeader>
       {error ? <CardDescription role="alert">{t("workspace.load_failed")}</CardDescription>
-        : loading ? <CardDescription role="status">{t("admin.v2.dash_loading")}</CardDescription>
+        : loading ? <ListSkeleton compact rows={3} label={t("admin.v2.dash_loading")} />
         : <Table className="adm-runtime-stats adm-runtime-stats--inventory">
           <TableCaption className="sr-only">{t("admin.v2.dash_runtime_inventory")}</TableCaption>
           <TableHeader><TableRow className="hover:bg-transparent">

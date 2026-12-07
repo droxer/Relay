@@ -34,6 +34,12 @@
      Was hand-mixed identically in backlog.css, teams.css, and admin-v2-views.css. */
   --row-hover: color-mix(in srgb, var(--ink-1) 6%, transparent);
 
+  /* Loading skeleton bar fill. Translucent ink rather than a fixed surface
+     step so skeleton placeholders stay legible on every plane in both dark
+     and light registers (--surface-0 canvas, --surface-1 white sheet/cards,
+     and --surface-3 drawers/dialogs). */
+  --skeleton-fill: color-mix(in srgb, var(--ink-1) 10%, transparent);
+
   /* The structural edge — every divider, card frame and panel border. One
      spelling, so a sheet never has to choose between 0.5px, --sp-hairline and
      1px again; --hairline-soft is the quieter rule inside a framed group.
@@ -327,6 +333,7 @@ html[data-theme="light"] {
     --control-fill: color-mix(in srgb, var(--ink-1) 18%, transparent);
     --control-fill-active: color-mix(in srgb, var(--ink-1) 23%, transparent);
     --control-fill-hover: color-mix(in srgb, var(--ink-1) 28%, transparent);
+    --skeleton-fill: color-mix(in srgb, var(--ink-1) 18%, transparent);
   }
 
   html[data-theme="light"] {

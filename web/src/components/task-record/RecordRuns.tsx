@@ -3,6 +3,7 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { ListSkeleton } from "../ListSkeleton";
 import { listTaskRuns } from "../../api";
 import { RecordFailure } from "./RecordFailure";
 import { runTriggerLabel } from "../../lib/automationTrigger";
@@ -142,7 +143,7 @@ export function RecordRuns({
   if (!runs) {
     return (
       <div className="record-runs-message">
-        <p className="record-empty" role="status" aria-live="polite">{t("backlog.runs.loading")}</p>
+        <ListSkeleton compact rows={4} label={t("backlog.runs.loading")} />
       </div>
     );
   }

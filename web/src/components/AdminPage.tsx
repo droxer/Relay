@@ -1,6 +1,7 @@
 "use client";
 
 import { SectionShell, SectionRailPanel } from "./SectionShell";
+import { DetailSkeleton } from "./DetailSkeleton";
 import { memo, useEffect, useEffectEvent, useMemo, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DashboardView } from "./admin/dashboard/DashboardView";
@@ -376,7 +377,7 @@ function AdminPageView({ currentUser, section, onSelectSection }: AdminPageProps
   if (!authChecked) {
     return (
       <section className="admin-console adm-bare">
-        <div className="route-loading" role="status" aria-live="polite">{t("admin.loading")}</div>
+        <DetailSkeleton variant="page" label={t("admin.loading")} />
       </section>
     );
   }

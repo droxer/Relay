@@ -37,6 +37,7 @@ import { ProjectMark } from "./ProjectMark";
 import { ProjectMemberEditor } from "./ProjectMemberEditor";
 import { ProjectMembersPanel } from "./ProjectMembersPanel";
 import { ProjectWorkflows } from "./workflow/ProjectWorkflows";
+import { DetailSkeleton } from "./DetailSkeleton";
 import { ProjectSettingsPanel, type ProjectComputerSummary } from "./ProjectSettingsPanel";
 import { ProjectSetupPanel } from "./ProjectSetupPanel";
 import { setupNeedsAttention } from "../lib/projectSetup";
@@ -170,7 +171,7 @@ export function ProjectWorkspacePage({
       {t("project.load_failed")}
       <Button variant="outline" onClick={() => void detail.refetch()}>{t("workspace.retry")}</Button>
     </div>
-  ) : <div className="route-loading" role="status">{t("project.loading")}</div>;
+  ) : <DetailSkeleton variant="section" label={t("project.loading")} />;
   /* Opening or closing a record is one write that pins the Tasks tab, so
      closing it returns to the board rather than to the default tab, and the
      board's filters in the query string ride along untouched. */

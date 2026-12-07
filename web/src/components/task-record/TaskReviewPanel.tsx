@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { DetailSkeleton } from "../DetailSkeleton";
 import { getTaskReview, RelayApiError } from "../../api";
 import { useRelayMutations } from "../../hooks/useRelayMutations";
 import { artifactRawHref, formatArtifactDate } from "../../lib/artifactPreview";
@@ -103,22 +104,7 @@ export function TaskReviewPanel({
     (report) => report.status === "failed" || (report.workStatus && report.workStatus !== "done") || report.outputTruncated || report.findings.length > 0,
   ));
 
-  const loadingSkeleton = (
-    <div className="task-review-skeleton" role="status" aria-live="polite">
-      <span className="sr-only">{t("task_review.loading")}</span>
-      <div className="task-review-skeleton-bar task-review-skeleton-bar--pill" aria-hidden="true" />
-      <div className="task-review-skeleton-block" aria-hidden="true">
-        <div className="task-review-skeleton-bar task-review-skeleton-bar--head" />
-        <div className="task-review-skeleton-bar" />
-        <div className="task-review-skeleton-bar task-review-skeleton-bar--short" />
-      </div>
-      <div className="task-review-skeleton-block" aria-hidden="true">
-        <div className="task-review-skeleton-bar task-review-skeleton-bar--head" />
-        <div className="task-review-skeleton-bar" />
-        <div className="task-review-skeleton-bar task-review-skeleton-bar--mid" />
-      </div>
-    </div>
-  );
+  const loadingSkeleton = <DetailSkeleton variant="preview" label={t("task_review.loading")} />;
 
   const evidenceBody = brief ? (
     <div className="task-review-body">

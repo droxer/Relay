@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ListSkeleton } from "../ListSkeleton";
 import type { TFunction } from "i18next";
 import {
   AdminUsers,
@@ -195,7 +196,7 @@ export function UsersView({
       ) : null}
 
       {loading ? (
-        <div className="route-loading" role="status">{t("admin.loading")}</div>
+        <ListSkeleton label={t("admin.loading")} />
       ) : error && !response ? (
         <Button variant="ghost" onClick={() => void refetch()}>{t("project.retry")}</Button>
       ) : filtered.length === 0 ? (

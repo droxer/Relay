@@ -2,6 +2,7 @@
 
 import { useId, useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { ListSkeleton } from "../ListSkeleton";
 import { startProjectWorkflow } from "../../api";
 import { useTeams } from "../../hooks/useTeams";
 import { useProjectWorkflows } from "../../hooks/useProjectWorkflows";
@@ -48,7 +49,7 @@ export function ProjectWorkflows({ project, agents, userId, readOnly, onOpenThre
       </Button> : null}
     </div>
     {canManage && !canCreate ? <p className="workflow-editor-note">{t("workflow.project_agents_needed")} <a className="record-inline-action" href={`/projects/${encodeURIComponent(project.id)}?tab=members`}>{t("workflow.manage_agents")}</a></p> : null}
-    {query.isPending ? <p className="workflow-teams-state" aria-busy="true">{t("workflow.loading")}</p>
+    {query.isPending ? <ListSkeleton compact rows={3} label={t("workflow.loading")} />
       : query.isError ? <div className="workflow-teams-state" role="alert"><p>{t("workflow.load_failed")}</p><Button type="button" variant="outline" size="dense" onClick={() => void query.refetch()}>{t("workspace.retry")}</Button></div>
       : workflows.length === 0 ? <div className="workflow-project-empty"><h3>{t("workflow.project_empty_title")}</h3><p>{t("workflow.project_empty_body")}</p></div>
       : <ul className="workflow-team-list">

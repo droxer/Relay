@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { DetailSkeleton } from "../DetailSkeleton";
 import { getOrgSettings, reissueAdminToken, updateOrgSettings } from "../../api";
 import {
   CheckIcon,
@@ -158,7 +159,9 @@ function AdminTokenCard({
           {error}
         </Alert>
       ) : null}
-      {isLoading ? null : (
+      {isLoading ? (
+        <DetailSkeleton variant="section" label={t("admin.loading")} />
+      ) : (
         <>
           {issuedToken ? (
             <>
@@ -277,57 +280,61 @@ function NumberSettingCard({
 
       {/* The row's title already names the setting, so the field label is
           for assistive tech only — shown, it said the title twice. */}
-      <Field
-        label={<span className="sr-only">{label}</span>}
-        hint={hint}
-        error={error ?? undefined}
-        errorId={errorId}
-        wrapper="div"
-        htmlFor={`${name}-input`}
-      >
-        <div className="adm-settings-control">
-          <NumberInput
-            id={`${name}-input`}
-            name={name}
-            className="adm-settings-input"
-            min={min}
-            max={max}
-            value={value}
-            disabled={isLoading || isBusy}
-            invalid={value !== "" && !isValid}
-            describedBy={error ? errorId : undefined}
-            onValueChange={(next) => {
-              setValue(next);
-              setError(null);
-              setSavedAt(null);
-            }}
-          />
-          {/* Outline: each setting card saves on its own, and two dirty cards
-              must not show two accent fills. */}
-          <Button type="submit" variant="outline" disabled={isBusy || !isDirty || !isValid}>
-            {isBusy ? t("admin.v2.settings_saving") : t("admin.v2.settings_save")}
-          </Button>
-          {isDirty && !isBusy ? (
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => {
-                setValue(saved === undefined ? "" : String(saved));
+      {isLoading ? (
+        <DetailSkeleton variant="section" label={t("admin.loading")} />
+      ) : (
+        <Field
+          label={<span className="sr-only">{label}</span>}
+          hint={hint}
+          error={error ?? undefined}
+          errorId={errorId}
+          wrapper="div"
+          htmlFor={`${name}-input`}
+        >
+          <div className="adm-settings-control">
+            <NumberInput
+              id={`${name}-input`}
+              name={name}
+              className="adm-settings-input"
+              min={min}
+              max={max}
+              value={value}
+              disabled={isLoading || isBusy}
+              invalid={value !== "" && !isValid}
+              describedBy={error ? errorId : undefined}
+              onValueChange={(next) => {
+                setValue(next);
                 setError(null);
                 setSavedAt(null);
               }}
-            >
-              {t("admin.v2.settings_reset")}
+            />
+            {/* Outline: each setting card saves on its own, and two dirty cards
+                must not show two accent fills. */}
+            <Button type="submit" variant="outline" disabled={isBusy || !isDirty || !isValid}>
+              {isBusy ? t("admin.v2.settings_saving") : t("admin.v2.settings_save")}
             </Button>
-          ) : null}
-          {savedAt !== null && !isDirty ? (
-            <span className="adm-settings-saved" role="status">
-              <CheckIcon size={ICON.sm} aria-hidden="true" />
-              {t("admin.v2.settings_saved")}
-            </span>
-          ) : null}
-        </div>
-      </Field>
+            {isDirty && !isBusy ? (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  setValue(saved === undefined ? "" : String(saved));
+                  setError(null);
+                  setSavedAt(null);
+                }}
+              >
+                {t("admin.v2.settings_reset")}
+              </Button>
+            ) : null}
+            {savedAt !== null && !isDirty ? (
+              <span className="adm-settings-saved" role="status">
+                <CheckIcon size={ICON.sm} aria-hidden="true" />
+                {t("admin.v2.settings_saved")}
+              </span>
+            ) : null}
+          </div>
+        </Field>
+      )}
     </form>
   );
 }

@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { DetailSkeleton } from "../DetailSkeleton";
 import type { OfficeDocumentKind } from "../../lib/fileKinds";
 import {
   parseOfficeFile,
@@ -186,7 +187,7 @@ export function OfficePreview({
   }
   const current = result && result.bytes === bytes && result.kind === kind ? result : null;
   if (!current) {
-    return <p className="artifact-viewer-status" role="status">{t("artifact.loading_preview")}</p>;
+    return <DetailSkeleton variant="file" label={t("artifact.loading_preview")} />;
   }
   if (current.status === "error") {
     return <p className="artifact-viewer-status" role="alert">{current.message}</p>;

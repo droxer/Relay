@@ -52,10 +52,11 @@ it("shows zero for an empty agent roster", async () => {
   await waitFor(() => expect(agentTile().getByText("0")).toBeTruthy());
 });
 
-it("shows an unavailable count while loading", () => {
+it("shows a loading skeleton while loading", () => {
   mockDashboardFetch(() => new Promise(() => {}));
   show();
-  expect(agentTile().getByText("—")).toBeTruthy();
+  expect(agentTile().getByRole("status").textContent).toContain("admin.v2.dash_loading");
+  expect(agentTile().queryByText("0")).toBeNull();
 });
 
 it("shows an unavailable count and error hint when the count query fails", async () => {

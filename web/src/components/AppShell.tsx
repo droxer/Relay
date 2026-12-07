@@ -22,6 +22,7 @@ import type { ShortcutAction } from "@/lib/shortcuts";
 import type { AppRoute, MobileView } from "@/lib/viewTypes";
 import type { CurrentUser } from "@/types";
 import { Button } from "@/components/ui/button";
+import { DetailSkeleton } from "./DetailSkeleton";
 import { NotificationBell, type NotificationBellBinding } from "./notifications/NotificationBell";
 
 type MobileChatChrome = {
@@ -333,8 +334,10 @@ export function AppShell({
 export function RouteFallback() {
   const { t } = useTranslation();
   return (
-    <div className="route-loading" role="status" aria-live="polite">
-      {t("admin.loading")}
-    </div>
+    <DetailSkeleton
+      variant="page"
+      className="detail-skeleton--route"
+      label={t("admin.loading")}
+    />
   );
 }

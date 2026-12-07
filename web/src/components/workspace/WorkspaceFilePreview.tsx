@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProjectWorkspaceFileResponse } from "../../types";
 import { formatBytes } from "../../lib/workspaceFormat";
-import { WorkspaceLoading } from "./WorkspacePrimitives";
+import { DetailSkeleton } from "../DetailSkeleton";
 import {
   CodeView,
   imageMimeForFile,
@@ -102,7 +102,7 @@ export function WorkspaceFilePreview({
   }, [binaryBase64]);
 
   if (isLoading) {
-    return <WorkspaceLoading label={t("workspace.loading_preview")} />;
+    return <DetailSkeleton variant="file" label={t("workspace.loading_preview")} />;
   }
   if (error) {
     const missing = error instanceof Error && "status" in error && error.status === 404;

@@ -581,6 +581,7 @@ export function ThreadsView({
         workspaceNavigation={workspaceNavigation}
         directoryMode={directoryMode}
         threads={filteredThreads}
+        threadsLoading={threadsLoading}
         tasks={tasks}
         projects={projectRows}
         projectsStatus={projectsStatus}
@@ -746,7 +747,7 @@ export function ThreadsView({
                 <Button variant="outline" type="button" onClick={onRetryThread}>{t("workspace.retry")}</Button>
               </div>
             ) : transcriptPending ? (
-              transcriptVisible ? <div className="route-loading" role="status" aria-live="polite">{t("thread.transcript_loading")}</div> : null
+              transcriptVisible ? <DetailSkeleton variant="transcript" label={t("thread.transcript_loading")} /> : null
             ) : activeSession || pendingUserMessage ? (
               <>
                 {transcriptStart === 0 && hasEarlierMessages ? (

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { DetailSkeleton } from "../DetailSkeleton";
 import { listTaskWorkspaceFiles, readTaskWorkspaceFile, taskWorkspaceStatus } from "../../api";
 import type {
   RelayTask,
@@ -143,9 +144,7 @@ export function RecordWorkspace({ taskId, artifactsDir, threadId, rootLabel, sco
       {t(`backlog.workspace_${state.replace("-", "_")}`)}
     </p>
   ) : state === "loading" ? (
-    <p className="record-panel-note" role="status" aria-live="polite">
-      {t("backlog.workspace_loading")}
-    </p>
+    <DetailSkeleton variant="section" label={t("backlog.workspace_loading")} />
   ) : state === "unavailable" ? (
     <p className="record-panel-note">{t("backlog.workspace_unavailable")}</p>
   ) : state === "failed" ? (

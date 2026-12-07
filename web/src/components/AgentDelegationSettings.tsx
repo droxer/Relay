@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { DetailSkeleton } from "./DetailSkeleton";
 import { listControlPanelAgents } from "../api";
 import { userAgentRosterOptions } from "../hooks/useUserAgents";
 import type { UserAgent } from "../types";
@@ -78,7 +79,7 @@ export function AgentDelegationSettings({ agent, editable, admin = false, onChan
           onCheckedChange={(checked) => void save(checked ? null : [])} />
         <span>{t("delegation.all_eligible")}</span>
       </label>
-      {roster.isLoading ? <p role="status">{t("delegation.loading")}</p> : null}
+      {roster.isLoading ? <DetailSkeleton variant="section" label={t("delegation.loading")} /> : null}
       {roster.error ? <Alert variant="boxed">{t("delegation.load_failed")}</Alert> : null}
       {!roster.isLoading && !roster.error && !candidates.length && !missing.length ? <p>{t("delegation.no_targets")}</p> : null}
       {[

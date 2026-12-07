@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ListSkeleton } from "../ListSkeleton";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { linkTeamWorkflow, setTeamDefaultWorkflow, setTeamProjectWorkflow, type TeamWorkflowWriteResponse } from "../../api";
 import { syncTeamWorkflowUpdate, useTeamWorkflowChoices } from "../../hooks/useProjectWorkflows";
@@ -71,7 +72,7 @@ export function TeamWorkflowLibrary({ team, agents, userId }: { team: AgentTeam;
     <p className="workflow-editor-note">{t("workflow.team_reference_hint")}</p>
     {defaultWorkflowId(team) === RETIRED_WORKFLOW_ID ? <p className="workflow-editor-note">{t("workflow.workflow_retired")}</p> : null}
     {failure ? <p role="alert" className="workflow-teams-state text-destructive">{failure}</p> : null}
-    {loading ? <p className="workflow-teams-state" aria-busy="true">{t("workflow.loading")}</p> : null}
+    {loading ? <ListSkeleton compact rows={3} label={t("workflow.loading")} /> : null}
     {loadFailed ? <div className="workflow-teams-state" role="alert"><p>{t("workflow.load_failed")}</p><Button type="button" variant="outline" size="dense" onClick={() => void catalog.refetch()}>{t("workspace.retry")}</Button></div> : null}
     <ul className="workflow-team-list">
       {custom.map(workflow => {

@@ -9,18 +9,20 @@ export function AuthChecking({ startup = false }: { startup?: boolean }) {
   const label = mounted ? t("login.checking") : "Checking authentication…";
 
   return (
-    <main className="login-checking" aria-busy={startup ? undefined : true}>
-      {startup ? (
-        <div className="entry-skeleton" role="status">
-          <span className="sr-only">{label}</span>
-          <div className="entry-skeleton-bars" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-            <span />
-          </div>
+    <main className="login-checking" aria-busy="true">
+      <div
+        className={startup ? "entry-skeleton entry-skeleton--delayed" : "entry-skeleton"}
+        role="status"
+        aria-live="polite"
+      >
+        <span className="sr-only">{label}</span>
+        <div className="entry-skeleton-bars" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+          <span />
         </div>
-      ) : <p className="login-checking-text">{label}</p>}
+      </div>
     </main>
   );
 }

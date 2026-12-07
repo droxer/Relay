@@ -2,6 +2,7 @@
 
 import { useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { DetailSkeleton } from "../DetailSkeleton";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { saveWorkflow, deleteWorkflow, updateWorkflowDraft, type WorkflowSaveResponse } from "../../api";
 import { RelayApiError } from "../../api-client/client";
@@ -98,7 +99,7 @@ export function WorkflowEditorForPreview({ workflow, ...props }: Omit<Props, "wo
     {record.isError ? <div role="alert">
       <p>{t("workflow.load_failed")}</p>
       <Button type="button" variant="outline" onClick={() => void record.refetch()}>{t("workspace.retry")}</Button>
-    </div> : <p aria-busy="true">{t("workflow.loading")}</p>}
+    </div> : <DetailSkeleton variant="preview" label={t("workflow.loading")} />}
   </Drawer>;
 }
 

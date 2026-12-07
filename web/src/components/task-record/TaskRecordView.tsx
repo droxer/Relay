@@ -3,6 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useTaskReview } from "./TaskReviewProvider";
+import { DetailSkeleton } from "../DetailSkeleton";
 import { taskRef } from "../../lib/taskRef";
 import { useDialogs } from "@/components/ui/DialogProvider";
 import { Drawer } from "@/components/ui/Drawer";
@@ -189,7 +190,7 @@ export function TaskRecordView({
       </section>
     );
   } else if (!task) {
-    body = <section className="record-missing" role="status" aria-live="polite">{t("record.loading")}</section>;
+    body = <DetailSkeleton variant="record" label={t("record.loading")} />;
   /* A run addressed under a routine it does not belong to is not that run.
      Rendering it anyway would put a breadcrumb over it that lies. */
   } else if (runId && task.sourceRoutineId !== taskId) {

@@ -15,30 +15,13 @@
   color: var(--ink-3);
 }
 
-.login-checking-text {
-  margin: 0;
-  font-family: var(--font-mono);
-  letter-spacing: var(--type-code-track);
-  font-size: var(--fs-3);
-  --blink-from: 0.55;
-  /* Passive readiness, not work in flight — the calm cadence, not the
-     --t-pulse active-work tempo. The ▌ caret has no channel of its own; it
-     rides this breathe, so there is no --t-tick split to make. */
-  animation: blink var(--t-pulse-calm) var(--ease-breathe) infinite;
-}
-
-.login-checking-text::after {
-  content: "▌";
-  margin-left: var(--sp-1);
-  /* Matches --lg-ink, which isn't in scope before .login-screen mounts, so
-     read the register token it aliases. */
-  color: var(--ink-1);
-}
-
 .entry-skeleton {
+  width: min(18rem, calc(100% - 2 * var(--sp-6)));
+}
+
+.entry-skeleton--delayed {
   --entry-skeleton-delay: 200ms;
 
-  width: min(18rem, calc(100% - 2 * var(--sp-6)));
   visibility: hidden;
   animation: entry-skeleton-reveal 0s var(--entry-skeleton-delay) forwards;
 }
@@ -49,7 +32,7 @@
 
 /* Keep the wait when the global reduced-motion rule shortens animation delays. */
 @media (prefers-reduced-motion: reduce) {
-  .entry-skeleton { animation-delay: var(--entry-skeleton-delay) !important; }
+  .entry-skeleton--delayed { animation-delay: var(--entry-skeleton-delay) !important; }
 }
 
 .entry-skeleton-bars {
@@ -60,7 +43,9 @@
 .entry-skeleton-bars > span {
   height: var(--sp-3);
   border-radius: var(--r-1);
-  background: var(--surface-2);
+  background: var(--skeleton-fill);
+  --blink-from: 0.45;
+  animation: blink var(--t-pulse) var(--ease-breathe) infinite;
 }
 
 .entry-skeleton-bars > span:first-child {
@@ -69,5 +54,12 @@
   margin-bottom: var(--sp-2);
 }
 
-.entry-skeleton-bars > span:nth-child(3) { width: 84%; }
-.entry-skeleton-bars > span:last-child { width: 66%; }
+.entry-skeleton-bars > span:nth-child(2) { animation-delay: calc(var(--t-stagger) * 1); }
+.entry-skeleton-bars > span:nth-child(3) { width: 84%; animation-delay: calc(var(--t-stagger) * 2); }
+.entry-skeleton-bars > span:last-child { width: 66%; animation-delay: calc(var(--t-stagger) * 3); }
+
+@media (forced-colors: active) {
+  .entry-skeleton-bars > span {
+    outline: 1px solid GrayText;
+  }
+}

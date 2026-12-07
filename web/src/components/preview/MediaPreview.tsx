@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { DetailSkeleton } from "../DetailSkeleton";
 import { WorkspaceFileIcon } from "../artifact/ArtifactKindIcon";
 import { ICON } from "../icons";
 
@@ -61,7 +62,7 @@ export function FontPreview({ bytes, name }: { bytes: Uint8Array; name: string }
     return <p className="artifact-viewer-status">{t("preview.font_error")}</p>;
   }
   if (status === "loading") {
-    return <p className="artifact-viewer-status" role="status">{t("artifact.loading_preview")}</p>;
+    return <DetailSkeleton variant="file" label={t("artifact.loading_preview")} />;
   }
 
   return (

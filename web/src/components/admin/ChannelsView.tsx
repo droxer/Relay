@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ListSkeleton } from "../ListSkeleton";
 import {
   ActionAdd,
   AdminChannel,
@@ -263,17 +264,9 @@ export function ChannelsView({
 
   if (query.isLoading) {
     return (
-      <div className="adm-view adm-chat" role="status" aria-busy="true">
-        <span className="sr-only">{t("admin.v2.dash_loading")}</span>
+      <div className="adm-view adm-chat">
         {alerts}
-        <div className="workspace-skeleton-pane" aria-hidden="true">
-          {Array.from({ length: 3 }, (_, index) => (
-            <div
-              key={index}
-              className={`workspace-skeleton workspace-skeleton-line${index === 2 ? " short" : ""}`}
-            />
-          ))}
-        </div>
+        <ListSkeleton rows={4} label={t("admin.v2.dash_loading")} />
       </div>
     );
   }

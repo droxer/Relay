@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { ListSkeleton } from "../ListSkeleton";
 import { ArrowUpRight } from "lucide-react";
 import { useTaskQueryRevision } from "../../hooks/useTaskQueryRevision";
 import { listTaskEvents } from "../../api";
@@ -92,7 +93,7 @@ export function RecordHistory({
       {eventsQuery.isError ? (
         <RecordFailure message={t("backlog.history_error")} onRetry={() => void eventsQuery.refetch()} />
       ) : !page ? (
-        <p className="record-panel-note" role="status" aria-live="polite">{t("backlog.history_loading")}</p>
+        <ListSkeleton compact rows={4} label={t("backlog.history_loading")} />
       ) : entries.length === 0 ? (
         <p className="record-panel-note">{t(live ? "backlog.history_empty_live" : "backlog.history_empty")}</p>
       ) : (

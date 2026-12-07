@@ -40,6 +40,8 @@ import { Markdown } from "@/components/Markdown";
 import { ThreadStatusBadge } from "@/components/ThreadStatusBadge";
 import type { RelaySession } from "@/types";
 import { StatusPill } from "@/components/StatusPill";
+import { ListSkeleton } from "@/components/ListSkeleton";
+import { DetailSkeleton } from "@/components/DetailSkeleton";
 import { paginate } from "@/lib/pagination";
 import { ActionRemove, ICON, NavPreferences } from "@/components/icons";
 
@@ -402,6 +404,16 @@ export function DesignSystemSpecimen() {
           onResize={(w) => setStartWidth(w)}
           onResizeActive={() => {}}
         />
+      </div>
+    </Section>
+
+    <Section title="Loading skeletons">
+      <div className="flex w-full flex-col gap-6">
+        <ListSkeleton label="Loading list example" rows={3} />
+        <ListSkeleton label="Loading compact list example" rows={2} compact />
+        <DetailSkeleton variant="record" label="Loading record example" />
+        <DetailSkeleton variant="section" label="Loading section example" />
+        <DetailSkeleton variant="transcript" label="Loading transcript example" />
       </div>
     </Section>
 

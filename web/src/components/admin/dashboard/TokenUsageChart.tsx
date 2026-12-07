@@ -99,7 +99,9 @@ export function TokenUsageChart({ snapshot, compact, className }: TokenUsageChar
     return (
       <Card render={<section />} className={className}>
         <CardHeader><CardTitle render={<h2 />}>{t("admin.v2.dash_tokens_title")}</CardTitle></CardHeader>
-        <CardDescription>{t("admin.v2.dash_loading")}</CardDescription>
+        <div className="adm-chart-skeleton" role="status" aria-live="polite" aria-busy="true">
+          <span className="sr-only">{t("admin.v2.dash_loading")}</span>
+        </div>
       </Card>
     );
   }

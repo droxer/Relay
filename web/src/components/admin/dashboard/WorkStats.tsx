@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
+import { DetailSkeleton } from "../../DetailSkeleton";
 import {
   Card,
   CardDescription,
@@ -89,7 +90,7 @@ function WorkStatCard({
       {error ? (
         <CardDescription role="alert">{t("workspace.load_failed")}</CardDescription>
       ) : loading ? (
-        <CardDescription role="status">{t("admin.v2.dash_loading")}</CardDescription>
+        <DetailSkeleton variant="section" label={t("admin.v2.dash_loading")} />
       ) : (
         <>
           <div className="adm-dash-work-body">

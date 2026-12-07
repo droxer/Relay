@@ -3,6 +3,8 @@
 import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { ListSkeleton } from "../ListSkeleton";
+import { DetailSkeleton } from "../DetailSkeleton";
 import { useTaskQueryRevision } from "../../hooks/useTaskQueryRevision";
 import { listTaskArtifacts } from "../../api";
 import { RELAY_POLL_INTERVALS_MS } from "../../lib/relayPolling";
@@ -78,7 +80,7 @@ export function RecordArtifacts({ taskId, artifactsDir, revision }: {
         {artifactsQuery.isError ? (
           <RecordFailure message={t("backlog.artifacts_error")} onRetry={() => void artifactsQuery.refetch()} />
         ) : !artifacts ? (
-          <p className="record-panel-note" role="status" aria-live="polite">{t("backlog.artifacts_loading")}</p>
+          <ListSkeleton compact rows={4} label={t("backlog.artifacts_loading")} />
         ) : (
           <p className="record-panel-note">{t("backlog.artifacts_empty")}</p>
         )}
@@ -137,7 +139,7 @@ export function RecordArtifacts({ taskId, artifactsDir, revision }: {
         </ul>
       </div>
       {selected ? (
-        <Suspense fallback={<p className="artifact-preview-status" role="status">{t("backlog.artifacts_loading")}</p>}>
+        <Suspense fallback={<DetailSkeleton variant="file" label={t("backlog.artifacts_loading")} />}>
           <RecordArtifactPreview key={selected.id} artifact={selected} onBack={() => setPreviewOpen(false)} />
         </Suspense>
       ) : null}

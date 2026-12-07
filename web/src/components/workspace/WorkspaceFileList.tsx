@@ -13,7 +13,8 @@ import {
 } from "../../lib/workspaceFileTabs";
 import { ICON, NavMore, WorkspaceFile, WorkspaceFolder } from "../icons";
 import { WorkspaceFileIcon } from "../artifact/ArtifactKindIcon";
-import { WorkspaceEmpty, WorkspaceLoading } from "./WorkspacePrimitives";
+import { WorkspaceEmpty } from "./WorkspacePrimitives";
+import { ListSkeleton } from "../ListSkeleton";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
@@ -155,7 +156,7 @@ export function WorkspaceFileList({
       ) : null}
 
       {isLoading ? (
-        <WorkspaceLoading label={t("workspace.loading_files")} />
+        <ListSkeleton compact label={t("workspace.loading_files")} />
       ) : message ? (
         <div className="workspace-file-error">
           <WorkspaceEmpty title={message} mark={<WorkspaceFile size={ICON.lg} />} announce />

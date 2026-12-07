@@ -4,6 +4,12 @@
   width: 100%;
 }
 
+/* Route-level fallback spans the content tracks beside the sidenav. */
+.detail-skeleton--route {
+  grid-column: 2 / -1;
+  min-height: 0;
+}
+
 .detail-skeleton-header {
   display: flex;
   flex-direction: column;
@@ -18,12 +24,12 @@
 }
 
 .detail-skeleton-title {
-  width: 45%;
+  width: min(45%, 18rem);
   height: var(--sp-6);
 }
 
 .detail-skeleton-meta {
-  width: 60%;
+  width: min(60%, 26rem);
 }
 
 .detail-skeleton-tabs {
@@ -52,7 +58,7 @@
 }
 
 .detail-skeleton-heading {
-  width: 26%;
+  width: min(26%, 11rem);
   height: var(--sp-4);
   margin-bottom: var(--sp-2);
 }
@@ -65,3 +71,91 @@
 /* The drawer already supplies the outer inset and record header. */
 .detail-skeleton--preview .detail-skeleton-body { padding: var(--sp-2) 0; }
 .detail-skeleton--file .detail-skeleton-body { padding: var(--sp-5); }
+
+/* Compact inline section skeleton inside cards, tabs, and settings blocks. */
+.detail-skeleton--section .detail-skeleton-body {
+  gap: var(--sp-4);
+  padding: var(--sp-2) 0;
+}
+
+.detail-skeleton--section .detail-skeleton-section {
+  gap: var(--sp-3);
+}
+
+/* Conversation transcript skeleton: alternating user and agent blocks. */
+.detail-skeleton-transcript {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+  padding: var(--sp-6) clamp(var(--sp-3), 4vw, var(--sp-6));
+}
+
+.detail-skeleton-turn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.detail-skeleton-turn--user {
+  align-items: flex-end;
+}
+
+.detail-skeleton-turn-line {
+  width: min(64%, 22rem);
+}
+
+.detail-skeleton-turn-line--short {
+  width: min(38%, 13rem);
+}
+
+.detail-skeleton-turn:nth-child(2) > span { animation-delay: calc(var(--t-stagger) * 2); }
+.detail-skeleton-turn:nth-child(3) > span { animation-delay: calc(var(--t-stagger) * 4); }
+
+@media (max-width: 820px) {
+  .detail-skeleton--route {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .detail-skeleton-header {
+    gap: var(--sp-3);
+    padding: var(--sp-4);
+  }
+
+  .detail-skeleton-title {
+    width: 68%;
+  }
+
+  .detail-skeleton-meta {
+    width: 85%;
+  }
+
+  .detail-skeleton-tabs {
+    gap: var(--sp-3);
+    padding-top: var(--sp-2);
+  }
+
+  .detail-skeleton-body {
+    gap: var(--sp-6);
+    padding: var(--sp-4);
+  }
+
+  .detail-skeleton--file .detail-skeleton-body {
+    padding: var(--sp-4);
+  }
+
+  .detail-skeleton-heading {
+    width: 42%;
+  }
+
+  .detail-skeleton-turn-line {
+    width: 82%;
+  }
+
+  .detail-skeleton-turn-line--short {
+    width: 54%;
+  }
+}

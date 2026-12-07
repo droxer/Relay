@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { DetailSkeleton } from "../DetailSkeleton";
 import {
   approveComputerAuthorization,
   getComputerAuthorization,
@@ -97,7 +98,7 @@ export function DeviceApproval({ code, user }: { code: string; user: CurrentUser
       {details ? <RequestFacts details={details} user={user} /> : null}
 
       {request.isPending ? (
-        <p className="login-note" role="status">{t("computer.device_checking")}</p>
+        <DetailSkeleton variant="section" label={t("computer.device_checking")} />
       ) : request.isError ? (
         <>
           <p className="login-error" role="alert">{t("computer.device_error")}</p>

@@ -1,6 +1,7 @@
 "use client";
 
 import type { TeamMemberConfig, TeamMemberConfigPatch } from "../types";
+import { DetailSkeleton } from "./DetailSkeleton";
 
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -315,7 +316,7 @@ function TeamProfile({
                   <p>{roster.error.message}</p>
                   <Button type="button" variant="outline" size="dense" onClick={() => void roster.refetch()}>{t("workspace.retry")}</Button>
                 </div> : null}
-                {!roster.isSuccess && !roster.error ? <p aria-busy="true">{t("workspace.loading")}</p> : null}
+                {!roster.isSuccess && !roster.error ? <DetailSkeleton variant="section" label={t("workspace.loading")} /> : null}
                 <TeamMemberPicker
                   ref={membersRef}
                   agents={computerAgents}

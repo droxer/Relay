@@ -25,6 +25,7 @@ import { TeamWorkspacePage } from "./TeamWorkspacePage";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
 import { ListSkeleton } from "./ListSkeleton";
+import { DetailSkeleton } from "./DetailSkeleton";
 import { ListRailResizeHandle } from "@/components/ListRailResize";
 
 function compareTeamVersions(left: AgentTeam, right: AgentTeam): number {
@@ -286,7 +287,7 @@ export function TeamsPage({
                 body={record.error.message}
                 actions={<Button type="button" variant="outline" onClick={() => void record.refetch()}>{t("workspace.retry")}</Button>}
               />
-            ) : <ListSkeleton label={t("admin.loading")} />}
+            ) : <DetailSkeleton variant="record" label={t("admin.loading")} />}
           </>
         ) : (
           <RelayEmptyState feature="teams" fill title={t("teams.select_title")} body={t("teams.select_body")} />
