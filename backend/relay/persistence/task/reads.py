@@ -57,10 +57,9 @@ _LIFECYCLE_EVENT_TYPES = ("task.status", "task.execution.claimed", "task.session
 def _snapshot_activity_page(
     history: list[dict[str, Any]], *, limit: int, before: int | None,
 ) -> dict[str, Any]:
-    activity = sorted(
-        ((sequence, event) for sequence, event in enumerate(history) if event.get("type") in _ACTIVITY_EVENT_TYPES),
-        key=lambda item: (item[1].get("timestamp") or "", item[0]),
-    )
+    activity = [
+        (sequence, event) for sequence, event in enumerate(history) if event.get("type") in _ACTIVITY_EVENT_TYPES
+    ]
     end = len(activity)
     if before is not None:
         anchor = next((index for index, (sequence, _) in enumerate(activity) if sequence == before), None)
@@ -148,19 +147,19 @@ class TaskReadRows(TaskStoreState):
     def task_activity_page(self, task_id: str, *, limit: int, before: int | None) -> dict[str, Any]:
         events = self.events
         owned = events.c.task_id == task_id
-        position = tuple_(events.c.timestamp, events.c.sequence)
-        newest = (events.c.timestamp.desc(), events.c.sequence.desc())
-        page = select(events.c.payload, events.c.sequence, events.c.timestamp).where(
+        sequence = events.c.sequence
+        newest = sequence.desc()
+        # The reducer applies transitions in sequence order. Wall clocks can
+        # differ across writers or move backwards between two appends.
+        page = select(events.c.payload, sequence).where(
             owned, events.c.type.in_(_ACTIVITY_EVENT_TYPES),
-        ).order_by(*newest).limit(limit + 1)
+        ).order_by(newest).limit(limit + 1)
         with store_transaction(self.engine) as conn:
             if before is not None:
-                anchor = conn.execute(select(events.c.timestamp, events.c.sequence).where(
-                    owned, events.c.sequence == before,
-                )).first()
+                anchor = conn.scalar(select(sequence).where(owned, sequence == before))
                 if anchor is None:
                     return self._legacy_task_activity(conn, task_id, limit=limit, before=before)
-                page = page.where(position < tuple_(anchor.timestamp, anchor.sequence))
+                page = page.where(sequence < anchor)
             rows = conn.execute(page).mappings().all()
             window = rows[:limit]
             if not window:
@@ -169,8 +168,8 @@ class TaskReadRows(TaskStoreState):
                 return {"events": [], "nextBefore": None, "previousStatus": "backlog"}
             oldest = window[-1]
             previous = conn.scalar(select(events.c.payload["status"].as_string()).where(
-                owned, events.c.type == "task.status", position < tuple_(oldest["timestamp"], oldest["sequence"]),
-            ).order_by(*newest).limit(1))
+                owned, events.c.type == "task.status", sequence < oldest["sequence"],
+            ).order_by(newest).limit(1))
         return {
             "events": [row["payload"] for row in reversed(window)],
             "nextBefore": oldest["sequence"] if len(rows) > limit else None,

@@ -338,6 +338,21 @@ and visible as failed; there is currently no user-facing retry operation.
 Do not downgrade the queue migration while batches are pending or failed: the
 downgrade drops their preserved snapshot bytes.
 
+Successful batches retain only their receipt and counters. Revision
+`20261207_0143` clears completed payloads already in Postgres and backfills
+snapshot cleanup jobs from Thread tombstones. Stop the old API and worker
+processes before applying this migration so they cannot leave new completed
+payloads or delete objects immediately during the upgrade. The payload update
+generates WAL proportional to the affected rows. Check the size of
+`session_artifact_index_batches` before scheduling the migration.
+SQLite development databases backfill this data when reopened.
+
+With R2 configured, Thread deletion commits a snapshot cleanup job alongside
+the tombstone. The cleanup worker runs every minute in either background mode,
+including when indexing is disabled. It retries failed object deletions with
+backoff. Set `RELAY_ARTIFACT_DELETE_RETENTION_DAYS` to cover the longest database
+backup that operators might restore. The default is 366 days.
+
 Every HTTP request carrying `run.completed`, including receipt replays, logs
 `duration_ms`, `artifact_count`, response status and `response_complete`; writes
 taking at least five seconds also emit `Slow write request`. Completion duration

@@ -157,6 +157,7 @@ class AppSettings:
     artifact_index_interval_seconds: float
     artifact_index_lease_seconds: float
     artifact_index_max_attempts: int
+    artifact_delete_retention_days: int
     # Idempotent record repairs at boot (migrations_runtime/startup.py).
     startup_repairs_enabled: bool
     # "embedded" runs the scheduler, recovery, and notification loops in the
@@ -206,6 +207,9 @@ class AppSettings:
             ),
             artifact_index_max_attempts=env.integer(
                 "RELAY_ARTIFACT_INDEX_MAX_ATTEMPTS", 5, minimum=1
+            ),
+            artifact_delete_retention_days=env.integer(
+                "RELAY_ARTIFACT_DELETE_RETENTION_DAYS", 366, minimum=0, maximum=36500,
             ),
             startup_repairs_enabled=env.flag("RELAY_STARTUP_REPAIRS", True),
             background_mode=env.choice("RELAY_BACKGROUND_MODE", "embedded", ("embedded", "external")),

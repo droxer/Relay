@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -131,6 +132,10 @@ def test_deleting_a_session_deletes_its_blobs(store, blobs) -> None:
     )
 
     store.delete_session(doomed["id"])
+    with pytest.raises(KeyError):
+        store.get_session(doomed["id"])
+    assert len(blobs.blobs) == 2
+    assert store.purge_due_artifact_snapshots(retention_days=0) == 1
 
     assert list(blobs.blobs) == [f"session-artifacts/{keep['id']}/{ARTIFACT_ID}"]
 
@@ -150,9 +155,77 @@ def test_session_blob_cleanup_waits_for_outer_commit(store, blobs, commit) -> No
     except RuntimeError:
         pass
     if commit:
+        assert blobs.blobs
+        assert store.purge_due_artifact_snapshots(retention_days=0) == 1
         assert blobs.blobs == {}
     else:
+        assert store.purge_due_artifact_snapshots(retention_days=0) == 0
         assert store.read_artifact_content(session["id"], ARTIFACT_ID) == CONTENT
+
+
+def test_deleted_artifact_survives_restore_window_and_failed_cleanup(store, blobs, monkeypatch) -> None:
+    session = _session(store)
+    store.index_workspace_artifact(session["id"], _artifact(session["id"]), CONTENT)
+    store.delete_session(session["id"])
+    deleted_at = datetime.now(UTC)
+    assert store.purge_due_artifact_snapshots(retention_days=366, now=deleted_at + timedelta(days=365)) == 0
+    assert list(blobs.blobs.values()) == [CONTENT]
+
+    after_retention = deleted_at + timedelta(days=366)
+    def unavailable(_prefix):
+        raise RuntimeError("object store unavailable")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(blobs, "delete_prefix", unavailable)
+        assert store.purge_due_artifact_snapshots(retention_days=366, now=after_retention) == 0
+
+    restarted = DatabaseSessionStore(store.engine.url.render_as_string(hide_password=False), blob_store=blobs)
+    assert list(blobs.blobs.values()) == [CONTENT]
+    assert restarted.purge_due_artifact_snapshots(retention_days=366, now=after_retention) == 0
+    assert restarted.purge_due_artifact_snapshots(retention_days=366, now=after_retention + timedelta(days=1)) == 1
+    assert not blobs.blobs
+
+
+def test_late_indexing_does_not_erase_a_deleted_threads_snapshot_from_backups(store, blobs) -> None:
+    session = _session(store)
+    artifact = _artifact(session["id"])
+    store.index_workspace_artifact(session["id"], artifact, CONTENT)
+    store.delete_session(session["id"])
+
+    with pytest.raises(KeyError):
+        store.index_workspace_artifact(session["id"], artifact, CONTENT, hydrate_events=False)
+
+    assert list(blobs.blobs.values()) == [CONTENT]
+    assert store.purge_due_artifact_snapshots(retention_days=0) == 1
+    assert not blobs.blobs
+
+
+def test_sqlite_reopen_backfills_old_cleanup_work_and_releases_indexed_payloads(store, blobs) -> None:
+    live, deleted = _session(store), _session(store)
+    store.index_workspace_artifact(live["id"], _artifact(live["id"]), CONTENT)
+    key = f"session-artifacts/{deleted['id']}/previous-snapshot"
+    blobs.put(key, CONTENT, content_type=None)
+    store.delete_session(deleted["id"])
+    item = {**_artifact(live["id"]), "contentBase64": "c25hcHNob3Q="}
+    store.enqueue_workspace_artifacts(live["id"], "indexed", None, [item])
+    store.enqueue_workspace_artifacts(live["id"], "pending", None, [item])
+    with store.engine.begin() as conn:
+        conn.execute(text("DROP TABLE session_artifact_deletions"))
+        conn.execute(text("DELETE FROM maintenance_cursors"))
+        conn.execute(text("UPDATE session_artifact_index_batches SET status = run_id"))
+
+    url = store.engine.url.render_as_string(hide_password=False)
+    restarted = DatabaseSessionStore(url, create_schema=True, blob_store=blobs)
+    with restarted.engine.connect() as conn:
+        payloads = {status: json.loads(items) for status, items in conn.execute(
+            text("SELECT status, items FROM session_artifact_index_batches")
+        )}
+    assert payloads == {"indexed": [], "pending": [item]}
+    assert restarted.purge_due_artifact_snapshots(retention_days=0) == 1
+    assert blobs.get(key) is None
+    assert restarted.read_artifact_content(live["id"], ARTIFACT_ID) == CONTENT
+    DatabaseSessionStore(url, create_schema=True, blob_store=blobs)
+    assert restarted.purge_due_artifact_snapshots(retention_days=0) == 0
 
 
 def test_inline_snapshots_still_read_after_the_blob_store_is_enabled(tmp_path, blobs) -> None:

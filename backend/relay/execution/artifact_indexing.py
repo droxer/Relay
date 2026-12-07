@@ -75,7 +75,7 @@ class ArtifactIndexWorker:
                     hydrate_events=False,
                 )
             else:
-                index(session_id, artifact, content)
+                index(session_id, artifact, content, hydrate_events=False)
             seen.add(relative)
             indexed += 1
         return indexed

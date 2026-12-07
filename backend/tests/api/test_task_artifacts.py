@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 from typing import Any
 
 from fastapi.testclient import TestClient
+from sqlalchemy import event
 
 from issue_projects import routine_run_with_session
 
@@ -194,7 +195,19 @@ def test_historical_artifact_download_prefers_retained_content_over_live_file(mo
         artifact = _workspace_artifact(ws, "report.pdf", artifact_id="20000000-0000-4000-8000-000000000099",
                                       created_at="2026-07-01T00:00:00.000Z", content_type="application/pdf")
         Path(artifact["path"]).write_bytes(b"later project edits")
-        app.state.session_store.index_workspace_artifact(session_id, artifact, b"original task output")
-        response = client.get(f"/api/v1/threads/{session_id}/artifacts/{artifact['id']}")
+        store = app.state.session_store
+        store.index_workspace_artifact(session_id, artifact, b"original task output")
+        event_reads = []
+
+        def track_reads(_conn, _cursor, statement, _parameters, _context, _executemany):
+            if statement.startswith("SELECT") and "FROM session_events" in statement:
+                event_reads.append(statement)
+
+        event.listen(store.engine, "before_cursor_execute", track_reads)
+        try:
+            response = client.get(f"/api/v1/threads/{session_id}/artifacts/{artifact['id']}")
+        finally:
+            event.remove(store.engine, "before_cursor_execute", track_reads)
         assert response.status_code == 200
         assert response.content == b"original task output"
+        assert not event_reads

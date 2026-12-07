@@ -27,7 +27,7 @@ from .persistence.engine import postgres_conninfo
 CONTROL_QUEUE = "relay_control"
 CONTROL_TASKS = frozenset({
     "relay.scheduler", "relay.computer_notifications", "relay.execution_recovery",
-    "relay.artifact_index", "relay.recover_stalled_jobs", "relay.prune_jobs",
+    "relay.artifact_index", "relay.artifact_deletion", "relay.recover_stalled_jobs", "relay.prune_jobs",
 })
 
 
@@ -69,6 +69,7 @@ class BackgroundServices:
     computer_notifications: Any
     execution_lifecycle: Any
     artifact_indexer: Any = None
+    artifact_deletion: Any = None
 
     @classmethod
     def from_state(cls, state: Any) -> BackgroundServices:
@@ -77,6 +78,7 @@ class BackgroundServices:
             state.computer_notifications,
             state.execution_lifecycle,
             getattr(state, "artifact_indexer", None),
+            getattr(state, "artifact_deletion", None),
         )
 
 
@@ -138,6 +140,11 @@ def create_worker_app(
         @periodic("relay.artifact_index", services.artifact_indexer.interval_seconds)
         async def artifact_index(timestamp: int) -> None:
             await _finish_thread(services.artifact_indexer.tick)
+
+    if services.artifact_deletion is not None:
+        @periodic("relay.artifact_deletion", services.artifact_deletion.interval_seconds)
+        async def artifact_deletion(timestamp: int) -> None:
+            await _finish_thread(services.artifact_deletion.tick)
 
     @app.periodic(cron="* * * * *")
     @app.task(name="relay.recover_stalled_jobs", queue=CONTROL_QUEUE, queueing_lock="relay.recover_stalled_jobs")

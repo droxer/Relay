@@ -31,7 +31,7 @@ from relay.persistence.session.store import DatabaseSessionStore
 from relay.tasks.deletion import task_has_active_linked_session
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.exc import SQLAlchemyError
-from datetime import UTC
+from datetime import UTC, datetime, timedelta
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 REPO_ROOT = BACKEND_ROOT.parent
@@ -823,3 +823,47 @@ def test_compact_automation_snapshot_downgrade_restores_ordered_occurrence_histo
     assert store.active_automation_occurrence_id(automation["id"], None) in ids
     assert store.get_task(automation_id)["occurrenceIds"] == [missing, *ids]
     assert [store.automation_occurrence_number(automation_id, item) for item in ids] == [2, 3, 4]
+
+
+def test_artifact_lifecycle_migration_releases_only_completed_payloads_and_recovers_old_deletions(migrated_schema):
+    from sqlalchemy import select, update
+
+    from blob_fakes import MemoryBlobStore
+
+    url, _ = migrated_schema
+    blobs = MemoryBlobStore()
+    store = DatabaseSessionStore(url, blob_store=blobs)
+    live = store.create_session({"taskGoal": "Keep artifacts", "workspacePath": "/ws"})
+    deleted = store.create_session({"taskGoal": "Delete artifacts", "workspacePath": "/ws"})
+    artifact = {
+        "id": str(uuid.uuid4()), "kind": "workspace_file", "title": "deck.pdf",
+        "path": "/ws/deck.pdf", "workspaceRelativePath": "deck.pdf", "createdAt": live["createdAt"],
+    }
+    store.index_workspace_artifact(live["id"], artifact, b"snapshot")
+    old_key = f"session-artifacts/{deleted['id']}/previous-snapshot"
+    blobs.put(old_key, b"orphaned snapshot", content_type=None)
+    store.delete_session(deleted["id"])
+
+    config = Config(str(BACKEND_ROOT / "alembic.ini"))
+    config.set_main_option("script_location", str(BACKEND_ROOT / "migrations"))
+    command.downgrade(config, "20261206_0142")
+    item = {**artifact, "contentBase64": "c25hcHNob3Q="}
+    for status in ("pending", "indexed", "failed"):
+        assert store.enqueue_workspace_artifacts(live["id"], status, None, [item]) == 1
+    batches = store.artifact_index_batches
+    with store.engine.begin() as conn:
+        conn.execute(update(batches).values(status=batches.c.run_id))
+
+    command.upgrade(config, "head")
+    store.verify_schema()
+    with store.engine.connect() as conn:
+        payloads = dict(conn.execute(select(batches.c.status, batches.c["items"])).all())
+    assert payloads == {"indexed": [], "pending": [item], "failed": [item]}
+    assert store.enqueue_workspace_artifacts(live["id"], "indexed", None, [item]) == 0
+    assert store.read_artifact_content(live["id"], artifact["id"]) == b"snapshot"
+    now = datetime.now(UTC)
+    assert store.purge_due_artifact_snapshots(retention_days=366, now=now) == 0
+    assert blobs.get(old_key) == b"orphaned snapshot"
+    assert store.purge_due_artifact_snapshots(retention_days=366, now=now + timedelta(days=367)) == 1
+    assert blobs.get(old_key) is None
+    assert store.read_artifact_content(live["id"], artifact["id"]) == b"snapshot"

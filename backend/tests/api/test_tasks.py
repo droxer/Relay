@@ -2352,12 +2352,16 @@ def test_task_delete_rollback_preserves_artifact_snapshots(monkeypatch, routine)
         assert client.get(f"/api/v1/tasks/{task['id']}").status_code == 200
         for sid in ids:
             assert client.get(f"/api/v1/threads/{sid}").status_code == 200
+        assert sessions.purge_due_artifact_snapshots(retention_days=0) == 0
         assert sessions.read_artifact_content(ids[0], artifact["id"]) == b"saved result"
         monkeypatch.setattr(client.app.state.execution_lifecycle, "status", lambda _: {"canDelete": True})
         assert client.delete(f"/api/v1/tasks/{task['id']}").status_code == 200
-        assert blobs.blobs == {}
         for sid in ids:
             assert client.get(f"/api/v1/threads/{sid}").status_code == 404
+        assert sessions.purge_due_artifact_snapshots(retention_days=366) == 0
+        assert list(blobs.blobs.values()) == [b"saved result"]
+        assert sessions.purge_due_artifact_snapshots(retention_days=0) == len(ids)
+        assert blobs.blobs == {}
 
 
 @pytest.mark.parametrize("routine", [False, True])

@@ -116,6 +116,16 @@ class TestR2BlobStore:
         with pytest.raises(ValueError):
             R2BlobStore(FakeS3(), "bucket").delete_prefix("")
 
+    def test_delete_prefix_reports_per_object_failures(self) -> None:
+        class PartialDelete(FakeS3):
+            def delete_objects(self, **kwargs: Any) -> dict[str, Any]:
+                return {"Errors": [{"Key": "session-artifacts/s1/fail", "Code": "InternalError"}]}
+
+        store = R2BlobStore(PartialDelete(), "bucket")
+        store.put("session-artifacts/s1/fail", b"x", content_type=None)
+        with pytest.raises(RuntimeError, match="InternalError"):
+            store.delete_prefix("session-artifacts/s1/")
+
 
 class TestBlobStoreFromEnv:
     def test_database_is_the_default(self) -> None:

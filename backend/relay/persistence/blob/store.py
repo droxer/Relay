@@ -83,12 +83,20 @@ class R2BlobStore:
             if not page.get("IsTruncated"):
                 break
             token = page["NextContinuationToken"]
+        failures: set[str] = set()
         for start in range(0, len(keys), _DELETE_BATCH):
             batch = keys[start : start + _DELETE_BATCH]
-            self.client.delete_objects(
+            response = self.client.delete_objects(
                 Bucket=self.bucket,
                 Delete={"Objects": [{"Key": key} for key in batch], "Quiet": True},
             )
+            failures.update(
+                str(error.get("Code") or "UnknownError")
+                for error in response.get("Errors", [])
+                if error.get("Code") not in _NOT_FOUND_CODES
+            )
+        if failures:
+            raise RuntimeError(f"Object deletion failed: {', '.join(sorted(failures))}")
 
 
 def _error_code(error: Exception) -> str | None:

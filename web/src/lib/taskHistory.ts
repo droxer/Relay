@@ -150,8 +150,8 @@ export function taskHistoryEntries(
     const entry = entryFor(event, ownerTaskId);
     if (entry) entries.push(entry);
   }
-  // Activity pages already arrive in timestamp and sequence order. Preserve
-  // that order when status moves share the same timestamp.
+  // Activity pages arrive in stored event order, which the reducer uses
+  // even when the event timestamps disagree.
   if (previousStatus === undefined) {
     entries.sort((left, right) => left.timestamp.localeCompare(right.timestamp) || left.id.localeCompare(right.id));
   }

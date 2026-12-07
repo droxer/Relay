@@ -1,8 +1,7 @@
 """Where a workspace-artifact snapshot lives when a blob store holds it.
 
 The artifact row keeps ``blobKey`` and ``sha256`` in its metadata instead of
-the bytes. Keys group by thread so deleting a thread removes its snapshots
-with one prefix delete.
+the bytes. Keys group by thread so snapshot cleanup can remove one prefix.
 """
 
 from __future__ import annotations
@@ -50,13 +49,3 @@ def read_blob_snapshot(blob_store: BlobStore | None, metadata: dict[str, Any]) -
         logger.error("Artifact snapshot blob does not match its recorded hash", blob_key=key)
         return None
     return content
-
-
-def delete_session_blobs(blob_store: BlobStore | None, session_id: str) -> None:
-    """Best effort after the thread's rows are gone; a leftover is only bytes."""
-    if blob_store is None:
-        return
-    try:
-        blob_store.delete_prefix(session_blob_prefix(session_id))
-    except Exception as error:  # noqa: BLE001 - the deletion already committed
-        logger.warning("Could not delete a deleted thread's snapshot blobs", session_id=session_id, error=str(error))

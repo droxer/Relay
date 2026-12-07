@@ -50,3 +50,6 @@ class SessionStoreState:
 
         def get_session(self, session_id: str) -> dict[str, Any]:
             ...
+
+        def get_session_header(self, session_id: str, *, for_update: bool = False) -> dict[str, Any]:
+            ...

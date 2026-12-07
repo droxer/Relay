@@ -312,3 +312,41 @@ def test_embedded_api_still_starts_and_stops_services(monkeypatch, tmp_path):
     asyncio.run(run())
     for stop in stops:
         stop.assert_awaited_once()
+
+
+@pytest.mark.parametrize("mode", ["embedded", "external"])
+def test_snapshot_cleanup_runs_with_indexing_disabled(monkeypatch, tmp_path, mode):
+    from procrastinate.testing import InMemoryConnector
+
+    from blob_fakes import MemoryBlobStore
+    from relay.app import create_app
+
+    purged = threading.Event()
+
+    class BlobStore(MemoryBlobStore):
+        def delete_prefix(self, prefix: str) -> None:
+            super().delete_prefix(prefix)
+            purged.set()
+
+    blobs = BlobStore()
+    monkeypatch.setattr("relay.bootstrap.stores.blob_store_from_env", lambda: blobs)
+    monkeypatch.setenv("RELAY_ARTIFACT_INDEX_ENABLED", "0")
+    monkeypatch.setenv("RELAY_ARTIFACT_DELETE_RETENTION_DAYS", "0")
+    api = create_app(tmp_path, background_mode=mode)
+    store = api.state.session_store
+    session = store.create_session({"taskGoal": "Delete snapshots", "workspacePath": "/ws"})
+    blobs.put(f"session-artifacts/{session['id']}/artifact", b"bytes", content_type=None)
+    store.delete_session(session["id"])
+
+    async def run():
+        async with api.router.lifespan_context(api):
+            if mode == "external":
+                assert blobs.blobs
+                worker = create_worker_app(BackgroundServices.from_state(api.state), connector=InMemoryConnector())
+                async with worker.open_async():
+                    await worker.tasks["relay.artifact_deletion"].defer_async(timestamp=0)
+                    await worker.run_worker_async(wait=False, install_signal_handlers=False, listen_notify=False)
+            assert await asyncio.to_thread(purged.wait, 5)
+
+    asyncio.run(run())
+    assert not blobs.blobs
