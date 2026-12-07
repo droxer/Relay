@@ -63,6 +63,6 @@ def sync_workflow_task(registry: RegistryState, request: dict[str, Any], session
                 "blocked": "Workflow step needs attention.", "done": "Workflow completed with all required recorded outputs.",
                 "cancelled": "Workflow cancelled by owner.", "assigned": "Workflow step queued for execution."}
     controller._update_task_status(status, messages[status], {
-        "sessionId": session["id"], "code": "workflow_blocked",
+        "sessionId": session["id"], "workflowRunId": run.get("workflowRunId"), "code": "workflow_blocked",
         **({"request": waiting_request} if waiting_request is not None else {}),
     })

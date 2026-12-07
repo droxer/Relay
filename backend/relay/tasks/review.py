@@ -11,7 +11,7 @@ from ..core.task_verification import CHECK_FIELD, CHECK_REVISION_FIELD, RESULT_F
 
 
 def task_review(ctx: Any, task: dict[str, Any], *, lock: bool = False) -> dict[str, Any]:
-    """Read only the newest linked thread, never revive an older deleted result.
+    """Read the execution sent to Review, including legacy Tasks' latest link.
 
     Acceptance calls this under the task write scope. Locking the thread row
     keeps late evidence/artifact ingestion serialized with the decision too.
@@ -19,9 +19,21 @@ def task_review(ctx: Any, task: dict[str, Any], *, lock: bool = False) -> dict[s
     """
     session = None
     ids = task.get("linkedSessionIds") or []
-    if ids:
+    session_id = task.get("reviewSessionId")
+    if session_id is None:
+        events = task.get("events")
+        if events is None:
+            events = ctx.task_store.task_lifecycle_events(task["id"])
+        latest_link = None
+        for event in events:
+            if event["type"] == "task.session_linked":
+                latest_link = event["sessionId"]
+            elif event["type"] == "task.status" and event["status"] == "review":
+                session_id = latest_link
+        session_id = session_id or latest_link or (ids[-1] if ids else None)
+    if session_id and session_id in ids:
         try:
-            session = ctx.session_store.get_session_header(ids[-1], for_update=lock)
+            session = ctx.session_store.get_session_header(session_id, for_update=lock)
         except (KeyError, FileNotFoundError):
             pass
     brief = build_review_brief(task, session)
@@ -39,13 +51,20 @@ def task_review(ctx: Any, task: dict[str, Any], *, lock: bool = False) -> dict[s
 def build_review_brief(task: dict[str, Any], session: dict[str, Any] | None) -> dict[str, Any]:
     source = session or {}
     rounds = source.get("collaborationRounds") or []
+    round_id = task.get("reviewRoundId")
     manifest = next((item for item in reversed(rounds)
-                     if item.get("workScope") == {"kind": "task", "taskId": task["id"]}), None)
+                     if item.get("workScope") == {"kind": "task", "taskId": task["id"]}
+                     and (not round_id or item["roundId"] == round_id)), None)
     # A modern thread may contain unrelated discussions. Legacy threads have
     # no manifest: show their recorded runs, with no invented round attribution.
     assignments = {item["assignmentId"] for item in (manifest or {}).get("assignments", [])}
+    workflow_id = task.get("reviewWorkflowRunId")
+    workflow = next((item for item in source.get("workflowRuns") or []
+                     if workflow_id and item["workflowRunId"] == workflow_id), None)
+    workflow_run_ids = {item.get("runId") for item in (workflow or {}).get("attemptResults", [])}
+    legacy = not rounds and not workflow_id
     runs = [run for run in source.get("agentRuns", [])
-            if run.get("assignmentId") in assignments or not rounds]
+            if run.get("assignmentId") in assignments or run["id"] in workflow_run_ids or legacy]
     latest: dict[str, dict[str, Any]] = {}
     for run in runs:
         latest[run.get("assignmentId") or run["id"]] = run
@@ -53,7 +72,7 @@ def build_review_brief(task: dict[str, Any], session: dict[str, Any] | None) -> 
     run_ids = {run["id"] for run in runs}
     artifacts = [
         item for item in source.get("artifacts", [])
-        if (item.get("agentRunId") in run_ids or not rounds)
+        if (item.get("agentRunId") in run_ids or legacy)
         and not is_thread_record_artifact(source, item)
     ]
     criteria = list(dict.fromkeys(
@@ -62,7 +81,7 @@ def build_review_brief(task: dict[str, Any], session: dict[str, Any] | None) -> 
     ))
     check = task.get(CHECK_FIELD)
     result = (runs[-1].get(RESULT_FIELD) if check and runs and manifest
-              and manifest.get("roundId") == source.get("activeRoundId") else None)
+              and (round_id or manifest.get("roundId") == source.get("activeRoundId")) else None)
     if result and (result.get("check") != check
                    or result.get(CHECK_REVISION_FIELD) != task.get(CHECK_REVISION_FIELD)):
         result = None
@@ -77,7 +96,9 @@ def build_review_brief(task: dict[str, Any], session: dict[str, Any] | None) -> 
         "verification": verification,
         **({CHECK_FIELD: check} if check else {}),
         **({RESULT_FIELD: result} if result else {}),
-        "canAccept": (task["status"] == "review" and not task.get("deletedAt")
+        "canAccept": (session is not None and (not round_id or manifest is not None)
+                      and (not workflow_id or workflow is not None)
+                      and task["status"] == "review" and not task.get("deletedAt")
                       and not task.get("isRoutine") and (not check or verification == "passed")),
         "missing": [key for key, present in (
             ("thread", bool(session)), ("criteria", bool(criteria)),

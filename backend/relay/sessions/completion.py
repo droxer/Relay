@@ -80,6 +80,8 @@ class SessionCompletionMixin(SessionControllerState):
         request = {key: value for key, value in (input_request or {}).items() if value}
         task_extras = {"sessionId": session_id, **({"request": request} if request else {})}
         current = self.store.get_session(session_id)
+        if round_id := current.get("activeRoundId"):
+            task_extras["roundId"] = round_id
         if self._completed_with(current, outcome, work_outcome, request):
             # File-backed stores can persist the session before a task write
             # fails. Repair that write, fenced by this execution's original

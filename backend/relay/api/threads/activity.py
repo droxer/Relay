@@ -33,12 +33,15 @@ def apply_thread_list_activity(rows: list[dict[str, Any]], activity: ThreadListA
     by_session = {str(link["sessionId"]): link for link in links}
     for row in rows:
         task = by_session.get(row["id"])
+        related = [item for item in task.get("relatedTasks", []) if item["id"] != task["sourceRoutineId"]] if task else []
         row["taskActivity"] = {
             "origin": _origin(task) if task else None,
             "awaitsHuman": row["id"] in waits or (
-                task["status"] == "waiting_for_human" and not task["isRoutine"] and not task["waitingSessionId"]
+                any(item["status"] == "waiting_for_human" and not item["isRoutine"]
+                    and not item["deletedAt"] and not item["waitingSessionId"] for item in [task, *related])
                 if task else row.get("workOutcome") == "blocked"
             ),
+            **({"relatedTasks": [_origin(item) for item in related]} if related else {}),
         }
     return count
 
@@ -53,4 +56,5 @@ def _origin(task: dict[str, Any]) -> dict[str, Any]:
         "ref": task_id if number is None else f"{prefix}{number}",
         "title": task["sourceTitle"] or task["title"],
         "status": task["status"],
+        **({"deleted": True} if task["deletedAt"] else {}),
     }

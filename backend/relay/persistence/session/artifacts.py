@@ -26,6 +26,7 @@ from .reducer import apply_session_event
 from ...core.ids import new_database_id, now_iso
 from ..events import relay_event
 from ..engine import store_transaction
+from ..tables.tasks import task_sessions, tasks
 from ..workspace import workspace_thread_scope
 from .rows import (
     _canonical_database_session_id,
@@ -44,7 +45,7 @@ class SessionArtifactRows(SessionStoreState):
     def list_artifact_sources(
         self, session_ids: set[str], owner_user_id: str | None,
     ) -> dict[str, dict[str, Any]]:
-        """Artifact metadata for linked Threads. No transcript or run fields."""
+        """Read artifact metadata and the run identities needed for Task attribution."""
         canonical_ids = {}
         for key in session_ids:
             try:
@@ -56,9 +57,20 @@ class SessionArtifactRows(SessionStoreState):
         sessions = self.sessions.c
         snapshot = sessions.snapshot
         fields = ("title", "taskGoal", "ownerUserId", "workspacePath", "updatedAt")
+        related_task_ids = select(task_sessions.c.task_id).join(
+            tasks, tasks.c.id == task_sessions.c.task_id,
+        ).where(
+            task_sessions.c.session_id == sessions.id, tasks.c.owner_user_id == owner_user_id,
+            tasks.c.is_routine.is_(False),
+        ).order_by(task_sessions.c.task_id)
         statement = select(
             sessions.id, *(snapshot[field].as_string().label(field) for field in fields),
             snapshot["artifacts"].label("artifacts"),
+            snapshot["agentRuns"].label("agentRuns"),
+            snapshot["collaborationRounds"].label("collaborationRounds"),
+            snapshot["workflowRuns"].label("workflowRuns"),
+            related_task_ids.limit(1).scalar_subquery().label("firstTaskId"),
+            related_task_ids.offset(1).limit(1).scalar_subquery().label("secondTaskId"),
         ).where(sessions.owner_user_id == owner_user_id)
         with store_transaction(self.engine) as conn:
             found = {

@@ -53,6 +53,7 @@ class SessionLifecycleMixin(SessionControllerState):
                     else {}
                 ),
                 **({"computerId": self.computer_id} if self.computer_id else {}),
+                **({"originTaskId": self.task_id} if self.task_id else {}),
                 "taskGoal": task_goal,
                 "title": self._task_thread_title(),
                 **({"attachments": attachments} if attachments else {}),
@@ -145,7 +146,8 @@ class SessionLifecycleMixin(SessionControllerState):
         snapshot: dict[str, Any] | None = None,
         *,
         deleted_by: str | None = None,
-    ) -> None:
+        preserve_if_linked: bool = False,
+    ) -> bool:
         if snapshot is None:
             snapshot = self.store.get_session(session_id)
         if snapshot.get("status") != "cancelled" and any(
@@ -155,13 +157,17 @@ class SessionLifecycleMixin(SessionControllerState):
         if self.task_store:
             # One transaction unlinks the thread from its tasks and deletes
             # the thread. Tasks and automation runs keep their own lifecycle.
-            if not self.store.delete_session_with_task_unlinks(
-                session_id, self.task_store, deleted_by=deleted_by
-            ):
+            removed = self.store.delete_session_with_task_unlinks(
+                session_id, self.task_store, deleted_by=deleted_by, preserve_if_linked=preserve_if_linked
+            )
+            if removed is None:
+                return False
+            if not removed:
                 raise SessionRunInFlightError(session_id)
             logger.info("Session deleted", session_id=session_id)
-            return
+            return True
         self.store.delete_session(session_id, deleted_by=deleted_by)
+        return True
         logger.info("Session deleted", session_id=session_id)
 
     def rename_session(self, session_id: str, title: str) -> dict[str, Any]:

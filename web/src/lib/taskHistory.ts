@@ -133,6 +133,7 @@ const DUPLICATE_ACTIVITY_PATTERNS = [
   /^Assigned to logical agent .+\.$/,
   /^Agent assignment cleared\.$/,
   /^Linked session .+\.$/,
+  /^Unlinked deleted session .+\.$/,
 ];
 
 /**
@@ -200,11 +201,12 @@ export function historyDays(entries: readonly TaskHistoryEntry[]): TaskHistoryDa
  * line of that run names it — linking each one stacked the same link down the
  * whole timeline.
  */
-export function threadLinkEntryIds(entries: readonly TaskHistoryEntry[]): ReadonlySet<string> {
+export function threadLinkEntryIds(entries: readonly TaskHistoryEntry[], linkedSessionIds?: readonly string[]): ReadonlySet<string> {
+  const linked = linkedSessionIds && new Set(linkedSessionIds);
   const seen = new Set<string>();
   const ids = new Set<string>();
   for (const entry of entries) {
-    if (!entry.sessionId || seen.has(entry.sessionId)) continue;
+    if (!entry.sessionId || (linked && !linked.has(entry.sessionId)) || seen.has(entry.sessionId)) continue;
     seen.add(entry.sessionId);
     ids.add(entry.id);
   }

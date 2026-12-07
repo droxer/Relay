@@ -108,6 +108,9 @@ export const ThreadRow = memo(function ThreadRow({
   const originLabel = item.origin && showOrigin
     ? t(item.origin.kind === "routine" ? "thread.origin_routine" : "thread.origin_backlog", { title: item.origin.title })
     : "";
+  const relatedTasks = session.taskActivity?.relatedTasks;
+  const relatedLabels = relatedTasks?.map(({ ref, title }) => `${ref} ${title}`).join(", ");
+  const relatedLabel = relatedTasks?.length ? t("thread.related_tasks", { count: relatedTasks.length }) : "";
   const faces = item.participants?.length
     ? item.participants.map((agent) => ({
         id: agent.id,
@@ -120,7 +123,7 @@ export const ThreadRow = memo(function ThreadRow({
         mark: <AgentMark agent={agent} size={ICON.sm} />,
       }));
   const participantNames = faces.map((face) => face.name).join(", ");
-  const rowLabel = [label, participantNames, projectLabel, originLabel, offlineLabel, stateLabel, stamp].filter(Boolean).join(" · ");
+  const rowLabel = [label, participantNames, projectLabel, originLabel, relatedLabel, relatedLabels, offlineLabel, stateLabel, stamp].filter(Boolean).join(" · ");
   const deleteEnabled = canDeleteThread(item);
   const menuActions = (discussion || compact) && (onRename || onClose || onSetDiscussionPin);
   const PinIcon = session.discussionPinned ? ActionUnpin : ActionPin;
@@ -175,7 +178,7 @@ export const ThreadRow = memo(function ThreadRow({
   const { subline } = threadRowMeta({
     layout,
     hasStatus: Boolean(visibleStatus),
-    hasContext: Boolean(context || chatKind),
+    hasContext: Boolean(context || chatKind || relatedLabel),
   });
 
   function handleClose() {
@@ -265,6 +268,7 @@ export const ThreadRow = memo(function ThreadRow({
                       {context}
                     </span>
                   ) : null}
+                  {relatedLabel ? <span className="conversation-origin" title={relatedLabels}>{relatedLabel}</span> : null}
                 </span>
               ) : null}
               <AvatarStack className="conversation-agents" items={faces} max={2} label={participantNames} />

@@ -244,9 +244,10 @@ The activity and conversation record for work, including Task and Automation
 runs. The UI collection is **Activity** (活动); its types are **Chat** (会话),
 **Task run** (任务运行), and **Automation run** (自动化运行). Deleting a Thread
 removes its history and links; its Tasks, Automation runs, and Automations keep
-their own lifecycle and are preserved. Deleting a
-Task deletes its linked Threads; deleting an Automation also deletes its runs
-and their Threads. Other Tasks linked to those Threads survive and lose the links.
+their own lifecycle and are preserved. A Task-started Thread records its
+originating Task. Activity displays other live Tasks linked to the same Thread.
+Deleting a Task or Automation deletes the Threads for which it removes the last
+live Task link. An Automation deletion also removes its run records.
 
 **Standalone Thread**:
 A Thread linked to neither a Task nor an Automation. It is an ongoing chat
@@ -485,13 +486,15 @@ use `ask`. Switching to `yolo` also allows open tool approvals. Runtime
 questions still require a person's answer.
 
 **Task Review**:
-A view of the newest linked Thread's recorded work for one Task: the requested
+A view of the recorded execution sent to Review for one Task: the requested
 outcome, available acceptance criteria, attributed Agent reports, and exact
 Artifact versions. Agent-reported evidence remains a claim; a CLI exit code
 records execution, not verification of the outcome. Accepting from this view
 names its `reviewRevision`. Task changes, a new Task round, or updated evidence
 in the review require the person to refresh and review again. Conversation
-activity outside the reviewed work leaves the revision stable. Artifact links
+activity outside the reviewed work leaves the revision stable. If its Thread is
+deleted, the review evidence becomes unavailable and the Task can be run again.
+Artifact links
 target the versions recorded for the review.
 An opted-in Execute and review Project Task also shows the Daemon Node's required
 check result for an exact Git commit and owner-selected check definition. The

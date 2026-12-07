@@ -103,7 +103,7 @@ def newest_artifacts_by_file(
         session = artifact_sessions.get(session_id)
         if not session or session.get("ownerUserId") != owner_user_id:
             continue
-        for artifact in workspace_artifacts(session):
+        for artifact in _task_artifacts(session, origin_task_id):
             # Continuity checkpoints are retained artifacts too, but they are
             # not deliverables in the task/automation Files view or run count.
             if is_thread_record_artifact(session, artifact):
@@ -122,6 +122,25 @@ def newest_artifacts_by_file(
                     "taskId": origin_task_id,
                 }
     return newest
+
+
+def _task_artifacts(session: dict[str, Any], task_id: str) -> list[dict[str, Any]]:
+    rounds = session.get("collaborationRounds") or []
+    workflows = session.get("workflowRuns") or []
+    if (not rounds and not any(run.get("taskId") for run in workflows)
+            and session.get("firstTaskId") == task_id and not session.get("secondTaskId")):
+        return workspace_artifacts(session)
+    assignments = {
+        item["assignmentId"]
+        for round_ in rounds if round_.get("workScope") == {"kind": "task", "taskId": task_id}
+        for item in round_.get("assignments", [])
+    }
+    run_ids = {run["id"] for run in session.get("agentRuns") or [] if run.get("assignmentId") in assignments}
+    run_ids.update(
+        result["runId"] for workflow in workflows if workflow.get("taskId") == task_id
+        for result in workflow.get("attemptResults", []) if result.get("runId")
+    )
+    return [artifact for artifact in workspace_artifacts(session) if artifact.get("agentRunId") in run_ids]
 
 
 @router.get("/tasks/{task_id}/artifacts")

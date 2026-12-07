@@ -63,7 +63,9 @@ def test_project_thread_pages_are_owner_scoped(paged_threads, view):
     owner = user_id("alice")
     projects = app.state.project_store
     project = projects.create_project(owner, {"name": "Discussion", "computerId": "local", "members": []})
-    foreign = projects.create_project(user_id("bob"), {"name": "Private", "computerId": "local", "members": []})
+    app.state.auth_store.create_account("bob", "another-safe-passphrase", email="bob@example.com")
+    bob = app.state.auth_store.resolve_user_id("bob")
+    foreign = projects.create_project(bob, {"name": "Private", "computerId": "local", "members": []})
     discussions = SessionController(app.state.session_store, owner_user_id=owner, project_id=project["id"])
     older = discussions.create_session("First discussion", ["human"])["id"]
     newer = discussions.create_session("Second discussion", ["human"])["id"]
@@ -71,7 +73,7 @@ def test_project_thread_pages_are_owner_scoped(paged_threads, view):
     SessionController(app.state.session_store, owner_user_id=owner, project_id=foreign["id"]).create_session(
         "Wrong project", ["human"],
     )
-    SessionController(app.state.session_store, owner_user_id=user_id("bob"), project_id=project["id"]).create_session(
+    SessionController(app.state.session_store, owner_user_id=bob, project_id=project["id"]).create_session(
         "Wrong owner", ["human"],
     )
     projects.archive_project(project["id"], expected_version=project["version"])
@@ -371,13 +373,14 @@ def test_thread_activity_reads_one_origin_per_thread_with_many_linked_tasks(page
     assert response.status_code == 200
     assert reads == [(2, 2)]
     # psycopg reports the rows returned by SELECT, while sqlite3 reports -1.
-    assert link_queries == ([2] if store.engine.dialect.name == "postgresql" else [-1])
+    assert link_queries == ([80] if store.engine.dialect.name == "postgresql" else [-1])
     rows = response.json()["sessions"]
-    winner = store.get_task(max(candidates))
+    winner = store.get_task(candidates[0])
     assert [row["taskActivity"]["origin"] for row in rows] == [
         {"kind": "routine", "taskId": winner["id"], "ref": f"#{winner['number']}",
          "title": parent["title"], "status": "backlog"},
     ] * 2
+    assert all(len(row["taskActivity"]["relatedTasks"]) == 39 for row in rows)
     assert [row["taskActivity"]["awaitsHuman"] for row in rows] == [False, True]
 
 

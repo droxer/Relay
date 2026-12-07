@@ -9,6 +9,14 @@ function event(input: Partial<RelayTaskEvent> & { id: string; type: RelayTaskEve
 }
 
 describe("taskHistoryEntries", () => {
+  it("links only current Threads even on pages that predate their deletion", () => {
+    const entries = taskHistoryEntries([
+      event({ id: "gone", type: "task.session_linked", timestamp: "2026-06-01T00:00:00.000Z", sessionId: "deleted" } as never),
+      event({ id: "current", type: "task.session_linked", timestamp: "2026-06-01T00:00:01.000Z", sessionId: "live" } as never),
+    ], "task_1");
+    assert.deepEqual([...threadLinkEntryIds(entries, ["live"])], ["current"]);
+  });
+
   it("keeps run events and drops edit/claim bookkeeping", () => {
     const entries = taskHistoryEntries([
       event({ id: "e1", type: "task.created", timestamp: "2026-06-01T00:00:00.000Z" }),

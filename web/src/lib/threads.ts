@@ -249,7 +249,7 @@ export function threadRowMeta(
 
 export function sameOrigin(a: ThreadOrigin | null | undefined, b: ThreadOrigin | null | undefined): boolean {
   if (a === b) return true;
-  return Boolean(a && b && a.kind === b.kind && a.taskId === b.taskId && a.ref === b.ref && a.title === b.title && a.status === b.status);
+  return Boolean(a && b && a.kind === b.kind && a.taskId === b.taskId && a.ref === b.ref && a.title === b.title && a.status === b.status && a.deleted === b.deleted);
 }
 
 function sameParticipants(a: readonly ThreadParticipant[] | undefined, b: readonly ThreadParticipant[] | undefined): boolean {

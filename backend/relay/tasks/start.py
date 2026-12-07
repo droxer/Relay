@@ -20,7 +20,8 @@ from .placement import (
     materialize_legacy_agent_assignment,
     materialize_legacy_task_assignment,
 )
-from .requests import TaskRequestError, ensure_issue_in_project
+from .requests import TaskRequestError, ensure_issue_in_project, update_task_unless_dispatching
+from .review import task_review
 from ..security.actor import Actor
 
 AGENT_NOT_FOUND = "agent_not_found"
@@ -93,6 +94,15 @@ def prepare_task_start(
         return _dispatch_outcome(
             ctx, task_id, "rejected", AGENT_NOT_FOUND, ROUTINE_AGENT_REQUIRED
         )
+    if task["status"] == "review":
+        with ctx.task_store.task_write_scope(task_id) as current:
+            if current.get("deletedAt"):
+                raise TaskRequestError(404, "task_not_found")
+            if current["status"] == "review" and not task_review(ctx, current)["sessionId"]:
+                task = update_task_unless_dispatching(ctx, task_id, {
+                    "status": "assigned", "expectedStatus": "review",
+                    "expectedExecutionRevision": (current.get("executionOwner") or {}).get("revision", 0),
+                })
     return task, agent, assignments
 
 
