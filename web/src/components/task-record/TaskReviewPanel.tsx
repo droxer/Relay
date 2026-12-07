@@ -29,6 +29,7 @@ function runStatusTone(status: string): string {
 export function TaskReviewPanel({
   taskId,
   onRequestChanges,
+  onRunAgain,
   onAccepted,
   onOpenThread,
   onCancel,
@@ -40,6 +41,7 @@ export function TaskReviewPanel({
 }: {
   taskId: string;
   onRequestChanges?: () => void;
+  onRunAgain?: () => void;
   onAccepted?: () => void;
   onOpenThread?: (sessionId: string) => void;
   onCancel?: () => void;
@@ -90,11 +92,13 @@ export function TaskReviewPanel({
   };
 
   const threadHref = brief?.sessionId ? pathForAppState({ route: "main", mobileView: "chat", sessionId: brief.sessionId }) : null;
-  const requestChanges = onRequestChanges ?? (inDialog && onOpenThread && brief?.sessionId ? () => onOpenThread(brief.sessionId!) : undefined);
+  const reviewThreadId = brief?.sessionId;
+  const requestChanges = onRequestChanges ?? (onOpenThread && reviewThreadId ? () => onOpenThread(reviewThreadId) : undefined);
   const errorTone = decisionError === "task_review.changed" ? "tone-warn" : "tone-bad";
   const actionSize = compact ? "dense" : inDialog ? "default" : "sm";
   const acceptDisabled = !brief?.canAccept || busy || query.isFetching || query.isError || Boolean(decisionError);
   const showAcceptHint = Boolean(brief && !readOnly && !brief.canAccept && !decisionError && !query.isError);
+  const acceptHint = reviewThreadId ? "task_review.cannot_accept" : "task_review.thread_missing";
   const hasAttention = Boolean(brief?.reports.some(
     (report) => report.status === "failed" || (report.workStatus && report.workStatus !== "done") || report.outputTruncated || report.findings.length > 0,
   ));
@@ -259,7 +263,7 @@ export function TaskReviewPanel({
         </div>
         <footer className="dialog-actions task-review-dialog-foot">
           {showAcceptHint ? (
-            <span id={acceptHintId} className="task-review-hint">{t("task_review.cannot_accept")}</span>
+            <span id={acceptHintId} className="task-review-hint">{t(acceptHint)}</span>
           ) : null}
           <div className="task-review-foot-buttons">
             {onCancel ? (
@@ -301,7 +305,10 @@ export function TaskReviewPanel({
       {errorBanner}
       {brief && !readOnly ? <div className="task-review-actions">
         {showAcceptHint ? (
-          <span id={acceptHintId} className="task-review-hint">{t("task_review.cannot_accept")}</span>
+          <span id={acceptHintId} className="task-review-hint">{t(acceptHint)}</span>
+        ) : null}
+        {onRunAgain && !reviewThreadId ? (
+          <Button type="button" size={actionSize} variant="outline" disabled={busy || query.isFetching} onClick={onRunAgain}>{t("record.run_now")}</Button>
         ) : null}
         {requestChanges ? <Button type="button" size={actionSize} variant="ghost" disabled={busy || !brief.sessionId} onClick={requestChanges}>{t("thread.lifecycle.request_changes")}</Button> : null}
         <Button

@@ -39,7 +39,7 @@ def workspace_thread_scope(
         ))
     if thread_filter is not None and thread_filter.kind != "all":
         linked = select(task_sessions.c.session_id).join(tasks, task_sessions.c.task_id == tasks.c.id).where(
-            task_sessions.c.session_id == sessions.c.id, *workspace_task_scope(tasks, owner),
+            task_sessions.c.session_id == sessions.c.id, *workspace_task_scope(tasks, owner, include_deleted=True),
         ).exists()
         filters.append(linked if thread_filter.kind == "tasks" else ~linked)
     return filters
@@ -48,11 +48,14 @@ def workspace_thread_scope(
 def workspace_task_scope(
     tasks: Any, owner: str, *, project_id: str | None = None,
     team_id: str | None = None, agent_id: str | None = None,
+    include_deleted: bool = False,
 ) -> list[Any]:
     filters = [
-        tasks.c.owner_user_id == owner, tasks.c.deleted_at.is_(None),
+        tasks.c.owner_user_id == owner,
         or_(tasks.c.project_id.is_(None), select(projects.c.id).where(projects.c.id == tasks.c.project_id).exists()),
     ]
+    if not include_deleted:
+        filters.append(tasks.c.deleted_at.is_(None))
     if project_id is not None:
         filters.append(tasks.c.project_id == project_id)
     if team_id is not None:

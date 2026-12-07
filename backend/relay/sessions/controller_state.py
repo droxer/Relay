@@ -95,6 +95,8 @@ class SessionControllerState:
                 accepted_by_human=accepted_by_human,
             )
             payload: dict[str, Any] = {"status": next_status, "reason": message}
+            if next_status == "review":
+                payload.update({key: extras[key] for key in ("sessionId", "roundId", "workflowRunId") if extras.get(key)})
             if next_status == "waiting_for_human" and extras.get("sessionId"):
                 # The thread the answer belongs in; any other thread that once
                 # ran this task must not offer to resume it.

@@ -6,10 +6,12 @@ export type ThreadOrigin = {
   ref: string;
   title: string;
   status?: TaskStatus;
+  deleted?: boolean;
 };
 
 export type ThreadTaskActivity = {
   origin: ThreadOrigin | null;
+  relatedTasks?: ThreadOrigin[];
   /** Whether a settled Thread is still waiting for the reader. */
   awaitsHuman: boolean;
 };

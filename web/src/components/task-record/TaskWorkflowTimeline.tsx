@@ -70,7 +70,8 @@ export function TaskWorkflowTimeline({ taskId, currentUserId, sessionIds, agentN
   })) });
   // The Thread links are appended in execution order. Preserve that order as
   // a fallback for old records with a missing or identical start time.
-  const runs = queries.flatMap((query, index) => (query.data?.workflowRuns ?? []).map(run => ({
+  const runs = queries.flatMap((query, index) => (query.data?.workflowRuns ?? [])
+    .filter(run => !run.taskId || run.taskId === taskId).map(run => ({
     run, sessionId: readable[index],
     canDecide: !query.isError && !!currentUserId && query.data?.ownerUserId === currentUserId
       && query.data.activeWorkflowRunId === run.workflowRunId,

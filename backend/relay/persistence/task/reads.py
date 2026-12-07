@@ -30,6 +30,7 @@ from .reducer import materialize_task_events
 from ..engine import store_transaction
 from ..sql import names_no_uuid_row
 from ..tables.projects import projects
+from ..tables.sessions import sessions
 from ..workspace import workspace_task_scope
 from .rows import (
     compact_task_snapshot,
@@ -340,7 +341,13 @@ class TaskReadRows(TaskStoreState):
         newest = (tasks.c.updated_at.desc(), tasks.c.id.desc())
         recent = select(tasks.c.id).where(*owned).order_by(*newest).limit(1)
         links = self.task_sessions
-        origin = recent.join(links, links.c.task_id == tasks.c.id).where(links.c.session_id == thread_id)
+        origin_task_id = select(sessions.c.snapshot["originTaskId"].as_string()).where(
+            sessions.c.id == thread_id,
+        ).scalar_subquery()
+        origin = select(tasks.c.id).join(links, links.c.task_id == tasks.c.id).where(
+            *owned, links.c.session_id == thread_id,
+        ).order_by((cast(tasks.c.id, Text) == origin_task_id).desc().nulls_last(),
+                   links.c.created_at, tasks.c.id).limit(1)
         linked_ids = tasks.c.snapshot["linkedSessionIds"]
         if self.engine.dialect.name == "postgresql":
             legacy_link = linked_ids.op("@>")(cast([thread_id], JSONB))
@@ -394,37 +401,47 @@ class TaskReadRows(TaskStoreState):
         waiting_session = tasks.c.snapshot["waitingSessionId"].as_string()
         source_routine = tasks.c.snapshot["sourceRoutineId"].as_string()
         filters = workspace_task_scope(tasks, user_id)
-        # Rank narrow link rows first so only the winning Tasks need snapshot
-        # fields and parent titles. A Thread can have many historical links.
+        origin_id = sessions.c.snapshot["originTaskId"].as_string()
         ranked = (
             select(
                 links.c.session_id, tasks.c.id.label("task_id"),
                 func.row_number().over(
                     partition_by=links.c.session_id,
-                    order_by=(tasks.c.updated_at.desc(), tasks.c.id.desc()),
+                    order_by=((cast(tasks.c.id, Text) == origin_id).desc().nulls_last(),
+                              links.c.created_at, tasks.c.id),
                 ).label("position"),
             )
-            .select_from(links.join(tasks, links.c.task_id == tasks.c.id))
-            .where(links.c.session_id.in_(session_ids), *filters)
+            .select_from(links.join(tasks, links.c.task_id == tasks.c.id)
+                         .join(sessions, sessions.c.id == links.c.session_id))
+            .where(links.c.session_id.in_(session_ids), *workspace_task_scope(tasks, user_id, include_deleted=True))
             .subquery()
         )
         linked = (
             select(ranked.c.session_id.label("sessionId"), tasks.c.id, tasks.c.number,
                    tasks.c.title, tasks.c.status, tasks.c.is_routine.label("isRoutine"),
                    source_routine.label("sourceRoutineId"), parent.c.title.label("sourceTitle"),
-                   waiting_session.label("waitingSessionId"))
+                   waiting_session.label("waitingSessionId"), tasks.c.deleted_at.label("deletedAt"),
+                   ranked.c.position)
             .select_from(ranked.join(tasks, tasks.c.id == ranked.c.task_id))
             .outerjoin(parent, and_(cast(parent.c.id, Text) == source_routine, *_live_owned_tasks(parent, user_id)))
-            .where(ranked.c.position == 1)
+            .where(or_(ranked.c.position == 1, tasks.c.deleted_at.is_(None)))
+            .order_by(ranked.c.session_id, ranked.c.position)
         )
         named_waits = select(waiting_session).distinct().where(
             *filters, tasks.c.is_routine.is_(False), tasks.c.status == "waiting_for_human",
             waiting_session.in_(session_ids),
         )
         with store_transaction(self.engine) as conn:
-            results = [dict(row) for row in conn.execute(linked).mappings()]
+            origins: dict[str, dict[str, Any]] = {}
+            for row in conn.execute(linked).mappings():
+                task = dict(row)
+                session_id = str(task["sessionId"])
+                if task.pop("position") == 1:
+                    origins[session_id] = task
+                else:
+                    origins[session_id].setdefault("relatedTasks", []).append(task)
             waiting = {str(session_id) for session_id in conn.scalars(named_waits)}
-        return results, waiting
+        return list(origins.values()), waiting
 
     def count_home_tasks_needing_attention(self, user_id: str, snoozed: dict[str, str]) -> int:
         tasks = self.tasks

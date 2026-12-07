@@ -63,6 +63,8 @@ def materialize_events(events: list[dict[str, Any]]) -> dict[str, Any]:
         session["projectId"] = created["projectId"]
     if created.get("projectLeadDiscussion") is True:
         session["projectLeadDiscussion"] = True
+    if created.get("originTaskId"):
+        session["originTaskId"] = created["originTaskId"]
     if created.get("workspaceSubpath"):
         session["workspaceSubpath"] = created["workspaceSubpath"]
     if created.get("daemonNodeId"):

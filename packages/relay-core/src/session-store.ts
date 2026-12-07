@@ -425,6 +425,7 @@ export type WorkflowRunStatus = "awaiting_approval" | "awaiting_input" | "ready"
 /** A frozen Workflow Run, materialized from `workflow.*` events
  *  (`backend/relay/collaboration/workflow_events.py`). */
 export interface WorkflowRun {
+  taskId?: string;
   workflowRunId: string;
   teamSnapshot: NonNullable<WorkflowAssignment["teamSnapshot"]>;
   workflowSnapshot?: WorkflowAssignment["workflowSnapshot"];
@@ -458,6 +459,8 @@ export interface RelaySession {
   workspaceLayout?: WorkspaceLayout;
   /** Stable project identity when several threads share one project workspace. */
   projectId?: string;
+  /** The Task that originated this Thread. */
+  originTaskId?: string;
   /** This Project Conversation defaults to the current Project Lead. */
   projectLeadDiscussion?: true;
   /** Whether this Thread is pinned in its Project's Discussions. */
@@ -553,6 +556,7 @@ export type RelayEvent =
       workspacePath: string;
       workspaceLayout?: WorkspaceLayout;
       projectId?: string;
+      originTaskId?: string;
       projectLeadDiscussion?: true;
       workspaceSubpath?: string;
       computerId?: string;
@@ -791,7 +795,7 @@ export type RelayEvent =
       title: string;
     }
   | { id: string; type: "session.discussion_pin_changed"; sessionId: string; timestamp: string; pinned: boolean }
-  | { id: string; type: "workflow.started"; sessionId: string; timestamp: string; assignments: WorkflowAssignment[]; actorUserId?: string }
+  | { id: string; type: "workflow.started"; sessionId: string; timestamp: string; assignments: WorkflowAssignment[]; actorUserId?: string; taskId?: string }
   | ({ id: string; type: "workflow.gate_decided"; sessionId: string; timestamp: string; kind: "approve" | "reject"; actorUserId: string } & WorkflowAttemptBinding)
   | ({ id: string; type: "workflow.step_delivery"; sessionId: string; timestamp: string; delivery: "queued" | "running" } & WorkflowAttemptBinding)
   | ({ id: string; type: "workflow.step_finished"; sessionId: string; timestamp: string; terminalEvent: Record<string, unknown>; reportDiagnostics?: true } & WorkflowAttemptBinding)
@@ -894,6 +898,7 @@ export function materializeEvents(events: RelayEvent[]): RelaySession {
     workspacePath: created.workspacePath,
     ...(created.workspaceLayout ? { workspaceLayout: created.workspaceLayout } : {}),
     ...(created.projectId ? { projectId: created.projectId } : {}),
+    ...(created.originTaskId ? { originTaskId: created.originTaskId } : {}),
     ...(created.projectLeadDiscussion ? { projectLeadDiscussion: true } : {}),
     ...(created.daemonNodeId ? { daemonNodeId: created.daemonNodeId } : {}),
     ...(created.managedNodeId ? { managedNodeId: created.managedNodeId } : {}),

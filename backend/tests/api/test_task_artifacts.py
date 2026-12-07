@@ -80,8 +80,9 @@ def test_task_artifacts_dedupes_regenerated_file_across_sessions(monkeypatch) ->
         _bootstrap(client)
         task = _create_task_with_session(client, ws)
         first_session = task["linkedSessionIds"][0]
+        owner = app.state.auth_store.resolve_user_id("admin")
         agent = app.state.agent_store.create_agent(
-            "admin", {"displayName": "Artifact Reviewer", "executorKind": "claude", "defaultRole": "implementer"}
+            owner, {"displayName": "Artifact Reviewer", "executorKind": "claude", "defaultRole": "implementer"}
         )
 
         # A second linked thread regenerates deck.pptx in a new session.
@@ -90,7 +91,7 @@ def test_task_artifacts_dedupes_regenerated_file_across_sessions(monkeypatch) ->
             task_store=app.state.task_store,
             task_id=task["id"],
             workspace_path=ws,
-            owner_user_id=client.app.state.auth_store.resolve_user_id("admin"),
+            owner_user_id=owner,
             owner_agent_id=agent["id"],
         )
         second_session = controller.create_session(task["title"], ["human", "claude"])[

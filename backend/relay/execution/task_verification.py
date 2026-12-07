@@ -54,4 +54,6 @@ def checked_review(
             raise TaskRequestError(409, "task_review_changed")
         if current.get(CHECK_FIELD) and brief["verification"] != "passed":
             raise TaskRequestError(409, "task_verification_pass_required")
+        if not brief["canAccept"]:
+            raise TaskRequestError(409, "task_review_changed")
         yield

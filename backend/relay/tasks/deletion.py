@@ -142,7 +142,7 @@ def _delete_task_threads(
     ctx: TaskDeletionContext, task_id: str, session_ids: list[str],
     deleted_by: str | None, execution_lifecycle: Any,
 ) -> None:
-    """Delete all linked activity, unlinking other tasks without deleting them."""
+    """Delete linked Threads once their last live Task is deleted."""
     controller = SessionController(ctx.session_store, task_store=ctx.task_store)
     for session_id in session_ids:
         try:
@@ -151,5 +151,5 @@ def _delete_task_threads(
             continue
         if execution_lifecycle and not execution_lifecycle.status(session)["canDelete"]:
             raise TaskExecutionActiveError(task_id)
-        controller.delete_session(session_id, snapshot=session, deleted_by=deleted_by)
-        ctx.chat_store.clear_conversation_sessions(session_id)
+        if controller.delete_session(session_id, snapshot=session, deleted_by=deleted_by, preserve_if_linked=True):
+            ctx.chat_store.clear_conversation_sessions(session_id)

@@ -102,6 +102,7 @@ def apply_workflow_started(session: dict[str, Any], event: dict[str, Any]) -> No
         "assignments": assignments, "currentIndex": 0, "revision": 0,
         "status": "awaiting_approval" if assignments[0]["awaitApproval"] else "ready",
         "gateDecisions": [], "startedAt": event["timestamp"],
+        **({"taskId": event["taskId"]} if event.get("taskId") else {}),
         **({"loop": loop} if loop else {}),
         # A later run in the same thread may carry a re-worded Task goal; the
         # first run's goal is the thread's own.

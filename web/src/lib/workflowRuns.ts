@@ -58,6 +58,7 @@ function startRun(session: RelaySession, event: Extract<WorkflowEvent, { type: "
   const startIndex = repeat ? steps.findIndex(step => step.id === repeat.fromStepId) : -1;
   const run: WorkflowRun = {
     workflowRunId: first.workflowRunId,
+    ...(event.taskId ? { taskId: event.taskId } : {}),
     teamSnapshot: first.teamSnapshot,
     ...(first.workflowSnapshot ? { workflowSnapshot: first.workflowSnapshot } : {}),
     assignments: event.assignments,

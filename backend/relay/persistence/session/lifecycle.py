@@ -61,6 +61,7 @@ class SessionLifecycleRows(SessionStoreState):
                         else {}
                     ),
                     **({"projectLeadDiscussion": True} if payload.get("projectLeadDiscussion") else {}),
+                    **({"originTaskId": payload["originTaskId"]} if payload.get("originTaskId") else {}),
                     **(
                         {"workspaceSubpath": payload["workspaceSubpath"]}
                         if payload.get("workspaceSubpath")

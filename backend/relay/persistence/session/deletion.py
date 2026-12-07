@@ -80,8 +80,10 @@ class SessionDeletionRows(SessionStoreState):
             enqueue_artifact_deletion(conn, session_pk, deleted_at)
 
     def delete_session_with_task_unlinks(
-        self, session_id: str, task_store: Any, *, deleted_by: str | None = None
-    ) -> bool:
+        self, session_id: str, task_store: Any, *, deleted_by: str | None = None,
+        preserve_if_linked: bool = False,
+    ) -> bool | None:
+        """Return None when a Task cascade leaves the Thread in use."""
         if str(self.engine.url) != str(task_store.engine.url):
             raise RuntimeError("Session and task stores must use the same database.")
         with store_transaction(self.engine) as conn:
@@ -96,6 +98,13 @@ class SessionDeletionRows(SessionStoreState):
             )
             if not session_row:
                 raise KeyError(session_id)
+            if preserve_if_linked and conn.scalar(
+                select(task_store.task_sessions.c.task_id)
+                .join(task_store.tasks, task_store.tasks.c.id == task_store.task_sessions.c.task_id)
+                .where(task_store.task_sessions.c.session_id == session_id, task_store.tasks.c.deleted_at.is_(None))
+                .limit(1)
+            ) is not None:
+                return None
             snapshot = session_row["snapshot"] or {}
             # Admission locks this same session row before reserving a run.
             # Inspect durable requests inside this transaction, not only in the

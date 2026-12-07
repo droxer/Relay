@@ -46,6 +46,7 @@ export function RecordHistory({
   names,
   currentUserId,
   onOpenThread,
+  linkedSessionIds,
 }: {
   taskId: string;
   revision?: string;
@@ -56,6 +57,7 @@ export function RecordHistory({
   /** Lets a move the reader made say "by you" rather than "by a teammate". */
   currentUserId?: string;
   onOpenThread?: (sessionId: string) => void;
+  linkedSessionIds?: readonly string[];
 }) {
   const { t, i18n } = useTranslation();
   const [paging, setPaging] = useState<{ taskId: string; cursors: number[] }>({ taskId, cursors: [] });
@@ -76,7 +78,7 @@ export function RecordHistory({
   const page = eventsQuery.data;
   const entries = page ? taskHistoryEntries(page.events, taskId, page.previousStatus ? Infinity : undefined, page.previousStatus) : [];
   const older = page?.nextBefore;
-  const threadLinkIds = threadLinkEntryIds(entries);
+  const threadLinkIds = threadLinkEntryIds(entries, linkedSessionIds);
   const renderedDays = new Set<string>();
 
   return (

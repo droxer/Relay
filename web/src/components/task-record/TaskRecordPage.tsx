@@ -20,6 +20,7 @@ import { RecordHistory } from "./RecordHistory";
 import { RecordResultLine } from "./RecordResultLine";
 import { TaskReviewPanel } from "./TaskReviewPanel";
 import { TaskWorkflowTimeline } from "./TaskWorkflowTimeline";
+import { issueNeedsProject } from "../../lib/issueQueues";
 import { RecordRuns } from "./RecordRuns";
 import { TaskRecordActions } from "./TaskRecordActions";
 import { InlineAssignee, InlineDue, InlinePriority, InlineStatus } from "../task-board/InlineTaskFields";
@@ -316,14 +317,14 @@ export function TaskRecordPage({
               taskId={task.id}
               readOnly={readOnly || task.status !== "review"}
               onOpenThread={onOpenThread}
-              onRequestChanges={() => { const threadId = task.linkedSessionIds.at(-1); if (threadId) onOpenThread(threadId); }}
+              onRunAgain={!readOnly && !issueNeedsProject(task) ? onRun : undefined}
             /> : null}
             {/* Why a run is stuck, and what to do about it, before the trace
                 of how it got there. */}
             {task.status !== "review" && task.attention?.code !== "workflow_blocked" ? <TaskRecoveryPanel task={task} onOpenThread={onOpenThread} /> : null}
             <TaskWorkflowTimeline taskId={task.id} currentUserId={currentUser.userId} sessionIds={task.linkedSessionIds ?? []} agentName={id => historyNames.agentName?.(id) ?? id} agentImage={id => logicalAgents.find(agent => agent.id === id)?.profileImageUrl} onOpenThread={onOpenThread} />
             <RecordResultLine taskId={task.id} revision={revision} hideReason={Boolean(taskRecoveryReason(task))} onOpenThread={onOpenThread} />
-            <RecordHistory taskId={task.id} revision={revision} live={task.status === "running"} names={historyNames} currentUserId={currentUser.userId} onOpenThread={onOpenThread} />
+            <RecordHistory taskId={task.id} revision={revision} live={task.status === "running"} names={historyNames} currentUserId={currentUser.userId} onOpenThread={onOpenThread} linkedSessionIds={task.linkedSessionIds} />
           </TabsContent>
         )}
         <TabsContent value="definition">

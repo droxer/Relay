@@ -197,7 +197,10 @@ replays history when recovering a legacy snapshot. Task Activity reads
 are ordered oldest first. It passes `nextBefore` as `before` to read an older
 page. `previousStatus` preserves the meaning of the oldest status change in
 each page. The default `/events` response still provides the full replay log.
-The Thread status timeline uses `/tasks/{id}/events?view=lifecycle` to read
+The timeline links to Threads that are still linked to the Task. Task Review
+keeps the execution sent to Review as its source. Deleting that Thread makes
+its review revision ineligible for acceptance. An explicit start can run the
+Task again. The Thread status timeline uses `/tasks/{id}/events?view=lifecycle` to read
 status changes, execution claims, and Thread links in event order.
 `GET /tasks/{id}/runs` returns scheduled runs newest first with
 `nextCursor`. Pass it as `before` to load an older page. The Runs tab polls
@@ -1431,22 +1434,22 @@ Grants, Workflow approval steps, and Task acceptance use their own settings.
 ### Task review
 
 `GET /tasks/{id}/review` uses the same Task access rule as its detail route.
-It returns a derived review of the newest linked Thread: `taskId`, `revision`,
+It returns a derived review of the execution sent to Review: `taskId`, `revision`,
 `status`, `canAccept`, `goal`, `description`, `sessionId`, `roundId`, `criteria`,
 `reports`, `artifacts`, `verification`, and `missing`.
 
 Reports retain stable run/agent ids, CLI status and exit code, agent-reported
 notes/evidence/findings, and output-truncation warnings. For manifested work,
-only assignments in the latest round scoped to this Task are included; the
+only assignments in the recorded Task round or Workflow Run are included. The
 latest attempt supplies each assignment's report. Artifacts retain their exact
 ids and source Thread. Continuity records are excluded. Legacy Threads without
-manifests have no invented round attribution. A deleted latest Thread is shown
-as missing instead of silently falling back to older work.
+manifests have no invented round attribution. If the reviewed Thread is
+deleted, the review reports it as missing and cannot be accepted.
 
 `verification` is `not_recorded` for Tasks without a required check. Agent
 reports remain attributed claims. Tasks with a required check include
 `verificationCheck`, and `verification` is `pending`, `passed`, `failed`, or
-`error`. When a result applies to the active round and check definition,
+`error`. When a result applies to the reviewed round and check definition,
 `verificationResult` includes the check, its `verificationCheckRevision`, the
 candidate commit, the outcome, and bounded output.
 
@@ -1567,6 +1570,12 @@ When the event arrives or the stream reconnects, refetch
 `GET /api/v1/threads?view=summary&include=activity` and any active Home Task query
 (`GET /api/v1/tasks?view=summary&scope=home`). Keep periodic refresh for missed
 events.
+
+The summary's `taskActivity.origin` identifies the originating Task. Threads
+without a recorded origin use their earliest Task link. A deleted origin keeps its label
+and carries `deleted: true`. Where present, `relatedTasks` lists the other live
+linked Tasks. A Task or Automation deletion preserves a shared Thread while
+another live Task links to it.
 
 ### Thread execution and deferred deletion
 

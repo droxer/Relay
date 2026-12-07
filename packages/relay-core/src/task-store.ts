@@ -147,6 +147,10 @@ export interface RelayTask {
   attention?: TaskExecutionAttention;
   blockerOwnerUserId?: string;
   executionOwner?: { requestId: string; revision: number };
+  /** Execution sent to Review. Its identity survives deletion of the Thread. */
+  reviewSessionId?: string;
+  reviewRoundId?: string | null;
+  reviewWorkflowRunId?: string | null;
   id: string;
   /** Human-facing sequence number, counted per scope: a project's issues, an
    * user's other issues, or a user's automations. */
@@ -415,8 +419,10 @@ export type RelayTaskEvent =
       reason?: string;
       attention?: Partial<TaskExecutionAttention>;
       actorUserId?: string;
-      /** For `waiting_for_human`: the thread the answer belongs in. */
+      /** The source of a wait or review. */
       sessionId?: string;
+      roundId?: string;
+      workflowRunId?: string;
       /** For `waiting_for_human`: the agent's structured question. */
       request?: TaskWaitingRequest;
     }
@@ -578,6 +584,11 @@ export function materializeTaskEvents(events: RelayTaskEvent[]): RelayTask {
     } else if (event.type === "task.status") {
       applyFlowStatus(task, event);
       task.status = event.status;
+      if (event.status === "review" && event.sessionId) {
+        task.reviewSessionId = event.sessionId;
+        task.reviewRoundId = event.roundId ?? null;
+        task.reviewWorkflowRunId = event.workflowRunId ?? null;
+      }
       if (event.status !== "running") delete task.workspaceWaiting;
     } else if (event.type === "task.deleted") {
       task.deletedAt = event.timestamp;

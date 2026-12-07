@@ -108,7 +108,7 @@ class WorkflowGateStagingMixin(RegistryState):
             if self.daemon_store.active_run_request_for_session_any_node(session_id):
                 raise ValueError("workflow_execution_in_flight")
             if existing is None:
-                self.store.create_session(payload)
+                self.store.create_session({**payload, **({"originTaskId": task["id"]} if task else {})})
             elif existing.get("status") in ("completed", "failed", "cancelled"):
                 self.store.append_event(session_id, relay_event(
                     "session.status", session_id, {"status": "running", "phase": "workflow"},
@@ -116,6 +116,7 @@ class WorkflowGateStagingMixin(RegistryState):
             session = self.store.append_event(session_id, relay_event(
                 "workflow.started", session_id,
                 {"assignments": assignments, "actorUserId": payload["ownerUserId"],
+                 **({"taskId": task["id"]} if task else {}),
                  **({"taskGoal": payload["taskGoal"]} if existing is not None else {})},
             ), hydrate_events=False)
             run = current_workflow_run(session)

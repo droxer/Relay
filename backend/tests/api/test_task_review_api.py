@@ -4,7 +4,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from relay.app import create_app
-from relay.persistence.events import relay_event
+from relay.persistence.events import relay_event, relay_task_event
+from test_unified_workflows import unified_world
 
 
 @pytest.fixture
@@ -98,11 +99,106 @@ def test_another_user_cannot_read_or_accept_the_review(review_app):
 
 
 def test_deleted_thread_is_not_replaced_with_an_older_review(review_app):
-    app, client, task_id, thread_id = review_app
-    app.state.session_store.delete_session(thread_id)
+    app, client, task_id, older_thread = review_app
+    owner = app.state.auth_store.resolve_user_id("admin")
+    newest = app.state.session_store.create_session({
+        "workspacePath": "/workspace", "taskGoal": "Retry export", "ownerUserId": owner,
+    })["id"]
+    app.state.task_store.link_session(task_id, newest)
+    app.state.task_store.append_event(task_id, relay_task_event("task.status", task_id, {"status": "review"}))
+    later_link = app.state.session_store.create_session({
+        "workspacePath": "/workspace", "taskGoal": "Unrelated context", "ownerUserId": owner,
+    })["id"]
+    app.state.task_store.link_session(task_id, later_link)
+    assert client.get(f"/api/v1/tasks/{task_id}/review").json()["sessionId"] == newest
+    assert client.delete(f"/api/v1/threads/{newest}").status_code == 204
     review = client.get(f"/api/v1/tasks/{task_id}/review").json()
     assert review["sessionId"] is None
     assert "thread" in review["missing"]
+    assert review["canAccept"] is False
+    assert client.patch(f"/api/v1/tasks/{task_id}", json={
+        "status": "done", "reviewRevision": review["revision"],
+    }).status_code == 409
+    assert client.get(f"/api/v1/threads/{older_thread}").status_code == 200
+
+
+def test_task_can_start_again_after_deleting_reviewed_thread(monkeypatch):
+    with unified_world(monkeypatch) as (app, client, node, _, project, _):
+        created = client.post("/api/v1/tasks", json={
+            "title": "Fix the export", "projectId": project["id"], "assignedAgentId": project["leadAgentId"],
+        })
+        assert created.status_code == 201, created.text
+        task_id = created.json()["id"]
+        session_id = app.state.session_store.create_session({
+            "workspacePath": node["workspacePath"], "taskGoal": "Fix the export",
+            "ownerUserId": project["ownerUserId"], "projectId": project["id"],
+        })["id"]
+        app.state.task_store.link_session(task_id, session_id)
+        app.state.task_store.append_event(task_id, relay_task_event("task.status", task_id, {
+            "status": "review", "sessionId": session_id,
+        }))
+        task_url = f"/api/v1/tasks/{task_id}"
+        assert client.delete(f"/api/v1/threads/{session_id}").status_code == 204
+        restarted = client.post(f"{task_url}/runs", json={})
+        assert restarted.status_code == 202, restarted.text
+        body = restarted.json()
+        assert body["dispatch"]["state"] == "started", body
+        assert body["session"]["id"] != session_id
+        assert body["session"]["originTaskId"] == task_id
+
+
+def test_shared_thread_preserves_origin_and_attributes_files_by_task(review_app):
+    app, client, first_id, thread_id = review_app
+    owner = app.state.auth_store.resolve_user_id("admin")
+    second_id = app.state.task_store.create_task({"title": "Second task", "ownerUserId": owner})["id"]
+    app.state.task_store.link_session(second_id, thread_id)
+
+    def activity():
+        rows = client.get("/api/v1/threads?view=summary&include=activity").json()["sessions"]
+        return next(row["taskActivity"] for row in rows if row["id"] == thread_id)
+
+    assert activity()["origin"]["taskId"] == first_id
+    for index, task_id in enumerate((first_id, second_id), 1):
+        assignment_id = f"build-{index}"
+        run_id = f"30000000-0000-4000-8000-{index:012d}"
+        store = app.state.session_store
+        store.append_event(thread_id, relay_event("collaboration.round.started", thread_id, {"manifest": {
+            "roundId": f"round-{index}", "workScope": {"kind": "task", "taskId": task_id},
+            "assignments": [{"assignmentId": assignment_id}],
+        }}))
+        store.append_event(thread_id, relay_event("agent.started", thread_id, {
+            "runId": run_id, "agent": "codex", "assignmentId": assignment_id,
+        }))
+        store.append_event(thread_id, relay_event("agent.completed", thread_id, {
+            "runId": run_id, "agent": "codex", "status": "completed", "exitCode": 0,
+        }))
+        store.append_event(thread_id, relay_event("artifact.created", thread_id, {"artifact": {
+            "id": f"40000000-0000-4000-8000-{index:012d}", "agentRunId": run_id, "kind": "workspace_file",
+            "title": f"report-{index}.csv", "path": f"/workspace/report-{index}.csv",
+            "createdAt": "2026-12-01T00:00:00Z",
+        }}))
+    unrelated = app.state.session_store.create_session({
+        "workspacePath": "/workspace", "taskGoal": "Another link", "ownerUserId": owner,
+    })["id"]
+    app.state.task_store.append_event(first_id, relay_task_event("task.status", first_id, {
+        "status": "review", "sessionId": thread_id, "roundId": "round-1",
+    }))
+    app.state.task_store.link_session(first_id, unrelated)
+    review = client.get(f"/api/v1/tasks/{first_id}/review").json()
+    assert (review["sessionId"], review["roundId"]) == (thread_id, "round-1")
+    app.state.task_store.update_task(second_id, {"description": "Later edit to the second Task"})
+    assert activity()["origin"]["taskId"] == first_id
+    assert [task["taskId"] for task in activity()["relatedTasks"]] == [second_id]
+    for index, task_id in enumerate((first_id, second_id), 1):
+        files = client.get(f"/api/v1/tasks/{task_id}/artifacts").json()["artifacts"]
+        assert [(file["title"], file["taskId"]) for file in files] == [(f"report-{index}.csv", task_id)]
+
+    assert client.delete(f"/api/v1/tasks/{first_id}").status_code == 200
+    assert activity()["origin"]["taskId"] == first_id
+    assert [task["taskId"] for task in activity()["relatedTasks"]] == [second_id]
+    assert client.get(f"/api/v1/threads/{thread_id}").status_code == 200
+    assert client.delete(f"/api/v1/tasks/{second_id}").status_code == 200
+    assert client.get(f"/api/v1/threads/{thread_id}").status_code == 404
 
 
 def test_review_cannot_hide_requirement_edits_in_an_acceptance(review_app):
