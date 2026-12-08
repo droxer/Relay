@@ -18,40 +18,120 @@ interface Props {
   onChange: (grants: ConnectionGrant[]) => void;
 }
 
+function connectionDisplayName(connection: ServiceConnection): string {
+  const mailName = mailProviderName(connection.provider);
+  return mailName ? `${mailName} · ${connection.label}` : connection.label;
+}
+
+function grantScopeLabel(
+  connection: ServiceConnection | undefined,
+  grant: ConnectionGrant,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string {
+  if (!grant.resources.length) return t("connections.selection_required_short");
+  const isMail = connection ? Boolean(mailProviderName(connection.provider)) : false;
+  if (grant.resources.length === 1) {
+    const only = grant.resources[0];
+    return isMail && only === "inbox" ? t("connections.inbox") : only;
+  }
+  return t("connections.resources_count", { count: grant.resources.length });
+}
+
 export function ConnectionGrantField(props: Props) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
+  const targetType = props.targetType ?? "thread";
   const connections = useQuery({ queryKey: ["connections", "list"], queryFn: listConnections });
+  const saved = useQuery({
+    queryKey: ["connections", "grants", targetType, props.targetId],
+    queryFn: () => getConnectionGrants(targetType, props.targetId!),
+    enabled: Boolean(props.targetId),
+  });
   const records = (connections.data?.connections ?? []).filter(record => !props.mailOnly || mailProviderName(record.provider));
-  // Nothing to grant until the person connects a service in Settings. A failed
-  // load still shows the field, so its body can say the list did not load; a
-  // draft that already holds grants stays visible so they can be removed.
-  const nothingToGrant = connections.isPending || (connections.isSuccess && !records.length);
-  if (nothingToGrant && !props.value?.length) return null;
+  const selected = props.value ?? saved.data?.grants ?? [];
+  const availableProviders = [...new Set(records.filter(r => r.status === "connected").map(r => r.provider))].slice(0, 4);
+
+  if (connections.isPending && !selected.length) return null;
+
+  if (connections.isSuccess && !records.length && !selected.length) {
+    return (
+      <div className="connection-grants connection-grants--empty">
+        <div className="connection-grants-empty-row">
+          <AdminConnect size={ICON.md} className="connection-grants-icon" aria-hidden="true" />
+          <div className="connection-grants-empty-copy">
+            <span className="connection-grants-title">{t("connections.title")}</span>
+            <span className="connection-grants-empty-hint">{t("connections.none_connected")}</span>
+          </div>
+          <a
+            className="connection-grants-empty-link"
+            href="/settings/connections"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t("connections.connect")}
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  const statusText = selected.length
+    ? t("connections.selected", { count: selected.length })
+    : props.targetId && props.value === undefined && saved.isPending
+      ? t("connections.loading")
+      : records.length > 0
+        ? t("connections.available_count", { count: records.length })
+        : t("connections.none_selected");
+
   return <details className="connection-grants" open={expanded} onToggle={event => setExpanded(event.currentTarget.open)}>
-    <summary>
-      <AdminConnect size={ICON.md} aria-hidden="true" />
-      <span>{t("connections.title")}</span>
-      <span className="connection-grants-status" data-selected={Boolean(props.value?.length) || undefined}>{props.value?.length
-      ? t("connections.selected", { count: props.value.length })
-      : t(props.targetId && props.value === undefined ? "connections.review_access" : "connections.none_selected")}</span>
-      <ChevronDownIcon size={ICON.sm} className="connection-grants-chevron" aria-hidden="true" />
+    <summary className="connection-grants-summary">
+      <div className="connection-grants-summary-row">
+        <AdminConnect size={ICON.md} className="connection-grants-icon" aria-hidden="true" />
+        <span className="connection-grants-title">{t("connections.title")}</span>
+        {!expanded && !selected.length && availableProviders.length > 0 && (
+          <span className="connection-grants-providers" aria-hidden="true">
+            {availableProviders.map(provider => (
+              <ConnectionProviderMark key={provider} provider={provider} size={ICON.sm} className="connection-grants-provider-mark" />
+            ))}
+          </span>
+        )}
+        <span className="connection-grants-status" data-selected={Boolean(selected.length) || undefined}>{statusText}</span>
+        <ChevronDownIcon size={ICON.sm} className="connection-grants-chevron" aria-hidden="true" />
+      </div>
+      {!expanded && selected.length > 0 && (
+        <div className="connection-grants-chips">
+          {selected.map(grant => {
+            const record = records.find(item => item.id === grant.connectionId);
+            return (
+              <span key={grant.connectionId} className="connection-grants-chip">
+                {record && <ConnectionProviderMark provider={record.provider} size={ICON.xs} className="connection-grants-chip-mark" />}
+                <span className="connection-grants-chip-name">{record ? connectionDisplayName(record) : t("connections.status.disconnected")}</span>
+                <span className="connection-grants-chip-scope">{grantScopeLabel(record, grant, t)}</span>
+              </span>
+            );
+          })}
+        </div>
+      )}
     </summary>
-    {expanded && <ConnectionGrantContent {...props} records={records}
+    {expanded && <ConnectionGrantContent {...props} targetType={targetType} records={records}
+      selected={selected} savedData={saved.data} savedPending={saved.isPending} savedError={saved.error}
       connectionsPending={connections.isPending} connectionsFailed={connections.isError} />}
   </details>;
 }
 
-function ConnectionGrantContent({ value, targetType = "thread", targetId, disabled, onChange, records,
-  connectionsPending, connectionsFailed }: Props & {
-  records: ServiceConnection[]; connectionsPending: boolean; connectionsFailed: boolean;
+function ConnectionGrantContent({ targetType = "thread", targetId, disabled, onChange, records,
+  selected, savedData, savedPending, savedError, connectionsPending, connectionsFailed }: Props & {
+  records: ServiceConnection[];
+  selected: ConnectionGrant[];
+  savedData?: Awaited<ReturnType<typeof getConnectionGrants>>;
+  savedPending: boolean;
+  savedError: Error | null;
+  connectionsPending: boolean;
+  connectionsFailed: boolean;
 }) {
   const { t } = useTranslation();
-  const saved = useQuery({ queryKey: ["connections", "grants", targetType, targetId],
-    queryFn: () => getConnectionGrants(targetType, targetId!), enabled: Boolean(targetId) });
-  const selected = value ?? saved.data?.grants ?? [];
-  const readonly = disabled || (Boolean(targetId) && (saved.isPending || Boolean(saved.error)))
-    || saved.data?.readOnly || (saved.data?.targetType === "task" && targetType === "thread");
+  const readonly = disabled || (Boolean(targetId) && (savedPending || Boolean(savedError)))
+    || savedData?.readOnly || (savedData?.targetType === "task" && targetType === "thread");
   const update = (connectionId: string, patch: Partial<ConnectionGrant> | null) => {
     if (readonly) return;
     const others = selected.filter(grant => grant.connectionId !== connectionId);
@@ -60,10 +140,10 @@ function ConnectionGrantContent({ value, targetType = "thread", targetId, disabl
   };
   return <div className="connection-grants-body">
       <p className="connections-hint">{t("connections.grant_hint")}</p>
-      {saved.data?.readOnly && <p>{t("connections.inherited")}</p>}
-      {saved.data?.targetType === "task" && targetType === "thread" && <p>{t("connections.task_managed")}</p>}
-      {(connectionsPending || (targetId && saved.isPending)) && <p role="status">{t("connections.loading")}</p>}
-      {(connectionsFailed || saved.error) && <p role="alert">{t("connections.load_failed")}</p>}
+      {savedData?.readOnly && <p>{t("connections.inherited")}</p>}
+      {savedData?.targetType === "task" && targetType === "thread" && <p>{t("connections.task_managed")}</p>}
+      {(connectionsPending || (targetId && savedPending)) && <p role="status">{t("connections.loading")}</p>}
+      {(connectionsFailed || savedError) && <p role="alert">{t("connections.load_failed")}</p>}
       {!connectionsPending && !connectionsFailed && selected.filter(grant => !records.some(c => c.id === grant.connectionId)).map(grant => <p key={grant.connectionId} role="alert">{t("connections.missing")}
         <Button type="button" variant="ghost" disabled={readonly} onClick={() => update(grant.connectionId, null)}>{t("connections.remove")}</Button>
       </p>)}
@@ -74,7 +154,7 @@ function ConnectionGrantContent({ value, targetType = "thread", targetId, disabl
           <label className="connection-choice connection-account"><Checkbox checked={Boolean(grant)} disabled={readonly || connection.status !== "connected"}
             onCheckedChange={checked => update(connection.id, checked ? { actions: mailName ? [] : connection.actions } : null)} />
             <ConnectionProviderMark provider={connection.provider} size={ICON.lg} className="connection-account-mark" />
-            <span className="connection-account-copy"><span>{mailName ? `${mailName} · ${connection.label}` : connection.label}</span>
+            <span className="connection-account-copy"><span>{connectionDisplayName(connection)}</span>
               {(!mailName || connection.identity !== connection.label) && <span className="connection-account-identity">{connection.identity}</span>}
               {connection.tenantLabel && <span className="connection-account-identity">{t("connections.organization", { tenant: connection.tenantLabel })}</span>}
             </span>
@@ -86,7 +166,7 @@ function ConnectionGrantContent({ value, targetType = "thread", targetId, disabl
             onChange={patch => update(connection.id, patch)} />}
         </div>;
       })}
-      <a href="/settings/connections" target="_blank" rel="noopener noreferrer">{t("connections.connect_new_tab")}</a>
+      <a className="connection-grants-footer-link" href="/settings/connections" target="_blank" rel="noopener noreferrer">{t("connections.connect_new_tab")}</a>
   </div>;
 }
 
