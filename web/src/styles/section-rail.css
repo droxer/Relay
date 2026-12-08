@@ -217,7 +217,7 @@
     border-bottom: 0;
     /* One plane with the list under it: the strip is a row of chips on the
        page, not a tinted band of its own. */
-    background: var(--surface-0);
+    background: var(--surface-sheet);
     scrollbar-width: none;
   }
 

@@ -63,7 +63,7 @@
        indicator the shell's padding would otherwise have kept clear. */
     padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
     border-left: 0;
-    background: var(--surface-0);
+    background: var(--surface-sheet);
   }
 
   .thread-space-resize {
