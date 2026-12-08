@@ -127,7 +127,7 @@
     "cap_mcp_body": "Relay exposes a native MCP endpoint so agents can read projects, file tasks, and trigger automations—and connects external MCP tools through per-run proxies without leaking secrets.",
     "cap_mcp_flow": "Relay MCP · Scoped Tokens · Per-run Proxy",
     "cap_mcp_s1_title": "Project Lead task orchestration",
-    "cap_mcp_s1_body": "Let a Project Lead agent break down specs, create follow-up tasks, and schedule routines via Relay MCP.",
+    "cap_mcp_s1_body": "Let a Project Lead agent break down specs, create follow-up tasks, and schedule automations via Relay MCP.",
     "cap_mcp_s2_title": "Local CLI & IDE integration",
     "cap_mcp_s2_body": "Point Codex, Claude Code, Pi, or OpenCode at Relay MCP with a revocable token to sync tasks from your terminal.",
     "cap_mcp_s3_title": "Credential-isolated external tools",
