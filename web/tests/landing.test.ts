@@ -141,10 +141,10 @@ describe("open source links", () => {
 describe("landing theme and responsive parity", () => {
   const css = readFileSync(path.join(webRoot, "src", "styles", "landing.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
-  it("tunes the accent tiles for light theme and pins the split stage tones", () => {
-    assert.match(css, /html\[data-theme="light"\]\s+\.landing-tile-accent/);
-    assert.match(css, /\.landing-split-input\s*\{[^}]*background:\s*var\(--dark-surface\)/s);
-    assert.match(css, /\.landing-split-output\s*\{[^}]*background:\s*var\(--light-canvas\)/s);
+  it("uses semantic surface and ink tokens so both themes stay legible", () => {
+    assert.match(css, /\.landing\s*\{[^}]*--ld-canvas:\s*var\(--surface-0\)/s);
+    assert.match(css, /\.landing\s*\{[^}]*--ld-surface:\s*var\(--surface-1\)/s);
+    assert.match(css, /\.landing\s*\{[^}]*--ld-ink:\s*var\(--ink-1\)/s);
   });
 
   it("keeps buttons scalable and prevents horizontal overflow across viewports", () => {

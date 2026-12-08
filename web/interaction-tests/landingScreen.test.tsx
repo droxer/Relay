@@ -26,6 +26,9 @@ it("says what Relay is and shows the real product", () => {
   const hero = screen.getByRole("img", { name: en.landing.hero_alt }) as HTMLImageElement;
   expect(hero.getAttribute("src")).toBe("/landing/home.webp");
   expect(screen.getByRole("heading", { name: en.landing.how_title })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: en.landing.capabilities_title })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: en.landing.cap_workflow_title })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: en.landing.cap_mcp_title })).toBeTruthy();
   expect(screen.getByRole("heading", { name: en.landing.tour_threads_title })).toBeTruthy();
   expect(screen.getByRole("img", { name: en.landing.tour_threads_alt }).getAttribute("src")).toBe("/landing/threads.webp");
   expect(screen.getByRole("heading", { name: en.landing.tour_automations_title })).toBeTruthy();

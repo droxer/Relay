@@ -171,12 +171,9 @@ describe("the handoff mark", () => {
     }
   });
 
-  it("remaps RelayMark on the inverted landing wordmark tile in both registers", () => {
+  it("keeps --brand-lead-on-action paired with the opposite register's --brand-lead", () => {
     assert.equal(tokenIn(registers.dark, "--brand-lead-on-action"), tokenIn(registers.light, "--brand-lead"));
     assert.equal(tokenIn(registers.light, "--brand-lead-on-action"), tokenIn(registers.dark, "--brand-lead"));
-    const tile = readStyle("landing.css").match(/\.landing-tile-wordmark \{([^}]*)\}/)?.[1] ?? "";
-    assert.match(tile, /--ink-1:\s*var\(--on-action\);/);
-    assert.match(tile, /--brand-lead:\s*var\(--brand-lead-on-action\);/);
   });
 
   it("colours the wordmark's tracks and baton from both registers", () => {
