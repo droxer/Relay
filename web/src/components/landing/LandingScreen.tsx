@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useWaitlistEnabled } from "../../hooks/useAuthStatus";
 import { useResolvedTheme } from "../../hooks/useResolvedTheme";
@@ -13,8 +13,7 @@ import {
   LANDING_STEPS,
   LANDING_TOUR,
   LANDING_TOUR_SIZES,
-  RELAY_CLONE_COMMAND,
-  RELAY_START_COMMAND,
+  RELAY_GITHUB_URL,
   landingCtas,
   landingShotSrc,
   landingShotSrcSet,
@@ -22,7 +21,7 @@ import {
   type LandingShot,
 } from "../../lib/landing";
 import { RelayMark } from "../RelayMark";
-import { ActionCopy, CheckIcon, ICON, ThemeDark, ThemeLight } from "../icons";
+import { ICON, ThemeDark, ThemeLight } from "../icons";
 import { PublicLink } from "../waitlist/PublicLink";
 import { GithubLink, GithubMark } from "./GithubMark";
 
@@ -133,13 +132,11 @@ function Brand() {
 
 /**
  * The signed-out front door at `/`: minimal split hero paired with a calm,
- * scannable overview of how Relay works, its core surfaces, principles, and
- * self-hosting instructions.
+ * scannable overview of how Relay works and its core surfaces.
  */
 export function LandingScreen({ onThemeChange }: { onThemeChange?: (theme: Theme) => void }) {
   const { t } = useTranslation();
   const ctas = landingCtas(useWaitlistEnabled());
-  const [copiedClone, setCopiedClone] = useState(false);
   const year = new Date().getFullYear();
 
   useEffect(() => {
@@ -148,16 +145,6 @@ export function LandingScreen({ onThemeChange }: { onThemeChange?: (theme: Theme
       document.title = t("app.title");
     };
   }, [t]);
-
-  async function copyCloneCommands() {
-    try {
-      await navigator.clipboard?.writeText(`${RELAY_CLONE_COMMAND}\n${RELAY_START_COMMAND}`);
-      setCopiedClone(true);
-      window.setTimeout(() => setCopiedClone(false), 1800);
-    } catch {
-      // Clipboard may be unavailable in restricted contexts; command stays selectable.
-    }
-  }
 
   return (
     <div className="landing">
@@ -177,7 +164,7 @@ export function LandingScreen({ onThemeChange }: { onThemeChange?: (theme: Theme
               <span>{t("landing.github")}</span>
             </GithubLink>
             {ctas.secondary ? (
-              <PublicLink href={ctas.secondary.href} className="landing-nav-link">
+              <PublicLink href={ctas.secondary.href} className="landing-nav-link landing-nav-sign-in">
                 {t(ctas.secondary.labelKey)}
               </PublicLink>
             ) : null}
@@ -280,6 +267,9 @@ export function LandingScreen({ onThemeChange }: { onThemeChange?: (theme: Theme
                 {t("landing.product_title")}
               </h2>
               <p className="landing-section-lede">{t("landing.showcase_body")}</p>
+              <a className="landing-inline-link" href={`${RELAY_GITHUB_URL}#features`} target="_blank" rel="noopener noreferrer">
+                {t("landing.features_link")}
+              </a>
             </div>
 
             <div className="landing-tour-grid">
@@ -318,23 +308,6 @@ export function LandingScreen({ onThemeChange }: { onThemeChange?: (theme: Theme
                 {t("landing.oss_title")}
               </h2>
               <p className="landing-oss-body">{t("landing.oss_body")}</p>
-              <figure className="landing-terminal">
-                <div className="landing-terminal-head">
-                  <figcaption className="landing-terminal-label">{t("landing.oss_clone_label")}</figcaption>
-                  <button
-                    type="button"
-                    className="landing-copy-btn"
-                    aria-label={t(copiedClone ? "landing.oss_copied" : "landing.oss_copy")}
-                    onClick={() => void copyCloneCommands()}
-                  >
-                    {copiedClone ? <CheckIcon size={ICON.sm} aria-hidden="true" /> : <ActionCopy size={ICON.sm} aria-hidden="true" />}
-                  </button>
-                </div>
-                <pre className="landing-terminal-pre">
-                  <code className="landing-terminal-command">{RELAY_CLONE_COMMAND}</code>
-                  <code className="landing-terminal-command">{RELAY_START_COMMAND}</code>
-                </pre>
-              </figure>
               <div className="landing-ctas">
                 <GithubLink className="landing-button landing-button-secondary landing-button-icon">
                   <GithubMark size={ICON.md} />

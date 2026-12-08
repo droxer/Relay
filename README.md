@@ -12,9 +12,9 @@
   <a href="README.zh-TW.md">繁體中文</a>
 </p>
 
-Run AI agents on your own computers, coordinate them as teams, and follow their work from your desktop or phone. Relay supports Codex, [Claude Code](https://github.com/anthropics/claude-code), Pi, OpenCode, and the Google Antigravity CLI.
+Run AI agents on personal or managed computers and follow their work from your desktop or phone. Start a chat, assign a Task, or run a Workflow across multiple Agents. Relay supports Codex, Claude Code, Pi, OpenCode, and the Google Antigravity CLI.
 
-The backend coordinates work; daemons execute it on personal or managed computers, directly on the host or inside a [BoxLite](https://github.com/boxlite-ai/boxlite) sandbox.
+The backend coordinates work. Relay daemons run agents directly on personal computers, on managed cloud computers, or inside BoxLite sandboxes. [Computer and runtime setup](packages/relay-daemon/README.md)
 
 <p align="center">
   <img src="docs/images/relay-threads.png" alt="Relay desktop thread with streamed agent work and a team handoff" width="960">
@@ -22,14 +22,45 @@ The backend coordinates work; daemons execute it on personal or managed computer
 
 ## Features
 
-- **Home and threads** — See what needs your attention, follow live agent output, answer questions, and review results.
-- **Tasks and projects** — Assign work, track priorities and due dates, and keep shared context, files, and run history together.
-- **Agents and teams** — Choose runtimes, models, roles, and versioned skills. Work Solo, Build → Review, Pipeline, or Lead-led.
-- **Automations** — Trigger work on a schedule, from task or run events, through a webhook, or with Run now.
-- **Connections** — Give work scoped read access to GitHub issues.
-- **Relay MCP** — Let agents read Project context and manage Tasks and Automations with scoped permissions.
-- **Computers and administration** — Manage execution hosts, runtime readiness, users, activity, and token usage.
-- **Desktop and mobile** — Use responsive views in the browser or [install Relay as an app](docs/guides/pwa.md).
+### Home, chats, and files
+
+- **Home.** See questions, approvals, and reviews that need you alongside active runs, ready work, upcoming due dates, blockers, Project progress, and personal usage stats.
+- **Activity and Threads.** Browse chats, Task runs, and Automation runs across Computers and Projects. Follow live output, reopen past transcripts, and rename chats. Mention an Agent, attach images, queue and edit follow-ups, or steer a supported live run. Turn suggested next steps into Tasks. [Live activity](docs/api.md#live-thread-activity) · [Message queue](CONTEXT.md#thread-message-queue) · [Image attachments](docs/api.md#thread-image-attachments)
+- **Human control and recovery.** Answer structured questions and approve Workflow steps. Allow or deny individual tool requests, or choose **Allow automatically** for Relay-managed approvals. Stop a run, rerun it, resume a supported runtime session, hand it off, or reconcile a lost execution. [Task tool permissions](docs/api.md#task-tool-permissions) · [Thread tool permissions](docs/api.md#thread-tool-permissions) · [Execution and recovery](docs/api.md#thread-execution-and-deferred-deletion)
+- **Workspaces and artifacts.** Browse Project files and open deliverables from Threads, Tasks, and Automation runs. Preview syntax-highlighted source, Markdown, HTML, PDFs, Office files, images, audio, video, notebooks, tables, JSON, diffs, Mermaid diagrams, ZIP entries, and fonts. Follow-ups and retries reuse their workspace, and Task reviews link to the recorded artifact versions. [Workspaces and artifacts](docs/api.md#task-workspace-and-artifact-continuity) · [Task review](docs/api.md#task-review)
+
+### Tasks, Projects, and Automations
+
+- **Tasks and intake.** Triage standalone and Project Tasks in filtered lists or on a Kanban board. Assign an Agent or Workflow, set priority and due date, add tags and private attachments, and specify Project prerequisites. Start work yourself or let Relay dispatch Ready Tasks when capacity opens. [Task lifecycle](docs/guides/task-lifecycle.md) · [Task attachments](docs/api.md#task-attachments)
+- **Task review and history.** Track who created, changed, and ran a Task. Review acceptance criteria, Agent reports, and captured evidence. Accept the result, request changes, or set automatic acceptance before work starts. Cancel or reopen work with its history intact. [Task review](docs/api.md#task-review) · [Task flow and acceptance](docs/api.md#task-flow-and-acceptance)
+- **Projects.** Keep a brief, an Agent roster, Tasks, Automations, and discussions in one persistent workspace. Create a workspace or link an existing directory. Pin discussions, review Agent-drafted setup and context suggestions, and ask the Project Lead to summarize progress, plan work with prerequisites, or prepare changes for you to apply. Archive Projects and return to their history. [Projects](docs/api.md#projects) · [Agent-drafted setup](docs/api.md#project-brief-agent-drafted-setup-and-context-suggestions) · [Project Lead](docs/guides/project-manager.md)
+- **Automations.** Run an Agent or Workflow manually, on a timezone-aware schedule (including cron or one-off runs), on Task or run events, or from an authenticated webhook. Combine triggers, preview schedules, pause or resume a definition, and inspect individual occurrences and their outputs. Relay can pause an Automation after repeated failures. [Automations guide](docs/guides/automations.md)
+
+### Agents, Workflows, and Skills
+
+- **Agents.** Accept the default Agent offered for a ready runtime or create your own. Choose its Computer, runtime, model policy, role, seniority, and instructions. See availability and activity, let eligible Agents delegate work to one another, and restrict who can receive delegated work. Relay can hand off work to an eligible Agent after a runtime failure. [Agents](docs/guides/agents.md) · [Delegation permissions](docs/api.md#agent-delegation-permissions) · [Delegation and handoff](docs/guides/automations.md#delivery-and-recovery)
+- **Custom Workflows.** Build reusable steps for a Project or for standalone work on one Computer. Give each step an Agent, instructions, acceptance criteria, and an optional human approval gate. Use bounded review loops to repeat work after a change request. Supported BoxLite Computers also run parallel stages and independent reviews in isolated workspace copies. [Workflows guide](docs/guides/team-workflows.md)
+- **Workflow execution.** Start Project Workflows directly or assign Workflows to Tasks and Automations. Follow the run graph, approve steps, and retry failed steps from the recorded run. Saved Team and predefined assignments can still run through the compatibility paths. [Workflow execution](docs/guides/team-workflows.md#execution) · [Legacy Team compatibility](docs/guides/team-workflows.md#unified-entry-and-compatibility)
+- **Skills.** Browse public Skills, publish privately or publicly, upload a bundle or import Skills from GitHub, preview files, and export ZIP bundles. Keep immutable version history, promote a stable version, and assign Skills with a stable, latest, or exact revision to Agents, Projects, and other supported scopes. [Skills guide](docs/guides/skills.md)
+
+### Integrations
+
+- **Connections.** When a provider is configured, grant Codex or Claude read access for a specific Thread, Task, or Automation. Choose GitHub repositories for issue reads or a Gmail or Outlook inbox for message lists and permitted message bodies. Connect multiple accounts and revoke access from Settings. [Connections guide](docs/guides/connections.md)
+- **GitHub issue import.** Preview and select issues to create Relay Tasks with source links and tags. Import from public repositories or use an authorized GitHub Connection for private repositories. [Issue import guide](docs/guides/github-connection.md)
+- **Relay MCP.** Give Agents and compatible clients scoped tools for Project context, Tasks, Automations, and Project Lead operations. [Relay MCP](#relay-mcp)
+- **HTTP API and Channels.** Use the versioned API, interactive OpenAPI docs, and resumable Thread event streams. Optional Channels APIs support Discord, Telegram, and Lark through a separately operated client. [HTTP API](docs/api.md) · [Chat integration APIs](docs/guides/chat-integrations.md)
+
+### Computers, accounts, and administration
+
+- **Personal Computers.** Enroll macOS, Linux, or Windows computers from the browser or with manual setup. Inspect runtime readiness, models, reported subscription usage, and run capacity. Refresh or disable runtimes, check diagnostics, and update the installed client with `relay update`. [Computer setup](docs/api.md#personal-computer-installation) · [Troubleshooting](docs/local-development.md#personal-computer-setup-troubleshooting)
+- **Managed execution.** Provision managed cloud Computers or use BoxLite for isolated execution. Daemons reconnect, renew command leases, and replay undelivered reports. Administrators can inspect fleet health and provisioning history and recover failed provisioning. [Cloud Computers](docs/guides/deployment.md#cloud-computers-on-fly-machines) · [Daemon delivery and recovery](docs/guides/node-heartbeats.md)
+- **Accounts and Admin console.** Sign in with a username or email. Manage users, email invitations, an optional public waitlist, password resets, and organization and per-user limits. Review Computer and Agent inventory and date-filtered activity and token usage. [Accounts and onboarding](docs/guides/accounts.md) · [Admin reporting](docs/guides/backend-operations.md#grouped-dashboard-token-metrics)
+- **Settings and web app.** Change your profile or password, manage and merge tags, and choose notification types and optional desktop alerts. Use keyboard shortcuts and the command palette, choose a light, dark, or system theme, and switch between English, Simplified Chinese, and Traditional Chinese. Install Relay as a web app on desktop or mobile. [Personal settings](docs/api.md#personal-account-settings) · [Tags](docs/api.md#personal-tag-catalog) · [Notifications](docs/api.md#notification-inbox) · [App installation](docs/guides/pwa.md)
+
+### Self-hosting and operations
+
+- **Deployment.** Serve the static web app from the backend or host it separately. The repository includes Railway and Cloudflare deployment scripts, an alternative Vercel web deployment, and a separate background worker for scheduled work and maintenance. [Deployment](deploy/README.md) · [Vercel option](docs/guides/deployment.md) · [Background jobs](docs/guides/background-jobs.md)
+- **Data and maintenance.** Run PostgreSQL migrations, back up the database, inspect storage and backend logs, and optionally use R2 for artifact snapshots and Skill bundles. [Database migrations](backend/migrations/README.md) · [Backend operations](docs/guides/backend-operations.md) · [R2 storage](docs/guides/deployment-cloudflare.md#6-r2-for-artifact-snapshots-and-skill-bundles-optional)
 
 ## Relay MCP
 
@@ -37,7 +68,7 @@ Relay MCP brings Relay work into Codex, Claude Code, OpenCode, Pi, and other cli
 
 - **Capture follow-up work.** Ask an enabled Project Agent to check the backlog, read review evidence, and file a Task for a bug it found. It can update Tasks it created.
 - **Automate recurring work.** Ask an agent on an enrolled Computer to create a standalone Automation that runs tests every night.
-- **Coordinate a Project.** Ask the Project Lead which Tasks are blocked and what to tackle next. The Lead can manage Project Tasks and Automations, start or stop Task runs, and prepare a batch of Task changes for the owner to review and apply.
+- **Coordinate a Project.** Ask the Project Lead which Tasks are blocked and what to tackle next. The Lead can manage Project Tasks and Automations, start or stop Task runs, create Workflows, and prepare a batch of Task changes for the owner to review and apply.
 
 Connect with **Streamable HTTP** at `https://api.get-relay.cc/api/v1/mcp` and send `Authorization: Bearer <Relay MCP token>`. For self-hosted Relay, use your backend origin with `/api/v1/mcp`.
 
@@ -57,11 +88,11 @@ Direct client tokens can read authorized Projects and may also grant standalone 
   <img src="docs/images/relay-issues-mobile.png" alt="Relay task list on a phone" width="250">
 </p>
 
-Current UI, dark theme, demo data. Regenerate with [`capture.mjs`](script/readme-snapshots/capture.mjs); add `--mobile` for phone views.
+Desktop and mobile screenshots use demo data in the dark theme. [Screenshot capture instructions](docs/local-development.md#readme-snapshots)
 
 ## Quick start
 
-You need Node.js 22.19+, npm, Python 3.14, [uv](https://docs.astral.sh/uv/), and PostgreSQL. For the default BoxLite sandbox, you also need Docker, hardware virtualization, and credentials for the agents you plan to use.
+You need Node.js 22.19+, npm, Python 3.14, uv, and PostgreSQL. The steps below use a personal Computer and its installed Agent Runtime. For BoxLite setup and the development web server, see [Local development](docs/local-development.md).
 
 Run the following commands from the repository root.
 
@@ -69,44 +100,28 @@ Run the following commands from the repository root.
 
 ```bash
 npm install
-npm run build
-```
-
-Copy the environment examples and add your agent credentials (details in [Local Development](docs/local-development.md)):
-
-```bash
 cp backend/.env.example backend/.env
-cp web/.env.example web/.env.local
-cp packages/.env.example packages/.env
+npm run build -w web
 ```
 
 ### 2. Prepare the database and admin account
 
-Relay stores sessions, tasks, events, and artifacts in PostgreSQL. Create the role and database specified by `RELAY_DATABASE_URL` in `backend/.env`. The example uses role `relay` and database `relay` on `localhost:5432`. Then apply the migrations:
+Create the PostgreSQL role and database specified by `RELAY_DATABASE_URL` in `backend/.env`. The example uses role `relay` and database `relay` on `localhost:5432`. Apply the migrations and create the first admin account with a password you choose.
 
 ```bash
 make backend-migrate
-```
-
-Create the first admin account (there is no default password):
-
-```bash
 script/init_users.sh --email 'admin@example.com' --password 'choose-a-strong-password'
 ```
 
-### 3. Start the services
-
-Start each service in its own terminal:
+### 3. Start Relay and run an Agent
 
 ```bash
-make backend                     # control plane on 127.0.0.1:8790
-make daemon SANDBOX_ID=node_dev  # execution node connected to the backend
-make web                         # web UI on 127.0.0.1:5000
+make backend
 ```
 
-Open <http://127.0.0.1:5000> and sign in as `admin`.
-
-Tests, database migrations, the supervisor, pre-commit hooks, and shutdown commands are covered in [Local Development](docs/local-development.md).
+1. Open <http://127.0.0.1:8790> and sign in as `admin` or with the email you supplied.
+2. Install and configure a supported Agent Runtime on the Computer. In Relay, open **Computers → Connect computer**, run the installer command for your OS, choose a workspace directory, and confirm in your browser.
+3. Once the runtime is ready, accept its default Agent offer or create an Agent. Open **New chat**, choose the Agent, and send a message. [First-run guide](docs/guides/accounts.md#first-run)
 
 ### Use Google Antigravity
 
@@ -114,7 +129,8 @@ On a personal computer connected to Relay, install Google Antigravity CLI (`agy`
 
 ## Learn more
 
-[Documentation](docs/README.md) · [Local development](docs/local-development.md) · [Deployment](deploy/README.md) · [Contributing](CONTRIBUTING.md)
+- [Documentation](docs/README.md) · [Local development](docs/local-development.md) · [Contributing](CONTRIBUTING.md)
+- [Domain glossary](CONTEXT.md) · [Architecture](docs/system-architecture.md)
 
 ## License
 

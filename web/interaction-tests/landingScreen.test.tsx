@@ -32,6 +32,7 @@ it("says what Relay is and shows the real product", () => {
   expect(screen.getByRole("heading", { name: en.landing.tour_threads_title })).toBeTruthy();
   expect(screen.getByRole("img", { name: en.landing.tour_threads_alt }).getAttribute("src")).toBe("/landing/threads.webp");
   expect(screen.getByRole("heading", { name: en.landing.tour_automations_title })).toBeTruthy();
+  expect(screen.getByRole("link", { name: en.landing.features_link }).getAttribute("href")).toBe("https://github.com/droxer/Relay#features");
 });
 
 it("titles the tab with what Relay does, and hands it back on leaving", () => {
@@ -68,7 +69,7 @@ it("links to the open-source repository from the bar, its own section, and the f
     expect(link.getAttribute("rel")).toBe("noopener noreferrer");
   }
   expect(screen.getByRole("heading", { name: en.landing.oss_title })).toBeTruthy();
-  expect(screen.getByText("git clone https://github.com/droxer/Relay.git")).toBeTruthy();
+  expect(screen.queryByText(/git clone|make backend|relay\.local\/install\.sh/)).toBeNull();
 });
 
 it("shows the screenshots cut for the active theme", () => {

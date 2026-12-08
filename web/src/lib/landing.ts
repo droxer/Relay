@@ -5,8 +5,6 @@
 /** Relay is open source (Apache-2.0); the landing page points visitors at the
     public repository so they can read, self-host, and contribute. */
 export const RELAY_GITHUB_URL = "https://github.com/droxer/Relay";
-export const RELAY_CLONE_COMMAND = `git clone ${RELAY_GITHUB_URL}.git`;
-export const RELAY_START_COMMAND = "make backend && make daemon";
 
 /** A product screenshot under public/landing/, captured by
     script/readme-snapshots (`--theme dark|light`) and saved as 1600px WebP,
@@ -106,68 +104,6 @@ export const LANDING_PRINCIPLES: readonly LandingPrinciple[] = [
   { titleKey: "landing.principle_human_title", bodyKey: "landing.principle_human_body" },
   { titleKey: "landing.principle_record_title", bodyKey: "landing.principle_record_body" },
   { titleKey: "landing.principle_runtime_title", bodyKey: "landing.principle_runtime_body" },
-];
-
-export type LandingWorkflowTone = "good" | "live" | "warn" | "neutral";
-
-export interface LandingWorkflowSlice {
-  id: string;
-  index: string;
-  tone: LandingWorkflowTone;
-  roleKey: string;
-  statusKey: string;
-  agentMeta: string;
-  summaryKey: string;
-  command: string;
-  output: string;
-}
-
-/** Interactive 4-step workflow preview illustrating Relay's handoffs and human gates. */
-export const LANDING_WORKFLOW_SLICES: readonly LandingWorkflowSlice[] = [
-  {
-    id: "architect",
-    index: "01",
-    tone: "good",
-    roleKey: "landing.workflow_step_architect_role",
-    statusKey: "landing.workflow_step_architect_status",
-    agentMeta: "Codex · Mac Studio",
-    summaryKey: "landing.workflow_step_architect_summary",
-    command: "relay plan --scope billing/webhooks",
-    output: "Spec written · 3 files scoped · handoff accepted",
-  },
-  {
-    id: "engineer",
-    index: "02",
-    tone: "live",
-    roleKey: "landing.workflow_step_engineer_role",
-    statusKey: "landing.workflow_step_engineer_status",
-    agentMeta: "Claude Code · Mac Studio",
-    summaryKey: "landing.workflow_step_engineer_summary",
-    command: "relay step 02 --verify",
-    output: "queue/webhook.ts updated · 14/14 retry tests passed",
-  },
-  {
-    id: "qa",
-    index: "03",
-    tone: "warn",
-    roleKey: "landing.workflow_step_qa_role",
-    statusKey: "landing.workflow_step_qa_status",
-    agentMeta: "Pi · Linux Build Box",
-    summaryKey: "landing.workflow_step_qa_summary",
-    command: "relay gate await --approval owner",
-    output: "Waiting for owner approval on migration diff",
-  },
-  {
-    id: "reviewer",
-    index: "04",
-    tone: "neutral",
-    roleKey: "landing.workflow_step_reviewer_role",
-    statusKey: "landing.workflow_step_reviewer_status",
-    agentMeta: "Google Antigravity · Mac Studio",
-    summaryKey: "landing.workflow_step_reviewer_summary",
-    command: "relay review --diff main..HEAD",
-    output: "Queued after QA approval gate",
-  },
 ];
 
 export const LANDING_SUPPORTED_RUNTIMES = [

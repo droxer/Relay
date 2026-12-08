@@ -11,9 +11,7 @@ import {
   LANDING_SHOT_WIDTHS,
   LANDING_STEPS,
   LANDING_TOUR,
-  LANDING_WORKFLOW_SLICES,
   RELAY_GITHUB_URL,
-  RELAY_CLONE_COMMAND,
   landingCtas,
   landingShotSrc,
   landingShotSrcSet,
@@ -113,14 +111,13 @@ describe("landingCtas", () => {
 });
 
 describe("landing copy", () => {
-  it("has every key the page renders in both locales", () => {
+  it("has the product tour keys in every locale", () => {
     const keys = [
       ...LANDING_STEPS.flatMap((step) => [step.titleKey, step.bodyKey]),
       ...LANDING_TOUR.flatMap((item) => [item.titleKey, item.bodyKey, item.altKey]),
       ...LANDING_PRINCIPLES.flatMap((item) => [item.titleKey, item.bodyKey]),
-      ...LANDING_WORKFLOW_SLICES.flatMap((slice) => [slice.roleKey, slice.statusKey, slice.summaryKey]),
     ];
-    for (const locale of ["en", "zh-CN"]) {
+    for (const locale of ["en", "zh-CN", "zh-TW"]) {
       const file = path.join(webRoot, "src", "i18n", "locales", locale, "translation.json");
       const landing = JSON.parse(readFileSync(file, "utf8")).landing as Record<string, string>;
       for (const key of keys) {
@@ -134,7 +131,6 @@ describe("landing copy", () => {
 describe("open source links", () => {
   it("points at the public repository over https", () => {
     assert.equal(RELAY_GITHUB_URL, "https://github.com/droxer/Relay");
-    assert.equal(RELAY_CLONE_COMMAND, "git clone https://github.com/droxer/Relay.git");
   });
 });
 
@@ -150,7 +146,6 @@ describe("landing theme and responsive parity", () => {
   it("keeps buttons scalable and prevents horizontal overflow across viewports", () => {
     assert.match(css, /\.landing-button\s*\{[^}]*min-height:\s*var\(--control-h-lg\)/s);
     assert.match(css, /\.landing-oss-note\s*\{[^}]*min-width:\s*0;/s);
-    assert.match(css, /\.landing-terminal\s*\{[^}]*min-width:\s*0;/s);
     for (const tier of ["1040px", "820px", "480px"]) {
       assert.match(css, new RegExp(`@media \\(max-width: ${tier}\\)`), `missing ${tier} responsive tier`);
     }
