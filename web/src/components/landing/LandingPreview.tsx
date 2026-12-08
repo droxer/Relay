@@ -1,0 +1,59 @@
+import en from "../../i18n/locales/en/public.json";
+import zhCN from "../../i18n/locales/zh-CN/translation.json";
+import zhTW from "../../i18n/locales/zh-TW/translation.json";
+import { LANDING_SHOT_SIZE } from "../../lib/landing";
+import { InlineScript } from "../InlineScript";
+import { RelayMark } from "../RelayMark";
+import { ICON } from "../icons";
+import { LandingHero } from "./LandingHero";
+
+function localized(key: "headline" | "lede" | "runtimes" | "sign_in") {
+  return <>
+    <span data-preview-language="en">{en.landing[key]}</span>
+    <span data-preview-language="zh-CN">{zhCN.landing[key]}</span>
+    <span data-preview-language="zh-TW">{zhTW.landing[key]}</span>
+  </>;
+}
+
+// The layout has already selected and started this exact responsive image.
+const showPreviewImage = `(function(){
+  var link=document.querySelector("link[data-relay-hero]");
+  var image=document.getElementById("landing-preview-shot");
+  if(!link||!image)return;
+  image.sizes=link.imageSizes;
+  image.srcset=link.imageSrcset;
+  image.src=link.href;
+})();`;
+
+/** The export also serves private paths. Its head script reveals this markup only on the public root. */
+export function LandingPreview() {
+  return (
+    <div className="landing landing-preview">
+      <header className="landing-nav">
+        <div className="landing-nav-inner">
+          <span className="landing-brand">
+            <RelayMark size={ICON.xl} tone="brand" />
+            <span className="landing-wordmark">Relay</span>
+          </span>
+        </div>
+      </header>
+      <main className="landing-main">
+        <LandingHero
+          headline={localized("headline")}
+          lede={localized("lede")}
+          runtimes={localized("runtimes")}
+          actions={<a className="landing-button landing-button-primary" href="/login">{localized("sign_in")}</a>}
+          media={
+            <figure className="landing-shot">
+              {/* The theme-aware bootstrap supplies the already preloaded source. */}
+              {/* eslint-disable-next-line @next/next/no-img-element -- static export */}
+              <img id="landing-preview-shot" alt="" width={LANDING_SHOT_SIZE.width} height={LANDING_SHOT_SIZE.height}
+                decoding="async" suppressHydrationWarning />
+              <InlineScript html={showPreviewImage} />
+            </figure>
+          }
+        />
+      </main>
+    </div>
+  );
+}

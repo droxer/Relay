@@ -101,20 +101,27 @@ const heroSizes = LANDING_SHOWCASE_SIZES;
 
 const themeScript = `(function(){try{
   var root=document.documentElement;
-  var l=localStorage.getItem("relay-web.language");
+  var l=null,t=null,hint=null;
+  try{
+    l=localStorage.getItem("relay-web.language");
+    t=localStorage.getItem("relay-web.theme");
+    hint=localStorage.getItem(${JSON.stringify(SIGNED_IN_HINT_KEY)});
+  }catch(e){}
   if(l==="en"||l==="zh-CN"||l==="zh-TW")root.setAttribute("lang",l);
-  var t=localStorage.getItem("relay-web.theme")||"system";
+  t=t||"system";
   if(t==="contrast"||t==="contrast-dark"){t="system";localStorage.setItem("relay-web.theme","system");}
   var d=matchMedia("(prefers-color-scheme: dark)").matches;
   var r=(t==="dark"||(t!=="light"&&d))?"dark":"light";
   root.setAttribute("data-theme",r);
   var p=location.pathname;
-  if((p==="/"||p==="")&&localStorage.getItem(${JSON.stringify(SIGNED_IN_HINT_KEY)})!=="1"){
+  if((p==="/"||p==="")&&hint!=="1"){
+    root.setAttribute("data-relay-public-landing","");
     var ts=r==="light"?"-light":"";
     var ls=(l==="zh-CN"||l==="zh-TW")?"-zh-CN":"";
     var hb=${JSON.stringify(heroBase)}+ts+ls;
     var k=document.createElement("link");
     k.rel="preload";k.as="image";k.href=hb+".webp";
+    k.setAttribute("data-relay-hero","");
     k.setAttribute("imagesrcset",hb+"-800w.webp 800w, "+hb+".webp 1600w");
     k.setAttribute("imagesizes",${JSON.stringify(heroSizes)});
     k.setAttribute("fetchpriority","high");

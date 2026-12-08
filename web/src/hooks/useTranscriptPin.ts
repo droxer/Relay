@@ -30,6 +30,8 @@ interface TranscriptPin {
   pinToBottom: () => void;
   /** True when the reader has scrolled meaningfully above the latest output. */
   scrolledUp: boolean;
+  /** Safe to release older mounted turns without moving the reading position. */
+  followingLatest: boolean;
   /**
    * The reader's place away from the bottom: `hold` records it — call before
    * inserting turns above it; `keep` sizes newly mounted turns and undoes any
@@ -54,8 +56,10 @@ export function useTranscriptPin(
   const [scrolledUpState, setScrolledUpState] = useState<{
     sessionId: string | undefined;
     value: boolean;
-  }>({ sessionId, value: false });
+    followingLatest: boolean;
+  }>({ sessionId, value: false, followingLatest: true });
   const scrolledUp = scrolledUpState.sessionId === sessionId && scrolledUpState.value;
+  const followingLatest = scrolledUpState.sessionId !== sessionId || scrolledUpState.followingLatest;
   const ref = useCallback((node: HTMLDivElement | null) => {
     elementRef.current = node;
     setElement(node);
@@ -86,12 +90,13 @@ export function useTranscriptPin(
     if (atBottom.current && lastPinnedTop.current !== undefined && Math.abs(top - lastPinnedTop.current) < 1) return;
     lastPinnedTop.current = undefined;
     const distanceFromBottom = el.scrollHeight - top - el.clientHeight;
-    atBottom.current = distanceFromBottom < BOTTOM_EPSILON;
+    const follow = distanceFromBottom < BOTTOM_EPSILON;
+    atBottom.current = follow;
     const nextScrolledUp = distanceFromBottom > JUMP_THRESHOLD;
     setScrolledUpState((prev) => (
-      prev.sessionId === sessionId && prev.value === nextScrolledUp
+      prev.sessionId === sessionId && prev.value === nextScrolledUp && prev.followingLatest === follow
         ? prev
-        : { sessionId, value: nextScrolledUp }
+        : { sessionId, value: nextScrolledUp, followingLatest: follow }
     ));
     if (atBottom.current) {
       anchor.current = null;
@@ -118,9 +123,9 @@ export function useTranscriptPin(
   const pinToBottom = useCallback(() => {
     scrollToBottom();
     setScrolledUpState((prev) => (
-      prev.sessionId === sessionId && !prev.value
+      prev.sessionId === sessionId && prev.followingLatest
         ? prev
-        : { sessionId, value: false }
+        : { sessionId, value: false, followingLatest: true }
     ));
   }, [scrollToBottom, sessionId]);
 
@@ -157,5 +162,5 @@ export function useTranscriptPin(
     [holdReadingPosition, keepReadingPosition],
   );
 
-  return { ref, onScroll, pinToBottom, scrolledUp, readingPosition };
+  return { ref, onScroll, pinToBottom, scrolledUp, followingLatest, readingPosition };
 }

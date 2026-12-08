@@ -774,14 +774,6 @@
     gap: var(--sp-2);
   }
 
-  .adm-content-main {
-    padding: var(--sp-4);
-  }
-
-  .project-dashboard .adm-dash-kpis {
-    padding-inline: var(--sp-4);
-  }
-
   @media (prefers-reduced-motion: reduce) {
     .messenger-shell .sidenav-btn {
       opacity: 1;

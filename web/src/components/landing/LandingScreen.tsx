@@ -24,6 +24,7 @@ import { RelayMark } from "../RelayMark";
 import { ICON, ThemeDark, ThemeLight } from "../icons";
 import { PublicLink } from "../waitlist/PublicLink";
 import { GithubLink, GithubMark } from "./GithubMark";
+import { LandingHero } from "./LandingHero";
 
 const HOW_ID = "landing-how";
 const WORKFLOWS_ID = "landing-workflows";
@@ -175,31 +176,22 @@ export function LandingScreen({ onThemeChange }: { onThemeChange?: (theme: Theme
 
       <main className="landing-main">
         {/* 1. Hero: Minimal split layout — statement + CTAs on left, live product screenshot on right */}
-        <section className="landing-hero" aria-labelledby="landing-headline">
-          <div className="landing-container landing-hero-grid">
-            <div className="landing-hero-copy">
-              <h1 className="landing-headline" id="landing-headline">
-                {t("landing.headline")}
-              </h1>
-              <p className="landing-lede">{t("landing.lede")}</p>
-              <div className="landing-ctas">
-                <CtaLink cta={ctas.primary} tone="primary" />
-                {ctas.secondary ? (
-                  <PublicLink href={ctas.secondary.href} className="landing-inline-link">
-                    {t(ctas.secondary.labelKey)}
-                  </PublicLink>
-                ) : (
-                  <SectionLink id={HOW_ID} className="landing-inline-link" label={t("landing.cta_secondary")} />
-                )}
-              </div>
-              <p className="landing-hero-runtimes">{t("landing.runtimes")}</p>
-            </div>
-
-            <div className="landing-hero-media">
-              <Shot shot={LANDING_SHOWCASE_SHOT} alt={t("landing.hero_alt")} eager />
-            </div>
-          </div>
-        </section>
+        <LandingHero
+          headline={t("landing.headline")}
+          lede={t("landing.lede")}
+          runtimes={t("landing.runtimes")}
+          actions={<>
+            <CtaLink cta={ctas.primary} tone="primary" />
+            {ctas.secondary ? (
+              <PublicLink href={ctas.secondary.href} className="landing-inline-link">
+                {t(ctas.secondary.labelKey)}
+              </PublicLink>
+            ) : (
+              <SectionLink id={HOW_ID} className="landing-inline-link" label={t("landing.cta_secondary")} />
+            )}
+          </>}
+          media={<Shot shot={LANDING_SHOWCASE_SHOT} alt={t("landing.hero_alt")} eager />}
+        />
 
         {/* 2. How it works: 3 concise steps */}
         <section className="landing-section" id={HOW_ID} tabIndex={-1} aria-labelledby="landing-how-title">

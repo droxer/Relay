@@ -1,14 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useAuthRedirect } from "../hooks/useAuthRedirect";
-import { useAuthSession } from "../hooks/useAuthSession";
+import { AUTH_CAPABILITIES_QUERY_KEY, useAuthSession } from "../hooks/useAuthSession";
 import { useLocationPathname } from "../hooks/useLocationPathname";
 import i18n from "../i18n";
 import { deviceApprovalCode, isLandingPath, parseAppPath } from "../lib/appRoute";
 import { applyTheme, normalizeLanguage, readLanguage, readSignedInHint, readTheme, writeTheme, type Theme } from "../lib/appStorage";
 import { registerPwaServiceWorker } from "../lib/pwa";
 import { preloadRouteChunks } from "../lib/routeChunks";
+import { configurePersonalQueryCache } from "../lib/personalQueryCache";
+import { preloadSessionSnapshot } from "../lib/sessionSnapshotRequest";
 import { AuthChecking } from "./AuthChecking";
 import { preloadMarkdown } from "./LazyMarkdown";
 import { LandingScreen } from "./landing/LandingScreen";
@@ -39,16 +42,28 @@ function changeTheme(theme: Theme) {
   writeTheme(theme);
 }
 
-export function RelayEntry() {
+export function RelayEntry({ landingPreview }: { landingPreview: ReactNode }) {
   const pathname = useLocationPathname();
   const { user, authChecked, setUser } = useAuthSession();
   const [hasOpened, setHasOpened] = useState(false);
+  const [publicLanguageReady, setPublicLanguageReady] = useState(false);
   const markOpened = useCallback(() => setHasOpened(true), []);
   const landing = pathname !== null && isLandingPath(pathname);
   const location = pathname === null ? null : parseAppPath(pathname);
   const onAuthPage = Boolean(location?.login || location?.publicPage);
   const signedIn = user !== null;
   const admin = user?.role === "admin";
+  const accountId = user?.id;
+  const authClient = useQueryClient();
+  const personalClient = useMemo(() => {
+    if (!accountId) return null;
+    const client = new QueryClient({ defaultOptions: authClient.getDefaultOptions() });
+    configurePersonalQueryCache(client);
+    const flags = authClient.getQueryData(AUTH_CAPABILITIES_QUERY_KEY);
+    if (flags) client.setQueryData(AUTH_CAPABILITIES_QUERY_KEY, flags);
+    return client;
+  }, [accountId, authClient]);
+  useEffect(() => () => personalClient?.clear(), [personalClient]);
 
   useAuthRedirect({ ready: pathname !== null && authChecked, signedIn, pathname });
   useEffect(() => { void registerPwaServiceWorker(); }, []);
@@ -57,14 +72,18 @@ export function RelayEntry() {
     if (signedIn) return;
     const language = readLanguage();
     document.documentElement.lang = language;
-    if (i18n.language !== language) void i18n.changeLanguage(language);
+    let current = true;
+    const ready = i18n.language === language ? Promise.resolve() : i18n.changeLanguage(language);
+    void ready.catch(() => undefined).then(() => { if (current) setPublicLanguageReady(true); });
     const scheme = window.matchMedia?.("(prefers-color-scheme: dark)");
-    if (!scheme) return;
     const onChange = () => {
       if (readTheme() === "system") applyTheme("system");
     };
-    scheme.addEventListener("change", onChange);
-    return () => scheme.removeEventListener("change", onChange);
+    scheme?.addEventListener("change", onChange);
+    return () => {
+      current = false;
+      scheme?.removeEventListener("change", onChange);
+    };
   }, [signedIn]);
 
   const app = useScreen(loadApp, signedIn);
@@ -74,16 +93,19 @@ export function RelayEntry() {
   // The redirect above resolves returnTo before these downloads start.
   // Load route code alongside the app and any route data requests.
   useEffect(() => {
-    if (!signedIn) return;
+    if (!personalClient) return;
     const destination = parseAppPath(window.location.pathname);
     const { route, sessionId, notFound } = destination;
     const adminOnly = route === "admin" || route === "channels";
     if (!notFound && (!adminOnly || admin)
       && !deviceApprovalCode(window.location.pathname, window.location.search)) {
       preloadRouteChunks(destination);
-      if (sessionId) preloadMarkdown();
+      if (sessionId) {
+        preloadMarkdown();
+        if (!app) preloadSessionSnapshot(personalClient, sessionId);
+      }
     }
-  }, [admin, pathname, signedIn]);
+  }, [admin, app, pathname, personalClient]);
 
   useEffect(() => {
     if (!user || app) return;
@@ -91,8 +113,10 @@ export function RelayEntry() {
     if (i18n.language !== language) void i18n.changeLanguage(language).catch(() => undefined);
   }, [app, user]);
 
+  const showLanding = !signedIn && landing && (authChecked || !readSignedInHint());
+  const keepLandingPreview = pathname === null || showLanding && !hasOpened && !publicLanguageReady;
   let publicScreen;
-  if (!signedIn && landing && (authChecked || !readSignedInHint())) {
+  if (showLanding && !keepLandingPreview) {
     publicScreen = <LandingScreen onThemeChange={changeTheme} />;
   } else if (!signedIn && authChecked && auth) {
     publicScreen = <auth.AuthScreens publicPage={location?.publicPage} onAuthenticated={setUser} />;
@@ -101,9 +125,10 @@ export function RelayEntry() {
 
   return (
     <>
+      {keepLandingPreview && landingPreview}
       {!hasOpened && <AuthChecking startup />}
-      {signedIn && app ? (
-        <app.App user={user} setUser={setUser} key={user.id} onInitialScreenReady={hasOpened ? undefined : markOpened} />
+      {user && personalClient && app ? (
+        <app.App user={user} setUser={setUser} personalClient={personalClient} key={user.id} onInitialScreenReady={hasOpened ? undefined : markOpened} />
       ) : publicScreen ?? (hasOpened ? <AuthChecking /> : null)}
     </>
   );

@@ -14,6 +14,16 @@ export const SESSIONS_QUERY_KEY = ["relay", "sessions"] as const;
  */
 type PolledSession = RelaySession & { summaryEventCount?: number };
 
+function summaryFields(summary: SessionSummary) {
+  // Older servers can ignore view=summary. Their full list records must not
+  // replace the compact transcript window, runs, or queue already hydrated.
+  return omit(summary as SessionSummary & Partial<RelaySession>,
+    "eventCount", "runCount", "artifactCount", "events", "eventStart",
+    "transcriptRevision", "agentRuns", "participants", "decisions", "artifacts",
+    "collaborationRounds", "messageQueue",
+  );
+}
+
 export function observedSessionEventCount(session: RelaySession): number {
   return (session.eventStart ?? 0) + session.events.length;
 }
@@ -30,16 +40,15 @@ export function summaryEventCountOf(session: RelaySession | undefined): number |
 }
 
 function inflateSessionSummary(summary: SessionSummary): RelaySession {
-  const { artifactCount, ...fields } = omit(summary, "eventCount", "runCount");
   return {
-    ...fields,
+    ...summaryFields(summary),
     summaryEventCount: summary.eventCount,
     workOutcome: summary.workOutcome ?? undefined,
     participants: ["human"],
     agentRuns: [],
     // A summary carries the count but not the records — see the field's note
     // on RelaySession. The backlog's result line needs only the number.
-    workspaceArtifactCount: artifactCount,
+    workspaceArtifactCount: summary.artifactCount,
     artifacts: [],
     decisions: [],
     collaborationRounds: [],
@@ -57,16 +66,20 @@ export function mergeSessionSummaries(
     if (!existing) return inflateSessionSummary(summary);
     // A request can return after SSE or another summary advanced the cache.
     if (summary.eventCount < knownEventCount(existing)) return existing;
-    const { artifactCount, ...fields } = omit(summary, "eventCount", "runCount");
+    const keepDetailTitle = summaryEventCountOf(existing) === undefined
+      && summary.eventCount === observedSessionEventCount(existing) && summary.updatedAt <= existing.updatedAt;
     return {
       ...existing,
-      ...fields,
+      ...summaryFields(summary),
+      // At the same revision a late list response can carry an older label than
+      // the exact record. Keep the detail label and still update derived activity.
+      ...(keepDetailTitle && existing.title ? { title: existing.title } : {}),
       summaryEventCount: summary.eventCount,
       workOutcome: summary.workOutcome ?? undefined,
       // A newer summary has no outcome text. Do not pair its new result with
       // an earlier round's reason while the detailed event stream catches up.
       finalOutcome: summary.eventCount > observedSessionEventCount(existing) ? undefined : existing.finalOutcome,
-      workspaceArtifactCount: artifactCount,
+      workspaceArtifactCount: summary.artifactCount,
     } as PolledSession;
   });
 }

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { brotliCompressSync, constants as zlibConstants } from "node:zlib";
 import type { HomeStatsResponse } from "../src/api-client/home";
 
 /* Loading and rendering budgets, measured against the production export.
@@ -42,7 +43,7 @@ const LONG_THREAD = session("s-0", 0, 150);
 
 const markdownSignatures = ["KaTeX parse error", "highlightAuto", "micromark"];
 const appSignature = "Manage users, computers, and organization settings.";
-const appStylesSignature = ".adm-dash-kpis";
+const adminDashboardStylesSignature = ".adm-dash-kpis";
 const threadComposerSignature = "composer-textarea-wrap";
 const katexStylesSignature = "KaTeX_Main";
 const projectWorkspaceSignature = "project-tasks-tab-count";
@@ -727,6 +728,9 @@ test("a long transcript mounts its newest turns and reveals older ones on scroll
   const readingDrift = await sampleTranscriptDrift(turns.locator("> :first-child").first(), ".transcript-turn", true);
   await expect.poll(() => turns.count()).toBeGreaterThan(initial);
   expect(await readingDrift(), "revealing the local page holds the reading position").toBeLessThanOrEqual(2);
+  await page.getByRole("button", { name: "Jump to latest" }).click();
+  await expect(turns, "latest remounts only the recent window").toHaveCount(initial);
+  await expect(page.locator(".agent-code").last()).toContainText("turn149");
 });
 
 test("scrolling up through turns not yet laid out keeps every step where the reader put it", async ({ page }) => {
@@ -917,9 +921,18 @@ test("scrolling toward older messages fetches one history page without moving th
   }
 });
 
-for (const viewport of [{ width: 390, height: 800 }, { width: 1920, height: 900 }]) {
-  test(`the landing hero starts before JavaScript at ${viewport.width}px`, async ({ page }) => {
+for (const { viewport, language, colorScheme, heroPath, action, alt } of [
+  { viewport: { width: 390, height: 800 }, language: "en", colorScheme: "light", heroPath: "/landing/home-light-800w.webp",
+    action: "Sign in", alt: /Relay Home with an Up next queue/ },
+  { viewport: { width: 1920, height: 900 }, language: "en", colorScheme: "light", heroPath: "/landing/home-light.webp",
+    action: "Sign in", alt: /Relay Home with an Up next queue/ },
+  { viewport: { width: 390, height: 800 }, language: "zh-CN", colorScheme: "dark", heroPath: "/landing/home-zh-CN-800w.webp",
+    action: "登录", alt: /Relay/ },
+] as const) {
+  test(`the landing hero starts before JavaScript at ${viewport.width}px (${language})`, async ({ page }) => {
     await page.setViewportSize(viewport);
+    await page.emulateMedia({ colorScheme });
+    await page.addInitScript(locale => localStorage.setItem("relay-web.language", locale), language);
     await page.route("**/api/**", route => route.fulfill({ json: { authenticated: false, waitlistEnabled: false } }));
     const imageRequests: string[] = [];
     page.on("request", request => {
@@ -935,20 +948,30 @@ for (const viewport of [{ width: 390, height: 800 }, { width: 1920, height: 900 
       await route.continue();
     });
 
-    const heroPath = viewport.width === 390 ? "/landing/home-light-800w.webp" : "/landing/home-light.webp";
     try {
       await page.goto("/", { waitUntil: "commit" });
       await expect.poll(() => scriptRequested).toBe(true);
       await expect.poll(() => imageRequests).toEqual([heroPath]);
+      await expect(page.locator("#landing-headline")).toBeVisible({ timeout: 2500 });
+      await expect(page.locator(".landing-hero").getByRole("link", { name: action })).toBeVisible();
     } finally {
       releaseScripts();
     }
 
-    const hero = page.getByRole("img", { name: /Relay Home with an Up next queue/ });
+    const hero = page.locator(".landing-hero").getByRole("img", { name: alt });
     await expect.poll(() => hero.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
     expect(imageRequests.filter(path => path.startsWith("/landing/home"))).toEqual([heroPath]);
   });
 }
+
+test("the static landing preview stays hidden on private URLs and a returning Account's root", async ({ page }) => {
+  await page.route("**/_next/static/**/*.js", route => route.abort());
+  await page.goto("/threads");
+  await expect(page.locator("#landing-headline")).toBeHidden();
+  await page.evaluate(() => localStorage.setItem("relay-web.signedIn", "1"));
+  await page.goto("/");
+  await expect(page.locator("#landing-headline")).toBeHidden();
+});
 
 test("idle landing and sign-in keep the signed-in bundle off the wire", async ({ page }) => {
   await page.addInitScript(() => {
@@ -964,7 +987,7 @@ test("idle landing and sign-in keep the signed-in bundle off the wire", async ({
   await page.waitForLoadState("networkidle");
   const landing = (await Promise.all(assets.values())).join("\n");
   expect(landing).not.toContain(appSignature);
-  expect(landing).not.toContain(appStylesSignature);
+  expect(landing).not.toContain(adminDashboardStylesSignature);
   expect(landing).not.toContain(".login-screen{");
 
   await page.getByRole("link", { name: "Sign in", exact: true }).first().click();
@@ -974,7 +997,7 @@ test("idle landing and sign-in keep the signed-in bundle off the wire", async ({
   await page.waitForLoadState("networkidle");
   const signIn = (await Promise.all(assets.values())).join("\n");
   expect(signIn).not.toContain(appSignature);
-  expect(signIn).not.toContain(appStylesSignature);
+  expect(signIn).not.toContain(adminDashboardStylesSignature);
 });
 
 for (const { path, staleHint } of [
@@ -1030,6 +1053,14 @@ for (const { path, panel } of [
     const css = (await Promise.all([...assets].filter(([path]) => path.endsWith(".css")).map(([, body]) => body))).join("\n");
     for (const signature of [...markdownSignatures, threadComposerSignature]) expect(script).not.toContain(signature);
     expect(css).not.toContain(katexStylesSignature);
+    if (path.startsWith("/settings")) {
+      expect(css.includes(adminDashboardStylesSignature)).toBe(false);
+      const sheets = [...assets].filter(([path]) => path.endsWith(".css"));
+      const bytes = (await Promise.all(sheets.map(async ([, body]) => brotliCompressSync(await body, {
+        params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 5 },
+      }).byteLength))).reduce((total, size) => total + size, 0);
+      expect(bytes, "cold Settings stylesheet transfer budget").toBeLessThanOrEqual(90 * 1024);
+    }
   });
 }
 
@@ -1055,6 +1086,68 @@ test("a Project workspace downloads its code while the Project list is pending",
     index.resolve();
   }
   await expect(page.locator(".project-workspace-page")).toContainText(project.name);
+});
+
+test("a direct Project Tasks link starts its detail and board reads during the index request", async ({ page }) => {
+  const project = { id: "perf-project", name: "Sample project", computerId: "node:perf-node", ownerUserId: USER_ID,
+    enabled: true, workspaceLayout: "project", version: 1, createdAt: hoursAgo(2), updatedAt: hoursAgo(1) };
+  const index = Promise.withResolvers<void>();
+  const reads: string[] = [];
+  await page.route("**/api/**", async route => {
+    const { pathname, searchParams } = new URL(route.request().url());
+    if (pathname.endsWith("/auth/me")) return route.fulfill({ json: { authenticated: true, user: USER } });
+    if (pathname.endsWith("/projects") && searchParams.get("view") === "index") {
+      reads.push("index");
+      await index.promise;
+      return route.fulfill({ json: { projects: [{ ...project, memberCount: 0 }] } });
+    }
+    if (pathname.endsWith(`/projects/${project.id}`)) {
+      reads.push("detail");
+      return route.fulfill({ json: { project: { ...project, members: [], view: "directory" } } });
+    }
+    if (pathname.endsWith("/tasks") && searchParams.get("projectId") === project.id) {
+      reads.push("board");
+      expect(["q", "page", "sort"].map(key => searchParams.get(key))).toEqual(["existing", "2", "-priority"]);
+      return route.fulfill({ json: { tasks: [], issueCount: 0, page: { page: 1, total: 0 }, tags: [] } });
+    }
+    return route.fulfill({ json: { agents: [], teams: [], nodes: [computer], sessions: [], homeTaskNeedsYou: 0 } });
+  });
+  try {
+    await page.goto(`/projects/${project.id}?tab=tasks&q=existing&page=2&sort=-priority`);
+    await expect.poll(() => [...reads].sort(), { timeout: 3000 }).toEqual(["board", "detail", "index"]);
+  } finally {
+    index.resolve();
+  }
+  await expect(page.locator(".project-workspace-page")).toContainText(project.name);
+  expect(reads.filter(read => read === "board")).toHaveLength(1);
+  expect(reads.filter(read => read === "detail")).toHaveLength(1);
+});
+
+test("a direct Thread starts its snapshot before the signed-in styles finish", async ({ page }) => {
+  await mockApi(page);
+  const appCss = Promise.withResolvers<void>();
+  let stylesPending = false;
+  let snapshots = 0;
+  await page.route("**/_next/static/**/*.css", async route => {
+    const response = await route.fetch();
+    if ((await response.text()).includes(".messenger-shell{")) {
+      stylesPending = true;
+      await appCss.promise;
+    }
+    await route.fulfill({ response });
+  });
+  page.on("request", request => {
+    if (new URL(request.url()).pathname === "/api/v1/threads/s-0") snapshots++;
+  });
+  try {
+    await page.goto("/threads/s-0", { waitUntil: "commit" });
+    await expect.poll(() => stylesPending).toBe(true);
+    await expect.poll(() => snapshots, { timeout: 3000 }).toBe(1);
+  } finally {
+    appCss.resolve();
+  }
+  await expect(page.locator(".agent-code").last()).toContainText("turn149");
+  expect(snapshots).toBe(1);
 });
 
 for (const [notation, math] of [["dollar delimiters", "$$\nx^2\n$$"], ["an encoded math fence", "~~~m&#97;th\ny^2\n~~~"]]) {
@@ -1099,7 +1192,8 @@ test("sign-in resumes a protected Thread and renders its code blocks", async ({ 
   expect(new URL(page.url()).pathname).toMatch(/\/threads\/s-0$/);
   const code = (await Promise.all(assets.values())).join("\n");
   expect(code).toContain(appSignature);
-  expect(code).toContain(appStylesSignature);
+  expect(code).toContain(".messenger-shell{");
+  expect(code.includes(adminDashboardStylesSignature)).toBe(false);
   expect(code).toContain("micromark");
   expect(code).toContain("highlightAuto");
   expect(code).not.toContain("KaTeX parse error");

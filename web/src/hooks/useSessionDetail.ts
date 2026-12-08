@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { RelaySession } from "../types";
 import { mergeSessionSnapshotIntoSessions, observedSessionEventCount, SESSIONS_QUERY_KEY, sessionTrailsSummary, summaryEventCountOf } from "../lib/sessionPollMerge";
+import { takePreloadedSessionSnapshot } from "../lib/sessionSnapshotRequest";
 import { isSessionStreamConnected } from "../lib/sessionStreamStatus";
 import { applySessionEventUnchecked, applySessionEventsUnchecked } from "../lib/sessionEvents";
 import { RELAY_POLL_INTERVALS_MS } from "../lib/relayPolling";
@@ -69,6 +70,7 @@ export function useSessionDetail(sessionId: string | undefined, enabled: boolean
     // Metadata alone is insufficient if the list evicted the actual detail.
     if (!current || sessionTrailsSummary(current)) initial = undefined;
     if (current && initial) primeQueue(current);
+    let preload = forceRetry.current ? undefined : takePreloadedSessionSnapshot(queryClient, sessionId);
     let hydratedStatus = forceRetry.current ? undefined : initial?.status;
     forceRetry.current = false;
     setReadySessionId(hydratedStatus === undefined ? undefined : sessionId);
@@ -77,6 +79,8 @@ export function useSessionDetail(sessionId: string | undefined, enabled: boolean
     let denied = false;
     const hydrate = async () => {
       if (pending || denied || controller.signal.aborted) return;
+      const startupRequest = preload;
+      preload = undefined;
       const cached = queryClient.getQueryData<RelaySession[]>(SESSIONS_QUERY_KEY)?.find(s => s.id === sessionId);
       const trails = sessionTrailsSummary(cached)
         && !isSessionStreamConnected();
@@ -98,7 +102,7 @@ export function useSessionDetail(sessionId: string | undefined, enabled: boolean
       if (hydratedStatus !== undefined && cached?.status === hydratedStatus && !trails && !fallbackDue && !executionDue && !workflowStale && !artifactIndexDue) return;
       pending = true;
       try {
-        const snapshot = await fetchSessionSnapshot(queryClient, sessionId);
+        const snapshot = await (startupRequest ?? fetchSessionSnapshot(queryClient, sessionId));
         const merged = await reconcileSessionSnapshot(queryClient, snapshot, controller.signal);
         // A shared request may have started before the list saw newer events.
         // Keep the fallback eligible until the cache has caught up.

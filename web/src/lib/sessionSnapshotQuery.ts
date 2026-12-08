@@ -1,31 +1,10 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { getSession, type SessionSnapshotCache } from "../api";
+import { fetchSessionSnapshot, sessionSnapshotKey } from "./sessionSnapshotRequest";
+export { fetchSessionSnapshot } from "./sessionSnapshotRequest";
 import { readOlderTranscript } from "../api-client/sessions";
 import type { RelaySession } from "../types";
 import { applySessionEventUnchecked, applySessionEventsUnchecked } from "./sessionEvents";
 import { mergeSessionSnapshotIntoSessions, observedSessionEventCount, SESSIONS_QUERY_KEY } from "./sessionPollMerge";
-
-const sessionSnapshotKey = (sessionId: string) => ["session-snapshot", sessionId] as const;
-
-/** Detail hydration and an SSE failure share one in-flight HTTP read. The
- * merged sessions collection can advance through SSE. Keep the last HTTP
- * snapshot separately so the next read can validate its exact event prefix. */
-export async function fetchSessionSnapshot(client: QueryClient, sessionId: string, options?: { reuseRecent?: boolean }) {
-  const queryKey = sessionSnapshotKey(sessionId);
-  const result = await client.fetchQuery({
-    queryKey,
-    queryFn: async ({ signal }) => {
-      const cache = { ...client.getQueryData<SessionSnapshotCache>(queryKey) };
-      const snapshot = await getSession(sessionId, signal, cache);
-      return { ...cache, snapshot };
-    },
-    staleTime: options?.reuseRecent && !client.isFetching({ queryKey, exact: true }) ? 5_000 : 0,
-    gcTime: 2 * 60_000,
-    structuralSharing: false,
-    retry: false,
-  });
-  return result.snapshot;
-}
 
 /** A request that predates a write can have the same event count and an
  * older lease phase. Wait for it before reading the committed execution. */

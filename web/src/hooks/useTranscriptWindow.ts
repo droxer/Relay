@@ -13,6 +13,7 @@ type WindowState = {
   visible: number;
   eventStart: number;
   hasEvents: boolean;
+  followingLatest: boolean;
 };
 
 const PREFETCH_SCROLL_TOP = 600;
@@ -32,22 +33,25 @@ export function useTranscriptWindow(
   eventStart: number,
   hasEvents: boolean,
   readingPosition: ReadingPosition,
+  followingLatest: boolean,
   loadEarlier?: (beforeInsert: () => void) => Promise<void>,
 ): {
   start: number;
   sentinelRef: (node: HTMLDivElement | null) => void;
 } {
-  const [state, setState] = useState<WindowState>({ sessionId, total, visible: TRANSCRIPT_PAGE_SIZE, eventStart, hasEvents });
+  const [state, setState] = useState<WindowState>({
+    sessionId, total, visible: TRANSCRIPT_PAGE_SIZE, eventStart, hasEvents, followingLatest,
+  });
 
   // Derived from props during render, not in an effect: an effect would
   // mount the whole transcript for one frame before cutting it back.
   let current = state;
-  if (state.sessionId !== sessionId || state.hasEvents !== hasEvents) {
-    current = { sessionId, total, visible: TRANSCRIPT_PAGE_SIZE, eventStart, hasEvents };
-  } else if (state.total !== total || state.eventStart !== eventStart) {
+  if (state.sessionId !== sessionId || state.hasEvents !== hasEvents || followingLatest && !state.followingLatest) {
+    current = { sessionId, total, visible: TRANSCRIPT_PAGE_SIZE, eventStart, hasEvents, followingLatest };
+  } else if (state.total !== total || state.eventStart !== eventStart || state.followingLatest !== followingLatest) {
     const visible = eventStart < state.eventStart
-      ? total : transcriptVisibleAfter(state.total, state.visible, total);
-    current = { sessionId, total, visible, eventStart, hasEvents };
+      ? total : transcriptVisibleAfter(state.total, state.visible, total, followingLatest);
+    current = { sessionId, total, visible, eventStart, hasEvents, followingLatest };
   }
   if (current !== state) setState(current);
 

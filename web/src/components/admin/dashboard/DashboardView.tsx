@@ -1,5 +1,7 @@
 "use client";
 
+import "../../../styles/dashboard.css";
+
 import { useState } from "react";
 import { DashboardRangePicker } from "./DashboardRangePicker";
 import { dashboardPresetRange, type DashboardRangeSelection, type DashboardDateRange } from "../../../lib/dashboardRange";

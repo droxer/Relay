@@ -725,3 +725,26 @@
     padding: var(--sp-4);
   }
 }
+
+/* The shared export can be reached at both public and private addresses. */
+.landing-preview {
+  display: none;
+}
+
+[data-relay-public-landing] .landing-preview {
+  display: block;
+}
+
+[data-relay-public-landing] .landing-preview + .login-checking {
+  display: none;
+}
+
+.landing-preview [data-preview-language] {
+  display: none;
+}
+
+.landing-preview [data-preview-language="en"]:lang(en),
+.landing-preview [data-preview-language="zh-CN"]:lang(zh-CN),
+.landing-preview [data-preview-language="zh-TW"]:lang(zh-TW) {
+  display: inline;
+}

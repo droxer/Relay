@@ -5,6 +5,7 @@ import "./styles/app.css";
 import "./i18n/app";
 
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import type { QueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { DialogProvider } from "./components/ui/DialogProvider";
 import { TooltipProvider } from "./components/ui/tooltip";
@@ -43,6 +44,7 @@ export function SignedInProviders({ children }: { children: ReactNode }) {
 interface AppProps {
   user: CurrentUser;
   setUser: (user: CurrentUser | null) => void;
+  personalClient: QueryClient;
   onInitialScreenReady?: () => void;
 }
 
@@ -54,7 +56,7 @@ export function App(props: AppProps) {
   );
 }
 
-function SignedInScreen({ user, setUser, onInitialScreenReady }: AppProps) {
+function SignedInScreen({ user, setUser, personalClient, onInitialScreenReady }: AppProps) {
   const { t, i18n } = useTranslation();
   const { reportMutationError } = useMutationError();
   const setSelectedUser = useRelayStore((s) => s.setSelectedUser);
@@ -115,7 +117,7 @@ function SignedInScreen({ user, setUser, onInitialScreenReady }: AppProps) {
 
   const deviceCode = deviceApprovalCode(pathname ?? "", search ?? "");
   if (deviceCode) return <DeviceApproval code={deviceCode} user={user} />;
-  return <PersonalSpaceProvider>
+  return <PersonalSpaceProvider client={personalClient}>
     <AuthenticatedApp user={user} setUser={setUser} preferences={preferences} />
   </PersonalSpaceProvider>;
 }

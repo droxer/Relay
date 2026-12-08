@@ -125,6 +125,10 @@ describe("transcript window", () => {
     assert.equal(transcriptVisibleAfter(100, TRANSCRIPT_PAGE_SIZE, 300), 240);
   });
 
+  it("keeps the newest page mounted as output advances past it", () => {
+    assert.equal(transcriptVisibleAfter(100, TRANSCRIPT_PAGE_SIZE, 300, true), TRANSCRIPT_PAGE_SIZE);
+  });
+
   it("follows a shrinking transcript", () => {
     assert.equal(transcriptVisibleAfter(150, 80, 60), 60);
   });

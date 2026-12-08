@@ -49,6 +49,24 @@ function summary(partial: Partial<SessionSummary> = {}): SessionSummary {
 }
 
 describe("session poll merging", () => {
+  it("keeps the compact transcript when a legacy list read arrives after hydration", () => {
+    const older = { id: "older", type: "user.message", sessionId: "ses_1", timestamp: "2026-06-20T00:00:01.000Z", text: "Older" } as const;
+    const latest = { ...older, id: "latest", text: "Latest" };
+    const snapshot = session({ events: [latest], eventStart: 1, transcriptRevision: "current" });
+    const legacy = { ...summary({ title: "Updated title" }), events: [older, latest], eventStart: 0 };
+    const [merged] = mergeSessionSummaries([snapshot], [legacy]);
+    assert.equal(merged.title, "Updated title");
+    assert.equal(merged.eventStart, 1);
+    assert.equal(merged.transcriptRevision, "current");
+    assert.equal(merged.events, snapshot.events);
+  });
+
+  it("keeps a hydrated detail title when a same-revision list arrives late", () => {
+    const snapshot = session({ title: "Exact thread title", updatedAt: "2026-06-20T00:00:02.000Z" });
+    const [merged] = mergeSessionSummaries([snapshot], [summary({ title: "Old thread title", eventCount: 0 })]);
+    assert.equal(merged.title, "Exact thread title");
+  });
+
   it("keeps a resumed summary when a pre-resume detail or summary arrives late", () => {
     const blocked = session({ status: "completed", workOutcome: "blocked", events: [
       { id: "ended", type: "session.completed", sessionId: "ses_1", timestamp: "2026-06-20T00:00:01.000Z", outcome: "Needs input", workOutcome: "blocked" },
