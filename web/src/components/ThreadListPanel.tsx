@@ -218,7 +218,7 @@ export function ThreadListPanel({
     ) : null),
     limited.hasMore ? <div key={`more-${limit}`} ref={sentinelRef} className="conversation-rail-sentinel" aria-hidden="true" /> : null,
     // Every loaded row is mounted: the next rows are on the server.
-    !limited.hasMore && paging?.hasMore ? <OlderThreadsLoader key="older" paging={paging} loadedCount={threads.length} /> : null];
+    !limited.hasMore && paging?.hasMore ? <OlderThreadsLoader key="older-loader" paging={paging} loadedCount={threads.length} /> : null];
   };
 
   return (

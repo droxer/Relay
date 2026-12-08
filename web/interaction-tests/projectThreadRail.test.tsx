@@ -78,3 +78,22 @@ it('answers a project plus kind filter that empties the list with one message an
   expect(onProjectFilterChange).toHaveBeenCalledWith('all');
   expect(onKindFilterChange).toHaveBeenCalledWith('all');
 });
+
+it('renders the older activity group alongside OlderThreadsLoader without duplicate keys', () => {
+  const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    const oldSession = {
+      id: 's-old', projectId: 'p', title: 'Old thread', taskGoal: 'Old thread',
+      status: 'completed', updatedAt: '2020-01-01T00:00:00Z', agentRuns: [],
+    } as unknown as RelaySession;
+    render(panel('/threads', 's-old', {
+      threads: [{ session: oldSession }],
+      paging: { hasMore: true, loading: false, failed: false, loadMore: vi.fn() },
+    }));
+    expect(screen.getByRole('list', { name: 'thread.activity_group.older' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'thread.load_more' })).toBeTruthy();
+    expect(errorSpy).not.toHaveBeenCalled();
+  } finally {
+    errorSpy.mockRestore();
+  }
+});

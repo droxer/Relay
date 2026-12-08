@@ -47,7 +47,7 @@
   height: 100dvh;
   min-height: 100dvh;
   overflow: hidden;
-  background: var(--surface-0);
+  background: var(--surface-rail);
   padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   /* No transition on the track list: animating it re-laid out the whole app
      (rail, transcript, composer) on every frame of a sidebar collapse. The

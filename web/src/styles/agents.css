@@ -420,14 +420,9 @@
 
   /* Stacked under the roster, the detail sheet sizes to its content so the
      page owns one scroll instead of clipping rows inside a fixed box. */
-  .agents-detail > .workspace-page {
+  .agents-page .agents-detail > .workspace-page {
     height: auto;
     overflow: visible;
-  }
-
-  html[data-theme="light"] .agents-detail > .workspace-page {
-    margin: var(--sp-3);
-    height: auto;
   }
 }
 
@@ -459,10 +454,6 @@
   .agents-page[data-view="detail"] .agents-detail > .workspace-page {
     height: 100%;
     overflow: hidden;
-  }
-
-  html[data-theme="light"] .agents-detail > .workspace-page {
-    margin: 0;
   }
 
   .agents-mobile-back {

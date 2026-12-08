@@ -84,45 +84,102 @@ html[data-theme="dark"] .page-header {
   --surface-header-bg: var(--surface-0);
 }
 
-/* ── Framed Sheet — warm stone light frame around crisp white sheets ──
-   In the light register, the shell and sidenav share the tinted stone ground
-   (--surface-0 / --surface-rail) with no rule between them, and the work
-   canvas sits inside as a crisp white sheet inset 8px from the right and
-   bottom edges with a single hairline edge and no shadow. On phones (<=820px)
-   the frame collapses so the sheet fills the viewport edge to edge. */
-html[data-theme="light"] .sidenav-panel {
+/* ── Framed Sheet — rail frame around work sheets (both dark and light) ──
+   In both registers, the shell and sidenav share the rail ground
+   (--surface-rail) with no rule between them, and every route's work canvas
+   sits inside as a Framed Sheet (--surface-sheet) inset 8px from the top,
+   right, and bottom edges with a single hairline edge and no shadow. On
+   phones (<=820px) the frame collapses so the sheet fills the viewport edge to
+   edge. */
+.sidenav-panel {
   border-right-color: transparent;
 }
 
-/* Light-mode chat canvas sits on the crisp white sheet plane (--surface-1) so
-   the elevation ladder runs stone rail (#f5f4f2) -> warm list (#faf9f7) ->
-   white reading canvas (#ffffff), giving user bubbles, code fences, and inline
-   code clean separation from the page ground. */
-html[data-theme="light"] .chat-panel {
-  background: var(--surface-1);
-}
-
-html[data-theme="light"] .home-page,
-html[data-theme="light"] .sec-shell,
-html[data-theme="light"] .backlog-page,
-html[data-theme="light"] .routine-page,
-html[data-theme="light"] .workspace-page,
-html[data-theme="light"] .computer-page,
-html[data-theme="light"] .agents-page,
-html[data-theme="light"] .teams-page,
-html[data-theme="light"] .skills-page {
+.home-page,
+.sec-shell,
+.backlog-page,
+.routine-page,
+.workspace-page,
+.computer-page,
+.agents-page,
+.teams-page,
+.skills-page,
+.channels-page {
   margin: var(--sp-2) var(--sp-2) var(--sp-2) 0;
   height: calc(100% - var(--sp-4));
   border: var(--hairline);
   border-radius: var(--r-3);
-  background: var(--surface-1);
+  background: var(--surface-sheet);
 }
 
-/* Nested workspace panes inside a roster Framed Sheet stay flush so the
-   selected record never draws a second frame inside the sheet. */
-html[data-theme="light"] .agents-page .workspace-page,
-html[data-theme="light"] .teams-page .workspace-page,
-html[data-theme="light"] .skills-page .workspace-page {
+/* Activity and Projects share .messenger-shell's grid tracks directly instead
+   of wrapping both panes in one route container. Frame their outer edges with
+   the same inset, hairline, and radius as .agents-page / .teams-page /
+   .skills-page so every split route sits inside one continuous Framed Sheet. */
+.thread-panel {
+  margin: var(--sp-2) 0 var(--sp-2) 0;
+  height: calc(100% - var(--sp-4));
+  border-top: var(--hairline);
+  border-bottom: var(--hairline);
+  border-left: var(--hairline);
+  border-radius: var(--r-3) 0 0 var(--r-3);
+  overflow: hidden;
+}
+
+.chat-panel,
+.project-workspace-page {
+  margin: var(--sp-2) var(--sp-2) var(--sp-2) 0;
+  height: calc(100% - var(--sp-4));
+  border: var(--hairline);
+  border-left: 0;
+  border-radius: 0 var(--r-3) var(--r-3) 0;
+  background: var(--surface-sheet);
+  overflow: hidden;
+}
+
+.thread-space-panel {
+  margin: var(--sp-2) var(--sp-2) var(--sp-2) 0;
+  height: calc(100% - var(--sp-4));
+  border: var(--hairline);
+  border-radius: 0 var(--r-3) var(--r-3) 0;
+  background: var(--surface-sheet);
+}
+
+/* Task threads omit the thread rail, so the chat canvas owns all four edges. */
+.messenger-shell[data-task-thread="true"] .chat-panel {
+  border-left: var(--hairline);
+  border-radius: var(--r-3);
+}
+
+/* Space panel open: the space panel takes the right edge of the Framed Sheet,
+   and when the thread rail is collapsed the chat canvas takes the left edge. */
+.messenger-shell[data-space="open"] .chat-panel {
+  margin-right: 0;
+  border-right: 0;
+  border-radius: 0;
+}
+
+.messenger-shell[data-space="open"]:where(:not([data-threadlist="open"])) .thread-panel {
+  margin: 0;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+}
+
+.messenger-shell[data-space="open"]:where(:not([data-threadlist="open"])) .chat-panel {
+  border-left: var(--hairline);
+  border-radius: var(--r-3) 0 0 var(--r-3);
+}
+
+/* Nested panes inside a Framed Sheet stay flush so a selected record or
+   embedded project tab never draws a second frame inside the sheet. */
+.agents-page .workspace-page,
+.teams-page .workspace-page,
+.skills-page .workspace-page,
+.backlog-page .workspace-page,
+.routine-page .workspace-page,
+.project-workspace-page .backlog-page,
+.project-workspace-page .routine-page {
   margin: 0;
   height: 100%;
   border: 0;
@@ -134,17 +191,6 @@ html[data-theme="light"] .backlog-page .page-header,
 html[data-theme="light"] .routine-page .page-header,
 html[data-theme="light"] .computer-page .page-header {
   --surface-header-bg: var(--surface-1);
-}
-
-/* ── Work routes — paper cards + neutral segments ───────────── */
-
-.backlog-page,
-.agents-page,
-.workspace-page,
-.admin-console,
-.channels-page,
-.routine-page {
-  background: transparent;
 }
 
 /* Node cards use admin-v2-nodes.css for tone rail, radius, and raised fill. */
@@ -174,17 +220,70 @@ html[data-theme="light"] .computer-page .page-header {
 /* The login screen owns its entire look in login.css (theme-aliased
    --lg-* ramp, serif headline, underline inputs) — do not re-wash it here. */
 
+/* Below 1200px responsive.css drops the thread rail even when data-threadlist
+   is open, so the chat canvas takes the left edge of the Framed Sheet. */
+@media (max-width: 1200px) {
+  .messenger-shell[data-space="open"]:where([data-threadlist="open"]) .thread-panel {
+    margin: 0;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .messenger-shell[data-space="open"]:where([data-threadlist="open"]) .chat-panel {
+    border-left: var(--hairline);
+    border-radius: var(--r-3) 0 0 var(--r-3);
+  }
+}
+
+/* Below 900px responsive.css turns the space panel into a full-viewport
+   overlay and restores the thread rail beside the chat canvas. */
+@media (max-width: 900px) {
+  .thread-space-panel {
+    margin: 0;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .messenger-shell[data-space="open"] .thread-panel {
+    margin: var(--sp-2) 0 var(--sp-2) 0;
+    height: calc(100% - var(--sp-4));
+    border: var(--hairline);
+    border-radius: var(--r-3) 0 0 var(--r-3);
+  }
+
+  .messenger-shell[data-space="open"] .chat-panel {
+    margin: var(--sp-2) var(--sp-2) var(--sp-2) 0;
+    border: var(--hairline);
+    border-left: 0;
+    border-radius: 0 var(--r-3) var(--r-3) 0;
+  }
+
+  .messenger-shell[data-task-thread="true"]:where([data-space="open"]) .chat-panel {
+    border-left: var(--hairline);
+    border-radius: var(--r-3);
+  }
+}
+
 /* Mobile — same header grammar, no extra chrome; collapse framed sheet edge-to-edge */
 @media (max-width: 820px) {
-  html[data-theme="light"] .home-page,
-  html[data-theme="light"] .sec-shell,
-  html[data-theme="light"] .backlog-page,
-  html[data-theme="light"] .routine-page,
-  html[data-theme="light"] .workspace-page,
-  html[data-theme="light"] .computer-page,
-  html[data-theme="light"] .agents-page,
-  html[data-theme="light"] .teams-page,
-  html[data-theme="light"] .skills-page {
+  .home-page,
+  .sec-shell,
+  .backlog-page,
+  .routine-page,
+  .workspace-page,
+  .computer-page,
+  .agents-page,
+  .teams-page,
+  .skills-page,
+  .channels-page,
+  .thread-panel,
+  .chat-panel,
+  .project-workspace-page,
+  .messenger-shell[data-space="open"] .thread-panel,
+  .messenger-shell[data-space="open"] .chat-panel,
+  .messenger-shell[data-task-thread="true"] .chat-panel {
     margin: 0;
     height: 100%;
     border: 0;
