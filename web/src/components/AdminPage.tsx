@@ -1,5 +1,7 @@
 "use client";
 
+import "../styles/admin.css";
+
 import { SectionShell, SectionRailPanel } from "./SectionShell";
 import { DetailSkeleton } from "./DetailSkeleton";
 import { memo, useEffect, useEffectEvent, useMemo, useState } from "react";

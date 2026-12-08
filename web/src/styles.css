@@ -30,9 +30,8 @@
 
 /* ── Relay application layer ──────────────────────────────────────────── */
 /* Only what paints before the app's code arrives: tokens, the landing page,
-   and the auth gate. Every app surface is in styles/app.css, which App.tsx
-   imports so it rides the app's chunk. app.css repeats a11y.css at its end,
-   so a11y still wins over every app rule as it always has. */
+   and the auth gate. Shared signed-in styles ride App.tsx in styles/app.css.
+   Lazy routes can import their own sheets within the same Relay layer. */
 @import "./styles/tokens/palette.css" layer(relay);
 @import "./styles/tokens/roles.css" layer(relay);
 @import "./styles/tokens/base.css" layer(relay);

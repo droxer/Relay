@@ -119,14 +119,17 @@ explicit thread URL hydrates detail or starts its SSE tail. `useSessionDetail`
 reuses hydrated QueryClient entries and a bounded, account-scoped
 `sessionStorage` cache (`lib/sessionDetailCache.ts`) across reloads in the same
 tab; stale details still reconcile through the existing fallback intervals.
-The initial snapshot precedes the SSE subscription, and detail hydration and
-SSE recovery share `lib/sessionSnapshotQuery.ts` for in-flight HTTP deduplication
-and event-prefix revalidation. The browser requests a compact recent window
+Once auth confirms the Account, a cold Thread link starts its initial snapshot
+alongside the signed-in bundle using that Account's QueryClient. The initial
+snapshot precedes the SSE subscription, and detail hydration and SSE recovery
+share `lib/sessionSnapshotRequest.ts` for in-flight HTTP deduplication and
+event-prefix revalidation. The browser requests a compact recent window
 held separately from the session advanced by SSE. Earlier windows load as the
 reader scrolls near the oldest visible messages or uses the load button. They
-prepend without replaying their events into current state. After a failure the
-button can retry the same page. The thread list retains its parsed head page on
-`304`, including the cursor used to fetch older pages.
+prepend without replaying their events into current state. Returning to the
+latest output restores the small mounted window while keeping those pages in
+the cache. After a failure the button can retry the same page. The thread list
+retains its parsed head page on `304`, including the cursor used to fetch older pages.
 Transcript file chips use metadata and can reuse a body already in the cache.
 Opening a file in the viewer starts its body request.
 
@@ -157,7 +160,10 @@ Dashboard gets counts and five attention rows. Project-scoped Task surfaces
 share a query and ETag per Project and scope.
 The Project directory, Workspace, Members, and Settings use the Thread
 projection. The global Project list defers context and context suggestions
-to the selected Project detail. Project file browsers share cached listings
+to the selected Project detail. A Project Tasks deep link starts its directory
+entry and first board query from the URL alongside the Project index. The
+board reuses the same query key, including URL filters and the saved layout.
+Project file browsers share cached listings
 and previews and offer manual retry on a 503. A Task's
 Workflow timeline batches linked Threads' Workflow projections on entry and
 refreshes only individual live or invalidated Threads. The Admin

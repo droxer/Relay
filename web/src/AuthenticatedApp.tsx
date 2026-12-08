@@ -75,7 +75,8 @@ import { resolveNewThreadComputer, threadOwnAgentId } from "./lib/threadRuntime"
 import { navigateToAppPath } from "./lib/appRoute";
 import { taskCreateIntent } from "./lib/taskCreateIntent";
 import { parseProjectPageTab, queryCollectionStatus, showThreadChrome } from "./lib/projectPage";
-import { projectDirectoryEntryOptions, projectIndexOptions, projectRecordOptions } from "./hooks/projectQueries";
+import { projectIndexOptions, projectRecordOptions, useProjectDirectoryEntry } from "./hooks/projectQueries";
+import { usePrefetchProjectTasks } from "./hooks/useIssuesPage";
 import { usePrefetchProjectDiscussions } from "./hooks/useProjectDiscussions";
 import { RELAY_POLL_INTERVALS_MS } from "./lib/relayPolling";
 import { useNotifications } from "./hooks/useNotifications";
@@ -153,7 +154,7 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
   const projectTaskRecordId = openingRoute?.projectId && !openingRoute.sessionId && scopeSearch
     ? scopeSearch.get("task") ?? scopeSearch.get("run") ?? scopeSearch.get("automation")
     : null;
-  const projectTab = projectTaskRecordId ? "tasks" : parseProjectPageTab(scopeSearch?.get("tab") ?? null);
+  const projectTab = scopeSearch?.get("task") ? "tasks" : parseProjectPageTab(scopeSearch?.get("tab") ?? null);
   const projectOverview = projectRailVisible && Boolean(openingRoute?.projectId);
   const workspaceRosters = workspaceDirectories && !projectRailVisible;
   const agentRosterVisible = workspaceRosters || surface === "agents"
@@ -216,18 +217,20 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
   const projectRailStatus = projectRailVisible ? queryCollectionStatus(projectIndex) : projectsStatus;
   const selectedProjectRow = projectRailVisible ? projectRows.find(project => project.id === openingRoute?.projectId) : undefined;
   const needsProjectRecord = projectTab === "members" || projectTab === "settings";
-  const projectId = selectedProjectRow?.id ?? "";
+  const projectTasksId = projectRailVisible && projectTab === "tasks" ? openingRoute?.projectId : undefined;
+  usePrefetchProjectTasks(projectTasksId);
+  const projectId = selectedProjectRow?.id ?? projectTasksId ?? "";
   const projectVersion = selectedProjectRow?.version ?? 0;
-  const projectEntry = useQuery({
-    ...projectDirectoryEntryOptions(projectId, projectVersion),
-    enabled: Boolean(selectedProjectRow) && !needsProjectRecord,
-  });
+  const projectEntry = useProjectDirectoryEntry(
+    projectId, selectedProjectRow?.version, Boolean(selectedProjectRow || projectTasksId) && !needsProjectRecord,
+  );
   const selectedProjectRecord = useQuery({
     ...projectRecordOptions(projectId, projectVersion),
     enabled: Boolean(selectedProjectRow) && needsProjectRecord,
   });
   const selectedProjectQuery = needsProjectRecord ? selectedProjectRecord : projectEntry;
-  const selectedProject = selectedProjectQuery.data?.project ?? projectEntry.data?.project ?? null;
+  const selectedProject = selectedProjectQuery.data?.project ?? projectEntry.data?.project
+    ?? projects.find(project => project.id === projectId && project.version === selectedProjectRow?.version) ?? null;
   usePrefetchProjectDiscussions(
     projectRailVisible && projectTab === "discussions" && !selectedProject ? openingRoute?.projectId : undefined,
     scopeSearch?.get("q")?.trim() ?? "",
@@ -904,6 +907,7 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
             composerRef={composerRef}
             onTranscriptScroll={transcript.onScroll}
             transcriptScrolledUp={transcript.scrolledUp}
+            transcriptFollowingLatest={transcript.followingLatest}
             onJumpToBottom={transcript.pinToBottom}
             readingPosition={transcript.readingPosition}
             onSelectThread={openThread}

@@ -1,4 +1,5 @@
-import { queryOptions, type Query, type QueryClient, type QueryKey } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { queryOptions, useQuery, type Query, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { getProject, getProjectDirectoryEntry, listProjectIndex, listProjects } from "../api";
 import type { PrivateResponseCache } from "../api-client/client";
 import { RELAY_POLL_INTERVALS_MS } from "../lib/relayPolling";
@@ -23,7 +24,7 @@ function responseCache<T>(client: QueryClient, queryKey: QueryKey, validators: W
 }
 
 export const projectRecordKey = (id: string, version: number) => [...PROJECT_RECORD_QUERY_KEY, id, version] as const;
-export const projectDirectoryEntryKey = (id: string, version: number) => [...PROJECT_DIRECTORY_ENTRY_QUERY_KEY, id, version] as const;
+export const projectDirectoryEntryKey = (id: string) => [...PROJECT_DIRECTORY_ENTRY_QUERY_KEY, id] as const;
 
 export function projectDirectoryOptions() {
   return queryOptions({
@@ -57,18 +58,36 @@ export function projectIndexOptions() {
   });
 }
 
-export function projectDirectoryEntryOptions(id: string, version: number) {
-  return queryOptions({
-    queryKey: projectDirectoryEntryKey(id, version),
+export function useProjectDirectoryEntry(id: string, version: number | undefined, enabled: boolean) {
+  type Entry = { project: ProjectListItem };
+  const result = useQuery<Entry>({
+    queryKey: projectDirectoryEntryKey(id),
+    enabled,
     queryFn: ({ signal, client, queryKey }) => {
-      const record = client.getQueryData<{ project: ProjectRecord }>(projectRecordKey(id, version));
+      const record = version === undefined ? undefined
+        : client.getQueryData<{ project: ProjectRecord }>(projectRecordKey(id, version));
       if (record) return record;
       const cached = client.getQueryData<ProjectListItem[]>(PROJECTS_QUERY_KEY)?.find(
         project => project.id === id && project.version === version);
       return cached ? { project: cached } : getProjectDirectoryEntry(id, signal, responseCache(client, queryKey, entryValidators));
     },
     staleTime: Infinity,
+    // An index refresh or an edit can race the detail response. Keep the
+    // newest version already observed for this Account.
+    structuralSharing: (previous, next) => {
+      const prior = previous as Entry | undefined;
+      const incoming = next as Entry;
+      return prior?.project && (!incoming.project || prior.project.version > incoming.project.version) ? prior : incoming;
+    },
   });
+  const { refetch, data } = result;
+  const revision = data?.project?.version;
+  useEffect(() => {
+    if (enabled && version !== undefined && revision !== undefined && revision < version) {
+      void refetch({ cancelRefetch: false });
+    }
+  }, [enabled, id, refetch, revision, version]);
+  return result;
 }
 
 export function projectRecordOptions(id: string, version: number) {

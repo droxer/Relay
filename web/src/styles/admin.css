@@ -1,0 +1,12 @@
+@import "./admin-v2-shell.css" layer(relay);
+@import "./admin-v2-users.css" layer(relay);
+@import "./admin-v2-settings.css" layer(relay);
+@import "./admin-v2-waitlist.css" layer(relay);
+
+@layer relay {
+  @media (max-width: 820px) {
+    .adm-content-main {
+      padding: var(--sp-4);
+    }
+  }
+}

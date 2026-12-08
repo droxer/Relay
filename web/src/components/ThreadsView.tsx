@@ -149,6 +149,7 @@ type ThreadsViewProps = {
   composerRef: RefObject<ComposerHandle | null>;
   onTranscriptScroll: () => void;
   transcriptScrolledUp?: boolean;
+  transcriptFollowingLatest?: boolean;
   onJumpToBottom?: () => void;
   /** Holds the reader's place while turns are inserted above it. */
   readingPosition: ReadingPosition;
@@ -278,6 +279,7 @@ export function ThreadsView({
   composerRef,
   onTranscriptScroll,
   transcriptScrolledUp = false,
+  transcriptFollowingLatest = true,
   onJumpToBottom,
   readingPosition,
   onSelectThread,
@@ -386,7 +388,7 @@ export function ThreadsView({
   const eventStart = activeSession?.eventStart ?? 0;
   const hasEarlierMessages = eventStart > 0;
   const { start: transcriptStart, sentinelRef } = useTranscriptWindow(
-    activeSessionId, displayMessages.length, eventStart, Boolean(activeSession?.events.length), readingPosition,
+    activeSessionId, displayMessages.length, eventStart, Boolean(activeSession?.events.length), readingPosition, transcriptFollowingLatest,
     transcriptVisible && hasEarlierMessages && !earlierFailed ? loadEarlier : undefined,
   );
   const agentDisplayNames = useMemo(() => buildExecutorDisplayNameMap(logicalAgents), [logicalAgents]);

@@ -1,5 +1,7 @@
 "use client";
 
+import "../styles/dashboard.css";
+
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";

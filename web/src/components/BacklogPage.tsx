@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useEffectEvent } fro
 import { useTranslation } from "react-i18next";
 import { useRelayMutations } from "../hooks/useRelayMutations";
 import { useInlineTaskEdits } from "../hooks/useInlineTaskEdits";
-import { useIssuesPage } from "../hooks/useIssuesPage";
+import { issueAssignmentLabels, useIssuesPage } from "../hooks/useIssuesPage";
 import { useBacklogTaskForm } from "../hooks/useBacklogTaskForm";
 import { useRecordDrawerMirror } from "../hooks/useRecordDrawerMirror";
 import { useUserAgents } from "../hooks/useUserAgents";
@@ -167,10 +167,7 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
   const [unplacedPage, setUnplacedPage] = useState(1);
   const { result, waitingForSearch } = useIssuesPage({
     filters, view, projectId, workspace: { computerId, unplacedPage }, sort, page, lanes: lanePages,
-    labels: {
-      missingAgent: t("backlog.assignment_unavailable_agent"), missingTeam: t("backlog.assignment_unavailable_team"),
-      workflow: t("workflow.assigned_workflow"), unassigned: t("backlog.unassigned"),
-    },
+    labels: issueAssignmentLabels(t),
     enabled: mounted && providedTasks === undefined,
   });
   const listRef = useRef<HTMLDivElement>(null);
