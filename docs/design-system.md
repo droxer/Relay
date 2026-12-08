@@ -150,7 +150,7 @@ Dark register / light register, matching `palette.css`:
 |---|---|---|---|
 | `--surface-0` | `#0c0c0c` | `#efefec` | canvas |
 | `--surface-1` | `#171717` | `#ffffff` | cards and panels |
-| `--surface-2` | `#212121` | `#e4e4e0` | inset fills and hover wells |
+| `--surface-2` | `#212121` | `#ecece8` | inset fills and hover wells |
 | `--surface-3` | `#2a2a2a` | `#ffffff` | floating surfaces |
 | `--surface-rail` | `#121212` | `#efefec` | navigation rail |
 | `--surface-list` | `#171717` | `#f8f8f6` | list pane |

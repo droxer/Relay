@@ -427,7 +427,7 @@ describe("unified breathing loading skeletons", () => {
       const css = stripComments(readWeb(sheetPath));
       assert.match(css, /background:\s*var\(--skeleton-fill\);/, `${sheetPath} must use --skeleton-fill`);
       assert.match(css, /animation:\s*blink\s+var\(--t-pulse\)\s+var\(--ease-breathe\)\s+infinite;/, `${sheetPath} must breathe on blink`);
-      assert.match(css, /@media\s*\(forced-colors:\s*active\)[\s\S]*?outline:\s*1px solid GrayText;/, `${sheetPath} must support forced-colors`);
+      assert.match(css, /@media\s*\(forced-colors:\s*active\)[\s\S]*?outline:\s*var\(--stroke-w\) solid GrayText;/, `${sheetPath} must support forced-colors`);
     }
   });
 

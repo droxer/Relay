@@ -143,16 +143,13 @@
   --control-fill-hover: color-mix(in srgb, var(--ink-1) 18%, transparent);
 
   /* Text fields sitting on a --surface-3 overlay (drawer, dialog, modal)
-     recede to the canvas tier in BOTH registers so they read as fillable
-     wells without a per-sheet fork (dialog.css vs admin-v2-drawers.css used
-     to answer this question in opposite ways). */
-  --field-on-overlay: var(--surface-0);
+     follow the work-sheet plane: recessed lunar canvas in dark, crisp white
+     in light Framed Sheet. */
+  --field-on-overlay: var(--surface-sheet);
 
-  /* The section-header step: one --sp-3 below the app header, shared by the
-     sec-* rails (/admin, /settings) and the skills library so their header
-     rows line up. Declared at the root so a page outside .sec-shell can read
-     it instead of re-deriving the calc. */
-  --sec-header-h: calc(var(--header-h) + var(--sp-3));
+  /* The section-header step, shared by the sec-* rails (/admin, /settings,
+     /tasks, /automations) so every column's header aligns on --header-h. */
+  --sec-header-h: var(--header-h);
 
   /* Standard badges use the 2xs control tier. The explicit compact tier in
      palette.css is for dense, noninteractive title-line statuses. */

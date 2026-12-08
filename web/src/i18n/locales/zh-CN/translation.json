@@ -2144,9 +2144,9 @@
     "theme": {
       "group": "主题",
       "light": "浅色",
-      "light_sub": "雾灰画布",
+      "light_sub": "暖石边框与纯白画布",
       "dark": "深色",
-      "dark_sub": "蓝炭画布",
+      "dark_sub": "中性炭黑画布",
       "system": "系统",
       "system_sub": "跟随系统外观"
     }

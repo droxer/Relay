@@ -11,7 +11,7 @@
   overflow: hidden;
   display: grid;
   grid-template-columns: var(--roster-track) minmax(0, 1fr);
-  background: var(--surface-0);
+  background: var(--surface-sheet);
 }
 
 /* ---- roster (left rail) --------------------------------------------- */

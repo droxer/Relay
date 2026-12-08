@@ -13,6 +13,10 @@
   min-width: 0;
 }
 
+.pref-fieldset + .pref-fieldset {
+  margin-top: var(--sp-6);
+}
+
 .pref-group-label {
   margin: 0 0 var(--sp-3);
   font: var(--type-micro);
