@@ -331,7 +331,6 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
           count={t("skills.count", { count: skills.length })}
           titleAs="h2"
           titleVariant="title"
-          layout="stacked"
           topbarActions={phone && selectedId ? "inactive" : true}
           actions={
             <Button
@@ -485,7 +484,6 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
               count={<span className="skill-code">{skill.slug}</span>}
               titleVariant="record"
               titleAs="h2"
-              layout="stacked"
               actions={
                 <Button type="button" variant="outline" onClick={() => setSharing(true)}>
                   {t("skills.share")}

@@ -237,9 +237,6 @@ export function ThreadListPanel({
           : t(paging?.hasMore ? "thread.count_more" : "thread.count", { count: threads.length })}
         titleAs={directoryMode === "projects" && selectedProjectId ? "h2" : "h1"}
         titleVariant="title"
-        // No "Workspace" kicker over Projects: the sidebar group already
-        // says where the reader is, and the eyebrow cost every rail a line.
-        layout="stacked"
         // On a phone the rail's create joins every other list's in the top
         // bar; an open thread or project replaces this pane, so it stands
         // down then (the project page brings its own create).

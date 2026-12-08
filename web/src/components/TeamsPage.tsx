@@ -134,7 +134,6 @@ export function TeamsPage({
           count={t("teams.count", { count: teams.length })}
           titleAs="h2"
           titleVariant="title"
-          layout="stacked"
           topbarActions={selectedTeam ? "inactive" : true}
           actions={(
             // The shared list-header create affordance — a ghost plus, same
