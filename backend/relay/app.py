@@ -152,6 +152,7 @@ def create_app(
     root_dir: str | Path = DEFAULT_RELAY_DATA_DIR,
     *,
     background_mode: str | None = None,
+    mount_http: bool = True,
 ) -> FastAPI:
     settings = AppSettings.from_env()  # Every bad value at once, before any service starts.
     _validate_deploy_config()
@@ -295,11 +296,10 @@ def create_app(
         title="Relay backend",
         version="0.1.0",
         lifespan=lifespan,
-        docs_url=None if ingest_only else API_DOCS_PATH,
-        openapi_url=None if ingest_only else API_OPENAPI_PATH,
-        redoc_url=None if ingest_only else API_REDOC_PATH,
+        docs_url=API_DOCS_PATH if mount_http and not ingest_only else None,
+        openapi_url=API_OPENAPI_PATH if mount_http and not ingest_only else None,
+        redoc_url=API_REDOC_PATH if mount_http and not ingest_only else None,
     )
-    _install_http_edge(app, ingest_concurrency=settings.daemon_ingest_concurrency if ingest_only else None)
     _publish_state(
         app,
         settings=settings,
@@ -323,12 +323,14 @@ def create_app(
         stores.daemon.set_thread_queue_listener(
             publish_change, database_channel=CONTROL_PLANE_NOTIFICATION_CHANNEL,
         )
-    if not ingest_only:
-        mcp_http = RelayMcpHttp(app.state.context)
-        # Exact transport route precedes the web catch-all without swallowing
-        # the existing /mcp/tokens and compatibility JSON routes.
-        app.router.routes.append(Route("/api/v1/mcp", mcp_http, methods=["GET", "POST", "DELETE"]))
-    _mount_routes(app, settings)
+    if mount_http:
+        _install_http_edge(app, ingest_concurrency=settings.daemon_ingest_concurrency if ingest_only else None)
+        if not ingest_only:
+            mcp_http = RelayMcpHttp(app.state.context)
+            # The exact transport route precedes the web catch-all and the
+            # legacy JSON routes retain their own distinct paths.
+            app.router.routes.append(Route("/api/v1/mcp", mcp_http, methods=["GET", "POST", "DELETE"]))
+        _mount_routes(app, settings)
     return app
 
 

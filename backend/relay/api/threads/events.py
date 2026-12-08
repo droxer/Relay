@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
+from collections import deque
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -66,6 +67,14 @@ class _EventTail:
     woken: bool = True
 
 
+@dataclass(frozen=True, slots=True)
+class _TailPage:
+    next_sequence: int
+    version: int
+    status: str
+    frames: deque[bytes]
+
+
 def _open_event_tail(request: Request) -> _EventTail:
     # EventSource keeps the original URL across automatic reconnects but
     # advances Last-Event-ID as frames arrive. Prefer that live cursor over
@@ -78,9 +87,9 @@ def _open_event_tail(request: Request) -> _EventTail:
 
 async def _read_tail_page(
     ctx: AppContext, session_id: str, tail: _EventTail
-) -> tuple[dict[str, Any], list[bytes]] | None:
+) -> _TailPage | None:
     """The next page after the tail's cursor, advancing it; None once the thread is gone."""
-    def read() -> tuple[dict[str, Any], list[bytes]]:
+    def read() -> _TailPage:
         page = ctx.session_store.read_event_page(
             session_id,
             after_event_id=tail.after_event_id if tail.next_sequence is None else None,
@@ -88,15 +97,16 @@ async def _read_tail_page(
             limit=_STREAM_EVENT_PAGE_LIMIT,
             max_bytes=_STREAM_EVENT_PAGE_BYTES,
         )
-        return page, [_sse_frame(event) for event in page["events"]]
+        return _TailPage(page["nextSequence"], page["version"], page["status"],
+                         deque(_sse_frame(event) for event in page["events"]))
 
     try:
-        page, frames = await run_in_threadpool(read)
+        page = await run_in_threadpool(read)
     except KeyError:
         return None
-    tail.next_sequence = page["nextSequence"]
-    tail.status = page["status"]
-    return page, frames
+    tail.next_sequence = page.next_sequence
+    tail.status = page.status
+    return page
 
 
 def _fallback_seconds(ctx: AppContext) -> float:
@@ -123,10 +133,10 @@ async def _tail_has_news(
     return None if version is None else version > tail.next_sequence
 
 
-def _finished_frame(page: dict[str, Any]) -> bytes | None:
+def _finished_frame(page: _TailPage) -> bytes | None:
     """The closing frame once a terminal thread's history is fully sent."""
-    status = page.get("status")
-    history_drained = page["nextSequence"] >= int(page.get("version") or 0)
+    status = page.status
+    history_drained = page.next_sequence >= page.version
     if status in TERMINAL_SESSION_STATUSES and history_drained:
         return _sse_frame({"status": status}, event="done")
     return None
@@ -207,21 +217,27 @@ async def session_events(
                         return
                     read_again = False
                     if has_news:
-                        result = await _read_tail_page(ctx, session_id, tail)
-                        if result is None:
+                        page = await _read_tail_page(ctx, session_id, tail)
+                        if page is None:
                             return
-                        page, event_frames = result
-                        for frame in event_frames:
-                            yield frame
-                        if event_frames:
+                        sent_events = bool(page.frames)
+                        while page.frames:
+                            yield page.frames.popleft()
+                        if sent_events:
                             tail.last_heartbeat = time.monotonic()
                             # Keep draining a backlog. Also reread the status if
                             # events arrived between the page's version and row reads.
-                            read_again = page["nextSequence"] != page["version"]
+                            read_again = page.next_sequence != page.version
                         finished = _finished_frame(page)
+                        del page
                         if finished is not None:
                             yield finished
                             return
+                        if sent_events:
+                            # StreamingResponse holds its last yielded chunk
+                            # while waiting for the next one. Drop that reference
+                            # before parking the stream without writing wire bytes.
+                            yield b""
                     now = time.monotonic()
                     frames, timed_out = _timer_frames(tail, tail.status, now)
                     for frame in frames:

@@ -538,3 +538,65 @@ def test_idle_subscribers_share_thread_version_probes(monkeypatch):
     monkeypatch.setattr(routes, "get_session_header_for_actor", lambda *args: {})
     monkeypatch.setattr(routes, "_STREAM_FALLBACK_SECONDS", .08)
     asyncio.run(scenario())
+
+
+def test_idle_stream_releases_the_sent_event_page(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+    from weakref import ref
+
+    from relay.api.threads import events as routes
+    from relay.realtime.event_notifier import KeyedEventNotifier
+
+    class Event(dict):
+        pass
+
+    decoded = []
+    sent = []
+    encode = routes._sse_frame
+
+    class Frame(bytes):
+        def __del__(self):
+            sent.append(True)
+
+    def encode_frame(*args, **kwargs):
+        return Frame(encode(*args, **kwargs))
+
+    def page(*_args, **_kwargs):
+        event = Event(id="delivered", text="x" * 65536)
+        decoded.append(ref(event))
+        return {"events": [event], "status": "running", "nextSequence": 1, "version": 1}
+
+    async def scenario():
+        notifier = KeyedEventNotifier()
+        ctx = SimpleNamespace(auth_store=None, registry=None, control_plane_notifier=notifier,
+                              notification_bridge=None, session_store=SimpleNamespace(read_event_page=page))
+
+        async def disconnected():
+            return False
+
+        request = SimpleNamespace(headers={}, query_params={}, is_disconnected=disconnected)
+        response = await routes.session_events("thread", request, ctx)
+        frames = []
+
+        async def send(message):
+            if body := message.get("body"):
+                frames.append(bytes(body))
+
+        stream = asyncio.create_task(response.stream_response(send))
+        try:
+            async with asyncio.timeout(3):
+                while not notifier.waiter_count:
+                    await asyncio.sleep(.001)
+            assert len(frames) == 1 and b"id: delivered\n" in frames[0]
+            assert decoded and all(event() is None for event in decoded)
+            assert sent == [True]
+        finally:
+            stream.cancel()
+            await asyncio.gather(stream, return_exceptions=True)
+            await response.body_iterator.aclose()
+
+    monkeypatch.setattr(routes, "request_actor_or_sandbox", lambda *args: {})
+    monkeypatch.setattr(routes, "get_session_header_for_actor", lambda *args: {})
+    monkeypatch.setattr(routes, "_sse_frame", encode_frame)
+    asyncio.run(scenario())

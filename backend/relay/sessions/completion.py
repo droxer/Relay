@@ -19,6 +19,7 @@ class SessionCompletionMixin(SessionControllerState):
         input_request: dict[str, Any] | None = None,
         accepted_by_human: bool = False,
         next_steps: list[str] | None = None,
+        hydrate: bool = True,
     ) -> dict[str, Any]:
         """Close the thread and settle its task.
 
@@ -29,13 +30,14 @@ class SessionCompletionMixin(SessionControllerState):
         with self._transaction():
             return self._complete_session(
                 session_id, outcome, task_status, work_outcome, input_request,
-                accepted_by_human=accepted_by_human, next_steps=next_steps,
+                accepted_by_human=accepted_by_human, next_steps=next_steps, hydrate=hydrate,
             )
 
     def repair_completion(
         self, session_id: str, outcome: str, task_status: str = "done",
         *, work_outcome: str = "unverified",
         input_request: dict[str, Any] | None = None,
+        hydrate: bool = True,
     ) -> dict[str, Any]:
         """Finish a completion whose session write landed but task write did not.
 
@@ -44,11 +46,11 @@ class SessionCompletionMixin(SessionControllerState):
         than the one being retried and must not be overwritten.
         """
         with self._transaction():
-            current = self.store.get_session(session_id)
+            current = self.store.get_session_header(session_id)
             if not self._completed_with(current, outcome, work_outcome, input_request):
-                return current
+                return self.store.get_session(session_id) if hydrate else current
             return self._complete_session(
-                session_id, outcome, task_status, work_outcome, input_request
+                session_id, outcome, task_status, work_outcome, input_request, hydrate=hydrate,
             )
 
     @staticmethod
@@ -73,13 +75,14 @@ class SessionCompletionMixin(SessionControllerState):
         input_request: dict[str, Any] | None = None,
         *, accepted_by_human: bool = False,
         next_steps: list[str] | None = None,
+        hydrate: bool,
     ) -> dict[str, Any]:
         # The thread's completion quotes the question; the task keeps the
         # whole wait record (its id and kind too), including on a retry after
         # a partial write.
         request = {key: value for key, value in (input_request or {}).items() if value}
         task_extras = {"sessionId": session_id, **({"request": request} if request else {})}
-        current = self.store.get_session(session_id)
+        current = self.store.get_session_header(session_id)
         if round_id := current.get("activeRoundId"):
             task_extras["roundId"] = round_id
         if self._completed_with(current, outcome, work_outcome, request):
@@ -103,7 +106,7 @@ class SessionCompletionMixin(SessionControllerState):
                         },
                         accepted_by_human=accepted_by_human,
                     )
-            return current
+            return self.store.get_session(session_id) if hydrate else current
 
         session = self._append(
             session_id,
@@ -114,6 +117,7 @@ class SessionCompletionMixin(SessionControllerState):
                 # stop offers what the agent itself suggested doing next.
                 **({"nextSteps": list(next_steps)} if next_steps and not _brings_answers(request) else {}),
             }),
+            hydrate=hydrate,
         )
         self._update_task_status(
             task_status, outcome, task_extras, accepted_by_human=accepted_by_human,
@@ -121,16 +125,18 @@ class SessionCompletionMixin(SessionControllerState):
         logger.info("Session completed", session_id=session_id, outcome=outcome)
         return session
 
-    def fail_session(self, session_id: str, outcome: str) -> dict[str, Any]:
+    def fail_session(self, session_id: str, outcome: str, *, hydrate: bool = True) -> dict[str, Any]:
         # A failed task write must not commit just the session transition when
         # both stores share a database. Replay also repairs file-backed partial
         # writes, fenced by the original task execution owner.
         with self._transaction():
-            session = self.store.get_session(session_id)
+            session = self.store.get_session_header(session_id)
             if session.get("status") != "failed":
                 session = self._append(
-                    session_id, relay_event("session.failed", session_id, {"outcome": outcome})
+                    session_id, relay_event("session.failed", session_id, {"outcome": outcome}), hydrate=hydrate,
                 )
+            elif hydrate:
+                session = self.store.get_session(session_id)
             outcome = session.get("finalOutcome") or outcome
             if self.task_store and self.task_id:
                 task = self.task_store.get_task(self.task_id)

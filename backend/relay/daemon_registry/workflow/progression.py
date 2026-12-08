@@ -35,7 +35,6 @@ class WorkflowProgressionMixin(RegistryState):
             if request.get("parentRequestId"):
                 self._finish_parallel_attempt(request, event, claim, session, run)
                 self.active_commands.pop(event["commandId"], None)
-                self.clear_run_output(event["runId"])
                 return
             if request["assignments"] != run["assignments"] or request["currentIndex"] != run["currentIndex"] or (
                 request["currentRunId"] != event["runId"] or request["currentCommandId"] != event["commandId"]
@@ -78,7 +77,6 @@ class WorkflowProgressionMixin(RegistryState):
             sync_workflow_task(self, request, session)
             self.daemon_store.mark_cancel_commands_completed(request["nodeId"], event["commandId"])
         self.active_commands.pop(event["commandId"], None)
-        self.clear_run_output(event["runId"])
         if run["status"] == "ready":
             self._resume_workflow_admission(sid)
 

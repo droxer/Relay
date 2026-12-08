@@ -30,13 +30,13 @@ class ApprovalParkMixin(RegistryState):
         )
         settle = (
             controller.repair_completion
-            if self.store.get_session(run_request["sessionId"]).get("status") == "completed"
+            if self.store.session_status(run_request["sessionId"]) == "completed"
             else controller.complete_session
         )
         settle(
             run_request["sessionId"], APPROVAL_OUTCOME,
             task_status="waiting_for_human", work_outcome="blocked",
-            input_request=wait,
+            input_request=wait, hydrate=False,
         )
         self.daemon_store.update_run_request(
             run_request["id"],

@@ -308,20 +308,20 @@ class RunCompletionMixin(RegistryState):
             )
         ) if task_status == "waiting_for_human" else None
         if (
-            self.store.get_session(run_request["sessionId"]).get("status")
+            self.store.session_status(run_request["sessionId"])
             != "completed"
         ):
             controller.complete_session(
                 run_request["sessionId"], outcome, task_status=task_status,
                 work_outcome=work_outcome, input_request=input_request,
-                next_steps=(run_request.get("state") or {}).get(NEXT_STEPS_STATE_KEY),
+                next_steps=(run_request.get("state") or {}).get(NEXT_STEPS_STATE_KEY), hydrate=False,
             )
         else:
             # A retried finalization after a crash between the session write
             # and the task write: settle the task the thread already reports.
             controller.repair_completion(
                 run_request["sessionId"], outcome, task_status=task_status,
-                work_outcome=work_outcome, input_request=input_request,
+                work_outcome=work_outcome, input_request=input_request, hydrate=False,
             )
         self.daemon_store.update_run_request(
             run_request["id"], {"status": "completed", "error": None}

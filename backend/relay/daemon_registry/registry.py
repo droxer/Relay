@@ -99,10 +99,6 @@ class DaemonNodeRegistry(
         self.bundled_client_version = bundled_client_version
         self.sandboxes: dict[str, dict[str, Any]] = {}
         self.active_commands: dict[str, dict[str, Any]] = {}
-        self.outputs: dict[str, list[str]] = {}
-        self.output_sizes: dict[str, int] = {}
-        self.output_sequences: dict[str, dict[str, int]] = {}
-        self.output_sequences_hydrated: set[str] = set()
         # Control-panel provisioning needs to render the launch command again
         # during the current backend process. This cache is deliberately
         # ephemeral and is never used for managed enrollment credentials,

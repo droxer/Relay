@@ -4,8 +4,8 @@ A mixin of ``DaemonNodeRegistry``: it shares the registry's state and locks
 (declared on ``RegistryState``) and is not used on its own.
 
 Finalizing a turn is split into a pure *decide* step (``decide_turn_finalization``
-and ``decide_completed_turn`` in ``finalization.py`` read the request and the
-daemon event and return a small frozen description) and an *apply* step on the
+and ``decide_completed_turn`` in ``finalization.py`` return a frozen description
+from the request, daemon event, and recorded completion) and an *apply* step on the
 mixin that persists it. Collaboration policy itself stays in
 ``collaboration.policy``/``work``; ``transitions.py`` applies its decisions and
 ``failure.py`` fails a request.
@@ -140,9 +140,12 @@ class RunProgressionMixin(RegistryState):
         sandbox = self._finalization_sandbox(run_request["nodeId"])
         controller = self._controller_for_sandbox(sandbox, run_request.get("taskId"), run_request)
         workflow = bool((run_request.get("state") or {}).get("_relay_workflow_admission"))
-        read_session = self.store.get_session_header if workflow else self.store.get_session
+        session_id = run_request["sessionId"]
         try:
-            session_before = read_session(run_request["sessionId"])
+            if workflow:
+                session_before, already_recorded = self.store.get_session_header(session_id), False
+            else:
+                session_before, already_recorded = self.store.get_session_for_finalization(session_id, event["runId"])
         except KeyError:
             self._finalize_vanished_session(run_request, event, terminal_claim_id)
             return
@@ -155,7 +158,7 @@ class RunProgressionMixin(RegistryState):
             self._finalize_workflow_step(run_request, event, terminal_claim_id)
             return
         assert_workflow_runtime_supported(run_request)
-        turn = decide_turn_finalization(run_request, event, session_before)
+        turn = decide_turn_finalization(run_request, event, already_recorded=already_recorded)
         if (
             turn.event["type"] == "run.failed"
             and event.get("admissionRejected") in ("computer-capacity", "runtime-capacity")
@@ -164,7 +167,6 @@ class RunProgressionMixin(RegistryState):
             # Keep the assignment and Task owner; retry with a fresh command id.
             self._close_terminal_session_agent({**event, "type": "run.cancelled"})
             state = turn.state
-            self.clear_run_output(event["runId"])
             self.daemon_store.update_run_request_if_claimed(
                 run_request["id"], TERMINAL_CLAIM_ID_STATE_KEY, terminal_claim_id,
                 advanced_run_cursor(run_request.get("currentIndex", 0), state),
@@ -210,7 +212,6 @@ class RunProgressionMixin(RegistryState):
     ) -> None:
         outcome = f"Session {run_request['sessionId']} disappeared before run finalization."
         state = _without_keys(dict(run_request.get("state") or {}), _TERMINAL_CLAIM_STATE_KEYS)
-        self.clear_run_output(event["runId"])
         self.active_commands.pop(event["commandId"], None)
         self.daemon_store.mark_cancel_commands_completed(
             run_request["nodeId"], event["commandId"]
@@ -240,10 +241,9 @@ class RunProgressionMixin(RegistryState):
         # still closes its draft so the project is not left waiting.
         self._record_project_setup_result(run_request, event)
         if session_before.get("status") == "failed":
-            controller.fail_session(session_before["id"], session_before.get("finalOutcome") or "Execution failed.")
+            controller.fail_session(session_before["id"], session_before.get("finalOutcome") or "Execution failed.", hydrate=False)
         self._close_terminal_session_agent(event)
         self.active_commands.pop(event["commandId"], None)
-        self.clear_run_output(event["runId"])
         self.daemon_store.mark_cancel_commands_completed(run_request["nodeId"], event["commandId"])
         status = "cancelled" if session_before.get("deletionRequestedAt") else session_before["status"]
         self.daemon_store.update_run_request_if_claimed(
@@ -266,9 +266,8 @@ class RunProgressionMixin(RegistryState):
         handoff_target: dict[str, Any] | None,
     ) -> None:
         event = turn.event
-        agent_log = event.get("agentLog") or self.output_for_run(event["runId"]) or event["error"]
+        agent_log = event.get("agentLog") or self.output_for_run(event["sessionId"], event["runId"]) or event["error"]
         exit_code = event.get("exitCode", 1)
-        self.clear_run_output(event["runId"])
         next_state = (
             merge_agent_state(turn.state, _turn_state_patch(event, agent_log, exit_code))
             if turn.already_recorded
@@ -307,8 +306,7 @@ class RunProgressionMixin(RegistryState):
         session_before: dict[str, Any],
     ) -> None:
         event = turn.event
-        agent_log = event.get("agentLog") or self.output_for_run(event["runId"])
-        self.clear_run_output(event["runId"])
+        agent_log = event.get("agentLog") or self.output_for_run(event["sessionId"], event["runId"])
         if not turn.already_recorded:
             controller.record_agent_completed(
                 run_request["sessionId"],
@@ -320,7 +318,7 @@ class RunProgressionMixin(RegistryState):
         if session_before.get("status") != "cancelled":
             controller.cancel_session(
                 run_request["sessionId"], event["reason"],
-                actor_user_id=turn.state.get("_relay_stop_actor_user_id"),
+                actor_user_id=turn.state.get("_relay_stop_actor_user_id"), hydrate=False,
             )
         self.daemon_store.update_run_request_if_claimed(
             run_request["id"],
@@ -393,8 +391,7 @@ class RunProgressionMixin(RegistryState):
     ) -> dict[str, Any]:
         """Record the turn's completion and fold its report into the round state."""
         event = turn.event
-        agent_log = event.get("agentLog") or self.output_for_run(event["runId"])
-        self.clear_run_output(event["runId"])
+        agent_log = event.get("agentLog") or self.output_for_run(event["sessionId"], event["runId"])
         details = {
             **({"workResult": decision.work_result} if decision.work_result else {}),
             **({RESULT_FIELD: check_result} if check_result else {}),
@@ -460,7 +457,7 @@ class RunProgressionMixin(RegistryState):
         ):
             return
         if session_before.get("status") != "failed":
-            controller.fail_session(run_request["sessionId"], outcome)
+            controller.fail_session(run_request["sessionId"], outcome, hydrate=False)
         self.daemon_store.update_run_request_if_claimed(
             run_request["id"],
             TERMINAL_CLAIM_ID_STATE_KEY,

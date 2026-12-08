@@ -2,10 +2,10 @@
 
 Streamed ``agent.output`` / ``agent.output.batch`` events are the bulk of
 ``session_events``. When a run completes, its ``agent.completed`` event carries
-the run log (the registry's output buffer, capped by
-``RELAY_RUN_OUTPUT_BUFFER_MAX_CHARS``), and the web transcript falls back to that
-log for any run whose streamed text is missing. So after a retention window the
-streamed copies can be emptied.
+the run log. When the daemon omits it, the registry reads a tail of the
+committed output capped by ``RELAY_RUN_OUTPUT_BUFFER_MAX_CHARS``. The web
+transcript uses the completed log when streamed text is missing, so after a
+retention window the streamed copies can be emptied.
 
 They are redacted in place rather than deleted: event ids, sequences, and the
 row's version stay exactly as they were, so stream cursors and the web's

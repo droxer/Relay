@@ -332,6 +332,37 @@ class SessionEventRows(SessionStoreState):
             return func.octet_length(cast(payload, Text))
         return func.length(cast(payload, LargeBinary))
 
+    def run_output_tail(self, session_id: str, run_id: str, *, max_chars: int) -> str:
+        """Read the fallback transcript from committed output in stream order."""
+        if max_chars <= 0:
+            return ""
+        pg = self.engine.dialect.name == "postgresql"
+        statement = (
+            select(self.events.c.payload)
+            .where(
+                self.events.c.session_id == session_id,
+                self.events.c.type.in_((literal_column("'agent.output'"), literal_column("'agent.output.batch'"))),
+                literal_column(_payload_field(pg, "runId")) == run_id,
+            )
+            .order_by(self.events.c.sequence.desc())
+            .execution_options(yield_per=8)
+        )
+        remaining = max_chars
+        chunks: list[str] = []
+        with store_transaction(self.engine) as conn, conn.execute(statement) as result:
+            for event in result.scalars():
+                entries = event.get("entries") if event.get("type") == "agent.output.batch" else [event]
+                if not isinstance(entries, list):
+                    continue
+                for entry in reversed(entries):
+                    value = entry.get("text") if isinstance(entry, dict) else None
+                    if isinstance(value, str) and value:
+                        chunks.append(value[-remaining:])
+                        remaining -= len(chunks[-1])
+                        if not remaining:
+                            return "".join(reversed(chunks))
+        return "".join(reversed(chunks))
+
     def run_output_sequences(self, session_id: str, run_id: str) -> dict[str, int]:
         """The highest streamed sequence per stream one run has already logged.
 

@@ -21,24 +21,68 @@ from .daemon_events import daemon_node_event
 router = APIRouter()
 # A failed group is retried from the daemon's outbox until it lands.
 _group_failures = RepeatedFailureLog()
+_REPORT_TYPES = frozenset({
+    'run.output', 'run.output.batch', 'run.collaboration', 'run.completed', 'run.failed', 'run.cancelled',
+})
+
+
+def _validate_report_identity(report: Any) -> None:
+    if (
+        not isinstance(report, dict)
+        or not isinstance(report.get('body'), str)
+        or not isinstance(report.get('id'), str)
+        or not re.fullmatch(r'[0-9a-f]{64}', report['id'])
+        or report.get('digest') != sha256(report['body'].encode()).hexdigest()
+    ):
+        raise HTTPException(400, 'Invalid report identity or payload digest.')
+
+
+def _record_report_metrics(request: Request, value: Any) -> None:
+    if not isinstance(value, dict) or value.get('type') not in _REPORT_TYPES:
+        raise HTTPException(400, 'Invalid report payload.')
+    if value['type'] == 'run.completed':
+        state = request.state
+        state.run_completed_count = getattr(state, 'run_completed_count', 0) + 1
+        files = value.get('generatedFiles')
+        state.artifact_count = getattr(state, 'artifact_count', 0) + (len(files) if isinstance(files, list) else 0)
+        state.run_id = value.get('runId')
 
 
 def _accept_batch(
     registry: Any, sandbox_id: str, token: str | None, reports: list[dict[str, str]], *,
     release_tokens: bool = False,
+    request: Request | None = None,
+    releases: set[tuple[str, str, str]] | None = None,
 ) -> list[dict[str, Any]]:
     registry.assert_node_event_authorized(sandbox_id, token)
     receipts: list[dict[str, Any]] = []
     groups: dict[tuple[str, str], list[tuple[dict[str, str], dict[str, Any]]]] = {}
     parsed = []
     for report in reports:
+        if request is not None:
+            _validate_report_identity(report)
         try:
-            event = daemon_node_event(json.loads(report['body']))
+            value = json.loads(report['body'])
+            if request is not None:
+                _record_report_metrics(request, value)
+        except (ValueError, TypeError, KeyError) as error:
+            if request is not None:
+                raise HTTPException(400, 'Invalid report payload.') from error
+            receipts.append({'id': report['id'], 'digest': report['digest'], 'status': 400,
+                             'detail': str(error)[:200] if isinstance(error, ValueError) else 'Invalid daemon report payload.'})
+            continue
+        try:
+            event = daemon_node_event(value)
         except (ValueError, TypeError, KeyError) as error:
             parse_detail = str(error)[:200] if isinstance(error, ValueError) else 'Invalid daemon report payload.'
             receipts.append({'id': report['id'], 'digest': report['digest'], 'status': 400, 'detail': parse_detail})
             continue
+        finally:
+            del value
         parsed.append((report, event))
+    # Validate the complete envelope before letting it release any receipts.
+    if releases:
+        registry.daemon_store.release_report_receipts(sandbox_id, releases)
     existing = registry.daemon_store.report_receipt_rows({(event['commandId'], report['id']) for report, event in parsed})
     for report, event in parsed:
         # Retries may outlive command and thread history; acknowledge from
@@ -91,9 +135,6 @@ def _accept_batch(
                 node_id=sandbox_id, session_id=session_id, run_id=first.get('runId'),
                 command_id=first.get('commandId'), event_type=first['type'],
             )
-            for _report, event in group:
-                registry.output_sequences.pop(event['runId'], None)
-                registry.output_sequences_hydrated.discard(event['runId'])
             group_receipts = [{'id': report['id'], 'digest': report['digest'], 'status': 500,
                                'detail': 'Report processing failed; retry later.'} for report, _event in group]
         receipts.extend(group_receipts)
@@ -143,24 +184,11 @@ async def daemon_reports(sandbox_id: str, request: Request, ctx: AppContextDep) 
     releases = _receipt_releases(body.get('releases', []))
     if not isinstance(reports, list) or len(reports) > 50 or not (reports or releases):
         raise HTTPException(400, 'Expected 1 to 50 reports or receipt releases.')
-    for report in reports:
-        if not isinstance(report, dict) or not isinstance(report.get('body'), str) or not isinstance(report.get('id'), str) or not re.fullmatch(r'[0-9a-f]{64}', report['id']) or report.get('digest') != sha256(report['body'].encode()).hexdigest():
-            raise HTTPException(400, 'Invalid report identity or payload digest.')
-        try:
-            value = json.loads(report['body'])
-            if not isinstance(value, dict) or value.get('type') not in ('run.output', 'run.output.batch', 'run.collaboration', 'run.completed', 'run.failed', 'run.cancelled'):
-                raise ValueError('Invalid durable report type.')
-            if value['type'] == 'run.completed':
-                request.state.run_completed_count = getattr(request.state, 'run_completed_count', 0) + 1
-                files = value.get('generatedFiles')
-                request.state.artifact_count = getattr(request.state, 'artifact_count', 0) + (len(files) if isinstance(files, list) else 0)
-                request.state.run_id = value.get('runId')
-        except (ValueError, TypeError) as error:
-            raise HTTPException(400, 'Invalid report payload.') from error
-    if releases:
+    if releases and not reports:
         await run_in_threadpool(ctx.registry.daemon_store.release_report_receipts, sandbox_id, releases)
     receipts = await run_in_threadpool(
         _accept_batch, ctx.registry, sandbox_id, token, reports,
         release_tokens=request.headers.get('X-Relay-Receipt-Release') == '1',
+        request=request, releases=releases,
     ) if reports else []
     return {'receipts': receipts, **({'released': True} if releases else {})}

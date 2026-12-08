@@ -36,10 +36,6 @@ class RegistryState:
     bundled_client_version: Callable[[], str | None] | None
     sandboxes: dict[str, dict[str, Any]]
     active_commands: dict[str, dict[str, Any]]
-    outputs: dict[str, list[str]]
-    output_sizes: dict[str, int]
-    output_sequences: dict[str, dict[str, int]]
-    output_sequences_hydrated: set[str]
     plain_node_tokens: dict[str, str]
     dispatch_lock: GlobalDispatchLock
     logical_assignment_validator: Callable[[dict[str, Any]], None] | None
@@ -250,9 +246,6 @@ class RegistryState:
         def cancel_run_request_before_delivery(self, request_id: str, reason: str) -> dict[str, Any] | None:
             ...
 
-        def clear_run_output(self, run_id: str) -> None:
-            ...
-
         def computer_node_records(self, computer: str) -> list[dict[str, Any]]:
             ...
 
@@ -268,7 +261,7 @@ class RegistryState:
         def monitor_nodes(self) -> list[dict[str, Any]]:
             ...
 
-        def output_for_run(self, run_id: str) -> str:
+        def output_for_run(self, session_id: str, run_id: str) -> str:
             ...
 
         def reap_stale_runs(self, *, force: bool=True) -> None:

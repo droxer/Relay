@@ -1336,7 +1336,7 @@ def test_daemon_output_batch_is_persisted_in_order_and_deduplicated_after_restar
                 if event.get("type") == "agent.output.batch"
             ]
             assert len(persisted_before_restart) == 1
-            assert registry.output_for_run(command["runId"]) == "out-1err-1out-2"
+            assert registry.output_for_run(command["sessionId"], command["runId"]) == "out-1err-1out-2"
 
             restarted = DaemonNodeRegistry(
                 make_session_store(root), make_daemon_store(root)
@@ -1585,8 +1585,7 @@ def test_daemon_fallback_output_buffer_is_bounded(monkeypatch) -> None:
                     "node_token",
                 )
 
-            assert registry.output_for_run(command["runId"]) == "45678"
-            assert registry.output_sizes[command["runId"]] == 5
+            assert registry.output_for_run(command["sessionId"], command["runId"]) == "45678"
 
     monkeypatch.setattr("relay.daemon_registry.config.RUN_OUTPUT_BUFFER_MAX_CHARS", 5)
     asyncio.run(run_flow())
@@ -4174,7 +4173,20 @@ def test_daemon_cancel_event_clears_active_run_request(terminal_log: bool) -> No
                 },
             )
             [command] = registry.take_commands("sbx_alice", "node_token")
-            registry._append_run_output(command["runId"], "● Updated schema; migration verification remains.")
+            registry.handle_event(
+                "sbx_alice",
+                {
+                    "type": "run.output",
+                    "commandId": command["id"],
+                    "sessionId": command["sessionId"],
+                    "runId": command["runId"],
+                    "agent": "claude",
+                    "stream": "stdout",
+                    "sequence": 0,
+                    "text": "● Updated schema; migration verification remains.",
+                },
+                "node_token",
+            )
             registry.cancel_active_run("sbx_alice", session["id"], "no longer needed")
             [cancel] = registry.take_commands("sbx_alice", "node_token")
             assert cancel["type"] == "run.cancel"
@@ -4619,9 +4631,6 @@ def test_daemon_run_timeout_waits_for_stop_acknowledgement(monkeypatch) -> None:
             assert "timed out" in cancel["reason"]
             assert daemon_store.list_active_run_requests("sbx_alice") == []
             assert command["id"] not in registry.active_commands
-            assert command["runId"] not in registry.outputs
-            assert command["runId"] not in registry.output_sequences
-            assert command["runId"] not in registry.output_sequences_hydrated
 
     monkeypatch.setattr("relay.daemon_registry.config.DAEMON_RUN_TIMEOUT_MS", 60_000)
     asyncio.run(run_flow())

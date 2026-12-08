@@ -418,7 +418,6 @@ class ExecutionLifecycleService:
                 "reason": RECONCILED_ERROR,
             })
             daemon_store.retire_run_stops(active["nodeId"], active["commandId"], RECONCILED_ERROR)
-            self.registry.clear_run_output(active["runId"])
             self.registry.active_commands.pop(active["commandId"], None)
         if request:
             state = dict(request.get("state") or {})
@@ -497,7 +496,6 @@ class ExecutionLifecycleService:
                 "agent": attempt.get("currentAgent"), "reason": RECONCILED_ERROR,
             })
             store.retire_run_stops(attempt["nodeId"], command_id, RECONCILED_ERROR)
-            self.registry.clear_run_output(run_id)
             self.registry.active_commands.pop(command_id, None)
             self.registry._close_terminal_session_agent({
                 "type": "run.cancelled", "runId": run_id, "sessionId": sid,

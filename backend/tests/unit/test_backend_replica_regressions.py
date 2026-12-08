@@ -183,12 +183,36 @@ def test_failed_stream_write_does_not_consume_its_durable_cursor(replicas, monke
     with pytest.raises(RuntimeError, match="injected output failure"):
         first.handle_event("node", event, "token")
     assert not [e for e in sessions.get_session(session["id"])["events"] if e["type"] == "agent.output"]
-    assert not first.output_for_run(command["runId"])
+    assert not first.output_for_run(session["id"], command["runId"])
     monkeypatch.setattr(sessions, "append_event", append)
     second.handle_event("node", event, "token")
     first.handle_event("node", event, "token")
     assert len([e for e in sessions.get_session(session["id"])["events"] if e["type"] == "agent.output"]) == 1
     assert daemon.get_command(command["id"])["command"]["_outputSequences"] == {"stdout": 0}
+
+
+def test_terminal_report_reuses_persisted_output_across_replicas(replicas, monkeypatch):
+    sessions, daemon, first, second, _ = replicas
+    session, command = start(first)
+    fields = dict(commandId=command["id"], sessionId=session["id"], runId=command["runId"],
+                  agent="codex", leaseId=command["leaseId"])
+    first.handle_event("node", dict(type="run.output.batch", entries=[
+        {"stream": "stdout", "text": "first", "sequence": 0},
+        {"stream": "stderr", "text": "last", "sequence": 1},
+    ], **fields), "token")
+
+    def unbounded_history(*args, **kwargs):
+        pytest.fail("Terminal report read the full thread event log")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(second.store, "get_session", unbounded_history)
+        patch.setattr(second.store, "get_session_with_events", unbounded_history)
+        second.handle_event("node", dict(type="run.completed", exitCode=0, **fields), "token")
+
+    finished = sessions.get_session(session["id"])
+    assert daemon.get_command(command["id"])["status"] == "completed"
+    assert finished["status"] == "completed"
+    assert finished["agentRuns"][0]["agentLog"] == "firstlast"
 
 
 def test_reconciliation_rolls_back_its_assertion_when_command_write_fails(replicas, monkeypatch):

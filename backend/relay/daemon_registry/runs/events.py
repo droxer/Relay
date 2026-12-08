@@ -1,4 +1,4 @@
-"""Ingesting daemon run events and buffering streamed output.
+"""Ingesting daemon run events and recording streamed output.
 
 A mixin of ``DaemonNodeRegistry``: it shares the registry's state and locks
 (declared on ``RegistryState``) and is not used on its own.
@@ -121,26 +121,21 @@ class EventIngestMixin(RegistryState):
             handler(sandbox_id, command, event, late_output)
             return
         if stream_sequences is not None:
-            self._apply_streamed_event(sandbox_id, command, event, late_output, stream_sequences, handler)
+            self._apply_streamed_event(command, event, late_output, stream_sequences, handler)
             return
         # Thread -> command matches admission's durable lock order. The
         # cursor and event commit together, independent of which replica
-        # handles a retry. Cache only the cursor read inside this transaction.
-        try:
-            with self.store.mutation_scope(event["sessionId"]), self.daemon_store.output_sequence_scope(
-                event["commandId"],
-                lambda: self._session_output_sequences(event["sessionId"], event["runId"]),
-            ) as seen:
-                self._apply_streamed_event(sandbox_id, command, event, late_output, seen, handler)
-        except Exception:
-            self.output_sequences.pop(event["runId"], None)
-            self.output_sequences_hydrated.discard(event["runId"])
-            raise
+        # handles a retry. Use the cursor held by this transaction.
+        with self.store.mutation_scope(event["sessionId"]), self.daemon_store.output_sequence_scope(
+            event["commandId"],
+            lambda: self._session_output_sequences(event["sessionId"], event["runId"]),
+        ) as seen:
+            self._apply_streamed_event(command, event, late_output, seen, handler)
 
     def _apply_streamed_event(
-        self, sandbox_id: str, command: dict[str, Any], event: dict[str, Any],
+        self, command: dict[str, Any], event: dict[str, Any],
         late_output: bool, seen: dict[str, int],
-        handler: Callable[[str, dict[str, Any], dict[str, Any], bool], None],
+        handler: Callable[[dict[str, Any], dict[str, Any], bool, dict[str, int]], None],
     ) -> None:
         if event.get('_durableReport'):
             entries = event['entries'] if event['type'] == 'run.output.batch' else [event]
@@ -152,9 +147,7 @@ class EventIngestMixin(RegistryState):
                     raise ReportPredecessorMissing('Report predecessor is missing or sequence conflicts.')
                 expected += 1
             seen['_durable'] = expected - 1
-        self.output_sequences[event["runId"]] = seen
-        self.output_sequences_hydrated.add(event["runId"])
-        handler(sandbox_id, command, event, late_output)
+        handler(command, event, late_output, seen)
 
     @staticmethod
     def _log_no_active_command(sandbox_id: str, event: dict[str, Any]) -> None:
@@ -364,9 +357,8 @@ class EventIngestMixin(RegistryState):
             self._note_run_progress(command.get("_runRequestId"), command["id"])
 
     def _handle_run_output(
-        self, sandbox_id: str, command: dict[str, Any], event: dict[str, Any], late_output: bool
+        self, command: dict[str, Any], event: dict[str, Any], late_output: bool, seen: dict[str, int],
     ) -> None:
-        seen = self._output_sequences_for_run(event["sessionId"], event["runId"])
         if event["sequence"] <= seen.get(event["stream"], -1):
             return
         self.store.append_event(
@@ -385,14 +377,12 @@ class EventIngestMixin(RegistryState):
             hydrate_events=False,
         )
         seen[event["stream"]] = event["sequence"]
-        after_store_commit(self.daemon_store.engine, lambda: self._append_run_output(event["runId"], event["text"]))
         if not late_output:
             self._note_run_progress(command.get("_runRequestId"), command["id"])
 
     def _handle_run_output_batch(
-        self, sandbox_id: str, command: dict[str, Any], event: dict[str, Any], late_output: bool
+        self, command: dict[str, Any], event: dict[str, Any], late_output: bool, seen: dict[str, int],
     ) -> None:
-        seen = self._output_sequences_for_run(event["sessionId"], event["runId"])
         candidate_seen = dict(seen)
         accepted_entries: list[dict[str, Any]] = []
         for entry in event["entries"]:
@@ -419,18 +409,12 @@ class EventIngestMixin(RegistryState):
             hydrate_events=False,
         )
         seen.update(candidate_seen)
-        for entry in accepted_entries:
-            after_store_commit(
-                self.daemon_store.engine,
-                partial(self._append_run_output, event["runId"], entry["text"]),
-            )
         if not late_output:
             self._note_run_progress(command.get("_runRequestId"), command["id"], runtime_started=runtime_started)
 
     def _handle_run_collaboration(
-        self, sandbox_id: str, command: dict[str, Any], event: dict[str, Any], late_output: bool
+        self, command: dict[str, Any], event: dict[str, Any], late_output: bool, seen: dict[str, int],
     ) -> None:
-        seen = self._output_sequences_for_run(event["sessionId"], event["runId"])
         if event["sequence"] <= seen.get("collaboration", -1):
             return
         self.store.append_event(
@@ -484,8 +468,7 @@ class EventIngestMixin(RegistryState):
             # transactions, after these node/thread/command locks are released.
             after_store_commit(self.daemon_store.engine, partial(self._finalize_durable_terminal, event))
             return
-        if not self._claim_and_advance_run_request(event):
-            self.clear_run_output(event["runId"])
+        self._claim_and_advance_run_request(event)
 
     def _enqueue_terminal_generated_files(
         self, sandbox_id: str, command: dict[str, Any], event: dict[str, Any]
@@ -529,8 +512,7 @@ class EventIngestMixin(RegistryState):
     def _finalize_durable_terminal(self, event: dict[str, Any]) -> None:
         with self.dispatch_lock:
             try:
-                if not self._claim_and_advance_run_request(event):
-                    self.clear_run_output(event['runId'])
+                self._claim_and_advance_run_request(event)
             except Exception as error:  # noqa: BLE001 - committed exit evidence remains available to the reaper's finalization retry
                 _finalization_failures.failure(
                     'Accepted terminal report awaits workflow finalization',
@@ -580,39 +562,10 @@ class EventIngestMixin(RegistryState):
             return
         self._last_progress_persisted_at[request_id] = now
 
-    def output_for_run(self, run_id: str) -> str:
-        return "".join(self.outputs.get(run_id, []))
-
-    def _append_run_output(self, run_id: str, text: str) -> None:
-        if config.RUN_OUTPUT_BUFFER_MAX_CHARS <= 0:
-            return
-        chunks = self.outputs.setdefault(run_id, [])
-        chunks.append(text[-config.RUN_OUTPUT_BUFFER_MAX_CHARS:])
-        size = self.output_sizes.get(run_id, 0) + len(chunks[-1])
-        while size > config.RUN_OUTPUT_BUFFER_MAX_CHARS and chunks:
-            overflow = size - config.RUN_OUTPUT_BUFFER_MAX_CHARS
-            if len(chunks[0]) <= overflow:
-                size -= len(chunks.pop(0))
-            else:
-                chunks[0] = chunks[0][overflow:]
-                size -= overflow
-        self.output_sizes[run_id] = size
-
-    def clear_run_output(self, run_id: str) -> None:
-        self.outputs.pop(run_id, None)
-        self.output_sizes.pop(run_id, None)
-        self.output_sequences.pop(run_id, None)
-        self.output_sequences_hydrated.discard(run_id)
-
-    def _output_sequences_for_run(self, session_id: str, run_id: str) -> dict[str, int]:
-        seen = self.output_sequences.setdefault(run_id, {})
-        if run_id not in self.output_sequences_hydrated:
-            for stream, sequence in self._session_output_sequences(
-                session_id, run_id
-            ).items():
-                seen[stream] = max(seen.get(stream, -1), sequence)
-            self.output_sequences_hydrated.add(run_id)
-        return seen
+    def output_for_run(self, session_id: str, run_id: str) -> str:
+        return self.store.run_output_tail(
+            session_id, run_id, max_chars=config.RUN_OUTPUT_BUFFER_MAX_CHARS,
+        )
 
     def _session_output_sequences(self, session_id: str, run_id: str) -> dict[str, int]:
         """What the log already holds for this run, aggregated by the store."""

@@ -183,7 +183,7 @@ def test_standalone_worker_uses_external_lifespan_and_requires_schema(monkeypatc
             asyncio.run(run_worker("/test/data"))
         worker.run_worker_async.assert_not_awaited()
         assert events == ["open", "close"]
-    factory.assert_called_once_with("/test/data", background_mode="external")
+    factory.assert_called_once_with("/test/data", background_mode="external", mount_http=False)
 
 
 def test_stalled_recovery_only_changes_control_checks_and_prunes_its_queue():
