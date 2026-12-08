@@ -21,6 +21,7 @@ from sqlalchemy import (
 from sqlalchemy.exc import IntegrityError
 from ..db_time import format_db_time, require_db_time
 from ..events import daemon_event
+from ...core.computer_identity import WORKSPACE_ID_WHITESPACE
 from ...core.ids import now_iso
 from ..engine import store_transaction
 from ..sql import names_no_uuid_row
@@ -47,12 +48,6 @@ from .rows import (
 )
 from .state import DaemonStoreState
 
-# Match str.strip() in computer_id() for Workspace IDs stored by older daemons.
-_WORKSPACE_ID_WHITESPACE = (
-    "\t\n\v\f\r\x1c\x1d\x1e\x1f \x85\xa0\u1680"
-    "\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a"
-    "\u2028\u2029\u202f\u205f\u3000"
-)
 
 
 class NodeRows(DaemonStoreState):
@@ -545,7 +540,7 @@ class NodeRows(DaemonStoreState):
                     devices.add((owner, machine))
         direct = {key for key in direct if not names_no_uuid_row(self.engine, key)}
         trim = func.btrim if self.engine.dialect.name == "postgresql" else func.trim
-        workspace_id = trim(cols.workspace_id, _WORKSPACE_ID_WHITESPACE)
+        workspace_id = trim(cols.workspace_id, WORKSPACE_ID_WHITESPACE)
         predicates = [
             *(cols.id.in_(batch) for batch in batched(sorted(direct), 250, strict=False)),
             *(cols.managed_node_id.in_(batch) for batch in batched(sorted(managed), 250, strict=False)),

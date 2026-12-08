@@ -171,7 +171,7 @@ def test_completion_retry_after_indexing_failure_does_not_duplicate_artifacts(mo
     async def run_flow() -> None:
         with TemporaryDirectory() as root:
             registry, session_store, session, command = await _started_run(root)
-            original_index = session_store.index_workspace_artifact
+            original_index = session_store.index_workspace_artifacts
             failures = {"left": 1}
 
             def flaky_index(*args: Any, **kwargs: Any) -> Any:
@@ -181,7 +181,7 @@ def test_completion_retry_after_indexing_failure_does_not_duplicate_artifacts(mo
                     raise RuntimeError("blob store hiccup")
                 return result
 
-            monkeypatch.setattr(session_store, "index_workspace_artifact", flaky_index)
+            monkeypatch.setattr(session_store, "index_workspace_artifacts", flaky_index)
             event = _completed(command, [_file("a.md", b"# a"), _file("b.md", b"# b")])
             registry.handle_event("sbx_alice", event, "node_token")
 
@@ -193,7 +193,7 @@ def test_completion_retry_after_indexing_failure_does_not_duplicate_artifacts(mo
             assert worker.tick() == 1
             assert session_store.artifact_index_status(session["id"])["pending"] == 1
             assert worker.tick() == 1
-            monkeypatch.setattr(session_store, "index_workspace_artifact", original_index)
+            monkeypatch.setattr(session_store, "index_workspace_artifacts", original_index)
 
             updated = session_store.get_session(session["id"])
             paths = sorted(a["workspaceRelativePath"] for a in updated["artifacts"]

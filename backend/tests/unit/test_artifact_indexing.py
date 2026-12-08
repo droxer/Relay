@@ -27,13 +27,16 @@ from relay.persistence.session.artifact_indexing import ARTIFACT_INDEX_BATCH_LIM
 from relay.persistence.session.store import DatabaseSessionStore
 from blob_fakes import MemoryBlobStore
 from store_fixtures import drain_artifact_indexing, make_daemon_store, make_session_store
+from relay.security.auth import DatabaseAccountAuthStore
 
 
 def _register(registry: DaemonNodeRegistry, *, capabilities: list[str]) -> None:
+    engine = registry.daemon_store.engine
+    owner = DatabaseAccountAuthStore(engine.url.render_as_string(hide_password=False)).ensure_user("alice")["id"]
     registry.register(
         {
             "sandboxId": "sbx_alice",
-            "userId": "alice",
+            "userId": owner,
             "token": "node_token",
             "workspacePath": "/remote/workspace",
             "protocolVersion": 1,
@@ -291,7 +294,7 @@ def test_worker_requeues_transient_failure_and_recovers() -> None:
         )
 
         worker = ArtifactIndexWorker(store)
-        original = store.index_workspace_artifact
+        original = store.index_workspace_artifacts
         calls = {"n": 0}
 
         def flaky(*args: Any, **kwargs: Any) -> Any:
@@ -300,7 +303,7 @@ def test_worker_requeues_transient_failure_and_recovers() -> None:
                 raise RuntimeError("transient blob failure")
             return original(*args, **kwargs)
 
-        store.index_workspace_artifact = flaky
+        store.index_workspace_artifacts = flaky
         assert worker.tick() == 1  # fails and requeues
         status = store.artifact_index_status(session["id"])
         assert status["pending"] == 1 and status["failed"] == 0
@@ -447,10 +450,13 @@ def test_indexing_artifacts_does_not_read_the_thread_event_log(tmp_path) -> None
     other = {**_artifact_item("33333333-3333-4333-8333-333333333333", b"other"), "workspaceRelativePath": "b.pdf"}
     store.enqueue_workspace_artifacts(session["id"], "run-1", None, [_artifact_item(ARTIFACT_ID, b"first"), other])
     event_reads = []
+    snapshot_writes = []
 
     def track_reads(_conn, _cursor, statement, _parameters, _context, _executemany):
         if statement.startswith("SELECT") and "FROM session_events" in statement:
             event_reads.append(statement)
+        if statement.startswith("UPDATE sessions") and "snapshot" in statement:
+            snapshot_writes.append(statement)
 
     event.listen(store.engine, "before_cursor_execute", track_reads)
     try:
@@ -458,6 +464,11 @@ def test_indexing_artifacts_does_not_read_the_thread_event_log(tmp_path) -> None
     finally:
         event.remove(store.engine, "before_cursor_execute", track_reads)
     assert not event_reads
+    assert len(snapshot_writes) == 1
+    events = store.read_event_page(session["id"])["events"]
+    assert [event["artifact"]["id"] for event in events if event["type"] == "artifact.created"] == [
+        ARTIFACT_ID, other["id"],
+    ]
     assert store.read_artifact_content(session["id"], ARTIFACT_ID) == b"first"
     assert store.read_artifact_content(session["id"], other["id"]) == b"other"
 
@@ -509,7 +520,7 @@ def test_overlapping_reclaims_cannot_delete_committed_snapshot_or_duplicate_even
         item = batch["items"][0]
         artifact = {key: value for key, value in item.items() if key != "contentBase64"}
         decoded = base64.b64decode(item["contentBase64"])
-        store.index_workspace_artifact(session["id"], artifact, decoded)
+        store.index_workspace_artifacts(session["id"], [(artifact, decoded)])
 
     created = [
         event

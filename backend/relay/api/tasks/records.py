@@ -43,6 +43,7 @@ from ..actors import (
 )
 from ..bodies import JsonBodyDep, string_field
 from ..conditional_get import private_conditional_json
+from .list_revision import read_task_directory
 from ..deps import AppContext, AppContextDep
 from ..projects.access import ensure_task_project_writable, project_for_owner, project_session_fields
 from ..schemas import (
@@ -89,8 +90,8 @@ def _user_task_flow(ctx: AppContext, user_id: str) -> dict[str, Any]:
     }
 
 
-@router.get("/tasks")
-def list_tasks(request: Request, ctx: AppContextDep) -> dict[str, Any]:
+@router.get("/tasks", response_model=dict[str, Any])
+def list_tasks(request: Request, ctx: AppContextDep) -> dict[str, Any] | Response:
     actor = request_actor(request, ctx.auth_store)
     view = request.query_params.get("view")
     if view == "summary" and (thread_id := request.query_params.get("threadId")):
@@ -150,30 +151,30 @@ def list_tasks(request: Request, ctx: AppContextDep) -> dict[str, Any]:
         }
     summary_view = view == "summary"
     limit = task_list_limit(request.query_params.get("limit"))
-    page: dict[str, Any] = {}
-    if summary_view and hasattr(ctx.task_store, "list_task_summaries"):
-        computer_id = request.query_params.get("computerId") or None
-        if computer_id and "\x00" in computer_id:
-            raise HTTPException(400, "Invalid Computer id.")
-        tasks = ctx.task_store.list_task_summaries(
-            user_id=actor["userId"],
-            limit=limit,
-            project_id=request.query_params.get("projectId") or None,
-            scope=scope,
-            computer_id=computer_id,
-        )
-    else:
-        raw_cursor = request.query_params.get("cursor")
-        tasks, position = ctx.task_store.list_task_record_page(
-            actor["userId"], limit=min(limit or 25, 50),
-            before=decode_record_cursor(raw_cursor) if raw_cursor else None,
-        )
-        page["nextCursor"] = encode_record_cursor(position) if position else None
-    return {
-        "tasks": with_dependency_summaries(ctx, actor, with_waiting_on(ctx, [public_task(task) for task in tasks])),
-        **page,
-        **_user_task_flow(ctx, actor["userId"]),
-    }
+    computer_id = request.query_params.get("computerId") or None
+    if summary_view and computer_id and "\x00" in computer_id:
+        raise HTTPException(400, "Invalid Computer id.")
+    cursor = request.query_params.get("cursor")
+    before = decode_record_cursor(cursor) if cursor and not summary_view else None
+
+    def read() -> dict[str, Any]:
+        page: dict[str, Any] = {}
+        if summary_view:
+            tasks = ctx.task_store.list_task_summaries(
+                user_id=actor["userId"], limit=limit, project_id=request.query_params.get("projectId") or None,
+                scope=scope, computer_id=computer_id,
+            )
+        else:
+            tasks, position = ctx.task_store.list_task_record_page(
+                actor["userId"], limit=min(limit or 25, 50), before=before,
+            )
+            page["nextCursor"] = encode_record_cursor(position) if position else None
+        return {
+            "tasks": with_dependency_summaries(ctx, actor, with_waiting_on(ctx, [public_task(task) for task in tasks])),
+            **page,
+        }
+
+    return read_task_directory(request, ctx, actor["userId"], read, include_flow=True)
 
 
 @router.post("/tasks", status_code=201, openapi_extra=openapi_body(TaskCreateBody))

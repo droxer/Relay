@@ -4,6 +4,7 @@ import asyncio
 import json
 import threading
 from types import SimpleNamespace
+import pytest
 
 from relay.persistence.session.store import DatabaseSessionStore
 from relay.persistence.events import relay_event
@@ -27,6 +28,31 @@ def capture_sql(store):
     return statements
 
 
+def test_warm_idle_command_checks_skip_runtime_inventory(tmp_path):
+    from relay.core.ids import new_database_id
+    from relay.daemon_registry.registry import DaemonNodeRegistry
+    from store_fixtures import make_daemon_store, make_session_store
+
+    daemon_store = make_daemon_store(tmp_path)
+    registry = DaemonNodeRegistry(make_session_store(tmp_path), daemon_store)
+    node_id = new_database_id()
+    registry.register({
+        "sandboxId": node_id, "token": "secret", "protocolVersion": 2,
+        "supportedAgents": ["codex"], "capabilities": ["durable-reports"],
+    })
+    assert registry.take_commands(node_id, "secret", renew_known_active=False, recover_delivery=True) == []
+    statements = capture_sql(daemon_store)
+    assert registry.take_commands(node_id, "secret", renew_known_active=False, recover_delivery=True) == []
+    assert len([s for s in statements if s.startswith("SELECT")]) <= 4
+    assert all("daemon_node_agents" not in statement for statement in statements)
+
+    other = DaemonNodeRegistry(registry.store, daemon_store)
+    _, new_token = other.reissue_node_token(node_id)
+    with pytest.raises(PermissionError):
+        registry.take_commands(node_id, "secret", renew_known_active=False, recover_delivery=True)
+    assert registry.take_commands(node_id, new_token, renew_known_active=False, recover_delivery=True) == []
+
+
 def test_full_task_list_batches_histories_and_filters_before_limit(tmp_path):
     store = DatabaseTaskStore(f"sqlite:///{tmp_path}/tasks.db", create_schema=True)
     for i in range(12):
@@ -39,6 +65,26 @@ def test_full_task_list_batches_histories_and_filters_before_limit(tmp_path):
     assert all(t["ownerUserId"] == "alice" and t["events"] for t in tasks)
     assert len([s for s in statements if s.startswith("SELECT")]) <= 2
     assert "LIMIT" in statements[0]
+
+
+def test_automation_directory_applies_page_in_database(tmp_path):
+    from datetime import UTC, datetime
+
+    from relay.core.automation_listing import AutomationListRequest
+    from store_fixtures import make_task_store
+    from user_ids import user_id
+
+    owner = user_id("alice")
+    store = make_task_store(tmp_path)
+    for index in range(36):
+        store.create_task({"title": f"Automation {index:02}", "ownerUserId": owner, "isRoutine": True})
+    statements = capture_sql(store)
+    tasks, metadata = store.automation_page(AutomationListRequest(owner, datetime.now(UTC), page=2, sort="title"))
+    assert metadata["page"] == {"page": 2, "total": 36}
+    assert [task["title"] for task in tasks] == [f"Automation {index:02}" for index in range(25, 36)]
+    assert any("LIMIT" in statement and "OFFSET" in statement for statement in statements)
+    assert not any("routineTriggers" in statement and "ORDER BY" in statement and "LIMIT" not in statement
+                   for statement in statements)
 
 
 def test_task_append_updates_projection_without_replaying_history(

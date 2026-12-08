@@ -4,6 +4,7 @@ import asyncio
 import pytest
 
 from relay.core.daemon_records import EXIT_UNCONFIRMED_STATE_KEY, NODE_POLL_DRAINED_AT
+from relay.daemon_registry import config
 from relay.daemon_registry.node_backend import ServerDaemonNodeBackend
 from relay.daemon_registry.registry import DaemonNodeRegistry
 from relay.execution.lifecycle import ExecutionLifecycleService
@@ -184,21 +185,25 @@ def test_reconciliation_cannot_release_a_newer_execution(replicas, monkeypatch):
     assert daemon.active_run_request_for_session_any_node(session["id"]) is not None
 
 
-def test_poll_cannot_overwrite_a_concurrent_drain(replicas, monkeypatch):
+@pytest.mark.parametrize("during", ["touch", "claim"])
+def test_poll_cannot_overwrite_a_concurrent_drain(replicas, monkeypatch, during):
     _, daemon, first, second, _ = replicas
     first.take_commands("node", "token")
     second.is_dispatchable("node")
     daemon.enqueue_command("node", {"id": "refresh", "type": "runtime.refresh"})
-    touch = second.daemon_store.mark_node_seen
+    monkeypatch.setattr(config, "DAEMON_NODE_SEEN_PERSIST_INTERVAL_SECONDS", 0)
+    seam = "touch_node_observation" if during == "touch" else "take_queued_commands"
+    operation = getattr(second.daemon_store, seam)
     drained = False
-    def drain_before_poll_write(*args, **kwargs):
+    def drain_before_poll_operation(*args, **kwargs):
         nonlocal drained
-        if kwargs.get("polled") is True and not drained:
+        if not drained:
             drained = True
             first.heartbeat("node", "token", state="draining")
-        return touch(*args, **kwargs)
-    monkeypatch.setattr(second.daemon_store, "mark_node_seen", drain_before_poll_write)
+        return operation(*args, **kwargs)
+    monkeypatch.setattr(second.daemon_store, seam, drain_before_poll_operation)
     assert second.take_commands("node", "token") == []
+    assert drained
     assert daemon.get_node("node")["lastPollAt"] == NODE_POLL_DRAINED_AT
 
 

@@ -48,15 +48,21 @@ metric.
 
 The [control-plane benchmark](../../backend/tests/benchmarks/control_plane.py)
 measures latency, SQL statements, rows returned, and response size for summary,
-Issues, Activity, artifact, and dashboard reads. Use disposable PostgreSQL on
+Issues, Automation, Activity, artifact, and dashboard reads. Use disposable PostgreSQL on
 the local machine. The probe creates scratch schemas and writes its report
 outside the checkout.
 
 ```sh
 RELAY_BENCHMARK_DATABASE_URL=postgresql+psycopg://relay@127.0.0.1:5432/relay_test \
   uv run --project backend --extra dev python backend/tests/benchmarks/control_plane.py \
-  --scales 1 6 --requests 70 --output /tmp/relay-control-plane.json
+  --scales 1 6 --requests 70 --separate-worker --output /tmp/relay-control-plane.json
 ```
+
+The probe compares the same HTTP concurrency with and without a broadcast.
+With `--separate-worker`, the Automation tick runs in its own OS process and
+connection pool against the same database. This matches the hosted service's
+pool arrangement. Request transport is still in-process ASGI and the probe
+invokes the tick directly.
 
 Use the [heartbeat](../../backend/tests/benchmarks/heartbeat_load.py) and
 [daemon transport](../../backend/tests/benchmarks/daemon_transport.py) probes
@@ -70,6 +76,12 @@ revision backfills the Unicode-normalized search projection for existing Issues
 and builds both indexes concurrently. Restart the writers on the matching
 release so they keep the search projection current.
 
+Revision `20261209_0144` backfills normalized Automation search and sort keys and
+adds a partial index for the directory's active occurrences. Stop the API,
+worker, and dedicated daemon-ingest service before applying the migration so
+all writers maintain the new keys when they restart. The backfill reads pages of
+500 records and updates them in the migration transaction.
+
 ## Implementation
 
 - Task start/pickup preparation, dispatch preparation and result persistence, routine promotion, and task-file database reads run in worker threads. Each synchronous transaction stays on one thread; HTTP body reads and daemon transport waits stay asynchronous.
@@ -79,6 +91,8 @@ release so they keep the search projection current.
 - Retention visits at most 100 nodes and deletes at most 1,000 rows per command/run/event table per pass. It transfers IDs instead of command payloads and rotates node cursors. Partial indexes support terminal-record lookup. Admission and terminal transitions retain their existing synchronization.
 - SSE reconnects use a `(session_id, payload ->> 'id')` index. Idle subscribers to the same Thread share each fallback version read within a process. The fallback uses the configured interval when PostgreSQL notifications are unavailable and waits at least five seconds while the bridge is connected.
 - Daemon report batches group receipt lookups and reuse the command and output cursor under the group transaction. The event writes, cursor, and receipts commit together. Run-start delivery checks Thread status from its current row.
+- Warm command polls read authorization, capabilities, and liveness without fetching runtime inventory.
+- Task, Issues, and Automation directories check request-scoped validators before materializing a page. Automation validators include schedule due transitions. The Automation directory computes facets and page windows in SQL.
 - The Computer notification watcher scans narrow pages and reads transport summaries once per page of offline Computers. Each new incident still commits under its Computer's transport lock.
 - Task dispatch batches run-request and capacity checks for each candidate page. A tick scans at most 100 candidates by default. If that budget is spent, the next tick resumes after the last scanned candidate.
 

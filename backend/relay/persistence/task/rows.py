@@ -7,7 +7,8 @@ from datetime import date as _date
 from datetime import datetime, UTC
 from typing import Any
 from sqlalchemy import Text, func, literal_column
-from ...automations.model import listens, schedule_triggers, state_of
+from ...automations.model import TRIGGER_KINDS, listens, schedule_triggers, state_of, triggers_of
+from ...core.automation_listing import automation_listing_projection
 from ..db_time import parse_db_time
 from ...core.ids import new_database_id
 
@@ -102,6 +103,10 @@ def task_to_row(
         "dispatch_next_attempt_at": parse_db_time(
             (task.get("dispatchRetry") or {}).get("nextAttemptAt")
         ),
+        "automation_listing": automation_listing_projection(
+            task["id"], task["title"], task.get("description", ""), task.get("number"), task.get("tags") or [],
+            [trigger for trigger in triggers_of(task) if trigger.get("kind") in TRIGGER_KINDS],
+        ) if task.get("isRoutine") else None,
         "snapshot": compact_task_snapshot(task, event_count=version),
         "version": version,
         "created_at": parse_db_time(task["createdAt"]),

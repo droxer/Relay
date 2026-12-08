@@ -403,9 +403,9 @@ class NodeLivenessMixin(RegistryState):
                     self.sandboxes.get(sandbox_id), persisted
                 )
 
-    def _hydrate_node_observation(self, sandbox_id: str) -> dict[str, Any]:
+    def _hydrate_node_observation(self, sandbox_id: str, *, for_poll: bool = False) -> dict[str, Any]:
         with self.dispatch_scope([sandbox_id]):
-            observed = self.daemon_store.get_node_observation(sandbox_id)
+            observed = self.daemon_store.get_node_observation(sandbox_id, for_poll=for_poll)
             if observed is None:
                 self.sandboxes.pop(sandbox_id, None)
                 raise UnknownDaemonNodeError(f'Unknown sandbox {sandbox_id}.')

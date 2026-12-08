@@ -119,14 +119,18 @@ class CommandLeaseMixin(RegistryState):
         *,
         lease_seconds: float = config.DAEMON_COMMAND_LEASE_SECONDS,
     ) -> None:
-        self._hydrate_node(sandbox_id)
-        self._assert_authorized(sandbox_id, token)
-        self._mark_seen(sandbox_id)
-        if not command_leases:
-            return
-        self._renew_command_leases(
-            sandbox_id, command_leases, lease_seconds=lease_seconds
-        )
+        with self.dispatch_scope([sandbox_id]):
+            observation = self._hydrate_node_observation(sandbox_id)
+            self._assert_authorized(sandbox_id, token)
+            if "agents" not in self.sandboxes[sandbox_id]:
+                self._hydrate_node(sandbox_id)
+                self._assert_authorized(sandbox_id, token)
+            self._mark_seen(sandbox_id, observation=observation)
+            self._assert_authorized(sandbox_id, token)
+            if command_leases:
+                self._renew_command_leases(
+                    sandbox_id, command_leases, lease_seconds=lease_seconds
+                )
 
     def _renew_command_leases(
         self,

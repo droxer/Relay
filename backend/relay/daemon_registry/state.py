@@ -156,7 +156,7 @@ class RegistryState:
         def _hydrate_node(self, sandbox_id: str) -> None:
             ...
 
-        def _hydrate_node_observation(self, sandbox_id: str) -> dict[str, Any]:
+        def _hydrate_node_observation(self, sandbox_id: str, *, for_poll: bool = False) -> dict[str, Any]:
             ...
 
         def _linked_workspace_path(self, session: dict[str, Any]) -> str | None:

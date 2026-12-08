@@ -13,10 +13,15 @@ from __future__ import annotations
 import hashlib
 import hmac
 import secrets
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timedelta, UTC
 from typing import Any
 
 from sqlalchemy import delete, func, insert, inspect, or_, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from ..engine import create_all_tables, shared_engine, store_transaction
 from ...core.ids import new_database_id
@@ -165,6 +170,7 @@ def _hash(token: str) -> str:
 class DatabaseAutomationStore:
     def __init__(self, database_url: str, *, create_schema: bool = False) -> None:
         self.engine = shared_engine(database_url)
+        self._tick_state: ContextVar[dict[str, dict[str, Any]] | None] = ContextVar("automation_recipient_state", default=None)
         if create_schema:
             create_all_tables(self.engine)
 
@@ -266,25 +272,40 @@ class DatabaseAutomationStore:
             )
             return conn.execute(delete(automation_outbox).where(automation_outbox.c.id.in_(expired))).rowcount
 
+    @contextmanager
+    def recipient_state_scope(self) -> Iterator[None]:
+        """Reuse the recipient's state inside one locked tick savepoint."""
+        token = self._tick_state.set({})
+        try:
+            yield
+        finally:
+            self._tick_state.reset(token)
+
     def get_state(self, routine_id: str) -> dict[str, Any]:
+        cached = self._tick_state.get()
+        if cached is not None and routine_id in cached:
+            return cached[routine_id]
         with store_transaction(self.engine) as conn:
-            row = (
-                conn.execute(select(automation_state).where(automation_state.c.routine_id == routine_id))
-                .mappings()
-                .first()
-            )
-        if not row:
-            return _empty_state(routine_id)
-        return {**dict(row), "counted_occurrence_ids": list(row["counted_occurrence_ids"] or [])}
+            row = conn.execute(select(automation_state).where(
+                automation_state.c.routine_id == routine_id,
+            )).mappings().first()
+        state = {**dict(row), "counted_occurrence_ids": list(row["counted_occurrence_ids"] or [])} if row else _empty_state(routine_id)
+        if cached is not None:
+            cached[routine_id] = state
+        return state
 
     def save_state(self, routine_id: str, state: dict[str, Any]) -> None:
         values = {key: value for key, value in state.items() if key != "routine_id"}
         with store_transaction(self.engine) as conn:
-            updated = conn.execute(
-                update(automation_state).where(automation_state.c.routine_id == routine_id).values(**values)
-            )
-            if updated.rowcount == 0:
-                conn.execute(insert(automation_state).values(routine_id=routine_id, **values))
+            dialect_insert = pg_insert if conn.dialect.name == "postgresql" else sqlite_insert
+            statement = dialect_insert(automation_state).values(routine_id=routine_id, **values)
+            conn.execute(statement.on_conflict_do_update(
+                index_elements=[automation_state.c.routine_id],
+                set_={key: statement.excluded[key] for key in values},
+            ))
+        cached = self._tick_state.get()
+        if cached is not None:
+            cached[routine_id] = {**state, "routine_id": routine_id}
 
     def mark_pending(self, routine_id: str, event: dict[str, Any], now: datetime) -> None:
         """Park ``event`` on the automation's pending state. Past

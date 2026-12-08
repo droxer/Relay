@@ -22,6 +22,7 @@ from sqlalchemy import (
     or_,
     text,
 )
+from ...core.automation_listing import LIVE_OCCURRENCE_STATUSES
 from ...core.task_capacity import WIP_EXEMPT_STATUSES, WIP_STARTED_STATUSES
 from ...core.task_runs import AUTOMATION_IN_FLIGHT_STATUSES
 from ..sql import database_id_column, entity_uuid_type, json_type, metadata
@@ -35,6 +36,11 @@ AUTOMATION_RUN_SCHEDULE = "COALESCE(NULLIF(snapshot ->> 'scheduledFor', ''), sna
 AUTOMATION_RUN_CREATED = "COALESCE(snapshot ->> 'createdAt', '')"
 LIVE_AUTOMATION_RUN = "deleted_at IS NULL AND automation_id IS NOT NULL"
 IN_FLIGHT_AUTOMATION_RUN = f"{LIVE_AUTOMATION_RUN} AND status IN ({', '.join(map(repr, AUTOMATION_IN_FLIGHT_STATUSES))})"
+
+AUTOMATION_DIRECTORY_LIVE = (
+    "deleted_at IS NULL AND is_routine IS FALSE AND status IN ("
+    + ", ".join(map(repr, LIVE_OCCURRENCE_STATUSES)) + ")"
+)
 
 
 def dispatch_index_where(dialect: str) -> Any:
@@ -98,6 +104,7 @@ tasks = Table(
     Column("external_ref", Text, nullable=True),
     Column("dispatch_failure_count", Integer, nullable=False, default=0),
     Column("dispatch_next_attempt_at", DateTime(timezone=True), nullable=True),
+    Column("automation_listing", json_type().evaluates_none(), nullable=True),
     Column("snapshot", json_type(), nullable=False),
     Column("version", BigInteger, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
@@ -121,6 +128,10 @@ tasks = Table(
     Index(
         "ix_tasks_in_flight_automation", "automation_id", "owner_user_id", "created_at", "id",
         postgresql_where=text(IN_FLIGHT_AUTOMATION_RUN), sqlite_where=text(IN_FLIGHT_AUTOMATION_RUN),
+    ),
+    Index(
+        "ix_tasks_automation_directory_live", "owner_user_id", "automation_id", "status",
+        postgresql_where=text(AUTOMATION_DIRECTORY_LIVE), sqlite_where=text(AUTOMATION_DIRECTORY_LIVE),
     ),
     Index("ix_tasks_assigned_agent_id", "assigned_agent_id"),
     Index("ix_tasks_assigned_team_id", "assigned_team_id"),

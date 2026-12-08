@@ -98,11 +98,15 @@ class CommandQueueMixin(RegistryState):
         admit_runs: bool = True,
         recover_delivery: bool = False,
     ) -> list[dict[str, Any]]:
-        self._hydrate_node(sandbox_id)
         with self.dispatch_scope([sandbox_id]):
+            observation = self._hydrate_node_observation(sandbox_id, for_poll=True)
+            self._assert_authorized(sandbox_id, token)
+            if "agents" not in self.sandboxes[sandbox_id]:
+                self._hydrate_node(sandbox_id)
             return self._take_commands_unlocked(
                 sandbox_id,
                 token,
+                observation=observation,
                 limit=limit,
                 lease_seconds=lease_seconds,
                 renew_known_active=renew_known_active,
@@ -115,6 +119,7 @@ class CommandQueueMixin(RegistryState):
         sandbox_id: str,
         token: str | None,
         *,
+        observation: dict[str, Any],
         limit: int,
         lease_seconds: float,
         renew_known_active: bool,
@@ -129,7 +134,7 @@ class CommandQueueMixin(RegistryState):
         # Its runs stay leased through the heartbeat; registration lifts the drain.
         drained = bool(sandbox and sandbox.get("lastPollAt") == NODE_POLL_DRAINED_AT)
         if not drained:
-            self._mark_seen(sandbox_id, polled=True)
+            self._mark_seen(sandbox_id, polled=True, observation=observation)
             self._assert_authorized(sandbox_id, token)
             sandbox = self.sandboxes.get(sandbox_id)
             drained = bool(sandbox and sandbox.get('lastPollAt') == NODE_POLL_DRAINED_AT)

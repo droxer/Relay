@@ -24,11 +24,13 @@ OBSERVATION_FIELDS = {
 TIME_FIELDS = {'retired_at', 'updated_at', 'last_seen_at', 'last_poll_at', '_observed_at'}
 
 
-def observation_from_row(row: Any) -> dict[str, Any]:
+def observation_from_row(row: Any, *, for_poll: bool = False) -> dict[str, Any]:
     return {
         **{wire: format_db_time(row[column]) if column in TIME_FIELDS else row[column]
            for column, wire in OBSERVATION_FIELDS.items()},
         '_observedAt': format_db_time(row['_observed_at']),
+        **({'capabilities': row['capabilities'], 'userId': row['user_id'], '_for_poll': True}
+           if for_poll else {}),
     }
 
 
@@ -52,17 +54,19 @@ class NodeObservationRows(DaemonStoreState):
             return func.strftime('%Y-%m-%d %H:%M:%f', 'now', f'-{seconds_ago} seconds', type_=DateTime())
         return func.date_trunc('milliseconds', func.clock_timestamp()) - timedelta(seconds=seconds_ago)
 
-    def _observation_columns(self) -> list[Any]:
-        return [*[self.nodes.c[name] for name in OBSERVATION_FIELDS],
-                self._observation_clock().label('_observed_at')]
+    def _observation_columns(self, *, for_poll: bool = False) -> list[Any]:
+        columns = [self.nodes.c[name] for name in OBSERVATION_FIELDS]
+        if for_poll:
+            columns.extend((self.nodes.c.capabilities, self.nodes.c.user_id))
+        return [*columns, self._observation_clock().label('_observed_at')]
 
-    def get_node_observation(self, node_id: str) -> dict[str, Any] | None:
+    def get_node_observation(self, node_id: str, *, for_poll: bool = False) -> dict[str, Any] | None:
         if sql.names_no_uuid_row(self.engine, node_id):
             return None
         with store_transaction(self.engine) as conn:
-            row = conn.execute(select(*self._observation_columns())
+            row = conn.execute(select(*self._observation_columns(for_poll=for_poll))
                                .where(self.nodes.c.id == node_id)).mappings().first()
-        return observation_from_row(row) if row else None
+        return observation_from_row(row, for_poll=for_poll) if row else None
 
     def touch_node_observation(
         self, observed: dict[str, Any], *, interval_seconds: float, polled: bool | None = None,
@@ -85,6 +89,7 @@ class NodeObservationRows(DaemonStoreState):
                          or (poll is not None and poll > cutoff_time))):
                 return observed
         nodes = self.nodes.c
+        for_poll = bool(observed.get('_for_poll'))
         now = self._observation_clock()
         cutoff = self._observation_clock(interval_seconds)
         seen_due = or_(nodes.last_seen_at.is_(None), nodes.last_seen_at <= cutoff)
@@ -105,8 +110,9 @@ class NodeObservationRows(DaemonStoreState):
                      if observed.get('lastPollAt') == NODE_POLL_DRAINED_AT
                      else nodes.last_poll_at.is_distinct_from(require_db_time(NODE_POLL_DRAINED_AT))),
                     (seen_due | poll_due) if polled else seen_due,
-                ).values(**values).returning(*self._observation_columns())
+                ).values(**values).returning(*self._observation_columns(for_poll=for_poll))
             ).mappings().first()
         # No row can mean a newer replica observation OR changed control state.
         # Never infer authorization failure or success from rowcount alone.
-        return observation_from_row(row) if row else self.get_node_observation(observed['id'])
+        return (observation_from_row(row, for_poll=for_poll) if row
+                else self.get_node_observation(observed['id'], for_poll=for_poll))

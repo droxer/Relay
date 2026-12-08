@@ -22,10 +22,10 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from .artifact_blobs import artifact_blob_key, blob_metadata, read_blob_snapshot
 from .artifact_deletions import enqueue_artifact_deletion
 from ..db_time import format_db_time, parse_db_time
-from .reducer import apply_session_event
+from .reducer import append_artifacts
 from ...core.ids import new_database_id, now_iso
 from ..events import relay_event
-from ..engine import store_transaction
+from ..engine import publish_database_notification, store_transaction
 from ..tables.tasks import task_sessions, tasks
 from ..workspace import workspace_thread_scope
 from .rows import (
@@ -203,7 +203,7 @@ class SessionArtifactRows(SessionStoreState):
         self, session_id: str, payload: dict[str, Any]
     ) -> tuple[dict[str, Any], dict[str, Any]]:
         artifact, extension, body = self._new_artifact_record(session_id, payload)
-        self._insert_artifact_with_event(session_id, artifact, {"extension": extension}, content=body)
+        self._insert_artifacts_with_events(session_id, [(artifact, {"extension": extension}, body)])
         logger.debug(
             "Database artifact created",
             session_id=session_id,
@@ -223,29 +223,43 @@ class SessionArtifactRows(SessionStoreState):
         into the artifacts table base64-encoded; either way the backend can
         serve them without access to the daemon's filesystem.
         """
-        metadata: dict[str, Any] = {
-            "extension": artifact_snapshot_extension(artifact.get("title"))
-        }
-        encoded: str | None = None
-        blob_key: str | None = None
-        if content is not None:
-            artifact = {**artifact, "bytes": len(content)}
-            if self.blob_store is not None:
-                blob_key = self._upload_snapshot(session_id, artifact, content)
-            if blob_key is not None:
-                metadata.update(blob_metadata(blob_key, content))
-            else:
-                encoded = base64.b64encode(content).decode("ascii")
-                metadata["contentEncoding"] = "base64"
+        prepared = self._prepare_workspace_artifact(session_id, artifact, content)
+        _, session = self._write_workspace_artifacts(session_id, [prepared])
+        return prepared[0], self.get_session(session_id) if hydrate_events else session
+
+    def index_workspace_artifacts(
+        self, session_id: str, artifacts: list[tuple[dict[str, Any], bytes | None]],
+    ) -> int:
+        """Publish one bounded worker batch after preparing its blobs outside the lock."""
+        if not artifacts:
+            return 0
+        prepared = [self._prepare_workspace_artifact(session_id, artifact, content)
+                    for artifact, content in artifacts]
+        count, _ = self._write_workspace_artifacts(session_id, prepared)
+        return count
+
+    def _prepare_workspace_artifact(
+        self, session_id: str, artifact: dict[str, Any], content: bytes | None,
+    ) -> tuple[dict[str, Any], dict[str, Any], str | None]:
+        metadata = {"extension": artifact_snapshot_extension(artifact.get("title"))}
+        if content is None:
+            return artifact, metadata, None
+        artifact = {**artifact, "bytes": len(content)}
+        blob_key = self._upload_snapshot(session_id, artifact, content) if self.blob_store is not None else None
+        if blob_key is not None:
+            metadata.update(blob_metadata(blob_key, content))
+            return artifact, metadata, None
+        metadata["contentEncoding"] = "base64"
+        return artifact, metadata, base64.b64encode(content).decode("ascii")
+
+    def _write_workspace_artifacts(
+        self, session_id: str, prepared: list[tuple[dict[str, Any], dict[str, Any], str | None]],
+    ) -> tuple[int, dict[str, Any]]:
         try:
-            session = self._insert_artifact_with_event(
-                session_id, artifact, metadata, content=encoded
-            )
+            return self._insert_artifacts_with_events(session_id, prepared)
         except KeyError:
-            # A restored database may still need this key if the Thread was
-            # deleted. Any other insert failure leaves the blob alone: another
-            # claim may already have committed the same deterministic key.
-            if blob_key is not None:
+            keys = [key for _, metadata, _ in prepared if (key := metadata.get("blobKey"))]
+            if keys:
                 with store_transaction(self.engine) as conn:
                     deleted_at = conn.scalar(select(self.tombstones.c.deleted_at).where(
                         self.tombstones.c.session_id == session_id,
@@ -253,86 +267,52 @@ class SessionArtifactRows(SessionStoreState):
                     if deleted_at is not None:
                         enqueue_artifact_deletion(conn, session_id, deleted_at)
                 if deleted_at is None:
-                    self._discard_blob(blob_key)
+                    for key in keys:
+                        self._discard_blob(key)
             raise
-        logger.debug(
-            "Database workspace artifact indexed",
-            session_id=session_id,
-            artifact_id=artifact["id"],
-            snapshot=content is not None,
-        )
-        return artifact, self.get_session(session_id) if hydrate_events else session
 
-    def _insert_artifact_with_event(
-        self,
-        session_id: str,
-        artifact: dict[str, Any],
-        metadata: dict[str, Any],
-        *,
-        content: str | None,
-    ) -> dict[str, Any]:
-        event = relay_event("artifact.created", session_id, {"artifact": artifact})
+    def _insert_artifacts_with_events(
+        self, session_id: str, prepared: list[tuple[dict[str, Any], dict[str, Any], str | None]],
+    ) -> tuple[int, dict[str, Any]]:
         with store_transaction(self.engine) as conn:
-            row = (
-                conn.execute(
-                    select(
-                        self.sessions.c.id,
-                        self.sessions.c.snapshot,
-                        self.sessions.c.version,
-                    )
-                    .where(self.sessions.c.id == session_id)
-                    .with_for_update()
-                )
-                .mappings()
-                .first()
-            )
+            row = conn.execute(select(
+                self.sessions.c.id, self.sessions.c.snapshot, self.sessions.c.version,
+            ).where(self.sessions.c.id == session_id).with_for_update()).mappings().first()
             if not row:
                 raise KeyError(session_id)
             session_pk = row["id"]
-            # The artifact id is pre-minted at enqueue time and stable across
-            # re-claims, so a concurrent indexer that won the race (the lease
-            # expired mid-upload) already committed this exact row and its
-            # snapshot blob. Insert idempotently: on conflict, write no
-            # duplicate event and bump no session version, and leave the shared
-            # blob untouched for the committed row to keep reading.
-            dialect_insert = (
-                postgresql_insert if conn.dialect.name == "postgresql" else sqlite_insert
-            )
-            insert_result = conn.execute(
-                dialect_insert(self.artifacts)
-                .values(
-                    **session_artifact_to_row(
-                        session_pk, artifact, metadata, content=content
-                    )
-                )
-                .on_conflict_do_nothing(index_elements=[self.artifacts.c.id])
-            )
-            if insert_result.rowcount == 0:
-                return compact_session_snapshot(row["snapshot"] or {}, event_count=int(row["version"] or 0))
             sequence = int(row["version"] or 0)
-            conn.execute(
-                insert(self.events).values(
-                    **session_event_to_row(session_pk, sequence, event)
-                )
-            )
-            session = apply_session_event(
-                compact_session_snapshot(
-                    row["snapshot"] or {}, event_count=sequence + 1
-                ),
-                event,
-                retain_event=False,
-            )
-            conn.execute(
-                update(self.sessions)
-                .where(self.sessions.c.id == session_pk)
-                .values(
-                    **session_to_row(
-                        session, version=sequence + 1, database_id=session_pk
-                    )
-                )
-            )
-            self._index_workspace_files(conn, session_pk, session, [artifact])
-        return session
+            # Stable IDs let competing claims reuse the same blob key and append
+            # an event only for each artifact whose row this transaction inserted.
+            unique: dict[str, tuple[dict[str, Any], dict[str, Any], str | None]] = {}
+            for artifact, metadata, content in prepared:
+                unique.setdefault(artifact["id"], (artifact, metadata, content))
+            dialect_insert = postgresql_insert if conn.dialect.name == "postgresql" else sqlite_insert
+            inserted = set(conn.scalars(
+                dialect_insert(self.artifacts).values([
+                    session_artifact_to_row(session_pk, artifact, metadata, content=content)
+                    for artifact, metadata, content in unique.values()
+                ]).on_conflict_do_nothing(index_elements=[self.artifacts.c.id]).returning(self.artifacts.c.id)
+            ))
+            artifacts = [artifact for key, (artifact, _, _) in unique.items() if key in inserted]
+            version = sequence + len(artifacts)
+            session = compact_session_snapshot(row["snapshot"] or {}, event_count=version)
+            if not artifacts:
+                return 0, session
+            events = [relay_event("artifact.created", session_id, {"artifact": artifact}) for artifact in artifacts]
+            conn.execute(insert(self.events), [
+                session_event_to_row(session_pk, sequence + offset, event)
+                for offset, event in enumerate(events)
+            ])
+            append_artifacts(session, artifacts)
+            session["updatedAt"] = events[-1]["timestamp"]
+            conn.execute(update(self.sessions).where(self.sessions.c.id == session_pk).values(
+                **session_to_row(session, version=version, database_id=session_pk)
+            ))
+            self._index_workspace_files(conn, session_pk, session, artifacts)
+            publish_database_notification(conn, self.engine, self._event_changes.database_channel, f"session:{session_id}")
+            self._notify_event(session_id)
+        return len(artifacts), session
 
     def _upload_snapshot(
         self, session_id: str, artifact: dict[str, Any], content: bytes
@@ -421,17 +401,19 @@ class SessionArtifactRows(SessionStoreState):
             postgresql_insert if conn.dialect.name == "postgresql" else sqlite_insert
         )
         files = self.workspace_files
+        newest: dict[str, dict[str, Any]] = {}
         for artifact in artifacts:
             row = workspace_file_row(session_pk, session, artifact)
             if row is None:
                 continue
-            statement = dialect_insert(files).values(**row)
-            statement = statement.on_conflict_do_update(
+            key = row["file_key"]
+            previous = newest.get(key)
+            if previous is None or row["created_at"] >= previous["created_at"]:
+                newest[key] = row
+        for rows in batched(newest.values(), 200, strict=False):
+            statement = dialect_insert(files).values(list(rows))
+            conn.execute(statement.on_conflict_do_update(
                 index_elements=[files.c.session_id, files.c.file_key],
-                set_={
-                    key: statement.excluded[key]
-                    for key in ("artifact_id", "created_at", "artifact")
-                },
+                set_={key: statement.excluded[key] for key in ("artifact_id", "created_at", "artifact")},
                 where=statement.excluded.created_at >= files.c.created_at,
-            )
-            conn.execute(statement)
+            ))

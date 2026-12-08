@@ -9,6 +9,7 @@ rather than left holding events.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, timedelta, UTC
 from typing import Any, overload
 
@@ -82,9 +83,11 @@ class AutomationFiring:
                 fired += 1
         return fired
 
-    def fire_one(self, routine_id: str, now: datetime) -> bool:
+    def fire_one(
+        self, routine_id: str, now: datetime, *, load_routine: Callable[[], dict[str, Any] | None] | None = None,
+    ) -> bool:
         state = self.automation_store.get_state(routine_id)
-        return bool(state["pending"] and self._fire_one(state, now))
+        return bool(state["pending"] and self._fire_one(state, now, load_routine=load_routine))
 
     def expire_pending(self, routine_id: str, now: datetime) -> bool:
         """Expire the old batch before the clock or matcher adds fresh events."""
@@ -104,9 +107,11 @@ class AutomationFiring:
         self.automation_store.clear_state(routine_id)
         return True
 
-    def _fire_one(self, state: dict[str, Any], now: datetime) -> bool:
+    def _fire_one(
+        self, state: dict[str, Any], now: datetime, *, load_routine: Callable[[], dict[str, Any] | None] | None = None,
+    ) -> bool:
         routine_id = state["routine_id"]
-        routine = self._load(routine_id)
+        routine = load_routine() if load_routine is not None else self._load(routine_id)
         events = [event for event in state["pending_events"] if routine and still_listened(routine, event)]
         manual = any(event.get("eventType") == "manual" for event in events)
         scheduled_only = all(event.get("eventType") == "schedule" for event in events)

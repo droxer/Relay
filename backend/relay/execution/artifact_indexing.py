@@ -21,7 +21,6 @@ from typing import Any
 
 from loguru import logger
 
-from ..persistence.events import relay_event
 from ..persistence.session.artifact_indexing import ARTIFACT_INDEX_BATCH_LIMIT
 
 
@@ -54,31 +53,16 @@ class ArtifactIndexWorker:
     def _index_batch(self, batch: dict[str, Any]) -> int:
         session_id = batch["sessionId"]
         run_id = batch["runId"]
-        try:
-            seen = self.store.run_indexed_relative_paths(session_id, run_id)
-        except KeyError:
-            raise
-        indexed = 0
+        seen = self.store.run_indexed_relative_paths(session_id, run_id)
+        artifacts = []
         for item in batch["items"]:
             relative = item.get("workspaceRelativePath")
             if relative in seen:
                 continue
-            artifact = {
-                key: value for key, value in item.items() if key != "contentBase64"
-            }
-            content = _decode_content(item.get("contentBase64"))
-            index = getattr(self.store, "index_workspace_artifact", None)
-            if index is None:
-                self.store.append_event(
-                    session_id,
-                    relay_event("artifact.created", session_id, {"artifact": artifact}),
-                    hydrate_events=False,
-                )
-            else:
-                index(session_id, artifact, content, hydrate_events=False)
+            artifact = {key: value for key, value in item.items() if key != "contentBase64"}
+            artifacts.append((artifact, _decode_content(item.get("contentBase64"))))
             seen.add(relative)
-            indexed += 1
-        return indexed
+        return self.store.index_workspace_artifacts(session_id, artifacts)
 
     def _process_batch(self, batch: dict[str, Any]) -> None:
         started = time.monotonic()

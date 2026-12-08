@@ -6,12 +6,13 @@ from collections.abc import Collection
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException, Request, Response
 
 from ...core.issue_listing import ISSUE_GROUPS, ISSUE_LANES, ISSUE_PRIORITIES, ISSUE_QUEUES, ISSUE_SORTS, ISSUE_STATUSES, IssueListRequest
 from ...security.actor import Actor
 from ..deps import AppContext
 from .payloads import public_task
+from .list_revision import read_task_directory
 from .prerequisites import with_dependency_summaries, with_waiting_on
 
 # The record fetch carries the full description, activity, and execution data.
@@ -31,7 +32,7 @@ def task_page_number(value: str) -> int:
 
 def read_issue_page(
     ctx: AppContext, actor: Actor, request: Request, layout: str, *, workspace_board: bool = False,
-) -> dict[str, Any]:
+) -> Response:
     params = request.query_params
 
     def choice(key: str, values: Collection[str], default: str = "") -> str:
@@ -61,7 +62,7 @@ def read_issue_page(
         raise HTTPException(400, "Invalid Computer id.")
     if workspace_board and bool(project_id) == bool(computer_id):
         raise HTTPException(400, "Specify one Project or Computer for the Task board.")
-    rows, metadata = ctx.task_store.issue_page(IssueListRequest(
+    query = IssueListRequest(
         owner=actor["userId"], today=today, layout=layout,
         queue=choice("queue", ISSUE_QUEUES, "open"), group=choice("group", ISSUE_GROUPS, "project"),
         project_id=project_id, sort=sort if sort.lstrip("-") in ISSUE_SORTS else "",
@@ -79,9 +80,17 @@ def read_issue_page(
         missing_team=params.get("missingTeam", "Unavailable team")[:128],
         workflow=params.get("workflow", "Workflow")[:128],
         unassigned=params.get("unassigned", "Unassigned")[:128],
-    ))
-    tasks = with_dependency_summaries(ctx, actor, with_waiting_on(ctx, [public_task(task) for task in rows]))
-    return {
-        **metadata,
-        "tasks": [{"description": "", **{key: row[key] for key in sorted(row.keys() & _ISSUE_FIELDS)}} for row in tasks],
-    }
+    )
+
+    def read() -> dict[str, Any]:
+        rows, metadata = ctx.task_store.issue_page(query)
+        tasks = with_dependency_summaries(ctx, actor, with_waiting_on(ctx, [public_task(task) for task in rows]))
+        return {
+            **metadata,
+            "tasks": [{"description": "", **{key: row[key] for key in sorted(row.keys() & _ISSUE_FIELDS)}} for row in tasks],
+        }
+
+    return read_task_directory(
+        request, ctx, actor["userId"], read, today=today.isoformat(),
+        computer=bool(computer_id), assignee_names=query.needs_assignee_names,
+    )

@@ -867,3 +867,32 @@ def test_artifact_lifecycle_migration_releases_only_completed_payloads_and_recov
     assert store.purge_due_artifact_snapshots(retention_days=366, now=now + timedelta(days=367)) == 1
     assert blobs.get(old_key) is None
     assert store.read_artifact_content(live["id"], artifact["id"]) == b"snapshot"
+
+
+def test_automation_directory_migration_preserves_unicode_search_and_order(migrated_schema):
+    from relay.core.automation_listing import AutomationListRequest
+    from relay.persistence.task.store import DatabaseTaskStore
+
+    url, _ = migrated_schema
+    tasks = DatabaseTaskStore(url)
+    owner = str(uuid.uuid4())
+    apple = tasks.create_task({
+        "ownerUserId": owner, "isRoutine": True, "title": "Ápple ΟΣ",
+        "description": "İSTANBUL 100%_", "tags": ["Café"],
+    })
+    banana = tasks.create_task({"ownerUserId": owner, "isRoutine": True, "title": "banana"})
+    config = Config(str(BACKEND_ROOT / "alembic.ini"))
+    config.set_main_option("script_location", str(BACKEND_ROOT / "migrations"))
+    command.downgrade(config, "20261207_0143")
+    command.upgrade(config, "head")
+    rows, meta = tasks.automation_page(AutomationListRequest(owner, datetime.now(UTC), sort="title"))
+    assert [row["id"] for row in rows] == [apple["id"], banana["id"]]
+    assert meta["tags"] == ["Café"]
+    assert meta["counts"]["paused"] == 2
+    rows, _ = tasks.automation_page(AutomationListRequest(
+        owner, datetime.now(UTC), search="ΟΣ İSTANBUL 100%_".lower(), tag="CAFÉ".lower(),
+    ))
+    assert [row["id"] for row in rows] == [apple["id"]]
+    tasks.update_task(apple["id"], {"description": "Next instructions"})
+    rows, _ = tasks.automation_page(AutomationListRequest(owner, datetime.now(UTC), search="next instructions"))
+    assert [row["id"] for row in rows] == [apple["id"]]

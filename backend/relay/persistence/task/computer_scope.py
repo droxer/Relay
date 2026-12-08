@@ -4,9 +4,9 @@ from collections.abc import Mapping, Sequence
 from itertools import batched
 from typing import Any
 
-from sqlalchemy import Connection, case, func, select
+from sqlalchemy import Connection, Text, and_, case, cast, func, literal_column, select
 
-from ...core.computer_identity import computer_id
+from ...core.computer_identity import WORKSPACE_ID_WHITESPACE, computer_id
 from .. import sql
 from ..tables.daemon import nodes
 from ..tables.sessions import sessions
@@ -17,6 +17,46 @@ def bound_computer(snapshot: Any) -> Any:
         func.nullif(snapshot["workspaceBinding"]["computerId"].as_string(), ""),
         func.nullif(snapshot["computerId"].as_string(), ""),
     )
+
+
+def effective_computer(conn: Connection, owner: str, task_snapshot: Any, bound: Any) -> Any:
+    """Resolve the newest owned Thread with a Computer for old unbound records."""
+    postgres = conn.dialect.name == "postgresql"
+    linked = task_snapshot["linkedSessionIds"]
+    if postgres:
+        array = case((func.jsonb_typeof(linked) == "array", linked), else_=literal_column("'[]'::jsonb"))
+        # Use SQL NULL for a legacy or malformed id instead of attempting a UUID cast.
+        items = func.jsonb_array_elements_text(array).table_valued(
+            "value", with_ordinality="position",
+        ).render_derived()
+        position = items.c.position
+    else:
+        items = func.json_each(linked).table_valued("value", "key")
+        position = items.c.key
+
+    def database_id(value: Any) -> Any:
+        if not postgres:
+            return value
+        uuid = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        return case((value.op("~*")(uuid), cast(value, sql.entity_uuid_type())))
+
+    snapshot = sessions.c.snapshot
+    daemon = func.nullif(snapshot["daemonNodeId"].as_string(), "")
+    trim = func.btrim if postgres else func.trim
+    machine = func.nullif(trim(nodes.c.workspace_id, WORKSPACE_ID_WHITESPACE), "")
+    identity = case(
+        (nodes.c.managed_node_id.is_not(None), "managed:" + cast(nodes.c.managed_node_id, Text)),
+        (and_(nodes.c.user_id.is_not(None), machine.is_not(None)),
+         "device:" + cast(nodes.c.user_id, Text) + ":" + machine),
+        else_="node:" + daemon,
+    )
+    saved = func.nullif(snapshot["computerId"].as_string(), "")
+    latest = select(func.coalesce(saved, identity)).select_from(
+        items.join(sessions, sessions.c.id == database_id(items.c.value)).outerjoin(nodes, nodes.c.id == database_id(daemon)),
+    ).where(sessions.c.owner_user_id == owner, (saved.is_not(None) | daemon.is_not(None))).order_by(
+        position.desc(),
+    ).limit(1).correlate_except(items, sessions, nodes)
+    return func.coalesce(bound, latest.scalar_subquery())
 
 
 def computer_list_columns(snapshot: Any, bound: Any) -> list[Any]:

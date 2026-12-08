@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 
 from ...collaboration.contracts import apply_member_config_patch, member_configs, text_list
 from ...collaboration.styles import validate_collaboration_style
+from ...core.task_listing import task_list_text_order
 from ...core.team_workflows import is_workflow_team, workflow_fields
 from ...core.ids import new_database_id, now_iso
 from ...core.preset_avatars import validate_profile_image_url
@@ -692,6 +693,7 @@ def _team_row(
         "id": database_id or team["id"],
         "owner_user_id": team["ownerUserId"],
         "name": team["name"],
+        "name_order": task_list_text_order(team["name"].strip()),
         "name_key": team["name"].casefold(),
         "lead_agent_id": team.get("leadAgentId"),
         "member_agent_ids": team.get("memberAgentIds", []),

@@ -7,6 +7,7 @@ from ..connections.service import ConnectionService
 import os
 from datetime import datetime, UTC
 from typing import TYPE_CHECKING, Any
+from functools import cache
 
 from fastapi import HTTPException
 from loguru import logger
@@ -16,7 +17,7 @@ from ..persistence.automation.store import AUTOMATION_LOCK_KEY
 from ..persistence.engine import store_transaction
 from .clock import ScheduleClock, next_run_at, seed_from_legacy
 from .firing import AutomationFiring, in_flight_occurrence, triggered_target
-from .matcher import AutomationMatcher
+from .matcher import AutomationMatcher, Delivery
 from .model import (
     LEGACY_FIELDS,
     TriggerError,
@@ -155,11 +156,8 @@ class AutomationService:
                     try:
                         # State/outcome writes, schedule advance, and occurrence
                         # creation either all commit or all roll back together.
-                        with conn.begin_nested():
-                            self.firing.expire_pending(routine_id, now)
-                            self.matcher.deliver(routine_id, deliveries.get(routine_id, []), now)
-                            self.clock.run_one(routine_id, now)
-                            did_fire = self.firing.fire_one(routine_id, now)
+                        with conn.begin_nested(), self.automation_store.recipient_state_scope():
+                            did_fire = self._process_recipient(routine_id, deliveries.get(routine_id, []), now)
                         fired += int(did_fire)
                     except Exception:  # noqa: BLE001 - isolate a failed automation after savepoint rollback
                         logger.exception("Automation processing failed", routine_id=routine_id)
@@ -169,6 +167,27 @@ class AutomationService:
         except Exception:  # noqa: BLE001 - tick supervisor: a failed tick logs and retries next interval
             logger.exception("Automation tick failed")
             return 0
+
+    def _process_recipient(self, routine_id: str, deliveries: list[Delivery], now: datetime) -> bool:
+        @cache
+        def definition() -> dict[str, Any] | None:
+            # User edits may bypass the Automation lock. Lock the definition
+            # before sharing it among matching, scheduling and firing.
+            try:
+                task = self.task_store.get_task_record(routine_id, for_update=True)
+            except (KeyError, FileNotFoundError):
+                return None
+            return task if task.get("isRoutine") and not task.get("deletedAt") else None
+
+        self.firing.expire_pending(routine_id, now)
+        self.matcher.deliver(
+            routine_id, deliveries, now, load_routine=definition, refresh_routine=definition.cache_clear,
+        )
+        routine = definition()
+        if (routine and state_of(routine) == "active" and schedule_triggers(routine)
+                and self.clock.run_one(routine, now)):
+            definition.cache_clear()
+        return self.firing.fire_one(routine_id, now, load_routine=definition)
 
     def resume(self, task_id: str, actor: Actor, now: datetime) -> dict[str, Any]:
         """Turn a paused automation back on. Owner only

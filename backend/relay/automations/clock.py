@@ -12,7 +12,7 @@ from typing import Any
 
 from loguru import logger
 
-from .model import is_active, schedule_triggers
+from .model import schedule_triggers
 from .schedule import next_fire_after, resolve_timezone, summarize
 
 _EPSILON = timedelta(seconds=1)
@@ -72,21 +72,17 @@ class ScheduleClock:
             marked += self._fire_slot(routine, now)
         return marked
 
-    def run_one(self, routine_id: str, now: datetime) -> int:
-        """Seed and advance one schedule inside its firing savepoint."""
-        try:
-            routine = self.task_store.get_task_record(routine_id)
-        except (KeyError, FileNotFoundError):
-            return 0
-        if routine.get("deletedAt") or not routine.get("isRoutine") or not is_active(routine) or not schedule_triggers(routine):
-            return 0
-        if not routine.get("routineNextRunAt"):
+    def run_one(self, routine: dict[str, Any], now: datetime) -> bool:
+        """Seed or advance an active schedule, returning whether to reload it."""
+        seeded = not routine.get("routineNextRunAt")
+        if seeded:
             self._seed(routine, now)
-            routine = self.task_store.get_task_record(routine_id)
+            routine = self.task_store.get_task_record(routine["id"])
         due = routine.get("routineNextRunAt")
         if due and datetime.fromisoformat(due) <= now:
-            return self._fire_slot(routine, now)
-        return 0
+            self._fire_slot(routine, now)
+            return True
+        return seeded
 
     def _seed(self, routine: dict[str, Any], now: datetime) -> None:
         try:
