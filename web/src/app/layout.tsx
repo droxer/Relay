@@ -10,7 +10,7 @@ import { SITE_NAME, SITE_SHARE_IMAGE, jsonLdScript, siteUrl, softwareJsonLd } fr
 import { SIGNED_IN_HINT_KEY } from "../lib/appStorage";
 import { apiOrigin, relayApiEndpoint } from "../lib/apiOrigin";
 import { earlyAuthProbeScript } from "../lib/earlyAuthProbe";
-import { LANDING_PHOTOS } from "../lib/landing";
+import { LANDING_SHOWCASE_SHOT, LANDING_SHOWCASE_SIZES } from "../lib/landing";
 import { Providers } from "./providers";
 
 // Relay's own faces, vendored and subset to Latin: Han and every other script
@@ -95,8 +95,9 @@ export const viewport: Viewport = {
 };
 
 // Start fetching the public hero while the JavaScript downloads. Share its
-// responsive cuts with the img that renders after hydration.
-const { src: heroSrc, srcSet: heroSrcSet, sizes: heroSizes } = LANDING_PHOTOS.heroDesk;
+// responsive cuts (and theme/language cut) with the img that renders after hydration.
+const heroBase = `/landing/${LANDING_SHOWCASE_SHOT}`;
+const heroSizes = LANDING_SHOWCASE_SIZES;
 
 const themeScript = `(function(){try{
   var root=document.documentElement;
@@ -109,9 +110,12 @@ const themeScript = `(function(){try{
   root.setAttribute("data-theme",r);
   var p=location.pathname;
   if((p==="/"||p==="")&&localStorage.getItem(${JSON.stringify(SIGNED_IN_HINT_KEY)})!=="1"){
+    var ts=r==="light"?"-light":"";
+    var ls=(l==="zh-CN"||l==="zh-TW")?"-zh-CN":"";
+    var hb=${JSON.stringify(heroBase)}+ts+ls;
     var k=document.createElement("link");
-    k.rel="preload";k.as="image";k.href=${JSON.stringify(heroSrc)};
-    k.setAttribute("imagesrcset",${JSON.stringify(heroSrcSet)});
+    k.rel="preload";k.as="image";k.href=hb+".webp";
+    k.setAttribute("imagesrcset",hb+"-800w.webp 800w, "+hb+".webp 1600w");
     k.setAttribute("imagesizes",${JSON.stringify(heroSizes)});
     k.setAttribute("fetchpriority","high");
     document.head.appendChild(k);
