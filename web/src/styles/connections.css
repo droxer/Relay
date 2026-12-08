@@ -23,9 +23,9 @@
 .connection-grants-empty-row {
   display: flex;
   align-items: center;
-  gap: var(--sp-2-5);
+  gap: var(--sp-3);
   min-width: 0;
-  padding: var(--sp-2-5) var(--sp-3);
+  padding: var(--sp-3);
 }
 .connection-grants-empty-copy {
   display: flex;
@@ -40,7 +40,7 @@
 }
 .connection-grants-empty-link {
   flex-shrink: 0;
-  padding: var(--sp-1) var(--sp-2-5);
+  padding: var(--sp-1) var(--sp-3);
   border: var(--hairline);
   border-radius: var(--r-2);
   background: var(--surface-1);
@@ -51,7 +51,7 @@
   transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
 }
 .connection-grants-empty-link:hover {
-  border-color: var(--line-3);
+  border-color: var(--line-strong);
   background: var(--row-hover);
 }
 .connection-grants-icon {
@@ -67,7 +67,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
-  padding: var(--sp-2-5) var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
   border-radius: var(--r-3);
   cursor: pointer;
   list-style: none;
@@ -162,18 +162,18 @@
 .connection-grant {
   display: grid;
   gap: var(--sp-2);
-  padding: var(--sp-2) var(--sp-2-5);
+  padding: var(--sp-2) var(--sp-3);
   border: var(--hairline-soft);
   border-radius: var(--r-2);
   background: var(--surface-0);
 }
 .connection-grant[data-selected] {
-  border-color: var(--line-3);
+  border-color: var(--line-strong);
   background: var(--surface-1);
 }
 .connection-choice { display: flex; gap: var(--sp-2); align-items: center; min-height: 2rem; overflow-wrap: anywhere; }
 .connection-choice > span { min-width: 0; }
-.connection-account { gap: var(--sp-2-5); }
+.connection-account { gap: var(--sp-3); }
 .connection-account-mark { flex-shrink: 0; color: var(--ink-1); }
 .connection-account-copy { display: flex; flex-wrap: wrap; column-gap: var(--sp-2); align-items: baseline; font: var(--type-label); }
 .connection-account-identity { color: var(--ink-3); font: var(--type-body-sm); }
