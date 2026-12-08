@@ -258,7 +258,7 @@ def get_execution_status(session_id: str, request: Request, ctx: AppContextDep) 
 @router.post("/threads/{session_id}/execution/recovery")
 def retry_execution_recovery(session_id: str, request: Request, ctx: AppContextDep) -> dict[str, Any]:
     actor = request_actor(request, ctx.auth_store)
-    session = get_session_for_actor(ctx.session_store, session_id, actor)
+    session = get_session_header_for_actor(ctx.session_store, session_id, actor)
 
     daemon_store = cast(_RunRequestRecovery, ctx.daemon_store)
     with ctx.registry.dispatch_lock:
@@ -292,7 +292,7 @@ def reconcile_execution(session_id: str, request: Request, ctx: AppContextDep) -
     deleted either while its stuck request counts as active work.
     """
     actor = request_actor(request, ctx.auth_store)
-    session = get_session_for_actor(ctx.session_store, session_id, actor)
+    session = get_session_header_for_actor(ctx.session_store, session_id, actor)
     assert_workflow_owner_session(request, ctx, session)
     status = ctx.execution_lifecycle.reconcile(session_id, actor["userId"])
     if status is None:
@@ -496,7 +496,7 @@ def delete_session(
     session_id: str, request: Request, ctx: AppContextDep
 ) -> Response:
     actor = request_actor(request, ctx.auth_store)
-    session = get_session_for_actor(ctx.session_store, session_id, actor)
+    session = get_session_header_for_actor(ctx.session_store, session_id, actor)
     assert_workflow_owner_session(request, ctx, session)
     stop = request.query_params.get("stop", "false")
     if stop not in ("true", "false"):
@@ -511,7 +511,7 @@ def delete_session(
             session_id,
             execution_lifecycle=ctx.execution_lifecycle,
             deleted_by=actor["userId"],
-            reload=lambda: get_session_for_actor(ctx.session_store, session_id, actor),
+            reload=lambda: get_session_header_for_actor(ctx.session_store, session_id, actor),
         )
     except SessionRunInFlightError:
         raise HTTPException(409, "Session has a run in flight.") from None

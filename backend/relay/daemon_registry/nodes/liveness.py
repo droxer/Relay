@@ -585,8 +585,6 @@ class NodeLivenessMixin(RegistryState):
                 "lastError": sandbox.get("lastError")
                 or "Waiting for daemon node registration.",
             }
-        for run in active_runs:
-            self.active_commands[run["commandId"]] = {**run, "sandboxId": run["nodeId"]}
 
     def _refresh_persisted_liveness(self, sandbox_id: str | None = None, *, force: bool = False) -> None:
         """Merge newer durable lease observations from another backend replica.

@@ -4333,7 +4333,6 @@ def test_reaper_republishes_durable_stop_after_crash(store_factory):
             request = registry.daemon_store.run_request_for_command(command["id"])
             stopping = registry.daemon_store.request_run_stop(request["id"], command["id"], "human cancelled")
             SessionController(sessions).cancel_session(command["sessionId"], "human cancelled")
-            registry.active_commands.clear()
             registry.reap_stale_runs()
             registry.reap_stale_runs()
             [cancel] = registry.daemon_store.take_queued_commands("sbx_alice")
@@ -4630,7 +4629,6 @@ def test_daemon_run_timeout_waits_for_stop_acknowledgement(monkeypatch) -> None:
             assert failed["status"] == "cancelled"
             assert "timed out" in cancel["reason"]
             assert daemon_store.list_active_run_requests("sbx_alice") == []
-            assert command["id"] not in registry.active_commands
 
     monkeypatch.setattr("relay.daemon_registry.config.DAEMON_RUN_TIMEOUT_MS", 60_000)
     asyncio.run(run_flow())
@@ -8264,7 +8262,6 @@ def test_late_output_from_completed_lease_is_recovered_without_reactivating_run(
             assert len(outputs) == 1
             assert outputs[0]["entries"][0]["text"] == "recovered output"
             assert daemons.get_command(command["id"])["status"] == "failed"
-            assert command["id"] not in registry.active_commands
             with pytest.raises(PermissionError):
                 registry.handle_event("sbx_alice", {**event, "leaseId": "wrong-lease"}, "node_token")
     asyncio.run(flow())

@@ -278,7 +278,9 @@ class SessionEventRows(SessionStoreState):
         # they are fetched. Size the next fetch from the last batch so a few
         # large events do not repeatedly pull a full block past the budget.
         bounded = statement.add_columns(self._event_payload_bytes().label("bytes")).execution_options(stream_results=True)
-        remaining, fetch_size = max_bytes, 8
+        # SQLAlchemy prefetches one row when opening the streamed result.
+        # Use that row to size the rest of the initial fetch.
+        remaining, fetch_size, next_fetch_limit = max_bytes, 1, 7
         rows: list[Any] = []
         with conn.execute(bounded) as result:
             records = result.mappings()
@@ -294,7 +296,8 @@ class SessionEventRows(SessionStoreState):
                     if remaining <= 0:
                         return rows
                     batch_bytes += size
-                fetch_size = max(1, min(16, remaining * len(batch) // max(1, batch_bytes)))
+                fetch_size = max(1, min(next_fetch_limit, remaining * len(batch) // max(1, batch_bytes)))
+                next_fetch_limit = 16
         return rows
 
     def read_transcript_page(

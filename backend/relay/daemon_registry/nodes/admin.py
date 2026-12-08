@@ -283,12 +283,6 @@ class NodeAdministrationMixin(RegistryState):
         self.plain_node_tokens.pop(sandbox_id, None)
         self._last_seen_persisted_at.pop(sandbox_id, None)
         self._last_poll_persisted_at.pop(sandbox_id, None)
-        for command_id, command in list(self.active_commands.items()):
-            if (
-                command.get("sandboxId") == sandbox_id
-                or command.get("nodeId") == sandbox_id
-            ):
-                self.active_commands.pop(command_id, None)
         logger.info("Daemon node deleted", sandbox_id=sandbox_id)
 
     def retire_deleted(self, sandbox_id: str) -> dict[str, Any]:
@@ -334,12 +328,6 @@ class NodeAdministrationMixin(RegistryState):
         self.plain_node_tokens.pop(sandbox_id, None)
         self._last_seen_persisted_at.pop(sandbox_id, None)
         self._last_poll_persisted_at.pop(sandbox_id, None)
-        for command_id, command in list(self.active_commands.items()):
-            if (
-                command.get("sandboxId") == sandbox_id
-                or command.get("nodeId") == sandbox_id
-            ):
-                self.active_commands.pop(command_id, None)
         computer = computer_id(updated)
         target = self.live_cleanup_node(computer)
         if target is not None:

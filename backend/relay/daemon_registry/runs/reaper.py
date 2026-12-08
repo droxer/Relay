@@ -542,7 +542,7 @@ class RunReaperMixin(RegistryState):
                 return
         published = self._publish_run_start(linked, command)
         if published:
-            self._track_active_command(staged["nodeId"], command)
+            self._record_queued_delivery(command)
 
     def _claim_staged_command(
         self, run_request_id: str, command: dict[str, Any]
@@ -572,9 +572,7 @@ class RunReaperMixin(RegistryState):
                 published = self._publish_run_start(request, command_record["command"])
                 if not published:
                     return
-                self._track_active_command(
-                    command_record["nodeId"], command_record["command"]
-                )
+                self._record_queued_delivery(command_record["command"])
         if command_record and command_record.get("status") in TERMINAL_COMMAND_STATUSES:
             terminal_event = command_record["command"].get("_terminalEvent")
             if isinstance(terminal_event, dict):
@@ -645,7 +643,6 @@ class RunReaperMixin(RegistryState):
             run_id=command["runId"],
             outcome=event["type"],
         )
-        self.active_commands.pop(command["id"], None)
         self.daemon_store.mark_cancel_commands_completed(request["nodeId"], command["id"])
         self._claim_and_advance_run_request(event)
         return True

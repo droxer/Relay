@@ -212,7 +212,6 @@ class RunProgressionMixin(RegistryState):
     ) -> None:
         outcome = f"Session {run_request['sessionId']} disappeared before run finalization."
         state = _without_keys(dict(run_request.get("state") or {}), _TERMINAL_CLAIM_STATE_KEYS)
-        self.active_commands.pop(event["commandId"], None)
         self.daemon_store.mark_cancel_commands_completed(
             run_request["nodeId"], event["commandId"]
         )
@@ -243,7 +242,6 @@ class RunProgressionMixin(RegistryState):
         if session_before.get("status") == "failed":
             controller.fail_session(session_before["id"], session_before.get("finalOutcome") or "Execution failed.", hydrate=False)
         self._close_terminal_session_agent(event)
-        self.active_commands.pop(event["commandId"], None)
         self.daemon_store.mark_cancel_commands_completed(run_request["nodeId"], event["commandId"])
         status = "cancelled" if session_before.get("deletionRequestedAt") else session_before["status"]
         self.daemon_store.update_run_request_if_claimed(

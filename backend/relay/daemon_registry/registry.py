@@ -12,6 +12,7 @@ grouped into the ``nodes``, ``dispatch``, ``runs``, and ``workflow`` subpackages
 from __future__ import annotations
 
 import threading
+from collections import OrderedDict
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -98,7 +99,6 @@ class DaemonNodeRegistry(
         self.liveness_timeout_ms = liveness_timeout_ms
         self.bundled_client_version = bundled_client_version
         self.sandboxes: dict[str, dict[str, Any]] = {}
-        self.active_commands: dict[str, dict[str, Any]] = {}
         # Control-panel provisioning needs to render the launch command again
         # during the current backend process. This cache is deliberately
         # ephemeral and is never used for managed enrollment credentials,
@@ -133,7 +133,8 @@ class DaemonNodeRegistry(
         self._last_seen_persisted_at: dict[str, float] = {}
         self._last_poll_persisted_at: dict[str, float] = {}
         self._last_fleet_liveness_refresh_at = 0.0
-        self._last_progress_persisted_at: dict[str, float] = {}
+        self._last_progress_persisted_at: OrderedDict[str, float] = OrderedDict()
+        self._progress_cache_lock = Lock()
         self._load_persisted_state()
 
     @contextmanager

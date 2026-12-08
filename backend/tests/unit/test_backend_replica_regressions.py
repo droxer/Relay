@@ -34,6 +34,52 @@ def start(registry, **fields):
     return session, command
 
 
+def test_a_legacy_poll_renews_a_run_leased_by_another_replica(replicas):
+    _, daemon, first, second, _ = replicas
+    _, command = start(first)
+    before = daemon.get_command(command["id"])["leaseExpiresAt"]
+    assert second.take_commands("node", "token", lease_seconds=600) == []
+    assert daemon.get_command(command["id"])["leaseExpiresAt"] > before
+
+
+def test_completed_commands_leave_no_command_cache_on_the_dispatching_replica(replicas):
+    _, daemon, first, second, _ = replicas
+    for _ in range(3):
+        session, command = start(first)
+        second.handle_event("node", dict(
+            type="run.completed", commandId=command["id"], sessionId=session["id"],
+            runId=command["runId"], leaseId=command["leaseId"], agent="codex", exitCode=0,
+        ), "token")
+        assert daemon.get_command(command["id"])["status"] == "completed"
+    assert not getattr(first, "active_commands", {})
+
+
+def test_progress_throttle_discards_expired_keys(replicas, monkeypatch):
+    from relay.daemon_registry.runs import events
+
+    _, daemon, registry, _, _ = replicas
+    now = 0.0
+    writes = []
+
+    def record(request_id, command_id, *, runtime_started):
+        writes.append(request_id)
+        return True
+
+    monkeypatch.setattr(events.time, "monotonic", lambda: now)
+    monkeypatch.setattr(daemon, "record_run_progress", record)
+    monkeypatch.setattr(events.config, "DAEMON_RUN_PROGRESS_PERSIST_INTERVAL_SECONDS", 1)
+    for _ in range(2):
+        registry._note_run_progress("first", "command")
+    now = 2.0
+    registry._note_run_progress("second", "command")
+    assert writes == ["first", "second"]
+    assert list(registry._last_progress_persisted_at) == ["second"]
+    monkeypatch.setattr(events, "_PROGRESS_CACHE_LIMIT", 2)
+    registry._note_run_progress("third", "command")
+    registry._note_run_progress("fourth", "command")
+    assert list(registry._last_progress_persisted_at) == ["third", "fourth"]
+
+
 def test_warm_replica_never_delivers_work_after_drain(replicas):
     _, daemon, first, second, payload = replicas
     first.take_commands("node", "token")

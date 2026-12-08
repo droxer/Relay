@@ -53,7 +53,6 @@ def test_late_output_keeps_exact_lease_and_is_persisted_once(tmp_path, replayed)
               if item["type"] == "agent.output"]
     assert [item["text"] for item in output] == ["hello"]
     assert registry.daemon_store.get_command(event["commandId"])["status"] == "completed"
-    assert event["commandId"] not in registry.active_commands
     for lease in (None, "wrong-lease"):
         with pytest.raises(CommandEventMismatchError):
             registry.handle_event("node", {**late, "leaseId": lease}, "secret")
@@ -840,14 +839,8 @@ def test_a_replayed_cancel_in_a_report_batch_settles_a_newer_stop(tmp_path):
 def test_stopping_a_run_that_already_ended_sends_no_stop(tmp_path):
     registry, cancelled, _stop = _cancelled_with_newer_stop(tmp_path)
     registry.daemon_store.mark_cancel_commands_completed('node', cancelled['commandId'])
-    # A stale in-memory entry is what used to publish a stop for a finished run.
-    registry.active_commands[cancelled['commandId']] = {
-        'sandboxId': 'node', 'commandId': cancelled['commandId'], 'sessionId': cancelled['sessionId'],
-        'runId': cancelled['runId'], 'agent': 'codex',
-    }
-    assert registry.cancel_active_run('node', cancelled['sessionId'], 'Stopped again.') is not None
+    assert registry.cancel_active_run('node', cancelled['sessionId'], 'Stopped again.') is None
     assert registry.daemon_store.pending_commands_of_type('node', 'run.cancel') == []
-    assert cancelled['commandId'] not in registry.active_commands
 
 
 def test_new_output_reports_share_receipt_and_command_access(tmp_path):

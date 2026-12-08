@@ -13,6 +13,8 @@ would duplicate it.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from functools import partial
 from typing import Any
 
 from ..collaboration.policy import BLOCKED_ROUND_PREAMBLE
@@ -29,6 +31,7 @@ from .bridge import (
 
 _HISTORY_HEADER = "[Conversation so far]"
 _HISTORY_ELISION = "[Earlier conversation omitted]"
+type _HistoryBlock = str | Callable[[], str]
 
 
 def _elision(progress_file: str | None) -> str:
@@ -65,18 +68,17 @@ def _user_turns(session: dict[str, Any]) -> list[tuple[tuple[str, int], str]]:
     return turns
 
 
-def _agent_turns(session: dict[str, Any], store: ArtifactReader) -> list[tuple[tuple[str, int], dict[str, Any], str | None]]:
-    """Return ``((timestamp, event_index), run, continuity_text)`` for visible runs."""
-    turns: list[tuple[tuple[str, int], dict[str, Any], str | None]] = []
-    for run in session.get("agentRuns", []):
-        if not include_run_in_continuity(run):
-            continue
-        body = agent_log_for_run(session, run, store)
-        text = run_continuity_text(run, body)
-        turns.append((run_marker(session, run), run, text))
-    return turns
+def _agent_turns(session: dict[str, Any], store: ArtifactReader) -> list[tuple[tuple[str, int], str, _HistoryBlock]]:
+    return [
+        (run_marker(session, run), "agent", partial(_render_agent_turn, session, run, store))
+        for run in session.get("agentRuns", [])
+        if include_run_in_continuity(run)
+    ]
 
 
+def _render_agent_turn(session: dict[str, Any], run: dict[str, Any], store: ArtifactReader) -> str:
+    text = run_continuity_text(run, agent_log_for_run(session, run, store))
+    return f"[Assistant @{run.get('agent', 'agent')}{run_continuity_suffix(run)}]\n{text or '<no output>'}"
 
 
 def _questions_asked(session: dict[str, Any]) -> list[tuple[tuple[str, int], str, str]]:
@@ -131,7 +133,7 @@ def _live_messages(session: dict[str, Any]) -> list[tuple[tuple[str, int], str, 
 
 
 def _history_len(blocks: list[str]) -> int:
-    return len("\n\n".join(blocks))
+    return sum(map(len, blocks)) + 2 * max(0, len(blocks) - 1)
 
 
 def _truncate_tail(block: str, budget: int) -> str:
@@ -145,7 +147,7 @@ def _truncate_tail(block: str, budget: int) -> str:
 
 
 def _cap_history_blocks(
-    blocks: list[str],
+    blocks: list[_HistoryBlock],
     max_blocks: int,
     max_chars: int,
     progress_file: str | None = None,
@@ -160,10 +162,14 @@ def _cap_history_blocks(
     kept_reversed: list[str] = []
     omitted = False
     current_len = 0
-    for block in reversed(blocks):
+    for item in reversed(blocks):
+        if len(kept_reversed) >= max_blocks:
+            omitted = True
+            break
+        block = item if isinstance(item, str) else item()
         separator_len = 2 if kept_reversed else 0
         next_len = current_len + separator_len + len(block)
-        if len(kept_reversed) >= max_blocks or (kept_reversed and next_len > content_budget):
+        if kept_reversed and next_len > content_budget:
             omitted = True
             break
         if not kept_reversed and next_len > content_budget:
@@ -201,16 +207,12 @@ def compute_conversation_history(
     turn of a new session, where the only user turn is the current message).
     """
     latest_user = latest_user_turn_marker(session)
-    items: list[tuple[tuple[str, int], str, str]] = []
+    items: list[tuple[tuple[str, int], str, _HistoryBlock]] = []
     for marker, text in _user_turns(session):
         if latest_user and marker >= latest_user:
             continue
         items.append((marker, "user", f"[User]\n{text}"))
-    for marker, run, agent_text in _agent_turns(session, store):
-        if latest_user and marker >= latest_user:
-            continue
-        agent = run.get("agent", "agent")
-        items.append((marker, "agent", f"[Assistant @{agent}{run_continuity_suffix(run)}]\n{agent_text or '<no output>'}"))
+    items.extend(item for item in _agent_turns(session, store) if not latest_user or item[0] < latest_user)
     for index, event in enumerate(session.get("events", [])):
         if event.get("type") != "human.decision":
             continue
@@ -287,16 +289,12 @@ def compute_conversation_since(
     def before_current_turn(marker: tuple[str, int]) -> bool:
         return not latest_user or marker < latest_user
 
-    items: list[tuple[tuple[str, int], str, str]] = [
+    items: list[tuple[tuple[str, int], str, _HistoryBlock]] = [
         (marker, "user", f"[User]\n{text}")
         for marker, text in _user_turns(session)
         if after(marker) and before_current_turn(marker)
     ]
-    for marker, run, agent_text in _agent_turns(session, store):
-        if not after(marker):
-            continue
-        agent = run.get("agent", "agent")
-        items.append((marker, "agent", f"[Assistant @{agent}{run_continuity_suffix(run)}]\n{agent_text or '<no output>'}"))
+    items.extend(item for item in _agent_turns(session, store) if after(item[0]))
     items.extend(
         item
         for item in [*_handoff_items(session), *_questions_asked(session)]

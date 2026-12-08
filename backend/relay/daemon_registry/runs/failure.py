@@ -143,7 +143,6 @@ class RunFailureMixin(RegistryState):
         command: dict[str, Any] | None,
     ) -> bool:
         """Fail the request's command. False when another replica owns its evidence."""
-        self.active_commands.pop(command_id, None)
         event = undelivered_failure_event(run_request, outcome, run_id, command_id, command)
         accepted = self.daemon_store.mark_command_failed(run_request["nodeId"], event)
         if not accepted:

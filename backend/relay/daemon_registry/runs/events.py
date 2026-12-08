@@ -27,6 +27,7 @@ from .reports import ReportPredecessorMissing
 
 # A finalization that failed is retried by the reaper until it lands.
 _finalization_failures = RepeatedFailureLog()
+_PROGRESS_CACHE_LIMIT = 8192
 
 
 class EventIngestMixin(RegistryState):
@@ -112,8 +113,6 @@ class EventIngestMixin(RegistryState):
             self._handle_undispatched_command_event(sandbox_id, event, record)
             return
         active = self._active_command_entry(record)
-        if not late_output:
-            self.active_commands[event["commandId"]] = active
         self._assert_event_matches_active(sandbox_id, event, active)
         handler_name = self._EVENT_HANDLERS.get(event["type"], "_handle_run_terminal")
         handler = getattr(self, handler_name)
@@ -195,7 +194,6 @@ class EventIngestMixin(RegistryState):
         ):
             self._log_no_active_command(sandbox_id, event)
             return
-        self.active_commands.pop(event["commandId"], None)
         self.daemon_store.mark_cancel_commands_completed(
             sandbox_id, event["commandId"]
         )
@@ -460,7 +458,6 @@ class EventIngestMixin(RegistryState):
                 command_id=event["commandId"],
             )
             return
-        self.active_commands.pop(event["commandId"], None)
         self.daemon_store.mark_cancel_commands_completed(sandbox_id, event["commandId"])
         if event.get('_durableReport'):
             # Receipt + exit evidence form one atomic acceptance. Advancing the
@@ -549,18 +546,29 @@ class EventIngestMixin(RegistryState):
         """Throttle progress writes from output and matching daemon leases."""
         if not isinstance(request_id, str) or not request_id:
             return
-        now = time.monotonic()
-        last = self._last_progress_persisted_at.get(request_id)
+        interval = config.DAEMON_RUN_PROGRESS_PERSIST_INTERVAL_SECONDS
+        remembered = self._last_progress_persisted_at
+        last = remembered.get(request_id)
         if (
             not runtime_started
             and last is not None
-            and now - last < config.DAEMON_RUN_PROGRESS_PERSIST_INTERVAL_SECONDS
+            and time.monotonic() - last < interval
         ):
             return
         if not self.daemon_store.record_run_progress(request_id, command_id, runtime_started=runtime_started):
-            self._last_progress_persisted_at.pop(request_id, None)
+            with self._progress_cache_lock:
+                remembered.pop(request_id, None)
             return
-        self._last_progress_persisted_at[request_id] = now
+        if interval <= 0:
+            return
+        with self._progress_cache_lock:
+            now = time.monotonic()
+            while remembered and now - remembered[next(iter(remembered))] >= interval:
+                remembered.popitem(last=False)
+            remembered[request_id] = now
+            remembered.move_to_end(request_id)
+            if len(remembered) > _PROGRESS_CACHE_LIMIT:
+                remembered.popitem(last=False)
 
     def output_for_run(self, session_id: str, run_id: str) -> str:
         return self.store.run_output_tail(

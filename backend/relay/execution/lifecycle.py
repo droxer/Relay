@@ -373,7 +373,7 @@ class ExecutionLifecycleService:
         Returns None when the execution does not qualify; the caller refuses.
         """
         with self.registry.dispatch_lock, self.admission_scope():
-            session = self.registry.store.get_session(session_id)
+            session = self.registry.store.get_session_header(session_id)
             status = self.status(session)
             if not status["canReportGone"]:
                 return None
@@ -388,7 +388,7 @@ class ExecutionLifecycleService:
         on another replica. Never apply that old assertion to the replacement.
         """
         with self.registry.store.mutation_scope(session["id"]):
-            session = self.registry.store.get_session(session["id"])
+            session = self.registry.store.get_session_header(session["id"])
             status = self.status(session)
             if not status["canReportGone"]:
                 return None
@@ -405,7 +405,7 @@ class ExecutionLifecycleService:
         session = self.registry.store.append_event(session_id, relay_event(
             "session.execution_reconciled", session_id,
             {"actorUserId": user_id, "blockingReason": blocking_reason},
-        ))
+        ), hydrate_events=False)
         # The delivered command keeps its own liveness, so closing only the
         # request would leave the legacy active-run fallback reporting the
         # execution as live. Record the same terminal transition the
@@ -418,7 +418,6 @@ class ExecutionLifecycleService:
                 "reason": RECONCILED_ERROR,
             })
             daemon_store.retire_run_stops(active["nodeId"], active["commandId"], RECONCILED_ERROR)
-            self.registry.active_commands.pop(active["commandId"], None)
         if request:
             state = dict(request.get("state") or {})
             # Drop the retry/claim bookkeeping too, or finalization keeps
@@ -439,7 +438,7 @@ class ExecutionLifecycleService:
                     "runId": run["id"], "agent": run["agent"], "status": "cancelled",
                     "exitCode": 130, "agentLog": run.get("agentLog", ""),
                 },
-            ))
+            ), hydrate_events=False)
         if (
             request and session.get("workflowRuns") and session.get("status") not in TERMINAL
             and not session.get("deletionRequestedAt")
@@ -454,7 +453,7 @@ class ExecutionLifecycleService:
                 {**{key: value for key, value in binding.items() if key != "revision"},
                  "expectedRevision": run["revision"], "actorUserId": user_id,
                  "commandId": request.get("currentCommandId"), "runId": request.get("currentRunId")},
-            ))
+            ), hydrate_events=False)
             self.registry.daemon_store.update_run_request(request["id"], {
                 "status": "prepared", **CLEARED_RUN_CURSOR,
                 "state": workflow_request_state(current_workflow_run(session), request),
@@ -471,7 +470,7 @@ class ExecutionLifecycleService:
                 self.registry.store, task_store=self.registry.task_store,
                 task_id=task_id, task_execution_owner=task_owner,
             )
-            session = controller.cancel_session(session_id, RECONCILED_ERROR)
+            session = controller.cancel_session(session_id, RECONCILED_ERROR, hydrate=False)
         logger.info("Execution reconciled by assertion", session_id=session_id,
                     user_id=user_id, blocking_reason=blocking_reason)
         return self.status(session)
@@ -490,13 +489,12 @@ class ExecutionLifecycleService:
             run_id = attempt["currentRunId"]
             session = self.registry.store.append_event(sid, relay_event("session.execution_reconciled", sid, {
                 "actorUserId": user_id, "blockingReason": status["blockingReason"], "runId": run_id, "commandId": command_id,
-            }))
+            }), hydrate_events=False)
             store.mark_command_cancelled(attempt["nodeId"], {
                 "commandId": command_id, "sessionId": sid, "runId": run_id,
                 "agent": attempt.get("currentAgent"), "reason": RECONCILED_ERROR,
             })
             store.retire_run_stops(attempt["nodeId"], command_id, RECONCILED_ERROR)
-            self.registry.active_commands.pop(command_id, None)
             self.registry._close_terminal_session_agent({
                 "type": "run.cancelled", "runId": run_id, "sessionId": sid,
                 "agent": attempt.get("currentAgent"), "reason": RECONCILED_ERROR, "exitCode": 130,
@@ -511,7 +509,7 @@ class ExecutionLifecycleService:
                 session = self.registry.store.append_event(sid, relay_event("workflow.interrupted", sid, {
                     **binding, "expectedRevision": run["revision"], "actorUserId": user_id,
                     "commandId": command_id, "runId": run_id,
-                }))
+                }), hydrate_events=False)
         session = self.registry.store.get_session_header(sid)
         if session["status"] in TERMINAL:
             self.registry._settle_parallel_workflow_parent(parent, session["status"])
@@ -521,16 +519,16 @@ class ExecutionLifecycleService:
 
     def request_delete(self, session_id: str, user_id: str) -> dict[str, Any] | None:
         with self.registry.dispatch_lock, self.admission_scope():
-            session = self.registry.store.get_session(session_id)
+            session = self.registry.store.get_session_header(session_id)
             if not session.get("deletionRequestedAt"):
-                session = self.registry.store.append_event(session_id, relay_event(
+                self.registry.store.append_event(session_id, relay_event(
                     "session.deletion_requested", session_id, {"requestedBy": user_id},
-                ))
+                ), hydrate_events=False)
             return self.finish_delete(session_id)
 
     def finish_delete(self, session_id: str) -> dict[str, Any] | None:
         with self.registry.dispatch_lock, self.admission_scope():
-            session = self.registry.store.get_session(session_id)
+            session = self.registry.store.get_session_header(session_id)
             if not session.get("deletionRequestedAt"):
                 return self.status(session)
             request = self.registry.daemon_store.active_run_request_for_session_any_node(session_id)
@@ -552,7 +550,7 @@ class ExecutionLifecycleService:
                 # Persist the human stop decision too; a racing terminal event
                 # may complete bookkeeping but must not start another assignment.
                 if session.get("status") not in TERMINAL:
-                    session = controller.cancel_session(session_id, "Thread deletion requested.")
+                    session = controller.cancel_session(session_id, "Thread deletion requested.", hydrate=False)
             if not request:
                 for run in self.registry.daemon_store.list_active_runs(session_ids={session_id}):
                     self.registry.cancel_active_run(run["nodeId"], session_id, "Thread deletion requested.")
@@ -583,7 +581,7 @@ class ExecutionLifecycleService:
         if not self.registry.daemon_store.active_run_request_for_session_any_node(session_id):
             running = {run["id"] for run in session.get("agentRuns", []) if run.get("status") == "running"}
             if running:
-                for event in self.registry.daemon_store.terminal_events_for_session(session_id):
+                for event in self.registry.daemon_store.terminal_events_for_session(session_id, run_ids=running):
                     if event.get("runId") not in running:
                         continue
                     outcome = _terminal_event_outcome(event)
@@ -591,7 +589,7 @@ class ExecutionLifecycleService:
                         "runId": event["runId"], "agent": event["agent"], "status": outcome,
                         "exitCode": event.get("exitCode", 130 if outcome == "cancelled" else 1),
                         "agentLog": event.get("agentLog", ""),
-                    }))
+                    }), hydrate_events=False)
                     running.remove(event["runId"])
         status = self.status(session)
         if not status["canDelete"] and status["canReportGone"]:
@@ -603,7 +601,7 @@ class ExecutionLifecycleService:
             reconciled = self._reconcile_locked(session, user_id)
             # The reconcile appended events; the tombstone and the in-flight
             # guard must see the settled record, not the stale one.
-            session = self.registry.store.get_session(session_id)
+            session = self.registry.store.get_session_header(session_id)
             status = reconciled if reconciled is not None else self.status(session)
         return session, status
 

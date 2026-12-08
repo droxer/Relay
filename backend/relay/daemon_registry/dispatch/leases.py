@@ -164,18 +164,3 @@ class CommandLeaseMixin(RegistryState):
         for offset in range(0, len(ids), 50):
             records.update(self.daemon_store.command_lease_records(sandbox_id, set(ids[offset:offset + 50])))
         return records
-
-    def _renew_known_active_command_leases(
-        self, sandbox_id: str, *, lease_seconds: float
-    ) -> None:
-        if not hasattr(self.daemon_store, "renew_command_leases"):
-            return
-        active_leases = [
-            (command["commandId"], None)
-            for command in self.active_commands.values()
-            if command.get("sandboxId") == sandbox_id
-        ]
-        if active_leases:
-            self.daemon_store.renew_command_leases(
-                sandbox_id, active_leases, lease_seconds=lease_seconds
-            )

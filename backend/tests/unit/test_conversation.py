@@ -46,6 +46,29 @@ def test_compute_conversation_history_returns_none_for_first_turn() -> None:
     assert compute_conversation_history(_session(), _FakeStore({})) is None
 
 
+def test_conversation_prefers_the_recent_artifact_without_reading_omitted_runs() -> None:
+    session = _session(
+        events=[{"type": "user.message", "timestamp": "2026-06-20T00:05:00.000Z", "text": "Continue"}],
+        runs=[
+            {"id": key, "agent": "claude", "status": "completed", "artifactIds": [key],
+             "completedAt": f"2026-06-20T00:0{minute}:00.000Z"}
+            for minute, key in enumerate(("old", "recent"), start=1)
+        ],
+        artifacts=[{"id": key, "kind": "command_log"} for key in ("old", "recent")],
+    )
+    reads = []
+
+    class Store:
+        def read_artifact(self, session_id: str, artifact_id: str) -> str:
+            reads.append(artifact_id)
+            return "Transcript"
+
+    history = compute_conversation_history(session, Store(), max_blocks=1)
+    assert "Earlier conversation omitted" in history
+    assert "[Assistant @claude]" in history
+    assert reads == ["recent"]
+
+
 def test_compute_conversation_history_includes_turns_before_latest_user_message() -> None:
     session = _session(
         events=[
