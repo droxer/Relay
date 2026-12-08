@@ -6,7 +6,13 @@ import { expect, it, vi } from "vitest";
 import { ConnectionsSection } from "../src/components/settings/ConnectionsSection";
 import { ConnectionGrantField } from "../src/components/connections/ConnectionGrantField";
 import { Composer } from "../src/components/composer/Composer";
+import { TaskDrawer } from "../src/components/task-board/TaskDrawer";
+import { emptyBacklogForm, emptyRoutineForm, type TaskBoardFormState } from "../src/lib/taskBoardForm";
+import type { CurrentUser, ProjectRecord } from "../src/types";
 import * as connectionsApi from "../src/api-client/connections";
+
+vi.mock("@/components/ui/Drawer", () => ({ Drawer: ({ children, footer }: any) => <>{children}{footer}</> }));
+vi.mock("../src/components/assignment/AssignmentField", () => ({ AssignmentField: () => <div data-testid="assignment" /> }));
 
 vi.mock("../src/api-client/connections", async importOriginal => ({
   ...await importOriginal<typeof import("../src/api-client/connections")>(),
@@ -240,4 +246,56 @@ it("hides quick search in the composer Connections list when few connections exi
   await screen.findByRole("button", { name: /Personal/ });
   expect(screen.queryByRole("searchbox", { name: "composer.add_menu.search_connections" })).toBeNull();
   view.unmount();
+});
+
+it("shows a connect prompt when no services are connected yet", async () => {
+  vi.mocked(connectionsApi.listConnections).mockResolvedValueOnce({ connections: [] });
+  render(<ConnectionGrantField value={[]} onChange={vi.fn()} />, { wrapper: Wrapper });
+  expect(await screen.findByText("connections.none_connected")).toBeTruthy();
+  const link = screen.getByRole("link", { name: "connections.connect" }) as HTMLAnchorElement;
+  expect(link.getAttribute("href")).toBe("/settings/connections");
+});
+
+it("summarizes selected connections on the collapsed card", async () => {
+  render(
+    <ConnectionGrantField
+      value={[{ connectionId: "github-1", resources: ["octo/hello"], actions: ["github.list_issues"] }]}
+      onChange={vi.fn()}
+    />,
+    { wrapper: Wrapper },
+  );
+  expect(await screen.findByText("Personal")).toBeTruthy();
+  expect(screen.getByText("octo/hello")).toBeTruthy();
+});
+
+it.each(["backlog", "routine"] as const)("shows Connections outside More options when creating a new %s", async (variant) => {
+  const user = { userId: "u1", username: "ada" } as CurrentUser;
+  const projects = [{ id: "p1", name: "Launch", enabled: true, members: [] }] as unknown as ProjectRecord[];
+  function DrawerHarness() {
+    const [form, setForm] = useState<TaskBoardFormState>(() =>
+      variant === "routine" ? emptyRoutineForm(user) : { ...emptyBacklogForm(user), projectId: "p1" },
+    );
+    return (
+      <TaskDrawer
+        open
+        form={form}
+        onChange={setForm}
+        onSubmit={vi.fn()}
+        onClose={vi.fn()}
+        saving={false}
+        title="New"
+        subtitle="Draft"
+        projects={projects}
+        logicalAgents={[]}
+      />
+    );
+  }
+  render(<DrawerHarness />, { wrapper: Wrapper });
+  const connectionsTitle = await screen.findByText("connections.title");
+  const moreOptions = screen.getByText("backlog.more_options").closest("details")!;
+  expect(moreOptions.open).toBe(false);
+  expect(moreOptions.contains(connectionsTitle)).toBe(false);
+  // Clicking Connections on a new task or automation reveals GitHub (not mail-only).
+  fireEvent.click(connectionsTitle);
+  expect(await screen.findByRole("checkbox", { name: /Personal/ })).toBeTruthy();
 });

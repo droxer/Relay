@@ -583,6 +583,9 @@ export function TaskDrawer({
             value={form.assignedWorkflowId || (form.collaborationStyle ? `preset:${form.collaborationStyle}` : null)}
             onChange={workflowId => onChange({ ...form, assignedWorkflowId: workflowId ?? "", collaborationStyle: null })} />
         </Field> : null}
+        <ConnectionGrantField key={form.id ?? "new"} targetType={form.variant === "routine" ? "automation" : "task"}
+          targetId={form.id} value={form.connectionGrants} disabled={saving || Boolean(form.sourceRoutineId)}
+          onChange={connectionGrants => onChange({ ...form, connectionGrants })} />
         {form.variant === "backlog" && form.id ? (
           <TaskDueField form={form} onChange={onChange} />
         ) : null}
@@ -655,10 +658,6 @@ export function TaskDrawer({
             disabled={busy}
             onChange={(tags) => updateBase({ tags })}
           />
-          <ConnectionGrantField key={form.id ?? "new"} targetType={form.variant === "routine" ? "automation" : "task"}
-            targetId={form.id} value={form.connectionGrants} disabled={saving || Boolean(form.sourceRoutineId)}
-            mailOnly={!form.id && form.variant !== "routine"}
-            onChange={connectionGrants => onChange({ ...form, connectionGrants })} />
           </div>
         </details>
         {form.id && onDelete ? (
