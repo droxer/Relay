@@ -211,7 +211,6 @@ function AgentsPageView({
           count={t("agents_page.sub", { count: activeAgents.length })}
           titleAs="h1"
           titleVariant="title"
-          layout="stacked"
           topbarActions={detailAgent ? "inactive" : true}
           actions={
             currentUser.userId ? (

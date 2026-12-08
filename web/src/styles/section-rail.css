@@ -87,7 +87,7 @@
   --strip-fade-start: 0px;
   --strip-fade-end: 0px;
   min-width: 0;
-  padding: var(--sp-3) var(--sp-2);
+  padding: var(--sp-2);
   user-select: none;
 }
 

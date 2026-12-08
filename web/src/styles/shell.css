@@ -199,6 +199,7 @@
 .skills-list > .page-header,
 .thread-panel-inner > .page-header {
   padding-inline: var(--sp-3);
+  background: transparent;
 }
 
 .page-header-lead {

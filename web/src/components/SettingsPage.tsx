@@ -77,7 +77,6 @@ export function SettingsPage({
           title={t("nav.settings")}
           titleAs="h1"
           titleVariant="title"
-          layout="stacked"
         />
         <SectionNav
           items={items}

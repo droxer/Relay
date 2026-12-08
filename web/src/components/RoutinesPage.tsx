@@ -436,7 +436,6 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
             count={loading ? undefined : t("routine.sub", { count: routineCount })}
             titleAs="h1"
             titleVariant="title"
-            layout="stacked"
           />
           <RoutineStateNav
             value={filters.state}

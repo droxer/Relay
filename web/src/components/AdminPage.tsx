@@ -434,7 +434,6 @@ function AdminPageView({ currentUser, section, onSelectSection }: AdminPageProps
           title={t("admin.control_panel.title")}
           titleAs="h2"
           titleVariant="title"
-          layout="stacked"
         />
         <AdminViewToggle view={view} waitlistOpen={waitlistOpen} onChange={setView} />
       </SectionRailPanel>
