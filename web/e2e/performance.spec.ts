@@ -935,7 +935,7 @@ for (const viewport of [{ width: 390, height: 800 }, { width: 1920, height: 900 
       await route.continue();
     });
 
-    const heroPath = viewport.width === 390 ? "/landing/hero-desk-800w.webp" : "/landing/hero-desk.webp";
+    const heroPath = viewport.width === 390 ? "/landing/home-light-800w.webp" : "/landing/home-light.webp";
     try {
       await page.goto("/", { waitUntil: "commit" });
       await expect.poll(() => scriptRequested).toBe(true);
@@ -944,20 +944,9 @@ for (const viewport of [{ width: 390, height: 800 }, { width: 1920, height: 900 
       releaseScripts();
     }
 
-    const hero = page.locator('img[src="/landing/hero-desk.webp"]');
+    const hero = page.getByRole("img", { name: /Relay Home with an Up next queue/ });
     await expect.poll(() => hero.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
-    const phone = page.getByRole("img", { name: /Relay Home on a phone/ });
-    await phone.scrollIntoViewIfNeeded();
-    await expect.poll(() => phone.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
-    expect(imageRequests.filter(path => path.startsWith("/landing/hero-desk"))).toEqual([heroPath]);
-    if (viewport.width === 390) {
-      const desktopRequests = imageRequests.filter(path => path.startsWith("/landing/home")
-        && !path.startsWith("/landing/home-mobile"));
-      expect(desktopRequests).toEqual([]);
-    } else {
-      const desktop = page.getByRole("img", { name: /Relay Home with an Up next queue/ });
-      await expect.poll(() => desktop.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
-    }
+    expect(imageRequests.filter(path => path.startsWith("/landing/home"))).toEqual([heroPath]);
   });
 }
 
