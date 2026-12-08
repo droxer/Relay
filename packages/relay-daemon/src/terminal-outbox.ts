@@ -24,6 +24,7 @@ function reportSignal(signal?: AbortSignal | null): AbortSignal {
 }
 const durable = (event: Record<string, unknown>) => terminalTypes.has(String(event.type)) || outputTypes.has(String(event.type));
 const owner = (event: Record<string, unknown>) => JSON.stringify([event.commandId, event.leaseId ?? null]);
+const ownerCommandId = (key: string): string => String(JSON.parse(key)[0]);
 const digest = (data: string) => createHash('sha256').update(data).digest('hex');
 function sequence(event: Record<string, unknown>): number {
   if (terminalTypes.has(String(event.type))) return Infinity;
@@ -59,13 +60,17 @@ export function onOutputSettled(send: typeof fetch, commandId: string, listener:
   return outboxes.get(send)?.onOutputSettled(commandId, listener) ?? (() => {});
 }
 export interface TerminalRecord { key: string; event: Record<string, unknown>; durable?: Promise<void> }
-interface RecordIndex { owner: string; sequence: number; lastSequence: number; terminal: boolean; bytes: number }
+interface RecordIndex { owner: string; sequence: number; lastSequence?: number; terminal: boolean; bytes: number }
+
+type StoredReport = { event: Record<string, unknown>; durable: Promise<void> } | { data: string };
 
 function indexRecord(event: Record<string, unknown>, bytes: number): RecordIndex {
   const first = sequence(event);
   const lastSequence = event.type === 'run.output.batch'
-    ? Math.max(first, ...(event.entries as Array<{ sequence: number }>).map(entry => entry.sequence))
-    : first;
+    ? (event.entries as Array<{ sequence: number }>).reduce<number | undefined>(
+      (last, entry) => Math.max(last ?? first, entry.sequence), undefined,
+    )
+    : event.sequence === undefined ? undefined : first;
   return { owner: owner(event), sequence: first, lastSequence, terminal: terminalTypes.has(String(event.type)), bytes };
 }
 export interface ReportRejection { status: number; detail: string; at?: string }
@@ -107,7 +112,7 @@ export class TerminalOutbox {
   private bytes = 0;
   private quotaExceeded = false;
   private persistenceFault = false;
-  private readonly writes = new Map<string, { event: Record<string, unknown>; done: Promise<void>; bytes: number }>();
+  private readonly writes = new Map<string, { event: Record<string, unknown>; done: Promise<void> }>();
   private writingBytes = 0;
   private readonly outputCounts = new Map<string, number>();
   private readonly quarantinedOutputCounts = new Map<string, number>();
@@ -153,8 +158,9 @@ export class TerminalOutbox {
     for (const [key, record] of this.index) {
       this.order.add(key, record);
       if (!record.terminal) {
-        this.countOutput(record.owner, 1);
-        if (this.rejected.has(key)) this.countOutput(record.owner, 1, this.quarantinedOutputCounts);
+        const commandId = ownerCommandId(record.owner);
+        this.countOutput(commandId, 1);
+        if (this.rejected.has(key)) this.countOutput(commandId, 1, this.quarantinedOutputCounts);
       }
     }
   }
@@ -186,8 +192,7 @@ export class TerminalOutbox {
     return { bytes: this.bytes, limitBytes: this.maxOutputBytes, pending: this.index.size,
       quarantined: this.rejected.size, corrupt: this.corrupt.size, persistenceFault: this.persistenceFault, verified: this.strictAcknowledgements, accepted: this.accepted, quotaExceeded: this.quotaExceeded, capturingBytes: this.writingBytes, positions: [...this.positions].map(([commandId, sequence]) => ({ commandId, sequence })) };
   }
-  private countOutput(owner: string, delta: number, counts = this.outputCounts): void {
-    const commandId = String(JSON.parse(owner)[0]);
+  private countOutput(commandId: string, delta: number, counts = this.outputCounts): void {
     const count = (counts.get(commandId) ?? 0) + delta;
     if (count > 0) counts.set(commandId, count);
     else counts.delete(commandId);
@@ -227,7 +232,11 @@ export class TerminalOutbox {
     }
   }
   private async stored(key: string): Promise<void> { await this.writes.get(key)?.done; }
-  commandIds(): string[] { return [...new Set([...this.index.values()].map(record => String(JSON.parse(record.owner)[0])))]; }
+  commandIds(): string[] {
+    const ids = new Set<string>();
+    for (const record of this.index.values()) ids.add(ownerCommandId(record.owner));
+    return [...ids];
+  }
   *terminalRecords(): Iterable<TerminalRecord> {
     for (const [key, meta] of this.index) if (meta.terminal) yield this.read(key);
   }
@@ -235,87 +244,93 @@ export class TerminalOutbox {
     return [...this.index].sort((a, b) => a[1].owner.localeCompare(b[1].owner) || a[1].sequence - b[1].sequence).map(([key]) => this.read(key));
   }
   capture(event: Record<string, unknown>): Promise<void> {
-    return this.retain(event, true).durable ?? Promise.resolve();
+    const key = reportKey(event);
+    if (this.index.has(key)) return this.stored(key);
+    const stored = this.storeReport(event, key, true);
+    return 'durable' in stored ? stored.durable : Promise.resolve();
   }
   retain(event: Record<string, unknown>, asyncTerminal = false): TerminalRecord {
+    const key = reportKey(event);
+    // First retained payload wins, including when a failed upload races a producer.
+    if (this.index.has(key)) return this.read(key);
+    const stored = this.storeReport(event, key, asyncTerminal);
+    return 'data' in stored ? { key, event: JSON.parse(stored.data) } : { key, ...stored };
+  }
+  private storeReport(event: Record<string, unknown>, key: string, asyncTerminal: boolean): StoredReport {
     if (terminalTypes.has(String(event.type))) event = terminalEventPayload(event);
     const output = outputTypes.has(String(event.type));
-    const key = reportKey(event);
-    if (!this.index.has(key)) {
-      if (!output && this.strictAcknowledgements) {
-        // Include all captured output in the terminal receipt, including
-        // cancellation/failure paths that bypass executeCommand's result.
-        const tail = this.order.lastOutput(owner(event));
-        const lastOutputSequence = tail ? this.index.get(tail)!.lastSequence : -1;
-        event = { ...event, lastOutputSequence };
-      }
-      const data = JSON.stringify(event);
-      const bytes = Buffer.byteLength(data);
-      // Stop producers at 90%, while allowing their bounded shutdown output
-      // into the reserve. Keep the final 3% for exit evidence.
-      if (output && (this.bytes + bytes >= this.maxOutputBytes * 0.9 || this.index.size + this.releases.size >= 65_536)) {
-        this.quotaExceeded = true;
-        this.onPressure?.();
-      }
-      if (output && (this.bytes + bytes > this.maxOutputBytes * 0.97 || this.index.size + this.releases.size >= 66_560)) {
-        const error = new Error('Durable output storage limit exceeded; capture is incomplete.');
-        this.fail(error);
-        throw error;
-      }
-      if (!output && this.bytes + bytes > this.maxOutputBytes) {
-        const error = new Error('Durable terminal storage limit exceeded.');
-        this.fail(error);
-        throw error;
-      }
-      // A synchronous producer can emit a burst before async writes settle.
-      // Spill that burst directly to disk instead of growing memory or losing
-      // capture. Normal streaming keeps disk flushes off the event loop.
-      const synchronous = (!output && !asyncTerminal) || this.writingBytes + bytes > 4 * 1024 * 1024;
-      if (synchronous) this.write(join(this.directory, `${key}.json`), data);
-      this.bytes += bytes;
-      const record = indexRecord(event, bytes);
-      this.index.set(key, record);
-      this.cleanupRevision = undefined;
-      this.order.add(key, record);
-      if (output) this.countOutput(record.owner, 1);
-      const notifyTerminal = (): void => {
-        if (!output) this.onTerminal?.(String(event.commandId));
-      };
-      if (!synchronous) {
-        this.writingBytes += bytes;
-        const done = this.writeOutput(key, data);
-        this.writes.set(key, { event, done, bytes });
-        void done.then(() => {
-          this.writingBytes -= bytes;
-          this.writes.delete(key);
-          notifyTerminal();
-        }, () => { /* Unproven capture remains bounded and triggers protection. */ });
-      } else notifyTerminal();
+    if (!output && this.strictAcknowledgements) {
+      // Include all captured output in the terminal receipt, including
+      // cancellation/failure paths that bypass executeCommand's result.
+      const tail = this.order.lastOutput(owner(event));
+      const record = tail ? this.index.get(tail) : undefined;
+      const lastOutputSequence = record?.lastSequence ?? record?.sequence ?? -1;
+      event = { ...event, lastOutputSequence };
     }
-    // First retained payload wins, including when a failed upload races a producer.
-    return this.read(key);
+    const data = JSON.stringify(event);
+    const bytes = Buffer.byteLength(data);
+    // Stop producers at 90%, while allowing their bounded shutdown output
+    // into the reserve. Keep the final 3% for exit evidence.
+    if (output && (this.bytes + bytes >= this.maxOutputBytes * 0.9 || this.index.size + this.releases.size >= 65_536)) {
+      this.quotaExceeded = true;
+      this.onPressure?.();
+    }
+    if (output && (this.bytes + bytes > this.maxOutputBytes * 0.97 || this.index.size + this.releases.size >= 66_560)) {
+      const error = new Error('Durable output storage limit exceeded; capture is incomplete.');
+      this.fail(error);
+      throw error;
+    }
+    if (!output && this.bytes + bytes > this.maxOutputBytes) {
+      const error = new Error('Durable terminal storage limit exceeded.');
+      this.fail(error);
+      throw error;
+    }
+    // A synchronous producer can emit a burst before async writes settle.
+    // Spill that burst directly to disk instead of growing memory or losing
+    // capture. Normal streaming keeps disk flushes off the event loop.
+    const synchronous = (!output && !asyncTerminal) || this.writingBytes + bytes > 4 * 1024 * 1024;
+    if (synchronous) this.write(join(this.directory, `${key}.json`), data);
+    this.bytes += bytes;
+    const record = indexRecord(event, bytes);
+    this.index.set(key, record);
+    this.cleanupRevision = undefined;
+    this.order.add(key, record);
+    const commandId = String(event.commandId);
+    if (output) this.countOutput(commandId, 1);
+    const notifyTerminal = (): void => {
+      if (!output) this.onTerminal?.(commandId);
+    };
+    if (synchronous) {
+      notifyTerminal();
+      return { data };
+    }
+    this.writingBytes += bytes;
+    const done = this.writeOutput(key, data);
+    this.writes.set(key, { event, done });
+    void done.then(() => {
+      this.writingBytes -= bytes;
+      this.writes.delete(key);
+      notifyTerminal();
+    }, () => { /* Unproven capture remains bounded and triggers protection. */ });
+    return { event, durable: done };
   }
   hasPendingReport(event: Record<string, unknown>): boolean { return this.index.has(reportKey(event)); }
   async flush(): Promise<void> { await Promise.all([...this.writes.values()].map(write => write.done)); }
   private acknowledge(key: string, delivered = true, proof = this.acceptedTerminalsAwaitingCleanup.get(key)): void {
     const record = this.index.get(key);
     if (!record) return;
+    const commandId = ownerCommandId(record.owner);
     if (delivered && !this.acceptedTerminalsAwaitingCleanup.has(key)) {
       this.accepted++;
       this.onAcceptance?.();
-      if (!record.terminal) {
-        const event = this.read(key).event;
-        const entries = event.type === 'run.output.batch' ? event.entries as Array<{ sequence: number }> : [{ sequence: Number(event.sequence) }];
-        const commandId = String(event.commandId);
-        const last = Math.max(...entries.map(entry => entry.sequence));
-        if (Number.isFinite(last)) {
-          this.positions.set(commandId, Math.max(last, this.positions.get(commandId) ?? -1));
-          if (this.positions.size > 200) this.positions.delete(this.positions.keys().next().value!);
-        }
+      const last = record.lastSequence;
+      if (!record.terminal && last !== undefined && Number.isFinite(last)) {
+        this.positions.set(commandId, Math.max(last, this.positions.get(commandId) ?? -1));
+        if (this.positions.size > 200) this.positions.delete(this.positions.keys().next().value!);
       }
     }
     if (delivered && record.terminal && this.beforeTerminalRemoval
-      && !this.beforeTerminalRemoval(String(JSON.parse(record.owner)[0]))) {
+      && !this.beforeTerminalRemoval(commandId)) {
       // Keep the terminal proof across restart until the stale journal entry
       // is gone. The backend already accepted it, so retry only local cleanup.
       this.acceptedTerminalsAwaitingCleanup.set(key, proof);
@@ -331,7 +346,7 @@ export class TerminalOutbox {
       this.bytes -= record.bytes;
     }
     if (this.bytes < this.maxOutputBytes * 0.5) this.quotaExceeded = false;
-    if (!record.terminal) this.countOutput(record.owner, -1);
+    if (!record.terminal) this.countOutput(commandId, -1);
     this.order.remove(key, record);
     this.index.delete(key);
     this.cleanupRevision = undefined;
@@ -341,11 +356,8 @@ export class TerminalOutbox {
     const wasRejected = existsSync(rejection);
     if (wasRejected) { this.bytes -= statSync(rejection).size; rmSync(rejection); }
     if (wasRejected || !delivered) syncDirectory(this.directory);
-    if (this.rejected.delete(key) && !record.terminal) this.countOutput(record.owner, -1, this.quarantinedOutputCounts);
-    if (!record.terminal) {
-      const commandId = String(JSON.parse(record.owner)[0]);
-      if (!this.hasPendingOutput(commandId)) this.notifyOutputSettled(commandId);
-    }
+    if (this.rejected.delete(key) && !record.terminal) this.countOutput(commandId, -1, this.quarantinedOutputCounts);
+    if (!record.terminal && !this.hasPendingOutput(commandId)) this.notifyOutputSettled(commandId);
   }
   quarantined(commandId: string, leaseId?: string): ({ reportId: string } & ReportRejection) | undefined {
     const reportId = digest(JSON.stringify([commandId, leaseId ?? null]));
@@ -376,7 +388,7 @@ export class TerminalOutbox {
     syncDirectory(this.directory);
     this.rejected.delete(key);
     const record = this.index.get(key);
-    if (record && !record.terminal) this.countOutput(record.owner, -1, this.quarantinedOutputCounts);
+    if (record && !record.terminal) this.countOutput(ownerCommandId(record.owner), -1, this.quarantinedOutputCounts);
     this.cleanupRevision = undefined;
   }
   cleanupSnapshot(): ReportCleanupSnapshot {
@@ -396,7 +408,7 @@ export class TerminalOutbox {
     if (this.discarding || (scope === 'all' && this.replaying)) return { ...snapshot, outcome: 'busy' };
     const selected = new Set((scope === 'quarantined' ? this.rejected : this.index).keys());
     for (const key of selected) {
-      const commandId = JSON.parse(this.index.get(key)!.owner)[0] as string;
+      const commandId = ownerCommandId(this.index.get(key)!.owner);
       if (this.writes.has(key) || this.deliveries.has(key) || this.acceptedTerminalsAwaitingCleanup.has(key) || isExecuting(commandId)) {
         return { ...snapshot, outcome: 'busy' };
       }
@@ -436,7 +448,7 @@ export class TerminalOutbox {
     return discarded;
   }
   private discardStoredReport(key: string, actor: string, preserveFence: (commandId: string) => void, fenced: Set<string>): void {
-    const commandId = JSON.parse(this.index.get(key)!.owner)[0] as string;
+    const commandId = ownerCommandId(this.index.get(key)!.owner);
     if (!fenced.has(commandId)) {
       // Older runs can depend on the retained report to restore their fence at startup.
       preserveFence(commandId);
@@ -454,8 +466,9 @@ export class TerminalOutbox {
     this.rejected.set(key, rejection);
     const record = this.index.get(key)!;
     if (!record.terminal) {
-      this.countOutput(record.owner, 1, this.quarantinedOutputCounts);
-      this.notifyOutputSettled(String(JSON.parse(record.owner)[0]));
+      const commandId = ownerCommandId(record.owner);
+      this.countOutput(commandId, 1, this.quarantinedOutputCounts);
+      this.notifyOutputSettled(commandId);
     }
     this.cleanupRevision = undefined;
   }
@@ -646,7 +659,7 @@ export class TerminalOutbox {
       if (receipt.status === 200) {
         const record = this.index.get(receipt.id);
         const proof = record && this.receiptReleaseEnabled
-          ? receiptRelease(JSON.parse(record.owner)[0], receipt.id, receipt.releaseToken)
+          ? receiptRelease(ownerCommandId(record.owner), receipt.id, receipt.releaseToken)
           : undefined;
         this.acknowledge(receipt.id, true, proof);
       } else if (receipt.status === 409 && this.index.get(receipt.id)?.terminal) {

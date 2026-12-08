@@ -1,12 +1,77 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import fs, { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 import { postJsonWithRetry } from "../src/backend-transport.js";
 import { TerminalOutbox } from "../src/terminal-outbox.js";
+
+function countReportReads(t: TestContext, directory: string): () => number {
+  const original = fs.readFileSync;
+  let count = 0;
+  const reader = t.mock.method(fs, "readFileSync", (path: unknown, ...options: unknown[]) => {
+    if (typeof path === "string" && path.startsWith(directory) && path.endsWith(".json")) count++;
+    return Reflect.apply(original, fs, [path, ...options]);
+  });
+  syncBuiltinESMExports();
+  t.after(() => { reader.mock.restore(); syncBuiltinESMExports(); });
+  return () => count;
+}
+
+for (const batching of [false, true]) {
+  test(`accepted output only reads the payload once after restart (batching=${batching})`, async t => {
+    const root = mkdtempSync(join(tmpdir(), "relay-outbox-receipt-reads-"));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const outbox = new TerminalOutbox(root);
+    const events = [
+      { type: "run.output", commandId: "cmd", leaseId: "lease", sequence: 4, text: "one" },
+      { type: "run.output.batch", commandId: "cmd", leaseId: "lease", entries: [{ sequence: 7 }, { sequence: 12 }] },
+      { type: "run.collaboration", commandId: "cmd", leaseId: "lease", sequence: 23, collaboration: {} },
+      { type: "run.output", commandId: "legacy", leaseId: "lease", text: "unsequenced" },
+      { type: "run.output.batch", commandId: "legacy", leaseId: "lease", entries: [] },
+    ];
+    await Promise.all(events.map(event => outbox.capture(event)));
+    const restarted = new TerminalOutbox(root);
+    restarted.negotiate(true, batching);
+    const reads = countReportReads(t, root);
+    const sent: unknown[] = [];
+    await restarted.replay(async (url, init) => {
+      if (String(url).endsWith("/reports")) {
+        const { reports } = JSON.parse(String(init?.body)) as {
+          reports: { id: string; digest: string; body: string }[];
+        };
+        for (const report of reports) sent.push(JSON.parse(report.body));
+        return Response.json({ receipts: reports.map(({ id, digest }) => ({ id, digest, status: 200 })) });
+      }
+      sent.push(JSON.parse(String(init?.body)));
+      return new Response("{}", { headers: new Headers(init?.headers) });
+    }, "http://backend/events", "token");
+    assert.equal(restarted.status().pending, 0);
+    assert.equal(restarted.status().accepted, events.length);
+    assert.deepEqual(restarted.status().positions, [{ commandId: "cmd", sequence: 23 }]);
+    assert.equal(reads(), events.length);
+    for (const event of events) assert.ok(sent.some(item =>
+      JSON.stringify(item) === JSON.stringify({ ...event, replayed: true })));
+  });
+}
+
+test("capturing output never reads back a synchronously saved or already retained report", async t => {
+  const root = mkdtempSync(join(tmpdir(), "relay-outbox-capture-reads-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const outbox = new TerminalOutbox(root);
+  const reads = countReportReads(t, root);
+  const event = { type: "run.output", commandId: "cmd", leaseId: "lease", sequence: 4, text: "chunk" };
+  const first = outbox.capture(event);
+  const pendingDuplicate = outbox.capture({ ...event, text: "different text" });
+  await Promise.all([first, pendingDuplicate]);
+  await outbox.capture(event);
+  await outbox.capture({ ...event, sequence: 5, text: "x".repeat(4 * 1024 * 1024) });
+  assert.equal(reads(), 0);
+  assert.equal(new TerminalOutbox(root).pending()[0].event.text, event.text);
+});
 
 test("replay can receive a slow response past the former two-second deadline", async t => {
   const root = mkdtempSync(join(tmpdir(), 'relay-outbox-slow-receipt-'));
