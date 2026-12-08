@@ -26,9 +26,24 @@ The backend coordinates work; daemons execute it on personal or managed computer
 - **Tasks and projects** — Assign work, track priorities and due dates, and keep shared context, files, and run history together.
 - **Agents and teams** — Choose runtimes, models, roles, and versioned skills. Work Solo, Build → Review, Pipeline, or Lead-led.
 - **Automations** — Trigger work on a schedule, from task or run events, through a webhook, or with Run now.
-- **Connections and MCP** — Give work scoped access to GitHub issue reads. Agents can manage standalone tasks and automations through Relay MCP; Project Leads can manage project work.
+- **Connections** — Give work scoped read access to GitHub issues.
+- **Relay MCP** — Let agents read Project context and manage Tasks and Automations with scoped permissions.
 - **Computers and administration** — Manage execution hosts, runtime readiness, users, activity, and token usage.
 - **Desktop and mobile** — Use responsive views in the browser or [install Relay as an app](docs/guides/pwa.md).
+
+## Relay MCP
+
+Relay MCP brings Relay work into Codex, Claude Code, OpenCode, Pi, and other clients that support MCP Streamable HTTP. What an agent can do depends on its Computer or Project permissions.
+
+- **Capture follow-up work.** Ask an enabled Project Agent to check the backlog, read review evidence, and file a Task for a bug it found. It can update Tasks it created.
+- **Automate recurring work.** Ask an agent on an enrolled Computer to create a standalone Automation that runs tests every night.
+- **Coordinate a Project.** Ask the Project Lead which Tasks are blocked and what to tackle next. The Lead can manage Project Tasks and Automations, start or stop Task runs, and prepare a batch of Task changes for the owner to review and apply.
+
+Connect with **Streamable HTTP** at `https://api.get-relay.cc/api/v1/mcp` and send `Authorization: Bearer <Relay MCP token>`. For self-hosted Relay, use your backend origin with `/api/v1/mcp`.
+
+Direct client tokens can read authorized Projects and may also grant standalone Task and Automation management. Project Lead actions use the Lead’s permissions in a Relay-managed run. Relay can configure supported local Agent Runtimes when you enroll a Computer.
+
+[Setup and permissions](docs/guides/project-manager.md#local-agent-runtimes) · [MCP token API](docs/api.md#relay-mcp-bearer-token-api)
 
 ## Screenshots
 
