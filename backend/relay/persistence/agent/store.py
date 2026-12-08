@@ -12,6 +12,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.exc import IntegrityError
 
+from ...core.task_listing import task_list_text_order
 from ...core.agent_names import generate_agent_name
 from ...core.agent_delegation import delegation_agent_ids
 from ...core.computer_identity import is_provisional_computer_id
@@ -724,6 +725,7 @@ def _agent_row(
         "display_name": agent["displayName"],
         # Written unconditionally: uniqueness is scoped to live agents by the
         # partial index, so a soft delete no longer has to erase its own keys.
+        "display_name_order": task_list_text_order(agent["displayName"].strip()),
         "display_name_key": agent["displayName"].strip().casefold(),
         "executor_kind": agent["executorKind"],
         "model": policy_model(agent),

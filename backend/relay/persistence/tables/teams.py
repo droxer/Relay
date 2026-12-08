@@ -33,6 +33,7 @@ teams = Table(
         index=True,
     ),
     Column("name", Text, nullable=False),
+    Column("name_order", Text, nullable=True),
     Column("name_key", Text, nullable=True),
     Column("lead_agent_id", entity_uuid_type(), nullable=True),
     Column("member_agent_ids", json_type(), nullable=False),

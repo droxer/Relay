@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, event, select
 
 from relay.automations.service import AutomationService
 from relay.persistence.automation.store import DatabaseAutomationStore, insert_outbox_rows
@@ -100,6 +100,25 @@ def test_broadcast_fires_aged_routine_without_replaying_task_history(tmp_path, m
     assert sum(item["message"].startswith("Activity ") for item in reloaded["activity"]) == 10
 
 
+def test_broadcast_reads_pending_state_once_per_recipient(tmp_path):
+    tasks, _, store, service = world(tmp_path)
+    routine(tasks)
+    routine(tasks)
+    broadcast(store)
+    statements = []
+
+    def capture(_conn, _cursor, statement, *_args):
+        if statement.startswith("SELECT") and "FROM automation_state" in statement and "WHERE automation_state.routine_id =" in statement:
+            statements.append(statement)
+
+    event.listen(store.engine, "before_cursor_execute", capture)
+    try:
+        assert service.tick(NOW) == 2
+    finally:
+        event.remove(store.engine, "before_cursor_execute", capture)
+    assert len(statements) == 2
+
+
 def test_pending_discovery_is_bounded_and_fair_across_replicas(tmp_path, monkeypatch):
     tasks, sessions, store, service = world(tmp_path)
     ids = []
@@ -117,9 +136,9 @@ def test_pending_discovery_is_bounded_and_fair_across_replicas(tmp_path, monkeyp
         original = service.firing.fire_one
         current = []
 
-        def observe(record_id, now, original=original, current=current):
+        def observe(record_id, now, original=original, current=current, **kwargs):
             current.append(record_id)
-            return original(record_id, now)
+            return original(record_id, now, **kwargs)
 
         monkeypatch.setattr(service.firing, "fire_one", observe)
         assert service.tick(NOW) == 0
@@ -176,11 +195,11 @@ def test_partial_broadcast_retries_only_failed_recipient(tmp_path, monkeypatch):
     original = service.firing.fire_one
     failed = []
 
-    def fail_once(record_id, now):
+    def fail_once(record_id, now, **kwargs):
         if record_id == ids[0] and not failed:
             failed.append(record_id)
             raise RuntimeError("recipient unavailable")
-        return original(record_id, now)
+        return original(record_id, now, **kwargs)
 
     monkeypatch.setattr(service.firing, "fire_one", fail_once)
     assert sum(service.tick(NOW) for _ in range(8)) == 7

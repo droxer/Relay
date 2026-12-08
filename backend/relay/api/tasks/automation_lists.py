@@ -3,13 +3,14 @@
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException, Request, Response
 
 from ...automations.model import TRIGGER_KINDS, triggers_of
 from ...core.automation_listing import AUTOMATION_LIST_SORTS, AUTOMATION_LIST_STATES, AutomationListRequest
 from ...security.actor import Actor
 from ..deps import AppContext
 from .issues import task_page_number
+from .list_revision import read_task_directory
 
 
 _LIST_FIELDS = frozenset({
@@ -37,7 +38,7 @@ def _automation_list_item(task: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def read_automation_page(ctx: AppContext, actor: Actor, request: Request) -> dict[str, Any]:
+def read_automation_page(ctx: AppContext, actor: Actor, request: Request) -> Response:
     params = request.query_params
     project_id = params.get("projectId", "")
     computer_id = params.get("computerId", "")
@@ -48,7 +49,7 @@ def read_automation_page(ctx: AppContext, actor: Actor, request: Request) -> dic
     state = params.get("state", "")
     tag = params.get("tag", "")
     agent = params.get("agent", "")
-    tasks, metadata = ctx.task_store.automation_page(AutomationListRequest(
+    query = AutomationListRequest(
         owner=actor["userId"], now=datetime.now(UTC), project_id=project_id, computer_id=computer_id,
         search=params.get("q", "").strip().lower(), tag=tag.lower() if tag != "all" else "",
         agent=agent if agent != "all" else "", assignee=params.get("assignee", "").strip().lower(),
@@ -60,5 +61,13 @@ def read_automation_page(ctx: AppContext, actor: Actor, request: Request) -> dic
         missing_team=params.get("missingTeam", "Unavailable team")[:128],
         workflow=params.get("workflow", "Workflow")[:128],
         unassigned=params.get("unassigned", "Unassigned")[:128],
-    ))
-    return {**metadata, "tasks": [_automation_list_item(task) for task in tasks]}
+    )
+
+    def read() -> dict[str, Any]:
+        tasks, metadata = ctx.task_store.automation_page(query)
+        return {**metadata, "tasks": [_automation_list_item(task) for task in tasks]}
+
+    return read_task_directory(
+        request, ctx, actor["userId"], read, automation_now=query.now,
+        computer=bool(computer_id), assignee_names=query.sort.lstrip("-") == "assignee",
+    )

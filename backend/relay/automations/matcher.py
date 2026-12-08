@@ -9,6 +9,8 @@ next run's Trigger context instead of each starting their own.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from datetime import datetime, timedelta, UTC
 from dataclasses import dataclass
 from typing import Any
@@ -105,7 +107,11 @@ class AutomationMatcher:
                 deliveries.setdefault(automation["id"], []).append((row, event))
         return PreparedBatch(rows, deliveries, continuing)
 
-    def deliver(self, routine_id: str, deliveries: list[Delivery], now: datetime) -> None:
+    def deliver(
+        self, routine_id: str, deliveries: list[Delivery], now: datetime, *,
+        load_routine: Callable[[], dict[str, Any] | None] | None = None,
+        refresh_routine: Callable[[], None] | None = None,
+    ) -> None:
         """Apply one recipient's rows inside its schedule/firing savepoint."""
         cutoff = self.automation_store.get_state(routine_id)["events_after"]
         if cutoff is not None and cutoff.tzinfo is None:
@@ -113,10 +119,12 @@ class AutomationMatcher:
         for row, event in deliveries:
             if event is None:
                 self._record_outcome(row)
+                if refresh_routine is not None:
+                    refresh_routine()
                 continue
             # An earlier outcome may have paused this recipient. Recheck the
             # current definition before parking the following event.
-            routine = self._load(routine_id)
+            routine = load_routine() if load_routine is not None else self._load(routine_id)
             created = row.get("created_at")
             if cutoff is not None and created is not None:
                 # SQLite returns naive database timestamps; both values are UTC.
@@ -191,7 +199,7 @@ class AutomationMatcher:
     ) -> list[dict[str, Any]]:
         target_id = row.get("target_routine_id")
         if target_id:
-            target = self._load(target_id)
+            target = automations[target_id] if target_id in automations else self._load(target_id)
             if not target:
                 return []
             if row["kind"] == "manual":

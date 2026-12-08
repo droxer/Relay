@@ -33,6 +33,7 @@ agents = Table(
         index=True,
     ),
     Column("display_name", Text, nullable=False),
+    Column("display_name_order", Text, nullable=True),
     Column("display_name_key", Text, nullable=True),
     Column("executor_kind", Text, nullable=False),
     # Mirrors snapshot.modelPolicy.model; NULL is the runtime default.

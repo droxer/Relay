@@ -4,6 +4,7 @@ Run with RELAY_BENCHMARK_DATABASE_URL pointing explicitly at a loopback test
 PostgreSQL. Each dataset gets a freshly migrated, owned scratch schema, removed
 in finally. ASGI requests exercise real authentication/routes/store queries;
 network/proxy overhead and autonomous background loops are outside this probe.
+Use --separate-worker to give the Automation tick its own process and pool.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ import math
 import os
 from pathlib import Path
 import platform
+import re
 import secrets
 import sys
 from tempfile import TemporaryDirectory
@@ -52,6 +54,7 @@ SCOPE: ContextVar[str] = ContextVar("probe_scope", default="setup")
 PATHS = {
     "threads": "/api/v1/threads?view=summary&limit=100",
     "tasks": "/api/v1/tasks?view=summary&limit=100",
+    "automations": "/api/v1/tasks?view=summary&scope=automations&layout=list",
     "workspaceActivity": "/api/v1/workspace/brief?view=activity&threadLimit=20",
     "issues": "/api/v1/tasks?view=summary&scope=issues&layout=list",
     "artifacts": "/api/v1/artifacts?limit=50",
@@ -138,7 +141,7 @@ class Traffic:
             self.queries[SCOPE.get()] += 1
 
     def result(self, _conn, cursor, statement, *_args):
-        if statement.lstrip().upper().startswith("SELECT") and cursor.rowcount >= 0:
+        if statement.lstrip().upper().startswith(("SELECT", "WITH")) and cursor.rowcount >= 0:
             with self.lock:
                 self.select_rows[SCOPE.get()] += cursor.rowcount
 
@@ -252,7 +255,84 @@ def seed(app, owner: str, *, threads: int, tasks: int, history: int, routines: i
             conn.execute(text(f"ANALYZE {table}"))
 
 
-async def phase(client, app, traffic, *, owner: str, concurrency: int, requests: int, automated: bool):
+def broadcast_ticks(app, traffic: Traffic, owner: str) -> dict:
+    token = SCOPE.set("automation")
+    try:
+        ctx = app.state.context
+        with ctx.session_store.engine.begin() as conn:
+            insert_outbox_rows(conn, [{
+                "kind": "task_event", "event_type": "task.status_changed", "depth": 0,
+                "payload": {"subject": {"ownerUserId": owner}, "to": "blocked"},
+            }])
+        service = AutomationService(
+            task_store=ctx.task_store, session_store=ctx.session_store, automation_store=ctx.automation_store,
+            project_store=ctx.project_store, connections=ctx.connections, batch=25,
+        )
+        tick_ms, fired = [], []
+        for _ in range(10000):
+            start = time.perf_counter()
+            fired.append(service.tick(datetime.now(UTC)))
+            tick_ms.append((time.perf_counter() - start) * 1000)
+            if not outbox_pending(ctx.session_store.engine):
+                return {
+                    "ticks": len(tick_ms), "tickLatencyMs": distribution(tick_ms), "fired": sum(fired),
+                    "maxFiredPerTick": max(fired, default=0), "queries": traffic.queries["automation"],
+                    "poolAcquisitionMs": distribution(traffic.pool_ms["automation"]),
+                    "peakCheckedOut": traffic.peak,
+                }
+        raise RuntimeError("Probe broadcast did not finish")
+    finally:
+        SCOPE.reset(token)
+
+
+def worker_main(owner: str) -> None:
+    logger.disable("relay")
+    url = make_url(os.environ["RELAY_DATABASE_URL"])
+    if (
+        url.get_backend_name() != "postgresql" or url.host not in {"localhost", "127.0.0.1", "::1"}
+        or not re.fullmatch(r"-csearch_path=relay_bench_[0-9a-f]{32}", str(url.query.get("options", "")))
+    ):
+        raise RuntimeError("Probe worker requires its disposable loopback schema")
+    with TemporaryDirectory(prefix="relay-probe-worker-") as root:
+        app = create_app(root, background_mode="external")
+        engine = app.state.context.session_store.engine
+        try:
+            with engine.connect():
+                pass
+            with Traffic(engine) as traffic:
+                print("ready", flush=True)
+                if sys.stdin.readline().strip() != "start":
+                    raise RuntimeError("Probe worker did not receive the start signal")
+                print(json.dumps(broadcast_ticks(app, traffic, owner)), flush=True)
+        finally:
+            engine.dispose()
+
+
+async def start_worker(owner: str):
+    worker = await asyncio.create_subprocess_exec(
+        sys.executable, str(Path(__file__).resolve()), "--automation-worker", owner,
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+    )
+    try:
+        ready = await asyncio.wait_for(worker.stdout.readline(), timeout=30)
+        if ready != b"ready\n":
+            raise RuntimeError("Probe worker could not initialize")
+        return worker
+    except BaseException:
+        if worker.returncode is None:
+            worker.terminate()
+            await worker.wait()
+        raise
+
+
+async def finish_worker(worker):
+    stdout, _ = await worker.communicate(b"start\n")
+    if worker.returncode:
+        raise RuntimeError(f"Probe worker exited {worker.returncode}")
+    return json.loads(stdout)
+
+
+async def phase(client, app, traffic, *, owner: str, concurrency: int, requests: int, automated: bool, separate_worker: bool = False):
     traffic.clear()
     DASHBOARD_CACHE.clear()
     latencies: dict[str, list[float]] = defaultdict(list)
@@ -261,8 +341,6 @@ async def phase(client, app, traffic, *, owner: str, concurrency: int, requests:
     gate = asyncio.Semaphore(concurrency)
     stop = asyncio.Event()
     lag: list[float] = []
-    tick_ms: list[float] = []
-    fired = []
 
     async def monitor():
         while not stop.is_set():
@@ -285,54 +363,21 @@ async def phase(client, app, traffic, *, owner: str, concurrency: int, requests:
             finally:
                 SCOPE.reset(token)
 
-    async def automation():
-        token = SCOPE.set("automation")
-        try:
-            ctx = app.state.context
-
-            def enqueue():
-                with ctx.session_store.engine.begin() as conn:
-                    insert_outbox_rows(
-                        conn,
-                        [
-                            {
-                                "kind": "task_event",
-                                "event_type": "task.status_changed",
-                                "depth": 0,
-                                "payload": {"subject": {"ownerUserId": owner}, "to": "blocked"},
-                            }
-                        ],
-                    )
-
-            await asyncio.to_thread(enqueue)
-            service = AutomationService(
-                task_store=ctx.task_store,
-                session_store=ctx.session_store,
-                automation_store=ctx.automation_store,
-                project_store=ctx.project_store,
-                connections=ctx.connections,
-                batch=25,
-            )
-            for _ in range(10000):
-                start = time.perf_counter()
-                fired.append(await asyncio.to_thread(service.tick, datetime.now(UTC)))
-                tick_ms.append((time.perf_counter() - start) * 1000)
-                pending = await asyncio.to_thread(outbox_pending, ctx.session_store.engine)
-                if not pending:
-                    return
-                await asyncio.sleep(0)
-            raise RuntimeError("Probe broadcast did not finish")
-        finally:
-            SCOPE.reset(token)
-
+    worker = await start_worker(owner) if automated and separate_worker else None
     ticker = asyncio.create_task(monitor())
-    background = asyncio.create_task(automation()) if automated else None
+    background = None
+    automation = {"ticks": 0, "fired": 0}
+    if worker is not None:
+        background = asyncio.create_task(finish_worker(worker))
+    elif automated:
+        background = asyncio.create_task(asyncio.to_thread(broadcast_ticks, app, traffic, owner))
     start = time.perf_counter()
     try:
         outcomes = await asyncio.gather(*(request(index) for index in range(requests)), return_exceptions=True)
         http_seconds = time.perf_counter() - start
+        stop.set()
         if background:
-            await background
+            automation = await background
         errors = [result for result in outcomes if isinstance(result, BaseException)]
         if errors:
             raise RuntimeError(f"{len(errors)} probe requests failed") from errors[0]
@@ -361,14 +406,8 @@ async def phase(client, app, traffic, *, owner: str, concurrency: int, requests:
             }
             for name, values in latencies.items()
         },
-        "automation": {
-            "ticks": len(tick_ms),
-            "tickLatencyMs": distribution(tick_ms),
-            "fired": sum(fired),
-            "maxFiredPerTick": max(fired, default=0),
-            "queries": traffic.queries["automation"],
-            "poolAcquisitionMs": distribution(traffic.pool_ms["automation"]),
-        },
+        "automation": automation,
+
     }
 
 
@@ -377,7 +416,7 @@ def outbox_pending(engine):
         return conn.scalar(select(automation_outbox.c.id).limit(1)) is not None
 
 
-async def dataset(url, *, scale: int, requests: int, pool_size: int, overflow: int):
+async def dataset(url, *, scale: int, requests: int, pool_size: int, overflow: int, separate_worker: bool):
     overrides = {
         "RELAY_DATABASE_URL": url,
         "RELAY_DB_POOL_SIZE": str(pool_size),
@@ -423,8 +462,8 @@ async def dataset(url, *, scale: int, requests: int, pool_size: int, overflow: i
                     (await client.get(path)).raise_for_status()
                 with Traffic(engine) as traffic:
                     results = []
-                    for concurrency in (1, 8, 16):
-                        print(f"Measuring scale {scale}, concurrency {concurrency}", file=sys.stderr, flush=True)
+                    for concurrency, automated in ((1, False), (8, False), (16, False), (16, True)):
+                        print(f"Measuring scale {scale}, concurrency {concurrency}, Automation {automated}", file=sys.stderr, flush=True)
                         results.append(
                             await phase(
                                 client,
@@ -433,7 +472,7 @@ async def dataset(url, *, scale: int, requests: int, pool_size: int, overflow: i
                                 owner=owner,
                                 concurrency=concurrency,
                                 requests=requests,
-                                automated=concurrency == 16,
+                                automated=automated, separate_worker=separate_worker,
                             )
                         )
                 with engine.connect() as conn:
@@ -450,6 +489,7 @@ async def dataset(url, *, scale: int, requests: int, pool_size: int, overflow: i
                     "scale": scale,
                     "fixture": counts,
                     "applicationPoolCapacity": pool_size + overflow,
+                    "separateWorker": separate_worker,
                     "poolSize": pool_size,
                     "maxOverflow": overflow,
                     "postgresVersion": server_version,
@@ -461,12 +501,16 @@ async def dataset(url, *, scale: int, requests: int, pool_size: int, overflow: i
 
 
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--automation-worker":
+        worker_main(sys.argv[2])
+        return
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--requests", type=int, default=150)
     parser.add_argument("--pool-size", type=int, default=2)
     parser.add_argument("--overflow", type=int, default=1)
     parser.add_argument("--scales", type=int, nargs="+", default=[1, 5])
+    parser.add_argument("--separate-worker", action="store_true")
     args = parser.parse_args()
     if args.requests < 5 or min(args.pool_size, args.overflow) < 1 or any(scale < 1 for scale in args.scales):
         parser.error("requests must be >= 5; scales and pool settings must be positive")
@@ -479,7 +523,8 @@ def main():
         with schema(base) as url:
             results.append(
                 asyncio.run(
-                    dataset(url, scale=scale, requests=args.requests, pool_size=args.pool_size, overflow=args.overflow)
+                    dataset(url, scale=scale, requests=args.requests, pool_size=args.pool_size, overflow=args.overflow,
+                            separate_worker=args.separate_worker)
                 )
             )
     args.output.write_text(

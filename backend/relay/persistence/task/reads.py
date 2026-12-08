@@ -117,8 +117,8 @@ class TaskReadRows(TaskStoreState):
     def get_task(self, task_id: str) -> dict[str, Any]:
         return self._read_task(task_id, include_history=True)
 
-    def get_task_record(self, task_id: str) -> dict[str, Any]:
-        return self._read_task(task_id, include_history=False)
+    def get_task_record(self, task_id: str, *, for_update: bool = False) -> dict[str, Any]:
+        return self._read_task(task_id, include_history=False, for_update=for_update)
 
     def get_task_header(self, task_id: str) -> dict[str, Any]:
         """Read the Task identity and access fields without loading any events."""
@@ -188,22 +188,15 @@ class TaskReadRows(TaskStoreState):
             return []
         return conn.scalar(select(self.tasks.c.snapshot["events"]).where(self.tasks.c.id == task_id)) or []
 
-    def _read_task(self, task_id: str, *, include_history: bool) -> dict[str, Any]:
+    def _read_task(self, task_id: str, *, include_history: bool, for_update: bool = False) -> dict[str, Any]:
         if names_no_uuid_row(self.engine, task_id):
             raise KeyError(task_id)
         with store_transaction(self.engine) as conn:
             snapshot_column = self.tasks.c.snapshot
             if not include_history:
                 snapshot_column = task_snapshot_without_occurrences(snapshot_column, conn.dialect.name).label("snapshot")
-            row = (
-                conn.execute(
-                    select(self.tasks.c.id, snapshot_column, self.tasks.c.version).where(
-                        self.tasks.c.id == task_id
-                    )
-                )
-                .mappings()
-                .first()
-            )
+            statement = select(self.tasks.c.id, snapshot_column, self.tasks.c.version).where(self.tasks.c.id == task_id)
+            row = conn.execute(statement.with_for_update() if for_update else statement).mappings().first()
             if not row:
                 raise KeyError(task_id)
             snapshot = row["snapshot"] or {}

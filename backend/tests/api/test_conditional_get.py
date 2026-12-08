@@ -269,3 +269,68 @@ def test_unchanged_thread_page_skips_building_summaries(monkeypatch, tmp_path):
 
     assert client.post("/api/v1/threads", json={"taskGoal": "New thread"}).status_code == 201
     assert client.get(path, headers={"If-None-Match": activity_changed.headers["etag"]}).status_code == 200
+
+
+def test_task_directory_revalidates_before_hydrating_pages(monkeypatch, tmp_path):
+    client = _client(monkeypatch, tmp_path)
+    assert client.post("/api/v1/tasks", json={"title": "Write the brief"}).status_code == 201
+
+    def unexpected(*_args, **_kwargs):
+        raise AssertionError("An unchanged directory must skip page construction")
+
+    store = client.app.state.task_store
+    for suffix, method in (
+        ("", "list_task_record_page"),
+        ("?view=summary", "list_task_summaries"),
+        ("?view=summary&scope=issues&layout=list", "issue_page"),
+        ("?view=summary&scope=automations&layout=list", "automation_page"),
+    ):
+        path = "/api/v1/tasks" + suffix
+        initial = client.get(path)
+        assert initial.status_code == 200
+        with monkeypatch.context() as patch:
+            patch.setattr(store, method, unexpected)
+            result = client.get(path, headers={"If-None-Match": initial.headers["etag"]})
+        assert result.status_code == 304
+
+
+def test_automation_validator_expires_when_schedule_becomes_due(monkeypatch, tmp_path):
+    from relay.api.tasks import automation_lists
+
+    client = _client(monkeypatch, tmp_path)
+    owner = client.get("/api/v1/auth/me").json()["user"]["userId"]
+    instant = datetime(2026, 12, 10, 9, tzinfo=UTC)
+
+    class Clock(datetime):
+        current = instant - timedelta(seconds=1)
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls.current
+
+    monkeypatch.setattr(automation_lists, "datetime", Clock)
+    routine = client.app.state.task_store.create_task({
+        "ownerUserId": owner, "title": "Check schedule", "isRoutine": True, "routineState": "active",
+        "routineTriggers": [{"kind": "schedule", "schedule": {"timezone": "UTC", "repeat": {"every": "day", "at": "09:00"}}}],
+        "routineNextRunAt": instant.isoformat(),
+    })
+    path = "/api/v1/tasks?view=summary&scope=automations&layout=list"
+    first = client.get(path)
+    assert first.json()["states"][routine["id"]] == "scheduled"
+    headers = {"If-None-Match": first.headers["etag"]}
+    assert client.get(path, headers=headers).status_code == 304
+    Clock.current = instant
+    changed = client.get(path, headers=headers)
+    assert changed.status_code == 200
+    assert changed.json()["states"][routine["id"]] == "due"
+
+
+def test_task_validator_includes_wip_overrides(monkeypatch, tmp_path):
+    client = _client(monkeypatch, tmp_path)
+    owner = client.get("/api/v1/auth/me").json()["user"]["userId"]
+    path = "/api/v1/tasks?view=summary"
+    first = client.get(path)
+    client.app.state.auth_store.update_user(owner, max_concurrent_tasks=13)
+    second = client.get(path, headers={"If-None-Match": first.headers["etag"]})
+    assert second.status_code == 200
+    assert second.json()["flowPolicy"]["wipLimit"] == 13

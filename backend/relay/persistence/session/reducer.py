@@ -231,16 +231,22 @@ def _completed_run(run: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]
 
 
 def _apply_artifact_created(session: dict[str, Any], event: dict[str, Any]) -> None:
-    artifact = event["artifact"]
-    session["artifacts"] = [*session["artifacts"], artifact]
-    if not artifact.get("agentRunId"):
-        return
-    session["agentRuns"] = [
-        {**run, "artifactIds": [*(run.get("artifactIds") or []), artifact["id"]]}
-        if run["id"] == artifact["agentRunId"]
-        else run
-        for run in session["agentRuns"]
-    ]
+    append_artifacts(session, [event["artifact"]])
+
+
+def append_artifacts(session: dict[str, Any], artifacts: list[dict[str, Any]]) -> None:
+    """Apply consecutive artifact events without copying the projection for each file."""
+    session["artifacts"] = [*session["artifacts"], *artifacts]
+    by_run: dict[str, list[str]] = {}
+    for artifact in artifacts:
+        if run_id := artifact.get("agentRunId"):
+            by_run.setdefault(run_id, []).append(artifact["id"])
+    if by_run:
+        session["agentRuns"] = [
+            {**run, "artifactIds": [*(run.get("artifactIds") or []), *by_run[run["id"]]]}
+            if run["id"] in by_run else run
+            for run in session["agentRuns"]
+        ]
 
 
 def _apply_human_decision(session: dict[str, Any], event: dict[str, Any]) -> None:
