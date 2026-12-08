@@ -28,8 +28,8 @@ from ...teams.dispatch import (
     task_thread_ownership,
 )
 from ..actors import (
-    get_session_for_actor,
     get_session_header_for_actor,
+    get_session_or_404,
     get_task_for_actor,
     owner_user_id_for_create,
     request_actor,
@@ -44,6 +44,7 @@ from ..projects.access import (
     project_session_fields,
 )
 from ..schemas import ThreadCreateBody, ThreadCreateBodyDep, openapi_body
+from .full_snapshot import FULL_SNAPSHOT_EVENT_THRESHOLD, full_thread_response
 from .projections import ensure_session_managed_affinity
 from .transcript import read_transcript_page, transcript_response
 from .workflow_decisions import assert_workflow_owner_session
@@ -212,8 +213,8 @@ def get_session(
 ) -> dict[str, Any] | Response:
     actor = request_actor_or_sandbox(request, ctx.auth_store, ctx.registry)
     view = request.query_params.get("view")
+    session = get_session_header_for_actor(ctx.session_store, session_id, actor)
     if view == "workflow":
-        session = get_session_header_for_actor(ctx.session_store, session_id, actor)
         return {
             "id": session["id"],
             "ownerUserId": session.get("ownerUserId"),
@@ -223,15 +224,15 @@ def get_session(
         }
     transcript = view == "transcript"
     compact = request.query_params.get("window") == "compact"
+    large_history = not transcript and session["eventCount"] >= FULL_SNAPSHOT_EVENT_THRESHOLD
     if transcript:
-        session = get_session_header_for_actor(ctx.session_store, session_id, actor)
         before = request.query_params.get("before")
         page = read_transcript_page(ctx.session_store, session, before, compact=compact)
         if before is not None:
             return page
         session = {**session, **page}
-    else:
-        session = get_session_for_actor(ctx.session_store, session_id, actor)
+    elif not large_history:
+        session = get_session_or_404(ctx.session_store, session_id)
     session = ensure_session_managed_affinity(ctx, session)
     index_status = getattr(ctx.session_store, "artifact_index_status", None)
     snapshot = {
@@ -245,6 +246,8 @@ def get_session(
     }
     if transcript:
         return transcript_response(request, snapshot, compact=compact)
+    if large_history:
+        return full_thread_response(request, ctx.session_store, snapshot)
     return snapshot
 
 
@@ -308,7 +311,7 @@ def update_session(
     session_id: str, request: Request, ctx: AppContextDep, *, _request_body: JsonBodyDep
 ) -> dict[str, Any]:
     actor = request_actor_or_sandbox(request, ctx.auth_store, ctx.registry)
-    get_session_for_actor(ctx.session_store, session_id, actor)
+    get_session_header_for_actor(ctx.session_store, session_id, actor)
     body = _request_body
     unknown = set(body) - {"title", "archived"}
     if unknown or not body:
@@ -319,19 +322,18 @@ def update_session(
         task_store=ctx.task_store,
         owner_user_id=actor["userId"],
     )
-    result = ctx.session_store.get_session(session_id)
     if "title" in body:
         title = string_field(body, "title").strip()
         if not title:
             raise HTTPException(400, "title is required.")
         if len(title) > 200:
             raise HTTPException(400, "title must be 200 characters or fewer.")
-        result = controller.rename_session(session_id, title)
-    if "archived" in body:
-        if body["archived"] is not True:
-            raise HTTPException(400, "archived currently supports only true.")
-        result = controller.archive_session(session_id)
-    return result
+        if "archived" not in body:
+            return controller.rename_session(session_id, title)
+        controller.rename_session(session_id, title)
+    if body["archived"] is not True:
+        raise HTTPException(400, "archived currently supports only true.")
+    return controller.archive_session(session_id)
 
 
 @router.put("/threads/{session_id}/discussion-pin", status_code=204)
@@ -472,7 +474,7 @@ def assign_session(
     session_id: str, request: Request, ctx: AppContextDep, *, _request_body: JsonBodyDep
 ) -> dict[str, Any]:
     actor = request_actor_or_sandbox(request, ctx.auth_store, ctx.registry)
-    get_session_for_actor(ctx.session_store, session_id, actor)
+    get_session_header_for_actor(ctx.session_store, session_id, actor)
     body = _request_body
     assignments = assignment_list(body.get("assignments"))
     if not assignments:

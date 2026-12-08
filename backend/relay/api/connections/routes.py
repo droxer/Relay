@@ -11,7 +11,7 @@ from fastapi.responses import RedirectResponse
 from ...connections.service import ConnectionService, MailAuthorizationError
 from ...core.connections import ConnectionError, MAIL_PROVIDERS
 from ...security.request_auth import require_user_session, user_session_token_from_request
-from ..actors import get_session_for_actor, get_task_for_actor, request_actor
+from ..actors import get_session_header_for_actor, get_task_for_actor, request_actor
 from ..bodies import JsonBodyDep
 from ..deps import AppContext, AppContextDep
 
@@ -135,7 +135,7 @@ def disconnect(connection_id: str, request: Request, ctx: AppContextDep) -> dict
 def target(request: Request, ctx: AppContext, kind: str, target_id: str) -> tuple[str, str, bool]:
     actor = request_actor(request, ctx.auth_store)
     if kind == "thread":
-        thread = get_session_for_actor(ctx.session_store, target_id, actor)
+        thread = get_session_header_for_actor(ctx.session_store, target_id, actor)
         if thread.get("taskId"):
             return target(request, ctx, "task", thread["taskId"])
         return kind, target_id, False

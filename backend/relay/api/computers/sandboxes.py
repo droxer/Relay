@@ -16,7 +16,7 @@ from ...computer.names import present_computer
 from ...computer.access import actor_may_manage_computer
 from ...computer.limits import assert_local_computer_allowed, local_computer_enrollment_scope
 from ..deps import AppContextDep
-from ..actors import bearer_token, get_session_for_actor, request_actor_or_none, request_actor_or_sandbox
+from ..actors import bearer_token, get_session_header_for_actor, request_actor_or_none, request_actor_or_sandbox
 from ...security.actor import Actor
 from ..bodies import JsonBodyDep, assignment_list, json_body, string_field
 
@@ -134,7 +134,7 @@ async def run_sandbox(
         session_actor = actor if actor is not None else await run_in_threadpool(
             request_actor_or_sandbox, request, ctx.auth_store, ctx.registry
         )
-        await run_in_threadpool(get_session_for_actor, ctx.session_store, session_id, session_actor)
+        await run_in_threadpool(get_session_header_for_actor, ctx.session_store, session_id, session_actor)
     if user_id:
         assignments = [
             await run_in_threadpool(_resolve_legacy_assignment, ctx, user_id, sandbox_id, assignment)

@@ -7,12 +7,14 @@ A mixin of ``DatabaseSessionStore``; it shares the store's engine and tables
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from typing import Any
 from loguru import logger
 from sqlalchemy import (
     LargeBinary,
     Text,
     bindparam,
+    case,
     cast,
     delete,
     func,
@@ -30,6 +32,7 @@ from ...core.ids import new_database_id
 from ..engine import publish_database_notification, store_transaction
 from ..events import relay_event
 from .rows import (
+    _canonical_database_session_id,
     compact_session_snapshot,
     session_event_cursor_expression,
     session_event_to_row,
@@ -216,6 +219,40 @@ class SessionEventRows(SessionStoreState):
                 f"session:{session_id}",
             )
         return {"id": session_id, "eventCount": int(version)}
+
+    def scan_session_history(
+        self, session_id: str, *, before: int, emit: Callable[[dict[str, Any] | str], int],
+    ) -> tuple[int, dict[str, Any]]:
+        """Visit events in sequence through a Thread header's exclusive boundary."""
+        events = self.events.c
+        payload = events.payload
+        postgres = self.engine.dialect.name == "postgresql"
+        has_log = payload.op("?")("agentLog") if postgres else func.json_type(payload, "$.agentLog").is_not(None)
+        completed_log = (events.type == "agent.completed") & has_log
+        statement = select(
+            cast(payload, Text) if postgres else payload,
+            case((completed_log, payload["runId"].as_string())),
+            case((completed_log, payload["agentLog"])),
+        ).where(
+            events.session_id == _canonical_database_session_id(session_id),
+            events.sequence < before,
+        ).order_by(events.sequence).execution_options(stream_results=True)
+        count = 0
+        logs: dict[str, Any] = {}
+        with store_transaction(self.engine) as conn, conn.execute(statement) as rows:
+            fetch_size, next_fetch_limit = 1, 7
+            while batch := rows.fetchmany(fetch_size):
+                batch_bytes = 0
+                for event, run_id, log in batch:
+                    batch_bytes += emit(event)
+                    if run_id is not None:
+                        logs[run_id] = log
+                count += len(batch)
+                # Estimate from encoded bytes so large output events use smaller fetches.
+                fetch_size = max(1, min(next_fetch_limit, 512 * 1024 * len(batch) // max(1, batch_bytes)))
+                next_fetch_limit = 64
+                del batch
+        return count, logs
 
     def read_event_page(
         self,

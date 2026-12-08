@@ -62,6 +62,9 @@ class SessionStore(Protocol):
     def get_session_with_events(
         self, session_id: str, event_types: tuple[str, ...], *, include_event_boundary: bool = False,
     ) -> dict[str, Any]: ...
+    def scan_session_history(
+        self, session_id: str, *, before: int, emit: Callable[[dict[str, Any] | str], int],
+    ) -> tuple[int, dict[str, Any]]: ...
     def mutation_scope(self, session_id: str) -> AbstractContextManager[Any]: ...
     def record_runtime_affinity(
         self, session_id: str, computer_id: str

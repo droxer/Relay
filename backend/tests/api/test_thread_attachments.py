@@ -34,6 +34,23 @@ def test_two_full_composer_batches_upload_without_throttling(monkeypatch, databa
         assert statuses == [201] * 8
 
 
+def test_attached_image_download_does_not_read_thread_history(monkeypatch):
+    with _world(monkeypatch) as (app, client, here, _):
+        agent = _agent(app, here, "Vision", "codex")
+        session = _thread(app, here, agent)
+        store = app.state.session_store
+        attachment = store.create_attachment(session["ownerUserId"], PNG, "image/png")
+        store.bind_attachments([attachment["id"]], session["id"], session["ownerUserId"])
+
+        def reject_full_read(_session_id):
+            pytest.fail("Materialized the complete event log")
+
+        monkeypatch.setattr(store, "get_session", reject_full_read)
+        response = client.get(f"/api/v1/thread-attachments/{attachment['id']}")
+        assert response.status_code == 200
+        assert response.content == PNG
+
+
 def test_image_upload_limit_is_its_own_bucket(monkeypatch, database_io_off_event_loop):
     monkeypatch.setenv("RELAY_THREAD_IMAGE_RATE_LIMIT", "1")
     with _world(monkeypatch) as (_, client, _, _):
