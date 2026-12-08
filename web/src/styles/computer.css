@@ -294,7 +294,7 @@
   border: 0;
   border-left: var(--accent-bar-w) solid var(--line-1);
   border-radius: var(--r-2);
-  background: var(--surface-2);
+  background: var(--surface-band);
 }
 
 .computer-card-connection > svg {

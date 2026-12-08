@@ -52,6 +52,9 @@
   --color-body: var(--ink-2);
   --color-muted-soft: var(--ink-4);
   --color-primary-hover: var(--action-hover);
+  /* The work-sheet plane (white in light Framed Sheet, lunar canvas in dark)
+     for form controls so inputs never paint stone-grey boxes on white sheets. */
+  --color-surface-sheet: var(--surface-sheet);
   /* The recessed fill (a neutral badge on a card). Named for what it is: it
      sits BELOW the card plane, so "strong" was the wrong word for it. */
   --color-surface-recessed: var(--surface-2);

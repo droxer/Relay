@@ -261,7 +261,7 @@
 
 @media (forced-colors: active) {
   .workspace-skeleton {
-    outline: 1px solid GrayText;
+    outline: var(--stroke-w) solid GrayText;
   }
 }
 

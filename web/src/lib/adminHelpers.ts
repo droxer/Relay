@@ -108,7 +108,7 @@ export function visualStatus(node: Pick<UserRosterComputer, "stale" | "online" |
  * the owner's.
  */
 export function showsLifecycleStatus(status: string): boolean {
-  return status !== "ready" && status !== "stale" && status !== "running" && status !== "busy";
+  return status !== "ready" && status !== "stale" && status !== "offline" && status !== "running" && status !== "busy";
 }
 
 /**

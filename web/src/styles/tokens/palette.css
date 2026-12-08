@@ -592,7 +592,7 @@
   --space-w: 384px;
   --space-w-min: 288px;
   --space-w-cap: 30vw;
-  --header-h: 52px; /* compact application header */
+  --header-h: 48px; /* compact application header */
   /* Mobile chrome & safe-area inset tokens — declared once at :root so
      responsive, mobile-native, and mobile-overlays share one geometry source. */
   --tabbar-h: 50px;
@@ -842,11 +842,11 @@
 /* Light register — Framed Sheet: neutral stone frame (#efefec), crisp white
    sheets (#ffffff), clear architectural hairlines, and near-black ink actions. */
 html[data-theme="light"] {
-  --field-border-strength: 54%;
+  --field-border-strength: 50%;
   /* Neutral stone frame separates chrome from crisp white work sheets without reading as cream. */
   --surface-0: #efefec;
   --surface-1: #ffffff;
-  --surface-2: #e4e4e0; /* recessed fill — sits clearly below white sheets */
+  --surface-2: #ecece8; /* recessed fill — light stone tint below white sheets */
   --surface-3: #ffffff; /* top plane */
 
   /* Framed sheet: sidebar and chrome share the stone ground; list sits cleanly between frame and white sheets. */

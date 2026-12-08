@@ -2199,9 +2199,9 @@
     "theme": {
       "group": "Theme",
       "light": "Light",
-      "light_sub": "Mist-grey canvas",
+      "light_sub": "Stone frame, white sheets",
       "dark": "Dark",
-      "dark_sub": "Blue-charcoal canvas",
+      "dark_sub": "Neutral charcoal canvas",
       "system": "System",
       "system_sub": "Use system appearance"
     }

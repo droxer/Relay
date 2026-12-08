@@ -22,7 +22,7 @@
      floor) the Input primitive's `border-field` also draws. */
   border: var(--sp-hairline) solid var(--field-border);
   border-radius: var(--r-2);
-  background: var(--surface-2);
+  background: var(--surface-sheet);
   color: var(--ink-1);
   max-width: 480px;
   transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
@@ -62,7 +62,7 @@
 .relay-search:focus-within,
 .adm-search:focus-within {
   border-color: var(--ink-4);
-  background: var(--surface-0);
+  background: var(--surface-sheet);
   outline: var(--focus-outline);
   outline-offset: var(--focus-offset);
 }
@@ -76,9 +76,9 @@
 .list-filter-bar {
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
+  gap: var(--sp-1-5) var(--sp-2);
   border-bottom: var(--hairline);
-  padding: var(--sp-2) var(--sp-3);
+  padding: var(--sp-1-5) var(--sp-3);
 }
 
 /* A rail band that also carries filter chips (FiltersBar variant="rail"):
@@ -110,15 +110,13 @@
   min-width: 0;
   border: 0;
   background: transparent;
-  padding: var(--sp-1) 0;
+  padding: var(--sp-0-5) 0;
   color: var(--ink-1);
   font: var(--type-body);
   letter-spacing: var(--type-body-track);
   /* The band is a control row, not reading text: its height must not follow
-     the rail's density scope. The thread rail is [data-density="compact"],
-     whose snug body leading made its band 1px shorter than the agent, team
-     and skill rails' — four bands, one of them a hairline off. */
-  line-height: var(--leading-normal);
+     the rail's density scope or CJK's taller prose leading. */
+  line-height: var(--leading-tight);
 }
 
 .list-filter-search input::placeholder {
@@ -142,6 +140,7 @@
   flex: 0 1 auto;
   min-width: 0;
   max-width: min(100%, 14rem);
+  height: var(--control-h-xs);
   gap: var(--sp-1);
   padding-inline: var(--sp-2);
   border-color: transparent;
@@ -201,8 +200,9 @@
   border-radius: var(--r-1);
   background: transparent;
   color: var(--ink-3);
-  font: var(--type-label-strong);
-  letter-spacing: var(--type-label-strong-track);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+  line-height: var(--leading-tight);
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
 
@@ -333,7 +333,7 @@
   place-items: center;
   flex-shrink: 0;
   border-radius: var(--r-2);
-  background: var(--surface-2);
+  background: var(--surface-sheet);
   color: var(--ink-1);
   font-family: var(--font-sans);
   /* The weight ramp is 400/500/600 — identity initials take the name

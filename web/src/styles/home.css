@@ -596,7 +596,7 @@ a.home-stat:hover .home-stat-label {
   .home-stat-skeleton,
   .home-stat-meta-skeleton,
   .home-chart-skeleton {
-    outline: 1px solid GrayText;
+    outline: var(--stroke-w) solid GrayText;
   }
 
   .home-stats-period[aria-pressed="true"] {

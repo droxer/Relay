@@ -107,12 +107,26 @@ html[data-theme="light"] .sec-shell,
 html[data-theme="light"] .backlog-page,
 html[data-theme="light"] .routine-page,
 html[data-theme="light"] .workspace-page,
-html[data-theme="light"] .computer-page {
+html[data-theme="light"] .computer-page,
+html[data-theme="light"] .agents-page,
+html[data-theme="light"] .teams-page,
+html[data-theme="light"] .skills-page {
   margin: var(--sp-2) var(--sp-2) var(--sp-2) 0;
   height: calc(100% - var(--sp-4));
   border: var(--hairline);
   border-radius: var(--r-3);
   background: var(--surface-1);
+}
+
+/* Nested workspace panes inside a roster Framed Sheet stay flush so the
+   selected record never draws a second frame inside the sheet. */
+html[data-theme="light"] .agents-page .workspace-page,
+html[data-theme="light"] .teams-page .workspace-page,
+html[data-theme="light"] .skills-page .workspace-page {
+  margin: 0;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
 }
 
 html[data-theme="light"] .home-page .page-header,
@@ -167,7 +181,10 @@ html[data-theme="light"] .computer-page .page-header {
   html[data-theme="light"] .backlog-page,
   html[data-theme="light"] .routine-page,
   html[data-theme="light"] .workspace-page,
-  html[data-theme="light"] .computer-page {
+  html[data-theme="light"] .computer-page,
+  html[data-theme="light"] .agents-page,
+  html[data-theme="light"] .teams-page,
+  html[data-theme="light"] .skills-page {
     margin: 0;
     height: 100%;
     border: 0;
