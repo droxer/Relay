@@ -32,10 +32,9 @@ def runtime(tmp_path):
 
 
 def assert_no_delivery(runtime):
-    registry, sessions, daemons, session = runtime
+    _, sessions, daemons, session = runtime
     assert daemons.take_queued_commands("node") == []
     assert sessions.get_session(session["id"])["agentRuns"] == []
-    assert registry.active_commands == {}
 
 
 @pytest.mark.parametrize("entry", ["prepare_run_request", "start_run_request"])

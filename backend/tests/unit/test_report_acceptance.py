@@ -53,7 +53,6 @@ def test_late_output_keeps_exact_lease_and_is_persisted_once(tmp_path, replayed)
               if item["type"] == "agent.output"]
     assert [item["text"] for item in output] == ["hello"]
     assert registry.daemon_store.get_command(event["commandId"])["status"] == "completed"
-    assert event["commandId"] not in registry.active_commands
     for lease in (None, "wrong-lease"):
         with pytest.raises(CommandEventMismatchError):
             registry.handle_event("node", {**late, "leaseId": lease}, "secret")
@@ -286,7 +285,7 @@ def test_storage_protected_poll_keeps_starts_queued_but_delivers_cancel(tmp_path
     assert daemons.get_command(start['id'])['status'] == 'queued'
 
 
-def test_batch_replay_preserves_each_report_identity(tmp_path):
+def test_batch_replay_preserves_each_report_identity(tmp_path, monkeypatch):
     from dataclasses import replace
     import json
     from fastapi.testclient import TestClient
@@ -299,9 +298,20 @@ def test_batch_replay_preserves_each_report_identity(tmp_path):
     for sequence in range(3):
         body = json.dumps({**event, 'sequence': sequence})
         reports.append({'id': str(sequence) * 64, 'digest': sha256(body.encode()).hexdigest(), 'body': body})
+    bodies = {report["body"] for report in reports}
+    decoded = []
+    loads = json.loads
+
+    def count_report_decodes(value, *args, **kwargs):
+        if isinstance(value, str) and value in bodies:
+            decoded.append(value)
+        return loads(value, *args, **kwargs)
+
+    monkeypatch.setattr(json, "loads", count_report_decodes)
     response = client.post('/api/v1/daemon-nodes/node/reports', headers={'Authorization': 'Bearer secret'}, json={'reports': reports})
     assert response.status_code == 200, response.text
     assert response.json()['receipts'] == [{'id': report['id'], 'digest': report['digest'], 'status': 200} for report in reports]
+    assert decoded == [report["body"] for report in reports]
 
 
 def test_ingestion_service_restarts_independently_and_replays_reports(tmp_path, monkeypatch):
@@ -829,14 +839,8 @@ def test_a_replayed_cancel_in_a_report_batch_settles_a_newer_stop(tmp_path):
 def test_stopping_a_run_that_already_ended_sends_no_stop(tmp_path):
     registry, cancelled, _stop = _cancelled_with_newer_stop(tmp_path)
     registry.daemon_store.mark_cancel_commands_completed('node', cancelled['commandId'])
-    # A stale in-memory entry is what used to publish a stop for a finished run.
-    registry.active_commands[cancelled['commandId']] = {
-        'sandboxId': 'node', 'commandId': cancelled['commandId'], 'sessionId': cancelled['sessionId'],
-        'runId': cancelled['runId'], 'agent': 'codex',
-    }
-    assert registry.cancel_active_run('node', cancelled['sessionId'], 'Stopped again.') is not None
+    assert registry.cancel_active_run('node', cancelled['sessionId'], 'Stopped again.') is None
     assert registry.daemon_store.pending_commands_of_type('node', 'run.cancel') == []
-    assert cancelled['commandId'] not in registry.active_commands
 
 
 def test_new_output_reports_share_receipt_and_command_access(tmp_path):

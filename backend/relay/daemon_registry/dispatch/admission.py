@@ -390,7 +390,6 @@ class RunAdmissionMixin(RegistryState):
                 }
                 if self.daemon_store.mark_command_cancelled(request["nodeId"], event):
                     self._close_terminal_session_agent(event)
-                self.active_commands.pop(command["id"], None)
             return cancelled
 
     def _cancel_active_run_unlocked(
@@ -407,26 +406,11 @@ class RunAdmissionMixin(RegistryState):
                 return None
         active = next(
             (
-                run
-                for run in self.active_commands.values()
-                if run["sandboxId"] == sandbox_id and run["sessionId"] == session_id
-                and (target_command_id is None or run["commandId"] == target_command_id)
+                run for run in self.daemon_store.list_active_runs(sandbox_id, session_ids={session_id})
+                if run.get("commandId") and (target_command_id is None or run["commandId"] == target_command_id)
             ),
             None,
         )
-        if not active:
-            durable_run = next(
-                (
-                    run
-                    for run in self.daemon_store.list_active_runs(sandbox_id)
-                    if run.get("sessionId") == session_id
-                    and (target_command_id is None or run["commandId"] == target_command_id)
-                ),
-                None,
-            )
-            if durable_run:
-                active = {**durable_run, "sandboxId": sandbox_id}
-                self.active_commands[active["commandId"]] = active
         if not active:
             logger.warning(
                 "No active run to cancel", sandbox_id=sandbox_id, session_id=session_id
@@ -436,12 +420,12 @@ class RunAdmissionMixin(RegistryState):
         if target.get("status") in TERMINAL_DAEMON_STATUSES:
             # The exit is already recorded; a stop would only be acknowledged
             # and redelivered. Finalization settles the run on its own.
-            self.active_commands.pop(active["commandId"], None)
             logger.info(
                 "Run already ended; no stop sent",
                 sandbox_id=sandbox_id, session_id=session_id, run_id=active["runId"],
             )
-            return None if expected_run_request_id else active
+            return None
+        active = {**active, "sandboxId": sandbox_id}
         cancel_id = new_database_id()
         request = self.daemon_store.run_request_for_command(active["commandId"])
         if expected_run_request_id and (not request or request["id"] != expected_run_request_id):

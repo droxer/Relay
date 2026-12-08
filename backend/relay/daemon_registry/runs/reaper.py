@@ -397,6 +397,7 @@ class RunReaperMixin(RegistryState):
             ).fail_session(
                 request["sessionId"],
                 COLLABORATION_ADMISSION_EXPIRED_OUTCOME,
+                hydrate=False,
             )
 
     def _recover_finalizing_request(self, request: dict[str, Any]) -> None:
@@ -451,7 +452,7 @@ class RunReaperMixin(RegistryState):
             SessionController(
                 self.store, task_store=self.task_store, task_id=request.get("taskId"),
                 task_execution_owner=request_execution_owner(request),
-            ).fail_session(session["id"], session.get("finalOutcome") or "Execution failed.")
+            ).fail_session(session["id"], session.get("finalOutcome") or "Execution failed.", hydrate=False)
         command_record = self.daemon_store.get_command(request.get("currentCommandId")) if request.get("currentCommandId") else None
         terminal_event = ((command_record or {}).get("command") or {}).get("_terminalEvent")
         if command_record and command_record.get("status") in TERMINAL_COMMAND_STATUSES and isinstance(terminal_event, dict):
@@ -541,7 +542,7 @@ class RunReaperMixin(RegistryState):
                 return
         published = self._publish_run_start(linked, command)
         if published:
-            self._track_active_command(staged["nodeId"], command)
+            self._record_queued_delivery(command)
 
     def _claim_staged_command(
         self, run_request_id: str, command: dict[str, Any]
@@ -571,9 +572,7 @@ class RunReaperMixin(RegistryState):
                 published = self._publish_run_start(request, command_record["command"])
                 if not published:
                     return
-                self._track_active_command(
-                    command_record["nodeId"], command_record["command"]
-                )
+                self._record_queued_delivery(command_record["command"])
         if command_record and command_record.get("status") in TERMINAL_COMMAND_STATUSES:
             terminal_event = command_record["command"].get("_terminalEvent")
             if isinstance(terminal_event, dict):
@@ -644,10 +643,8 @@ class RunReaperMixin(RegistryState):
             run_id=command["runId"],
             outcome=event["type"],
         )
-        self.active_commands.pop(command["id"], None)
         self.daemon_store.mark_cancel_commands_completed(request["nodeId"], command["id"])
-        if not self._claim_and_advance_run_request(event):
-            self.clear_run_output(command["runId"])
+        self._claim_and_advance_run_request(event)
         return True
 
     def _confirm_lost_dispatch(

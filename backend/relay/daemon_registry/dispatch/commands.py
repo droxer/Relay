@@ -1,11 +1,10 @@
-"""Enqueue commands, screen them for delivery, and track active runs."""
+"""Enqueue commands and screen them for delivery."""
 
 from __future__ import annotations
 
 import time
 from typing import Any
 from loguru import logger
-from ...core.ids import now_iso
 from ...core.daemon_records import NODE_POLL_DRAINED_AT
 from ...core.daemon_capabilities import (
     DAEMON_CAPABILITY_PROJECT_LINKS,
@@ -68,26 +67,6 @@ def suppressed_run_request_status(status: str | None) -> str:
     return status if status in TERMINAL_STATUSES else "cancelled"
 
 
-def delivered_run_entry(sandbox_id: str, record: dict[str, Any]) -> dict[str, Any]:
-    """The active-command entry for a run.start record just leased to a daemon."""
-    command = record["command"]
-    return {
-        "sandboxId": sandbox_id,
-        "commandId": command["id"],
-        **({"leaseId": record["leaseId"]} if record.get("leaseId") else {}),
-        "sessionId": command["sessionId"],
-        "runId": command["runId"],
-        "agent": command["agent"],
-        "taskGoal": command["taskGoal"],
-        **(
-            {"workspacePath": command["workspacePath"]}
-            if command.get("workspacePath")
-            else {}
-        ),
-        "startedAt": record.get("dispatchedAt", now_iso()),
-    }
-
-
 class CommandQueueMixin(RegistryState):
     def enqueue(self, sandbox_id: str, command: dict[str, Any]) -> None:
         with self.dispatch_scope([sandbox_id]):
@@ -101,27 +80,12 @@ class CommandQueueMixin(RegistryState):
             command_id=command["id"],
             command_type=command["type"],
         )
-        self._track_active_command(sandbox_id, command)
+        self._record_queued_delivery(command)
 
-    def _track_active_command(self, sandbox_id: str, command: dict[str, Any]) -> None:
+    def _record_queued_delivery(self, command: dict[str, Any]) -> None:
         self._record_handoff_delivery(command, "queued")
         if command.get("_skillsSkipped") and "skills" not in command:
             self._record_skipped_skills(command, [])
-        if command["type"] == "run.start":
-            self.active_commands[command["id"]] = {
-                "sandboxId": sandbox_id,
-                "commandId": command["id"],
-                "sessionId": command["sessionId"],
-                "runId": command["runId"],
-                "agent": command["agent"],
-                "taskGoal": command["taskGoal"],
-                **(
-                    {"workspacePath": command["workspacePath"]}
-                    if command.get("workspacePath")
-                    else {}
-                ),
-                "startedAt": now_iso(),
-            }
 
     def take_commands(
         self,
@@ -171,16 +135,11 @@ class CommandQueueMixin(RegistryState):
             drained = bool(sandbox and sandbox.get('lastPollAt') == NODE_POLL_DRAINED_AT)
         if sandbox and (sandbox.get("retiredAt") or drained):
             if renew_known_active:
-                self._renew_known_active_command_leases(
-                    sandbox_id, lease_seconds=lease_seconds
-                )
+                self.daemon_store.renew_legacy_run_leases(sandbox_id, lease_seconds=lease_seconds)
             return []
-        if renew_known_active:
-            self._renew_known_active_command_leases(
-                sandbox_id, lease_seconds=lease_seconds
-            )
         records = self.daemon_store.take_queued_commands(
-            sandbox_id, limit=limit, lease_seconds=lease_seconds, admit_runs=admit_runs
+            sandbox_id, limit=limit, lease_seconds=lease_seconds, admit_runs=admit_runs,
+            renew_legacy_runs=renew_known_active,
         )
         if len(records) < limit and recover_delivery and admit_runs and has_capability(sandbox, 'durable-reports'):
             records.extend(self.daemon_store.recover_start_deliveries(
@@ -196,12 +155,6 @@ class CommandQueueMixin(RegistryState):
             sandbox_id=sandbox_id,
             command_count=len(records),
         )
-        for record in records:
-            command = record["command"]
-            if command["type"] == "run.start":
-                self.active_commands[command["id"]] = delivered_run_entry(
-                    sandbox_id, record
-                )
         return [daemon_command_payload(record) for record in records]
 
     def _screen_queued_command(

@@ -18,16 +18,17 @@ from .state import DaemonStoreState
 
 
 class CommandOutcomeRows(DaemonStoreState):
-    def terminal_events_for_session(self, session_id: str) -> list[dict[str, Any]]:
+    def terminal_events_for_session(self, session_id: str, *, run_ids: set[str]) -> list[dict[str, Any]]:
+        terminal = self.commands.c.command["_terminalEvent"]
         with store_transaction(self.engine) as conn:
-            commands = conn.execute(
-                select(self.commands.c.command)
+            events = conn.execute(
+                select(terminal)
                 .join(self.runs, self.runs.c.command_id == self.commands.c.id)
                 .where(self.runs.c.session_id == session_id)
                 .where(self.commands.c.status.in_(TERMINAL_DAEMON_STATUSES))
+                .where(terminal["runId"].as_string().in_(run_ids))
             ).scalars().all()
-        return [command["_terminalEvent"] for command in commands
-                if isinstance(command.get("_terminalEvent"), dict)]
+        return [event for event in events if isinstance(event, dict)]
 
     def complete_runtime_refresh(self, node_id: str, acknowledgement: dict[str, Any]) -> None:
         """Acknowledge only the refresh lease held by this authenticated node."""

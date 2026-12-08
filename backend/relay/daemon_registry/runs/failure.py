@@ -66,8 +66,6 @@ class RunFailureMixin(RegistryState):
             run_request, outcome, run_id, command_id, command
         ):
             return
-        if run_id:
-            self.clear_run_output(run_id)
         controller = self._controller_for_failed_request(run_request)
         index = run_request.get("currentIndex", 0)
         assignment = run_request["assignments"][index] if index < len(run_request["assignments"]) else {}
@@ -84,7 +82,7 @@ class RunFailureMixin(RegistryState):
                 },
                 fail_task=not bool(assignment.get("delegatedByAgentId")),
             )
-        if assignment.get("delegatedByAgentId") and self.store.get_session(run_request["sessionId"])["status"] == "running":
+        if assignment.get("delegatedByAgentId") and self.store.session_status(run_request["sessionId"]) == "running":
             # The dispatched case returned above and terminalization proved
             # any staged command undelivered. Returning to A cannot overlap B.
             state = {key: value for key, value in (run_request.get("state") or {}).items() if key != ROUND_RESULT_STATE_KEY}
@@ -106,7 +104,7 @@ class RunFailureMixin(RegistryState):
             if updated:
                 self._follow_up_run_request(updated)
             return
-        controller.fail_session(run_request["sessionId"], outcome)
+        controller.fail_session(run_request["sessionId"], outcome, hydrate=False)
         self.daemon_store.update_run_request(
             run_request["id"], {"status": "failed", "error": outcome}
         )
@@ -130,7 +128,7 @@ class RunFailureMixin(RegistryState):
         # A dispatch can fail between staging and linking. Terminalize
         # its undelivered command too, without inventing a started run.
         staged_run_id = command["command"]["runId"]
-        session_runs = self.store.get_session(run_request["sessionId"]).get("agentRuns", [])
+        session_runs = self.store.get_session_header(run_request["sessionId"]).get("agentRuns", [])
         if any(run["id"] == staged_run_id for run in session_runs):
             run_id = staged_run_id
             run_request = {**run_request, "currentAgent": command["command"]["agent"]}
@@ -145,7 +143,6 @@ class RunFailureMixin(RegistryState):
         command: dict[str, Any] | None,
     ) -> bool:
         """Fail the request's command. False when another replica owns its evidence."""
-        self.active_commands.pop(command_id, None)
         event = undelivered_failure_event(run_request, outcome, run_id, command_id, command)
         accepted = self.daemon_store.mark_command_failed(run_request["nodeId"], event)
         if not accepted:
@@ -153,8 +150,6 @@ class RunFailureMixin(RegistryState):
             if command_record:
                 # Another replica delivered or terminalized this command.
                 # Keep its reservation; its evidence owns the next update.
-                if run_id:
-                    self.clear_run_output(run_id)
                 return False
         self.daemon_store.mark_cancel_commands_completed(
             run_request["nodeId"], command_id

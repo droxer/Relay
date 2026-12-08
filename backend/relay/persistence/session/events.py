@@ -7,12 +7,14 @@ A mixin of ``DatabaseSessionStore``; it shares the store's engine and tables
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from typing import Any
 from loguru import logger
 from sqlalchemy import (
     LargeBinary,
     Text,
     bindparam,
+    case,
     cast,
     delete,
     func,
@@ -30,6 +32,7 @@ from ...core.ids import new_database_id
 from ..engine import publish_database_notification, store_transaction
 from ..events import relay_event
 from .rows import (
+    _canonical_database_session_id,
     compact_session_snapshot,
     session_event_cursor_expression,
     session_event_to_row,
@@ -217,6 +220,40 @@ class SessionEventRows(SessionStoreState):
             )
         return {"id": session_id, "eventCount": int(version)}
 
+    def scan_session_history(
+        self, session_id: str, *, before: int, emit: Callable[[dict[str, Any] | str], int],
+    ) -> tuple[int, dict[str, Any]]:
+        """Visit events in sequence through a Thread header's exclusive boundary."""
+        events = self.events.c
+        payload = events.payload
+        postgres = self.engine.dialect.name == "postgresql"
+        has_log = payload.op("?")("agentLog") if postgres else func.json_type(payload, "$.agentLog").is_not(None)
+        completed_log = (events.type == "agent.completed") & has_log
+        statement = select(
+            cast(payload, Text) if postgres else payload,
+            case((completed_log, payload["runId"].as_string())),
+            case((completed_log, payload["agentLog"])),
+        ).where(
+            events.session_id == _canonical_database_session_id(session_id),
+            events.sequence < before,
+        ).order_by(events.sequence).execution_options(stream_results=True)
+        count = 0
+        logs: dict[str, Any] = {}
+        with store_transaction(self.engine) as conn, conn.execute(statement) as rows:
+            fetch_size, next_fetch_limit = 1, 7
+            while batch := rows.fetchmany(fetch_size):
+                batch_bytes = 0
+                for event, run_id, log in batch:
+                    batch_bytes += emit(event)
+                    if run_id is not None:
+                        logs[run_id] = log
+                count += len(batch)
+                # Estimate from encoded bytes so large output events use smaller fetches.
+                fetch_size = max(1, min(next_fetch_limit, 512 * 1024 * len(batch) // max(1, batch_bytes)))
+                next_fetch_limit = 64
+                del batch
+        return count, logs
+
     def read_event_page(
         self,
         session_id: str,
@@ -278,7 +315,9 @@ class SessionEventRows(SessionStoreState):
         # they are fetched. Size the next fetch from the last batch so a few
         # large events do not repeatedly pull a full block past the budget.
         bounded = statement.add_columns(self._event_payload_bytes().label("bytes")).execution_options(stream_results=True)
-        remaining, fetch_size = max_bytes, 8
+        # SQLAlchemy prefetches one row when opening the streamed result.
+        # Use that row to size the rest of the initial fetch.
+        remaining, fetch_size, next_fetch_limit = max_bytes, 1, 7
         rows: list[Any] = []
         with conn.execute(bounded) as result:
             records = result.mappings()
@@ -294,7 +333,8 @@ class SessionEventRows(SessionStoreState):
                     if remaining <= 0:
                         return rows
                     batch_bytes += size
-                fetch_size = max(1, min(16, remaining * len(batch) // max(1, batch_bytes)))
+                fetch_size = max(1, min(next_fetch_limit, remaining * len(batch) // max(1, batch_bytes)))
+                next_fetch_limit = 16
         return rows
 
     def read_transcript_page(
@@ -331,6 +371,37 @@ class SessionEventRows(SessionStoreState):
         if self.engine.dialect.name == "postgresql":
             return func.octet_length(cast(payload, Text))
         return func.length(cast(payload, LargeBinary))
+
+    def run_output_tail(self, session_id: str, run_id: str, *, max_chars: int) -> str:
+        """Read the fallback transcript from committed output in stream order."""
+        if max_chars <= 0:
+            return ""
+        pg = self.engine.dialect.name == "postgresql"
+        statement = (
+            select(self.events.c.payload)
+            .where(
+                self.events.c.session_id == session_id,
+                self.events.c.type.in_((literal_column("'agent.output'"), literal_column("'agent.output.batch'"))),
+                literal_column(_payload_field(pg, "runId")) == run_id,
+            )
+            .order_by(self.events.c.sequence.desc())
+            .execution_options(yield_per=8)
+        )
+        remaining = max_chars
+        chunks: list[str] = []
+        with store_transaction(self.engine) as conn, conn.execute(statement) as result:
+            for event in result.scalars():
+                entries = event.get("entries") if event.get("type") == "agent.output.batch" else [event]
+                if not isinstance(entries, list):
+                    continue
+                for entry in reversed(entries):
+                    value = entry.get("text") if isinstance(entry, dict) else None
+                    if isinstance(value, str) and value:
+                        chunks.append(value[-remaining:])
+                        remaining -= len(chunks[-1])
+                        if not remaining:
+                            return "".join(reversed(chunks))
+        return "".join(reversed(chunks))
 
     def run_output_sequences(self, session_id: str, run_id: str) -> dict[str, int]:
         """The highest streamed sequence per stream one run has already logged.

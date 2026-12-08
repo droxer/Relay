@@ -149,7 +149,7 @@ class SessionLifecycleMixin(SessionControllerState):
         preserve_if_linked: bool = False,
     ) -> bool:
         if snapshot is None:
-            snapshot = self.store.get_session(session_id)
+            snapshot = self.store.get_session_header(session_id)
         if snapshot.get("status") != "cancelled" and any(
             run.get("status") == "running" for run in snapshot.get("agentRuns", [])
         ):

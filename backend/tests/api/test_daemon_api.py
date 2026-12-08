@@ -4477,8 +4477,7 @@ def test_cancel_recovers_a_session_whose_run_request_is_stuck_finalizing(
         request = store.active_run_request_for_session_any_node(session_id)
         assert request is not None
         store.update_run_request(request["id"], {"status": "finalizing"})
-        monkeypatch.setattr(store, "list_active_runs", lambda node_id=None: [])
-        monkeypatch.setattr(app.state.registry, "active_commands", {})
+        monkeypatch.setattr(store, "list_active_runs", lambda node_id=None, **kwargs: [])
 
         cancel = _legacy_ui_client(client).post(
             f"/api/v1/threads/{session_id}/cancellations",

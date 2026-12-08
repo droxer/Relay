@@ -140,12 +140,8 @@ class TurnFinalization:
 
 
 def decide_turn_finalization(
-    run_request: dict[str, Any], event: dict[str, Any], session: dict[str, Any]
+    run_request: dict[str, Any], event: dict[str, Any], *, already_recorded: bool,
 ) -> TurnFinalization:
-    already_recorded = any(
-        item.get("type") == "agent.completed" and item.get("runId") == event["runId"]
-        for item in session.get("events", [])
-    )
     assignment = run_request["assignments"][run_request.get("currentIndex", 0)]
     raw_state = run_request["state"]
     state = _without_keys(dict(raw_state), _TURN_TRANSIENT_STATE_KEYS)

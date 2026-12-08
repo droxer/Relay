@@ -44,12 +44,13 @@ class SessionControllerState:
             input_request: dict[str, Any] | None = None,
             accepted_by_human: bool = False,
             next_steps: list[str] | None = None,
+            hydrate: bool = True,
         ) -> dict[str, Any]:
             ...
 
         def cancel_session(
             self, session_id: str, note: str = "Cancelled by human.",
-            *, actor_user_id: str | None = None,
+            *, actor_user_id: str | None = None, hydrate: bool = True,
         ) -> dict[str, Any]:
             ...
 

@@ -27,19 +27,26 @@ class CommandLeaseRows(DaemonStoreState):
         )
 
     def take_queued_commands(
-        self, node_id: str, limit: int = 2**53, lease_seconds: float = 60.0, *, admit_runs: bool = True
+        self, node_id: str, limit: int = 2**53, lease_seconds: float = 60.0, *,
+        admit_runs: bool = True, renew_legacy_runs: bool = False,
     ) -> list[dict[str, Any]]:
         now = now_iso()
         now_dt = parse_db_time(now)
         with store_transaction(self.engine) as conn:
             # A drain racing the registry's initial observation must fence
             # leasing too. Heartbeats and this node-row lock serialize in SQL.
-            node = conn.execute(select(
+            statement = select(
                 self.nodes.c.id,
                 (self.nodes.c.last_poll_at == require_db_time(NODE_POLL_DRAINED_AT)).label("drained"),
-            ).where(self.nodes.c.id == node_id).with_for_update()).mappings().first()
+            ).where(self.nodes.c.id == node_id)
+            due = self._legacy_runs_due(node_id, now, lease_seconds) if renew_legacy_runs else None
+            if due is not None:
+                statement = statement.add_columns(due.exists().label("leases_due"))
+            node = conn.execute(statement.with_for_update()).mappings().first()
             if node is None:
                 raise KeyError(node_id)
+            if due is not None and node["leases_due"]:
+                conn.execute(self._extend_legacy_run_leases(due, now, lease_seconds))
             if node["drained"]:
                 return []
             node_pk = node["id"]
@@ -166,6 +173,29 @@ class CommandLeaseRows(DaemonStoreState):
                 )
                 result.append(updated)
         return result
+
+    def _legacy_runs_due(self, node_id: str, now: str, lease_seconds: float) -> Any:
+        commands = self.commands
+        due_at = require_db_time(lease_expires_at(now, lease_seconds * 2 / 3))
+        return select(commands.c.id).where(
+            commands.c.node_id == node_id,
+            commands.c.status == "dispatched",
+            commands.c.type == "run.start",
+            commands.c.lease_expires_at <= due_at if lease_seconds > 0 else true(),
+        )
+
+    def _extend_legacy_run_leases(self, due: Any, now: str, lease_seconds: float) -> Any:
+        commands = self.commands
+        return update(commands).where(
+            commands.c.id.in_(due.order_by(commands.c.id).with_for_update()),
+        ).values(updated_at=require_db_time(now), lease_expires_at=require_db_time(lease_expires_at(now, lease_seconds)))
+
+    def renew_legacy_run_leases(self, node_id: str, *, lease_seconds: float) -> None:
+        """Keep runs leased when a retired or draining legacy Computer polls."""
+        now = now_iso()
+        due = self._legacy_runs_due(node_id, now, lease_seconds)
+        with store_transaction(self.engine) as conn:
+            conn.execute(self._extend_legacy_run_leases(due, now, lease_seconds))
 
     def queued_command_count(self, node_id: str) -> int:
         now = now_iso()

@@ -191,13 +191,30 @@ class SessionReadRows(SessionStoreState):
         ``for_update`` holds the row until an enclosing store transaction
         commits; Task review uses it to serialize acceptance with late output.
         """
+        header, _ = self._read_session_header(session_id, for_update=for_update)
+        return header
+
+    def get_session_for_finalization(self, session_id: str, run_id: str) -> tuple[dict[str, Any], bool]:
+        """Read the Thread and whether this run already has a completion event."""
+        return self._read_session_header(session_id, completed_run_id=run_id)
+
+    def _read_session_header(
+        self, session_id: str, *, for_update: bool = False, completed_run_id: str | None = None,
+    ) -> tuple[dict[str, Any], bool]:
         # A thread id that is not a UUID names no thread; on Postgres the
         # uuid column would otherwise reject the bind with a DataError (500).
         session_pk = _canonical_database_session_id(session_id)
+        statement = select(self.sessions.c.snapshot, self.sessions.c.version).where(
+            self.sessions.c.id == session_pk
+        )
+        if completed_run_id is not None:
+            completion = select(self.events.c.sequence).where(
+                self.events.c.session_id == self.sessions.c.id,
+                self.events.c.type == "agent.completed",
+                self.events.c.payload["runId"].as_string() == completed_run_id,
+            ).exists()
+            statement = statement.add_columns(completion.label("run_completed"))
         with store_transaction(self.engine) as conn:
-            statement = select(self.sessions.c.snapshot, self.sessions.c.version).where(
-                self.sessions.c.id == session_pk
-            )
             row = (
                 conn.execute(statement.with_for_update() if for_update else statement)
                 .mappings()
@@ -208,7 +225,7 @@ class SessionReadRows(SessionStoreState):
         return {
             **with_project_lead_discussion(row["snapshot"] or {}),
             "eventCount": int(row["version"] or 0),
-        }
+        }, bool(row.get("run_completed"))
 
     def session_version(self, session_id: str) -> int:
         """The thread's event count alone: one primary-key read, no payload."""

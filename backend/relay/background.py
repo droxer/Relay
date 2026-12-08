@@ -187,7 +187,10 @@ async def run_worker(root_dir: str | None = None) -> None:
     # Fail on a non-PostgreSQL database before building the app.
     worker_conninfo()
     create_app = app_module.create_app
-    api = create_app(root_dir, background_mode="external") if root_dir else create_app(background_mode="external")
+    api = (
+        create_app(root_dir, background_mode="external", mount_http=False)
+        if root_dir else create_app(background_mode="external", mount_http=False)
+    )
     services = BackgroundServices.from_state(api.state)
     worker = create_worker_app(services)
     async with worker.open_async():

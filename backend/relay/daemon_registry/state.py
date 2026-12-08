@@ -14,6 +14,7 @@ Lock order is global then per node: take ``dispatch_lock`` before any
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from collections.abc import Callable
 from threading import Lock
 from contextlib import AbstractContextManager
@@ -35,11 +36,6 @@ class RegistryState:
     liveness_timeout_ms: int
     bundled_client_version: Callable[[], str | None] | None
     sandboxes: dict[str, dict[str, Any]]
-    active_commands: dict[str, dict[str, Any]]
-    outputs: dict[str, list[str]]
-    output_sizes: dict[str, int]
-    output_sequences: dict[str, dict[str, int]]
-    output_sequences_hydrated: set[str]
     plain_node_tokens: dict[str, str]
     dispatch_lock: GlobalDispatchLock
     logical_assignment_validator: Callable[[dict[str, Any]], None] | None
@@ -56,7 +52,8 @@ class RegistryState:
     _last_seen_persisted_at: dict[str, float]
     _last_poll_persisted_at: dict[str, float]
     _last_fleet_liveness_refresh_at: float
-    _last_progress_persisted_at: dict[str, float]
+    _last_progress_persisted_at: OrderedDict[str, float]
+    _progress_cache_lock: Lock
 
     if TYPE_CHECKING:
         def ensure_task_execution_claim(self, request: dict[str, Any]) -> dict[str, Any]:
@@ -235,10 +232,7 @@ class RegistryState:
         def _send_back_for_repair(self, run_request: dict[str, Any], terminal_claim_id: str, next_state: dict[str, Any], outcome: str, agent_label: str) -> bool:
             ...
 
-        def _track_active_command(self, sandbox_id: str, command: dict[str, Any]) -> None:
-            ...
-
-        def _renew_known_active_command_leases(self, sandbox_id: str, *, lease_seconds: float) -> None:
+        def _record_queued_delivery(self, command: dict[str, Any]) -> None:
             ...
 
         def activate_run_request(self, request_id: str, *, task_goal: str | None=None, active_runs: list[dict[str, Any]] | None=None) -> dict[str, Any]:
@@ -248,9 +242,6 @@ class RegistryState:
             ...
 
         def cancel_run_request_before_delivery(self, request_id: str, reason: str) -> dict[str, Any] | None:
-            ...
-
-        def clear_run_output(self, run_id: str) -> None:
             ...
 
         def computer_node_records(self, computer: str) -> list[dict[str, Any]]:
@@ -268,7 +259,7 @@ class RegistryState:
         def monitor_nodes(self) -> list[dict[str, Any]]:
             ...
 
-        def output_for_run(self, run_id: str) -> str:
+        def output_for_run(self, session_id: str, run_id: str) -> str:
             ...
 
         def reap_stale_runs(self, *, force: bool=True) -> None:

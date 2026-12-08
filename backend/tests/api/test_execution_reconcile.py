@@ -86,6 +86,33 @@ def _stop_requested_long_ago(app, request_id: str) -> None:
     store.update_run_request(request_id, {"state": state})
 
 
+@pytest.mark.parametrize("operation", ["delete", "delete-and-stop", "retry", "reconcile"])
+def test_execution_operations_do_not_read_transcript_history(monkeypatch, tmp_path, operation):
+    monkeypatch.setenv("RELAY_ADMIN_TOKEN", "admin_token")
+    app = create_app(str(tmp_path))
+    client = TestClient(app)
+    _bootstrap(client)
+    session_id = _create_session(client)
+    path = f"/api/v1/threads/{session_id}"
+    if operation == "reconcile":
+        owner = app.state.session_store.get_session_header(session_id)["ownerUserId"]
+        active = _dispatched_run(app, session_id, owner_id=owner)
+        _stop_requested_long_ago(app, active["request"]["id"])
+
+    def fail_if_hydrated(*args, **kwargs):
+        pytest.fail("Execution operation read the whole transcript")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(app.state.session_store, "get_session", fail_if_hydrated)
+        if operation in ("delete", "delete-and-stop"):
+            response = client.delete(path, params={"stop": str(operation == "delete-and-stop").lower()})
+            assert response.status_code == 204, response.text
+        else:
+            suffix = "recovery" if operation == "retry" else "reconcile"
+            response = client.post(f"{path}/execution/{suffix}")
+            assert response.status_code == 200, response.text
+
+
 def test_execution_status_read_stays_scoped_with_a_long_transcript(monkeypatch, tmp_path):
     monkeypatch.setenv("RELAY_ADMIN_TOKEN", "admin_token")
     app = create_app(str(tmp_path))

@@ -52,20 +52,20 @@ class SessionDecisionMixin(SessionControllerState):
 
     def cancel_session(
         self, session_id: str, note: str = "Cancelled by human.",
-        *, actor_user_id: str | None = None,
+        *, actor_user_id: str | None = None, hydrate: bool = True,
     ) -> dict[str, Any]:
         with self._transaction():
             return self._cancel_session(
-                session_id, note, actor_user_id=actor_user_id
+                session_id, note, actor_user_id=actor_user_id, hydrate=hydrate,
             )
 
     def _cancel_session(
         self, session_id: str, note: str = "Cancelled by human.",
-        *, actor_user_id: str | None = None,
+        *, actor_user_id: str | None = None, hydrate: bool,
     ) -> dict[str, Any]:
-        current = self.store.get_session(session_id)
+        current = self.store.get_session_header(session_id)
         if current["status"] == "cancelled":
-            return current
+            return self.store.get_session(session_id) if hydrate else current
         session = self._append(
             session_id,
             relay_event(
@@ -81,6 +81,7 @@ class SessionDecisionMixin(SessionControllerState):
                     }
                 },
             ),
+            hydrate=hydrate,
         )
         self._update_task_status("blocked", note, {"sessionId": session_id, "code": "execution_cancelled"})
         logger.info("Session cancelled", session_id=session_id, note=note)

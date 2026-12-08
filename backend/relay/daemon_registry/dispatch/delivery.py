@@ -576,7 +576,7 @@ class AssignmentDeliveryMixin(RegistryState):
         published = self._publish_run_start(updated, command)
         if not published:
             return self.daemon_store.get_run_request(updated["id"]) or updated
-        self._track_active_command(node_id, command)
+        self._record_queued_delivery(command)
         return updated
 
     def _publish_run_start(
