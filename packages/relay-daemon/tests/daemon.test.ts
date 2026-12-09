@@ -7558,19 +7558,21 @@ for (const { batching, slowCapture } of [
   process.env.RELAY_DAEMON_OUTPUT_DRAIN_TIMEOUT_MS = '250';
   t.after(() => restoreEnv('RELAY_DAEMON_OUTPUT_DRAIN_TIMEOUT_MS', previousDrain));
   if (slowCapture) {
-    const retain = TerminalOutbox.prototype.retain;
+    const capture = TerminalOutbox.prototype.capture;
     let delayedKey: string | undefined;
     let durable: Promise<void>;
-    t.mock.method(TerminalOutbox.prototype, 'retain', function (this: TerminalOutbox, event: Record<string, unknown>) {
-      const record = retain.call(this, event);
-      if (event.type !== 'run.output.batch') return record;
+    t.mock.method(TerminalOutbox.prototype, 'capture', function (this: TerminalOutbox, event: Record<string, unknown>) {
+      const persisted = capture.call(this, event);
+      if (event.type !== 'run.output.batch') return persisted;
+      const entries = event.entries as Array<{ sequence: number }>;
+      const key = JSON.stringify([event.commandId, event.leaseId, entries[0]?.sequence]);
       if (delayedKey === undefined) {
-        delayedKey = record.key;
+        delayedKey = key;
         // Hold the first write receipt past the next buffer's latency timer.
         // Finishing capture must not masquerade as backend acknowledgement.
-        durable = Promise.all([record.durable, new Promise(resolve => setTimeout(resolve, 100))]).then(() => {});
+        durable = Promise.all([persisted, new Promise(resolve => setTimeout(resolve, 100))]).then(() => {});
       }
-      return record.key === delayedKey ? { ...record, durable } : record;
+      return key === delayedKey ? durable : persisted;
     });
   }
   const root = mkdtempSync(join(tmpdir(), 'relay-capture-pressure-'));
