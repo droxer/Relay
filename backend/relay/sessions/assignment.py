@@ -76,7 +76,7 @@ class SessionAssignmentMixin(SessionControllerState):
             ),
             hydrate=False,
         )
-        self.assign_session(session_id, assignments)
+        self.assign_session(session_id, assignments, hydrate=False)
         logger.info("Session handoff", session_id=session_id, target_agent=target_agent)
         return self._append(
             session_id,
@@ -91,7 +91,7 @@ class SessionAssignmentMixin(SessionControllerState):
         )
 
     def assign_session(
-        self, session_id: str, assignments: list[dict[str, Any]]
+        self, session_id: str, assignments: list[dict[str, Any]], *, hydrate: bool = True,
     ) -> dict[str, Any]:
         self._validate_assignment(session_id)
         self.create_artifact(
@@ -121,10 +121,11 @@ class SessionAssignmentMixin(SessionControllerState):
                     "phase": "assigned",
                 },
             ),
+            hydrate=hydrate,
         )
 
     def _validate_assignment(self, session_id: str) -> None:
-        snapshot = self.store.get_session(session_id)
+        snapshot = self.store.get_session_header(session_id)
         if snapshot.get("archived") or snapshot.get("deletionRequestedAt"):
             raise SessionArchivedError(session_id)
         if any(run.get("status") == "running" for run in snapshot.get("agentRuns", [])):
@@ -134,7 +135,7 @@ class SessionAssignmentMixin(SessionControllerState):
         self, session_id: str, payload: dict[str, Any]
     ) -> dict[str, Any]:
         if hasattr(self.store, "create_artifact"):
-            artifact, _session = self.store.create_artifact(session_id, payload)
+            artifact, _session = self.store.create_artifact(session_id, payload, hydrate_events=False)
             logger.debug(
                 "Artifact created",
                 session_id=session_id,

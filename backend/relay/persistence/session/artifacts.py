@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import json
+from collections.abc import Iterable
 from itertools import batched
 from typing import Any
 from loguru import logger
@@ -200,10 +201,10 @@ class SessionArtifactRows(SessionStoreState):
         return artifact
 
     def create_artifact(
-        self, session_id: str, payload: dict[str, Any]
+        self, session_id: str, payload: dict[str, Any], *, hydrate_events: bool = True,
     ) -> tuple[dict[str, Any], dict[str, Any]]:
         artifact, extension, body = self._new_artifact_record(session_id, payload)
-        self._insert_artifacts_with_events(session_id, [(artifact, {"extension": extension}, body)])
+        _, session = self._insert_artifacts_with_events(session_id, [(artifact, {"extension": extension}, body)])
         logger.debug(
             "Database artifact created",
             session_id=session_id,
@@ -211,7 +212,7 @@ class SessionArtifactRows(SessionStoreState):
             kind=payload.get("kind"),
             bytes=artifact["bytes"],
         )
-        return artifact, self.get_session(session_id)
+        return artifact, self.get_session(session_id) if hydrate_events else session
 
     def index_workspace_artifact(
         self, session_id: str, artifact: dict[str, Any], content: bytes | None, *,
@@ -228,13 +229,13 @@ class SessionArtifactRows(SessionStoreState):
         return prepared[0], self.get_session(session_id) if hydrate_events else session
 
     def index_workspace_artifacts(
-        self, session_id: str, artifacts: list[tuple[dict[str, Any], bytes | None]],
+        self, session_id: str, artifacts: Iterable[tuple[dict[str, Any], bytes | None]],
     ) -> int:
         """Publish one bounded worker batch after preparing its blobs outside the lock."""
-        if not artifacts:
-            return 0
         prepared = [self._prepare_workspace_artifact(session_id, artifact, content)
                     for artifact, content in artifacts]
+        if not prepared:
+            return 0
         count, _ = self._write_workspace_artifacts(session_id, prepared)
         return count
 

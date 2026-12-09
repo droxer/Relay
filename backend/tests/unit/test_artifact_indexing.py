@@ -58,6 +58,36 @@ def _pdf(relative: str, *, content: bytes = b"x") -> dict[str, Any]:
     }
 
 
+def test_worker_decodes_each_snapshot_when_the_store_is_ready(tmp_path, monkeypatch) -> None:
+    from relay.execution import artifact_indexing
+
+    blobs = MemoryBlobStore()
+    store = DatabaseSessionStore(f"sqlite:///{tmp_path}/relay.db", create_schema=True, blob_store=blobs)
+    session = store.create_session({"taskGoal": "produce", "workspacePath": "/ws"})
+    first = _artifact_item(ARTIFACT_ID, b"first")
+    second = _artifact_item("33333333-3333-4333-8333-333333333333", b"second")
+    second["workspaceRelativePath"] = "b.pdf"
+    steps = []
+    decode = artifact_indexing._decode_content
+    put = blobs.put
+
+    def record_decode(encoded):
+        content = decode(encoded)
+        steps.append(("decode", content))
+        return content
+
+    def record_put(key, content, **kwargs):
+        steps.append(("put", content))
+        put(key, content, **kwargs)
+
+    monkeypatch.setattr(artifact_indexing, "_decode_content", record_decode)
+    monkeypatch.setattr(blobs, "put", record_put)
+    worker = ArtifactIndexWorker(store)
+
+    assert worker._index_batch({"sessionId": session["id"], "runId": "run-1", "items": [first, second]}) == 2
+    assert steps == [("decode", b"first"), ("put", b"first"), ("decode", b"second"), ("put", b"second")]
+
+
 def test_completion_enqueues_once_never_indexes_inline() -> None:
     async def flow() -> None:
         with TemporaryDirectory() as root:

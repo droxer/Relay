@@ -62,7 +62,9 @@ def _accept_batch(
         if request is not None:
             _validate_report_identity(report)
         try:
-            value = json.loads(report['body'])
+            # The HTTP handler owns this parsed envelope. Free its raw report
+            # text as we decode it, before waiting on the receipt transaction.
+            value = json.loads(report.pop('body') if request is not None else report['body'])
             if request is not None:
                 _record_report_metrics(request, value)
         except (ValueError, TypeError, KeyError) as error:

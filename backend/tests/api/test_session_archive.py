@@ -68,6 +68,29 @@ def test_assign_session_rejects_archived(monkeypatch) -> None:
         assert "archived" in response.json()["detail"].lower()
 
 
+def test_assign_session_reads_history_once_for_its_response(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("RELAY_ADMIN_TOKEN", "admin_token")
+    app = create_app(tmp_path)
+    client = TestClient(app)
+    _bootstrap(client)
+    session_id = _create_session(client)
+    store = app.state.session_store
+    get_session = store.get_session
+    reads = []
+
+    def record_read(key):
+        reads.append(key)
+        return get_session(key)
+
+    monkeypatch.setattr(store, "get_session", record_read)
+    response = client.post(f"/api/v1/threads/{session_id}/assignments", json={
+        "assignments": [{"agent": "codex"}],
+    })
+    assert response.status_code == 200
+    assert response.json() == get_session(session_id)
+    assert reads == [session_id]
+
+
 def test_archive_requires_known_session(monkeypatch) -> None:
     monkeypatch.setenv("RELAY_ADMIN_TOKEN", "admin_token")
     with TemporaryDirectory() as root:

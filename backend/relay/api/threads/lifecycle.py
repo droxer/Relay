@@ -136,7 +136,7 @@ def create_session(
         ),
     )
     if assignments:
-        controller.assign_session(session["id"], assignments)
+        controller.assign_session(session["id"], assignments, hydrate=False)
     logger.info(
         "Session created",
         session_id=session["id"],
@@ -469,10 +469,10 @@ def _cancel_thread_execution(
     ).cancel_session(session_id, reason, actor_user_id=actor["userId"])
 
 
-@router.post("/threads/{session_id}/assignments")
+@router.post("/threads/{session_id}/assignments", response_model=dict[str, Any])
 def assign_session(
     session_id: str, request: Request, ctx: AppContextDep, *, _request_body: JsonBodyDep
-) -> dict[str, Any]:
+) -> dict[str, Any] | Response:
     actor = request_actor_or_sandbox(request, ctx.auth_store, ctx.registry)
     get_session_header_for_actor(ctx.session_store, session_id, actor)
     body = _request_body
@@ -485,11 +485,13 @@ def assign_session(
         owner_user_id=actor["userId"],
     )
     try:
-        controller.assign_session(session_id, assignments)
+        updated = controller.assign_session(session_id, assignments, hydrate=False)
     except SessionArchivedError:
         raise HTTPException(409, "Session is archived.") from None
     except SessionRunInFlightError:
         raise HTTPException(409, "Session has a run in flight.") from None
+    if updated["eventCount"] >= FULL_SNAPSHOT_EVENT_THRESHOLD:
+        return full_thread_response(request, ctx.session_store, ctx.session_store.get_session_header(session_id))
     return ctx.session_store.get_session(session_id)
 
 
