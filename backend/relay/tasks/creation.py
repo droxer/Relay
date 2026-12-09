@@ -275,7 +275,7 @@ def _open_task_thread(
         workspace_path=workspace_path,
     )
     if assignments:
-        controller.assign_session(session["id"], assignments)
+        controller.assign_session(session["id"], assignments, hydrate=False)
     return ctx.task_store.link_session(task["id"], session["id"])
 
 

@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import time
+from collections.abc import Iterator
 from typing import Any
 
 from loguru import logger
@@ -54,15 +55,19 @@ class ArtifactIndexWorker:
         session_id = batch["sessionId"]
         run_id = batch["runId"]
         seen = self.store.run_indexed_relative_paths(session_id, run_id)
-        artifacts = []
-        for item in batch["items"]:
-            relative = item.get("workspaceRelativePath")
-            if relative in seen:
-                continue
-            artifact = {key: value for key, value in item.items() if key != "contentBase64"}
-            artifacts.append((artifact, _decode_content(item.get("contentBase64"))))
-            seen.add(relative)
-        return self.store.index_workspace_artifacts(session_id, artifacts)
+
+        def snapshots() -> Iterator[tuple[dict[str, Any], bytes | None]]:
+            # This claim owns its decoded row. Retries read the original
+            # items from the durable claim row.
+            for item in batch["items"]:
+                relative = item.get("workspaceRelativePath")
+                if relative in seen:
+                    item.pop("contentBase64", None)
+                    continue
+                seen.add(relative)
+                yield item, _decode_content(item.pop("contentBase64", None))
+
+        return self.store.index_workspace_artifacts(session_id, snapshots())
 
     def _process_batch(self, batch: dict[str, Any]) -> None:
         started = time.monotonic()

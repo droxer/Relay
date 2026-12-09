@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Iterable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, tzinfo
@@ -145,7 +145,7 @@ class SessionStore(Protocol):
         self, session_id: str, *, include_goal: bool, offset: int | None, limit: int, max_chars: int,
     ) -> tuple[list[dict[str, Any]], int, int]: ...
     def create_artifact(
-        self, session_id: str, payload: dict[str, Any]
+        self, session_id: str, payload: dict[str, Any], *, hydrate_events: bool = True,
     ) -> tuple[dict[str, Any], dict[str, Any]]: ...
     def write_artifact(
         self, session_id: str, payload: dict[str, Any]
@@ -155,7 +155,7 @@ class SessionStore(Protocol):
         hydrate_events: bool = True,
     ) -> tuple[dict[str, Any], dict[str, Any]]: ...
     def index_workspace_artifacts(
-        self, session_id: str, artifacts: list[tuple[dict[str, Any], bytes | None]],
+        self, session_id: str, artifacts: Iterable[tuple[dict[str, Any], bytes | None]],
     ) -> int: ...
     def enqueue_workspace_artifacts(
         self,
