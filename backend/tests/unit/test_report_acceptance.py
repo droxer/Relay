@@ -314,6 +314,36 @@ def test_batch_replay_preserves_each_report_identity(tmp_path, monkeypatch):
     assert decoded == [report["body"] for report in reports]
 
 
+def test_batch_drops_raw_report_bodies_before_store_io(tmp_path, monkeypatch):
+    import json
+    from dataclasses import replace
+
+    from fastapi.testclient import TestClient
+    from relay.api.computers import daemon_reports
+    from relay.app import create_app
+
+    registry, _, event = fixture(tmp_path)
+    body = json.dumps(event)
+    report = {"id": "1" * 64, "digest": sha256(body.encode()).hexdigest(), "body": body}
+    envelope = {"reports": [report.copy()]}
+    app = create_app(tmp_path / "app")
+    app.state.context = replace(app.state.context, registry=registry)
+    read_receipts = registry.daemon_store.report_receipt_rows
+
+    async def read_body(_request):
+        return envelope
+
+    def check_receipts(keys):
+        assert all("body" not in value for value in envelope["reports"])
+        return read_receipts(keys)
+
+    monkeypatch.setattr(daemon_reports, "json_body", read_body)
+    monkeypatch.setattr(registry.daemon_store, "report_receipt_rows", check_receipts)
+    response = TestClient(app).post("/api/v1/daemon-nodes/node/reports", headers={"Authorization": "Bearer secret"})
+    assert response.status_code == 200
+    assert response.json()["receipts"] == [{"id": report["id"], "digest": report["digest"], "status": 200}]
+
+
 def test_ingestion_service_restarts_independently_and_replays_reports(tmp_path, monkeypatch):
     import json
 
