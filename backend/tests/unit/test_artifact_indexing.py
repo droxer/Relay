@@ -17,6 +17,7 @@ from tempfile import TemporaryDirectory
 from typing import Any
 
 import pytest
+from postgres_backend import disposable_postgres_url
 from sqlalchemy import event, select, update
 
 from relay.daemon_registry.registry import DaemonNodeRegistry
@@ -474,17 +475,26 @@ def test_indexed_batch_releases_bytes_and_preserves_replay_receipt(tmp_path) -> 
         assert conn.scalar(select(store.artifact_index_batches.c["items"])) == []
 
 
-def test_indexing_artifacts_does_not_read_the_thread_event_log(tmp_path) -> None:
+def test_indexing_artifacts_reads_the_snapshot_only_for_the_write(tmp_path) -> None:
     store = make_session_store(tmp_path)
     session = store.create_session({"taskGoal": "produce", "workspacePath": "/ws"})
     other = {**_artifact_item("33333333-3333-4333-8333-333333333333", b"other"), "workspaceRelativePath": "b.pdf"}
-    store.enqueue_workspace_artifacts(session["id"], "run-1", None, [_artifact_item(ARTIFACT_ID, b"first"), other])
+    first = _artifact_item(ARTIFACT_ID, b"first")
+    existing = {**_artifact_item("11111111-1111-4111-8111-111111111111", b"existing"), "workspaceRelativePath": "c.pdf"}
+    earlier = {**first, "id": "55555555-5555-4555-8555-555555555555", "agentRunId": "run-0"}
+    duplicate = {**existing, "id": "44444444-4444-4444-8444-444444444444"}
+    store.index_workspace_artifact(session["id"], existing, b"existing")
+    store.index_workspace_artifact(session["id"], earlier, b"earlier")
+    store.enqueue_workspace_artifacts(session["id"], "run-1", None, [first, other, duplicate])
     event_reads = []
+    full_snapshot_reads = []
     snapshot_writes = []
 
     def track_reads(_conn, _cursor, statement, _parameters, _context, _executemany):
         if statement.startswith("SELECT") and "FROM session_events" in statement:
             event_reads.append(statement)
+        if statement.startswith("SELECT") and "sessions.snapshot" in statement.split("\nFROM", 1)[0]:
+            full_snapshot_reads.append(statement)
         if statement.startswith("UPDATE sessions") and "snapshot" in statement:
             snapshot_writes.append(statement)
 
@@ -494,13 +504,41 @@ def test_indexing_artifacts_does_not_read_the_thread_event_log(tmp_path) -> None
     finally:
         event.remove(store.engine, "before_cursor_execute", track_reads)
     assert not event_reads
+    assert len(full_snapshot_reads) == 1
     assert len(snapshot_writes) == 1
     events = store.read_event_page(session["id"])["events"]
     assert [event["artifact"]["id"] for event in events if event["type"] == "artifact.created"] == [
-        ARTIFACT_ID, other["id"],
+        existing["id"], earlier["id"], ARTIFACT_ID, other["id"],
     ]
     assert store.read_artifact_content(session["id"], ARTIFACT_ID) == b"first"
     assert store.read_artifact_content(session["id"], other["id"]) == b"other"
+
+
+@pytest.mark.postgres
+def test_artifact_deduplication_filters_large_path_sets_without_temporary_writes() -> None:
+    with disposable_postgres_url() as url:
+        store = DatabaseSessionStore(url)
+        session = store.create_session({"taskGoal": "produce", "workspacePath": "/ws"})
+        paths = [f"{index}/{'long-directory/' * 20}report.pdf" for index in range(1_000)]
+        snapshot = {key: value for key, value in session.items() if key != "events"}
+        snapshot["artifacts"] = [{"agentRunId": "run-1", "workspaceRelativePath": path} for path in paths]
+        statements = []
+
+        def track_select(_conn, _cursor, statement, parameters, _context, _executemany):
+            if statement.startswith("SELECT"):
+                statements.append((statement, parameters))
+
+        with store_transaction(store.engine) as conn:
+            conn.execute(update(store.sessions).where(store.sessions.c.id == session["id"]).values(snapshot=snapshot))
+            conn.exec_driver_sql("SET LOCAL work_mem = '64kB'")
+            event.listen(store.engine, "before_cursor_execute", track_select)
+            try:
+                assert store.run_indexed_relative_paths(session["id"], "run-1", {paths[0], "new.pdf"}) == {paths[0]}
+            finally:
+                event.remove(store.engine, "before_cursor_execute", track_select)
+            [(statement, parameters)] = statements
+            plan = conn.exec_driver_sql("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + statement, parameters).scalar()
+            assert plan[0]["Plan"]["Temp Written Blocks"] == 0
 
 
 def _expire_lease(store: Any, batch_id: str) -> None:

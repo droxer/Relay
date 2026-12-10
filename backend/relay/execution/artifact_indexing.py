@@ -54,12 +54,14 @@ class ArtifactIndexWorker:
     def _index_batch(self, batch: dict[str, Any]) -> int:
         session_id = batch["sessionId"]
         run_id = batch["runId"]
-        seen = self.store.run_indexed_relative_paths(session_id, run_id)
+        items = batch["items"]
+        paths = {item["workspaceRelativePath"] for item in items if isinstance(item.get("workspaceRelativePath"), str)}
+        seen = self.store.run_indexed_relative_paths(session_id, run_id, paths)
 
         def snapshots() -> Iterator[tuple[dict[str, Any], bytes | None]]:
             # This claim owns its decoded row. Retries read the original
             # items from the durable claim row.
-            for item in batch["items"]:
+            for item in items:
                 relative = item.get("workspaceRelativePath")
                 if relative in seen:
                     item.pop("contentBase64", None)
