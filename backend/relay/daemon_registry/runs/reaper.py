@@ -525,12 +525,7 @@ class RunReaperMixin(RegistryState):
     def _redeliver_staged_command(self, request: dict[str, Any], staged: dict[str, Any]) -> None:
         assert_workflow_runtime_supported(request)
         command = staged["command"]
-        session = self.store.get_session_header(request["sessionId"])
-        has_started = any(
-            agent_run.get("id") == command["runId"]
-            for agent_run in session.get("agentRuns", [])
-        )
-        if not has_started:
+        if not self.store.session_has_agent_run(request["sessionId"], command["runId"]):
             claim = self._claim_staged_command(request["id"], command)
             if not claim:
                 return

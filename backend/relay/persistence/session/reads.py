@@ -19,6 +19,7 @@ from sqlalchemy import (
     case,
     cast,
     func,
+    literal,
     literal_column,
     or_,
     select,
@@ -26,6 +27,7 @@ from sqlalchemy import (
     tuple_,
     type_coerce,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from .output_compaction import compact_completed_run_output
 from .prompt_history import DISPATCH_EVENT_TYPES, HANDOFF_EVENT_TYPES, read_prompt_events
 from ..db_time import format_db_time
@@ -212,6 +214,28 @@ class SessionReadRows(SessionStoreState):
     def get_session_for_finalization(self, session_id: str, run_id: str) -> tuple[dict[str, Any], bool]:
         """Read the Thread and whether this run already has a completion event."""
         return self._read_session_header(session_id, completed_run_id=run_id)
+
+    def session_has_agent_run(self, session_id: str, run_id: str) -> bool:
+        """Check the Thread's run list, which also holds runs without a placement."""
+        session_pk = _canonical_database_session_id(session_id)
+        snapshot = self.sessions.c.snapshot
+        if self.engine.dialect.name == "postgresql":
+            present = snapshot["agentRuns"].bool_op("@>")(literal([{"id": run_id}], type_=JSONB))
+        else:
+            entries = func.json_each(snapshot, "$.agentRuns").table_valued("value", "type")
+            entry = case((entries.c.type == "object", entries.c.value))
+            present = (
+                select(1).select_from(entries)
+                .where(func.json_extract(entry, "$.id") == run_id)
+                .correlate(self.sessions).exists()
+            )
+        with store_transaction(self.engine) as conn:
+            row = conn.execute(
+                select(present).where(self.sessions.c.id == session_pk),
+            ).one_or_none()
+        if row is None:
+            raise KeyError(session_id)
+        return bool(row[0])
 
     def _read_session_header(
         self, session_id: str, *, for_update: bool = False, completed_run_id: str | None = None,
