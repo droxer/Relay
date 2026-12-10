@@ -22,6 +22,7 @@ const outputTypes = new Set(['run.output', 'run.output.batch', 'run.collaboratio
 const REPORT_REQUEST_TIMEOUT_MS = 15_000;
 const REPORT_RETRY_MIN_MS = 1_000;
 const REPORT_RETRY_MAX_MS = 30_000;
+const REPLAY_BATCH_MAX_BYTES = 2 * 1024 * 1024;
 function reportSignal(signal?: AbortSignal | null): AbortSignal {
   const deadline = AbortSignal.timeout(REPORT_REQUEST_TIMEOUT_MS);
   return signal ? AbortSignal.any([signal, deadline]) : deadline;
@@ -484,27 +485,29 @@ export class TerminalOutbox {
     const current = this.index.get(record.key);
     return !!current && !this.order.ready(record.key, current);
   }
-  private async deliver(send: typeof fetch, input: Parameters<typeof fetch>[0], init: RequestInit, record: TerminalRecord): Promise<Response> {
+  private async deliver(send: typeof fetch, input: Parameters<typeof fetch>[0], init: RequestInit,
+    record: TerminalRecord, serializedBody?: string): Promise<Response> {
     if (this.discarding?.has(record.key)) return new Response('Report cleanup in progress.', { status: 503 });
     // Let duplicate callers retry under their own deadline rather than wait
     // on a request whose signal may outlive theirs during shutdown.
     if (this.deliveries.has(record.key)) return new Response('Report delivery already in progress.', { status: 503 });
     this.deliveries.add(record.key);
-    try { return await this.sendRecord(send, input, { ...init, signal: reportSignal(init.signal) }, record); }
+    try { return await this.sendRecord(send, input, { ...init, signal: reportSignal(init.signal) }, record, serializedBody); }
     catch (error) {
       if (!init.signal?.aborted) this.deferReport(record.key);
       throw error;
     }
     finally { this.deliveries.delete(record.key); }
   }
-  private async sendRecord(send: typeof fetch, input: Parameters<typeof fetch>[0], init: RequestInit, record: TerminalRecord): Promise<Response> {
+  private async sendRecord(send: typeof fetch, input: Parameters<typeof fetch>[0], init: RequestInit,
+    record: TerminalRecord, serializedBody?: string): Promise<Response> {
     if (this.acceptedTerminalsAwaitingCleanup.has(record.key)) return new Response(null, { status: 200 });
     await this.stored(record.key);
     const rejection = this.rejected.get(record.key);
     if (rejection) return new Response(`Report quarantined; automatic retries paused. Original HTTP ${rejection.status}: ${rejection.detail} Report ID: ${record.key}. Use relay reports and relay retry-report after stopping the daemon.`, { status: 409 });
     if (this.blocked(record)) return new Response('Earlier output is awaiting delivery.', { status: 503 });
     const event = outputTypes.has(String(record.event.type)) ? { ...record.event, replayed: true } : record.event;
-    const originalBody = JSON.stringify(event);
+    const originalBody = serializedBody ?? JSON.stringify(event);
     let sentDigest = '';
     let sentReportId = record.key;
     let payloadBoundIdentity = false;
@@ -582,11 +585,14 @@ export class TerminalOutbox {
       if (this.deliveries.has(key) || this.rejected.has(key)) continue;
       const event = outputTypes.has(String(record.event.type)) ? { ...record.event, replayed: true } : record.event;
       const body = JSON.stringify(event);
-      const size = Buffer.byteLength(JSON.stringify(body)) + 200;
-      if (bytes + size > 2 * 1024 * 1024) {
+      const remaining = REPLAY_BATCH_MAX_BYTES - bytes;
+      // Escaping a JSON string and encoding it as UTF-8 cannot use fewer
+      // bytes than its code units. Skip the escaped copy when it cannot fit.
+      const size = body.length + 200 > remaining ? Infinity : Buffer.byteLength(JSON.stringify(body)) + 200;
+      if (size > remaining) {
         if (reports.length === 0) {
           try {
-            const response = await this.deliver(send, eventUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, signal }, record);
+            const response = await this.deliver(send, eventUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, signal }, record, body);
             if (!response.ok && this.index.has(key) && !this.rejected.has(key)) this.deferReport(key);
             await response.body?.cancel();
           } catch { /* This report has its own backoff. Continue with unrelated reports. */ }
