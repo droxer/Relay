@@ -247,6 +247,19 @@ class SessionReadRows(SessionStoreState):
             raise KeyError(session_id)
         return str(status)
 
+    def get_session_recovery_status(self, session_id: str) -> dict[str, Any]:
+        """Read the Thread status and only extract the outcome for a failed Thread."""
+        session_pk = _canonical_database_session_id(session_id)
+        thread = self.sessions.c
+        final_outcome = case((thread.status == "failed", thread.snapshot["finalOutcome"]))
+        with store_transaction(self.engine) as conn:
+            row = conn.execute(
+                select(thread.id, thread.status, final_outcome.label("final_outcome")).where(thread.id == session_pk),
+            ).one_or_none()
+        if row is None:
+            raise KeyError(session_id)
+        return {"id": row.id, "status": row.status, "finalOutcome": row.final_outcome}
+
     def get_session_workspace(self, session_id: str) -> dict[str, Any]:
         """Read workspace identity without hydrating the Thread snapshot."""
         session_pk = _canonical_database_session_id(session_id)
