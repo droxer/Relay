@@ -518,7 +518,7 @@ class TaskScheduler(DispatchCandidates):
         if store is None:
             return None
         try:
-            return store.get_session(session_id)
+            return store.get_session_header(session_id)
         except (KeyError, FileNotFoundError):
             return None
 
@@ -675,6 +675,7 @@ class TaskScheduler(DispatchCandidates):
                         "taskId": task["id"],
                         "actorIsAdmin": True,
                         "agentFirst": True,
+                        "_hydrateSession": False,
                         **({"teamId": team_id} if team_id else {}),
                         **workspace_fields,
                         "collaboration": collaboration,

@@ -20,9 +20,8 @@ from ..db_time import require_db_time
 from ...core.ids import now_iso
 from ...core.human_waits import QUESTION_ID_PREFIX
 from ..engine import store_transaction
-from ..tables.daemon import terminal_daemon_record, terminal_run_request, terminal_time_expression
+from ..tables.daemon import prunable_daemon_event, terminal_daemon_record, terminal_run_request, terminal_time_expression
 from ..tables.tasks import tasks
-from .rules import PRUNABLE_DAEMON_EVENT_PREFIXES, PRUNABLE_DAEMON_EVENT_TYPES
 from ...core.daemon_records import TERMINAL_DAEMON_STATUSES
 from .state import DaemonStoreState
 
@@ -101,8 +100,7 @@ class DaemonRecordMaintenance(DaemonStoreState):
                     if not budget:
                         break
             event_ids = select(self.events.c.id).where(
-                or_(*(self.events.c.type.startswith(prefix) for prefix in PRUNABLE_DAEMON_EVENT_PREFIXES),
-                    self.events.c.type.in_(PRUNABLE_DAEMON_EVENT_TYPES)),
+                prunable_daemon_event,
                 self.events.c.timestamp <= cutoff,
             ).order_by(self.events.c.timestamp, self.events.c.id).limit(1000)
             counts["events"] = conn.execute(delete(self.events).where(self.events.c.id.in_(event_ids))).rowcount or 0

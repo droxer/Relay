@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import base64
 
+import pytest
+
 from relay.daemon_registry.runs.artifacts import (
     daemon_reported_generated_files,
     is_produced_file_path,
@@ -48,9 +50,9 @@ def test_produced_files_capability_widens_which_reports_are_indexed() -> None:
 
     wide = daemon_reported_generated_files("/ws", raw, produced_files=True)
     assert [item["relativePath"] for item in wide] == ["src/main.py", "report.md"]
-    assert wide[0]["content"] is None
+    assert wide[0]["contentBase64"] is None
     assert wide[0]["snapshotSkipped"] == "not-snapshotable-type"
-    assert wide[1]["content"] == b"# Report"
+    assert base64.b64decode(wide[1]["contentBase64"]) == b"# Report"
     assert wide[1]["snapshotSkipped"] is None
 
 
@@ -59,7 +61,7 @@ def test_content_for_a_non_snapshotable_path_is_discarded() -> None:
     # bytes for a path the storage allowlist rejects.
     raw = [_raw("src/main.py", content=b"print('hi')")]
     items = daemon_reported_generated_files("/ws", raw, produced_files=True)
-    assert items[0]["content"] is None
+    assert items[0]["contentBase64"] is None
     assert items[0]["snapshotSkipped"] == "not-snapshotable-type"
 
 
@@ -91,3 +93,22 @@ def test_a_private_key_extension_earns_no_record_even_without_a_matching_name() 
     raw = [_raw(f"deploy/{name}", content=b"opaque") for name in names]
     items = daemon_reported_generated_files("/ws", raw, produced_files=True)
     assert items == []
+
+
+@pytest.mark.parametrize(
+    ("reported", "stored", "size", "skip"),
+    [
+        ("eHl6", "eHl6", 3, None),
+        ("YR==", "YQ==", 1, None),
+        ("YWJ=", "YWI=", 2, None),
+        ("YWJjZA==", None, 12, "too-large"),
+        ("YQ===", None, 12, "too-large"),
+        ("Y Q==", None, 12, "too-large"),
+    ],
+)
+def test_validated_snapshot_keeps_canonical_encoding_and_the_decoded_size(monkeypatch, reported, stored, size, skip):
+    monkeypatch.setattr("relay.daemon_registry.runs.artifacts.WORKSPACE_ARTIFACT_CONTENT_MAX_BYTES", 3)
+    [item] = daemon_reported_generated_files("/ws", [{**_raw("report.md"), "contentBase64": reported}])
+    assert item["contentBase64"] == stored
+    assert item["bytes"] == size
+    assert item["snapshotSkipped"] == skip

@@ -289,7 +289,7 @@ def test_terminal_occurrence_keeps_routine_schedule_and_deleted_history(
 def _undelivered_task_round(app, title: str) -> tuple[dict, dict]:
     """A task round its thread admitted that no daemon has received yet."""
     app.state.registry.register({
-        "sandboxId": "node_admin", "userId": "admin", "workspaceId": "machine-admin",
+        "sandboxId": "node_admin", "userId": _admin_id(app), "workspaceId": "machine-admin",
         "token": "node_token", "workspacePath": "/workspace/admin",
         "protocolVersion": 1, "supportedAgents": ["codex"],
         "capabilities": ["workspace-scope", "thread-workspaces"], "status": "ready",

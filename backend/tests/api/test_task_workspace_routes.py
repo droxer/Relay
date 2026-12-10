@@ -391,8 +391,9 @@ def test_task_workspace_rejects_a_daemon_that_lost_task_workspace_support(
     assert response.json()["detail"]["reason"] == "workspace-unsupported"
 
 
-def test_newest_workspace_session_does_not_fall_back_to_an_older_node(
-    client, backlog_task
+@pytest.mark.parametrize("newest_online", [True, False])
+def test_legacy_workspace_uses_the_newest_thread_without_hydrating_history(
+    client, backlog_task, newest_online, monkeypatch,
 ):
     app = client.app
     capabilities = ["task-workspaces", "workspace-read-shared"]
@@ -414,14 +415,24 @@ def test_newest_workspace_session_does_not_fall_back_to_an_older_node(
             daemon_node_id=node["id"],
         )
         controller.create_session(backlog_task["title"], ["human", "codex"])
-    app.state.registry.delete(newest["id"])
+    if not newest_online:
+        app.state.registry.delete(newest["id"])
+
+    def reject_full_history(_session_id):
+        pytest.fail("Workspace routing must not hydrate the full Thread history")
+
+    monkeypatch.setattr(app.state.session_store, "get_session", reject_full_history)
 
     response = client.get(
         f"/api/v1/tasks/{backlog_task['id']}/workspace/files"
     )
 
-    assert response.status_code == 503
-    assert response.json()["detail"]["reason"] == "computer-offline"
+    if newest_online:
+        assert response.status_code == 200, response.text
+        assert response.json()["nodeId"] == newest["id"]
+    else:
+        assert response.status_code == 503
+        assert response.json()["detail"]["reason"] == "computer-offline"
 
 
 def test_falls_back_to_an_older_session_when_the_newest_was_deleted(client, task_with_run):

@@ -16,10 +16,11 @@ from sqlalchemy import (
     Text,
     func,
     literal_column,
+    or_,
     text,
 )
 from sqlalchemy.sql.elements import ColumnClause
-from ...core.daemon_records import TERMINAL_DAEMON_STATUSES
+from ...core.daemon_records import PRUNABLE_DAEMON_EVENT_PREFIXES, PRUNABLE_DAEMON_EVENT_TYPES, TERMINAL_DAEMON_STATUSES
 from ..sql import database_id_column, entity_uuid_type, json_type, metadata
 
 # Run requests in these states hold their thread (and task) exclusively.
@@ -313,6 +314,16 @@ events = Table(
     Column("payload", json_type(), nullable=False),
     Index("ix_daemon_events_node_id", "node_id"),
     Index("ix_daemon_events_command_id", "command_id"),
-    Index("ix_daemon_events_timestamp", "timestamp"),
     Index("ix_daemon_events_type_timestamp", "type", "timestamp"),
+)
+
+# The stored type patterns are fixed. Literal predicates let prepared queries
+# use the partial index even when PostgreSQL picks a generic plan.
+prunable_daemon_event = or_(
+    *(events.c.type.like(literal_column(f"'{prefix}%'")) for prefix in PRUNABLE_DAEMON_EVENT_PREFIXES),
+    events.c.type.in_(tuple(literal_column(f"'{kind}'") for kind in sorted(PRUNABLE_DAEMON_EVENT_TYPES))),
+)
+Index(
+    "ix_daemon_events_retention", events.c.timestamp, events.c.id,
+    postgresql_where=prunable_daemon_event, sqlite_where=prunable_daemon_event,
 )

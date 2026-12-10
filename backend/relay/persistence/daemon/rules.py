@@ -10,31 +10,16 @@ from datetime import datetime
 from typing import Any
 from ..db_time import format_db_time
 from ..events import daemon_event
-from ...core.daemon_records import ComputerRunCapacityError, NODE_POLL_DRAINED_AT, node_without_subscription_usage
+from ...core.daemon_records import (
+    ComputerRunCapacityError,
+    NODE_POLL_DRAINED_AT,
+    PRUNABLE_DAEMON_EVENT_PREFIXES,
+    PRUNABLE_DAEMON_EVENT_TYPES,
+    node_without_subscription_usage,
+)
 from ...core.ids import now_iso
 
 
-
-
-# Command-lifecycle events describe records that `prune_terminal_records`
-# deletes, so they are pruned on the same retention cutoff. Node-lifecycle
-# events are otherwise kept indefinitely: `delete_node` hard-deletes the node
-# row, which makes the event log the only surviving record of a node incarnation
-# (see `historical_managed_runtime_ids`).
-PRUNABLE_DAEMON_EVENT_PREFIXES = (
-    "daemon.command.",
-    "daemon.workspace.",
-    # Run-request transitions describe rows retention also removes, and are
-    # written several times per run; nothing reads them back.
-    "daemon.run_request.",
-)
-
-
-# `daemon.node.seen` is the exception. It was appended per heartbeat by a path
-# that has since stopped emitting it, nothing has ever read it, and it carries no
-# node payload -- so unlike `daemon.node.registered` it records nothing about an
-# incarnation and only accumulates.
-PRUNABLE_DAEMON_EVENT_TYPES = frozenset({"daemon.node.seen"})
 
 
 def daemon_event_is_prunable(event_type: str) -> bool:

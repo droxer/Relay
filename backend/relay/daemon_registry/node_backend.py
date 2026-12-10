@@ -357,6 +357,7 @@ class ServerDaemonNodeBackend(
         *, actor_is_admin: bool = False,
         expected_run_request_id: str | None = None,
         expected_command_id: str | None = None,
+        hydrate: bool = True,
     ) -> dict[str, Any] | None:
         """Cancel the session's active daemon run.
 
@@ -364,7 +365,8 @@ class ServerDaemonNodeBackend(
         already terminal — the run finished between discovery and cancellation,
         or its run request is parked in a non-running state such as finalizing,
         which never appears in list_active_runs. That is not an error: the
-        caller still owns the thread and cancels it directly.
+        caller still owns the thread and cancels it directly. Pass hydrate=False
+        when the caller needs the cancellation result without the transcript.
         """
         sandbox = self.registry.get(sandbox_id)
         if not sandbox:
@@ -388,16 +390,16 @@ class ServerDaemonNodeBackend(
         if request and self.registry.cancel_run_request_before_delivery(request["id"], reason):
             # Nothing reached the daemon, so settle the thread and any linked
             # task immediately without waiting for a daemon exit.
-            session = self.registry.store.get_session(session_id)
+            session = self.registry.store.get_session_header(session_id)
             if session.get("status") in ("completed", "failed", "cancelled"):
-                return session
+                return self.registry.store.get_session(session_id) if hydrate else session
             task_id, task_owner = thread_task_scope(
                 session, request, self.registry.task_store, self.registry.daemon_store
             )
             return SessionController(
                 self.registry.store, task_store=self.registry.task_store, task_id=task_id,
                 task_execution_owner=task_owner,
-            ).cancel_session(session_id, reason, actor_user_id=actor_user_id)
+            ).cancel_session(session_id, reason, actor_user_id=actor_user_id, hydrate=hydrate)
         active = self.registry.cancel_active_run(
             sandbox_id, session_id, reason, actor_user_id=actor_user_id,
             expected_run_request_id=expected_run_request_id,
@@ -406,8 +408,9 @@ class ServerDaemonNodeBackend(
         if not active:
             if expected_run_request_id:
                 return None
-            session = self.registry.store.get_session(session_id)
+            session = self.registry.store.get_session_header(session_id)
             if session.get("status") in ("completed", "failed", "cancelled"):
-                return session
+                return self.registry.store.get_session(session_id) if hydrate else session
             return None
-        return self.registry.store.get_session(session_id)
+        read_result = self.registry.store.get_session if hydrate else self.registry.store.get_session_header
+        return read_result(session_id)

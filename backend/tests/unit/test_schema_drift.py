@@ -26,10 +26,11 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
+from relay.persistence.daemon.store import DatabaseDaemonStore
 from relay.persistence.schema import metadata
 from relay.persistence.session.store import DatabaseSessionStore
 from relay.tasks.deletion import task_has_active_linked_session
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.exc import SQLAlchemyError
 from datetime import UTC, datetime, timedelta
 
@@ -92,6 +93,41 @@ def _significant(diff: Any) -> bool:
     # Server-side defaults are set by migrations for backfill purposes and
     # deliberately dropped from the declared metadata.
     return kind not in {"modify_default", "modify_comment"}
+
+
+def test_postgres_daemon_event_retention_skips_old_registration_pages(migrated_schema):
+    url, _ = migrated_schema
+    store = DatabaseDaemonStore(url)
+    try:
+        with store.engine.begin() as conn:
+            conn.execute(text("""
+                INSERT INTO daemon_events (id, type, timestamp, payload)
+                SELECT gen_random_uuid(),
+                    CASE WHEN n < 1800 THEN 'daemon.node.registered' ELSE 'daemon.command.started' END,
+                    now() - CASE WHEN n < 1800 THEN interval '100 days' ELSE interval '1 day' END,
+                    jsonb_build_object('data', repeat(md5(n::text), 50))
+                FROM generate_series(1, 2000) AS seed(n)
+            """))
+            conn.execute(text("ANALYZE daemon_events"))
+
+        statements = []
+
+        def capture(_conn, _cursor, sql, parameters, _context, _many):
+            if sql.startswith("DELETE FROM daemon_events "):
+                statements.append((sql, parameters))
+
+        event.listen(store.engine, "before_cursor_execute", capture)
+        try:
+            assert store.prune_terminal_records(7 * 86400, 500)["events"] == 0
+        finally:
+            event.remove(store.engine, "before_cursor_execute", capture)
+
+        [(sql, parameters)] = statements
+        with store.engine.connect() as conn:
+            plan = conn.exec_driver_sql("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + sql, parameters).scalar_one()[0]["Plan"]
+        assert plan["Shared Hit Blocks"] + plan["Shared Read Blocks"] < 30
+    finally:
+        store.engine.dispose()
 
 
 def test_migrated_schema_matches_declared_metadata(

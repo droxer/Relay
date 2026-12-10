@@ -16,7 +16,7 @@ def test_task_thread_recovery_preserves_immutable_binding_and_skips_missing_hist
     from types import SimpleNamespace
 
     sessions = {"original": {"id": "original"}}
-    store = SimpleNamespace(get_session=lambda key: sessions[key])
+    store = SimpleNamespace(get_session_header=lambda key: sessions[key])
     binding = {"computerId": "node:one", "layout": "task", "subpath": "tasks/one"}
     task = {"workspaceBinding": binding, "linkedSessionIds": ["original", "deleted"]}
     assert recorded_task_session_id(task, store) == "original"
@@ -32,7 +32,7 @@ def test_missing_task_thread_history_cannot_silently_create_a_replacement():
     from types import SimpleNamespace
     import pytest
 
-    store = SimpleNamespace(get_session=lambda key: None)
+    store = SimpleNamespace(get_session_header=lambda key: None)
     with pytest.raises(ValueError, match="original thread cannot be recovered"):
         recorded_task_session_id({"linkedSessionIds": ["deleted"]}, store)
 
@@ -147,7 +147,7 @@ def test_recorded_legacy_thread_is_reused_even_on_an_old_daemon():
     from relay.tasks.workspace import recorded_task_workspace, task_workspace_nodes
     node = {"id": "old", "userId": "alice", "workspaceId": "machine", **OLD_NODE}
     sessions = {"original": {"id": "original", "daemonNodeId": "old", "workspaceLayout": "thread"}}
-    store = SimpleNamespace(get_session=lambda key: sessions[key])
+    store = SimpleNamespace(get_session_header=lambda key: sessions[key])
     task = {"id": "task", "linkedSessionIds": ["original", "deleted"]}
     binding = recorded_task_workspace(task, store, [node])
     assert binding["sessionId"] == "original"
@@ -165,7 +165,7 @@ def test_new_task_does_not_restrict_node_selection():
 def test_legacy_managed_computer_identity_survives_missing_node():
     from types import SimpleNamespace
     from relay.tasks.workspace import recorded_task_workspace
-    store = SimpleNamespace(get_session=lambda key: {"id": key, "managedNodeId": "managed", "workspaceLayout": "task", "workspaceSubpath": "tasks/original"})
+    store = SimpleNamespace(get_session_header=lambda key: {"id": key, "managedNodeId": "managed", "workspaceLayout": "task", "workspaceSubpath": "tasks/original"})
     binding = recorded_task_workspace({"linkedSessionIds": ["session"]}, store)
     assert binding["computerId"] == "managed:managed"
     assert binding["subpath"] == "tasks/original"
@@ -192,7 +192,7 @@ def test_unstarted_thread_can_choose_its_first_computer_but_executed_history_can
 
     node = {"id": "first", **OLD_NODE}
     session = {"id": "pending", "status": "running", "agentRuns": []}
-    store = SimpleNamespace(get_session=lambda _: session)
+    store = SimpleNamespace(get_session_header=lambda _: session)
     task = {"id": "task", "linkedSessionIds": ["pending"]}
     assert task_workspace_nodes(task, [node], store) == [node]
     assert resolve_task_workspace(task, node=node, session_store=store) == ("node-root", None)

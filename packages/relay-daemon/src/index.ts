@@ -431,8 +431,9 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
   terminalOutbox.setAcceptanceHandler(() => observe(() => monitor?.success('output')));
   terminalOutbox.setTerminalCleanupHandler(id => !pendingJournalCleanup.has(id) || clearTerminalJournal(id));
   // A crash may land between durable terminal storage and journal removal.
-  for (const record of terminalOutbox.terminalRecords()) {
-    clearTerminalJournal(String(record.event.commandId));
+  // The outbox validated and indexed that evidence when it opened under the state lock.
+  for (const commandId of terminalOutbox.terminalCommandIds()) {
+    clearTerminalJournal(commandId);
   }
   const journaledAtStartup = executionJournal.pending().filter(record => !pendingJournalCleanup.has(record.id));
   const unconfirmedExecutions = new Set(journaledAtStartup.map(record => record.id));

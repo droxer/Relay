@@ -3,8 +3,9 @@ import { processRunning } from "./process-state.js";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import fs, { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { syncBuiltinESMExports } from "node:module";
 import type { AddressInfo } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -6265,6 +6266,15 @@ test("a saved terminal report replays even while journal cleanup is denied", {
   new TerminalOutbox(outboxDir).retain({
     type: "run.completed", commandId: command.id, sessionId: command.sessionId, runId: command.runId, agent: command.agent, exitCode: 0,
   });
+  let reportReads = 0;
+  let startupReportReads: number | undefined;
+  const read = fs.readFileSync;
+  const reader = t.mock.method(fs, "readFileSync", (path: unknown, ...options: unknown[]) => {
+    if (typeof path === "string" && dirname(path) === outboxDir && path.endsWith(".json")) reportReads++;
+    return Reflect.apply(read, fs, [path, ...options]);
+  });
+  syncBuiltinESMExports();
+  t.after(() => { reader.mock.restore(); syncBuiltinESMExports(); });
   chmodSync(journalDir, 0o500);
   const stop = new AbortController();
   let replayed = 0;
@@ -6279,7 +6289,10 @@ test("a saved terminal report replays even while journal cleanup is denied", {
       const path = new URL(String(url)).pathname;
       if (path.endsWith("/daemon-node-registrations")) {
         const registration = await jsonBody<DaemonNodeRegistration>(init);
-        if (registration.status !== "stopped") journaled = registration.journaledCommandIds;
+        if (registration.status !== "stopped") {
+          startupReportReads ??= reportReads;
+          journaled = registration.journaledCommandIds;
+        }
       }
       if (path.endsWith("/events")) {
         const event = await jsonBody<DaemonNodeEvent>(init);
@@ -6294,6 +6307,7 @@ test("a saved terminal report replays even while journal cleanup is denied", {
   try {
     await Promise.race([reportReceived, daemon]);
     await sleep(100);
+    assert.equal(startupReportReads, 1, "journal recovery must reuse the report indexed at startup");
     assert.equal(replayed, 1);
     assert.equal(journaled, undefined);
     assert.equal(journal.has(command.id), true);
@@ -6428,7 +6442,7 @@ test("losing access to a retained journal cannot turn a stop into exit evidence"
   });
   assert.equal(polls, 5);
   assert.ok(events.every(event => event.type !== "run.cancelled"));
-  assert.equal([...new TerminalOutbox(join(root, "terminal-events")).terminalRecords()].length, 0);
+  assert.equal([...new TerminalOutbox(join(root, "terminal-events")).terminalCommandIds()].length, 0);
 });
 
 test("a damaged admission shard at restart leaves report replay and other runs active", { timeout: 5_000 }, async t => {

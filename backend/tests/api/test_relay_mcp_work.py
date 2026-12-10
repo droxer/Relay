@@ -96,7 +96,7 @@ def test_lead_task_start_applies_prerequisites_and_project_scope(managed_env):
         assert not app.state.task_store.get_task(task["id"])["linkedSessionIds"]
 
 
-def test_lead_can_plan_delegate_and_stop_project_work(managed_env):
+def test_lead_can_plan_delegate_and_stop_project_work(managed_env, monkeypatch):
     app, owner, node, project, lead, worker = managed_env
     _join(managed_env, worker)
     _ready(app, node, max_runs=3)
@@ -124,7 +124,12 @@ def test_lead_can_plan_delegate_and_stop_project_work(managed_env):
         }).json()["result"]
         assert denied["isError"]
         assert denied["content"][0]["text"] == "project_manager_required"
-        stopped = call(client, token, "relay_stop_task", taskId=task_id, reason="Revisit release scope")
+        def reject_history_read(_thread_id):
+            pytest.fail("relay_stop_task must not load the Thread history")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(app.state.session_store, "get_session", reject_history_read)
+            stopped = call(client, token, "relay_stop_task", taskId=task_id, reason="Revisit release scope")
         assert stopped["threadId"] == worker_run["sessionId"]
         assert stopped["outcome"] == "stop_requested"
         assert call(client, token, "relay_stop_task", taskId=task_id)["outcome"] == "stop_requested"
