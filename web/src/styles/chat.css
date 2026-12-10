@@ -580,7 +580,7 @@
    back to a --sp-2 gap. Tracks the .transcript-inner gap above, both directly
    and across .transcript-turn wrappers. */
 .msg-agent + .msg-agent.grouped,
-.transcript-turn:has(> .msg-agent) + .transcript-turn:not(:has(> .transcript-phase)) > .msg-agent.grouped {
+.transcript-turn:has(> .msg-agent):not(:has(> .manager-proposal)) + .transcript-turn:not(:has(> .transcript-phase)) > .msg-agent.grouped {
   margin-top: calc(var(--sp-2) - var(--sp-7));
 }
 

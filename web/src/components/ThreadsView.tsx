@@ -67,7 +67,8 @@ import { styleForRun, turnSlot } from "../lib/collaborationStyle";
 import { CollaborationStatus } from "./CollaborationStatus";
 import { RunStartingCue } from "./RunStartingCue";
 import { ProjectSetupCue } from "./ProjectSetupCue";
-import { ProjectManagerProposals } from "./ProjectManagerProposals";
+import { ManagerProposalList, useThreadManagerProposals } from "./ProjectManagerProposals";
+import { placeThreadProposals } from "../lib/managerProposals";
 import { DecisionBar } from "./composer/DecisionBar";
 import { PermissionPrompts } from "./composer/PermissionPrompts";
 import { openPermissionRequests } from "../lib/permissionRequests";
@@ -562,6 +563,16 @@ export function ThreadsView({
     () => (activeProjectId ? projects.find((project) => project.id === activeProjectId) ?? null : null),
     [projects, activeProjectId],
   );
+  const threadProposals = useThreadManagerProposals({
+    projectId: activeThreadProject?.id,
+    threadId: activeSession?.id,
+    running,
+  });
+  const placedProposals = useMemo(() => placeThreadProposals(
+    threadProposals.proposals,
+    displayMessages,
+    { knownRunIds: new Set(runsById.keys()), hasEarlierMessages },
+  ), [threadProposals.proposals, displayMessages, runsById, hasEarlierMessages]);
   // Adopting a suggestion files it where the thread's work lives: the
   // project's tasks for a project thread, intake otherwise.
   const nextStepAdoption = useNextStepAdoption({
@@ -817,6 +828,16 @@ export function ThreadsView({
                       {msg.kind === "agent" && !msg.continued ? delegations.filter((delegation) => delegation.requesterRunId === msg.runId).map((delegation) => (
                         <DirectDelegationCard key={delegation.id} delegation={delegation} names={logicalAgentNames} />
                       )) : null}
+                      {activeThreadProject && placedProposals.byMessageId.get(msg.id)?.length ? (
+                        <ManagerProposalList
+                          projectId={activeThreadProject.id}
+                          proposals={placedProposals.byMessageId.get(msg.id)!}
+                          readOnly={Boolean(projectReadOnly)}
+                          agents={threadProposals.agents}
+                          teams={threadProposals.teams}
+                          onChanged={threadProposals.refresh}
+                        />
+                      ) : null}
                     </div>
                   );
                 })}
@@ -836,7 +857,16 @@ export function ThreadsView({
                   ? <RunStartingCue node={activeRuntimeNode} sendingMessage={Boolean(pendingUserMessage)} />
                   : null}
                 <HandoffStatus handoff={handoffStatus} />
-                {activeThreadProject && activeSession ? <ProjectManagerProposals projectId={activeThreadProject.id} threadId={activeSession.id} readOnly={Boolean(projectReadOnly)} running={running} /> : null}
+                {activeThreadProject && activeSession && placedProposals.trailing.length > 0 ? (
+                  <ManagerProposalList
+                    projectId={activeThreadProject.id}
+                    proposals={placedProposals.trailing}
+                    readOnly={Boolean(projectReadOnly)}
+                    agents={threadProposals.agents}
+                    teams={threadProposals.teams}
+                    onChanged={threadProposals.refresh}
+                  />
+                ) : null}
                 <CollaborationStatus session={activeSession} />
                 {/* A setup thread only drafts; the owner applies on the dashboard. */}
                 {!projectReadOnly ? (

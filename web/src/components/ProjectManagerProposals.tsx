@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getProjectManager, listThreadProposals } from "../api-client/project-manager";
-import type { AppliedManagerProposal } from "../domain-types/project-manager";
+import type { AppliedManagerProposal, ManagerProposal } from "../domain-types/project-manager";
 import type { RelaySession, RelayTaskListItem } from "../types";
 import { HOME_TASKS_QUERY_KEY, ISSUES_PAGE_KEY, SESSIONS_QUERY_KEY, TASKS_QUERY_KEY, THREAD_TASKS_QUERY_KEY } from "../hooks/useRelayData";
 import { TASK_RECORD_QUERY_KEY } from "../hooks/useTaskRecord";
@@ -15,27 +15,37 @@ const LIVE_PROPOSAL_POLL_MS = 5_000;
  *  Only a running turn can stage one, and the owner's own apply or dismiss
  *  refreshes the card, so the view polls only while the thread runs and reads
  *  once more when the run ends, catching a proposal staged in its last moments. */
-export function ProjectManagerProposals({projectId,threadId,readOnly,running}: {
-  projectId:string;threadId:string;readOnly:boolean;running:boolean;
+export function useThreadManagerProposals({ projectId, threadId, running }: {
+  projectId: string | undefined;
+  threadId: string | undefined;
+  running: boolean;
 }) {
-  const client=useQueryClient();
-  const proposalKey = ["project-manager", projectId, "thread-proposals", threadId] as const;
-  const query=useQuery({queryKey:proposalKey,queryFn:({signal})=>listThreadProposals(projectId,threadId,signal),
-    refetchInterval:running?LIVE_PROPOSAL_POLL_MS:false});
-  const proposals = query.data?.proposals ?? [];
+  const client = useQueryClient();
+  const active = Boolean(projectId && threadId);
+  const proposalKey = ["project-manager", projectId ?? "", "thread-proposals", threadId ?? ""] as const;
+  const query = useQuery({
+    queryKey: proposalKey,
+    queryFn: ({ signal }) => listThreadProposals(projectId!, threadId!, signal),
+    enabled: active,
+    refetchInterval: active && running ? LIVE_PROPOSAL_POLL_MS : false,
+  });
+  const proposals = active ? (query.data?.proposals ?? []) : [];
   const { data: manager } = useQuery({
-    queryKey: ["project-manager", projectId],
-    queryFn: ({ signal }) => getProjectManager(projectId, signal),
-    enabled: proposals.some(proposal => proposal.state === "pending"),
+    queryKey: ["project-manager", projectId ?? ""],
+    queryFn: ({ signal }) => getProjectManager(projectId!, signal),
+    enabled: active && proposals.some(proposal => proposal.state === "pending"),
     staleTime: 60_000,
   });
-  const wasRunning=useRef(running);
-  const {refetch}=query;
-  useEffect(()=>{
-    if (wasRunning.current && !running) void refetch();
-    wasRunning.current=running;
-  },[running,refetch]);
+  const prevRef = useRef({ running, threadId });
+  const { refetch } = query;
+  useEffect(() => {
+    if (active && prevRef.current.threadId === threadId && prevRef.current.running && !running) {
+      void refetch();
+    }
+    prevRef.current = { running, threadId };
+  }, [active, running, threadId, refetch]);
   const refresh = (applied?: AppliedManagerProposal) => {
+    if (!projectId || !threadId) return;
     void client.invalidateQueries({ queryKey: proposalKey, exact: true });
     void client.invalidateQueries({ queryKey: ["project-manager", projectId], exact: true });
     if (!applied) return;
@@ -64,8 +74,34 @@ export function ProjectManagerProposals({projectId,threadId,readOnly,running}: {
       void client.invalidateQueries({ queryKey: ["account", "tags"] });
     }
   };
-  return <>{proposals.map(proposal=><ManagerProposalCard
+  return {
+    proposals,
+    agents: manager?.manager?.candidates,
+    teams: manager?.teams,
+    refresh,
+  };
+}
+
+export function ManagerProposalList({ projectId, proposals, readOnly, agents, teams, onChanged }: {
+  projectId: string;
+  proposals: readonly ManagerProposal[];
+  readOnly: boolean;
+  agents?: Array<{ id: string; displayName: string }>;
+  teams?: Array<{ id: string; displayName: string }>;
+  onChanged: (applied?: AppliedManagerProposal) => void;
+}) {
+  return <>{proposals.map(proposal => <ManagerProposalCard
     key={`${proposal.id}:${proposal.revision}`} projectId={projectId} proposal={proposal} disabled={readOnly}
-    agents={manager?.manager?.candidates} teams={manager?.teams} onChanged={refresh}
+    agents={agents} teams={teams} onChanged={onChanged}
   />)}</>;
+}
+
+export function ProjectManagerProposals({ projectId, threadId, readOnly, running }: {
+  projectId: string; threadId: string; readOnly: boolean; running: boolean;
+}) {
+  const { proposals, agents, teams, refresh } = useThreadManagerProposals({ projectId, threadId, running });
+  return <ManagerProposalList
+    projectId={projectId} proposals={proposals} readOnly={readOnly}
+    agents={agents} teams={teams} onChanged={refresh}
+  />;
 }
