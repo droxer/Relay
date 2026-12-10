@@ -27,6 +27,7 @@ from sqlalchemy import (
     type_coerce,
 )
 from .output_compaction import compact_completed_run_output
+from .dispatch_history import DISPATCH_EVENT_TYPES, read_dispatch_events
 from ..db_time import format_db_time
 from ..engine import store_transaction
 from .. import sql
@@ -156,9 +157,12 @@ class SessionReadRows(SessionStoreState):
         """
         return self._read_session(session_id, event_types, include_event_boundary=include_event_boundary)
 
+    def get_session_for_dispatch(self, session_id: str) -> dict[str, Any]:
+        return self._read_session(session_id, DISPATCH_EVENT_TYPES, defer_agent_logs=True)
+
     def _read_session(
         self, session_id: str, event_types: tuple[str, ...] | None,
-        *, include_event_boundary: bool = False,
+        *, include_event_boundary: bool = False, defer_agent_logs: bool = False,
     ) -> dict[str, Any]:
         session_pk = _canonical_database_session_id(session_id)
         statement = select(self.sessions.c.id, self.sessions.c.snapshot, self.sessions.c.version)
@@ -175,10 +179,14 @@ class SessionReadRows(SessionStoreState):
             row = conn.execute(statement.where(self.sessions.c.id == session_pk)).mappings().first()
             if not row:
                 raise KeyError(session_id)
-            events = self._events_for_session(
-                conn, row["id"], event_types, before_sequence=row["version"] if include_event_boundary else None,
-            )
-        session = hydrate_session_logs(with_project_lead_discussion(row["snapshot"] or {}), events)
+            snapshot = row["snapshot"] or {}
+            if defer_agent_logs and snapshot.get("agentRuns"):
+                events = read_dispatch_events(conn, row["id"])
+            else:
+                events = self._events_for_session(
+                    conn, row["id"], event_types, before_sequence=row["version"] if include_event_boundary else None,
+                )
+        session = hydrate_session_logs(with_project_lead_discussion(snapshot), events)
         if event_types is not None:
             session["eventCount"] = int(row["version"] or 0)
         if include_event_boundary:

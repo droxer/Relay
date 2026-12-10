@@ -278,10 +278,7 @@ class AssignmentDeliveryMixin(RegistryState):
     ) -> dict[str, Any]:
         """Build the full ``run.start`` command; raises ``_DeliveryRefused``."""
         state = _persisted_agent_state(run_request["state"])
-        session_snapshot = self.store.get_session_with_events(run_request["sessionId"], (
-            "session.created", "session.completed", "user.message", "user.live_message",
-            "agent.completed", "human.decision",
-        ))
+        session_snapshot = self.store.get_session_for_dispatch(run_request["sessionId"])
         workspace_layout = session_snapshot.get("workspaceLayout") or "node-root"
         _check_workspace_support(
             sandbox, workspace_layout, session_snapshot.get("workspaceSubpath")
