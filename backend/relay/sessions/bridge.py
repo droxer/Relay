@@ -12,7 +12,7 @@ import re
 from collections.abc import Iterator
 from typing import Any, Protocol
 
-from ..persistence.session.dispatch_history import DeferredAgentLog
+from ..persistence.session.prompt_history import DeferredAgentLog
 from .handoff_files import HANDOFF_FILE
 
 

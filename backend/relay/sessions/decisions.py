@@ -164,11 +164,12 @@ class SessionDecisionMixin(SessionControllerState):
         *,
         decision_id: str | None = None,
         actor_user_id: str | None = None,
+        hydrate: bool = True,
     ) -> dict[str, Any]:
         with self._transaction():
             return self._record_decision(
                 session_id, kind, note, target_agent, decision_id=decision_id,
-                actor_user_id=actor_user_id,
+                actor_user_id=actor_user_id, hydrate=hydrate,
             )
 
     def _record_decision(
@@ -180,19 +181,20 @@ class SessionDecisionMixin(SessionControllerState):
         *,
         decision_id: str | None = None,
         actor_user_id: str | None = None,
+        hydrate: bool,
     ) -> dict[str, Any]:
         if kind == "cancel":
             return self.cancel_session(
                 session_id, note or "Cancelled by human.",
-                actor_user_id=actor_user_id,
+                actor_user_id=actor_user_id, hydrate=hydrate,
             )
         if decision_id:
-            current = self.store.get_session(session_id)
+            current = self.store.get_session_header(session_id)
             if any(
                 decision.get("id") == decision_id
                 for decision in current.get("decisions", [])
             ):
-                return current
+                return self.store.get_session(session_id) if hydrate else current
         decision = {
             "id": decision_id or new_relay_id("dec"),
             "kind": kind,
@@ -213,7 +215,7 @@ class SessionDecisionMixin(SessionControllerState):
             hydrate=False,
         )
         if kind == "approve":
-            current = self.store.get_session(session_id)
+            current = self.store.get_session_header(session_id)
             if current.get("status") == "running":
                 return self._append(
                     session_id,
@@ -222,6 +224,7 @@ class SessionDecisionMixin(SessionControllerState):
                         session_id,
                         {"status": "running", "phase": "approved"},
                     ),
+                    hydrate=hydrate,
                 )
             if current.get("status") == "waiting_for_human":
                 # Approving a rejected turn accepts it after all. Nothing is
@@ -233,9 +236,10 @@ class SessionDecisionMixin(SessionControllerState):
                         session_id,
                         {"status": "completed", "phase": "approved"},
                     ),
+                    hydrate=hydrate,
                 )
             # A terminal thread keeps its status; the decision is the record.
-            return current
+            return self.store.get_session(session_id) if hydrate else current
         if kind == "reject":
             return self._append(
                 session_id,
@@ -248,11 +252,12 @@ class SessionDecisionMixin(SessionControllerState):
                         "pendingDecision": "feedback",
                     },
                 ),
+                hydrate=hydrate,
             )
         if kind == "mark_done":
             return self.complete_session(
                 session_id, note or "Marked done from Relay API.",
-                work_outcome="accepted", accepted_by_human=True,
+                work_outcome="accepted", accepted_by_human=True, hydrate=hydrate,
             )
         if kind == "rerun":
             return self._append(
@@ -265,6 +270,7 @@ class SessionDecisionMixin(SessionControllerState):
                         "phase": f"rerun:{target_agent}" if target_agent else "rerun",
                     },
                 ),
+                hydrate=hydrate,
             )
         if kind == "handoff" and target_agent:
             return self._append(
@@ -277,5 +283,6 @@ class SessionDecisionMixin(SessionControllerState):
                         "phase": f"handoff:{target_agent}",
                     },
                 ),
+                hydrate=hydrate,
             )
-        return self.store.get_session(session_id)
+        return self.store.get_session(session_id) if hydrate else self.store.get_session_header(session_id)

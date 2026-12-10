@@ -10,7 +10,6 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Any
 
-from ..persistence.protocols import SessionStore
 from .handoff_files import handoff_file
 from .handoff_receipt import capture_handoff_receipt
 
@@ -25,12 +24,6 @@ CONTEXT_BUDGET = 24000
 _ELISION = "\n[Context omitted; consult referenced run logs and the handoff notes named in progressFile.]\n"
 _MAX_HISTORY_BLOCKS = 24
 _MAX_REPORT_HEADER = 256
-_HANDOFF_EVENT_TYPES = ("session.created", "user.message", "agent.completed", "human.decision")
-
-
-def read_handoff_session(store: SessionStore, session_id: str) -> dict[str, Any]:
-    """Read the events that shape the handoff and the full durable event boundary."""
-    return store.get_session_with_events(session_id, _HANDOFF_EVENT_TYPES, include_event_boundary=True)
 
 
 @dataclass(frozen=True, slots=True, eq=False)

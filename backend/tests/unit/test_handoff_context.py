@@ -4,7 +4,7 @@ import tracemalloc
 from sqlalchemy import event
 
 from relay.persistence.events import relay_event
-from relay.sessions.handoff_context import capture_handoff_context, read_handoff_session
+from relay.sessions.handoff_context import capture_handoff_context
 from store_fixtures import make_session_store
 
 
@@ -174,7 +174,7 @@ def test_handoff_fetches_large_reports_in_batches_at_the_captured_boundary(tmp_p
     })
     store.append_event(thread_id, boundary, hydrate_events=False)
     target = {"assignmentId": "next", "executorKind": "codex"}
-    expected = capture_handoff_context(read_handoff_session(store, thread_id), target, None, store)
+    expected = capture_handoff_context(store.get_session(thread_id), target, None, store)
     appended = False
     batches = []
 
@@ -192,7 +192,7 @@ def test_handoff_fetches_large_reports_in_batches_at_the_captured_boundary(tmp_p
 
     event.listen(store.engine, "before_cursor_execute", observe)
     try:
-        actual = capture_handoff_context(read_handoff_session(store, thread_id), target, None, store)
+        actual = capture_handoff_context(store.get_session_for_handoff(thread_id), target, None, store)
     finally:
         event.remove(store.engine, "before_cursor_execute", observe)
     assert appended

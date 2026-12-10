@@ -210,6 +210,7 @@ class RunIntentMixin(NodeBackendState):
                 target_agent,
                 decision_id=decision_id,
                 actor_user_id=actor_user_id,
+                hydrate=False,
             )
         elif kind == "handoff" and target_agent:
             controller.handoff_session(
@@ -220,6 +221,7 @@ class RunIntentMixin(NodeBackendState):
                 decision.get("targetAgentId"),
                 decision_id=decision_id,
                 actor_user_id=actor_user_id,
+                hydrate=False,
             )
 
     def _prepare_run_request(

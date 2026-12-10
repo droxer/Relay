@@ -15,8 +15,8 @@ DISPATCH_EVENT_TYPES = (
     "session.created", "session.completed", "user.message", "user.live_message",
     "agent.completed", "human.decision",
 )
+HANDOFF_EVENT_TYPES = ("session.created", "user.message", "agent.completed", "human.decision")
 _INLINE_LOG_BYTES = 16 * 1024
-_LOGS_PER_READ = 4
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,7 +28,7 @@ class DeferredAgentLog:
         return self.load(self.sequence)
 
 
-def _dispatch_event_statement(*, postgres: bool) -> Select[Any]:
+def _prompt_event_statement(*, postgres: bool) -> Select[Any]:
     payload = events.c.payload
     metadata: ColumnElement[Any]
     if postgres:
@@ -44,31 +44,44 @@ def _dispatch_event_statement(*, postgres: bool) -> Select[Any]:
         type_coerce(case((deferred, metadata), else_=payload), payload.type),
         case((deferred, events.c.sequence)),
     ).where(
-        events.c.session_id == bindparam("session_id"), events.c.type.in_(DISPATCH_EVENT_TYPES),
+        events.c.session_id == bindparam("session_id"),
+        events.c.type.in_(bindparam("event_types", expanding=True)),
     ).order_by(events.c.sequence)
 
 
-_POSTGRES_EVENTS = _dispatch_event_statement(postgres=True)
-_SQLITE_EVENTS = _dispatch_event_statement(postgres=False)
+_POSTGRES_EVENTS = _prompt_event_statement(postgres=True)
+_SQLITE_EVENTS = _prompt_event_statement(postgres=False)
+_BEFORE_SEQUENCE = events.c.sequence < bindparam("before_sequence")
+_POSTGRES_BOUNDED_EVENTS = _POSTGRES_EVENTS.where(_BEFORE_SEQUENCE)
+_SQLITE_BOUNDED_EVENTS = _SQLITE_EVENTS.where(_BEFORE_SEQUENCE)
 _LOAD_LOG_BATCH = select(events.c.sequence, events.c.payload["agentLog"].as_string()).where(
     events.c.session_id == bindparam("session_id"), events.c.type == "agent.completed",
     events.c.sequence.in_(bindparam("sequences", expanding=True)),
 )
 
 
-def read_dispatch_events(conn: Connection, session_id: str) -> list[dict[str, Any]]:
-    statement = _POSTGRES_EVENTS if conn.dialect.name == "postgresql" else _SQLITE_EVENTS
-    rows = conn.execute(statement, {"session_id": session_id}).all()
+def read_prompt_events(
+    conn: Connection, session_id: str, event_types: tuple[str, ...],
+    *, batch_size: int, before_sequence: int | None = None,
+) -> list[dict[str, Any]]:
+    postgres = conn.dialect.name == "postgresql"
+    params: dict[str, Any] = {"session_id": session_id, "event_types": event_types}
+    if before_sequence is None:
+        statement = _POSTGRES_EVENTS if postgres else _SQLITE_EVENTS
+    else:
+        statement = _POSTGRES_BOUNDED_EVENTS if postgres else _SQLITE_BOUNDED_EVENTS
+        params["before_sequence"] = before_sequence
+    rows = conn.execute(statement, params).all()
     sequences = [sequence for _, sequence in rows if sequence is not None]
     if not sequences:
         return [event for event, _ in rows]
-    groups = {sequence: group for group in batched(sequences, _LOGS_PER_READ, strict=False) for sequence in group}
+    groups = {sequence: group for group in batched(sequences, batch_size, strict=False) for sequence in group}
     cached: dict[int, str] = {}
     engine = conn.engine
 
     def load(sequence: int) -> str | None:
-        # The prompt walks neighboring reports newest first. Keep one batch of
-        # bodies even when the bridge and continuation visit several batches.
+        # Both prompt builders visit neighboring reports. Keep only one batch
+        # of full bodies while their event references stay available.
         if sequence not in cached:
             cached.clear()
             with store_transaction(engine) as connection:

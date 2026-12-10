@@ -6,7 +6,6 @@ from typing import Any
 from starlette.concurrency import run_in_threadpool
 
 from ..agents.routing import AgentRoutingError
-from ..sessions.handoff_context import read_handoff_session
 from ..teams.dispatch import TeamDispatchError, assert_team_execution_supported
 from .approval_round import ApprovalRoundMixin
 from .assignments import AssignmentsMixin, _with_work_contract
@@ -307,7 +306,7 @@ class CollaborationConductor(
         try:
             event_types = ("session.created", "user.message")
             if handoff:
-                session = read_handoff_session(self.ctx.session_store, session_id)
+                session = self.ctx.session_store.get_session_for_handoff(session_id)
             else:
                 session = self.ctx.session_store.get_session_with_events(session_id, event_types)
         except KeyError as error:

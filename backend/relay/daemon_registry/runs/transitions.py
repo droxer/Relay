@@ -43,7 +43,7 @@ from ...core.project_roles import project_member_ids
 from ...core.thread_attachments import IMAGE_ATTACHMENT_AGENTS
 from ...projects.setup_result import completed_setup
 from ...sessions.controller import SessionController
-from ...sessions.handoff_context import capture_handoff_context, read_handoff_session
+from ...sessions.handoff_context import capture_handoff_context
 from .run_cursor import advanced_run_cursor
 from .finalization import session_already_terminal
 from .. import config
@@ -106,7 +106,7 @@ class RunTransitionMixin(RegistryState):
         assignments = compile_assignment_work_graph([target], purpose="accomplish", team_snapshot=None)
         task_id = run_request.get("taskId")
         with self.store.mutation_scope(session_id):
-            session = read_handoff_session(self.store, session_id)
+            session = self.store.get_session_for_handoff(session_id)
             if session_already_terminal(session):
                 self._finalize_for_terminal_session(
                     run_request, event, terminal_claim_id, session, controller,

@@ -3711,7 +3711,8 @@ def test_handoff_context_survives_prepared_retry_and_reports_real_execution(
     assert [e["status"] for e in deliveries] == ["queued", "running"]
 
 
-def test_compact_recovery_preserves_receipt_and_pages_older_output(recovery_team_thread, monkeypatch):
+@pytest.mark.parametrize("kind", ["handoff", "rerun"])
+def test_compact_recovery_preserves_receipt_and_pages_older_output(recovery_team_thread, monkeypatch, kind):
     from relay.persistence.events import relay_event
 
     client, controller, session, _team, reviewer = recovery_team_thread
@@ -3727,7 +3728,7 @@ def test_compact_recovery_preserves_receipt_and_pages_older_output(recovery_team
         **run, "status": "completed", "exitCode": 0, "agentLog": "● ready for review",
     })
     endpoint = f"/api/v1/threads/{thread_id}/recoveries"
-    body = {"kind": "handoff", "targetAgentId": reviewer["id"], "idempotencyKey": "compact-recovery"}
+    body = {"kind": kind, "targetAgentId": reviewer["id"], "idempotencyKey": "compact-recovery"}
 
     def read_all(*_args, **_kwargs):
         pytest.fail("Compact recovery read the full Thread")
