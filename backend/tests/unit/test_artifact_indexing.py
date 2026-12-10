@@ -126,6 +126,10 @@ def test_completion_enqueues_once_never_indexes_inline() -> None:
             assert indexed == []
             assert len(enqueued) == 1
             assert len(enqueued[0][3]) == 200
+            assert all(
+                item["contentBase64"] is reported["contentBase64"]
+                for item, reported in zip(enqueued[0][3], event["generatedFiles"], strict=True)
+            )
             status = session_store.artifact_index_status(session["id"])
             assert status["pending"] == 1
             assert status["pendingRunIds"] == [command["runId"]]
