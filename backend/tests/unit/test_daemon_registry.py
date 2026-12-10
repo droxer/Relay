@@ -24,6 +24,7 @@ from relay.daemon_registry.runs.artifacts import is_snapshotable_path
 from relay.daemon_registry.records import _confined_workspace_path
 from store_fixtures import make_agent_placement_store
 from store_fixtures import make_agent_store
+from store_fixtures import make_auth_store
 from relay.persistence.daemon.store import DatabaseDaemonStore
 from relay.persistence.engine import store_transaction
 from store_fixtures import make_daemon_store, sqlite_url
@@ -1227,12 +1228,17 @@ def test_staged_command_is_relinked_after_dispatcher_crash_before_link() -> None
 
     async def run_flow() -> None:
         with TemporaryDirectory() as root:
-            database_url = sqlite_url(Path(root) / "daemon")
+            daemon_root = Path(root) / "daemon"
+            database_url = sqlite_url(daemon_root)
+            user_id = new_database_id()
+            make_auth_store(root).ensure_user(user_id)
+            make_auth_store(daemon_root).ensure_user(user_id)
             session_store = make_session_store(root)
             registry = DaemonNodeRegistry(session_store, FailingLinkStore(database_url))
             registry.register(
                 {
                     "sandboxId": "sbx_alice",
+                    "userId": user_id,
                     "token": "node_token",
                     "workspacePath": "/workspace/alice",
                     "protocolVersion": 1,
@@ -1247,7 +1253,6 @@ def test_staged_command_is_relinked_after_dispatcher_crash_before_link() -> None
                     "sbx_alice",
                     {
                         "taskGoal": "recover orphaned stage",
-                        "agentFirst": True,
                         "assignments": [{"agent": "codex"}],
                     },
                 )

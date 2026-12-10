@@ -656,11 +656,7 @@ class AssignmentDeliveryMixin(RegistryState):
     def _ensure_agent_started_for_command(
         self, run_request: dict[str, Any], command: dict[str, Any]
     ) -> None:
-        session = self.store.get_session_header(run_request["sessionId"])
-        if any(
-            agent_run.get("id") == command["runId"]
-            for agent_run in session.get("agentRuns", [])
-        ):
+        if self.store.session_has_agent_run(run_request["sessionId"], command["runId"]):
             return
         assignment = run_request["assignments"][run_request.get("currentIndex", 0)]
         sandbox = self.sandboxes[command["_nodeId"]]
