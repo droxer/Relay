@@ -97,6 +97,37 @@ def test_recovery_batch_does_not_settle_a_request_relinked_after_claim(replicas,
     assert daemon.get_command(command["id"])["status"] == "dispatched"
 
 
+def test_recovery_batch_rechecks_progress_before_stopping_a_timed_out_run(replicas, monkeypatch):
+    _, daemon, first, second, _ = replicas
+    session, command = start(first)
+    request = daemon.active_run_request_for_session_any_node(session["id"])
+    daemon.update_run_request(request["id"], {"currentProgressAt": "2000-01-01T00:00:00Z"})
+    [observed] = daemon.claim_recovery_requests()
+    assert second._stale_run_outcome(observed) == "Daemon run timed out."
+    assert daemon.record_run_progress(request["id"], command["id"], runtime_started=True)
+    stops = []
+    monkeypatch.setattr(second, "cancel_active_run", lambda *args, **kwargs: stops.append(args))
+
+    second._recover_run_request(observed)
+
+    assert stops == []
+    assert daemon.get_run_request(request["id"])["status"] == "running"
+    assert daemon.get_command(command["id"])["status"] == "dispatched"
+
+
+def test_recovery_batch_claims_neighbors_of_a_legacy_nonobject_state(replicas):
+    _, daemon, first, _, _ = replicas
+    first_session, _ = start(first)
+    second_session, _ = start(first)
+    first_request = daemon.active_run_request_for_session_any_node(first_session["id"])
+    second_request = daemon.active_run_request_for_session_any_node(second_session["id"])
+    daemon.update_run_request(first_request["id"], {"state": ["old state"]})
+
+    assert {request["id"] for request in daemon.claim_recovery_requests()} == {
+        first_request["id"], second_request["id"],
+    }
+
+
 def test_command_delivery_reads_only_run_request_guard_fields(replicas):
     sessions, daemon, _, receiver, _ = replicas
     session = sessions.create_session({"taskGoal": "work", "workspacePath": "/workspace"})

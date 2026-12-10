@@ -279,6 +279,18 @@ class RunReaperMixin(RegistryState):
         else:
             self._clear_reap_failure(failure_key)
 
+    def _recovery_request_for_transition(self, observed: dict[str, Any]) -> dict[str, Any] | None:
+        if "assignments" in observed:
+            return observed
+        current = self.daemon_store.get_run_request(observed["id"])
+        # Leave a different attempt for the next recovery pass. Its runtime
+        # may have started while the current page was being inspected.
+        if current is None or any(current.get(key) != observed.get(key) for key in (
+            "status", "currentCommandId", "currentRunId", "currentIndex",
+        )):
+            return None
+        return current
+
     def _recover_run_request_steps(self, request: dict[str, Any]) -> None:
         status = request.get("status")
         if status == "prepared":
@@ -288,6 +300,10 @@ class RunReaperMixin(RegistryState):
             self._recover_finalizing_request(request)
             return
         if status == "running" and (request.get("state") or {}).get("_relay_stop_command_id"):
+            current = self._recovery_request_for_transition(request)
+            if current is None or not (current.get("state") or {}).get("_relay_stop_command_id"):
+                return
+            request = current
             # Replay the durable intent if the coordinator died before
             # publishing its stable-id cancel command.
             self.cancel_active_run(
@@ -298,7 +314,9 @@ class RunReaperMixin(RegistryState):
         # read, where the full session replays every event on every pass.
         session = self.store.get_session_header(request["sessionId"])
         if session.get("status") in TERMINAL_SESSION_STATUSES:
-            self._settle_request_for_terminal_session(request, session)
+            current = self._recovery_request_for_transition(request)
+            if current is not None:
+                self._settle_request_for_terminal_session(current, session)
             return
         if status == "dispatching":
             staged = self.daemon_store.pending_command_for_run_request(request["id"])
@@ -565,6 +583,10 @@ class RunReaperMixin(RegistryState):
     def _recover_linked_request(self, request: dict[str, Any], command_id: str) -> None:
         command_record = self.daemon_store.get_command(command_id)
         if command_record and command_record.get("status") == "pending":
+            current = self._recovery_request_for_transition(request)
+            if current is None:
+                return
+            request = current
             assert_workflow_runtime_supported(request)
             if self._follow_up_backing_off(request):
                 return
@@ -584,7 +606,9 @@ class RunReaperMixin(RegistryState):
         sandbox = self.sandboxes.get(request["nodeId"])
         if not sandbox:
             if not parallel:
-                self._fail_run_request(request, f"Daemon node {request['nodeId']} disappeared.")
+                current = self._recovery_request_for_transition(request)
+                if current is not None:
+                    self._fail_run_request(current, f"Daemon node {request['nodeId']} disappeared.")
             return
         if command_record and self._settle_lost_dispatch(
             request,
@@ -597,10 +621,16 @@ class RunReaperMixin(RegistryState):
         # replica-local liveness must not make the run terminal.
         outcome = self._stale_run_outcome(request)
         if outcome:
+            current = self._recovery_request_for_transition(request)
+            if current is None:
+                return
+            outcome = self._stale_run_outcome(current)
+            if not outcome:
+                return
             self.cancel_active_run(request["nodeId"], request["sessionId"], outcome,
                                    expected_run_request_id=request["id"])
             if not parallel:
-                self._fail_run_request(request, outcome)
+                self._fail_run_request(current, outcome)
 
     # -- lost dispatches ----------------------------------------------------
 
