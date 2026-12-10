@@ -225,9 +225,12 @@ class CommandQueueMixin(RegistryState):
     ) -> bool:
         command = record["command"]
         request_id = command.get("_runRequestId")
-        run_request = (
-            self.daemon_store.get_run_request(request_id) if request_id else None
-        )
+        run_request = None
+        if request_id:
+            run_request = (
+                self.daemon_store.get_run_request(request_id) if missing_capability
+                else self.daemon_store.get_run_request_delivery(request_id)
+            )
         if run_request and missing_capability:
             self._fail_run_request(
                 run_request,
