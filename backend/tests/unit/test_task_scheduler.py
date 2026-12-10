@@ -1572,7 +1572,7 @@ def _report_round(registry, command, status: str) -> None:
 @pytest.mark.parametrize("automation", [False, True], ids=["task", "automation"])
 @pytest.mark.parametrize("update", ["none", "task-edit", "follow-up"])
 def test_scheduler_continues_in_the_same_thread_without_a_new_user_message(
-    automation, update,
+    automation, update, monkeypatch,
 ) -> None:
     from relay.sessions.agent_state import initial_agent_state
     from relay.sessions.controller import SessionController
@@ -1609,7 +1609,12 @@ def test_scheduler_continues_in_the_same_thread_without_a_new_user_message(
                 assert not waiting.get("dispatchClaim")
                 assert registry.cancel_run_request_before_delivery(competing["id"], "Stopped before delivery.")
 
-            assert (await scheduler.tick()).dispatched == 1
+            def reject_full_history(_session_id):
+                pytest.fail("Scheduled dispatch must not hydrate the full Thread history")
+
+            with monkeypatch.context() as patch:
+                patch.setattr(registry.store, "get_session", reject_full_history)
+                assert (await scheduler.tick()).dispatched == 1
             [second] = registry.take_commands("sbx_alice", "node_token")
 
             # Same thread, so the second round opens the workspace the first
