@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 from relay.app import create_app
+from relay.persistence.engine import store_transaction
 from relay.persistence.notification import store as notification_rows
+from relay.persistence.tables.notifications import notification_preferences
+from sqlalchemy import event, update
 
+from postgres_backend import disposable_postgres_url
 from user_ids import user_id
 
 API = "/api/v1"
@@ -39,6 +44,13 @@ def ada(admin: TestClient) -> TestClient:
     response = client.post(f"{API}/auth/login", json={"username": "ada", "password": USER_PASSWORD})
     assert response.status_code == 200, response.text
     return client
+
+
+@pytest.fixture
+def postgres_ada(monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest) -> Iterator[TestClient]:
+    with disposable_postgres_url() as database_url:
+        monkeypatch.setenv("RELAY_DATABASE_URL", database_url)
+        yield request.getfixturevalue("ada")
 
 
 def _finish_task(client: TestClient, owner: str) -> str:
@@ -82,6 +94,40 @@ def test_count_projection_skips_inbox_rows_and_respects_preferences(
     assert ada.put(f"{API}/notifications/preferences", json={"mutedKinds": []}).status_code == 200
     assert ada.post(f"{API}/notifications/clear", json={"ids": [second]}).json() == {"unreadCount": 0}
     assert ada.get(endpoint).json() == {"unreadCount": 0}
+
+
+@pytest.mark.postgres
+def test_postgres_unread_count_reads_visibility_in_one_statement(postgres_ada: TestClient) -> None:
+    store = postgres_ada.app.state.context.notification_store
+    _finish_task(postgres_ada, ADA)
+    store.add([{"user_id": ADA, "kind": "computer_status", "data": {}}])
+    store.add([{"user_id": "someone-else", "kind": "task_completed", "data": {}}])
+    endpoint = f"{API}/notifications?view=count&limit=1"
+    statements: list[str] = []
+
+    def record_query(_conn, _cursor, statement, _parameters, _context, _executemany):
+        if statement.lstrip().startswith("SELECT") and "notification" in statement:
+            statements.append(statement)
+
+    event.listen(store.engine, "before_cursor_execute", record_query)
+    try:
+        assert postgres_ada.get(endpoint).json() == {"unreadCount": 2}
+        assert len(statements) == 1
+
+        store.set_muted_kinds(ADA, ["computer_status"])
+        for legacy, expected in (
+            (["computer_status", ["task_completed"], {"task_completed": True}, 3, None], 1),
+            ({"task_completed": True}, 2),
+        ):
+            with store_transaction(store.engine) as conn:
+                conn.execute(update(notification_preferences).where(
+                    notification_preferences.c.user_id == ADA,
+                ).values(muted_kinds=legacy))
+            statements.clear()
+            assert postgres_ada.get(endpoint).json() == {"unreadCount": expected}
+            assert len(statements) == 1
+    finally:
+        event.remove(store.engine, "before_cursor_execute", record_query)
 
 
 def test_marking_read_by_id_and_all(admin: TestClient, ada: TestClient) -> None:
