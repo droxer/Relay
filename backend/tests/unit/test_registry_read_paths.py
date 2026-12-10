@@ -17,6 +17,7 @@ from sqlalchemy import event
 
 from relay.daemon_registry.node_backend import ServerDaemonNodeBackend
 from relay.daemon_registry.registry import DaemonNodeRegistry
+from relay.sessions.controller import SessionController
 from store_fixtures import drain_artifact_indexing, make_auth_store, make_daemon_store, make_session_store
 
 
@@ -102,6 +103,31 @@ def test_reaper_reads_thread_status_without_loading_its_snapshot(monkeypatch: An
             assert header_reads == []
             assert any(column is session_store.sessions.c.status for column in selected)
             assert all(column is not session_store.sessions.c.snapshot for column in selected)
+
+    asyncio.run(run_flow())
+
+
+def test_reaper_keeps_the_failed_thread_outcome_and_waits_for_daemon_exit(monkeypatch: Any) -> None:
+    async def run_flow() -> None:
+        with TemporaryDirectory() as root:
+            registry, session_store, session, command = await _started_run(root)
+            reason = "执行失败：runtime capacity changed"
+            SessionController(session_store).fail_session(session["id"], reason, hydrate=False)
+            settled = []
+            settle = registry._settle_request_for_terminal_session
+
+            def observe(request, thread):
+                settled.append(thread)
+                settle(request, thread)
+
+            monkeypatch.setattr(registry, "_settle_request_for_terminal_session", observe)
+            registry.reap_stale_runs(force=True)
+
+            [thread] = settled
+            assert thread["status"] == "failed"
+            assert thread["finalOutcome"] == reason
+            assert registry.daemon_store.get_command(command["id"])["status"] == "dispatched"
+            assert registry.daemon_store.active_run_request_for_session_any_node(session["id"])
 
     asyncio.run(run_flow())
 

@@ -294,9 +294,7 @@ class RunReaperMixin(RegistryState):
                 request["nodeId"], request["sessionId"], request.get("error") or "Run stopped.",
                 expected_run_request_id=request["id"],
             )
-        # Recovery decides on snapshot fields alone; the header is one row
-        # read, where the full session replays every event on every pass.
-        session = self.store.get_session_header(request["sessionId"])
+        session = self.store.get_session_recovery_status(request["sessionId"])
         if session.get("status") in TERMINAL_SESSION_STATUSES:
             self._settle_request_for_terminal_session(request, session)
             return
