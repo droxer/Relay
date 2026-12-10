@@ -5,11 +5,17 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import event
 
-from relay.core.daemon_records import DISPATCH_CLAIM_ID_STATE_KEY, EXIT_UNCONFIRMED_STATE_KEY, NODE_POLL_DRAINED_AT
+from relay.core.daemon_records import (
+    DISPATCH_CLAIM_ID_STATE_KEY,
+    EXECUTION_INTERRUPTED_STATE_KEY,
+    EXIT_UNCONFIRMED_STATE_KEY,
+    NODE_POLL_DRAINED_AT,
+)
 from relay.daemon_registry import config
 from relay.daemon_registry.node_backend import ServerDaemonNodeBackend
 from relay.daemon_registry.registry import DaemonNodeRegistry
 from relay.execution.lifecycle import ExecutionLifecycleService
+from relay.sessions.controller import SessionController
 from store_fixtures import make_auth_store, make_daemon_store, make_session_store
 from user_ids import user_id
 
@@ -43,6 +49,52 @@ def test_a_legacy_poll_renews_a_run_leased_by_another_replica(replicas):
     before = daemon.get_command(command["id"])["leaseExpiresAt"]
     assert second.take_commands("node", "token", lease_seconds=600) == []
     assert daemon.get_command(command["id"])["leaseExpiresAt"] > before
+
+
+def test_recovery_batch_reads_only_the_live_linked_run_fields(replicas):
+    _, daemon, first, second, _ = replicas
+    session, command = start(first)
+    persisted = daemon.active_run_request_for_session_any_node(session["id"])
+    state = {**persisted["state"], "context": "s" * 65_536, EXECUTION_INTERRUPTED_STATE_KEY: "interrupted"}
+    assignments = [{**persisted["assignments"][0], "brief": "x" * 65_536}]
+    saved = daemon.update_run_request(persisted["id"], {"state": state, "assignments": assignments})
+    selected = []
+
+    def capture(_conn, _cursor, statement, _params, context, _many):
+        if statement.startswith("SELECT") and "FROM daemon_run_requests" in statement:
+            selected.extend(context.compiled.statement.selected_columns)
+
+    event.listen(daemon.engine, "before_cursor_execute", capture)
+    try:
+        [observed] = daemon.claim_recovery_requests(lease_seconds=0)
+    finally:
+        event.remove(daemon.engine, "before_cursor_execute", capture)
+
+    assert observed["id"] == saved["id"]
+    assert observed["currentCommandId"] == command["id"]
+    assert all(column is not daemon.run_requests.c.assignments for column in selected)
+    assert "assignments" not in observed and "taskGoal" not in observed
+    assert observed["state"] == {EXECUTION_INTERRUPTED_STATE_KEY: "interrupted"}
+    second.reap_stale_runs(force=True)
+    assert daemon.get_run_request(saved["id"]) == saved
+    assert daemon.get_command(command["id"])["status"] == "dispatched"
+
+
+def test_recovery_batch_does_not_settle_a_request_relinked_after_claim(replicas, monkeypatch):
+    sessions, daemon, first, second, _ = replicas
+    session, command = start(first)
+    SessionController(sessions).fail_session(session["id"], "recover a terminal Thread", hydrate=False)
+    [observed] = daemon.claim_recovery_requests()
+    replacement = str(uuid4())
+    daemon.update_run_request(observed["id"], {"currentCommandId": replacement})
+    attempts = []
+    monkeypatch.setattr(second, "_settle_request_for_terminal_session", lambda *args: attempts.append(args))
+
+    second._recover_run_request(observed)
+
+    assert attempts == []
+    assert daemon.get_run_request(observed["id"])["currentCommandId"] == replacement
+    assert daemon.get_command(command["id"])["status"] == "dispatched"
 
 
 def test_command_delivery_reads_only_run_request_guard_fields(replicas):
