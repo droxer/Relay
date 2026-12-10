@@ -3711,6 +3711,46 @@ def test_handoff_context_survives_prepared_retry_and_reports_real_execution(
     assert [e["status"] for e in deliveries] == ["queued", "running"]
 
 
+def test_compact_recovery_preserves_receipt_and_pages_older_output(recovery_team_thread, monkeypatch):
+    from relay.persistence.events import relay_event
+
+    client, controller, session, _team, reviewer = recovery_team_thread
+    thread_id = session["id"]
+    store = client.app.state.session_store
+    run = {"runId": "prior-run", "agent": "codex"}
+    controller.record_agent_started(thread_id, run, hydrate=False)
+    for seq in range(180):
+        store.append_event(thread_id, relay_event("agent.output", thread_id, {
+            **run, "stream": "stdout", "sequence": seq, "text": f"Completed step {seq}.",
+        }), hydrate_events=False)
+    controller.record_agent_completed(thread_id, {}, {
+        **run, "status": "completed", "exitCode": 0, "agentLog": "● ready for review",
+    })
+    endpoint = f"/api/v1/threads/{thread_id}/recoveries"
+    body = {"kind": "handoff", "targetAgentId": reviewer["id"], "idempotencyKey": "compact-recovery"}
+
+    def read_all(*_args, **_kwargs):
+        pytest.fail("Compact recovery read the full Thread")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "get_session", read_all)
+        response = client.post(endpoint + "?view=compact", json=body)
+        replay = client.post(endpoint + "?view=compact", json=body)
+    assert response.status_code == replay.status_code == 202
+    compact = response.json()
+    assert compact["eventStart"] > 0
+    assert len(compact["events"]) <= 160
+    assert "agentLog" not in compact["agentRuns"][0]
+    assert compact["execution"]["phase"] == "queued"
+    assert replay.json()["collaborationRounds"] == compact["collaborationRounds"]
+
+    full = client.post(endpoint, json=body)
+    assert full.status_code == 202
+    assert full.json()["eventCount"] == compact["eventCount"]
+    assert len(full.json()["events"]) == full.json()["eventCount"]
+    assert full.json()["agentRuns"][0]["agentLog"] == "● ready for review"
+
+
 @pytest.mark.parametrize("variant,accepted", [("legacy", True), ("v2", True), ("missing", False), ("future", False)])
 def test_receipt_dispatch_version_compatibility(recovery_team_thread, monkeypatch, variant, accepted):
     from relay.collaboration import request as round_request

@@ -989,7 +989,7 @@ describe("thread collaboration messages", () => {
     });
   });
 
-  it("requests recovery without sending assignments or executor details", async () => {
+  it("requests a compact recovery snapshot without sending executor details", async () => {
     const calls: Array<{ url: string; body: unknown }> = [];
     const original = globalThis.fetch;
     globalThis.fetch = (async (url: string, init?: RequestInit) => {
@@ -1011,7 +1011,7 @@ describe("thread collaboration messages", () => {
     }
 
     assert.deepEqual(calls, [{
-      url: "/api/v1/threads/ses_1/recoveries",
+      url: "/api/v1/threads/ses_1/recoveries?view=compact",
       body: {
         kind: "handoff",
         targetAgentId: "agent_support",

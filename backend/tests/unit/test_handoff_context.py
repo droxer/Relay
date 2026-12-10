@@ -1,7 +1,11 @@
 from copy import deepcopy
 import tracemalloc
 
-from relay.sessions.handoff_context import capture_handoff_context
+from sqlalchemy import event
+
+from relay.persistence.events import relay_event
+from relay.sessions.handoff_context import capture_handoff_context, read_handoff_session
+from store_fixtures import make_session_store
 
 
 class NoArtifacts:
@@ -153,3 +157,46 @@ def test_many_large_reports_keep_a_bounded_history_and_the_latest_result():
     assert context["receipt"]["source"]["runId"] == "r95"
     assert context["truncated"]
     assert peak < 3 * 1024 * 1024
+
+
+def test_handoff_fetches_large_reports_in_batches_at_the_captured_boundary(tmp_path):
+    store = make_session_store(tmp_path)
+    thread = store.create_session({"taskGoal": "Verify the draft", "workspacePath": "/workspace"})
+    thread_id = thread["id"]
+    for index in range(18):
+        run = {"runId": f"report-{index}", "agent": "codex"}
+        store.append_event(thread_id, relay_event("agent.started", thread_id, run), hydrate_events=False)
+        store.append_event(thread_id, relay_event("agent.completed", thread_id, {
+            **run, "status": "completed", "exitCode": 0, "agentLog": "● " + "x" * 40000 + f" verified-{index}",
+        }), hydrate_events=False)
+    boundary = relay_event("agent.output", thread_id, {
+        "runId": "report-17", "stream": "stdout", "sequence": 0, "text": "Late terminal output.",
+    })
+    store.append_event(thread_id, boundary, hydrate_events=False)
+    target = {"assignmentId": "next", "executorKind": "codex"}
+    expected = capture_handoff_context(read_handoff_session(store, thread_id), target, None, store)
+    appended = False
+    batches = []
+
+    def observe(_conn, _cursor, statement, parameters, _context, _many):
+        nonlocal appended
+        if "FROM session_events" not in statement or "agent.completed" not in str(parameters):
+            return
+        if statement.startswith("SELECT session_events.sequence,"):
+            batches.append(statement)
+        elif not appended and statement.startswith("SELECT"):
+            appended = True
+            store.append_event(thread_id, relay_event("user.message", thread_id, {
+                "text": "A newer objective belongs to the next read.",
+            }), hydrate_events=False)
+
+    event.listen(store.engine, "before_cursor_execute", observe)
+    try:
+        actual = capture_handoff_context(read_handoff_session(store, thread_id), target, None, store)
+    finally:
+        event.remove(store.engine, "before_cursor_execute", observe)
+    assert appended
+    assert actual == expected
+    assert actual["sourceEventId"] == boundary["id"]
+    assert store.get_session(thread_id)["eventCount"] == actual["sourceEventCount"] + 1
+    assert len(batches) == 3
