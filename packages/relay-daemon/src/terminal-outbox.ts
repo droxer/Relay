@@ -12,12 +12,17 @@ import { sendTerminalEvent, terminalEventPayload } from './terminal-event-payloa
 import { errorBodyDetail, responseErrorDetail } from './http-error-detail.js';
 
 const permanentlyRejected = (status: number) => status >= 400 && status < 500 && ![408, 429].includes(status);
-const outboxes = new WeakMap<typeof fetch, TerminalOutbox>();
+interface OutboxTransport {
+  outbox: TerminalOutbox;
+  sendRetained(input: Parameters<typeof fetch>[0], init: RequestInit, body: unknown): Promise<Response> | undefined;
+}
+const outboxes = new WeakMap<typeof fetch, OutboxTransport>();
 const terminalTypes = new Set(['run.completed', 'run.failed', 'run.cancelled']);
 const outputTypes = new Set(['run.output', 'run.output.batch', 'run.collaboration']);
 const REPORT_REQUEST_TIMEOUT_MS = 15_000;
 const REPORT_RETRY_MIN_MS = 1_000;
 const REPORT_RETRY_MAX_MS = 30_000;
+const REPLAY_BATCH_MAX_BYTES = 2 * 1024 * 1024;
 function reportSignal(signal?: AbortSignal | null): AbortSignal {
   const deadline = AbortSignal.timeout(REPORT_REQUEST_TIMEOUT_MS);
   return signal ? AbortSignal.any([signal, deadline]) : deadline;
@@ -40,24 +45,28 @@ function reportKey(event: Record<string, unknown>): string {
 export function hasPendingDurableReport(send: typeof fetch, body: unknown): boolean {
   const event = body as Record<string, unknown> | null;
   if (!event || !durable(event) || typeof event.commandId !== 'string') return true;
-  return outboxes.get(send)?.hasPendingReport(event) ?? true;
+  return outboxes.get(send)?.outbox.hasPendingReport(event) ?? true;
 }
 export function persistTerminalEvent(send: typeof fetch, body: unknown): Promise<void> {
   const event = body as Record<string, unknown> | null;
-  if (event && durable(event) && typeof event.commandId === 'string') return outboxes.get(send)?.capture(event) ?? Promise.resolve();
+  if (event && durable(event) && typeof event.commandId === 'string') return outboxes.get(send)?.outbox.capture(event) ?? Promise.resolve();
   return Promise.resolve();
 }
+export function sendRetainedReport(send: typeof fetch, input: Parameters<typeof fetch>[0],
+  init: RequestInit, body: unknown): Promise<Response> | undefined {
+  return outboxes.get(send)?.sendRetained(input, init, body);
+}
 export function queuesOutputForReplay(send: typeof fetch, body: unknown): boolean {
-  return !!body && outputTypes.has(String((body as Record<string, unknown>).type)) && (outboxes.get(send)?.usesBatching() ?? false);
+  return !!body && outputTypes.has(String((body as Record<string, unknown>).type)) && (outboxes.get(send)?.outbox.usesBatching() ?? false);
 }
 export function hasPendingOutput(send: typeof fetch, commandId: string): boolean {
-  return outboxes.get(send)?.hasPendingOutput(commandId) ?? false;
+  return outboxes.get(send)?.outbox.hasPendingOutput(commandId) ?? false;
 }
 export function hasQuarantinedOutput(send: typeof fetch, commandId: string): boolean {
-  return outboxes.get(send)?.hasQuarantinedOutput(commandId) ?? false;
+  return outboxes.get(send)?.outbox.hasQuarantinedOutput(commandId) ?? false;
 }
 export function onOutputSettled(send: typeof fetch, commandId: string, listener: () => void): () => void {
-  return outboxes.get(send)?.onOutputSettled(commandId, listener) ?? (() => {});
+  return outboxes.get(send)?.outbox.onOutputSettled(commandId, listener) ?? (() => {});
 }
 export interface TerminalRecord { key: string; event: Record<string, unknown>; durable?: Promise<void> }
 interface RecordIndex { owner: string; sequence: number; lastSequence?: number; terminal: boolean; bytes: number }
@@ -476,27 +485,29 @@ export class TerminalOutbox {
     const current = this.index.get(record.key);
     return !!current && !this.order.ready(record.key, current);
   }
-  private async deliver(send: typeof fetch, input: Parameters<typeof fetch>[0], init: RequestInit, record: TerminalRecord): Promise<Response> {
+  private async deliver(send: typeof fetch, input: Parameters<typeof fetch>[0], init: RequestInit,
+    record: TerminalRecord, serializedBody?: string): Promise<Response> {
     if (this.discarding?.has(record.key)) return new Response('Report cleanup in progress.', { status: 503 });
     // Let duplicate callers retry under their own deadline rather than wait
     // on a request whose signal may outlive theirs during shutdown.
     if (this.deliveries.has(record.key)) return new Response('Report delivery already in progress.', { status: 503 });
     this.deliveries.add(record.key);
-    try { return await this.sendRecord(send, input, { ...init, signal: reportSignal(init.signal) }, record); }
+    try { return await this.sendRecord(send, input, { ...init, signal: reportSignal(init.signal) }, record, serializedBody); }
     catch (error) {
       if (!init.signal?.aborted) this.deferReport(record.key);
       throw error;
     }
     finally { this.deliveries.delete(record.key); }
   }
-  private async sendRecord(send: typeof fetch, input: Parameters<typeof fetch>[0], init: RequestInit, record: TerminalRecord): Promise<Response> {
+  private async sendRecord(send: typeof fetch, input: Parameters<typeof fetch>[0], init: RequestInit,
+    record: TerminalRecord, serializedBody?: string): Promise<Response> {
     if (this.acceptedTerminalsAwaitingCleanup.has(record.key)) return new Response(null, { status: 200 });
     await this.stored(record.key);
     const rejection = this.rejected.get(record.key);
     if (rejection) return new Response(`Report quarantined; automatic retries paused. Original HTTP ${rejection.status}: ${rejection.detail} Report ID: ${record.key}. Use relay reports and relay retry-report after stopping the daemon.`, { status: 409 });
     if (this.blocked(record)) return new Response('Earlier output is awaiting delivery.', { status: 503 });
     const event = outputTypes.has(String(record.event.type)) ? { ...record.event, replayed: true } : record.event;
-    const originalBody = JSON.stringify(event);
+    const originalBody = serializedBody ?? JSON.stringify(event);
     let sentDigest = '';
     let sentReportId = record.key;
     let payloadBoundIdentity = false;
@@ -547,7 +558,18 @@ export class TerminalOutbox {
       }
       return send(input, init);
     };
-    outboxes.set(wrapped, this);
+    outboxes.set(wrapped, {
+      outbox: this,
+      sendRetained: (input, init, body) => {
+        const event = body as Record<string, unknown> | null;
+        if (!event || typeof event.commandId !== 'string' || !durable(event)) return undefined;
+        const key = reportKey(event);
+        // The retained payload can already be smaller than the producer's
+        // event. Look it up before encoding any outbound JSON.
+        if (this.index.has(key)) return this.deliver(send, input, init, this.read(key));
+        return undefined;
+      },
+    });
     return wrapped;
   }
   private async replayBatch(send: typeof fetch, eventUrl: string, token: string, ordered: Array<[string, RecordIndex]>, signal?: AbortSignal): Promise<void> {
@@ -563,11 +585,14 @@ export class TerminalOutbox {
       if (this.deliveries.has(key) || this.rejected.has(key)) continue;
       const event = outputTypes.has(String(record.event.type)) ? { ...record.event, replayed: true } : record.event;
       const body = JSON.stringify(event);
-      const size = Buffer.byteLength(JSON.stringify(body)) + 200;
-      if (bytes + size > 2 * 1024 * 1024) {
+      const remaining = REPLAY_BATCH_MAX_BYTES - bytes;
+      // Escaping a JSON string and encoding it as UTF-8 cannot use fewer
+      // bytes than its code units. Skip the escaped copy when it cannot fit.
+      const size = body.length + 200 > remaining ? Infinity : Buffer.byteLength(JSON.stringify(body)) + 200;
+      if (size > remaining) {
         if (reports.length === 0) {
           try {
-            const response = await this.deliver(send, eventUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, signal }, record);
+            const response = await this.deliver(send, eventUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, signal }, record, body);
             if (!response.ok && this.index.has(key) && !this.rejected.has(key)) this.deferReport(key);
             await response.body?.cancel();
           } catch { /* This report has its own backoff. Continue with unrelated reports. */ }

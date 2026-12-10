@@ -87,7 +87,7 @@ class AssignmentDeliveryMixin(RegistryState):
         validate_logical_assignment: bool = True,
     ) -> dict[str, Any]:
         assert_workflow_runtime_supported(run_request)
-        session = self.store.get_session_header(run_request["sessionId"])
+        session = self.store.get_session_workspace(run_request["sessionId"])
         if session.get("deletionRequestedAt"):
             self.cancel_run_request_before_delivery(run_request["id"], "Thread deletion requested.")
             return self.daemon_store.get_run_request(run_request["id"]) or run_request
@@ -239,7 +239,7 @@ class AssignmentDeliveryMixin(RegistryState):
     ) -> bool:
         """Whether another thread holds, is receiving, or is queued ahead for
         this run's workspace on the node."""
-        session = self.store.get_session_header(run_request["sessionId"])
+        session = self.store.get_session_workspace(run_request["sessionId"])
         if session.get("workspaceLayout") == "project":
             return False
         keys: dict[str, str] = {}
@@ -248,7 +248,7 @@ class AssignmentDeliveryMixin(RegistryState):
             if session_id not in keys:
                 try:
                     keys[session_id] = session_workspace_key(
-                        self.store.get_session_header(session_id)
+                        self.store.get_session_workspace(session_id)
                     )
                 except KeyError:
                     return None
@@ -260,7 +260,7 @@ class AssignmentDeliveryMixin(RegistryState):
             request_id=run_request["id"],
             created_order=(run_request.get("createdAt") or "", run_request["id"]),
             active_runs=node_runs,
-            node_requests=self.daemon_store.list_active_run_requests(node_id),
+            node_requests=self.daemon_store.list_workspace_run_requests(node_id),
             key_of_session=key_of_session,
             preferred_session_id=self.daemon_store.preferred_workspace_session(node_id, session),
         )
