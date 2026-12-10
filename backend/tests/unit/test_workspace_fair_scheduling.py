@@ -1,11 +1,19 @@
 """Independent workspaces must not queue behind runs that contend for one workspace."""
-import pytest
+from datetime import UTC, datetime
+from uuid import uuid4
 
+import pytest
+from sqlalchemy import event, insert
+
+from relay.core.ids import now_iso
+from relay.core.workspace_scheduling import preferred_thread_id
 from relay.daemon_registry.node_backend import ServerDaemonNodeBackend
 from relay.daemon_registry.registry import DaemonNodeRegistry
 from relay.persistence.daemon.store import DatabaseDaemonStore
+from relay.persistence.events import relay_event
 from relay.persistence.session.store import DatabaseSessionStore
 from relay.persistence.task.store import DatabaseTaskStore
+from store_fixtures import make_daemon_store, make_session_store, overwrite_snapshot
 
 
 @pytest.fixture
@@ -138,6 +146,91 @@ def test_queue_priority_survives_registry_restart_and_leaves_other_workspaces_fr
     change_queue(registry.store, current["id"], "pause")
     [next_task] = poll(replica)
     assert next_task["sessionId"] == waiting["id"]
+
+
+def test_workspace_arbitration_reads_only_scheduling_fields(tmp_path):
+    sessions = make_session_store(tmp_path)
+    daemon = make_daemon_store(tmp_path)
+    registry = DaemonNodeRegistry(sessions, daemon)
+    backend = ServerDaemonNodeBackend(registry)
+    node_id = str(uuid4())
+    node = {"id": node_id, "status": "ready", "maxConcurrentRuns": 3}
+    daemon.register_node({**node, "createdAt": now_iso(), "updatedAt": now_iso()})
+    scope = {"workspacePath": "/workspace", "workspaceLayout": "task", "workspaceSubpath": "tasks/shared"}
+    previous = sessions.create_session({**scope, "taskGoal": "Previous run"})
+    waiting = sessions.create_session({**scope, "taskGoal": "Waiting run"})
+    sessions.append_event(previous["id"], relay_event("session.queue", previous["id"], {
+        "queue": {"messages": [{"id": "follow-up", "text": "x" * 65_536}], "paused": False},
+    }), hydrate_events=False)
+    with daemon.engine.begin() as conn:
+        conn.execute(insert(daemon.runs).values(
+            node_id=node_id, session_id=previous["id"], agent="codex", task_goal="Previous run",
+            status="completed", started_at=datetime.now(UTC),
+        ))
+    request = daemon.create_run_request({
+        "nodeId": node_id, "sessionId": waiting["id"], "taskGoal": "Waiting run",
+        "assignments": [{"agent": "codex"}], "state": {},
+    })
+    reads = []
+
+    def observe(_conn, _cursor, statement, _params, context, _many):
+        if statement.startswith("SELECT"):
+            reads.append((statement, tuple(context.compiled.statement.selected_columns)))
+
+    event.listen(daemon.engine, "before_cursor_execute", observe)
+    try:
+        assert registry._workspace_contended(request, node_id, [])
+        assert backend._deferrable_for_workspace(node, {**scope, "sessionId": waiting["id"]}, [])
+        contention_reads = list(reads)
+        reads.clear()
+        assert daemon.claim_run_request_dispatch(request["id"], "other-replica", 60) is None
+        preference_reads = list(reads)
+    finally:
+        event.remove(daemon.engine, "before_cursor_execute", observe)
+
+    assert all(
+        column is not sessions.sessions.c.snapshot
+        for _, columns in [*contention_reads, *preference_reads] for column in columns
+    )
+    assert any("FROM daemon_run_requests" in sql for sql, _ in contention_reads)
+    assert all(
+        column is not daemon.run_requests.c.assignments and column is not daemon.run_requests.c.state
+        for _, columns in contention_reads for column in columns
+    )
+
+
+def test_workspace_preference_projection_preserves_queue_policy(tmp_path):
+    sessions = make_session_store(tmp_path)
+    daemon = make_daemon_store(tmp_path)
+    node_id = str(uuid4())
+    daemon.register_node({"id": node_id, "status": "ready", "createdAt": now_iso(), "updatedAt": now_iso()})
+    scope = {"workspacePath": "/workspace", "workspaceLayout": "task", "workspaceSubpath": "tasks/shared"}
+    thread = sessions.create_session({**scope, "taskGoal": "Queue owner"})
+    with daemon.engine.begin() as conn:
+        conn.execute(insert(daemon.runs).values(
+            node_id=node_id, session_id=thread["id"], agent="codex", task_goal="Previous run",
+            status="completed", started_at=datetime.now(UTC),
+        ))
+    messages = [{"id": "next", "text": "queued"}]
+    for patch in (
+        {},
+        {"messageQueue": {"messages": messages, "paused": True}},
+        {"messageQueue": {"messages": []}},
+        {"messageQueue": {"messages": [None]}},
+        {"permissionRequests": [{"id": "waiting"}]},
+        {"permissionRequests": [{"id": "waiting"}], "messageQueue": {"messages": messages, "sendRequested": True}},
+        {"pendingDecision": {"id": "decision"}},
+        {"inputQuestion": {"id": "question"}},
+        {"status": "waiting_for_human"},
+        {"workOutcome": "blocked"},
+        {"archived": True},
+        {"deletionRequestedAt": "legacy marker"},
+    ):
+        snapshot = {**thread, "messageQueue": {"messages": messages}, **patch}
+        overwrite_snapshot(sessions.sessions, sessions.engine, thread["id"], snapshot)
+        assert daemon.preferred_workspace_session(node_id, scope) == preferred_thread_id(
+            snapshot, follow_up_admitted=False,
+        ), patch
 
 
 def test_waiting_workspace_runs_never_exceed_capacity(runtime):

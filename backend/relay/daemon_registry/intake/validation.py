@@ -324,7 +324,7 @@ class RunTargetValidationMixin(NodeBackendState):
             return False
         node_id = node["id"]
         session_id = request.get("sessionId")
-        node_requests = self.registry.daemon_store.list_active_run_requests(node_id)
+        node_requests = self.registry.daemon_store.list_workspace_run_requests(node_id)
         undelivered = [
             queued for queued in node_requests
             if not queued.get("currentCommandId") and queued.get("status") == "running"
@@ -334,7 +334,7 @@ class RunTargetValidationMixin(NodeBackendState):
         def key_of_session(other: str) -> str | None:
             if other not in keys:
                 try:
-                    keys[other] = session_workspace_key(self.registry.store.get_session_header(other))
+                    keys[other] = session_workspace_key(self.registry.store.get_session_workspace(other))
                 except KeyError:
                     keys[other] = None
             return keys[other]

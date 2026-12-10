@@ -4,13 +4,29 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal
 
-from sqlalchemy import or_, select
+from sqlalchemy import bindparam, or_, select, true
 
+from .sql import jsonb_fields
 from .tables.projects import projects
-from .tables.sessions import agent_runs
+from .tables.sessions import agent_runs, sessions
 from .tables.tasks import task_sessions, tasks
 
 ThreadSummaryPosition = tuple[datetime, str] | tuple[datetime, str, bool]
+
+_THREAD_SNAPSHOT = sessions.c.snapshot
+_WORKSPACE_KEYS = ("workspaceLayout", "workspaceSubpath", "deletionRequestedAt")
+_THREAD_WORKSPACE = select(
+    sessions.c.id,
+    *(_THREAD_SNAPSHOT[key].label(key) for key in _WORKSPACE_KEYS),
+).where(sessions.c.id == bindparam("thread_id"))
+_POSTGRES_WORKSPACE_FIELDS = jsonb_fields(_THREAD_SNAPSHOT, *_WORKSPACE_KEYS)
+_POSTGRES_THREAD_WORKSPACE = select(
+    sessions.c.id, *_POSTGRES_WORKSPACE_FIELDS.c,
+).select_from(sessions.join(_POSTGRES_WORKSPACE_FIELDS, true())).where(sessions.c.id == bindparam("thread_id"))
+
+
+def thread_workspace_statement(dialect: str) -> Any:
+    return _POSTGRES_THREAD_WORKSPACE if dialect == "postgresql" else _THREAD_WORKSPACE
 
 
 @dataclass(frozen=True)

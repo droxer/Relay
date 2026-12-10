@@ -32,7 +32,7 @@ from ..engine import store_transaction
 from .. import sql
 from ..tables.sessions import POSTGRES_QUEUED_THREAD, SQLITE_QUEUED_THREAD
 from ..tables.tasks import tasks
-from ..workspace import ThreadListFilter, ThreadSummaryPosition, workspace_task_scope, workspace_thread_scope
+from ..workspace import ThreadListFilter, ThreadSummaryPosition, thread_workspace_statement, workspace_task_scope, workspace_thread_scope
 from ..tables.daemon import active_run_request, run_requests, runs as daemon_runs
 from .rows import (
     _artifact_field_sql,
@@ -246,6 +246,17 @@ class SessionReadRows(SessionStoreState):
         if status is None:
             raise KeyError(session_id)
         return str(status)
+
+    def get_session_workspace(self, session_id: str) -> dict[str, Any]:
+        """Read workspace identity without hydrating the Thread snapshot."""
+        session_pk = _canonical_database_session_id(session_id)
+        with store_transaction(self.engine) as conn:
+            row = conn.execute(
+                thread_workspace_statement(conn.dialect.name), {"thread_id": session_pk},
+            ).mappings().one_or_none()
+        if row is None:
+            raise KeyError(session_id)
+        return dict(row)
 
     def list_session_workflows(self, session_ids: list[str], owner_user_id: str) -> list[dict[str, Any]]:
         ids = []
