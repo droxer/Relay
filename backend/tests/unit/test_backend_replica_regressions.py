@@ -1,9 +1,11 @@
 """A warm backend replica must respect another replica's committed state."""
 import asyncio
+from uuid import uuid4
 
 import pytest
+from sqlalchemy import event
 
-from relay.core.daemon_records import EXIT_UNCONFIRMED_STATE_KEY, NODE_POLL_DRAINED_AT
+from relay.core.daemon_records import DISPATCH_CLAIM_ID_STATE_KEY, EXIT_UNCONFIRMED_STATE_KEY, NODE_POLL_DRAINED_AT
 from relay.daemon_registry import config
 from relay.daemon_registry.node_backend import ServerDaemonNodeBackend
 from relay.daemon_registry.registry import DaemonNodeRegistry
@@ -41,6 +43,48 @@ def test_a_legacy_poll_renews_a_run_leased_by_another_replica(replicas):
     before = daemon.get_command(command["id"])["leaseExpiresAt"]
     assert second.take_commands("node", "token", lease_seconds=600) == []
     assert daemon.get_command(command["id"])["leaseExpiresAt"] > before
+
+
+def test_command_delivery_reads_only_run_request_guard_fields(replicas):
+    sessions, daemon, _, receiver, _ = replicas
+    session = sessions.create_session({"taskGoal": "work", "workspacePath": "/workspace"})
+    claim_id = "dispatch-claim"
+    request = daemon.create_run_request({
+        "nodeId": "node", "sessionId": session["id"], "status": "dispatching",
+        "taskGoal": "work", "assignments": [{"agent": "codex", "brief": "a" * 32_768}],
+        "state": {DISPATCH_CLAIM_ID_STATE_KEY: claim_id, "context": "s" * 32_768},
+    })
+    command = {
+        "id": str(uuid4()), "type": "run.start", "sessionId": session["id"],
+        "runId": str(uuid4()), "agent": "codex", "taskGoal": "work", "_runRequestId": request["id"],
+    }
+    reads = []
+
+    def capture(_conn, _cursor, statement, _params, _context, _many):
+        if statement.startswith("SELECT") and "FROM daemon_run_requests" in statement:
+            reads.append(statement.split("\nFROM daemon_run_requests", 1)[0])
+
+    event.listen(daemon.engine, "before_cursor_execute", capture)
+    try:
+        assert daemon.stage_command("node", command, request_id=request["id"], claim_id="stale") is None
+        assert daemon.stage_command("node", command, request_id=request["id"], claim_id=claim_id)
+        assert daemon.publish_command(command["id"], request_id=request["id"]) is None
+        assert len(reads) == 3
+        stage_reads = reads.copy()
+
+        daemon.update_run_request(request["id"], {"status": "running", "currentCommandId": command["id"]})
+        reads.clear()
+        assert daemon.publish_command(command["id"], request_id=request["id"])["status"] == "queued"
+        [delivered] = receiver.take_commands("node", "token", renew_known_active=False)
+        assert delivered["id"] == command["id"]
+        assert delivered["taskGoal"] == command["taskGoal"]
+        assert delivered["leaseId"]
+        assert len(reads) == 3
+        assert all("daemon_run_requests.assignments" not in sql and "daemon_run_requests.task_goal" not in sql
+                   for sql in stage_reads + reads)
+        assert all("daemon_run_requests.state" not in sql for sql in reads)
+    finally:
+        event.remove(daemon.engine, "before_cursor_execute", capture)
 
 
 def test_completed_commands_leave_no_command_cache_on_the_dispatching_replica(replicas):
