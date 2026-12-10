@@ -75,6 +75,7 @@ test('installer verifies authentication and writes a service using the real pack
     chmodSync(file, 0o755);
   }
   const registrations: Record<string, unknown>[] = [];
+  let authorizationRequests = 0;
   let deleted = false;
   let rejected = false;
   let foreground = false;
@@ -95,6 +96,7 @@ test('installer verifies authentication and writes a service using the real pack
       }
       response.setHeader('Content-Type', 'application/json');
       if (request.url === '/api/v1/computer-authorizations') {
+        authorizationRequests++;
         assert.equal(JSON.parse(body).workspacePath, realpathSync.native(workspace));
         assert.equal(JSON.parse(body).workspaceId, readFileSync(join(home, '.relay/machine-id'), 'utf8').trim());
         // The fixture backend is loopback, so this is a local dev install.
@@ -123,8 +125,20 @@ test('installer verifies authentication and writes a service using the real pack
   try {
     const address = server.address();
     assert.ok(address && typeof address !== 'string');
-    const command = [resolve('packages/relay-daemon/dist/install.js'),
-      '--backend-url', `http://127.0.0.1:${address.port}`, '--sandbox-id', 'node-install-test',
+    const installer = resolve('packages/relay-daemon/dist/install.js');
+    const backend = `http://127.0.0.1:${address.port}`;
+    const setupCommand = [installer, '--backend-url', backend, '--workspace', workspace];
+    await assert.rejects(exec(process.execPath, setupCommand, {
+      env: { HOME: home, PATH: installPath, SERVICE_CALLS: calls, GEMINI_API_KEY: 'fixture-gemini-key' },
+      timeout: 30_000,
+    }), (error: { code: number; stdout: string; stderr: string }) => {
+      assert.equal(error.code, 1);
+      assert.match(error.stderr, /Background runtime settings require --runtime-env-file.*GEMINI_API_KEY/);
+      assert.doesNotMatch(error.stdout + error.stderr, /fixture-gemini-key/);
+      return true;
+    });
+    assert.equal(authorizationRequests, 0, 'invalid runtime configuration must fail before requesting browser approval');
+    const command = [installer, '--backend-url', backend, '--sandbox-id', 'node-install-test',
       '--user-id', 'alice', '--workspace', workspace];
     const { stdout, stderr } = await exec(process.execPath, command, {
       env: { HOME: home, PATH: installPath, SERVICE_CALLS: calls, CODEX_HOME: customHome, RELAY_DAEMON_NODE_TOKEN: 'fixture-token', RELAY_DAEMON_STATE_DIR: join(root, 'unrelated-state'), RELAY_WORKSPACE_ID: 'unrelated-shell-identity' },
@@ -198,7 +212,6 @@ test('installer verifies authentication and writes a service using the real pack
 
     // Re-running the setup command for an installed workspace upgrades that computer in place:
     // no browser approval, and an older duplicate install for the workspace is removed.
-    const setupCommand = [command[0]!, '--backend-url', `http://127.0.0.1:${address.port}`, '--workspace', workspace];
     const stale = service.replace('node-install-test', 'node-stale');
     writeFileSync(stale, content.replaceAll('node-install-test', 'node-stale'));
     const savedProfile = readFileSync(profile, 'utf8');
@@ -313,13 +326,18 @@ test('installer verifies authentication and writes a service using the real pack
     // A computer the backend no longer accepts is re-authorized through browser approval;
     // neither credential appears in console output or the service definition.
     rejected = true;
-    const deviceSetup = await exec(process.execPath, setupCommand, {
-      env: { HOME: home, PATH: installPath, SERVICE_CALLS: calls }, timeout: 30_000,
+    const runtimeEnvFile = join(home, 'runtime-env.json');
+    writeFileSync(runtimeEnvFile, JSON.stringify({ GEMINI_API_KEY: 'fixture-gemini-key' }), { mode: 0o600 });
+    const deviceSetup = await exec(process.execPath, [...setupCommand, '--runtime-env-file', runtimeEnvFile], {
+      env: { HOME: home, PATH: installPath, SERVICE_CALLS: calls, GEMINI_API_KEY: 'fixture-gemini-key' }, timeout: 30_000,
     });
     assert.match(deviceSetup.stdout, /Confirm this computer in your browser/);
-    assert.doesNotMatch(deviceSetup.stdout + deviceSetup.stderr, /device-fixture-secret|fixture-token/);
+    assert.doesNotMatch(deviceSetup.stdout + deviceSetup.stderr, /device-fixture-secret|fixture-token|fixture-gemini-key/);
     assert.equal(registrations.length, 0);
     assert.equal(readFileSync(service, 'utf8'), canonicalContent);
+    const configuredProfile = readFileSync(profile, 'utf8');
+    assert.equal(JSON.parse(configuredProfile).environmentFile, runtimeEnvFile);
+    assert.doesNotMatch(configuredProfile, /fixture-gemini-key/);
 
     // Exercise the actual CLI: 410 is an intentional shutdown (exit 0), not a crash.
     deleted = true;
