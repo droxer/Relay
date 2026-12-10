@@ -493,7 +493,8 @@ def _assert_artifact_indexing_snapshot_write(store) -> None:
     earlier = {**first, "id": "55555555-5555-4555-8555-555555555555", "agentRunId": "run-0"}
     duplicate = {**existing, "id": "44444444-4444-4444-8444-444444444444"}
     store.index_workspace_artifact(session["id"], existing, b"existing")
-    store.index_workspace_artifact(session["id"], earlier, b"earlier")
+    _, snapshot = store.index_workspace_artifact(session["id"], earlier, b"earlier", hydrate_events=False)
+    assert [item["id"] for item in snapshot["artifacts"]] == [existing["id"], earlier["id"]]
     store.enqueue_workspace_artifacts(session["id"], "run-1", None, [first, other, duplicate])
     event_reads = []
     full_snapshot_reads = []
@@ -525,6 +526,8 @@ def _assert_artifact_indexing_snapshot_write(store) -> None:
     assert [item["id"] for item in persisted["artifacts"]] == [existing["id"], earlier["id"], ARTIFACT_ID, other["id"]]
     assert persisted["agentRuns"][0]["artifactIds"] == [existing["id"], ARTIFACT_ID, other["id"]]
     assert persisted["eventCount"] == len(events)
+    indexed = {item["workspaceRelativePath"]: item["id"] for item in store.list_artifact_summaries()}
+    assert indexed == {"a.pdf": ARTIFACT_ID, "b.pdf": other["id"], "c.pdf": existing["id"]}
 
 
 @pytest.mark.postgres
