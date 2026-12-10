@@ -114,6 +114,44 @@ test("live completion retries send the durable payload without encoding the orig
   assert.equal(originalEncodings, 1, "only the initial payload size check encodes the original report");
 });
 
+for (const [name, agentLog, escapeChecks] of [
+  ["oversized body", "x".repeat(2 * 1024 * 1024), 0],
+  ["oversized encoded batch entry", 'é"'.repeat(440_000), 1],
+] as const) {
+  test(`batch replay sends an ${name} individually with one report encoding`, async t => {
+    const root = mkdtempSync(join(tmpdir(), "relay-outbox-large-replay-"));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const { key } = new TerminalOutbox(root).retain({
+      type: "run.completed", commandId: "cmd", leaseId: "lease", exitCode: 0, agentLog,
+    });
+    const retained = readFileSync(join(root, `${key}.json`), "utf8");
+    const restarted = new TerminalOutbox(root);
+    restarted.negotiate(true, true);
+    const stringify = JSON.stringify;
+    let reportEncodings = 0;
+    let batchEncodings = 0;
+    t.mock.method(JSON, "stringify", (value: unknown, ...options: unknown[]) => {
+      if (value === retained) batchEncodings++;
+      if (value && typeof value === "object" && "type" in value && value.type === "run.completed") reportEncodings++;
+      return Reflect.apply(stringify, JSON, [value, ...options]);
+    });
+    let sent = 0;
+    await restarted.replay(async (url, init) => {
+      assert.equal(String(url), "http://backend/events");
+      assert.equal(init?.body, retained);
+      const headers = new Headers(init?.headers);
+      assert.equal(headers.get("X-Relay-Report-Id"), key);
+      assert.equal(headers.get("X-Relay-Report-Digest"), createHash("sha256").update(retained).digest("hex"));
+      sent++;
+      return new Response(null, { headers });
+    }, "http://backend/events", "token");
+    assert.equal(sent, 1);
+    assert.equal(restarted.status().pending, 0);
+    assert.equal(reportEncodings, 1, "individual delivery reuses the body measured for the batch");
+    assert.equal(batchEncodings, escapeChecks, "only potentially fitting reports need an escaped byte count");
+  });
+}
+
 test("replay can receive a slow response past the former two-second deadline", async t => {
   const root = mkdtempSync(join(tmpdir(), 'relay-outbox-slow-receipt-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
