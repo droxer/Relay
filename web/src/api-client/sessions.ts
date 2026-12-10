@@ -213,7 +213,7 @@ export function requestThreadRecovery(
   sessionId: string,
   input: ThreadRecoveryInput,
 ): Promise<RelaySession> {
-  return apiJson<RelaySession>(`/threads/${encodeURIComponent(sessionId)}/recoveries`, {
+  return apiJson<RelaySession>(`/threads/${encodeURIComponent(sessionId)}/recoveries?view=compact`, {
     method: "POST",
     body: {
       kind: input.kind,

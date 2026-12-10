@@ -27,6 +27,7 @@ from sqlalchemy import (
     type_coerce,
 )
 from .output_compaction import compact_completed_run_output
+from .prompt_history import DISPATCH_EVENT_TYPES, HANDOFF_EVENT_TYPES, read_prompt_events
 from ..db_time import format_db_time
 from ..engine import store_transaction
 from .. import sql
@@ -156,9 +157,16 @@ class SessionReadRows(SessionStoreState):
         """
         return self._read_session(session_id, event_types, include_event_boundary=include_event_boundary)
 
+    def get_session_for_dispatch(self, session_id: str) -> dict[str, Any]:
+        return self._read_session(session_id, DISPATCH_EVENT_TYPES, log_batch_size=4)
+
+    def get_session_for_handoff(self, session_id: str) -> dict[str, Any]:
+        """Read handoff events at the captured Thread boundary."""
+        return self._read_session(session_id, HANDOFF_EVENT_TYPES, include_event_boundary=True, log_batch_size=8)
+
     def _read_session(
         self, session_id: str, event_types: tuple[str, ...] | None,
-        *, include_event_boundary: bool = False,
+        *, include_event_boundary: bool = False, log_batch_size: int = 0,
     ) -> dict[str, Any]:
         session_pk = _canonical_database_session_id(session_id)
         statement = select(self.sessions.c.id, self.sessions.c.snapshot, self.sessions.c.version)
@@ -175,10 +183,17 @@ class SessionReadRows(SessionStoreState):
             row = conn.execute(statement.where(self.sessions.c.id == session_pk)).mappings().first()
             if not row:
                 raise KeyError(session_id)
-            events = self._events_for_session(
-                conn, row["id"], event_types, before_sequence=row["version"] if include_event_boundary else None,
-            )
-        session = hydrate_session_logs(with_project_lead_discussion(row["snapshot"] or {}), events)
+            snapshot = row["snapshot"] or {}
+            before_sequence = row["version"] if include_event_boundary else None
+            if log_batch_size and event_types is not None and snapshot.get("agentRuns"):
+                events = read_prompt_events(
+                    conn, row["id"], event_types, batch_size=log_batch_size, before_sequence=before_sequence,
+                )
+            else:
+                events = self._events_for_session(
+                    conn, row["id"], event_types, before_sequence=before_sequence,
+                )
+        session = hydrate_session_logs(with_project_lead_discussion(snapshot), events)
         if event_types is not None:
             session["eventCount"] = int(row["version"] or 0)
         if include_event_boundary:

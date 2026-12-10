@@ -106,7 +106,7 @@ class RunTransitionMixin(RegistryState):
         assignments = compile_assignment_work_graph([target], purpose="accomplish", team_snapshot=None)
         task_id = run_request.get("taskId")
         with self.store.mutation_scope(session_id):
-            session = self.store.get_session(session_id)
+            session = self.store.get_session_for_handoff(session_id)
             if session_already_terminal(session):
                 self._finalize_for_terminal_session(
                     run_request, event, terminal_claim_id, session, controller,

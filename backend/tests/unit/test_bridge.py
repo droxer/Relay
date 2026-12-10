@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
+import pytest
+
 from relay.sessions.bridge import compute_prior_agent_bridge, extract_last_assistant_text
 
 
@@ -46,6 +48,28 @@ def test_bridge_bounds_many_small_results() -> None:
     bridge = compute_prior_agent_bridge(session, "claude", _FakeStore({}))
     assert bridge.count("[Previous from") == 24
     assert bridge.endswith("result-39")
+
+
+@pytest.mark.parametrize(("body_size", "log_reads"), [(16, 24), (10000, 2), (50000, 1)])
+def test_bridge_reads_only_the_reports_needed_to_fill_its_budget(body_size, log_reads) -> None:
+    class CountingStore(_FakeStore):
+        def __init__(self):
+            super().__init__({f"log-{index}": "● " + "x" * body_size + f" result-{index}" for index in range(40)})
+            self.reads = []
+
+        def read_artifact(self, session_id: str, artifact_id: str) -> str:
+            self.reads.append(artifact_id)
+            return super().read_artifact(session_id, artifact_id)
+
+    session = _session(
+        [{"id": f"run-{index}", "agent": "codex", "artifactIds": [f"log-{index}"]} for index in range(40)],
+        [{"id": f"log-{index}", "kind": "command_log"} for index in range(40)],
+    )
+    store = CountingStore()
+    bridge = compute_prior_agent_bridge(session, "claude", store)
+    assert bridge is not None and len(bridge) <= 16000
+    assert bridge.endswith("result-39")
+    assert store.reads == [f"log-{index}" for index in range(39, 39 - log_reads, -1)]
 
 
 def test_extract_last_assistant_text_empty_returns_none() -> None:

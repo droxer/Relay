@@ -22,7 +22,7 @@ from ..actors import get_session_header_for_actor, request_actor
 from ..bodies import json_body, string_field
 from ..schemas import ThreadMessageBody, openapi_body, parse_request_body
 from .lifecycle import steer_thread_queue
-from .transcript import compact_message_snapshot
+from .transcript import compact_mutation_snapshot
 
 router = APIRouter()
 
@@ -183,7 +183,7 @@ async def submit_thread_message(
         message_run_request_id = session.get("messageRunRequestId")
         execution = await run_in_threadpool(ctx.execution_lifecycle.status, session)
         if compact:
-            session = await run_in_threadpool(compact_message_snapshot, ctx.session_store, session)
+            session = await run_in_threadpool(compact_mutation_snapshot, ctx.session_store, session)
         return {
             **session, "execution": execution,
             **({"messageRunRequestId": message_run_request_id} if message_run_request_id else {}),
@@ -214,6 +214,7 @@ async def request_thread_recovery(
     mode = string_field(body, "mode") or "action"
     if mode not in MODES:
         raise HTTPException(400, "mode must be action, ask, or review.")
+    compact = request.query_params.get("view") == "compact"
     try:
         session = await CollaborationConductor(ctx).submit(
             RecoveryIntent(
@@ -225,9 +226,12 @@ async def request_thread_recovery(
                 idempotency_key=string_field(body, "idempotencyKey") or None,
                 resume=kind == "rerun" and body.get("resume") is True,
             ),
-            actor,
+            actor, hydrate=not compact,
         )
-        return {**session, "execution": await run_in_threadpool(ctx.execution_lifecycle.status, session)}
+        execution = await run_in_threadpool(ctx.execution_lifecycle.status, session)
+        if compact:
+            session = await run_in_threadpool(compact_mutation_snapshot, ctx.session_store, session)
+        return {**session, "execution": execution}
     except CollaborationError as error:
         raise HTTPException(
             error.status, {"code": error.code, "message": str(error)}

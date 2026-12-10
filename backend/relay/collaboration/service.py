@@ -306,9 +306,7 @@ class CollaborationConductor(
         try:
             event_types = ("session.created", "user.message")
             if handoff:
-                session = self.ctx.session_store.get_session_with_events(
-                    session_id, (*event_types, "agent.completed", "human.decision"), include_event_boundary=True,
-                )
+                session = self.ctx.session_store.get_session_for_handoff(session_id)
             else:
                 session = self.ctx.session_store.get_session_with_events(session_id, event_types)
         except KeyError as error:

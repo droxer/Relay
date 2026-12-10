@@ -25,13 +25,14 @@ class SessionAssignmentMixin(SessionControllerState):
         *,
         decision_id: str | None = None,
         actor_user_id: str | None = None,
+        hydrate: bool = True,
     ) -> dict[str, Any]:
         # A decision ID is the retry receipt. It must not become durable
         # before the assignment artifact and final handoff status do.
         with self._transaction():
             return self._handoff_session(
                 session_id, target_agent, assignments, note, target_agent_id,
-                decision_id=decision_id, actor_user_id=actor_user_id,
+                decision_id=decision_id, actor_user_id=actor_user_id, hydrate=hydrate,
             )
 
     def _handoff_session(
@@ -44,14 +45,15 @@ class SessionAssignmentMixin(SessionControllerState):
         *,
         decision_id: str | None = None,
         actor_user_id: str | None = None,
+        hydrate: bool,
     ) -> dict[str, Any]:
         if decision_id:
-            current = self.store.get_session(session_id)
+            current = self.store.get_session_header(session_id)
             if any(
                 decision.get("id") == decision_id
                 for decision in current.get("decisions", [])
             ):
-                return current
+                return self.store.get_session(session_id) if hydrate else current
         self._validate_assignment(session_id)
         self._append(
             session_id,
@@ -88,6 +90,7 @@ class SessionAssignmentMixin(SessionControllerState):
                     "phase": f"handoff:{target_agent}",
                 },
             ),
+            hydrate=hydrate,
         )
 
     def assign_session(

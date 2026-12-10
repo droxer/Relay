@@ -24,6 +24,7 @@ from relay.daemon_registry.runs.artifacts import is_snapshotable_path
 from relay.daemon_registry.records import _confined_workspace_path
 from store_fixtures import make_agent_placement_store
 from store_fixtures import make_agent_store
+from store_fixtures import make_auth_store
 from relay.persistence.daemon.store import DatabaseDaemonStore
 from relay.persistence.engine import store_transaction
 from store_fixtures import make_daemon_store, sqlite_url
@@ -3030,17 +3031,20 @@ def test_daemon_failed_event_indexes_reported_generated_files() -> None:
     asyncio.run(run_flow())
 
 
-def test_daemon_follow_up_run_gets_prior_conversation_state() -> None:
+@pytest.mark.parametrize("log_prefix", ["", "build output\n" * 5000], ids=["short-log", "long-log"])
+def test_daemon_follow_up_run_gets_prior_conversation_state(log_prefix) -> None:
     async def run_flow() -> None:
         with TemporaryDirectory() as root:
             session_store = make_session_store(root)
             daemon_store = make_daemon_store(root)
             registry = DaemonNodeRegistry(session_store, daemon_store)
             backend = ServerDaemonNodeBackend(registry)
+            user_id = new_database_id()
+            make_auth_store(root).ensure_user(user_id)
             registry.register(
                 {
                     "sandboxId": "sbx_alice",
-                    "userId": "alice",
+                    "userId": user_id,
                     "token": "node_token",
                     "workspacePath": "/workspace/alice",
                     "protocolVersion": 1,
@@ -3069,19 +3073,30 @@ def test_daemon_follow_up_run_gets_prior_conversation_state() -> None:
                     "runId": first_command["runId"],
                     "agent": "claude",
                     "exitCode": 0,
-                    "agentLog": "● first answer",
+                    "agentLog": log_prefix + "● first answer",
                 },
                 "node_token",
             )
 
-            await backend.run(
-                "sbx_alice",
-                {
-                    "taskGoal": "follow up",
-                    "sessionId": session["id"],
-                    "assignments": [{"agent": "codex"}],
-                },
-            )
+            completion_reads = []
+
+            def observe_history(_conn, _cursor, statement, parameters, _context, _many):
+                if "agent.completed" in str(parameters) and "FROM session_events" in statement:
+                    completion_reads.append(statement)
+
+            event.listen(session_store.engine, "before_cursor_execute", observe_history)
+            try:
+                await backend.run(
+                    "sbx_alice",
+                    {
+                        "taskGoal": "follow up",
+                        "sessionId": session["id"],
+                        "assignments": [{"agent": "codex"}],
+                        "_hydrateSession": False,
+                    },
+                )
+            finally:
+                event.remove(session_store.engine, "before_cursor_execute", observe_history)
             [follow_up_command] = registry.take_commands("sbx_alice", "node_token")
 
             state = follow_up_command["state"]
@@ -3091,6 +3106,10 @@ def test_daemon_follow_up_run_gets_prior_conversation_state() -> None:
                 "[Assistant @claude]\nfirst answer"
             )
             assert "prior_agent_bridge" not in state
+            assert completion_reads
+            assert not any(sql.startswith("SELECT session_events.payload ") for sql in completion_reads)
+            assert sum(sql.startswith("SELECT session_events.sequence,") for sql in completion_reads) == bool(log_prefix)
+            assert session_store.get_session(session["id"])["agentRuns"][0]["agentLog"] == log_prefix + "● first answer"
 
     asyncio.run(run_flow())
 

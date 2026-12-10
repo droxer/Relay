@@ -593,6 +593,10 @@ or `review`; omitting `addressAgentId` addresses the current room. Recovery
 placement, and immutable round assignments; clients do not send those transport
 details.
 
+Recovery returns the complete Thread by default. Pass `?view=compact` for the
+current Thread state, execution phase, and recent transcript window. To page
+earlier events, pass `before=<eventStart>` on the Thread transcript request.
+
 A `kind: "rerun"` with `resume: true` continues the target agent's own runtime
 conversation instead of starting over: daemons advertising `agent-resume` report
 the CLI's conversation id as `runtimeSessionId` on `run.completed`/`run.failed`/

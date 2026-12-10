@@ -12,6 +12,7 @@ import re
 from collections.abc import Iterator
 from typing import Any, Protocol
 
+from ..persistence.session.prompt_history import DeferredAgentLog
 from .handoff_files import HANDOFF_FILE
 
 
@@ -194,14 +195,21 @@ def _bridge_artifact_for_run(session: dict[str, Any], run: dict[str, Any]) -> di
     return None
 
 
+def _log_text(value: Any) -> str | None:
+    if isinstance(value, DeferredAgentLog):
+        return value.read()
+    return value if isinstance(value, str) else None
+
+
 def agent_log_for_run(session: dict[str, Any], run: dict[str, Any], store: ArtifactReader) -> str | None:
     """Return the run transcript without treating it as a user-visible artifact."""
-    if isinstance(run.get("agentLog"), str):
-        return run["agentLog"]
+    if (log := _log_text(run.get("agentLog"))) is not None:
+        return log
     run_id = run.get("id")
     for event in reversed(session.get("events", [])):
-        if event.get("type") == "agent.completed" and event.get("runId") == run_id and isinstance(event.get("agentLog"), str):
-            return event["agentLog"]
+        if event.get("type") == "agent.completed" and event.get("runId") == run_id:
+            if (log := _log_text(event.get("agentLog"))) is not None:
+                return log
     artifact = _bridge_artifact_for_run(session, run)
     if not artifact:
         return None
@@ -256,9 +264,8 @@ def compute_prior_agent_bridge(
 ) -> str | None:
     """Build the bridge string for the next run of ``agent`` on ``session``.
 
-    Every completed run in the current user turn is shared with the next
-    agent, even when the next run uses the same agent again. This keeps
-    handoffs continuous inside one conversation while older turns remain in
+    Share the newest completed reports from the current turn up to the prompt
+    budget, including runs from the same agent. Older turns remain in
     ``prior_conversation``.
     """
     runs = session.get("agentRuns") or []
@@ -272,17 +279,23 @@ def compute_prior_agent_bridge(
         return None
 
     blocks: list[str] = []
-    for run in prior_runs:
+    truncated = len(prior_runs) > _MAX_BRIDGE_BLOCKS
+    used = 0
+    for run in reversed(prior_runs[-_MAX_BRIDGE_BLOCKS:]):
         body = agent_log_for_run(session, run, store)
         text = run_continuity_text(run, body)
         blocks.append(f"[Previous from @{run.get('agent')}{run_continuity_suffix(run)}]\n{text or '<no output>'}")
+        used += len(blocks[-1]) + (2 if len(blocks) > 1 else 0)
+        if used > _MAX_BRIDGE_CHARS:
+            truncated = True
+            break
 
-    if len(blocks) <= _MAX_BRIDGE_BLOCKS and len("\n\n".join(blocks)) <= _MAX_BRIDGE_CHARS:
-        return "\n\n".join(blocks)
+    if not truncated:
+        return "\n\n".join(reversed(blocks))
     marker = f"[Earlier agent context omitted; consult the shared handoff notes ({progress_file}) if present and prior run logs.]"
     budget = _MAX_BRIDGE_CHARS - len(marker) - 2
     kept: list[str] = []
-    for block in reversed(blocks):
+    for block in blocks:
         remaining = budget - sum(len(item) + 2 for item in kept)
         if len(kept) >= _MAX_BRIDGE_BLOCKS or remaining <= 0:
             break

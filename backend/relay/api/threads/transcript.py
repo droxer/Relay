@@ -65,10 +65,10 @@ def transcript_projection(session: dict[str, Any], *, compact: bool = False) -> 
     return snapshot
 
 
-def compact_message_snapshot(store: SessionStore, session: dict[str, Any]) -> dict[str, Any]:
+def compact_mutation_snapshot(store: SessionStore, session: dict[str, Any]) -> dict[str, Any]:
     tail = read_transcript_page(store, session, None, compact=True)
-    # A message response is merged into the live view, not used as the next
-    # snapshot validator. Older transcript pages remain reachable by sequence.
+    # Mutation responses merge into the live view. Older transcript pages
+    # remain reachable by sequence.
     return {**transcript_projection(session, compact=True), **tail}
 
 
