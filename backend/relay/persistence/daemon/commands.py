@@ -4,15 +4,27 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import delete, func, insert, select, update
+from sqlalchemy import bindparam, case, delete, func, insert, select, update
 
 from ...core.daemon_records import DISPATCH_CLAIM_ID_STATE_KEY, TERMINAL_DAEMON_STATUSES
 from ...core.ids import now_iso
+from ..db_time import format_db_time
 from ..engine import publish_database_notification, store_transaction
 from ..events import daemon_event
+from ..tables.daemon import commands
 from .rows import command_to_row, row_to_command, run_to_row
 from .rules import daemon_command_queue_limit
 from .state import DaemonStoreState
+
+
+_COMMAND = commands.c
+_COMMAND_RECOVERY = select(
+    _COMMAND.id, _COMMAND.status, _COMMAND.type, _COMMAND.lease_expires_at,
+    case(
+        (_COMMAND.status == "pending", _COMMAND.command),
+        (_COMMAND.status.in_(sorted(TERMINAL_DAEMON_STATUSES)), _COMMAND.command["_terminalEvent"]),
+    ).label("recovery_payload"),
+).where(_COMMAND.id == bindparam("command_id"))
 
 
 class CommandQueueRows(DaemonStoreState):
@@ -39,6 +51,20 @@ class CommandQueueRows(DaemonStoreState):
                 .first()
             )
         return row_to_command(row) if row else None
+
+    def get_command_recovery(self, command_id: str) -> dict[str, Any] | None:
+        """Read a linked command's lease, unpublished payload, or terminal evidence."""
+        with store_transaction(self.engine) as conn:
+            row = conn.execute(_COMMAND_RECOVERY, {"command_id": command_id}).one_or_none()
+        if row is None:
+            return None
+        payload = row.recovery_payload if row.status == "pending" else {
+            "type": row.type, "_terminalEvent": row.recovery_payload,
+        }
+        return {
+            "id": str(row.id), "status": row.status, "command": payload,
+            "leaseExpiresAt": format_db_time(row.lease_expires_at),
+        }
 
     def enqueue_command(self, node_id: str, command: dict[str, Any]) -> dict[str, Any]:
         with store_transaction(self.engine) as conn:
