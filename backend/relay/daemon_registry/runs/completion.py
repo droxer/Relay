@@ -372,6 +372,7 @@ class RunCompletionMixin(RegistryState):
             question_id_for_run(run_request["id"]),
             question=round_result.get("note"),
             options=round_result.get("options") or [],
+            option_effects=round_result.get("optionEffects") or None,
             notes=notes,
         )
 

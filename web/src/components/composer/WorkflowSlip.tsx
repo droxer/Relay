@@ -122,7 +122,12 @@ export function WorkflowSlip({ run: liveRun, decide, focusOnMount = true }: {
   };
 
   const choices: ReadonlyArray<{ kind: WorkflowDecision; label: string; effect: string; answer?: string }> = asked
-    ? asked.options.map((option) => ({ kind: "answer", label: option, effect: t("workflow.answer_effect"), answer: option }))
+    ? asked.options.map((option, index) => ({
+      kind: "answer",
+      label: option,
+      effect: asked.optionEffects?.[index] || t("workflow.answer_effect"),
+      answer: option,
+    }))
     : gate
     ? [
         { kind: "approve", label: t("workflow.approve"), effect: t("workflow.approve_effect", position) },

@@ -41,6 +41,7 @@ ROUND_RESULT_NOTE_MAX_CHARS = 2000
 # instead of typing. Bounded: they render as buttons under the question.
 ROUND_RESULT_OPTIONS_MAX = 6
 ROUND_RESULT_OPTION_MAX_CHARS = 200
+ROUND_RESULT_OPTION_EFFECT_MAX_CHARS = 200
 # Why a daemon refused a verdict file it found (`roundResultRejected` on
 # run.completed; the codes mirror relay-core's DaemonRoundResultRejectionReason),
 # worded to finish "was rejected because ...".
@@ -347,8 +348,13 @@ def validate_round_result(event: dict[str, Any]) -> dict[str, Any] | None:
     if status not in ROUND_RESULT_STATUSES:
         return None
     note = reported.get("note")
-    offered = _distinct_options(reported.get("options")) if status == "blocked" else []
+    offered, offered_effects = (
+        _distinct_options_with_effects(reported.get("options"), reported.get("optionEffects"))
+        if status == "blocked"
+        else ([], [])
+    )
     options = offered if len(offered) >= 2 else []
+    option_effects = offered_effects if len(offered) >= 2 and offered_effects else []
     if len(offered) == 1 and not (isinstance(note, str) and note.strip()):
         # One option is not a choice, but it is what the agent meant to ask;
         # without a note, dropping it would leave the human nothing to answer.
@@ -361,6 +367,7 @@ def validate_round_result(event: dict[str, Any]) -> dict[str, Any] | None:
             else {}
         ),
         **({"options": options} if options else {}),
+        **({"optionEffects": option_effects} if option_effects else {}),
     }
 
 
@@ -377,20 +384,40 @@ def round_result_options(raw: Any) -> list[str]:
     """The answers a blocked round offers: trimmed, distinct, bounded.
 
     One option is not a choice, so fewer than two offers nothing."""
-    options = _distinct_options(raw)
-    return options if len(options) >= 2 else []
+    options, _ = round_result_options_and_effects(raw, None)
+    return options
 
 
-def _distinct_options(raw: Any) -> list[str]:
-    if not isinstance(raw, list):
-        return []
+def round_result_options_and_effects(raw_options: Any, raw_effects: Any) -> tuple[list[str], list[str]]:
+    """The answers a blocked round offers and their optional per-option effects.
+
+    Effects stay aligned by index with the kept options; fewer than two options
+    offers nothing, and all-empty effects collapse to an empty list."""
+    options, effects = _distinct_options_with_effects(raw_options, raw_effects)
+    if len(options) < 2:
+        return [], []
+    return options, effects
+
+
+def _distinct_options_with_effects(raw_options: Any, raw_effects: Any) -> tuple[list[str], list[str]]:
+    if not isinstance(raw_options, list):
+        return [], []
+    effects_list = raw_effects if isinstance(raw_effects, list) else []
     options: list[str] = []
-    for item in raw:
+    effects: list[str] = []
+    for index, item in enumerate(raw_options):
         if not isinstance(item, str):
             continue
         text = " ".join(item.split())[:ROUND_RESULT_OPTION_MAX_CHARS]
         if text and text not in options:
             options.append(text)
+            raw_effect = effects_list[index] if index < len(effects_list) else None
+            effect = (
+                " ".join(raw_effect.split())[:ROUND_RESULT_OPTION_EFFECT_MAX_CHARS]
+                if isinstance(raw_effect, str)
+                else ""
+            )
+            effects.append(effect)
         if len(options) == ROUND_RESULT_OPTIONS_MAX:
             break
-    return options
+    return options, effects if any(effects) else []

@@ -72,6 +72,7 @@ import { placeThreadProposals } from "../lib/managerProposals";
 import { DecisionBar } from "./composer/DecisionBar";
 import { PermissionPrompts } from "./composer/PermissionPrompts";
 import { openPermissionRequests } from "../lib/permissionRequests";
+import { useSupersededQuestionStore } from "../lib/supersededQuestionStore";
 import { Composer, type ComposerHandle } from "./composer/Composer";
 import type { ProjectRoomOption } from "./composer/AgentSelect";
 import type { DraftProjectSelection } from "./composer/ThreadProjectSelect";
@@ -448,6 +449,13 @@ export function ThreadsView({
   // answers that question. Naming it lets the backend refuse a reply that a
   // newer question has overtaken instead of resuming the task with it.
   const waitingQuestionId = waiting?.questionId;
+  const supersededNotice = useSupersededQuestionStore((state) => (
+    activeSessionId ? Boolean(state.bySession[activeSessionId]) : false
+  ));
+  const clearSupersededNotice = useSupersededQuestionStore((state) => state.clear);
+  const dismissSuperseded = useCallback(() => {
+    if (activeSessionId) clearSupersededNotice(activeSessionId);
+  }, [activeSessionId, clearSupersededNotice]);
   // A stopped run can offer suggested follow-ups beneath its response.
   const followUpWait = waiting?.kind === "check" || waiting?.kind === "budget";
   // A finished turn's suggested follow-ups, while nothing else claims the
@@ -1014,10 +1022,30 @@ export function ThreadsView({
               waiting={waiting}
               agentName={waitingAgentName}
               nextAgentName={waiting.nextAgentId ? logicalAgentNames[waiting.nextAgentId] : undefined}
+              supersededNotice={supersededNotice}
+              onDismissSuperseded={dismissSuperseded}
               onChoose={(reply, options) => composerRef.current?.send(reply, options) ?? Promise.resolve(false)}
+              onPrefill={(reply) => {
+                composerRef.current?.setText(reply);
+                composerRef.current?.focus();
+              }}
               onReply={() => composerRef.current?.focus()}
               onMarkDone={canMarkWaitingTaskDone ? () => sendDecision("mark_done") : undefined}
             />
+          ) : supersededNotice ? (
+            <div className="composer-slip" role="status">
+              <div className="awaiting-input-superseded">
+                <span>{t("awaiting.superseded_closed")}</span>
+                <button
+                  type="button"
+                  className="awaiting-input-superseded-dismiss"
+                  aria-label={t("awaiting.dismiss_notice")}
+                  onClick={dismissSuperseded}
+                >
+                  ×
+                </button>
+              </div>
+            </div>
           ) : actionTask?.status === "review" && !running ? (
             <TaskReviewPanel
               key={actionTask.id}

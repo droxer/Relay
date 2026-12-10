@@ -155,3 +155,34 @@ def test_an_unreported_check_says_so_and_only_a_check_can_be_unreported() -> Non
     assert awaiting["text"] == missing
     assert "unreported" not in wait_record("question", "q_req_2", question="Which?", unreported=True)
     assert "unreported" not in (task_awaiting(_waiting(waitingRequest=wait_record("check", "q_3"))) or {})
+
+
+def test_option_effects_align_with_kept_options_and_omit_when_empty() -> None:
+    projected = task_awaiting(
+        _waiting(
+            waitingRequest=wait_record(
+                "question",
+                "q_effects",
+                question="Choose first release scope.",
+                options=["A", "A", "B"],
+                option_effects=["Both task types", "Duplicate effect", "Project tasks only"],
+            )
+        )
+    )
+    assert projected is not None
+    assert projected["options"] == ["A", "B"]
+    assert projected["optionEffects"] == ["Both task types", "Project tasks only"]
+
+    without_effects = task_awaiting(
+        _waiting(
+            waitingRequest=wait_record(
+                "question",
+                "q_no_effects",
+                question="Choose scope.",
+                options=["A", "B"],
+                option_effects=["   ", ""],
+            )
+        )
+    )
+    assert without_effects is not None
+    assert "optionEffects" not in without_effects

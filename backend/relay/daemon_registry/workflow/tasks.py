@@ -50,7 +50,9 @@ def sync_workflow_task(registry: RegistryState, request: dict[str, Any], session
         # One stable id per finished attempt, including finalization repair.
         waiting_request = wait_record(
             "question", question_id_for_run(result["runId"]),
-            question=result.get("question"), options=result.get("options"),
+            question=result.get("question"),
+            options=result.get("options"),
+            option_effects=result.get("optionEffects"),
         )
     if task["status"] == status and (waiting_request is None or (
         task.get("waitingRequest") == waiting_request and task.get("waitingSessionId") == session["id"]

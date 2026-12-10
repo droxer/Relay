@@ -12,7 +12,7 @@ import re
 from typing import Any
 
 from ..core.human_waits import WAIT_KINDS
-from .policy import BLOCKED_ROUND_PREAMBLE, round_result_options
+from .policy import BLOCKED_ROUND_PREAMBLE, round_result_options_and_effects
 from .work import WORK_NEEDS_ATTENTION
 
 # The gate preamble, and the one it replaced. A surface's title already says
@@ -48,7 +48,10 @@ def task_awaiting(task: dict[str, Any]) -> dict[str, Any] | None:
     raw_request = task.get("waitingRequest")
     request: dict[str, Any] = raw_request if isinstance(raw_request, dict) else {}
     question = _text(request.get("inputQuestion"))
-    options = round_result_options(request.get("inputOptions"))
+    options, option_effects = round_result_options_and_effects(
+        request.get("inputOptions"),
+        request.get("inputOptionEffects"),
+    )
     notes = [note for note in (_text(item) for item in request.get("inputNotes") or []) if note]
     kind, reason = read_waiting_reason(task.get("waitingReason"))
     recorded = request.get("kind")
@@ -59,13 +62,14 @@ def task_awaiting(task: dict[str, Any]) -> dict[str, Any] | None:
     if kind == "question":
         text = question or (reason if not _is_gate(task.get("waitingReason")) else None)
     else:
-        text, options = reason, []
+        text, options, option_effects = reason, [], []
     question_id = request.get("questionId")
     return {
         "questionId": question_id if isinstance(question_id, str) and question_id else None,
         "kind": kind,
         "text": text,
         "options": options,
+        **({"optionEffects": option_effects} if option_effects else {}),
         "notes": notes,
         "sessionId": task.get("waitingSessionId") or None,
         "resumable": not task.get("isRoutine"),

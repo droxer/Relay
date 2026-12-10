@@ -254,6 +254,7 @@ function applySessionEventProjection(session: RelaySession, event: RelayEvent): 
         clearInputRequest(updated);
         if (event.inputQuestion) updated.inputQuestion = event.inputQuestion;
         if (event.inputOptions?.length) updated.inputOptions = [...event.inputOptions];
+        if (event.inputOptionEffects?.length) updated.inputOptionEffects = [...event.inputOptionEffects];
         if (event.inputNotes?.length) updated.inputNotes = [...event.inputNotes];
         if (event.nextSteps?.length) updated.nextSteps = [...event.nextSteps];
         delete updated.currentAgent;
@@ -284,6 +285,7 @@ function applySessionEventProjection(session: RelaySession, event: RelayEvent): 
 function clearInputRequest(session: RelaySession): void {
   delete session.inputQuestion;
   delete session.inputOptions;
+  delete session.inputOptionEffects;
   delete session.inputNotes;
   delete session.nextSteps;
 }

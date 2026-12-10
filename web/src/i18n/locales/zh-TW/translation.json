@@ -118,7 +118,8 @@
     "save_prerequisites": "無法儲存前置任務。請檢查連線後重試。",
     "go_home": "返回主頁",
     "open_project_lead": "無法開啟與專案負責人的討論，請重試。",
-    "workflow_decision": "無法記錄工作流決定。請重新整理對話後重試。"
+    "workflow_decision": "無法記錄工作流決定。請重新整理對話後重試。",
+    "workflow_decision_conflict": "該步驟狀態已更新，已為你重新整理目前步驟。"
   },
   "skip_to_content": "跳至內容",
   "route_not_found": {
@@ -3019,7 +3020,14 @@
     "sent_resume": "已傳送，{{agent}} 將接著處理。",
     "sent_done": "已將 {{ref}} 標記為已完成。",
     "notes_summary_other": "另有 {{count}} 項阻礙這項工作",
-    "notes_title": "同時阻礙這項工作的問題："
+    "notes_title": "同時阻礙這項工作的問題：",
+    "expand_question": "展開全部",
+    "collapse_question": "收起",
+    "prefill_option": "將「{{option}}」填入輸入框修改",
+    "prefill_hint": "填入輸入框補充說明",
+    "superseded_inline": "舊問題已關閉，你的回答未送出；下方為目前最新問題，草稿已保留在輸入框中。",
+    "superseded_closed": "舊問題已在別處處理，你的回答未送出，草稿已保留在輸入框中。",
+    "dismiss_notice": "關閉提示"
   },
   "recovery": {
     "title": "後續操作",

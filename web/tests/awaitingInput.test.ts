@@ -290,3 +290,36 @@ describe("taskWaitingPrompt", () => {
     assert.equal(taskWaitingPrompt(task({ status: "running", awaiting: null })), null);
   });
 });
+
+describe("awaitingInput — optionEffects", () => {
+  it("carries projected optionEffects on a task wait and omits them when absent", () => {
+    const withEffects = awaitingInput(session(), [
+      task({
+        awaiting: wait({
+          options: ["Option A", "Option B"],
+          optionEffects: ["Covers both task types", "Covers project tasks only"],
+        }),
+      }),
+    ]);
+    assert.deepEqual(withEffects?.optionEffects, ["Covers both task types", "Covers project tasks only"]);
+
+    const withoutEffects = awaitingInput(session(), [
+      task({ awaiting: wait({ options: ["Option A", "Option B"] }) }),
+    ]);
+    assert.equal(withoutEffects?.optionEffects, undefined);
+  });
+
+  it("keeps standalone thread optionEffects aligned when deduplicating options", () => {
+    const waiting = awaitingInput(
+      threadSession({
+        workOutcome: "blocked",
+        inputQuestion: "Pick release scope",
+        inputOptions: ["A", "A", "B"],
+        inputOptionEffects: ["Both types", "Duplicate", "Project only"],
+      }),
+      [],
+    );
+    assert.deepEqual(waiting?.options, ["A", "B"]);
+    assert.deepEqual(waiting?.optionEffects, ["Both types", "Project only"]);
+  });
+});

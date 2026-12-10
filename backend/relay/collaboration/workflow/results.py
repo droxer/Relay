@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Any
 
 from ...core.team_workflows import MAX_WORKFLOW_OUTPUTS, REVIEW_FEEDBACK, REVIEW_VERDICT
-from ..policy import is_question, round_result_options
+from ..policy import is_question, round_result_options_and_effects
 from ..work import validate_work_result
 
 QUESTION_LIMIT = 2000
@@ -108,10 +108,19 @@ def _question(report: Any, event: dict[str, Any]) -> dict[str, Any] | None:
     """
     if not isinstance(report, dict) or report.get("runId") != event.get("runId") or not is_question(report):
         return None
-    options = round_result_options(report.get("options"))
+    options, option_effects = round_result_options_and_effects(
+        report.get("options"),
+        report.get("optionEffects"),
+    )
     note = report.get("note")
     text = note.strip()[:QUESTION_LIMIT] if isinstance(note, str) else ""
     if not text and not options:
         return None
-    return {"status": "question", "reason": "workflow_question", "outputs": {},
-            "question": text, "options": options}
+    return {
+        "status": "question",
+        "reason": "workflow_question",
+        "outputs": {},
+        "question": text,
+        "options": options,
+        **({"optionEffects": option_effects} if option_effects else {}),
+    }

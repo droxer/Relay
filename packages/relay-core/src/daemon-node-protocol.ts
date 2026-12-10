@@ -209,6 +209,8 @@ export interface DaemonRoundResult {
   note?: string;
   /** Answers a blocked round offers its human to pick from. */
   options?: string[];
+  /** Optional per-option consequences aligned by index with `options`. */
+  optionEffects?: string[];
   /** Lines a project run proposes for the project's standing context; the owner adopts or dismisses them. */
   contextSuggestions?: Array<{ text: string; evidence?: string }>;
 }
