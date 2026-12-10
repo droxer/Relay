@@ -3,7 +3,7 @@ import asyncio
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import event
+from sqlalchemy import event, update
 
 from relay.core.daemon_records import DISPATCH_CLAIM_ID_STATE_KEY, EXIT_UNCONFIRMED_STATE_KEY, NODE_POLL_DRAINED_AT
 from relay.daemon_registry import config
@@ -97,6 +97,34 @@ def test_completed_commands_leave_no_command_cache_on_the_dispatching_replica(re
         ), "token")
         assert daemon.get_command(command["id"])["status"] == "completed"
     assert not getattr(first, "active_commands", {})
+
+
+def test_other_replica_reaps_leased_command_without_loading_its_payload(replicas):
+    _, daemon, first, second, _ = replicas
+    session, command = start(first)
+    stored = daemon.get_command(command["id"])
+    large_command = {**stored["command"], "taskGoal": "context" * 16_384}
+    with daemon.engine.begin() as conn:
+        conn.execute(update(daemon.commands).where(daemon.commands.c.id == command["id"]).values(command=large_command))
+
+    reads = []
+
+    def capture(_conn, _cursor, statement, params, context, _many):
+        values = params.values() if isinstance(params, dict) else params
+        if statement.startswith("SELECT") and "WHERE daemon_commands.id =" in statement and command["id"] in values:
+            reads.append(tuple(context.compiled.statement.selected_columns))
+
+    event.listen(daemon.engine, "before_cursor_execute", capture)
+    try:
+        second.reap_stale_runs(force=True)
+    finally:
+        event.remove(daemon.engine, "before_cursor_execute", capture)
+
+    [selected] = reads
+    assert any(column is daemon.commands.c.lease_expires_at for column in selected)
+    assert all(column is not daemon.commands.c.command for column in selected)
+    assert daemon.get_command(command["id"]) == {**stored, "command": large_command}
+    assert daemon.active_run_request_for_session_any_node(session["id"])["status"] == "running"
 
 
 def test_progress_throttle_discards_expired_keys(replicas, monkeypatch):
