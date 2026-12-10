@@ -1,4 +1,5 @@
 from copy import deepcopy
+import tracemalloc
 
 from relay.sessions.handoff_context import capture_handoff_context
 
@@ -117,3 +118,38 @@ def test_later_historical_notes_cannot_evict_the_latest_result():
     assert "builder" in context["priorContext"]
     assert context["truncated"]
     assert sum(len(context[k]) for k in ("objective", "note", "priorContext")) <= 24000
+
+
+def test_many_large_reports_keep_a_bounded_history_and_the_latest_result():
+    body = "x" * (128 * 1024)
+    runs = [
+        {"id": f"r{index}", "agent": "codex", "status": "completed",
+         "agentLog": f"● {body} result-{index}" if index not in (1, 90) else ""}
+        for index in range(96)
+    ]
+    events = [{"type": "agent.completed", "runId": run["id"]} for run in runs]
+    events.extend({
+        "type": "human.decision",
+        "decision": {"kind": "handoff", "note": f"later note-{index}"},
+    } for index in range(40))
+    session = {"id": "s", "taskGoal": "goal", "events": events, "agentRuns": runs}
+
+    tracemalloc.start()
+    try:
+        context = capture_handoff_context(
+            session, {"assignmentId": "a", "executorKind": "codex"}, None, NoArtifacts(),
+        )
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    history = context["priorContext"]
+    assert context["sourceRunId"] == "r95"
+    assert context["missingRunIds"] == ["r1", "r90"]
+    assert context["runIds"] == [f"r{index}" for index in range(72, 96)]
+    assert history.count("later note-") == 24
+    assert history.index("later note-16") < history.index("later note-39") < history.index("result-95")
+    assert "result-94" not in history
+    assert context["receipt"]["source"]["runId"] == "r95"
+    assert context["truncated"]
+    assert peak < 3 * 1024 * 1024

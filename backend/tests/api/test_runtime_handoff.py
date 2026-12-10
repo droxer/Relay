@@ -70,6 +70,37 @@ def test_failed_agent_hands_off_its_thread_and_workspace_once(env, failure):
     assert [run["status"] for run in completed["agentRuns"]] == ["failed", "completed"]
 
 
+def test_runtime_handoff_keeps_the_event_boundary_without_reading_all_output(env, monkeypatch):
+    app, _ = env
+    _, replacement, first = start(env)
+    registry = app.state.registry
+    registry.handle_event("node_a", {
+        "type": "run.output", "commandId": first["id"], "leaseId": first["leaseId"],
+        "runId": first["runId"], "sessionId": first["sessionId"], "agent": first["agent"],
+        "stream": "stdout", "sequence": 0, "text": "Draft started before the runtime failed.",
+    }, "node_token")
+
+    def read_all_events(*_args, **_kwargs):
+        pytest.fail("Automatic handoff read the full Thread history")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(app.state.session_store, "get_session", read_all_events)
+        finish(app, first, "run.failed")
+
+    [successor] = registry.take_commands("node_a", "node_token")
+    assert successor["logicalAgentId"] == replacement["id"]
+    assert "Draft started" in successor["state"]["prior_conversation"]
+    running = app.state.session_store.get_session(first["sessionId"])
+    index, handoff = next(
+        (index, event["manifest"]["handoffContext"])
+        for index, event in enumerate(running["events"])
+        if (event.get("manifest") or {}).get("source") == "runtime_failure_handoff"
+    )
+    assert handoff["sourceEventCount"] == index
+    assert handoff["sourceEventId"] == running["events"][index - 1]["id"]
+    assert handoff["receipt"]["source"]["sessionEventId"] == handoff["sourceEventId"]
+
+
 def test_failure_of_the_replacement_ends_the_round(env):
     app, _ = env
     _, replacement, first = start(env)
