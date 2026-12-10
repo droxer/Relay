@@ -6442,7 +6442,7 @@ test("losing access to a retained journal cannot turn a stop into exit evidence"
   });
   assert.equal(polls, 5);
   assert.ok(events.every(event => event.type !== "run.cancelled"));
-  assert.equal([...new TerminalOutbox(join(root, "terminal-events")).terminalRecords()].length, 0);
+  assert.equal([...new TerminalOutbox(join(root, "terminal-events")).terminalCommandIds()].length, 0);
 });
 
 test("a damaged admission shard at restart leaves report replay and other runs active", { timeout: 5_000 }, async t => {

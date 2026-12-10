@@ -439,7 +439,7 @@ test("running daemons notify exit only after terminal capture is durable", async
   assert.deepEqual(exited, []);
   await durable;
   assert.deepEqual(exited, ["cmd"]);
-  assert.equal([...new TerminalOutbox(root).terminalRecords()][0]?.event.exitCode, 0);
+  assert.equal(new TerminalOutbox(root).pending()[0]?.event.exitCode, 0);
 });
 
 test("a failed capture is reported and never transmitted as durable output", async () => {
@@ -650,7 +650,7 @@ for (const type of ["run.completed", "run.failed", "run.cancelled"]) {
     assert.equal(terminal.event.lastOutputSequence, 1);
     await outbox.flush();
     const restarted = new TerminalOutbox(root);
-    assert.equal([...restarted.terminalRecords()][0].event.lastOutputSequence, 1);
+    assert.equal(restarted.pending().find(record => record.event.type === type)?.event.lastOutputSequence, 1);
   });
 }
 

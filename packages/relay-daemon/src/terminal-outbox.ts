@@ -237,8 +237,8 @@ export class TerminalOutbox {
     for (const record of this.index.values()) ids.add(ownerCommandId(record.owner));
     return [...ids];
   }
-  *terminalRecords(): Iterable<TerminalRecord> {
-    for (const [key, meta] of this.index) if (meta.terminal) yield this.read(key);
+  *terminalCommandIds(): Iterable<string> {
+    for (const meta of this.index.values()) if (meta.terminal) yield ownerCommandId(meta.owner);
   }
   pending(): TerminalRecord[] {
     return [...this.index].sort((a, b) => a[1].owner.localeCompare(b[1].owner) || a[1].sequence - b[1].sequence).map(([key]) => this.read(key));
