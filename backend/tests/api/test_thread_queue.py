@@ -505,12 +505,12 @@ def test_stop_and_send_dispatches_the_selected_message_after_exit(monkeypatch, r
         if run_state == "exit_during_stop":
             cancel = lifecycle._cancel_thread_execution
 
-            def exit_before_cancel(*args):
+            def exit_before_cancel(*args, **kwargs):
                 report_exit()
                 # Even with confirmed exit, another dispatcher cannot claim
                 # the replacement until this cancellation request is settled.
                 assert dispatcher._claim(tid) is None
-                return cancel(*args)
+                return cancel(*args, **kwargs)
 
             monkeypatch.setattr(lifecycle, "_cancel_thread_execution", exit_before_cancel)
 

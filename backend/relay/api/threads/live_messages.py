@@ -62,6 +62,6 @@ def settle_live_message(ctx: AppContext, sandbox_id: str, event: dict[str, Any])
         if stop_requested_by:
             ctx.backend.cancel_run(
                 sandbox_id, thread_id, FALLBACK_REASON, actor_user_id=stop_requested_by,
-                expected_command_id=command["commandId"],
+                expected_command_id=command["commandId"], hydrate=False,
             )
         return follow
