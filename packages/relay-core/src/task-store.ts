@@ -77,6 +77,8 @@ export interface TaskWaitingRequest {
   inputQuestion?: string;
   /** Answers the agent offered, each sendable as is. */
   inputOptions?: string[];
+  /** Optional per-option consequences aligned by index with `inputOptions`. */
+  inputOptionEffects?: string[];
   /** Acceptance-gate reasons the question stood in front of. */
   inputNotes?: string[];
   /** A check whose agent ended without filing its report. */
@@ -94,6 +96,8 @@ export interface TaskAwaiting {
   text: string | null;
   /** Answers the agent offered, each sendable as is (2–6, or none). */
   options: string[];
+  /** Optional per-option consequences aligned by index with `options`. */
+  optionEffects?: string[];
   /** Acceptance-gate reasons the question stood in front of. */
   notes: string[];
   /** The thread a reply resumes the task from. */

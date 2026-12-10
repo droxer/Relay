@@ -1,6 +1,7 @@
 "use client";
 
 import { taskFlowErrorKey } from "../lib/taskFlow";
+import { useSupersededQuestionStore } from "../lib/supersededQuestionStore";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
@@ -277,10 +278,14 @@ export function useRelayMutations({ onTaskSaveError }: {
       return invalidateTaskWorkflowSession(session.id);
     },
     onError: (error: unknown, { sessionId }) => {
-      onRelayError("Failed to record workflow decision", "errors.workflow_decision")(error);
+      const isConflict = error instanceof RelayApiError && error.status === 409;
+      onRelayError(
+        "Failed to record workflow decision",
+        isConflict ? "errors.workflow_decision_conflict" : "errors.workflow_decision",
+      )(error);
       // A stale or already-decided attempt: refetch so the slip shows the
       // current attempt instead of offering the old one again.
-      if (error instanceof RelayApiError && error.status === 409) {
+      if (isConflict) {
         void invalidateSessions();
         void fetchSessionSnapshot(queryClient, sessionId).then(cacheSession, () => undefined);
         return invalidateTaskWorkflowSession(sessionId);
@@ -322,6 +327,7 @@ export function useRelayMutations({ onTaskSaveError }: {
     mutationFn: ({ sessionId, input }: { sessionId: string; input: ThreadMessageInput }) =>
       submitThreadMessage(sessionId, input),
     onSuccess: (session, { input }) => {
+      useSupersededQuestionStore.getState().clear(session.id);
       cacheSession(session);
       void invalidateNodes();
       if (input.intent !== "discuss") invalidateThreadTaskState(queryClient, session);
@@ -330,7 +336,10 @@ export function useRelayMutations({ onTaskSaveError }: {
       if (!(error instanceof RelayApiError)) return;
       // The question was answered or replaced elsewhere: fetch the one the
       // task waits on now, so the prompt stops offering the stale one.
-      if (error.code === "question_superseded") invalidateThreadTaskState(queryClient, { id: sessionId });
+      if (error.code === "question_superseded") {
+        useSupersededQuestionStore.getState().mark(sessionId);
+        invalidateThreadTaskState(queryClient, { id: sessionId });
+      }
       // A background task or another tab started a run before the composer
       // saw it. Refresh this thread so the next send can use its queue.
       if (error.code === "thread_run_active") {

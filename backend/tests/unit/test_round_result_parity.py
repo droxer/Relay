@@ -12,6 +12,7 @@ from pathlib import Path
 from relay.collaboration.policy import (
     BLOCKED_ROUND_PREAMBLE,
     ROUND_RESULT_NOTE_MAX_CHARS,
+    ROUND_RESULT_OPTION_EFFECT_MAX_CHARS,
     ROUND_RESULT_OPTION_MAX_CHARS,
     ROUND_RESULT_OPTIONS_MAX,
     ROUND_RESULT_REJECTIONS,
@@ -33,11 +34,13 @@ def test_daemon_bounds_match_the_backend() -> None:
     assert _ts_number(DAEMON, "NOTE_MAX_CHARS") == ROUND_RESULT_NOTE_MAX_CHARS
     assert _ts_number(DAEMON, "OPTIONS_MAX") == ROUND_RESULT_OPTIONS_MAX
     assert _ts_number(DAEMON, "OPTION_MAX_CHARS") == ROUND_RESULT_OPTION_MAX_CHARS
+    assert _ts_number(DAEMON, "OPTION_EFFECT_MAX_CHARS") == ROUND_RESULT_OPTION_EFFECT_MAX_CHARS
 
 
 def test_web_bounds_and_preamble_match_the_backend() -> None:
     assert _ts_number(WEB, "OPTIONS_MAX") == ROUND_RESULT_OPTIONS_MAX
     assert _ts_number(WEB, "OPTION_MAX_CHARS") == ROUND_RESULT_OPTION_MAX_CHARS
+    assert _ts_number(WEB, "OPTION_EFFECT_MAX_CHARS") == ROUND_RESULT_OPTION_EFFECT_MAX_CHARS
     assert f'const BLOCKED_ROUND_PREAMBLE = "{BLOCKED_ROUND_PREAMBLE}";' in WEB
 
 

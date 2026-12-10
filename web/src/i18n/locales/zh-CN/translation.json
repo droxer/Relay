@@ -118,7 +118,8 @@
     "save_prerequisites": "无法保存前置任务。请检查连接后重试。",
     "go_home": "返回主页",
     "open_project_lead": "无法打开与项目负责人的讨论，请重试。",
-    "workflow_decision": "无法记录工作流决定。请刷新线程后重试。"
+    "workflow_decision": "无法记录工作流决定。请刷新线程后重试。",
+    "workflow_decision_conflict": "该步骤状态已更新，已为你刷新当前步骤。"
   },
   "skip_to_content": "跳至内容",
   "route_not_found": {
@@ -3019,7 +3020,14 @@
     "sent_resume": "已发送，{{agent}} 将接着处理。",
     "sent_done": "已将 {{ref}} 标记为已完成。",
     "notes_summary_other": "另有 {{count}} 项阻碍这项工作",
-    "notes_title": "同时阻碍这项工作的问题："
+    "notes_title": "同时阻碍这项工作的问题：",
+    "expand_question": "展开全部",
+    "collapse_question": "收起",
+    "prefill_option": "将「{{option}}」填入输入框修改",
+    "prefill_hint": "填入输入框补充说明",
+    "superseded_inline": "旧问题已关闭，你的回答未提交；下方为当前最新问题，草稿已保留在输入框中。",
+    "superseded_closed": "旧问题已在别处处理，你的回答未提交，草稿已保留在输入框中。",
+    "dismiss_notice": "关闭提示"
   },
   "recovery": {
     "title": "后续操作",

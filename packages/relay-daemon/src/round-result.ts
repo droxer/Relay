@@ -15,6 +15,8 @@ interface RoundResult {
   note?: string;
   /** Answers a blocked round offers its human; the backend validates them. */
   options?: string[];
+  /** Optional per-option consequences aligned by index with `options`. */
+  optionEffects?: string[];
   /** Lines proposed for the project's context; the backend validates them. */
   contextSuggestions?: Array<{ text: string; evidence?: string }>;
 }
@@ -28,6 +30,7 @@ const ROUND_RESULT_STATUSES = new Set(["done", "continue", "blocked"]);
 const NOTE_MAX_CHARS = 2000;
 const OPTIONS_MAX = 6;
 const OPTION_MAX_CHARS = 200;
+const OPTION_EFFECT_MAX_CHARS = 200;
 const CONTEXT_SUGGESTIONS_MAX = 3;
 const CONTEXT_SUGGESTION_MAX_CHARS = 500;
 
@@ -78,11 +81,20 @@ export function evaluateRoundResult(raw: string, expectedRunId?: string): Parsed
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
     return { kind: "rejected", reason: "not_object" };
   }
-  const { status, note, runId, work, options, contextSuggestions } = parsed as { status?: unknown; note?: unknown; runId?: unknown; work?: unknown; options?: unknown; contextSuggestions?: unknown };
+  const { status, note, runId, work, options, optionEffects, contextSuggestions } = parsed as {
+    status?: unknown;
+    note?: unknown;
+    runId?: unknown;
+    work?: unknown;
+    options?: unknown;
+    optionEffects?: unknown;
+    contextSuggestions?: unknown;
+  };
   if (expectedRunId !== undefined && runId !== expectedRunId) return { kind: "rejected", reason: "run_id_mismatch" };
   if (typeof status !== "string" || !ROUND_RESULT_STATUSES.has(status)) {
     return { kind: "rejected", reason: "invalid_status" };
   }
+  const blockedOptions = status === "blocked" ? blockedOptionsFields(options, optionEffects) : {};
   return {
     kind: "accepted",
     result: {
@@ -91,11 +103,28 @@ export function evaluateRoundResult(raw: string, expectedRunId?: string): Parsed
       ...(typeof note === "string" && note.trim()
         ? { note: note.trim().slice(0, NOTE_MAX_CHARS) }
         : {}),
-      ...(status === "blocked" && Array.isArray(options)
-        ? { options: options.filter((item): item is string => typeof item === "string").slice(0, OPTIONS_MAX).map((item) => item.slice(0, OPTION_MAX_CHARS)) }
-        : {}),
+      ...blockedOptions,
       ...contextSuggestionsField(contextSuggestions),
     },
+  };
+}
+
+function blockedOptionsFields(rawOptions: unknown, rawEffects: unknown): Pick<RoundResult, "options" | "optionEffects"> {
+  if (!Array.isArray(rawOptions)) return {};
+  const options: string[] = [];
+  const effects: string[] = [];
+  const effectsList = Array.isArray(rawEffects) ? rawEffects : [];
+  for (let index = 0; index < rawOptions.length; index += 1) {
+    const item = rawOptions[index];
+    if (typeof item !== "string") continue;
+    options.push(item.slice(0, OPTION_MAX_CHARS));
+    const rawEffect = effectsList[index];
+    effects.push(typeof rawEffect === "string" ? rawEffect.trim().slice(0, OPTION_EFFECT_MAX_CHARS) : "");
+    if (options.length === OPTIONS_MAX) break;
+  }
+  return {
+    options,
+    ...(effects.some(Boolean) ? { optionEffects: effects } : {}),
   };
 }
 

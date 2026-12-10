@@ -397,6 +397,8 @@ export interface WorkflowAttemptResult {
   question?: string;
   /** Answers a `question` result offered, when it was a choice. */
   options?: string[];
+  /** Optional per-option consequences aligned by index with `options`. */
+  optionEffects?: string[];
   evidence?: string[];
   note?: string;
 }
@@ -526,6 +528,8 @@ export interface RelaySession {
   inputQuestion?: string;
   /** Answers a blocked round offered its human, set while the thread waits. */
   inputOptions?: string[];
+  /** Optional per-option consequences aligned by index with `inputOptions`. */
+  inputOptionEffects?: string[];
   /** Acceptance-gate reasons the question stood in front of. */
   inputNotes?: string[];
   /** Follow-up requests the finished turn suggested; any new activity retires them. */
@@ -756,6 +760,7 @@ export type RelayEvent =
       workOutcome?: WorkOutcome;
       inputQuestion?: string;
       inputOptions?: string[];
+      inputOptionEffects?: string[];
       inputNotes?: string[];
       /** Set only when nobody is being waited on. */
       nextSteps?: string[];
@@ -829,11 +834,12 @@ export function relayEvent<T extends RelayEvent["type"]>(
 /** A completed session's question for its human; any other transition drops it. */
 function applyInputRequest(
   session: RelaySession,
-  event: { inputQuestion?: string; inputOptions?: string[]; inputNotes?: string[]; nextSteps?: string[] },
+  event: { inputQuestion?: string; inputOptions?: string[]; inputOptionEffects?: string[]; inputNotes?: string[]; nextSteps?: string[] },
 ): void {
   clearInputRequest(session);
   if (event.inputQuestion) session.inputQuestion = event.inputQuestion;
   if (event.inputOptions?.length) session.inputOptions = [...event.inputOptions];
+  if (event.inputOptionEffects?.length) session.inputOptionEffects = [...event.inputOptionEffects];
   if (event.inputNotes?.length) session.inputNotes = [...event.inputNotes];
   if (event.nextSteps?.length) session.nextSteps = [...event.nextSteps];
 }
@@ -886,6 +892,7 @@ function grantPermission(session: RelaySession, request: PermissionRequest, gran
 function clearInputRequest(session: RelaySession): void {
   delete session.inputQuestion;
   delete session.inputOptions;
+  delete session.inputOptionEffects;
   delete session.inputNotes;
   delete session.nextSteps;
 }

@@ -18,6 +18,8 @@ const OPTIONS_MIN = 2;
 const OPTIONS_MAX = 6;
 /** Per-option length, mirrored from `ROUND_RESULT_OPTION_MAX_CHARS` there. */
 const OPTION_MAX_CHARS = 200;
+/** Per-option effect length, mirrored from `ROUND_RESULT_OPTION_EFFECT_MAX_CHARS` there. */
+const OPTION_EFFECT_MAX_CHARS = 200;
 
 export type AwaitingInput = {
   /** `question`: the agent stopped to ask. `check`: a gate stopped the round
@@ -30,6 +32,8 @@ export type AwaitingInput = {
   /** Answers the agent offered, each sendable as is. Empty for an open
    *  question; a check's choices are the surface's own. */
   options: string[];
+  /** Optional per-option consequences aligned by index with `options`. */
+  optionEffects?: string[];
   /** Acceptance-gate reasons the question stood in front of — not what to
    *  answer, but what the person answering should know. */
   notes: string[];
@@ -73,6 +77,7 @@ export function awaitingInput(
     kind: awaiting.kind,
     text: awaiting.text,
     options: awaiting.options,
+    ...(awaiting.optionEffects?.length ? { optionEffects: awaiting.optionEffects } : {}),
     notes: awaiting.notes,
     ...(awaiting.unreported ? { unreported: true } : {}),
     ...(awaiting.nextAgentId ? { nextAgentId: awaiting.nextAgentId } : {}),
@@ -200,18 +205,19 @@ function resumableWait(task: RelayTaskListItem): TaskAwaiting | null {
 }
 
 /** A wait recorded only on its thread: a round with no task behind it. */
-function sessionWait(session: RelaySession): Pick<AwaitingInput, "kind" | "text" | "options" | "notes"> {
+function sessionWait(session: RelaySession): Pick<AwaitingInput, "kind" | "text" | "options" | "optionEffects" | "notes"> {
   const question = session.inputQuestion?.trim() || null;
   // Lists in prose may be requested details or steps, rather than alternatives.
   // Only structured options are safe to send as complete answers.
-  const offered = distinctOptions(session.inputOptions ?? []);
-  const options = offered.length >= OPTIONS_MIN ? offered : [];
+  const offered = distinctOptionsWithEffects(session.inputOptions ?? [], session.inputOptionEffects ?? []);
+  const options = offered.options.length >= OPTIONS_MIN ? offered.options : [];
+  const optionEffects = options.length && offered.optionEffects.length ? offered.optionEffects : undefined;
   const notes = (session.inputNotes ?? []).map((note) => note.trim()).filter(Boolean);
   const outcome = (session.finalOutcome ?? "").trim();
   const asked = outcome.startsWith(BLOCKED_ROUND_PREAMBLE);
   if (question || options.length || asked) {
     const quoted = asked ? outcome.slice(BLOCKED_ROUND_PREAMBLE.length).trim() || null : null;
-    return { kind: "question", text: question ?? quoted, options, notes };
+    return { kind: "question", text: question ?? quoted, options, ...(optionEffects ? { optionEffects } : {}), notes };
   }
   const reason = outcome.startsWith(GATE_PREAMBLE) ? outcome.slice(GATE_PREAMBLE.length).trim() : outcome;
   return { kind: "check", text: reason || null, options: [], notes };
@@ -234,11 +240,26 @@ export function taskWaitingPrompt(
   return awaiting ? { kind: awaiting.kind, text: awaiting.text, notes: awaiting.notes } : null;
 }
 
-function distinctOptions(raw: readonly string[]): string[] {
+function distinctOptionsWithEffects(
+  rawOptions: readonly string[],
+  rawEffects: readonly string[],
+): { options: string[]; optionEffects: string[] } {
   const options: string[] = [];
-  for (const item of raw) {
+  const effects: string[] = [];
+  for (let index = 0; index < rawOptions.length; index += 1) {
+    const item = rawOptions[index];
+    if (typeof item !== "string") continue;
     const option = item.replace(/\s+/g, " ").trim().slice(0, OPTION_MAX_CHARS);
-    if (option && !options.includes(option)) options.push(option);
+    if (option && !options.includes(option)) {
+      options.push(option);
+      const rawEffect = rawEffects[index];
+      effects.push(
+        typeof rawEffect === "string"
+          ? rawEffect.replace(/\s+/g, " ").trim().slice(0, OPTION_EFFECT_MAX_CHARS)
+          : "",
+      );
+    }
+    if (options.length === OPTIONS_MAX) break;
   }
-  return options.slice(0, OPTIONS_MAX);
+  return { options, optionEffects: effects.some(Boolean) ? effects : [] };
 }

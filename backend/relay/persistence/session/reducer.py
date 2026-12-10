@@ -96,7 +96,7 @@ def apply_session_event(
 
 # What a thread waiting on its human asked: the question, the answers it
 # offered, and any acceptance-gate reasons the question stood in front of.
-INPUT_REQUEST_FIELDS = ("inputQuestion", "inputOptions", "inputNotes")
+INPUT_REQUEST_FIELDS = ("inputQuestion", "inputOptions", "inputOptionEffects", "inputNotes")
 # Follow-up requests the finished turn suggested; any new activity retires them.
 NEXT_STEPS_FIELD = "nextSteps"
 

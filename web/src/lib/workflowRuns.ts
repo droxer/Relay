@@ -199,6 +199,7 @@ export function workflowStepStates(run: WorkflowRun): WorkflowStepState[] {
 export interface WorkflowQuestion {
   question: string;
   options: string[];
+  optionEffects?: string[];
 }
 
 /** What the current step asked its owner, while the run waits on the answer. */
@@ -207,7 +208,11 @@ export function workflowQuestion(run: WorkflowRun): WorkflowQuestion | undefined
   const current = currentWorkflowAssignment(run);
   const result = run.attemptResults?.filter(item => item.assignmentId === current?.assignmentId).at(-1);
   if (result?.status !== "question") return undefined;
-  return { question: result.question ?? "", options: result.options ?? [] };
+  return {
+    question: result.question ?? "",
+    options: result.options ?? [],
+    ...(result.optionEffects?.length ? { optionEffects: result.optionEffects } : {}),
+  };
 }
 
 /** Result reasons the backend records (`collaboration/workflow_results.py`). */

@@ -10,14 +10,54 @@
    person says it in the same colour. The choices themselves are actions and
    take the --action wash. Everything else is neutral ink. */
 
+/* Inline banner shown when a previous Answer hit `question_superseded`:
+   makes clear the old answer was not applied and any draft stays intact. */
+.awaiting-input-superseded {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-2);
+  background: var(--control-fill);
+  color: var(--ink-2);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.awaiting-input-superseded-dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: var(--avatar-xs);
+  height: var(--avatar-xs);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-1);
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+
+.awaiting-input-superseded-dismiss:hover,
+.awaiting-input-superseded-dismiss:focus-visible {
+  color: var(--ink-1);
+}
+
 /* The agent's words: compact reading measure with a slim gold rail so the
    question stands out cleanly without dominating the viewport. Long notes
    scroll inside the slip rather than shoving the composer off the screen. */
+.awaiting-input-quote-wrap {
+  display: grid;
+  gap: var(--sp-1);
+}
+
 .awaiting-input-quote {
   --awaiting-rail: var(--warn);
-  /* Four of its own lines, whatever leading the locale resolves (1.65 Latin,
-     1.8 Han) — compact enough to keep the transcript visible. */
-  max-height: calc(1lh * 4);
+  /* Eight of its own lines, whatever leading the locale resolves (1.65 Latin,
+     1.8 Han) — tall enough for background and facts without hiding the composer. */
+  max-height: calc(1lh * 8);
   margin: 0;
   padding: 0 0 0 var(--sp-2);
   overflow-y: auto;
@@ -26,6 +66,26 @@
   font: 400 var(--fs-transcript)/var(--leading-transcript, var(--leading-normal)) var(--font-sans);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+.awaiting-input-quote[data-expanded="true"] {
+  max-height: min(40vh, calc(1lh * 20));
+}
+
+.awaiting-input-quote-toggle {
+  width: fit-content;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  cursor: pointer;
+}
+
+.awaiting-input-quote-toggle:hover,
+.awaiting-input-quote-toggle:focus-visible {
+  color: var(--ink-1);
 }
 
 /* No question recorded / status copy: quiet prose without a quote rail. */
@@ -76,6 +136,48 @@ summary.awaiting-input-notes-title:hover { color: var(--ink-1); }
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.awaiting-input-choice-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.awaiting-input-choice-prefill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-h-xs);
+  height: var(--control-h-xs);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-2);
+  background: transparent;
+  color: var(--ink-3);
+  opacity: 0;
+  cursor: pointer;
+  transition:
+    opacity var(--t-fast) var(--ease),
+    background-color var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+
+.awaiting-input-choice-row:hover .awaiting-input-choice-prefill:not(:disabled),
+.awaiting-input-choice-row:focus-within .awaiting-input-choice-prefill:not(:disabled) {
+  opacity: 1;
+}
+
+.awaiting-input-choice-prefill:hover:not(:disabled),
+.awaiting-input-choice-prefill:focus-visible {
+  background: var(--control-fill);
+  color: var(--ink-1);
+}
+
+.awaiting-input-choice-prefill:disabled {
+  opacity: 0;
+  cursor: default;
 }
 
 .awaiting-input-choice {
@@ -129,6 +231,25 @@ summary.awaiting-input-notes-title:hover { color: var(--ink-1); }
   white-space: nowrap;
 }
 
+/* Business question options carry multi-clause consequences: place the effect
+   under the option label so it wraps cleanly without crowding the choice text. */
+.awaiting-input[data-kind="question"] .awaiting-input-choice:has(.awaiting-input-choice-effect) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  row-gap: var(--sp-0-5);
+  padding-block: var(--sp-1-5);
+}
+
+.awaiting-input[data-kind="question"] .awaiting-input-choice:has(.awaiting-input-choice-effect) .awaiting-input-choice-effect {
+  grid-column: 2;
+  grid-row: 2;
+  white-space: normal;
+}
+
+.awaiting-input[data-kind="question"] .awaiting-input-choice:has(.awaiting-input-choice-effect) .awaiting-input-choice-send {
+  grid-column: 3;
+  grid-row: 1;
+}
+
 .awaiting-input-choice:disabled:not([data-chosen]) .awaiting-input-choice-effect { color: var(--ink-4); }
 
 .awaiting-input-choice-send {
@@ -179,6 +300,9 @@ summary.awaiting-input-notes-title:hover { color: var(--ink-1); }
 .awaiting-input-sent > svg { flex: 0 0 auto; color: var(--action); }
 
 @media (max-width: 820px) {
+  .awaiting-input-quote:not([data-expanded="true"]) {
+    max-height: calc(1lh * 5);
+  }
   /* No room for a trailing column: the effect drops under the label, close
      enough to read as its second line. */
   .awaiting-input-choice {
@@ -198,6 +322,10 @@ summary.awaiting-input-notes-title:hover { color: var(--ink-1); }
   }
 
   .awaiting-input-choice-send {
+    opacity: 1;
+  }
+
+  .awaiting-input-choice-prefill:not(:disabled) {
     opacity: 1;
   }
 }

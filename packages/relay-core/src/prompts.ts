@@ -284,8 +284,8 @@ function promptPreludes(state: AgentState): string[] {
       [
         "[Finishing]",
         ...roundResultInstructions(state.round_result_file, state),
-        'When blocked, put the question for the human in "note". If the answer is one of a few choices, add "options": ["<short answer>", …] with 2–6 complete, distinct answers the human can pick as is; otherwise omit "options" entirely (a single option is dropped).',
-        'Relay displays the question in "note" and each answer in "options" to the user. Write both in the reply language and script defined by the execution policy. Keep JSON property names, status values, and identifiers as specified.',
+        'When blocked, put the question for the human in "note". If the answer is one of a few choices, add "options": ["<short answer>", …] with 2–6 complete, distinct answers the human can pick as is; otherwise omit "options" entirely (a single option is dropped). Optionally add "optionEffects": ["<short consequence>", …] aligned by index with "options" to explain what each choice changes for users or acceptance.',
+        'Relay displays the question in "note", each answer in "options", and any "optionEffects" to the user. Write them in the reply language and script defined by the execution policy. Keep JSON property names, status values, and identifiers as specified.',
         ...(state.round_result_run_id
           ? [`Include "runId": ${JSON.stringify(state.round_result_run_id)} in that JSON. Copy "runId" exactly; a verdict with any other runId is rejected.`]
           : []),

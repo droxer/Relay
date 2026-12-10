@@ -11,6 +11,11 @@ function setup(
   options = ["Staging", "Production"],
   waiting: Waiting = { kind: "question", text: "Which environment?", options, notes: [] },
   onMarkDone?: () => Promise<boolean>,
+  extras?: {
+    withPrefill?: boolean;
+    supersededNotice?: boolean;
+    onDismissSuperseded?: () => void;
+  },
 ) {
   const ref = createRef<ComposerHandle>();
   const onReply = vi.fn();
@@ -32,7 +37,10 @@ function setup(
     prompt={<AwaitingInputPrompt
       waiting={waiting}
       agentName="Ada"
+      supersededNotice={extras?.supersededNotice}
+      onDismissSuperseded={extras?.onDismissSuperseded}
       onChoose={(reply, sendOptions) => ref.current?.send(reply, sendOptions) ?? Promise.resolve(false)}
+      onPrefill={extras?.withPrefill ? (reply) => { ref.current?.setText(reply); ref.current?.focus(); } : undefined}
       onReply={onReply}
       onMarkDone={onMarkDone}
     />}
@@ -215,4 +223,68 @@ it("approves an approval wait in one pick and asks for changes by writing", asyn
   await waitFor(() => expect(screen.getByText("awaiting.sent_approval")).toBeTruthy());
   expect(screen.queryByRole("button", { name: /awaiting.choice_approve$/ })).toBeNull();
   expect(screen.queryByRole("button", { name: "awaiting.request_changes" })).toBeNull();
+});
+
+it("renders option effects beneath question choices while sending the option label as is", async () => {
+  const onSend = vi.fn(async () => true);
+  setup(onSend, [], {
+    kind: "question",
+    text: "Choose first release scope.",
+    options: ["A｜Both task types", "B｜Project tasks only"],
+    optionEffects: ["Verify both project and standalone tasks.", "Standalone tasks wait for a later release."],
+    notes: [],
+  });
+  const choiceA = screen.getByRole("button", { name: /A｜Both task types/ });
+  expect(screen.getByText("Verify both project and standalone tasks.")).toBeTruthy();
+  expect(screen.getByText("Standalone tasks wait for a later release.")).toBeTruthy();
+  const effectId = choiceA.getAttribute("aria-describedby");
+  expect(effectId).toBeTruthy();
+  expect(document.getElementById(effectId!)?.textContent).toBe("Verify both project and standalone tasks.");
+  fireEvent.click(choiceA);
+  await waitFor(() => expect(onSend).toHaveBeenCalledOnce());
+  expect(onSend).toHaveBeenLastCalledWith(undefined, undefined, { literal: true });
+});
+
+it("offers an expand/collapse toggle when a question quote overflows", async () => {
+  const originalScrollHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollHeight");
+  const originalClientHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientHeight");
+  Object.defineProperty(HTMLElement.prototype, "scrollHeight", { configurable: true, get: () => 240 });
+  Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get: () => 120 });
+  try {
+    setup(vi.fn(async () => true), [], {
+      kind: "question",
+      text: "Long background and verified facts.",
+      options: ["A", "B"],
+      notes: [],
+    });
+    const toggle = await screen.findByRole("button", { name: "awaiting.expand_question" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    const collapse = await screen.findByRole("button", { name: "awaiting.collapse_question" });
+    expect(collapse.getAttribute("aria-expanded")).toBe("true");
+  } finally {
+    if (originalScrollHeight) Object.defineProperty(HTMLElement.prototype, "scrollHeight", originalScrollHeight);
+    if (originalClientHeight) Object.defineProperty(HTMLElement.prototype, "clientHeight", originalClientHeight);
+  }
+});
+
+it("prefills a choice into the reply box for editing without sending immediately", () => {
+  const onSend = vi.fn(async () => true);
+  const { ref } = setup(onSend, ["Staging", "Production"], undefined, undefined, { withPrefill: true });
+  const prefillButtons = screen.getAllByRole("button", { name: "awaiting.prefill_option" });
+  expect(prefillButtons).toHaveLength(2);
+  fireEvent.click(prefillButtons[0]);
+  expect(ref.current?.getText()).toBe("Staging");
+  expect(onSend).not.toHaveBeenCalled();
+});
+
+it("renders an inline superseded notice that can be dismissed", () => {
+  const onDismissSuperseded = vi.fn();
+  setup(vi.fn(async () => true), ["Staging", "Production"], undefined, undefined, {
+    supersededNotice: true,
+    onDismissSuperseded,
+  });
+  expect(screen.getByText("awaiting.superseded_inline")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "awaiting.dismiss_notice" }));
+  expect(onDismissSuperseded).toHaveBeenCalledOnce();
 });

@@ -6,7 +6,7 @@ import type { AwaitingInput } from "../lib/awaitingInput";
 import { navigateToAppPath, pathForAppState } from "../lib/appRoute";
 import { taskRef } from "../lib/taskRef";
 import { Button } from "@/components/ui/button";
-import { ActionSend, ICON } from "./icons";
+import { ActionEdit, ActionRemove, ActionSend, ICON } from "./icons";
 
 type Choice = {
   label: string;
@@ -49,13 +49,19 @@ const ANNOUNCE_DELAY_MS = 150;
  * else has focus (or focus is on the prompt itself). Typing stays available
  * for anything else.
  */
-export function AwaitingInputPrompt({ waiting, agentName, nextAgentName, onChoose, onReply, onMarkDone }: {
+export function AwaitingInputPrompt({ waiting, agentName, nextAgentName, supersededNotice = false, onDismissSuperseded, onChoose, onPrefill, onReply, onMarkDone }: {
   waiting: AwaitingInput;
   agentName: string;
   /** An approval's: who takes the held step once it is approved. */
   nextAgentName?: string;
+  /** Shown inline after an earlier Answer hit `question_superseded`. */
+  supersededNotice?: boolean;
+  /** Dismisses the inline superseded notice. */
+  onDismissSuperseded?: () => void;
   /** Send this answer as the reply. */
   onChoose: (reply: string, options?: { intent?: "discuss"; approve?: true }) => Promise<boolean>;
+  /** Copy a choice into the reply box so the person can append conditions before sending. */
+  onPrefill?: (reply: string) => void;
   /** Put the caret in the composer. */
   onReply: () => void;
   /** Accept the task as it stands — the person's own mark done. */
@@ -64,7 +70,10 @@ export function AwaitingInputPrompt({ waiting, agentName, nextAgentName, onChoos
   const { t } = useTranslation();
   const headingId = useId();
   const sectionRef = useRef<HTMLElement | null>(null);
+  const quoteRef = useRef<HTMLQuoteElement | null>(null);
   const [chosen, setChosen] = useState<number | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [quoteOverflows, setQuoteOverflows] = useState(false);
   // Set once a pick went through: the prompt then says what happens next
   // instead of leaving a lit row and silence until the thread moves on.
   const [sent, setSent] = useState<string | null>(null);
@@ -82,6 +91,24 @@ export function AwaitingInputPrompt({ waiting, agentName, nextAgentName, onChoos
   // A gate stop and a spent budget both leave the next step to the person;
   // only an agent's question brings its own answers.
   const asked = waiting.kind === "question";
+  useEffect(() => {
+    if (!asked || !waiting.text) return;
+    const element = quoteRef.current;
+    if (!element) return;
+    const measure = () => {
+      if (!expanded) setQuoteOverflows(element.scrollHeight > element.clientHeight + 2);
+    };
+    const frame = window.requestAnimationFrame(measure);
+    if (typeof ResizeObserver === "undefined") {
+      return () => window.cancelAnimationFrame(frame);
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [asked, waiting.text, expanded]);
   // An approval holds the team's next step for the person: approving is one
   // pick, and anything written asks for changes instead (ADR-023).
   const approval = waiting.kind === "approval";
@@ -113,7 +140,12 @@ export function AwaitingInputPrompt({ waiting, agentName, nextAgentName, onChoos
     : !asked
     // At a gate stop or round limit, the person can write a reply or close the task.
     ? (markDone ? [markDone] : [])
-    : waiting.options.map((option) => ({ label: option, reply: option, sent: resumed }));
+    : waiting.options.map((option, index) => ({
+      label: option,
+      reply: option,
+      effect: waiting.optionEffects?.[index] || undefined,
+      sent: resumed,
+    }));
   const choose = async (index: number) => {
     const choice = choices[index];
     if (!choice || chosen !== null) return;
@@ -174,6 +206,21 @@ export function AwaitingInputPrompt({ waiting, agentName, nextAgentName, onChoos
   return (
     <section ref={sectionRef} className="composer-slip awaiting-input" data-kind={waiting.kind} aria-labelledby={headingId}>
       <p role="status" className="sr-only">{announced ? title : ""}</p>
+      {supersededNotice ? (
+        <div className="awaiting-input-superseded" role="status">
+          <span>{t("awaiting.superseded_inline")}</span>
+          {onDismissSuperseded ? (
+            <button
+              type="button"
+              className="awaiting-input-superseded-dismiss"
+              aria-label={t("awaiting.dismiss_notice")}
+              onClick={onDismissSuperseded}
+            >
+              <ActionRemove size={ICON.sm} aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <div className="composer-slip-head">
         <h2 id={headingId} className="composer-slip-title">{title}</h2>
         {task && taskHref ? (
@@ -199,7 +246,23 @@ export function AwaitingInputPrompt({ waiting, agentName, nextAgentName, onChoos
       ) : unreported ? (
         <p className="awaiting-input-quote" data-empty="true">{t("awaiting.unreported_text", { agent: agentName })}</p>
       ) : waiting.text ? (
-        <blockquote className="awaiting-input-quote">{waiting.text}</blockquote>
+        <div className="awaiting-input-quote-wrap">
+          <blockquote
+            ref={quoteRef}
+            className="awaiting-input-quote"
+            data-expanded={expanded || undefined}
+          >{waiting.text}</blockquote>
+          {asked && (quoteOverflows || expanded) ? (
+            <button
+              type="button"
+              className="awaiting-input-quote-toggle"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((current) => !current)}
+            >
+              {t(expanded ? "awaiting.collapse_question" : "awaiting.expand_question")}
+            </button>
+          ) : null}
+        </div>
       ) : (
         <p className="awaiting-input-quote" data-empty="true">{t("awaiting.no_question", { agent: agentName })}</p>
       )}
@@ -212,7 +275,7 @@ export function AwaitingInputPrompt({ waiting, agentName, nextAgentName, onChoos
       ) : choices.length ? (
         <ul className="awaiting-input-choices" aria-label={t("awaiting.choices")}>
           {choices.map((choice, index) => (
-            <li key={choice.reply}>
+            <li key={choice.reply} className="awaiting-input-choice-row">
               <button
                 type="button"
                 className="awaiting-input-choice"
@@ -228,6 +291,18 @@ export function AwaitingInputPrompt({ waiting, agentName, nextAgentName, onChoos
                 {choice.effect ? <span id={`${headingId}-effect-${index}`} className="awaiting-input-choice-effect" aria-hidden="true">{choice.effect}</span> : null}
                 <ActionSend className="awaiting-input-choice-send" size={ICON.sm} aria-hidden="true" />
               </button>
+              {asked && onPrefill ? (
+                <button
+                  type="button"
+                  className="awaiting-input-choice-prefill"
+                  disabled={chosen !== null}
+                  aria-label={t("awaiting.prefill_option", { option: choice.label })}
+                  title={t("awaiting.prefill_hint")}
+                  onClick={() => onPrefill(choice.reply)}
+                >
+                  <ActionEdit size={ICON.sm} aria-hidden="true" />
+                </button>
+              ) : null}
             </li>
           ))}
         </ul>

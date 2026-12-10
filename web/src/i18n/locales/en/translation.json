@@ -118,7 +118,8 @@
     "save_prerequisites": "Could not save the prerequisites. Check the connection and try again.",
     "go_home": "Go to Home",
     "open_project_lead": "Could not open the discussion with the Project Lead. Try again.",
-    "workflow_decision": "Could not record the workflow decision. Refresh the thread and try again."
+    "workflow_decision": "Could not record the workflow decision. Refresh the thread and try again.",
+    "workflow_decision_conflict": "This step has changed. The thread has been refreshed with the current state."
   },
   "skip_to_content": "Skip to content",
   "route_not_found": {
@@ -3095,7 +3096,14 @@
     "sent_done": "{{ref}} marked as complete.",
     "notes_summary_one": "{{count}} more thing is holding up the work",
     "notes_summary_other": "{{count}} more things are holding up the work",
-    "notes_title": "Also holding up the work:"
+    "notes_title": "Also holding up the work:",
+    "expand_question": "Show more",
+    "collapse_question": "Show less",
+    "prefill_option": "Edit \"{{option}}\" in the reply box",
+    "prefill_hint": "Edit in reply box",
+    "superseded_inline": "The previous question closed, so your reply was not sent. The current question is shown below and your draft is still in the box.",
+    "superseded_closed": "The previous question was already handled elsewhere, so your reply was not sent. Your draft is still in the box.",
+    "dismiss_notice": "Dismiss notice"
   },
   "recovery": {
     "title": "Next steps",
