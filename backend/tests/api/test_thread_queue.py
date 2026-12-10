@@ -8,6 +8,7 @@ from time import monotonic, sleep
 import pytest
 from fastapi.testclient import TestClient
 from relay.app import create_app
+from sqlalchemy import event
 
 
 def test_queue_is_shared_and_owner_scoped(tmp_path, monkeypatch):
@@ -413,6 +414,60 @@ def test_a_steered_message_is_sent_as_soon_as_the_stopped_run_settles(tmp_path, 
     assert sent == ["steer"]
     assert [m["id"] for m in store.get_session(tid)["messageQueue"]["messages"]] == ["q1"]
     assert thread_queue._followers == {}
+
+
+@pytest.mark.parametrize("delivered", [False, True])
+@pytest.mark.parametrize(("operation", "expected_reads"), [("stop", 1), ("receipt_stop", 1), ("steer", 0)])
+def test_stopping_a_thread_reads_history_only_for_the_response(monkeypatch, operation, expected_reads, delivered):
+    from relay.collaboration.thread_queue.dispatcher import ThreadQueueDispatcher
+    from relay.persistence.events import relay_event
+    from test_thread_same_computer_targets import _agent, _sync, _thread, _world
+
+    monkeypatch.setattr(ThreadQueueDispatcher, "follow_requested_send", lambda *_: None)
+    with _world(monkeypatch) as (app, client, node, _):
+        agent = _agent(app, node, "Solo", "codex")
+        _sync(app, node)
+        thread_id = _thread(app, node, agent)["id"]
+        path = f"/api/v1/threads/{thread_id}"
+        store = app.state.session_store
+        earlier_output = relay_event("agent.output", thread_id, {"text": "earlier output"})
+        store.append_event(thread_id, earlier_output, hydrate_events=False)
+        started = client.post(f"{path}/messages", json={"text": "First turn"})
+        assert started.status_code == 202, started.text
+        request = app.state.daemon_store.active_run_request_for_session_any_node(thread_id)
+        token = "token_node_here"
+        if delivered:
+            [start_command] = app.state.registry.take_commands(node["id"], token)
+        if operation == "steer":
+            queued = client.post(f"{path}/queue", json={"action": "enqueue", "id": "q_next", "text": "Send next"})
+            assert queued.status_code == 200, queued.text
+
+        reads: list[str] = []
+
+        def capture(_conn, _cursor, statement, _parameters, _context, _many):
+            if statement.startswith("SELECT session_events.payload") and "ORDER BY session_events.sequence" in statement:
+                reads.append(statement)
+
+        event.listen(store.engine, "before_cursor_execute", capture)
+        try:
+            if operation == "steer":
+                response = client.post(f"{path}/queue", json={"action": "steer", "id": "q_next"})
+                assert response.status_code == 200, response.text
+                assert response.json()["messages"][0]["id"] == "q_next"
+            else:
+                payload = {"expectedRunRequestId": request["id"]} if operation == "receipt_stop" else {}
+                response = client.post(f"{path}/cancellations", json=payload)
+                assert response.status_code == 202, response.text
+                assert earlier_output in response.json()["events"]
+        finally:
+            event.remove(store.engine, "before_cursor_execute", capture)
+
+        assert len(reads) == expected_reads
+        if delivered:
+            [cancel] = app.state.registry.take_commands(node["id"], token)
+            assert (cancel["type"], cancel["commandId"]) == ("run.cancel", start_command["id"])
+        else:
+            assert app.state.daemon_store.get_command(request["currentCommandId"])["status"] == "cancelled"
 
 
 @pytest.mark.parametrize("run_state", ["queued", "running", "exit_during_stop"])
