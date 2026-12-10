@@ -272,22 +272,22 @@ class RunAdmissionMixin(RegistryState):
             request = self.daemon_store.get_run_request(request_id)
             if not request:
                 raise KeyError(request_id)
-            session = self.store.get_session_header(request["sessionId"])
-            if session.get("status") in ("completed", "failed", "cancelled"):
+            session_status = self.store.session_status(request["sessionId"])
+            if session_status in ("completed", "failed", "cancelled"):
                 if request.get("status") == "prepared":
                     self.daemon_store.update_run_request_if_status(
                         request_id,
                         "prepared",
                         {
-                            "status": session["status"],
+                            "status": session_status,
                             "error": (
                                 "Prepared collaboration was not activated because "
-                                f"the session is {session['status']}."
+                                f"the session is {session_status}."
                             ),
                         },
                     )
                 raise ValueError(
-                    f"cannot activate collaboration request for {session['status']} session"
+                    f"cannot activate collaboration request for {session_status} session"
                 )
             if request.get("status") == "prepared":
                 request = self.ensure_task_execution_claim(request)
@@ -316,10 +316,10 @@ class RunAdmissionMixin(RegistryState):
                 )
             if request.get("currentCommandId"):
                 return request
-            session = self.store.get_session_header(request["sessionId"])
-            if session.get("status") in ("completed", "failed", "cancelled"):
+            session_status = self.store.session_status(request["sessionId"])
+            if session_status in ("completed", "failed", "cancelled"):
                 raise ValueError(
-                    f"cannot activate collaboration request for {session['status']} session"
+                    f"cannot activate collaboration request for {session_status} session"
                 )
             return self._enqueue_current_assignment(
                 request,

@@ -59,17 +59,13 @@ def daemon_command_queue_limit() -> int:
 
 
 def _assert_node_run_request_capacity(
-    node: dict[str, Any],
-    active_requests: list[dict[str, Any]],
-    request: dict[str, Any],
+    max_concurrent: int,
+    active_count: int,
 ) -> None:
-    max_concurrent = node.get("maxConcurrentRuns")
-    if not isinstance(max_concurrent, int) or max_concurrent <= 0:
-        max_concurrent = 1
     # Bound the durable queue separately from execution reservations. Allow
     # one capacity of extra requests for workspace waiters; dispatch claims
     # enforce the execution cap atomically under the same node-row mutex.
-    available = len(active_requests) < max_concurrent * 2
+    available = active_count < max(1, max_concurrent) * 2
     if not available:
         raise ComputerRunCapacityError("capacity_exhausted: Runtime node queue capacity is exhausted.")
 
