@@ -16,7 +16,7 @@ const NumberFieldContext = createContext<{
 } | null>(null)
 
 const numberFieldGroupVariants = cva(
-  "relative flex w-full justify-between rounded-md border border-field bg-background text-sm text-foreground transition-[color,background-color,border-color] hover:border-field-hover focus-within:border-ring aria-invalid:border-destructive has-aria-invalid:border-destructive data-disabled:pointer-events-none data-disabled:opacity-(--opacity-disabled)",
+  "relative flex w-full justify-between rounded-md border border-field bg-surface-sheet text-sm text-foreground transition-[color,background-color,border-color] hover:border-field-hover focus-within:border-ring aria-invalid:border-destructive has-aria-invalid:border-destructive data-disabled:pointer-events-none data-disabled:opacity-(--opacity-disabled)",
   {
     variants: {
       // Minimum heights follow the shared ladder and grow with their input.

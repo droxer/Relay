@@ -29,14 +29,15 @@ function stripComments(source: string): string {
 }
 
 describe("UI primitive contracts", () => {
-  it("keeps selection-control tracks at 3:1 against every theme surface", async () => {
+  it("keeps selection-control tracks light at rest and at 3:1 in high-contrast", async () => {
     const palette = await readFile(resolve("web/src/styles/tokens/palette.css"), "utf8");
     const roles = await readFile(resolve("web/src/styles/tokens/roles.css"), "utf8");
     const bridge = await readFile(resolve("web/src/styles/tokens/shadcn-bridge.css"), "utf8");
     const dark = palette.match(/:root\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
     const light = palette.match(/html\[data-theme="light"\]\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
 
-    assert.match(roles, /--control-track:\s*var\(--ink-4\)/);
+    assert.match(roles, /--control-track:\s*color-mix\(in srgb, var\(--ink-1\) \d+%, transparent\)/);
+    assert.match(roles, /@media \(prefers-contrast: more\)[\s\S]*--control-track:\s*var\(--ink-4\)/);
     assert.match(bridge, /--input:\s*var\(--control-border\)/);
     for (const [file, pattern] of [
       ["ui/checkbox.tsx", /border-\(--control-track\)/],

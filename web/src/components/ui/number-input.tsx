@@ -78,7 +78,7 @@ function NumberInput({
           placeholder={placeholder}
           aria-invalid={invalid || undefined}
           aria-describedby={describedBy}
-          className="px-9 placeholder:text-muted-foreground disabled:cursor-not-allowed"
+          className="px-9 placeholder:text-muted-soft disabled:cursor-not-allowed"
         />
         <NumberFieldIncrement aria-label={t("number_field.increase")} className={cn(stepButton, "end-0")} />
       </NumberFieldGroup>

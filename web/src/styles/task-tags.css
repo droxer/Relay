@@ -171,9 +171,9 @@
   /* A text field, so the text-field border (--field-border, held to 3:1),
      not the button-chrome --control-border it used to draw — it read as the
      one faint box in a form of firm ones. */
-  border: var(--stroke-w) solid var(--field-border);
+  border: var(--sp-hairline) solid var(--field-border);
   border-radius: var(--r-2);
-  background: var(--surface-0);
+  background: var(--surface-sheet);
   cursor: text;
   transition: border-color var(--t-fast) var(--ease);
 }

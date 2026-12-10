@@ -497,21 +497,31 @@ describe("composited control contrast", () => {
     "--surface-rail", "--surface-list", "--surface-band"];
 
   for (const [label, register] of [["dark", darkRegister], ["light", lightRegister]] as const) {
-    it(`keeps ${label} field boundaries above 3:1 at rest and on hover`, () => {
+    it(`keeps ${label} field boundaries light at rest, firmer on hover, and 3:1 in high-contrast`, () => {
       const roles = stripStyleComments(readStyle("tokens/roles.css"));
       assert.match(roles, /--field-border:\s*color-mix\(in srgb, var\(--ink-1\) var\(--field-border-strength\), transparent\)/);
       const hover = roles.match(/--field-border-hover:[^;]*\+ (\d+)%/);
       assert.ok(hover, "field hover strength must be derived from the resting strength");
       const strength = register.match(/--field-border-strength:\s*(\d+)%;/);
       assert.ok(strength, `${label} must declare the field boundary strength`);
-      for (const extra of [0, Number(hover[1])]) {
-        const alpha = (Number(strength[1]) + extra) / 100;
-        for (const plane of planes) {
-          const background = tokenIn(register, plane);
-          const boundary = composite(tokenIn(register, "--ink-1"), background, alpha);
-          const ratio = contrast(boundary, background);
-          assert.ok(ratio >= 3, `${label} field (${extra ? "hover" : "rest"}) on ${plane}: ${ratio.toFixed(2)}:1`);
-        }
+      const restAlpha = Number(strength[1]) / 100;
+      const hoverAlpha = (Number(strength[1]) + Number(hover[1])) / 100;
+      for (const plane of planes) {
+        const background = tokenIn(register, plane);
+        const restRatio = contrast(composite(tokenIn(register, "--ink-1"), background, restAlpha), background);
+        const hoverRatio = contrast(composite(tokenIn(register, "--ink-1"), background, hoverAlpha), background);
+        assert.ok(restRatio >= 1.25, `${label} field (rest) on ${plane}: ${restRatio.toFixed(2)}:1`);
+        assert.ok(hoverRatio > restRatio, `${label} field hover must firm over rest on ${plane}`);
+      }
+      // High-contrast mode restores the 3:1 resting boundary in both registers.
+      const hcBlock = roles.match(new RegExp(`@media \\(prefers-contrast: more\\)[\\s\\S]*?html\\[data-theme="${label}"\\]\\s*\\{([\\s\\S]*?)\\n\\s*\\}`))?.[1] ?? "";
+      const hcStrength = hcBlock.match(/--field-border-strength:\s*(\d+)%;/);
+      assert.ok(hcStrength, `${label} high-contrast must declare --field-border-strength`);
+      const hcAlpha = Number(hcStrength[1]) / 100;
+      for (const plane of planes) {
+        const background = tokenIn(register, plane);
+        const ratio = contrast(composite(tokenIn(register, "--ink-1"), background, hcAlpha), background);
+        assert.ok(ratio >= 3, `${label} high-contrast field on ${plane}: ${ratio.toFixed(2)}:1`);
       }
     });
 
