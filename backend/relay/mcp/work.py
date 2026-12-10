@@ -171,7 +171,9 @@ def stop_project_task(ctx: Any, grant: dict[str, Any], arguments: dict[str, Any]
         if not ctx.registry.get(request["nodeId"]):
             raise McpError(409, "task_run_not_stoppable")
         reason = arguments.get("reason", "").strip() or "Stopped by the Project Lead."
-        stopped = ctx.backend.cancel_run(request["nodeId"], thread_id, reason, actor_user_id=grant["ownerUserId"])
+        stopped = ctx.backend.cancel_run(
+            request["nodeId"], thread_id, reason, actor_user_id=grant["ownerUserId"], hydrate=False,
+        )
         if stopped is None:
             raise McpError(409, "task_run_not_stoppable")
         change_queue(ctx.session_store, thread_id, "pause")

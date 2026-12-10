@@ -401,7 +401,7 @@ def _cancel_message_run(
                 return ctx.session_store.get_session(session_id)
             cancelled = ctx.backend.cancel_run(
                 current["nodeId"], session_id, reason, actor_user_id=actor["userId"],
-                actor_is_admin=bool(actor.get("isAdmin")), expected_run_request_id=expected,
+                actor_is_admin=bool(actor.get("isAdmin")), expected_run_request_id=expected, hydrate=False,
             )
             if cancelled is not None and not preserve_queue:
                 change_queue(ctx.session_store, session_id, "pause")
@@ -420,14 +420,14 @@ def steer_thread_queue(
             return live
         return stop_and_send(
             ctx.session_store, session_id, message_id,
-            lambda: _cancel_thread_execution(ctx, session_id, actor, "Send queued message first."),
+            lambda: _cancel_thread_execution(ctx, session_id, actor, "Send queued message first.", hydrate=False),
         )
 
 
 def _cancel_thread_execution(
-    ctx: AppContext, session_id: str, actor: Actor, reason: str,
+    ctx: AppContext, session_id: str, actor: Actor, reason: str, *, hydrate: bool = True,
 ) -> dict[str, Any]:
-    session = ctx.session_store.get_session(session_id)
+    session = ctx.session_store.get_session_header(session_id)
     daemon_store = ctx.registry.daemon_store
     node = next(
         (
@@ -448,6 +448,7 @@ def _cancel_thread_execution(
             reason,
             actor_user_id=actor["userId"],
             actor_is_admin=bool(actor.get("isAdmin")),
+            hydrate=hydrate,
         )
         if cancelled is not None:
             return cancelled
@@ -456,7 +457,7 @@ def _cancel_thread_execution(
         # finalizing. Cancel the thread itself rather than failing: Stop must
         # never be a dead end that leaves a thread stuck running forever.
     if session.get("status") in ("completed", "failed", "cancelled"):
-        return session
+        return ctx.session_store.get_session(session_id) if hydrate else session
     task_id, task_owner = thread_task_scope(
         session, run_request, ctx.task_store, daemon_store
     )
@@ -466,7 +467,7 @@ def _cancel_thread_execution(
         task_id=task_id,
         task_execution_owner=task_owner,
         owner_user_id=actor["userId"],
-    ).cancel_session(session_id, reason, actor_user_id=actor["userId"])
+    ).cancel_session(session_id, reason, actor_user_id=actor["userId"], hydrate=hydrate)
 
 
 @router.post("/threads/{session_id}/assignments", response_model=dict[str, Any])
