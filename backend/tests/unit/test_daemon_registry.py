@@ -1227,13 +1227,12 @@ def test_staged_command_is_relinked_after_dispatcher_crash_before_link() -> None
 
     async def run_flow() -> None:
         with TemporaryDirectory() as root:
-            database_url = f"sqlite:///{root}/daemon.db"
+            database_url = sqlite_url(Path(root) / "daemon")
             session_store = make_session_store(root)
             registry = DaemonNodeRegistry(session_store, FailingLinkStore(database_url))
             registry.register(
                 {
                     "sandboxId": "sbx_alice",
-                    "userId": "alice",
                     "token": "node_token",
                     "workspacePath": "/workspace/alice",
                     "protocolVersion": 1,
@@ -1248,6 +1247,7 @@ def test_staged_command_is_relinked_after_dispatcher_crash_before_link() -> None
                     "sbx_alice",
                     {
                         "taskGoal": "recover orphaned stage",
+                        "agentFirst": True,
                         "assignments": [{"agent": "codex"}],
                     },
                 )
@@ -1257,15 +1257,37 @@ def test_staged_command_is_relinked_after_dispatcher_crash_before_link() -> None
             staged = restarted_store.pending_command_for_run_request(request["id"])
             assert staged is not None
 
-            restarted = DaemonNodeRegistry(make_session_store(root), restarted_store)
+            restarted_sessions = make_session_store(root)
+            restarted = DaemonNodeRegistry(restarted_sessions, restarted_store)
+            snapshot_reads = []
+
+            def observe_snapshot(_conn, _cursor, statement, _parameters, _context, _many):
+                if statement.startswith("SELECT sessions.snapshot,"):
+                    snapshot_reads.append(statement)
+
             assert restarted.take_commands("sbx_alice", "node_token") == []
-            restarted.reap_stale_runs()
-            [command] = restarted.take_commands("sbx_alice", "node_token")
+            event.listen(restarted_sessions.engine, "before_cursor_execute", observe_snapshot)
+            try:
+                restarted.reap_stale_runs()
+                [command] = restarted.take_commands("sbx_alice", "node_token")
+                restarted.handle_event("sbx_alice", {
+                    "type": "run.executing", "commandId": command["id"], "leaseId": command["leaseId"],
+                    "sessionId": command["sessionId"], "runId": command["runId"],
+                    "agent": command["agent"],
+                }, "node_token")
+            finally:
+                event.remove(restarted_sessions.engine, "before_cursor_execute", observe_snapshot)
             assert command["id"] == staged["id"]
             assert (
                 restarted_store.pending_command_for_run_request(request["id"]) is None
             )
             assert len(restarted_store.list_active_runs("sbx_alice")) == 1
+            started = [
+                item["runId"] for item in restarted_sessions.get_session(command["sessionId"])["events"]
+                if item["type"] == "agent.started"
+            ]
+            assert started == [command["runId"]]
+            assert not snapshot_reads
 
     asyncio.run(run_flow())
 
