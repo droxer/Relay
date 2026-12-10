@@ -12,7 +12,11 @@ import { sendTerminalEvent, terminalEventPayload } from './terminal-event-payloa
 import { errorBodyDetail, responseErrorDetail } from './http-error-detail.js';
 
 const permanentlyRejected = (status: number) => status >= 400 && status < 500 && ![408, 429].includes(status);
-const outboxes = new WeakMap<typeof fetch, TerminalOutbox>();
+interface OutboxTransport {
+  outbox: TerminalOutbox;
+  sendRetained(input: Parameters<typeof fetch>[0], init: RequestInit, body: unknown): Promise<Response> | undefined;
+}
+const outboxes = new WeakMap<typeof fetch, OutboxTransport>();
 const terminalTypes = new Set(['run.completed', 'run.failed', 'run.cancelled']);
 const outputTypes = new Set(['run.output', 'run.output.batch', 'run.collaboration']);
 const REPORT_REQUEST_TIMEOUT_MS = 15_000;
@@ -40,24 +44,28 @@ function reportKey(event: Record<string, unknown>): string {
 export function hasPendingDurableReport(send: typeof fetch, body: unknown): boolean {
   const event = body as Record<string, unknown> | null;
   if (!event || !durable(event) || typeof event.commandId !== 'string') return true;
-  return outboxes.get(send)?.hasPendingReport(event) ?? true;
+  return outboxes.get(send)?.outbox.hasPendingReport(event) ?? true;
 }
 export function persistTerminalEvent(send: typeof fetch, body: unknown): Promise<void> {
   const event = body as Record<string, unknown> | null;
-  if (event && durable(event) && typeof event.commandId === 'string') return outboxes.get(send)?.capture(event) ?? Promise.resolve();
+  if (event && durable(event) && typeof event.commandId === 'string') return outboxes.get(send)?.outbox.capture(event) ?? Promise.resolve();
   return Promise.resolve();
 }
+export function sendRetainedReport(send: typeof fetch, input: Parameters<typeof fetch>[0],
+  init: RequestInit, body: unknown): Promise<Response> | undefined {
+  return outboxes.get(send)?.sendRetained(input, init, body);
+}
 export function queuesOutputForReplay(send: typeof fetch, body: unknown): boolean {
-  return !!body && outputTypes.has(String((body as Record<string, unknown>).type)) && (outboxes.get(send)?.usesBatching() ?? false);
+  return !!body && outputTypes.has(String((body as Record<string, unknown>).type)) && (outboxes.get(send)?.outbox.usesBatching() ?? false);
 }
 export function hasPendingOutput(send: typeof fetch, commandId: string): boolean {
-  return outboxes.get(send)?.hasPendingOutput(commandId) ?? false;
+  return outboxes.get(send)?.outbox.hasPendingOutput(commandId) ?? false;
 }
 export function hasQuarantinedOutput(send: typeof fetch, commandId: string): boolean {
-  return outboxes.get(send)?.hasQuarantinedOutput(commandId) ?? false;
+  return outboxes.get(send)?.outbox.hasQuarantinedOutput(commandId) ?? false;
 }
 export function onOutputSettled(send: typeof fetch, commandId: string, listener: () => void): () => void {
-  return outboxes.get(send)?.onOutputSettled(commandId, listener) ?? (() => {});
+  return outboxes.get(send)?.outbox.onOutputSettled(commandId, listener) ?? (() => {});
 }
 export interface TerminalRecord { key: string; event: Record<string, unknown>; durable?: Promise<void> }
 interface RecordIndex { owner: string; sequence: number; lastSequence?: number; terminal: boolean; bytes: number }
@@ -547,7 +555,18 @@ export class TerminalOutbox {
       }
       return send(input, init);
     };
-    outboxes.set(wrapped, this);
+    outboxes.set(wrapped, {
+      outbox: this,
+      sendRetained: (input, init, body) => {
+        const event = body as Record<string, unknown> | null;
+        if (!event || typeof event.commandId !== 'string' || !durable(event)) return undefined;
+        const key = reportKey(event);
+        // The retained payload can already be smaller than the producer's
+        // event. Look it up before encoding any outbound JSON.
+        if (this.index.has(key)) return this.deliver(send, input, init, this.read(key));
+        return undefined;
+      },
+    });
     return wrapped;
   }
   private async replayBatch(send: typeof fetch, eventUrl: string, token: string, ordered: Array<[string, RecordIndex]>, signal?: AbortSignal): Promise<void> {

@@ -1,5 +1,5 @@
 import type { DaemonLogger, DaemonLogFields } from './index.js';
-import { persistTerminalEvent, queuesOutputForReplay, hasPendingDurableReport } from './terminal-outbox.js';
+import { persistTerminalEvent, queuesOutputForReplay, hasPendingDurableReport, sendRetainedReport } from './terminal-outbox.js';
 import { consumeResponseBody, responseErrorDetail, transportErrorDetail } from './http-error-detail.js';
 import { retryAfterMs } from './transport-retry.js';
 
@@ -204,15 +204,16 @@ export async function postJsonRequest(
   signal?: AbortSignal,
   timeoutMs?: number,
 ): Promise<Response> {
-  const response = await fetchFn(url, {
+  const init: RequestInit = {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: JSON.stringify(body),
     signal: requestSignal(signal, timeoutMs),
-  });
+  };
+  const response = await (sendRetainedReport(fetchFn, url, init, body)
+    ?? fetchFn(url, { ...init, body: JSON.stringify(body) }));
   if (!response.ok) {
     throw new DaemonHttpError(`POST ${url} failed: ${response.status} ${await responseErrorDetail(response)}`, response.status, retryAfterMs(response.headers.get("Retry-After")));
   }
