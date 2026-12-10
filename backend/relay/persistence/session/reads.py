@@ -181,7 +181,7 @@ class SessionReadRows(SessionStoreState):
                 raise KeyError(session_id)
             snapshot = row["snapshot"] or {}
             if defer_agent_logs and snapshot.get("agentRuns"):
-                events = read_dispatch_events(conn, self.events, row["id"])
+                events = read_dispatch_events(conn, row["id"])
             else:
                 events = self._events_for_session(
                     conn, row["id"], event_types, before_sequence=row["version"] if include_event_boundary else None,
