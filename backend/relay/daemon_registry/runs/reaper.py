@@ -563,7 +563,7 @@ class RunReaperMixin(RegistryState):
         return claimed, claimed_command
 
     def _recover_linked_request(self, request: dict[str, Any], command_id: str) -> None:
-        command_record = self.daemon_store.get_command(command_id)
+        command_record = self.daemon_store.get_command_recovery(command_id)
         if command_record and command_record.get("status") == "pending":
             assert_workflow_runtime_supported(request)
             if self._follow_up_backing_off(request):

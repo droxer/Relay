@@ -127,6 +127,26 @@ def test_other_replica_reaps_leased_command_without_loading_its_payload(replicas
     assert daemon.active_run_request_for_session_any_node(session["id"])["status"] == "running"
 
 
+def test_other_replica_recovers_the_terminal_event_from_a_linked_command(replicas):
+    sessions, daemon, first, second, _ = replicas
+    session, command = start(first)
+    completed = dict(
+        type="run.completed", commandId=command["id"], sessionId=session["id"],
+        runId=command["runId"], leaseId=command["leaseId"], agent="codex", exitCode=0,
+        agentLog="completed before the replica restarted",
+    )
+    assert daemon.mark_command_completed("node", completed)
+    request = daemon.active_run_request_for_session_any_node(session["id"])
+    assert request["status"] == "running"
+
+    second.reap_stale_runs(force=True)
+
+    thread = sessions.get_session(session["id"])
+    assert thread["status"] == "completed"
+    assert thread["agentRuns"][-1]["agentLog"] == completed["agentLog"]
+    assert daemon.get_run_request(request["id"])["status"] == "completed"
+
+
 def test_progress_throttle_discards_expired_keys(replicas, monkeypatch):
     from relay.daemon_registry.runs import events
 
