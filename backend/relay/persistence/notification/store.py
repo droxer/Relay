@@ -24,7 +24,7 @@ from itertools import batched
 from json import dumps
 from typing import Any
 
-from sqlalchemy import Text, and_, cast, delete, func, literal_column, or_, select, update
+from sqlalchemy import Text, and_, cast, delete, func, literal_column, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
@@ -34,6 +34,29 @@ from ..tables.notifications import notifications, notification_watch_state, noti
 
 # The inbox shows recent notices; older ones are pruned by the watcher.
 MAX_LIST_LIMIT = 100
+
+# Keep the unfiltered index-only count fast when the user has no muted kinds.
+# As in _muted_kinds, only top-level strings in an array can mute a notice.
+_POSTGRES_UNREAD_COUNT = text("""
+    SELECT CASE WHEN cardinality(muted.kinds) = 0 THEN (
+        SELECT count(*) FROM notifications
+        WHERE user_id = :user_id AND cleared_at IS NULL AND read_at IS NULL
+    ) ELSE (
+        SELECT count(*) FROM notifications
+        WHERE user_id = :user_id AND cleared_at IS NULL AND read_at IS NULL
+          AND kind <> ALL (muted.kinds)
+    ) END
+    FROM (
+        SELECT ARRAY(
+            SELECT value #>> '{}'
+            FROM notification_preferences
+            CROSS JOIN LATERAL jsonb_array_elements(
+                CASE WHEN jsonb_typeof(muted_kinds) = 'array' THEN muted_kinds END
+            ) AS entry(value)
+            WHERE user_id = :user_id AND jsonb_typeof(value) = 'string'
+        ) AS kinds
+    ) AS muted
+""")
 
 type WatchTransition = tuple[str, str | None, str]
 
@@ -178,6 +201,8 @@ class DatabaseNotificationStore:
 
     def count_unread(self, user_id: str) -> int:
         with store_transaction(self.engine) as conn:
+            if conn.dialect.name == "postgresql":
+                return int(conn.execute(_POSTGRES_UNREAD_COUNT, {"user_id": user_id}).scalar_one())
             return self._count_unread(conn, self._visible(user_id, self._muted_kinds(conn, user_id)))
 
     @staticmethod

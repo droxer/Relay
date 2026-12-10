@@ -98,7 +98,7 @@ def test_postgres_unread_count_reads_visibility_in_one_statement(ada: TestClient
     statements: list[str] = []
 
     def record_query(_conn, _cursor, statement, _parameters, _context, _executemany):
-        if statement.startswith("SELECT") and "notification" in statement:
+        if statement.lstrip().startswith("SELECT") and "notification" in statement:
             statements.append(statement)
 
     event.listen(store.engine, "before_cursor_execute", record_query)
