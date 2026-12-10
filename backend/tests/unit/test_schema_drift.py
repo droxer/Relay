@@ -398,8 +398,10 @@ def test_postgres_recovery_claims_disjoint_pages_and_expired_claims_recover(migr
     node = {'id': node_id, 'status': 'ready', 'workspacePath': '/work', 'sandboxMode': 'none', 'createdAt': now, 'updatedAt': now}
     with a.engine.begin() as conn:
         conn.execute(insert(a.nodes).values(**node_to_row(node)))
-        for _ in range(4):
+        for index in range(4):
             request = {'id': str(uuid.uuid4()), 'sessionId': str(uuid.uuid4()), 'taskGoal': 'test', 'assignments': [], 'status': 'running', 'createdAt': now, 'updatedAt': now}
+            if index % 2:
+                request['currentCommandId'] = str(uuid.uuid4())
             conn.execute(insert(a.run_requests).values(**run_request_to_row(request, node_pk=node_id)))
     with ThreadPoolExecutor(2) as pool:
         pages = list(pool.map(lambda store: store.claim_recovery_requests(limit=2), [a, b]))

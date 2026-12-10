@@ -12,12 +12,17 @@ from typing import Any
 from sqlalchemy import (
     bindparam,
     case,
+    func,
     insert,
+    literal,
     or_,
     select,
+    true,
     update,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.sql.selectable import FromClause
 from ..db_time import require_db_time
 from ..events import daemon_event
 from ...core.ids import new_database_id, now_iso
@@ -30,6 +35,7 @@ from ...core.daemon_records import (
     runtime_run_capacity,
     DISPATCH_CLAIM_EXPIRES_STATE_KEY,
     DISPATCH_CLAIM_ID_STATE_KEY,
+    EXECUTION_INTERRUPTED_STATE_KEY,
     RUNTIME_STARTED_COMMAND_STATE_KEY,
     TERMINAL_CLAIM_EXPIRES_STATE_KEY,
     TERMINAL_CLAIM_ID_STATE_KEY,
@@ -37,7 +43,7 @@ from ...core.daemon_records import (
     TERMINAL_EVENT_STATE_KEY,
     ThreadRunActiveError,
 )
-from ..sql import set_json_field
+from ..sql import jsonb_fields, set_json_field
 from .rows import (
     lease_expires_at,
     row_to_command,
@@ -68,6 +74,42 @@ _ACTIVE_RESERVATIONS = select(*(
 _ACTIVE_RESERVATIONS_WITH_PARENT = _ACTIVE_RESERVATIONS.add_columns(
     run_requests.c.state["_relay_parallel_workflow"].label("parallel_workflow"),
 )
+
+_LINKED_RECOVERY_STATE = ("_relay_stop_command_id", EXECUTION_INTERRUPTED_STATE_KEY)
+_RECOVERY_PAYLOAD_FIELDS = {"task_goal", "assignments", "state"}
+_RECOVERY_BATCH = select(run_requests).where(
+    active_run_request,
+    or_(run_requests.c.recovery_after.is_(None), run_requests.c.recovery_after <= bindparam("recovery_now")),
+).order_by(run_requests.c.recovery_after.asc().nulls_first(), run_requests.c.id).limit(
+    bindparam("recovery_limit"),
+).with_for_update(skip_locked=True).subquery("recovery_batch")
+
+
+def _recovery_claim_statement(*, postgres: bool) -> Any:
+    requests = _RECOVERY_BATCH.c
+    linked = (requests.status == "running") & requests.current_command_id.is_not(None)
+    source: FromClause = _RECOVERY_BATCH
+    if postgres:
+        # Expand the two recovery markers together. Separate JSONB reads can
+        # each decompress the same large Run Request state.
+        # A malformed legacy state must not prevent its neighbors from being claimed.
+        marker_state = case(
+            (linked & (func.jsonb_typeof(requests.state) == "object"), requests.state),
+            else_=literal({}, type_=JSONB),
+        )
+        fields = jsonb_fields(marker_state, *_LINKED_RECOVERY_STATE)
+        source = source.join(fields, true())
+        state_columns = tuple(fields.c[key] for key in _LINKED_RECOVERY_STATE)
+    else:
+        state_columns = tuple(case((linked, requests.state[key])).label(key) for key in _LINKED_RECOVERY_STATE)
+    return select(*(
+        case((~linked, column)).label(column.name) if column.name in _RECOVERY_PAYLOAD_FIELDS else column
+        for column in requests
+    ), *state_columns).select_from(source).order_by(requests.recovery_after.asc().nulls_first(), requests.id)
+
+
+_POSTGRES_RECOVERY_CLAIM = _recovery_claim_statement(postgres=True)
+_SQLITE_RECOVERY_CLAIM = _recovery_claim_statement(postgres=False)
 
 
 class RunRequestRows(DaemonStoreState):
@@ -217,17 +259,24 @@ class RunRequestRows(DaemonStoreState):
         return {"id": str(row.id), "status": row.status, "currentCommandId": row.current_command_id}
 
     def claim_recovery_requests(self, *, limit: int = 100, lease_seconds: float = 5.0) -> list[dict[str, Any]]:
+        """Claim the next page, projecting running requests with a linked command."""
         now = require_db_time(now_iso())
         with store_transaction(self.engine) as conn:
-            statement = select(self.run_requests).where(
-                active_run_request,
-                or_(self.run_requests.c.recovery_after.is_(None), self.run_requests.c.recovery_after <= now),
-            ).order_by(self.run_requests.c.recovery_after.asc().nulls_first(), self.run_requests.c.id).limit(max(1, limit)).with_for_update(skip_locked=True)
-            rows = conn.execute(statement).mappings().all()
+            statement = _POSTGRES_RECOVERY_CLAIM if conn.dialect.name == "postgresql" else _SQLITE_RECOVERY_CLAIM
+            rows = conn.execute(statement, {"recovery_now": now, "recovery_limit": max(1, limit)}).mappings().all()
             if rows:
                 conn.execute(update(self.run_requests).where(self.run_requests.c.id.in_([row["id"] for row in rows])).values(
                     recovery_after=now + timedelta(seconds=lease_seconds)))
-            return [row_to_run_request(row) for row in rows]
+            requests = []
+            for row in rows:
+                request = row_to_run_request(row)
+                if row["task_goal"] is None:
+                    # The reaper must reload before using the assignment or full
+                    # state for a recovery transition.
+                    del request["taskGoal"], request["assignments"]
+                    request["state"] = {key: row[key] for key in _LINKED_RECOVERY_STATE if row[key] is not None}
+                requests.append(request)
+            return requests
 
     def list_active_run_requests(
         self, node_id: str | None = None, *, session_ids: set[str] | None = None, limit: int | None = None, after_id: str | None = None
