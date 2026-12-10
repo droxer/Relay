@@ -13,8 +13,11 @@ from itertools import batched
 from typing import Any
 from loguru import logger
 from sqlalchemy import (
+    Text,
     func,
     insert,
+    literal,
+    literal_column,
     select,
     update,
 )
@@ -236,7 +239,7 @@ class SessionArtifactRows(SessionStoreState):
                     for artifact, content in artifacts]
         if not prepared:
             return 0
-        count, _ = self._write_workspace_artifacts(session_id, prepared)
+        count, _ = self._write_workspace_artifacts(session_id, prepared, include_existing_artifacts=False)
         return count
 
     def _prepare_workspace_artifact(
@@ -255,9 +258,12 @@ class SessionArtifactRows(SessionStoreState):
 
     def _write_workspace_artifacts(
         self, session_id: str, prepared: list[tuple[dict[str, Any], dict[str, Any], str | None]],
+        *, include_existing_artifacts: bool = True,
     ) -> tuple[int, dict[str, Any]]:
         try:
-            return self._insert_artifacts_with_events(session_id, prepared)
+            return self._insert_artifacts_with_events(
+                session_id, prepared, include_existing_artifacts=include_existing_artifacts,
+            )
         except KeyError:
             keys = [key for _, metadata, _ in prepared if (key := metadata.get("blobKey"))]
             if keys:
@@ -274,10 +280,16 @@ class SessionArtifactRows(SessionStoreState):
 
     def _insert_artifacts_with_events(
         self, session_id: str, prepared: list[tuple[dict[str, Any], dict[str, Any], str | None]],
+        *, include_existing_artifacts: bool = True,
     ) -> tuple[int, dict[str, Any]]:
         with store_transaction(self.engine) as conn:
+            snapshot = self.sessions.c.snapshot
+            append_in_database = not include_existing_artifacts and conn.dialect.name == "postgresql"
+            read_snapshot = snapshot
+            if append_in_database:
+                read_snapshot = snapshot.op("-")(literal("artifacts", type_=Text)).label("snapshot")
             row = conn.execute(select(
-                self.sessions.c.id, self.sessions.c.snapshot, self.sessions.c.version,
+                self.sessions.c.id, read_snapshot, self.sessions.c.version,
             ).where(self.sessions.c.id == session_id).with_for_update()).mappings().first()
             if not row:
                 raise KeyError(session_id)
@@ -305,11 +317,23 @@ class SessionArtifactRows(SessionStoreState):
                 session_event_to_row(session_pk, sequence + offset, event)
                 for offset, event in enumerate(events)
             ])
+            if append_in_database:
+                session["artifacts"] = []
             append_artifacts(session, artifacts)
             session["updatedAt"] = events[-1]["timestamp"]
-            conn.execute(update(self.sessions).where(self.sessions.c.id == session_pk).values(
-                **session_to_row(session, version=version, database_id=session_pk)
-            ))
+            values = session_to_row(session, version=version, database_id=session_pk)
+            if append_in_database:
+                # The row is locked. Retain the original array in order while
+                # writing only the reduced snapshot fields and the new items.
+                projected_snapshot = values["snapshot"]
+                new_artifacts = projected_snapshot.pop("artifacts")
+                previous_artifacts = func.coalesce(snapshot["artifacts"], literal([], type_=snapshot.type))
+                values["snapshot"] = func.jsonb_set(
+                    literal(projected_snapshot, type_=snapshot.type),
+                    literal_column("'{artifacts}'"),
+                    previous_artifacts.op("||")(literal(new_artifacts, type_=snapshot.type)),
+                )
+            conn.execute(update(self.sessions).where(self.sessions.c.id == session_pk).values(**values))
             self._index_workspace_files(conn, session_pk, session, artifacts)
             publish_database_notification(conn, self.engine, self._event_changes.database_channel, f"session:{session_id}")
             self._notify_event(session_id)

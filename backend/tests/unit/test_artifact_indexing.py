@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+from contextlib import nullcontext
 import threading
 from datetime import UTC, datetime
 from tempfile import TemporaryDirectory
@@ -26,6 +27,7 @@ from relay.execution.artifact_indexing import ArtifactIndexWorker
 from relay.persistence.engine import store_transaction
 from relay.persistence.session.artifact_indexing import ARTIFACT_INDEX_BATCH_LIMIT
 from relay.persistence.session.store import DatabaseSessionStore
+from relay.sessions.controller import SessionController
 from blob_fakes import MemoryBlobStore
 from store_fixtures import drain_artifact_indexing, make_daemon_store, make_session_store
 from relay.security.auth import DatabaseAccountAuthStore
@@ -475,16 +477,24 @@ def test_indexed_batch_releases_bytes_and_preserves_replay_receipt(tmp_path) -> 
         assert conn.scalar(select(store.artifact_index_batches.c["items"])) == []
 
 
-def test_indexing_artifacts_reads_the_snapshot_only_for_the_write(tmp_path) -> None:
-    store = make_session_store(tmp_path)
+@pytest.mark.parametrize("database", ["default", pytest.param("postgres", marks=pytest.mark.postgres)])
+def test_indexing_artifacts_reads_only_the_snapshot_fields_needed_for_writing(tmp_path, database) -> None:
+    with disposable_postgres_url() if database == "postgres" else nullcontext(None) as url:
+        store = DatabaseSessionStore(url) if url else make_session_store(tmp_path)
+        _assert_artifact_indexing_snapshot_write(store)
+
+
+def _assert_artifact_indexing_snapshot_write(store) -> None:
     session = store.create_session({"taskGoal": "produce", "workspacePath": "/ws"})
+    SessionController(store).record_agent_started(session["id"], {"runId": "run-1", "agent": "codex"})
     other = {**_artifact_item("33333333-3333-4333-8333-333333333333", b"other"), "workspaceRelativePath": "b.pdf"}
     first = _artifact_item(ARTIFACT_ID, b"first")
     existing = {**_artifact_item("11111111-1111-4111-8111-111111111111", b"existing"), "workspaceRelativePath": "c.pdf"}
     earlier = {**first, "id": "55555555-5555-4555-8555-555555555555", "agentRunId": "run-0"}
     duplicate = {**existing, "id": "44444444-4444-4444-8444-444444444444"}
     store.index_workspace_artifact(session["id"], existing, b"existing")
-    store.index_workspace_artifact(session["id"], earlier, b"earlier")
+    _, snapshot = store.index_workspace_artifact(session["id"], earlier, b"earlier", hydrate_events=False)
+    assert [item["id"] for item in snapshot["artifacts"]] == [existing["id"], earlier["id"]]
     store.enqueue_workspace_artifacts(session["id"], "run-1", None, [first, other, duplicate])
     event_reads = []
     full_snapshot_reads = []
@@ -493,7 +503,7 @@ def test_indexing_artifacts_reads_the_snapshot_only_for_the_write(tmp_path) -> N
     def track_reads(_conn, _cursor, statement, _parameters, _context, _executemany):
         if statement.startswith("SELECT") and "FROM session_events" in statement:
             event_reads.append(statement)
-        if statement.startswith("SELECT") and "sessions.snapshot" in statement.split("\nFROM", 1)[0]:
+        if statement.startswith("SELECT") and "sessions.snapshot," in statement.split("\nFROM", 1)[0]:
             full_snapshot_reads.append(statement)
         if statement.startswith("UPDATE sessions") and "snapshot" in statement:
             snapshot_writes.append(statement)
@@ -504,7 +514,7 @@ def test_indexing_artifacts_reads_the_snapshot_only_for_the_write(tmp_path) -> N
     finally:
         event.remove(store.engine, "before_cursor_execute", track_reads)
     assert not event_reads
-    assert len(full_snapshot_reads) == 1
+    assert len(full_snapshot_reads) == (0 if store.engine.dialect.name == "postgresql" else 1)
     assert len(snapshot_writes) == 1
     events = store.read_event_page(session["id"])["events"]
     assert [event["artifact"]["id"] for event in events if event["type"] == "artifact.created"] == [
@@ -512,6 +522,12 @@ def test_indexing_artifacts_reads_the_snapshot_only_for_the_write(tmp_path) -> N
     ]
     assert store.read_artifact_content(session["id"], ARTIFACT_ID) == b"first"
     assert store.read_artifact_content(session["id"], other["id"]) == b"other"
+    persisted = store.get_session_header(session["id"])
+    assert [item["id"] for item in persisted["artifacts"]] == [existing["id"], earlier["id"], ARTIFACT_ID, other["id"]]
+    assert persisted["agentRuns"][0]["artifactIds"] == [existing["id"], ARTIFACT_ID, other["id"]]
+    assert persisted["eventCount"] == len(events)
+    indexed = {item["workspaceRelativePath"]: item["id"] for item in store.list_artifact_summaries()}
+    assert indexed == {"a.pdf": ARTIFACT_ID, "b.pdf": other["id"], "c.pdf": existing["id"]}
 
 
 @pytest.mark.postgres
