@@ -87,7 +87,7 @@ def recorded_task_workspace(
     by_id = {node["id"]: node for node in nodes or []}
     for session_id in reversed(task.get("linkedSessionIds") or []):
         try:
-            session = session_store.get_session(session_id)
+            session = session_store.get_session_header(session_id)
         except (KeyError, FileNotFoundError):
             continue
         if not session:
@@ -134,7 +134,7 @@ def recorded_task_session_id(task: dict[str, Any], session_store: Any) -> str | 
         return str(binding["sessionId"])
     for session_id in reversed(task.get("linkedSessionIds") or []):
         try:
-            session = session_store.get_session(session_id)
+            session = session_store.get_session_header(session_id)
         except (KeyError, FileNotFoundError):
             continue
         if session:
