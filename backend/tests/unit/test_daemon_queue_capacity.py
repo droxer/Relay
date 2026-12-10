@@ -125,20 +125,23 @@ def test_activating_a_run_rechecks_thread_status_without_hydrating_its_snapshot(
     assert full_reads == []
 
 
-@pytest.mark.parametrize(("index", "assignment", "saturates_codex", "staged"), [
-    (1, {"executorKind": "codex", "agent": "claude"}, True, True),
-    (1, {"executorKind": "", "agent": "codex"}, True, False),
-    (-1, {"agent": "codex"}, False, False),
-    (2, {"agent": "codex"}, False, False),
-], ids=["chosen-executor", "legacy-agent", "negative-index", "missing-index"])
-def test_dispatch_capacity_reads_only_the_competing_assignment_runtime(tmp_path, index, assignment, saturates_codex, staged):
+@pytest.mark.parametrize(("index", "assignment", "runtime_limit", "saturates_codex", "staged"), [
+    (1, {"executorKind": "codex", "agent": "claude"}, 1, True, True),
+    (1, {"executorKind": "", "agent": "codex"}, 1, True, False),
+    (-1, {"agent": "codex"}, 1, False, False),
+    (2, {"agent": "codex"}, 1, False, False),
+    (1, {"agent": "codex"}, True, False, False),
+], ids=["chosen-executor", "legacy-agent", "negative-index", "missing-index", "invalid-boolean-limit"])
+def test_dispatch_capacity_reads_only_the_competing_assignment_runtime(
+    tmp_path, index, assignment, runtime_limit, saturates_codex, staged,
+):
     store = make_daemon_store(tmp_path)
     replica = make_daemon_store(tmp_path)
     node_id = str(uuid4())
     store.register_node({
         "id": node_id, "status": "ready", "agents": {"codex": "ready", "claude": "ready"},
         "maxConcurrentRuns": 2,
-        "agentDetails": {"codex": {"maxConcurrentRuns": 1, "diagnostics": "d" * 65_536}},
+        "agentDetails": {"codex": {"maxConcurrentRuns": runtime_limit, "diagnostics": "d" * 65_536}},
         "createdAt": now_iso(), "updatedAt": now_iso(),
     })
     competing = store.create_run_request({
