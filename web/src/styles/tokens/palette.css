@@ -234,9 +234,9 @@
   --paper: #ffffff;
 
   /* True neutral depth follows the material of the active register. */
-  --elevation-shadow: rgba(0, 0, 0, 0.36);
-  --scrim: rgba(0, 0, 0, 0.52);
-  --scrim-nested: rgba(0, 0, 0, 0.30);
+  --elevation-shadow: rgba(0, 0, 0, 0.30);
+  --scrim: rgba(0, 0, 0, 0.42);
+  --scrim-nested: rgba(0, 0, 0, 0.24);
 
   /* ----- Register-invariant scales ----- */
 
@@ -599,9 +599,10 @@
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
-  /* How much ink a text-field edge carries (roles.css --field-border): clears
-     WCAG 1.4.11's 3:1 with comfortable headroom on every plane of this register. */
-  --field-border-strength: 44%;
+  /* How much ink a text-field edge carries (roles.css --field-border): light
+     and architectural at rest; hover firms the edge, focus draws --signature,
+     and prefers-contrast: more restores the 3:1 resting boundary. */
+  --field-border-strength: 18%;
   /* Shared inline gutter for page chrome — route PageHeaders, the thread
      rail, and the chat header/transcript all inset by this one token so the
      content edges of adjacent panes line up instead of each picking its own
@@ -841,7 +842,7 @@
 /* Light register — Framed Sheet: clean neutral frame (#f8f9fa), crisp white
    sheets (#ffffff), whisper-light architectural hairlines, and near-black ink actions. */
 html[data-theme="light"] {
-  --field-border-strength: 46%;
+  --field-border-strength: 16%;
   /* Clean airy neutral frame separates chrome from crisp white work sheets without any warm cast. */
   --surface-0: #f8f9fa;
   --surface-1: #ffffff;
@@ -911,9 +912,9 @@ html[data-theme="light"] {
   --tag-7: #9e4478;
   --tag-8: #1d6894;
 
-  --elevation-shadow: rgba(16, 17, 20, 0.09);
-  --scrim: rgba(16, 17, 20, 0.28);
-  --scrim-nested: rgba(16, 17, 20, 0.16);
+  --elevation-shadow: rgba(16, 17, 20, 0.07);
+  --scrim: rgba(16, 17, 20, 0.18);
+  --scrim-nested: rgba(16, 17, 20, 0.10);
 }
 
 /* CJK — the sans and mono stacks are NOT restated here: both end in

@@ -8,6 +8,7 @@ from typing import Any
 
 from loguru import logger
 
+from .models import DAEMON_WIRE_AGENT_NAMES
 from .repeat_log import RepeatGate
 
 # Every worker tick of a periodic check logs "deferred", "Starting job" and
@@ -82,6 +83,12 @@ def _format_record(record: Any) -> str:
         key: value for key, value in record["extra"].items()
         if key in CONTEXT_KEYS
     }
+    agent = record["extra"].get("agent")
+    if isinstance(agent, str) and agent in DAEMON_WIRE_AGENT_NAMES:
+        context["agent"] = agent
+    exit_code = record["extra"].get("exit_code")
+    if type(exit_code) is int:
+        context["exit_code"] = exit_code
     # The API accepts legacy client IDs. Only log IDs with Relay's generated shape.
     message_id = record["extra"].get("message_id")
     if isinstance(message_id, str) and _MESSAGE_ID.fullmatch(message_id):

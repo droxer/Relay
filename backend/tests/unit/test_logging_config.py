@@ -1,6 +1,7 @@
 import logging
 from io import StringIO
 
+import pytest
 from loguru import logger
 from relay.core import logging_config
 from relay.core.logging_config import setup_logging
@@ -148,6 +149,30 @@ def test_completion_and_process_diagnostics_survive_production_formatter():
         "artifact_count": 150, "duration_ms": 6000, "response_complete": False,
         "pid": 2, "signal": "SIGTERM", "reason": "signal",
     }
+
+
+@pytest.mark.parametrize(("agent", "exit_code"), [("pi", 137), ("codex", 137), ("codex", 0), ("kimi", -1)])
+def test_run_outcome_logs_keep_the_runtime_and_exit_code(agent, exit_code):
+    sink = StringIO()
+    setup_logging(sink=sink)
+    try:
+        logger.info("Agent run completed on daemon node", run_id="run", agent=agent, exit_code=exit_code,
+                    agent_log="private agent output")
+    finally:
+        setup_logging(sink=StringIO())
+
+    text = sink.getvalue()
+    assert "'run_id': 'run'" in text
+    assert f"'agent': '{agent}'" in text
+    assert f"'exit_code': {exit_code}" in text
+    assert "private agent output" not in text
+
+
+@pytest.mark.parametrize("exit_code", ["private value", True, None])
+def test_run_outcome_logs_drop_unrecognized_context(exit_code):
+    record = {"extra": {"agent": "private runtime value", "exit_code": exit_code}}
+    logging_config._format_record(record)
+    assert record["extra"]["relay_context"] == {}
 
 
 def test_thread_message_diagnostics_only_expose_recognized_message_ids():

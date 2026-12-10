@@ -80,7 +80,7 @@ function DatePicker({
           )}
         >
           <ActionCalendar size={ICON.sm} aria-hidden="true" className="shrink-0 text-muted-foreground" />
-          <span id={valueId} className={cn("truncate", !selected && "text-muted-foreground")}>
+          <span id={valueId} className={cn("truncate", !selected && "text-muted-soft")}>
             {selected ? formatDay(selected, i18n.language) : t("date_picker.placeholder")}
           </span>
         </PopoverTrigger>

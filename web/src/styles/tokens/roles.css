@@ -98,19 +98,17 @@
   --control-border: color-mix(in srgb, var(--ink-1) 16%, transparent);
   --control-border-hover: color-mix(in srgb, var(--ink-1) 28%, transparent);
 
-  /* Text-field boundary (input, textarea, select trigger). A field, unlike an
-     outline button, has no label INSIDE it to identify it, so its edge is the
-     visual information WCAG 1.4.11 asks to hold 3:1 against the plane. The 16%
-     control border measured 1.39–1.60:1. --field-border-strength (palette.css)
-     is set per register (36% dark, 48% light) so the composited boundary
-     clears 3:1 on content and navigation planes. Hover firms it toward ink. */
+  /* Text-field boundary (input, textarea, select trigger). Kept light and
+     architectural at rest (--field-border-strength: 18% dark, 16% light);
+     hover firms it by 12 points toward ink, focus draws the 2px --signature
+     ring, and prefers-contrast: more raises the resting edge back to 3:1. */
   --field-border: color-mix(in srgb, var(--ink-1) var(--field-border-strength), transparent);
-  --field-border-hover: color-mix(in srgb, var(--ink-1) calc(var(--field-border-strength) + 16%), transparent);
+  --field-border-hover: color-mix(in srgb, var(--ink-1) calc(var(--field-border-strength) + 12%), transparent);
 
-  /* Unchecked checkbox / radio / switch track. These have no label-sized
-     body to identify them, so the boundary IS the control: it keeps the
-     3:1 floor against every surface (WCAG 1.4.11). */
-  --control-track: var(--ink-4);
+  /* Unchecked checkbox / radio / switch track. Lighter at rest so off-state
+     toggles and boxes recede behind active controls; prefers-contrast: more
+     restores --ink-4 (3:1 floor). */
+  --control-track: color-mix(in srgb, var(--ink-1) 24%, transparent);
 
   /* Neutral control fill — the rest/hover wash for the secondary, ghost,
      outline, and icon button tiers.
@@ -142,10 +140,10 @@
   --control-fill-active: color-mix(in srgb, var(--ink-1) 10%, transparent);
   --control-fill-hover: color-mix(in srgb, var(--ink-1) 13%, transparent);
 
-  /* Text fields sitting on a --surface-3 overlay (drawer, dialog, modal)
-     follow the work-sheet plane: recessed lunar canvas in dark, crisp white
-     in light Framed Sheet. */
-  --field-on-overlay: var(--surface-sheet);
+  /* Text fields sitting on a --surface-3 overlay (drawer, dialog, modal):
+     one quiet step below the dark drawer (--surface-2) so inputs never look
+     like deep black cutouts, and crisp white (--surface-1) on light sheets. */
+  --field-on-overlay: var(--surface-2);
 
   /* The section-header step, shared by the sec-* rails (/admin, /settings,
      /tasks, /automations) so every column's header aligns on --header-h. */
@@ -312,6 +310,8 @@
 
 html[data-theme="light"] {
   --surface-sheet: var(--surface-1);
+  --field-on-overlay: var(--surface-1);
+  --control-track: color-mix(in srgb, var(--ink-1) 22%, transparent);
   /* Light-register washes stay airy on white sheets: mixing dark ink at the
      dark-register strengths (10/14/18%) reads heavy and muddy on paper. */
   --row-hover: color-mix(in srgb, var(--ink-1) 4%, transparent);
@@ -345,6 +345,8 @@ html[data-theme="light"] {
   }
 
   html[data-theme="light"] {
+    --field-border-strength: 46%;
+    --control-track: var(--ink-4);
     --ink-2: var(--ink-1);
     /* The boosted control fill darkens filled controls, so pull --ink-3/--ink-4
        closer to --ink-1 so every tier clears AA on both rest (18%) and hover (28%). */
@@ -357,6 +359,8 @@ html[data-theme="light"] {
   }
 
   html[data-theme="dark"] {
+    --field-border-strength: 44%;
+    --control-track: var(--ink-4);
     /* On dark overlays (--surface-3), higher ink washes lift the background toward
        mid-grey. Cap the washes at 16%/20% and lift --ink-2/--ink-3/--ink-4 so every
        tier keeps its ladder order and stays >= 4.5:1 on both rest and hover fills. */
