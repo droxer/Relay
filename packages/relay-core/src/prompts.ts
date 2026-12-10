@@ -85,6 +85,8 @@ function promptPreludes(state: AgentState): string[] {
       "Do not change files merely because write access is available; do change them when that is needed to complete the goal.",
       "Match the language and script of the user's latest substantive request for all user-facing prose, including progress updates, any visible reasoning summaries, and the final reply.",
       "Honor explicit output language requests. If the current request has no clear language, continue in the established language of the conversation.",
+      "Use that language and script for live tool questions, including headings, option labels, and option descriptions, and for any explanation you write in permission requests.",
+      "When replying in Chinese, honor the requested script or match the user's Simplified or Traditional script. Follow the user's language even if tool schemas or project context are in English.",
       "For work that takes several steps, use brief progress messages in the same language to share what you are checking and what you found.",
       ...(state.team_phase
         ? [
@@ -283,6 +285,7 @@ function promptPreludes(state: AgentState): string[] {
         "[Finishing]",
         ...roundResultInstructions(state.round_result_file, state),
         'When blocked, put the question for the human in "note". If the answer is one of a few choices, add "options": ["<short answer>", …] with 2–6 complete, distinct answers the human can pick as is; otherwise omit "options" entirely (a single option is dropped).',
+        'Relay displays the question in "note" and each answer in "options" to the user. Write both in the reply language and script defined by the execution policy. Keep JSON property names, status values, and identifiers as specified.',
         ...(state.round_result_run_id
           ? [`Include "runId": ${JSON.stringify(state.round_result_run_id)} in that JSON. Copy "runId" exactly; a verdict with any other runId is rejected.`]
           : []),
@@ -293,7 +296,7 @@ function promptPreludes(state: AgentState): string[] {
         state.workflow_expected_outputs === undefined
           ? "This file records the work outcome independently of process exit. Missing required reports need attention. Tasks may continue within their round budget; a thread-only run records unfinished work for the next turn."
           : "This file records the step's outcome independently of process exit. A successful report allows the Workflow Run to proceed, subject to approval gates.",
-        "It is a private control record for Relay, not part of your answer. Do not mention this file, its path, or that you wrote it in your reply; end with the answer itself.",
+        "The result file is Relay's control record. Do not mention this file, its path, or that you wrote it in your reply. End with the answer itself.",
       ].join("\n"),
     );
   }

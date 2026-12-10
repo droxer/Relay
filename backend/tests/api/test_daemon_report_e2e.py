@@ -75,6 +75,31 @@ def test_task_and_thread_output_follow_the_users_language(tmp_path, monkeypatch)
 
 
 @pytest.mark.integration
+def test_blocked_task_question_and_choices_follow_the_users_language(real_daemon):
+    h = real_daemon
+    title = "Release scope"
+    description = "发布前请先问我要部署到哪个环境。"
+    expected = {
+        "input": f"{title}\n\n{description}",
+        "progress": "需要先确认发布范围。",
+        "reply": "请确认这次发布的目标环境。",
+        "question": "要部署到哪个环境？",
+        "options": ["仅部署到预发布环境", "同时部署到预发布和生产环境"],
+    }
+    (h.root / "language-cases.json").write_text(json.dumps([expected]), encoding="utf8")
+    task = h.post("/tasks", {"title": title, "description": description, "projectId": h.project["id"],
+                            "assignedAgentId": h.agent["id"], "acceptancePolicy": "automatic"}, 201)
+    thread = h.post(f"/tasks/{task['id']}/runs", {}, 202)["session"]["id"]
+    session = h.settled(thread, 1)
+    assert session["inputQuestion"] == expected["question"]
+    assert session["inputOptions"] == expected["options"]
+    waiting = h.client.get(f"/api/v1/tasks/{task['id']}").json()["awaiting"]
+    assert waiting["kind"] == "question"
+    assert waiting["text"] == expected["question"]
+    assert waiting["options"] == expected["options"]
+
+
+@pytest.mark.integration
 def test_real_daemon_codex_reply_is_carried_into_followup_context(real_daemon):
     h = real_daemon
     _, session_id = h.start_task()

@@ -19,7 +19,6 @@ const commands = new Map();
 const launched = new Set();
 const usedFaults = new Set();
 const languageCasesPath = join(profile.root, 'language-cases.json');
-const languageCases = existsSync(languageCasesPath) ? JSON.parse(readFileSync(languageCasesPath, 'utf8')) : [];
 const stop = new AbortController();
 process.on('SIGTERM', () => stop.abort());
 process.on('SIGINT', () => stop.abort());
@@ -95,6 +94,7 @@ const environment = {
         workspace: options.probeWorkspace } : {}) });
     if (command.workflowIsolation) writeFileSync(join(options.probeWorkspace, 'input.txt'), command.runId);
     const userRequest = prompt.split('[User]\n').at(-1);
+    const languageCases = existsSync(languageCasesPath) ? JSON.parse(readFileSync(languageCasesPath, 'utf8')) : [];
     const languageCase = languageCases.find(({ input }) => command.state.task_goal === input && userRequest.startsWith(input));
     const hasLanguagePolicy = prompt.includes('Match the language and script')
       && prompt.includes('latest substantive request for all user-facing prose')
@@ -148,7 +148,15 @@ const environment = {
     // result paths that differ from the state originally sent by the backend.
     const resultFile = /When you stop, write `([^`]+)`/.exec(prompt)?.[1];
     if (!resultFile) throw new Error('E2E runtime prompt is missing its result path');
-    report.work.note = 'E2E completed.';
+    if (languageCase?.question) {
+      const hasQuestionLanguagePolicy = hasLanguagePolicy
+        && prompt.includes('Relay displays the question in "note" and each answer in "options" to the user.')
+        && prompt.includes('Write both in the reply language and script');
+      report.status = report.work.status = 'blocked';
+      report.note = hasQuestionLanguagePolicy ? languageCase.question : 'Which environment should I deploy to?';
+      report.options = hasQuestionLanguagePolicy ? languageCase.options : ['Staging only', 'Staging and production'];
+    }
+    report.work.note = report.note ?? 'E2E completed.';
     report.work.evidence = [items.length === 8 ? 'Emitted eight deterministic replies.' : 'Emitted a reasoning summary and reply.'];
     writeFileSync(join(options.probeWorkspace, resultFile), JSON.stringify(report));
     trace('runtime-ended', { commandId: command.id, aborted: false });
