@@ -53,7 +53,7 @@
 
 .relay-search input::placeholder,
 .adm-search-input::placeholder {
-  color: var(--ink-3);
+  color: var(--ink-4);
 }
 
 /* The wrapper owns the ring (focus-within), drawn with the contract's own
@@ -120,7 +120,7 @@
 }
 
 .list-filter-search input::placeholder {
-  color: var(--ink-3);
+  color: var(--ink-4);
 }
 
 /* A quick-filter select sharing the band with the search (the thread rail's
@@ -244,7 +244,8 @@
   gap: 2px;
   padding: 2px;
   border-radius: var(--r-2);
-  box-shadow: var(--ring-hairline-strong);
+  background: var(--surface-2);
+  box-shadow: var(--ring-hairline);
 }
 
 .choice-group-item {
@@ -257,9 +258,9 @@
   border: 0;
   border-radius: var(--r-1);
   background: transparent;
-  color: var(--ink-2);
-  font: var(--type-label-strong);
-  letter-spacing: var(--type-label-strong-track);
+  color: var(--ink-3);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
   text-align: center;
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease),
     box-shadow var(--t-fast) var(--ease);
@@ -280,7 +281,7 @@
   flex: 0 0 auto;
   min-height: var(--control-h-sm);
   border-radius: var(--r-2);
-  box-shadow: var(--ring-hairline-strong);
+  box-shadow: var(--ring-hairline);
   white-space: nowrap;
 }
 
@@ -293,10 +294,17 @@
   color: var(--ink-1);
 }
 
-.choice-group .choice-group-item[data-checked],
-.choice-group .choice-group-item[data-checked]:hover {
-  background: color-mix(in srgb, var(--action) 8%, transparent);
-  box-shadow: inset 0 0 0 var(--stroke-w) var(--action);
+.choice-group[data-layout="segments"] .choice-group-item[data-checked],
+.choice-group[data-layout="segments"] .choice-group-item[data-checked]:hover {
+  background: var(--surface-3);
+  box-shadow: var(--ring-hairline);
+  color: var(--ink-1);
+}
+
+.choice-group[data-layout="chips"] .choice-group-item[data-checked],
+.choice-group[data-layout="chips"] .choice-group-item[data-checked]:hover {
+  background: var(--action-soft);
+  box-shadow: inset 0 0 0 var(--sp-hairline) var(--line-drag);
   color: var(--ink-1);
 }
 

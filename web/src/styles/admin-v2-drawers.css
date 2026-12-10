@@ -90,8 +90,8 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--sp-4);
-  padding: var(--sp-6) var(--sp-7);
-  border-bottom: var(--hairline);
+  padding: var(--sp-5) var(--sp-6);
+  border-bottom: var(--hairline-soft);
 }
 
 /* Optical alignment for the close button. Its box is a 36px control around a
@@ -159,7 +159,7 @@
   flex: 1;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--sp-7);
+  padding: var(--sp-6);
   /* Keep a tab-focused field clear of the sticky .adm-form-actions footer —
      opaque + z-indexed, it would otherwise cover the focused control. The
      value approximates the footer height: its vertical padding plus one
@@ -198,17 +198,17 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--sp-3);
-  padding: var(--sp-4) var(--sp-7);
+  padding: var(--sp-4) var(--sp-6);
   background: var(--surface-3);
-  border-top: var(--hairline);
+  border-top: var(--hairline-soft);
 }
 
 .adm-drawer-footer-notice {
   flex: none;
   max-height: min(25dvh, 8rem);
   overflow-y: auto;
-  padding: var(--sp-3) var(--sp-7) 0;
-  border-top: var(--hairline);
+  padding: var(--sp-3) var(--sp-6) 0;
+  border-top: var(--hairline-soft);
   background: var(--surface-3);
   overflow-wrap: anywhere;
 }
@@ -242,8 +242,8 @@
    drawer titles its sections one way. No leading accent bar: in this system
    that bar marks the SELECTED row, and on a legend it read as a selection. */
 .adm-form-legend {
-  font: var(--type-label-strong);
-  letter-spacing: var(--type-label-strong-track);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
   color: var(--ink-3);
   padding: 0;
   margin-bottom: var(--sp-1);
@@ -258,8 +258,8 @@
 
 .adm-form-hint {
   margin: 0;
-  font: var(--type-body);
-  letter-spacing: var(--type-body-track);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
   color: var(--ink-3);
   line-height: var(--leading-normal);
 }
@@ -283,19 +283,19 @@
    .adm-drawer-body padding so the bar full-bleeds to the panel edges. */
 .adm-form-actions {
   position: sticky;
-  bottom: calc(-1 * var(--sp-7));
+  bottom: calc(-1 * var(--sp-6));
   z-index: 1;
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: var(--sp-3);
   margin-top: auto;
-  margin-right: calc(-1 * var(--sp-7));
-  margin-bottom: calc(-1 * var(--sp-7));
-  margin-left: calc(-1 * var(--sp-7));
-  padding: var(--sp-4) var(--sp-7);
+  margin-right: calc(-1 * var(--sp-6));
+  margin-bottom: calc(-1 * var(--sp-6));
+  margin-left: calc(-1 * var(--sp-6));
+  padding: var(--sp-4) var(--sp-6);
   background: var(--surface-3);
-  border-top: var(--hairline);
+  border-top: var(--hairline-soft);
 }
 
 /* Left-aligned slot inside the pinned footer (e.g. Delete opposite the
@@ -312,18 +312,19 @@
 .adm-drawer [data-slot="date-picker-trigger"]:not([data-readonly]),
 .adm-drawer [data-slot="number-field-group"],
 .adm-drawer [data-slot="cascader-chips"],
-.adm-drawer [data-slot="textarea"] {
+.adm-drawer [data-slot="textarea"],
+.adm-drawer .tag-field {
   background: var(--field-on-overlay);
   /* Border, text, focus and invalid states remain owned by the primitive. */
 }
 
 .adm-drawer [data-slot="input"]::placeholder,
 .adm-drawer [data-slot="textarea"]::placeholder {
-  color: var(--ink-3);
+  color: var(--ink-4);
 }
 
 .adm-drawer [data-slot="select-trigger"] [data-slot="select-value"][data-placeholder] {
-  color: var(--ink-3);
+  color: var(--ink-4);
 }
 
 /* ── Drawer inline sections (placements, danger zone) ─────────────── */

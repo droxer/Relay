@@ -51,9 +51,9 @@
   min-height: calc(var(--avatar-lg) + 3 * var(--sp-3));
   overflow: hidden;
   padding: var(--sp-3);
-  border: var(--hairline);
+  border: var(--hairline-soft);
   border-radius: var(--r-3);
-  background: var(--surface-1);
+  background: var(--field-on-overlay);
   transition: border-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
 }
 
@@ -436,9 +436,9 @@
   gap: var(--sp-2);
   min-width: 0;
   padding: var(--sp-2);
-  border: var(--hairline);
+  border: var(--hairline-soft);
   border-radius: var(--r-2);
-  background: var(--surface-1);
+  background: var(--field-on-overlay);
 }
 
 .task-attachment-row--uploading {

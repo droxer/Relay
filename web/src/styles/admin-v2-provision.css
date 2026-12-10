@@ -42,8 +42,8 @@
   align-items: baseline;
   gap: var(--sp-2);
   margin: 0;
-  font: var(--type-label-strong);
-  letter-spacing: var(--type-label-strong-track);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
   /* A group label, not a field label: muted so it never reads as one more
      field among the fields it introduces. */
   color: var(--ink-3);
@@ -153,9 +153,9 @@
   gap: var(--sp-3);
   min-height: var(--control-h-lg);
   padding: var(--sp-2) var(--sp-3);
-  border: var(--hairline);
+  border: var(--hairline-soft);
   border-radius: var(--r-2);
-  background: var(--surface-0);
+  background: var(--field-on-overlay);
   color: var(--ink-1);
   text-align: left;
   cursor: pointer;
@@ -346,8 +346,8 @@
   align-items: center;
   gap: var(--sp-4);
   padding: var(--sp-3) var(--sp-4);
-  background: var(--surface-0);
-  border: var(--hairline);
+  background: var(--field-on-overlay);
+  border: var(--hairline-soft);
   border-radius: var(--r-2);
 }
 
