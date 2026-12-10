@@ -3,6 +3,7 @@ import type { LiveMessageDelivery } from "./agents.js";
 import type { TokenUsage } from "./token-usage.js";
 import type { CodexCollaborationEvent } from "./codex-collaboration.js";
 import type { AgentRole, WorkspaceLayout } from "./session-store.js";
+import type { RuntimeCheckFailure } from "./runtime-check-failure.js";
 
 export type DaemonNodeStatus = "ready" | "busy" | "stopped";
 export type DaemonNodeSandboxMode = "none" | "boxlite";
@@ -33,6 +34,7 @@ export interface DaemonExecutorCapability {
 
 export interface DaemonAgentHealth {
   status: DaemonAgentHealthStatus;
+  failureReason?: RuntimeCheckFailure;
   detail?: string;
   version?: string;
   adapter?: DaemonAgentAdapter;

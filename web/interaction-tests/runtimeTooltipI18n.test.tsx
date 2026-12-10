@@ -84,6 +84,52 @@ it("updates native tooltip text when the selected language changes and suppresse
   expect(view.container.querySelector(".adm-runtime-readout")!.getAttribute("title")).not.toContain(i18n.t("computer.runtime_detail_unavailable"));
 });
 
+it.each([
+  ["Your subscription has expired.", "订阅不可用"],
+  ["Not logged in", "需要登录"],
+  ['{"loggedIn": false}', "需要登录"],
+  ["HTTP 401", "身份验证失败"],
+  ["HTTP 403", "访问被拒绝"],
+  ["Error: getaddrinfo EAI_AGAIN api.example.com", "网络连接失败"],
+  ["You have reached your usage limit.", "用量已达上限"],
+  ["HTTP 429 Too Many Requests", "请求过于频繁"],
+  ["HTTP 503", "服务商暂不可用"],
+  ["Unsupported configuration format", "配置错误"],
+  ["Subscription usage unavailable", "检查失败"],
+  ["CLI exited unexpectedly", "检查失败"],
+])("shows the specific runtime check result for %s", async (detail, label) => {
+  const i18n = createInstance();
+  await i18n.init({ lng: "zh-CN", fallbackLng: false, resources });
+  const t = i18n.getFixedT("zh-CN");
+  const node = { ...makeNode("failed"), agentDetails: { codex: { detail } } };
+  const card = render(<ComputerCard node={node} t={t} onRename={vi.fn()} onManageExecutors={vi.fn()} onShowToken={vi.fn()} onDisconnect={vi.fn()} />);
+  const marks = render(<NodeRuntimeMarks node={node} t={t} />);
+  const row = render(<ManageAgentRow node={node} agent="codex" savedEnabled enabled saving={false} onToggle={vi.fn()} t={t} />);
+  expect(within(card.container).getByRole("img", { name: label })).toBeTruthy();
+  expect(within(marks.container).getByRole("img", { name: label })).toBeTruthy();
+  expect(within(row.container).getByText(label)).toBeTruthy();
+  expect(row.container.querySelector("pre")?.textContent).toBe(detail);
+});
+
+it.each([
+  ["en", "Subscription unavailable"],
+  ["zh-CN", "订阅不可用"],
+  ["zh-TW", "訂閱無法使用"],
+])("uses the reported failure reason and hides it when the runtime is ready in %s", async (lng, label) => {
+  const { runtimeStateLabel, runtimeNotReadyDetail } = await import("../src/components/computer/runtimeStateLabel");
+  const i18n = createInstance();
+  await i18n.init({ lng, fallbackLng: false, resources });
+  const t = i18n.getFixedT(lng);
+  const node: ControlPanelDaemonNodeRecord = {
+    ...makeNode("failed"),
+    agentDetails: { codex: { failureReason: "subscription_unavailable" } },
+  };
+  expect(runtimeStateLabel(node, "codex", false, t)).toBe(label);
+  const ready = { ...node, agents: { codex: "ready" as const } };
+  expect(runtimeStateLabel(ready, "codex", false, t)).toBe(t("status.ready"));
+  expect(runtimeNotReadyDetail(ready, "codex", false, t)).toBeUndefined();
+});
+
 it("keeps offline state and disabled diagnostics consistent without a daemon detail", async () => {
   const { runtimeStateLabel, runtimeNotReadyDetail } = await import("../src/components/computer/runtimeStateLabel");
   const i18n = createInstance();

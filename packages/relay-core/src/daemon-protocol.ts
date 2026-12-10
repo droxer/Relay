@@ -9,6 +9,7 @@ import type {
   RuntimeSubscriptionUsage,
 } from "./daemon-node-protocol.js";
 import type { AgentRole } from "./session-store.js";
+import type { RuntimeCheckFailure } from "./runtime-check-failure.js";
 
 export type SandboxStatus = "provisioning" | "ready" | "busy" | "running" | "stopped" | "failed";
 /** A runtime's status on a node record: the daemon's last report, or
@@ -38,6 +39,7 @@ export interface SandboxRecord {
   /** A Computer record can predate runtimes added in a later release. */
   agents: Partial<Record<AgentName, AgentRuntimeStatus>>;
   agentDetails?: Partial<Record<AgentName, {
+    failureReason?: RuntimeCheckFailure;
     detail?: string;
     version?: string;
     adapter?: DaemonAgentAdapter;

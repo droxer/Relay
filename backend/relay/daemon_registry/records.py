@@ -30,7 +30,7 @@ from ..collaboration.policy import (
 )
 from ..core.model_policy import is_model_id
 from ..core.daemon_records import node_without_subscription_usage
-from ..core.runtime_status import AGENT_RUNTIME_STATUSES
+from ..core.runtime_status import AGENT_RUNTIME_STATUSES, RUNTIME_CHECK_FAILURES
 from ..core.task_attachments import TASK_ATTACHMENTS_STATE_KEY
 from ..core.timestamps import parse_iso
 from ..core.models import (
@@ -255,11 +255,8 @@ def agent_registration_state(
     payload: dict[str, Any],
 ) -> tuple[dict[str, str], dict[str, dict[str, Any]]]:
     supported = set(payload.get("supportedAgents") or [])
-    raw_health = (
-        payload.get("agentHealth")
-        if isinstance(payload.get("agentHealth"), dict)
-        else {}
-    )
+    health_value = payload.get("agentHealth")
+    raw_health = health_value if isinstance(health_value, dict) else {}
     capabilities_value = payload.get("executorCapabilities")
     raw_capabilities = (
         capabilities_value if isinstance(capabilities_value, list) else []
@@ -274,23 +271,29 @@ def agent_registration_state(
     usage = payload.get("agentSubscriptionUsage")
     custom_endpoints = custom_model_endpoints_state(payload)
     for agent in AGENT_NAMES:
-        raw = capability_by_kind.get(agent) or (
-            raw_health.get(agent) if isinstance(raw_health, dict) else None
-        )
-        status = raw.get("status") if isinstance(raw, dict) else None
+        capability = capability_by_kind.get(agent, {})
+        reported_health = raw_health.get(agent)
+        health = reported_health if isinstance(reported_health, dict) else {}
+        status = capability.get("status", health.get("status"))
         agents[agent] = (
             status
-            if status in AGENT_RUNTIME_STATUSES
+            if isinstance(status, str) and status in AGENT_RUNTIME_STATUSES
             else "ready"
             if agent in supported
             else "unknown"
         )
-        if isinstance(raw, dict):
+        # Capabilities carry scheduling limits. The health report carries the
+        # diagnostic for that same status, so keep both parts of the report.
+        raw = {**health, **capability} if health.get("status") == status else capability
+        if raw:
             detail: dict[str, Any] = {}
             for key in ("detail", "version", "adapter"):
                 value = _string_metadata(raw.get(key))
                 if value:
                     detail[key] = value
+            reason = raw.get("failureReason")
+            if status == "failed" and isinstance(reason, str) and reason in RUNTIME_CHECK_FAILURES:
+                detail["failureReason"] = reason
             limit = raw.get("maxConcurrentRuns")
             if type(limit) is int and limit > 0:
                 detail["maxConcurrentRuns"] = limit

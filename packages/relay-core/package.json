@@ -8,6 +8,7 @@
     "./api-url": "./dist/api-url.js",
     "./mcp-stdio": "./dist/mcp-stdio.js",
     "./opencode-errors": "./dist/opencode-errors.js",
+    "./runtime-check-failure": "./dist/runtime-check-failure.js",
     "./pi-output": "./dist/pi-output.js"
   },
   "types": "./dist/index.d.ts",

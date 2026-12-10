@@ -1198,6 +1198,12 @@ when the daemon can read the provider account's allowance. Each reading has a
 `resetsAt` timestamp or model `group`. The daemon checks usage during runtime
 discovery and on runtime refresh. Provider credentials stay on the Computer.
 
+For a failed Agent Runtime check, `agentDetails[agent].detail` may include the
+original diagnostic and `failureReason` may identify a specific cause such as
+`subscription_unavailable`, `login_required`, or `network_error`. These fields
+describe the check. A missing subscription usage reading does not indicate a
+failed check or an inactive subscription.
+
 An owner can `POST /api/v1/daemon-nodes/{id}/report-cleanup` with
 `{action: "preview"}` to request live counts from a Computer advertising
 `report-cleanup`. It returns HTTP 202 with `{commandId}`. Poll

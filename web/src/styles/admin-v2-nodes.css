@@ -562,8 +562,7 @@
   letter-spacing: var(--type-micro-track);
 }
 
-/* "1 runtime failed": the words that carry what the red ring beside the
-   runtime's name only hints at. */
+/* Count runtimes that need attention alongside the Computer status. */
 .adm-node-card-count.is-failed {
   color: var(--err);
 }
