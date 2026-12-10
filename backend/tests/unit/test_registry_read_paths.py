@@ -13,16 +13,18 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
+from sqlalchemy import event
+
 from relay.daemon_registry.node_backend import ServerDaemonNodeBackend
 from relay.daemon_registry.registry import DaemonNodeRegistry
-from store_fixtures import drain_artifact_indexing, make_daemon_store, make_session_store
+from store_fixtures import drain_artifact_indexing, make_auth_store, make_daemon_store, make_session_store
 
 
-def _register(registry: DaemonNodeRegistry, workspace: str) -> None:
+def _register(registry: DaemonNodeRegistry, workspace: str, user_id: str) -> None:
     registry.register(
         {
             "sandboxId": "sbx_alice",
-            "userId": "alice",
+            "userId": user_id,
             "token": "node_token",
             "workspacePath": workspace,
             "protocolVersion": 1,
@@ -51,7 +53,7 @@ async def _started_run(root: str) -> tuple[DaemonNodeRegistry, Any, dict[str, An
     workspace.mkdir()
     session_store = make_session_store(root)
     registry = DaemonNodeRegistry(session_store, make_daemon_store(root))
-    _register(registry, str(workspace))
+    _register(registry, str(workspace), make_auth_store(root).ensure_user("alice")["id"])
     session = await ServerDaemonNodeBackend(registry).run(
         "sbx_alice", {"taskGoal": "produce a file", "assignments": [{"agent": "codex"}]}
     )
@@ -76,17 +78,30 @@ def _file(path: str, content: bytes) -> dict[str, Any]:
     return {"relativePath": path, "contentBase64": base64.b64encode(content).decode("ascii")}
 
 
-def test_reaper_recovery_pass_reads_session_headers_only(monkeypatch: Any) -> None:
+def test_reaper_reads_thread_status_without_loading_its_snapshot(monkeypatch: Any) -> None:
     async def run_flow() -> None:
         with TemporaryDirectory() as root:
-            registry, session_store, _session, _command = await _started_run(root)
+            registry, session_store, session, command = await _started_run(root)
             full_reads = _count_calls(monkeypatch, session_store, "get_session")
             header_reads = _count_calls(monkeypatch, session_store, "get_session_header")
+            selected = []
 
-            registry.reap_stale_runs(force=True)
+            def capture(_conn, _cursor, statement, _params, context, _many):
+                if statement.startswith("SELECT") and "FROM sessions" in statement:
+                    selected.extend(context.compiled.statement.selected_columns)
 
+            event.listen(session_store.engine, "before_cursor_execute", capture)
+            try:
+                registry.reap_stale_runs(force=True)
+            finally:
+                event.remove(session_store.engine, "before_cursor_execute", capture)
+
+            assert registry.daemon_store.get_command(command["id"])["status"] == "dispatched"
+            assert registry.daemon_store.active_run_request_for_session_any_node(session["id"])["status"] == "running"
             assert full_reads == []
-            assert header_reads, "recovery must still look at the thread"
+            assert header_reads == []
+            assert any(column is session_store.sessions.c.status for column in selected)
+            assert all(column is not session_store.sessions.c.snapshot for column in selected)
 
     asyncio.run(run_flow())
 
