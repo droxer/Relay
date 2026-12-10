@@ -440,6 +440,16 @@ describe("prompts", () => {
     assert.match(prompt, /answer directly, investigate, plan, modify the workspace, validate, or ask for missing input/);
     assert.match(prompt, /Respond to the prior teammates' work directly/);
   });
+  it("applies the reply language to live questions and permission requests", () => {
+    const taskState = state({ task_goal: "请先确认要部署到哪个环境。" });
+    for (const prompt of [claudeTaskPrompt(taskState), codexTaskPrompt(taskState)]) {
+      assert.match(prompt, /latest substantive request for all user-facing prose/);
+      assert.match(prompt, /Use that language and script for live tool questions, including headings, option labels, and option descriptions/);
+      assert.match(prompt, /any explanation you write in permission requests/);
+      assert.match(prompt, /honor the requested script or match the user's Simplified or Traditional script/);
+      assert.match(prompt, /Honor explicit output language requests/);
+    }
+  });
   it("points task work at its durable handoff notes and asks for an update", () => {
     const taskState = state({
       task_goal: "Migrate the billing tables",
