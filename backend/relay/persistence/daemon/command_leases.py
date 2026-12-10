@@ -70,21 +70,19 @@ class CommandLeaseRows(DaemonStoreState):
                 command = record.get("command") or {}
                 request_id = command.get("_runRequestId")
                 if command.get("type") == "run.start" and request_id:
-                    request_row = (
-                        conn.execute(
-                            select(self.run_requests)
-                            .where(self.run_requests.c.id == request_id)
-                            .with_for_update()
-                        )
-                        .mappings()
-                        .first()
-                    )
+                    requests = self.run_requests.c
+                    request_guard = select(requests.status, requests.current_command_id)
+                    if record.get("status") == "dispatched":
+                        request_guard = request_guard.add_columns(requests.state["_relay_stop_command_id"].label("stop_command_id"))
+                    request_row = conn.execute(
+                        request_guard.where(requests.id == request_id).with_for_update(),
+                    ).mappings().first()
                     request_is_live = bool(
                         request_row
                         and request_row.get("status") == "running"
                         and str(request_row.get("current_command_id")) == record["id"]
                     )
-                    if record.get("status") == "dispatched" and request_row and (request_row.get("state") or {}).get("_relay_stop_command_id"):
+                    if request_row and request_row.get("stop_command_id"):
                         continue
                     if not request_is_live:
                         terminal_event = {

@@ -205,6 +205,17 @@ class RunRequestRows(DaemonStoreState):
             )
         return row_to_run_request(row) if row else None
 
+    def get_run_request_delivery(self, request_id: str) -> dict[str, Any] | None:
+        """Read the request identity and status needed to screen a leased command."""
+        requests = self.run_requests.c
+        with store_transaction(self.engine) as conn:
+            row = conn.execute(
+                select(requests.id, requests.status, requests.current_command_id).where(requests.id == request_id),
+            ).one_or_none()
+        if row is None:
+            return None
+        return {"id": str(row.id), "status": row.status, "currentCommandId": row.current_command_id}
+
     def claim_recovery_requests(self, *, limit: int = 100, lease_seconds: float = 5.0) -> list[dict[str, Any]]:
         now = require_db_time(now_iso())
         with store_transaction(self.engine) as conn:

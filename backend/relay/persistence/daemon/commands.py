@@ -83,10 +83,11 @@ class CommandQueueRows(DaemonStoreState):
         }
         with store_transaction(self.engine) as conn:
             if request_id is not None:
+                requests = self.run_requests.c
                 request_row = (
                     conn.execute(
-                        select(self.run_requests)
-                        .where(self.run_requests.c.id == request_id)
+                        select(requests.status, requests.state[DISPATCH_CLAIM_ID_STATE_KEY].label("claim_id"))
+                        .where(requests.id == request_id)
                         .with_for_update()
                     )
                     .mappings()
@@ -95,8 +96,7 @@ class CommandQueueRows(DaemonStoreState):
                 if (
                     not request_row
                     or request_row.get("status") != "dispatching"
-                    or (request_row.get("state") or {}).get(DISPATCH_CLAIM_ID_STATE_KEY)
-                    != claim_id
+                    or request_row["claim_id"] != claim_id
                 ):
                     return None
             node_pk = self._node_pk(conn, node_id)
@@ -146,10 +146,11 @@ class CommandQueueRows(DaemonStoreState):
         now = now_iso()
         with store_transaction(self.engine) as conn:
             if request_id is not None:
+                requests = self.run_requests.c
                 request_row = (
                     conn.execute(
-                        select(self.run_requests)
-                        .where(self.run_requests.c.id == request_id)
+                        select(requests.status, requests.current_command_id)
+                        .where(requests.id == request_id)
                         .with_for_update()
                     )
                     .mappings()
