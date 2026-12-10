@@ -10,6 +10,17 @@ read, never a runtime status.
 from __future__ import annotations
 
 AGENT_RUNTIME_STATUSES = frozenset({"ready", "failed", "unavailable", "unresponsive"})
+RUNTIME_CHECK_FAILURES = frozenset({
+    "subscription_unavailable",
+    "usage_limit",
+    "login_required",
+    "authentication_failed",
+    "access_denied",
+    "rate_limited",
+    "network_error",
+    "provider_unavailable",
+    "configuration_error",
+})
 
 _NOT_READY_REASONS = {
     "failed": "its readiness check failed",

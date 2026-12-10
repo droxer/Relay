@@ -50,14 +50,19 @@ def test_computer_view_filters_retired_runtime_inventory_in_old_snapshots() -> N
 
 
 def test_executor_capabilities_win_over_legacy_health() -> None:
-    agents, _ = agent_registration_state(
+    agents, details = agent_registration_state(
         {
             "executorCapabilities": [{"executorKind": "codex", "status": "unavailable"}],
-            "agentHealth": {"codex": {"status": "failed"}},
+            "agentHealth": {
+                "codex": {"status": "failed", "failureReason": "login_required", "detail": "Not logged in"},
+                "claude": {"status": "failed", "failureReason": "unrecognized", "detail": "Unknown error"},
+            },
         }
     )
 
     assert agents["codex"] == "unavailable"
+    assert "codex" not in details
+    assert details["claude"] == {"detail": "Unknown error"}
 
 
 def test_not_ready_message_names_the_reason() -> None:

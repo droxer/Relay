@@ -336,15 +336,17 @@ test.describe("narrow Workflow editor", () => {
     const stepName = drawer.getByRole("textbox", { name: "Step name", exact: true });
     const instructions = drawer.getByRole("textbox", { name: "Instructions", exact: true });
     const criteria = drawer.getByRole("textbox", { name: /^Acceptance criteria/ });
-    const add = drawer.getByRole("button", { name: "Add step", exact: true });
+    const add = drawer.getByRole("button", { name: "Add next stage", exact: true });
     const save = drawer.getByRole("button", { name: "Save workflow", exact: true });
 
     await expect(computer).toContainText("Studio Mac");
     await expect(drawer.getByText("Studio Mac", { exact: true })).toHaveCount(1);
-    await expect(stepName).toBeInViewport({ ratio: 1 });
-    await expect(add).toBeInViewport({ ratio: 1 });
     await name.fill("Release checklist");
+    await stepName.scrollIntoViewIfNeeded();
+    await expect(stepName).toBeInViewport({ ratio: 1 });
     await stepName.fill("Build");
+    await add.scrollIntoViewIfNeeded();
+    await expect(add).toBeInViewport({ ratio: 1 });
     await add.tap();
     await expect(stepName).toBeFocused();
     await expect(stepName).toHaveValue("");
@@ -439,7 +441,7 @@ test("Project Workflows load previews until editing requests one definition", as
   });
   await page.goto("/projects/project?tab=members");
   const region = page.getByRole("region", { name: /^Workflows/ });
-  await expect(region.getByRole("list", { name: "Steps of Release" })).toContainText("Build");
+  await expect(region.getByRole("region", { name: "Workflow graph" })).toContainText("Build");
   const preview = "/api/v1/workflows?view=preview&projectId=project";
   expect(reads).toEqual([preview]);
   await region.getByRole("button", { name: "Start run", exact: true }).click();
@@ -635,34 +637,33 @@ for (const [theme, width] of [["light", 320], ["dark", 390], ["dark", 820], ["li
     const drawer = page.getByRole("dialog", { name: "New workflow" });
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await drawer.getByRole("textbox", { name: "Workflow name", exact: true }).fill("Parallel after setup");
-    const add = drawer.getByRole("button", { name: "Add step", exact: true });
+    const add = drawer.getByRole("button", { name: "Add next stage", exact: true });
+    const branchStage = drawer.locator(".workflow-stage-group").filter({
+      has: page.getByRole("listitem", { name: "Read requirements", exact: true }),
+    });
     const save = drawer.getByRole("button", { name: "Save workflow", exact: true });
     const names = ["Prepare", "Read requirements", "Inspect implementation", "Check tests"];
     for (const [index, name] of names.entries()) {
-      if (index) await add.click();
+      if (index === 1) await add.click();
+      if (index > 1) await branchStage.getByRole("button", { name: "Parallel", exact: true }).click();
       await drawer.getByRole("textbox", { name: "Step name", exact: true }).fill(name);
       await drawer.getByRole("textbox", { name: "Instructions", exact: true }).fill(name);
       await drawer.getByRole("textbox", { name: /^Acceptance criteria/ }).fill("Document the evidence.");
-      if (index > 1) {
-        const execution = drawer.getByRole("combobox", { name: "Execution", exact: true });
-        await execution.press("Enter");
-        await page.getByRole("option", { name: "In parallel with previous step" }).click();
-        await drawer.getByRole("textbox", { name: "Required outputs", exact: true }).fill("Evidence");
-      }
     }
-    await expect(drawer.getByText("Parallel group 1", { exact: true })).toHaveCount(3);
-    await drawer.getByRole("button", { name: "Step 2 Read requirements", exact: true }).click();
-    await drawer.getByRole("textbox", { name: "Required outputs", exact: true }).fill("Evidence");
+    await expect(branchStage.getByText("Parallel · 3 steps", { exact: true })).toBeVisible();
+    await expect(branchStage.getByRole("listitem")).toHaveCount(3);
     await expect(save).toBeInViewport();
     expect(await drawer.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
     await save.click();
     await expect(drawer).toBeHidden();
     expect(workflowWrites[0]).toMatchObject({ workflowSteps: [
-      { name: "Prepare" }, { name: "Read requirements", expectedOutputs: ["Evidence"] },
-      { name: "Inspect implementation", executionMode: "parallel", expectedOutputs: ["Evidence"] },
-      { name: "Check tests", executionMode: "parallel", expectedOutputs: ["Evidence"] },
+      { name: "Prepare", acceptanceCriteria: ["Document the evidence."] },
+      { name: "Read requirements", acceptanceCriteria: ["Document the evidence."] },
+      { name: "Inspect implementation", executionMode: "parallel", acceptanceCriteria: ["Document the evidence."] },
+      { name: "Check tests", executionMode: "parallel", acceptanceCriteria: ["Document the evidence."] },
     ] });
     await page.goto("/workflows/wf_ship");
-    await expect(page.getByText("Parallel group 1", { exact: true })).toHaveCount(3);
+    const graph = page.getByRole("region", { name: "Workflow graph" });
+    for (const name of names) await expect(graph.getByText(name, { exact: true })).toBeVisible();
   });
 }

@@ -117,6 +117,7 @@ import {
   readDaemonNodeToken,
   ensureMachineId,
   GUEST_WORKSPACE,
+  classifyRuntimeCheckFailure,
   customModelEndpointAgents,
   DAEMON_NODE_PROTOCOL_VERSION,
   daemonHostOs,
@@ -1683,9 +1684,16 @@ async function discoverDaemonAgentHealth(
         adapter: "cli",
       };
     } catch (error) {
+      const status = agentHealthStatusFor(error);
+      const detail = transportErrorDetail(error);
+      const failureReason = status === "failed"
+        ? classifyRuntimeCheckFailure(detail)
+          ?? classifyRuntimeCheckFailure(error instanceof Error ? error.message : undefined)
+        : undefined;
       return {
-        status: agentHealthStatusFor(error),
-        detail: transportErrorDetail(error),
+        status,
+        detail,
+        ...(failureReason ? { failureReason } : {}),
         adapter: "cli",
       };
     }

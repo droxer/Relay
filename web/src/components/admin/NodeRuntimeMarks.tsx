@@ -13,26 +13,6 @@ import {
   visibleNodeAgentNames,
 } from "../../lib/adminHelpers";
 
-function isAgentDisabled(node: ControlPanelDaemonNodeRecord, agent: AgentName): boolean {
-  return Boolean(node.disabledAgents?.includes(agent));
-}
-
-function agentTitle(node: ControlPanelDaemonNodeRecord, agent: AgentName, t: TFunction): string {
-  const disabled = isAgentDisabled(node, agent);
-  const state = runtimeStateLabel(node, agent, disabled, t);
-  const reported = runtimeStatusLabel(node.agents[agent] ?? "unknown", t);
-  const parts = [
-    // The same words the computer card uses: "Not installed" on a live
-    // computer, never a bare "Offline" beside it. On a dark computer the
-    // state is Offline, so the last report follows as what it said.
-    t("nodes.agent_presence_title", { agent, presence: state }),
-    !disabled && state !== reported ? t("nodes.agent_status_title", { agent, status: reported }) : null,
-    node.agentDetails?.[agent]?.version,
-    runtimeNotReadyDetail(node, agent, disabled, t),
-  ].filter(Boolean);
-  return parts.join(" · ");
-}
-
 /** Named runtime statuses shared by the fleet grid and list. */
 export function NodeRuntimeMarks({
   node,
@@ -47,6 +27,7 @@ export function NodeRuntimeMarks({
   t: TFunction;
 }) {
   const agents = visibleNodeAgentNames(node);
+  const online = isNodeOnline(node);
   if (agents.length === 0) {
     return <span className="adm-agents-empty">{t("admin.v2.node_hosted_agents_empty")}</span>;
   }
@@ -57,12 +38,19 @@ export function NodeRuntimeMarks({
           return <span key={name} className="adm-runtime-readout is-empty" aria-hidden="true" />;
         }
         const agentStatus = node.agents[name] ?? "unknown";
-        const disabled = isAgentDisabled(node, name);
+        const disabled = Boolean(node.disabledAgents?.includes(name));
         const presence = nodeAgentPresence(node, name);
-        const tone = agentStatusTone(!isNodeOnline(node) && agentStatus !== "failed" ? "unknown" : agentStatus, { disabled });
+        const tone = agentStatusTone(!online && agentStatus !== "failed" ? "unknown" : agentStatus, { disabled });
         const stateLabel = runtimeStateLabel(node, name, disabled, t);
+        const showLastReport = !disabled && !online && agentStatus !== "failed" && agentStatus !== "unavailable";
+        const title = [
+          t("nodes.agent_presence_title", { agent: name, presence: stateLabel }),
+          showLastReport ? t("nodes.agent_status_title", { agent: name, status: runtimeStatusLabel(agentStatus, t) }) : null,
+          node.agentDetails?.[name]?.version,
+          runtimeNotReadyDetail(node, name, disabled, t),
+        ].filter(Boolean).join(" · ");
         return (
-          <span key={name} className="adm-runtime-readout" title={agentTitle(node, name, t)}>
+          <span key={name} className="adm-runtime-readout" title={title}>
             <span className="adm-runtime-name" translate="no">{labelForExecutor(name)}</span>
             <RuntimeMark
               agent={name}
@@ -72,7 +60,9 @@ export function NodeRuntimeMarks({
               role="img"
               aria-label={stateLabel}
               title={stateLabel}
-            />
+            >
+              {!disabled && agentStatus === "failed" ? <span className="runtime-mark-state" aria-hidden="true">{stateLabel}</span> : null}
+            </RuntimeMark>
           </span>
         );
       })}

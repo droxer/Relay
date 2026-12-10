@@ -366,3 +366,4 @@ export type {
 } from "./daemon-protocol.js";
 
 export { commandExecution, nativeWindowsExecution } from "./command-execution.js";
+export { classifyRuntimeCheckFailure, type RuntimeCheckFailure } from "./runtime-check-failure.js";

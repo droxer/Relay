@@ -1929,6 +1929,9 @@ def test_daemon_registration_stores_agent_health_and_rejects_unready_runs(
                 "protocolVersion": 1,
                 "supportedAgents": ["codex", "kimi"],
                 "capabilities": ["workspace-scope", "thread-workspaces"],
+                "executorCapabilities": [
+                    {"executorKind": "opencode", "status": "failed", "adapter": "cli", "maxConcurrentRuns": 2},
+                ],
                 "agentHealth": {
                     "codex": {
                         "status": "ready",
@@ -1938,6 +1941,7 @@ def test_daemon_registration_stores_agent_health_and_rejects_unready_runs(
                     "opencode": {
                         "status": "failed",
                         "detail": "OpenCode is not logged in.",
+                        "failureReason": "login_required",
                         "adapter": "cli",
                     },
                     "kimi": {"status": "ready", "adapter": "cli"},
@@ -1952,6 +1956,8 @@ def test_daemon_registration_stores_agent_health_and_rejects_unready_runs(
         assert body["agents"]["codex"] == "ready"
         assert body["agents"]["opencode"] == "failed"
         assert body["agentDetails"]["opencode"]["detail"] == "OpenCode is not logged in."
+        assert body["agentDetails"]["opencode"]["maxConcurrentRuns"] == 2
+        assert body["agentDetails"]["opencode"]["failureReason"] == "login_required"
         assert "kimi" not in body["agents"]
         assert "kimi" not in body["agentDetails"]
 
@@ -1961,6 +1967,8 @@ def test_daemon_registration_stores_agent_health_and_rejects_unready_runs(
         assert public.status_code == 200
         public_node = public.json()["nodes"][0]
         assert public_node["agentDetails"]["opencode"]["adapter"] == "cli"
+        assert public_node["agentDetails"]["opencode"]["detail"] == "OpenCode is not logged in."
+        assert public_node["agentDetails"]["opencode"]["failureReason"] == "login_required"
         assert "nodeToken" not in public_node
 
         admin = client.get("/api/v1/admin/daemon-nodes")

@@ -113,10 +113,11 @@ test("the Project Tasks page lays its queue out as a board, and a drop commits",
   await page.screenshot({ path: test.info().outputPath("tasks-board.png") });
   await dragCard(page, card, page.locator('.backlog-lane[data-status="running"]'));
   await expect.poll(() => writes).toEqual(["run"]);
-  // The choice is remembered for the Tasks page only.
+  // Project Tasks and the cross-project Tasks page keep independent view preferences.
   await page.reload();
   await expect(page.locator(".backlog-lane")).toHaveCount(5);
-  await page.goto("/projects/p?tab=tasks");
+  await page.goto("/tasks");
+  await expect(page.getByRole("button", { name: "List", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".backlog-lane")).toHaveCount(0);
 });
 

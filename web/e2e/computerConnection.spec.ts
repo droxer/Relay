@@ -336,11 +336,11 @@ test("computer approval preserves its URL and requires explicit consent", async 
 
 for (const language of ["en", "zh-CN", "zh-TW"]) {
   test(`runtime hover guidance and keyboard diagnostics follow ${language}`, async ({ page }, testInfo) => {
-    const diagnostic = "Codex check failed (exit code 1).\nOriginal CLI output: /usr/bin/codex";
+    const diagnostic = "Codex check failed (exit code 1).\nYour subscription has expired.";
     const labels = {
-      en: { hint: "The readiness check failed. Inspect the original diagnostic for details.", diagnostics: "Runtime diagnostics", original: "Original diagnostic" },
-      "zh-CN": { hint: "就绪检查失败。请展开原始诊断查看详情。", diagnostics: "运行时诊断", original: "原始诊断" },
-      "zh-TW": { hint: "就緒檢查失敗。請展開原始診斷查看詳情。", diagnostics: "執行環境診斷", original: "原始診斷" },
+      en: { state: "Subscription unavailable", hint: "Check whether the connected provider account has an active subscription for this runtime.", diagnostics: "Runtime diagnostics", original: "Original diagnostic" },
+      "zh-CN": { state: "订阅不可用", hint: "请检查已连接的服务商账户是否有适用于该运行时的有效订阅。", diagnostics: "运行时诊断", original: "原始诊断" },
+      "zh-TW": { state: "訂閱無法使用", hint: "請確認已連線的服務供應商帳戶有適用於此執行時的有效訂閱。", diagnostics: "執行環境診斷", original: "原始診斷" },
     }[language]!;
     await page.route("**/api/**", async (route) => {
       const path = new URL(route.request().url()).pathname;
@@ -351,6 +351,7 @@ for (const language of ["en", "zh-CN", "zh-TW"]) {
     });
     await page.goto("/computers");
     const row = page.locator(".computer-runtime-row").filter({ hasText: "Codex" });
+    await expect(row.getByText(labels.state, { exact: true })).toBeVisible();
     await expect(row).toHaveAttribute("title", new RegExp(labels.hint.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     expect(await row.getAttribute("title")).not.toContain(diagnostic);
     await page.locator(".computer-card-actions button").click();
