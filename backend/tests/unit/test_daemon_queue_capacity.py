@@ -69,6 +69,9 @@ def test_run_reservation_reads_thread_marker_and_only_returns_full_state_for_its
         assert created["parentRequestId"] == parent["id"]
         snapshot_read = next(sql for sql in reads if "FROM sessions" in sql)
         assert "AS deletion_requested" in snapshot_read
+        node_read = next(sql for sql in reads if "FROM daemon_nodes" in sql)
+        assert node_read.startswith("SELECT daemon_nodes.id, daemon_nodes.max_concurrent_runs")
+        assert reads.index(snapshot_read) < reads.index(node_read)
         active_reads = [sql for sql in reads if "FROM daemon_run_requests" in sql]
         assert len(active_reads) == 1
         assert "THEN daemon_run_requests.state END AS state" in active_reads[0]

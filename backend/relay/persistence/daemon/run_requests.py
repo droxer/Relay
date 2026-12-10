@@ -10,6 +10,8 @@ from datetime import timedelta
 from functools import partial
 from typing import Any
 from sqlalchemy import (
+    bindparam,
+    case,
     insert,
     or_,
     select,
@@ -21,7 +23,7 @@ from ..events import daemon_event
 from ...core.ids import new_database_id, now_iso
 from ..engine import after_store_commit, publish_database_notification, store_transaction
 from ...core.thread_queue import THREAD_QUEUE_READY_PREFIX
-from ..tables.daemon import ACTIVE_RUN_REQUEST_STATUSES, active_run_request
+from ..tables.daemon import ACTIVE_RUN_REQUEST_STATUSES, active_run_request, nodes, run_requests
 from .rules import _assert_node_run_request_capacity
 from ...core.daemon_records import (
     assignment_runtime,
@@ -39,13 +41,32 @@ from ..sql import set_json_field
 from .rows import (
     lease_expires_at,
     row_to_command,
-    row_to_node,
     row_to_run_request,
     run_request_to_row,
 )
 from .state import DaemonStoreState
 from .workspace_queue import preferred_workspace_session
 from ..tables.sessions import sessions
+
+
+_THREAD_RESERVATION_LOCK = select(
+    sessions.c.snapshot["deletionRequestedAt"].label("deletion_requested"),
+).where(sessions.c.id == bindparam("thread_id")).with_for_update()
+_NODE_RESERVATION_LOCK = select(
+    nodes.c.id, nodes.c.max_concurrent_runs,
+).where(nodes.c.id == bindparam("node_id")).with_for_update()
+
+# Other active requests contribute to capacity and ownership checks.
+# Only a retry returns a complete persisted request.
+_RESERVATION_RETRY = run_requests.c.id == bindparam("request_id")
+_ACTIVE_RESERVATIONS = select(*(
+    case((_RESERVATION_RETRY, column)).label(column.name)
+    if column.name in {"assignments", "state", "task_goal", "error"} else column
+    for column in run_requests.c
+)).where(run_requests.c.node_id == bindparam("node_id"), active_run_request)
+_ACTIVE_RESERVATIONS_WITH_PARENT = _ACTIVE_RESERVATIONS.add_columns(
+    run_requests.c.state["_relay_parallel_workflow"].label("parallel_workflow"),
+)
 
 
 class RunRequestRows(DaemonStoreState):
@@ -82,62 +103,48 @@ class RunRequestRows(DaemonStoreState):
                 session_store = getattr(self, "session_store", None)
                 if session_store and getattr(session_store, "engine", None) is self.engine:
                     # Same lock as deletion and event append, before node locks.
-                    snapshot = conn.execute(select(session_store.sessions.c.snapshot)
-                        .where(session_store.sessions.c.id == record["sessionId"])
-                        .with_for_update()).scalar_one_or_none()
-                    if snapshot is None:
+                    # Read the marker itself so legacy snapshots also block admission.
+                    thread = conn.execute(
+                        _THREAD_RESERVATION_LOCK, {"thread_id": record["sessionId"]},
+                    ).one_or_none()
+                    if thread is None:
                         raise KeyError(record["sessionId"])
-                    if snapshot.get("deletionRequestedAt"):
+                    if thread.deletion_requested:
                         raise ValueError("Thread deletion has been requested.")
-                elif session_store and session_store.get_session(record["sessionId"]).get("deletionRequestedAt"):
+                elif session_store and session_store.get_session_header(record["sessionId"]).get("deletionRequestedAt"):
                     raise ValueError("Thread deletion has been requested.")
                 # The node row is the cross-replica capacity mutex. PostgreSQL
                 # serializes all reservations for one node while unrelated
                 # nodes remain independent.
                 node_row = (
-                    conn.execute(
-                        select(self.nodes)
-                        .where(self.nodes.c.id == record["nodeId"])
-                        .with_for_update()
-                    )
+                    conn.execute(_NODE_RESERVATION_LOCK, {"node_id": record["nodeId"]})
                     .mappings()
                     .first()
                 )
                 if not node_row:
                     raise KeyError(record["nodeId"])
                 node_pk = node_row["id"]
-                active_rows = (
-                    conn.execute(
-                        select(self.run_requests)
-                        .where(self.run_requests.c.node_id == node_pk)
-                        .where(
-                            active_run_request
-                        )
-                    )
-                    .mappings()
-                    .all()
-                )
-                active_requests = [row_to_run_request(row) for row in active_rows]
-                idempotent = next(
-                    (item for item in active_requests if item["id"] == record["id"]),
-                    None,
-                )
-                if idempotent:
-                    return idempotent
                 parent_id = record.get("parentRequestId")
+                statement = _ACTIVE_RESERVATIONS_WITH_PARENT if parent_id else _ACTIVE_RESERVATIONS
+                active_rows = conn.execute(
+                    statement, {"request_id": record["id"], "node_id": node_pk},
+                ).mappings().all()
+                idempotent = next(
+                    (item for item in active_rows if str(item["id"]) == record["id"]), None,
+                )
+                if idempotent is not None:
+                    return row_to_run_request(idempotent)
                 if parent_id:
                     if record.get("taskId") or not any(
-                        item["id"] == parent_id and item["sessionId"] == record["sessionId"]
-                        and item["status"] == "prepared" and not item.get("currentCommandId")
-                        and item["state"].get("_relay_parallel_workflow")
-                        for item in active_requests
+                        str(item["id"]) == parent_id and item["session_id"] == record["sessionId"]
+                        and item["status"] == "prepared" and not item["current_command_id"]
+                        and item["parallel_workflow"]
+                        for item in active_rows
                     ):
                         raise ThreadRunActiveError(record["sessionId"])
-                elif any(item["sessionId"] == record["sessionId"] for item in active_requests):
+                elif any(item["session_id"] == record["sessionId"] for item in active_rows):
                     raise ThreadRunActiveError(record["sessionId"])
-                _assert_node_run_request_capacity(
-                    row_to_node(node_row), active_requests, record
-                )
+                _assert_node_run_request_capacity(node_row["max_concurrent_runs"], len(active_rows))
                 conn.execute(
                     insert(self.run_requests).values(
                         **run_request_to_row(record, node_pk=node_pk)
