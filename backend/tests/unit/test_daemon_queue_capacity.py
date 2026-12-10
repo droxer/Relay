@@ -8,6 +8,8 @@ from sqlalchemy import event
 from relay.agents.routing import dispatch_failure_code
 from relay.core.ids import now_iso
 from relay.core.daemon_records import ComputerRunCapacityError
+from relay.daemon_registry.registry import DaemonNodeRegistry
+from relay.persistence.events import relay_event
 from store_fixtures import make_daemon_store, make_session_store, overwrite_snapshot
 
 
@@ -90,3 +92,34 @@ def test_run_reservation_reads_thread_marker_and_only_returns_full_state_for_its
     })
     with pytest.raises(ValueError, match="deletion has been requested"):
         daemons.create_run_request(child)
+
+
+def test_activating_a_run_rechecks_thread_status_without_hydrating_its_snapshot(tmp_path, monkeypatch):
+    daemons = make_daemon_store(tmp_path)
+    sessions = make_session_store(tmp_path)
+    registry = DaemonNodeRegistry(sessions, daemons)
+    node_id = str(uuid4())
+    daemons.register_node({"id": node_id, "status": "ready", "createdAt": now_iso(), "updatedAt": now_iso()})
+    thread_id = sessions.create_session({"taskGoal": "Activate a run", "workspacePath": "/work"})["id"]
+    request = registry.prepare_run_request(node_id, thread_id, "work", [{"agent": "codex"}], {})
+    update = daemons.update_run_request_if_status
+    read_header = sessions.get_session_header
+    full_reads = []
+
+    def cancel_thread_during_activation(*args, **kwargs):
+        result = update(*args, **kwargs)
+        sessions.append_event(thread_id, relay_event("session.status", thread_id, {
+            "status": "cancelled", "phase": "cancelled",
+        }), hydrate_events=False)
+        return result
+
+    def observe_header(session_id, **kwargs):
+        full_reads.append(session_id)
+        return read_header(session_id, **kwargs)
+
+    monkeypatch.setattr(daemons, "update_run_request_if_status", cancel_thread_during_activation)
+    monkeypatch.setattr(sessions, "get_session_header", observe_header)
+    with pytest.raises(ValueError, match="cannot activate collaboration request for cancelled session"):
+        registry.activate_run_request(request["id"])
+    assert daemons.take_queued_commands(node_id) == []
+    assert full_reads == []
