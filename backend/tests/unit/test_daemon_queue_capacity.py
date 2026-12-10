@@ -123,3 +123,61 @@ def test_activating_a_run_rechecks_thread_status_without_hydrating_its_snapshot(
         registry.activate_run_request(request["id"])
     assert daemons.take_queued_commands(node_id) == []
     assert full_reads == []
+
+
+@pytest.mark.parametrize(("index", "assignment", "runtime_limit", "saturates_codex", "staged"), [
+    (1, {"executorKind": "codex", "agent": "claude"}, 1, True, True),
+    (1, {"executorKind": "", "agent": "codex"}, 1, True, False),
+    (-1, {"agent": "codex"}, 1, False, False),
+    (2, {"agent": "codex"}, 1, False, False),
+    (1, {"agent": "codex"}, True, False, False),
+], ids=["chosen-executor", "legacy-agent", "negative-index", "missing-index", "invalid-boolean-limit"])
+def test_dispatch_capacity_reads_only_the_competing_assignment_runtime(
+    tmp_path, index, assignment, runtime_limit, saturates_codex, staged,
+):
+    store = make_daemon_store(tmp_path)
+    replica = make_daemon_store(tmp_path)
+    node_id = str(uuid4())
+    store.register_node({
+        "id": node_id, "status": "ready", "agents": {"codex": "ready", "claude": "ready"},
+        "maxConcurrentRuns": 2,
+        "agentDetails": {"codex": {"maxConcurrentRuns": runtime_limit, "diagnostics": "d" * 65_536}},
+        "createdAt": now_iso(), "updatedAt": now_iso(),
+    })
+    competing = store.create_run_request({
+        "nodeId": node_id, "sessionId": str(uuid4()), "taskGoal": "existing claim", "status": "dispatching",
+        "assignments": [{"agent": "claude"}, {**assignment, "brief": "p" * 65_536}], "currentIndex": index,
+        "state": {"_relay_dispatch_claim_id": "existing", "context": "s" * 65_536},
+    })
+    if staged:
+        assert store.stage_command(node_id, {
+            "id": str(uuid4()), "type": "run.start", "sessionId": competing["sessionId"],
+            "runId": str(uuid4()), "agent": "codex", "taskGoal": "existing claim", "_runRequestId": competing["id"],
+        }, request_id=competing["id"], claim_id="existing")
+    codex, claude = [store.create_run_request({
+        "nodeId": node_id, "sessionId": str(uuid4()), "taskGoal": "next claim",
+        "assignments": [{"agent": agent}], "state": {},
+    }) for agent in ("codex", "claude")]
+    competing_reads, detail_reads = [], []
+
+    def capture(_conn, _cursor, statement, _params, context, _many):
+        if not statement.startswith("SELECT"):
+            return
+        if "WHERE daemon_run_requests.node_id =" in statement:
+            competing_reads.append(tuple(context.compiled.statement.selected_columns))
+        if "FROM daemon_node_agents" in statement:
+            detail_reads.append(tuple(context.compiled.statement.selected_columns))
+
+    event.listen(replica.engine, "before_cursor_execute", capture)
+    try:
+        assert (replica.claim_run_request_dispatch(codex["id"], "codex", 30) is None) is saturates_codex
+        assert (replica.claim_run_request_dispatch(claude["id"], "claude", 30) is not None) is saturates_codex
+    finally:
+        event.remove(replica.engine, "before_cursor_execute", capture)
+
+    assert len(competing_reads) == 2
+    assert all(column is not store.run_requests.c.assignments and column is not store.run_requests.c.state
+               for selected in competing_reads for column in selected)
+    assert detail_reads
+    assert all(column is not store.node_agents.c.details for selected in detail_reads for column in selected)
+    assert store.get_run_request(competing["id"]) == competing

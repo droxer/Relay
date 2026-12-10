@@ -3,6 +3,7 @@ the run-state keys the registry stamps on a record, and node location."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 
@@ -116,10 +117,13 @@ def node_without_subscription_usage(node: dict[str, Any]) -> dict[str, Any]:
     }}
 
 
+def assignment_executor_kind(assignment: Mapping[str, Any]) -> str | None:
+    return assignment.get("executorKind") or assignment.get("agent")
+
+
 def assignment_runtime(request: dict[str, Any]) -> str | None:
     assignments = request.get("assignments") or []
     index = request.get("currentIndex", 0)
     if not 0 <= index < len(assignments):
         return None
-    assignment = assignments[index]
-    return assignment.get("executorKind") or assignment.get("agent")
+    return assignment_executor_kind(assignments[index])

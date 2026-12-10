@@ -30,6 +30,7 @@ from ..engine import after_store_commit, publish_database_notification, store_tr
 from ...core.thread_queue import THREAD_QUEUE_READY_PREFIX
 from ..tables.daemon import ACTIVE_RUN_REQUEST_STATUSES, active_run_request, nodes, run_requests
 from .rules import _assert_node_run_request_capacity
+from .dispatch_capacity import dispatching_reservation_runtimes, runtime_capacity_limit
 from ...core.daemon_records import (
     assignment_runtime,
     runtime_run_capacity,
@@ -466,23 +467,15 @@ class RunRequestRows(DaemonStoreState):
                     .where(self.runs.c.node_id == row["node_id"], self.runs.c.status.in_(("pending", "running")))
                 ).mappings()
             }
-            for item in conn.execute(select(self.run_requests).where(
-                self.run_requests.c.node_id == row["node_id"],
-                self.run_requests.c.status == "dispatching",
-                self.run_requests.c.id != request_id,
-            )).mappings():
-                reservations[str(item["id"])] = assignment_runtime(row_to_run_request(item))
+            reservations.update(dispatching_reservation_runtimes(conn, row["node_id"], request_id))
             reservations.pop(request_id, None)
             if len(reservations) >= max(1, capacity):
                 return None
             executor_kind = assignment_runtime(request)
             if executor_kind:
-                details = conn.execute(select(self.node_agents.c.details).where(
-                    self.node_agents.c.node_id == row["node_id"],
-                    self.node_agents.c.agent == executor_kind,
-                )).scalar_one_or_none()
+                runtime_capacity = runtime_capacity_limit(conn, row["node_id"], executor_kind)
                 limit = runtime_run_capacity({"maxConcurrentRuns": capacity,
-                    "agentDetails": {executor_kind: details}}, executor_kind)
+                    "agentDetails": {executor_kind: {"maxConcurrentRuns": runtime_capacity}}}, executor_kind)
                 if sum(kind == executor_kind for kind in reservations.values()) >= limit:
                     return None
             state.update(
