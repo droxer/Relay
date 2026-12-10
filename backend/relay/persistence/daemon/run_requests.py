@@ -47,6 +47,7 @@ from .rows import (
 from .state import DaemonStoreState
 from .workspace_queue import preferred_workspace_session
 from ..tables.sessions import sessions
+from ..workspace import thread_workspace_statement
 
 
 _THREAD_RESERVATION_LOCK = select(
@@ -386,12 +387,12 @@ class RunRequestRows(DaemonStoreState):
             # replica. Serialize the actual reservation on the node row, just
             # like request creation. Include unpublished staged commands and
             # claims not yet staged; both can still become executing runs.
-            node = conn.execute(select(self.nodes).where(
+            capacity = conn.execute(select(self.nodes.c.max_concurrent_runs).where(
                 self.nodes.c.id == row["node_id"]
-            ).with_for_update()).mappings().one()
-            session = conn.scalar(select(sessions.c.snapshot).where(
-                sessions.c.id == request["sessionId"],
-            ))
+            ).with_for_update()).scalar_one() or 1
+            session = conn.execute(
+                thread_workspace_statement(conn.dialect.name), {"thread_id": request["sessionId"]},
+            ).mappings().one_or_none()
             preferred = preferred_workspace_session(conn, row["node_id"], session or {})
             if preferred and preferred != request["sessionId"]:
                 return None
@@ -412,7 +413,6 @@ class RunRequestRows(DaemonStoreState):
             )).mappings():
                 reservations[str(item["id"])] = assignment_runtime(row_to_run_request(item))
             reservations.pop(request_id, None)
-            capacity = node["max_concurrent_runs"] or 1
             if len(reservations) >= max(1, capacity):
                 return None
             executor_kind = assignment_runtime(request)

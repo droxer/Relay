@@ -11,7 +11,7 @@ import json
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import JSON, Column, MetaData, Text, Uuid, func, literal
+from sqlalchemy import JSON, Column, MetaData, Text, Uuid, column, func, literal
 from sqlalchemy.dialects.postgresql import JSONB, array
 
 from ..core.ids import new_database_id
@@ -67,6 +67,13 @@ def set_json_field(dialect: str, column: Any, key: str, value: str | bool) -> An
     if dialect == "postgresql":
         return func.jsonb_set(column, array([key]), literal(value, type_=JSONB))
     return func.json_set(column, f'$.{json.dumps(key)}', func.json(json.dumps(value)))
+
+
+def jsonb_fields(document: Any, *keys: str) -> Any:
+    """Project several PostgreSQL JSONB fields with one read of the document."""
+    return func.jsonb_to_record(document).table_valued(
+        *(column(key, JSONB) for key in keys),
+    ).render_derived(with_types=True).lateral()
 
 
 def database_id_column() -> Column[Any]:
