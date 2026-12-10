@@ -135,11 +135,30 @@ def _clean_workspace_relative_path(value: Any) -> str | None:
     return relative.as_posix()
 
 
-def _reported_file_size(raw: dict[str, Any], content: bytes | None) -> int:
-    if content is not None:
-        return len(content)
+def _reported_file_size(raw: dict[str, Any], snapshot_size: int | None) -> int:
+    if snapshot_size is not None:
+        return snapshot_size
     size = raw.get("bytes")
     return size if isinstance(size, int) and size >= 0 else 0
+
+
+def _validated_snapshot_encoding(encoded: str) -> tuple[str | None, int | None]:
+    try:
+        decoded = base64.b64decode(encoded, validate=True)
+    except (ValueError, TypeError):
+        return None, None
+    size = len(decoded)
+    if size > WORKSPACE_ARTIFACT_CONTENT_MAX_BYTES:
+        return None, None
+    # Keep the canonical representation historically written to the queue.
+    # Strict decoding still accepts nonzero unused bits in the last quartet.
+    if len(encoded) != ((size + 2) // 3) * 4:
+        return base64.b64encode(decoded).decode("ascii"), size
+    if remainder := size % 3:
+        tail = base64.b64encode(decoded[-remainder:]).decode("ascii")
+        if not encoded.endswith(tail):
+            encoded = encoded[:-4] + tail
+    return encoded, size
 
 
 def daemon_reported_generated_files(
@@ -176,7 +195,8 @@ def daemon_reported_generated_files(
             if isinstance(raw.get("title"), str) and raw["title"].strip()
             else PurePosixPath(relative).name
         )
-        content: bytes | None = None
+        content_base64: str | None = None
+        snapshot_size: int | None = None
         skipped: str | None = None
         if not is_snapshotable_path(relative):
             # Never trust a daemon's storage decision: re-derive it here, so
@@ -185,16 +205,8 @@ def daemon_reported_generated_files(
         else:
             encoded = raw.get("contentBase64")
             if isinstance(encoded, str) and encoded:
-                try:
-                    decoded = base64.b64decode(encoded, validate=True)
-                except (ValueError, TypeError):
-                    decoded = None
-                if (
-                    decoded is not None
-                    and len(decoded) <= WORKSPACE_ARTIFACT_CONTENT_MAX_BYTES
-                ):
-                    content = decoded
-                else:
+                content_base64, snapshot_size = _validated_snapshot_encoding(encoded)
+                if content_base64 is None:
                     skipped = "too-large"
             else:
                 reported = raw.get("snapshotSkipped")
@@ -213,9 +225,9 @@ def daemon_reported_generated_files(
                 else relative,
                 "relativePath": relative,
                 "title": title,
-                "bytes": _reported_file_size(raw, content),
+                "bytes": _reported_file_size(raw, snapshot_size),
                 "contentType": content_type,
-                "content": content,
+                "contentBase64": content_base64,
                 "snapshotSkipped": skipped,
             }
         )
