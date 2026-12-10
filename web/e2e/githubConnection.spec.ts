@@ -93,7 +93,7 @@ test("GitHub import has clear loading, recovery, empty, and imported states", as
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   });
   await page.goto("/projects/import-project?tab=tasks");
-    await page.getByRole("button", { name: "Import GitHub issues", exact: true }).click();
+  await page.getByRole("button", { name: "Import GitHub issues", exact: true }).click();
   const drawer = page.getByRole("dialog", { name: "Import GitHub issues" });
   await expect(drawer).toHaveCSS("opacity", "1");
   const repository = drawer.getByRole("textbox", { name: /^Repository\b/ });
@@ -116,7 +116,7 @@ test("GitHub import has clear loading, recovery, empty, and imported states", as
   const imported = drawer.locator('.github-import-row[data-imported="true"]');
   await expect(imported.locator(".github-import-row-mark svg")).toBeVisible();
   await expect(imported.getByRole("checkbox")).toHaveCount(0);
-  const checkbox = drawer.getByRole("checkbox", { name: "Import #2: An issue ready to import", exact: true });
+  const checkbox = drawer.getByRole("checkbox", { name: "Select #2: An issue ready to import", exact: true });
   await checkbox.focus();
   await page.keyboard.press("Space");
   await expect(checkbox).toBeChecked();

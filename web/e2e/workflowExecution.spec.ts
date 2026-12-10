@@ -231,7 +231,8 @@ for (const { width, height, language, labels } of [
     await expect(dialog.locator(".workflow-run-summary").getByText(labels.pending)).toBeInViewport();
     await expect(scrollRegion.locator(".workflow-timeline-step")).toHaveCount(20);
     const scrollable = await scrollRegion.evaluate(region => [region, ...region.querySelectorAll<HTMLElement>("*")]
-      .filter(element => ["auto", "scroll"].includes(getComputedStyle(element).overflowY))
+      .filter(element => !element.matches(".workflow-graph-viewport") &&
+        ["auto", "scroll"].includes(getComputedStyle(element).overflowY))
       .map(element => element.className));
     expect(scrollable).toEqual(["workflow-run-scroll"]);
     expect(await scrollRegion.evaluate(region => region.scrollWidth - region.clientWidth)).toBeLessThanOrEqual(1);
@@ -249,7 +250,7 @@ for (const { width, height, language, labels } of [
     }, lastLine)).toBe(true);
     await scrollRegion.focus();
     await page.keyboard.press("End");
-    await expect(scrollRegion.getByText(lastStep)).toBeInViewport();
+    await expect(scrollRegion.locator(".workflow-timeline-step").getByText(lastStep, { exact: true })).toBeInViewport();
     await expect(dialog.getByRole("button", { name: labels.close })).toBeInViewport();
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();

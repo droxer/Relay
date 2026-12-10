@@ -136,21 +136,15 @@ for (const automation of [false, true]) test(`connection access in a new ${autom
   await page.getByRole("button", { name: automation ? "New automation" : "New task", exact: true }).first().click();
   const form = page.getByRole("dialog", { name: automation ? "New automation" : "New task", exact: true });
   await form.getByRole("textbox", { name: "Goal", exact: true }).fill("Read connected issues");
-  if (automation) {
-    await form.locator("summary").filter({ hasText: "More options" }).click();
-    await form.locator("summary").filter({ hasText: "Connections" }).click();
-    await form.getByRole("checkbox", { name: /Personal GitHub/ }).check();
-    await form.getByRole("checkbox", { name: "octo/hello", exact: true }).check();
-  } else {
-    await expect(form.locator(".connection-grants")).toHaveCount(0);
-  }
+  if (automation) await form.locator("summary").filter({ hasText: "More options" }).click();
+  await form.locator("summary").filter({ hasText: "Connections" }).click();
+  const account = form.getByRole("checkbox", { name: /Personal GitHub/ });
+  await expect(account).not.toBeChecked();
+  await account.check();
+  await form.getByRole("checkbox", { name: "octo/hello", exact: true }).check();
   await form.getByRole("button", { name: automation ? "Create automation" : "Create task", exact: true }).click();
   await expect.poll(() => saved.length).toBe(1);
-  if (automation) {
-    expect(saved[0].connectionGrants).toEqual([{ connectionId: "github-1", resources: ["octo/hello"], actions: ["github.list_issues"] }]);
-  } else {
-    expect(saved[0].connectionGrants ?? []).toEqual([]);
-  }
+  expect(saved[0].connectionGrants).toEqual([{ connectionId: "github-1", resources: ["octo/hello"], actions: ["github.list_issues"] }]);
 });
 
 for (const automation of [false, true]) test(`narrow ${automation ? "automation" : "task"} form keeps save errors beside retry`, async ({ page }) => {

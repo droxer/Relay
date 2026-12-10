@@ -193,11 +193,11 @@ test("a Skill preview gives the source room and can search a large bundle on a s
     const opener = page.getByRole("button", { name: entry, exact: true });
     await opener.press("Enter");
     const dialog = page.getByRole("dialog", { name: detail.displayName, exact: true });
-    const source = dialog.locator(".skill-preview-content");
+    const source = dialog.getByRole("region", { name: entry, exact: true });
     await expect(source).toContainText("Review the deployment evidence.");
     expect((await source.boundingBox())!.height).toBeGreaterThan(280);
     await page.setViewportSize({ width: 844, height: 390 });
-    expect((await source.boundingBox())!.height).toBeGreaterThan(185);
+    await expect.poll(async () => (await source.boundingBox())?.height ?? 0).toBeGreaterThan(185);
     await page.setViewportSize(viewport);
 
     const choose = dialog.getByRole("button", { name: "Choose bundle file", exact: true });
@@ -220,7 +220,7 @@ test("a Skill preview gives the source room and can search a large bundle on a s
     await expect(page.getByRole("option", { name: selectedFile, exact: true })).toBeInViewport({ ratio: 1 });
     await search.press("Enter");
     await expect(choose).toContainText(selectedFile);
-    await expect(source).toContainText("Verify the settlement queue");
+    await expect(dialog.getByRole("region", { name: selectedFile, exact: true })).toContainText("Verify the settlement queue");
     expect(reads).toEqual([[entry, "latest"], [selectedFile, "latest"]]);
     await page.screenshot({ path: testInfo.outputPath("skill-bundle-preview.png") });
 
@@ -265,12 +265,11 @@ test("an Agent's Skill preview uses the stable file list and source together", a
     await page.getByRole("button", { name: `studio/${id}`, exact: true }).click();
     const dialog = page.getByRole("dialog", { name: title, exact: true });
     await expect(dialog).toContainText("Revision v1 · stable channel");
-    const source = dialog.locator(".skill-preview-content");
-    await expect(source).toContainText("Stable contents of SKILL.md");
+    await expect(dialog.getByRole("region", { name: "SKILL.md", exact: true })).toContainText("Stable contents of SKILL.md");
     await dialog.getByRole("button", { name: "Choose bundle file", exact: true }).click();
     await expect(page.getByRole("option", { name: latestFile, exact: true })).toHaveCount(0);
     await page.getByRole("option", { name: stableFile, exact: true }).click();
-    await expect(source).toContainText(`Stable contents of ${stableFile}`);
+    await expect(dialog.getByRole("region", { name: stableFile, exact: true })).toContainText(`Stable contents of ${stableFile}`);
     expect(reads).toEqual([["manifest", "stable"], ["SKILL.md", "stable"], [stableFile, "stable"]]);
   } finally {
     await page.context().close();
@@ -1509,7 +1508,7 @@ for (const presentation of [...artifactPresentations, ...systemArtifactPresentat
   await expect(page.locator("html")).toHaveAttribute("data-theme", resolved);
   await expect(transcript.locator('img[alt="Image from Codex"]')).toHaveJSProperty("naturalWidth", 1);
   const chart = transcript.getByRole("button", { name: "Quarterly chart" });
-  await expect(chart.locator(".lucide-file-image")).toBeVisible();
+  await expect(chart.locator('.md-file-icon [data-format="image"]')).toBeVisible();
   if (touch) await chart.tap();
   else await chart.press("Enter");
   await expect(page).toHaveURL(/space=1.*artifact=chart-original/);
@@ -1628,7 +1627,7 @@ for (const presentation of artifactPresentations.filter(({ width, touch }) => wi
     indexFile.resolve();
     if (presentation.touch) await drawer.getByRole("button", { name: "Close", exact: true }).tap();
     await expect(link).toBeVisible();
-    await expect(link.locator(".lucide-file-text")).toBeVisible();
+    await expect(link.locator('.md-file-icon [data-format="markdown"]')).toBeVisible();
     await expect(reply.getByRole("status").filter({ hasText: "1 file ready" })).toHaveCount(1);
     await link.click();
     await expect(page).toHaveURL(/artifact=new-report/);
@@ -1661,7 +1660,7 @@ for (const presentation of artifactPresentations) test(`artwork preview retries 
   if (presentation.touch) await fileRow.tap();
   else await fileRow.press("Enter");
   await expect(drawer.getByRole("alert")).toHaveText("Couldn’t load the preview.");
-  const retry = drawer.getByRole("button", { name: "Retry", exact: true });
+  const retry = drawer.getByRole("button", { name: "Try again", exact: true });
   if (presentation.touch) await retry.tap();
   else await retry.press("Enter");
   const image = drawer.getByRole("img", { name: file.title });
@@ -1980,7 +1979,7 @@ test("the phone tab bar's More sheet sorts pages into the rail's sections", asyn
   await page.getByRole("button", { name: "More pages" }).tap();
   const sheet = page.getByRole("dialog", { name: "More" });
   await expect(sheet).toBeVisible();
-  await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+  await expect(sheet).toHaveCSS("opacity", "1");
 
   await expect(sheet.locator(".more-sheet-heading")).toHaveText(["Workspace", "Workforce", "Resources", "Manage"]);
   await expect(sheet.locator(".more-sheet-nav a")).toHaveText(["Automations", "Agents", "Workflows", "Skills", "Computers", "Settings"]);
@@ -1990,9 +1989,12 @@ test("the phone tab bar's More sheet sorts pages into the rail's sections", asyn
     .toHaveText(["Computers"]);
   await expect(sheet.locator(".more-sheet-search")).toHaveText("Find pages and actions");
   await expect(sheet.locator("button, a").last()).toHaveText("Sign out");
-  for (const box of await sheet.locator(".more-sheet-row").evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().toJSON()))) {
-    expect(box.height).toBeGreaterThanOrEqual(48);
-    expect(box.x + box.width).toBeLessThanOrEqual(390);
+  for (const row of await sheet.locator(".more-sheet-row").evaluateAll((rows) => rows.map((element) => ({
+    height: (element as HTMLElement).offsetHeight,
+    right: element.getBoundingClientRect().right,
+  })))) {
+    expect(row.height).toBeGreaterThanOrEqual(48);
+    expect(row.right).toBeLessThanOrEqual(390);
   }
   await page.screenshot({ path: testInfo.outputPath("more-sheet.png") });
   await sheet.getByRole("link", { name: "Skills", exact: true }).tap();
