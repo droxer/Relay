@@ -480,7 +480,7 @@ def test_indexing_artifacts_reads_the_snapshot_only_for_the_write(tmp_path) -> N
     other = {**_artifact_item("33333333-3333-4333-8333-333333333333", b"other"), "workspaceRelativePath": "b.pdf"}
     first = _artifact_item(ARTIFACT_ID, b"first")
     existing = {**_artifact_item("11111111-1111-4111-8111-111111111111", b"existing"), "workspaceRelativePath": "c.pdf"}
-    earlier = {**first, "id": "22222222-2222-4222-8222-222222222222", "agentRunId": "run-0"}
+    earlier = {**first, "id": "55555555-5555-4555-8555-555555555555", "agentRunId": "run-0"}
     duplicate = {**existing, "id": "44444444-4444-4444-8444-444444444444"}
     store.index_workspace_artifact(session["id"], existing, b"existing")
     store.index_workspace_artifact(session["id"], earlier, b"earlier")

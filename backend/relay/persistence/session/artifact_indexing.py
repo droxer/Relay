@@ -19,19 +19,27 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import (
+    Text,
     and_,
+    any_,
     case,
     func,
     insert,
+    literal,
+    literal_column,
     or_,
     select,
+    true,
+    type_coerce,
     update,
 )
+from sqlalchemy.dialects.postgresql import ARRAY
 
 from ..db_time import require_db_time
 from ..engine import store_transaction
 from ...core.ids import new_database_id, now_iso
 from ...core.workspace_artifacts import ArtifactIndexStatus
+from .rows import _canonical_database_session_id
 from .state import SessionStoreState
 
 
@@ -295,19 +303,43 @@ class SessionArtifactIndexingRows(SessionStoreState):
             )
 
     def run_indexed_relative_paths(
-        self, session_id: str, run_id: str
+        self, session_id: str, run_id: str, paths: set[str],
     ) -> set[str]:
-        """The run's already-indexed workspace-relative paths, for dedupe."""
+        """Find already-indexed paths for this batch in the durable Thread snapshot."""
+        if not paths:
+            return set()
         try:
-            session = self.get_session_header(session_id)
+            session_pk = _canonical_database_session_id(session_id)
         except KeyError:
             return set()
-        return {
-            artifact.get("workspaceRelativePath")
-            for artifact in session.get("artifacts", [])
-            if isinstance(artifact.get("workspaceRelativePath"), str)
-            and artifact.get("agentRunId") == run_id
-        }
+        snapshot = self.sessions.c.snapshot
+        run_filter = true()
+        candidates = sorted(paths)
+        if self.engine.dialect.name == "postgresql":
+            # Project strings before expanding the set so a large Thread does
+            # not spill full artifact objects into a temporary relation.
+            entries = func.jsonb_path_query(
+                snapshot,
+                literal_column(
+                    """'strict $.artifacts[*] ? (@.agentRunId == $run && """
+                    """@.workspaceRelativePath.type() == "string").workspaceRelativePath'"""
+                ),
+                literal({"run": run_id}, type_=snapshot.type),
+                true(),
+            ).table_valued("value").render_derived(name="artifact_path")
+            relative = entries.c.value.op("#>>", return_type=Text)(literal_column("'{}'"))
+            candidate_filter = relative == any_(literal(candidates, type_=ARRAY(Text)))
+        else:
+            entries = func.json_each(snapshot["artifacts"]).table_valued("value").alias("artifact_entry")
+            artifact = type_coerce(entries.c.value, snapshot.type)
+            relative = artifact["workspaceRelativePath"].as_string()
+            run_filter = artifact["agentRunId"].as_string() == run_id
+            candidate_filter = relative.in_(candidates)
+        statement = select(relative).distinct().select_from(self.sessions.join(entries, true())).where(
+            self.sessions.c.id == session_pk, run_filter, candidate_filter,
+        )
+        with store_transaction(self.engine) as conn:
+            return set(conn.scalars(statement))
 
     def _batch_from_row(
         self, row: Any, *, status: str | None = None
