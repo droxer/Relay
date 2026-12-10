@@ -217,7 +217,8 @@ test("a Skill preview gives the source room and can search a large bundle on a s
     await expect(search).toHaveValue("");
     await search.fill("Settlement");
     await expect(page.getByRole("option")).toHaveCount(1);
-    await expect(page.getByRole("option", { name: selectedFile, exact: true })).toBeInViewport({ ratio: 1 });
+    // Mobile device scaling can round a fully visible option just below a ratio of 1.
+    await expect(page.getByRole("option", { name: selectedFile, exact: true })).toBeInViewport({ ratio: 0.999 });
     await search.press("Enter");
     await expect(choose).toContainText(selectedFile);
     await expect(dialog.getByRole("region", { name: selectedFile, exact: true })).toContainText("Verify the settlement queue");

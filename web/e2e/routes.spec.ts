@@ -69,7 +69,7 @@ const pages = [
   ...["dashboard", "users", "computers", "waitlist", "organization"].map(section => [`/admin/${section}`, "#admin-panel"]),
 ] as const;
 
-// Exercise route mounting even when its data source is temporarily unavailable.
+// Returning users can open and reload routes while their data source is temporarily unavailable.
 for (const [path, selector] of pages) {
   test(`direct route and reload mount ${path}`, async ({ page }) => {
     const errors: string[] = [];
@@ -81,6 +81,7 @@ for (const [path, selector] of pages) {
       if (new URL(route.request().url()).pathname.endsWith("/auth/me")) {
         return route.fulfill({ json: { authenticated: true, user: {
           id: "routes-user", userId: "routes-user", username: "routes", role: "admin", theme: "light", language: "en",
+          onboarding: { dismissedAt: "2026-12-01T00:00:00Z" },
         } } });
       }
       return route.fulfill({ status: 503, json: { detail: "Route test: data temporarily unavailable" } });
