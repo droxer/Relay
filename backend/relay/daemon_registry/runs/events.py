@@ -450,7 +450,8 @@ class EventIngestMixin(RegistryState):
         # Enqueue reported files before the exit evidence commits, so the
         # durable receipt and the pending indexing batches land in one
         # transaction: a crash after acknowledgement cannot lose a snapshot.
-        self._enqueue_terminal_generated_files(sandbox_id, command, event)
+        if self._enqueue_terminal_generated_files(sandbox_id, command, event):
+            event = {key: value for key, value in event.items() if key != "generatedFiles"}
         if not self._mark_command_terminal(sandbox_id, event):
             logger.debug(
                 "Daemon node terminal event ignored: delivery is no longer active",
@@ -469,8 +470,8 @@ class EventIngestMixin(RegistryState):
 
     def _enqueue_terminal_generated_files(
         self, sandbox_id: str, command: dict[str, Any], event: dict[str, Any]
-    ) -> None:
-        """Enqueue a terminal event's reported files for background indexing.
+    ) -> bool:
+        """Return whether recovery evidence can omit the generated files.
 
         Runs inside the same transaction as the exit evidence (and, on the
         durable path, the receipt), so the snapshot bytes are durable before
@@ -479,11 +480,11 @@ class EventIngestMixin(RegistryState):
         files are deliverables (a question asked then crashed still counts).
         """
         if event["type"] not in ("run.completed", "run.failed"):
-            return
+            return False
         if event["type"] == "run.completed" and event.get("exitCode") != 0:
-            return
+            return False
         if not isinstance(event.get("generatedFiles"), list):
-            return
+            return False
         sandbox = self.sandboxes.get(sandbox_id)
         run_request = self.daemon_store.get_run_request(command.get("_runRequestId"))
         if (
@@ -492,19 +493,20 @@ class EventIngestMixin(RegistryState):
             or run_request.get("status") not in ACTIVE_RUN_REQUEST_STATUSES
             or run_request.get("currentCommandId") != event["commandId"]
         ):
-            return
+            return False
         try:
             session = self.store.get_session_header(run_request["sessionId"])
         except KeyError:
-            return
+            return False
         if session_already_terminal(session):
-            return
+            return False
         assignments = run_request.get("assignments") or []
         index = run_request.get("currentIndex", 0)
         self._record_generated_workspace_artifacts(
             sandbox, run_request, event, None,
             assignments[index] if 0 <= index < len(assignments) else None,
         )
+        return True
 
     def _finalize_durable_terminal(self, event: dict[str, Any]) -> None:
         with self.dispatch_lock:

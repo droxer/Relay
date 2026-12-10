@@ -415,6 +415,43 @@ def test_handle_event_enqueues_in_terminal_handler_before_indexing() -> None:
     asyncio.run(flow())
 
 
+@pytest.mark.parametrize("exit_code", [0, 1])
+def test_durable_completion_recovers_after_the_indexing_enqueue(tmp_path, monkeypatch, exit_code):
+    store = make_session_store(tmp_path)
+    daemon = make_daemon_store(tmp_path)
+    registry = DaemonNodeRegistry(store, daemon)
+    _register(registry, capabilities=["generated-files", "workspace-scope", "thread-workspaces"])
+    session = asyncio.run(ServerDaemonNodeBackend(registry).run(
+        "sbx_alice", {"taskGoal": "produce", "assignments": [{"agent": "codex"}]},
+    ))
+    [command] = registry.take_commands("sbx_alice", "node_token")
+    payload = {
+        "type": "run.completed", "commandId": command["id"], "sessionId": session["id"],
+        "runId": command["runId"], "agent": "codex", "leaseId": command["leaseId"],
+        "exitCode": exit_code, "agentLog": "done", "generatedFiles": [_pdf("report.pdf", content=b"evidence")],
+    }
+    report_id, digest = "a" * 64, "b" * 64
+
+    def interrupt_finalization(_event):
+        raise RuntimeError("interrupt finalization after commit")
+
+    monkeypatch.setattr(registry, "_claim_and_advance_run_request", interrupt_finalization)
+    registry.handle_durable_report("sbx_alice", payload, "node_token", report_id, digest)
+
+    assert daemon.report_was_accepted("sbx_alice", command["id"], report_id, digest)
+    terminal = daemon.get_command(command["id"])["command"]["_terminalEvent"]
+    assert ("generatedFiles" in terminal) == (exit_code != 0)
+    assert store.artifact_index_status(session["id"])["pending"] == (1 if exit_code == 0 else 0)
+
+    restarted = DaemonNodeRegistry(store, daemon)
+    restarted.reap_stale_runs()
+    assert store.get_session_header(session["id"])["status"] == ("completed" if exit_code == 0 else "failed")
+    if exit_code == 0:
+        assert ArtifactIndexWorker(store).tick() == 1
+        [artifact] = store.get_session_header(session["id"])["artifacts"]
+        assert store.read_artifact_content(session["id"], artifact["id"]) == b"evidence"
+
+
 @pytest.mark.parametrize("count", [1, 200, 201])
 def test_batch_split_never_silently_truncates(count: int) -> None:
     with TemporaryDirectory() as root:

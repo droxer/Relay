@@ -50,9 +50,9 @@ def test_produced_files_capability_widens_which_reports_are_indexed() -> None:
 
     wide = daemon_reported_generated_files("/ws", raw, produced_files=True)
     assert [item["relativePath"] for item in wide] == ["src/main.py", "report.md"]
-    assert wide[0]["content"] is None
+    assert wide[0]["contentBase64"] is None
     assert wide[0]["snapshotSkipped"] == "not-snapshotable-type"
-    assert wide[1]["content"] == b"# Report"
+    assert base64.b64decode(wide[1]["contentBase64"]) == b"# Report"
     assert wide[1]["snapshotSkipped"] is None
 
 
@@ -61,7 +61,7 @@ def test_content_for_a_non_snapshotable_path_is_discarded() -> None:
     # bytes for a path the storage allowlist rejects.
     raw = [_raw("src/main.py", content=b"print('hi')")]
     items = daemon_reported_generated_files("/ws", raw, produced_files=True)
-    assert items[0]["content"] is None
+    assert items[0]["contentBase64"] is None
     assert items[0]["snapshotSkipped"] == "not-snapshotable-type"
 
 
