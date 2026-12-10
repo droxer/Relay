@@ -62,7 +62,10 @@ export function captureRuntimeProfile(env: NodeJS.ProcessEnv, environmentFile?: 
   const referenced = environmentFile ? validateEnvironment(readPrivateJson(environmentFile)) : {};
   // Never silently discard keys that made the interactive runtime usable.
   const missing = [...CREDENTIAL_KEYS].filter(key => !SETTING_KEYS.has(key) && env[key] && referenced[key] === undefined);
-  if (missing.length) throw new Error(`Background runtime settings require --runtime-env-file (private JSON): ${missing.join(", ")}. Saved CLI login is also supported.`);
+  if (missing.length) {
+    throw new Error(`Background runtime settings require --runtime-env-file (private JSON): ${missing.join(", ")}. ` +
+      "If your Agent CLIs use saved logins, unset these variables for the installer and retry.");
+  }
   const environment = Object.fromEntries([...SETTING_KEYS].flatMap(key => env[key] === undefined ? [] : [[key, env[key]!]]));
   return { version: 1, environment, ...(environmentFile ? { environmentFile } : {}) };
 }

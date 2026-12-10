@@ -275,9 +275,6 @@ async function install(): Promise<void> {
     if (probe.status !== 0) throw new Error('A systemd user session is required. Re-run the same installation command with --foreground to run in this terminal.');
   }
   const brand = brandForBackend(options.backendUrl);
-  // Use one host identity for browser enrollment and every installed launch,
-  // including a foreground run whose shell has RELAY_WORKSPACE_ID set.
-  const workspaceId = ensureMachineId().machineId;
   const home = homedir();
   const installed = installedComputers(process.platform, home);
   // Older control launchers passed the installed service's private profile but
@@ -302,6 +299,15 @@ async function install(): Promise<void> {
     // run without one, the workspace is the directory the command ran in.
     options.workspace = existingWorkspace(options.workspace || process.cwd());
   }
+  // Validate local runtime settings before browser approval can issue a node token.
+  const runtimeEnv = localRuntimeEnvironment();
+  runtimeEnv.PATH = [dirname(process.execPath), runtimeEnv.PATH ?? '/usr/bin:/bin'].join(delimiter);
+  const profile = savedProfile ? withCurrentPath(savedProfile, runtimeEnv.PATH, delimiter) : (!options.foreground || options.runtimeEnvFile
+    ? captureRuntimeProfile(runtimeEnv, options.runtimeEnvFile) : undefined);
+  const selectedEnvironment = profile ? runtimeProfileEnvironment(profile) : undefined;
+  // Use one host identity for browser enrollment and every installed launch,
+  // including a foreground run whose shell has RELAY_WORKSPACE_ID set.
+  const workspaceId = ensureMachineId().machineId;
   const existing = options.deviceSetup ? await reusableComputer(installed, options.backendUrl, options.workspace) : undefined;
   if (existing) {
     // Re-running the install command upgrades this computer in place: same node, same token, new release.
@@ -322,14 +328,9 @@ async function install(): Promise<void> {
   if (!nodeToken?.trim()) throw new Error('A node token is required.');
   const stateDir = join(home, '.relay', 'daemon-nodes', options.sandboxId);
   process.env.RELAY_DAEMON_STATE_DIR = stateDir;
-  const runtimeEnv = localRuntimeEnvironment();
-  runtimeEnv.PATH = [dirname(process.execPath), runtimeEnv.PATH ?? '/usr/bin:/bin'].join(delimiter);
-  const profile = savedProfile ? withCurrentPath(savedProfile, runtimeEnv.PATH, delimiter) : (!options.foreground || options.runtimeEnvFile
-    ? captureRuntimeProfile(runtimeEnv, options.runtimeEnvFile) : undefined);
   const installerEnvironment = process.env;
-  if (profile) {
+  if (selectedEnvironment) {
     // Preflight uses the same selected environment as the installed service.
-    const selectedEnvironment = runtimeProfileEnvironment(profile);
     process.env = { ...selectedEnvironment, RELAY_DAEMON_STATE_DIR: stateDir };
     applyLocalRuntimeEnvironment(selectedEnvironment);
   }

@@ -226,7 +226,9 @@ file owned by your user (`chmod 600`) and append
 `--runtime-env-file /absolute/path/runtime-env.json` to setup. The profile stores
 only the file reference, not copies of these credentials. Only supported runtime
 variables are accepted; arbitrary shell variables and `NODE_OPTIONS` are rejected.
-Setup fails if launch-time provider settings would otherwise be silently lost.
+Setup checks for launch-time provider credentials before opening the browser for
+approval. If your CLIs use saved logins, omit any unused credential variables
+from the installer’s environment.
 The reference is loaded at daemon startup; restart the service after rotating it.
 Do not put this file in the agent workspace or commit it to a repository.
 
