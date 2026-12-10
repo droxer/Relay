@@ -1,6 +1,6 @@
 /* Relay palette — Lunar and Bronze (with Framed Sheet light register).
-   True neutral charcoal dark surfaces (#0c0c0c canvas, #171717 panels) and
-   cool-neutral stone-framed light surfaces (#efefec frame, #ffffff sheets), with
+   Clean neutral charcoal dark surfaces (#141517 canvas, #1c1d20 panels) and
+   clean, airy light surfaces (#f8f9fa frame, #ffffff sheets), with
    near-black/chalk actions. Signal blue is reserved for live work, gold for
    attention, crimson for failure. Burnished bronze is the brand mark's lead
    track and the focus/selection signature.
@@ -68,46 +68,45 @@
    have deleted a live row. Both halves sweep both at-rules now. */
 
 :root {
-  /* Dark register — Lunar charcoal (true neutral, never navy or slate).
+  /* Dark register — Clean lifted charcoal (true neutral, never pitch-black, navy, or slate).
      Cards and floating surfaces lift in quiet lightness steps; floating chrome
      also receives the shared soft shadow. */
-  --surface-0: #0c0c0c; /* lunar canvas */
-  --surface-1: #171717; /* cards and panels */
-  --surface-2: #212121; /* fills, search, hover */
-  --surface-3: #2a2a2a; /* floating surfaces and selected segments */
+  --surface-0: #141517; /* charcoal canvas */
+  --surface-1: #1c1d20; /* cards and panels */
+  --surface-2: #24262a; /* fills, search, hover */
+  --surface-3: #2b2d32; /* floating surfaces and selected segments */
 
   /* Zone surfaces — the three-pane shell (rail → list → canvas) reads as a
      quiet elevation ladder in BOTH registers. Dark: rail sits a subtle step off
-     the canvas so chrome recedes; light: rail and frame share the stone ground
+     the canvas so chrome recedes; light: rail and frame share the airy ground
      while work sits on white sheets (Framed Sheet). */
-  --surface-rail: #121212;
-  --surface-list: #171717;
+  --surface-rail: #111214;
+  --surface-list: #18191c;
   /* Group and lane headers sit one step off the canvas. */
-  --surface-band: #1e1e1e;
+  --surface-band: #1f2124;
 
   /* Ink — every tier that can carry TEXT clears WCAG 1.4.3 (4.5:1) against
      the worst plane it can land on, which is --surface-3, not the canvas.
-     Soft chalks balanced against the lunar canvas.
+     Crisp neutral whites balanced against the lifted charcoal canvas.
      Each tier is checked against every surface by paletteTokens.test.ts. */
-  --ink-1: #f6f6f4; /* headings, emphasis */
-  --ink-2: #deddd9; /* body */
-  --ink-3: #bebdb8; /* secondary labels — clears AA even on hovered control fills */
-  --ink-4: #9e9d98; /* timestamps, meta, disabled — clears AA on --surface-3 and 10% control/selection washes */
+  --ink-1: #f5f6f8; /* headings, emphasis */
+  --ink-2: #dcdee3; /* body */
+  --ink-3: #b5b8c0; /* secondary labels — clears AA even on hovered control fills */
+  --ink-4: #9ea2ab; /* timestamps, meta, disabled — clears AA on --surface-3 and 8% control/selection washes */
 
-  /* Crisp structural hairlines that stay clearly legible on every dark plane,
-     including --surface-3 overlays (2.03:1 on --surface-0, 1.84:1 on --surface-1,
-     1.49:1 on --surface-3). */
-  --line-1: #454542; /* structural hairline */
-  --line-2: #333330; /* soft hairline */
+  /* Quiet architectural hairlines that separate dark planes cleanly without
+     reading as heavy chalk lines. */
+  --line-1: #2e3035; /* structural hairline */
+  --line-2: #232529; /* soft hairline */
 
   /* Achromatic ink actions: crisp chalk on dark, near-black on light. Signal
-     blue remains exclusive to live execution. Selection uses a clear wash with
+     blue remains exclusive to live execution. Selection uses a clean 8% wash with
      a bronze signature focus marker. */
-  --action: #f6f6f4;
+  --action: #f5f6f8;
   --action-hover: #ffffff;
-  --selection-wash-strength: 10%;
-  --action-soft: color-mix(in srgb, #f6f6f4 10%, transparent);
-  --on-action: #0c0c0c;
+  --selection-wash-strength: 8%;
+  --action-soft: color-mix(in srgb, #f5f6f8 8%, transparent);
+  --on-action: #141517;
 
   /* The brand mark's lead baton track — burnished bronze (Lunar and Bronze).
      The logo, favicon, and email handoff bar draw with it, and roles.css lends
@@ -155,7 +154,7 @@
 
   /* Link ink — wayfinding: anchors in prose. Ink, set apart by its
      underline, never a hue. */
-  --link-ink: #f6f6f4;
+  --link-ink: #f5f6f8;
   --link-ink-strong: #ffffff;
 
   /* Code tokens — the ONE place hue is allowed to carry structure rather
@@ -167,11 +166,11 @@
      with comments left on --ink-3 so they recede. Every value clears AA
      (4.5:1) as small text on the worst plane a fence lands on: --surface-2
      (the fence fill) and --surface-3 (drawers, the artifact viewer). */
-  --code-keyword: #e89872;      /* keywords, built-ins, types */
-  --code-string: #b2cd84;       /* strings, regexps, quotes */
-  --code-number: #ebc782;       /* numbers, literals, symbols */
-  --code-declaration: #92bcf0;  /* function/class titles, sections */
-  --code-attribute: #74dbd1;    /* attributes, properties, tags, variables */
+  --code-keyword: #ec9f7a;      /* keywords, built-ins, types */
+  --code-string: #b6d18a;       /* strings, regexps, quotes */
+  --code-number: #efc986;       /* numbers, literals, symbols */
+  --code-declaration: #96bff2;  /* function/class titles, sections */
+  --code-attribute: #78ded4;    /* attributes, properties, tags, variables */
 
   /* Tag tones — the second place hue carries identity rather than meaning.
      A Tag (CONTEXT.md) is filed under one of eight tones, picked by hashing
@@ -221,23 +220,23 @@
      a hex that nothing proves still matches the register it mirrors, which is
      the exact drift these tokens exist to prevent. Add a tier when something
      paints it. */
-  --dark-canvas: #0c0c0c;
-  --dark-surface: #171717;
-  --dark-ink: #f6f6f4;
-  --dark-line: color-mix(in srgb, #ffffff 18%, transparent);
-  --dark-action: #f6f6f4;
+  --dark-canvas: #141517;
+  --dark-surface: #1c1d20;
+  --dark-ink: #f5f6f8;
+  --dark-line: color-mix(in srgb, #ffffff 14%, transparent);
+  --dark-action: #f5f6f8;
 
-  --light-canvas: #efefec;
-  --light-action: #141413;
+  --light-canvas: #f8f9fa;
+  --light-action: #17181a;
 
   /* Document paper — artifact/file previews assume a white page in every
      register, matching how the document would print. */
   --paper: #ffffff;
 
   /* True neutral depth follows the material of the active register. */
-  --elevation-shadow: rgba(0, 0, 0, 0.56);
-  --scrim: rgba(0, 0, 0, 0.68);
-  --scrim-nested: rgba(0, 0, 0, 0.4);
+  --elevation-shadow: rgba(0, 0, 0, 0.36);
+  --scrim: rgba(0, 0, 0, 0.52);
+  --scrim-nested: rgba(0, 0, 0, 0.30);
 
   /* ----- Register-invariant scales ----- */
 
@@ -602,7 +601,7 @@
   --safe-left: env(safe-area-inset-left, 0px);
   /* How much ink a text-field edge carries (roles.css --field-border): clears
      WCAG 1.4.11's 3:1 with comfortable headroom on every plane of this register. */
-  --field-border-strength: 42%;
+  --field-border-strength: 44%;
   /* Shared inline gutter for page chrome — route PageHeaders, the thread
      rail, and the chat header/transcript all inset by this one token so the
      content edges of adjacent panes line up instead of each picking its own
@@ -839,82 +838,82 @@
   --rise: 8px;
 }
 
-/* Light register — Framed Sheet: neutral stone frame (#efefec), crisp white
-   sheets (#ffffff), clear architectural hairlines, and near-black ink actions. */
+/* Light register — Framed Sheet: clean neutral frame (#f8f9fa), crisp white
+   sheets (#ffffff), whisper-light architectural hairlines, and near-black ink actions. */
 html[data-theme="light"] {
-  --field-border-strength: 50%;
-  /* Neutral stone frame separates chrome from crisp white work sheets without reading as cream. */
-  --surface-0: #efefec;
+  --field-border-strength: 46%;
+  /* Clean airy neutral frame separates chrome from crisp white work sheets without any warm cast. */
+  --surface-0: #f8f9fa;
   --surface-1: #ffffff;
-  --surface-2: #ecece8; /* recessed fill — light stone tint below white sheets */
+  --surface-2: #f3f4f6; /* recessed fill — clean light well below white sheets */
   --surface-3: #ffffff; /* top plane */
 
-  /* Framed sheet: sidebar and chrome share the stone ground; list sits cleanly between frame and white sheets. */
-  --surface-rail: #efefec;
-  --surface-list: #f8f8f6;
-  /* Group and lane headers sit on a quiet stone tint. */
-  --surface-band: #f4f4f1;
+  /* Framed sheet: sidebar and chrome share the light frame; list sits cleanly between frame and white sheets. */
+  --surface-rail: #f8f9fa;
+  --surface-list: #fbfcfd;
+  /* Group and lane headers sit on a quiet off-white tint. */
+  --surface-band: #f8f9fb;
 
-  /* Neutral text; every tier clears AA with headroom on recessed fills and 9% selection washes. */
-  --ink-1: #111110; /* charcoal ink */
-  --ink-2: #242422; /* body ink */
-  --ink-3: #494844; /* secondary — distinct step below body, clears AA on selected --surface-2 */
-  --ink-4: #5c5b56; /* timestamps, meta — clears 5.3:1 on --surface-2 and 3.0:1 chart rest series */
+  /* Crisp neutral text; every tier clears AA with headroom on recessed fills and 6% selection washes. */
+  --ink-1: #111214; /* charcoal ink */
+  --ink-2: #2c2e33; /* body ink */
+  --ink-3: #51555d; /* secondary — distinct step below body, clears AA on selected --surface-2 */
+  --ink-4: #5f636b; /* timestamps, meta — clears 5.5:1 on --surface-2 and 3.1:1 chart rest series */
 
-  /* Quiet structural hairlines (1.40:1 on white, 1.21:1 on stone). */
-  --line-1: #dcdad5; /* hairline */
-  --line-2: #eae9e5; /* hairline-soft */
+  /* Quiet structural hairlines (1.27:1 on white, 1.21:1 on frame). */
+  --line-1: #e2e4e8; /* hairline */
+  --line-2: #eff1f4; /* hairline-soft */
 
-  /* Near-black primary action with white ink; selection is a clear 9% wash. */
-  --action: #141413;
-  --action-hover: #2c2c2a;
-  --selection-wash-strength: 9%;
-  --action-soft: color-mix(in srgb, #141413 9%, transparent);
+  /* Near-black primary action with white ink; selection is a clean 6% neutral wash. */
+  --action: #17181a;
+  --action-hover: #2d2f33;
+  --selection-wash-strength: 6%;
+  --action-soft: color-mix(in srgb, #17181a 6%, transparent);
   --on-action: #ffffff;
   --brand-lead: #7a4e2d; /* burnished bronze, deepened for paper (5.57:1 min) */
   --brand-lead-on-action: #d4a077; /* dark-register bronze for the near-black --action plate */
 
-  /* Light status — deepened until each clears 4.5:1 as small text on selected --surface-2. */
-  --ok: #0d5b26;   /* success */
-  --warn: #6f5d04; /* warning — gold, well clear of burnished bronze */
-  --warn-badge: #5e4e03; /* clears 4.5:1 on its own 8% tint over selected rows */
-  --err: #9c0e3a;  /* critical — crimson */
+  /* Light status — crisp semantic hues, each clearing 4.5:1 as small text on selected --surface-2. */
+  --ok: #126b36;   /* success */
+  --warn: #756704; /* warning — gold, well clear of burnished bronze */
+  --warn-badge: #645703; /* clears 4.5:1 on its own 8% tint over selected rows */
+  --err: #b01540;  /* critical — crimson */
   --on-err: #ffffff;
 
-  /* Live — signal blue, deepened (5.81:1 min). */
-  --live: #1d4eb8;
+  /* Live — clean signal blue, clearing AA on every plane. */
+  --live: #1d56c9;
 
-  /* Light status marks — mid-tones for chart/progress areas. */
-  --ok-mark: #2a9153;
-  --err-mark: #a5123f;
-  --warn-mark: #b88a0c;
-  --live-mark: #336fd9;
-  --tone-tint-strength: 10%;
+  /* Light status marks — fresh mid-tones for chart/progress areas. */
+  --ok-mark: #259656;
+  --err-mark: #bd1c4a;
+  --warn-mark: #ba8d0a;
+  --live-mark: #2f6ee0;
+  --tone-tint-strength: 9%;
 
   /* Link ink is the ink; the underline marks it. */
-  --link-ink: #111110;
+  --link-ink: #111214;
   --link-ink-strong: #000000;
 
-  /* Light code tokens — deepened for AA on --surface-2/--surface-0. */
-  --code-keyword: #923c1c;
-  --code-string: #3a5819;
-  --code-number: #7d5403;
-  --code-declaration: #1a4778;
-  --code-attribute: #126161;
+  /* Light code tokens — clean syntax hues clearing AA on --surface-2/--surface-0. */
+  --code-keyword: #9e3f1c;
+  --code-string: #386016;
+  --code-number: #855903;
+  --code-declaration: #1b4f8a;
+  --code-attribute: #116969;
 
   /* Light tag tones — eight hues clearing 3:1 graphic floor on every plane. */
-  --tag-1: #237072;
-  --tag-2: #156758;
-  --tag-3: #48651d;
-  --tag-4: #705c12;
-  --tag-5: #8f4633;
-  --tag-6: #9e3461;
-  --tag-7: #964272;
-  --tag-8: #1e6189;
+  --tag-1: #1f787a;
+  --tag-2: #146e5e;
+  --tag-3: #4b6d1b;
+  --tag-4: #786210;
+  --tag-5: #994a36;
+  --tag-6: #a83666;
+  --tag-7: #9e4478;
+  --tag-8: #1d6894;
 
-  --elevation-shadow: rgba(16, 17, 18, 0.18);
-  --scrim: rgba(16, 17, 18, 0.36);
-  --scrim-nested: rgba(16, 17, 18, 0.22);
+  --elevation-shadow: rgba(16, 17, 20, 0.09);
+  --scrim: rgba(16, 17, 20, 0.28);
+  --scrim-nested: rgba(16, 17, 20, 0.16);
 }
 
 /* CJK — the sans and mono stacks are NOT restated here: both end in

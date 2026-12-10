@@ -18,11 +18,11 @@ export type FaviconState = "idle" | "running" | "waiting";
  * Monochrome ink, burnished bronze, and signal blue stay crisp at 16px on a
  * lunar charcoal tile with a whisper hairline. Keep favicon.svg in sync. */
 export const FAVICON_INK = {
-  canvas: "#0c0c0c",
-  outline: "#454542",
+  canvas: "#141517",
+  outline: "#2e3035",
   action: "#d4a077",
   live: "#8abbf8",
-  unlit: "#f6f6f4",
+  unlit: "#f5f6f8",
 } as const;
 
 /** favicon.svg's geometry: three precision sheared tracks on a 64x64 grid. */
@@ -41,11 +41,11 @@ export function faviconState(items: readonly ThreadItem[], tasks: ThreadWaitSour
 /** Light-scheme counterparts, mirroring palette.css's light register. Tab
  * chrome follows the browser/OS scheme, so the SVG swaps registers itself. */
 export const FAVICON_INK_LIGHT = {
-  canvas: "#efefec",
-  outline: "#dcdad5",
+  canvas: "#f8f9fa",
+  outline: "#e2e4e8",
   action: "#7a4e2d",
-  live: "#1d4eb8",
-  unlit: "#111110",
+  live: "#1d56c9",
+  unlit: "#111214",
 } as const;
 
 const FAVICON_LIGHT_CSS = "@media (prefers-color-scheme: light){"
