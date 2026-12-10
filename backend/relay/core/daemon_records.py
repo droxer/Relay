@@ -32,6 +32,11 @@ class ComputerNotDispatchableError(ValueError):
 
 DAEMON_NODE_DELETED_STATUS = "deleted"
 TERMINAL_DAEMON_STATUSES = frozenset({"completed", "failed", "cancelled"})
+# These events describe records that expire. Other node events preserve
+# incarnation history after the corresponding Computer row is removed.
+PRUNABLE_DAEMON_EVENT_PREFIXES = ("daemon.command.", "daemon.workspace.", "daemon.run_request.")
+# Older versions emitted this event per heartbeat. It carries no incarnation data.
+PRUNABLE_DAEMON_EVENT_TYPES = frozenset({"daemon.node.seen"})
 DISPATCH_CLAIM_ID_STATE_KEY = "_relay_dispatch_claim_id"
 DISPATCH_CLAIM_EXPIRES_STATE_KEY = "_relay_dispatch_claim_expires_at"
 TERMINAL_EVENT_STATE_KEY = "_relay_terminal_event"
