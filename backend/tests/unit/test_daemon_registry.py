@@ -3109,6 +3109,7 @@ def test_daemon_follow_up_run_gets_prior_conversation_state(log_prefix) -> None:
             assert completion_reads
             assert not any(sql.startswith("SELECT session_events.payload ") for sql in completion_reads)
             assert sum(sql.startswith("SELECT session_events.sequence,") for sql in completion_reads) == bool(log_prefix)
+            assert session_store.get_session(session["id"])["agentRuns"][0]["agentLog"] == log_prefix + "● first answer"
 
     asyncio.run(run_flow())
 

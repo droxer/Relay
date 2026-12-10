@@ -12,6 +12,7 @@ import re
 from collections.abc import Iterator
 from typing import Any, Protocol
 
+from ..persistence.session.dispatch_history import DeferredAgentLog
 from .handoff_files import HANDOFF_FILE
 
 
@@ -194,14 +195,21 @@ def _bridge_artifact_for_run(session: dict[str, Any], run: dict[str, Any]) -> di
     return None
 
 
+def _log_text(value: Any) -> str | None:
+    if isinstance(value, DeferredAgentLog):
+        return value.read()
+    return value if isinstance(value, str) else None
+
+
 def agent_log_for_run(session: dict[str, Any], run: dict[str, Any], store: ArtifactReader) -> str | None:
     """Return the run transcript without treating it as a user-visible artifact."""
-    if isinstance(run.get("agentLog"), str):
-        return run["agentLog"]
+    if (log := _log_text(run.get("agentLog"))) is not None:
+        return log
     run_id = run.get("id")
     for event in reversed(session.get("events", [])):
-        if event.get("type") == "agent.completed" and event.get("runId") == run_id and isinstance(event.get("agentLog"), str):
-            return event["agentLog"]
+        if event.get("type") == "agent.completed" and event.get("runId") == run_id:
+            if (log := _log_text(event.get("agentLog"))) is not None:
+                return log
     artifact = _bridge_artifact_for_run(session, run)
     if not artifact:
         return None
