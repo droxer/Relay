@@ -17,6 +17,7 @@ from tempfile import TemporaryDirectory
 from typing import Any
 
 import pytest
+from postgres_backend import disposable_postgres_url
 from sqlalchemy import event, select, update
 
 from relay.daemon_registry.registry import DaemonNodeRegistry
@@ -511,6 +512,33 @@ def test_indexing_artifacts_reads_the_snapshot_only_for_the_write(tmp_path) -> N
     ]
     assert store.read_artifact_content(session["id"], ARTIFACT_ID) == b"first"
     assert store.read_artifact_content(session["id"], other["id"]) == b"other"
+
+
+@pytest.mark.postgres
+def test_artifact_deduplication_filters_large_path_sets_without_temporary_writes() -> None:
+    with disposable_postgres_url() as url:
+        store = DatabaseSessionStore(url)
+        session = store.create_session({"taskGoal": "produce", "workspacePath": "/ws"})
+        paths = [f"{index}/{'long-directory/' * 20}report.pdf" for index in range(1_000)]
+        snapshot = {key: value for key, value in session.items() if key != "events"}
+        snapshot["artifacts"] = [{"agentRunId": "run-1", "workspaceRelativePath": path} for path in paths]
+        statements = []
+
+        def track_select(_conn, _cursor, statement, parameters, _context, _executemany):
+            if statement.startswith("SELECT"):
+                statements.append((statement, parameters))
+
+        with store_transaction(store.engine) as conn:
+            conn.execute(update(store.sessions).where(store.sessions.c.id == session["id"]).values(snapshot=snapshot))
+            conn.exec_driver_sql("SET LOCAL work_mem = '64kB'")
+            event.listen(store.engine, "before_cursor_execute", track_select)
+            try:
+                assert store.run_indexed_relative_paths(session["id"], "run-1", {paths[0], "new.pdf"}) == {paths[0]}
+            finally:
+                event.remove(store.engine, "before_cursor_execute", track_select)
+            [(statement, parameters)] = statements
+            plan = conn.exec_driver_sql("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + statement, parameters).scalar()
+            assert plan[0]["Plan"]["Temp Written Blocks"] == 0
 
 
 def _expire_lease(store: Any, batch_id: str) -> None:

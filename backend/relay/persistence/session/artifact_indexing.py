@@ -313,12 +313,11 @@ class SessionArtifactIndexingRows(SessionStoreState):
         except KeyError:
             return set()
         snapshot = self.sessions.c.snapshot
-        run_filter = true()
         candidates = sorted(paths)
         if self.engine.dialect.name == "postgresql":
-            # Project strings before expanding the set so a large Thread does
-            # not spill full artifact objects into a temporary relation.
-            entries = func.jsonb_path_query(
+            # A set-returning SELECT projects strings without materializing
+            # a function scan over all the run's paths before filtering.
+            run_paths = func.jsonb_path_query(
                 snapshot,
                 literal_column(
                     """'strict $.artifacts[*] ? (@.agentRunId == $run && """
@@ -326,18 +325,17 @@ class SessionArtifactIndexingRows(SessionStoreState):
                 ),
                 literal({"run": run_id}, type_=snapshot.type),
                 true(),
-            ).table_valued("value").render_derived(name="artifact_path")
-            relative = entries.c.value.op("#>>", return_type=Text)(literal_column("'{}'"))
-            candidate_filter = relative == any_(literal(candidates, type_=ARRAY(Text)))
+            )
+            projected_paths = select(run_paths.label("value")).where(self.sessions.c.id == session_pk).subquery()
+            relative = projected_paths.c.value.op("#>>", return_type=Text)(literal_column("'{}'"))
+            statement = select(relative).distinct().where(relative == any_(literal(candidates, type_=ARRAY(Text))))
         else:
             entries = func.json_each(snapshot["artifacts"]).table_valued("value").alias("artifact_entry")
             artifact = type_coerce(entries.c.value, snapshot.type)
             relative = artifact["workspaceRelativePath"].as_string()
-            run_filter = artifact["agentRunId"].as_string() == run_id
-            candidate_filter = relative.in_(candidates)
-        statement = select(relative).distinct().select_from(self.sessions.join(entries, true())).where(
-            self.sessions.c.id == session_pk, run_filter, candidate_filter,
-        )
+            statement = select(relative).distinct().select_from(self.sessions.join(entries, true())).where(
+                self.sessions.c.id == session_pk, artifact["agentRunId"].as_string() == run_id, relative.in_(candidates),
+            )
         with store_transaction(self.engine) as conn:
             return set(conn.scalars(statement))
 
