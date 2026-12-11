@@ -3626,13 +3626,13 @@
       "connected": "{{name}} is connected. Ready to run: {{runtimes}}.",
       "waiting": "Waiting for your computer to connect…",
       "limit": "Your organization manages computers. Ask an admin to assign you one, and this step completes automatically.",
-      "no_runtime": "{{name}} is connected but has no agent CLI ready. Install Codex, Claude Code, Pi, OpenCode, or Google Antigravity, then refresh its runtimes.",
+      "no_runtime": "{{name}} is connected but has no agent CLI ready. Install Codex, Claude Code, Pi, OpenCode, Google Antigravity, or Grok Build, then refresh its runtimes.",
       "open_settings": "View computers"
     },
     "agent": {
       "label": "Create an agent",
       "title": "Create your first agent",
-      "body": "An agent is a named identity with its own role and instructions. It uses one runtime (Codex, Claude Code, Pi, OpenCode, or Google Antigravity) on one of your computers.",
+      "body": "An agent is a named identity with its own role and instructions. It uses one runtime (Codex, Claude Code, Pi, OpenCode, Google Antigravity, or Grok Build) on one of your computers.",
       "create": "Create agent"
     },
     "thread": {

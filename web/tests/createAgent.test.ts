@@ -6,7 +6,7 @@ import { visibleNodeAgentNames } from "../src/lib/adminHelpers.js";
 
 describe("create agent options", () => {
   it("orders ready runtimes like Manage Agent Runtimes regardless of API order", () => {
-    const agents = { pi: "ready", claude: "ready", codex: "ready", opencode: "ready" } as const;
+    const agents = { pi: "ready", claude: "ready", grok: "ready", codex: "ready", opencode: "ready" } as const;
     const nodes = [{ id: "n1", userId: "alice", workspaceId: "mac", supportedAgents: Object.keys(agents) }];
 
     assert.deepEqual(
@@ -15,7 +15,7 @@ describe("create agent options", () => {
     );
     assert.deepEqual(
       runtimesForComputer([{ ...nodes[0], disabledAgents: ["claude", "opencode"] }], "device:alice:mac"),
-      ["codex", "pi"],
+      ["codex", "grok", "pi"],
     );
   });
 

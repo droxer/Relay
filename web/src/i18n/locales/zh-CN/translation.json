@@ -3541,13 +3541,13 @@
       "connected": "{{name}} 已连接。可运行：{{runtimes}}。",
       "waiting": "正在等待你的电脑连接…",
       "limit": "你的组织统一管理电脑。请联系管理员为你分配一台，此步骤会自动完成。",
-      "no_runtime": "{{name}} 已连接，但没有就绪的智能体 CLI。请安装 Codex、Claude Code、Pi、OpenCode 或 Google Antigravity，然后刷新运行时。",
+      "no_runtime": "{{name}} 已连接，但没有就绪的智能体 CLI。请安装 Codex、Claude Code、Pi、OpenCode、Google Antigravity 或 Grok Build，然后刷新运行时。",
       "open_settings": "查看电脑"
     },
     "agent": {
       "label": "创建智能体",
       "title": "创建你的第一个智能体",
-      "body": "智能体有自己的名称、角色和指令。它使用你的一台电脑上的一个运行时（Codex、Claude Code、Pi、OpenCode 或 Google Antigravity）来工作。",
+      "body": "智能体有自己的名称、角色和指令。它使用你的一台电脑上的一个运行时（Codex、Claude Code、Pi、OpenCode、Google Antigravity 或 Grok Build）来工作。",
       "create": "创建智能体"
     },
     "thread": {
