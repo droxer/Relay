@@ -14,6 +14,8 @@ import { isSubmitChord, submitShortcutLabel } from "../../lib/shortcuts";
 import { DatePicker } from "@/components/ui/date-picker";
 import { ProjectWorkflowSelect } from "../workflow/ProjectWorkflowSelect";
 import { useProjectWorkflowChoices, useStandaloneWorkflowChoices } from "../../hooks/useProjectWorkflows";
+import { useQuery } from "@tanstack/react-query";
+import { projectDirectoryOptions } from "../../hooks/projectQueries";
 import { WorkflowSelect } from "../workflow/WorkflowSelect";
 import {
   predefinedStyle,
@@ -199,7 +201,7 @@ export function TaskDrawer({
   formBaseline = null,
   logicalAgents,
   teams = [],
-  projects = [],
+  projects: suppliedProjects = [],
   tagSuggestions,
   onCreateProject,
   saving,
@@ -229,6 +231,10 @@ export function TaskDrawer({
   const assignmentSummaryId = `${fieldPrefix}-assignment-summary`;
   const creatingTask = form.variant === "backlog" && !form.id;
   const busy = saving || deleting;
+  const [projectOpen, setProjectOpen] = useState(false);
+  const projectDirectory = useQuery({ ...projectDirectoryOptions(), enabled: open && projectOpen && form.variant === "backlog" && Boolean(form.id) && projectChoice !== "locked" });
+  const projects = form.variant === "backlog" && form.id && projectChoice !== "locked"
+    ? projectDirectory.data ?? suppliedProjects : suppliedProjects;
   const project = projects.find((item) => item.id === form.projectId);
   /* What the reader chose to assign before choosing who. A saved agent, team,
      or workflow decides it; with none, the switch remembers the choice until
@@ -463,13 +469,15 @@ export function TaskDrawer({
       error={projectError ? t("project.required") : undefined}
       errorId={projectErrorId}
     >
-      <Select value={form.projectId || (projectChoice === "optional" ? NO_PROJECT : "")} onValueChange={(value) => {
+      <Select onOpenChange={setProjectOpen} value={form.projectId || (projectChoice === "optional" ? NO_PROJECT : "")} onValueChange={(value) => {
         if (!value) return;
         const projectId = value === NO_PROJECT ? undefined : value;
+        if (projectId === form.projectId) return;
         onChange({
           ...clearTaskAssignment(form),
           ...(form.variant === "backlog" && form.id ? { status: projectId || form.status !== "assigned" ? form.status : "backlog" } : {}),
           projectId,
+          ...(projectId ? { computerId: undefined } : {}),
         });
         setProjectError(false);
       }}>
@@ -483,12 +491,12 @@ export function TaskDrawer({
           {availableProjects.map((item) => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}
         </SelectContent>
       </Select>
+      {projectOpen && projectDirectory.isFetching ? <p role="status">{t("project.loading")}</p> : null}
+      {projectOpen && projectDirectory.isError ? <Alert>{t("project.load_failed")} <Button type="button" variant="ghost" onClick={() => void projectDirectory.refetch()}>{t("project.retry")}</Button></Alert> : null}
       {!availableProjects.length && onCreateProject ? <Button type="button" variant="ghost" onClick={onCreateProject}>{t("project.create_action")}</Button> : null}
     </Field>
   ) : project && !creatingTask ? (
-    /* Locked once saved, but still a field: labelled like every other
-       value in the form. */
-    <Field label={t("project.projects")} hint={t("project.locked_hint")} wrapper="div">
+    <Field label={t("project.projects")} hint={t(form.variant === "backlog" ? "backlog.project_change_locked" : "project.locked_hint")} wrapper="div">
       <p className="task-drawer-readonly-value">{project.name}</p>
     </Field>
   ) : null;

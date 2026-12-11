@@ -150,8 +150,9 @@ const environment = {
     if (!resultFile) throw new Error('E2E runtime prompt is missing its result path');
     if (languageCase?.question) {
       const hasQuestionLanguagePolicy = hasLanguagePolicy
-        && prompt.includes('Relay displays the question in "note" and each answer in "options" to the user.')
-        && prompt.includes('Write both in the reply language and script');
+        && prompt.includes('Relay displays the question in "note"')
+        && prompt.includes('each answer in "options"')
+        && prompt.includes('reply language and script defined by the execution policy');
       report.status = report.work.status = 'blocked';
       report.note = hasQuestionLanguagePolicy ? languageCase.question : 'Which environment should I deploy to?';
       report.options = hasQuestionLanguagePolicy ? languageCase.options : ['Staging only', 'Staging and production'];

@@ -92,12 +92,14 @@ def request_reader() -> TaskRequestReader:
 def project_move_target(
     ctx: AppContextDep, current: dict[str, Any], body: TaskPatchBody
 ) -> dict[str, Any] | None:
-    """The project a PATCH moves an intake issue into, if it moves one."""
+    """Authorize the destination of a task's project change."""
     if not body.is_set("project_id"):
         return None
     project_id = body.project_id
     if not project_id:
         raise HTTPException(400, "projectId cannot be cleared.")
+    if project_id == current.get("projectId"):
+        raise HTTPException(409, "task_already_in_project")
     if code := project_move_error(current):
         raise HTTPException(409, code)
     return project_for_owner(

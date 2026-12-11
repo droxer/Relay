@@ -50,6 +50,23 @@ it("preserves review in both caches after a stale acceptance is refused", async 
   client.clear();
 });
 
+it("removes the previous Computer and assignment from caches after joining a Project", async () => {
+  const { client, result } = setup();
+  const before: RelayTask = { ...task, status: "backlog", computerId: "old-computer", assignedAgentId: "old-agent", assignedAgent: "codex" };
+  client.setQueryData(TASKS_QUERY_KEY, [taskSummaryFromTask(before)]);
+  client.setQueryData([TASK_RECORD_QUERY_KEY, task.id], before);
+  const moved: RelayTask = { ...task, status: "backlog", projectId: "new-project", updatedAt: "2026-11-15T00:02:00Z" };
+  vi.spyOn(api, "updateTask").mockResolvedValue(moved);
+  await act(async () => { await result.current.updateTaskMutation.mutateAsync({ taskId: task.id, input: { projectId: "new-project", assignedAgentId: null } }); });
+  for (const cached of [client.getQueryData<RelayTask[]>(TASKS_QUERY_KEY)?.[0], client.getQueryData<RelayTask>([TASK_RECORD_QUERY_KEY, task.id])]) {
+    expect(cached?.projectId).toBe("new-project");
+    expect(cached?.computerId).toBeUndefined();
+    expect(cached?.assignedAgentId).toBeUndefined();
+    expect(cached?.assignedAgent).toBeUndefined();
+  }
+  client.clear();
+});
+
 it("refreshes the linked Task caches when a Workflow attempt resumes", async () => {
   const { client, result } = setup();
   const blocked: RelayTask = { ...task, status: "blocked", linkedSessionIds: ["thread"] };

@@ -239,6 +239,8 @@ class TaskWriteRows(TaskStoreState):
             ):
                 return current
             validate_project_move_events(current, events)
+            if any(event.get("type") == "task.project_set" for event in events):
+                self._check_project_move(conn, current)
             events = number_task_events(events, partial(self._next_task_number, conn))
             task = apply_task_events(current, events, version=sequence)
             if any(event.get("type") == PREREQUISITES_EVENT for event in events):

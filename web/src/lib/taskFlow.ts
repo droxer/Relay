@@ -76,6 +76,10 @@ export function taskFlowErrorKey(code?: string): string | undefined {
     task_acceptance_requires_review: "backlog.error_accept",
     task_started_cannot_return_to_backlog: "backlog.error_backlog",
     task_acceptance_policy_locked: "backlog.error_policy",
+    task_workspace_immutable: "backlog.project_change_locked",
+    task_already_started: "backlog.project_change_locked",
+    routine_project_immutable: "backlog.project_change_locked",
+    task_prerequisite_scope: "backlog.project_change_dependencies",
   };
   return code ? keys[code.split(":")[0]] : undefined;
 }

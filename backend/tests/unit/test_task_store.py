@@ -959,11 +959,15 @@ def test_stale_project_move_cannot_replace_the_first_move() -> None:
         issue = store.create_task({"title": "Intake"})
         stale = {"expectedStatus": "backlog", "expectedExecutionRevision": 0}
         store.update_task_if_not_dispatching(issue["id"], {**stale, "projectId": "first"})
-        with pytest.raises(ValueError, match="task_already_in_project"):
+        with pytest.raises(ValueError, match="task_state_changed"):
             store.update_task_if_not_dispatching(issue["id"], {**stale, "projectId": "second"})
         current = store.get_task(issue["id"])
         assert current["projectId"] == "first"
         assert len([event for event in current["events"] if event["type"] == "task.project_set"]) == 1
+        moved = store.update_task_if_not_dispatching(issue["id"], {
+            **stale, "projectId": "second", "expectedProjectId": "first",
+        })
+        assert moved["projectId"] == "second"
 
 
 DAILY_9 = [

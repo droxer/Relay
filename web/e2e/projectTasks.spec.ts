@@ -1,6 +1,68 @@
 import { expect, test } from "@playwright/test";
 import type { ProjectRecord, ProjectSetup, RelayTaskSummary } from "../src/types";
 
+for (const scope of ["project", "computer", "intake"] as const) {
+  test(`editing ${scope} task changes Project and preserves a refused draft`, async ({ page }, testInfo) => {
+    const stamp = "2026-12-11T00:00:00Z";
+    const projects: ProjectRecord[] = ["source", "target"].map(id => ({
+      id, name: id === "source" ? "Source project" : "Target project", ownerUserId: "u", enabled: true,
+      computerId: "node:edit", workspaceLayout: "project", workspaceSubpath: id,
+      leadAgentId: null, members: [], version: 1, createdAt: stamp, updatedAt: stamp,
+    }));
+    let task = {
+      id: "project-edit", title: "Edit project membership", description: "Keep this description", status: "backlog",
+      priority: "normal", isRoutine: false, ownerUserId: "u", assigneeUserId: "u",
+      projectId: scope === "project" ? "source" : undefined, computerId: scope === "computer" ? "node:edit" : undefined,
+      linkedSessionIds: [], events: [], activity: [], createdAt: stamp, updatedAt: stamp,
+    };
+    const patches: Record<string, unknown>[] = [];
+    await page.route("**/api/**", async route => {
+      const request = route.request();
+      const { pathname: path, searchParams } = new URL(request.url());
+      const project = projects.find(item => path.endsWith(`/projects/${item.id}`));
+      let body: unknown = { tasks: [task], projects, nodes: [], agents: [], teams: [], sessions: [], events: [], runs: [], files: [], artifacts: [], grants: [] };
+      if (path.endsWith("/auth/me")) body = { authenticated: true, user: { id: "u", userId: "u", username: "Owner", role: "user", language: "en", theme: "light" } };
+      else if (project) body = { project };
+      else if (path.endsWith(`/tasks/${task.id}`)) {
+        if (request.method() === "PATCH") {
+          const input = request.postDataJSON();
+          patches.push(input);
+          if (patches.length === 1) {
+            await route.fulfill({ status: 409, json: { detail: "task_prerequisite_scope" } });
+            return;
+          }
+          task = { ...task, ...input, computerId: undefined, updatedAt: "2026-12-11T00:01:00Z" };
+        }
+        body = task;
+      } else if (path.endsWith("/tasks") && searchParams.get("projectId") && searchParams.get("projectId") !== task.projectId) {
+        body = { tasks: [] };
+      }
+      await route.fulfill({ json: body });
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(scope === "project" ? "/projects/source?tab=tasks" : `/tasks/${task.id}`);
+    if (scope === "project") await page.getByText(task.title, { exact: true }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    const editor = page.getByRole("dialog", { name: "Edit task", exact: true });
+    await editor.getByRole("combobox", { name: "Project", exact: true }).click();
+    await page.getByRole("option", { name: "Target project", exact: true }).click();
+    await editor.getByRole("button", { name: "Save task", exact: true }).click();
+    await expect(editor.getByRole("alert")).toContainText("prerequisite links");
+    await expect(editor.getByRole("combobox", { name: "Project", exact: true })).toContainText("Target project");
+    await expect(editor.getByRole("textbox", { name: /^Description/ })).toHaveValue("Keep this description");
+    await editor.getByRole("button", { name: "Save task", exact: true }).click();
+    await expect(editor).toHaveCount(0);
+    expect(patches).toHaveLength(2);
+    expect(patches[1]).toMatchObject({ projectId: "target", assignedAgentId: null, assignedTeamId: null, assignedWorkflowId: null });
+    expect(patches[1].computerId).toBeUndefined();
+    await page.goto(`/tasks/${task.id}`);
+    await expect(page.getByRole("rowgroup", { name: "Target project", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await expect(editor.getByRole("combobox", { name: "Project", exact: true })).toContainText("Target project");
+    await page.screenshot({ path: testInfo.outputPath(`task-project-edit-${scope}.png`) });
+  });
+}
+
 for (const mode of ["plan", "setup"] as const) {
   test(`goal-driven Task creation feedback (${mode})`, async ({ page }, testInfo) => {
     await page.setViewportSize(mode === "setup" ? { width: 390, height: 844 } : { width: 1440, height: 900 });

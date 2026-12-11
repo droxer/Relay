@@ -137,6 +137,7 @@ def _apply_task_updated(task: dict[str, Any], event: dict[str, Any]) -> None:
 
 def _apply_task_project_set(task: dict[str, Any], event: dict[str, Any]) -> None:
     task["projectId"] = event["projectId"]
+    task.pop("computerId", None)
     apply_task_number(task, event)
 
 

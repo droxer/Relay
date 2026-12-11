@@ -130,6 +130,7 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
   const {
     form,
     formBaseline,
+    projectChoice,
     setForm,
     open: drawerOpen,
     assignmentFocus,
@@ -526,7 +527,7 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
             formBaseline={formBaseline}
             logicalAgents={logicalAgents}
             projects={projects}
-            projectChoice="locked"
+            projectChoice={form?.id ? projectChoice : "locked"}
             tagSuggestions={tagOptions}
             onCreateProject={onCreateProject ? () => onCreateProject((id) => setForm((current) => current ? { ...current, projectId: id } : current)) : undefined}
             teams={teams}

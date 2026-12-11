@@ -369,11 +369,12 @@ export type RelayTaskEvent =
   | { id: string; type: "task.assigned"; taskId: string; timestamp: string; workflowId: string }
   | {
       id: string;
-      /** Triage: an intake issue joined a project. */
+      /** A task joined or changed its project before execution. */
       type: "task.project_set";
       taskId: string;
       timestamp: string;
       projectId: string;
+      previousProjectId?: string | null;
     }
   | {
       id: string;
@@ -543,6 +544,7 @@ export function materializeTaskEvents(events: RelayTaskEvent[]): RelayTask {
       applyRoutineFields(task, event);
     } else if (event.type === "task.project_set") {
       task.projectId = event.projectId;
+      delete task.computerId;
     } else if (event.type === "task.assigned") {
       if ("teamId" in event) {
         task.assignedTeamId = event.teamId;

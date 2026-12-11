@@ -27,9 +27,7 @@ import type { AgentTeam, CurrentUser, RelayTaskListItem, UserAgent } from "../ty
  * disagreeing about what saving a task does. The project board opens the same
  * record drawer the backlog does, so it edits through the same form.
  *
- * `seed` is what a surface adds to every task it creates or edits — the
- * project board pins `projectId`, so a task created there belongs to the
- * project without the form having to know about projects at all.
+ * `seed` supplies the scope for new tasks created from a workspace board.
  */
 export function useBacklogTaskForm({
   currentUser,
@@ -58,12 +56,15 @@ export function useBacklogTaskForm({
   const [assignmentFocus, setAssignmentFocus] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [projectEditable, setProjectEditable] = useState(false);
 
   const dirty = Boolean(form && formBaseline && !taskBoardFormsEqual(form, formBaseline));
   const confirmDiscardChanges = useUnsavedChangesGuard(dirty && !saving && !deleting);
 
   function openForm(next: BacklogTaskFormState): void {
-    const seeded = { ...next, projectId: seed?.projectId ?? next.projectId, computerId: seed?.computerId ?? next.computerId };
+    const seeded = next.id ? next : { ...next, projectId: seed?.projectId ?? next.projectId, computerId: seed?.computerId ?? next.computerId };
+    setProjectEditable(Boolean(next.id && !next.startedAt && !next.sourceRoutineId
+      && ["backlog", "assigned", "queued", "blocked"].includes(next.status)));
     setForm(seeded);
     setFormBaseline(seeded);
     setSaveErrorKey(null);
@@ -96,6 +97,9 @@ export function useBacklogTaskForm({
       assignedTeamId: task.assignedTeamId ?? "",
       assignedWorkflowId: explicitTaskWorkflowId(task) ?? "",
     });
+    setProjectEditable(!task.isRoutine && !task.sourceRoutineId && !task.startedAt
+      && !task.workspaceBinding && !task.executionOwner && !task.linkedSessionIds?.length
+      && ["backlog", "assigned", "queued", "blocked"].includes(task.status));
   }
 
   /** Quick-assign entry from a card or row: same drawer, focus on the picker. */
@@ -122,14 +126,13 @@ export function useBacklogTaskForm({
     dismiss();
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
+  async function submit(event: Pick<FormEvent<HTMLFormElement>, "preventDefault">): Promise<void> {
     event.preventDefault();
     if (!form || !form.title.trim() || (!form.id && !form.projectId && !form.computerId && !allowIntake)) return;
-    /* A project chosen for an intake issue is a move: it rides the same PATCH
-       as the assignment, and the server applies the move first. Assigning an
+    /* A project change rides the same PATCH as the assignment. Assigning an
        Agent or Team to a standalone task (no project, no computer yet) binds
        it to that assignee's Computer in the same request. */
-    const movesIntoProject = Boolean(form.id && form.projectId && !formBaseline?.projectId);
+    const movesIntoProject = Boolean(form.id && form.projectId && form.projectId !== formBaseline?.projectId);
     const hasAssignment = Boolean(form.assignedAgentId || form.assignedTeamId || form.assignedWorkflowId);
     const derivedComputerId = !form.projectId && !form.computerId && !form.sourceRoutineId && hasAssignment
       ? assignmentComputerId(form, agents, teams, standaloneWorkflows)
@@ -200,11 +203,9 @@ export function useBacklogTaskForm({
     }
   }
 
-  /* Locked once a record has a project or computer scope; open for a new
-     record, and for a saved unplaced intake issue on a surface that triages. */
   const projectChoice: "required" | "optional" | "locked" = !form?.id
     ? (allowIntake ? "optional" : "required")
-    : allowIntake && !formBaseline?.projectId && !formBaseline?.computerId && !formBaseline?.sourceRoutineId ? "optional" : "locked";
+    : projectEditable ? (formBaseline?.projectId ? "required" : "optional") : "locked";
 
   return {
     form,

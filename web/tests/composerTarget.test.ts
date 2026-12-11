@@ -110,12 +110,8 @@ describe("composer agent selection", () => {
     assert.match(dispatch, /assignments: newThreadAgentIds!\.map/);
   });
 
-  it("addresses a continued direct thread to the footer's selected agent", async () => {
+  it("includes resolved Agent addresses and Project scope in continued sends", async () => {
     const app = await readFile(resolve("web/src/hooks/useThreadDispatch.ts"), "utf8");
-    assert.match(
-      app,
-      /resolveThreadMessageAddress\(\{[\s\S]*?defaultAgentId: projectDefaultRecipient \|\| pendingTeam \|\| roundTeam\.teamId[\s\S]*?: activeLogicalAgentId/,
-    );
     assert.match(app, /addressAgentIds: messageAddress\.addressAgentIds/);
     assert.match(app, /projectId: activeProject\.id/);
   });

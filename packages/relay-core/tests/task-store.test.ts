@@ -96,6 +96,16 @@ it("replays an intake issue joining a project", () => {
   assert.equal(task.assignedAgentId, "agent");
 });
 
+it("replays project changes and removes the old Computer scope", () => {
+  const task = materializeTaskEvents([
+    relayTaskEvent("task.created", "move", { title: "Move", description: "", priority: "normal", computerId: "old-computer" }),
+    relayTaskEvent("task.project_set", "move", { projectId: "first" }),
+    relayTaskEvent("task.project_set", "move", { projectId: "second" }),
+  ]);
+  assert.equal(task.projectId, "second");
+  assert.equal(task.computerId, undefined);
+});
+
 it("replays v2 automation fields and clears the pause reason on resume", () => {
   const daily = [{ kind: "schedule" as const, schedule: { timezone: "UTC", repeat: { every: "day" as const, at: "09:00" } } }];
   const paused = materializeTaskEvents([

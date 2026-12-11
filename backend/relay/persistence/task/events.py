@@ -163,7 +163,9 @@ def task_assignment_events(
 
 def validate_project_move_events(task: dict[str, Any], events: list[dict[str, Any]]) -> None:
     """Recheck triage against current state while holding the store write lock."""
-    if any(event.get("type") == "task.project_set" for event in events):
+    for event in (event for event in events if event.get("type") == "task.project_set"):
+        if event.get("previousProjectId") != task.get("projectId"):
+            raise ValueError("task_state_changed")
         if code := project_move_error(task):
             raise ValueError(code)
 
@@ -212,10 +214,11 @@ def task_update_events(
             updated[field] = payload[field]
     events = [relay_task_event("task.updated", task_id, updated)]
     if payload.get("projectId"):
-        # Triage: an intake issue joins a project. It precedes the assignment
-        # and status events so a replay validates them against the project.
+        # Apply the new project before assignment and status events.
         events.append(
-            relay_task_event("task.project_set", task_id, {"projectId": payload["projectId"]})
+            relay_task_event("task.project_set", task_id, {
+                "projectId": payload["projectId"], "previousProjectId": payload.get("expectedProjectId"),
+            })
         )
     assignment_supplied = "assignedAgentId" in payload or "assignedTeamId" in payload or "assignedWorkflowId" in payload
     resolved_assignment = assignment
