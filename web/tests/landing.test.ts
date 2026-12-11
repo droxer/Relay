@@ -5,6 +5,8 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
+  LANDING_HIGHLIGHTS,
+  LANDING_RUNTIME_ITEMS,
   LANDING_SHOWCASE_SHOT,
   LANDING_SUPPORTED_RUNTIMES,
   LANDING_PHOTOS,
@@ -122,12 +124,17 @@ describe("landing copy", () => {
     }
   });
 
-  it("has the product tour keys in every locale", () => {
+  it("has the hero highlights, runtime labels, and product tour keys in every locale", () => {
     const keys = [
+      "landing.runtimes_label",
+      "landing.runtimes_note",
+      "landing.highlights_label",
+      ...LANDING_HIGHLIGHTS.flatMap((item) => [item.titleKey, item.bodyKey]),
       ...LANDING_STEPS.flatMap((step) => [step.titleKey, step.bodyKey]),
       ...LANDING_TOUR.flatMap((item) => [item.titleKey, item.bodyKey, item.altKey]),
       ...LANDING_PRINCIPLES.flatMap((item) => [item.titleKey, item.bodyKey]),
     ];
+    assert.equal(LANDING_RUNTIME_ITEMS.length, 6);
     for (const locale of ["en", "zh-CN", "zh-TW"]) {
       const file = path.join(webRoot, "src", "i18n", "locales", locale, "translation.json");
       const landing = JSON.parse(readFileSync(file, "utf8")).landing as Record<string, string>;

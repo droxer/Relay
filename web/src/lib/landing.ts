@@ -1,3 +1,5 @@
+import type { AgentName } from "../types.js";
+
 /* The signed-out landing page's content model: which screenshots it shows,
    what it says in each section, and which doors it opens. Kept apart from the
    component so the copy keys and assets can be checked without a DOM. */
@@ -106,14 +108,37 @@ export const LANDING_PRINCIPLES: readonly LandingPrinciple[] = [
   { titleKey: "landing.principle_runtime_title", bodyKey: "landing.principle_runtime_body" },
 ];
 
-export const LANDING_SUPPORTED_RUNTIMES = [
-  "Codex",
-  "Claude Code",
-  "Pi",
-  "OpenCode",
-  "Google Antigravity",
-  "Grok Build",
-] as const;
+export interface LandingHighlight {
+  id: "computers" | "workflows" | "live" | "mcp";
+  titleKey: string;
+  bodyKey: string;
+}
+
+/** Core product highlights shown directly beneath the hero statement. */
+export const LANDING_HIGHLIGHTS: readonly LandingHighlight[] = [
+  { id: "computers", titleKey: "landing.highlight_computers_title", bodyKey: "landing.highlight_computers_body" },
+  { id: "workflows", titleKey: "landing.highlight_workflows_title", bodyKey: "landing.highlight_workflows_body" },
+  { id: "live", titleKey: "landing.highlight_live_title", bodyKey: "landing.highlight_live_body" },
+  { id: "mcp", titleKey: "landing.highlight_mcp_title", bodyKey: "landing.highlight_mcp_body" },
+];
+
+export interface LandingRuntimeItem {
+  id: AgentName;
+  name: string;
+}
+
+/** Supported Agent Runtimes in canonical display order, paired with their
+    vendor glyphs in AgentMark. */
+export const LANDING_RUNTIME_ITEMS: readonly LandingRuntimeItem[] = [
+  { id: "codex", name: "Codex" },
+  { id: "claude", name: "Claude Code" },
+  { id: "antigravity", name: "Google Antigravity" },
+  { id: "grok", name: "Grok Build" },
+  { id: "opencode", name: "OpenCode" },
+  { id: "pi", name: "Pi" },
+];
+
+export const LANDING_SUPPORTED_RUNTIMES = LANDING_RUNTIME_ITEMS.map((item) => item.name);
 
 export interface LandingCta {
   href: string;

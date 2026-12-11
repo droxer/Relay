@@ -6,6 +6,7 @@ import { useWaitlistEnabled } from "../../hooks/useAuthStatus";
 import { useResolvedTheme } from "../../hooks/useResolvedTheme";
 import type { Theme } from "../../lib/appStorage";
 import {
+  LANDING_HIGHLIGHTS,
   LANDING_PRINCIPLES,
   LANDING_SHOT_SIZE,
   LANDING_SHOWCASE_SHOT,
@@ -18,10 +19,11 @@ import {
   landingShotSrc,
   landingShotSrcSet,
   type LandingCta,
+  type LandingHighlight,
   type LandingShot,
 } from "../../lib/landing";
 import { RelayMark } from "../RelayMark";
-import { ICON, ThemeDark, ThemeLight } from "../icons";
+import { AutomationRunning, ICON, NavComputer, NavSkills, NavWorkflows, ThemeDark, ThemeLight } from "../icons";
 import { PublicLink } from "../waitlist/PublicLink";
 import { GithubLink, GithubMark } from "./GithubMark";
 import { LandingHero } from "./LandingHero";
@@ -122,6 +124,19 @@ function ThemeToggle({ onThemeChange }: { onThemeChange: (theme: Theme) => void 
   );
 }
 
+function HighlightIcon({ id }: { id: LandingHighlight["id"] }) {
+  switch (id) {
+    case "computers":
+      return <NavComputer size={ICON.md} />;
+    case "workflows":
+      return <NavWorkflows size={ICON.md} />;
+    case "live":
+      return <AutomationRunning size={ICON.md} />;
+    case "mcp":
+      return <NavSkills size={ICON.md} />;
+  }
+}
+
 function Brand() {
   return (
     <PublicLink href="/" className="landing-brand">
@@ -175,11 +190,12 @@ export function LandingScreen({ onThemeChange }: { onThemeChange?: (theme: Theme
       </header>
 
       <main className="landing-main">
-        {/* 1. Hero: Minimal split layout — statement + CTAs on left, live product screenshot on right */}
+        {/* 1. Hero: Split statement + live product screenshot, supported agent runtimes, and core highlights */}
         <LandingHero
           headline={t("landing.headline")}
           lede={t("landing.lede")}
-          runtimes={t("landing.runtimes")}
+          runtimesLabel={t("landing.runtimes_label")}
+          runtimesNote={t("landing.runtimes_note")}
           actions={<>
             <CtaLink cta={ctas.primary} tone="primary" />
             {ctas.secondary ? (
@@ -191,6 +207,21 @@ export function LandingScreen({ onThemeChange }: { onThemeChange?: (theme: Theme
             )}
           </>}
           media={<Shot shot={LANDING_SHOWCASE_SHOT} alt={t("landing.hero_alt")} eager />}
+          highlights={
+            <ul className="landing-highlights" aria-label={t("landing.highlights_label")}>
+              {LANDING_HIGHLIGHTS.map((item) => (
+                <li className="landing-highlight" key={item.id}>
+                  <div className="landing-highlight-head">
+                    <span className="landing-highlight-icon" aria-hidden="true">
+                      <HighlightIcon id={item.id} />
+                    </span>
+                    <h2 className="landing-highlight-title">{t(item.titleKey)}</h2>
+                  </div>
+                  <p className="landing-highlight-body">{t(item.bodyKey)}</p>
+                </li>
+              ))}
+            </ul>
+          }
         />
 
         {/* 2. How it works: 3 concise steps */}

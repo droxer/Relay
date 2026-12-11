@@ -22,8 +22,13 @@ it("says what Relay is and shows the real product", () => {
   render(<LandingScreen />);
   expect(screen.getByRole("heading", { level: 1, name: en.landing.headline })).toBeTruthy();
   const heroRegion = screen.getByRole("region", { name: en.landing.headline });
-  expect(within(heroRegion).getByText(/Google Antigravity CLI/)).toBeTruthy();
-  expect(within(heroRegion).getByText(/Grok Build/)).toBeTruthy();
+  for (const runtime of ["Codex", "Claude Code", "Google Antigravity", "Grok Build", "OpenCode", "Pi"]) {
+    expect(within(heroRegion).getByText(runtime)).toBeTruthy();
+  }
+  expect(within(heroRegion).getByRole("heading", { name: en.landing.highlight_computers_title })).toBeTruthy();
+  expect(within(heroRegion).getByRole("heading", { name: en.landing.highlight_workflows_title })).toBeTruthy();
+  expect(within(heroRegion).getByRole("heading", { name: en.landing.highlight_live_title })).toBeTruthy();
+  expect(within(heroRegion).getByRole("heading", { name: en.landing.highlight_mcp_title })).toBeTruthy();
   const hero = screen.getByRole("img", { name: en.landing.hero_alt }) as HTMLImageElement;
   expect(hero.getAttribute("src")).toBe("/landing/home.webp");
   expect(screen.getByRole("heading", { name: en.landing.how_title })).toBeTruthy();
