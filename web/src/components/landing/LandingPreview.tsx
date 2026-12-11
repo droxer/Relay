@@ -1,13 +1,13 @@
 import en from "../../i18n/locales/en/public.json";
 import zhCN from "../../i18n/locales/zh-CN/translation.json";
 import zhTW from "../../i18n/locales/zh-TW/translation.json";
-import { LANDING_SHOT_SIZE } from "../../lib/landing";
+import { LANDING_INSTALL_COMMANDS, LANDING_SHOT_SIZE } from "../../lib/landing";
 import { InlineScript } from "../InlineScript";
 import { RelayMark } from "../RelayMark";
 import { ICON } from "../icons";
 import { LandingHero } from "./LandingHero";
 
-function localized(key: "headline" | "lede" | "runtimes_label" | "runtimes_note" | "sign_in") {
+function localized(key: "headline" | "lede" | "quickstart_title" | "quickstart_body" | "install_label" | "runtimes_label" | "runtimes_note" | "sign_in") {
   return <>
     <span data-preview-language="en">{en.landing[key]}</span>
     <span data-preview-language="zh-CN">{zhCN.landing[key]}</span>
@@ -44,6 +44,23 @@ export function LandingPreview() {
           runtimesLabel={localized("runtimes_label")}
           runtimesNote={localized("runtimes_note")}
           actions={<a className="landing-button landing-button-primary" href="/login">{localized("sign_in")}</a>}
+          install={
+            <div className="landing-quickstart">
+              <div className="landing-quickstart-copy">
+                <h2 className="landing-quickstart-title">{localized("quickstart_title")}</h2>
+                <p className="landing-quickstart-body">{localized("quickstart_body")}</p>
+              </div>
+              <div className="landing-install">
+                <div className="landing-install-bar">
+                  <span className="landing-install-label">{localized("install_label")}</span>
+                </div>
+                <div className="landing-install-row">
+                  <span className="landing-install-prompt" aria-hidden="true">{LANDING_INSTALL_COMMANDS.unix.prompt}</span>
+                  <code className="landing-install-code">{LANDING_INSTALL_COMMANDS.unix.command}</code>
+                </div>
+              </div>
+            </div>
+          }
           media={
             <figure className="landing-shot">
               {/* The theme-aware bootstrap supplies the already preloaded source. */}

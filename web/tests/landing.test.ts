@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   LANDING_HIGHLIGHTS,
+  LANDING_INSTALL_COMMANDS,
   LANDING_RUNTIME_ITEMS,
   LANDING_SHOWCASE_SHOT,
   LANDING_SUPPORTED_RUNTIMES,
@@ -124,8 +125,15 @@ describe("landing copy", () => {
     }
   });
 
-  it("has the hero highlights, runtime labels, and product tour keys in every locale", () => {
+  it("has the hero highlights, install command, runtime labels, and product tour keys in every locale", () => {
     const keys = [
+      "landing.quickstart_title",
+      "landing.quickstart_body",
+      "landing.install_label",
+      "landing.install_unix",
+      "landing.install_windows",
+      "landing.install_copy",
+      "landing.install_copied",
       "landing.runtimes_label",
       "landing.runtimes_note",
       "landing.highlights_label",
@@ -134,6 +142,8 @@ describe("landing copy", () => {
       ...LANDING_TOUR.flatMap((item) => [item.titleKey, item.bodyKey, item.altKey]),
       ...LANDING_PRINCIPLES.flatMap((item) => [item.titleKey, item.bodyKey]),
     ];
+    assert.equal(LANDING_INSTALL_COMMANDS.unix.command, "curl -fsSL https://get-relay.cc/install.sh | bash");
+    assert.equal(LANDING_INSTALL_COMMANDS.windows.command, "irm https://get-relay.cc/install.ps1 | iex");
     assert.equal(LANDING_RUNTIME_ITEMS.length, 6);
     for (const locale of ["en", "zh-CN", "zh-TW"]) {
       const file = path.join(webRoot, "src", "i18n", "locales", locale, "translation.json");

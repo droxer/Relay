@@ -27,6 +27,7 @@ import { AutomationRunning, ICON, NavComputer, NavSkills, NavWorkflows, ThemeDar
 import { PublicLink } from "../waitlist/PublicLink";
 import { GithubLink, GithubMark } from "./GithubMark";
 import { LandingHero } from "./LandingHero";
+import { LandingInstallCommand } from "./LandingInstallCommand";
 
 const HOW_ID = "landing-how";
 const WORKFLOWS_ID = "landing-workflows";
@@ -206,6 +207,7 @@ export function LandingScreen({ onThemeChange }: { onThemeChange?: (theme: Theme
               <SectionLink id={HOW_ID} className="landing-inline-link" label={t("landing.cta_secondary")} />
             )}
           </>}
+          install={<LandingInstallCommand />}
           media={<Shot shot={LANDING_SHOWCASE_SHOT} alt={t("landing.hero_alt")} eager />}
           highlights={
             <ul className="landing-highlights" aria-label={t("landing.highlights_label")}>

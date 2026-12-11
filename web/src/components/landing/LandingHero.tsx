@@ -7,6 +7,7 @@ export function LandingHero({
   headline,
   lede,
   actions,
+  install,
   media,
   runtimesLabel,
   runtimesNote,
@@ -15,6 +16,7 @@ export function LandingHero({
   headline: ReactNode;
   lede: ReactNode;
   actions: ReactNode;
+  install?: ReactNode;
   media: ReactNode;
   runtimesLabel: ReactNode;
   runtimesNote: ReactNode;
@@ -31,6 +33,8 @@ export function LandingHero({
           </div>
           <div className="landing-hero-media">{media}</div>
         </div>
+
+        {install}
 
         <div className="landing-runtimes" aria-labelledby="landing-runtimes-label">
           <div className="landing-runtimes-head">
