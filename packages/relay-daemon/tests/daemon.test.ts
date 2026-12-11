@@ -1465,6 +1465,7 @@ test("relay daemon reports why each runtime is not ready", async () => {
         if (agent === "pi") throw new AgentUnresponsiveError("Pi is not responding.");
         if (agent === "opencode") throw new Error(`${"CLI warning\n".repeat(100)}Provider rejected the connection: subscription has expired.`);
         if (agent === "antigravity") throw new AgentNotInstalledError("Google Antigravity is not installed on this computer.");
+        if (agent === "grok") throw new AgentNotInstalledError("Grok Build is not installed on this computer.");
         if (agent === "claude") throw new Error("Claude Code is not logged in.");
       },
     }),
@@ -1487,11 +1488,11 @@ test("relay daemon reports why each runtime is not ready", async () => {
   assert.deepEqual(first.supportedAgents, []);
   assert.deepEqual(
     Object.fromEntries(Object.entries(first.agentHealth ?? {}).map(([agent, health]) => [agent, health?.status])),
-    { claude: "failed", pi: "unresponsive", codex: "unavailable", opencode: "failed", antigravity: "unavailable" },
+    { claude: "failed", pi: "unresponsive", codex: "unavailable", opencode: "failed", antigravity: "unavailable", grok: "unavailable" },
   );
   assert.deepEqual(
     Object.fromEntries((first.executorCapabilities ?? []).map((item) => [item.executorKind, item.status])),
-    { claude: "failed", pi: "unresponsive", codex: "unavailable", opencode: "failed", antigravity: "unavailable" },
+    { claude: "failed", pi: "unresponsive", codex: "unavailable", opencode: "failed", antigravity: "unavailable", grok: "unavailable" },
   );
   assert.equal(first.agentHealth?.claude?.failureReason, "login_required");
   assert.equal(first.agentHealth?.opencode?.failureReason, "subscription_unavailable");
@@ -1499,6 +1500,7 @@ test("relay daemon reports why each runtime is not ready", async () => {
   assert.deepEqual(logs.sort(), [
     "info antigravity agent not installed",
     "info codex agent not installed",
+    "info grok agent not installed",
     "warn claude agent capability failed",
     "warn opencode agent capability failed",
     "warn pi agent not responding",
