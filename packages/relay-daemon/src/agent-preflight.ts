@@ -77,15 +77,47 @@ export async function runBoundedPreflight(
   const deadline = AbortSignal.timeout(timeoutMs);
   const bounded = signal ? AbortSignal.any([signal, deadline]) : deadline;
   const timedOut = (): boolean => deadline.aborted && !signal?.aborted;
+  bounded.throwIfAborted();
+  let abort!: () => void;
+  const stoppedWaiting = new Promise<never>((_, reject) => {
+    abort = () => reject(bounded.reason);
+    bounded.addEventListener("abort", abort, { once: true });
+  });
   let result: PreflightResult;
   try {
-    result = await run(bounded);
+    const work = (async () => run(bounded))();
+    result = await Promise.race([stoppedWaiting, work]);
+    bounded.throwIfAborted();
   } catch (error) {
     if (timedOut()) throw unresponsiveError(agent, timeoutMs);
     throw error;
+  } finally {
+    bounded.removeEventListener("abort", abort);
   }
-  if (timedOut()) throw unresponsiveError(agent, timeoutMs);
   if (result.exit_code !== 0) throw agentPreflightError(agent, result);
+}
+
+/** A check may still own a process or guest after its caller stops waiting. */
+export class AgentPreflightChecks {
+  private readonly running = new Map<AgentName, Set<AbortSignal>>();
+
+  async check(agent: AgentName, signal: AbortSignal | undefined, run: (signal: AbortSignal) => Promise<PreflightResult>): Promise<void> {
+    signal?.throwIfAborted();
+    const active = this.running.get(agent) ?? new Set<AbortSignal>();
+    if ([...active].some(check => check.aborted)) {
+      throw new AgentUnresponsiveError(`A previous ${getAgent(agent).preflight.label} check is still stopping.`);
+    }
+    await runBoundedPreflight(agent, signal, async bounded => {
+      this.running.set(agent, active);
+      active.add(bounded);
+      try {
+        return await run(bounded);
+      } finally {
+        active.delete(bounded);
+        if (!active.size) this.running.delete(agent);
+      }
+    });
+  }
 }
 
 export function piModeFromHelp(help: string): PiOutputMode {

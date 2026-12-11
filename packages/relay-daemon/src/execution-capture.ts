@@ -21,6 +21,7 @@ export interface ExecutionExitHooks {
 }
 
 export interface ExecutionRecoveryOptions extends ExecutionExitHooks {
+  stdin?: string;
   retryMs?: number;
   graceMs?: number;
   /** How long a stop may go unverified before the daemon says so. */
@@ -178,7 +179,7 @@ export async function collectExecution(
   });
   let streamError: unknown;
   const streams = Promise.all([
-    closeExecutionStdin(execution),
+    finishExecutionStdin(execution, recovery.stdin),
     readStream("stdout", stdoutCapture), readStream("stderr", stderrCapture),
   ]).catch(error => { streamError = error; requestStop(); });
   let drainTimer: NodeJS.Timeout | undefined;
@@ -209,7 +210,20 @@ export async function collectExecution(
   }
 }
 
-async function closeExecutionStdin(execution: any): Promise<void> {
+async function finishExecutionStdin(execution: any, input?: string): Promise<void> {
+  if (input !== undefined) {
+    const stdin = await execution.stdin();
+    try {
+      const bytes = Buffer.from(input);
+      const chunkSize = 32 * 1024;
+      for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+        await stdin.write(bytes.subarray(offset, offset + chunkSize));
+      }
+    } finally {
+      await stdin.close();
+    }
+    return;
+  }
   if (typeof execution.stdin !== "function") return;
   try {
     const stdin = await execution.stdin();

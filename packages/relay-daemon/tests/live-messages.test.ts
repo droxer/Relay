@@ -266,13 +266,56 @@ createInterface({ input: process.stdin }).on("line", (line) => {
       }
       return;
     case "session/prompt":
-      if (message.params.prompt[0].text === "do the thing") { running = message.id; return; }
+      if (message.params.prompt[0].text === "do the thing") {
+        running = message.id;
+        send({ method: "session/update", params: {
+          sessionId: "ses_1", update: { sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "Working." } },
+        } });
+        if (process.env.ASK_BEFORE_INTERRUPT) send({
+          id: 100, method: "session/request_permission",
+          params: { sessionId: "ses_1", toolCall: { toolCallId: "first-tool" }, options: [] }
+        });
+        return;
+      }
+      if (process.env.ASK_BEFORE_INTERRUPT) send({
+        method: "session/update", params: {
+          sessionId: "ses_1",
+          update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Replacement started." } }
+        }
+      });
       return send({ id: message.id, result: { stopReason: "end_turn" } });
   }
 });
 `;
 
 describe("OpenCode live messages", () => {
+  it("withdraws the old turn's permission before the replacement makes progress", async () => {
+    const opencode = script("opencode-pending-permission", FAKE_OPENCODE);
+    const { state, listen } = capturedListener();
+    const asked = Promise.withResolvers<AbortSignal>();
+    const replacement = Promise.withResolvers<boolean>();
+    let permissionSignal: AbortSignal | undefined;
+    const run = runOpenCodeAcp({ opencodeCommand: opencode, cwd: scratch, prompt: "do the thing" }, {
+      stdout: { write(chunk) {
+        if (chunk.includes("Replacement started.")) replacement.resolve(permissionSignal?.aborted === true);
+      } },
+      stderr: { write() {} },
+      ask: async (_question, signal) => {
+        assert.ok(signal);
+        permissionSignal = signal;
+        asked.resolve(signal);
+        return new Promise(resolve => signal.addEventListener("abort", () => resolve({ behavior: "deny" }), { once: true }));
+      },
+      env: { ...process.env, FAKE_LOG: join(scratch, "opencode-pending-permission.jsonl"), ASK_BEFORE_INTERRUPT: "1" },
+      signal: AbortSignal.timeout(5_000),
+      listen,
+    });
+    await Promise.race([asked.promise, run.then(() => assert.fail("run ended before asking"))]);
+    assert.equal(await state.handler!({ id: "replacement", text: "Do something else." }), "interrupt");
+    assert.equal(await replacement.promise, true);
+    assert.equal(await run, 0);
+  });
+
   it("refuses a message when the interrupt fails before the next prompt", async () => {
     const opencode = script("opencode-failed-cancel", FAKE_OPENCODE);
     const log = join(scratch, "opencode-failed-cancel.jsonl");
@@ -306,7 +349,7 @@ describe("OpenCode live messages", () => {
       },
     );
     await waitFor(() => logLines(log).some((entry) => entry.method === "session/prompt"), "the first prompt");
-    assert.match(stdout, /"type":"relay\.runtime\.started"/);
+    await waitFor(() => stdout.includes('"type":"relay.runtime.started"'), "confirmation of the first prompt");
     assert.equal(await state.handler!({ id: "msg-1", text: "Stop and write tests first." }), "interrupt");
     assert.equal(await run, 0);
     assert.equal((stdout.match(/"type":"relay\.runtime\.started"/g) ?? []).length, 1);
@@ -334,6 +377,10 @@ lines.on("line", (line) => {
   appendFileSync(process.env.FAKE_LOG, JSON.stringify({ user: message.message.content[0].text }) + "\\n");
   if (process.env.DROP_FOLLOWUP && message.message.content[0].text !== "first task") return;
   process.stdout.write(JSON.stringify({ ...message, isReplay: true }) + "\\n");
+  if (process.env.DROP_FOLLOWUP_RESULT && message.message.content[0].text !== "first task") {
+    setTimeout(() => process.exit(0), 250);
+    return;
+  }
   if (process.env.DROP_FOLLOWUP) setTimeout(() => process.exit(0), 250);
   queue = queue.then(() => new Promise((resolve) => setTimeout(() => {
     process.stdout.write(JSON.stringify({ type: "assistant", message: { id: "m_" + message.message.content[0].text, content: [{ type: "text", text: "ok" }] } }) + "\\n");
@@ -345,6 +392,30 @@ lines.on("close", () => { appendFileSync(process.env.FAKE_LOG, JSON.stringify({ 
 `;
 
 describe("Claude live messages", () => {
+  it("fails when Claude exits cleanly before returning an initial result", async () => {
+    let stdout = "";
+    const code = await runClaudeStream({
+      initialMessages: [userMessage("first task")],
+      argv: [process.execPath, "-e", "process.stdin.once('data', () => process.exit(0))"],
+    }, {
+      stdout: { write(chunk) { stdout += chunk; } }, signal: AbortSignal.timeout(4_000), listen: () => undefined,
+    });
+    assert.equal(code, 1);
+    assert.match(stdout, /before returning a result/);
+  });
+
+  it("fails when Claude acknowledges a follow-up but exits without its result", async () => {
+    const claude = script("claude-no-follow-up-result", FAKE_CLAUDE);
+    const log = join(scratch, "claude-no-follow-up-result.jsonl");
+    const { state, listen } = capturedListener();
+    const run = runClaudeStream({ initialMessages: [userMessage("first task")], argv: [claude] }, {
+      stdout: { write() {} }, signal: AbortSignal.timeout(4_000),
+      env: { ...process.env, FAKE_LOG: log, DROP_FOLLOWUP_RESULT: "1" }, listen,
+    });
+    await waitFor(() => logLines(log).some((entry) => entry.user === "first task"), "the prompt");
+    assert.equal(await state.handler!({ id: "accepted", text: "next" }), "follow-up");
+    assert.equal(await run, 1);
+  });
   it("leaves delivery unknown when Claude exits without acknowledging input", async () => {
     const claude = script("claude-no-ack", FAKE_CLAUDE);
     const log = join(scratch, "claude-no-ack.jsonl");

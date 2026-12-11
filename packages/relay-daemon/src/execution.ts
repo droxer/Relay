@@ -1,4 +1,4 @@
-import type { AgentName, AgentOutputSink, StreamExecResult } from "relay-core";
+import { runAsAgent, shellQuote, type AgentName, type AgentOutputSink, type StreamExecResult } from "relay-core";
 
 import {
   activeBox,
@@ -10,6 +10,7 @@ import {
   supervisedBoxExec,
   type DevboxOciOptions,
 } from "./box.js";
+import { collectExecution } from "./execution-capture.js";
 
 type BoxLiteRuntime = any;
 type BoxLiteBox = any;
@@ -45,6 +46,7 @@ export interface ExecutionManager {
   prepareWorkspace(hostWorkspace: string): Promise<[number, number]>;
   prepareAgentAuth(agents: Iterable<AgentName>, signal?: AbortSignal): Promise<void>;
   prepareAgentSkills(signal?: AbortSignal): Promise<void>;
+  writePromptInput?(path: string, text: string, signal?: AbortSignal): Promise<void>;
   execStream(
     cmd: string,
     args?: string[],
@@ -113,6 +115,18 @@ export class BoxLiteExecutionManager implements ExecutionManager {
 
   async prepareAgentSkills(signal?: AbortSignal): Promise<void> {
     await prepareGuestAgentSkills(signal, this.sandbox?.raw);
+  }
+
+  async writePromptInput(path: string, text: string, signal?: AbortSignal): Promise<void> {
+    signal?.throwIfAborted();
+    const write = 'const fs = require("node:fs"); fs.writeFileSync(process.argv[1], fs.readFileSync(0), { flag: "wx", mode: 0o600 });';
+    // This command inherits the SDK stdin. Regular agent commands open their input file explicitly.
+    const command = runAsAgent(["node", "-e", write, path].map(shellQuote).join(" "));
+    const execution = await this.box().exec("bash", ["-c", command]);
+    const result = await collectExecution(execution, false, undefined, undefined, undefined, signal, { stdin: text });
+    if (result.exit_code !== 0) {
+      throw new Error(`Could not stage the guest prompt: ${result.error_message || result.stderr.trim() || `exit ${result.exit_code}`}`);
+    }
   }
 
   async execStream(

@@ -125,12 +125,14 @@ def test_completed_task_thread_accepts_followups_and_report_replays(real_daemon)
         h.settled(session_id, index + 2)
         assert h.client.get(f"/api/v1/tasks/{task_id}").json()["status"] == "done"
     traces = h.traces()
-    assert len([item for item in traces if item["kind"] == "launch"]) == 21
+    launches = [item for item in traces if item["kind"] == "launch"]
+    assert len(launches) == 21
+    assert any(launch["promptStaged"] for launch in launches)
     assert len([item for item in traces if item["kind"] == "ack-loss"]) == 10
     assert len([item for item in traces if item["kind"] == "duplicate"]) == 10
     events = h.ctx.session_store.get_session(session_id)["events"]
     text = json.dumps([item for item in events if item["type"] in {"agent.output", "agent.output.batch"}])
-    for launch in [item for item in traces if item["kind"] == "launch"]:
+    for launch in launches:
         for index in range(8):
             assert text.count(f"E2E reply {index} for {launch['runId']}") == 1
 

@@ -94,45 +94,51 @@ function buildTokenUsage(
 }
 
 export function extractTokenUsageFromJsonl(text: string, source?: string): TokenUsage | undefined {
-  let values: TokenUsage[] = [];
+  const usage = new TokenUsageAccumulator(source);
+  for (const line of text.split("\n")) usage.feed(line);
+  return usage.finish();
+}
+
+export class TokenUsageAccumulator {
+  private total?: TokenUsage;
+  private turn?: TokenUsage;
   // Claude repeats one API message's usage on every content-block event, all
   // sharing message.id. Without a terminal result (crash, kill) the per-message
   // usage is all there is, so keep one entry per message.
-  // A result's usage covers its own turn only, so a run that took a live
-  // message (stream-json input) reports one result per turn: sum them.
-  let claudeMessages = new Map<string, TokenUsage>();
-  const claudeResults: TokenUsage[] = [];
-  for (const line of text.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-    let event: unknown;
-    try {
-      event = JSON.parse(trimmed);
-    } catch {
-      continue;
-    }
-    const eventRecord = asRecord(event);
-    if (source === "claude" && eventRecord?.type === "result") {
-      const turn = normalizeTokenUsage(eventRecord.usage, source);
+  private readonly claudeMessages = new Map<string, TokenUsage>();
+
+  constructor(private readonly source?: string) {}
+
+  feed(line: string): void {
+    if (!line.trimStart().startsWith("{")) return;
+    try { this.record(JSON.parse(line)); } catch { /* Ignore non-JSON diagnostics. */ }
+  }
+
+  record(event: unknown): void {
+    const record = asRecord(event);
+    if (!record) return;
+    if (this.source === "claude" && record.type === "result") {
+      const turn = normalizeTokenUsage(record.usage);
       if (turn) {
-        claudeResults.push(turn);
-        // The result already counts this turn's messages.
-        claudeMessages = new Map();
-        values = [];
-        continue;
+        // A terminal result counts the entire turn, even after partial messages.
+        this.total = mergeTokenUsage([this.total, turn]);
+        this.claudeMessages.clear();
+        this.turn = undefined;
+        return;
       }
     }
-    if (source === "pi" && eventRecord?.type !== "message_end") continue;
-    const usage = usageFromEvent(event, source);
-    if (!usage) continue;
-    const messageId = source === "claude" ? asRecord(eventRecord?.message)?.id : undefined;
-    if (typeof messageId === "string" && messageId) claudeMessages.set(messageId, usage);
-    else values.push(usage);
+    if (this.source === "pi" && record.type !== "message_end") return;
+    const usage = usageFromEvent(record);
+    if (!usage) return;
+    const messageId = this.source === "claude" ? asRecord(record.message)?.id : undefined;
+    if (typeof messageId === "string" && messageId) this.claudeMessages.set(messageId, usage);
+    else this.turn = mergeTokenUsage([this.turn, usage]);
   }
-  if (claudeResults.length === 1 && claudeMessages.size === 0 && values.length === 0) return claudeResults[0];
-  // Messages after the last result belong to a turn cut off before its result.
-  const merged = mergeTokenUsage([...claudeResults, ...values, ...claudeMessages.values()]);
-  return merged ? { ...merged, ...(source ? { source } : {}) } : undefined;
+
+  finish(): TokenUsage | undefined {
+    const merged = mergeTokenUsage([this.total, this.turn, ...this.claudeMessages.values()]);
+    return merged ? { ...merged, ...(this.source ? { source: this.source } : {}) } : undefined;
+  }
 }
 
 function usageFromEvent(event: unknown, source?: string): TokenUsage | undefined {

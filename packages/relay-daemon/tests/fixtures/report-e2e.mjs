@@ -28,6 +28,15 @@ function faults() {
   catch { return {}; }
 }
 
+const shellWord = String.raw`('(?:[^']|'\\'')+'|[A-Za-z0-9_@%+=:,./-]+)`;
+const codexPromptFile = new RegExp(`(?: --prompt-file ${shellWord} < /dev/null| - < ${shellWord})$`);
+
+function stagedPromptPath(script) {
+  const match = codexPromptFile.exec(script);
+  const word = match?.[1] ?? match?.[2];
+  return word?.startsWith("'") ? word.slice(1, -1).replaceAll("'\\''", "'") : word;
+}
+
 const transport = async (url, init) => {
   const path = new URL(String(url)).pathname;
   if (path.endsWith('/commands') || path.endsWith('/heartbeat')) trace('request', { path });
@@ -81,13 +90,16 @@ const environment = {
   },
   async execStream(_cmd, args, options) {
     if (args?.[1]?.includes("printf 'SKILL") || args?.[1]?.includes('emit()')) return { exit_code: 0, stdout: '', stderr: '' };
-    const prompt = args.join(' ');
+    const script = args.join(' ');
+    const promptFile = stagedPromptPath(script);
+    const prompt = promptFile ? readFileSync(promptFile, 'utf8') : script;
     const command = [...commands.values()].find(item => !launched.has(item.id)
       && (item.workflowIsolation ? prompt.includes(item.runId)
         : resolve(profile.workspace, item.workspaceSubpath ?? `.threads/${item.sessionId}`) === resolve(options.probeWorkspace)));
     if (!command) throw new Error(`E2E cannot identify workspace ${options.probeWorkspace}`);
     launched.add(command.id);
     trace('launch', { commandId: command.id, runId: command.runId, sessionId: command.sessionId,
+      promptStaged: Boolean(promptFile),
       priorConversation: command.state?.prior_conversation,
       ...(profile.workflow ? { brief: command.state?.assignment_brief } : {}),
       ...(command.workflowIsolation ? { source: readFileSync(join(options.probeWorkspace, 'input.txt'), 'utf8'),

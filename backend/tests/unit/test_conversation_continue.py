@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 from typing import Any
 
 import pytest
+from relay.api.computers.daemon_events import daemon_node_event
 from relay.daemon_registry.node_backend import ServerDaemonNodeBackend
 from relay.daemon_registry.records import continuable_run, resumable_runtime_session
 from relay.daemon_registry.registry import DaemonNodeRegistry
@@ -81,6 +82,39 @@ def test_a_run_that_reported_no_conversation_is_not_continued():
     state = _second_turn_state(CONTINUE)
 
     assert "resume_session_id" not in state
+
+
+def test_a_failed_resume_keeps_the_message_the_runtime_has_not_seen():
+    async def flow() -> None:
+        with TemporaryDirectory() as root:
+            sessions, registry = _registry(root, CONTINUE)
+            backend = ServerDaemonNodeBackend(registry)
+            await backend.run("sbx_alice", {"taskGoal": "first", "assignments": [{"agent": "claude"}]})
+            [first] = registry.take_commands("sbx_alice", "node_token")
+            _complete(registry, first, runtimeSessionId=SESSION_ID)
+
+            session_id = first["sessionId"]
+            await backend.run("sbx_alice", {"sessionId": session_id, "taskGoal": "Keep the staging database",
+                                            "assignments": [{"agent": "claude"}]})
+            [second] = registry.take_commands("sbx_alice", "node_token")
+            registry.handle_event("sbx_alice", daemon_node_event({
+                "type": "run.completed", "commandId": second["id"], "leaseId": second["leaseId"],
+                "runId": second["runId"], "sessionId": session_id, "agent": "claude", "exitCode": 1,
+                "agentLog": "Provider unavailable.", "runtimeSessionId": SESSION_ID,
+                "runtimeInputUnconfirmed": True,
+            }), "node_token")
+            assert sessions.get_session(session_id)["agentRuns"][-1]["runtimeInputUnconfirmed"] is True
+
+            await backend.run("sbx_alice", {"sessionId": session_id, "taskGoal": "Now verify it",
+                                            "assignments": [{"agent": "claude"}]})
+            [third] = registry.take_commands("sbx_alice", "node_token")
+            assert third["state"]["resume_session_id"] == SESSION_ID
+            since = third["state"]["resume_prior_conversation"]
+            assert "Keep the staging database" in since
+            assert "first answer" not in since
+            assert "Now verify it" not in since
+
+    asyncio.run(flow())
 
 
 def _run(**fields: Any) -> dict[str, Any]:

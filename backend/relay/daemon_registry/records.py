@@ -495,6 +495,26 @@ def continuable_run(
     return run
 
 
+def runtime_context_run(
+    session: dict[str, Any], run: dict[str, Any]
+) -> dict[str, Any] | None:
+    """Find the last turn known to have advanced this runtime conversation."""
+    if not run.get("runtimeInputUnconfirmed"):
+        return run
+    for previous in reversed(session.get("agentRuns") or []):
+        if (
+            previous.get("runtimeSessionId") == run["runtimeSessionId"]
+            and previous.get("logicalAgentId") == run.get("logicalAgentId")
+            and previous.get("agent") == run.get("agent")
+            and previous.get("status") in _SETTLED_RUN_STATUSES
+            and not previous.get("runtimeInputUnconfirmed")
+        ):
+            placement = run.get("placementId")
+            if not placement or not previous.get("placementId") or previous["placementId"] == placement:
+                return previous
+    return None
+
+
 def daemon_active_run(run: dict[str, Any]) -> dict[str, Any]:
     return {
         key: run[key]

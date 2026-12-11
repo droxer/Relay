@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { asRecord, MethodNotFound, withAcpChild } from "./acp-connection.js";
-import { answerPermissionRequest, RunJsonWriter, SessionUpdateTranslator } from "./acp-session-updates.js";
+import { answerPermissionRequest, isPromptUpdate, RunJsonWriter, SessionUpdateTranslator } from "./acp-session-updates.js";
 import { askBroker, LiveMessageDeliveryUnknown, listenForLiveMessages, NATIVE_RUNTIME_STARTUP_TIMEOUT_MS, runtimeEnv } from "./protocol.js";
 
 // Give the ACP peer less time to acknowledge than the broker's 30-second deadline.
@@ -14,14 +14,19 @@ async function main(): Promise<void> {
       cwd: { type: "string", default: process.cwd() },
       model: { type: "string" },
       prompt: { type: "string" },
+      "prompt-file": { type: "string" },
       resume: { type: "string" },
       trusted: { type: "boolean" },
       image: { type: "string", multiple: true },
     },
   });
-  if (values.prompt === undefined) throw new Error("--prompt is required");
+  const promptFile = values["prompt-file"];
+  if ((values.prompt === undefined) === (promptFile === undefined)) {
+    throw new Error("Pass either --prompt or --prompt-file.");
+  }
+  const text = promptFile === undefined ? values.prompt : await readFile(promptFile, "utf8");
   const prompt = [
-    { type: "text", text: values.prompt },
+    { type: "text", text },
     ...await Promise.all((values.image ?? []).map(async (attachment) => {
       const split = attachment.indexOf(":");
       return {
@@ -41,6 +46,14 @@ async function main(): Promise<void> {
   const writer = new RunJsonWriter(process.stdout);
   const translator = new SessionUpdateTranslator(writer);
   let sessionId: string | undefined;
+  let promptSent = false;
+  let started = false;
+  const markStarted = (): void => {
+    if (!promptSent || started) return;
+    started = true;
+    clearTimeout(timer);
+    writer.started();
+  };
   try {
     await withAcpChild({
       label: "agy acp",
@@ -52,11 +65,14 @@ async function main(): Promise<void> {
       signal: AbortSignal.any([startup.signal, stop.signal]),
       onNotification(message) {
         if (message.method !== "session/update" || !sessionId || message.params?.sessionId !== sessionId) return;
-        translator.apply(asRecord(message.params.update));
+        const update = asRecord(message.params.update);
+        if (isPromptUpdate(update)) markStarted();
+        translator.apply(update);
       },
       async onRequest(message) {
         if (message.method !== "session/request_permission") throw new MethodNotFound(`Unexpected Antigravity ACP method: ${message.method}`);
         if (!sessionId || message.params?.sessionId !== sessionId) return { outcome: { outcome: "cancelled" } };
+        markStarted();
         return await answerPermissionRequest(message.params, translator, (question) => askBroker(question, process.env, asks.signal));
       },
     }, async (connection) => {
@@ -84,8 +100,7 @@ async function main(): Promise<void> {
       }
       writer.session(sessionId);
       if (values.model) await connection.request("session/set_model", { sessionId, modelId: values.model });
-      clearTimeout(timer);
-      writer.started();
+      promptSent = true;
       const turn = connection.request("session/prompt", { sessionId, prompt });
       let acceptingSteer = true;
       let pendingSteer: Promise<unknown> | undefined;
@@ -116,6 +131,7 @@ async function main(): Promise<void> {
       let result: Record<string, unknown>;
       try {
         result = asRecord(await turn);
+        if (typeof result.stopReason === "string") markStarted();
       } finally {
         acceptingSteer = false;
         // Let the broker receive the answer when the turn and steer settle together.

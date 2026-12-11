@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { AGENT_NAMES, getAgent, commandExecution, initialAgentState } from 'relay-core';
+import { AGENT_NAMES, getAgent, commandExecution, initialAgentState, runAgentNode } from 'relay-core';
 import { localProcessExecStream } from '../src/local-runtime.js';
 import { discoverAgentModels } from '../src/agent-models.js';
 import { discoverAgentInventory } from '../src/agent-inventory.js';
@@ -240,7 +240,6 @@ test('native capture preserves diagnostics and explicitly suppressed stdout stay
 });
 
 test('agent runs select native execution while retaining the executor output contract', async () => {
-  const { runAgentNode } = await import('relay-core');
   let called = false;
   const outcome = await local(() => windows(() => runAgentNode('codex', initialAgentState('test task'), {
     workspacePath: tmpdir(),
@@ -254,6 +253,35 @@ test('agent runs select native execution while retaining the executor output con
   })));
   assert.ok(called);
   assert.equal(outcome.last_exit_code, 0);
+});
+
+test('long Windows prompts use file input for every runtime and permission policy', async () => {
+  const task = '"界\n'.repeat(25_000);
+  for (const agent of AGENT_NAMES) {
+    for (const policy of ['native', 'trusted']) {
+      await local(() => windows(() => {
+        process.env.RELAY_LOCAL_PERMISSION_POLICY = policy;
+        const support = getAgent(agent).permissionPrompts;
+        const launch = support.kind === 'adapter' ? {
+          adapter: support.adapter, command: process.execPath, args: ['adapter.js'], env: {},
+          ...(agent === 'claude' ? { liveLauncher: { command: process.execPath, args: ['launcher.js'] } } : {}),
+        } : undefined;
+        let staged = '';
+        return runAgentNode(agent, { ...initialAgentState(task), permission_prompt: launch }, {
+          workspacePath: tmpdir(),
+          stageInput: (text) => { staged = text; return { path: 'C:\\private\\prompt.txt' }; },
+          execStream: async (command, args) => {
+            assert.equal(command, 'relay-native');
+            assert.ok(Buffer.byteLength(args?.[0] ?? '') < 8_192);
+            assert.match(args?.[0] ?? '', /prompt\.txt/);
+            const prompt = agent === 'claude' ? JSON.parse(staged).message.content[0].text : staged;
+            assert.ok(prompt.includes(task), agent);
+            return { exit_code: 0, stdout: '', stderr: '' };
+          },
+        });
+      }));
+    }
+  }
 });
 
 test('native runtime launch streams its private multimodal input file to stdin', async () => {

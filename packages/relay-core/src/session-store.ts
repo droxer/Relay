@@ -89,6 +89,7 @@ export interface AgentRun {
   outputTruncated?: boolean;
   /** The runtime CLI's own conversation id, so the run can be resumed. */
   runtimeSessionId?: string;
+  runtimeInputUnconfirmed?: true;
   artifactIds: string[];
 }
 
@@ -750,6 +751,7 @@ export type RelayEvent =
       tokenUsage?: TokenUsage;
       outputTruncated?: boolean;
       runtimeSessionId?: string;
+      runtimeInputUnconfirmed?: true;
     }
   | {
       id: string;
@@ -997,6 +999,8 @@ export function materializeEvents(events: RelayEvent[]): RelaySession {
         if (event.workResult) run.workResult = event.workResult;
         if (event.agentLog !== undefined) run.agentLog = event.agentLog;
         if (event.tokenUsage) run.tokenUsage = event.tokenUsage;
+        if (event.runtimeSessionId) run.runtimeSessionId = event.runtimeSessionId;
+        if (event.runtimeInputUnconfirmed) run.runtimeInputUnconfirmed = true;
       }
       session.tokenUsage = mergeTokenUsage(session.agentRuns.map((item) => item.tokenUsage));
       session.currentAgent = undefined;

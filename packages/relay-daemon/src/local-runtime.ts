@@ -8,7 +8,7 @@ import { localExitProven, windowsExitProven } from "./exit-proof.js";
 import { cleanupLinuxRunCgroup } from "./linux-run-cgroup.js";
 import { listWindowsProcesses } from "./windows-process-tree.js";
 import { runNativeScript, nativeCommand } from "./native-command.js";
-import { piModeFromHelp, runBoundedPreflight } from "./agent-preflight.js";
+import { AgentPreflightChecks, piModeFromHelp } from "./agent-preflight.js";
 
 /** Local CLI adapter. No registration, scheduling, or backend state lives here. */
 export function createLocalRuntime(): DaemonExecutionEnvironment {
@@ -20,10 +20,15 @@ export function createLocalRuntime(): DaemonExecutionEnvironment {
   // message. A failed probe or a failed run forgets the agent again. This
   // mirrors the per-guest cache a BoxLite computer keeps (sandbox-session.ts).
   const readyAgents = new Set<AgentName>();
+  const checks = new AgentPreflightChecks();
   let piHelp: { executable: string; mode: PiOutputMode } | undefined;
   const probe = async (agent: AgentName, signal?: AbortSignal): Promise<void> => {
     try {
-      await ensureLocalAgentReady(agent, signal);
+      const invocation = commandExecution(getAgent(agent).preflight.command());
+      await checks.check(agent, signal, bounded => localProcessExecStream(invocation.command, invocation.args, {
+        signal: bounded,
+        env: Object.fromEntries(agentCredentialEnv(agent)),
+      }));
     } catch (error) {
       readyAgents.delete(agent);
       throw error;
@@ -140,15 +145,6 @@ export const localProcessExecStream: typeof superviseLocalProcess = async (cmd, 
       stdout: "", stderr: "", error_message: (error as Error).message };
   }
 };
-
-async function ensureLocalAgentReady(agent: AgentName, signal?: AbortSignal): Promise<void> {
-  const def = getAgent(agent);
-  const invocation = commandExecution(def.preflight.command());
-  await runBoundedPreflight(agent, signal, (bounded) => localProcessExecStream(invocation.command, invocation.args, {
-    signal: bounded,
-    env: Object.fromEntries(agentCredentialEnv(agent)),
-  }));
-}
 
 const AGENT_SUBPROCESS_ENV_DENY = new Set([
   "DATABASE_URL",

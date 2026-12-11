@@ -1,0 +1,63 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { BoundedAgentTranscript, initialAgentState, runAgentNode } from "../src/index.js";
+
+const errorFrames = {
+  claude: { type: "result", is_error: true, result: "Claude fixture failure" },
+  codex: { type: "turn.failed", error: { message: "Codex fixture failure" } },
+  opencode: { type: "error", error: { message: "OpenCode fixture failure" } },
+  antigravity: { type: "error", error: { message: "Antigravity fixture failure" } },
+} as const;
+
+test("a structured runtime failure overrides a zero exit code", async (t) => {
+  const prior = process.env.RELAY_LOCAL_PERMISSION_POLICY;
+  process.env.RELAY_LOCAL_PERMISSION_POLICY = "trusted";
+  t.after(() => {
+    if (prior === undefined) delete process.env.RELAY_LOCAL_PERMISSION_POLICY;
+    else process.env.RELAY_LOCAL_PERMISSION_POLICY = prior;
+  });
+  for (const agent of Object.keys(errorFrames) as Array<keyof typeof errorFrames>) {
+    const frame = JSON.stringify(errorFrames[agent]);
+    const patch = await runAgentNode(agent, {
+      ...initialAgentState("run the fixture"),
+      ...(agent === "antigravity" ? { permission_prompt: { adapter: "antigravity-acp", command: "node", args: [], env: {} } } : {}),
+    }, {
+      execStream: async (_cmd, _args, options) => {
+        // A terminal frame can span chunks and end without a newline.
+        options?.stdoutRenderer?.(frame.slice(0, 13));
+        options?.stdoutRenderer?.(frame.slice(13));
+        return { exit_code: 0, stdout: frame, stderr: "" };
+      },
+    });
+    assert.equal(patch.last_exit_code, 1, agent);
+    assert.match(patch.agent_logs?.[0] ?? "", /Error: .*fixture failure/i);
+  }
+});
+
+test("Pi and Claude usage survives transcript retention and counts a Claude result once per turn", async () => {
+  const pi = (input: number, output: number) => ({ type: "message_end", message: { usage: { input, output } } });
+  const claude = (input: number, output: number) => ({ type: "result", usage: { input_tokens: input, output_tokens: output } });
+  for (const [agent, report] of [["pi", pi], ["claude", claude]] as const) {
+    const capture = new BoundedAgentTranscript(350);
+    const patch = await runAgentNode(agent, initialAgentState("count usage"), {
+      execStream: async (_cmd, _args, options) => {
+        const gap = { type: "ignored", text: "x".repeat(300) };
+        const frames = [
+          report(5, 2), gap,
+          { type: "assistant", message: { id: "covered", usage: { input: 100 } } },
+          report(500, 20), gap,
+          report(7, 3),
+        ];
+        for (const frame of frames) {
+          const line = JSON.stringify(frame) + "\n";
+          capture.append(line);
+          options?.stdoutRenderer?.(line.slice(0, 12));
+          options?.stdoutRenderer?.(line.slice(12));
+        }
+        return { exit_code: 0, stdout: capture.toString(), stderr: "" };
+      },
+    });
+    assert.doesNotMatch(capture.toString(), /500/);
+    assert.equal(patch.token_usage?.total, 537, agent);
+  }
+});

@@ -10,7 +10,7 @@ import { nativeCommand } from "../native-command.js";
 //          [--model <id>] [--resume <thread id>] -- <prompt>
 import { spawn, type ChildProcessByStdio } from "node:child_process";
 import type { Readable, Writable } from "node:stream";
-import { realpathSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { CodexExecEventTranslator, type ExecEvent } from "./codex-exec-events.js";
@@ -53,6 +53,7 @@ export function parseCodexAdapterArgs(argv: string[]): CodexAdapterOptions {
   let cwd: string | undefined;
   let model: string | undefined;
   let resume: string | undefined;
+  let promptFile: string | undefined;
   let index = 0;
   const value = (flag: string): string => {
     const next = argv[++index];
@@ -67,11 +68,13 @@ export function parseCodexAdapterArgs(argv: string[]): CodexAdapterOptions {
     else if (arg === "--cwd") cwd = value(arg);
     else if (arg === "--model") model = value(arg);
     else if (arg === "--resume") resume = value(arg);
+    else if (arg === "--prompt-file") promptFile = value(arg);
     else throw new Error(`Unknown option: ${arg}`);
   }
-  const prompt = argv.slice(index + 1).join(" ");
+  if (promptFile && index < argv.length) throw new Error("Pass either --prompt-file or -- <prompt>.");
+  const prompt = promptFile ? readFileSync(promptFile, "utf8") : argv.slice(index + 1).join(" ");
   if (!cwd) throw new Error("--cwd is required.");
-  if (!prompt) throw new Error("A prompt is required after --.");
+  if (!prompt) throw new Error("A prompt is required.");
   return { config, ...(images.length ? { images } : {}), cwd, ...(model ? { model } : {}), ...(resume ? { resume } : {}), prompt };
 }
 

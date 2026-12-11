@@ -30,7 +30,8 @@ import {
   type PiOutputMode,
 } from "relay-core";
 import { defaultExecutionManager, type ExecutionManager } from "./execution.js";
-import { piModeFromHelp, runBoundedPreflight } from "./agent-preflight.js";
+import { AgentPreflightChecks, piModeFromHelp } from "./agent-preflight.js";
+import { runtimeConversationMount } from "./runtime-conversations.js";
 
 export interface OrchestratorSession {
   rootfsPath: string;
@@ -48,6 +49,8 @@ export interface OrchestratorSessionOptions {
   boxliteHome?: string;
   executionManager?: ExecutionManager;
   runtimeOwner?: BoxliteRuntimeOwner;
+  ephemeralWorkspace?: boolean;
+  sandboxId?: string;
 }
 
 export interface ActiveOrchestratorSession {
@@ -107,6 +110,7 @@ export class BoxliteRuntimeOwner {
 // of the auth files another guest's preflight installed.
 let readyAgentsByManager = new WeakMap<ExecutionManager, Set<AgentName>>();
 let piModes = new WeakMap<ExecutionManager, PiOutputMode>();
+const checksByManager = new WeakMap<ExecutionManager, AgentPreflightChecks>();
 
 function readyAgentsFor(executionManager: ExecutionManager): Set<AgentName> {
   let ready = readyAgentsByManager.get(executionManager);
@@ -186,9 +190,10 @@ export async function probeAgentReadiness(
   agent: AgentName,
   signal?: AbortSignal,
   executionManager: ExecutionManager = defaultExecutionManager,
+  retain?: () => () => void,
 ): Promise<void> {
   try {
-    await runAgentPreflight(agent, signal, executionManager, { provisionSkills: false });
+    await runAgentPreflight(agent, signal, executionManager, { provisionSkills: false, retain });
   } catch (error) {
     forgetSandboxAgentReady(executionManager, agent);
     throw error;
@@ -199,19 +204,26 @@ async function runAgentPreflight(
   agent: AgentName,
   signal: AbortSignal | undefined,
   executionManager: ExecutionManager,
-  options: { provisionSkills: boolean },
+  options: { provisionSkills: boolean; retain?: () => () => void },
 ): Promise<void> {
   const def = getAgent(agent);
-  if (def.needsGuestAuth) {
-    await executionManager.prepareAgentAuth([agent], signal);
+  let checks = checksByManager.get(executionManager);
+  if (!checks) {
+    checks = new AgentPreflightChecks();
+    checksByManager.set(executionManager, checks);
   }
-  // Skills are shared across every agent under ~/.claude/skills.
-  if (options.provisionSkills) await executionManager.prepareAgentSkills(signal);
-  await runBoundedPreflight(agent, signal, (bounded) => executionManager.runShell(
-    def.preflight.command(),
-    bounded,
-    Object.fromEntries(agentCredentialEnv(agent)),
-  ));
+  await checks.check(agent, signal, async bounded => {
+    const release = options.retain?.();
+    try {
+      if (def.needsGuestAuth) await executionManager.prepareAgentAuth([agent], bounded);
+      bounded.throwIfAborted();
+      if (options.provisionSkills) await executionManager.prepareAgentSkills(bounded);
+      bounded.throwIfAborted();
+      return await executionManager.runShell(def.preflight.command(), bounded, Object.fromEntries(agentCredentialEnv(agent)));
+    } finally {
+      release?.();
+    }
+  });
 }
 
 export async function shutdownBoxliteRuntime(runtime: BoxliteRuntimeLifecycle): Promise<void> {
@@ -227,11 +239,12 @@ export async function ensureAgentReady(
   sink?: AgentOutputSink,
   signal?: AbortSignal,
   executionManager: ExecutionManager = defaultExecutionManager,
+  retain?: () => () => void,
 ): Promise<void> {
   const ready = readyAgentsFor(executionManager);
   if (ready.has(agent)) return;
   if (signal?.aborted) throw new Error(`${agent} readiness cancelled.`);
-  await runAgentPreflight(agent, signal, executionManager, { provisionSkills: true });
+  await runAgentPreflight(agent, signal, executionManager, { provisionSkills: true, retain });
   ready.add(agent);
 }
 
@@ -289,7 +302,10 @@ export async function startOrchestratorSession(
     const sandbox = await executionManager.createSandbox(runtime, {
       rootfsPath,
       boxName,
-      volumes: [{ hostPath: hostWorkspace, guestPath: GUEST_WORKSPACE, readOnly: false }],
+      volumes: [
+        { hostPath: hostWorkspace, guestPath: GUEST_WORKSPACE, readOnly: false },
+        ...(options.ephemeralWorkspace ? [] : [runtimeConversationMount(boxliteHome, hostWorkspace, options.sandboxId)]),
+      ],
       env,
       workingDir: GUEST_WORKSPACE,
       autoRemove: true,

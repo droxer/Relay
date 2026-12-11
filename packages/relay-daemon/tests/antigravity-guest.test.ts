@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { shellQuote } from "relay-core";
 import { localProcessExecStream } from "../src/local-runtime.js";
 import { stageAntigravityAcp } from "../src/permission-adapters/antigravity-guest.js";
+import { NATIVE_RUNTIME_STARTUP_TIMEOUT_MS } from "../src/permission-adapters/protocol.js";
 
 test("the staged Antigravity launcher survives a failed resume and is removed after the fresh attempt", {
   skip: process.platform === "win32",
@@ -23,10 +24,18 @@ test("the staged Antigravity launcher survives a failed resume and is removed af
       const missing = await localProcessExecStream(launch.command, [...args, "--resume", "missing-conversation"], { cwd: root });
       assert.notEqual(missing.exit_code, 0);
       assert.match(missing.stderr, /Conversation not found/);
-      const fresh = await localProcessExecStream(launch.command, args, { cwd: root });
+      const promptFile = join(root, "prompt.txt");
+      writeFileSync(promptFile, "界".repeat(50_000), { mode: 0o600 });
+      const fresh = await localProcessExecStream(launch.command, [...args.slice(0, -2), "--prompt-file", promptFile], { cwd: root });
       assert.equal(fresh.exit_code, 0, fresh.stderr);
       assert.match(fresh.stdout, /"session_id":/);
       assert.match(fresh.stdout, /RELAY_AGY_/);
+      const stalled = await localProcessExecStream(launch.command, [...args.slice(0, -1), "RELAY_AGY_STARTUP_STALL"], {
+        cwd: root, signal: AbortSignal.timeout(NATIVE_RUNTIME_STARTUP_TIMEOUT_MS + 8_000),
+      });
+      assert.equal(stalled.exit_code, 1);
+      assert.match(stalled.stderr, /Antigravity ACP did not start in time/);
+      assert.doesNotMatch(stalled.stdout, /relay\.runtime\.started/);
     } finally {
       await dispose();
     }

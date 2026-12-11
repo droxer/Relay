@@ -1750,6 +1750,7 @@ export interface WorkspaceExecution {
   ensureAgentReady(agent: AgentName, signal?: AbortSignal): Promise<void>;
   piOutputMode?(): Promise<import("relay-core").PiOutputMode | undefined>;
   execStream: typeof localProcessExecStream;
+  writePromptInput?: ExecutionManager["writePromptInput"];
   /** A run of this agent failed: its next run re-checks readiness. */
   forgetAgentReady?(agent: AgentName): void;
   release(): void;
@@ -1770,7 +1771,7 @@ export interface DaemonExecutionEnvironment {
   /** Workspace-agnostic exec, used by inventory and model discovery. */
   execStream: typeof localProcessExecStream;
   /** Hold the execution context for one run's workspace until release(). */
-  acquireWorkspace(hostWorkspace: string, signal?: AbortSignal): Promise<WorkspaceExecution>;
+  acquireWorkspace(hostWorkspace: string, signal?: AbortSignal, ephemeral?: boolean): Promise<WorkspaceExecution>;
   /**
    * After a restart, the ids of journaled runs this machine can prove are no
    * longer executing. Optional: without it every journaled run waits for a
@@ -1853,7 +1854,7 @@ export function createBoxliteEnvironment(
     boxName: (slot) => boxNameForSandbox(sandboxId, slot),
     onUnconfirmed: (error) => logger.error("Guest retirement unconfirmed; slot remains fenced", { sandboxId, error: transportErrorDetail(error) }),
     createManager: () => options.executionManager ?? new BoxLiteExecutionManager(),
-    start: ({ workspace, boxName, manager }) => startOrchestratorSession((text) => {
+    start: ({ workspace, boxName, manager, ephemeral }) => startOrchestratorSession((text) => {
       logger.info("sandbox", { sandboxId, text: text.trimEnd() });
     }, {
       boxName,
@@ -1861,13 +1862,16 @@ export function createBoxliteEnvironment(
       boxliteHome,
       runtimeOwner,
       executionManager: manager,
+      ephemeralWorkspace: ephemeral,
+      sandboxId,
     }),
   });
   const workspaceExecution = (lease: GuestLease, signal?: AbortSignal): WorkspaceExecution => ({
-    ensureAgentReady: (agent, signal) => ensureSandboxAgentReady(agent, undefined, signal, lease.manager),
+    ensureAgentReady: (agent, signal) => ensureSandboxAgentReady(agent, undefined, signal, lease.manager, lease.retain),
     piOutputMode: () => sandboxPiOutputMode(lease.manager, signal),
     forgetAgentReady: (agent) => forgetSandboxAgentReady(lease.manager, agent),
     execStream: (cmd, args = [], execOptions = {}) => lease.manager.execStream(cmd, args, execOptions),
+    writePromptInput: lease.manager.writePromptInput?.bind(lease.manager),
     release: lease.release,
   });
   const withAnyGuest = async <T>(signal: AbortSignal | undefined, work: (lease: GuestLease) => Promise<T>): Promise<T> => {
@@ -1897,7 +1901,7 @@ export function createBoxliteEnvironment(
         throw new Error(`The sandbox did not start: ${transportErrorDetail(error)}`);
       }
       try {
-        await probeAgentReadiness(agent, signal, lease.manager);
+        await probeAgentReadiness(agent, signal, lease.manager, lease.retain);
       } finally {
         lease.release();
       }
@@ -1905,7 +1909,7 @@ export function createBoxliteEnvironment(
     canProbeWithoutBooting: () => pool.hasBootedGuest(),
     execStream: (cmd, args = [], execOptions = {}) =>
       withAnyGuest(execOptions.signal, (lease) => lease.manager.execStream(cmd, args, execOptions)),
-    acquireWorkspace: async (hostWorkspace, signal) => workspaceExecution(await pool.acquire(hostWorkspace, signal), signal),
+    acquireWorkspace: async (hostWorkspace, signal, ephemeral) => workspaceExecution(await pool.acquire(hostWorkspace, signal, ephemeral), signal),
     // Agents only ever run inside this computer's guests, so once every guest
     // a previous daemon left behind is confirmed gone, so are its runs.
     async proveExited(records, signal) {

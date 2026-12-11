@@ -39,7 +39,13 @@ test("keeps Antigravity model groups and converts remaining fractions to usage",
   ]);
 });
 
-test("a failed or malformed probe does not block readings for other runtimes", async () => {
+test("a failed or malformed probe does not block readings for other runtimes", async (t) => {
+  const baseUrl = process.env.OPENAI_BASE_URL;
+  t.after(() => {
+    if (baseUrl === undefined) delete process.env.OPENAI_BASE_URL;
+    else process.env.OPENAI_BASE_URL = baseUrl;
+  });
+  process.env.OPENAI_BASE_URL = "https://api.openai.com/v1";
   let probes = 0;
   const result = await discoverSubscriptionUsage(async (_cmd, args, options) => {
     probes++;

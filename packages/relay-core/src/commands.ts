@@ -11,7 +11,7 @@ import {
 } from "./prompts.js";
 import { escapeRegExp, shellCommand, shellQuote } from "./shell.js";
 import type { PermissionPromptAdapter } from "./agents.js";
-import type { AgentState, PermissionPromptLaunch, PiOutputMode } from "./state.js";
+import type { AgentState, PermissionPromptLaunch, PiOutputMode, StageAgentInput } from "./state.js";
 import { isResumableSessionId } from "./runtime-session.js";
 import { codexConnectionArgs, connectionServer } from "./connection-tools.js";
 
@@ -31,22 +31,23 @@ function withResumeNote(prompt: string, state: AgentState): string {
   return (state.resume_mode === "continue" ? CONTINUE_NOTE : RESUME_NOTE) + prompt;
 }
 
-export function buildCodexCommand(state: AgentState, workspacePath?: string): string {
+export function buildCodexCommand(state: AgentState, workspacePath?: string, _outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
   const resume = resumeId(state);
   const prompt = withResumeNote(nativeSkillPrompt(codexTaskPrompt(state), state), state);
   const launch = permissionPromptLaunch(state, "codex-app-server");
   if (launch) {
-    return runAsAgent(withSkillEnv(codexAppServerCommand(launch, { workspacePath, model: state.agent_model, resume, prompt, images: state.input_images, connections: state.connection_tools }), state, "CODEX_HOME"), workspacePath);
+    return runAsAgent(withSkillEnv(codexAppServerCommand(launch, { workspacePath, model: state.agent_model, resume, prompt, images: state.input_images, connections: state.connection_tools, stageInput }), state, "CODEX_HOME"), workspacePath);
   }
+  const stdinFile = stageInput?.(prompt);
   const argv = [
     ...codexBaseArgv({ workspacePath, model: state.agent_model, resume }),
     ...codexConnectionArgs(state.connection_tools),
     ...(state.input_images ?? []).flatMap((image) => ["--image", image.path]),
     ...(state.input_images?.length ? ["--"] : []),
     ...(resume ? [resume] : []),
-    prompt,
+    stdinFile ? "-" : prompt,
   ];
-  return runAsAgent(withSkillEnv(shellCommand(argv), state, "CODEX_HOME"), workspacePath);
+  return runAsAgent(withSkillEnv(shellCommand(argv, stdinFile ? { stdinFile } : undefined), state, "CODEX_HOME"), workspacePath);
 }
 
 /**
@@ -56,7 +57,7 @@ export function buildCodexCommand(state: AgentState, workspacePath?: string): st
  */
 function codexAppServerCommand(
   launch: PermissionPromptLaunch,
-  { workspacePath, model: pinned, resume, prompt, images, connections }: { workspacePath?: string; model?: string; resume?: string; prompt: string; images?: AgentState["input_images"]; connections?: AgentState["connection_tools"] },
+  { workspacePath, model: pinned, resume, prompt, images, connections, stageInput }: { workspacePath?: string; model?: string; resume?: string; prompt: string; images?: AgentState["input_images"]; connections?: AgentState["connection_tools"]; stageInput?: StageAgentInput },
 ): string {
   const argv = [
     launch.command,
@@ -70,7 +71,8 @@ function codexAppServerCommand(
   if (model) argv.push("--model", model);
   if (resume) argv.push("--resume", resume);
   for (const image of images ?? []) argv.push("--image", image.path);
-  argv.push("--", prompt);
+  if (stageInput) argv.push("--prompt-file", stageInput(prompt));
+  else argv.push("--", prompt);
   return chainCommands([...envExports(launch.env), shellCommand(argv)]);
 }
 
@@ -97,13 +99,14 @@ function codexBaseArgv({ workspacePath, model: pinned, resume }: { workspacePath
   return argv;
 }
 
-export function buildClaudeCommand(state: AgentState, workspacePath?: string): string {
-  return buildClaudeInvocation(withResumeNote(nativeSkillPrompt(claudeTaskPrompt(state), state), state), state, workspacePath);
+export function buildClaudeCommand(state: AgentState, workspacePath?: string, _outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
+  return buildClaudeInvocation(withResumeNote(nativeSkillPrompt(claudeTaskPrompt(state), state), state), state, workspacePath, stageInput);
 }
 function buildClaudeInvocation(
   prompt: string,
   state: AgentState,
   workspacePath?: string,
+  stageInput?: StageAgentInput,
 ): string {
   const workspace = workspacePath ?? agentWorkspacePath();
   const argv = [
@@ -126,12 +129,17 @@ function buildClaudeInvocation(
   const resume = resumeId(state);
   if (resume) argv.push("--resume", resume);
   const live = permissionPromptLaunch(state, "claude-mcp");
-  if (live?.liveLauncher) return buildLiveClaudeInvocation(prompt, argv, state, live, live.liveLauncher, workspacePath);
+  if (live?.liveLauncher) return buildLiveClaudeInvocation(prompt, argv, state, live, live.liveLauncher, workspacePath, stageInput);
   if (state.input_images?.length) {
     const target = `${state.input_images[0]!.path}.message.json`;
     argv.push("--input-format", "stream-json");
-    const prepare = shellCommand(["node", "-e", CLAUDE_IMAGE_INPUT_SCRIPT, JSON.stringify({ prompt, images: state.input_images, target })]);
+    const prepare = prepareClaudeImages(prompt, state.input_images, target, stageInput);
     return runAsAgent(withSkillEnv(chainCommands([prepare, shellCommand(argv, { stdinFile: target })]), state, "CLAUDE_CONFIG_DIR"), workspacePath);
+  }
+  if (stageInput) {
+    argv.push("--input-format", "stream-json");
+    const stdinFile = stageInput(claudeUserMessage(prompt));
+    return runAsAgent(withSkillEnv(shellCommand(argv, { stdinFile }), state, "CLAUDE_CONFIG_DIR"), workspacePath);
   }
   argv.push(prompt);
   return runAsAgent(withSkillEnv(shellCommand(argv), state, "CLAUDE_CONFIG_DIR"), workspacePath);
@@ -151,6 +159,7 @@ function buildLiveClaudeInvocation(
   launch: PermissionPromptLaunch,
   launcher: NonNullable<PermissionPromptLaunch["liveLauncher"]>,
   workspacePath?: string,
+  stageInput?: StageAgentInput,
 ): string {
   const argv = [...claudeArgv, "--input-format", "stream-json", "--replay-user-messages"];
   const run = (input: string[], prepare: string[] = []): string => runAsAgent(
@@ -161,10 +170,21 @@ function buildLiveClaudeInvocation(
     ),
     workspacePath,
   );
-  if (!state.input_images?.length) return run(["--prompt", prompt]);
+  if (!state.input_images?.length) {
+    return run(stageInput ? ["--input-file", stageInput(claudeUserMessage(prompt))] : ["--prompt", prompt]);
+  }
   const target = `${state.input_images[0]!.path}.message.json`;
-  const prepare = shellCommand(["node", "-e", CLAUDE_IMAGE_INPUT_SCRIPT, JSON.stringify({ prompt, images: state.input_images, target })]);
+  const prepare = prepareClaudeImages(prompt, state.input_images, target, stageInput);
   return run(["--input-file", target], [prepare]);
+}
+
+function claudeUserMessage(prompt: string): string {
+  return JSON.stringify({ type: "user", message: { role: "user", content: [{ type: "text", text: prompt }] } }) + "\n";
+}
+
+function prepareClaudeImages(prompt: string, images: NonNullable<AgentState["input_images"]>, target: string, stageInput?: StageAgentInput): string {
+  const input = stageInput ? { promptFile: stageInput(prompt) } : { prompt };
+  return shellCommand(["node", "-e", CLAUDE_IMAGE_INPUT_SCRIPT, JSON.stringify({ ...input, images, target })]);
 }
 
 /** Claude's full name for the `approve` tool of the MCP server named "relay". */
@@ -228,8 +248,8 @@ function permissionPromptLaunch(state: AgentState, adapter: PermissionPromptAdap
   return launch;
 }
 
-export function buildPiCommand(state: AgentState, workspacePath?: string, outputMode?: PiOutputMode): string {
-  return buildPiInvocation(piTaskPrompt(state), state.skill_paths, workspacePath, state.agent_model, permissionPromptLaunch(state, "pi-extension"), outputMode);
+export function buildPiCommand(state: AgentState, workspacePath?: string, outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
+  return buildPiInvocation(piTaskPrompt(state), state.skill_paths, workspacePath, state.agent_model, permissionPromptLaunch(state, "pi-extension"), outputMode, stageInput);
 }
 /**
  * Pi has no permission system, so a run that asks a person loads the Pi
@@ -245,6 +265,7 @@ function buildPiInvocation(
   pinnedModel?: string,
   launch?: PermissionPromptLaunch,
   outputMode?: PiOutputMode,
+  stageInput?: StageAgentInput,
 ): string {
   const argv = [...agentArgv("pi"), "--no-session"];
   if (launch) argv.push("--extension", launch.args[0]);
@@ -258,9 +279,11 @@ function buildPiInvocation(
   if (provider) argv.push("--provider", provider);
   const model = runtimeModel(pinnedModel, piModel);
   if (model) argv.push("--model", model);
-  const jsonCommand = shellCommand([...argv, "--mode", "json", prompt]);
-  const streamingCommand = shellCommand([...argv, "-P", prompt]);
-  const printCommand = shellCommand([...argv, "-p", prompt]);
+  const input = stageInput ? { stdinFile: stageInput(prompt) } : undefined;
+  const message = input ? [] : [prompt];
+  const jsonCommand = shellCommand([...argv, "--mode", "json", ...message], input);
+  const streamingCommand = shellCommand([...argv, "-P", ...message], input);
+  const printCommand = shellCommand([...argv, "-p", ...message], input);
   const supportsJsonMode =
     "pi --help 2>&1 | grep -Eq '(^|[[:space:]])--mode([=,[:space:]]|$)'";
   const supportsStreamingPrint =
@@ -291,26 +314,26 @@ function withSkillEnv(command: string, state: AgentState, allowedKey: string): s
 
 // OpenCode CLI. `opencode run --format json` prints the NDJSON stream that
 // OpenCodeStreamRenderer reads; the ACP adapter prints the same lines.
-export function buildOpenCodeCommand(state: AgentState, workspacePath?: string): string {
+export function buildOpenCodeCommand(state: AgentState, workspacePath?: string, _outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
   const prompt = withSkillInstructions(opencodeTaskPrompt(state), state);
   const launch = permissionPromptLaunch(state, "opencode-acp");
-  if (launch) return buildOpenCodeAcpInvocation(launch, prompt, workspacePath, state.agent_model);
+  if (launch) return buildOpenCodeAcpInvocation(launch, prompt, workspacePath, state.agent_model, stageInput);
   // `opencode run` never waits for an answer: a tool that needs approval
   // hangs the run. A native local run must reach the adapter, so without one
   // the run is refused here rather than started headless.
   if (!trustedExecution()) {
     throw new Error("OpenCode cannot ask a person on this run: its permission adapter is not attached.");
   }
-  return buildOpenCodeRunInvocation(prompt, workspacePath, state.agent_model);
+  return buildOpenCodeRunInvocation(prompt, workspacePath, state.agent_model, stageInput);
 }
 
 /** Trusted runs only: `--auto` approves every tool that is not explicitly denied. */
-function buildOpenCodeRunInvocation(prompt: string, workspacePath?: string, pinnedModel?: string): string {
+function buildOpenCodeRunInvocation(prompt: string, workspacePath?: string, pinnedModel?: string, stageInput?: StageAgentInput): string {
   const argv = [...agentArgv("opencode"), "run", "--format", "json", "--thinking", "--auto"];
   const model = runtimeModel(pinnedModel, () => undefined);
   if (model) argv.push("--model", model);
-  argv.push("--", prompt);
-  return runAsAgent(shellCommand(argv), workspacePath);
+  if (!stageInput) argv.push("--", prompt);
+  return runAsAgent(shellCommand(argv, stageInput ? { stdinFile: stageInput(prompt) } : undefined), workspacePath);
 }
 
 /** A native run that asks a person drives `opencode acp` through the OpenCode adapter. */
@@ -319,19 +342,23 @@ function buildOpenCodeAcpInvocation(
   prompt: string,
   workspacePath?: string,
   pinnedModel?: string,
+  stageInput?: StageAgentInput,
 ): string {
   const argv = [launch.command, ...launch.args, "--cwd", workspacePath ?? agentWorkspacePath()];
   const model = runtimeModel(pinnedModel, () => undefined);
   if (model) argv.push("--model", model);
-  argv.push("--prompt", prompt);
+  if (stageInput) argv.push("--prompt-file", stageInput(prompt));
+  else argv.push("--prompt", prompt);
   return runAsAgent(chainCommands([...envExports(launch.env), shellCommand(argv)]), workspacePath);
 }
 
-export function buildAntigravityCommand(state: AgentState, workspacePath?: string): string {
+export function buildAntigravityCommand(state: AgentState, workspacePath?: string, _outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
   const launch = state.permission_prompt;
   if (launch?.adapter !== "antigravity-acp") throw new Error("Antigravity requires its ACP launcher.");
   const prompt = withResumeNote(withSkillInstructions(agentTaskPrompt(state), state), state);
-  const argv = [launch.command, ...launch.args, "--cwd", workspacePath ?? agentWorkspacePath(), "--prompt", prompt];
+  const argv = [launch.command, ...launch.args, "--cwd", workspacePath ?? agentWorkspacePath()];
+  if (stageInput) argv.push("--prompt-file", stageInput(prompt));
+  else argv.push("--prompt", prompt);
   if (state.agent_model) argv.push("--model", state.agent_model);
   const resume = resumeId(state);
   if (resume) argv.push("--resume", resume);
@@ -340,11 +367,13 @@ export function buildAntigravityCommand(state: AgentState, workspacePath?: strin
   return runAsAgent(chainCommands([...envExports(launch.env), shellCommand(argv)]), workspacePath);
 }
 
-export function buildGrokCommand(state: AgentState, workspacePath?: string): string {
+export function buildGrokCommand(state: AgentState, workspacePath?: string, _outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
   const launch = state.permission_prompt;
   if (launch?.adapter !== "grok-acp") throw new Error("Grok Build requires its ACP launcher.");
   const prompt = withResumeNote(withSkillInstructions(agentTaskPrompt(state), state), state);
-  const argv = [launch.command, ...launch.args, "--cwd", workspacePath ?? agentWorkspacePath(), "--prompt", prompt];
+  const argv = [launch.command, ...launch.args, "--cwd", workspacePath ?? agentWorkspacePath()];
+  if (stageInput) argv.push("--prompt-file", stageInput(prompt));
+  else argv.push("--prompt", prompt);
   if (state.agent_model) argv.push("--model", state.agent_model);
   const resume = resumeId(state);
   if (resume) argv.push("--resume", resume);

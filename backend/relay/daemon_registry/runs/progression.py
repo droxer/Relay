@@ -115,6 +115,8 @@ class RunProgressionMixin(RegistryState):
             payload["tokenUsage"] = event["tokenUsage"]
         if event.get("runtimeSessionId"):
             payload["runtimeSessionId"] = event["runtimeSessionId"]
+        if event.get("runtimeInputUnconfirmed"):
+            payload["runtimeInputUnconfirmed"] = True
         self.store.append_event(
             session["id"], relay_event("agent.completed", session["id"], payload),
             hydrate_events=False,

@@ -117,6 +117,7 @@ def _agent_completed_payload(
         **(details or {}),
         "tokenUsage": event.get("tokenUsage"),
         **({"runtimeSessionId": event["runtimeSessionId"]} if event.get("runtimeSessionId") else {}),
+        **({"runtimeInputUnconfirmed": True} if event.get("runtimeInputUnconfirmed") else {}),
         "assignmentId": assignment.get("assignmentId"),
     }
 
