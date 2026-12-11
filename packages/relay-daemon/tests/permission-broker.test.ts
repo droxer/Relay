@@ -8,7 +8,7 @@ import { AGENT_NAMES, getAgent, type DaemonNodeEvent, type PermissionPromptAdapt
 
 import { permissionPromptsApply, permissionTimeoutMs, startPermissionBroker, type PermissionBrokerOptions } from "../src/permission-broker.js";
 import { permissionAdapterLaunch, permissionAdapterScript } from "../src/permission-adapters/index.js";
-import { askBroker, brokerAddress, runtimeEnv, type PermissionQuestion } from "../src/permission-adapters/protocol.js";
+import { askBroker, brokerAddress, listenForLiveMessages, runtimeEnv, type PermissionQuestion } from "../src/permission-adapters/protocol.js";
 
 const scratch = mkdtempSync(join(tmpdir(), "relay-broker-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -77,6 +77,23 @@ const withdrawn = (posted: DaemonNodeEvent[]) =>
   posted.filter((event): event is Extract<DaemonNodeEvent, { type: "run.permission_withdrawn" }> => event.type === "run.permission_withdrawn");
 
 describe("permission broker", () => {
+  it("accepts live messages without opening tool approvals in a trusted run", async () => {
+    const h = harness([json({ status: "allow" })], { allowPermissionRequests: false });
+    const broker = await startPermissionBroker(h.options);
+    const listener = listenForLiveMessages(async () => "interrupt", broker.env);
+    try {
+      const answer = await brokerClient(broker.env)({ toolName: "Write", input: {} });
+      assert.equal(answer.behavior, "deny");
+      assert.deepEqual(h.posted, []);
+      assert.deepEqual(h.polls, []);
+      assert.equal(broker.liveMessages.listening, true);
+      assert.deepEqual(await broker.liveMessages.deliver("message-1", "Follow up"), { outcome: "delivered", delivery: "interrupt" });
+    } finally {
+      listener?.close();
+      await broker.close();
+    }
+  });
+
   it("asks once per connection, however many lines arrive on it", async () => {
     const h = harness([json({ status: "allow" })]);
     const broker = await startPermissionBroker(h.options);

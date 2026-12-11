@@ -91,6 +91,7 @@ export {
   type PermissionPromptSupport,
   type SkillDelivery,
   type StreamRenderer,
+  GROK_MODELS_SIGNED_OUT,
 } from "./agents.js";
 
 export {

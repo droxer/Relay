@@ -886,8 +886,8 @@ for (const touch of [false, true]) {
   test(`new agent exposes runtime model choices ${touch ? "touch" : "desktop"}`, async ({ browser }) => {
     const page = await openPage(browser, "/agents", touch, undefined, undefined, {
       nodes: [{ ...computer, capabilities: ["agent-model", "endpoint-models"],
-        agents: { codex: "ready", claude: "ready", opencode: "ready", antigravity: "ready", pi: "ready" },
-        agentModels: { codex: ["gpt-6-luna", "gpt-5.6-terra"], claude: ["opus", "sonnet"] },
+        agents: { codex: "ready", claude: "ready", opencode: "ready", antigravity: "ready", grok: "ready" },
+        agentModels: { codex: ["gpt-6-luna", "gpt-5.6-terra"], claude: ["opus", "sonnet"], grok: ["grok-4.7", "grok-4.6"] },
       }],
     });
     if (touch) await page.setViewportSize({ width: 320, height: 568 });
@@ -913,6 +913,15 @@ for (const touch of [false, true]) {
     await page.getByRole("button", { name: "Show models", exact: true }).click();
     await expect(page.getByRole("option", { name: "opus", exact: true })).toBeVisible();
     await expect(page.getByRole("option", { name: "gpt-6-luna", exact: true })).toHaveCount(0);
+    await page.getByRole("option", { name: "opus", exact: true }).click();
+    await expect(model).toHaveValue("opus");
+    await page.getByRole("radio", { name: "Grok Build", exact: true }).click();
+    await expect(model).toHaveValue("");
+    await page.getByRole("button", { name: "Show models", exact: true }).click();
+    await expect(page.getByRole("option", { name: "grok-4.6", exact: true })).toBeVisible();
+    await expect(page.getByRole("option", { name: "opus", exact: true })).toHaveCount(0);
+    await page.getByRole("option", { name: "grok-4.7", exact: true }).click();
+    await expect(model).toHaveValue("grok-4.7");
     await model.fill("invalid model");
     await options.click();
     await expect(model).toBeHidden();

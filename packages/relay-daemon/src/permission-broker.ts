@@ -60,6 +60,8 @@ export interface PermissionBrokerOptions {
   postEvent(event: DaemonNodeEvent, signal: AbortSignal): Promise<void>;
   /** The run's signal: once it fires, every open question is denied. */
   signal?: AbortSignal;
+  /** Trusted runtimes can use the live-message channel without opening approval prompts. */
+  allowPermissionRequests?: boolean;
   logger?: { warn(message: string, fields?: Record<string, unknown>): void };
   pollIntervalMs?: number;
   /** How long a prompt waits for a person; 0 waits forever. */
@@ -195,6 +197,7 @@ function serveConnection(
     }
     const request = parseRequest(first, secret);
     if (!request) return reply(deny("The permission request was not from this run."));
+    if (options.allowPermissionRequests === false) return reply(deny("This run's broker carries live messages only."));
     void askPerson(request, options, signal).then(reply, (error: unknown) => {
       options.logger?.warn("permission request failed", { ...scopeFields(options.command), error: errorMessage(error) });
       reply(deny(`${CANNOT_ASK}.`));

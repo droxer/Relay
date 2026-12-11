@@ -202,14 +202,16 @@ async function executeInWorkspace(
 
   /**
    * A local, native-policy run asks a person before using a tool, through the
-   * permission adapter its registry entry names. The broker lives exactly as
-   * long as the run; every other run is unchanged.
+   * permission adapter its registry entry names. Trusted Grok Build uses the
+   * same broker for live messages only.
    */
   async function runWithPermissionPrompts<T>(runState: AgentState, execution: WorkspaceExecution, run: (state: AgentState) => Promise<T>): Promise<T> {
     const definition = getAgent(command.agent);
     const support = definition.permissionPrompts;
     if (support.kind !== "adapter") return await run(runState);
-    if (!permissionPromptsApply(command.agent, environment.sandboxMode)) {
+    const asksPermission = permissionPromptsApply(command.agent, environment.sandboxMode);
+    const grokLiveMessages = support.adapter === "grok-acp" && environment.sandboxMode === "none";
+    if (!asksPermission && !grokLiveMessages) {
       if (!definition.adapterRequiredForExecution) return await run(runState);
       if (environment.sandboxMode === "none") {
         return await run({ ...runState, permission_prompt: permissionAdapterLaunch(support.adapter, { env: {} }) });
@@ -231,12 +233,17 @@ async function executeInWorkspace(
         command,
         postEvent: (event, eventSignal) => postJsonWithRetry(fetchFn, eventUrl, event, token, eventSignal),
         signal,
+        allowPermissionRequests: asksPermission,
         logger,
       });
     } catch (error) {
+      const message = transportErrorDetail(error);
+      if (!asksPermission) {
+        logger.warn("live message broker unavailable", { ...commandLogFields(sandboxId, command), error: message });
+        return await run({ ...runState, permission_prompt: permissionAdapterLaunch(support.adapter, { env: {} }) });
+      }
       // Never fall back to the runtime's headless command: Pi there
       // run every tool without asking anyone, which a native policy forbids.
-      const message = transportErrorDetail(error);
       logger.warn("permission broker unavailable; the run cannot ask a person", {
         ...commandLogFields(sandboxId, command),
         error: message,
