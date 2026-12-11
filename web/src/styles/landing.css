@@ -251,14 +251,48 @@
   min-width: 0;
 }
 
-/* One-line computer enrollment command bar */
+/* Quick start: one-line computer enrollment section */
+
+.landing-quickstart {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  align-items: center;
+  gap: var(--sp-6);
+  margin-top: var(--sp-7);
+  padding-top: var(--sp-6);
+  border-top: var(--hairline-soft);
+}
+
+.landing-quickstart-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1-5);
+  min-width: 0;
+}
+
+.landing-quickstart-title {
+  margin: 0;
+  font-size: var(--ld-fs-subhead);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: var(--track-title);
+  color: var(--ld-ink);
+}
+
+.landing-quickstart-body {
+  margin: 0;
+  max-width: 44ch;
+  font-size: var(--ld-fs-ui);
+  line-height: 1.55;
+  color: var(--ld-body);
+  text-wrap: pretty;
+}
 
 .landing-install {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 34rem;
-  margin-top: var(--sp-1);
+  min-width: 0;
   border: var(--hairline);
   border-radius: var(--ld-r-control);
   background: var(--ld-surface);
@@ -913,6 +947,11 @@
     gap: var(--sp-6);
   }
 
+  .landing-quickstart {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-4);
+  }
+
   .landing-runtimes-list {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -973,6 +1012,7 @@
     padding: var(--sp-6) 0 var(--sp-5);
   }
 
+  .landing-quickstart,
   .landing-runtimes {
     margin-top: var(--sp-6);
     padding-top: var(--sp-5);

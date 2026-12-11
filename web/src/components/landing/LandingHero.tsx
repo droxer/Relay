@@ -30,10 +30,11 @@ export function LandingHero({
             <h1 className="landing-headline" id="landing-headline">{headline}</h1>
             <p className="landing-lede">{lede}</p>
             <div className="landing-ctas">{actions}</div>
-            {install}
           </div>
           <div className="landing-hero-media">{media}</div>
         </div>
+
+        {install}
 
         <div className="landing-runtimes" aria-labelledby="landing-runtimes-label">
           <div className="landing-runtimes-head">

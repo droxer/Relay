@@ -2232,6 +2232,8 @@
     "headline": "让 AI 智能体在你自己的电脑上工作",
     "lede": "通过会话、任务和自动化把工作交给智能体，让它们在已连接的电脑上运行，并在桌面或手机上审阅结果。",
     "cta_secondary": "了解工作方式",
+    "quickstart_title": "快速开始",
+    "quickstart_body": "一条命令连接你的电脑，选择工作区目录，并在浏览器中确认。",
     "install_label": "添加电脑",
     "install_unix": "macOS / Linux",
     "install_windows": "Windows",

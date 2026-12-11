@@ -39,42 +39,51 @@ export function LandingInstallCommand() {
   }
 
   return (
-    <div className="landing-install" aria-labelledby="landing-install-label">
-      <div className="landing-install-bar">
-        <span className="landing-install-label" id="landing-install-label">
-          {t("landing.install_label")}
-        </span>
-        <div className="landing-install-tabs" role="tablist" aria-label={t("landing.install_label")}>
-          {PLATFORMS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={platform === item.id}
-              className="landing-install-tab"
-              onClick={() => selectPlatform(item.id)}
-            >
-              {t(item.labelKey)}
-            </button>
-          ))}
-        </div>
+    <div className="landing-quickstart" id="landing-quickstart" aria-labelledby="landing-quickstart-title">
+      <div className="landing-quickstart-copy">
+        <h2 className="landing-quickstart-title" id="landing-quickstart-title">
+          {t("landing.quickstart_title")}
+        </h2>
+        <p className="landing-quickstart-body">{t("landing.quickstart_body")}</p>
       </div>
 
-      <div className="landing-install-row">
-        <span className="landing-install-prompt" aria-hidden="true">{active.prompt}</span>
-        <code className="landing-install-code">{active.command}</code>
-        <button
-          type="button"
-          className="landing-install-copy"
-          aria-label={copied ? t("landing.install_copied") : t("landing.install_copy")}
-          title={copied ? t("landing.install_copied") : t("landing.install_copy")}
-          onClick={() => void handleCopy()}
-        >
-          {copied ? <ActionApprove size={ICON.sm} /> : <ActionCopy size={ICON.sm} />}
-          <span className="landing-install-copy-text" aria-live="polite">
-            {copied ? t("landing.install_copied") : null}
+      <div className="landing-install" aria-labelledby="landing-install-label">
+        <div className="landing-install-bar">
+          <span className="landing-install-label" id="landing-install-label">
+            {t("landing.install_label")}
           </span>
-        </button>
+          <div className="landing-install-tabs" role="tablist" aria-label={t("landing.install_label")}>
+            {PLATFORMS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={platform === item.id}
+                className="landing-install-tab"
+                onClick={() => selectPlatform(item.id)}
+              >
+                {t(item.labelKey)}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="landing-install-row">
+          <span className="landing-install-prompt" aria-hidden="true">{active.prompt}</span>
+          <code className="landing-install-code">{active.command}</code>
+          <button
+            type="button"
+            className="landing-install-copy"
+            aria-label={copied ? t("landing.install_copied") : t("landing.install_copy")}
+            title={copied ? t("landing.install_copied") : t("landing.install_copy")}
+            onClick={() => void handleCopy()}
+          >
+            {copied ? <ActionApprove size={ICON.sm} /> : <ActionCopy size={ICON.sm} />}
+            <span className="landing-install-copy-text" aria-live="polite">
+              {copied ? t("landing.install_copied") : null}
+            </span>
+          </button>
+        </div>
       </div>
     </div>
   );

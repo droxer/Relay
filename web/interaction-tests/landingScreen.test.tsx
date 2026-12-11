@@ -103,6 +103,7 @@ it("shows the add-computer install command in the hero with OS switch and copy",
   });
   render(<LandingScreen />);
   const heroRegion = screen.getByRole("region", { name: en.landing.headline });
+  expect(within(heroRegion).getByRole("heading", { name: en.landing.quickstart_title })).toBeTruthy();
   expect(within(heroRegion).getByText("curl -fsSL https://get-relay.cc/install.sh | bash")).toBeTruthy();
 
   fireEvent.click(within(heroRegion).getByRole("button", { name: en.landing.install_copy }));

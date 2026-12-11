@@ -33,6 +33,8 @@
     "headline": "Put AI agents to work on your own computers",
     "lede": "Give agents work in chats, tasks, and automations. Run them on a connected computer and review results from your desktop or phone.",
     "cta_secondary": "See how it works",
+    "quickstart_title": "Quick start",
+    "quickstart_body": "Connect a computer in one command, choose a workspace folder, and approve in your browser.",
     "install_label": "Add a computer",
     "install_unix": "macOS / Linux",
     "install_windows": "Windows",

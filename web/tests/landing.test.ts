@@ -127,6 +127,8 @@ describe("landing copy", () => {
 
   it("has the hero highlights, install command, runtime labels, and product tour keys in every locale", () => {
     const keys = [
+      "landing.quickstart_title",
+      "landing.quickstart_body",
       "landing.install_label",
       "landing.install_unix",
       "landing.install_windows",
