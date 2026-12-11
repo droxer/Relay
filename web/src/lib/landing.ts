@@ -112,6 +112,7 @@ export const LANDING_SUPPORTED_RUNTIMES = [
   "Pi",
   "OpenCode",
   "Google Antigravity",
+  "Grok Build",
 ] as const;
 
 export interface LandingCta {

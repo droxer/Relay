@@ -2216,7 +2216,7 @@
     "request_access": "申请访问",
     "theme_to_light": "切换到浅色主题",
     "theme_to_dark": "切换到深色主题",
-    "runtimes": "支持 Codex、Claude Code、Pi、OpenCode 和 Google Antigravity CLI。",
+    "runtimes": "支持 Codex、Claude Code、Pi、OpenCode、Google Antigravity CLI 和 Grok Build。",
     "page_title": "Relay — 让 AI 智能体在你自己的电脑上工作",
     "headline": "让 AI 智能体在你自己的电脑上工作",
     "lede": "通过会话、任务和自动化把工作交给智能体，让它们在已连接的电脑上运行，并在桌面或手机上审阅结果。",

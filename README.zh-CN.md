@@ -12,7 +12,7 @@
   <a href="README.zh-TW.md">繁體中文</a>
 </p>
 
-在个人或托管电脑上运行 AI 智能体，通过桌面或手机跟进工作。你可以发起对话、指派任务，也可以让多个智能体按工作流协作。Relay 支持 Codex、Claude Code、Pi、OpenCode 和 Google Antigravity CLI。
+在个人或托管电脑上运行 AI 智能体，通过桌面或手机跟进工作。你可以发起对话、指派任务，也可以让多个智能体按工作流协作。Relay 支持 Codex、Claude Code、Pi、OpenCode、Google Antigravity CLI 和 [Grok Build](#使用-grok-build)。
 
 后端负责协调工作。Relay 守护进程可以在个人电脑上直接运行智能体，也可以在托管云电脑或 BoxLite 沙箱中运行。[电脑与运行时配置](packages/relay-daemon/README.md)
 
@@ -126,6 +126,14 @@ make backend
 ### 使用 Google Antigravity
 
 在已连接到 Relay 的个人计算机上安装 1.5.0 或更高版本的 Google Antigravity CLI（`agy`）。运行 `agy` 登录，然后运行 `agy models` 确认配置。在 Relay 中打开该计算机，选择**重新检测运行时**。创建智能体时选择 **Google Antigravity**。
+
+### 使用 Grok Build
+
+1. 在已连接到 Relay 的个人计算机上[安装 Grok Build CLI](https://github.com/xai-org/grok-build#installing-the-released-binary)。
+2. 使用运行 Relay Daemon 的账户执行 `grok login`，或在 Daemon 的环境中设置 `XAI_API_KEY`。运行 `grok models` 检查是否能列出模型。
+3. 在 Relay 中打开该计算机，选择**重新检测运行时**，然后在创建智能体时选择 **Grok Build**。
+
+Grok Build 需要 Daemon 0.1.39 或更高版本。在已连接的计算机上运行 `relay update` 即可更新 Daemon。
 
 ## 了解更多
 

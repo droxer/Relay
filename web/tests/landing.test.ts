@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   LANDING_SHOWCASE_SHOT,
+  LANDING_SUPPORTED_RUNTIMES,
   LANDING_PHOTOS,
   LANDING_PRINCIPLES,
   LANDING_SHOT_WIDTHS,
@@ -111,6 +112,16 @@ describe("landingCtas", () => {
 });
 
 describe("landing copy", () => {
+  it("lists every supported runtime in the localized hero and English preview", () => {
+    const files = ["en/public.json", "en/translation.json", "zh-CN/translation.json", "zh-TW/translation.json"];
+    for (const file of files) {
+      const catalogue = JSON.parse(readFileSync(path.join(webRoot, "src", "i18n", "locales", file), "utf8"));
+      for (const runtime of LANDING_SUPPORTED_RUNTIMES) {
+        assert.ok(catalogue.landing.runtimes.includes(runtime), `${file} is missing ${runtime}`);
+      }
+    }
+  });
+
   it("has the product tour keys in every locale", () => {
     const keys = [
       ...LANDING_STEPS.flatMap((step) => [step.titleKey, step.bodyKey]),
