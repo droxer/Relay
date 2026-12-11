@@ -168,12 +168,22 @@ describe("runtime status", () => {
   });
 
   it("orders any runtime list the same way", () => {
-    assert.deepEqual(orderNodeAgentNames(["opencode", "opencode", "claude", "pi", "antigravity", "codex"]), ["codex", "claude", "antigravity", "opencode", "pi"]);
+    assert.deepEqual(orderNodeAgentNames(["opencode", "opencode", "claude", "pi", "grok", "antigravity", "codex"]), ["codex", "claude", "antigravity", "grok", "opencode", "pi"]);
   });
 
   it("lists opt-in OpenCode only once the computer reports it installed", () => {
     const listed = (opencode: ControlPanelDaemonNodeRecord["agents"]["opencode"]) =>
       visibleNodeAgentNames(node({ id: "a", agents: { claude: "ready", codex: "ready", pi: "unknown", opencode } })).includes("opencode");
+    assert.equal(listed("unknown"), false);
+    assert.equal(listed("unavailable"), false);
+    assert.equal(listed("failed"), true);
+    assert.equal(listed("unresponsive"), true);
+    assert.equal(listed("ready"), true);
+  });
+
+  it("lists opt-in Grok Build only once the computer reports it installed", () => {
+    const listed = (grok: ControlPanelDaemonNodeRecord["agents"]["grok"]) =>
+      visibleNodeAgentNames(node({ id: "a", agents: { claude: "ready", codex: "ready", pi: "unknown", grok } })).includes("grok");
     assert.equal(listed("unknown"), false);
     assert.equal(listed("unavailable"), false);
     assert.equal(listed("failed"), true);

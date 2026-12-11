@@ -19,9 +19,9 @@ describe("nextDefaultAgentOffer", () => {
   });
 
   it("hides Kimi and unknown runtimes", () => {
-    const next = nextDefaultAgentOffer([offer("a", ["kimi", "future", "claude"])], new Set());
+    const next = nextDefaultAgentOffer([offer("a", ["kimi", "future", "claude", "grok"])], new Set());
 
-    assert.deepEqual(next?.executorKinds, ["claude"]);
+    assert.deepEqual(next?.executorKinds, ["claude", "grok"]);
   });
 
   it("skips a computer that offers nothing nameable", () => {

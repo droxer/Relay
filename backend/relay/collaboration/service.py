@@ -356,7 +356,7 @@ class CollaborationConductor(
                 if "image-attachments" not in (node.get("capabilities") or []):
                     raise CollaborationError("image_client_update_required", "Update this Computer to send images.", status=409)
                 if assignment["executorKind"] not in IMAGE_ATTACHMENT_AGENTS:
-                    raise CollaborationError("image_runtime_unsupported", "Image attachments currently require Codex, Claude, or Google Antigravity.", status=400)
+                    raise CollaborationError("image_runtime_unsupported", "Image attachments currently require Codex, Claude, Google Antigravity, or Grok Build.", status=400)
         return {
             **parsed,
             **connection_fields,
