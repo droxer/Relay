@@ -1,5 +1,12 @@
 import { commandExecution } from "./command-execution.js";
-import { extractRuntimeSessionId, RuntimeSessionStream } from "./runtime-session.js";
+import {
+  claudeResultFailure,
+  extractRuntimeSessionId,
+  isResumableSessionId,
+  RESUMABLE_AGENTS,
+  runtimeResumeUnavailable,
+  RuntimeSessionStream,
+} from "./runtime-session.js";
 import { getAgent } from "./agents.js";
 import { JsonLineRenderer, StderrLineRenderer } from "./renderers.js";
 import { parseJsonObject } from "./shell.js";
@@ -13,7 +20,7 @@ import {
   type AgentRunOptions,
   type AgentState,
 } from "./state.js";
-import { extractTokenUsageFromJsonl } from "./token-usage.js";
+import { TokenUsageAccumulator } from "./token-usage.js";
 import { CodexCollaborationStream } from "./codex-collaboration.js";
 import { truncateAgentTranscript } from "./transcript.js";
 
@@ -22,6 +29,8 @@ import { truncateAgentTranscript } from "./transcript.js";
 // which renders as the reply's first characters going missing, so keep the
 // budget generous and retain both ends; override with RELAY_AGENT_RESULT_LOG_LIMIT.
 const DEFAULT_AGENT_TRANSCRIPT_LIMIT = 262_144;
+// Leave room for quoting, flags, and native executable paths on Windows.
+const MAX_INLINE_LAUNCH_BYTES = 16 * 1024;
 
 /**
  * Character budget for retained agent transcript text, read at call time so tests
@@ -51,11 +60,35 @@ export async function runAgentNode(
   // Daemons pass a thread-specific directory. Direct callers retain the
   // environment-backed workspace for compatibility.
   const cwd = options.workspacePath ?? agentWorkspacePath();
-  let startup: JsonLineRenderer | undefined;
+  const readyTypes = agent === "codex" ? ["turn.started"]
+    : ["relay.runtime.started", "step_start", "text", "reasoning", "tool_use"];
+  let reportedStarted = false;
   const run = async (runState: AgentState) => {
     const sessionStream = new RuntimeSessionStream(agent);
     const renderer = def.createRenderer();
+    const usage = new TokenUsageAccumulator(agent);
     let sawStdout = false;
+    let failure: string | undefined;
+    let resumeUnavailable = false;
+    let inputAccepted = false;
+    const metadata = new JsonLineRenderer(line => {
+      const event = parseJsonObject(line);
+      if (event) {
+        if (!reportedStarted && options.onRuntimeStarted && readyTypes.includes(String(event.type))) {
+          reportedStarted = true;
+          options.onRuntimeStarted();
+        }
+        usage.record(event);
+        inputAccepted ||= runtimeAcceptedInput(agent, event);
+        const terminalFailure = terminalFailureMessage(agent, event);
+        failure ??= terminalFailure;
+        const diagnostic = terminalFailure ?? (event.type === "error" ? event.message : undefined);
+        if (typeof diagnostic === "string" && runState.resume_session_id) {
+          resumeUnavailable ||= runtimeResumeUnavailable(agent, diagnostic);
+        }
+      }
+      return "";
+    });
     // Keep an unconfirmed resume out of the Thread until it reaches its
     // session or becomes the final attempt. The command log still sees it.
     let pendingOutput: Array<{ stream: "stdout" | "stderr"; text: string }> | undefined =
@@ -76,25 +109,25 @@ export async function runAgentNode(
         remaining -= text.length;
       }
     };
-    if (options.onRuntimeStarted) {
-      const readyTypes = agent === "codex" ? ["turn.started"]
-        : ["relay.runtime.started", "step_start", "text", "reasoning", "tool_use"];
-      startup = new JsonLineRenderer(line => {
-        if (startup && readyTypes.includes(String(parseJsonObject(line)?.type))) {
-          startup = undefined;
-          options.onRuntimeStarted?.();
-        }
-        return "";
+    let script = def.buildCommand(runState, options.workspacePath, options.piOutputMode);
+    const stageInput = options.stageInput;
+    let prepareInput: (() => Promise<void>) | undefined;
+    if (stageInput && Buffer.byteLength(script) > MAX_INLINE_LAUNCH_BYTES) {
+      script = def.buildCommand(runState, options.workspacePath, options.piOutputMode, text => {
+        const input = stageInput(text);
+        prepareInput = input.prepare;
+        return input.path;
       });
     }
-    const invocation = commandExecution(def.buildCommand(runState, options.workspacePath, options.piOutputMode));
+    const invocation = commandExecution(script);
+    if (prepareInput) await prepareInput();
     let result = await execute(invocation.command, invocation.args, {
       cwd,
       stdoutRenderer: (chunk) => {
         sawStdout ||= Boolean(chunk);
         sessionStream.feed(chunk);
         if (pendingOutput && chunk.includes("\n") && sessionStream.finish()) flushPendingOutput();
-        startup?.feed(chunk);
+        metadata.feed(chunk);
         recordOutput("stdout", chunk);
         if (runId && collaborationStream && options.eventSink?.agentCollaboration) {
           for (const event of collaborationStream.feed(chunk)) {
@@ -114,23 +147,32 @@ export async function runAgentNode(
       // not reach Python's own buffering, so ask for it on every computer.
       env: { PYTHONUNBUFFERED: "1", ...Object.fromEntries(agentCredentialEnv(agent)), ...options.runtimeEnv },
     });
-    if (result.exit_code === 0 && !options.signal?.aborted && renderer.runFailure) {
-      if (!sawStdout) renderer.feed(result.stdout);
-      const failure = renderer.runFailure();
+    if (!sawStdout) {
+      metadata.feed(result.stdout);
+      if (renderer.runFailure) renderer.feed(result.stdout);
+    }
+    metadata.feed("\n");
+    if (result.exit_code === 0 && !options.signal?.aborted) {
+      failure ??= renderer.runFailure?.();
       if (failure) result = { ...result, exit_code: 1, error_message: result.error_message ?? failure };
     }
-    return { result, runtimeSessionId: sessionStream.finish() ?? extractRuntimeSessionId(result.stdout, agent), flushPendingOutput };
+    const runtimeSessionId = sessionStream.finish() ?? extractRuntimeSessionId(result.stdout, agent);
+    const missingConversation = !runtimeSessionId && (resumeUnavailable
+      || runtimeResumeUnavailable(agent, result.stderr) || runtimeResumeUnavailable(agent, result.error_message ?? ""));
+    return { result, runtimeSessionId, inputAccepted, missingConversation, tokenUsage: usage.finish(), flushPendingOutput };
   };
   let attempt = await run(state);
-  // A resume that never reached its conversation (pruned, or recorded on
-  // another computer) did no work, so the run starts fresh instead of failing.
-  if (state.resume_session_id && attempt.result.exit_code !== 0 && !attempt.runtimeSessionId && !options.signal?.aborted) {
+  const requestedSession = RESUMABLE_AGENTS.includes(agent) && isResumableSessionId(state.resume_session_id)
+    ? state.resume_session_id : undefined;
+  const preservedSession = requestedSession && attempt.result.exit_code !== 0 && !attempt.missingConversation
+    ? requestedSession : undefined;
+  if (requestedSession && attempt.result.exit_code !== 0 && attempt.missingConversation && !options.signal?.aborted) {
     const { resume_session_id: _dropped, ...fresh } = state;
     attempt = await run(fresh);
   }
   attempt.flushPendingOutput();
-  const { result, runtimeSessionId } = attempt;
-  const tokenUsage = extractTokenUsageFromJsonl(result.stdout, agent);
+  const { result, tokenUsage } = attempt;
+  const runtimeSessionId = attempt.runtimeSessionId ?? preservedSession;
 
   return {
     agent_logs: [agentResultLog(def.label, result)],
@@ -138,7 +180,31 @@ export async function runAgentNode(
     agent_failures: withFailure(state, agent, result.exit_code !== 0),
     token_usage: tokenUsage,
     ...(runtimeSessionId ? { runtime_session_id: runtimeSessionId } : {}),
+    ...(runtimeSessionId && !attempt.inputAccepted && (result.exit_code !== 0 || options.signal?.aborted)
+      ? { runtime_input_unconfirmed: true } : {}),
   };
+}
+
+function runtimeAcceptedInput(agent: AgentName, event: Record<string, unknown>): boolean {
+  if (agent === "codex") {
+    return event.type === "turn.started" || event.type === "turn.completed";
+  }
+  if (agent === "claude") {
+    return event.type === "assistant" || event.type === "stream_event"
+      || (event.type === "result" && event.is_error !== true);
+  }
+  return (agent === "antigravity" || agent === "grok") && event.type === "relay.runtime.started";
+}
+
+function terminalFailureMessage(agent: AgentName, event: Record<string, unknown>): string | undefined {
+  if (agent === "claude") return claudeResultFailure(event);
+  if ((agent === "codex" && event.type === "turn.failed")
+    || ((agent === "opencode" || agent === "antigravity") && event.type === "error")) {
+    const error = event.error as { message?: unknown } | undefined;
+    return typeof error?.message === "string" && error.message
+      ? error.message : `${getAgent(agent).displayName} reported a failed turn.`;
+  }
+  return undefined;
 }
 
 // Thin wrappers around the registry-driven node.

@@ -200,6 +200,8 @@ class SessionAgentRunMixin(SessionControllerState):
             completed_payload["outputTruncated"] = True
         if step_result.get("runtimeSessionId"):
             completed_payload["runtimeSessionId"] = step_result["runtimeSessionId"]
+        if step_result.get("runtimeInputUnconfirmed"):
+            completed_payload["runtimeInputUnconfirmed"] = True
         self._append(
             session_id,
             relay_event("agent.completed", session_id, completed_payload),

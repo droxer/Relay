@@ -5,6 +5,12 @@ import type { PermissionAnswer, PermissionQuestion, PermissionQuestionKind } fro
 /** Asks about one request until the prompt ends or a person answers. */
 export type AskBroker = (question: PermissionQuestion, signal?: AbortSignal) => Promise<PermissionAnswer>;
 
+const PROMPT_UPDATES = new Set(["agent_message_chunk", "agent_thought_chunk", "tool_call", "tool_call_update"]);
+
+export function isPromptUpdate(update: Record<string, unknown>): boolean {
+  return typeof update.sessionUpdate === "string" && PROMPT_UPDATES.has(update.sessionUpdate);
+}
+
 interface ToolState {
   status: "pending" | "running" | "completed" | "error";
   input?: unknown;

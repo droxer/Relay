@@ -1,12 +1,44 @@
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test from "node:test";
 import { agentHealthStatusFor, createBoxliteEnvironment, type DaemonLogger } from "../src/index.js";
 import { BoxliteRuntimeOwner } from "../src/sandbox-session.js";
 import { acquireBoxliteHomeLock } from "../src/box.js";
-import type { ExecutionManager } from "../src/execution.js";
+import { BoxLiteExecutionManager, type ExecutionManager } from "../src/execution.js";
+import { runtimeConversationMount } from "../src/runtime-conversations.js";
+
+test("BoxLite transfers a large prompt into private guest storage over stdin", async () => {
+  const manager = new BoxLiteExecutionManager();
+  const text = "\"界\n".repeat(30_000);
+  const path = "/tmp/relay-prompt-fixture.txt";
+  const chunks: Buffer[] = [];
+  const written = Promise.withResolvers<{ exitCode: number }>();
+  const eof = { next: async () => null };
+  manager.setActiveSandbox({
+    name: "box",
+    raw: {
+      async exec(command: string, args: string[]) {
+        assert.equal(command, "bash");
+        assert.ok(args[1]?.includes(path));
+        assert.ok(Buffer.byteLength(args[1] ?? "") < 4096);
+        return {
+          stdout: async () => eof,
+          stderr: async () => eof,
+          wait: () => written.promise,
+          stdin: async () => ({
+            write: async (chunk: Buffer) => { chunks.push(chunk); },
+            close: async () => { written.resolve({ exitCode: 0 }); },
+          }),
+        };
+      },
+    },
+  });
+  await manager.writePromptInput(path, text);
+  assert.ok(chunks.length > 1);
+  assert.equal(Buffer.concat(chunks).toString("utf8"), text);
+});
 
 test("the daemon environment reuses one native runtime across thread workspace switches", async (t) => {
   const root = mkdtempSync(join(tmpdir(), "relay-runtime-lifecycle-"));
@@ -20,12 +52,14 @@ test("the daemon environment reuses one native runtime across thread workspace s
     return native;
   });
   const mounts: string[] = [];
+  const conversationMounts: Array<string | undefined> = [];
   let helpProbes = 0;
   const manager = {
     ensureImage: () => "/unused-rootfs",
     createSandbox: async (runtime, input) => {
       assert.equal(runtime, native);
       mounts.push(input.volumes[0]!.hostPath);
+      conversationMounts.push(input.volumes[1]?.hostPath);
       return { name: input.boxName, raw: {} };
     },
     setActiveSandbox() {},
@@ -61,6 +95,14 @@ test("the daemon environment reuses one native runtime across thread workspace s
     assert.throws(() => acquireBoxliteHomeLock(home), /Another Relay orchestrator/);
   }
   assert.deepEqual(mounts, ["thread-a", "thread-b", "thread-a"].map(name => join(root, name)));
+  assert.equal(dirname(conversationMounts[0]!), join(home, "relay-runtime-conversations"));
+  assert.notEqual(conversationMounts[0], conversationMounts[1]);
+  assert.equal(conversationMounts[2], conversationMounts[0]);
+  assert.notEqual(conversationMounts[0], runtimeConversationMount(home, join(root, "thread-a"), "sandbox-b").hostPath);
+  const ephemeral = join(root, "ephemeral");
+  mkdirSync(ephemeral);
+  (await environment.acquireWorkspace(ephemeral, undefined, true)).release();
+  assert.equal(conversationMounts[3], undefined);
   assert.equal(created, 1);
   assert.equal(helpProbes, 3, "one help check for each guest boot");
   await environment.close();
@@ -68,6 +110,63 @@ test("the daemon environment reuses one native runtime across thread workspace s
   assert.equal(shutdowns, 1);
   await assert.rejects(owner.get(), /closed/);
   assert.throws(() => acquireBoxliteHomeLock(home), /Another Relay orchestrator/);
+});
+
+test("a stalled BoxLite auth setup times out without freeing its guest", { timeout: 5_000 }, async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "relay-runtime-probe-deadline-"));
+  const first = join(root, "first");
+  const next = join(root, "next");
+  mkdirSync(first);
+  mkdirSync(next);
+  const timeout = process.env.RELAY_DAEMON_AGENT_PREFLIGHT_TIMEOUT_MS;
+  process.env.RELAY_DAEMON_AGENT_PREFLIGHT_TIMEOUT_MS = "20";
+  t.after(() => {
+    if (timeout === undefined) delete process.env.RELAY_DAEMON_AGENT_PREFLIGHT_TIMEOUT_MS;
+    else process.env.RELAY_DAEMON_AGENT_PREFLIGHT_TIMEOUT_MS = timeout;
+    rmSync(root, { recursive: true, force: true });
+  });
+  const auth = Promise.withResolvers<void>();
+  const home = join(root, "runtime");
+  const mounts: string[] = [];
+  let probes = 0;
+  let authSignal: AbortSignal | undefined;
+  const environment = createBoxliteEnvironment("sandbox-a", first, {
+    info() {}, warn() {}, error() {}, output() {},
+  }, {
+    boxliteHome: home,
+    runtimeOwner: new BoxliteRuntimeOwner(home, async () => ({})),
+    executionManager: {
+      ensureImage: () => "/unused-rootfs",
+      createSandbox: async (_runtime, input) => {
+        mounts.push(input.volumes[0]!.hostPath);
+        return { name: input.boxName, raw: {} };
+      },
+      setActiveSandbox() {},
+      stopActiveSandbox: async () => {},
+      removeSandbox: async () => {},
+      prepareWorkspace: async () => [501, 20],
+      prepareAgentAuth: async (_agents, signal) => { authSignal = signal; await auth.promise; },
+      prepareAgentSkills: async () => {},
+      execStream: async () => { throw new Error("unused"); },
+      runShell: async () => { probes++; return { exit_code: 0, stdout: "", stderr: "" }; },
+    } as ExecutionManager,
+  });
+  const keepAlive = setInterval(() => {}, 100);
+  try {
+    await assert.rejects(environment.ensureAgentReady("codex"), /not responding/);
+    assert.equal(authSignal?.aborted, true);
+    await assert.rejects(environment.ensureAgentReady("codex"), /still stopping/);
+    const waiting = environment.acquireWorkspace(next);
+    assert.deepEqual(mounts, [first]);
+    auth.resolve();
+    (await waiting).release();
+    assert.deepEqual(mounts, [first, next]);
+    assert.equal(probes, 0, "an expired check must not launch after auth finishes");
+  } finally {
+    auth.resolve();
+    clearInterval(keepAlive);
+    await environment.close();
+  }
 });
 
 test("concurrent runs on different threads each hold their own guest on the one runtime", async (t) => {

@@ -32,6 +32,7 @@ import {
 import { OutputEventBuffer, type BufferedOutput } from "./output-event-buffer.js";
 import { persistTerminalEvent, hasPendingOutput, hasQuarantinedOutput, onOutputSettled } from "./terminal-outbox.js";
 import { materializeImages } from "./image-attachments.js";
+import { stagePromptInput } from "./prompt-input.js";
 import { materializeTaskAttachments } from "./task-attachments.js";
 import { importCodexGeneratedImages } from "./codex-generated-images.js";
 import { createRunMcpProxy, MANAGED_MCP_CONTEXT_ENV } from "./relay-mcp-managed.js";
@@ -42,7 +43,7 @@ import { permissionPromptsApply, startPermissionBroker } from "./permission-brok
 import { liveRuns } from "./live-runs.js";
 import { permissionAdapterLaunch, stageGuestPermissionAdapter } from "./permission-adapters/index.js";
 import type { DaemonLogFields, DaemonLogger, DaemonExecutionEnvironment, WorkspaceExecution } from './index.js';
-import { commandLogFields, commandLeaseEventFields, runCancelledEvent } from './run-events.js';
+import { commandLogFields, commandLeaseEventFields, runCancelledEvent, runtimeSessionEventFields } from './run-events.js';
 import { prepareWorkflowWorkspace } from "./workflow-snapshot.js";
 import { verificationCandidate, verifyTaskCandidate } from "./task-verification.js";
 const DEFAULT_OUTPUT_DRAIN_TIMEOUT_MS = 60_000;
@@ -167,7 +168,7 @@ async function executeInWorkspace(
   consumeProjectSetup(threadWorkspace.hostPath, state.project_setup?.file);
   // The lease pins the guest that mounts this workspace for the whole run, so
   // a concurrent run on another thread cannot recycle it mid-execution.
-  const execution = await environment.acquireWorkspace(threadWorkspace.hostPath, signal);
+  const execution = await environment.acquireWorkspace(threadWorkspace.hostPath, signal, Boolean(command.workflowIsolation));
   const workspaceReadyAt = performance.now();
   const verificationCheck = command.verificationCheck;
   const managerToolAbort = new AbortController();
@@ -533,6 +534,7 @@ async function executeInWorkspace(
     let runtimeReadyAt: number | undefined;
     let imageInput: Awaited<ReturnType<typeof materializeImages>> | undefined;
     let taskInput: Awaited<ReturnType<typeof materializeTaskAttachments>> | undefined;
+    const promptInputs: Array<ReturnType<typeof stagePromptInput>> = [];
     const unwatchOutput = onOutputSettled(fetchFn, command.id, () => {
       outputWake.notify();
       if (!outputPostDrain && !hasPendingOutput(fetchFn, command.id)) outputBuffer.resume();
@@ -599,6 +601,11 @@ async function executeInWorkspace(
       patch = await runWithPermissionPrompts(runState, execution, (promptState) => runAgentNode(command.agent, promptState, {
         ...options,
         piOutputMode,
+        stageInput: text => {
+          const input = stagePromptInput(text, environment.sandboxMode, execution, threadWorkspace.executionPath, signal);
+          promptInputs.push(input);
+          return input;
+        },
         execStream: (cmd, args, streamOptions) => {
           launchRequestedAt ??= performance.now();
           return execution.execStream(cmd, args, {
@@ -636,9 +643,9 @@ async function executeInWorkspace(
           ...(firstOutputAt === undefined ? {} : { launchToFirstStdoutMs: ms(firstOutputAt - launchRequestedAt) }),
         });
       }
-      for (const input of [imageInput, taskInput]) {
-        try { input?.cleanup(); } catch (error) {
-          logger.warn("Could not remove temporary attachment inputs", { ...commandLogFields(sandboxId, command), error: transportErrorDetail(error) });
+      for (const input of [imageInput, taskInput, ...promptInputs]) {
+        try { await input?.cleanup(); } catch (error) {
+          logger.warn("Could not remove temporary run inputs", { ...commandLogFields(sandboxId, command), error: transportErrorDetail(error) });
         }
       }
       try {
@@ -693,7 +700,7 @@ async function executeInWorkspace(
         ...commandLogFields(sandboxId, command),
         exitCode: next.last_exit_code,
       });
-      return runCancelledEvent(command, outputPostFailure ? `Capture incomplete: ${outputPostFailure.message}` : signal.reason, agentLog, next.token_usage, next.runtime_session_id);
+      return runCancelledEvent(command, outputPostFailure ? `Capture incomplete: ${outputPostFailure.message}` : signal.reason, agentLog, next.token_usage, patch);
     }
     // Output delivery can fail after the agent process has successfully written
     // its deliverables. Preserve those files on the terminal failure event so
@@ -715,7 +722,7 @@ async function executeInWorkspace(
         exitCode: next.last_exit_code || 1,
         ...(next.token_usage ? { tokenUsage: next.token_usage } : {}),
         ...(generatedFiles.length > 0 ? { generatedFiles } : {}),
-        ...(next.runtime_session_id ? { runtimeSessionId: next.runtime_session_id } : {}),
+        ...runtimeSessionEventFields(patch),
       } satisfies DaemonNodeEvent;
     }
     logger.info("run completed", {
@@ -740,7 +747,7 @@ async function executeInWorkspace(
       ...(roundOutcome.kind === "rejected" ? { roundResultRejected: { reason: roundOutcome.reason } } : {}),
       ...(nextSteps.length > 0 && next.last_exit_code === 0 ? { nextSteps } : {}),
       ...(outputBatchesRejected > 0 || outputDeliveryDeferred || hasPendingOutput(fetchFn, command.id) ? { outputTruncated: true } : {}),
-      ...(next.runtime_session_id ? { runtimeSessionId: next.runtime_session_id } : {}),
+      ...runtimeSessionEventFields(patch),
       ...(projectSetup && state.project_setup ? { projectSetup } : {}),
     } satisfies DaemonNodeEvent;
   }

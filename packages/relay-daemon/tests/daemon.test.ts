@@ -2216,6 +2216,45 @@ test("Codex images saved outside the workspace are reported in Files for the pro
   assert.equal(files.get("artifacts/kept.png")?.contentBase64, Buffer.from("agent-selected output").toString("base64"));
 });
 
+test("Daemon sends a large Unicode prompt through private stdin and cleans it up", {
+  skip: process.platform === "win32",
+}, async (t) => {
+  const workspace = mkdtempSync(join(tmpdir(), "relay-prompt-inputs-"));
+  const previous = process.env;
+  process.env = {
+    ...previous, RELAY_RUN_AS_CURRENT_USER: "1", RELAY_LOCAL_PERMISSION_POLICY: "trusted",
+    RELAY_AGENT_HOME: workspace, PATH: `${workspace}:${previous.PATH}`,
+  };
+  t.after(() => {
+    process.env = previous;
+    rmSync(workspace, { recursive: true, force: true });
+  });
+  const instruction = "界".repeat(50_000);
+  writeFileSync(join(workspace, "codex"), `#!/bin/sh
+exec "${process.execPath}" -e 'const prompt = require("node:fs").readFileSync(0, "utf8"); if (!prompt.includes("界".repeat(50000))) process.exit(2); console.log("received entire prompt");' "$@"
+`, { mode: 0o700 });
+  const command = { ...runCommand("cmd_long_prompt"), workspacePath: workspace, taskGoal: instruction };
+  const workspaces = new ThreadWorkspaceManager(workspace, "none");
+  let inputPath: string | undefined;
+  const environment = fakeEnvironment({ exec: async (cmd, args, options) => {
+    inputPath = / < (\S+)$/.exec(args?.[1] ?? "")?.[1];
+    assert.ok(inputPath?.endsWith("/prompt.txt"));
+    assert.equal(inputPath!.startsWith(workspace + "/"), false);
+    assert.equal(fs.statSync(inputPath!).mode & 0o777, 0o600);
+    return localProcessExecStream(cmd, args, options);
+  } });
+  const result = await executeCommand(
+    "http://relay.test", "sbx_test", "node_token", command,
+    async () => jsonResponse({ ok: true }), testLogger(), workspace,
+    workspaces, environment, undefined, false,
+  );
+  assert.ok(result.type === "run.completed");
+  assert.equal(result.exitCode, 0, result.agentLog);
+  assert.match(result.agentLog, /received entire prompt/);
+  assert.ok(inputPath);
+  assert.equal(existsSync(inputPath), false);
+});
+
 for (const corrupt of [false, true]) test(`Daemon delivers Task attachments only after verifying bytes (corrupt=${corrupt})`, async (t) => {
   const workspace = mkdtempSync(join(tmpdir(), "relay-task-inputs-"));
   t.after(() => rmSync(workspace, { recursive: true, force: true }));

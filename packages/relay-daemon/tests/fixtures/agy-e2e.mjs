@@ -60,6 +60,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       if (!modelPinned || params.sessionId !== sessionId || params.prompt[0].type !== "text") throw new Error("Invalid ACP session prompt");
       const prompt = params.prompt[0].text;
       const task = prompt.split("[User]\n").at(-1);
+      if (task.includes("RELAY_AGY_STARTUP_STALL")) break;
       if (steering) {
         if (!["RELAY_AGY_STEER", "RELAY_AGY_UNCERTAIN_STEER"].includes(task) || params.sessionId !== steering.sessionId) {
           throw new Error("Expected the steer in the active ACP session");

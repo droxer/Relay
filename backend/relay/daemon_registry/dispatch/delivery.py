@@ -31,7 +31,7 @@ from ...core.daemon_capabilities import (
 )
 from ...sessions.conversation import compute_conversation_history, compute_conversation_since
 from ...sessions.bridge import compute_prior_agent_bridge, run_marker
-from ..records import continuable_run
+from ..records import continuable_run, runtime_context_run
 from ...sessions.handoff import compute_prior_handoff_note
 from ...sessions.handoff_files import handoff_file
 from ..scheduling import (
@@ -507,10 +507,11 @@ class AssignmentDeliveryMixin(RegistryState):
         run = continuable_run(session_snapshot, assignment)
         if run is None:
             return state
+        context_run = runtime_context_run(session_snapshot, run)
         since = compute_conversation_since(
             session_snapshot,
             self.store,
-            run_marker(session_snapshot, run),
+            run_marker(session_snapshot, context_run) if context_run else ("", -1),
             progress_file=state.get("progress_file"),
         )
         return {

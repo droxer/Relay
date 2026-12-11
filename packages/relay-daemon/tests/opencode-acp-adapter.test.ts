@@ -39,7 +39,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     case "session/set_config_option": log({ model: message.params.value }); return send({ id: message.id, result: { configOptions: [] } });
     case "session/prompt":
       promptId = message.id;
-      if (process.env.FAKE_OPENCODE_HANG) return;
+      if (process.env.FAKE_OPENCODE_HANG) { log({ startup: "prompt" }); return; }
       update(sessionId, { sessionUpdate: "agent_thought_chunk", messageId: "thought", content: { type: "text", text: "Checking." } });
       update(sessionId, { sessionUpdate: "agent_message_chunk", messageId: "reply", content: { type: "text", text: "Working." } });
       update(sessionId, { sessionUpdate: "tool_call", toolCallId: "call_1", name: "shell", title: "echo hi", kind: "execute", status: "pending", rawInput: { command: "echo hi" } });
@@ -115,6 +115,14 @@ describe("OpenCode ACP adapter", () => {
     assert.equal(result.code, 1);
     assert.match(result.stderr, /starting OpenCode.*timed out/i);
     assert.deepEqual(result.log, [{ startup: "initialize" }]);
+  });
+
+  it("does not report startup while the first prompt has no response or progress", async () => {
+    const result = await run("allow", { hang: true, startupTimeoutMs: 2_000, signal: AbortSignal.timeout(8_000) });
+    assert.deepEqual(result.log, [{ startup: "prompt" }]);
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /starting OpenCode.*timed out/i);
+    assert.doesNotMatch(result.stdout, /relay\.runtime\.started/);
   });
 
   it("answers an approved tool with allow_once and prints run-format events", async () => {

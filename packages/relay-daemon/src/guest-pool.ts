@@ -7,6 +7,7 @@ export interface GuestStartInput {
   workspace: string;
   boxName: string;
   manager: ExecutionManager;
+  ephemeral?: boolean;
 }
 
 export interface GuestPoolOptions {
@@ -25,6 +26,7 @@ export interface GuestPoolOptions {
 export interface GuestLease {
   readonly workspace: string;
   readonly manager: ExecutionManager;
+  retain(): () => void;
   release(): void;
 }
 
@@ -70,11 +72,11 @@ export class GuestPool {
   }
 
   /** Lease the guest that mounts `hostWorkspace`, booting one if needed. */
-  async acquire(hostWorkspace: string, signal?: AbortSignal): Promise<GuestLease> {
+  async acquire(hostWorkspace: string, signal?: AbortSignal, ephemeral?: boolean): Promise<GuestLease> {
     const workspace = resolve(hostWorkspace);
     for (;;) {
       this.assertOpen(signal);
-      const guest = this.guests.get(workspace) ?? this.claimSlot(workspace);
+      const guest = this.guests.get(workspace) ?? this.claimSlot(workspace, ephemeral);
       if (guest) return this.lease(guest, signal);
       if (this.fencedSlots.size === this.options.capacity || this.stalledBoots === this.bootLimit) {
         throw new Error("No usable BoxLite guest slots remain. A previous boot or cleanup is unconfirmed.");
@@ -109,19 +111,19 @@ export class GuestPool {
       this.options.closeTimeoutMs ?? 10_000, "Guest pool shutdown");
   }
 
-  private claimSlot(workspace: string): Guest | undefined {
+  private claimSlot(workspace: string, ephemeral?: boolean): Guest | undefined {
     if (this.booting >= this.bootLimit) return undefined;
     const free = this.freeSlots.shift();
-    if (free !== undefined) return this.boot(workspace, free);
+    if (free !== undefined) return this.boot(workspace, free, ephemeral);
     const idle = [...this.guests.values()]
       .filter((guest) => guest.users === 0 && guest.booted)
       .sort((left, right) => left.lastReleasedAt - right.lastReleasedAt)[0];
     if (!idle) return undefined;
     this.guests.delete(idle.workspace);
-    return this.boot(workspace, idle.slot, stopGuest(idle));
+    return this.boot(workspace, idle.slot, ephemeral, stopGuest(idle));
   }
 
-  private boot(workspace: string, slot: number, previous: Promise<void> = Promise.resolve()): Guest {
+  private boot(workspace: string, slot: number, ephemeral?: boolean, previous: Promise<void> = Promise.resolve()): Guest {
     const manager = this.options.createManager();
     const boxName = this.options.boxName(slot);
     // The replaced guest owns this slot's box name until it has stopped.
@@ -131,7 +133,7 @@ export class GuestPool {
     this.booting++;
     const rawStarting = previous.then(() => {
       started = true;
-      return this.options.start({ workspace, boxName, manager });
+      return this.options.start({ workspace, boxName, manager, ephemeral });
     }).finally(() => {
       pending = false;
       this.booting--;
@@ -171,26 +173,39 @@ export class GuestPool {
   }
 
   private async lease(guest: Guest, signal?: AbortSignal): Promise<GuestLease> {
-    guest.users++;
+    const release = this.hold(guest);
     try {
       await waitForGuest(guest.starting, signal);
       this.assertOpen(signal);
     } catch (error) {
-      guest.users--;
-      this.wake();
+      release();
       throw error;
     }
     let released = false;
     return {
       workspace: guest.workspace,
       manager: guest.manager,
+      retain: () => {
+        if (released) throw new Error("Guest lease has been released.");
+        return this.hold(guest);
+      },
       release: () => {
         if (released) return;
         released = true;
-        guest.users--;
-        guest.lastReleasedAt = performance.now();
-        this.wake();
+        release();
       },
+    };
+  }
+
+  private hold(guest: Guest): () => void {
+    guest.users++;
+    let active = true;
+    return () => {
+      if (!active) return;
+      active = false;
+      guest.users--;
+      guest.lastReleasedAt = performance.now();
+      this.wake();
     };
   }
 

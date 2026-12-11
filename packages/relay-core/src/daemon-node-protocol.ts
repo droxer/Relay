@@ -774,6 +774,8 @@ export type DaemonNodeEvent =
       outputTruncated?: boolean;
       /** The runtime CLI's own conversation id, for a later resume. */
       runtimeSessionId?: string;
+      /** The session can be resumed, but this run did not establish that its prompt reached it. */
+      runtimeInputUnconfirmed?: true;
     }
   | {
       /** A stopped run's process exit cannot be verified; it stays reserved. */
@@ -804,6 +806,7 @@ export type DaemonNodeEvent =
       generatedFiles?: DaemonGeneratedFile[];
       /** The runtime CLI's own conversation id, for a later resume. */
       runtimeSessionId?: string;
+      runtimeInputUnconfirmed?: true;
     }
   | {
       /**
@@ -841,6 +844,7 @@ export type DaemonNodeEvent =
       tokenUsage?: TokenUsage;
       /** The runtime CLI's own conversation id, for a later resume. */
       runtimeSessionId?: string;
+      runtimeInputUnconfirmed?: true;
     }
   | {
       type: "workspace.listing";

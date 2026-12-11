@@ -8,10 +8,10 @@
 // with `once` (allow_once), `always` (allow_always), and `reject` (reject_once)
 // options. The answer is always one-shot: `always` is never selected, because
 // the broker grants one approval at a time and keeps no standing rule.
-import { realpathSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { AcpConnection, asRecord, MethodNotFound, withAcpChild, type JsonRpcMessage } from "./acp-connection.js";
-import { answerPermissionRequest, RunJsonWriter, SessionUpdateTranslator, type AskBroker } from "./acp-session-updates.js";
+import { answerPermissionRequest, isPromptUpdate, RunJsonWriter, SessionUpdateTranslator, type AskBroker } from "./acp-session-updates.js";
 import {
   askBroker,
   LiveMessageDeliveryUnknown,
@@ -23,7 +23,6 @@ import {
 } from "./protocol.js";
 
 const ACP_PROTOCOL_VERSION = 1;
-const PROMPT_UPDATES = new Set(["agent_message_chunk", "agent_thought_chunk", "tool_call", "tool_call_update"]);
 
 export interface OpenCodeAcpOptions {
   /** The OpenCode executable; `opencode` on PATH by default. */
@@ -49,19 +48,28 @@ export interface OpenCodeAcpIo {
 /** Starts listening for live messages; undefined when the run has no broker. */
 export type Listen = (handler: LiveMessageHandler) => LiveMessageListener | undefined;
 
-/** Runs one prompt; resolves to the process exit code. */
+interface ActivePrompt {
+  sessionId: string;
+  signal: AbortSignal;
+  acknowledge(): void;
+}
+
+/** Runs one session; resolves to the process exit code. */
 export async function runOpenCodeAcp(options: OpenCodeAcpOptions, io: OpenCodeAcpIo): Promise<number> {
   if (io.signal?.aborted) return 130;
   const writer = new RunJsonWriter(io.stdout);
   const translator = new SessionUpdateTranslator(writer);
-  const progress: { acknowledge?: (sessionId: unknown) => void } = {};
-  // A question still open when the prompt ends hangs up, so the broker
-  // withdraws its prompt and no open socket keeps this process alive.
-  const asks = new AbortController();
-  const ask: AskBroker = (question) => io.ask(question, asks.signal);
+  const progress: { active?: ActivePrompt } = {};
   const startup = new AbortController();
   const timer = setTimeout(() => startup.abort(new Error("Starting OpenCode timed out before the prompt began.")), io.startupTimeoutMs ?? NATIVE_RUNTIME_STARTUP_TIMEOUT_MS);
   const signal = io.signal ? AbortSignal.any([io.signal, startup.signal]) : startup.signal;
+  let started = false;
+  const markStarted = (): void => {
+    if (started) return;
+    started = true;
+    clearTimeout(timer);
+    writer.started();
+  };
   try {
     return await withAcpChild(
       {
@@ -74,15 +82,20 @@ export async function runOpenCodeAcp(options: OpenCodeAcpOptions, io: OpenCodeAc
         signal,
         onRequest: async (message: JsonRpcMessage) => {
           if (message.method === "session/request_permission") {
-            progress.acknowledge?.(message.params?.sessionId);
-            return await answerPermissionRequest(message.params ?? {}, translator, ask);
+            const turn = progress.active;
+            if (!turn || message.params?.sessionId !== turn.sessionId) return { outcome: { outcome: "cancelled" } };
+            turn.acknowledge();
+            const response = await answerPermissionRequest(message.params, translator, question => io.ask(question, turn.signal));
+            return turn.signal.aborted ? { outcome: { outcome: "cancelled" } } : response;
           }
           throw new MethodNotFound(`Method not found: ${String(message.method)}`);
         },
         onNotification: (message: JsonRpcMessage) => {
           if (message.method !== "session/update") return;
+          const turn = progress.active;
+          if (!turn || message.params?.sessionId !== turn.sessionId) return;
           const update = asRecord(message.params?.update);
-          if (PROMPT_UPDATES.has(String(update.sessionUpdate))) progress.acknowledge?.(message.params?.sessionId);
+          if (isPromptUpdate(update)) turn.acknowledge();
           translator.apply(update);
         },
       },
@@ -92,10 +105,7 @@ export async function runOpenCodeAcp(options: OpenCodeAcpOptions, io: OpenCodeAc
             connection,
             options,
             io.listen ?? ((handler) => listenForLiveMessages(handler, io.env ?? process.env)),
-            () => {
-              clearTimeout(timer);
-              writer.started();
-            },
+            markStarted,
             progress,
           );
           if (stopReason !== "end_turn") {
@@ -111,7 +121,6 @@ export async function runOpenCodeAcp(options: OpenCodeAcpOptions, io: OpenCodeAc
     );
   } finally {
     clearTimeout(timer);
-    asks.abort();
   }
 }
 
@@ -124,8 +133,8 @@ async function runPrompt(
   connection: AcpConnection,
   options: OpenCodeAcpOptions,
   listen: Listen,
-  onReady: () => void,
-  progress: { acknowledge?: (sessionId: unknown) => void },
+  markStarted: () => void,
+  progress: { active?: ActivePrompt },
 ): Promise<string> {
   await connection.request("initialize", {
     protocolVersion: ACP_PROTOCOL_VERSION,
@@ -144,34 +153,37 @@ async function runPrompt(
   type FollowUp = { text: string; acknowledgement: ReturnType<typeof Promise.withResolvers<void>> };
   const queued: FollowUp[] = [];
   let active: FollowUp[] = [];
-  let inFlight = false;
   let finished = false;
   const confirmPrompt = (): void => {
     for (const message of active) message.acknowledgement.resolve();
     active = [];
   };
-  // ACP sends the previous turn's output and tool updates before its reply.
-  // After that reply, matching updates can acknowledge the replacement turn.
-  progress.acknowledge = id => { if (inFlight && id === sessionId) confirmPrompt(); };
+  const acknowledge = (): void => {
+    markStarted();
+    confirmPrompt();
+  };
   const listener = listen(async (message) => {
     if (finished) throw new Error("OpenCode has no turn in progress to take the message.");
     const acknowledgement = Promise.withResolvers<void>();
     queued.push({ text: message.text, acknowledgement });
-    if (inFlight) connection.notify("session/cancel", { sessionId });
+    if (progress.active) connection.notify("session/cancel", { sessionId });
     await acknowledgement.promise;
     return "interrupt";
   });
   try {
-    onReady();
     let text = options.prompt;
     for (;;) {
-      inFlight = true;
-      const result = asRecord(await connection.request("session/prompt", {
-        sessionId,
-        prompt: [{ type: "text", text }],
-      }));
-      inFlight = false;
+      const asks = new AbortController();
+      progress.active = { sessionId, signal: asks.signal, acknowledge };
+      let result: Record<string, unknown>;
+      try {
+        result = asRecord(await connection.request("session/prompt", { sessionId, prompt: [{ type: "text", text }] }));
+      } finally {
+        delete progress.active;
+        asks.abort();
+      }
       const stopReason = typeof result.stopReason === "string" ? result.stopReason : "unknown";
+      if (stopReason !== "unknown") markStarted();
       if (stopReason === "end_turn") confirmPrompt();
       else for (const message of active) {
         message.acknowledgement.reject(new LiveMessageDeliveryUnknown(`OpenCode stopped the follow-up (${stopReason}).`));
@@ -182,7 +194,6 @@ async function runPrompt(
     }
   } finally {
     finished = true;
-    delete progress.acknowledge;
     for (const message of queued) message.acknowledgement.reject(new Error("OpenCode stopped before sending the next prompt."));
     for (const message of active) {
       message.acknowledgement.reject(new LiveMessageDeliveryUnknown("OpenCode stopped before acknowledging the follow-up."));
@@ -199,8 +210,10 @@ export function parseArgs(argv: string[]): OpenCodeAcpOptions {
     if (!flag?.startsWith("--") || value === undefined) throw new Error(`Unexpected argument: ${flag}`);
     values.set(flag.slice(2), value);
   }
-  const prompt = values.get("prompt");
-  if (prompt === undefined) throw new Error("--prompt is required");
+  const promptArg = values.get("prompt");
+  const promptFile = values.get("prompt-file");
+  if ((promptArg === undefined) === (promptFile === undefined)) throw new Error("Pass either --prompt or --prompt-file.");
+  const prompt = promptFile === undefined ? promptArg! : readFileSync(promptFile, "utf8");
   return {
     opencodeCommand: values.get("opencode") ?? "opencode",
     cwd: values.get("cwd") ?? process.cwd(),

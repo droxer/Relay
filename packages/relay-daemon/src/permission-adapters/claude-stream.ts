@@ -14,6 +14,7 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
 import { createInterface } from "node:readline";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { nativeCommand } from "../native-command.js";
 import { LiveMessageDeliveryUnknown, listenForLiveMessages, runtimeEnv, type LiveMessageHandler, type LiveMessageListener } from "./protocol.js";
@@ -33,6 +34,7 @@ export interface ClaudeStreamIo {
 }
 
 const KILL_GRACE_MS = 2_000;
+const OUTPUT_DRAIN_MS = 2_000;
 const FOLLOW_UP_ACK_MS = 25_000;
 
 export function parseClaudeStreamArgs(argv: string[], readFile: (path: string) => string = (path) => readFileSync(path, "utf8")): ClaudeStreamOptions {
@@ -61,6 +63,7 @@ export function userMessage(text: string, uuid?: string): string {
 
 /** Runs Claude until every message it was given has a result; resolves its exit code. */
 export async function runClaudeStream(options: ClaudeStreamOptions, io: ClaudeStreamIo): Promise<number> {
+  if (io.signal?.aborted) return 130;
   const env = io.env ?? process.env;
   const [command, ...args] = options.argv;
   if (!command) throw new Error("Claude's argv is empty.");
@@ -77,6 +80,8 @@ export async function runClaudeStream(options: ClaudeStreamOptions, io: ClaudeSt
   });
 
   let awaiting = 0;
+  let acceptedMessages = options.initialMessages.length;
+  let results = 0;
   let closing = false;
   const acknowledgements = new Map<string, { resolve(): void; reject(error: Error): void }>();
   const inputUnconfirmed = (): void => {
@@ -98,15 +103,24 @@ export async function runClaudeStream(options: ClaudeStreamOptions, io: ClaudeSt
   child.stdin.on("error", inputUnconfirmed);
   child.stdin.on("close", inputUnconfirmed);
   const output = createInterface({ input: child.stdout, crlfDelay: Infinity });
+  const outputClosed = new Promise<void>(resolve => output.once("close", resolve));
   output.on("error", inputUnconfirmed);
   output.on("line", (line) => {
     const event = acknowledgementEvent(line);
     if (event?.type === "user" && event.isReplay === true) {
-      if (typeof event.uuid === "string") acknowledgements.get(event.uuid)?.resolve();
+      if (typeof event.uuid === "string") {
+        const ack = acknowledgements.get(event.uuid);
+        if (ack) {
+          acknowledgements.delete(event.uuid);
+          acceptedMessages++;
+          ack.resolve();
+        }
+      }
       return;
     }
     io.stdout.write(`${line}\n`);
     if (event?.type !== "result") return;
+    results++;
     awaiting -= 1;
     // Every message has its answer: end input so Claude exits as `-p` would.
     if (awaiting <= 0) finishInput();
@@ -136,7 +150,21 @@ export async function runClaudeStream(options: ClaudeStreamOptions, io: ClaudeSt
   };
   io.signal?.addEventListener("abort", stop, { once: true });
   try {
-    return await exited;
+    const code = await exited;
+    const drain = new AbortController();
+    try {
+      await Promise.race([outputClosed, delay(OUTPUT_DRAIN_MS, undefined, { signal: drain.signal })]);
+    } finally {
+      drain.abort();
+      output.close();
+      child.stdout.destroy();
+    }
+    if (code !== 0 || io.signal?.aborted) return io.signal?.aborted ? 130 : code;
+    if (results < acceptedMessages) {
+      io.stdout.write(JSON.stringify({ type: "error", message: "Claude exited before returning a result for an accepted prompt." }) + "\n");
+      return 1;
+    }
+    return 0;
   } finally {
     io.signal?.removeEventListener("abort", stop);
     inputUnconfirmed();

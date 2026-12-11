@@ -84,6 +84,60 @@ test("a run reports the session it ran in, and a dead resume falls back to a fre
   assert.equal(patch.runtime_session_id, SESSION.replace("0b", "ff"));
 });
 
+test("a transient resume failure publishes the diagnostic and keeps the requested session", async () => {
+  const output: string[] = [];
+  let executions = 0;
+  const failure = '{"type":"error","message":"Provider temporarily unavailable"}\n';
+  const patch = await runAgentNode("codex", continuing, {
+    runId: "run-id",
+    eventSink: { agentOutput: (_run, _agent, _stream, text) => { output.push(text); } },
+    execStream: async (_cmd, _args, options) => {
+      executions++;
+      options?.stdoutRenderer?.(failure);
+      return { exit_code: 1, stdout: failure, stderr: "" };
+    },
+  });
+  assert.equal(executions, 1);
+  assert.equal(patch.runtime_session_id, SESSION);
+  assert.equal(patch.runtime_input_unconfirmed, true);
+  assert.equal(patch.last_exit_code, 1);
+  assert.deepEqual(output, [failure]);
+});
+
+test("a thread id before a turn starts does not confirm the input", async () => {
+  for (const started of [false, true]) {
+    const frames = [
+      { type: "thread.started", thread_id: SESSION },
+      ...(started ? [{ type: "turn.started" }] : []),
+      { type: "error", message: "Provider unavailable" },
+    ].map(frame => JSON.stringify(frame)).join("\n");
+    const patch = await runAgentNode("codex", continuing, {
+      execStream: async () => ({ exit_code: 1, stdout: frames, stderr: "" }),
+    });
+    assert.equal(patch.runtime_session_id, SESSION);
+    assert.equal(patch.runtime_input_unconfirmed, started ? undefined : true);
+  }
+});
+
+test("a Claude missing-session result is not mistaken for a session it resumed", async () => {
+  let executions = 0;
+  const failure = JSON.stringify({
+    type: "result", is_error: true, session_id: SESSION,
+    errors: [`No conversation found with session ID: ${SESSION}`],
+  });
+  const patch = await runAgentNode("claude", continuing, {
+    execStream: async (_cmd, _args, options) => {
+      if (++executions === 1) {
+        options?.stdoutRenderer?.(failure);
+        return { exit_code: 0, stdout: failure, stderr: "" };
+      }
+      return { exit_code: 0, stdout: "", stderr: "" };
+    },
+  });
+  assert.equal(executions, 2);
+  assert.equal(patch.last_exit_code, 0);
+});
+
 for (const agent of ["codex", "claude"] as const) {
   for (const exitCode of [0, 1]) {
     test(`${agent} retains its live session id after transcript truncation (exit ${exitCode})`, async () => {

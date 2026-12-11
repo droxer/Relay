@@ -25,7 +25,10 @@ def _runtime_session_field(value: dict[str, Any]) -> dict[str, Any]:
     later placed on a command line to resume that conversation."""
     session_id = value.get("runtimeSessionId")
     if isinstance(session_id, str) and RUNTIME_SESSION_ID.match(session_id):
-        return {"runtimeSessionId": session_id}
+        return {
+            "runtimeSessionId": session_id,
+            **({"runtimeInputUnconfirmed": True} if value.get("runtimeInputUnconfirmed") is True else {}),
+        }
     return {}
 
 

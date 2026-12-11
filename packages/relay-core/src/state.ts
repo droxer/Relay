@@ -61,6 +61,7 @@ export interface AgentState {
   resume_prior_conversation?: string;
   /** The runtime conversation this run used, as reported by its CLI. */
   runtime_session_id?: string;
+  runtime_input_unconfirmed?: true;
   /** The job this run is doing within its team, e.g. "reviewer". */
   agent_role?: string;
   /** Optional seniority level for the role, e.g. "junior" or "senior". */
@@ -183,6 +184,9 @@ export interface PermissionPromptLaunch {
 
 export type PiOutputMode = "json" | "streaming" | "print";
 
+/** Stages private input and returns its path inside the execution environment. */
+export type StageAgentInput = (text: string) => string;
+
 export interface AgentRunOptions {
   /** Daemon-owned run metadata; never copied from backend/Agent state. */
   runtimeEnv?: Record<string, string>;
@@ -196,6 +200,8 @@ export interface AgentRunOptions {
   agent?: AgentName;
   /** Explicit workspace for this run. Required by daemons that isolate threads. */
   workspacePath?: string;
+  /** Provide a private file and, when needed, wait for the transfer before launch. */
+  stageInput?: (text: string) => { path: string; prepare?: () => Promise<void> };
 }
 
 export interface AgentEventSink {

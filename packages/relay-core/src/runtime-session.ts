@@ -12,6 +12,27 @@ const SESSION_ID = /^[A-Za-z0-9_-]{8,128}$/;
 
 export const RESUMABLE_AGENTS: readonly AgentName[] = ["claude", "codex", "antigravity", "grok"];
 
+export function claudeResultFailure(event: Record<string, unknown>): string | undefined {
+  if (event.type !== "result" || event.is_error !== true) return undefined;
+  if (typeof event.result === "string" && event.result.trim()) return event.result;
+  const errors: unknown[] = Array.isArray(event.errors) ? event.errors : [];
+  const message = errors.find((error): error is string => typeof error === "string" && Boolean(error.trim()));
+  return message ?? "Claude reported a failed turn.";
+}
+
+/** Match runtime startup diagnostics narrowly. Other failures keep the conversation. */
+export function runtimeResumeUnavailable(agent: AgentName, diagnostic: string): boolean {
+  return diagnostic.split("\n").some(raw => {
+    const line = raw.replace(/\x1b\[[0-9;]*m/g, "").trim().replace(/^(?:error|antigravity acp|grok build acp):\s*/i, "");
+    if (agent === "claude") return /^no conversation found(?: with session ID:\s+[\w-]+)?\.?$/i.test(line);
+    if (agent === "codex") {
+      return /^(?:no saved session found with ID\s+[\w-]+|no rollout found for (?:thread|conversation) id\s+[\w-]+|thread not found:\s+[\w-]+)\.?$/i.test(line);
+    }
+    if (agent === "grok") return /^Grok Build ACP does not support resuming sessions\.?$/i.test(line);
+    return agent === "antigravity" && /^(?:conversation not found|Antigravity ACP does not support resuming sessions)\.?$/i.test(line);
+  });
+}
+
 export function extractRuntimeSessionId(stdout: string, agent: AgentName): string | undefined {
   if (!RESUMABLE_AGENTS.includes(agent)) return undefined;
   for (const line of stdout.split("\n")) {
@@ -20,6 +41,7 @@ export function extractRuntimeSessionId(stdout: string, agent: AgentName): strin
     const id = agent === "codex"
       ? event.type === "thread.started" ? event.thread_id : undefined
       : (agent === "antigravity" || agent === "grok") && event.type !== "relay.runtime.session" ? undefined : event.session_id;
+    if (agent === "claude" && runtimeResumeUnavailable(agent, claudeResultFailure(event) ?? "")) continue;
     if (isResumableSessionId(id)) return id;
   }
   return undefined;

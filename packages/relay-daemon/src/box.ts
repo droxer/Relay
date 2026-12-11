@@ -25,6 +25,7 @@ import { shellQuote } from "relay-core";
 import { hostWorkspaceOwner } from "relay-core";
 import type { AgentName, AgentOutputSink, StreamExecResult } from "relay-core";
 import { collectExecution } from "./execution-capture.js";
+import { LINK_RUNTIME_CONVERSATIONS } from "./runtime-conversations.js";
 export { collectExecution } from "./execution-capture.js";
 import { GUEST_PROCESS_SUPERVISOR } from "./guest-process-supervisor.js";
 
@@ -167,7 +168,7 @@ function isErrno(error: unknown, code: string): error is NodeJS.ErrnoException {
 
 export async function prepareGuestWorkspace(hostWorkspace: string, box: any = activeBox()): Promise<[number, number]> {
   const [uid, gid] = hostWorkspaceOwner(hostWorkspace);
-  const result = await collectExecution(await box.exec("bash", ["-c", GUEST_AGENT_SYNC_SCRIPT]));
+  const result = await collectExecution(await box.exec("bash", ["-c", GUEST_AGENT_SYNC_SCRIPT + LINK_RUNTIME_CONVERSATIONS]));
   if (result.exit_code !== 0) {
     const detail = (result.stderr || result.stdout).trim();
     throw new Error(`Failed to sync workspace ownership for host access. uid=${uid} gid=${gid}. ${detail}`);

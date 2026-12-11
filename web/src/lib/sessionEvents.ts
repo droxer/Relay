@@ -181,6 +181,7 @@ function applySessionEventProjection(session: RelaySession, event: RelayEvent): 
             ...(event.tokenUsage ? { tokenUsage: event.tokenUsage } : {}),
             ...(event.outputTruncated ? { outputTruncated: true } : {}),
             ...(event.runtimeSessionId ? { runtimeSessionId: event.runtimeSessionId } : {}),
+            ...(event.runtimeInputUnconfirmed ? { runtimeInputUnconfirmed: true as const } : {}),
           }
         : run);
       {

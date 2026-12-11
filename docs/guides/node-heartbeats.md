@@ -606,6 +606,13 @@ its slot until late startup and cleanup prove it stopped; failed teardown never
 frees a slot. Pool shutdown and native runtime shutdown each have a 10-second
 waiting deadline. Expiring a deadline does not assert that a guest exited.
 
+BoxLite keeps native Codex, Claude Code, and Antigravity conversation files in
+the BoxLite home's private storage for the mounted workspace. Replacing a
+guest or changing the assigned Skills preserves these files. A Workflow step
+with its own temporary workspace uses temporary runtime state. Relay can
+replay the Thread transcript when a conversation from a previous guest is
+unavailable.
+
 Diagnostic logs use a queue bounded to 4 MiB and 4,096 entries. Under pressure,
 diagnostic records can be omitted with a throttled warning; durable reports use
 a separate path. The aggregate daemon log keeps two generations of at most
