@@ -116,7 +116,7 @@ it('derives the Computer from the chosen Agent or Team when saving a standalone 
     input: expect.objectContaining({ assignedAgentId: 'a', computerId: 'device:u:mac' }),
   });
 
-  // A saved Computer-scoped task locks projectChoice.
+  // A saved Computer-scoped task can join a Project before execution.
   act(() => result.current.openForm({ ...emptyBacklogForm(user), id: 'scoped-1', title: 'Scoped', computerId: 'device:u:mac' }));
-  expect(result.current.projectChoice).toBe('locked');
+  expect(result.current.projectChoice).toBe('optional');
 });

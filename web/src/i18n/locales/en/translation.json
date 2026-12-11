@@ -1080,6 +1080,8 @@
     "error_accept": "Review this task before accepting it.",
     "error_backlog": "Started tasks can’t return to Backlog. Queue more work to continue.",
     "error_policy": "The acceptance policy cannot change after work starts.",
+    "project_change_locked": "The project cannot change after a task has run or its workspace has been bound. Automation runs keep their original project.",
+    "project_change_dependencies": "Remove this task's prerequisite links, including links from other tasks, before changing its project.",
     "inline": {
       "status_label": "Status: {{status}}. Change status",
       "priority_label": "Priority: {{priority}}. Change priority",

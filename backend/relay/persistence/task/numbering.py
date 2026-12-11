@@ -1,14 +1,9 @@
 """Human-facing task numbers, counted per scope.
 
-A project counts its own issues; a user counts their issues outside any
-project and, separately, their automations (rendered ``AUTO-<n>``). The number
-travels on the event that fixes the scope -- ``task.created``, or
-``task.project_set`` when an intake issue joins a project and takes that
-project's next number -- so a replay of the log reproduces it.
-``task.numbered`` exists only for the backfill of tasks created before numbers.
-
-Numbers are never reused: each scope draws from a counter that only climbs,
-so a number left behind by a deleted or moved task stays spent.
+Each Project counts its tasks; each User counts standalone tasks and, separately,
+automations (``AUTO-<n>``). ``task.created`` and ``task.project_set`` carry the
+scope's next number, including when changing projects. ``task.numbered`` backfills
+older tasks. Counters only climb: deleted or moved tasks leave spent numbers.
 """
 
 from __future__ import annotations

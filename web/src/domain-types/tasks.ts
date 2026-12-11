@@ -176,8 +176,7 @@ export interface TaskMutationInput {
   assignedAgentId?: string | null;
   assignedTeamId?: string | null;
   assignedWorkflowId?: string | null;
-  /** Triage: moves an intake issue (one with no project) into a project.
-      One way only — the server refuses it for a task that already has one. */
+  /** Join or change a project before execution binds the task's workspace. */
   projectId?: string;
 }
 

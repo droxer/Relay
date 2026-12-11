@@ -14,6 +14,11 @@ export function taskSummaryFromTask(task: RelayTask): RelayTaskSummary {
   const { events, activity, ...fields } = task;
   return {
     ...fields,
+    computerId: task.computerId,
+    assignedAgent: task.assignedAgent,
+    assignedAgentId: task.assignedAgentId,
+    assignedTeamId: task.assignedTeamId,
+    assignedWorkflowId: task.assignedWorkflowId,
     eventCount: events.length,
     activityCount: activity.length,
     ...(activity.length > 0 ? { lastActivity: activity.at(-1) } : {}),

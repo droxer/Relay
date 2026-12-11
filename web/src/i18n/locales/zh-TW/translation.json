@@ -1052,6 +1052,8 @@
     "error_accept": "請先評審任務，再驗收。",
     "error_backlog": "已開始的任務無法退回待辦。可排入更多工作以繼續。",
     "error_policy": "工作開始後不能更改驗收策略。",
+    "project_change_locked": "任務執行過或工作區已綁定後，不能變更專案。自動化產生的任務保留原專案。",
+    "project_change_dependencies": "變更專案前，請先解除此任務的前置關聯，包括其他任務對此任務的依賴。",
     "inline": {
       "status_label": "狀態：{{status}}。更改狀態",
       "priority_label": "優先順序：{{priority}}。更改優先順序",

@@ -924,20 +924,25 @@ Archived projects are hidden unless explicitly selected. `/tasks/{taskId}`
 opens a record drawer; `?tab=definition` and `?tab=files` select its sections.
 Old `/backlog` and `/issues` paths and record/thread deep links continue to resolve.
 
-A task without a project is intake: it cannot receive an agent or team,
+A task without a Project or Computer is intake: it cannot receive an agent or team,
 become Ready, create a thread, be picked up, or start. These requests return
 409 `issue_needs_project`. The scheduler and agent claim paths also hold legacy
 projectless work. Routine templates and their `sourceRoutineId` runs are exempt;
 clients cannot create a routine run by supplying `sourceRoutineId` to POST.
 
-`PATCH /api/v1/tasks/{id}` with `projectId` moves unstarted intake into an enabled
-project owned by the same user and records `task.project_set`. An assignment
+`PATCH /api/v1/tasks/{id}` with `projectId` moves unstarted intake, Computer tasks,
+or Project tasks into an enabled project owned by the same user and records
+`task.project_set`. The event removes the old Computer scope and assigns the
+destination project's next task number. An assignment
 may accompany the move. Project Tasks and Automations can select only enabled
 Project Agents; a selected Team must consist entirely of enabled Project Agents
 on the Project's Computer. Creation, assignment updates, and dispatch enforce
 this rule (`project_agent_not_member` / `project_team_not_member`).
-Project membership cannot subsequently be cleared or changed. Work with linked
-threads, routines, and routine runs cannot be moved. Clearing a legacy intake
+Project membership cannot be cleared. Work with linked threads, execution
+history, a bound workspace, routines, and routine runs cannot be moved.
+Prerequisite links in either direction must be removed before a project change.
+The editor clears the previous Agent or Workflow selection when changing projects.
+Clearing a legacy intake
 assignment is allowed and returns Ready intake to Backlog.
 
 Every task carries `number` and `numberScope`, assigned by the backend (never

@@ -1,9 +1,4 @@
-"""Task prerequisites: validating a set and keeping its edge rows.
-
-A mixin of ``DatabaseTaskStore``; it shares the store's engine and tables
-(declared on ``TaskStoreState``) and is not used on its own. The rules live
-in ``relay.tasks.prerequisites``; this module only reads and writes rows.
-"""
+"""Persist prerequisite edges and guard project moves under the same project lock."""
 
 from __future__ import annotations
 
@@ -16,6 +11,7 @@ from ...core.ids import new_relay_id, now_iso
 from ...tasks.prerequisites import (
     PREREQUISITES_EVENT,
     SATISFIED_STATUS,
+    PrerequisiteError,
     validate_prerequisites,
 )
 from ..engine import store_transaction
@@ -28,6 +24,17 @@ _PROJECT_LOCK_SALT = 5512093187
 
 
 class TaskPrerequisiteRows(TaskStoreState):
+    def _check_project_move(self, conn: Any, task: dict[str, Any]) -> None:
+        # Share the prerequisite writer's project lock: no new edge may land
+        # between this check and the move's commit.
+        if task.get("projectId") and self.engine.dialect.name == "postgresql":
+            conn.execute(
+                text("SELECT pg_advisory_xact_lock(hashtextextended(:scope, :salt))"),
+                {"scope": str(task["projectId"]), "salt": _PROJECT_LOCK_SALT},
+            )
+        if task.get("prerequisiteTaskIds") or self.task_dependents(task["id"]):
+            raise PrerequisiteError("task_prerequisite_scope")
+
     def set_task_prerequisites(
         self, task_id: str, prerequisite_ids: list[str], *, actor_user_id: str | None = None
     ) -> dict[str, Any]:

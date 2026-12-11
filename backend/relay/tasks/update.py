@@ -64,7 +64,7 @@ class TaskPatchRequest:
     reader: TaskRequestReader
     # The assignee the body names (None when it names none); never refused.
     requested_assignee: str | None
-    # The project an intake issue moves into, already authorized.
+    # The destination project, already authorized.
     move_project: dict[str, Any] | None
     # Re-reads the task under the automation lock with the caller's access rule.
     reload: Callable[[], dict[str, Any]]
@@ -117,6 +117,8 @@ def update_task(
         return mark_task_done(ctx, current, actor["userId"], body, request.reload)
     # Everything below judges the task as it will be once the move lands.
     effective = {**current, "projectId": move_project["id"]} if move_project else current
+    if move_project:
+        effective.pop("computerId", None)
     if "computerId" in body:
         identity = request.reader.string(body, "computerId")
         nodes = ctx.registry.monitor_nodes()
@@ -167,7 +169,7 @@ def update_task(
         **({"reviewRevision": body["reviewRevision"]} if "reviewRevision" in body else {}),
         "dueDate": fields.due_date,
         "assigneeUserId": assignment.assignee,
-        **({"projectId": move_project["id"]} if move_project else {}),
+        **({"projectId": move_project["id"], "expectedProjectId": current.get("projectId")} if move_project else {}),
         **({"computerId": effective["computerId"]} if "computerId" in body else {}),
         **routine,
         **following.patch,

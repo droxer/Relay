@@ -1052,6 +1052,8 @@
     "error_accept": "请先评审任务，再验收。",
     "error_backlog": "已开始的任务无法退回待办。可排入更多工作以继续。",
     "error_policy": "工作开始后不能更改验收策略。",
+    "project_change_locked": "任务运行过或工作区已绑定后，不能更改项目。自动化生成的任务保留原项目。",
+    "project_change_dependencies": "更改项目前，请先解除此任务的前置关联，包括其他任务对此任务的依赖。",
     "inline": {
       "status_label": "状态：{{status}}。更改状态",
       "priority_label": "优先级：{{priority}}。更改优先级",
