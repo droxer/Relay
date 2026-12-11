@@ -7,7 +7,7 @@ import { RelayMark } from "../RelayMark";
 import { ICON } from "../icons";
 import { LandingHero } from "./LandingHero";
 
-function localized(key: "headline" | "lede" | "runtimes" | "sign_in") {
+function localized(key: "headline" | "lede" | "runtimes_label" | "runtimes_note" | "sign_in") {
   return <>
     <span data-preview-language="en">{en.landing[key]}</span>
     <span data-preview-language="zh-CN">{zhCN.landing[key]}</span>
@@ -41,7 +41,8 @@ export function LandingPreview() {
         <LandingHero
           headline={localized("headline")}
           lede={localized("lede")}
-          runtimes={localized("runtimes")}
+          runtimesLabel={localized("runtimes_label")}
+          runtimesNote={localized("runtimes_note")}
           actions={<a className="landing-button landing-button-primary" href="/login">{localized("sign_in")}</a>}
           media={
             <figure className="landing-shot">

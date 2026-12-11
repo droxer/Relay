@@ -206,18 +206,17 @@
   gap: var(--sp-4);
 }
 
-/* ---------- 1. Hero: Minimal split layout ---------------------------- */
+/* ---------- 1. Hero: Split statement, runtimes & highlights ---------- */
 
 .landing-hero {
-  padding: var(--sp-8) 0 var(--sp-7);
+  padding: var(--sp-7) 0 var(--sp-6);
 }
 
 .landing-hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   align-items: center;
   gap: var(--sp-8);
-  min-height: clamp(28rem, calc(84svh - 5rem), 44rem);
 }
 
 .landing-hero-copy {
@@ -248,14 +247,6 @@
   text-wrap: pretty;
 }
 
-.landing-hero-runtimes {
-  margin: var(--sp-1) 0 0;
-  max-width: 44ch;
-  font-size: var(--ld-fs-meta);
-  line-height: 1.5;
-  color: var(--ld-muted);
-}
-
 .landing-hero-media {
   min-width: 0;
 }
@@ -266,12 +257,153 @@
   border: var(--hairline-soft);
   border-radius: var(--ld-r-panel);
   background: var(--ld-surface);
+  transition: border-color var(--t-fast) var(--ease);
+}
+
+.landing-hero-media .landing-shot {
+  border: 0;
+  box-shadow: var(--shadow-2);
+}
+
+.landing-tour-card:hover .landing-shot {
+  border-color: var(--line-strong);
 }
 
 .landing-shot > img {
   display: block;
   width: 100%;
   height: auto;
+}
+
+/* Supported Agent Runtimes showcase */
+
+.landing-runtimes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  margin-top: var(--sp-7);
+  padding-top: var(--sp-6);
+  border-top: var(--hairline-soft);
+}
+
+.landing-runtimes-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-1) var(--sp-4);
+}
+
+.landing-runtimes-label {
+  margin: 0;
+  font-size: var(--ld-fs-ui);
+  font-weight: 600;
+  letter-spacing: var(--track-title);
+  color: var(--ld-ink);
+}
+
+.landing-runtimes-note {
+  margin: 0;
+  font-size: var(--ld-fs-meta);
+  color: var(--ld-muted);
+}
+
+.landing-runtimes-list {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.landing-runtime-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  min-height: var(--control-h-md);
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--hairline-soft);
+  border-radius: var(--ld-r-control);
+  background: var(--ld-surface);
+  color: var(--ld-ink);
+  transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+
+.landing-runtime-item:hover {
+  border-color: var(--line-strong);
+}
+
+.landing-runtime-mark {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--ld-ink);
+}
+
+.landing-runtime-glyph {
+  display: block;
+}
+
+.landing-runtime-name {
+  min-width: 0;
+  font-size: var(--ld-fs-ui);
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--ld-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Hero product highlights strip */
+
+.landing-highlights {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-6);
+  margin: var(--sp-6) 0 0;
+  padding: var(--sp-6) 0 0;
+  border-top: var(--hairline-soft);
+  list-style: none;
+}
+
+.landing-highlight {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.landing-highlight-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.landing-highlight-icon {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--ld-muted);
+}
+
+.landing-highlight-title {
+  margin: 0;
+  font-size: var(--ld-fs-ui);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: var(--track-title);
+  color: var(--ld-ink);
+}
+
+.landing-highlight-body {
+  margin: 0;
+  font-size: var(--ld-fs-meta);
+  line-height: 1.55;
+  color: var(--ld-body);
+  text-wrap: pretty;
 }
 
 /* ---------- Shared section rhythm ------------------------------------ */
@@ -655,8 +787,16 @@
 
   .landing-hero-grid {
     grid-template-columns: minmax(0, 1fr);
-    min-height: 0;
     gap: var(--sp-6);
+  }
+
+  .landing-runtimes-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .landing-highlights {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-5);
   }
 
   .landing-about-grid {
@@ -673,6 +813,10 @@
 
   .landing-nav-links {
     display: none;
+  }
+
+  .landing-runtimes-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .landing-steps {
@@ -704,6 +848,17 @@
 
   .landing-hero {
     padding: var(--sp-6) 0 var(--sp-5);
+  }
+
+  .landing-runtimes {
+    margin-top: var(--sp-6);
+    padding-top: var(--sp-5);
+  }
+
+  .landing-highlights {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: var(--sp-5);
+    padding-top: var(--sp-5);
   }
 
   .landing-nav-inner {
