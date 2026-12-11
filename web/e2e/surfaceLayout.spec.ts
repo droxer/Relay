@@ -563,39 +563,100 @@ for (const touch of [false, true]) {
   });
 }
 
-for (const touch of [true, false]) {
-  test(`narrow activities keep titles and time readable (${touch ? "touch" : "pointer"})`, async ({ browser }, testInfo) => {
-    const activities = ["before rollout", "after rollout"].map((when, index) => {
-      const title = `Verify the production reconciliation report for the European billing integration ${when}`;
-      return { ...session, id: `rollout-${index}`, title, taskGoal: title };
+const activityViewports = [
+  { name: "compact phone", width: 320, height: 568, touch: true, menu: true },
+  { name: "narrow pointer viewport", width: 320, height: 568, touch: false, menu: true },
+  { name: "phone landscape", width: 844, height: 390, touch: true, menu: true },
+  { name: "tablet", width: 1024, height: 768, touch: true, menu: true },
+  { name: "overlay edge", width: 820, height: 900, touch: false, menu: true },
+  { name: "docked edge", width: 821, height: 900, touch: false, menu: false },
+  { name: "narrow desktop rail", width: 1440, height: 900, touch: false, menu: false },
+];
+
+const activityPresentations = [
+  ...activityViewports.flatMap(viewport => (["light", "dark"] as const).map(theme => ({ ...viewport, theme }))),
+  { name: "tablet", width: 1024, height: 768, touch: true, menu: true, theme: "system" as const },
+];
+
+for (const { name, width, height, touch, menu, theme } of activityPresentations) {
+  test(`Activities truncate long conversation and task titles at ${name} width (${theme})`, async ({ browser }, testInfo) => {
+    const now = "2026-09-01T12:00:00.000Z";
+    const chat = {
+      ...session, id: "long-chat", title: "检查欧洲账单集成的生产对账报告并确认滚动发布前后的所有差异".repeat(3), updatedAt: now,
+    };
+    const taskThread = {
+      ...session, id: "long-task", title: "ProductionReconciliationReport".repeat(8),
+      updatedAt: "2026-09-01T11:01:00.000Z",
+    };
+    const page = await openPage(browser, "/threads", touch, { "relay-web.threadListWidth": "240" }, undefined, {
+      user: { ...USER, theme },
+      sessions: [chat, taskThread],
+      tasks: [{ ...task, title: taskThread.title, number: 12, linkedSessionIds: [taskThread.id] }],
+    }, async (tab) => {
+      await tab.setViewportSize({ width, height });
+      await tab.emulateMedia({ colorScheme: theme === "light" ? "dark" : "light" });
+      await tab.clock.setFixedTime(new Date(now));
     });
-    const page = await openPage(browser, "/threads", touch, undefined, undefined, { sessions: activities });
     try {
-      await page.setViewportSize({ width: 320, height: 568 });
-      const list = page.locator(".conversation-list");
-      for (const activity of activities) {
-        const row = list.getByRole("listitem").filter({ hasText: activity.title });
-        const title = row.getByText(activity.title, { exact: true });
-        await expect(title).toBeInViewport({ ratio: 1 });
-        expect(await title.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+      const html = page.locator("html");
+      await expect(html).toHaveAttribute("data-theme", theme === "system" ? "light" : theme);
+      if (theme === "system") {
+        await page.emulateMedia({ colorScheme: "dark" });
+        await expect(html).toHaveAttribute("data-theme", "dark");
       }
-      const activity = activities[0];
-      const row = list.getByRole("listitem").filter({ hasText: activity.title });
-      const more = row.getByRole("button", { name: `More actions for ${activity.title}`, exact: true });
+      const list = page.locator(".conversation-list");
+      for (const activity of [chat, taskThread]) {
+        const row = list.getByRole("listitem").filter({ hasText: activity.title });
+        const title = row.locator(".conversation-name strong");
+        const timestamp = row.locator(".conversation-stamp");
+        await expect(title).toHaveAttribute("title", activity.title);
+        await expect(title).toBeInViewport({ ratio: 1 });
+        await expect(title).toHaveCSS("text-overflow", "ellipsis");
+        await expect(timestamp).toHaveText(activity === chat ? "now" : "59m ago");
+        expect(await row.evaluate(element => {
+          const title = element.querySelector(".conversation-name strong")!;
+          const stamp = element.querySelector(".conversation-stamp")!.getBoundingClientRect();
+          const box = title.getBoundingClientRect();
+          const lineHeight = Number.parseFloat(getComputedStyle(title).lineHeight);
+          return {
+            truncated: title.scrollWidth > title.clientWidth,
+            singleLine: box.height <= lineHeight + 1,
+            hasRoomForText: box.width > lineHeight,
+            timeBesideTitle: box.right <= stamp.left && box.top < stamp.bottom && stamp.top < box.bottom,
+            fits: element.scrollWidth <= element.clientWidth + 1,
+          };
+        })).toEqual({ truncated: true, singleLine: true, hasRoomForText: true, timeBesideTitle: true, fits: true });
+      }
+      await expect(list.getByRole("listitem").filter({ hasText: taskThread.title }).locator(".conversation-ref")).toHaveText("#12");
+      const row = list.getByRole("listitem").filter({ hasText: chat.title });
       const timestamp = row.locator(".conversation-stamp");
-      await more.focus();
-      await expect(timestamp).toHaveCSS("opacity", "1");
-      expect(await row.evaluate(element => {
-        const box = element.querySelector(".conversation-name strong")!.getBoundingClientRect();
-        const action = element.querySelector(".conversation-more-btn")!.getBoundingClientRect();
-        return box.right <= action.left;
-      })).toBe(true);
-      await more.press("Enter");
-      await expect(page.getByRole("menuitem", { name: "Rename", exact: true })).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(more).toBeFocused();
-      await expect(timestamp).toHaveCSS("opacity", "1");
-      await page.screenshot({ path: testInfo.outputPath("activity-titles.png") });
+      const action = menu
+        ? row.getByRole("button", { name: `More actions for ${chat.title}`, exact: true })
+        : row.locator(".conversation-rename-btn");
+      if (menu) await action.focus();
+      else {
+        await row.hover();
+        await expect(action).toHaveCSS("opacity", "1");
+      }
+      await expect(timestamp).toHaveCSS("opacity", menu ? "1" : "0");
+      const titleBox = (await row.locator(".conversation-name strong").boundingBox())!;
+      const actionBox = (await action.boundingBox())!;
+      expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(actionBox.x + 1);
+      if (menu) {
+        const stampBox = (await timestamp.boundingBox())!;
+        expect(stampBox.x + stampBox.width).toBeLessThanOrEqual(actionBox.x + 1);
+        if (touch) {
+          expect(actionBox.width).toBeGreaterThanOrEqual(44);
+          expect(actionBox.height).toBeGreaterThanOrEqual(44);
+        }
+        if (touch) await action.tap();
+        else await action.press("Enter");
+        await expect(page.getByRole("menuitem", { name: "Rename", exact: true })).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(action).toBeFocused();
+        await expect(timestamp).toHaveCSS("opacity", "1");
+      }
+      await page.locator("#thread-panel").screenshot({ path: testInfo.outputPath("activity-titles.png") });
     } finally {
       await page.context().close();
     }
