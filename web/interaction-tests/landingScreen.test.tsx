@@ -93,3 +93,21 @@ it("flips the theme from the bar", () => {
   fireEvent.click(screen.getByRole("button", { name: en.landing.theme_to_light }));
   expect(onThemeChange).toHaveBeenCalledWith("light");
 });
+
+it("shows the add-computer install command in the hero with OS switch and copy", async () => {
+  vi.mocked(useWaitlistEnabled).mockReturnValue(null);
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText },
+  });
+  render(<LandingScreen />);
+  const heroRegion = screen.getByRole("region", { name: en.landing.headline });
+  expect(within(heroRegion).getByText("curl -fsSL https://get-relay.cc/install.sh | bash")).toBeTruthy();
+
+  fireEvent.click(within(heroRegion).getByRole("button", { name: en.landing.install_copy }));
+  expect(writeText).toHaveBeenCalledWith("curl -fsSL https://get-relay.cc/install.sh | bash");
+
+  fireEvent.click(within(heroRegion).getByRole("tab", { name: en.landing.install_windows }));
+  expect(within(heroRegion).getByText("irm https://get-relay.cc/install.ps1 | iex")).toBeTruthy();
+});

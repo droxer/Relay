@@ -251,6 +251,129 @@
   min-width: 0;
 }
 
+/* One-line computer enrollment command bar */
+
+.landing-install {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 34rem;
+  margin-top: var(--sp-1);
+  border: var(--hairline);
+  border-radius: var(--ld-r-control);
+  background: var(--ld-surface);
+  overflow: hidden;
+  transition: border-color var(--t-fast) var(--ease);
+}
+
+.landing-install:hover {
+  border-color: var(--line-strong);
+}
+
+.landing-install-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-1-5) var(--sp-3);
+  border-bottom: var(--hairline-soft);
+}
+
+.landing-install-label {
+  font-size: var(--ld-fs-meta);
+  font-weight: 500;
+  color: var(--ld-muted);
+}
+
+.landing-install-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.landing-install-tab {
+  min-height: var(--control-h-2xs);
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--ld-r-micro);
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: var(--ld-fs-meta);
+  font-weight: 500;
+  color: var(--ld-muted);
+  cursor: pointer;
+  transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+
+.landing-install-tab:hover {
+  color: var(--ld-ink);
+}
+
+.landing-install-tab[aria-selected="true"] {
+  background: var(--control-fill-active);
+  color: var(--ld-ink);
+}
+
+.landing-install-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);
+}
+
+.landing-install-prompt {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: var(--ld-fs-meta);
+  letter-spacing: var(--type-code-track);
+  color: var(--ld-muted);
+  user-select: none;
+}
+
+.landing-install-code {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: var(--ld-fs-meta);
+  line-height: 1.45;
+  letter-spacing: var(--type-code-track);
+  color: var(--ld-ink);
+  white-space: nowrap;
+  user-select: all;
+  scrollbar-width: none;
+}
+
+.landing-install-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  flex-shrink: 0;
+  min-width: var(--control-h-xs);
+  min-height: var(--control-h-xs);
+  padding: 0 var(--sp-1-5);
+  border: 0;
+  border-radius: var(--ld-r-micro);
+  background: transparent;
+  color: var(--ld-muted);
+  font-family: var(--font-sans);
+  font-size: var(--ld-fs-meta);
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+
+.landing-install-copy:hover {
+  background: var(--control-fill-hover);
+  color: var(--ld-ink);
+}
+
+.landing-install-copy-text:empty {
+  display: none;
+}
+
 .landing-shot {
   margin: 0;
   overflow: hidden;

@@ -8,6 +8,20 @@ import type { AgentName } from "../types.js";
     public repository so they can read, self-host, and contribute. */
 export const RELAY_GITHUB_URL = "https://github.com/droxer/Relay";
 
+export type LandingInstallPlatform = "unix" | "windows";
+
+/** One-line computer enrollment commands served from the production web origin. */
+export const LANDING_INSTALL_COMMANDS: Readonly<Record<LandingInstallPlatform, { prompt: string; command: string }>> = {
+  unix: {
+    prompt: "$",
+    command: "curl -fsSL https://get-relay.cc/install.sh | bash",
+  },
+  windows: {
+    prompt: ">",
+    command: "irm https://get-relay.cc/install.ps1 | iex",
+  },
+};
+
 /** A product screenshot under public/landing/, captured by
     script/readme-snapshots (`--theme dark|light`) and saved as 1600px WebP,
     plus an 800px cut for one-density screens and narrow layouts

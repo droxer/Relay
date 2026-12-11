@@ -7,6 +7,7 @@ export function LandingHero({
   headline,
   lede,
   actions,
+  install,
   media,
   runtimesLabel,
   runtimesNote,
@@ -15,6 +16,7 @@ export function LandingHero({
   headline: ReactNode;
   lede: ReactNode;
   actions: ReactNode;
+  install?: ReactNode;
   media: ReactNode;
   runtimesLabel: ReactNode;
   runtimesNote: ReactNode;
@@ -28,6 +30,7 @@ export function LandingHero({
             <h1 className="landing-headline" id="landing-headline">{headline}</h1>
             <p className="landing-lede">{lede}</p>
             <div className="landing-ctas">{actions}</div>
+            {install}
           </div>
           <div className="landing-hero-media">{media}</div>
         </div>
