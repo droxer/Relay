@@ -322,7 +322,7 @@
   align-items: center;
   gap: var(--sp-2);
   min-width: 0;
-  min-height: var(--control-h-md);
+  min-height: var(--control-h);
   padding: var(--sp-2) var(--sp-3);
   border: var(--hairline-soft);
   border-radius: var(--ld-r-control);
