@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -2086,6 +2086,22 @@ describe("agent registry", () => {
   it("exposes one adaptive command for every agent", () => {
     for (const agent of AGENT_NAMES) {
       assert.equal(typeof getAgent(agent).buildCommand, "function");
+    }
+  });
+
+  it("rejects Grok readiness when models exits zero with a signed-out catalog", () => {
+    const home = mkdtempSync(join(tmpdir(), "relay-grok-readiness-"));
+    const cli = join(home, "grok");
+    try {
+      writeFileSync(cli, '#!/bin/sh\nif [ "$1" = "models" ]; then printf "%s\\n" "You are not authenticated." "Default model: default"; fi\n');
+      chmodSync(cli, 0o755);
+      withEnv({ PATH: `${home}:${process.env.PATH}`, RELAY_RUN_AS_CURRENT_USER: "1", RELAY_AGENT_HOME: home, RELAY_AGENT_WORKSPACE: home }, () => {
+        const result = runShellCommand(getAgent("grok").preflight.command());
+        assert.equal(result.exit_code, 1);
+        assert.match(result.stderr, /grok login/);
+      });
+    } finally {
+      rmSync(home, { recursive: true, force: true });
     }
   });
 

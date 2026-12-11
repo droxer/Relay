@@ -17,6 +17,9 @@ import {
 } from "./renderers.js";
 import type { AgentName, AgentState, PiOutputMode, StageAgentInput } from "./state.js";
 
+export const GROK_MODELS_SIGNED_OUT = "You are not authenticated.";
+const GROK_SIGN_IN_MESSAGE = "Authentication required. Run `grok login` on this Computer.";
+
 /** Minimal contract every stream renderer satisfies: feed a chunk, get display text. */
 export interface StreamRenderer {
   feed(chunk: string): string;
@@ -228,8 +231,13 @@ export const AGENT_REGISTRY: Record<AgentName, AgentDefinition> = {
     preflight: {
       label: "Grok Build sign-in",
       command: () => runAsAgent(nativeWindowsExecution()
-        ? 'await relayRun(["grok", "agent", "stdio", "--help"], { capture: true, discardStdout: true }); await relayRun(["grok", "models"], { capture: true, discardStdout: true });'
-        : "grok agent stdio --help < /dev/null > /dev/null && grok models < /dev/null > /dev/null"),
+        ? `await relayRun(["grok", "agent", "stdio", "--help"], { capture: true, discardStdout: true });
+const { stdout } = await relayRun(["grok", "models"], { capture: true });
+if (stdout.trimStart().startsWith(${JSON.stringify(GROK_MODELS_SIGNED_OUT)})) throw new Error(${JSON.stringify(GROK_SIGN_IN_MESSAGE)});`
+        : `grok agent stdio --help < /dev/null > /dev/null && models=$(grok models < /dev/null) &&
+case "$models" in
+  '${GROK_MODELS_SIGNED_OUT}'*) printf '%s\\n' '${GROK_SIGN_IN_MESSAGE}' >&2; exit 1 ;;
+esac`),
     },
   },
 };

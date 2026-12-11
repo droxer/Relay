@@ -122,6 +122,13 @@ credentials (BoxLite) are injected. Readiness is offline and does not verify
 provider-side key revocation or endpoint availability. A remote daemon using
 `--sandbox none` likewise expects its host's native runtimes to be configured.
 
+Grok Build on a personal Computer needs `grok login` or an `XAI_API_KEY`
+available to the daemon. After signing in, refresh the Computer's runtimes in
+Relay. When setting up a Grok Build Agent, open **More options** and choose a
+**Model** from the Computer's catalog, or leave it blank to use Grok's default.
+**Send now** cancels the active prompt and sends the follow-up in the same ACP
+session. This also works under the trusted local permission policy.
+
 Precedence, widest to narrowest: shell environment values always win, then a
 package-local `.env`/`.env.local`, then the `packages/.env` fallback. A key
 already set by a wider source is never overwritten by a narrower one.

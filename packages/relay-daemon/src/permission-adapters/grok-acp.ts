@@ -2,7 +2,7 @@ import { realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { asRecord, MethodNotFound, withAcpChild } from "./acp-connection.js";
+import { AcpRequestError, asRecord, MethodNotFound, withAcpChild, type AcpConnection } from "./acp-connection.js";
 import { answerPermissionRequest, isPromptUpdate, RunJsonWriter, SessionUpdateTranslator } from "./acp-session-updates.js";
 import {
   askBroker,
@@ -11,6 +11,57 @@ import {
   NATIVE_RUNTIME_STARTUP_TIMEOUT_MS,
   runtimeEnv,
 } from "./protocol.js";
+
+const CANCELLED_PERMISSION = { outcome: { outcome: "cancelled" } };
+const GROK_CHAT_REQUIRES_LOAD = "session/resume is not supported for chat sessions; use session/load";
+
+async function restoreSession(connection: AcpConnection, capabilities: Record<string, unknown>, cwd: string, sessionId: string) {
+  const resume = Boolean(asRecord(capabilities.sessionCapabilities).resume);
+  const load = capabilities.loadSession === true;
+  if (!resume && !load) throw new Error("Grok Build ACP does not support resuming sessions.");
+  const params = { cwd, mcpServers: [], sessionId };
+  try {
+    if (resume) {
+      try {
+        return asRecord(await connection.request("session/resume", params));
+      } catch (error) {
+        if (!load || !(error instanceof AcpRequestError)) throw error;
+        const { code, data } = error.response;
+        if (code !== -32601 && !(code === -32602 && data === GROK_CHAT_REQUIRES_LOAD)) throw error;
+      }
+    }
+    // Loading history must not check its saved revision out into the workspace.
+    return asRecord(await connection.request("session/load", { ...params, _meta: { noReplay: true, "x.ai/restore_code": false } }));
+  } catch (error) {
+    if (error instanceof AcpRequestError && asRecord(error.response.data).code === "FS_NOT_FOUND") {
+      throw new Error("Grok Build conversation not found.", { cause: error });
+    }
+    throw error;
+  }
+}
+
+async function applyPinnedModel(connection: AcpConnection, sessionId: string, model: string, session: Record<string, unknown>): Promise<void> {
+  const options = Array.isArray(session.configOptions) ? session.configOptions.map(asRecord) : [];
+  const modelOption = options.find((option) => option.id === "model");
+  const currentModel = modelOption?.currentValue ?? asRecord(session.models).currentModelId;
+  if (currentModel === model) return;
+  try {
+    await connection.request("session/set_config_option", { sessionId, configId: "model", value: model });
+  } catch (error) {
+    if (!(error instanceof AcpRequestError) || error.response.code !== -32601) throw error;
+    await connection.request("session/set_model", { sessionId, modelId: model });
+  }
+}
+
+function grokErrorDetail(error: unknown): string {
+  if (!(error instanceof AcpRequestError)) return error instanceof Error ? error.message : String(error);
+  const { code, data } = error.response;
+  const diagnostic = typeof data === "string" ? data : asRecord(data).message;
+  const detail = typeof diagnostic === "string" ? diagnostic.replace(/\s+/g, " ").trim().slice(0, 512) : "";
+  const method = typeof code === "number" ? `${error.method} (${code})` : error.method;
+  const message = `${method}: ${error.message}`;
+  return detail && detail !== error.message ? `${message}${/[.!?]$/.test(message) ? "" : "."} ${detail}` : message;
+}
 
 async function main(): Promise<void> {
   const { values } = parseArgs({
@@ -46,9 +97,10 @@ async function main(): Promise<void> {
   process.once("SIGINT", () => stop.abort(new Error("SIGINT")));
   const startup = new AbortController();
   const timer = setTimeout(() => startup.abort(new Error("Grok Build ACP did not start in time.")), NATIVE_RUNTIME_STARTUP_TIMEOUT_MS);
-  const asks = new AbortController();
+  const signal = AbortSignal.any([startup.signal, stop.signal]);
   const writer = new RunJsonWriter(process.stdout);
   const translator = new SessionUpdateTranslator(writer);
+  let turn: AbortController | undefined;
   const progress: { acknowledge?: (sessionId: unknown) => void } = {};
   let sessionId: string | undefined;
   let started = false;
@@ -59,11 +111,13 @@ async function main(): Promise<void> {
     writer.started();
   };
 
+  // Older Relay Agents may have saved the signed-out catalog's placeholder.
+  const model = values.model === "default" ? undefined : values.model;
   const grokArgs = [
     "agent",
     "--no-leader",
     ...(values.trusted ? ["--always-approve"] : []),
-    ...(values.model ? ["--model", values.model] : []),
+    ...(model ? ["--model", model] : []),
     "stdio",
   ];
 
@@ -75,7 +129,7 @@ async function main(): Promise<void> {
       cwd: values.cwd,
       env: runtimeEnv(),
       stderr: process.stderr,
-      signal: AbortSignal.any([startup.signal, stop.signal]),
+      signal,
       onNotification(message) {
         if (message.method !== "session/update" || !sessionId || message.params?.sessionId !== sessionId) return;
         const update = asRecord(message.params.update);
@@ -86,9 +140,11 @@ async function main(): Promise<void> {
         if (message.method !== "session/request_permission") {
           throw new MethodNotFound(`Unexpected Grok Build ACP method: ${message.method}`);
         }
-        if (!sessionId || message.params?.sessionId !== sessionId) return { outcome: { outcome: "cancelled" } };
+        if (!turn || turn.signal.aborted || !sessionId || message.params?.sessionId !== sessionId) return CANCELLED_PERMISSION;
+        const permissionSignal = AbortSignal.any([turn.signal, signal]);
         progress.acknowledge?.(message.params.sessionId);
-        return await answerPermissionRequest(message.params, translator, (question) => askBroker(question, process.env, asks.signal));
+        const answer = await answerPermissionRequest(message.params, translator, (question) => askBroker(question, process.env, permissionSignal));
+        return permissionSignal.aborted ? CANCELLED_PERMISSION : answer;
       },
     }, async (connection) => {
       const init = asRecord(await connection.request("initialize", {
@@ -97,17 +153,16 @@ async function main(): Promise<void> {
         clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
       }));
       if (init.protocolVersion !== 1) throw new Error("Grok Build returned an unsupported ACP protocol version.");
-      const workspace = { cwd: values.cwd, mcpServers: [] };
       if (values.resume) {
-        const capabilities = asRecord(asRecord(init.agentCapabilities).sessionCapabilities);
-        if (!capabilities.resume) throw new Error("Grok Build ACP does not support resuming sessions.");
-        const resumed = asRecord(await connection.request("session/resume", { ...workspace, sessionId: values.resume }));
+        // Leave sessionId unset while session/load can replay old output.
+        const resumed = await restoreSession(connection, asRecord(init.agentCapabilities), values.cwd, values.resume);
         if (resumed.sessionId !== undefined && resumed.sessionId !== values.resume) {
           throw new Error("Grok Build ACP returned an unexpected session ID.");
         }
         sessionId = values.resume;
+        if (model) await applyPinnedModel(connection, sessionId, model, resumed);
       } else {
-        const created = asRecord(await connection.request("session/new", workspace));
+        const created = asRecord(await connection.request("session/new", { cwd: values.cwd, mcpServers: [] }));
         if (typeof created.sessionId !== "string" || !created.sessionId) {
           throw new Error("Grok Build ACP did not return a session ID.");
         }
@@ -118,14 +173,13 @@ async function main(): Promise<void> {
       type FollowUp = { text: string; acknowledgement: ReturnType<typeof Promise.withResolvers<void>> };
       const queued: FollowUp[] = [];
       let active: FollowUp[] = [];
-      let inFlight = false;
       let finished = false;
       const confirmPrompt = (): void => {
         for (const message of active) message.acknowledgement.resolve();
         active = [];
       };
       progress.acknowledge = (id) => {
-        if (!inFlight || id !== sessionId) return;
+        if (!turn || turn.signal.aborted || id !== sessionId) return;
         markStarted();
         confirmPrompt();
       };
@@ -133,32 +187,44 @@ async function main(): Promise<void> {
         if (finished) throw new Error("Grok Build has no turn in progress to take the message.");
         const acknowledgement = Promise.withResolvers<void>();
         queued.push({ text, acknowledgement });
-        if (inFlight) connection.notify("session/cancel", { sessionId });
+        if (turn && !turn.signal.aborted) {
+          connection.notify("session/cancel", { sessionId });
+          turn.abort();
+        }
         await acknowledgement.promise;
         return "interrupt";
       });
 
-      let lastResult: Record<string, unknown> = {};
       try {
         let promptBlocks: Array<Record<string, unknown>> = initialPrompt;
         for (;;) {
-          inFlight = true;
-          lastResult = asRecord(await connection.request("session/prompt", { sessionId, prompt: promptBlocks }));
-          inFlight = false;
-          if (typeof lastResult.stopReason === "string") markStarted();
-          const stopReason = typeof lastResult.stopReason === "string" ? lastResult.stopReason : "unknown";
+          turn = new AbortController();
+          let result: Record<string, unknown>;
+          try {
+            result = asRecord(await connection.request("session/prompt", { sessionId, prompt: promptBlocks }));
+          } finally {
+            turn.abort();
+            turn = undefined;
+          }
+          if (typeof result.stopReason === "string") markStarted();
+          const stopReason = typeof result.stopReason === "string" ? result.stopReason : "unknown";
           if (stopReason === "end_turn") confirmPrompt();
           else {
             for (const message of active) {
               message.acknowledgement.reject(new LiveMessageDeliveryUnknown(`Grok Build stopped the follow-up (${stopReason}).`));
             }
           }
-          const usage = asRecord(lastResult.usage);
+          const usage = asRecord(result.usage);
+          const meta = asRecord(result._meta);
+          // Grok's metadata counts cache hits within inputTokens.
+          const includedCache = typeof meta.inputTokens === "number" && typeof meta.cachedReadTokens === "number"
+            ? meta.cachedReadTokens : undefined;
           writer.usage({
-            input: usage.inputTokens,
-            output: usage.outputTokens,
-            cacheRead: usage.cachedReadTokens,
-            cacheWrite: usage.cachedWriteTokens,
+            input: meta.inputTokens ?? usage.inputTokens,
+            output: meta.outputTokens ?? usage.outputTokens,
+            cachedInputTokens: includedCache,
+            cacheRead: includedCache === undefined ? meta.cachedReadTokens ?? usage.cachedReadTokens : undefined,
+            cacheWrite: meta.cachedWriteTokens ?? usage.cachedWriteTokens,
           });
           if (queued.length === 0) {
             if (stopReason !== "end_turn") throw new Error(`Grok Build stopped the turn (${stopReason}).`);
@@ -178,12 +244,11 @@ async function main(): Promise<void> {
       }
     });
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
+    const detail = grokErrorDetail(error);
     writer.error(detail);
     process.stderr.write(`Grok Build ACP: ${detail}\n`);
     process.exitCode = stop.signal.aborted ? 130 : 1;
   } finally {
-    asks.abort();
     clearTimeout(timer);
   }
 }

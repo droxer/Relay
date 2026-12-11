@@ -28,7 +28,7 @@ export function runtimeResumeUnavailable(agent: AgentName, diagnostic: string): 
     if (agent === "codex") {
       return /^(?:no saved session found with ID\s+[\w-]+|no rollout found for (?:thread|conversation) id\s+[\w-]+|thread not found:\s+[\w-]+)\.?$/i.test(line);
     }
-    if (agent === "grok") return /^Grok Build ACP does not support resuming sessions\.?$/i.test(line);
+    if (agent === "grok") return /^Grok Build (?:conversation not found|ACP does not support resuming sessions)\.?$/i.test(line);
     return agent === "antigravity" && /^(?:conversation not found|Antigravity ACP does not support resuming sessions)\.?$/i.test(line);
   });
 }

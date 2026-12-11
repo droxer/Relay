@@ -3,13 +3,19 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createInterface } from "node:readline";
 
+interface JsonRpcError {
+  code?: number;
+  message?: string;
+  data?: unknown;
+}
+
 export interface JsonRpcMessage {
   jsonrpc?: string;
   id?: string | number | null;
   method?: string;
   params?: Record<string, unknown>;
   result?: unknown;
-  error?: { code?: number; message?: string };
+  error?: JsonRpcError;
 }
 
 export interface PermissionOption {
@@ -38,7 +44,7 @@ export function selected(options: PermissionOption[], kind: "allow_once" | "reje
 /** JSON-RPC over the child's stdio: our requests, its requests, its notifications. */
 export class AcpConnection {
   private nextId = 0;
-  private readonly pending = new Map<number, { resolve(value: unknown): void; reject(error: Error): void }>();
+  private readonly pending = new Map<number, { method: string; resolve(value: unknown): void; reject(error: Error): void }>();
   private closedError: Error | undefined;
 
   constructor(
@@ -59,7 +65,7 @@ export class AcpConnection {
     if (this.closedError) return Promise.reject(this.closedError);
     const id = ++this.nextId;
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      this.pending.set(id, { method, resolve, reject });
       this.send({ jsonrpc: "2.0", id, method, params });
     });
   }
@@ -108,8 +114,14 @@ export class AcpConnection {
     const waiter = typeof message.id === "number" ? this.pending.get(message.id) : undefined;
     if (!waiter) return;
     this.pending.delete(message.id as number);
-    if (message.error) waiter.reject(new Error(message.error.message ?? "the ACP agent returned an error"));
+    if (message.error) waiter.reject(new AcpRequestError(waiter.method, message.error));
     else waiter.resolve(message.result);
+  }
+}
+
+export class AcpRequestError extends Error {
+  constructor(readonly method: string, readonly response: JsonRpcError) {
+    super(response.message ?? "the ACP agent returned an error");
   }
 }
 

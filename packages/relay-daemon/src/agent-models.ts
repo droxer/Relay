@@ -1,4 +1,4 @@
-import { commandExecution, nativeWindowsExecution, shellQuote } from "relay-core";
+import { commandExecution, GROK_MODELS_SIGNED_OUT, nativeWindowsExecution, shellQuote } from "relay-core";
 import { defaultModelDiscoveryScript } from "./agent-default-models.js";
 import { nativeModelDiscoveryScript } from "./native-discovery.js";
 import { agentCredentialEnv, customModelEndpointAgents, runAsAgent, type AgentExecutor, type AgentName } from "relay-core";
@@ -155,6 +155,9 @@ export async function discoverAgentModels(
       if (result.exit_code !== 0 || overflow) return [agent, []] as const;
       const stdout = output || result.stdout;
       const records = decodeRecords(stdout);
+      if (agent === "grok" && records.some(({ source, text }) => source === "list" && grokModelsSignedOut(text))) {
+        return [agent, []] as const;
+      }
       const configuredDefault = agent === "antigravity"
         ? antigravityDefaultModel(records)
         : agent === "grok"
@@ -257,6 +260,7 @@ function antigravityDefaultModel(records: DiscoveryRecord[]): string | undefined
 
 /** Model ids from `grok models` (`* grok-4.7 (default)` / `- grok-4.6`). */
 export function grokListedModels(text: string): string[] {
+  if (grokModelsSignedOut(text)) return [];
   const models: string[] = [];
   let inAvailable = false;
   for (const line of text.split(/\r?\n/)) {
@@ -269,6 +273,10 @@ export function grokListedModels(text: string): string[] {
     if (match) models.push(match[1]);
   }
   return models;
+}
+
+function grokModelsSignedOut(text: string): boolean {
+  return text.trimStart().startsWith(GROK_MODELS_SIGNED_OUT);
 }
 
 function grokDefaultModel(records: DiscoveryRecord[]): string | undefined {
