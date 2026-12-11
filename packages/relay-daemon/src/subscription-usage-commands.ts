@@ -111,5 +111,6 @@ const child = spawn("agy", ["usage", "--json"], { stdio: ["ignore", "inherit", "
 child.once("error", () => { process.exitCode = 1; });
 child.once("close", (code) => { process.exitCode = code ?? 1; });
 `;
+    case "grok": return "process.exitCode = 1;";
   }
 }

@@ -21,6 +21,7 @@ import { agentCredentialEnv, customModelEndpointAgents, runAsAgent, type AgentEx
 //   pi      `pi --list-models` — only providers it can authenticate.
 //   opencode  `opencode models` — provider-qualified ids.
 //   antigravity  `agy models` — tab-separated model id and label.
+//   grok         `grok models` — bulleted model ids and `Default model:` line.
 //
 // A runtime behind a custom endpoint (a proxy or a compatible provider such
 // as DeepSeek) reports only the models that endpoint lists: its vendor's ids
@@ -100,6 +101,7 @@ const MODEL_SOURCES: Record<AgentName, readonly string[]> = {
   // `opencode models` prints one `provider/model` id per line.
   opencode: ["if command -v opencode >/dev/null 2>&1; then opencode models 2>/dev/null | emit list; fi"],
   antigravity: ['if command -v agy >/dev/null 2>&1 && models=$(agy models < /dev/null 2>/dev/null); then printf "%s\\n" "$models" | emit list; fi'],
+  grok: ['if command -v grok >/dev/null 2>&1 && models=$(grok models < /dev/null 2>/dev/null); then printf "%s\\n" "$models" | emit list; fi'],
 };
 
 export function buildModelDiscoveryScript(agent: AgentName): string {
@@ -155,7 +157,9 @@ export async function discoverAgentModels(
       const records = decodeRecords(stdout);
       const configuredDefault = agent === "antigravity"
         ? antigravityDefaultModel(records)
-        : records.find(({ source }) => source === "default-model")?.text;
+        : agent === "grok"
+          ? records.find(({ source }) => source === "default-model")?.text ?? grokDefaultModel(records)
+          : records.find(({ source }) => source === "default-model")?.text;
       if (configuredDefault && validModels([configuredDefault]).length) defaultModels[agent] = configuredDefault;
       const fresh = providerListText(stdout);
       if (fresh) providerLists.set(agent, fresh);
@@ -210,6 +214,8 @@ export function parseAgentModels(
       return validModels(texts("list").flatMap(openCodeListedModels));
     case "antigravity":
       return validModels(texts("list").flatMap(antigravityListedModels).map(({ id }) => id));
+    case "grok":
+      return validModels(texts("list").flatMap(grokListedModels));
   }
 }
 
@@ -247,6 +253,31 @@ function antigravityDefaultModel(records: DiscoveryRecord[]): string | undefined
   if (catalog.some(({ id }) => id === configured)) return configured;
   const matches = validModels(catalog.filter(({ label }) => label === configured).map(({ id }) => id));
   return matches.length === 1 ? matches[0] : undefined;
+}
+
+/** Model ids from `grok models` (`* grok-4.7 (default)` / `- grok-4.6`). */
+export function grokListedModels(text: string): string[] {
+  const models: string[] = [];
+  let inAvailable = false;
+  for (const line of text.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!inAvailable) {
+      if (/^Available models\s*:/i.test(trimmed)) inAvailable = true;
+      continue;
+    }
+    const match = /^[*-]\s+(\S+)/.exec(trimmed);
+    if (match) models.push(match[1]);
+  }
+  return models;
+}
+
+function grokDefaultModel(records: DiscoveryRecord[]): string | undefined {
+  for (const record of records) {
+    if (record.source !== "list") continue;
+    const match = /^\s*Default model\s*:\s*(\S+)/im.exec(record.text);
+    if (match?.[1]) return match[1];
+  }
+  return undefined;
 }
 
 function claudeModels(sources: {

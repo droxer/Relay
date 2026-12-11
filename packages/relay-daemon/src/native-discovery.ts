@@ -59,6 +59,7 @@ switch (agent) {
 
   case 'opencode': emit('list', await cli(['models'])); break;
   case 'antigravity': emit('list', await cli(['models'])); break;
+  case 'grok': emit('list', await cli(['models'])); break;
 }
 `;
 }
@@ -71,6 +72,7 @@ const configHomes = {
   codex: process.env.CODEX_HOME || path.join(home, '.codex'),
   pi: process.env.PI_CODING_AGENT_DIR || path.join(home, '.pi'),
   antigravity: path.join(home, '.gemini'),
+  grok: process.env.GROK_HOME || path.join(home, '.grok'),
 };
 for (const [agent, source] of Object.entries(sources)) {
   const config = configHomes[agent];

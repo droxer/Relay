@@ -2556,6 +2556,9 @@
     },
     "antigravity": {
       "blurb": "透過 Google Antigravity CLI 執行。"
+    },
+    "grok": {
+      "blurb": "透過 Grok Build CLI 執行。"
     }
   },
   "agents_page": {

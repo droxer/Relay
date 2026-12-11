@@ -340,6 +340,19 @@ export function buildAntigravityCommand(state: AgentState, workspacePath?: strin
   return runAsAgent(chainCommands([...envExports(launch.env), shellCommand(argv)]), workspacePath);
 }
 
+export function buildGrokCommand(state: AgentState, workspacePath?: string): string {
+  const launch = state.permission_prompt;
+  if (launch?.adapter !== "grok-acp") throw new Error("Grok Build requires its ACP launcher.");
+  const prompt = withResumeNote(withSkillInstructions(agentTaskPrompt(state), state), state);
+  const argv = [launch.command, ...launch.args, "--cwd", workspacePath ?? agentWorkspacePath(), "--prompt", prompt];
+  if (state.agent_model) argv.push("--model", state.agent_model);
+  const resume = resumeId(state);
+  if (resume) argv.push("--resume", resume);
+  if (trustedExecution()) argv.push("--trusted");
+  for (const image of state.input_images ?? []) argv.push("--image", `${image.mediaType}:${image.path}`);
+  return runAsAgent(chainCommands([...envExports(launch.env), shellCommand(argv)]), workspacePath);
+}
+
 export function buildPiPreflightCommand(): string {
   if (nativeWindowsExecution()) return runAsAgent(`
     await relayRun(["node", "--version"]);

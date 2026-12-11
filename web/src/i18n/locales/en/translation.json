@@ -2625,6 +2625,9 @@
     },
     "antigravity": {
       "blurb": "Runs via the Google Antigravity CLI."
+    },
+    "grok": {
+      "blurb": "Runs via the Grok Build CLI."
     }
   },
   "agents_page": {

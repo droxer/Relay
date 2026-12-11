@@ -21,6 +21,7 @@ def test_registration_keeps_why_a_runtime_is_not_ready() -> None:
         "codex": "unavailable",
         "opencode": "unresponsive",
         "antigravity": "unknown",
+        "grok": "unknown",
     }
     assert details["codex"]["detail"] == "Codex is not installed."
 

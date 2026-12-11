@@ -54,6 +54,10 @@ export function defaultModelDiscoveryScript(agent: AgentName): string {
     antigravity: String.raw`
       model = json(read(path.join(home, '.gemini', 'antigravity-cli', 'settings.json'))).model;
 `,
+    grok: String.raw`
+      const config = read(path.join(env.GROK_HOME || path.join(home, '.grok'), 'config.toml'));
+      model = scalar(config, 'model');
+`,
   };
   const emit = agent === "antigravity" ? String.raw`
   if (typeof model === 'string' && model.length <= 256 && model.trim()) {

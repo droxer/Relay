@@ -375,7 +375,7 @@ describe("permission adapter launch", () => {
       const support = getAgent(name).permissionPrompts;
       if (support.kind === "adapter") adapters.add(support.adapter);
     }
-    assert.deepEqual([...adapters].sort(), ["antigravity-acp", "claude-mcp", "codex-app-server", "opencode-acp", "pi-extension"]);
+    assert.deepEqual([...adapters].sort(), ["antigravity-acp", "claude-mcp", "codex-app-server", "grok-acp", "opencode-acp", "pi-extension"]);
     for (const adapter of adapters) {
       const launch = permissionAdapterLaunch(adapter, { env });
       assert.equal(launch.adapter, adapter);

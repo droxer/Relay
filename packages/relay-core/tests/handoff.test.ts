@@ -79,7 +79,7 @@ function codexStdout(message: string): string {
  * adapter, as does OpenCode when a native local run can ask for approval.
  */
 function refusedWithoutAdapter(agent: AgentName): boolean {
-  return agent === "antigravity" || (agent === "opencode"
+  return agent === "antigravity" || agent === "grok" || (agent === "opencode"
     && process.env.RELAY_RUN_AS_CURRENT_USER === "1"
     && (process.env.RELAY_LOCAL_PERMISSION_POLICY ?? "native") === "native");
 }
@@ -2079,8 +2079,8 @@ describe("agent registry", () => {
   });
 
   it("includes registered agents in a stable order", () => {
-    assert.deepEqual(AGENT_NAMES, ["claude", "pi", "codex", "opencode", "antigravity"]);
-    assert.equal(agentNameList(), "claude, pi, codex, opencode, antigravity");
+    assert.deepEqual(AGENT_NAMES, ["claude", "pi", "codex", "opencode", "antigravity", "grok"]);
+    assert.equal(agentNameList(), "claude, pi, codex, opencode, antigravity, grok");
   });
 
   it("exposes one adaptive command for every agent", () => {

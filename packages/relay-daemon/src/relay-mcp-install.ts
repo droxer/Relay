@@ -71,8 +71,10 @@ function install(options: InstallOptions): string[] {
   const installed: string[] = [];
   for (const runtime of options.runtimes) {
     let path: string; let keys: string[]; let entry: unknown;
-    if (runtime === 'codex') {
-      path = join(env.CODEX_HOME ?? join(home, '.codex'), 'config.toml');
+    if (runtime === 'codex' || runtime === 'grok') {
+      path = runtime === 'grok'
+        ? join(env.GROK_HOME ?? join(home, '.grok'), 'config.toml')
+        : join(env.CODEX_HOME ?? join(home, '.codex'), 'config.toml');
       const text = existsSync(path) ? readFileSync(path, 'utf8') : '';
       let config: any;
       try { config = parseToml(text); }
