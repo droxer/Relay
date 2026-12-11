@@ -19,6 +19,7 @@ export function parseAgentStream(agent: AgentName, raw: string): AgentSegment[] 
   if (agent === "pi") return parsePi(raw);
   if (agent === "opencode") return parseOpenCode(raw);
   if (agent === "antigravity") return parseOpenCode(raw, "Google Antigravity");
+  if (agent === "grok") return parseOpenCode(raw, "Grok Build");
   return parsePlain(raw);
 }
 
@@ -59,6 +60,7 @@ const AGENT_CHECKPOINT_TYPES: Record<AgentName, "each" | ReadonlySet<unknown>> =
   // `opencode run --format json` prints one whole event per line.
   opencode: "each",
   antigravity: "each",
+  grok: "each",
 };
 
 type AgentCheckpoint = { end: number; value: Record<string, unknown> };

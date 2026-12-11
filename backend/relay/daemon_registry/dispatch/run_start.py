@@ -133,7 +133,7 @@ def _run_start_command(
         **(
             {"reportRuntimeStartup": True}
             if sandbox.get("sandboxMode") == "none"
-            and assignment["executorKind"] in {"codex", "opencode", "antigravity"}
+            and assignment["executorKind"] in {"codex", "opencode", "antigravity", "grok"}
             and has_capability(sandbox, DAEMON_CAPABILITY_NATIVE_RUNTIME_STARTUP)
             else {}
         ),

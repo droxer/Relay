@@ -34,6 +34,7 @@ export class AgentStreamAccumulator {
     if (this.agent === "codex") return new CodexStreamParser();
     if (this.agent === "opencode") return new OpenCodeStreamParser();
     if (this.agent === "antigravity") return new OpenCodeStreamParser("Google Antigravity");
+    if (this.agent === "grok") return new OpenCodeStreamParser("Grok Build");
     return undefined;
   }
 

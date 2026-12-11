@@ -57,7 +57,7 @@ Optional:
   process is running. Relay keeps its own ownership marker until process exit
   so an in-process restart fails early with the owning daemon's details.
 - `RELAY_AGENT_HOME`: override the home inspected by local mode. By default,
-  local mode detects this user's existing Codex/Claude/Pi/OpenCode/Antigravity installations,
+  local mode detects this user's existing Codex/Claude/Pi/OpenCode/Antigravity/Grok Build installations,
   logins, skills, and MCP configuration under `HOME`.
 - `RELAY_USE_LOCAL_AGENT_HOME`: deprecated compatibility flag; local mode now
   uses this user's home by default.
@@ -100,6 +100,10 @@ Agent credentials:
   use the Gemini API provider, launch the daemon with `GEMINI_API_KEY`.
   Relay runs `agy acp`, available in Antigravity CLI 1.5.0 and later. Native
   runs show Antigravity permission requests in the Thread.
+- Grok Build uses the installed `grok` CLI. Run `grok login` (or set `XAI_API_KEY`),
+  then check `grok models` on the Computer. Refresh its runtimes in Relay and
+  choose Grok Build when creating an Agent. Relay runs `grok agent --no-leader stdio`
+  over ACP, forwarding permission requests and image attachments in the Thread.
 
 ## Operations
 

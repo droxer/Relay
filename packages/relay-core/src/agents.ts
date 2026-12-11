@@ -3,6 +3,7 @@ import {
   buildAntigravityCommand,
   buildClaudeCommand,
   buildCodexCommand,
+  buildGrokCommand,
   buildOpenCodeCommand,
   buildPiCommand,
   buildPiPreflightCommand,
@@ -36,7 +37,7 @@ export type SkillDelivery =
  * extension (`--extension <script>`): the launch's script is handed to `pi`
  * rather than run by node.
  */
-export type PermissionPromptAdapter = "claude-mcp" | "codex-app-server" | "opencode-acp" | "pi-extension" | "antigravity-acp";
+export type PermissionPromptAdapter = "claude-mcp" | "codex-app-server" | "opencode-acp" | "pi-extension" | "antigravity-acp" | "grok-acp";
 
 /** Whether a local, native-policy run of this runtime can ask a person before a tool use. */
 export type PermissionPromptSupport = { kind: "none" } | { kind: "adapter"; adapter: PermissionPromptAdapter };
@@ -208,6 +209,27 @@ export const AGENT_REGISTRY: Record<AgentName, AgentDefinition> = {
       command: () => runAsAgent(nativeWindowsExecution()
         ? 'await relayRun(["agy", "acp", "--help"], { capture: true, discardStdout: true }); await relayRun(["agy", "models"], { capture: true, discardStdout: true });'
         : "agy acp --help < /dev/null > /dev/null && agy models < /dev/null > /dev/null"),
+    },
+  },
+  grok: {
+    name: "grok",
+    nativeImageInput: true,
+    displayName: "Grok Build",
+    initial: "G",
+    maxFailures: 2,
+    buildCommand: buildGrokCommand,
+    createRenderer: () => new OpenCodeStreamRenderer("Grok Build"),
+    label: "Grok Build",
+    needsGuestAuth: false,
+    skillDelivery: { kind: "prompt-paths" },
+    permissionPrompts: { kind: "adapter", adapter: "grok-acp" },
+    adapterRequiredForExecution: true,
+    liveMessages: { kind: "adapter", delivery: "interrupt" },
+    preflight: {
+      label: "Grok Build sign-in",
+      command: () => runAsAgent(nativeWindowsExecution()
+        ? 'await relayRun(["grok", "agent", "stdio", "--help"], { capture: true, discardStdout: true }); await relayRun(["grok", "models"], { capture: true, discardStdout: true });'
+        : "grok agent stdio --help < /dev/null > /dev/null && grok models < /dev/null > /dev/null"),
     },
   },
 };

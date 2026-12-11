@@ -47,6 +47,7 @@ const AGENT_INVENTORY_SOURCES: Record<AgentName, AgentInventorySource> = {
     skillsPaths: ["antigravity-cli/skills", "config/skills", "skills"],
     mcpJson: ["config/mcp_config.json"],
   },
+  grok: { skillsPaths: ["skills"], mcpToml: ["config.toml"] },
 };
 
 const RECORD_SEPARATOR = "\t";
@@ -86,6 +87,7 @@ const CONFIG_HOMES: Record<AgentName, string> = {
   pi: '${PI_CODING_AGENT_DIR:-$home/.pi}',
   opencode: '${XDG_CONFIG_HOME:-$home/.config}/opencode',
   antigravity: '$home/.gemini',
+  grok: '${GROK_HOME:-$home/.grok}',
 };
 
 function buildInventoryScript(): string {

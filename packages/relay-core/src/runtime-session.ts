@@ -10,7 +10,7 @@ import { parseJsonObject } from "./shell.js";
  */
 const SESSION_ID = /^[A-Za-z0-9_-]{8,128}$/;
 
-export const RESUMABLE_AGENTS: readonly AgentName[] = ["claude", "codex", "antigravity"];
+export const RESUMABLE_AGENTS: readonly AgentName[] = ["claude", "codex", "antigravity", "grok"];
 
 export function extractRuntimeSessionId(stdout: string, agent: AgentName): string | undefined {
   if (!RESUMABLE_AGENTS.includes(agent)) return undefined;
@@ -19,7 +19,7 @@ export function extractRuntimeSessionId(stdout: string, agent: AgentName): strin
     if (!event) continue;
     const id = agent === "codex"
       ? event.type === "thread.started" ? event.thread_id : undefined
-      : agent === "antigravity" && event.type !== "relay.runtime.session" ? undefined : event.session_id;
+      : (agent === "antigravity" || agent === "grok") && event.type !== "relay.runtime.session" ? undefined : event.session_id;
     if (isResumableSessionId(id)) return id;
   }
   return undefined;

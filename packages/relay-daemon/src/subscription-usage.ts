@@ -57,6 +57,7 @@ export function parseSubscriptionWindows(agent: AgentName, response: unknown): S
       }).sort((left, right) => left.minutes - right.minutes);
     }).slice(0, MAX_WINDOWS);
   }
+  if (agent === "grok") return [];
   const usage = record(data.usage);
   return ([['rolling', FIVE_HOURS], ['weekly', WEEK], ['monthly', MONTH]] as const).flatMap(([key, minutes]) => {
     const { percent, resetsAt } = record(usage[key]);

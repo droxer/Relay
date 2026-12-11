@@ -10,6 +10,7 @@ const ADAPTER_SCRIPTS: Record<PermissionPromptAdapter, string> = {
   "codex-app-server": "./codex-app-server.js",
   "opencode-acp": "./opencode-acp.js",
   "antigravity-acp": "./antigravity-acp.js",
+  "grok-acp": "./grok-acp.js",
   "pi-extension": "./pi-extension.js",
 };
 
