@@ -12,7 +12,7 @@
   <a href="README.zh-TW.md">繁體中文</a>
 </p>
 
-Run AI agents on personal or managed computers and follow their work from your desktop or phone. Start a chat, assign a Task, or run a Workflow across multiple Agents. Relay supports Codex, Claude Code, Pi, OpenCode, the Google Antigravity CLI, and Grok Build.
+Run AI agents on personal or managed computers and follow their work from your desktop or phone. Start a chat, assign a Task, or run a Workflow across multiple Agents. Relay supports Codex, Claude Code, Pi, OpenCode, the Google Antigravity CLI, and [Grok Build](#use-grok-build).
 
 The backend coordinates work. Relay daemons run agents directly on personal computers, on managed cloud computers, or inside BoxLite sandboxes. [Computer and runtime setup](packages/relay-daemon/README.md)
 
@@ -129,7 +129,11 @@ On a personal computer connected to Relay, install Google Antigravity CLI (`agy`
 
 ### Use Grok Build
 
-On a personal computer connected to Relay, install the Grok Build CLI (`grok`). Run `grok login` (or set `XAI_API_KEY`), then run `grok models` to check your setup. In Relay, open that computer and select **Refresh runtimes**. Choose **Grok Build** when you create an agent.
+1. [Install the Grok Build CLI](https://github.com/xai-org/grok-build#installing-the-released-binary) on your connected personal Computer.
+2. Run `grok login` as the user who runs the Relay Daemon, or make `XAI_API_KEY` available to the Daemon. Run `grok models` to check that the CLI can list models.
+3. In Relay, open that Computer, select **Refresh runtimes**, and choose **Grok Build** when creating an Agent.
+
+Grok Build support requires Daemon 0.1.39 or later. Run `relay update` on an already connected Computer to update its Daemon.
 
 ## Learn more
 
