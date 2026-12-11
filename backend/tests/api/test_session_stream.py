@@ -600,3 +600,131 @@ def test_idle_stream_releases_the_sent_event_page(monkeypatch):
     monkeypatch.setattr(routes, "get_session_header_for_actor", lambda *args: {})
     monkeypatch.setattr(routes, "_sse_frame", encode_frame)
     asyncio.run(scenario())
+
+
+def test_session_events_sequence_cursor_resumes_directly_with_seq_ids(monkeypatch) -> None:
+    monkeypatch.setenv("RELAY_ADMIN_TOKEN", "admin_token")
+    with TemporaryDirectory() as root:
+        app = create_app(root)
+        client = TestClient(app)
+        _bootstrap_admin(client)
+
+        created = client.post("/api/v1/threads", json={"taskGoal": "sequence resume"})
+        assert created.status_code == 201
+        session_id = created.json()["id"]
+        done = client.post(
+            f"/api/v1/threads/{session_id}/decisions", json={"kind": "mark_done"}
+        )
+        assert done.status_code == 200
+        events = done.json()["events"]
+        assert len(events) >= 2
+
+        response = client.get(
+            f"/api/v1/threads/{session_id}/events?afterSequence=1&cursor=sequence"
+        )
+        assert response.status_code == 200
+        assert "id: seq:1\n" in response.text
+        assert [payload["id"] for payload in _message_payloads(response.text)] == [
+            event["id"] for event in events[1:]
+        ]
+
+        # Reconnecting with Last-Event-ID: seq:<last> yields no replayed events.
+        last_seq = len(events) - 1
+        resumed = client.get(
+            f"/api/v1/threads/{session_id}/events?afterSequence=0&cursor=sequence",
+            headers={"Last-Event-ID": f"seq:{last_seq}"},
+        )
+        assert resumed.status_code == 200
+        assert _message_payloads(resumed.text) == []
+        assert _parse_sse(resumed.text)[-1][0] == "done"
+
+
+def test_session_events_emits_rewind_control_frame_on_stale_or_ahead_cursor(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("RELAY_ADMIN_TOKEN", "admin_token")
+    with TemporaryDirectory() as root:
+        client = TestClient(create_app(root))
+        _bootstrap_admin(client)
+
+        created = client.post("/api/v1/threads", json={"taskGoal": "cursor reset"})
+        assert created.status_code == 201
+        session_id = created.json()["id"]
+        done = client.post(
+            f"/api/v1/threads/{session_id}/decisions", json={"kind": "mark_done"}
+        )
+        assert done.status_code == 200
+        events = done.json()["events"]
+
+        ahead = client.get(
+            f"/api/v1/threads/{session_id}/events?afterSequence=999&cursor=sequence"
+        )
+        assert ahead.status_code == 200
+        ahead_frames = _parse_sse(ahead.text)
+        assert ahead_frames[0][0] == "rewind"
+        assert json.loads(ahead_frames[0][1]) == {
+            "reason": "cursor_reset",
+            "nextSequence": 0,
+            "version": len(events),
+        }
+        assert [payload["id"] for payload in _message_payloads(ahead.text)] == [
+            event["id"] for event in events
+        ]
+
+        missing = client.get(
+            f"/api/v1/threads/{session_id}/events?after=evt_unknown"
+        )
+        assert missing.status_code == 200
+        missing_frames = _parse_sse(missing.text)
+        assert missing_frames[0][0] == "rewind"
+        assert json.loads(missing_frames[0][1])["reason"] == "cursor_reset"
+
+
+def test_agent_stream_rewound_reduces_and_streams_cleanly(monkeypatch) -> None:
+    monkeypatch.setenv("RELAY_ADMIN_TOKEN", "admin_token")
+    with TemporaryDirectory() as root:
+        app = create_app(root)
+        client = TestClient(app)
+        _bootstrap_admin(client)
+
+        created = client.post("/api/v1/threads", json={"taskGoal": "rewind retry"})
+        assert created.status_code == 201
+        session_id = created.json()["id"]
+        store = app.state.session_store
+        store.append_event(
+            session_id,
+            relay_event("agent.started", session_id, {"runId": "run_1", "agent": "codex"}),
+            hydrate_events=False,
+        )
+        store.append_event(
+            session_id,
+            relay_event(
+                "agent.output",
+                session_id,
+                {"runId": "run_1", "agent": "codex", "stream": "stdout", "text": "partial"},
+            ),
+            hydrate_events=False,
+        )
+        session = store.append_event(
+            session_id,
+            relay_event(
+                "agent.stream.rewound",
+                session_id,
+                {"runId": "run_1", "reason": "runtime_handoff"},
+            ),
+            hydrate_events=False,
+        )
+        assert session["agentRuns"][0]["id"] == "run_1"
+        assert session["agentRuns"][0]["rewound"] is True
+        assert session["agentRuns"][0]["rewindReason"] == "runtime_handoff"
+        assert session["agentRuns"][0]["status"] == "cancelled"
+
+        store.append_event(
+            session_id,
+            relay_event("session.completed", session_id, {"outcome": "done"}),
+            hydrate_events=False,
+        )
+        response = client.get(f"/api/v1/threads/{session_id}/events")
+        assert response.status_code == 200
+        event_types = [payload["type"] for payload in _message_payloads(response.text)]
+        assert "agent.stream.rewound" in event_types

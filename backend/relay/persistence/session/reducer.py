@@ -230,6 +230,29 @@ def _completed_run(run: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]
     return completed
 
 
+def _apply_agent_stream_rewound(session: dict[str, Any], event: dict[str, Any]) -> None:
+    run_id = event["runId"]
+    reason = event.get("reason")
+    superseded_by = event.get("supersededByRunId")
+    session["agentRuns"] = [
+        {
+            **run,
+            "rewound": True,
+            **({"rewindReason": reason} if reason else {}),
+            **({"supersededByRunId": superseded_by} if superseded_by else {}),
+            **(
+                {"status": "cancelled", "completedAt": event["timestamp"]}
+                if run.get("status") == "running"
+                else {}
+            ),
+        }
+        if run["id"] == run_id
+        else run
+        for run in session["agentRuns"]
+    ]
+    expire_permission_requests(session, event["timestamp"], run_id=run_id)
+
+
 def _apply_artifact_created(session: dict[str, Any], event: dict[str, Any]) -> None:
     append_artifacts(session, [event["artifact"]])
 
@@ -361,6 +384,7 @@ SESSION_EVENT_HANDLERS: dict[str, SessionEventHandler] = {
     "collaboration.round.started": _apply_collaboration_round_started,
     "agent.started": _apply_agent_started,
     "agent.completed": _apply_agent_completed,
+    "agent.stream.rewound": _apply_agent_stream_rewound,
     "artifact.created": _apply_artifact_created,
     "human.decision": _apply_human_decision,
     "session.completed": _apply_session_terminal,

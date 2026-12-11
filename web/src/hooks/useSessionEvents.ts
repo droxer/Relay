@@ -5,7 +5,13 @@ import { observedSessionEventCount, SESSIONS_QUERY_KEY, sessionTrailsSummary } f
 import type { RelaySession } from "../types";
 import { applySessionEventUnchecked, applySessionEventsUnchecked } from "../lib/sessionEvents";
 import { mergeSessionEventsIntoSessions, SessionEventIdIndex } from "../lib/sessionEventMerge";
-import { isTerminalSessionStatus, lastSessionEventId, sessionEventsUrl } from "../lib/sessionEventStream";
+import {
+  isTerminalSessionStatus,
+  lastSessionEventId,
+  parseSequenceCursor,
+  sessionEventSequence,
+  sessionEventsUrl,
+} from "../lib/sessionEventStream";
 import { browserFrameSchedulerHost, createFrameScheduler } from "../lib/frameScheduler";
 import { setSessionStreamConnected } from "../lib/sessionStreamStatus";
 import { fetchSessionSnapshot, reconcileSessionSnapshot } from "../lib/sessionSnapshotQuery";
@@ -34,15 +40,25 @@ export function useSessionEvents(sessionId: string | undefined, enabled: boolean
   const queryClient = useQueryClient();
   const [connection, setConnection] = useState(0);
   const retryDelay = useRef({ sessionId, milliseconds: FIRST_RETRY_MS });
+  const sequenceCursor = useRef<{ sessionId: string | undefined; nextSequence: number | undefined }>({
+    sessionId,
+    nextSequence: undefined,
+  });
 
   useEffect(() => {
     if (!sessionId || !enabled || typeof window === "undefined") return;
 
     if (retryDelay.current.sessionId !== sessionId) retryDelay.current = { sessionId, milliseconds: FIRST_RETRY_MS };
+    if (sequenceCursor.current.sessionId !== sessionId) {
+      sequenceCursor.current = { sessionId, nextSequence: undefined };
+    }
     const controller = new AbortController();
+    const initialSessions = queryClient.getQueryData<RelaySession[]>(SESSIONS_QUERY_KEY);
+    const afterSequence = sequenceCursor.current.nextSequence ?? sessionEventSequence(initialSessions, sessionId);
     const source = new EventSource(sessionEventsUrl(
       sessionId,
-      lastSessionEventId(queryClient.getQueryData<RelaySession[]>(SESSIONS_QUERY_KEY), sessionId),
+      lastSessionEventId(initialSessions, sessionId),
+      afterSequence,
     ), {
       withCredentials: true,
     });
@@ -130,6 +146,10 @@ export function useSessionEvents(sessionId: string | undefined, enabled: boolean
     };
 
     source.onmessage = (message) => {
+      const nextSequence = parseSequenceCursor(message.lastEventId);
+      if (nextSequence !== undefined) {
+        sequenceCursor.current = { sessionId, nextSequence };
+      }
       if (!message.data) return;
       try {
         enqueue([JSON.parse(message.data) as RelayEvent]);
@@ -137,6 +157,22 @@ export function useSessionEvents(sessionId: string | undefined, enabled: boolean
         // Ignore malformed frames; the list poll still reconciles state.
       }
     };
+
+    source.addEventListener("rewind", (event) => {
+      pending = [];
+      queued.clear();
+      scheduler.cancel();
+      try {
+        const payload = JSON.parse((event as MessageEvent<string>).data) as { nextSequence?: number };
+        sequenceCursor.current = {
+          sessionId,
+          nextSequence: typeof payload.nextSequence === "number" ? payload.nextSequence : 0,
+        };
+      } catch {
+        sequenceCursor.current = { sessionId, nextSequence: 0 };
+      }
+      void refreshSnapshot(0);
+    });
 
     source.addEventListener("batch", (message) => {
       if (!(message as MessageEvent<string>).data) return;
