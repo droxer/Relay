@@ -1,13 +1,16 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, expect, it, vi } from "vitest";
 import { RelayApiError } from "../src/api";
 import { ProjectSettingsPanel } from "../src/components/ProjectSettingsPanel";
 import type { ProjectRecord } from "../src/types";
 
-const { update, archive, unarchive, remove, getProject, confirm } = vi.hoisted(() => ({
-  update: vi.fn(), archive: vi.fn(), unarchive: vi.fn(), remove: vi.fn(), getProject: vi.fn(), confirm: vi.fn(),
+const { update, archive, unarchive, remove, getProject, getProjectGitHubIssueSync, listConnections, confirm } = vi.hoisted(() => ({
+  update: vi.fn(), archive: vi.fn(), unarchive: vi.fn(), remove: vi.fn(), getProject: vi.fn(),
+  getProjectGitHubIssueSync: vi.fn(), listConnections: vi.fn(), confirm: vi.fn(),
 }));
-vi.mock("../src/api", async (original) => ({ ...await original<typeof import("../src/api")>(), getProject }));
+vi.mock("../src/api", async (original) => ({ ...await original<typeof import("../src/api")>(), getProject, getProjectGitHubIssueSync }));
+vi.mock("../src/api-client/connections", async (original) => ({ ...await original<typeof import("../src/api-client/connections")>(), listConnections }));
 vi.mock("../src/hooks/useRelayMutations", () => ({ useRelayMutations: () => ({
   updateProjectMutation: { isPending: false, mutateAsync: update },
   archiveProjectMutation: { isPending: false, mutateAsync: archive },
@@ -23,15 +26,24 @@ const nameInput = () => screen.getByRole("textbox", { name: "project.name" }) as
 const save = () => fireEvent.click(screen.getByRole("button", { name: "project.save" }));
 
 function renderPanel(record: ProjectRecord = project, onDeleted = vi.fn()) {
-  const view = render(<ProjectSettingsPanel project={record} computer={computer} onDeleted={onDeleted} />);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(
+    <QueryClientProvider client={client}>
+      <ProjectSettingsPanel project={record} computer={computer} onDeleted={onDeleted} />
+    </QueryClientProvider>,
+  );
   return { ...view, onDeleted, rerenderWith: (next: ProjectRecord) => view.rerender(
-    <ProjectSettingsPanel project={next} computer={computer} onDeleted={onDeleted} />,
+    <QueryClientProvider client={client}>
+      <ProjectSettingsPanel project={next} computer={computer} onDeleted={onDeleted} />
+    </QueryClientProvider>,
   ) };
 }
 
 beforeEach(() => {
   update.mockReset().mockResolvedValue({ project });
   archive.mockReset(); unarchive.mockReset(); remove.mockReset(); getProject.mockReset();
+  getProjectGitHubIssueSync.mockReset().mockResolvedValue({ sync: null });
+  listConnections.mockReset().mockResolvedValue({ connections: [] });
   confirm.mockReset().mockResolvedValue(true);
 });
 
@@ -195,7 +207,12 @@ it("deletes the current version and leaves the project after confirmation", asyn
 it("hands the delete a way to open the thread that blocks it", async () => {
   remove.mockResolvedValue({ deletedProjectId: "p", workspaceCleanup: "queued" });
   const onOpenThread = vi.fn();
-  render(<ProjectSettingsPanel project={project} computer={computer} onDeleted={vi.fn()} onOpenThread={onOpenThread} />);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <ProjectSettingsPanel project={project} computer={computer} onDeleted={vi.fn()} onOpenThread={onOpenThread} />
+    </QueryClientProvider>,
+  );
   fireEvent.click(screen.getByRole("button", { name: "project.delete" }));
   await waitFor(() => expect(remove).toHaveBeenCalledWith({ projectId: "p", expectedVersion: 1, openThread: onOpenThread }));
 });

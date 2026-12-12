@@ -85,8 +85,9 @@ Settings. An incomplete or invalid configuration fails startup.
 
 Use a GitHub **OAuth App** for the new provider-neutral flow. It requests
 `read:user repo offline_access`; GitHub's repository consent is broader than
-Relay's exposed tools. Relay permits only issue reads on explicitly selected
-repositories. Set `RELAY_CONNECTIONS_GITHUB_CLIENT_ID`,
+Relay's exposed tools. Agent tools can only read Issues on selected repositories.
+[GitHub Issue Sync](github-connection.md#github-issue-sync) lets a Project owner
+separately authorize the backend to close linked Issues. Set `RELAY_CONNECTIONS_GITHUB_CLIENT_ID`,
 `RELAY_CONNECTIONS_GITHUB_CLIENT_SECRET`, and
 `RELAY_CONNECTIONS_GITHUB_CALLBACK_URL`. Register the public API origin plus
 `/api/v1/connections/callback/github` as the callback. This is separate from the

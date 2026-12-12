@@ -1,4 +1,4 @@
-"""Reading a GitHub repository's issues over the REST API.
+"""Read GitHub Issues and close linked Issues for a configured Project.
 
 The import only ever reads, and only from ``api.github.com``: the host is
 fixed, redirects are not followed, and a repository is named by validated
@@ -59,7 +59,10 @@ def parse_repository(value: Any) -> Repository:
         raise GitHubError(400, "github_repository_required")
     text = value.strip()
     if "://" in text or text.startswith("github.com/"):
-        parts = urlsplit(text if "://" in text else f"https://{text}")
+        try:
+            parts = urlsplit(text if "://" in text else f"https://{text}")
+        except ValueError as error:
+            raise GitHubError(400, "github_repository_invalid") from error
         if parts.scheme != "https" or (parts.hostname or "").lower() not in ("github.com", "www.github.com"):
             raise GitHubError(400, "github_repository_invalid")
         text = parts.path
@@ -103,21 +106,40 @@ class GitHubIssueClient:
     def __exit__(self, *_exc: object) -> None:
         self._client.close()
 
-    def require_repository(self, repo: Repository) -> None:
+    def require_repository(self, repo: Repository) -> dict[str, Any]:
         response = self._get(f"/repos/{repo.owner}/{repo.name}", None)
         payload = response.json()
         if not isinstance(payload, dict):
             raise GitHubError(502, "github_unexpected_response")
         if not self._authenticated and (payload.get("private") is not False or payload.get("visibility") != "public"):
             raise GitHubError(403, "github_public_repositories_only")
+        return payload
+
+    def close_issue(self, repo: Repository, number: int) -> None:
+        if not self._authenticated:
+            raise GitHubError(403, "github_forbidden")
+        try:
+            response = self._client.patch(
+                f"/repos/{repo.full_name}/issues/{number}",
+                json={"state": "closed", "state_reason": "completed"},
+            )
+        except httpx.HTTPError as error:
+            raise GitHubError(502, "github_unreachable") from error
+        if response.status_code != 200:
+            raise _error_for(response)
+        issue = normalize_issue(response.json(), repo)
+        if not issue or issue["number"] != number or issue["state"] != "closed":
+            raise GitHubError(502, "github_unexpected_response")
 
     def list_issues(
-        self, repo: Repository, *, state: str = "open", labels: str = "", page: int = 1
+        self, repo: Repository, *, state: str = "open", labels: str = "", page: int = 1, since: str | None = None
     ) -> IssuePage:
         params: dict[str, Any] = {
             "state": state, "per_page": PAGE_SIZE, "page": page,
             "sort": "created", "direction": "desc",
         }
+        if since:
+            params["since"] = since
         if labels:
             params["labels"] = labels
         response = self._get(f"/repos/{repo.owner}/{repo.name}/issues", params)
@@ -148,7 +170,8 @@ class GitHubIssueClient:
 
 def _error_for(response: httpx.Response) -> GitHubError:
     status = response.status_code
-    if status in (403, 429) and response.headers.get("x-ratelimit-remaining") == "0":
+    limited = response.headers.get("x-ratelimit-remaining") == "0" or "retry-after" in response.headers
+    if status == 429 or (status == 403 and limited):
         return GitHubError(429, "github_rate_limited")
     if status == 401:
         # Never answer 401: the web client reads that as its own sign-out.
@@ -177,7 +200,7 @@ def normalize_issue(item: Any, repo: Repository) -> dict[str, Any] | None:
     if not isinstance(item, dict):
         return None
     number, title = item.get("number"), item.get("title")
-    if not isinstance(number, int) or number < 1 or not isinstance(title, str):
+    if type(number) is not int or number < 1 or not isinstance(title, str):
         return None
     raw_user = item.get("user")
     user: dict[str, Any] = raw_user if isinstance(raw_user, dict) else {}

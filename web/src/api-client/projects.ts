@@ -1,5 +1,6 @@
 import type {
   CreateProjectInput,
+  ProjectGitHubIssueSyncResponse,
   ProjectMember,
   ProjectListItem,
   ProjectRailItem,
@@ -8,6 +9,7 @@ import type {
   ProjectSetupResponse,
   ProjectsResponse,
   RelayTask,
+  SaveProjectGitHubIssueSyncInput,
   StartProjectSetupInput,
   UpdateProjectInput,
 } from "../types.ts";
@@ -154,4 +156,33 @@ export interface ProjectDeletion {
 export function deleteProject(projectId: string, expectedVersion: number): Promise<ProjectDeletion> {
   const query = new URLSearchParams({ expectedVersion: String(expectedVersion) });
   return apiJson(`/projects/${encodeURIComponent(projectId)}?${query.toString()}`, { method: "DELETE" });
+}
+
+export function getProjectGitHubIssueSync(
+  projectId: string,
+  signal?: AbortSignal,
+): Promise<ProjectGitHubIssueSyncResponse> {
+  return apiJson<ProjectGitHubIssueSyncResponse>(
+    `/projects/${encodeURIComponent(projectId)}/github-issue-sync`,
+    { signal },
+  );
+}
+
+export function saveProjectGitHubIssueSync(
+  projectId: string,
+  input: SaveProjectGitHubIssueSyncInput,
+): Promise<ProjectGitHubIssueSyncResponse> {
+  return apiJson<ProjectGitHubIssueSyncResponse>(
+    `/projects/${encodeURIComponent(projectId)}/github-issue-sync`,
+    { method: "PUT", body: input },
+  );
+}
+
+export function deleteProjectGitHubIssueSync(
+  projectId: string,
+): Promise<ProjectGitHubIssueSyncResponse> {
+  return apiJson<ProjectGitHubIssueSyncResponse>(
+    `/projects/${encodeURIComponent(projectId)}/github-issue-sync`,
+    { method: "DELETE" },
+  );
 }
