@@ -13,7 +13,7 @@ function withPermissionAdapter(agent: AgentName, state: AgentState): AgentState 
 test('all runtime commands receive the same live project lead tool contract', () => {
   const state={...initialAgentState('What should we do next?'), project_manager:{projectId:'p',agentId:'a',bindingRevision:1,toolCommand:'node ".relay/manager-test/tool.cjs"'}};
   const prompt=agentTaskPrompt(state);
-  assert.match(prompt,/EVERY turn read fresh project data/);
+  assert.match(prompt,/Read fresh project data before answering or acting on requests that depend on the Project's current state/);
   assert.match(prompt,/owner reviews and applies/);
   assert.match(prompt,/taskId,fields/);
   assert.match(prompt,/relay_create_workflow.*projectId.*workflowSteps/);

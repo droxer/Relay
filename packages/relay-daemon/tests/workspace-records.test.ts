@@ -16,7 +16,7 @@ test("agent prompts distinguish deliverables from thread progress", () => {
   });
   assert.match(prompt, /Write generated deliverables to `artifacts\//);
   assert.match(prompt, /\.relay\/threads\/ses_one\/HANDOFF.md/);
-  assert.match(prompt, /previous record `HANDOFF.md`/);
+  assert.match(prompt, /If you need the record and `\.relay\/threads\/ses_one\/HANDOFF\.md` is missing, look for the previous record `HANDOFF\.md`/);
 });
 
 test("agent prompts name the project workspace itself as the deliverable location", () => {

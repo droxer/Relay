@@ -406,7 +406,7 @@ describe("prompts", () => {
     assert.match(asked, /write `\.relay\/next-steps\.json` as JSON: \{"nextSteps"/);
     assert.match(asked, /1–3 follow-up requests/);
     assert.match(asked, /If you stopped before the work was done, suggest the specific requests that would finish it/);
-    assert.match(asked, /never mention it in your reply/);
+    assert.match(asked, /Never mention Relay control files in your reply/);
     assert.doesNotMatch(plain, /\[Next steps\]/);
   });
   it("omits the project section outside a project", () => {
@@ -436,8 +436,9 @@ describe("prompts", () => {
     }));
 
     assert.match(prompt, /\[Execution policy\]/);
-    assert.match(prompt, /Decide the smallest useful way to handle the user's goal/);
-    assert.match(prompt, /answer directly, investigate, plan, modify the workspace, validate, or ask for missing input/);
+    assert.match(prompt, /^\[Execution policy\]\nFirst decide whether the user wants an answer, an investigation, or an action/);
+    assert.match(prompt, /If the request needs current facts, prior work, or changes, use only the checks and actions needed to resolve it/);
+    assert.match(prompt, /Follow the required assignment, verification, and reporting instructions below/);
     assert.match(prompt, /Respond to the prior teammates' work directly/);
   });
   it("applies the reply language to live questions and permission requests", () => {
@@ -459,23 +460,28 @@ describe("prompts", () => {
     const prompt = claudeTaskPrompt(taskState);
 
     assert.match(prompt, /\[Handoff notes\]\n`HANDOFF\.md` in the workspace/);
-    assert.match(prompt, /If an older `PROGRESS\.md` is in the workspace, .* carry what still applies into `HANDOFF\.md`/);
-    assert.match(prompt, /Read it before you start/);
-    assert.match(prompt, /Before you finish, update it/);
+    assert.match(prompt, /If you need the record and `HANDOFF\.md` is missing, look for its former name `PROGRESS\.md`/);
+    assert.match(prompt, /Read the record before continuing or taking over work that depends on earlier progress/);
+    assert.match(prompt, /automation runs that depend on previous occurrences/);
+    assert.match(prompt, /For substantial work, create the record before implementation if needed/);
     assert.match(prompt, /after each meaningful milestone/);
+    assert.match(prompt, /before finishing or handing off/);
     assert.match(prompt, /exact next action/);
-    assert.match(prompt, /simple exchange/);
   });
-  it("asks every task run to update the handoff notes", () => {
+  it("asks agents to skip handoff lookup on fresh threads and self-contained questions", () => {
     const taskState = state({
-      task_goal: "What is left here?",
+      task_goal: "What is 2 plus 2?",
       progress_file: "HANDOFF.md",
+      next_steps_file: ".relay/next-steps.json",
     });
 
     const prompt = buildClaudeCommand(taskState);
 
-    assert.match(prompt, /Read it before you start/);
-    assert.match(prompt, /Before you finish, update it/);
+    assert.match(prompt, /reply directly\. Skip progress updates, tool calls, workspace inspection, and handoff lookups for self-contained questions/);
+    assert.match(prompt, /Skip the handoff lookup on a fresh thread with no earlier work/);
+    assert.match(prompt, /For self-contained questions, answer from the conversation without reading or writing handoff notes/);
+    assert.match(prompt, /Skip the file for self-contained questions/);
+    assert.doesNotMatch(prompt, /Read it before you start/);
   });
   it("asks a run to state whether the task is finished", () => {
     const roundState = state({
@@ -658,7 +664,7 @@ describe("prompts", () => {
     const command = buildCodexCommand(state({ task_goal: "Review this branch exactly how I asked" }));
 
     assert.match(prompt, /Review this branch exactly how I asked/);
-    assert.match(prompt, /Decide the smallest useful way/);
+    assert.match(prompt, /First decide whether the user wants/);
     assert.doesNotMatch(prompt, /RELAY_REVIEW_VERDICT/);
     assert.match(command, /Review this branch exactly how I asked/);
     assert.doesNotMatch(command, /RELAY_REVIEW_VERDICT/);

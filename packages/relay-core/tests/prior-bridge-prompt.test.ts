@@ -97,7 +97,7 @@ describe("prior agent bridge in prompts", () => {
       prior_agent_bridge: "[Previous from @claude]\nStart with a read-only audit.",
     };
     const out = agentTaskPrompt(state);
-    assert.match(out, /Decide the smallest useful way/);
+    assert.match(out, /First decide whether the user wants/);
     assert.match(out, /\[Previous from @claude\]\nStart with a read-only audit/);
     assert.match(out, /\[User\]\ndesign the rollout/);
   });
