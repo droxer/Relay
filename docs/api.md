@@ -1587,6 +1587,31 @@ Errors are the `detail` codes `github_repository_required`,
 `github_rate_limited` (429);
 `github_unavailable`, `github_unreachable` (502); and `github_timeout` (504).
 
+### Project GitHub Issue Sync
+
+The signed-in Project owner can configure one repository through
+`/api/v1/projects/{projectId}/github-issue-sync`:
+
+| Method | Behavior |
+|---|---|
+| `GET` | Read the configuration and current sync status |
+| `PUT` | Enable or retry with exactly `{connectionId, repository}` |
+| `DELETE` | Disable sync and revoke existing write-back links; keep Tasks |
+
+All successful responses are `{sync: null}` when disabled, or
+`{sync: {connectionId, repository, status, lastSyncAt, error}}`. Status is
+`active`, `retrying`, or `paused`; `lastSyncAt` and `error` may be null.
+Enabling requires the owner's connected GitHub Connection and an enabled,
+unarchived Project. Changing an active binding returns
+`409 github_sync_already_configured`; disable it first.
+
+The backend first imports all open Issues, then new open Issues, into Backlog.
+Pull requests and existing imports are skipped. Only Tasks created by this
+binding can close their corresponding Issue when `done`. Local Tasks never
+create or update GitHub Issues, and manual imports never write back. Temporary
+failures retry independently of Task completion; authorization failures pause
+sync. Archived or disabled Projects stop polling and writing back.
+
 ### Live Thread activity
 
 `GET /api/v1/threads/activity/changes` opens an authenticated server-sent event

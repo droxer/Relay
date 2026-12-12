@@ -26,7 +26,7 @@ from .persistence.engine import postgres_conninfo
 
 CONTROL_QUEUE = "relay_control"
 CONTROL_TASKS = frozenset({
-    "relay.scheduler", "relay.computer_notifications", "relay.execution_recovery",
+    "relay.github_issue_sync", "relay.scheduler", "relay.computer_notifications", "relay.execution_recovery",
     "relay.artifact_index", "relay.artifact_deletion", "relay.recover_stalled_jobs", "relay.prune_jobs",
 })
 
@@ -70,6 +70,7 @@ class BackgroundServices:
     execution_lifecycle: Any
     artifact_indexer: Any = None
     artifact_deletion: Any = None
+    issue_sync: Any = None
 
     @classmethod
     def from_state(cls, state: Any) -> BackgroundServices:
@@ -79,6 +80,7 @@ class BackgroundServices:
             state.execution_lifecycle,
             getattr(state, "artifact_indexer", None),
             getattr(state, "artifact_deletion", None),
+            getattr(state, "issue_sync", None),
         )
 
 
@@ -135,6 +137,11 @@ def create_worker_app(
     @periodic("relay.execution_recovery", services.execution_lifecycle.interval_seconds)
     async def execution_recovery(timestamp: int) -> None:
         await _finish_thread(services.execution_lifecycle.tick)
+
+    if services.issue_sync is not None:
+        @periodic("relay.github_issue_sync", services.issue_sync.interval_seconds)
+        async def github_issue_sync(timestamp: int) -> None:
+            await _finish_thread(services.issue_sync.tick)
 
     if services.artifact_indexer is not None:
         @periodic("relay.artifact_index", services.artifact_indexer.interval_seconds)

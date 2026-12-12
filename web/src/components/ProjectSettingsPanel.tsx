@@ -20,6 +20,7 @@ import {
   type NodeOwnership,
 } from "./icons";
 import { ProjectContextField, ProjectDescriptionField, ProjectGoalField, ProjectNameField } from "./ProjectFormFields";
+import { ProjectGitHubIssueSyncSection } from "./ProjectGitHubIssueSyncSection";
 
 type Draft = { name: string; description: string; goal: string; context: string };
 const briefFields = ["description", "goal", "context"] as const;
@@ -241,6 +242,8 @@ export function ProjectSettingsPanel({
           </div>
         </footer>
       </form>
+
+      <ProjectGitHubIssueSyncSection key={project.id} projectId={project.id} archived={archived} />
 
       <section className="project-settings-section project-settings-section--danger" aria-labelledby="project-settings-danger">
         <header className="project-settings-head">

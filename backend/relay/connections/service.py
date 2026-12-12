@@ -187,7 +187,7 @@ class ConnectionService:
                 "revision": current["revision"] + 1, "updatedAt": now_iso()}, current.get("sealedSecret"))
 
     def github_import_token(self, owner: str, connection_id: str) -> str:
-        """User-initiated issue import; never borrows another owner's Connection."""
+        """Resolve the owner-selected GitHub identity for import or Project Issue sync."""
         record = self._connection(owner, connection_id)
         if record["provider"] != "github" or "github.list_issues" not in record["actions"]:
             raise ConnectionError("connection_access_denied", 403)
