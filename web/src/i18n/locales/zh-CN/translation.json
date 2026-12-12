@@ -1266,15 +1266,42 @@
     "runtime_detail_failed": "就绪检查失败。请展开原始诊断查看详情。",
     "runtime_detail_failed_without_diagnostic": "这台电脑没有报告就绪检查失败的原因。请查看这台电脑上的 Relay 客户端日志。",
     "runtime_failure": {
-      "subscription_unavailable": { "label": "订阅不可用", "detail": "请检查已连接的服务商账户是否有适用于该运行时的有效订阅。" },
-      "usage_limit": { "label": "用量已达上限", "detail": "请查看服务商账户的用量和额度重置时间。" },
-      "login_required": { "label": "需要登录", "detail": "请在这台电脑上登录该运行时，然后刷新状态。" },
-      "authentication_failed": { "label": "身份验证失败", "detail": "请检查这台电脑上的运行时登录状态或 API 密钥。" },
-      "access_denied": { "label": "访问被拒绝", "detail": "请检查已连接的账户是否有权使用所配置的服务商或模型。" },
-      "rate_limited": { "label": "请求过于频繁", "detail": "服务商正在限制请求频率。请稍等片刻，再刷新运行时状态。" },
-      "network_error": { "label": "网络连接失败", "detail": "请检查这台电脑的网络、DNS 或代理设置。" },
-      "provider_unavailable": { "label": "服务商暂不可用", "detail": "服务商返回了服务错误。请在服务恢复后刷新运行时状态。" },
-      "configuration_error": { "label": "配置错误", "detail": "请检查这台电脑上的运行时配置。" }
+      "subscription_unavailable": {
+        "label": "订阅不可用",
+        "detail": "请检查已连接的服务商账户是否有适用于该运行时的有效订阅。"
+      },
+      "usage_limit": {
+        "label": "用量已达上限",
+        "detail": "请查看服务商账户的用量和额度重置时间。"
+      },
+      "login_required": {
+        "label": "需要登录",
+        "detail": "请在这台电脑上登录该运行时，然后刷新状态。"
+      },
+      "authentication_failed": {
+        "label": "身份验证失败",
+        "detail": "请检查这台电脑上的运行时登录状态或 API 密钥。"
+      },
+      "access_denied": {
+        "label": "访问被拒绝",
+        "detail": "请检查已连接的账户是否有权使用所配置的服务商或模型。"
+      },
+      "rate_limited": {
+        "label": "请求过于频繁",
+        "detail": "服务商正在限制请求频率。请稍等片刻，再刷新运行时状态。"
+      },
+      "network_error": {
+        "label": "网络连接失败",
+        "detail": "请检查这台电脑的网络、DNS 或代理设置。"
+      },
+      "provider_unavailable": {
+        "label": "服务商暂不可用",
+        "detail": "服务商返回了服务错误。请在服务恢复后刷新运行时状态。"
+      },
+      "configuration_error": {
+        "label": "配置错误",
+        "detail": "请检查这台电脑上的运行时配置。"
+      }
     },
     "runtime_detail_unknown": "此电脑尚未报告运行时状态。",
     "runtime_original_diagnostic": "原始诊断",
@@ -2940,7 +2967,56 @@
       "unsupported-policy-version": "不支持此授权策略版本。"
     },
     "search_label": "搜索技能",
-    "search_placeholder": "搜索技能…"
+    "search_placeholder": "搜索技能…",
+    "granted_all_short": "已授权全部",
+    "granted_agents_short": "已授权 {{count}} 个",
+    "not_granted": "未授权",
+    "group_granted_count": "已授权 {{granted}}/{{total}}",
+    "grant_filter_label": "授权状态",
+    "filter_all_grants": "全部授权",
+    "filter_granted": "已授权",
+    "filter_ungranted": "未授权",
+    "authorize_short": "授权",
+    "manage_access_short": "已授权",
+    "authorize_for": "将 {{name}} 授权给我的智能体",
+    "authorize_agents": "授权给智能体",
+    "my_agents_access": "我的智能体授权",
+    "access_load_failed": "无法加载技能授权，请重试。",
+    "access_update_failed": "技能授权更新失败，请重试。",
+    "grant_all_agents": "授权全部智能体",
+    "revoke_all_agents": "取消我的全员授权范围",
+    "updating_access": "正在更新…",
+    "manage_access": "管理授权",
+    "all_agents_granted_note": "已对当前及未来的所有智能体自动生效。",
+    "agent_inherited_hint": "通过全部智能体或团队授权继承，点击管理授权范围。",
+    "click_to_grant_agent": "点击授权给 {{name}}",
+    "click_to_revoke_agent": "点击取消对 {{name}} 的授权",
+    "more_agents_count": "还有 {{count}} 个",
+    "no_enabled_agents_hint": "暂无启用的智能体，仍可点击上方按钮授权给未来创建的智能体。",
+    "select_all_agents": "全选",
+    "deselect_all_agents": "取消全选",
+    "my_granted": "我已授权的对象",
+    "other_users_granted": "其他用户的授权",
+    "org_scope_label": "组织全局",
+    "assignment_scope": {
+      "user": "用户",
+      "team": "团队",
+      "agent": "智能体",
+      "project": "项目",
+      "org": "组织"
+    },
+    "manual_only_rules": "仅手动调用例外",
+    "manual_only_badge": "仅手动调用",
+    "enable_auto_access": "转为自动授权",
+    "remove_override": "移除例外",
+    "remove_override_confirm_title": "移除“{{name}}”的仅手动调用例外？",
+    "remove_override_restore_inherited": "移除该例外后，此对象可能会重新继承上层（组织、团队或全部智能体，含未在此展示的规则）的自动授权。",
+    "no_additional_agent_candidates": "暂无可新增的智能体。已配置仅手动调用例外的智能体列在下方。",
+    "legacy_grant_badge": "旧版授权",
+    "agent_manual_override_hint": "当前为仅手动调用例外，点击可管理规则或转为自动授权。",
+    "click_to_remove_direct_assignment": "点击移除对 {{name}} 的直接授权（其他继承或旧版授权仍可能生效）",
+    "remove_direct_assignment": "移除此条直接授权",
+    "remove_legacy_grant": "移除旧版授权"
   },
   "list": {
     "sort_by_ascending": "按 {{column}} 升序排序",

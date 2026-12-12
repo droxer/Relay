@@ -1298,15 +1298,42 @@
     "runtime_detail_failed": "The readiness check failed. Inspect the original diagnostic for details.",
     "runtime_detail_failed_without_diagnostic": "The Computer did not report why the readiness check failed. Check the Relay client logs on this Computer.",
     "runtime_failure": {
-      "subscription_unavailable": { "label": "Subscription unavailable", "detail": "Check whether the connected provider account has an active subscription for this runtime." },
-      "usage_limit": { "label": "Usage limit reached", "detail": "Check the connected provider account’s usage and when its allowance resets." },
-      "login_required": { "label": "Sign-in required", "detail": "Sign in to this runtime on the Computer and refresh its status." },
-      "authentication_failed": { "label": "Authentication failed", "detail": "Check this runtime’s login or API key on the Computer." },
-      "access_denied": { "label": "Access denied", "detail": "Check whether the connected account has access to the configured provider or model." },
-      "rate_limited": { "label": "Too many requests", "detail": "The provider is limiting requests. Wait briefly and refresh the runtime status." },
-      "network_error": { "label": "Network connection failed", "detail": "Check the Computer’s network, DNS, or proxy settings." },
-      "provider_unavailable": { "label": "Provider unavailable", "detail": "The provider returned a service error. Refresh the runtime status after it recovers." },
-      "configuration_error": { "label": "Configuration error", "detail": "Check the runtime configuration on this Computer." }
+      "subscription_unavailable": {
+        "label": "Subscription unavailable",
+        "detail": "Check whether the connected provider account has an active subscription for this runtime."
+      },
+      "usage_limit": {
+        "label": "Usage limit reached",
+        "detail": "Check the connected provider account’s usage and when its allowance resets."
+      },
+      "login_required": {
+        "label": "Sign-in required",
+        "detail": "Sign in to this runtime on the Computer and refresh its status."
+      },
+      "authentication_failed": {
+        "label": "Authentication failed",
+        "detail": "Check this runtime’s login or API key on the Computer."
+      },
+      "access_denied": {
+        "label": "Access denied",
+        "detail": "Check whether the connected account has access to the configured provider or model."
+      },
+      "rate_limited": {
+        "label": "Too many requests",
+        "detail": "The provider is limiting requests. Wait briefly and refresh the runtime status."
+      },
+      "network_error": {
+        "label": "Network connection failed",
+        "detail": "Check the Computer’s network, DNS, or proxy settings."
+      },
+      "provider_unavailable": {
+        "label": "Provider unavailable",
+        "detail": "The provider returned a service error. Refresh the runtime status after it recovers."
+      },
+      "configuration_error": {
+        "label": "Configuration error",
+        "detail": "Check the runtime configuration on this Computer."
+      }
     },
     "runtime_detail_unknown": "This computer has not reported a runtime status yet.",
     "runtime_original_diagnostic": "Original diagnostic",
@@ -3015,7 +3042,56 @@
       "unsupported-policy-version": "This grant policy version is not supported."
     },
     "search_label": "Search skills",
-    "search_placeholder": "Search skills…"
+    "search_placeholder": "Search skills…",
+    "granted_all_short": "All agents",
+    "granted_agents_short": "{{count}} granted",
+    "not_granted": "Not authorized",
+    "group_granted_count": "{{granted}}/{{total}} authorized",
+    "grant_filter_label": "Authorization status",
+    "filter_all_grants": "All status",
+    "filter_granted": "Authorized",
+    "filter_ungranted": "Not authorized",
+    "authorize_short": "Authorize",
+    "manage_access_short": "Access",
+    "authorize_for": "Authorize {{name}} for my agents",
+    "authorize_agents": "Authorize agents",
+    "my_agents_access": "My agents access",
+    "access_load_failed": "Could not load skill authorization. Try again.",
+    "access_update_failed": "Could not update skill authorization. Try again.",
+    "grant_all_agents": "Authorize all my agents",
+    "revoke_all_agents": "Remove my all-agent assignment",
+    "updating_access": "Updating…",
+    "manage_access": "Manage access",
+    "all_agents_granted_note": "Automatically available to all of your current and future agents.",
+    "agent_inherited_hint": "Inherited from all-agents or team access. Click to manage scope.",
+    "click_to_grant_agent": "Click to authorize for {{name}}",
+    "click_to_revoke_agent": "Click to revoke from {{name}}",
+    "more_agents_count": "+{{count}} more",
+    "no_enabled_agents_hint": "No enabled agents yet. You can still authorize all future agents above.",
+    "select_all_agents": "Select all",
+    "deselect_all_agents": "Clear selection",
+    "my_granted": "My authorized targets",
+    "other_users_granted": "Other users’ authorizations",
+    "org_scope_label": "Organization-wide",
+    "assignment_scope": {
+      "user": "User",
+      "team": "Team",
+      "agent": "Agent",
+      "project": "Project",
+      "org": "Organization"
+    },
+    "manual_only_rules": "Manual-only rules",
+    "manual_only_badge": "Manual only",
+    "enable_auto_access": "Enable automatic access",
+    "remove_override": "Remove exception",
+    "remove_override_confirm_title": "Remove manual-only exception for {{name}}?",
+    "remove_override_restore_inherited": "Removing this exception may restore inherited automatic authorization from an organization, team, or all-agents rule (including scopes not shown here).",
+    "no_additional_agent_candidates": "No remaining agents to add. Agents with manual-only rules are listed below.",
+    "legacy_grant_badge": "Legacy grant",
+    "agent_manual_override_hint": "Set to manual-only invocation. Click to manage or convert to automatic access.",
+    "click_to_remove_direct_assignment": "Click to remove direct assignment for {{name}} (inherited or legacy access may still apply)",
+    "remove_direct_assignment": "Remove direct assignment",
+    "remove_legacy_grant": "Remove legacy grant"
   },
   "list": {
     "sort_by_ascending": "Sort by {{column}}, ascending",

@@ -127,8 +127,9 @@ def test_skill_catalog_reads_projections_and_counts_without_history(client):
         event.remove(engine, "before_cursor_execute", record)
     assert all("skill_events" not in statement for statement in queries)
     assert sum("\nFROM skills" in statement for statement in queries) == 1
-    [assignments] = [statement for statement in queries if "FROM skill_assignments" in statement]
-    assert "count(" in assignments and "GROUP BY" in assignments
+    assignment_queries = [statement for statement in queries if "FROM skill_assignments" in statement]
+    assert len(assignment_queries) <= 2
+    assert any("count(" in statement and "GROUP BY" in statement for statement in assignment_queries)
 
 @pytest.mark.parametrize("mutation,expected", [
     ({"files": [{"path": "SKILL.md", "contentBase64": "not base64!"}]}, 422),
@@ -300,6 +301,7 @@ def test_grant_codex_and_merged_agent_view_then_revoke(client):
     url = f"/api/v1/skills/{skill['id']}/grants"
     response = client.post(url, json={"agentIds": [agent["id"]]})
     assert response.status_code == 200, response.text
+    assert client.get(f"/api/v1/skills/{skill['id']}").json()["legacyGrantedAgentIds"] == [agent["id"]]
     detail = next(item for item in client.get("/api/v1/agents").json()["agents"] if item["id"] == agent["id"])
     assert any(item["source"] == "node" and item["name"] == "local" for item in detail["skills"])
     catalog = [item for item in detail["skills"] if item["source"] == "catalog"]
@@ -799,3 +801,103 @@ def test_admin_cannot_read_another_users_private_skill(client):
     client.post("/api/v1/auth/login", json={"username": "admin", "password": "kestrel-vault-7719"})
     assert client.get(f"/api/v1/skills/{skill['id']}").status_code == 404
     assert client.get("/api/v1/skills").json()["skills"] == []
+
+
+def test_public_skill_catalog_and_detail_report_effective_actor_grants(client):
+    alice_agent, _ = create_agent(client, owner="alice", name="Alice Reviewer")
+    bob_first, _ = create_agent(client, owner="bob", name="Bob First")
+    bob_second, _ = create_agent(client, owner="bob", name="Bob Second")
+    skill = publish(client, name="shared-lint", visibility="public")
+    url = f"/api/v1/skills/{skill['id']}"
+
+    # Alice assigns the public skill to her own agent.
+    assert client.post(f"{url}/assignments", json={
+        "targetType": "agent", "targetId": alice_agent["id"],
+    }).status_code == 201
+    alice_list = client.get("/api/v1/skills").json()["skills"][0]
+    assert alice_list["grantedAgentCount"] == 1
+    assert alice_list["grantedAgentIds"] == [alice_agent["id"]]
+    assert alice_list["grantedToAllAgents"] is False
+    assert alice_list["userAssignmentId"] is None
+
+    # Bob sees the public skill as not yet authorized for his own agents.
+    login(client, "bob")
+    bob_list = client.get("/api/v1/skills").json()["skills"][0]
+    assert bob_list["grantedAgentCount"] == 0
+    assert bob_list["grantedAgentIds"] == []
+    assert bob_list["grantedToAllAgents"] is False
+    assert bob_list["userAssignmentId"] is None
+
+    # Bob authorizes one of his agents.
+    assert client.post(f"{url}/assignments", json={
+        "targetType": "agent", "targetId": bob_first["id"],
+    }).status_code == 201
+    bob_list = client.get("/api/v1/skills").json()["skills"][0]
+    bob_detail = client.get(url).json()
+    assert bob_list["grantedAgentCount"] == 1
+    assert bob_list["grantedAgentIds"] == [bob_first["id"]]
+    assert bob_detail["grantedAgentIds"] == [bob_first["id"]]
+    assert bob_detail["grantedToAllAgents"] is False
+
+    # Bob authorizes all of his current and future agents.
+    user_assignment = client.post(f"{url}/assignments", json={
+        "targetType": "user", "targetId": BOB,
+    }).raise_for_status().json()
+    bob_list = client.get("/api/v1/skills").json()["skills"][0]
+    bob_detail = client.get(url).json()
+    assert bob_list["grantedToAllAgents"] is True
+    assert bob_list["userAssignmentId"] == user_assignment["id"]
+    assert set(bob_list["grantedAgentIds"]) == {bob_first["id"], bob_second["id"]}
+    assert bob_list["grantedAgentCount"] == 2
+    assert bob_detail["grantedToAllAgents"] is True
+    assert bob_detail["userAssignmentId"] == user_assignment["id"]
+    assert set(bob_detail["grantedAgentIds"]) == {bob_first["id"], bob_second["id"]}
+
+    # Alice's own counts remain isolated from Bob's assignments.
+    login(client, "alice")
+    alice_detail = client.get(url).json()
+    assert alice_detail["grantedAgentIds"] == [alice_agent["id"]]
+    assert alice_detail["grantedToAllAgents"] is False
+
+
+def test_catalog_grant_coverage_respects_specific_explicit_overrides(client):
+    first, _ = create_agent(client, owner="alice", name="First")
+    second, _ = create_agent(client, owner="alice", name="Second")
+    skill = publish(client, name="scoped", visibility="public")
+    url = f"/api/v1/skills/{skill['id']}"
+    broad = client.post(f"{url}/assignments", json={
+        "targetType": "user", "targetId": ALICE,
+    }).raise_for_status().json()
+    override = client.post(f"{url}/assignments", json={
+        "targetType": "agent", "targetId": first["id"],
+        "mode": "suggested", "invocation": "explicit",
+    }).raise_for_status().json()
+    for record in (client.get(url).json(), client.get("/api/v1/skills").json()["skills"][0]):
+        assert record["grantedAgentIds"] == [second["id"]]
+        assert record["grantedAgentCount"] == 1
+        assert record["grantedToAllAgents"] is False
+        assert record["userAssignmentId"] == broad["id"]
+
+    assert client.delete(f"{url}/assignments/{override['id']}").status_code == 204
+    assert client.get(url).json()["grantedToAllAgents"] is True
+    assert client.delete(f"{url}/assignments/{broad['id']}").status_code == 204
+    assert client.get(url).json()["grantedAgentIds"] == []
+
+
+def test_all_agent_assignment_covers_agents_created_later(client):
+    skill = publish(client, name="future", visibility="public")
+    url = f"/api/v1/skills/{skill['id']}"
+    login(client, "bob")
+    assignment = client.post(f"{url}/assignments", json={
+        "targetType": "user", "targetId": BOB,
+    }).raise_for_status().json()
+    initial = client.get(url).json()
+    assert initial["grantedToAllAgents"] is True
+    assert initial["grantedAgentCount"] == 0
+    assert initial["userAssignmentId"] == assignment["id"]
+    agent, _ = create_agent(client, owner="bob", name="Future Agent")
+    login(client, "bob")
+    later = client.get(url).json()
+    assert later["grantedAgentIds"] == [agent["id"]]
+    assert later["grantedAgentCount"] == 1
+    assert later["grantedToAllAgents"] is True

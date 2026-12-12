@@ -1266,15 +1266,42 @@
     "runtime_detail_failed": "就緒檢查失敗。請展開原始診斷查看詳情。",
     "runtime_detail_failed_without_diagnostic": "這台電腦沒有回報就緒檢查失敗的原因。請查看這台電腦上的 Relay 用戶端記錄。",
     "runtime_failure": {
-      "subscription_unavailable": { "label": "訂閱無法使用", "detail": "請確認已連線的服務供應商帳戶有適用於此執行時的有效訂閱。" },
-      "usage_limit": { "label": "用量已達上限", "detail": "請查看服務供應商帳戶的用量和額度重設時間。" },
-      "login_required": { "label": "需要登入", "detail": "請在這台電腦上登入此執行時，然後重新整理狀態。" },
-      "authentication_failed": { "label": "驗證失敗", "detail": "請檢查這台電腦上的執行時登入狀態或 API 金鑰。" },
-      "access_denied": { "label": "存取遭拒", "detail": "請確認已連線的帳戶有權使用所設定的服務供應商或模型。" },
-      "rate_limited": { "label": "請求過於頻繁", "detail": "服務供應商正在限制請求頻率。請稍候再重新整理執行時狀態。" },
-      "network_error": { "label": "網路連線失敗", "detail": "請檢查這台電腦的網路、DNS 或代理伺服器設定。" },
-      "provider_unavailable": { "label": "服務供應商暫時無法使用", "detail": "服務供應商回傳了服務錯誤。請在服務恢復後重新整理執行時狀態。" },
-      "configuration_error": { "label": "設定錯誤", "detail": "請檢查這台電腦上的執行時設定。" }
+      "subscription_unavailable": {
+        "label": "訂閱無法使用",
+        "detail": "請確認已連線的服務供應商帳戶有適用於此執行時的有效訂閱。"
+      },
+      "usage_limit": {
+        "label": "用量已達上限",
+        "detail": "請查看服務供應商帳戶的用量和額度重設時間。"
+      },
+      "login_required": {
+        "label": "需要登入",
+        "detail": "請在這台電腦上登入此執行時，然後重新整理狀態。"
+      },
+      "authentication_failed": {
+        "label": "驗證失敗",
+        "detail": "請檢查這台電腦上的執行時登入狀態或 API 金鑰。"
+      },
+      "access_denied": {
+        "label": "存取遭拒",
+        "detail": "請確認已連線的帳戶有權使用所設定的服務供應商或模型。"
+      },
+      "rate_limited": {
+        "label": "請求過於頻繁",
+        "detail": "服務供應商正在限制請求頻率。請稍候再重新整理執行時狀態。"
+      },
+      "network_error": {
+        "label": "網路連線失敗",
+        "detail": "請檢查這台電腦的網路、DNS 或代理伺服器設定。"
+      },
+      "provider_unavailable": {
+        "label": "服務供應商暫時無法使用",
+        "detail": "服務供應商回傳了服務錯誤。請在服務恢復後重新整理執行時狀態。"
+      },
+      "configuration_error": {
+        "label": "設定錯誤",
+        "detail": "請檢查這台電腦上的執行時設定。"
+      }
     },
     "runtime_detail_unknown": "此電腦尚未回報執行環境狀態。",
     "runtime_original_diagnostic": "原始診斷",
@@ -2940,7 +2967,56 @@
       "unsupported-policy-version": "不支援此授權策略版本。"
     },
     "search_label": "搜尋技能",
-    "search_placeholder": "搜尋技能…"
+    "search_placeholder": "搜尋技能…",
+    "granted_all_short": "已授權全部",
+    "granted_agents_short": "已授權 {{count}} 個",
+    "not_granted": "未授權",
+    "group_granted_count": "已授權 {{granted}}/{{total}}",
+    "grant_filter_label": "授權狀態",
+    "filter_all_grants": "全部授權",
+    "filter_granted": "已授權",
+    "filter_ungranted": "未授權",
+    "authorize_short": "授權",
+    "manage_access_short": "已授權",
+    "authorize_for": "將 {{name}} 授權給我的智慧體",
+    "authorize_agents": "授權給智慧體",
+    "my_agents_access": "我的智慧體授權",
+    "access_load_failed": "無法載入技能授權，請重試。",
+    "access_update_failed": "技能授權更新失敗，請重試。",
+    "grant_all_agents": "授權全部智慧體",
+    "revoke_all_agents": "取消我的全員授權範圍",
+    "updating_access": "正在更新…",
+    "manage_access": "管理授權",
+    "all_agents_granted_note": "已對目前及未來的所有智慧體自動生效。",
+    "agent_inherited_hint": "透過全部智慧體或團隊授權繼承，點擊管理授權範圍。",
+    "click_to_grant_agent": "點擊授權給 {{name}}",
+    "click_to_revoke_agent": "點擊取消對 {{name}} 的授權",
+    "more_agents_count": "還有 {{count}} 個",
+    "no_enabled_agents_hint": "暫無啟用的智慧體，仍可點擊上方按鈕授權給未來建立的智慧體。",
+    "select_all_agents": "全選",
+    "deselect_all_agents": "取消全選",
+    "my_granted": "我已授權的對象",
+    "other_users_granted": "其他使用者的授權",
+    "org_scope_label": "組織全域",
+    "assignment_scope": {
+      "user": "使用者",
+      "team": "團隊",
+      "agent": "智慧體",
+      "project": "專案",
+      "org": "組織"
+    },
+    "manual_only_rules": "僅手動呼叫例外",
+    "manual_only_badge": "僅手動呼叫",
+    "enable_auto_access": "轉為自動授權",
+    "remove_override": "移除例外",
+    "remove_override_confirm_title": "移除「{{name}}」的僅手動呼叫例外？",
+    "remove_override_restore_inherited": "移除該例外後，此對象可能會重新繼承上層（組織、團隊或全部智慧體，含未在此顯示的規則）的自動授權。",
+    "no_additional_agent_candidates": "暫無可新增的智慧體。已設定僅手動呼叫例外的智慧體列於下方。",
+    "legacy_grant_badge": "舊版授權",
+    "agent_manual_override_hint": "目前為僅手動呼叫例外，點擊可管理規則或轉為自動授權。",
+    "click_to_remove_direct_assignment": "點擊移除對 {{name}} 的直接授權（其他繼承或舊版授權仍可能生效）",
+    "remove_direct_assignment": "移除此條直接授權",
+    "remove_legacy_grant": "移除舊版授權"
   },
   "list": {
     "sort_by_ascending": "按 {{column}} 升序排序",

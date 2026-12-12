@@ -284,6 +284,15 @@
   color: var(--ink-4);
 }
 
+.skills-group-preview-granted {
+  flex: none;
+  color: var(--ok);
+}
+
+.skills-group-preview-chip[data-granted="true"] {
+  border-color: color-mix(in srgb, var(--ok) 28%, transparent);
+}
+
 .skills-group-preview-chip:hover .skills-group-preview-arrow {
   color: var(--ink-2);
 }
@@ -481,6 +490,14 @@
   letter-spacing: var(--type-label-strong-track);
 }
 
+.skills-sub-card-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex: none;
+}
+
+.skills-sub-card-grant-badge,
 .skills-sub-card-visibility {
   flex: none;
 }
@@ -559,6 +576,19 @@
   align-items: center;
   gap: var(--sp-1);
   flex: none;
+}
+
+.skills-sub-card-authorize {
+  gap: var(--sp-1);
+  height: var(--control-h-xs);
+  padding-inline: var(--sp-2);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  color: var(--ink-2);
+}
+
+.skills-sub-card-authorize[data-granted="true"] {
+  color: var(--ok);
 }
 
 .skills-sub-card-action {

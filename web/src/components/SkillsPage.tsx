@@ -2,21 +2,25 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  assignSkill,
   createSkill,
   deleteSkill,
   importSkill,
   promoteSkillRevision,
   reimportSkill,
   reviseSkill,
+  revokeSkill,
+  revokeSkillAssignment,
   updateSkill,
 } from "../api";
 import { RelayApiError } from "../api-client/client";
 import { useOlderSkillRevisions, useSkill, useSkills, SKILLS_QUERY_KEY } from "../hooks/useSkills";
-import { useUserAgents } from "../hooks/useUserAgents";
+import { useUserAgents, USER_AGENT_RECORD_QUERY_KEY } from "../hooks/useUserAgents";
 import { useTeams } from "../hooks/useTeams";
 import type { CurrentUser, SkillFileInput, SkillRecord, SkillRepositoryImportResult, SkillSource, SkillsResponse, SkillVisibility } from "../types";
-import { ActionAdd, DisclosureChevron, ICON, ViewGrid, ViewList } from "./icons";
+import { ActionAdd, ActionApprove, AdminBatchInvite, DisclosureChevron, FilterAssignment, ICON, ViewGrid, ViewList } from "./icons";
 import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Field } from "@/components/ui/field";
@@ -28,10 +32,12 @@ import { useMediaQuery } from "../hooks/useMediaQuery";
 import { SearchInput } from "@/components/ui/search-input";
 import { RelayEmptyState } from "./RelayEmptyState";
 import { compactDate } from "../lib/workspaceFormat";
-import { filterSkillGroups, groupSkills, searchSkillGroups } from "../lib/skillGroups";
+import { filterSkillGroups, grantedAgentCountFor, groupSkills, isSkillGrantedToViewer, searchSkillGroups, type SkillGrantFilter } from "../lib/skillGroups";
+import { buildSkillAccessModel } from "../lib/skillAccess";
 import { readSkillsLayout, writeSkillsLayout, type SkillsLayout } from "../lib/appStorage";
 import { SkillsCardExplorer } from "./SkillsCardExplorer";
 import { ShareSkillDrawer } from "./ShareSkillDrawer";
+import { RosterAgentMark } from "./roster/RosterOption";
 import { SkillPreviewDrawer } from "./SkillPreviewDrawer";
 import { SkillImportProgress } from "./SkillImportProgress";
 import { Drawer } from "@/components/ui/Drawer";
@@ -107,6 +113,7 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
   const selectedId = skillId ?? (isCardLayout || phone ? null : skillsQuery.data?.skills[0]?.id ?? null);
   const [query, setQuery] = useState("");
   const [visibilityFilter, setVisibilityFilter] = useState<SkillVisibility | "all">("all");
+  const [grantFilter, setGrantFilter] = useState<SkillGrantFilter>("all");
   const [sourceFilter, setSourceFilter] = useState<SkillSource | "all">("all");
   const [activeGroupKey, setActiveGroupKey] = useState<string | null>(null);
   const [groupExpansion, setGroupExpansion] = useState<ReadonlyMap<string, boolean>>(() => new Map());
@@ -120,7 +127,9 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
 
   const detailQuery = useSkill(selectedId);
   const [mode, setMode] = useState<CreateMode | null>(null);
-  const [sharing, setSharing] = useState(false);
+  const [sharingSkillId, setSharingSkillId] = useState<string | null>(null);
+  const sharingSkillQuery = useSkill(sharingSkillId);
+  const [quickAuthBusy, setQuickAuthBusy] = useState<string | null>(null);
   const [previewTarget, setPreviewTarget] = useState<{ skillId: string; fallbackTitle: string; initialPath: string } | null>(null);
   const [busy, setBusy] = useState(false);
   // Publish has the drawer's own busy state; a re-import runs from the
@@ -140,17 +149,18 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
   const [revisionFiles, setRevisionFiles] = useState<SkillFileInput[]>([]);
   const [revisionNote, setRevisionNote] = useState("");
   const skill = detailQuery.data;
-  const loadShareTargets = sharing && Boolean(skill);
+  const sharingSkill = sharingSkillId === selectedId ? skill : sharingSkillQuery.data;
+  const loadShareTargets = Boolean(selectedId || sharingSkillId);
   const shareAgents = useUserAgents(currentUser.userId, false, loadShareTargets);
   const shareTeams = useTeams(currentUser.userId, false, loadShareTargets);
   const olderRevisions = useOlderSkillRevisions(selectedId, skill?.nextRevisionBefore);
   const canLoadOlderRevisions = Boolean(skill?.nextRevisionBefore)
     && (!olderRevisions.data || olderRevisions.hasNextPage);
-  const errorText = (value: unknown) => {
+  const errorText = (value: unknown, fallback = t("skills.errors.unknown")) => {
     const code = value && typeof value === "object" && "code" in value && typeof value.code === "string"
       ? value.code
       : value instanceof Error ? value.message : "unknown";
-    return t(`skills.errors.${code}`, { defaultValue: t("skills.errors.unknown") });
+    return code === "unknown" ? fallback : t(`skills.errors.${code}`, { defaultValue: fallback });
   };
   const owned = skill?.ownerUserId === currentUser.userId;
   useEffect(() => () => {
@@ -187,6 +197,79 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
   }, { from: undefined });
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: [SKILLS_QUERY_KEY] });
+  }
+  async function refreshAccess() {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: [SKILLS_QUERY_KEY] }),
+      queryClient.invalidateQueries({ queryKey: [USER_AGENT_RECORD_QUERY_KEY] }),
+    ]);
+  }
+  const enabledOwnAgents = useMemo(
+    () => shareAgents.agents.filter((agent) => agent.enabled),
+    [shareAgents.agents],
+  );
+  const skillAccess = useMemo(
+    () => (skill ? buildSkillAccessModel(skill, shareAgents.agents, shareTeams.teams, currentUser.userId) : null),
+    [skill, shareAgents.agents, shareTeams.teams, currentUser.userId],
+  );
+  async function toggleAllAgentsAccess() {
+    if (!skill || !currentUser.userId) return;
+    if (!skill.userAssignmentId && skillAccess?.userManualOverride) {
+      setSharingSkillId(skill.id);
+      return;
+    }
+    setQuickAuthBusy("all");
+    setError(null);
+    try {
+      if (skill.userAssignmentId) {
+        await revokeSkillAssignment(skill.id, skill.userAssignmentId);
+      } else {
+        await assignSkill(skill.id, {
+          targetType: "user",
+          targetId: currentUser.userId,
+          mode: "optional",
+          pin: "stable",
+          invocation: "implicit",
+        });
+      }
+      await refreshAccess();
+    } catch (err) {
+      setError(errorText(err, t("skills.access_update_failed")));
+    } finally {
+      setQuickAuthBusy(null);
+    }
+  }
+  async function toggleSingleAgentAccess(agentId: string) {
+    if (!skill) return;
+    const state = skillAccess?.agentStateById.get(agentId);
+    // Never silently overwrite a manual-only override (or its pinned revision),
+    // and let inherited-only agents adjust their broader scope in the drawer.
+    if (state?.manualOverride || state?.isInheritedOnly) {
+      setSharingSkillId(skill.id);
+      return;
+    }
+    setQuickAuthBusy(agentId);
+    setError(null);
+    try {
+      if (state?.directAutoAssignment) {
+        await revokeSkillAssignment(skill.id, state.directAutoAssignment.id);
+      } else if (state?.hasLegacyGrant) {
+        await revokeSkill(skill.id, agentId);
+      } else {
+        await assignSkill(skill.id, {
+          targetType: "agent",
+          targetId: agentId,
+          mode: "optional",
+          pin: "stable",
+          invocation: "implicit",
+        });
+      }
+      await refreshAccess();
+    } catch (err) {
+      setError(errorText(err, t("skills.access_update_failed")));
+    } finally {
+      setQuickAuthBusy(null);
+    }
   }
   function openCreate() {
     setRepositoryResult(null);
@@ -318,13 +401,23 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
   const visibleGroups = searchSkillGroups(skillGroups, query, ungroupedLabel);
   const cardVisibleGroups = filterSkillGroups(
     skillGroups,
-    { query, visibility: visibilityFilter, source: sourceFilter },
+    { query, visibility: visibilityFilter, source: sourceFilter, grantStatus: grantFilter },
     ungroupedLabel,
   );
   const drawerLayer = isCardLayout && Boolean(selectedId) ? 1 : 0;
 
   function openQuickPreview(item: SkillRecord) {
     setPreviewTarget({ skillId: item.id, fallbackTitle: item.displayName, initialPath: "SKILL.md" });
+  }
+
+  function openQuickAuthorize(item: SkillRecord) {
+    setSharingSkillId(item.id);
+  }
+
+  function grantStatusText(item: Pick<SkillRecord, "grantedAgentCount" | "grantedAgentIds" | "grantedToAllAgents">) {
+    if (item.grantedToAllAgents) return t("skills.granted_all_short");
+    const count = grantedAgentCountFor(item);
+    return count > 0 ? t("skills.granted_agents_short", { count }) : t("skills.not_granted");
   }
 
   const headerActions = (
@@ -378,8 +471,122 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
         <span>{t(`skills.visibility.${skill.visibility}`)}</span>
         <span title={t("skills.current_revision")}>v{skill.revisions[0]?.revision ?? 1}</span>
         <span>{t("skills.file_count", { count: skill.files.length })}</span>
-        <span>{t("skills.granted_count", { count: skill.grantedAgentIds.length })}</span>
+        <span>{grantStatusText(skill)}</span>
       </p>
+      <section className="skill-access-section">
+        <div className="skill-access-head">
+          <div className="skill-access-title-row">
+            <h3>{t("skills.my_agents_access")}</h3>
+            <Badge
+              variant={isSkillGrantedToViewer(skill) ? "success" : "neutral"}
+              size="compact"
+            >
+              {isSkillGrantedToViewer(skill) ? <ActionApprove size={ICON.xs} aria-hidden="true" /> : null}
+              {grantStatusText(skill)}
+            </Badge>
+          </div>
+          <div className="skill-access-actions">
+            {skill.userAssignmentId ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                danger
+                disabled={Boolean(quickAuthBusy) || busy}
+                onClick={() => void toggleAllAgentsAccess()}
+              >
+                {quickAuthBusy === "all" ? t("skills.updating_access") : t("skills.revoke_all_agents")}
+              </Button>
+            ) : !skill.grantedToAllAgents ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={Boolean(quickAuthBusy) || busy}
+                onClick={() => void toggleAllAgentsAccess()}
+              >
+                <AdminBatchInvite size={ICON.xs} aria-hidden="true" />
+                {quickAuthBusy === "all" ? t("skills.updating_access") : t("skills.grant_all_agents")}
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={Boolean(quickAuthBusy) || busy}
+              onClick={() => setSharingSkillId(skill.id)}
+            >
+              <FilterAssignment size={ICON.xs} aria-hidden="true" />
+              {t("skills.manage_access")}
+            </Button>
+          </div>
+        </div>
+        {skill.grantedToAllAgents ? (
+          <p className="skill-muted skill-access-note">
+            {t("skills.all_agents_granted_note")}
+          </p>
+        ) : null}
+        {shareAgents.error ? (
+          <div role="alert">
+            <p>{t("workspace.load_failed")}</p>
+            <Button type="button" variant="outline" size="sm" onClick={() => void shareAgents.refetch()}>{t("workspace.retry")}</Button>
+          </div>
+        ) : null}
+        {enabledOwnAgents.length ? (
+          <div className="skill-quick-agents" role="group" aria-label={t("skills.my_agents_access")}>
+            {enabledOwnAgents.slice(0, 12).map((agent) => {
+              const state = skillAccess?.agentStateById.get(agent.id);
+              const isGranted = state ? state.isAutoGranted : skill.grantedAgentIds.includes(agent.id);
+              const isInherited = Boolean(state?.isInheritedOnly);
+              const hasManualOverride = Boolean(state?.manualOverride);
+              const hasOverlap = Boolean(state?.hasOverlappingSources);
+              const title = hasManualOverride
+                ? t("skills.agent_manual_override_hint")
+                : isInherited
+                  ? t("skills.agent_inherited_hint")
+                  : isGranted && hasOverlap
+                    ? t("skills.click_to_remove_direct_assignment", { name: agent.displayName })
+                    : isGranted
+                      ? t("skills.click_to_revoke_agent", { name: agent.displayName })
+                      : t("skills.click_to_grant_agent", { name: agent.displayName });
+              return (
+                <button
+                  key={agent.id}
+                  type="button"
+                  className="skill-quick-agent-chip"
+                  data-granted={isGranted ? "true" : "false"}
+                  data-inherited={isInherited ? "true" : undefined}
+                  data-manual-override={hasManualOverride ? "true" : undefined}
+                  aria-pressed={isGranted}
+                  disabled={Boolean(quickAuthBusy) || busy}
+                  title={title}
+                  onClick={() => void toggleSingleAgentAccess(agent.id)}
+                >
+                  <RosterAgentMark agent={agent} />
+                  <span className="skill-quick-agent-name" translate="no">{agent.displayName}</span>
+                  {isGranted ? (
+                    <ActionApprove size={ICON.xs} className="skill-quick-agent-check" aria-hidden="true" />
+                  ) : hasManualOverride ? (
+                    <span className="skill-quick-agent-manual">{t("skills.manual_only_badge")}</span>
+                  ) : null}
+                </button>
+              );
+            })}
+            {enabledOwnAgents.length > 12 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setSharingSkillId(skill.id)}
+              >
+                {t("skills.more_agents_count", { count: enabledOwnAgents.length - 12 })}
+              </Button>
+            ) : null}
+          </div>
+        ) : shareAgents.isSuccess && !shareAgents.isFetching ? (
+          <p className="skill-muted skill-access-note">{t("skills.no_enabled_agents_hint")}</p>
+        ) : null}
+      </section>
       <section>
         <h3>{t("skills.bundle")}</h3>
         <ul className="skill-file-list">
@@ -603,11 +810,14 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
           onQueryChange={setQuery}
           visibilityFilter={visibilityFilter}
           onVisibilityFilterChange={setVisibilityFilter}
+          grantFilter={grantFilter}
+          onGrantFilterChange={setGrantFilter}
           sourceFilter={sourceFilter}
           onSourceFilterChange={setSourceFilter}
           selectedSkillId={selectedId}
           onSelectSkill={(id) => onSelectSkill(id)}
           onQuickPreview={openQuickPreview}
+          onQuickAuthorize={openQuickAuthorize}
           onOpenCreate={openCreate}
           onRetryLoad={() => void skillsQuery.refetch()}
           isLoading={skillsQuery.isLoading}
@@ -729,7 +939,14 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
                         >
                           <span className="skills-roster-row-name">{item.displayName}</span>
                           <span className="skills-roster-row-meta">
-                            {t(`skills.visibility.${item.visibility}`)} · {t("skills.granted_count", { count: item.grantedAgentCount ?? 0 })}
+                            <span>{t(`skills.visibility.${item.visibility}`)}</span>
+                            <span aria-hidden="true"> · </span>
+                            <span
+                              className="skills-grant-status"
+                              data-granted={isSkillGrantedToViewer(item) ? "true" : "false"}
+                            >
+                              {grantStatusText(item)}
+                            </span>
                           </span>
                         </Button>
                       </li>
@@ -771,8 +988,8 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
               titleVariant="record"
               titleAs="h2"
               actions={
-                <Button type="button" variant="outline" onClick={() => setSharing(true)}>
-                  {t("skills.share")}
+                <Button type="button" variant="outline" onClick={() => setSharingSkillId(skill.id)}>
+                  {t("skills.authorize_agents")}
                 </Button>
               }
             />
@@ -805,8 +1022,8 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
                 >
                   {t("skills.preview_skill_md")}
                 </Button>
-                <Button type="button" variant="outline" onClick={() => setSharing(true)}>
-                  {t("skills.share")}
+                <Button type="button" variant="outline" onClick={() => setSharingSkillId(skill.id)}>
+                  {t("skills.authorize_agents")}
                 </Button>
               </>
             ) : undefined
@@ -1018,9 +1235,20 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
           onClose={() => setPreviewTarget(null)}
         />
       ) : null}
-      {sharing && skill ? (
+      {sharingSkillId && !sharingSkill ? (
+        <Drawer open onClose={() => setSharingSkillId(null)} title={t("skills.authorize_agents")} layer={drawerLayer} closeLabel={t("skills.close")}>
+          {sharingSkillQuery.error ? (
+            <div role="alert">
+              <p>{t("skills.access_load_failed")}</p>
+              <Button type="button" onClick={() => void sharingSkillQuery.refetch()}>{t("workspace.retry")}</Button>
+            </div>
+          ) : <DetailSkeleton label={t("admin.loading")} />}
+        </Drawer>
+      ) : null}
+      {sharingSkillId && sharingSkill ? (
         <ShareSkillDrawer
-          skill={skill}
+          key={sharingSkillId}
+          skill={sharingSkill}
           agents={shareAgents.agents}
           teams={shareTeams.teams}
           targetsLoading={(shareAgents.isFetching && !shareAgents.isSuccess) || (shareTeams.isFetching && !shareTeams.isSuccess)}
@@ -1031,7 +1259,7 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
           }}
           userId={currentUser.userId}
           layer={drawerLayer}
-          onClose={() => setSharing(false)}
+          onClose={() => setSharingSkillId(null)}
         />
       ) : null}
     </section>
