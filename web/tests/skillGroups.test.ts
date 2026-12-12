@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { SkillRecord } from "../src/domain-types/skills.js";
-import { groupSkills, searchSkillGroups } from "../src/lib/skillGroups.js";
+import { filterSkillGroups, groupSkills, searchSkillGroups, subNamespaceOf } from "../src/lib/skillGroups.js";
 
 function skill(name: string, patch: Partial<SkillRecord> = {}): SkillRecord {
   return {
@@ -66,5 +66,34 @@ describe("groupSkills", () => {
     ]);
     assert.deepEqual(summary(groups), [["acme", null, ["a"]], [null, null, ["notes", "old"]]]);
     assert.deepEqual(summary(searchSkillGroups(groups, "未分组", "未分组")), [[null, null, ["notes", "old"]]]);
+  });
+
+  it("computes group kind, rollups, and filters by visibility and source", () => {
+    const groups = groupSkills([
+      skill("alpha", { namespace: "acme/frontend", visibility: "public", grantedAgentCount: 3, updatedAt: "2026-04-02T10:00:00Z" }),
+      skill("beta", { namespace: "acme", visibility: "private", grantedAgentCount: 1, updatedAt: "2026-04-05T10:00:00Z" }),
+      gitSkill("gamma", "https://github.com/org/pack", "skills/gamma"),
+    ]);
+    const acme = groups.find((g) => g.label === "acme");
+    const pack = groups.find((g) => g.label === "pack");
+    assert.equal(acme?.kind, "namespace");
+    assert.equal(acme?.publicCount, 1);
+    assert.equal(acme?.privateCount, 1);
+    assert.equal(acme?.totalGrantedAgents, 4);
+    assert.equal(acme?.latestUpdatedAt, "2026-04-05T10:00:00Z");
+    assert.equal(pack?.kind, "git");
+    assert.equal(pack?.repoOwner, "org");
+    assert.equal(pack?.repoUrl, "https://github.com/org/pack");
+
+    const publicOnly = filterSkillGroups(groups, { visibility: "public" }, "Ungrouped");
+    assert.deepEqual(summary(publicOnly), [["acme", null, ["alpha"]]]);
+    assert.equal(publicOnly[0]?.totalGrantedAgents, 3);
+
+    const gitOnly = filterSkillGroups(groups, { source: "git" }, "Ungrouped");
+    assert.deepEqual(summary(gitOnly), [["pack", null, ["gamma"]]]);
+
+    assert.equal(subNamespaceOf({ namespace: "acme/frontend/ui" }), "frontend/ui");
+    assert.equal(subNamespaceOf({ namespace: "acme" }), null);
+    assert.equal(subNamespaceOf({ namespace: "" }), null);
   });
 });

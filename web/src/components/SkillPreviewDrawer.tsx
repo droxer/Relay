@@ -25,6 +25,8 @@ interface SkillPreviewDrawerProps {
   channel?: "stable" | "latest";
   /** Optional bundle file path to open initially instead of SKILL.md. */
   initialPath?: string;
+  /** Drawer stacking order when opened over another drawer. */
+  layer?: number;
   onClose: () => void;
 }
 
@@ -129,6 +131,7 @@ export function SkillPreviewDrawer({
   fallbackTitle,
   channel = "stable",
   initialPath,
+  layer = 0,
   onClose,
 }: SkillPreviewDrawerProps) {
   const { t, i18n } = useTranslation();
@@ -175,6 +178,7 @@ export function SkillPreviewDrawer({
       ) : undefined}
       closeLabel={t("skills.close")}
       width="wide"
+      layer={layer}
       bodyClassName="skill-drawer skill-preview"
     >
       {detailQuery.isLoading ? (

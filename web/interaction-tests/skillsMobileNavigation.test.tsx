@@ -4,6 +4,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { SkillsPage } from "../src/components/SkillsPage";
+import { writeSkillsLayout } from "../src/lib/appStorage";
 import { MobileTopbarSlotContext } from "../src/components/MobileTopbarSlot";
 import { DialogProvider } from "../src/components/ui/DialogProvider";
 import type { CurrentUser } from "../src/types";
@@ -32,6 +33,7 @@ function MobileSkills() {
 }
 
 it.each(["loading", "error"] as const)("returns to the mobile skill library while details are %s", async (state) => {
+  writeSkillsLayout("list");
   vi.stubGlobal("matchMedia", vi.fn(() => ({
     matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn(),
   })));
