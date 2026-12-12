@@ -474,7 +474,6 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
     effectiveSelectableLogicalAgents,
     composerLogicalAgents,
     activeLogicalAgentId,
-    activeAgent,
     threadMentionCandidates,
     requiresRuntimeSelection,
     roundTeamId,
@@ -916,7 +915,6 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
             onRenameThread={(session) => void renameThread(session)}
             onCloseThread={(id, title) => void deleteThread(id, title)}
             onDeleteDiscussions={deleteDiscussions}
-            activeAgent={activeAgent}
             logicalAgents={logicalAgents}
             selectableLogicalAgents={effectiveSelectableLogicalAgents}
             composerLogicalAgents={composerLogicalAgents}

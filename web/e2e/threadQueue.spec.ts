@@ -61,10 +61,13 @@ for (const theme of ["light", "dark"] as const) for (const language of ["en", "z
     }
     const a = await laptop.newPage(); const b = await phone.newPage();
     await serve(a);
+    await expect(a.locator(".composer-working-text")).toBeVisible();
+    await expect(a.locator(".composer-working-text")).toHaveText(catalog.thread.agent_working.replace("{{agent}}", agent.displayName));
     const editor = a.locator("textarea").first();
     await editor.fill("Then check the release notes on mobile");
     await a.locator(".composer-queue-button").click();
     await expect(a.locator(".message-queue")).toContainText(copy.saved.replace("{{count}}", "1"));
+    await expect(a.locator(".composer-working-text")).toBeHidden();
     await serve(b);
     await expect(b.locator(".message-queue")).toContainText("Then check the release notes on mobile");
     await expect(b.locator(".message-queue-recipient")).toContainText("Reviewer");

@@ -45,6 +45,11 @@
   user-select: none;
 }
 
+/* An empty queue renders no content in the dock. */
+.composer-working-line:has(+ .composer-dock:not(:empty)) {
+  display: none;
+}
+
 .composer-working-inner {
   display: flex;
   align-items: center;

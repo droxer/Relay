@@ -90,20 +90,26 @@ export function useSmoothStreamingText(text: string, streaming: boolean): string
   return reconciledVisible;
 }
 
-/** Debounce screen-reader announcements independently from the visual reveal. */
-export function useDebouncedStreamingAnnouncement(text: string, streaming: boolean): string {
-  const [announcement, setAnnouncement] = useState("");
-  const [wasStreaming, setWasStreaming] = useState(streaming);
-  if (wasStreaming !== streaming) {
-    setWasStreaming(streaming);
-    setAnnouncement("");
-  }
-
+/** Publish only new text, even if tokens arrive faster than the announcement interval. */
+export function useStreamingAnnouncement(text: string, live: boolean) {
+  const [published, setPublished] = useState({ live, prefix: "", delta: "" });
+  const nextAnnouncement = () => ({
+    live,
+    prefix: text,
+    delta: text.startsWith(published.prefix) ? text.slice(published.prefix.length) : text,
+  });
+  const publish = useEffectEvent(() => setPublished(nextAnnouncement()));
+  const pending = live && text !== published.prefix;
   useEffect(() => {
-    if (!streaming) return;
-    const timeout = window.setTimeout(() => setAnnouncement(text), STREAM_ANNOUNCEMENT_DELAY_MS);
+    if (!pending) return;
+    const timeout = window.setTimeout(() => publish(), STREAM_ANNOUNCEMENT_DELAY_MS);
     return () => window.clearTimeout(timeout);
-  }, [streaming, text]);
+  }, [pending]);
 
-  return streaming ? announcement : "";
+  if (published.live !== live) {
+    setPublished(live
+      ? { live, prefix: "", delta: "" }
+      : nextAnnouncement());
+  }
+  return published;
 }

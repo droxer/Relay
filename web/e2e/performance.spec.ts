@@ -542,6 +542,8 @@ for (const width of [1280, 390]) {
     });
     await page.goto("/threads/opencode");
     await expect(page.locator(".agent-stream-activity")).toBeVisible();
+    await expect(page.locator(".composer-working-text")).toHaveText("Working…");
+    await expect(page.locator(".composer-textarea")).not.toHaveAttribute("placeholder", /Claude/);
     const emit = async (event: unknown) => page.evaluate((value) => {
       const source = (window as unknown as { __openCodeSource: { onmessage: (event: { data: string }) => void } }).__openCodeSource;
       source.onmessage({ data: JSON.stringify(value) });
@@ -587,8 +589,12 @@ for (const width of [1280, 390]) {
     await expect(prose.getByText(/Continued output after returning to the bottom/)).toBeInViewport();
     await expect.poll(distanceToBottom).toBeLessThanOrEqual(24);
 
+    const status = page.locator(".agent-text [role=status]");
+    await expect(status).toContainText("Continued output");
+    await chunk("Final update.");
     await emit({ ...base, id: "complete", type: "agent.completed", status: "completed", exitCode: 0 });
     await expect(page.locator(".agent-text.is-live")).toHaveCount(0);
+    await expect(status).toHaveText("Final update.");
     await expect(prose.locator("p").first()).toHaveText("Reviewing the streaming output.");
     await expect(prose.locator("code")).toContainText("const ready = true;");
   });
