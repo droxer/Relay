@@ -449,7 +449,7 @@ class AssignmentDeliveryMixin(RegistryState):
     ) -> dict[str, Any]:
         """Progress file, agent bridge, conversation, and handoff note for a run without handoff context."""
         # Chat can grow into substantial work too. Provide a stable path on
-        # every run; the prompt only asks to create a checkpoint for real work.
+        # every run; the prompt asks agents to consult it when earlier progress matters.
         task = None
         task_id = run_request.get("taskId")
         if task_id and self.task_store:

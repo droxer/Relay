@@ -45,8 +45,8 @@ def _elision(progress_file: str | None) -> str:
     if not progress_file:
         return _HISTORY_ELISION
     return (
-        f"[Earlier conversation omitted — consult `{progress_file}` in the workspace "
-        "if present for earlier decisions and state; verify it against the current workspace]"
+        "[Earlier conversation omitted. If this request depends on earlier decisions or progress, "
+        f"consult `{progress_file}` if present and verify it against the current workspace.]"
     )
 _DEFAULT_MAX_HISTORY_BLOCKS = 24
 _DEFAULT_MAX_HISTORY_CHARS = 16000

@@ -295,7 +295,10 @@ def compute_prior_agent_bridge(
 
     if not truncated:
         return "\n\n".join(reversed(blocks))
-    marker = f"[Earlier agent context omitted; consult the shared handoff notes ({progress_file}) if present and prior run logs.]"
+    marker = (
+        "[Earlier agent context omitted. If this assignment depends on that context, "
+        f"consult the shared handoff notes ({progress_file}) if present and prior run logs.]"
+    )
     budget = _MAX_BRIDGE_CHARS - len(marker) - 2
     kept: list[str] = []
     for block in blocks:

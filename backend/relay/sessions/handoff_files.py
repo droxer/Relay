@@ -1,8 +1,8 @@
 """Names of the handoff notes a thread's agents keep in the shared workspace.
 
 `.relay/threads/<threadId>/HANDOFF.md` (using `<routineId>` for automation runs)
-is the free-form record every agent reads before it starts and
-updates before it finishes; `HANDOFF.json` beside it is the structured
+is the free-form record agents read when they need earlier progress and
+update for substantial work; `HANDOFF.json` beside it is the structured
 checkpoint a handoff receipt validates. Both were once `PROGRESS.md` and
 `PROGRESS.md.handoff.json`: a handoff context accepted before the rename still
 carries the old name, and its checkpoint keeps the old suffix so the receipt

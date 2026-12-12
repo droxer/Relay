@@ -238,8 +238,8 @@ def test_elided_history_names_the_progress_log_when_the_run_keeps_one() -> None:
 
     assert out == (
         "[Conversation so far]\n\n"
-        "[Earlier conversation omitted — consult `PROGRESS.md` in the workspace "
-        "if present for earlier decisions and state; verify it against the current workspace]\n\n"
+        "[Earlier conversation omitted. If this request depends on earlier decisions or progress, "
+        "consult `PROGRESS.md` if present and verify it against the current workspace.]\n\n"
         "[User]\nnear current follow up"
     )
 
