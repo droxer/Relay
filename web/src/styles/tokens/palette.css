@@ -110,7 +110,7 @@
 
   /* The brand mark's lead baton track — burnished bronze (Lunar and Bronze).
      The logo, favicon, and email handoff bar draw with it, and roles.css lends
-     it to --signature: the focus ring and the selected-item bar.
+     it to --signature: focus rings, workflow selection and inline mentions.
      It is never a status colour or link. */
   --brand-lead: #d4a077;
   /* Burnished bronze for an inverted --action plate (chalk in dark, near-black
@@ -648,26 +648,11 @@
 
   /* Type sizes — rem so browser font-size preference scales the UI
      (root pinned to 87.5% in base.css; 1rem = 14px at the default). */
-  /* Compact application typography (2026-10-02; sizes and line boxes re-cut
-     for Space Grotesk 2026-11-22): 12/18 timestamps and status meta, ONE
-     14/22 reading size for navigation, lists, tables and forms, 16/24 panel
-     and record titles, 14/23 agent conversation, 22/30 page titles and
-     numerals, 28px display; code, commands and logs read 13/20 in the mono.
-     The ladder is 12/14/16/22/28.
-
-     There is one reading rung, not three. --fs-3 and --fs-4 survive only as
-     names for the jobs call sites already ask for (dense prose, body copy),
-     and they are written as var(--fs-2) so the stylesheet cannot claim three
-     sizes while rendering one. Compact density therefore no longer steps
-     body text down: there is no rung below 14px that reads as body. If the
-     reading size ever splits again, give --fs-3/--fs-4 their own values
-     here AND restore the compact step (dimensionScales.test.ts pins both). */
+  /* Density changes spacing. Lists, tables and controls keep a 14/22 line box. */
   --fs-1: 0.8571rem; /* 12px — caption: badges, legal microcopy, compact metadata */
   --fs-2: 1rem;      /* 14px — reading text: lists, tables, forms, navigation */
-  --fs-3: var(--fs-2); /* dense prose — the reading rung */
-  --fs-4: var(--fs-2); /* body copy — the reading rung */
   /* Code is NOT a rung of the sans ladder: the mono face is sized to its own
-     metrics (wider advances, taller x-height), so it holds 14px while the
+     metrics (wider advances, taller x-height), so it holds 13px while the
      reading rungs around it move. Every surface that shows code — fenced and
      inline markdown code, diffs, plain artifacts, the file viewer — reads this
      token, so they cannot drift apart again. */
@@ -677,21 +662,10 @@
   --fs-document-subheading: 1.2857rem; /* 18px */
   /* Scale with font preferences while retaining the iOS focus-zoom floor. */
   --fs-input-touch: max(16px, var(--fs-title));
-  /* Mobile reading size (15px at default 14px root) — narrows the gap with
-     16px touch inputs on phones without bloating desktop chrome. */
-  --fs-reading-mobile: 1.0714rem;
-  /* The thread transcript's reading size. The transcript is a chat column
-     read beside the thread rail and the dossier, not a standalone document:
-     on the 16px body rung with prose leading every line took ~28px and the
-     panel read oversized. Both voices (agent answer, user turn), the
-     in-message heading ladder, and the composer draft read from these two
-     tokens, so the size stays one decision. Document previews (.doc-prose)
-     keep --fs-document and --leading-prose. */
-  /* 2026-11-22: 16/26 in Space Grotesk read oversized — the face is wide,
-     so the transcript returns to the 14px reading rung on a 23px line
-     (14/23), a step looser than lists and forms (14/22) for long reading. */
-  --fs-transcript: var(--fs-2);              /* 14px */
-  --leading-transcript: 1.6429;              /* 23px at 14px */
+  /* Both transcript voices and the draft share 15/24 across viewports.
+     Touch inputs retain their own minimum and Han text has looser leading. */
+  --fs-transcript: 1.0714rem;
+  --leading-transcript: 1.6;
   /* Code set inside the transcript. A monospace face reads a size up from
      the sans at the same px, so code sits on the 13px mono size everywhere —
      transcript chips and command lines as well as the file viewer, diffs and
@@ -700,8 +674,6 @@
      the sans ladder deliberately has no 13px. */
   --fs-code-transcript: var(--fs-code);      /* 13px */
   --fs-title: 1.1429rem;   /* 16px — section, pane, drawer, and dialog titles */
-  --fs-heading: var(--fs-title);
-  --fs-title-lg: var(--fs-title);
   --fs-5: 1.5714rem; /* 22px — page titles, KPI numerals (24px shouted in Space Grotesk 600) */
   --fs-6: 2rem;      /* 28px — display: section-opener display */
   /* Hero display — the one place a headline owns the viewport (login, empty
@@ -855,7 +827,7 @@ html[data-theme="light"] {
   /* Group and lane headers sit on a quiet off-white tint. */
   --surface-band: #f8f9fb;
 
-  /* Crisp neutral text; every tier clears AA with headroom on recessed fills and 6% selection washes. */
+  /* Crisp neutral text; every tier clears AA with headroom on recessed fills and 9% selection washes. */
   --ink-1: #111214; /* charcoal ink */
   --ink-2: #2c2e33; /* body ink */
   --ink-3: #51555d; /* secondary — distinct step below body, clears AA on selected --surface-2 */
@@ -865,11 +837,11 @@ html[data-theme="light"] {
   --line-1: #e2e4e8; /* hairline */
   --line-2: #eff1f4; /* hairline-soft */
 
-  /* Near-black primary action with white ink; selection is a clean 6% neutral wash. */
+  /* Near-black primary action with white ink; selection is a clean 9% neutral wash. */
   --action: #17181a;
   --action-hover: #2d2f33;
-  --selection-wash-strength: 6%;
-  --action-soft: color-mix(in srgb, #17181a 6%, transparent);
+  --selection-wash-strength: 9%;
+  --action-soft: color-mix(in srgb, #17181a 9%, transparent);
   --on-action: #ffffff;
   --brand-lead: #7a4e2d; /* burnished bronze, deepened for paper (5.57:1 min) */
   --brand-lead-on-action: #d4a077; /* dark-register bronze for the near-black --action plate */
@@ -973,8 +945,8 @@ html:lang(zh-CN)[data-density="compact"],
 html:lang(zh-TW) [data-density="compact"],
 html:lang(zh-TW)[data-density="compact"] {
   --leading-loose: 1.8;
-  --type-body: 400 var(--fs-4)/var(--leading-normal) var(--font-sans);
-  --type-name: 500 var(--fs-4)/var(--leading-normal) var(--font-sans);
+  --type-body: 400 var(--fs-2)/var(--leading-normal) var(--font-sans);
+  --type-name: 500 var(--fs-2)/var(--leading-normal) var(--font-sans);
   --type-body-sm: 400 var(--fs-2)/var(--leading-normal) var(--font-sans);
   --card-h-tile: 144px;
 }

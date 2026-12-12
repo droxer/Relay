@@ -353,7 +353,7 @@
 .user-avatar {
   width: var(--avatar-size, 36px);
   height: var(--avatar-size, 36px);
-  font-size: var(--fs-3);
+  font-size: var(--fs-2);
   background: var(--surface-2);
   box-shadow: inset 0 0 0 var(--sp-hairline) var(--line-2);
 }
@@ -405,7 +405,7 @@
   width: var(--avatar-md);
   height: var(--avatar-md);
   color: var(--ink-1);
-  font-size: var(--fs-3);
+  font-size: var(--fs-2);
 }
 
 .agent-avatar > svg {

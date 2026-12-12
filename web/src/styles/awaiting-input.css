@@ -63,7 +63,8 @@
   overflow-y: auto;
   border-inline-start: var(--accent-bar-w) solid var(--awaiting-rail);
   color: var(--ink-1);
-  font: 400 var(--fs-transcript)/var(--leading-transcript, var(--leading-normal)) var(--font-sans);
+  font: var(--type-transcript);
+  letter-spacing: var(--type-transcript-track);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }

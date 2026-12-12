@@ -83,9 +83,9 @@ function Field({
         ) : null}
       </Label>
       {children}
-      {/* Supporting guidance steps down to caption size so it stays quieter than labels and field values. */}
+      {/* Keep guidance at reading size. Muted ink distinguishes it from the field value. */}
       {hint ? (
-        <p className="m-0 text-xs leading-normal text-muted-foreground">{hint}</p>
+        <p className="m-0 text-sm text-muted-foreground">{hint}</p>
       ) : null}
       {error ? <FieldError id={errorId}>{error}</FieldError> : null}
     </Wrapper>

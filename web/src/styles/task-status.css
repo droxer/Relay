@@ -263,8 +263,7 @@
      `height: auto` is load-bearing: the title is a Button, so it arrives with
      the primitive's `h-(--control-h)` — a 44px CONTROL height on what is
      really a heading. Every one-line title was therefore two lines tall. `1lh`
-     keeps the two-line cap on the type scale, so the compact density scope's
-     smaller --fs-4 shortens it to match. */
+     keeps the two-line cap on the type scale, including when locale changes the leading. */
   height: auto;
   max-height: calc(2 * 1lh);
   flex: none;

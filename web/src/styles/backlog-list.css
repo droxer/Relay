@@ -218,7 +218,7 @@ tr[data-slot="table-row"]:not([data-selected="true"]):hover {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--ink-1);
+  color: var(--text-primary);
   font: var(--type-name);
   letter-spacing: var(--type-name-track);
   text-align: left;
@@ -293,7 +293,7 @@ tr[data-routine-state="paused"] .backlog-row-title,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--ink-1);
+  color: var(--text-body);
   font: var(--type-label);
   letter-spacing: var(--type-label-track);
 }
@@ -307,7 +307,7 @@ tr[data-routine-state="paused"] .backlog-row-title,
   align-items: center;
   gap: var(--sp-1);
   min-width: 0;
-  color: var(--ink-3);
+  color: var(--text-secondary);
   font: var(--type-meta);
   letter-spacing: var(--type-meta-track);
   white-space: nowrap;
@@ -335,7 +335,7 @@ tr[data-routine-state="paused"] .backlog-row-title,
   min-width: var(--control-h-2xs);
   padding: 0 var(--sp-1);
   border: 0;
-  border-radius: var(--r-2);
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--ink-2);
   font: var(--type-body);
@@ -374,7 +374,7 @@ button.inline-field[aria-expanded="true"] {
 
 /* An undated row offers its date only under the pointer or keyboard focus;
    a touch screen has no hover to reveal it, so there it always shows. */
-.inline-field[data-empty] { color: var(--ink-4); opacity: 0; }
+.inline-field[data-empty] { color: var(--text-muted); opacity: 0; }
 .backlog-row:hover .inline-field[data-empty],
 .inline-field[data-empty]:focus-visible,
 .inline-field[data-empty][aria-expanded="true"] { opacity: 1; }
@@ -572,7 +572,7 @@ button.inline-field[aria-expanded="true"] {
   min-height: var(--control-h);
   padding: var(--sp-2) var(--sp-3);
   border: var(--hairline);
-  border-radius: var(--r-2);
+  border-radius: var(--radius-control);
   background: var(--surface-1);
   color: var(--ink-1);
 }
@@ -600,7 +600,7 @@ button.inline-field[aria-expanded="true"] {
   min-height: var(--control-h-xs);
   padding: var(--sp-1-5) var(--sp-2);
   border: var(--sp-hairline) solid transparent;
-  border-radius: var(--r-2);
+  border-radius: var(--radius-control);
   color: var(--ink-4);
   font: var(--type-label);
   letter-spacing: var(--type-label-track);
@@ -608,7 +608,7 @@ button.inline-field[aria-expanded="true"] {
 }
 
 .backlog-lane-add:hover {
-  background: var(--row-hover);
+  background: var(--surface-hover);
   color: var(--ink-2);
 }
 
@@ -630,7 +630,7 @@ button.inline-field[aria-expanded="true"] {
    the row's mark now, and the wash is what separates selection from hover.
    Attribute selector, not .backlog-row: routine rows carry data-selected too. */
 tr[data-selected="true"] {
-  background: var(--action-soft);
+  background: var(--surface-selected);
   --agent-pip-surface: color-mix(in srgb, var(--action) var(--selection-wash-strength, 8%), var(--surface-sheet));
 }
 

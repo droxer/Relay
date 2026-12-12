@@ -426,7 +426,7 @@ describe("design grid", () => {
       const clean = stripComments(source);
       for (const m of clean.matchAll(/border-radius\s*:\s*([^;]+);/g)) {
         const value = m[1].trim();
-        if (!/^(?:var\(--(?:r-[^)]+|composer-radius|ld-r-[^)]+)\)|0|50%|inherit|calc\()/.test(value)) {
+        if (!/^(?:var\(--(?:r-[^)]+|radius-(?:control|container)|composer-radius|ld-r-[^)]+)\)|0|50%|inherit|calc\()/.test(value)) {
           raw.push(`${name}: border-radius: ${value}`);
         }
       }

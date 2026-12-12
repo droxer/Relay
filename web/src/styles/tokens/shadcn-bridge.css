@@ -62,7 +62,7 @@
   --color-hairline: var(--line-1);
   --color-hairline-soft: var(--line-2);
   --color-hairline-strong: var(--line-strong);
-  --color-row-hover: var(--row-hover);
+  --color-row-hover: var(--surface-hover);
   --color-success: var(--ok);
   --color-danger: var(--err);
   --color-warning: var(--warn);
@@ -90,8 +90,8 @@
   --radius: var(--r-1);
   --radius-xs: var(--r-1);
   --radius-sm: var(--r-1);
-  --radius-md: var(--r-2);
-  --radius-lg: var(--r-3);
+  --radius-md: var(--radius-control);
+  --radius-lg: var(--radius-container);
   --radius-xl: var(--r-3);
   --radius-2xl: var(--r-3);
   --radius-3xl: var(--r-3);
@@ -127,11 +127,11 @@
      beside them, so `text-xs` was larger than `text-micro` and vendored code
      (components/reui) written against Tailwind's names rendered 2px over its
      design. `text-dense` is the one Relay-only name: the dense-prose
-     rung (--fs-3, 14px today), which Tailwind has no word for. */
+     rung (--fs-2, 14px today), which Tailwind has no word for. */
   --text-xs: var(--fs-1);
   --text-sm: var(--fs-2);
-  --text-dense: var(--fs-3);
-  --text-base: var(--fs-4);
+  --text-dense: var(--fs-2);
+  --text-base: var(--fs-2);
   /* Each size carries the leading of the role at that rung (micro/meta,
      label, dense prose, body), not Tailwind's stock ratios — so a utility
      and a --type-* role at the same size set the same line box, and
@@ -142,7 +142,7 @@
   --text-sm--line-height: var(--leading-normal);
   --text-dense--line-height: var(--leading-normal);
   --text-base--line-height: var(--leading-normal);
-  --text-lg: var(--fs-heading);
+  --text-lg: var(--fs-title);
   --text-xl: var(--fs-title);
   --text-2xl: var(--fs-5);
   --text-3xl: var(--fs-6);

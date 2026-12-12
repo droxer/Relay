@@ -82,6 +82,7 @@ describe("application typography roles", () => {
       ["--fs-1", 12],
       ["--fs-2", 14],
       ["--fs-code", 13],
+      ["--fs-transcript", 15],
       ["--fs-title", 16],
       ["--fs-5", 22],
       ["--fs-6", 28],
@@ -95,19 +96,12 @@ describe("application typography roles", () => {
       );
     }
 
-    // Section and panel headings share one size; weight and spacing carry hierarchy.
-    assert.match(palette, /--fs-heading:\s*var\(--fs-title\);/);
-    assert.match(palette, /--fs-title-lg:\s*var\(--fs-title\);/);
+    assert.doesNotMatch(palette, /--fs-(?:heading|title-lg|reading-mobile|3|4):/);
     assert.match(palette, /--fs-document:\s*var\(--fs-title\);/);
     const roles = readWebSource("styles/tokens/roles.css");
     assert.match(roles, /--type-label:\s+500 var\(--fs-2\)\//);
     assert.match(roles, /--type-label-strong:\s+600 var\(--fs-2\)\//);
 
-    // One reading rung: --fs-3/--fs-4 name jobs, not sizes, so they alias
-    // --fs-2 instead of restating its value — and compact density, which has
-    // no body rung below 14px to step onto, must not pretend to step them.
-    assert.match(palette, /--fs-3:\s*var\(--fs-2\);/);
-    assert.match(palette, /--fs-4:\s*var\(--fs-2\);/);
     const compact = palette.match(/\[data-density="compact"\]\s*\{([^}]*)\}/)?.[1] ?? "";
     assert.doesNotMatch(compact, /--fs-[34]:/, "compact density must not redefine a reading rung");
 
@@ -126,25 +120,25 @@ describe("application typography roles", () => {
 
   it("pins each tier's line box to the Relay type table", () => {
     // 2026-11-22: page 22/30, panel and record titles 16/24, conversation
-    // 14/23, lists, tables and forms 14/22, meta 12/18, code 13/20.
+    // 15/24, lists, tables and forms 14/22, meta 12/18, code 13/20.
     const palette = readWebSource("styles/tokens/palette.css");
     const roles = readWebSource("styles/tokens/roles.css");
     const ratio = (name: string) => Number(palette.match(new RegExp(`${name}:\\s*([\\d.]+);`))?.[1]);
     for (const [name, size, lineBox] of [
       ["--leading-page", 22, 30],
       ["--leading-title", 16, 24],
-      ["--leading-transcript", 14, 23],
+      ["--leading-transcript", 15, 24],
       ["--leading-normal", 14, 22],
       ["--leading-caps", 12, 18],
       ["--leading-code", 13, 20],
     ] as const) {
       assert.ok(Math.abs(ratio(name) * size - lineBox) < 0.05, `${name} should give ${size}/${lineBox}`);
     }
-    assert.match(palette, /--fs-transcript:\s*var\(--fs-2\);/);
+    assert.match(roles, /--type-transcript:\s+400 var\(--fs-transcript\)\/var\(--leading-transcript\)/);
     assert.match(roles, /--type-page:\s+600 var\(--fs-5\)\/var\(--leading-page\)/);
-    assert.match(roles, /--type-title:\s+600 var\(--fs-title-lg\)\/var\(--leading-title\)/);
+    assert.match(roles, /--type-title:\s+600 var\(--fs-title\)\/var\(--leading-title\)/);
     assert.match(roles, /--type-title-content:\s+600 var\(--fs-title\)\/var\(--leading-title\)/);
-    assert.match(roles, /--type-body:\s+400 var\(--fs-4\)\/var\(--leading-normal\)/);
+    assert.match(roles, /--type-body:\s+400 var\(--fs-2\)\/var\(--leading-normal\)/);
     assert.match(roles, /--type-label:\s+500 var\(--fs-2\)\/var\(--leading-normal\)/);
     assert.match(roles, /--type-meta:\s+400 var\(--fs-1\)\/var\(--leading-caps\)/);
     assert.match(roles, /--type-code:\s+400 var\(--fs-code\)\/var\(--leading-code\)/);
@@ -213,13 +207,13 @@ describe("application typography roles", () => {
     assert.doesNotMatch(code, /"ss\d\d"/);
   });
 
-  it("sets display at 500, titles and emphasis at 600, and keeps code at 400", () => {
+  it("sets display, titles and emphasis at 600, and keeps code at 400", () => {
     const roles = readWebSource("styles/tokens/roles.css");
 
     // The ladder is 400 reading, 500 labels and controls, 600 titles, headings
     // and emphasis (Relay's type table, 2026-11-22). The product deliberately
     // exposes only these three rungs even though Space Grotesk supports more.
-    assert.match(roles, /--type-display:\s+500[^;]+var\(--font-display\);/);
+    assert.match(roles, /--type-display:\s+600[^;]+var\(--font-display\);/);
     assert.match(roles, /--type-title:\s+600[^;]+var\(--font-display\);/);
     assert.match(roles, /--type-heading:\s+600[^;]+var\(--font-display\);/);
     assert.match(roles, /--type-number:\s+500[^;]+var\(--font-display\);/);

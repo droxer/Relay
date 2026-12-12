@@ -74,13 +74,9 @@
 @media (max-width: 820px) {
   /* The desktop gutter is --sp-7 (32px). On phones, align every route to one
      16px (--sp-4) edge so content keeps maximum readable width and matches
-     the transcript, composer, and mobile topbar gutters. Step transcript prose
-     to 15px (--fs-reading-mobile) so reading copy sits closer to 16px touch
-     inputs. */
+     the transcript, composer, and mobile topbar gutters. */
   :root {
     --page-gutter: var(--sp-4);
-    --fs-transcript: var(--fs-reading-mobile);
-    --leading-transcript: 1.6;
     /* Gentle fluid scale for page titles & KPI numerals on small phones
        (20px at 320px -> 22px at 688px+) so headers avoid awkward wraps. */
     --fs-5: clamp(1.4286rem, 3.2vw, 1.5714rem);

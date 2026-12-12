@@ -1,5 +1,6 @@
 "use client";
 
+import "../../../styles/admin.css";
 import { useState, type ReactNode } from "react";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -139,6 +140,9 @@ export function DesignSystemSpecimen() {
               <span className="workspace-pick-meta tnum">2 KB</span>
             </button>
           </div>
+        </div>
+        <div className="agent-text" data-testid="transcript-sample">
+          <Markdown text={"The export skipped an empty batch.\n\nI checked `rowcount` before retrying."} />
         </div>
         <Markdown variant="document" text={"# Document preview\n\nDocuments use a comfortable reading size. 文档正文使用清晰易读的字号。\n\n## Section heading\n\nA consistent hierarchy makes this easier to scan.\n\n### Details\n\nSmaller sections remain as readable as body text."} />
       </div>
