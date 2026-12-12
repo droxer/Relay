@@ -8,6 +8,7 @@ import {
   codexTaskPrompt,
   opencodeTaskPrompt,
   piTaskPrompt,
+  withControlFilePaths,
 } from "./prompts.js";
 import { escapeRegExp, shellCommand, shellQuote } from "./shell.js";
 import type { PermissionPromptAdapter } from "./agents.js";
@@ -33,7 +34,7 @@ function withResumeNote(prompt: string, state: AgentState): string {
 
 export function buildCodexCommand(state: AgentState, workspacePath?: string, _outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
   const resume = resumeId(state);
-  const prompt = withResumeNote(nativeSkillPrompt(codexTaskPrompt(state), state), state);
+  const prompt = withResumeNote(nativeSkillPrompt(codexTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state), state);
   const launch = permissionPromptLaunch(state, "codex-app-server");
   if (launch) {
     return runAsAgent(withSkillEnv(codexAppServerCommand(launch, { workspacePath, model: state.agent_model, resume, prompt, images: state.input_images, connections: state.connection_tools, stageInput }), state, "CODEX_HOME"), workspacePath);
@@ -100,7 +101,7 @@ function codexBaseArgv({ workspacePath, model: pinned, resume }: { workspacePath
 }
 
 export function buildClaudeCommand(state: AgentState, workspacePath?: string, _outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
-  return buildClaudeInvocation(withResumeNote(nativeSkillPrompt(claudeTaskPrompt(state), state), state), state, workspacePath, stageInput);
+  return buildClaudeInvocation(withResumeNote(nativeSkillPrompt(claudeTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state), state), state, workspacePath, stageInput);
 }
 function buildClaudeInvocation(
   prompt: string,
@@ -249,7 +250,7 @@ function permissionPromptLaunch(state: AgentState, adapter: PermissionPromptAdap
 }
 
 export function buildPiCommand(state: AgentState, workspacePath?: string, outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
-  return buildPiInvocation(piTaskPrompt(state), state.skill_paths, workspacePath, state.agent_model, permissionPromptLaunch(state, "pi-extension"), outputMode, stageInput);
+  return buildPiInvocation(piTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state.skill_paths, workspacePath, state.agent_model, permissionPromptLaunch(state, "pi-extension"), outputMode, stageInput);
 }
 /**
  * Pi has no permission system, so a run that asks a person loads the Pi
@@ -315,7 +316,7 @@ function withSkillEnv(command: string, state: AgentState, allowedKey: string): s
 // OpenCode CLI. `opencode run --format json` prints the NDJSON stream that
 // OpenCodeStreamRenderer reads; the ACP adapter prints the same lines.
 export function buildOpenCodeCommand(state: AgentState, workspacePath?: string, _outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
-  const prompt = withSkillInstructions(opencodeTaskPrompt(state), state);
+  const prompt = withSkillInstructions(opencodeTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state);
   const launch = permissionPromptLaunch(state, "opencode-acp");
   if (launch) return buildOpenCodeAcpInvocation(launch, prompt, workspacePath, state.agent_model, stageInput);
   // `opencode run` never waits for an answer: a tool that needs approval
@@ -355,7 +356,7 @@ function buildOpenCodeAcpInvocation(
 export function buildAntigravityCommand(state: AgentState, workspacePath?: string, _outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
   const launch = state.permission_prompt;
   if (launch?.adapter !== "antigravity-acp") throw new Error("Antigravity requires its ACP launcher.");
-  const prompt = withResumeNote(withSkillInstructions(agentTaskPrompt(state), state), state);
+  const prompt = withResumeNote(withSkillInstructions(agentTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state), state);
   const argv = [launch.command, ...launch.args, "--cwd", workspacePath ?? agentWorkspacePath()];
   if (stageInput) argv.push("--prompt-file", stageInput(prompt));
   else argv.push("--prompt", prompt);
@@ -370,7 +371,7 @@ export function buildAntigravityCommand(state: AgentState, workspacePath?: strin
 export function buildGrokCommand(state: AgentState, workspacePath?: string, _outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
   const launch = state.permission_prompt;
   if (launch?.adapter !== "grok-acp") throw new Error("Grok Build requires its ACP launcher.");
-  const prompt = withResumeNote(withSkillInstructions(agentTaskPrompt(state), state), state);
+  const prompt = withResumeNote(withSkillInstructions(agentTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state), state);
   const argv = [launch.command, ...launch.args, "--cwd", workspacePath ?? agentWorkspacePath()];
   if (stageInput) argv.push("--prompt-file", stageInput(prompt));
   else argv.push("--prompt", prompt);

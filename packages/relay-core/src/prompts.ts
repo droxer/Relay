@@ -2,6 +2,17 @@ import { handoffCheckpointFile, legacyHandoffFile } from "./handoff-files.js";
 import { NEXT_STEPS_MAX, NEXT_STEP_MAX_CHARS } from "./next-steps.js";
 import type { AgentState, ProjectSetupBrief } from "./state.js";
 import { isResumableSessionId } from "./runtime-session.js";
+import { posix, win32 } from "node:path";
+
+/** Prompt paths use the runtime's filesystem; storage and permission state stays relative. */
+export function withControlFilePaths(state: AgentState, workspace: string): AgentState {
+  const path = /^[A-Za-z]:[\\/]|^\\\\/.test(workspace) ? win32 : posix;
+  return {
+    ...state,
+    ...(state.round_result_file ? { round_result_file: path.join(workspace, state.round_result_file) } : {}),
+    ...(state.next_steps_file ? { next_steps_file: path.join(workspace, state.next_steps_file) } : {}),
+  };
+}
 
 /** This run is the agent's next turn inside its own earlier runtime conversation. */
 export function continuesConversation(state: AgentState): boolean {
