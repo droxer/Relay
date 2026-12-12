@@ -160,6 +160,12 @@ const environment = {
     // result paths that differ from the state originally sent by the backend.
     const resultFile = /When you stop, write `([^`]+)`/.exec(prompt)?.[1];
     if (!resultFile) throw new Error('E2E runtime prompt is missing its result path');
+    let hostResultFile = resultFile;
+    if (environment.sandboxMode === 'boxlite') {
+      // The simulated guest executes on the host, outside its /workspace mount.
+      if (!resultFile.startsWith('/workspace/')) throw new Error('E2E BoxLite result path must be inside /workspace');
+      hostResultFile = resultFile.slice('/workspace/'.length);
+    }
     if (languageCase?.question) {
       const hasQuestionLanguagePolicy = hasLanguagePolicy
         && prompt.includes('Relay displays the question in "note"')
@@ -171,7 +177,7 @@ const environment = {
     }
     report.work.note = report.note ?? 'E2E completed.';
     report.work.evidence = [items.length === 8 ? 'Emitted eight deterministic replies.' : 'Emitted a reasoning summary and reply.'];
-    writeFileSync(join(options.probeWorkspace, resultFile), JSON.stringify(report));
+    writeFileSync(resolve(options.probeWorkspace, hostResultFile), JSON.stringify(report));
     trace('runtime-ended', { commandId: command.id, aborted: false });
     return { exit_code: 0, stdout: stdout.join(''), stderr: '' };
   },
