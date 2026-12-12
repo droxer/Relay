@@ -930,3 +930,31 @@ for (const batching of [false, true]) {
     assert.equal(retry.status().bytes, 0);
   });
 }
+
+for (const acceptedBeforeRestart of [false, true]) {
+  test(`terminal work report survives restart and a lost response (accepted=${acceptedBeforeRestart})`, async t => {
+    const root = mkdtempSync(join(tmpdir(), "relay-outbox-work-report-"));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const event = {
+      type: "run.completed", commandId: "cmd", runId: "run", sessionId: "session", agent: "opencode", exitCode: 0,
+      roundResult: { runId: "run", status: "done", work: { status: "done", evidence: ["Linked cwd check passed"] } },
+    };
+    const outbox = new TerminalOutbox(root);
+    await outbox.capture(event);
+    const accepted = new Map<string, unknown>();
+    if (acceptedBeforeRestart) accepted.set(event.runId, event.roundResult);
+    const recovered = new TerminalOutbox(root);
+    const deliveries: unknown[] = [];
+    await recovered.replay(async (_url, init) => {
+      const body = JSON.parse(String(init?.body));
+      deliveries.push(body);
+      accepted.set(body.runId, body.roundResult);
+      return new Response("{}");
+    }, "http://backend/events", "token");
+    await recovered.replay(async (_url, init) => { deliveries.push(JSON.parse(String(init?.body))); return new Response("{}"); }, "http://backend/events", "token");
+    assert.deepEqual(deliveries, [event]);
+    assert.equal(accepted.size, 1);
+    assert.deepEqual(accepted.get(event.runId), event.roundResult);
+    assert.equal(recovered.status().pending, 0);
+  });
+}

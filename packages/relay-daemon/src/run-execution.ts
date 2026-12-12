@@ -679,6 +679,11 @@ async function executeInWorkspace(
         ...commandLogFields(sandboxId, command),
         reason: roundOutcome.reason,
       });
+    } else if (roundOutcome.kind === "absent" && state.round_result_file) {
+      logger.warn("round result missing", {
+        ...commandLogFields(sandboxId, command),
+        path: resolve(threadWorkspace.hostPath, roundResultPath),
+      });
     }
     const projectSetup = consumeProjectSetup(threadWorkspace.hostPath, state.project_setup?.file);
     // Only a clean finish offers its person a next step.

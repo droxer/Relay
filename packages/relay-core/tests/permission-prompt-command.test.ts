@@ -164,6 +164,7 @@ const reporting = {
   ...initialAgentState("task"),
   skill_paths: ["/Users/ada/.relay/managed-skills/views/v1/skills/karpathy"],
   round_result_file: ".relay/round-result.json",
+  next_steps_file: ".relay/next-steps.json",
 };
 
 test("a native local Claude run may read its skills and write its report without asking", () => withEnv(LOCAL, () => {
@@ -171,6 +172,7 @@ test("a native local Claude run may read its skills and write its report without
   assert.deepEqual(allowedToolRules(command), [
     "Read(//Users/ada/.relay/managed-skills/views/v1/skills/karpathy/**)",
     "Edit(//Users/ada/work/.relay/round-result.json)",
+    "Edit(//Users/ada/work/.relay/next-steps.json)",
   ]);
   // The variadic --allowedTools is closed by --add-dir before the prompt.
   assert.ok(command.indexOf("--allowedTools") < command.indexOf("--add-dir"));
@@ -178,7 +180,7 @@ test("a native local Claude run may read its skills and write its report without
 
 test("Windows paths keep their drive in Claude's root-anchored rule form", () => withEnv(LOCAL, () => {
   const command = buildClaudeCommand({ ...reporting, skill_paths: ["C:\\Users\\ada\\skills\\x"] }, "C:\\work");
-  assert.deepEqual(allowedToolRules(command), ["Read(//C:/Users/ada/skills/x/**)", "Edit(//C:/work/.relay/round-result.json)"]);
+  assert.deepEqual(allowedToolRules(command), ["Read(//C:/Users/ada/skills/x/**)", "Edit(//C:/work/.relay/round-result.json)", "Edit(//C:/work/.relay/next-steps.json)"]);
 }));
 
 test("a relative Relay path is refused rather than anchored at the wrong root", () => withEnv(LOCAL, () => {
