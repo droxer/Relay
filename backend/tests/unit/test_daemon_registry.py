@@ -9266,3 +9266,48 @@ def test_unacknowledged_stop_logs_once_and_converges_to_recovery(monkeypatch, se
                 logger.remove(sink)
 
     asyncio.run(run_flow())
+
+
+@pytest.mark.parametrize("lost_response", [False, True])
+def test_complete_work_report_survives_terminal_delivery_retry(lost_response):
+    async def flow():
+        with TemporaryDirectory() as root:
+            sessions, daemon, registry = _pipeline_registry(root, work_results=True)
+            task = registry.task_store.create_task({"title": "Report once", "acceptancePolicy": "automatic"})
+            session = await ServerDaemonNodeBackend(registry).run("sbx_alice", {
+                "taskGoal": "Report once", "taskId": task["id"], "assignments": [{"agent": "codex"}],
+            })
+            [command] = registry.take_commands("sbx_alice", "node_token")
+            _start_run(registry, command)
+            report = {"runId": command["runId"], "status": "done", "work": {
+                "status": "done", "evidence": ["Linked cwd report regression passed"],
+            }}
+            event = {
+                "type": "run.completed", "commandId": command["id"], "sessionId": session["id"],
+                "runId": command["runId"], "agent": command["agent"], "exitCode": 0, "roundResult": report,
+            }
+            if lost_response:
+                # Accepted transaction, but the daemon never receives its response.
+                registry.handle_event("sbx_alice", event, "node_token")
+            else:
+                # The timeout happens before the backend receives any event.
+                assert sessions.get_session(session["id"])["status"] == "running"
+                assert daemon.get_command(command["id"])["status"] == "dispatched"
+            assert registry.take_commands("sbx_alice", "node_token") == []
+            registry.handle_event("sbx_alice", event, "node_token")
+            snapshot = sessions.get_session(session["id"])
+            registry.handle_event("sbx_alice", event, "node_token")
+            assert sessions.get_session(session["id"]) == snapshot
+            assert registry.take_commands("sbx_alice", "node_token") == []
+            assert len(snapshot["agentRuns"]) == 1
+            assert snapshot["workOutcome"] == "reported_done"
+            updated = registry.task_store.get_task(task["id"])
+            assert updated["status"] == "done"
+            reports = [e for e in updated["events"] if e.get("roundResult")]
+            assert len(reports) == 1
+            assert reports[0]["roundResult"]["status"] == "done"
+            assert snapshot["agentRuns"][0]["workResult"]["evidence"] == report["work"]["evidence"]
+            completed = [e for e in snapshot["events"] if e["type"] == "agent.completed"]
+            assert len(completed) == 1
+            assert completed[0]["workResult"]["evidence"] == report["work"]["evidence"]
+    asyncio.run(flow())

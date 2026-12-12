@@ -3,12 +3,12 @@ import { processRunning } from "./process-state.js";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
-import fs, { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import fs, { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { syncBuiltinESMExports } from "node:module";
 import type { AddressInfo } from "node:net";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, posix, resolve } from "node:path";
 import { promisify } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
 import test, { after, beforeEach, type TestContext } from "node:test";
@@ -57,6 +57,7 @@ import { consumeRoundResult, readRoundResult, ROUND_RESULT_RELATIVE_PATH } from 
 import { WorkspaceRunGate } from "../src/workspace-run-gate.js";
 import { executeCommand } from "../src/run-execution.js";
 import { importCodexGeneratedImages } from "../src/codex-generated-images.js";
+import { ProjectLinkRegistry } from "../src/project-links.js";
 import { ThreadWorkspaceManager } from "../src/thread-workspace.js";
 import { GuestPool } from "../src/guest-pool.js";
 import type { ActiveOrchestratorSession } from "../src/sandbox-session.js";
@@ -8218,7 +8219,7 @@ for (const outcome of ["abort", "deadline"] as const) test(`a stalled BoxLite re
 
 
 test("parallel project runs retain their own verdicts and next steps", async () => {
-  const root = mkdtempSync(join(tmpdir(), "relay-project-parallel-"));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "relay-project-parallel-")));
   const stop = new AbortController();
   const events: DaemonNodeEvent[] = [];
   const controls: string[] = [];
@@ -8243,8 +8244,9 @@ test("parallel project runs retain their own verdicts and next steps", async () 
         const runId = /Include "runId": "([^"\n]+)"/.exec(prompt)?.[1];
         assert.ok(result && steps && runId, prompt);
         mkdirSync(join(root, "projects/shared/.relay"), { recursive: true });
-        writeFileSync(join(root, "projects/shared", result), JSON.stringify({ runId, status: "done", note: runId }));
-        writeFileSync(join(root, "projects/shared", steps), JSON.stringify({ nextSteps: [`Follow up ${runId}`] }));
+        assert.equal(result, join(root, "projects/shared/.relay", `round-result-${createHash("sha256").update(runId).digest("hex")}.json`));
+        writeFileSync(result, JSON.stringify({ runId, status: "done", note: runId, work: { status: "done", evidence: [runId] } }));
+        writeFileSync(steps, JSON.stringify({ nextSteps: [`Follow up ${runId}`] }));
         controls.push(result, steps);
         if (controls.length === 4) bothStarted();
         await started;
@@ -8272,11 +8274,141 @@ test("parallel project runs retain their own verdicts and next steps", async () 
     assert.equal(new Set(controls).size, 4);
     for (const event of completed) {
       assert.equal(event.roundResult?.note, event.runId);
+      assert.deepEqual(event.roundResult?.work, { status: "done", evidence: [event.runId] });
       assert.deepEqual(event.nextSteps, [`Follow up ${event.runId}`]);
     }
-    for (const path of controls) assert.equal(existsSync(join(root, "projects/shared", path)), false);
+    for (const path of controls) assert.equal(existsSync(path), false);
   } finally {
     stop.abort(); bothStarted();
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+for (const mode of ["linked", "node-root", "boxlite"] as const) {
+  for (const report of ["present", "missing", "unrequested"] as const) {
+    test(`control report uses execution path and warns only when expected (${mode}, ${report})`, async () => {
+      const root = realpathSync(mkdtempSync(join(tmpdir(), "relay-control-path-")));
+      const node = join(root, "node");
+      const linked = join(root, "linked project");
+      const otherCwd = join(root, "other-cwd");
+      for (const path of [node, linked, otherCwd]) mkdirSync(path);
+      const links = new ProjectLinkRegistry([root], [node]);
+      links.link("links/project", linked);
+      const sandboxMode = mode === "boxlite" ? "boxlite" : "none";
+      const manager = new ThreadWorkspaceManager(node, sandboxMode, links);
+      const host = mode === "linked" ? linked : node;
+      const execution = mode === "boxlite" ? "/workspace" : host;
+      const command: DaemonNodeRunCommand = {
+        ...runCommand(), workspacePath: node, agent: "opencode",
+        workspaceLayout: mode === "linked" ? "project" : "node-root",
+        ...(mode === "linked" ? { workspaceSubpath: "links/project" } : {}),
+        state: { ...initialAgentState("report"), ...(report !== "unrequested" ? { round_result_file: ".relay/round-result.json", next_steps_file: ".relay/next-steps.json" } : {}) },
+      };
+      const warnings: Array<{ message: string; fields?: Record<string, unknown> }> = [];
+      const environment = fakeEnvironment({ exec: async (_cmd, args) => {
+        if (isInventoryProbe(args)) return { exit_code: 0, stdout: "", stderr: "" };
+        const prompt = args?.join(" ") ?? "";
+        if (report !== "unrequested") {
+          const file = /When you stop, write `([^`]+)`/.exec(prompt)?.[1];
+          const steps = /When you finish, you may write `([^`]+)`/.exec(prompt)?.[1];
+          assert.ok(file && steps, prompt);
+          const paths = mode === "boxlite" ? posix : { dirname, join };
+          for (const controlPath of [file, steps]) {
+            assert.equal(paths.dirname(controlPath), paths.join(execution, ".relay"));
+          }
+          if (report === "present") {
+            // Emulate a tool resolving against a different cwd. BoxLite maps
+            // the absolute guest path back to the mounted host workspace.
+            const target = mode === "boxlite" ? join(host, file.slice("/workspace/".length)) : resolve(otherCwd, file);
+            const next = mode === "boxlite" ? join(host, steps.slice("/workspace/".length)) : resolve(otherCwd, steps);
+            mkdirSync(dirname(target), { recursive: true });
+            writeFileSync(target, JSON.stringify({ runId: command.runId, status: "done", note: "private report", work: { status: "done", evidence: ["checked linked cwd"] } }));
+            writeFileSync(next, JSON.stringify({ nextSteps: ["Review changes"] }));
+          }
+        }
+        return { exit_code: 0, stdout: "done", stderr: "" };
+      } });
+      const runtime: DaemonExecutionEnvironment = { ...environment, sandboxMode: mode === "boxlite" ? "boxlite" : "none" };
+      try {
+        const event = await executeCommand("http://relay.test", "sbx_test", "node_token", command,
+          async () => jsonResponse({ ok: true }),
+          { ...testLogger(), warn: (message, fields) => { warnings.push({ message, fields }); } },
+          node, manager, runtime);
+        assert.equal(event.type, "run.completed");
+        if (event.type !== "run.completed") return;
+        const missing = warnings.filter(warning => warning.message === "round result missing");
+        assert.equal(missing.length, report === "missing" ? 1 : 0, JSON.stringify(warnings));
+        if (report === "missing") {
+          const relative = mode === "linked" ? `.relay/round-result-${createHash("sha256").update(command.runId).digest("hex")}.json` : ROUND_RESULT_RELATIVE_PATH;
+          assert.equal(missing[0].fields?.path, join(host, relative));
+          assert.equal(missing[0].fields?.runId, command.runId);
+        }
+        if (report === "present") {
+          assert.deepEqual(event.roundResult?.work, { status: "done", evidence: ["checked linked cwd"] });
+          assert.equal(event.roundResult?.runId, command.runId);
+          assert.deepEqual(event.nextSteps, ["Review changes"]);
+        } else assert.equal(event.roundResult, undefined);
+        assert.doesNotMatch(JSON.stringify(warnings), /private report|checked linked cwd/);
+      } finally { rmSync(root, { recursive: true, force: true }); }
+    });
+  }
+}
+
+for (const loss of ["before receipt", "after acceptance"] as const) {
+  test(`terminal delivery retries preserve complete reports (${loss})`, { timeout: 10_000 }, async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "relay-report-retry-")));
+    const stop = new AbortController();
+    const attempts: DaemonNodeEvent[] = [];
+    const accepted = new Map<string, DaemonNodeEvent>();
+    let served = false;
+    let runs = 0;
+    const command = { ...runCommand(), workspacePath: root, workspaceLayout: "node-root" as const,
+      state: { ...initialAgentState("report"), round_result_file: ".relay/round-result.json" } };
+    try {
+      await runRelayDaemon({
+        backendUrl: "http://relay.test", sandboxId: "sbx_test", userId: "alice", token: "node_token",
+        workspacePath: root, stateDir: join(root, "state"), pollIntervalMs: 5,
+        signal: AbortSignal.any([stop.signal, AbortSignal.timeout(8000)]), logger: testLogger(),
+        environment: fakeEnvironment({ exec: async (_cmd, args) => {
+          if (isInventoryProbe(args)) return { exit_code: 0, stdout: "", stderr: "" };
+          runs++;
+          const file = /When you stop, write `([^`]+)`/.exec(args?.join(" ") ?? "")?.[1];
+          assert.equal(file, join(root, ".relay/round-result.json"));
+          mkdirSync(dirname(file!), { recursive: true });
+          writeFileSync(file!, JSON.stringify({ runId: command.runId, status: "done", work: { status: "done", evidence: ["retry regression passed"] } }));
+          return { exit_code: 0, stdout: "done", stderr: "" };
+        } }),
+        fetchFn: async (url, init) => {
+          const path = new URL(String(url)).pathname;
+          if (path.endsWith("/commands")) {
+            if (served) return jsonResponse({ commands: [] });
+            served = true; return jsonResponse({ commands: [command] });
+          }
+          if (path.endsWith("/events")) {
+            const event = await jsonBody<DaemonNodeEvent>(init);
+            if (event.type === "run.completed") {
+              attempts.push(event);
+              if (attempts.length === 1) {
+                if (loss === "after acceptance") accepted.set(event.runId, event);
+                throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+              }
+              if (accepted.has(event.runId)) assert.deepEqual(event, accepted.get(event.runId));
+              accepted.set(event.runId, event);
+              stop.abort();
+            }
+          }
+          return jsonResponse({ ok: true }, 202);
+        },
+      });
+      assert.equal(runs, 1);
+      assert.equal(attempts.length, 2);
+      assert.deepEqual(attempts[0], attempts[1]);
+      assert.equal(accepted.size, 1);
+      const event = attempts[1];
+      assert.equal(event.type, "run.completed");
+      if (event.type === "run.completed") {
+        assert.deepEqual(event.roundResult, { runId: command.runId, status: "done", work: { status: "done", evidence: ["retry regression passed"] } });
+      }
+    } finally { stop.abort(); rmSync(root, { recursive: true, force: true }); }
+  });
+}
