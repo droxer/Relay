@@ -46,6 +46,7 @@ export function ShareSkillDrawer({
   targetsLoadFailed,
   onRetryTargets,
   userId,
+  layer = 0,
   onClose,
 }: {
   skill: SkillDetail;
@@ -55,6 +56,7 @@ export function ShareSkillDrawer({
   targetsLoadFailed?: boolean;
   onRetryTargets?: () => void;
   userId?: string;
+  layer?: number;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -132,6 +134,7 @@ export function ShareSkillDrawer({
       onClose={onClose}
       titleVariant="record"
       title={skill.displayName}
+      layer={layer}
       closeLabel={t("skills.close")}
       bodyClassName="skill-drawer"
       footer={

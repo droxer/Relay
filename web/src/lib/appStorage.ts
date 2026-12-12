@@ -236,6 +236,18 @@ export function writeDrawerWidth(role: string, width: number): void {
   writeLayoutValue(drawerWidthKeyPrefix + role, String(width));
 }
 
+export type SkillsLayout = "card" | "list";
+
+const skillsLayoutKey = "relay-web.skillsLayout";
+
+export function readSkillsLayout(): SkillsLayout {
+  return readLayoutValue(skillsLayoutKey) === "list" ? "list" : "card";
+}
+
+export function writeSkillsLayout(layout: SkillsLayout): void {
+  writeLayoutValue(skillsLayoutKey, layout);
+}
+
 /** Resolve the OS color-scheme preference; defaults to light off-DOM. */
 function systemTheme(): "light" | "dark" {
   if (typeof window === "undefined" || !window.matchMedia) return "light";

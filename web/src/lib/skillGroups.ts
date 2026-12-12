@@ -1,10 +1,25 @@
-import type { SkillRecord } from "../domain-types/skills.js";
+import type { SkillRecord, SkillSource, SkillVisibility } from "../domain-types/skills.js";
 
-interface SkillGroup {
+export type SkillGroupKind = "namespace" | "git" | "ungrouped";
+
+export interface SkillGroup {
   key: string;
   label: string | null;
   qualifier: string | null;
+  kind: SkillGroupKind;
+  repoOwner: string | null;
+  repoUrl: string | null;
+  publicCount: number;
+  privateCount: number;
+  totalGrantedAgents: number;
+  latestUpdatedAt: string | null;
   skills: SkillRecord[];
+}
+
+export interface SkillGroupFilters {
+  query?: string;
+  visibility?: SkillVisibility | "all";
+  source?: SkillSource | "all";
 }
 
 function repositoryGroup(source: SkillRecord["sourceRef"]) {
@@ -14,7 +29,12 @@ function repositoryGroup(source: SkillRecord["sourceRef"]) {
     const [owner, name] = url.pathname.split("/").filter(Boolean);
     const label = name?.replace(/\.git$/i, "");
     if (url.hostname.replace(/\.$/, "") === "github.com" && owner && label) {
-      return { key: `git:${owner}/${label}`.toLowerCase(), label, owner };
+      return {
+        key: `git:${owner}/${label}`.toLowerCase(),
+        label,
+        owner,
+        repoUrl: `https://github.com/${owner}/${label}`,
+      };
     }
   } catch {
     // An old record with no usable repository still belongs in the library.
@@ -25,17 +45,46 @@ function repositoryGroup(source: SkillRecord["sourceRef"]) {
 const byName = (left: string, right: string) =>
   left.localeCompare(right, undefined, { sensitivity: "base" });
 
+function computeRollup(skills: readonly SkillRecord[]) {
+  let publicCount = 0;
+  let privateCount = 0;
+  let totalGrantedAgents = 0;
+  let latestUpdatedAt: string | null = null;
+  for (const skill of skills) {
+    if (skill.visibility === "public") publicCount += 1;
+    else privateCount += 1;
+    totalGrantedAgents += skill.grantedAgentCount ?? 0;
+    if (!latestUpdatedAt || skill.updatedAt > latestUpdatedAt) {
+      latestUpdatedAt = skill.updatedAt;
+    }
+  }
+  return { publicCount, privateCount, totalGrantedAgents, latestUpdatedAt };
+}
+
 export function groupSkills(skills: readonly SkillRecord[]): SkillGroup[] {
-  const groups = new Map<string, Omit<SkillGroup, "qualifier"> & { owner: string | null }>();
+  const groups = new Map<string, {
+    key: string;
+    label: string | null;
+    kind: SkillGroupKind;
+    owner: string | null;
+    repoUrl: string | null;
+    skills: SkillRecord[];
+  }>();
   for (const skill of skills) {
     const [namespace] = skill.namespace?.split("/") ?? [];
-    const { key, label, owner } = namespace
-      ? { key: `namespace:${namespace}`, label: namespace, owner: null }
-      : (skill.source === "git" ? repositoryGroup(skill.sourceRef) : null)
-        ?? { key: "ungrouped", label: null, owner: null };
-    const group = groups.get(key);
-    if (group) group.skills.push(skill);
-    else groups.set(key, { key, label, owner, skills: [skill] });
+    const repo = skill.source === "git" ? repositoryGroup(skill.sourceRef) : null;
+    const descriptor = namespace
+      ? { key: `namespace:${namespace}`, label: namespace, kind: "namespace" as const, owner: null, repoUrl: repo?.repoUrl ?? null }
+      : repo
+        ? { key: repo.key, label: repo.label, kind: "git" as const, owner: repo.owner, repoUrl: repo.repoUrl }
+        : { key: "ungrouped", label: null, kind: "ungrouped" as const, owner: null, repoUrl: null };
+    const group = groups.get(descriptor.key);
+    if (group) {
+      group.skills.push(skill);
+      if (!group.repoUrl && descriptor.repoUrl) group.repoUrl = descriptor.repoUrl;
+    } else {
+      groups.set(descriptor.key, { ...descriptor, skills: [skill] });
+    }
   }
 
   const labelCounts = new Map<string, number>();
@@ -46,11 +95,16 @@ export function groupSkills(skills: readonly SkillRecord[]): SkillGroup[] {
   }
 
   return [...groups.values()]
-    .map(({ owner, ...group }) => ({
-      ...group,
-      qualifier: group.label && (labelCounts.get(group.label.toLowerCase()) ?? 0) > 1 ? owner : null,
-      skills: group.skills.sort((left, right) => byName(left.displayName, right.displayName)),
-    }))
+    .map(({ owner, ...group }) => {
+      const sortedSkills = group.skills.sort((left, right) => byName(left.displayName, right.displayName));
+      return {
+        ...group,
+        repoOwner: owner,
+        qualifier: group.label && (labelCounts.get(group.label.toLowerCase()) ?? 0) > 1 ? owner : null,
+        ...computeRollup(sortedSkills),
+        skills: sortedSkills,
+      };
+    })
     .sort((left, right) => {
       if (left.label === null) return 1;
       if (right.label === null) return -1;
@@ -60,15 +114,50 @@ export function groupSkills(skills: readonly SkillRecord[]): SkillGroup[] {
     });
 }
 
-export function searchSkillGroups(groups: SkillGroup[], query: string, ungroupedLabel: string): SkillGroup[] {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return groups;
+function matchesSkillFilters(skill: SkillRecord, visibility: SkillVisibility | "all", source: SkillSource | "all"): boolean {
+  if (visibility !== "all" && skill.visibility !== visibility) return false;
+  if (source !== "all" && skill.source !== source) return false;
+  return true;
+}
+
+export function filterSkillGroups(
+  groups: SkillGroup[],
+  filters: SkillGroupFilters,
+  ungroupedLabel: string,
+): SkillGroup[] {
+  const needle = (filters.query ?? "").trim().toLowerCase();
+  const visibility = filters.visibility ?? "all";
+  const source = filters.source ?? "all";
+  if (!needle && visibility === "all" && source === "all") return groups;
+
   return groups.flatMap((group) => {
-    if ((group.label ?? ungroupedLabel).toLowerCase().includes(needle)) return [group];
-    const skills = group.skills.filter((skill) => [
-      skill.displayName, skill.name, skill.slug, skill.namespace, skill.description,
-      skill.sourceRef?.url, skill.sourceRef?.subpath,
-    ].some((part) => part?.toLowerCase().includes(needle)));
-    return skills.length ? [{ ...group, skills }] : [];
+    const faceted = visibility === "all" && source === "all"
+      ? group.skills
+      : group.skills.filter((skill) => matchesSkillFilters(skill, visibility, source));
+    if (!faceted.length) return [];
+
+    if (!needle) {
+      return [{ ...group, ...computeRollup(faceted), skills: faceted }];
+    }
+
+    const groupNameMatches = (group.label ?? ungroupedLabel).toLowerCase().includes(needle)
+      || (group.repoOwner?.toLowerCase().includes(needle) ?? false);
+    const matchingSkills = groupNameMatches
+      ? faceted
+      : faceted.filter((skill) => [
+          skill.displayName, skill.name, skill.slug, skill.namespace, skill.description,
+          skill.sourceRef?.url, skill.sourceRef?.subpath,
+        ].some((part) => part?.toLowerCase().includes(needle)));
+    return matchingSkills.length ? [{ ...group, ...computeRollup(matchingSkills), skills: matchingSkills }] : [];
   });
+}
+
+export function searchSkillGroups(groups: SkillGroup[], query: string, ungroupedLabel: string): SkillGroup[] {
+  return filterSkillGroups(groups, { query }, ungroupedLabel);
+}
+
+/** Return the sub-namespace portion after the top-level group prefix, if any. */
+export function subNamespaceOf(skill: Pick<SkillRecord, "namespace">): string | null {
+  const parts = skill.namespace?.split("/").filter(Boolean) ?? [];
+  return parts.length > 1 ? parts.slice(1).join("/") : null;
 }

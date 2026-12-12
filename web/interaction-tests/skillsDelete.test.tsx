@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { SkillsPage } from "../src/components/SkillsPage";
+import { writeSkillsLayout } from "../src/lib/appStorage";
 import { DialogProvider } from "../src/components/ui/DialogProvider";
 
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en" } }) }));
@@ -13,6 +14,7 @@ vi.mock("../src/api", () => ({ ...api, createSkill: vi.fn(), importSkill: vi.fn(
 afterEach(() => vi.restoreAllMocks());
 
 it.each([false, true])("does not reselect a deleted publication (another skill: %s)", async (hasRemaining) => {
+  writeSkillsLayout("list");
   const makeSkill = (id: string) => ({ id, ownerUserId: "user", name: id, slug: id, displayName: id, description: id, visibility: "private", source: "upload", grantedAgentIds: [], revisions: [], files: [] });
   let inventory = [makeSkill("temporary-upload"), ...(hasRemaining ? [makeSkill("remaining-skill")] : [])];
   let deleted = false;

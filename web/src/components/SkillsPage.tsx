@@ -14,8 +14,8 @@ import { RelayApiError } from "../api-client/client";
 import { useOlderSkillRevisions, useSkill, useSkills, SKILLS_QUERY_KEY } from "../hooks/useSkills";
 import { useUserAgents } from "../hooks/useUserAgents";
 import { useTeams } from "../hooks/useTeams";
-import type { CurrentUser, SkillFileInput, SkillRepositoryImportResult, SkillsResponse, SkillVisibility } from "../types";
-import { ActionAdd, DisclosureChevron, ICON } from "./icons";
+import type { CurrentUser, SkillFileInput, SkillRecord, SkillRepositoryImportResult, SkillSource, SkillsResponse, SkillVisibility } from "../types";
+import { ActionAdd, DisclosureChevron, ICON, ViewGrid, ViewList } from "./icons";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ChoiceGroup } from "@/components/ui/choice-group";
@@ -28,7 +28,9 @@ import { useMediaQuery } from "../hooks/useMediaQuery";
 import { SearchInput } from "@/components/ui/search-input";
 import { RelayEmptyState } from "./RelayEmptyState";
 import { compactDate } from "../lib/workspaceFormat";
-import { groupSkills, searchSkillGroups } from "../lib/skillGroups";
+import { filterSkillGroups, groupSkills, searchSkillGroups } from "../lib/skillGroups";
+import { readSkillsLayout, writeSkillsLayout, type SkillsLayout } from "../lib/appStorage";
+import { SkillsCardExplorer } from "./SkillsCardExplorer";
 import { ShareSkillDrawer } from "./ShareSkillDrawer";
 import { SkillPreviewDrawer } from "./SkillPreviewDrawer";
 import { SkillImportProgress } from "./SkillImportProgress";
@@ -96,8 +98,17 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
      library until a skill is picked, then that skill alone. Wider screens open
      on the first skill beside the list. */
   const phone = useMediaQuery(PHONE_QUERY);
-  const selectedId = skillId ?? (phone ? null : skillsQuery.data?.skills[0]?.id ?? null);
+  const [layout, setLayout] = useState<SkillsLayout>(() => readSkillsLayout());
+  const isCardLayout = layout === "card";
+  function changeLayout(next: SkillsLayout) {
+    setLayout(next);
+    writeSkillsLayout(next);
+  }
+  const selectedId = skillId ?? (isCardLayout || phone ? null : skillsQuery.data?.skills[0]?.id ?? null);
   const [query, setQuery] = useState("");
+  const [visibilityFilter, setVisibilityFilter] = useState<SkillVisibility | "all">("all");
+  const [sourceFilter, setSourceFilter] = useState<SkillSource | "all">("all");
+  const [activeGroupKey, setActiveGroupKey] = useState<string | null>(null);
   const [groupExpansion, setGroupExpansion] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   const skillGroups = useMemo(() => groupSkills(skillsQuery.data?.skills ?? []), [skillsQuery.data]);
   const selectedGroupKey = skillGroups.find((group) => group.skills.some((item) => item.id === selectedId))?.key;
@@ -110,7 +121,7 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
   const detailQuery = useSkill(selectedId);
   const [mode, setMode] = useState<CreateMode | null>(null);
   const [sharing, setSharing] = useState(false);
-  const [previewPath, setPreviewPath] = useState<string | null>(null);
+  const [previewTarget, setPreviewTarget] = useState<{ skillId: string; fallbackTitle: string; initialPath: string } | null>(null);
   const [busy, setBusy] = useState(false);
   // Publish has the drawer's own busy state; a re-import runs from the
   // detail pane, so it needs its own flag to show progress there.
@@ -149,7 +160,7 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
   useKeyChange(selectedId, () => {
     setRevisionFiles([]);
     setRevisionNote("");
-    setPreviewPath(null);
+    setPreviewTarget(null);
     setError(null);
   });
   useEffect(() => {
@@ -305,6 +316,265 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
   const editorVisibilityLabelId = `${drawerId}-editor-visibility`;
   const ungroupedLabel = t("skills.group_ungrouped");
   const visibleGroups = searchSkillGroups(skillGroups, query, ungroupedLabel);
+  const cardVisibleGroups = filterSkillGroups(
+    skillGroups,
+    { query, visibility: visibilityFilter, source: sourceFilter },
+    ungroupedLabel,
+  );
+  const drawerLayer = isCardLayout && Boolean(selectedId) ? 1 : 0;
+
+  function openQuickPreview(item: SkillRecord) {
+    setPreviewTarget({ skillId: item.id, fallbackTitle: item.displayName, initialPath: "SKILL.md" });
+  }
+
+  const headerActions = (
+    <div className="skills-header-actions">
+      <div className="view-toggle" role="group" aria-label={t("skills.view_label")}>
+        <Button
+          variant="ghost"
+          type="button"
+          className="view-toggle-btn"
+          data-active={isCardLayout ? "true" : "false"}
+          aria-pressed={isCardLayout}
+          tooltip={t("skills.view_card")}
+          onClick={() => changeLayout("card")}
+        >
+          <ViewGrid size={ICON.sm} aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          type="button"
+          className="view-toggle-btn"
+          data-active={!isCardLayout ? "true" : "false"}
+          aria-pressed={!isCardLayout}
+          tooltip={t("skills.view_list")}
+          onClick={() => changeLayout("list")}
+        >
+          <ViewList size={ICON.sm} aria-hidden="true" />
+        </Button>
+      </div>
+      <Button
+        variant="ghost"
+        type="button"
+        className="page-header-icon-action page-header-icon-action--primary"
+        tooltip={t("skills.create_action")}
+        onClick={openCreate}
+      >
+        <ActionAdd size={ICON.md} aria-hidden="true" />
+      </Button>
+    </div>
+  );
+
+  const skillDetailContent = skill ? (
+    <>
+      {!mode && error ? <Alert>{error}</Alert> : null}
+      {skill.description ? <p className="skill-description">{skill.description}</p> : null}
+      {/* One quiet meta line, not a stat band: three small counts do not
+          earn display-size numerals between two hairlines. */}
+      <p className="skill-meta tnum">
+        {/* Where it came from and who can see it ride here, with the
+            counts, rather than as a kicker over the name. */}
+        <span>{t(`skills.source.${skill.source}`)}</span>
+        <span>{t(`skills.visibility.${skill.visibility}`)}</span>
+        <span title={t("skills.current_revision")}>v{skill.revisions[0]?.revision ?? 1}</span>
+        <span>{t("skills.file_count", { count: skill.files.length })}</span>
+        <span>{t("skills.granted_count", { count: skill.grantedAgentIds.length })}</span>
+      </p>
+      <section>
+        <h3>{t("skills.bundle")}</h3>
+        <ul className="skill-file-list">
+          {skill.files.map((file) => (
+            <li key={file.path}>
+              <button
+                type="button"
+                className="skill-file-open"
+                onClick={() => setPreviewTarget({ skillId: skill.id, fallbackTitle: skill.displayName, initialPath: file.path })}
+              >
+                <code>{file.path}</code>
+              </button>
+              <span>{t("skills.bytes", { count: file.bytes, value: file.bytes.toLocaleString(i18n.language) })}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section>
+        <h3>{t("skills.revision_history")}</h3>
+        {owned ? <p className="skill-muted">{t("skills.stable_delivery_note")}</p> : null}
+        <ol className="skill-revisions">
+          {[...skill.revisions, ...(olderRevisions.data?.pages.flatMap(page => page.revisions) ?? [])].map((revision) => (
+            <li key={revision.id}>
+              <strong>v{revision.revision}</strong>
+              <span>{revision.note || t("skills.published_bundle")}</span>
+              {/* The shared instant format ("Sep 23, 01:30 AM"), not a raw
+                  numeric date: every other timestamp in the app reads
+                  this way, and a bundle can take several revisions a day. */}
+              <time className="tnum" dateTime={revision.createdAt}>
+                {compactDate(revision.createdAt, i18n.language)}
+              </time>
+              {revision.id === skill.stableRevisionId ? (
+                <small className="skill-muted">{t("skills.stable_revision")}</small>
+              ) : owned ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  aria-label={t("skills.promote_revision_label", { revision: revision.revision })}
+                  onClick={() => void promoteRevision(revision.id)}
+                >
+                  {t("skills.promote_revision")}
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ol>
+        {olderRevisions.isError ? (
+          <Alert>{t("skills.revision_history_load_failed")}</Alert>
+        ) : null}
+        {canLoadOlderRevisions ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            loading={olderRevisions.isFetching}
+            onClick={() => void olderRevisions.fetchNextPage({ cancelRefetch: false })}
+          >
+            {t("skills.load_older_revisions")}
+          </Button>
+        ) : null}
+      </section>
+      {owned ? (
+        <section className="skill-owner-tools">
+          <h3>{t("skills.manage")}</h3>
+          <div className="skill-metadata-fields">
+            <Field label={t("skills.display_name")} required>
+              <Input
+                required
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+              />
+            </Field>
+            <Field
+              className="skill-visibility-field"
+              label={t("skills.visibility_label")}
+              labelId={editorVisibilityLabelId}
+              wrapper="div"
+              hint={t(`skills.visibility_hints.${visibility}`)}
+            >
+              <div
+                className="adm-profile-segment"
+                role="group"
+                aria-labelledby={editorVisibilityLabelId}
+              >
+                {(["private", "public"] as const).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    className="adm-profile-segment-btn"
+                    data-active={visibility === option ? "true" : "false"}
+                    aria-pressed={visibility === option}
+                    onClick={() => setVisibility(option)}
+                  >
+                    {t(`skills.visibility.${option}`)}
+                  </button>
+                ))}
+              </div>
+            </Field>
+            <Field className="skill-description-field" label={t("skills.description")} required>
+              <Textarea
+                required
+                rows={2}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </Field>
+          </div>
+          {skill.source === "git" ? null : (
+            <div className="skill-revision-fields">
+              <Field
+                label={t("skills.new_bundle")}
+                optional={t("skills.optional")}
+                hint={
+                  revisionFiles.length
+                    ? t("skills.files_ready", { count: revisionFiles.length })
+                    : t("skills.select_directory")
+                }
+              >
+                <input
+                  key={skill.id}
+                  type="file"
+                  disabled={busy}
+                  className="skill-file-input"
+                  data-filled={revisionFiles.length ? "true" : undefined}
+                  multiple
+                  {...({ webkitdirectory: "" } as object)}
+                  onChange={(e) =>
+                    e.target.files &&
+                    void readBundle(e.target.files, "revision")
+                  }
+                />
+              </Field>
+              <Field label={t("skills.revision_note")} optional={t("skills.optional")}>
+                <Input
+                  value={revisionNote}
+                  onChange={(e) => setRevisionNote(e.target.value)}
+                />
+              </Field>
+            </div>
+          )}
+          {/* Fields above, actions in one row below — the shape every
+              other form in the app has. These used to be four stretched
+              full-width buttons interleaved with the fields, so a
+              920px-wide primary bar sat between two inputs. */}
+          <footer className="skill-owner-actions">
+            <Button
+              variant="ghost"
+              danger
+              className="skill-owner-actions-leading"
+              disabled={busy}
+              onClick={() => void remove()}
+            >
+              {t("skills.delete_skill")}
+            </Button>
+            {skill.source === "git" ? (
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  setReimporting(true);
+                  try {
+                    await reimportSkill(skill.id);
+                    await refresh();
+                  } finally {
+                    setBusy(false);
+                    setReimporting(false);
+                  }
+                }}
+              >
+                {t("skills.reimport")}
+              </Button>
+            ) : (
+              <Button
+                variant="outline"
+                disabled={busy || !revisionFiles.length}
+                onClick={() => void addRevision()}
+              >
+                {t("skills.publish_revision")}
+              </Button>
+            )}
+            <Button
+              disabled={busy || !metadataChanged || !displayName.trim() || !description.trim()}
+              onClick={() => void saveMetadata()}
+            >
+              {t("skills.save_details")}
+            </Button>
+          </footer>
+          {reimporting ? <SkillImportProgress kind="reimport" /> : null}
+        </section>
+      ) : null}
+    </>
+  ) : null;
 
   /* The landing frame is the roster frame every other rail route uses: a
      <PageHeader> over the list inside the rail, not a full-width banner above
@@ -318,9 +588,35 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
       className="skills-page"
       id="skills-panel"
       aria-label={t("skills.title")}
+      data-layout={layout}
       data-view={skills.length ? "list" : "empty"}
-      data-phone-pane={phone ? (selectedId ? "detail" : "list") : undefined}
+      data-phone-pane={!isCardLayout && phone ? (selectedId ? "detail" : "list") : undefined}
     >
+      {isCardLayout ? (
+        <SkillsCardExplorer
+          totalSkillsCount={skills.length}
+          allGroups={skillGroups}
+          visibleGroups={cardVisibleGroups}
+          activeGroupKey={activeGroupKey}
+          onActiveGroupChange={setActiveGroupKey}
+          query={query}
+          onQueryChange={setQuery}
+          visibilityFilter={visibilityFilter}
+          onVisibilityFilterChange={setVisibilityFilter}
+          sourceFilter={sourceFilter}
+          onSourceFilterChange={setSourceFilter}
+          selectedSkillId={selectedId}
+          onSelectSkill={(id) => onSelectSkill(id)}
+          onQuickPreview={openQuickPreview}
+          onOpenCreate={openCreate}
+          onRetryLoad={() => void skillsQuery.refetch()}
+          isLoading={skillsQuery.isLoading}
+          loadError={skillsQuery.error ? errorText(skillsQuery.error) : null}
+          ungroupedLabel={ungroupedLabel}
+          headerActions={headerActions}
+        />
+      ) : (
+      <>
       <nav className="skills-list" aria-label={t("skills.library_label")}>
         {/* The library rail heads the page the way the agent and team
             rosters head theirs — title and count, with the record pane
@@ -332,17 +628,7 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
           titleAs="h2"
           titleVariant="title"
           topbarActions={phone && selectedId ? "inactive" : true}
-          actions={
-            <Button
-              variant="ghost"
-              type="button"
-              className="page-header-icon-action page-header-icon-action--primary"
-              tooltip={t("skills.create_action")}
-              onClick={openCreate}
-            >
-              <ActionAdd size={ICON.md} aria-hidden="true" />
-            </Button>
-          }
+          actions={headerActions}
         />
 
         {/* The shared filter band every list rail carries (inputs.css). The
@@ -491,216 +777,56 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
               }
             />
             <div className="skill-detail-body">
-            {!mode && error ? <Alert>{error}</Alert> : null}
-            {skill.description ? <p className="skill-description">{skill.description}</p> : null}
-            {/* One quiet meta line, not a stat band: three small counts do not
-                earn display-size numerals between two hairlines. */}
-            <p className="skill-meta tnum">
-              {/* Where it came from and who can see it ride here, with the
-                  counts, rather than as a kicker over the name. */}
-              <span>{t(`skills.source.${skill.source}`)}</span>
-              <span>{t(`skills.visibility.${skill.visibility}`)}</span>
-              <span title={t("skills.current_revision")}>v{skill.revisions[0]?.revision ?? 1}</span>
-              <span>{t("skills.file_count", { count: skill.files.length })}</span>
-              <span>{t("skills.granted_count", { count: skill.grantedAgentIds.length })}</span>
-            </p>
-            <section>
-              <h3>{t("skills.bundle")}</h3>
-              <ul className="skill-file-list">
-                {skill.files.map((file) => (
-                  <li key={file.path}>
-                    <button
-                      type="button"
-                      className="skill-file-open"
-                      onClick={() => setPreviewPath(file.path)}
-                    >
-                      <code>{file.path}</code>
-                    </button>
-                    <span>{t("skills.bytes", { count: file.bytes, value: file.bytes.toLocaleString(i18n.language) })}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-            <section>
-              <h3>{t("skills.revision_history")}</h3>
-              {owned ? <p className="skill-muted">{t("skills.stable_delivery_note")}</p> : null}
-              <ol className="skill-revisions">
-                {[...skill.revisions, ...(olderRevisions.data?.pages.flatMap(page => page.revisions) ?? [])].map((revision) => (
-                  <li key={revision.id}>
-                    <strong>v{revision.revision}</strong>
-                    <span>{revision.note || t("skills.published_bundle")}</span>
-                    {/* The shared instant format ("Sep 23, 01:30 AM"), not a raw
-                        numeric date: every other timestamp in the app reads
-                        this way, and a bundle can take several revisions a day. */}
-                    <time className="tnum" dateTime={revision.createdAt}>
-                      {compactDate(revision.createdAt, i18n.language)}
-                    </time>
-                    {revision.id === skill.stableRevisionId ? (
-                      <small className="skill-muted">{t("skills.stable_revision")}</small>
-                    ) : owned ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={busy}
-                        aria-label={t("skills.promote_revision_label", { revision: revision.revision })}
-                        onClick={() => void promoteRevision(revision.id)}
-                      >
-                        {t("skills.promote_revision")}
-                      </Button>
-                    ) : null}
-                  </li>
-                ))}
-              </ol>
-              {olderRevisions.isError ? (
-                <Alert>{t("skills.revision_history_load_failed")}</Alert>
-              ) : null}
-              {canLoadOlderRevisions ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  loading={olderRevisions.isFetching}
-                  onClick={() => void olderRevisions.fetchNextPage({ cancelRefetch: false })}
-                >
-                  {t("skills.load_older_revisions")}
-                </Button>
-              ) : null}
-            </section>
-            {owned ? (
-              <section className="skill-owner-tools">
-                <h3>{t("skills.manage")}</h3>
-                <div className="skill-metadata-fields">
-                  <Field label={t("skills.display_name")} required>
-                    <Input
-                      required
-                      value={displayName}
-                      onChange={(e) => setDisplayName(e.target.value)}
-                    />
-                  </Field>
-                  <Field
-                    className="skill-visibility-field"
-                    label={t("skills.visibility_label")}
-                    labelId={editorVisibilityLabelId}
-                    wrapper="div"
-                    hint={t(`skills.visibility_hints.${visibility}`)}
-                  >
-                    <div
-                      className="adm-profile-segment"
-                      role="group"
-                      aria-labelledby={editorVisibilityLabelId}
-                    >
-                      {(["private", "public"] as const).map((option) => (
-                        <button
-                          key={option}
-                          type="button"
-                          className="adm-profile-segment-btn"
-                          data-active={visibility === option ? "true" : "false"}
-                          aria-pressed={visibility === option}
-                          onClick={() => setVisibility(option)}
-                        >
-                          {t(`skills.visibility.${option}`)}
-                        </button>
-                      ))}
-                    </div>
-                  </Field>
-                  <Field className="skill-description-field" label={t("skills.description")} required>
-                    <Textarea
-                      required
-                      rows={2}
-                      value={description}
-                      onChange={(e) => setDescription(e.target.value)}
-                    />
-                  </Field>
-                </div>
-                {skill.source === "git" ? null : (
-                  <div className="skill-revision-fields">
-                    <Field
-                      label={t("skills.new_bundle")}
-                      optional={t("skills.optional")}
-                      hint={
-                        revisionFiles.length
-                          ? t("skills.files_ready", { count: revisionFiles.length })
-                          : t("skills.select_directory")
-                      }
-                    >
-                      <input
-                        key={skill.id}
-                        type="file"
-                        disabled={busy}
-                        className="skill-file-input"
-                        data-filled={revisionFiles.length ? "true" : undefined}
-                        multiple
-                        {...({ webkitdirectory: "" } as object)}
-                        onChange={(e) =>
-                          e.target.files &&
-                          void readBundle(e.target.files, "revision")
-                        }
-                      />
-                    </Field>
-                    <Field label={t("skills.revision_note")} optional={t("skills.optional")}>
-                      <Input
-                        value={revisionNote}
-                        onChange={(e) => setRevisionNote(e.target.value)}
-                      />
-                    </Field>
-                  </div>
-                )}
-                {/* Fields above, actions in one row below — the shape every
-                    other form in the app has. These used to be four stretched
-                    full-width buttons interleaved with the fields, so a
-                    920px-wide primary bar sat between two inputs. */}
-                <footer className="skill-owner-actions">
-                  <Button
-                    variant="ghost"
-                    danger
-                    className="skill-owner-actions-leading"
-                    disabled={busy}
-                    onClick={() => void remove()}
-                  >
-                    {t("skills.delete_skill")}
-                  </Button>
-                  {skill.source === "git" ? (
-                    <Button
-                      variant="outline"
-                      disabled={busy}
-                      onClick={async () => {
-                        setBusy(true);
-                        setReimporting(true);
-                        try {
-                          await reimportSkill(skill.id);
-                          await refresh();
-                        } finally {
-                          setBusy(false);
-                          setReimporting(false);
-                        }
-                      }}
-                    >
-                      {t("skills.reimport")}
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="outline"
-                      disabled={busy || !revisionFiles.length}
-                      onClick={() => void addRevision()}
-                    >
-                      {t("skills.publish_revision")}
-                    </Button>
-                  )}
-                  <Button
-                    disabled={busy || !metadataChanged || !displayName.trim() || !description.trim()}
-                    onClick={() => void saveMetadata()}
-                  >
-                    {t("skills.save_details")}
-                  </Button>
-                </footer>
-                {reimporting ? <SkillImportProgress kind="reimport" /> : null}
-              </section>
-            ) : null}
+              {skillDetailContent}
             </div>
           </>
         ) : null}
       </section>
+      </>
+      )}
+      {isCardLayout && selectedId ? (
+        <Drawer
+          open
+          onClose={() => onSelectSkill(null)}
+          title={skill?.displayName ?? t("skills.loading_detail")}
+          titleVariant="record"
+          subtitle={skill?.slug}
+          subtitleMono
+          width="detail"
+          closeLabel={t("skills.close")}
+          bodyClassName="skill-detail-drawer-body"
+          footer={
+            skill ? (
+              <>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setPreviewTarget({ skillId: skill.id, fallbackTitle: skill.displayName, initialPath: "SKILL.md" })}
+                >
+                  {t("skills.preview_skill_md")}
+                </Button>
+                <Button type="button" variant="outline" onClick={() => setSharing(true)}>
+                  {t("skills.share")}
+                </Button>
+              </>
+            ) : undefined
+          }
+        >
+          {detailQuery.isLoading ? (
+            <DetailSkeleton label={t("skills.loading_detail")} />
+          ) : detailQuery.error ? (
+            <p className="route-loading" role="alert">
+              {detailQuery.error instanceof RelayApiError && detailQuery.error.status === 404
+                ? t("skills.not_found")
+                : errorText(detailQuery.error)}
+            </p>
+          ) : skill ? (
+            <div className="skill-detail-body skill-detail-body--drawer">
+              {skillDetailContent}
+            </div>
+          ) : null}
+        </Drawer>
+      ) : null}
       {mode ? (
         <Drawer
           open
@@ -882,13 +1008,14 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
             </>}
         </Drawer>
       ) : null}
-      {previewPath && skill ? (
+      {previewTarget ? (
         <SkillPreviewDrawer
-          skillId={skill.id}
-          fallbackTitle={skill.displayName}
+          skillId={previewTarget.skillId}
+          fallbackTitle={previewTarget.fallbackTitle}
           channel="latest"
-          initialPath={previewPath}
-          onClose={() => setPreviewPath(null)}
+          initialPath={previewTarget.initialPath}
+          layer={drawerLayer}
+          onClose={() => setPreviewTarget(null)}
         />
       ) : null}
       {sharing && skill ? (
@@ -903,6 +1030,7 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
             if (shareTeams.error) void shareTeams.refetch();
           }}
           userId={currentUser.userId}
+          layer={drawerLayer}
           onClose={() => setSharing(false)}
         />
       ) : null}

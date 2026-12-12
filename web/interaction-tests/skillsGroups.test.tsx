@@ -3,6 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { SkillsPage } from "../src/components/SkillsPage";
+import { writeSkillsLayout } from "../src/lib/appStorage";
 import type { CurrentUser } from "../src/domain-types/users";
 import type { SkillRecord } from "../src/domain-types/skills";
 import { DialogProvider } from "../src/components/ui/DialogProvider";
@@ -35,6 +36,7 @@ vi.mock("../src/hooks/useUserAgents", () => ({ useUserAgents: () => ({ agents: [
 vi.mock("../src/hooks/useTeams", () => ({ useTeams: () => ({ teams: [] }) }));
 
 function renderPage(skillId = "arena") {
+  writeSkillsLayout("list");
   const currentUser = { userId: "user-1" } as CurrentUser;
   const queryClient = new QueryClient();
   const onSelectSkill = vi.fn();

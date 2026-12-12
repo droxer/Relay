@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { SkillsPage } from "../src/components/SkillsPage";
+import { writeSkillsLayout } from "../src/lib/appStorage";
 import { SkillPreviewDrawer } from "../src/components/SkillPreviewDrawer";
 import { DialogProvider } from "../src/components/ui/DialogProvider";
 import { RelayApiError } from "../src/api-client/client";
@@ -36,7 +37,7 @@ function mount(preview: boolean, cached = false) {
   </DialogProvider></QueryClientProvider>);
   return { ...view, client };
 }
-beforeEach(() => { getSkill.mockReset(); readSkillFile.mockReset(); });
+beforeEach(() => { writeSkillsLayout("list"); getSkill.mockReset(); readSkillFile.mockReset(); });
 
 it.each([false, true])("replaces detail skeletons with fetched content (preview=%s)", async (preview) => {
   const detail = deferred<SkillDetail>();

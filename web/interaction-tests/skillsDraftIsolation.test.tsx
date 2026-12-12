@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { SkillsPage } from "../src/components/SkillsPage";
+import { writeSkillsLayout } from "../src/lib/appStorage";
 import { DialogProvider } from "../src/components/ui/DialogProvider";
 
 const LABELS: Record<string, string> = {
@@ -52,6 +53,8 @@ vi.mock("../src/hooks/useSkills", async (load) => ({
 }));
 vi.mock("../src/hooks/useUserAgents", () => ({ useUserAgents: () => ({ agents: [] }) }));
 vi.mock("../src/hooks/useTeams", () => ({ useTeams: () => ({ teams: [] }) }));
+
+beforeEach(() => { writeSkillsLayout("list"); });
 
 /* The drawer and the detail editor used to share one set of metadata fields:
    the publish form opened pre-filled with the selected skill, and typing in it
