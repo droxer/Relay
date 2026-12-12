@@ -44,8 +44,29 @@ _STREAM_MAX_SECONDS = _STREAM_SETTINGS.max_seconds
 _STREAM_COALESCE_SECONDS = 0.03
 
 
-def _sse_frame(data: dict[str, Any], *, event: str | None = None) -> bytes:
-    event_id = data.get("id")
+_SEQ_CURSOR_PREFIX = "seq:"
+
+
+def _parse_sequence_cursor(value: str | None) -> int | None:
+    """Parse a ``seq:<n>`` SSE cursor into the next sequence to read (``n + 1``)."""
+    if not value or not value.startswith(_SEQ_CURSOR_PREFIX):
+        return None
+    raw = value[len(_SEQ_CURSOR_PREFIX) :]
+    if not raw.isdigit():
+        return None
+    return int(raw) + 1
+
+
+def _parse_after_sequence(value: str | None) -> int | None:
+    if not value or not value.isdigit():
+        return None
+    return int(value)
+
+
+def _sse_frame(
+    data: dict[str, Any], *, event: str | None = None, frame_id: str | None = None
+) -> bytes:
+    event_id = frame_id if frame_id is not None else data.get("id")
     prefix = f"id: {event_id}\n" if isinstance(event_id, str) and event_id else ""
     prefix += f"event: {event}\n" if event else ""
     encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
@@ -60,6 +81,7 @@ class _EventTail:
     start: float
     last_heartbeat: float
     next_sequence: int | None = None
+    use_sequence_cursor: bool = False
     status: Any = None
     # Whether the last wait ended because a publish arrived. A wait that
     # timed out instead is the missed-notification fallback, which only has
@@ -78,11 +100,56 @@ class _TailPage:
 def _open_event_tail(request: Request) -> _EventTail:
     # EventSource keeps the original URL across automatic reconnects but
     # advances Last-Event-ID as frames arrive. Prefer that live cursor over
-    # the URL's initial `after` value so a reconnect does not replay the
-    # entire stream window.
-    after_event_id = request.headers.get("last-event-id") or request.query_params.get("after")
+    # the URL's initial `after`/`afterSequence` value so a reconnect does not
+    # replay the entire stream window.
+    last_event_id = request.headers.get("last-event-id")
+    after_param = request.query_params.get("after")
+    after_seq_param = _parse_after_sequence(request.query_params.get("afterSequence"))
+    cursor_mode = request.query_params.get("cursor")
     start = time.monotonic()
-    return _EventTail(after_event_id=after_event_id, start=start, last_heartbeat=start)
+
+    if last_event_id:
+        seq_from_header = _parse_sequence_cursor(last_event_id)
+        if seq_from_header is not None:
+            return _EventTail(
+                after_event_id=None,
+                start=start,
+                last_heartbeat=start,
+                next_sequence=seq_from_header,
+                use_sequence_cursor=True,
+            )
+        return _EventTail(
+            after_event_id=last_event_id,
+            start=start,
+            last_heartbeat=start,
+            use_sequence_cursor=cursor_mode == "sequence",
+        )
+
+    if after_seq_param is not None:
+        return _EventTail(
+            after_event_id=None,
+            start=start,
+            last_heartbeat=start,
+            next_sequence=after_seq_param,
+            use_sequence_cursor=True,
+        )
+
+    seq_from_after = _parse_sequence_cursor(after_param)
+    if seq_from_after is not None:
+        return _EventTail(
+            after_event_id=None,
+            start=start,
+            last_heartbeat=start,
+            next_sequence=seq_from_after,
+            use_sequence_cursor=True,
+        )
+
+    return _EventTail(
+        after_event_id=after_param,
+        start=start,
+        last_heartbeat=start,
+        use_sequence_cursor=cursor_mode == "sequence",
+    )
 
 
 async def _read_tail_page(
@@ -97,8 +164,30 @@ async def _read_tail_page(
             limit=_STREAM_EVENT_PAGE_LIMIT,
             max_bytes=_STREAM_EVENT_PAGE_BYTES,
         )
-        return _TailPage(page["nextSequence"], page["version"], page["status"],
-                         deque(_sse_frame(event) for event in page["events"]))
+        frames: deque[bytes] = deque()
+        if page.get("cursorReset"):
+            frames.append(
+                _sse_frame(
+                    {
+                        "reason": "cursor_reset",
+                        "nextSequence": 0,
+                        "version": page["version"],
+                    },
+                    event="rewind",
+                    frame_id="",
+                )
+            )
+        events = page["events"]
+        raw_sequences = page.get("sequences")
+        sequences = (
+            raw_sequences
+            if tail.use_sequence_cursor and isinstance(raw_sequences, list) and len(raw_sequences) == len(events)
+            else None
+        )
+        for index, event in enumerate(events):
+            frame_id = f"{_SEQ_CURSOR_PREFIX}{sequences[index]}" if sequences is not None else None
+            frames.append(_sse_frame(event, frame_id=frame_id))
+        return _TailPage(page["nextSequence"], page["version"], page["status"], frames)
 
     try:
         page = await run_in_threadpool(read)

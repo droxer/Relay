@@ -168,6 +168,9 @@ class RunProgressionMixin(RegistryState):
             # The authenticated daemon attests it never admitted this command.
             # Keep the assignment and Task owner; retry with a fresh command id.
             self._close_terminal_session_agent({**event, "type": "run.cancelled"})
+            controller.record_agent_stream_rewound(
+                session_id, event["runId"], reason="admission_deferred"
+            )
             state = turn.state
             self.daemon_store.update_run_request_if_claimed(
                 run_request["id"], TERMINAL_CLAIM_ID_STATE_KEY, terminal_claim_id,

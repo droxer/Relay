@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { applySessionEvent, shareSessions } from "../src/lib/sessionEvents.js";
+import { ProjectMessagesAccumulator } from "../src/lib/projectMessages.js";
+import type { TFunction } from "i18next";
 import { mergeSessionSnapshotIntoSessions, mergeSessionSummaries } from "../src/lib/sessionPollMerge.js";
 import { queuedRun } from "../src/lib/queuedRun.js";
 import type { RelaySession } from "../src/types.js";
@@ -433,4 +435,50 @@ it("only leaves native startup on readiness from the current runtime", () => {
   assert.equal(metadata.execution?.phase, "starting");
   assert.equal(applySessionEvent(metadata, output("older", true)).execution?.phase, "starting");
   assert.equal(applySessionEvent(metadata, output("current", true)).execution?.phase, "running");
+});
+
+describe("agent.stream.rewound", () => {
+  const t = ((key: string) => key) as unknown as TFunction;
+
+  it("marks the rewound run in both replay and incremental SSE projection", () => {
+    const created = relayEvent("session.created", "work", { workspacePath: "/workspace", taskGoal: "Retry", participants: ["human", "codex"] });
+    const started = relayEvent("agent.started", "work", { runId: "run_1", agent: "codex" });
+    const rewound = relayEvent("agent.stream.rewound", "work", { runId: "run_1", reason: "runtime_handoff" });
+    const replay = materializeEvents([created, started, rewound]);
+    const incremental = applySessionEvent(materializeEvents([created, started]), rewound);
+    assert.equal(replay.agentRuns[0].rewound, true);
+    assert.equal(replay.agentRuns[0].rewindReason, "runtime_handoff");
+    assert.equal(replay.agentRuns[0].status, "cancelled");
+    assert.equal(incremental.agentRuns[0].rewound, true);
+    assert.equal(incremental.agentRuns[0].rewindReason, "runtime_handoff");
+    assert.equal(incremental.agentRuns[0].status, "cancelled");
+  });
+
+  it("rewinds partial streamed blocks on retry and ignores late chunks for the rewound run", () => {
+    const created = relayEvent("session.created", "work", { workspacePath: "/workspace", taskGoal: "Retry", participants: ["human", "codex"] });
+    const started1 = relayEvent("agent.started", "work", { runId: "run_1", agent: "codex" });
+    const partial1 = relayEvent("agent.output", "work", { runId: "run_1", agent: "codex", stream: "stdout", text: "partial broken output", sequence: 0 });
+    const rewound1 = relayEvent("agent.stream.rewound", "work", { runId: "run_1", reason: "runtime_handoff" });
+    const late1 = relayEvent("agent.output", "work", { runId: "run_1", agent: "codex", stream: "stdout", text: "late stale chunk", sequence: 1 });
+    const started2 = relayEvent("agent.started", "work", { runId: "run_2", agent: "claude" });
+    const output2 = relayEvent("agent.output", "work", { runId: "run_2", agent: "claude", stream: "stdout", text: "clean retried answer", sequence: 0 });
+
+    const acc = new ProjectMessagesAccumulator();
+    let current = materializeEvents([created, started1, partial1]);
+    let messages = acc.update(current, t);
+    assert.equal(messages.filter((m) => m.kind === "agent").length, 1);
+
+    current = applySessionEvent(current, rewound1);
+    current = applySessionEvent(current, late1);
+    messages = acc.update(current, t);
+    assert.equal(messages.filter((m) => m.kind === "agent").length, 0);
+
+    current = applySessionEvent(current, started2);
+    current = applySessionEvent(current, output2);
+    messages = acc.update(current, t);
+    const agentBlocks = messages.filter((m) => m.kind === "agent");
+    assert.equal(agentBlocks.length, 1);
+    assert.equal(agentBlocks[0].runId, "run_2");
+    assert.equal(agentBlocks[0].stdout, "clean retried answer");
+  });
 });

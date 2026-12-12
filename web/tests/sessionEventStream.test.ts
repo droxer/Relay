@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { isTerminalSessionStatus, lastSessionEventId, sessionEventsUrl, shouldTailSessionEvents } from "../src/lib/sessionEventStream.js";
+import {
+  isTerminalSessionStatus,
+  lastSessionEventId,
+  parseSequenceCursor,
+  sessionEventSequence,
+  sessionEventsUrl,
+  shouldTailSessionEvents,
+} from "../src/lib/sessionEventStream.js";
 import type { RelaySession } from "../src/types.js";
 
 function session(partial: Partial<RelaySession>): RelaySession {
@@ -44,6 +51,32 @@ describe("session event stream helpers", () => {
   it("builds an encoded session stream URL with an optional cursor", () => {
     assert.equal(sessionEventsUrl("ses 1"), "/api/v1/threads/ses%201/events");
     assert.equal(sessionEventsUrl("ses 1", "evt/2"), "/api/v1/threads/ses%201/events?after=evt%2F2");
+    assert.equal(
+      sessionEventsUrl("ses 1", "evt/2", 42),
+      "/api/v1/threads/ses%201/events?afterSequence=42&cursor=sequence",
+    );
+  });
+
+  it("derives monotonic sequence cursors from cached sessions and SSE ids", () => {
+    assert.equal(sessionEventSequence(undefined, "ses_1"), undefined);
+    assert.equal(sessionEventSequence([session({ id: "ses_1", events: [] })], "ses_1"), undefined);
+    assert.equal(
+      sessionEventSequence([
+        session({
+          id: "ses_1",
+          eventStart: 10,
+          events: [
+            { id: "evt_10", type: "session.status", sessionId: "ses_1", timestamp: "2026-06-20T00:00:01.000Z", status: "running", phase: "codex" },
+            { id: "evt_11", type: "session.status", sessionId: "ses_1", timestamp: "2026-06-20T00:00:02.000Z", status: "running", phase: "codex" },
+          ],
+        }),
+      ], "ses_1"),
+      12,
+    );
+    assert.equal(parseSequenceCursor("seq:0"), 1);
+    assert.equal(parseSequenceCursor("seq:41"), 42);
+    assert.equal(parseSequenceCursor("evt_41"), undefined);
+    assert.equal(parseSequenceCursor("seq:abc"), undefined);
   });
 
   it("tails only sessions that can still receive events", () => {

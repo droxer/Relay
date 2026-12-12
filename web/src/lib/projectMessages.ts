@@ -323,6 +323,8 @@ export class ProjectMessagesAccumulator {
   private out: DerivedMessage[] = [];
   private snapshot: DerivedMessage[] = [];
   private runState = new Map<string, RunProjectionState>();
+  /** Runs whose partial streamed output was rewound on retry. */
+  private rewoundRuns = new Set<string>();
   /** Open permission prompts by id: the resolution names only the id. */
   private prompts = new Map<string, OpenPrompt>();
 
@@ -343,6 +345,7 @@ export class ProjectMessagesAccumulator {
       next.snapshot = this.snapshot;
       next.prompts = new Map(this.prompts);
       next.runState = new Map(this.runState);
+      next.rewoundRuns = new Set(this.rewoundRuns);
     }
     return { accumulator: next, messages: next.update(session, t) };
   }
@@ -398,6 +401,7 @@ export class ProjectMessagesAccumulator {
       ? new Map(session.agentRuns.map((run) => [run.id, run.logicalAgentId]))
       : undefined;
     this.runState.clear();
+    this.rewoundRuns.clear();
     this.prompts.clear();
     const attachments = session.events.find(event => event.type === "session.created")?.attachments;
     this.out = !session.eventStart && (session.taskGoal || attachments?.length) ? [{
@@ -419,9 +423,53 @@ export class ProjectMessagesAccumulator {
     this.lastEventId = undefined;
     this.windowRunAgentIds = undefined;
     this.runState.clear();
+    this.rewoundRuns.clear();
     this.prompts.clear();
     this.out = [];
     this.snapshot = [];
+  }
+
+  private rewindRun(runId: string): boolean {
+    this.rewoundRuns.add(runId);
+    for (const [id, prompt] of this.prompts) {
+      if (prompt.runId === runId) this.prompts.delete(id);
+    }
+    this.runState.delete(runId);
+    const hasBlock = this.out.some((block) => block.kind === "agent" && block.runId === runId);
+    if (!hasBlock) return false;
+    const indexMap = new Map<number, number>();
+    const filtered: DerivedMessage[] = [];
+    for (let oldIndex = 0; oldIndex < this.out.length; oldIndex += 1) {
+      const block = this.out[oldIndex];
+      if (block.kind === "agent" && block.runId === runId) continue;
+      indexMap.set(oldIndex, filtered.length);
+      filtered.push(block);
+    }
+    this.out = filtered;
+    for (const [otherRunId, state] of this.runState) {
+      const nextIndex = indexMap.get(state.index);
+      if (nextIndex === undefined) {
+        this.runState.delete(otherRunId);
+        continue;
+      }
+      const blocks = state.antigravityBlocks;
+      const nextBlocks = blocks
+        ? {
+            ...blocks,
+            indices: blocks.indices
+              .map((idx) => indexMap.get(idx))
+              .filter((idx): idx is number => idx !== undefined),
+          }
+        : undefined;
+      if (nextIndex !== state.index || nextBlocks) {
+        this.runState.set(otherRunId, {
+          ...state,
+          index: nextIndex,
+          ...(nextBlocks ? { antigravityBlocks: nextBlocks } : {}),
+        });
+      }
+    }
+    return true;
   }
 
   private ensureRun(
@@ -598,6 +646,7 @@ export class ProjectMessagesAccumulator {
         this.continueRunAfterLiveMessage(event.runId, event.id, event.timestamp);
         return true;
       case "agent.started": {
+        if (this.rewoundRuns.has(event.runId)) return false;
         const ensured = this.ensureRun(event.runId, event.agent, event.timestamp);
         const block = this.out[ensured.index];
         if (block.kind === "agent") {
@@ -614,8 +663,10 @@ export class ProjectMessagesAccumulator {
       }
       case "agent.output":
       case "agent.output.batch":
+        if (this.rewoundRuns.has(event.runId)) return false;
         return this.appendRunOutput(event, t);
       case "agent.collaboration": {
+        if (this.rewoundRuns.has(event.runId)) return false;
         const ensured = this.ensureRun(event.runId, event.agent, event.timestamp);
         const state = this.runState.get(event.runId);
         if (!state) return ensured.created;
@@ -703,7 +754,10 @@ export class ProjectMessagesAccumulator {
           detail: event.decision.kind === "cancel" ? t("message.cancelled") : event.decision.note,
         });
         return true;
+      case "agent.stream.rewound":
+        return this.rewindRun(event.runId);
       case "agent.completed": {
+        if (this.rewoundRuns.has(event.runId)) return false;
         const ensured = this.ensureRun(event.runId, event.agent, event.timestamp);
         const existing = this.runState.get(event.runId);
         if (!existing) return ensured.created;

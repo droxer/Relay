@@ -202,6 +202,18 @@ function applySessionEventProjection(session: RelaySession, event: RelayEvent): 
         return withPermissionsExpired(updated, event.timestamp, event.runId);
       }
     }
+    case "agent.stream.rewound": {
+      const agentRuns = next.agentRuns.map((run) => run.id === event.runId
+        ? {
+            ...run,
+            rewound: true,
+            ...(event.reason ? { rewindReason: event.reason } : {}),
+            ...(event.supersededByRunId ? { supersededByRunId: event.supersededByRunId } : {}),
+            ...(run.status === "running" ? { status: "cancelled" as const, completedAt: event.timestamp } : {}),
+          }
+        : run);
+      return withPermissionsExpired({ ...next, agentRuns }, event.timestamp, event.runId);
+    }
     case "session.permission_mode":
       return {
         ...next,

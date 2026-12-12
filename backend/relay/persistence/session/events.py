@@ -279,21 +279,33 @@ class SessionEventRows(SessionStoreState):
             if not session:
                 raise KeyError(session_id)
 
-            start = after_sequence if after_sequence is not None else 0
-            if after_sequence is None and after_event_id:
+            version = int(session["version"] or 0)
+            cursor_reset = False
+            if after_sequence is not None:
+                if after_sequence > version:
+                    start = 0
+                    cursor_reset = True
+                else:
+                    start = max(0, after_sequence)
+            elif after_event_id:
                 cursor = conn.scalar(
                     select(self.events.c.sequence).where(
                         self.events.c.session_id == session["id"],
                         session_event_cursor_expression(self.events) == after_event_id,
                     )
                 )
-                start = int(cursor) + 1 if cursor is not None else 0
+                if cursor is None:
+                    start = 0
+                    cursor_reset = True
+                else:
+                    start = int(cursor) + 1
+            else:
+                start = 0
 
             sequence, payload = self.events.c.sequence, self.events.c.payload
             statement = select(sequence, payload).where(
                 self.events.c.session_id == session["id"], sequence >= start,
             ).order_by(sequence).limit(max(1, limit))
-            version = int(session["version"] or 0)
             if max_bytes is None:
                 rows = conn.execute(statement).mappings().all()
             elif session["status"] == "running" and version <= start + 1:
@@ -305,9 +317,11 @@ class SessionEventRows(SessionStoreState):
             next_sequence = int(rows[-1]["sequence"]) + 1 if rows else start
             return {
                 "events": [row["payload"] for row in rows],
+                "sequences": [int(row["sequence"]) for row in rows],
                 "nextSequence": next_sequence,
                 "version": version,
                 "status": session["status"],
+                "cursorReset": cursor_reset,
             }
 
     def _bounded_event_rows(self, conn: Any, statement: Any, max_bytes: int) -> list[Any]:

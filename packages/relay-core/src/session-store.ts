@@ -90,6 +90,10 @@ export interface AgentRun {
   /** The runtime CLI's own conversation id, so the run can be resumed. */
   runtimeSessionId?: string;
   runtimeInputUnconfirmed?: true;
+  /** Partial streamed output from this run was rewound when the step retried. */
+  rewound?: boolean;
+  rewindReason?: string;
+  supersededByRunId?: string;
   artifactIds: string[];
 }
 
@@ -755,6 +759,15 @@ export type RelayEvent =
     }
   | {
       id: string;
+      type: "agent.stream.rewound";
+      sessionId: string;
+      timestamp: string;
+      runId: string;
+      reason: string;
+      supersededByRunId?: string;
+    }
+  | {
+      id: string;
       type: "session.completed";
       sessionId: string;
       timestamp: string;
@@ -1008,6 +1021,18 @@ export function materializeEvents(events: RelayEvent[]): RelaySession {
       session.phase = event.status === "completed"
         ? "agent_completed"
         : event.status === "cancelled" ? "cancelled" : "agent_failed";
+    } else if (event.type === "agent.stream.rewound") {
+      const run = session.agentRuns.find((item) => item.id === event.runId);
+      if (run) {
+        run.rewound = true;
+        if (event.reason) run.rewindReason = event.reason;
+        if (event.supersededByRunId) run.supersededByRunId = event.supersededByRunId;
+        if (run.status === "running") {
+          run.status = "cancelled";
+          run.completedAt = event.timestamp;
+        }
+      }
+      expirePermissionRequests(session, event.timestamp, event.runId);
     } else if (event.type === "artifact.created") {
       session.artifacts.push(event.artifact);
       if (event.artifact.agentRunId) {

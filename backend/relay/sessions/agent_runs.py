@@ -143,6 +143,31 @@ class SessionAgentRunMixin(SessionControllerState):
         )
         return session
 
+    def record_agent_stream_rewound(
+        self,
+        session_id: str,
+        run_id: str,
+        *,
+        reason: str,
+        superseded_by_run_id: str | None = None,
+        hydrate: bool = False,
+    ) -> dict[str, Any]:
+        """Append a rewind marker so clients discard partial streamed output from a retried run."""
+        payload: dict[str, Any] = {"runId": run_id, "reason": reason}
+        if superseded_by_run_id:
+            payload["supersededByRunId"] = superseded_by_run_id
+        logger.info(
+            "Agent stream rewound",
+            session_id=session_id,
+            run_id=run_id,
+            reason=reason,
+        )
+        return self._append(
+            session_id,
+            relay_event("agent.stream.rewound", session_id, payload),
+            hydrate=hydrate,
+        )
+
     def record_agent_output(
         self, session_id: str, run_id: str, agent: str, stream: str, text: str
     ) -> None:
