@@ -54,13 +54,7 @@ export function RelayEmptyState({
       aria-labelledby={resolvedTitleId}
     >
       <div className="relay-empty-illustration" aria-hidden="true">
-        {illustration ?? (
-          <div className="relay-empty-diagram">
-            <span className="relay-empty-diagram-node" />
-            <span className="relay-empty-avatar"><Mark size={ICON.xl} /></span>
-            <span className="relay-empty-diagram-node" />
-          </div>
-        )}
+        {illustration ?? <span className="relay-empty-avatar"><Mark size={ICON.xl} /></span>}
       </div>
       <TitleTag
         id={resolvedTitleId}

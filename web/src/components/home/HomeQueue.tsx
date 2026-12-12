@@ -37,7 +37,6 @@ export function HomeQueue({ items, readyFocus, contextLinks, actions, agentName,
   const focus = homeFocusItem(live);
   const remaining = live.filter(item => item.key !== focus?.key);
   const shown = remaining;
-  const emptyTitle = focus || readyFocus ? "home.plan.no_other_items" : "home.clear_title";
   const bands = bandsOf(expanded ? shown : shown.slice(0, PREVIEW));
 
   return (
@@ -66,10 +65,14 @@ export function HomeQueue({ items, readyFocus, contextLinks, actions, agentName,
       {contextLinks}
       <div className="home-card-body">
         {bands.length === 0 ? (
-          <div className="home-clear" role="status">
-            <p className="home-clear-title">{t(emptyTitle)}</p>
-            {focus || readyFocus ? null : <p className="home-clear-body">{t("home.clear_body")}</p>}
-          </div>
+          focus || readyFocus ? (
+            <p className="home-card-empty" role="status">{t("home.plan.no_other_items")}</p>
+          ) : (
+            <div className="home-clear" role="status">
+              <p className="home-clear-title">{t("home.clear_title")}</p>
+              <p className="home-clear-body">{t("home.clear_body")}</p>
+            </div>
+          )
         ) : (
           bands.map(({ tier, members }) => (
             <div key={tier} className="home-band" data-tier={tier} role="group" aria-labelledby={`home-band-${tier}`}>

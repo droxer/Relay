@@ -318,13 +318,13 @@ function AgentsPageView({
                 actions={<Button type="button" variant="outline" onClick={() => void refetchRecord()}>{t("workspace.retry")}</Button>} />
             ) : <DetailSkeleton variant="record" label={t("admin.loading")} />}
           </>
-        ) : (
+        ) : visibleAgents.length > 0 ? (
           <RelayEmptyState feature="agents"
             fill
             title={t("agents_page.select_title")}
             body={t("agents_page.select_body")}
           />
-        )}
+        ) : null}
       </div>
 
       {currentUser.userId ? (

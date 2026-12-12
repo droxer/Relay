@@ -1,4 +1,4 @@
-/* Feature first-use surfaces: a quiet diagram, a clear invitation, one move.
+/* Feature first-use surfaces: a feature mark, a clear invitation, one move.
    All paint follows the shared theme; narrow roster panels keep a small scale. */
 .relay-empty {
   position: relative;
@@ -25,35 +25,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: var(--sp-4);
+  margin-bottom: var(--sp-1);
   color: var(--ink-3);
-}
-
-/* Connected nodes echo Relay's execution model without pretending to be data. */
-.relay-empty-diagram {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-5);
-  position: relative;
-  padding: var(--sp-3) 0;
-}
-
-.relay-empty-diagram::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  inset-inline: 0;
-  border-top: var(--stroke-w) dashed var(--line-1);
-  z-index: 0;
-}
-
-.relay-empty-diagram-node {
-  position: relative;
-  width: var(--sp-3);
-  height: var(--sp-3);
-  border: var(--stroke-w) solid var(--line-1);
-  border-radius: var(--r-full);
-  background: var(--surface-0);
 }
 
 .relay-empty-avatar {
@@ -66,12 +39,6 @@
   border-radius: var(--r-3);
   background: var(--surface-1);
   color: var(--ink-2);
-  transform: rotate(-6deg);
-}
-
-.relay-empty-avatar > svg,
-.relay-empty-avatar > .profile-image {
-  transform: rotate(6deg);
 }
 
 .relay-empty-avatar > .profile-image {
@@ -112,7 +79,7 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--sp-2);
-  margin-top: var(--sp-4);
+  margin-top: var(--sp-2);
   max-width: 100%;
 }
 

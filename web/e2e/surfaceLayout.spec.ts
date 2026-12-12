@@ -99,6 +99,9 @@ async function openPage(browser: Browser, path: string, touch: boolean, layout?:
   return page;
 }
 
+// Rail and inline preview contracts exercise the optional list layout.
+const skillsList = { "relay-web.skillsLayout": "list" };
+
 const refreshProject = { id: "refresh-project", name: "Refresh project", ownerUserId: USER.id,
   enabled: true, members: [], computerId: "node:layout", leadAgentId: null, version: 1,
   workspaceLayout: "project", workspaceSubpath: "projects/refresh-project", createdAt: stamp, updatedAt: stamp };
@@ -189,6 +192,7 @@ test("a Skill preview gives the source room and can search a large bundle on a s
       await route.fulfill({ json: body });
     });
 
+    await page.addInitScript(() => localStorage.setItem("relay-web.skillsLayout", "list"));
     await page.goto(`/skills/${id}`);
     const opener = page.getByRole("button", { name: entry, exact: true });
     await opener.press("Enter");
@@ -519,7 +523,7 @@ test("a sole Skill group starts open on a phone and can still be collapsed", asy
     description: "", visibility: "private", source: "authored", currentRevisionId: "rev", stableRevisionId: "rev",
     createdAt: stamp, updatedAt: stamp,
   }));
-  const page = await openPage(browser, "/skills", true, undefined, undefined, { skills });
+  const page = await openPage(browser, "/skills", true, skillsList, undefined, { skills });
   const group = page.getByRole("button", { name: /^ops/ });
   const audit = page.getByRole("button", { name: /^Audit/ });
   await expect(group).toHaveAttribute("aria-expanded", "true");
@@ -1103,7 +1107,7 @@ test("collection headers share one recipe across agents, teams, projects, and sk
   test.slow();
   const measured = [];
   for (const [path, rail] of COLLECTION_RAILS) {
-    const page = await openPage(browser, path, false);
+    const page = await openPage(browser, path, false, skillsList);
     await expect(page.locator(`${rail} > .page-header`)).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`${path.slice(1)}-desktop.png`) });
     measured.push({ path, ...await collectionHeader(page, rail) });
@@ -1129,7 +1133,7 @@ test("collection headers share one recipe across agents, teams, projects, and sk
   // screen; a rail behind an open thread stands down instead (its plus would
   // land on the thread's own bar).
   for (const [path, rail] of COLLECTION_RAILS) {
-    const page = await openPage(browser, path, true, undefined, undefined, { sessions: [] });
+    const page = await openPage(browser, path, true, skillsList, undefined, { sessions: [] });
     expect((await collectionHeader(page, rail)).display, path).toBe("none");
     await page.screenshot({ path: testInfo.outputPath(`${path.slice(1)}-phone.png`) });
     await expect(page.locator(".mobile-topbar-tools").getByRole("button", { name: /^New \S+$/ })).toHaveCount(1);
@@ -1881,7 +1885,7 @@ test("dragging the thread rail moves the rail, and stops where CSS stops it", as
    so a stored width never reached them and they had no handle at all. */
 for (const [path, roster] of [["/agents", ".agents-roster"], ["/teams", ".teams-roster"], ["/skills", ".skills-list"]] as const) {
   test(`the ${path.slice(1)} roster opens at the remembered list width`, async ({ browser }) => {
-    const page = await openPage(browser, path, false, { "relay-web.threadListWidth": "300" });
+    const page = await openPage(browser, path, false, { ...skillsList, "relay-web.threadListWidth": "300" });
     await expect(page.locator(roster).first()).toBeVisible();
     await expect.poll(() => renderedWidth(page, roster)).toBe(300);
     await page.context().close();
@@ -2444,4 +2448,26 @@ test("main sidebar drag survives reload", async ({ browser }) => {
     await page.reload();
     await expect.poll(() => renderedWidth(page, ".sidenav-panel")).toBe(before + 16);
   } finally { await page.context().close(); }
+});
+
+test("empty directories give one invitation without asking for a selection", async ({ browser }) => {
+  for (const path of ["/agents", "/workflows", "/projects"]) {
+    const page = await openPage(browser, path, false, undefined, undefined, { sessions: [] });
+    await expect(page.locator(".relay-empty:visible"), path).toHaveCount(1);
+    await expect(page.locator(".agents-detail, .teams-detail, .project-directory-empty").locator(".relay-empty"), path).toHaveCount(0);
+    await page.context().close();
+  }
+});
+
+test("Skills card search keeps the icon beside the field on a phone", async ({ browser }) => {
+  const page = await openPage(browser, "/skills", true);
+  const search = page.locator(".skills-cards-search");
+  await expect(search).toBeVisible();
+  const offset = await search.evaluate((row) => {
+    const icon = row.querySelector("svg")!.getBoundingClientRect();
+    const input = row.querySelector("input")!.getBoundingClientRect();
+    return Math.abs(icon.top + icon.height / 2 - input.top - input.height / 2);
+  });
+  expect(offset).toBeLessThan(1);
+  await page.context().close();
 });
