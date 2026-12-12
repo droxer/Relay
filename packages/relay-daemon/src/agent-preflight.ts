@@ -24,6 +24,14 @@ export function agentPreflightTimeoutMs(): number {
   return Number.isInteger(value) && value > 0 ? value : AGENT_PREFLIGHT_TIMEOUT_MS;
 }
 
+export const PREFLIGHT_CONCURRENCY = 2;
+
+export function runtimeRefreshTimeoutMs(count: number, inventoryTimeoutMs: number): number {
+  const batches = Math.ceil(count / PREFLIGHT_CONCURRENCY);
+  // Registration and guest acquisition still need time after the last probe.
+  return batches * agentPreflightTimeoutMs() + inventoryTimeoutMs + 120_000;
+}
+
 interface PreflightResult {
   exit_code: number;
   stdout?: string;

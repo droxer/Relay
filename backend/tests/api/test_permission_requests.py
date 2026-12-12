@@ -683,3 +683,19 @@ def test_native_run_stays_starting_until_the_runtime_is_ready(monkeypatch) -> No
             })
             assert response.status_code == 200, response.text
             assert client.get(thread).json()["execution"]["phase"] == ("running" if ready else "starting")
+
+
+def test_unnamed_tool_only_allows_a_single_decision(monkeypatch) -> None:
+    monkeypatch.setenv("RELAY_ADMIN_TOKEN", "admin_token")
+    with TemporaryDirectory() as root:
+        app = create_app(root)
+        client = TestClient(app)
+        _bootstrap(client)
+        session_id = _create_session(client)
+        command = _dispatched_run(app, session_id)
+        _ask(client, command, toolName="tool")
+        assert _answer(client, session_id, decision="allow", always=True).status_code == 400
+        assert _answer(client, session_id, decision="allow").status_code == 200
+        other = "perm_00000000aaaaaaaa"
+        _ask(client, command, id=other, toolName="tool")
+        assert _poll(client, session_id, other).json() == {"status": "pending"}

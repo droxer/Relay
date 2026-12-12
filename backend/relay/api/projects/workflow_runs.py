@@ -7,7 +7,8 @@ from uuid import NAMESPACE_URL, uuid5
 from fastapi import APIRouter, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
-from ...agents.routing import resolve_agent_assignments
+from ...agents.routing import resolve_workflow_roster
+from ...projects.runtime import project_runtime_nodes
 from ...collaboration.models import CollaborationIdempotencyError
 from ...collaboration.workflow.compilation import compile_workflow
 from ...core.computer_identity import computer_id
@@ -19,7 +20,7 @@ from ..agents.workflow_gates import _body
 from ..bodies import JsonBodyDep
 from ..threads.transcript import workflow_transcript
 from ..deps import AppContextDep
-from ..projects.access import current_project_node, require_owned_project
+from ..projects.access import require_owned_project
 from .workflows import owned_definition, workflow_owner
 
 router = APIRouter()
@@ -98,13 +99,9 @@ def _start_custom_workflow(workflow_id: str, request: Request, ctx: AppContextDe
             if team_id and not team:
                 raise ValueError('workflow_team_unavailable')
             snapshot = validate_project_workflow(ctx, definition, team, project_id=project_id)
-            node = current_project_node(ctx, project)
-            if not node:
-                raise ValueError('workflow_computer_unavailable')
-            roster = resolve_agent_assignments(
-                [{'agentId': aid} for aid in snapshot['memberAgentIds']], user_id=owner, is_admin=False,
-                agent_store=ctx.agent_store, placement_store=ctx.agent_placement_store,
-                daemon_nodes=ctx.registry.monitor_nodes(), required_node_id=node['id'],
+            roster, node = resolve_workflow_roster(
+                snapshot["memberAgentIds"], project_runtime_nodes(project, ctx.registry.monitor_nodes()),
+                owner=owner, agent_store=ctx.agent_store, placement_store=ctx.agent_placement_store,
             )
             assignments = compile_workflow(snapshot, roster, run_id=session_id)
             session = ctx.registry.stage_workflow_gate({

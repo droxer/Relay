@@ -21,7 +21,7 @@ class ArtifactReader(Protocol):
 
 
 _NOISE_PREFIXES = ("○ ", "⏺ ")  # "○ ", "⏺ "
-_ASSISTANT_SPLIT = re.compile(r"\n?● ")  # "● "
+_ASSISTANT_SPLIT = re.compile(r"^● ", re.MULTILINE)  # "● "
 _CONTINUITY_STATUSES = {None, "completed", "failed", "cancelled"}
 _OUTPUT_TAIL_LINES = 20
 _OUTPUT_TAIL_CHARS = 1200
@@ -30,13 +30,16 @@ _MAX_BRIDGE_BLOCKS = 24
 
 
 def extract_last_assistant_text(transcript: str) -> str | None:
-    """Return the last ``●`` segment of an agent transcript, trimmed.
+    """Prefer structured runtime replies, falling back to rendered assistant lines.
 
     Returns ``None`` when no segment exists or when every segment is empty
     after stripping ``○``/``⏺`` noise lines.
     """
     if not transcript or not transcript.strip():
         return None
+    reply = _extract_stream_json_assistant_text(transcript)
+    if reply:
+        return reply
     segments = _ASSISTANT_SPLIT.split(transcript)[1:]
     for segment in reversed(segments):
         cleaned = "\n".join(
@@ -46,7 +49,7 @@ def extract_last_assistant_text(transcript: str) -> str | None:
         ).strip()
         if cleaned:
             return cleaned
-    return _extract_stream_json_assistant_text(transcript)
+    return None
 
 
 def _extract_stream_json_assistant_text(transcript: str) -> str | None:

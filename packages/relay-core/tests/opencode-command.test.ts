@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { extractTokenUsageFromJsonl } from "../src/token-usage.js";
 import { buildOpenCodeCommand, formatOpenCodeJsonLine, getAgent, initialAgentState, OpenCodeStreamRenderer, type AgentState } from "../src/index.js";
 
 function withEnv(env: Record<string, string>, action: () => void): void {
@@ -105,5 +106,14 @@ describe("OpenCodeStreamRenderer", () => {
 
   it("keeps non-JSON lines as sanitized text instead of dropping them", () => {
     assert.match(formatOpenCodeJsonLine("plain words"), /plain words/);
+  });
+});
+
+it("sums OpenCode step tokens and cache counts once per step", () => {
+  const step = JSON.stringify({ type: "step_finish", part: { tokens: {
+    input: 3, output: 1, cache: { read: 7, write: 2 },
+  } } });
+  assert.deepEqual(extractTokenUsageFromJsonl([step, step].join("\n"), "opencode"), {
+    input: 6, output: 2, cache: 18, cacheRead: 14, cacheWrite: 4, total: 26, source: "opencode",
   });
 });

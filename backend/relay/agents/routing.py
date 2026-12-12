@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from typing import Any
 
 from ..core.computer_identity import computer_id
@@ -52,8 +52,33 @@ def dispatch_failure_code(error: Exception) -> str:
     return "dispatch_failed"
 
 
-def placement_node(
+def _runtime_ready(node: Mapping[str, Any], runtime: str) -> bool:
+    return (node.get("agents") or {}).get(runtime) == "ready" and runtime not in (node.get("disabledAgents") or [])
+
+
+def _placement_nodes(
     placement: Mapping[str, Any], nodes: Mapping[str, dict[str, Any]]
+) -> list[dict[str, Any]]:
+    identity = placement.get("computerId")
+    if identity:
+        return [node for node in nodes.values() if computer_id(node) == identity]
+    recorded = nodes.get(placement.get("daemonNodeId") or "")
+    return [recorded] if recorded else []
+
+
+def _placement_candidates(
+    placements: list[dict[str, Any]], nodes: Mapping[str, dict[str, Any]]
+) -> Iterator[tuple[dict[str, Any], dict[str, Any] | None]]:
+    for placement in placements:
+        matches = _placement_nodes(placement, nodes)
+        if not matches:
+            yield placement, None
+        for node in matches:
+            yield placement, node
+
+
+def placement_node(
+    placement: Mapping[str, Any], nodes: Mapping[str, dict[str, Any]], *, preferred_id: str | None = None
 ) -> dict[str, Any] | None:
     """Find the live node currently hosting this placement's Computer.
 
@@ -62,19 +87,25 @@ def placement_node(
     node-id lookup, behaving exactly as it did before the identity model
     landed.
     """
-    identity = placement.get("computerId")
-    if not identity:
-        node_id = placement.get("daemonNodeId")
-        return nodes.get(node_id) if node_id is not None else None
-    candidates = [node for node in nodes.values() if computer_id(node) == identity]
+    candidates = _placement_nodes(placement, nodes)
     if not candidates:
         return None
-    return min(candidates, key=lambda node: (0 if is_live_node(node) else 1, node["id"]))
+    executor = placement.get("executorKind")
+    return min(candidates, key=lambda node: (
+        bool(node.get("retiredAt")),
+        not is_live_node(node),
+        bool(executor and not _runtime_ready(node, executor)),
+        node["id"] != preferred_id,
+        node["id"] != placement.get("daemonNodeId"),
+        node["id"],
+    ))
 
 
 def resolve_session_daemon_node_id(
     session: dict[str, Any] | None,
     daemon_nodes: list[dict[str, Any]],
+    *,
+    runtimes: set[str] | None = None,
 ) -> str | None:
     """Resolve the Computer a thread is pinned to into its current runtime node.
 
@@ -116,7 +147,11 @@ def resolve_session_daemon_node_id(
     ]
     if not candidates:
         return None
-    return min(candidates, key=lambda node: node["id"])["id"]
+    return min(candidates, key=lambda node: (
+        any(not _runtime_ready(node, kind) for kind in runtimes or ()),
+        node["id"] != session.get("daemonNodeId"),
+        node["id"],
+    ))["id"]
 
 
 def resolve_agent_assignments(
@@ -135,6 +170,7 @@ def resolve_agent_assignments(
 ) -> list[dict[str, Any]]:
     nodes = {node["id"]: node for node in daemon_nodes}
     resolved: list[dict[str, Any]] = []
+    placements_by_assignment: list[dict[str, dict[str, Any]]] = []
     session_id = (session or {}).get("id") if defer_thread_run_check else None
     selected_node_ids = _session_affinity(session, placement_store, nodes, daemon_store)
     if required_node_id:
@@ -148,7 +184,7 @@ def resolve_agent_assignments(
                 "workspace_unavailable",
                 "Selected computer does not match the thread runtime.",
             )
-        selected_node_ids.add(required_node_id)
+        selected_node_ids = {required_node_id}
     for assignment in assignments:
         agent_id = assignment.get("agentId")
         if not isinstance(agent_id, str) or not agent_id:
@@ -183,8 +219,7 @@ def resolve_agent_assignments(
         placements = placement_store.list_placements(agent_id=agent["id"])
         candidates = []
         rejection_reasons: set[str] = set()
-        for placement in placements:
-            node = placement_node(placement, nodes)
+        for placement, node in _placement_candidates(placements, nodes):
             if node and is_personal_computer(node) and node.get("userId") != user_id:
                 rejection_reasons.add("agent_forbidden")
                 continue
@@ -200,6 +235,9 @@ def resolve_agent_assignments(
             active_runs = node.get("activeRuns") or []
             if session_id:
                 active_runs = [run for run in active_runs if run.get("sessionId") != session_id]
+            if not is_live_node(node) or node.get("retiredAt"):
+                rejection_reasons.add("node_offline")
+                continue
             if not node_accepts_run(node, active_runs=active_runs):
                 rejection_reasons.add("capacity_exhausted")
                 continue
@@ -223,19 +261,14 @@ def resolve_agent_assignments(
         if not candidates:
             code = _best_rejection_code(rejection_reasons)
             raise AgentRoutingError(code, _rejection_message(agent, code))
-        placement, node = min(
-            candidates,
-            key=lambda item: (
-                0 if item[1].get("status") != "running" else 1,
-                int(item[0].get("priority") or 100),
-                -(
-                    int(item[1].get("maxConcurrentRuns") or 1)
-                    - len(item[1].get("activeRuns") or [])
-                ),
-                item[0]["id"],
-            ),
-        )
-        selected_node_ids.add(node["id"])
+        # Intersect eligible nodes across the whole round before choosing one.
+        choices: dict[str, dict[str, Any]] = {}
+        for placement, node in sorted(candidates, key=lambda pair: (
+            int(pair[0].get("priority") or 100), pair[0]["id"],
+        )):
+            choices.setdefault(node["id"], placement)
+        placements_by_assignment.append(choices)
+        selected_node_ids = set(choices)
         default_role = agent.get("defaultRole")
         role_level = assignment.get("roleLevel") or agent.get("roleLevel")
         resolved.append(
@@ -258,11 +291,32 @@ def resolve_agent_assignments(
                     if (model := policy_model(agent))
                     else {}
                 ),
-                "placementId": placement["id"],
-                "daemonNodeId": node["id"],
             }
         )
+    if resolved:
+        chosen = min(selected_node_ids, key=lambda key: (
+            nodes[key].get("status") == "running",
+            sum(int(options[key].get("priority") or 100) for options in placements_by_assignment),
+            len(nodes[key].get("activeRuns") or []) - int(nodes[key].get("maxConcurrentRuns") or 1),
+            sum(options[key].get("daemonNodeId") != key for options in placements_by_assignment),
+            key,
+        ))
+        for item, options in zip(resolved, placements_by_assignment, strict=True):
+            item.update(placementId=options[chosen]["id"], daemonNodeId=chosen)
     return resolved
+
+
+def resolve_workflow_roster(
+    member_ids: list[str], nodes: list[dict[str, Any]], *, owner: str,
+    agent_store: Any, placement_store: Any,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    if not nodes or not member_ids:
+        raise ValueError("workflow_computer_unavailable")
+    roster = resolve_agent_assignments(
+        [{"agentId": member} for member in member_ids], user_id=owner, is_admin=False,
+        agent_store=agent_store, placement_store=placement_store, daemon_nodes=nodes,
+    )
+    return roster, next(node for node in nodes if node["id"] == roster[0]["daemonNodeId"])
 
 
 def _rejection_message(agent: Mapping[str, Any], code: str) -> str:
@@ -443,9 +497,15 @@ def _session_affinity(
         None,
     )
     session_node_id = resolve_session_daemon_node_id(session, list(nodes.values()))
+    if session_node_id:
+        if session.get("computerId"):
+            return {
+                node["id"] for node in nodes.values()
+                if computer_id(node) == session["computerId"]
+                and not node.get("retiredAt") and is_live_node(node)
+            }
+        return {session_node_id}
     if not prior_run:
-        if isinstance(session_node_id, str) and session_node_id:
-            return {session_node_id}
         if session.get("computerId"):
             # The thread is pinned to a Computer (directly or recovered by
             # resolve_legacy_session_computer_id above) but that Computer has
@@ -459,8 +519,7 @@ def _session_affinity(
             )
         # Legacy sessions acquire runtime affinity after their first agent run.
         return set()
-    node_id = session_node_id or prior_run["daemonNodeId"]
-    return {node_id}
+    return {prior_run["daemonNodeId"]}
 
 
 def _best_rejection_code(reasons: set[str]) -> str:

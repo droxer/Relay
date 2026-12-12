@@ -39,7 +39,7 @@ class SessionDecisionMixin(SessionControllerState):
             )
             if mode == "yolo":
                 for request in session.get("permissionRequests") or []:
-                    if may_grant_always(request):
+                    if not request.get("questions"):
                         self._append(
                             session_id,
                             relay_event("agent.permission_resolved", session_id, {
@@ -110,7 +110,9 @@ class SessionDecisionMixin(SessionControllerState):
             if not request:
                 return None
             if always and not may_grant_always(request):
-                raise ValueError("a question cannot be always allowed.")
+                if request.get("questions"):
+                    raise ValueError("a question cannot be always allowed.")
+                raise ValueError("an unnamed tool cannot be always allowed.")
             checked = (
                 validate_answers(request, answers)
                 if decision == "allow" and request.get("questions")

@@ -128,7 +128,8 @@ export class TokenUsageAccumulator {
       }
     }
     if (this.source === "pi" && record.type !== "message_end") return;
-    const usage = usageFromEvent(record);
+    const usage = usageFromEvent(record) ?? (this.source === "opencode" && record.type === "step_finish"
+      ? openCodeStepUsage(record) : undefined);
     if (!usage) return;
     const messageId = this.source === "claude" ? asRecord(record.message)?.id : undefined;
     if (typeof messageId === "string" && messageId) this.claudeMessages.set(messageId, usage);
@@ -139,6 +140,15 @@ export class TokenUsageAccumulator {
     const merged = mergeTokenUsage([this.total, this.turn, ...this.claudeMessages.values()]);
     return merged ? { ...merged, ...(this.source ? { source: this.source } : {}) } : undefined;
   }
+}
+
+function openCodeStepUsage(event: Record<string, unknown>): TokenUsage | undefined {
+  const tokens = asRecord(asRecord(event.part)?.tokens);
+  const cache = asRecord(tokens?.cache);
+  return normalizeTokenUsage({
+    input: tokens?.input, output: tokens?.output,
+    cacheRead: cache?.read, cacheWrite: cache?.write,
+  });
 }
 
 function usageFromEvent(event: unknown, source?: string): TokenUsage | undefined {

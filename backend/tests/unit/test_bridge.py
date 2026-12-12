@@ -282,3 +282,14 @@ def test_compute_prior_agent_bridge_only_uses_runs_after_latest_user_message() -
     out = compute_prior_agent_bridge(session, "codex", store)
 
     assert out == "[Previous from @pi]\ncurrent-turn note"
+
+
+def test_tool_output_marker_cannot_replace_structured_reply() -> None:
+    tool = json.dumps({"type": "item.completed", "item": {
+        "type": "command_execution", "aggregated_output": "● unrelated",
+    }}, ensure_ascii=False)
+    reply = json.dumps({"type": "item.completed", "item": {
+        "type": "agent_message", "text": "final ● answer",
+    }}, ensure_ascii=False)
+    assert extract_last_assistant_text(tool) is None
+    assert extract_last_assistant_text(tool + "\n" + reply) == "final ● answer"

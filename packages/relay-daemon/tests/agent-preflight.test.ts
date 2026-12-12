@@ -7,6 +7,7 @@ import {
   agentPreflightError,
   agentPreflightTimeoutMs,
   runBoundedPreflight,
+  runtimeRefreshTimeoutMs,
 } from "../src/agent-preflight.js";
 
 const hangUntilAborted = (signal: AbortSignal) => new Promise<{ exit_code: number }>((resolve) => {
@@ -100,4 +101,8 @@ test("the deadline is configurable and falls back on a bad value", (t) => {
   assert.equal(agentPreflightTimeoutMs(), 5000);
   process.env.RELAY_DAEMON_AGENT_PREFLIGHT_TIMEOUT_MS = "soon";
   assert.equal(agentPreflightTimeoutMs(), 60_000);
+});
+
+test("a refresh covers all three runtime batches plus metadata and registration", () => {
+  assert.ok(runtimeRefreshTimeoutMs(6, 10_000) > 3 * agentPreflightTimeoutMs() + 10_000);
 });

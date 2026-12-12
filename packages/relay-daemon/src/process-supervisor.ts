@@ -242,7 +242,11 @@ export async function superviseLocalProcess(
       if (finished) return;
       if (group) finishContainedRun();
       else if (windows) finishWindowsRun();
-      else if (child.pid) terminate("SIGKILL");
+      else if (child.pid) {
+        // A detached descendant can hold the pipes open past group exit.
+        scheduleExitReport();
+        terminate("SIGKILL");
+      }
     });
     child.on("close", (code) => {
       closed = true;

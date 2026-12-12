@@ -207,8 +207,8 @@ def permission_grant_agent(request: dict[str, Any]) -> str:
 
 
 def may_grant_always(request: dict[str, Any]) -> bool:
-    """Only an approval can be granted ahead of time; a question cannot."""
-    return not request.get("questions")
+    """ACP uses 'tool' for unrelated operations without a stable name."""
+    return bool(request.get("toolName")) and request["toolName"] != "tool" and not request.get("questions")
 
 
 def standing_grant(session: dict[str, Any], request: dict[str, Any]) -> dict[str, Any] | None:

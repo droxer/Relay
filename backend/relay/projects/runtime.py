@@ -7,13 +7,14 @@ from ..core.project_roles import PROJECT_MANAGER_RESPONSIBILITIES, member_with_a
 from ..collaboration.styles import LEAD_LED, pipeline_order, resolve_collaboration_style
 from ..collaboration.templates import SOLO_BRIEF, StyleTurn, compile_style
 from ..core.computer_identity import computer_id
+from ..core.node_readiness import is_live_node
 from ..core.role_charters import COORDINATOR_CHARTER, role_charter
 from ..core.workflow_selection import predefined_style, workflow_id_for_style
 from ..agents.location import agent_placed_on_computer
 from ..agents.routing import resolve_agent_assignments
 from ..teams.dispatch import TeamDispatchError, team_agents, team_assignment_phase, team_member_assignments
 from ..core.workspace_capabilities import required_workspace_capabilities
-from ..core.daemon_capabilities import has_capability
+from ..core.daemon_capabilities import DAEMON_CAPABILITY_WORKSPACE_SCOPE, has_capability
 
 
 class ProjectDispatchError(ValueError):
@@ -254,8 +255,8 @@ def resolve_project_task_assignments(
         assignments = _project_task_assignments(
             task, project, snapshot, agent_store=agent_store, team_store=team_store
         )
-    node = project_runtime_node(project, daemon_nodes)
-    if node is None:
+    candidates = project_runtime_nodes(project, daemon_nodes)
+    if not candidates:
         raise ProjectDispatchError("project_computer_offline")
     return (
         resolve_agent_assignments(
@@ -264,8 +265,7 @@ def resolve_project_task_assignments(
             is_admin=False,
             agent_store=agent_store,
             placement_store=placement_store,
-            daemon_nodes=daemon_nodes,
-            required_node_id=node["id"],
+            daemon_nodes=candidates,
             session_store=session_store,
         ),
         snapshot,
@@ -312,28 +312,33 @@ def _project_task_assignments(
     )
 
 
+def project_runtime_nodes(
+    project: dict[str, Any], daemon_nodes: list[dict[str, Any]], *, execution: bool = True
+) -> list[dict[str, Any]]:
+    """Keep all workspace-capable nodes until the roster has been checked."""
+    subpath = project.get("workspaceSubpath")
+    required = required_workspace_capabilities("project", subpath)
+    candidates = [
+        node for node in daemon_nodes
+        if not node.get("retiredAt")
+        and computer_id(node) == project["computerId"]
+        and is_live_node(node)
+        and all(has_capability(node, capability) for capability in required)
+    ]
+    if execution:
+        scope = (DAEMON_CAPABILITY_WORKSPACE_SCOPE, *required_workspace_capabilities("project", subpath, execution=True))
+        capable = [node for node in candidates if all(has_capability(node, key) for key in scope)]
+        # If every client is old, preserve the delivery check's specific update message.
+        if capable:
+            return capable
+    return candidates
+
+
 def project_runtime_node(
     project: dict[str, Any], daemon_nodes: list[dict[str, Any]]
 ) -> dict[str, Any] | None:
-    return min(
-        (
-            node
-            for node in daemon_nodes
-            if not node.get("retiredAt")
-            and computer_id(node) == project["computerId"]
-            and node.get("online")
-            and not node.get("stale")
-            and node.get("status") in ("ready", "busy", "running")
-            and all(
-                has_capability(node, capability)
-                for capability in required_workspace_capabilities(
-                    "project", project.get("workspaceSubpath")
-                )
-            )
-        ),
-        key=lambda item: item["id"],
-        default=None,
-    )
+    """Workspace-only operations have no agent roster."""
+    return min(project_runtime_nodes(project, daemon_nodes, execution=False), key=lambda item: item["id"], default=None)
 
 
 def project_member_assignments(

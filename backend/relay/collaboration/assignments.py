@@ -13,7 +13,8 @@ from ..agents.routing import (
     resolve_agent_assignments,
     resolve_session_daemon_node_id,
 )
-from ..projects.runtime import project_runtime_node
+from ..projects.runtime import project_runtime_nodes
+from ..core.daemon_capabilities import DAEMON_CAPABILITY_PROJECT_SETUP, has_capability
 from ..teams.dispatch import team_assignment_phase
 from ..sessions.controller import SessionController
 from ..security.actor import Actor
@@ -46,20 +47,16 @@ class AssignmentsMixin(ConductorState):
         self,
         intent: _PreparedRound,
         session: dict[str, Any] | None,
-        project: dict[str, Any] | None,
         daemon_nodes: list[dict[str, Any]],
     ) -> str | None:
-        """The computer this round must run on, if one is already decided."""
+        """Resolve explicit node pins. Stable Computer affinity is enforced by routing."""
         session_node_id = resolve_session_daemon_node_id(session, daemon_nodes)
         _assert_same_runtime(intent, session, session_node_id)
-        project_node = project_runtime_node(project, daemon_nodes) if project else None
-        if project and project_node is None:
-            raise CollaborationError("project_computer_offline")
-        return (
-            session_node_id
-            or (project_node or {}).get("id")
-            or intent.requested_node_id
-        )
+        if session_node_id and not (session or {}).get("computerId"):
+            return session_node_id
+        if intent.requested_node_id:
+            return session_node_id or intent.requested_node_id
+        return None
 
     def _resolve_round_assignments(
         self,
@@ -79,6 +76,12 @@ class AssignmentsMixin(ConductorState):
             roster.team_member_ids,
             team_snapshot,
         )
+        if roster.project:
+            daemon_nodes = project_runtime_nodes(roster.project, daemon_nodes)
+            if intent.project_setup:
+                daemon_nodes = [node for node in daemon_nodes if has_capability(node, DAEMON_CAPABILITY_PROJECT_SETUP)]
+            if not daemon_nodes:
+                raise CollaborationError("project_computer_offline")
         resolved = resolve_agent_assignments(
             assignments,
             user_id=actor["userId"],

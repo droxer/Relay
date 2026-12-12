@@ -28,7 +28,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     const allowed = message.result?.outcome?.optionId === "once";
     update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "call_1", status: allowed ? "completed" : "failed", rawOutput: allowed ? "hi" : "denied" });
     update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: allowed ? "Done." : "Blocked." } });
-    send({ id: promptId, result: { stopReason: "end_turn" } });
+    send({ id: promptId, result: { stopReason: "end_turn", usage: { inputTokens: 10, outputTokens: 3, cachedReadTokens: 5, cachedWriteTokens: 2 } } });
     return;
   }
   switch (message.method) {
@@ -148,7 +148,8 @@ describe("OpenCode ACP adapter", () => {
       ["shell", "call_1", "pending"],
       ["shell", "call_1", "completed"],
     ]);
-    assert.deepEqual(lines.at(-1), { type: "text", delta: true, part: { type: "text", text: "Done." } });
+    assert.deepEqual(lines.at(-1), { type: "relay.runtime.usage", usage: { input: 10, output: 3, cacheRead: 5, cacheWrite: 2 } });
+    assert.deepEqual(lines.at(-2), { type: "text", delta: true, part: { type: "text", text: "Done." } });
   });
 
   it("denies with reject and never selects the always option", async () => {

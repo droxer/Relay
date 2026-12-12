@@ -57,8 +57,9 @@ describe("runtime permission prompts", () => {
   });
 
   it("offers always allow on an approval, never on a question", () => {
-    assert.equal(mayAllowAlways({}), true);
-    assert.equal(mayAllowAlways({ questions: [{ id: "q", text: "Which?", options: [] }] }), false);
+    assert.equal(mayAllowAlways({ toolName: "shell" }), true);
+    assert.equal(mayAllowAlways({ toolName: "tool" }), false);
+    assert.equal(mayAllowAlways({ toolName: "ask", questions: [{ id: "q", text: "Which?", options: [] }] }), false);
   });
 
   it("expires a prompt whose run ends first, and ignores a late answer", () => {

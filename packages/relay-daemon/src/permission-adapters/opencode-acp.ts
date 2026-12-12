@@ -107,6 +107,7 @@ export async function runOpenCodeAcp(options: OpenCodeAcpOptions, io: OpenCodeAc
             io.listen ?? ((handler) => listenForLiveMessages(handler, io.env ?? process.env)),
             markStarted,
             progress,
+            writer,
           );
           if (stopReason !== "end_turn") {
             reportFailure(io, writer, `OpenCode stopped the turn (${stopReason}).`);
@@ -135,6 +136,7 @@ async function runPrompt(
   listen: Listen,
   markStarted: () => void,
   progress: { active?: ActivePrompt },
+  writer: RunJsonWriter,
 ): Promise<string> {
   await connection.request("initialize", {
     protocolVersion: ACP_PROTOCOL_VERSION,
@@ -184,6 +186,13 @@ async function runPrompt(
       }
       const stopReason = typeof result.stopReason === "string" ? result.stopReason : "unknown";
       if (stopReason !== "unknown") markStarted();
+      if (result.usage) {
+        const usage = asRecord(result.usage);
+        writer.usage({
+          input: usage.inputTokens, output: usage.outputTokens,
+          cacheRead: usage.cachedReadTokens, cacheWrite: usage.cachedWriteTokens,
+        });
+      }
       if (stopReason === "end_turn") confirmPrompt();
       else for (const message of active) {
         message.acknowledgement.reject(new LiveMessageDeliveryUnknown(`OpenCode stopped the follow-up (${stopReason}).`));
