@@ -287,7 +287,7 @@ describe("transcript measure", () => {
 
   it("caps transcript prose lines in ch, narrower than the column", () => {
     // The column is sized for tables and fences; prose takes a character
-    // measure so a line stays ~90 characters at the 14px transcript size.
+    // measure so a line stays ~90 characters at the 15px transcript size.
     const shape = token("--measure-transcript").match(/^(\d+)ch$/);
     assert.ok(shape, "--measure-transcript must be a ch measure");
     const ch = Number(shape[1]);
@@ -299,7 +299,7 @@ describe("transcript line boxes", () => {
   it("drafts in the composer at the transcript line box", () => {
     assert.match(
       readFileSync("web/src/styles/composer.css", "utf8"),
-      /font: 400 var\(--fs-transcript\)\/var\(--leading-transcript\)/,
+      /font: var\(--type-transcript\)/,
     );
   });
 

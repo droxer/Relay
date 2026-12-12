@@ -7,8 +7,8 @@
 ## Overview
 
 Relay uses **Lunar and Bronze** (dark) paired with **Framed Sheet** (light),
-selected on 2026-11-25: true neutral charcoal dark surfaces (`#0c0c0c` canvas,
-`#171717` panels) and cool-neutral stone-framed light surfaces (`#efefec` frame,
+selected on 2026-11-25: true neutral charcoal dark surfaces (`#141517` canvas,
+`#1c1d20` panels) and cool-neutral stone-framed light surfaces (`#f8f9fa` frame,
 `#ffffff` inset work sheets), with burnished bronze (`#d4a077` dark / `#7a4e2d`
 light) drawn as the brand mark's lead relay track and `--signature` focus and
 selection marker. The executable source of truth is `web/src/styles/tokens/`;
@@ -25,9 +25,9 @@ to this document.
   surface offers a checkbox the checked box is the mark. It is never a fill, a
   link or a status colour.
 - **One primary action per view.** `--primary` reads `--action`: a chalk plate
-  (`#f6f6f4`) with lunar ink in dark mode, a near-black plate (`#141413`) with
+  (`#f5f6f8`) with lunar ink in dark mode, a near-black plate (`#17181a`) with
   white ink in light mode. Secondary actions use outline or ghost treatments.
-- **Selection stays calm.** `--action-soft` is a 10% action wash in dark and
+- **Selection stays calm.** `--action-soft` is an 8% action wash in dark and
   9% in light, and it carries selection on its own: task rows, board cards,
   imported issues and the rails paint no leading bar and no bronze marker, and
   the checked box is the row's mark wherever the surface offers one. Links use
@@ -57,7 +57,23 @@ Review both themes when changing tokens. The concept preview's C variant
 reads the production palette and role files; it is not a substitute for
 verification of the full application.
 
+## Live preview
+
+Open [Design tokens](design-options/tokens.html) from a local checkout. Compare
+the dark and light sheets, toggle the task checkboxes, and switch density and
+sample language. The page reads production CSS and shows computed type and
+spacing values. Check the signed-in app separately for layout changes.
+
 ## Token architecture
+
+Use semantic roles in components. Pair each `--type-*` font with its
+`--type-*-track` spacing. Task names use `--text-primary`, assignees use
+`--text-body`, dates use `--text-secondary`, and quiet metadata uses
+`--text-muted`. Warning and overdue dates keep their status colors.
+Use `--surface-hover` and `--surface-selected` for row washes. The latter
+uses 8% in dark to preserve danger badge contrast on floating surfaces.
+Controls take `--radius-control` and panels take `--radius-container`.
+
 
 Tokens live under `web/src/styles/tokens/`, imported by
 `web/src/styles.css`. The three Relay files are pulled in with
@@ -92,14 +108,10 @@ Tailwind `@theme` machinery:
    (white on white) and sank below it in dark. `--ring` points at
    `--signature`: a focused control must not ring in its own fill.
 
-   The `text-*` utilities map one name per rung: `text-xs` → `--fs-1`
-   (12px), `text-sm` → `--fs-2` (14px), `text-dense` → `--fs-3`,
-   `text-base` → `--fs-4`, `text-lg` → `--fs-heading` (16px), `text-xl` →
-   `--fs-title` (16px), `text-2xl` → `--fs-5` (22px), `text-3xl`/`4xl` →
-   `--fs-6` (28px). `--fs-3` and `--fs-4` are both 14px today (the compact
-   reading size), so `text-base` is 14px, not Tailwind's 16px. `text-dense`
-   is the one Relay-only name, for the dense-prose rung Tailwind has no word
-   for. Weight utilities clamp onto the three rungs (`font-semibold` and `font-bold` → 600).
+   `text-xs` maps to 12px. `text-sm`, `text-dense` and `text-base` share
+   `--fs-2` (14px). `text-lg` and `text-xl` share `--fs-title` (16px).
+   `text-2xl` maps to 22px and `text-3xl` and `text-4xl` to 28px.
+   Both `font-semibold` and `font-bold` resolve to 600.
 
    The file has two halves with different rules. The **additive** colour
    aliases exist only if a component asks for them — Tailwind ships no default
@@ -148,50 +160,50 @@ Dark register / light register, matching `palette.css`:
 
 | Token | Dark | Light | Role |
 |---|---|---|---|
-| `--surface-0` | `#0c0c0c` | `#efefec` | canvas |
-| `--surface-1` | `#171717` | `#ffffff` | cards and panels |
-| `--surface-2` | `#212121` | `#ecece8` | inset fills and hover wells |
-| `--surface-3` | `#2a2a2a` | `#ffffff` | floating surfaces |
-| `--surface-rail` | `#121212` | `#efefec` | navigation rail |
-| `--surface-list` | `#171717` | `#f8f8f6` | list pane |
-| `--surface-band` | `#1e1e1e` | `#f4f4f1` | group bands and Task board lane headers |
-| `--ink-1` | `#f6f6f4` | `#111110` | headings and emphasis |
-| `--ink-2` | `#deddd9` | `#242422` | body |
-| `--ink-3` | `#bebdb8` | `#494844` | secondary labels and neutral notices |
-| `--ink-4` | `#9e9d98` | `#5c5b56` | timestamps and metadata |
-| `--line-1` | `#454542` | `#dcdad5` | structural hairline |
-| `--line-2` | `#333330` | `#eae9e5` | soft hairline |
-| `--action` | `#f6f6f4` | `#141413` | primary action |
-| `--action-hover` | `#ffffff` | `#2c2c2a` | primary action hover |
-| `--on-action` | `#0c0c0c` | `#ffffff` | primary action label |
-| `--link-ink` | `#f6f6f4` | `#111110` | links |
+| `--surface-0` | `#141517` | `#f8f9fa` | canvas |
+| `--surface-1` | `#1c1d20` | `#ffffff` | cards and panels |
+| `--surface-2` | `#24262a` | `#f3f4f6` | inset fills and hover wells |
+| `--surface-3` | `#2b2d32` | `#ffffff` | floating surfaces |
+| `--surface-rail` | `#111214` | `#f8f9fa` | navigation rail |
+| `--surface-list` | `#18191c` | `#fbfcfd` | list pane |
+| `--surface-band` | `#1f2124` | `#f8f9fb` | group bands and Task board lane headers |
+| `--ink-1` | `#f5f6f8` | `#111214` | headings and emphasis |
+| `--ink-2` | `#dcdee3` | `#2c2e33` | body |
+| `--ink-3` | `#b5b8c0` | `#51555d` | secondary labels and neutral notices |
+| `--ink-4` | `#9ea2ab` | `#5f636b` | timestamps and metadata |
+| `--line-1` | `#2e3035` | `#e2e4e8` | structural hairline |
+| `--line-2` | `#232529` | `#eff1f4` | soft hairline |
+| `--action` | `#f5f6f8` | `#17181a` | primary action |
+| `--action-hover` | `#ffffff` | `#2d2f33` | primary action hover |
+| `--on-action` | `#141517` | `#ffffff` | primary action label |
+| `--link-ink` | `#f5f6f8` | `#111214` | links |
 | `--link-ink-strong` | `#ffffff` | `#000000` | link hover |
 | `--brand-lead` | `#d4a077` | `#7a4e2d` | brand mark lead; `--signature` (focus ring, workflow selection ring) |
-| `--ok` | `#78de96` | `#0d5b26` | success |
-| `--warn` | `#e8d264` | `#6f5d04` | attention |
-| `--warn-badge` | `#e8d264` | `#5e4e03` | attention text over 8% warning tint |
-| `--err` | `#ff989c` | `#9c0e3a` | failure and destructive intent |
+| `--ok` | `#78de96` | `#126b36` | success |
+| `--warn` | `#e8d264` | `#756704` | attention |
+| `--warn-badge` | `#e8d264` | `#645703` | attention text over 8% warning tint |
+| `--err` | `#ff989c` | `#b01540` | failure and destructive intent |
 | `--on-err` | `#1a1114` | `#ffffff` | critical fill label |
-| `--live` | `#8abbf8` | `#1d4eb8` | live execution |
-| `--ok-mark` | `#3fb86f` | `#2a9153` | success chart/progress area mark |
-| `--warn-mark` | `#b89029` | `#b88a0c` | attention chart/progress area mark (hatched) |
-| `--err-mark` | `#df3662` | `#a5123f` | failure chart/progress area mark |
-| `--live-mark` | `#669af0` | `#336fd9` | live chart/progress area mark |
-| `--code-keyword` | `#e89872` | `#923c1c` | syntax: keywords, built-ins, types |
-| `--code-string` | `#b2cd84` | `#3a5819` | syntax: strings, regexps, quotes |
-| `--code-number` | `#ebc782` | `#7d5403` | syntax: numbers, literals, symbols |
-| `--code-declaration` | `#92bcf0` | `#1a4778` | syntax: function/class declarations |
-| `--code-attribute` | `#74dbd1` | `#126161` | syntax: attributes, properties, variables |
-| `--tag-1` | `#7ae5e6` | `#237072` | tag `#` glyph: lagoon |
-| `--tag-2` | `#58c4b0` | `#156758` | tag `#` glyph: teal |
-| `--tag-3` | `#b0cf70` | `#48651d` | tag `#` glyph: moss |
-| `--tag-4` | `#d4b85e` | `#705c12` | tag `#` glyph: ochre |
-| `--tag-5` | `#dc8f72` | `#8f4633` | tag `#` glyph: clay |
-| `--tag-6` | `#e382a8` | `#9e3461` | tag `#` glyph: rose |
-| `--tag-7` | `#f7a4cb` | `#964272` | tag `#` glyph: blush |
-| `--tag-8` | `#70bfe6` | `#1e6189` | tag `#` glyph: sky |
-| `--elevation-shadow` | `rgba(0, 0, 0, 0.56)` | `rgba(16, 17, 18, 0.18)` | floating shadow color |
-| `--scrim` | `rgba(0, 0, 0, 0.68)` | `rgba(16, 17, 18, 0.36)` | overlay scrim |
+| `--live` | `#8abbf8` | `#1d56c9` | live execution |
+| `--ok-mark` | `#3fb86f` | `#259656` | success chart/progress area mark |
+| `--warn-mark` | `#b89029` | `#ba8d0a` | attention chart/progress area mark (hatched) |
+| `--err-mark` | `#df3662` | `#bd1c4a` | failure chart/progress area mark |
+| `--live-mark` | `#669af0` | `#2f6ee0` | live chart/progress area mark |
+| `--code-keyword` | `#ec9f7a` | `#9e3f1c` | syntax: keywords, built-ins, types |
+| `--code-string` | `#b6d18a` | `#386016` | syntax: strings, regexps, quotes |
+| `--code-number` | `#efc986` | `#855903` | syntax: numbers, literals, symbols |
+| `--code-declaration` | `#96bff2` | `#1b4f8a` | syntax: function/class declarations |
+| `--code-attribute` | `#78ded4` | `#116969` | syntax: attributes, properties, variables |
+| `--tag-1` | `#7ae5e6` | `#1f787a` | tag `#` glyph: lagoon |
+| `--tag-2` | `#58c4b0` | `#146e5e` | tag `#` glyph: teal |
+| `--tag-3` | `#b0cf70` | `#4b6d1b` | tag `#` glyph: moss |
+| `--tag-4` | `#d4b85e` | `#786210` | tag `#` glyph: ochre |
+| `--tag-5` | `#dc8f72` | `#994a36` | tag `#` glyph: clay |
+| `--tag-6` | `#e382a8` | `#a83666` | tag `#` glyph: rose |
+| `--tag-7` | `#f7a4cb` | `#9e4478` | tag `#` glyph: blush |
+| `--tag-8` | `#70bfe6` | `#1d6894` | tag `#` glyph: sky |
+| `--elevation-shadow` | `rgba(0, 0, 0, 0.30)` | `rgba(16, 17, 20, 0.07)` | floating shadow color |
+| `--scrim` | `rgba(0, 0, 0, 0.42)` | `rgba(16, 17, 20, 0.18)` | overlay scrim |
 
 ### The surface ladder runs both ways
 
@@ -214,7 +226,7 @@ actually sees:
   `--field-border-strength` (42% dark, 54% light), with 16 percentage points
   added on hover. Each resulting boundary clears 3:1 against its background.
 - Semantic badges tint their background by 8%. Their foreground clears 4.5:1
-  both on plain rows and over the selection wash (`--action-soft`: 10% dark,
+  both on plain rows and over the selection wash (`--action-soft`: 8% dark,
   9% light). `--info` remains an alias of `--ink-3`.
 - Status hues retain their meanings after contrast tuning: green leads in
   `--ok`, red in `--err`, and gold descends r > g > b.
@@ -295,7 +307,9 @@ deliberate — a reader who takes the rule literally will file them as bugs:
   the workflow selection ring (`workflow.css`). It is never a selected-row bar —
   the accent bar (`--accent-bar`) is achromatic `--ink-1`, not bronze, and
   `.rail-row` paints no bar at all. It is never a fill, a link, or a status
-  colour. `RelayMark`
+  colour. Addressed **@agent mentions** are the one text exception.
+  They use `--mention-ink` and `--mention-ink-hover`, derived from the
+  signature and primary ink, with no background. `RelayMark`
   inside working UI (transcript phase separators, generic empty states) keeps
   the default ink tone.
 - **Identity marks are neutral.** Agents and teams render as neutral class
@@ -350,7 +364,7 @@ counts and table figures stay in the interface face with tabular numerals
 |---|---|---|
 | Page title | 22 / 30 | 600 |
 | Panel title, task detail title | 16 / 24 | 600 |
-| Agent conversation | 14 / 23 (desktop) · 15 / 24 (mobile) | 400 |
+| Agent conversation | 15 / 24 (desktop and mobile) | 400 |
 | Navigation, task lists, tables, forms | 14 / 22 | 400 text, 500 labels and buttons |
 | Timestamps, status meta | 12 / 18 | 400 |
 | Code, commands, logs | 13 / 20 | 400 (500–600 available for syntax emphasis) |
@@ -363,12 +377,13 @@ introduces visual rest.
 
 | Role | Spec | Paired track | Use |
 |---|---|---|---|
-| `--type-display` | 500 28/1.17 | `--track-display` (−0.03em) | hero headline (login), admin metric values |
+| `--type-display` | 600 28/1.17 | `--track-display` (−0.03em) | hero headline (login), admin metric values |
 | `--type-page` | 600 22/30 | `--track-display` (−0.03em) | page h1 — one rung above the 16px h2 |
 | `--type-title` | 600 16/24 | `--track-title` (−0.02em) | fixed-noun h2: rail titles, section headers, drawer and dialog titles |
-| `--type-heading` | 600 16/24 | `--track-0` | section heads, list labels |
+| `--type-heading` | 600 16/24 | `--track-title` | section heads, list labels |
 | `--type-title-content` | 600 16/24 | `--track-title` (−0.02em) | titles whose text comes from a user or agent |
-| `--type-body` | 400 14/22 | `--track-body` (0) | prose, message bodies, inputs |
+| `--type-transcript` | 400 15/24 | `--track-body` (0) | agent answers, user turns and drafts |
+| `--type-body` | 400 14/22 | `--track-body` (0) | interface text and inputs |
 | `--type-name` | 500 14/22 | `--track-body` (0) | the identity of the thing a row or card is about — leads by `--ink-1` against `--ink-3` meta, not by weight |
 | `--type-body-sm` | 400 14/22 | `--track-body-sm` (0) | supporting text, captions |
 | `--type-label` | 500 14/22 | `--track-body-sm` (0) | chrome labels, nav, metadata |
@@ -422,25 +437,16 @@ ship no italic, so the root sets `font-synthesis-weight: none` but leaves
 while code stays at Space Mono's one shipped weight (400). A blanket
 `font-synthesis: none` renders every italic upright.
 
-**There is no 700 or 800 role.** Space Grotesk supports 700, but Relay
-deliberately exposes only the 400/500/600 product ladder: 600 is titles,
-headings and emphasis, 500 labels, controls and the display tier, 400 reading.
+Switzer uses 400 for reading, 500 for names, labels and controls, and 600
+for titles, headings, display and emphasis. The root uses 87.5% of the
+browser default so the rem scale follows user preferences.
 
-The size ladder is **12 / 14 / 16 / 22 / 28px** at the browser's
-default font size: `--fs-1` 12, `--fs-2` = `--fs-3` = `--fs-4` 14 (chrome,
-dense prose, and body share the compact reading size; they stay three tokens
-so a rung can move alone), `--fs-title` = `--fs-heading` = `--fs-title-lg`
-16 (titles and headings differ by weight and track, not size), `--fs-5` 22
-(page titles and metrics — 24px shouted at 600 in Space Grotesk), `--fs-6`
-28. Documents add an 18px subheading (`--fs-document-subheading`). All
-sizes use rem; the root is 87.5% (14px by default), so user font preferences
-scale type, and `typographyTokens.test.ts` pins every rung's pixel value. The
-hero size (`--fs-hero`) clamps between 22 and 36px and never joins the ladder.
-The transcript reads `--fs-transcript` (= `--fs-2`, 14px) at
-`--leading-transcript` (14/23). Code is not a rung of that ladder: code
-surfaces read `--fs-code` (13px monospace), and code inside the transcript
-reads `--fs-code-transcript` (also 13px, its own token so it can step apart), so the sans rungs can move
-without dragging the code face with them.
+The sans scale is **12 / 14 / 15 / 16 / 22 / 28px**. Document subheadings
+use 18px. The landing hero scales between 22 and 36px. Code stays at 13px
+in JetBrains Mono. Transcripts use 15px on a 24px line with extra leading for
+Chinese text. Consecutive transcript paragraphs have a 20px gap. Inline code
+uses a light control wash with 4px horizontal padding. Document previews
+retain their own 16px paragraph spacing and code treatment.
 
 **`--track-display` must be applied to every display-tier rule** — via the
 role's paired track token or directly. Display-tier means *two* shapes, and
@@ -506,16 +512,9 @@ through to `--font-cjk`, which follows `<html lang>`.
   dense row chrome → standalone compact → field/primary → hero pair); a
   height off the ladder means the control is mis-classified. Coarse pointers
   raise every interactive element to `--touch-target` 44px (`a11y.css`).
-- **Density:** `[data-density="compact"]` tightens genuinely dense surfaces
-  (tables and list layouts): `--sp-row` 16 → 12px, body and name leading
-  1.5 → 1.43, `--leading-loose` 1.65 → 1.5, and shorter record cards
-  (`--card-h-tile` 116, `--card-h-fleet` 196). It maps `--fs-4` onto `--fs-3`,
-  which are both 14px today, so it does not currently change type size. Put
-  the attribute on the dense container, not the page. It **restates every
-  role built on `--fs-4`** (`--type-body`, `--type-name`, `--type-body-sm`,
-  plus the `zh-CN` variants), because a custom property resolves `var()`
-  where it is *declared*, not where it inherits. Add a restatement whenever a
-  new role uses `--fs-4`.
+- **Density** uses `[data-density="compact"]` on dense containers to reduce
+  `--sp-row` from 16px to 12px and tile height to 116px. List text stays
+  at 14px. Chinese layouts keep their looser leading and 144px tiles.
 - **Atom sizes:** status dots `--dot-sm` 6 (in a chip) · `--dot` 8 (a row's
   pip) · `--dot-lg` 10 (presence on an avatar); avatars `--avatar-xs`…`3xl`
   (20–80px); CSS-drawn glyphs `--icon-*`, mirrored by `ICON` in
@@ -801,10 +800,10 @@ readout: live-carrying elements when work is in flight, none when idle.
   the group owns the border and keyboard outline, including invalid and
   forced-color states. Coarse pointers use the shared touch and type floors.
 - Floating shells (selects, menus and submenus, popovers, tooltips) use
-  `--r-3` (16px / `rounded-lg`) and the shared `--shadow-2` edge and soft shadow.
-  Menus and selects inset rows by `--sp-1` (4px); rows use `--r-2` (12px)
+  `--r-3` (10px / `rounded-lg`) and the shared `--shadow-2` edge and soft shadow.
+  Menus and selects inset rows by `--sp-1` (4px); rows use `--r-2` (6px)
   so their corners follow the shell. Phone action sheets keep an 8px inset
-  with 8px row corners and 44px touch targets. Select groups add no second inset.
+  with 10px row corners and 44px touch targets. Select groups add no second inset.
   Triggers retain the `--r-2` control radius.
 - `--tone-line` resolves on each element and pseudo-element from its local
   `--tone`. Defining this composite only on the root would freeze the neutral

@@ -341,7 +341,7 @@
 /* Every not-a-body message in a preview — loading, empty, error, nothing
    picked — is supporting text: --type-body-sm in --ink-3, set at the
    document inset so it starts where the body text would. They were three
-   recipes (a hand-rolled --fs-3, a centred label, a body-sm in --ink-4). */
+   recipes (a hand-rolled --fs-2, a centred label, a body-sm in --ink-4). */
 .artifact-preview-status,
 .artifact-viewer-status {
   margin: 0;

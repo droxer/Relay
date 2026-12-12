@@ -92,13 +92,9 @@
 }
 
 .agent-text {
-  color: var(--ink-1);
-  font-family: var(--font-sans);
-  /* The transcript tokens — shared with the user bubble so both voices read
-     at the same rhythm. The reasoning tier below shares the size and steps
-     back by colour and its hairline rule instead. */
-  font-size: var(--fs-transcript);
-  line-height: var(--leading-transcript);
+  color: var(--text-primary);
+  font: var(--type-transcript);
+  letter-spacing: var(--type-transcript-track);
 }
 
 /* Markdown element rules — prose, fences, tables, footnotes, math — live in
@@ -144,7 +140,7 @@
 }
 
 /* Reasoning header — stepped down one rung (13px) inside a quiet recessed chip
-   so collapsed deliberation recedes behind 14px answer prose while staying
+   so collapsed deliberation recedes behind 15px answer prose while staying
    scannable and matching the tool/activity log tier. */
 .agent-thinking-header {
   display: inline-flex;
@@ -356,7 +352,7 @@
 }
 
 /* Tool, command, and permission lines share the 13px transcript log scale so
-   process output stays scannable while receding one step below 14px answer prose. */
+   process output stays scannable while receding one step below 15px answer prose. */
 .agent-tool,
 .agent-permission-line {
   font-size: var(--fs-code-transcript);

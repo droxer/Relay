@@ -24,14 +24,12 @@
   white-space: pre-wrap;
 }
 
-/* Block rhythm. A paragraph gap has to read as bigger than the leading inside
-   the paragraph or the blocks fuse into one grey slab — at 14px/1.65 the line
-   box is ~23px, so a 12px gap is about half a line and reads as no gap at
-   all. 16px is the smallest step that separates (and matches doc-prose).
-   Headings then need a gap clearly larger than that again, or a section start
-   reads as one more bold sentence (h3–h6 share the body size on purpose — see
-   the ladder note below, so the air above them is doing all the work of
-   announcing a new section). */
+/* Documents keep 16px gaps. Give successive transcript paragraphs
+   extra space without affecting nested lists or the final paragraph. */
+.agent-prose > p:has(+ p) {
+  margin-bottom: var(--sp-5);
+}
+
 .md-body p {
   margin: 0 0 var(--sp-4);
 }
@@ -68,6 +66,12 @@
      padding and corners on each line, instead of two half-chips. */
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
+}
+
+.agent-prose :not(pre) > code {
+  padding-inline: var(--sp-1);
+  background: var(--control-fill);
+  border: 0;
 }
 
 /* Transcript code — inline chips and fences — steps down with the transcript
@@ -136,7 +140,7 @@
 .md-body h2 {
   padding-bottom: var(--sp-1-5);
   border-bottom: var(--hairline-soft);
-  font-size: var(--fs-heading);
+  font-size: var(--fs-title);
 }
 .md-body h3 { font-size: var(--fs-transcript); }
 .md-body h4 { font-size: var(--fs-transcript); color: var(--ink-1); }
@@ -144,7 +148,7 @@
 .md-body h6 { font-size: var(--fs-transcript); color: var(--ink-2); }
 
 /* Transcript prose measure. The transcript column is wide enough for a code
-   fence or table, which at the 14px transcript size ran a paragraph past 110
+   fence or table, which at the old 14px transcript size ran a paragraph past 110
    characters — the eye loses the next line's start. Text blocks cap at
    --measure-transcript; fences, tables, math, and diagrams keep the column.
    A max, so on a phone or a narrow pane the column still governs. */
@@ -497,7 +501,7 @@ html[data-theme="light"] .transcript .md-table {
   height: var(--control-h-2xs);
   padding: 0 var(--sp-2);
   border: 0;
-  border-radius: var(--r-2);
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--ink-3);
   font: var(--type-micro);
@@ -573,7 +577,7 @@ html[data-theme="light"] .transcript .md-table {
 /* KaTeX's serif runs small beside the sans at the same size, so math sits
    on the 16px heading rung, not on an off-ladder 1.05em. */
 .md-body .katex {
-  font-size: var(--fs-heading);
+  font-size: var(--fs-title);
 }
 
 /* A displayed equation is read on its own: one rung larger than inline math,

@@ -175,7 +175,7 @@
   border-color: var(--line-1);
   border-radius: var(--r-2);
   background: var(--surface-0);
-  font-size: var(--fs-3);
+  font-size: var(--fs-2);
   line-height: var(--leading-prose);
   tab-size: 2;
 }

@@ -43,6 +43,10 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByText("A hint under the control.", { exact: true })).toHaveCSS("font-size", reading);
       await expect(page.locator(".workspace-pick-title")).toHaveCSS("font-size", reading);
       await expect(page.locator(".workspace-pick-meta")).toHaveCSS("font-size", reading);
+      const answer = page.getByTestId("transcript-sample");
+      await expect(answer.locator("p").first()).toHaveCSS("font-size", await tokenStyle(answer, "font-size", "var(--fs-transcript)"));
+      await expect(answer.locator("p").first()).toHaveCSS("margin-bottom", "20px");
+      await expect(answer.locator("code")).toHaveCSS("padding-inline-start", "4px");
       await expect(page.locator(".doc-prose")).toHaveCSS("font-size", documentBody);
       await expect(page.locator(".doc-prose h1")).toHaveCSS("font-size", documentTitle);
       await expect(page.locator(".doc-prose h2")).toHaveCSS("font-size", documentSection);
@@ -62,6 +66,10 @@ for (const theme of ["light", "dark"] as const) {
       await expect(fileName).toHaveCSS("font-size", reading);
       const documentBody = await tokenStyle(fileName, "font-size", "var(--fs-document)");
       expect(parseFloat(documentBody)).toBeCloseTo(32, 1);
+      const answer = page.getByTestId("transcript-sample");
+      await expect(answer.locator("p").first()).toHaveCSS("font-size", await tokenStyle(answer, "font-size", "var(--fs-transcript)"));
+      await expect(answer.locator("p").first()).toHaveCSS("margin-bottom", "20px");
+      await expect(answer.locator("code")).toHaveCSS("padding-inline-start", "4px");
       await expect(page.locator(".doc-prose")).toHaveCSS("font-size", documentBody);
       const field = page.getByRole("textbox", { name: "Page input", exact: true });
       const touch = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
@@ -238,10 +246,10 @@ for (const theme of ["light", "dark"] as const) {
     test("status edges resolve each component's tone", async ({ page }) => {
       for (const [id, tone] of [["warning-badge", "--warn"], ["error-badge", "--err"], ["live-badge", "--live"]]) {
         const badge = page.getByTestId(id);
-        await expect(badge).toHaveCSS("border-top-color", await tokenStyle(badge, "border-top-color", `color-mix(in srgb, var(${tone}) 35%, transparent)`));
+        await expect(badge).toHaveCSS("border-top-color", await tokenStyle(badge, "border-top-color", `color-mix(in oklab, var(${tone}) 42%, transparent)`));
       }
       const alert = page.getByRole("alert").filter({ hasText: "Unable to save" });
-      await expect(alert).toHaveCSS("border-top-color", await tokenStyle(alert, "border-top-color", "color-mix(in srgb, var(--err) 35%, transparent)"));
+      await expect(alert).toHaveCSS("border-top-color", await tokenStyle(alert, "border-top-color", "color-mix(in oklab, var(--err) 42%, transparent)"));
     });
 
     test("drawer fields preserve the field border and an invalid one", async ({ page }) => {
@@ -333,7 +341,7 @@ for (const theme of ["light", "dark"] as const) {
         await expect.poll(async () => (await popup.evaluate(el => getComputedStyle(el).boxShadow))
           .replaceAll("rgba(0, 0, 0, 0) 0px 0px 0px 0px, ", "")).toBe(expected);
         await expect(popup).toHaveCSS("background-color", await tokenStyle(popup, "background-color", "var(--popover)"));
-        await expect(popup).toHaveCSS("border-top-left-radius", await tokenStyle(popup, "border-radius", "var(--r-3)"));
+        await expect(popup).toHaveCSS("border-top-left-radius", await tokenStyle(popup, "border-radius", touch ? "var(--r-sheet)" : "var(--radius-container)"));
         await expect(popup).toHaveCSS("border-bottom-left-radius", touch ? "0px" : await tokenStyle(popup, "border-radius", "var(--r-3)"));
       };
       await page.getByRole("button", { name: "Open menu" }).click();
@@ -424,3 +432,31 @@ for (const theme of ["light", "dark"] as const) {
     });
   });
 }
+
+test("token preview compares both themes at comfortable and compact densities", async ({ page }) => {
+  await page.goto(new URL("../../docs/design-options/tokens.html", import.meta.url).href);
+  for (const theme of ["dark", "light"]) {
+    const frame = page.frameLocator(`iframe[data-theme="${theme}"]`);
+    const row = frame.locator(".row").first();
+    await expect(row).toHaveCSS("padding-top", "16px");
+    await expect(frame.locator("#type")).toContainText("15 / 24 px");
+    const prose = frame.locator(".agent-prose:visible");
+    await expect(prose.locator("p").first()).toHaveCSS("margin-bottom", "20px");
+    await expect(prose.locator("code")).toHaveCSS("padding-inline-start", "4px");
+    const checkbox = row.getByRole("checkbox");
+    await checkbox.press("Space");
+    await expect(checkbox).not.toBeChecked();
+    await expect(row).toHaveCSS("outline-style", "solid");
+    const assignee = row.locator(".task-assignee-name");
+    await expect(assignee).toHaveCSS("color", await tokenStyle(assignee, "color", "var(--ink-2)"));
+  }
+  await page.selectOption("#density", "compact");
+  await page.selectOption("#language", "zh-CN");
+  for (const theme of ["dark", "light"]) {
+    const frame = page.frameLocator(`iframe[data-theme="${theme}"]`);
+    await expect(frame.locator(".row").first()).toHaveCSS("padding-top", "12px");
+    await expect(frame.locator(".agent-prose:visible")).toContainText("重试");
+    await expect(frame.locator("#type")).toContainText("15 / 27 px");
+    expect(await frame.locator("article").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+});

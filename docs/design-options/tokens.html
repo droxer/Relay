@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relay · Design tokens</title>
+<link rel="stylesheet" href="../../web/src/styles/tokens/palette.css">
+<link rel="stylesheet" href="../../web/src/styles/tokens/roles.css">
+<link rel="stylesheet" href="../../web/src/styles/tokens/base.css">
+<style>
+@font-face { font-family: Switzer; src: url(../../web/src/app/fonts/Switzer-Variable-Latin.woff2); font-weight: 300 700 }
+@font-face { font-family: "JetBrains Mono"; src: url(../../web/src/app/fonts/JetBrainsMono-Variable-Latin.woff2); font-weight: 400 600 }
+:root { --font-app-sans: Switzer; --font-app-mono: "JetBrains Mono" }
+* { box-sizing: border-box }
+html, body { min-width: 0; min-height: 0 }
+header, nav, .states, .tones, .scale, label { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3) }
+header { justify-content: space-between; padding: var(--sp-5) }
+h1, h2, h3 { color: var(--text-primary); margin: 0 }
+h1 { font: var(--type-page); letter-spacing: var(--type-page-track) }
+h2 { font: var(--type-title); letter-spacing: var(--type-title-track) }
+h3 { font: var(--type-label-strong); margin: var(--sp-6) 0 var(--sp-3); border-top: var(--hairline); padding-top: var(--sp-4) }
+select, .states span { font: var(--type-label); padding: var(--sp-1) var(--sp-2); border-radius: var(--radius-control); border: var(--hairline); background: var(--surface-sheet) }
+main { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--sp-3); padding: 0 var(--sp-3) var(--sp-3) }
+iframe { width: 100%; border: var(--hairline); border-radius: var(--radius-container) }
+@media (max-width: 820px) { main { grid-template-columns: minmax(0,1fr) } }
+article { padding: var(--sp-5); background: var(--surface-sheet) }
+.row { display: grid; grid-template-columns: auto 1fr auto; gap: var(--sp-2); padding: var(--sp-row) var(--sp-2); cursor: pointer; border-bottom: var(--hairline) }
+.row:hover, .states .hover { background: var(--surface-hover) }
+.row:has(:checked), .states .selected { background: var(--surface-selected) }
+.row:focus-within, .states .focus { outline: var(--focus-outline); outline-offset: var(--focus-offset) }
+input { accent-color: var(--action); margin: 0 }
+.states .pressed { background: var(--control-fill-active); box-shadow: var(--ring-hairline-strong) }
+.states .disabled { opacity: var(--opacity-disabled) }
+.tones { gap: var(--sp-2); padding: var(--sp-2); background: var(--plane) }
+.tones span { font: var(--type-meta); color: var(--tone); background: color-mix(in srgb,var(--tone) 8%,transparent); padding: var(--sp-1) var(--sp-2); border-radius: var(--radius-control) }
+.scale { justify-content: space-between; padding-block: var(--sp-1); gap: var(--sp-1) }
+.scale small, .tones small { font: var(--type-meta); color: var(--text-secondary); font-variant-numeric: tabular-nums }
+.tones small { min-width: 10ch }
+.scale i { width: var(--size); height: var(--sp-2); background: var(--text-secondary) }
+[lang=en] [lang=zh-CN], [lang=zh-CN] [lang=en] { display: none }
+</style>
+</head>
+<body>
+<header>
+  <h1>Relay design tokens</h1>
+  <nav aria-label="Preview settings">
+    <label>Density <select id="density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
+    <label>Sample text <select id="language"><option value="en">English</option><option value="zh-CN">简体中文</option></select></label>
+  </nav>
+</header>
+<main>
+  <iframe title="Lunar and Bronze" data-theme="dark"></iframe>
+  <iframe title="Framed Sheet" data-theme="light"></iframe>
+</main>
+<template>
+  <link rel="stylesheet" href="../../web/src/styles/agent-stream.css">
+  <link rel="stylesheet" href="../../web/src/styles/markdown.css">
+  <link rel="stylesheet" href="../../web/src/styles/backlog-list.css">
+  <article>
+    <h2></h2>
+    <h3>Tasks</h3>
+    <label class="row"><input type="checkbox" checked><span class="backlog-row-title"><span lang="en">Review billing changes</span><span lang="zh-CN">检查账单变更</span></span><span class="task-assignee-name">Atlas</span></label>
+    <label class="row"><input type="checkbox"><span class="backlog-row-title"><span lang="en">Check export retries</span><span lang="zh-CN">检查导出重试</span></span><span class="task-assignee-name">Scout</span></label>
+    <h3>Transcript</h3>
+    <div class="agent-text">
+      <div class="md-body agent-prose" lang="en">
+        <p>The export failed because <code>rowcount</code> stayed at zero after the retry.</p>
+        <p>I added a test for empty batches. The next run will skip those rows and keep the original file.</p>
+      </div>
+      <div class="md-body agent-prose" lang="zh-CN">
+        <p>重试后 <code>rowcount</code> 仍为零，导致导出失败。</p>
+        <p>我为空批次添加了测试。下次运行时，系统会跳过这些行并保留原始文件。</p>
+      </div>
+    </div>
+    <h3>Interaction states</h3>
+    <div class="states"><span>Rest</span><span class="hover">Hover</span><span class="selected">Selected</span><span class="focus">Focus</span><span class="pressed">Pressed</span><span class="disabled">Disabled</span></div>
+    <h3>Status on each surface</h3>
+    <div id="surfaces"></div>
+    <h3>Typography</h3>
+    <div id="type"></div>
+    <h3>Spacing</h3>
+    <div id="space"></div>
+  </article>
+</template>
+<script>
+const density = document.querySelector('#density')
+const language = document.querySelector('#language')
+const template = document.querySelector('template')
+const roles = ['display','page','heading','transcript','name','body','code','meta']
+const tones = { Running: 'live', Done: 'ok', 'In review': 'warn-badge', Failed: 'err' }
+
+// Give each theme its own root so derived properties and locale rules resolve in place.
+for (const frame of document.querySelectorAll('iframe')) {
+  frame.onload = () => {
+    const doc = frame.contentDocument
+    const article = doc.querySelector('article')
+    doc.querySelector('h2').textContent = frame.title
+    for (const plane of ['sheet','1','2','3','selected']) {
+      const strip = doc.createElement('div')
+      strip.className = 'tones'
+      strip.style.setProperty('--plane', 'var(--surface-' + plane + ')')
+      strip.innerHTML = '<small>' + (/^\d$/.test(plane) ? 'Surface ' : '') + plane + '</small>'
+      for (const [name, token] of Object.entries(tones)) {
+        const badge = doc.createElement('span')
+        badge.style.setProperty('--tone', 'var(--' + token + ')')
+        badge.textContent = name
+        strip.append(badge)
+      }
+      doc.querySelector('#surfaces').append(strip)
+    }
+    for (const role of roles) {
+      const row = doc.createElement('div')
+      row.className = 'scale'
+      row.innerHTML = '<span style="font:var(--type-' + role + ');letter-spacing:var(--type-' + role + '-track)">' + role + '</span><small></small>'
+      doc.querySelector('#type').append(row)
+    }
+    for (let i = 1; i <= 8; i++) {
+      const row = doc.createElement('div')
+      row.className = 'scale'
+      row.innerHTML = '<small>--sp-' + i + '</small><i style="--size:var(--sp-' + i + ')"></i><small></small>'
+      doc.querySelector('#space').append(row)
+    }
+    function update() {
+      doc.documentElement.lang = language.value
+      article.dataset.density = density.value
+      for (const row of doc.querySelectorAll('.scale')) {
+        const css = frame.contentWindow.getComputedStyle(row.querySelector('span, i'))
+        row.lastChild.textContent = row.querySelector('i') ? css.width :
+          Math.round(parseFloat(css.fontSize)) + ' / ' + Math.round(parseFloat(css.lineHeight)) + ' px · ' + css.fontWeight
+      }
+    }
+    density.addEventListener('change', update)
+    language.addEventListener('change', update)
+    update()
+    new ResizeObserver(() => { frame.style.height = article.offsetHeight + 2 + 'px' }).observe(article)
+  }
+  frame.srcdoc = '<!doctype html><html lang="en" data-theme="' + frame.dataset.theme +
+    '"><head>' + document.head.innerHTML + '</head><body>' + template.innerHTML + '</body></html>'
+}
+</script>
+</body>
+</html>

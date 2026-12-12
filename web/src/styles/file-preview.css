@@ -250,7 +250,7 @@
 }
 
 .file-preview-doc-h2 {
-  font-size: var(--fs-4);
+  font-size: var(--fs-2);
   font-weight: 600;
   margin-top: var(--sp-2);
 }
@@ -259,7 +259,7 @@
 .file-preview-doc-h4,
 .file-preview-doc-h5,
 .file-preview-doc-h6 {
-  font-size: var(--fs-3);
+  font-size: var(--fs-2);
   font-weight: 600;
   margin-top: var(--sp-1-5);
 }
@@ -320,7 +320,7 @@
 
 .file-preview-slide-title {
   margin: 0;
-  font-size: var(--fs-3);
+  font-size: var(--fs-2);
   font-weight: 600;
   color: var(--ink-1);
 }

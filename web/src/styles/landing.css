@@ -20,7 +20,7 @@
   /* Landing type ladder */
   --ld-fs-display: clamp(2.1rem, 4.1vw, 3.75rem);
   --ld-fs-section: clamp(1.6rem, 2.5vw, 2.35rem);
-  --ld-fs-subhead: var(--fs-4);
+  --ld-fs-subhead: var(--fs-2);
   --ld-fs-body: var(--fs-title);
   --ld-fs-ui: var(--fs-2);
   --ld-fs-meta: var(--fs-code);

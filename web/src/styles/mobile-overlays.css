@@ -166,7 +166,7 @@
   .dialog-input {
     min-height: var(--touch-target);
     height: var(--touch-target);
-    font-size: var(--fs-4);
+    font-size: var(--fs-2);
   }
 
   .dialog-actions {

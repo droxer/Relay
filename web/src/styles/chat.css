@@ -68,7 +68,7 @@
 .chat-title .user-avatar {
   width: var(--control-h-sm);
   height: var(--control-h-sm);
-  font-size: var(--fs-3);
+  font-size: var(--fs-2);
 }
 
 .chat-title-text {
@@ -83,7 +83,7 @@
   margin: 0;
   flex: 1 1 auto;
   color: var(--ink-1);
-  font: 500 var(--fs-heading)/var(--leading-normal) var(--font-sans);
+  font: 500 var(--fs-title)/var(--leading-normal) var(--font-sans);
   letter-spacing: var(--type-title-content-track);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -607,7 +607,7 @@
 
 .msg-time {
   color: var(--ink-3);
-  /* Metadata, not prose: a step under the 14px transcript and speaker name. */
+  /* Metadata, not prose: a step under the transcript and speaker name. */
   font: var(--type-meta);
   letter-spacing: var(--type-meta-track);
   white-space: nowrap;
@@ -648,7 +648,7 @@
   padding: var(--sp-2) var(--sp-4);
   background: var(--surface-2);
   border: var(--hairline);
-  border-radius: var(--r-3);
+  border-radius: var(--radius-container);
 }
 
 /* Code inside a user bubble cannot share the bubble's own --surface-2 fill or
@@ -682,10 +682,8 @@
 .msg-user .user-text {
   margin: 0;
   color: var(--ink-1);
-  /* Tracks .agent-text — both transcript voices read at one size. */
-  font-size: var(--fs-transcript);
-  font-weight: 400;
-  line-height: var(--leading-transcript);
+  font: var(--type-transcript);
+  letter-spacing: var(--type-transcript-track);
   word-break: break-word;
 }
 
@@ -777,14 +775,14 @@
   padding: var(--sp-3) var(--sp-4);
   background: var(--surface-1);
   border: var(--hairline-soft);
-  border-radius: var(--r-3);
+  border-radius: var(--radius-container);
 }
 
 .automation-opening-brief {
   margin: 0;
   color: var(--ink-2);
-  font-size: var(--fs-transcript);
-  line-height: var(--leading-transcript);
+  font: var(--type-transcript);
+  letter-spacing: var(--type-transcript-track);
   word-break: break-word;
 }
 
