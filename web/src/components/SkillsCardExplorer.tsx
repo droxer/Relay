@@ -321,7 +321,7 @@ export function SkillsCardExplorer({
 
       <div className="skills-cards-toolbar">
         <SearchInput
-          className="skills-cards-search"
+          className="list-filter-search skills-cards-search"
           iconSize={ICON.sm}
           label={t("skills.search_label")}
           name="skills-card-query"

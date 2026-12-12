@@ -694,11 +694,13 @@ export function ThreadsView({
         </section>
       ) : showProjectDirectoryEmpty ? (
         <section id="chat-panel" className="chat-panel project-directory-empty" aria-label={t("project.projects")} tabIndex={-1}>
-          <RelayEmptyState feature="projects"
-            fill
-            title={t("project.select_title")}
-            body={t("project.select_body")}
-          />
+          {projectRows.length > 0 ? (
+            <RelayEmptyState feature="projects"
+              fill
+              title={t("project.select_title")}
+              body={t("project.select_body")}
+            />
+          ) : null}
         </section>
       ) : (
       <section

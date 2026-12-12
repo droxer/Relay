@@ -270,14 +270,14 @@ export function WorkflowsPage({
             onToggleEnabled={() => void toggleMutation.mutateAsync(selectedWorkflow)}
             onDelete={() => void handleDelete(selectedWorkflow)}
           />
-        ) : (
+        ) : visibleWorkflows.length > 0 ? (
           <RelayEmptyState
             feature="workflows"
             fill
             title={t("workflows.select_title")}
             body={t("workflows.select_body")}
           />
-        )}
+        ) : null}
       </div>
 
       <WorkflowEditorForPreview

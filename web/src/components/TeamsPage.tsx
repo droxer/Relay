@@ -288,9 +288,9 @@ export function TeamsPage({
               />
             ) : <DetailSkeleton variant="record" label={t("admin.loading")} />}
           </>
-        ) : (
+        ) : visibleTeams.length > 0 ? (
           <RelayEmptyState feature="teams" fill title={t("teams.select_title")} body={t("teams.select_body")} />
-        )}
+        ) : null}
       </div>
 
       <TeamDrawer
