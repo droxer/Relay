@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import "../styles/skills-cards.css";
 import { useTranslation } from "react-i18next";
 import type { SkillRecord, SkillSource, SkillVisibility } from "../domain-types/skills";
 import {
