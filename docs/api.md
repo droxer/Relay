@@ -1244,7 +1244,7 @@ The retired `org` visibility is migrated to `public` by `20261112_0124`;
 
 | Method and path under `/api/v1` | Request / result |
 | :- | :- |
-| `GET /skills` | `{skills}` with the caller's granted-agent counts |
+| `GET /skills` | `{skills}` with the caller's effective granted-agent counts and IDs, `grantedToAllAgents`, and `userAssignmentId` |
 | `POST /skills` | Metadata plus `files: [{path, contentBase64}]`; returns the created skill |
 | `GET /skills/{id}` | Skill, revision history, file manifest, and caller-owned granted agent IDs. The manifest uses `channel=latest` by default and accepts `channel=stable`. Optional `revision_limit` (1–50) bounds the history and returns `nextRevisionBefore`. |
 | `GET /skills/{id}/revisions?before={revision}&limit=10` | Older revisions below the exclusive revision number, with `nextRevisionBefore` or `null` |
@@ -1255,6 +1255,17 @@ The retired `org` visibility is migrated to `public` by `20261112_0124`;
 | `POST /skills/{id}/import` | Re-import the saved Git source as a new revision |
 | `POST /skills/{id}/grants` | `agentIds`, optional `pin`: `"latest"` or `{revisionId}` |
 | `DELETE /skills/{id}/grants/{agentId}` | Revoke a grant, including a dangling grant; returns 204 |
+
+Both catalog and detail return `grantedAgentCount` and `grantedAgentIds` for
+the caller's own Agents, resolving organization, user, team, and Agent assignment
+precedence alongside legacy direct grants. Project-only assignments are excluded.
+`grantedToAllAgents` indicates an automatic user or organization scope covering
+all current Agents (including when the User has none). A more specific explicit
+or suggested assignment can exclude an Agent and makes this flag false.
+`userAssignmentId` identifies the caller's automatic user assignment, or is null;
+removing it preserves other assignment scopes and legacy grants.
+Detail also returns `legacyGrantedAgentIds` so clients can distinguish revocable
+legacy grants from inherited assignments.
 
 Bundles require a root `SKILL.md` with YAML `name` and `description`.
 Limits are 300 regular files, 1 MiB per file, and 4 MiB per revision. Paths must

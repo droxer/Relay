@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { SkillRecord } from "../src/domain-types/skills.js";
-import { filterSkillGroups, groupSkills, searchSkillGroups, subNamespaceOf } from "../src/lib/skillGroups.js";
+import { filterSkillGroups, groupSkills, isSkillGrantedToViewer, searchSkillGroups, subNamespaceOf } from "../src/lib/skillGroups.js";
 
 function skill(name: string, patch: Partial<SkillRecord> = {}): SkillRecord {
   return {
@@ -95,5 +95,24 @@ describe("groupSkills", () => {
     assert.equal(subNamespaceOf({ namespace: "acme/frontend/ui" }), "frontend/ui");
     assert.equal(subNamespaceOf({ namespace: "acme" }), null);
     assert.equal(subNamespaceOf({ namespace: "" }), null);
+  });
+
+  it("tracks grantedSkillCount and filters by grantStatus including grantedToAllAgents", () => {
+    const groups = groupSkills([
+      skill("all-agents", { namespace: "pub", visibility: "public", grantedToAllAgents: true, grantedAgentCount: 0 }),
+      skill("some-agents", { namespace: "pub", visibility: "public", grantedAgentCount: 2 }),
+      skill("ungranted", { namespace: "pub", visibility: "public", grantedAgentCount: 0 }),
+    ]);
+    assert.equal(groups[0]?.grantedSkillCount, 2);
+    assert.equal(isSkillGrantedToViewer(groups[0]!.skills[0]!), true);
+    assert.equal(isSkillGrantedToViewer(groups[0]!.skills[2]!), false);
+
+    const grantedOnly = filterSkillGroups(groups, { grantStatus: "granted" }, "Ungrouped");
+    assert.deepEqual(summary(grantedOnly), [["pub", null, ["all-agents", "some-agents"]]]);
+    assert.equal(grantedOnly[0]?.grantedSkillCount, 2);
+
+    const ungrantedOnly = filterSkillGroups(groups, { grantStatus: "ungranted" }, "Ungrouped");
+    assert.deepEqual(summary(ungrantedOnly), [["pub", null, ["ungranted"]]]);
+    assert.equal(ungrantedOnly[0]?.grantedSkillCount, 0);
   });
 });

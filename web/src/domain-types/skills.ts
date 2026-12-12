@@ -31,6 +31,9 @@ export interface SkillRecord {
   createdAt: string;
   updatedAt: string;
   grantedAgentCount?: number;
+  grantedAgentIds?: string[];
+  grantedToAllAgents?: boolean;
+  userAssignmentId?: string | null;
   assignmentCount?: number;
 }
 export interface SkillRevisionPage {
@@ -38,6 +41,7 @@ export interface SkillRevisionPage {
   nextRevisionBefore?: number | null;
 }
 export interface SkillDetail extends SkillRecord, SkillRevisionPage {
+  legacyGrantedAgentIds?: string[];
   files: SkillFileSummary[];
   grantedAgentIds: string[];
   assignments: SkillAssignment[];

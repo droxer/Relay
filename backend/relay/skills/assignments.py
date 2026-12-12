@@ -85,6 +85,11 @@ def effective_assignments(
     if project_id and _agent_is_project_member(ctx, project_id, agent_id):
         targets.append(("project", project_id))
     assignments = ctx.skill_store.list_assignments(targets=targets)
+    return automatic_assignments(assignments)
+
+
+def automatic_assignments(assignments: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Resolve scope precedence before filtering automatic delivery policies."""
     rank = {"org": 0, "user": 1, "team": 2, "project": 3, "agent": 4}
     effective: dict[str, dict[str, Any]] = {}
     for assignment in sorted(

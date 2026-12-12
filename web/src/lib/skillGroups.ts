@@ -1,6 +1,7 @@
 import type { SkillRecord, SkillSource, SkillVisibility } from "../domain-types/skills.js";
 
 export type SkillGroupKind = "namespace" | "git" | "ungrouped";
+export type SkillGrantFilter = "all" | "granted" | "ungranted";
 
 export interface SkillGroup {
   key: string;
@@ -11,6 +12,7 @@ export interface SkillGroup {
   repoUrl: string | null;
   publicCount: number;
   privateCount: number;
+  grantedSkillCount: number;
   totalGrantedAgents: number;
   latestUpdatedAt: string | null;
   skills: SkillRecord[];
@@ -20,6 +22,19 @@ export interface SkillGroupFilters {
   query?: string;
   visibility?: SkillVisibility | "all";
   source?: SkillSource | "all";
+  grantStatus?: SkillGrantFilter;
+}
+
+export function grantedAgentCountFor(
+  skill: Pick<SkillRecord, "grantedAgentCount" | "grantedAgentIds">,
+): number {
+  return skill.grantedAgentIds ? skill.grantedAgentIds.length : (skill.grantedAgentCount ?? 0);
+}
+
+export function isSkillGrantedToViewer(
+  skill: Pick<SkillRecord, "grantedAgentCount" | "grantedAgentIds" | "grantedToAllAgents">,
+): boolean {
+  return Boolean(skill.grantedToAllAgents) || grantedAgentCountFor(skill) > 0;
 }
 
 function repositoryGroup(source: SkillRecord["sourceRef"]) {
@@ -48,17 +63,19 @@ const byName = (left: string, right: string) =>
 function computeRollup(skills: readonly SkillRecord[]) {
   let publicCount = 0;
   let privateCount = 0;
+  let grantedSkillCount = 0;
   let totalGrantedAgents = 0;
   let latestUpdatedAt: string | null = null;
   for (const skill of skills) {
     if (skill.visibility === "public") publicCount += 1;
     else privateCount += 1;
-    totalGrantedAgents += skill.grantedAgentCount ?? 0;
+    if (isSkillGrantedToViewer(skill)) grantedSkillCount += 1;
+    totalGrantedAgents += grantedAgentCountFor(skill);
     if (!latestUpdatedAt || skill.updatedAt > latestUpdatedAt) {
       latestUpdatedAt = skill.updatedAt;
     }
   }
-  return { publicCount, privateCount, totalGrantedAgents, latestUpdatedAt };
+  return { publicCount, privateCount, grantedSkillCount, totalGrantedAgents, latestUpdatedAt };
 }
 
 export function groupSkills(skills: readonly SkillRecord[]): SkillGroup[] {
@@ -114,9 +131,16 @@ export function groupSkills(skills: readonly SkillRecord[]): SkillGroup[] {
     });
 }
 
-function matchesSkillFilters(skill: SkillRecord, visibility: SkillVisibility | "all", source: SkillSource | "all"): boolean {
+function matchesSkillFilters(
+  skill: SkillRecord,
+  visibility: SkillVisibility | "all",
+  source: SkillSource | "all",
+  grantStatus: SkillGrantFilter,
+): boolean {
   if (visibility !== "all" && skill.visibility !== visibility) return false;
   if (source !== "all" && skill.source !== source) return false;
+  if (grantStatus === "granted" && !isSkillGrantedToViewer(skill)) return false;
+  if (grantStatus === "ungranted" && isSkillGrantedToViewer(skill)) return false;
   return true;
 }
 
@@ -128,12 +152,13 @@ export function filterSkillGroups(
   const needle = (filters.query ?? "").trim().toLowerCase();
   const visibility = filters.visibility ?? "all";
   const source = filters.source ?? "all";
-  if (!needle && visibility === "all" && source === "all") return groups;
+  const grantStatus = filters.grantStatus ?? "all";
+  if (!needle && visibility === "all" && source === "all" && grantStatus === "all") return groups;
 
   return groups.flatMap((group) => {
-    const faceted = visibility === "all" && source === "all"
+    const faceted = visibility === "all" && source === "all" && grantStatus === "all"
       ? group.skills
-      : group.skills.filter((skill) => matchesSkillFilters(skill, visibility, source));
+      : group.skills.filter((skill) => matchesSkillFilters(skill, visibility, source, grantStatus));
     if (!faceted.length) return [];
 
     if (!needle) {

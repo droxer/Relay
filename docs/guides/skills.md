@@ -28,6 +28,15 @@ The four concepts are deliberately separate:
 Visibility answers who may discover a publication. Assignment answers where it
 is available. Neither implies the other.
 
+The catalog shows authorization for the signed-in User's own Agents, including
+inherited user, team, and organization scopes and legacy direct grants. Project
+assignments apply only inside their Project and are excluded from this reading.
+The authorization filter separates available public Skills from Skills already
+assigned to the User's Agents. Each Skill card opens authorization directly.
+The detail view supports individual Agent authorization and an assignment for
+all current and future Agents. Removing that user assignment preserves direct,
+team, and organization assignments; inherited access is managed at its source.
+
 ### Assignment scopes
 
 | Scope | Meaning |

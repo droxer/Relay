@@ -5,7 +5,10 @@ import "../styles/skills-cards.css";
 import { useTranslation } from "react-i18next";
 import type { SkillRecord, SkillSource, SkillVisibility } from "../domain-types/skills";
 import {
+  grantedAgentCountFor,
+  isSkillGrantedToViewer,
   subNamespaceOf,
+  type SkillGrantFilter,
   type SkillGroup,
   type SkillGroupKind,
 } from "../lib/skillGroups";
@@ -14,9 +17,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
 import {
+  ActionApprove,
   ActionPrompt,
+  AdminBatchInvite,
   ArtifactSummary,
   BreadcrumbSeparator,
+  FilterAssignment,
   FilterSource,
   ICON,
   NavBack,
@@ -45,6 +51,7 @@ interface SubSkillCardProps {
   language: string;
   onSelect: (skillId: string) => void;
   onQuickPreview: (skill: SkillRecord) => void;
+  onQuickAuthorize: (skill: SkillRecord) => void;
 }
 
 function SubSkillCard({
@@ -53,17 +60,23 @@ function SubSkillCard({
   language,
   onSelect,
   onQuickPreview,
+  onQuickAuthorize,
 }: SubSkillCardProps) {
   const { t } = useTranslation();
   const subNamespace = subNamespaceOf(skill);
   const identifier = skill.source === "git" && skill.sourceRef?.subpath
     ? skill.sourceRef.subpath
     : skill.slug;
+  const granted = isSkillGrantedToViewer(skill);
+  const grantBadgeLabel = skill.grantedToAllAgents
+    ? t("skills.granted_all_short")
+    : t("skills.granted_agents_short", { count: grantedAgentCountFor(skill) });
 
   return (
     <article
       className="skills-sub-card"
       data-selected={selected ? "true" : undefined}
+      data-granted={granted ? "true" : undefined}
     >
       <button
         type="button"
@@ -73,9 +86,17 @@ function SubSkillCard({
       >
         <div className="skills-sub-card-head">
           <h4 className="skills-sub-card-title">{skill.displayName}</h4>
-          <Badge variant="neutral" className="skills-sub-card-visibility">
-            {t(`skills.visibility.${skill.visibility}`)}
-          </Badge>
+          <div className="skills-sub-card-badges">
+            {granted ? (
+              <Badge variant="success" size="compact" className="skills-sub-card-grant-badge">
+                <ActionApprove size={ICON.xs} aria-hidden="true" />
+                {grantBadgeLabel}
+              </Badge>
+            ) : null}
+            <Badge variant="neutral" size="compact" className="skills-sub-card-visibility">
+              {t(`skills.visibility.${skill.visibility}`)}
+            </Badge>
+          </div>
         </div>
 
         <div className="skills-sub-card-id-row">
@@ -98,12 +119,28 @@ function SubSkillCard({
         <span className="skills-sub-card-meta tnum">
           <span>{t(`skills.source.${skill.source}`)}</span>
           <span aria-hidden="true">·</span>
-          <span>{t("skills.granted_count", { count: skill.grantedAgentCount ?? 0 })}</span>
+          <span className="skills-grant-status" data-granted={granted ? "true" : "false"}>
+            {granted ? grantBadgeLabel : t("skills.not_granted")}
+          </span>
           <span aria-hidden="true">·</span>
           <time dateTime={skill.updatedAt}>{compactDate(skill.updatedAt, language)}</time>
         </span>
 
         <div className="skills-sub-card-actions">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="skills-sub-card-authorize"
+            data-granted={granted ? "true" : "false"}
+            aria-label={t("skills.authorize_for", { name: skill.displayName })}
+            onClick={() => onQuickAuthorize(skill)}
+          >
+            {granted
+              ? <FilterAssignment size={ICON.xs} aria-hidden="true" />
+              : <AdminBatchInvite size={ICON.xs} aria-hidden="true" />}
+            <span>{granted ? t("skills.manage_access_short") : t("skills.authorize_short")}</span>
+          </Button>
           <Button
             type="button"
             variant="ghost"
@@ -156,7 +193,11 @@ function SkillGroupCard({
   if (group.privateCount > 0) {
     rollupParts.push(t("skills.group_private_count", { count: group.privateCount }));
   }
-  rollupParts.push(t("skills.granted_count", { count: group.totalGrantedAgents }));
+  rollupParts.push(
+    group.grantedSkillCount > 0
+      ? t("skills.group_granted_count", { granted: group.grantedSkillCount, total: group.skills.length })
+      : t("skills.not_granted"),
+  );
 
   return (
     <article
@@ -193,19 +234,27 @@ function SkillGroupCard({
       </button>
 
       <div className="skills-group-card-previews" aria-label={t("skills.subskills_preview_label", { group: label })}>
-        {previewSkills.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className="skills-group-preview-chip"
-            data-selected={selectedSkillId === item.id ? "true" : undefined}
-            onClick={() => onSelectSkill(item.id)}
-            title={item.description ? `${item.displayName} — ${item.description}` : item.displayName}
-          >
-            <span className="skills-group-preview-name">{item.displayName}</span>
-            <ActionPrompt size={ICON.xs} className="skills-group-preview-arrow" aria-hidden="true" />
-          </button>
-        ))}
+        {previewSkills.map((item) => {
+          const itemGranted = isSkillGrantedToViewer(item);
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className="skills-group-preview-chip"
+              data-selected={selectedSkillId === item.id ? "true" : undefined}
+              data-granted={itemGranted ? "true" : undefined}
+              onClick={() => onSelectSkill(item.id)}
+              title={item.description ? `${item.displayName} — ${item.description}` : item.displayName}
+            >
+              <span className="skills-group-preview-name">{item.displayName}</span>
+              {itemGranted ? (
+                <ActionApprove size={ICON.xs} className="skills-group-preview-granted" aria-hidden="true" />
+              ) : (
+                <ActionPrompt size={ICON.xs} className="skills-group-preview-arrow" aria-hidden="true" />
+              )}
+            </button>
+          );
+        })}
         {remainingCount > 0 ? (
           <button
             type="button"
@@ -245,11 +294,14 @@ export interface SkillsCardExplorerProps {
   onQueryChange: (value: string) => void;
   visibilityFilter: VisibilityFilter;
   onVisibilityFilterChange: (value: VisibilityFilter) => void;
+  grantFilter: SkillGrantFilter;
+  onGrantFilterChange: (value: SkillGrantFilter) => void;
   sourceFilter: SourceFilter;
   onSourceFilterChange: (value: SourceFilter) => void;
   selectedSkillId: string | null;
   onSelectSkill: (skillId: string) => void;
   onQuickPreview: (skill: SkillRecord) => void;
+  onQuickAuthorize: (skill: SkillRecord) => void;
   onOpenCreate: () => void;
   onRetryLoad: () => void;
   isLoading: boolean;
@@ -268,11 +320,14 @@ export function SkillsCardExplorer({
   onQueryChange,
   visibilityFilter,
   onVisibilityFilterChange,
+  grantFilter,
+  onGrantFilterChange,
   sourceFilter,
   onSourceFilterChange,
   selectedSkillId,
   onSelectSkill,
   onQuickPreview,
+  onQuickAuthorize,
   onOpenCreate,
   onRetryLoad,
   isLoading,
@@ -281,7 +336,7 @@ export function SkillsCardExplorer({
   headerActions,
 }: SkillsCardExplorerProps) {
   const { t, i18n } = useTranslation();
-  const hasFilters = Boolean(query.trim()) || visibilityFilter !== "all" || sourceFilter !== "all";
+  const hasFilters = Boolean(query.trim()) || visibilityFilter !== "all" || grantFilter !== "all" || sourceFilter !== "all";
   const activeGroup = activeGroupKey
     ? visibleGroups.find((group) => group.key === activeGroupKey)
       ?? allGroups.find((group) => group.key === activeGroupKey)
@@ -305,6 +360,7 @@ export function SkillsCardExplorer({
   function clearFilters() {
     onQueryChange("");
     onVisibilityFilterChange("all");
+    onGrantFilterChange("all");
     onSourceFilterChange("all");
   }
 
@@ -346,6 +402,25 @@ export function SkillsCardExplorer({
                 onClick={() => onVisibilityFilterChange(option)}
               >
                 {option === "all" ? t("skills.filter_all") : t(`skills.visibility.${option}`)}
+              </button>
+            ))}
+          </div>
+
+          <div className="skills-filter-group" role="group" aria-label={t("skills.grant_filter_label")}>
+            {(["all", "granted", "ungranted"] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                className="skills-filter-chip"
+                data-active={grantFilter === option ? "true" : "false"}
+                aria-pressed={grantFilter === option}
+                onClick={() => onGrantFilterChange(option)}
+              >
+                {option === "all"
+                  ? t("skills.filter_all_grants")
+                  : option === "granted"
+                    ? t("skills.filter_granted")
+                    : t("skills.filter_ungranted")}
               </button>
             ))}
           </div>
@@ -454,6 +529,7 @@ export function SkillsCardExplorer({
                           language={i18n.language}
                           onSelect={onSelectSkill}
                           onQuickPreview={onQuickPreview}
+                          onQuickAuthorize={onQuickAuthorize}
                         />
                       </div>
                     ))}
@@ -544,6 +620,7 @@ export function SkillsCardExplorer({
                             language={i18n.language}
                             onSelect={onSelectSkill}
                             onQuickPreview={onQuickPreview}
+                            onQuickAuthorize={onQuickAuthorize}
                           />
                         </div>
                       ))}

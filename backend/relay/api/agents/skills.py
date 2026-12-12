@@ -96,21 +96,92 @@ def owned_skill(ctx: AppContextDep, skill_id: str, user_id: str) -> dict[str, An
     return skill
 
 
+def _actor_skill_coverage(
+    ctx: AppContextDep,
+    user_id: str,
+    *,
+    skill_id: str | None = None,
+) -> tuple[dict[str, set[str]], set[str], dict[str, str], dict[str, set[str]]]:
+    """Resolve the caller's non-Project coverage using dispatch precedence."""
+    agents = ctx.agent_store.list_agents(supervisor_user_id=user_id)
+    agent_ids = {agent["id"] for agent in agents}
+    granted_by_skill: dict[str, set[str]] = {}
+    for agent in agents:
+        for entry in skill_grants.read_grants(agent):
+            entry_skill_id = entry["skillId"]
+            if skill_id is not None and entry_skill_id != skill_id:
+                continue
+            granted_by_skill.setdefault(entry_skill_id, set()).add(agent["id"])
+    legacy_by_skill = {sid: set(ids) for sid, ids in granted_by_skill.items()}
+
+    teams = (
+        ctx.team_store.list_teams(owner_user_id=user_id)
+        if getattr(ctx, "team_store", None) is not None
+        else []
+    )
+    team_members = {
+        team["id"]: {
+            member_id
+            for member_id in (team.get("memberAgentIds") or [])
+            if member_id in agent_ids
+        }
+        for team in teams
+    }
+    targets: list[tuple[str, str]] = [
+        ("org", "org"),
+        ("user", user_id),
+        *[("team", team_id) for team_id in team_members],
+        *[("agent", aid) for aid in agent_ids],
+    ]
+    assignments = ctx.skill_store.list_assignments(skill_id=skill_id, targets=targets)
+
+    for agent_id in agent_ids:
+        applicable = [
+            item for item in assignments
+            if item["targetType"] in ("org", "user")
+            or (item["targetType"] == "agent" and item["targetId"] == agent_id)
+            or (item["targetType"] == "team" and agent_id in team_members[item["targetId"]])
+        ]
+        for item in skill_assignments.automatic_assignments(applicable):
+            granted_by_skill.setdefault(item["skillId"], set()).add(agent_id)
+
+    all_agents_skills = {
+        item["skillId"] for item in skill_assignments.automatic_assignments([
+            item for item in assignments if item["targetType"] in ("org", "user")
+        ])
+    }
+    user_assignment_ids: dict[str, str] = {}
+    for item in assignments:
+        if item["mode"] == "suggested" or item["invocation"] == "explicit":
+            continue
+        item_skill_id = item["skillId"]
+        target_type = item["targetType"]
+        target_id = item["targetId"]
+        if target_type == "user" and target_id == user_id:
+            user_assignment_ids[item_skill_id] = item["id"]
+
+    all_agents_skills = {
+        sid for sid in all_agents_skills
+        if agent_ids.issubset(granted_by_skill.get(sid, set()))
+    }
+
+    return granted_by_skill, all_agents_skills, user_assignment_ids, legacy_by_skill
+
+
 @router.get("/skills")
 def list_skills(request: Request, ctx: AppContextDep) -> dict[str, Any]:
     actor = request_actor(request, ctx.auth_store)
-    agents = ctx.agent_store.list_agents(supervisor_user_id=actor["userId"])
-    counts: dict[str, int] = {}
-    for agent in agents:
-        for skill_id in {entry["skillId"] for entry in skill_grants.read_grants(agent)}:
-            counts[skill_id] = counts.get(skill_id, 0) + 1
+    granted_by_skill, all_agents_skills, user_assignment_ids, _ = _actor_skill_coverage(ctx, actor["userId"])
     assignment_counts = ctx.skill_store.count_assignments_by_skill(
         created_by_user_id=None if actor["isAdmin"] else actor["userId"],
     )
     return {"skills": [
         {
             **skill,
-            "grantedAgentCount": counts.get(skill["id"], 0),
+            "grantedAgentCount": len(granted_by_skill.get(skill["id"], ())),
+            "grantedAgentIds": sorted(granted_by_skill.get(skill["id"], ())),
+            "grantedToAllAgents": skill["id"] in all_agents_skills,
+            "userAssignmentId": user_assignment_ids.get(skill["id"]),
             "assignmentCount": assignment_counts.get(skill["id"], 0),
         }
         for skill in ctx.skill_store.list_skills(actor["userId"])
@@ -149,12 +220,17 @@ def get_skill(
         if revision_limit is not None
         else {"revisions": ctx.skill_store.list_revisions(skill_id)}
     )
+    granted_by_skill, all_agents_skills, user_assignment_ids, legacy_by_skill = _actor_skill_coverage(
+        ctx, actor["userId"], skill_id=skill_id,
+    )
+    granted_agent_ids = sorted(granted_by_skill.get(skill_id, ()))
     return {
         **skill,
-        "grantedAgentIds": [
-            agent["id"] for agent in ctx.agent_store.list_agents(supervisor_user_id=actor["userId"])
-            if any(entry["skillId"] == skill_id for entry in skill_grants.read_grants(agent))
-        ],
+        "grantedAgentCount": len(granted_agent_ids),
+        "grantedAgentIds": granted_agent_ids,
+        "legacyGrantedAgentIds": sorted(legacy_by_skill.get(skill_id, ())),
+        "grantedToAllAgents": skill_id in all_agents_skills,
+        "userAssignmentId": user_assignment_ids.get(skill_id),
         **revision_page,
         "assignments": ctx.skill_store.list_assignments(
             skill_id=skill_id, created_by_user_id=None if actor["isAdmin"] else actor["userId"],
