@@ -21,6 +21,7 @@ from relay.background import (
 
 def services():
     return BackgroundServices(
+        issue_sync=SimpleNamespace(tick=Mock(), interval_seconds=15),
         scheduler=SimpleNamespace(tick=AsyncMock(), interval_seconds=10),
         computer_notifications=SimpleNamespace(tick=Mock(), interval_seconds=15),
         execution_lifecycle=SimpleNamespace(tick=Mock(), interval_seconds=5),
@@ -86,12 +87,13 @@ def test_jobs_invoke_existing_services_through_a_real_procrastinate_worker():
         connector = InMemoryConnector()
         app = create_worker_app(calls, connector=connector)
         async with app.open_async():
-            for name in ("relay.scheduler", "relay.computer_notifications", "relay.execution_recovery"):
+            for name in ("relay.scheduler", "relay.computer_notifications", "relay.execution_recovery", "relay.github_issue_sync"):
                 await app.tasks[name].defer_async(timestamp=0)
             await app.run_worker_async(wait=False, install_signal_handlers=False, listen_notify=False)
         calls.scheduler.tick.assert_awaited_once()
         calls.computer_notifications.tick.assert_called_once()
         calls.execution_lifecycle.tick.assert_called_once()
+        calls.issue_sync.tick.assert_called_once()
 
     asyncio.run(run())
 
@@ -233,7 +235,7 @@ def test_recovery_handles_completed_job_races_but_surfaces_database_errors(statu
 def test_periodic_registration_coalesces_and_serializes_each_service():
     from procrastinate.testing import InMemoryConnector
     app = create_worker_app(services(), connector=InMemoryConnector())
-    for name in ("relay.scheduler", "relay.computer_notifications", "relay.execution_recovery"):
+    for name in ("relay.scheduler", "relay.computer_notifications", "relay.execution_recovery", "relay.github_issue_sync"):
         assert app.tasks[name].lock == name
         assert app.tasks[name].queueing_lock == name
     schedules = app.periodic_registry.periodic_tasks
@@ -278,7 +280,7 @@ def test_external_api_keeps_automation_events_without_starting_consumers(monkeyp
     monkeypatch.setenv("RELAY_TASK_SCHEDULER_ENABLED", "1")
     api = create_app(tmp_path)
     starts = []
-    for service in (api.state.task_scheduler, api.state.computer_notifications, api.state.execution_lifecycle):
+    for service in (api.state.task_scheduler, api.state.computer_notifications, api.state.execution_lifecycle, api.state.issue_sync):
         monkeypatch.setattr(service, "start", lambda: starts.append(True))
         monkeypatch.setattr(service, "stop", AsyncMock())
 
@@ -297,7 +299,7 @@ def test_embedded_api_still_starts_and_stops_services(monkeypatch, tmp_path):
     monkeypatch.setenv("RELAY_TASK_SCHEDULER_ENABLED", "1")
     api = create_app(tmp_path)
     starts, stops = [], []
-    for service in (api.state.task_scheduler, api.state.computer_notifications, api.state.execution_lifecycle):
+    for service in (api.state.task_scheduler, api.state.computer_notifications, api.state.execution_lifecycle, api.state.issue_sync):
         start, stop = Mock(), AsyncMock()
         monkeypatch.setattr(service, "start", start)
         monkeypatch.setattr(service, "stop", stop)

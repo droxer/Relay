@@ -418,6 +418,13 @@ require an explicitly selected, User-owned GitHub Connection. Importing does not
 create Connection Grants for the resulting Tasks.
 _Avoid_: Sync, mirror, GitHub task
 
+**GitHub Issue Sync**:
+A Project owner's opt-in to import all open Issues from one repository and
+then new open Issues into the Project's Backlog. Only Tasks created by this
+binding can close their linked Issue on reaching `done`. The backend uses
+the owner's selected GitHub Connection. Tasks receive no Connection Grant.
+Disabling sync revokes the links and keeps the Tasks.
+
 **Connection**:
 A User-owned authorization to use one external service identity and
 its permitted resources. Connecting a service makes it available for explicit
@@ -434,8 +441,8 @@ Task's Grants; an Automation's generated Tasks receive a bounded snapshot.
 _Avoid_: Skill, Placement, global agent access
 
 **GitHub Connection**:
-A Connection authorizing GitHub issue reads for selected work through a GitHub
-OAuth App. The older Account GitHub App installation flow remains disabled;
+A Connection through a GitHub OAuth App. Selected work can read Issues.
+The Project owner can separately authorize GitHub Issue Sync. The older Account GitHub App installation flow remains disabled;
 Issue Import can use an explicitly selected GitHub Connection for private
 repository reads, and defaults to anonymous reads for public repositories.
 

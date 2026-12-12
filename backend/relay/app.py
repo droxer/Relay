@@ -48,6 +48,10 @@ from .api.computers import (
     sandboxes as sandbox_routes,
     user_nodes as user_node_routes,
 )
+from .api.projects import issue_sync as issue_sync_routes
+from .api.projects.access import project_session_fields
+from .api.tasks.payloads import request_reader
+from .projects.issue_sync import IssueSyncWorker
 from .api.projects import plan as project_plan_routes
 from .api.projects import projects as project_routes
 from .api.projects import setup as project_setup_routes
@@ -317,6 +321,11 @@ def create_app(
         artifact_indexer=artifact_indexer,
         artifact_deletion=artifact_deletion,
     )
+    app.state.issue_sync = IssueSyncWorker(
+        app.state.context, request_reader(), partial(project_session_fields, app.state.context),
+    )
+    if mode == "embedded" and not ingest_only:
+        services.append(app.state.issue_sync)
     if scheduler is not None:
         thread_queue = ThreadQueueDispatcher(app.state.context)
         scheduler.thread_queue = thread_queue
@@ -465,6 +474,7 @@ API_ROUTERS = (
     agent_roster_routes.router,
     agent_routes.router,
     team_routes.router,
+    issue_sync_routes.router,
     project_routes.router,
     project_setup_routes.router,
     project_manager_routes.router,

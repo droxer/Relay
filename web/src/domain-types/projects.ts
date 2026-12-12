@@ -234,3 +234,22 @@ export type ProjectMemberChange =
   | { op: "add"; agentId: string; fields: ProjectMemberFields }
   | { op: "update"; agentId: string; fields: Partial<ProjectMemberFields> }
   | { op: "remove"; agentId: string };
+
+export type ProjectGitHubIssueSyncStatus = "active" | "paused" | "retrying";
+
+export interface ProjectGitHubIssueSync {
+  connectionId: string;
+  repository: string;
+  status: ProjectGitHubIssueSyncStatus;
+  lastSyncAt: string | null;
+  error: string | null;
+}
+
+export interface ProjectGitHubIssueSyncResponse {
+  sync: ProjectGitHubIssueSync | null;
+}
+
+export interface SaveProjectGitHubIssueSyncInput {
+  connectionId: string;
+  repository: string;
+}

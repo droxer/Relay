@@ -11,6 +11,7 @@ from ...core.ids import new_database_id, now_iso
 from ...core.connections import ConnectionError
 from ..engine import create_all_tables, shared_engine, store_transaction
 from ..resource_lock import resource_transaction
+from ..sql import names_no_uuid_row
 from ..tables.connections import connections, events, grants, states
 
 
@@ -33,6 +34,8 @@ class DatabaseConnectionStore:
             return list(conn.scalars(select(connections.c.record).where(connections.c.owner_user_id == owner)))
 
     def get(self, owner: str, connection_id: str) -> dict[str, Any] | None:
+        if names_no_uuid_row(self.engine, connection_id):
+            return None
         with store_transaction(self.engine) as conn:
             row = conn.execute(select(connections).where(connections.c.owner_user_id == owner,
                 connections.c.id == connection_id)).mappings().first()

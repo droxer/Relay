@@ -2,9 +2,9 @@
 
 An imported issue becomes an ordinary backlog task — created through
 ``create_task`` so every admission rule applies — that remembers its source
-as ``externalSource`` (``ref``, ``repository``, ``number``, ``url``). The
-import is one-way and one-shot: nothing is written back to GitHub, and a task
-does not follow later edits to its issue.
+as ``externalSource`` (``ref``, ``repository``, ``number``, ``url``). Manual
+imports are one-shot. Project Issue sync reuses creation and separately
+records which Tasks may close their Issues.
 
 An issue lands in one destination (a project's backlog, or the importer's
 intake when no project is named) at most once: the same ``ref`` already live
@@ -137,7 +137,7 @@ def import_issues(
             result.skipped.append({"number": number, "reason": "pull_request"})
             continue
         try:
-            result.created.append(_create(ctx, actor, request, issue))
+            result.created.append(create_issue_task(ctx, actor, request, issue))
         except TaskAlreadyImportedError as error:
             result.skipped.append({"number": number, "reason": "already_imported", "taskId": error.task_id})
     logger.info(
@@ -151,7 +151,7 @@ def import_issues(
     return result
 
 
-def _create(ctx: Any, actor: Actor, request: ImportRequest, issue: dict[str, Any]) -> dict[str, Any]:
+def create_issue_task(ctx: Any, actor: Actor, request: ImportRequest, issue: dict[str, Any]) -> dict[str, Any]:
     fields, source = task_fields(request.repo, issue)
     destination = request.destination
     return create_task(
