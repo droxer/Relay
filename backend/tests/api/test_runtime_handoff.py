@@ -99,6 +99,13 @@ def test_runtime_handoff_keeps_the_event_boundary_without_reading_all_output(env
     assert handoff["sourceEventCount"] == index
     assert handoff["sourceEventId"] == running["events"][index - 1]["id"]
     assert handoff["receipt"]["source"]["sessionEventId"] == handoff["sourceEventId"]
+    [rewind_index] = [
+        index for index, event in enumerate(running["events"])
+        if event["type"] == "agent.stream.rewound" and event["runId"] == first["runId"]
+    ]
+    assert rewind_index == index + 1
+    assert running["events"][rewind_index]["reason"] == "runtime_handoff"
+    assert running["agentRuns"][0]["rewound"] is True
 
 
 def test_failure_of_the_replacement_ends_the_round(env):

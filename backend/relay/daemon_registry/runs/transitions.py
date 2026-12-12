@@ -142,13 +142,13 @@ class RunTransitionMixin(RegistryState):
                 {**advanced_run_cursor(0, state), "assignments": assignments},
             )
             if updated:
+                controller.record_collaboration_round_started(session_id, manifest, hydrate=False)
                 if run_request.get("currentRunId"):
                     controller.record_agent_stream_rewound(
                         session_id,
                         run_request["currentRunId"],
                         reason="runtime_handoff",
                     )
-                controller.record_collaboration_round_started(session_id, manifest, hydrate=False)
         if updated:
             self._follow_up_run_request(updated)
         return True
