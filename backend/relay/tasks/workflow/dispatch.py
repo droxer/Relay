@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import NAMESPACE_URL, uuid5
 
-from ...agents.routing import AgentRoutingError, resolve_agent_assignments
+from ...agents.routing import AgentRoutingError, resolve_workflow_roster
 from ...collaboration.workflow.compilation import compile_workflow
 from ...core.computer_identity import computer_id
 from ...core.daemon_records import ComputerRunCapacityError
@@ -17,7 +17,7 @@ from ...daemon_registry.workflow.tasks import sync_workflow_task
 from ...persistence.engine import store_transaction
 from ...persistence.events import relay_task_event
 from ...persistence.protocols import TaskDispatchAssignment
-from ...projects.runtime import project_runtime_node
+from ...projects.runtime import project_runtime_nodes
 from ...security.actor import Actor
 from ..assignment import team_for_assignment, validate_project_task_assignment, validate_task_workflow
 from ..claims import dispatch_claim_active
@@ -62,20 +62,18 @@ def dispatch_task_workflow(
             project = ctx.project_store.get_project(task['projectId']) if task.get('projectId') else None
             if task.get('projectId') and not project:
                 raise ValueError('project_not_found')
-            node = (project_runtime_node(project, registry.monitor_nodes()) if project else min((
-                node for node in registry.monitor_nodes()
+            nodes = registry.monitor_nodes()
+            candidates = project_runtime_nodes(project, nodes) if project else [
+                node for node in nodes
                 if computer_id(node) == team['computerId'] and node.get('userId') == owner
                 and not node.get('retiredAt') and node.get('online') and not node.get('stale')
                 and node.get('status') in ('ready', 'busy', 'running')
-            ), key=lambda item: item['id'], default=None))
-            if node is None:
-                raise ValueError("workflow_computer_unavailable")
-            require_task_attachment_support(task.get("attachments", []), node)
-            roster = resolve_agent_assignments(
-                [{"agentId": aid} for aid in team["memberAgentIds"]], user_id=owner,
-                is_admin=False, agent_store=ctx.agent_store, placement_store=ctx.agent_placement_store,
-                daemon_nodes=registry.monitor_nodes(), required_node_id=node["id"],
+            ]
+            roster, node = resolve_workflow_roster(
+                team["memberAgentIds"], candidates, owner=owner,
+                agent_store=ctx.agent_store, placement_store=ctx.agent_placement_store,
             )
+            require_task_attachment_support(task.get("attachments", []), node)
             layout, subpath = resolve_task_workspace(
                 task, node=node, project_snapshot=project, session_store=registry.store,
             )

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { agentHealthStatusFor, createBoxliteEnvironment, type DaemonLogger } from "../src/index.js";
-import { BoxliteRuntimeOwner } from "../src/sandbox-session.js";
+import { BoxliteRuntimeOwner, ensureAgentReady } from "../src/sandbox-session.js";
 import { acquireBoxliteHomeLock } from "../src/box.js";
 import { BoxLiteExecutionManager, type ExecutionManager } from "../src/execution.js";
 import { runtimeConversationMount } from "../src/runtime-conversations.js";
@@ -54,6 +54,8 @@ test("the daemon environment reuses one native runtime across thread workspace s
   const mounts: string[] = [];
   const conversationMounts: Array<string | undefined> = [];
   let helpProbes = 0;
+  let authWrites = 0;
+  let pauseAuth: Promise<void> | undefined;
   const manager = {
     ensureImage: () => "/unused-rootfs",
     createSandbox: async (runtime, input) => {
@@ -66,7 +68,7 @@ test("the daemon environment reuses one native runtime across thread workspace s
     stopActiveSandbox: async () => {},
     removeSandbox: async () => {},
     prepareWorkspace: async () => [501, 20],
-    prepareAgentAuth: async () => {},
+    prepareAgentAuth: async () => { authWrites++; await pauseAuth; },
     prepareAgentSkills: async () => {},
     execStream: async () => { throw new Error("unused"); },
     runShell: async (command) => {
@@ -88,9 +90,27 @@ test("the daemon environment reuses one native runtime across thread workspace s
     mkdirSync(workspace, { recursive: true });
     const lease = await environment.acquireWorkspace(workspace);
     await lease.ensureAgentReady("codex");
+    const before = authWrites;
+    await environment.ensureAgentReady("codex");
+    assert.equal(authWrites, before, "discovery cannot rewrite a running agent's credentials");
     assert.equal(await lease.piOutputMode?.(), "json");
     assert.equal(await lease.piOutputMode?.(), "json");
     lease.release();
+    const gate = Promise.withResolvers<void>();
+    pauseAuth = gate.promise;
+    const discovery = environment.ensureAgentReady("codex");
+    const next = await environment.acquireWorkspace(workspace);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(authWrites, before + 1);
+    const cancel = new AbortController();
+    const waiting = next.ensureAgentReady("codex", cancel.signal);
+    cancel.abort();
+    await assert.rejects(waiting, /aborted/);
+    gate.resolve();
+    await discovery;
+    pauseAuth = undefined;
+    await next.ensureAgentReady("codex");
+    next.release();
     assert.equal(shutdowns, 0);
     assert.throws(() => acquireBoxliteHomeLock(home), /Another Relay orchestrator/);
   }
@@ -381,4 +401,37 @@ test("a cloud computer's probes tell not installed, check failed, not responding
   await assert.rejects(probe("claude"), (error) => agentHealthStatusFor(error) === "failed");
   await assert.rejects(probe("codex"), (error) => agentHealthStatusFor(error) === "unavailable");
   await assert.rejects(probe("opencode"), (error) => agentHealthStatusFor(error) === "unresponsive");
+});
+
+test("simultaneous runs share guest authentication and cancel independently", async () => {
+  const gate = Promise.withResolvers<void>();
+  let writes = 0;
+  let checks = 0;
+  const manager = {
+    async prepareAgentAuth() { writes++; await gate.promise; },
+    async prepareAgentSkills() {},
+    async runShell() { checks++; return { exit_code: 0, stdout: "", stderr: "" }; },
+  } as unknown as ExecutionManager;
+  const stop = new AbortController();
+  const first = ensureAgentReady("codex", undefined, stop.signal, manager);
+  const second = ensureAgentReady("codex", undefined, undefined, manager);
+  stop.abort();
+  await assert.rejects(first, /aborted/);
+  gate.resolve();
+  await second;
+  assert.equal(writes, 1);
+  assert.equal(checks, 1);
+});
+
+test("a failed shared guest preflight can be retried", async () => {
+  let writes = 0;
+  const manager = {
+    async prepareAgentAuth() { writes++; },
+    async prepareAgentSkills() {},
+    async runShell() { return { exit_code: writes === 1 ? 1 : 0, stdout: "", stderr: "signed out" }; },
+  } as unknown as ExecutionManager;
+  const start = () => ensureAgentReady("codex", undefined, undefined, manager);
+  await Promise.all([assert.rejects(start(), /signed out/), assert.rejects(start(), /signed out/)]);
+  await Promise.all([start(), start()]);
+  assert.equal(writes, 2);
 });

@@ -1252,3 +1252,46 @@ def test_legacy_session_recovers_device_identity_from_its_run_placement(
         resolve_legacy_session_computer_id(session, placements, {}, daemon_store=None)
         == "device:alice:machine-a"
     )
+
+
+def test_ready_runtime_wins_on_reprovisioned_computer(tmp_path: Path) -> None:
+    from relay.agents.routing import resolve_session_daemon_node_id
+
+    agents = make_agent_store(tmp_path)
+    placements = make_agent_placement_store(tmp_path)
+    agent = agents.create_agent("alice", {"displayName": "Coder", "executorKind": "codex", "defaultRole": "implementer"})
+    identity = "device:alice:machine-a"
+    placements.create_placement(agent, "b", {"computerId": identity})
+    nodes = [{**node(key, runtime, workspace_id="machine-a"), "userId": "alice"}
+             for key, runtime in [("a", "pi"), ("b", "codex")]]
+    nodes[0]["supportedAgents"] = ["codex"]  # Stale inventory cannot override readiness.
+    session = {"id": "s", "computerId": identity, "daemonNodeId": "a"}
+    assert resolve_session_daemon_node_id(session, nodes, runtimes={"codex"}) == "b"
+    for required in (None, "b"):
+        [assignment] = resolve_agent_assignments(
+            [{"agentId": agent["id"]}], user_id="alice", is_admin=False,
+            agent_store=agents, placement_store=placements, daemon_nodes=nodes,
+            session=session, required_node_id=required,
+        )
+        assert assignment["daemonNodeId"] == "b"
+
+
+@pytest.mark.parametrize("order", [("codex", "pi"), ("pi", "codex")])
+def test_round_selects_a_common_node_in_either_order(tmp_path: Path, order: tuple[str, str]) -> None:
+    agents = make_agent_store(tmp_path)
+    placements = make_agent_placement_store(tmp_path)
+    assignments = []
+    for runtime in order:
+        agent = agents.create_agent("alice", {
+            "displayName": runtime, "executorKind": runtime, "defaultRole": "implementer",
+        })
+        placements.create_placement(agent, "a" if runtime == "codex" else "b", {"computerId": "device:alice:main"})
+        assignments.append({"agentId": agent["id"]})
+    first = {**node("a", "codex", workspace_id="main"), "userId": "alice"}
+    second = {**first, "id": "b", "agents": {"codex": "ready", "pi": "ready"}}
+    resolved = resolve_agent_assignments(
+        assignments, user_id="alice", is_admin=False, agent_store=agents,
+        placement_store=placements, daemon_nodes=[first, second],
+    )
+    assert [item["daemonNodeId"] for item in resolved] == ["b", "b"]
+    assert tuple(item["executorKind"] for item in resolved) == order

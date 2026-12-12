@@ -300,3 +300,21 @@ def test_selection_with_no_enabled_member_fails_closed():
     with pytest.raises(ProjectDispatchError) as error:
         _preset(project, agents, "pipeline")
     assert error.value.code == "project_roster_invalid" and error.value.permanent
+
+
+def test_project_task_requires_workspace_support_and_agent_readiness_on_one_node() -> None:
+    project = {**_project(), "workspaceSubpath": "links/repo"}
+    agent = {"id": "lead", "displayName": "Lead", "version": 1, "supervisorUserId": "alice", "executorKind": "codex"}
+    placement = {"id": "p", "agentId": "lead", "executorKind": "codex", "desiredState": "active",
+                 "computerId": project["computerId"], "daemonNodeId": "a"}
+    capable = {**_NODE, "id": "c", "agents": {"codex": "ready"},
+               "capabilities": ["workspace-scope", "project-workspaces", "project-links", "project-workspace-scope"]}
+    [resolved], _ = resolve_project_task_assignments(
+        {"projectId": project["id"], "ownerUserId": "alice", "assignedAgentId": "lead"},
+        project_store=SimpleNamespace(get_project=lambda _: project),
+        agent_store=SimpleNamespace(get_agent=lambda _: agent),
+        placement_store=SimpleNamespace(list_placements=lambda **_: [placement]),
+        daemon_nodes=[{**capable, "id": "a", "capabilities": ["workspace-scope", "project-workspaces", "project-links"]},
+                      {**capable, "id": "b", "agents": {"pi": "ready"}}, capable],
+    )
+    assert resolved["daemonNodeId"] == "c"

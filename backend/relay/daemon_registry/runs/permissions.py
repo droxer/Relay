@@ -8,7 +8,6 @@ from loguru import logger
 
 from ...core.permission_requests import (
     effective_permission_mode,
-    may_grant_always,
     open_permission_request,
     permission_request_node,
     permission_request_status,
@@ -52,7 +51,7 @@ class RunPermissionMixin(RegistryState):
             opened = open_permission_request(session, request["id"])
             if not opened:
                 return
-            if effective_permission_mode(session, command) == "yolo" and may_grant_always(opened):
+            if effective_permission_mode(session, command) == "yolo" and not opened.get("questions"):
                 self.store.append_event(
                     session_id,
                     relay_event("agent.permission_resolved", session_id, {

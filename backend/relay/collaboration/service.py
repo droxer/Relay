@@ -5,7 +5,7 @@ from typing import Any
 
 from starlette.concurrency import run_in_threadpool
 
-from ..agents.routing import AgentRoutingError
+from ..agents.routing import AgentRoutingError, resolve_session_daemon_node_id
 from ..teams.dispatch import TeamDispatchError, assert_team_execution_supported
 from .approval_round import ApprovalRoundMixin
 from .assignments import AssignmentsMixin, _with_work_contract
@@ -258,14 +258,12 @@ class CollaborationConductor(
             answered_task=answered_task,
             daemon_nodes=daemon_nodes,
         )
-        required_node_id = self._required_node_id(
-            intent, session, roster.project, daemon_nodes
-        )
-        if intent.source == "message" and session and required_node_id:
+        required_node_id = self._required_node_id(intent, session, daemon_nodes)
+        if intent.source == "message" and session and (current_node := resolve_session_daemon_node_id(session, daemon_nodes)):
             self._assert_addressed_agents_on_node(
                 roster.raw_assignments,
                 _room_agent_ids(session),
-                required_node_id,
+                current_node,
                 daemon_nodes,
             )
         team_snapshot = _with_work_contract(

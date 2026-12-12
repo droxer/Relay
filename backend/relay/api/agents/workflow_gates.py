@@ -15,7 +15,8 @@ from ...collaboration.errors import CollaborationError
 from ...collaboration.workflow.events import current_workflow_run
 from .workflows import owned_workflow_team
 
-from ...agents.routing import resolve_agent_assignments
+from ...agents.routing import resolve_workflow_roster
+from ...projects.runtime import project_runtime_nodes
 from ...collaboration.workflow.compilation import compile_workflow
 from ...core.team_workflows import is_workflow_team
 from ...core.workflows import workflow_execution_snapshot
@@ -27,7 +28,7 @@ from ..actors import chat_service_user_header
 from ..bodies import JsonBodyDep
 from ..threads.transcript import workflow_transcript
 from ..deps import AppContextDep
-from ..projects.access import current_project_node, project_for_owner
+from ..projects.access import project_for_owner
 
 router = APIRouter()
 
@@ -104,14 +105,9 @@ def stage_workflow_gate(
                     )
                 return workflow_transcript(ctx.session_store, existing)
             validate_workflow_write(ctx, owner, team)
-            node = current_project_node(ctx, project)
-            if node is None:
-                raise ValueError("workflow_computer_unavailable")
-            roster = resolve_agent_assignments(
-                [{"agentId": aid} for aid in team["memberAgentIds"]],
-                user_id=owner, is_admin=False, agent_store=ctx.agent_store,
-                placement_store=ctx.agent_placement_store,
-                daemon_nodes=ctx.registry.monitor_nodes(), required_node_id=node["id"],
+            roster, node = resolve_workflow_roster(
+                team["memberAgentIds"], project_runtime_nodes(project, ctx.registry.monitor_nodes()),
+                owner=owner, agent_store=ctx.agent_store, placement_store=ctx.agent_placement_store,
             )
             # Include the owner in the key so another user's request cannot collide.
             assignments = compile_workflow(team, roster, run_id=session_id)

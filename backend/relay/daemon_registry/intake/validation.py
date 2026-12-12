@@ -105,6 +105,7 @@ class RunTargetValidationMixin(NodeBackendState):
         current_node = placement_node(
             placement,
             {node["id"]: node for node in self.registry.monitor_nodes()},
+            preferred_id=assignment.get("daemonNodeId"),
         )
         if (
             placement.get("agentId") != agent.get("id")

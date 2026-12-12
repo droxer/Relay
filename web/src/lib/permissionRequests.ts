@@ -62,12 +62,12 @@ export function permissionNoteReachesAgent(request: Pick<PermissionRequest, "age
 }
 
 /**
- * Whether "Always allow" is offered: only an approval can be granted ahead of
+ * Whether "Always allow" is offered: only a named tool can be granted ahead of
  * time — a question needs its person each time (`may_grant_always` in
  * backend/relay/core/permission_requests.py).
  */
-export function mayAllowAlways(request: Pick<PermissionRequest, "questions">): boolean {
-  return !isQuestionPrompt(request);
+export function mayAllowAlways(request: Pick<PermissionRequest, "questions" | "toolName">): boolean {
+  return Boolean(request.toolName) && request.toolName !== "tool" && !isQuestionPrompt(request);
 }
 
 /** A prompt that asks the person something, rather than for an approval. */

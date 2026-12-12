@@ -91,3 +91,15 @@ test("a foreground process that never closes is reported and can be released", s
     await running;
   }
 });
+
+test("root exit reports unconfirmed while a detached helper retains the pipes", skipOnWindows, async () => {
+  const controller = new AbortController();
+  let reports = 0;
+  watchExecutionExit(controller.signal, { onExitUnconfirmed: () => { reports++; } });
+  const script = "require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 500)'], { detached: true, stdio: 'inherit' }).unref()";
+  const result = await superviseLocalProcess(process.execPath, ["-e", script], {
+    signal: controller.signal, exitUnconfirmedAfterMs: 50,
+  });
+  assert.equal(reports, 1);
+  assert.equal(result.exit_code, 0);
+});

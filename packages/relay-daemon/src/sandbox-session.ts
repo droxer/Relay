@@ -108,14 +108,21 @@ export class BoxliteRuntimeOwner {
 
 // Readiness is a property of one guest: a pooled guest booted fresh has none
 // of the auth files another guest's preflight installed.
-let readyAgentsByManager = new WeakMap<ExecutionManager, Set<AgentName>>();
+interface GuestReadiness {
+  controller: AbortController;
+  waiters: number;
+  ready: boolean;
+  work: Promise<void>;
+}
+
+let readyAgentsByManager = new WeakMap<ExecutionManager, Map<AgentName, GuestReadiness>>();
 let piModes = new WeakMap<ExecutionManager, PiOutputMode>();
 const checksByManager = new WeakMap<ExecutionManager, AgentPreflightChecks>();
 
-function readyAgentsFor(executionManager: ExecutionManager): Set<AgentName> {
+function readyAgentsFor(executionManager: ExecutionManager): Map<AgentName, GuestReadiness> {
   let ready = readyAgentsByManager.get(executionManager);
   if (!ready) {
-    ready = new Set<AgentName>();
+    ready = new Map();
     readyAgentsByManager.set(executionManager, ready);
   }
   return ready;
@@ -191,9 +198,10 @@ export async function probeAgentReadiness(
   signal?: AbortSignal,
   executionManager: ExecutionManager = defaultExecutionManager,
   retain?: () => () => void,
+  provisionAuth = true,
 ): Promise<void> {
   try {
-    await runAgentPreflight(agent, signal, executionManager, { provisionSkills: false, retain });
+    await runAgentPreflight(agent, signal, executionManager, { provisionSkills: false, provisionAuth, retain });
   } catch (error) {
     forgetSandboxAgentReady(executionManager, agent);
     throw error;
@@ -204,7 +212,7 @@ async function runAgentPreflight(
   agent: AgentName,
   signal: AbortSignal | undefined,
   executionManager: ExecutionManager,
-  options: { provisionSkills: boolean; retain?: () => () => void },
+  options: { provisionSkills: boolean; provisionAuth: boolean; retain?: () => () => void },
 ): Promise<void> {
   const def = getAgent(agent);
   let checks = checksByManager.get(executionManager);
@@ -215,7 +223,7 @@ async function runAgentPreflight(
   await checks.check(agent, signal, async bounded => {
     const release = options.retain?.();
     try {
-      if (def.needsGuestAuth) await executionManager.prepareAgentAuth([agent], bounded);
+      if (options.provisionAuth && def.needsGuestAuth) await executionManager.prepareAgentAuth([agent], bounded);
       bounded.throwIfAborted();
       if (options.provisionSkills) await executionManager.prepareAgentSkills(bounded);
       bounded.throwIfAborted();
@@ -241,11 +249,35 @@ export async function ensureAgentReady(
   executionManager: ExecutionManager = defaultExecutionManager,
   retain?: () => () => void,
 ): Promise<void> {
-  const ready = readyAgentsFor(executionManager);
-  if (ready.has(agent)) return;
-  if (signal?.aborted) throw new Error(`${agent} readiness cancelled.`);
-  await runAgentPreflight(agent, signal, executionManager, { provisionSkills: true, retain });
-  ready.add(agent);
+  signal?.throwIfAborted();
+  const checks = readyAgentsFor(executionManager);
+  let check = checks.get(agent);
+  if (check?.ready) return;
+  if (!check) {
+    const controller = new AbortController();
+    const work = runAgentPreflight(agent, controller.signal, executionManager, {
+      provisionSkills: true, provisionAuth: true, retain,
+    });
+    check = { controller, waiters: 0, ready: false, work };
+    checks.set(agent, check);
+  }
+
+  // Each run owns its wait. The guest owns the single auth and skills write.
+  check.waiters++;
+  const cancelled = Promise.withResolvers<never>();
+  const cancel = () => cancelled.reject(signal?.reason);
+  signal?.addEventListener("abort", cancel, { once: true });
+  try {
+    await Promise.race([check.work, cancelled.promise]);
+    check.ready = true;
+  } finally {
+    signal?.removeEventListener("abort", cancel);
+    check.waiters--;
+    if (!check.ready && !check.waiters) {
+      if (checks.get(agent) === check) checks.delete(agent);
+      check.controller.abort();
+    }
+  }
 }
 
 export async function startOrchestratorSession(

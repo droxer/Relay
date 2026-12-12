@@ -41,7 +41,7 @@ import { err, out } from "./terminal-style.js";
 import { legacyUserId, userIdFromEnv } from "./legacy-names.js";
 import { loadManagedEnrollment, saveManagedEnrollment } from "./managed-enrollment.js";
 import { createLocalRuntime, localProcessExecStream } from "./local-runtime.js";
-import { AgentNotInstalledError, AgentUnresponsiveError } from "./agent-preflight.js";
+import { AgentNotInstalledError, AgentUnresponsiveError, agentPreflightTimeoutMs, PREFLIGHT_CONCURRENCY, runtimeRefreshTimeoutMs } from "./agent-preflight.js";
 import { consumeResponseBody, responseErrorDetail, transportErrorDetail } from "./http-error-detail.js";
 export { localProcessExecStream } from "./local-runtime.js";
 import {
@@ -807,6 +807,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
     );
     let lastRegisteredAt = Date.now();
     let nextStartupMetadataAttemptAt = 0;
+    let retryRefreshAt = 0;
     // A one-guest Computer must give queued runs the first chance to use its
     // guest. Later arrivals can interrupt a startup discovery that is underway.
     const prioritizeStartupRuns = environment.sandboxMode === "boxlite" && maxGuests === 1;
@@ -975,9 +976,11 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
         ...Object.fromEntries(Object.entries(fresh).filter(([agent]) => !inUse.has(agent as AgentName))),
         ...Object.fromEntries(Object.entries(prior).filter(([agent]) => inUse.has(agent as AgentName))),
       }) as Partial<Record<AgentName, T>>;
-      const signal = AbortSignal.any([runtimeSignal, AbortSignal.timeout(BUSY_RUNTIME_REFRESH_TIMEOUT_MS)]);
+      const timeoutMs = runtimeRefreshTimeoutMs(startup ? 0 : idle.length, inventoryDiscoveryTimeoutMs);
+      const signal = AbortSignal.any([runtimeSignal, AbortSignal.timeout(timeoutMs)]);
       // An explicit refresh requests new readiness checks as well as metadata.
       const commands = startup ? [] : [...runtimeRefreshCommands].slice(0, 50);
+      let published = false;
       try {
         // Keep the discovered snapshot when its upload failed. Publishing it
         // again should be independent of guest availability.
@@ -1007,6 +1010,11 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
             { sandboxId, what: "startup runtime metadata" }, { signal, confirmUnauthorized: true })
           : await register(signal);
         updateHeartbeatSettings(settings);
+        for (const [commandId, leaseId] of commands) {
+          if (runtimeRefreshCommands.get(commandId) === leaseId) runtimeRefreshCommands.delete(commandId);
+        }
+        lastRegisteredAt = Date.now();
+        published = true;
       } catch (error) {
         logger.warn("busy runtime refresh failed; it will retry", {
           sandboxId, error: transportErrorDetail(error),
@@ -1014,11 +1022,8 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
       } finally {
         refreshedCommands = [];
         if (!preempt?.aborted) {
-          for (const [commandId, leaseId] of commands) {
-            if (runtimeRefreshCommands.get(commandId) === leaseId) runtimeRefreshCommands.delete(commandId);
-          }
-          lastRegisteredAt = Date.now();
-          nextStartupMetadataAttemptAt = lastRegisteredAt + STARTUP_METADATA_RETRY_MS;
+          nextStartupMetadataAttemptAt = Date.now() + STARTUP_METADATA_RETRY_MS;
+          retryRefreshAt = published ? 0 : nextStartupMetadataAttemptAt;
         }
       }
     };
@@ -1243,7 +1248,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
         const now = Date.now();
         const canProbeNow = environment.canProbeWithoutBooting?.() ?? true;
         const idle = supervisor.commands(true).length === 0;
-        if (!startup && !backgroundRuntimeRefresh && (canProbeNow || idle)
+        if (!startup && !backgroundRuntimeRefresh && now >= retryRefreshAt && (canProbeNow || idle)
           && (runtimeRefreshCommands.size > 0 || now - lastRegisteredAt >= registrationRefreshIntervalMs)) {
           startRuntimeRefresh(false);
         }
@@ -1698,7 +1703,7 @@ async function discoverDaemonAgentHealth(
       };
     }
   };
-  const concurrency = 2;
+  const concurrency = PREFLIGHT_CONCURRENCY;
   for (let index = 0; index < agents.length && !signal?.aborted; index += concurrency) {
     const batch = agents.slice(index, index + concurrency);
     const results = await Promise.all(batch.map(probe));
@@ -1866,14 +1871,44 @@ export function createBoxliteEnvironment(
       sandboxId,
     }),
   });
-  const workspaceExecution = (lease: GuestLease, signal?: AbortSignal): WorkspaceExecution => ({
-    ensureAgentReady: (agent, signal) => ensureSandboxAgentReady(agent, undefined, signal, lease.manager, lease.retain),
-    piOutputMode: () => sandboxPiOutputMode(lease.manager, signal),
-    forgetAgentReady: (agent) => forgetSandboxAgentReady(lease.manager, agent),
-    execStream: (cmd, args = [], execOptions = {}) => lease.manager.execStream(cmd, args, execOptions),
-    writePromptInput: lease.manager.writePromptInput?.bind(lease.manager),
-    release: lease.release,
-  });
+  // A refresh can borrow the same guest just before or after run admission.
+  // Keep the runtime reserved through the workspace lease, including cache hits.
+  const guestRuntimes = new WeakMap<ExecutionManager, Map<AgentName, { users: number; probe?: Promise<void> }>>();
+  const runtimeFor = (lease: GuestLease, agent: AgentName) => {
+    let runtimes = guestRuntimes.get(lease.manager);
+    if (!runtimes) guestRuntimes.set(lease.manager, runtimes = new Map());
+    let runtime = runtimes.get(agent);
+    if (!runtime) runtimes.set(agent, runtime = { users: 0 });
+    return runtime;
+  };
+  const workspaceExecution = (lease: GuestLease, signal?: AbortSignal): WorkspaceExecution => {
+    const held = new Set<AgentName>();
+    return {
+      async ensureAgentReady(agent, runSignal) {
+        const runtime = runtimeFor(lease, agent);
+        if (!held.has(agent)) {
+          held.add(agent);
+          runtime.users++;
+        }
+        if (runtime.probe) {
+          // A failed probe invalidates the cache. Let the run check again.
+          await withExecutionDeadline(runtime.probe.catch(() => undefined),
+            agentPreflightTimeoutMs(), "Waiting for guest readiness", runSignal);
+        }
+        runSignal?.throwIfAborted();
+        await ensureSandboxAgentReady(agent, undefined, runSignal, lease.manager, lease.retain);
+      },
+      piOutputMode: () => sandboxPiOutputMode(lease.manager, signal),
+      forgetAgentReady: (agent) => forgetSandboxAgentReady(lease.manager, agent),
+      execStream: (cmd, args = [], execOptions = {}) => lease.manager.execStream(cmd, args, execOptions),
+      writePromptInput: lease.manager.writePromptInput?.bind(lease.manager),
+      release() {
+        for (const agent of held) runtimeFor(lease, agent).users--;
+        held.clear();
+        lease.release();
+      },
+    };
+  };
   const withAnyGuest = async <T>(signal: AbortSignal | undefined, work: (lease: GuestLease) => Promise<T>): Promise<T> => {
     const lease = await pool.acquireAny(workspacePath, signal);
     try {
@@ -1901,7 +1936,11 @@ export function createBoxliteEnvironment(
         throw new Error(`The sandbox did not start: ${transportErrorDetail(error)}`);
       }
       try {
-        await probeAgentReadiness(agent, signal, lease.manager, lease.retain);
+        const runtime = runtimeFor(lease, agent);
+        // An active runtime can still be checked using its existing credentials.
+        runtime.probe ??= probeAgentReadiness(agent, signal, lease.manager, lease.retain, runtime.users === 0)
+          .finally(() => { delete runtime.probe; });
+        await runtime.probe;
       } finally {
         lease.release();
       }
@@ -2134,8 +2173,6 @@ const HEARTBEAT_JITTER_RATIO = 0.1;
 export function jittered(periodMs: number, random = Math.random): number {
   return Math.round(periodMs * (1 + HEARTBEAT_JITTER_RATIO * (2 * random() - 1)));
 }
-// A hung agent CLI must not wedge busy-time refreshes for the rest of the run.
-const BUSY_RUNTIME_REFRESH_TIMEOUT_MS = 2 * 60_000;
 const STARTUP_METADATA_RETRY_MS = 5_000;
 const MAX_COMMAND_LEASE_SECONDS = 60 * 60;
 const DEFAULT_COMMAND_LEASE_SECONDS = 90;

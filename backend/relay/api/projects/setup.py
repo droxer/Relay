@@ -14,7 +14,7 @@ from ...collaboration.errors import CollaborationError
 from ...collaboration.service import CollaborationConductor
 from ...core.daemon_capabilities import DAEMON_CAPABILITY_PROJECT_SETUP, has_capability
 from ...persistence.project.store import ProjectVersionConflict
-from ...projects.runtime import project_runtime_node, project_work_error
+from ...projects.runtime import project_runtime_nodes, project_work_error
 from ...projects.setup import (
     ProjectSetupError, annotate_setup, choose_setup_agent, drafting_setup,
     plan_open_tasks, setup_candidates, setup_in_progress, setup_intent,
@@ -94,10 +94,10 @@ def _prepare_project_setup(
             body.get("agentId") or (previous.get("agentId") if revising and previous else None),
             lead_agent_id=project.get("leadAgentId"),
         )
-        node = project_runtime_node(project, ctx.registry.monitor_nodes())
-        if node is None:
+        nodes = project_runtime_nodes(project, ctx.registry.monitor_nodes())
+        if not nodes:
             raise ProjectSetupError("project_computer_offline")
-        if not has_capability(node, DAEMON_CAPABILITY_PROJECT_SETUP):
+        if not any(has_capability(node, DAEMON_CAPABILITY_PROJECT_SETUP) for node in nodes):
             raise ProjectSetupError("project_setup_unsupported")
     except ProjectSetupError as error:
         raise HTTPException(error.status, error.code) from error
