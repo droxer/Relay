@@ -27,7 +27,7 @@ import { MarkdownContent } from "./LazyMarkdown";
 import { createMarkdownBlockSplitter } from "../lib/markdownBlocks";
 import { buildCollaborationTree } from "../lib/collaborationTree";
 import { SubagentTree } from "./SubagentTree";
-import { useDebouncedStreamingAnnouncement, useSmoothStreamingText } from "../hooks/useSmoothStreamingText";
+import { useStreamingAnnouncement, useSmoothStreamingText } from "../hooks/useSmoothStreamingText";
 import { useKeyChange } from "../hooks/useKeyChange";
 import { activityCounts, groupActivity, type ActivityEntry, type ActivityItem } from "../lib/activityGroups";
 import { placePermissionAudits } from "../lib/permissionAudits";
@@ -531,16 +531,11 @@ function PermissionLine({ audit }: { audit: PermissionAudit }) {
   );
 }
 
-// Split by liveness rather than branching inside one component: the smoothing
-// and announcement hooks are only for the text still being written, and a
-// settled segment — every earlier one in a long turn — must not pay for them
-// or re-render when they tick.
+// Keep the same live region mounted when the final frame replaces the visual reveal.
 function TextSegment({
   text,
   live,
-  mentionNames,
-  mentionableNames,
-  onMentionClick,
+  ...props
 }: {
   text: string;
   live: boolean;
@@ -548,23 +543,17 @@ function TextSegment({
   mentionableNames?: ReadonlyMap<string, string>;
   onMentionClick?: (displayName: string) => void;
 }) {
-  return live
-    ? (
-      <LiveTextSegment
-        text={text}
-        mentionNames={mentionNames}
-        mentionableNames={mentionableNames}
-        onMentionClick={onMentionClick}
-      />
-    )
-    : (
-      <SettledTextSegment
-        text={text}
-        mentionNames={mentionNames}
-        mentionableNames={mentionableNames}
-        onMentionClick={onMentionClick}
-      />
-    );
+  const announcement = useStreamingAnnouncement(text, live);
+  return (
+    <div className={live ? "agent-text is-live" : "agent-text"}>
+      {live ? <LiveTextSegment text={text} {...props} /> : <SettledTextSegment text={text} {...props} />}
+      {(live || announcement.delta) && (
+        <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+          <span key={announcement.prefix.length}>{announcement.delta}</span>
+        </span>
+      )}
+    </div>
+  );
 }
 
 const SettledTextSegment = memo(function SettledTextSegment({
@@ -579,19 +568,17 @@ const SettledTextSegment = memo(function SettledTextSegment({
   onMentionClick?: (displayName: string) => void;
 }) {
   return (
-    <div className="agent-text">
-      {/* `md-body` is not optional decoration: every markdown element rule
-          (headings, paragraphs, lists, blockquotes, inline code) in
-          styles/markdown.css is scoped to it. Without it the transcript
-          renders unstyled — headings collapse to body-sized plain text. */}
-      <div className="md-body agent-prose">
-        <MarkdownContent
-          text={text}
-          inlineMentionNames={mentionNames}
-          mentionableNames={mentionableNames}
-          onMentionClick={onMentionClick}
-        />
-      </div>
+    /* `md-body` is not optional decoration: every markdown element rule
+        (headings, paragraphs, lists, blockquotes, inline code) in
+        styles/markdown.css is scoped to it. Without it the transcript
+        renders unstyled — headings collapse to body-sized plain text. */
+    <div className="md-body agent-prose">
+      <MarkdownContent
+        text={text}
+        inlineMentionNames={mentionNames}
+        mentionableNames={mentionableNames}
+        onMentionClick={onMentionClick}
+      />
     </div>
   );
 });
@@ -608,15 +595,9 @@ function LiveTextSegment({
   onMentionClick?: (displayName: string) => void;
 }) {
   const visibleText = useSmoothStreamingText(text, true);
-  const announcement = useDebouncedStreamingAnnouncement(text, true);
   return (
-    <div className="agent-text is-live">
-      <div className="md-body agent-prose" aria-hidden>
-        <StreamingMarkdown text={visibleText} live mentionNames={mentionNames} mentionableNames={mentionableNames} onMentionClick={onMentionClick} />
-      </div>
-      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-        {announcement}
-      </span>
+    <div className="md-body agent-prose">
+      <StreamingMarkdown text={visibleText} live mentionNames={mentionNames} mentionableNames={mentionableNames} onMentionClick={onMentionClick} />
     </div>
   );
 }

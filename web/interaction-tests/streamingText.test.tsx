@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import { useDebouncedStreamingAnnouncement, useSmoothStreamingText } from "../src/hooks/useSmoothStreamingText";
+import { useStreamingAnnouncement, useSmoothStreamingText } from "../src/hooks/useSmoothStreamingText";
 
 it("reveals the latest appended target and cancels frame work on unmount", () => {
   vi.useFakeTimers();
@@ -30,12 +30,30 @@ it("settles corrected and completed output immediately", () => {
 
 it("clears an old announcement when a new stream starts", () => {
   vi.useFakeTimers();
-  const { result, rerender } = renderHook(({ text, streaming }) => useDebouncedStreamingAnnouncement(text, streaming), { initialProps: { text: "First", streaming: true } });
+  const { result, rerender } = renderHook(({ text, streaming }) => useStreamingAnnouncement(text, streaming), { initialProps: { text: "First", streaming: true } });
   act(() => vi.advanceTimersByTime(600));
-  expect(result.current).toBe("First");
+  expect(result.current.delta).toBe("First");
   rerender({ text: "First", streaming: false });
   rerender({ text: "Second", streaming: true });
-  expect(result.current).toBe("");
+  expect(result.current.delta).toBe("");
   act(() => vi.advanceTimersByTime(600));
-  expect(result.current).toBe("Second");
+  expect(result.current.delta).toBe("Second");
+});
+
+it("announces continuous output on schedule and flushes the unsaid suffix on completion", () => {
+  vi.useFakeTimers();
+  const { result, rerender } = renderHook(({ text, live }) => useStreamingAnnouncement(text, live), {
+    initialProps: { text: "One", live: true },
+  });
+  act(() => vi.advanceTimersByTime(400));
+  rerender({ text: "One two", live: true });
+  act(() => vi.advanceTimersByTime(200));
+  expect(result.current.delta).toBe("One two");
+  rerender({ text: "One two three", live: true });
+  act(() => vi.advanceTimersByTime(600));
+  expect(result.current.delta).toBe(" three");
+  rerender({ text: "One two three four", live: true });
+  rerender({ text: "One two three four!", live: false });
+  expect(result.current.delta).toBe(" four!");
+  expect(vi.getTimerCount()).toBe(0);
 });

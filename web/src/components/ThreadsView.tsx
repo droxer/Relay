@@ -15,7 +15,6 @@ import {
   buildExecutorDisplayNameMap,
   buildLogicalAgentImageMap,
   buildLogicalAgentNameMap,
-  displayNameForExecutor,
   labelForAgentRun,
 } from "../lib/agentDisplayNames";
 import { threadAgentName } from "../lib/threadBand";
@@ -161,7 +160,6 @@ type ThreadsViewProps = {
   onRenameThread: (session: RelaySession) => void;
   onCloseThread: (sessionId: string, title?: string) => void;
   onDeleteDiscussions: (ids: readonly string[]) => Promise<readonly string[]>;
-  activeAgent: AgentName;
   logicalAgents: UserAgent[];
   /** Who recovery (rerun / handoff) may reach — a team thread's own roster. */
   selectableLogicalAgents: UserAgent[];
@@ -290,7 +288,6 @@ export function ThreadsView({
   onRenameThread,
   onCloseThread,
   onDeleteDiscussions,
-  activeAgent,
   logicalAgents,
   selectableLogicalAgents,
   composerLogicalAgents,
@@ -420,10 +417,9 @@ export function ThreadsView({
     () => logicalAgents.find((agent) => agent.id === activeLogicalAgentId && !agent.deletedAt),
     [activeLogicalAgentId, logicalAgents],
   );
-  const activeAgentDisplayName = useMemo(
-    () => activeLogicalAgent?.displayName ?? displayNameForExecutor(activeAgent, logicalAgents),
-    [activeAgent, activeLogicalAgent, logicalAgents],
-  );
+  const activeAgentDisplayName = activeLogicalAgent?.displayName ?? "";
+  const runningAgents = running ? activeSession?.agentRuns.filter(run => run.status === "running") : undefined;
+  const workingAgentId = runningAgents?.length === 1 ? runningAgents[0]?.logicalAgentId : undefined;
   const showOnboarding = Boolean(onboardingPanel && !activeSession && !pendingUserMessage);
   // Keep the composer docked while the initial transcript loads.
   const { landing, transcriptPending } = threadPanelLayout({
@@ -813,6 +809,7 @@ export function ThreadsView({
                       ) : null}
                       <MessageBlock
                         message={msg}
+                        waitingForAnswer={msg.kind === "agent" && waiting?.kind === "question" && waiting.run?.id === msg.runId}
                         runIdentity={msg.kind === "agent" ? runsById.get(msg.runId) : undefined}
                         automationOpening={msg.id === `${activeSessionId}:goal` ? automationOpening : null}
                         slotLabel={msg.kind === "agent" && runSlots.get(msg.runId) ? `collab_style.turn_${runSlots.get(msg.runId)}` : undefined}
@@ -932,6 +929,7 @@ export function ThreadsView({
           activeTeamId={activeTeamId}
           onTeamPicked={onTeamPicked}
           activeAgentDisplayName={activeAgentDisplayName}
+          workingAgentName={workingAgentId ? logicalAgentNames[workingAgentId] : undefined}
           selectedUser={selectedUser}
           initializingThread={initializingThread}
           contextPending={threadsLoading || projectLoading || taskContextPending}

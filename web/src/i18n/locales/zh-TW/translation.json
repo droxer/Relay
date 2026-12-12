@@ -624,6 +624,7 @@
     },
     "receipt": {
       "label": "執行摘要",
+      "waiting_for_answer": "等待你的回答",
       "outcome_completed": "已完成",
       "outcome_failed": "失敗",
       "outcome_failed_exit": "失敗 · 退出碼 {{code}}",

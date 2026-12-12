@@ -19,7 +19,6 @@ import {
 import { AgentSelect, type ProjectRoomOption } from "./AgentSelect";
 import { ComposerContextLine } from "./ComposerContext";
 import { useComposer } from "../../hooks/useComposer";
-import { useWorkingGrace } from "../../hooks/useWorkingGrace";
 import { StateMark } from "../StateMark";
 import type { ThreadMessageRetry } from "../../hooks/usePendingThreadMessage";
 import { useMentionAutocomplete } from "../../hooks/useMentionAutocomplete";
@@ -85,6 +84,7 @@ const ComposerView = forwardRef<ComposerHandle, {
   activeTeamId?: string | null;
   onTeamPicked?: (team: AgentTeam) => void;
   activeAgentDisplayName: string;
+  workingAgentName?: string;
   selectedUser: string;
   initializingThread: boolean;
   /** A project room owns its Computer and roster, so neither is editable here. */
@@ -134,7 +134,7 @@ const ComposerView = forwardRef<ComposerHandle, {
   placeholder?: string;
 }>(function Composer({
   draftKey, sessionId, taskId, canEditConnections = true, logicalAgents, activeLogicalAgentId, onLogicalAgentPicked,
-  teams, activeTeamId, onTeamPicked, activeAgentDisplayName, selectedUser,
+  teams, activeTeamId, onTeamPicked, activeAgentDisplayName, workingAgentName, selectedUser,
   initializingThread, contextPending = false, projectName, draftProject, projectRoom = null,
   projectRoomSelected = false, onProjectRoomPicked, readOnly = false,
   runtimeNodes, runtimeNodeId, selectedRuntimeNode, activeRuntimeNode, onRuntimeNodeChange,
@@ -440,19 +440,14 @@ const ComposerView = forwardRef<ComposerHandle, {
     />
   );
 
-  const workingVisible = useWorkingGrace(running, 5000, draftKey);
-
   return (
     <form className="composer" onSubmit={(e) => { e.preventDefault(); triggerSend(); }}>
-      {workingVisible && !prompt && !queue && !hasUnconfirmedSend ? (
+      {running && !prompt && !hasUnconfirmedSend ? (
         <div className="composer-working-line" aria-live="off">
           <div className="composer-working-inner">
             <StateMark tone="live" />
             <span className="composer-working-text">
-              {t("composer.working_here", {
-                agent: targetName,
-                defaultValue: `${targetName} is working`,
-              })}
+              {workingAgentName ? t("thread.agent_working", { agent: workingAgentName }) : t("agent_stream.empty_working")}
             </span>
           </div>
         </div>
@@ -507,19 +502,16 @@ const ComposerView = forwardRef<ComposerHandle, {
               render={<Textarea ref={textareaRef} rows={1} /> as never}
               type={undefined}
               className="composer-textarea"
-              aria-label={selectedUser
-                ? t("composer.aria_label", { user: selectedUser, agent: targetName })
-                : t("composer.aria_label_no_user", { agent: targetName })}
+              aria-label={!selectedUser ? t("composer.aria_label_no_user")
+                : targetName ? t("composer.aria_label", { user: selectedUser, agent: targetName })
+                  : t("composer.choose_agent")}
               autoComplete="off"
               disabled={readOnly}
               name="message"
-              placeholder={placeholder ?? (!selectedUser
-                ? t("composer.placeholder_no_user")
-                : running && onQueue
-                  ? t("composer.placeholder_queue")
-                : targetName
-                  ? t("composer.placeholder_named", { target: targetName })
-                  : t("composer.placeholder"))}
+              placeholder={placeholder ?? (!selectedUser ? t("composer.placeholder_no_user")
+                : !targetName ? t("composer.choose_agent")
+                  : running && onQueue ? t("composer.placeholder_queue")
+                    : t("composer.placeholder_named", { target: targetName }))}
               value={composerText}
               onChange={(e) => {
                 setComposerText(e.target.value);

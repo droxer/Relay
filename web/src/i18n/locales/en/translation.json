@@ -639,6 +639,7 @@
     },
     "receipt": {
       "label": "Run summary",
+      "waiting_for_answer": "Waiting for your answer",
       "outcome_completed": "Completed",
       "outcome_failed": "Failed",
       "outcome_failed_exit": "Failed · exit code {{code}}",

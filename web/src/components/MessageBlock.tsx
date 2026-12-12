@@ -207,6 +207,7 @@ function ArtifactChip({ artifact, sessionId, onOpenArtifact }: { artifact: Relay
 }
 
 type MessageBlockProps = {
+  waitingForAnswer?: boolean;
   slotLabel?: string;
   runIdentity?: Pick<AgentRun, "role" | "roleLevel" | "runtimeSessionId">;
   styleFallback?: boolean;
@@ -240,6 +241,7 @@ type MessageBlockProps = {
 export const MessageBlock = memo(function MessageBlock({
   slotLabel,
   runIdentity,
+  waitingForAnswer,
   styleFallback,
   message,
   automationOpening,
@@ -401,7 +403,7 @@ export const MessageBlock = memo(function MessageBlock({
             <p className="msg-turn-note" role="note">{t("thread.output_truncated")}</p>
           ) : null}
           {receipt ? (
-            <RunReceipt receipt={receipt} usage={message.tokenUsage} />
+            <RunReceipt waitingForAnswer={waitingForAnswer} receipt={receipt} usage={message.tokenUsage} />
           ) : null}
           {/* Actions lead under the answer, where the eye ends; the run's
               cost and outcome live in the receipt above. A block a live

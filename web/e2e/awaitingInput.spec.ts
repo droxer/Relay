@@ -107,12 +107,12 @@ test("an offered answer is one click, and sends as the reply", async ({ page }, 
   await page.goto(`/threads/${session.id}`);
   const prompt = page.getByRole("region", { name: "Reviewer needs your answer" });
   const answers = prompt.getByRole("list", { name: "Answers" });
-  await expect(answers.getByRole("button")).toHaveText(["1Ops vault", "2Platform vault"]);
+  await expect(answers.getByRole("button", { name: /^(Ops|Platform) vault$/ })).toHaveText(["1Ops vault", "2Platform vault"]);
   await expect(prompt).toContainText("Pick one to resume #12, or write your own answer.");
   await prompt.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
-  await answers.getByRole("button", { name: "Platform vault" }).hover();
+  await answers.getByRole("button", { name: "Platform vault", exact: true }).hover();
   await prompt.screenshot({ path: testInfo.outputPath("awaiting-choices.png") });
-  await answers.getByRole("button", { name: "Platform vault" }).click();
+  await answers.getByRole("button", { name: "Platform vault", exact: true }).click();
   await expect.poll(() => sent).toEqual(["Platform vault"]);
 });
 
@@ -229,7 +229,7 @@ test("an offered answer containing an unknown mention sends literally", async ({
   const sent = await serve(page, "light", true, { inputOptions: ["@Unknown deploy", "Staging"] });
   await page.goto(`/threads/${session.id}`);
   const prompt = page.getByRole("region", { name: "Reviewer needs your answer" });
-  await prompt.getByRole("button", { name: "@Unknown deploy" }).click();
+  await prompt.getByRole("button", { name: "@Unknown deploy", exact: true }).click();
   await expect.poll(() => sent).toEqual(["@Unknown deploy"]);
 });
 
@@ -252,6 +252,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.goto(`/threads/${session.id}`);
       const prompt = page.getByRole("region", { name: "Reviewer needs your answer" });
       await expect(prompt).toBeVisible();
+      await expect(page.locator(".run-receipt-outcome")).toHaveText("Waiting for your answer");
       await expect(prompt).toContainText(QUESTION);
       await expect(prompt).not.toContainText("The round reported");
       await expect(prompt).toContainText("Your reply resumes #12.");
