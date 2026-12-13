@@ -826,8 +826,9 @@ disabled, or removed; adding or reactivating a member and changing the lead
 require readiness. Execution validates the selected members again.
 
 Project responses display each Agent's profile `defaultRole` as `role` and
-include its `roleLevel` when set. Send `responsibilities` and optional
-`instructions` to set the Agent's work in this Project. Project writes accept
+include its `roleLevel` when set. When adding an Agent with a profile role, omit
+`responsibilities` to use the role's default responsibilities, or supply
+Project-specific text. Project `instructions` are optional. Project writes accept
 older `role` and `roleLevel` fields for compatibility and derive the values
 from the Agent profile. Profile changes apply to existing Project memberships
 and new rounds. Admitted rounds keep their recorded assignments.

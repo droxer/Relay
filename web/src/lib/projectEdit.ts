@@ -36,7 +36,7 @@ export function projectMemberPatch(base: ProjectRecord, input: UpdateProjectInpu
     const { responsibilities, instructions, enabled } = normalizeMember(desired);
     patch.memberChange = {
       op: "add", agentId, fields: {
-        responsibilities, enabled, ...(instructions ? { instructions } : {}),
+        ...(responsibilities ? { responsibilities } : {}), enabled, ...(instructions ? { instructions } : {}),
       },
     };
   } else {

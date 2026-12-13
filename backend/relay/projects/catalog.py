@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..core.computer_identity import computer_id
+from ..core.role_charters import role_charter
 from ..core.project_roles import member_with_agent_role, upgrade_member
 from ..persistence.project.store import ProjectValidationError, ProjectVersionConflict
 from ..agents.location import agent_placed_on_computer
@@ -298,10 +299,14 @@ def validate_project_roster(
             raise ProjectValidationError("project_member_not_found")
         if agent.get("supervisorUserId") != owner_user_id:
             raise ProjectValidationError("project_member_wrong_owner")
+        previous = previous_members.get(member["agentId"])
+        if "responsibilities" not in member:
+            if previous is not None or not agent.get("defaultRole"):
+                raise ProjectValidationError("project_responsibilities_required")
+            member["responsibilities"] = role_charter(agent["defaultRole"])
         members[index] = member_with_agent_role(
             member, agent.get("defaultRole") or "implementer", agent.get("roleLevel"),
         )
-        previous = previous_members.get(member["agentId"])
         newly_enabled = member["enabled"] and previous and not previous.get("enabled", True)
         newly_lead = (
             member["agentId"] == lead_agent_id
@@ -339,14 +344,13 @@ def _normalize_member(value: Any) -> dict[str, Any]:
     enabled = value.get("enabled", True)
     if not isinstance(enabled, bool):
         raise ProjectValidationError("project_member_invalid")
-    member: dict[str, Any] = {
-        "agentId": agent_id,
-        "responsibilities": _required_text(
-            value.get("responsibilities"),
+    member: dict[str, Any] = {"agentId": agent_id}
+    if "responsibilities" in value:
+        member["responsibilities"] = _required_text(
+            value["responsibilities"],
             "project_responsibilities_required",
             max_length=PROJECT_RESPONSIBILITIES_MAX_LENGTH,
-        ),
-    }
+        )
     instructions = value.get("instructions")
     if instructions is not None:
         if not isinstance(instructions, str):

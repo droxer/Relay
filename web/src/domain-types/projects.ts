@@ -231,7 +231,7 @@ export interface UpdateProjectInput {
 type ProjectMemberFields = Pick<ProjectMember, "responsibilities" | "enabled"> & { instructions?: string | null };
 
 export type ProjectMemberChange =
-  | { op: "add"; agentId: string; fields: ProjectMemberFields }
+  | { op: "add"; agentId: string; fields: Partial<ProjectMemberFields> & { enabled: boolean } }
   | { op: "update"; agentId: string; fields: Partial<ProjectMemberFields> }
   | { op: "remove"; agentId: string };
 

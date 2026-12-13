@@ -120,7 +120,8 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
     [agents, member],
   );
   const selectedAgent = member ? editingAgent : candidates.find((agent) => agent.id === draft.agentId);
-  const roleIdentity = projectMemberRole(editingAgent, member);
+  const roleIdentity = projectMemberRole(selectedAgent, member);
+  const useRoleResponsibilities = !member && Boolean(selectedAgent?.defaultRole);
   // Project membership is an agent roster only — a member is one agent with a
   // role, never a whole team — so the shared picker renders no tab strip here.
   const rosterTabs: RosterTab<"agents">[] = [
@@ -153,14 +154,14 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
       agentTriggerRef.current?.focus();
       return;
     }
-    if (!draft.responsibilities.trim()) {
+    if (!useRoleResponsibilities && !draft.responsibilities.trim()) {
       setResponsibilitiesError(t("project.member_fields_required"));
       responsibilitiesRef.current?.focus();
       return;
     }
     const payload = {
       agentId: draft.agentId,
-      responsibilities: draft.responsibilities.trim(),
+      responsibilities: useRoleResponsibilities ? "" : draft.responsibilities.trim(),
       ...(draft.instructions.trim() ? { instructions: draft.instructions.trim() } : {}),
       enabled: draft.enabled,
     };
@@ -277,19 +278,21 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
                 <AgentRoleMeta identity={roleIdentity} className="" compact={false} />
               </Field>
             ) : null}
-            <Field label={t("project.responsibilities")} error={responsibilitiesError ?? undefined} errorId="project-member-responsibilities-error">
-              <Textarea
-                ref={responsibilitiesRef}
-                name="responsibilities"
-                autoComplete="off"
-                maxLength={4000}
-                rows={3}
-                value={draft.responsibilities}
-                onChange={(event) => patch({ responsibilities: event.target.value })}
-                aria-invalid={Boolean(responsibilitiesError) || undefined}
-                aria-describedby={responsibilitiesError ? "project-member-responsibilities-error" : undefined}
-              />
-            </Field>
+            {!useRoleResponsibilities && (
+              <Field label={t("project.responsibilities")} error={responsibilitiesError ?? undefined} errorId="project-member-responsibilities-error">
+                <Textarea
+                  ref={responsibilitiesRef}
+                  name="responsibilities"
+                  autoComplete="off"
+                  maxLength={4000}
+                  rows={3}
+                  value={draft.responsibilities}
+                  onChange={(event) => patch({ responsibilities: event.target.value })}
+                  aria-invalid={Boolean(responsibilitiesError) || undefined}
+                  aria-describedby={responsibilitiesError ? "project-member-responsibilities-error" : undefined}
+                />
+              </Field>
+            )}
             <Field label={t("project.instructions")}>
               <Textarea
                 name="instructions"
