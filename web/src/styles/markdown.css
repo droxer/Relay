@@ -27,7 +27,7 @@
 /* Documents keep 16px gaps. Give successive transcript paragraphs
    extra space without affecting nested lists or the final paragraph. */
 .agent-prose > p:has(+ p) {
-  margin-bottom: var(--sp-5);
+  margin-bottom: var(--transcript-gap, var(--sp-5));
 }
 
 .md-body p {

@@ -101,7 +101,7 @@ export function DesignSystemSpecimen() {
   const dialogs = useDialogs();
   const page = paginate(Array.from({ length: 84 }, (_, i) => i), pageNumber, 25);
 
-  return <main className="flex flex-col gap-6 p-6">
+  return <main className="workspace-specimen flex flex-col gap-6 p-6">
     <h1 className="m-0 text-2xl font-medium text-ink">Design system</h1>
     <div className="flex flex-wrap gap-3">
       <Button onClick={() => document.documentElement.dataset.theme = "light"}>Light theme</Button>
