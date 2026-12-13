@@ -12,7 +12,7 @@ export function GitHubIssueRef({ source }: { source: Source }) {
   const ref = `${source.repository}#${source.number}`;
   return (
     <span className="github-issue-ref" title={ref} aria-label={`GitHub ${ref}`} translate="no">
-      <GithubMark size={14} />#{source.number}
+      <GithubMark size={ICON.sm} />#{source.number}
     </span>
   );
 }
@@ -25,7 +25,7 @@ export function GitHubIssueSource({ source, tags }: { source: NonNullable<Source
   return (
     <div className="github-issue-source">
       <div className="github-issue-origin">
-        <GithubMark size={17} />
+        <GithubMark size={ICON.md} />
         {url ? <a href={url} target="_blank" rel="noopener noreferrer" translate="no">{ref}</a> : ref}
         {source.author && <span translate="no">@{source.author}</span>}
         <span className="github-issue-lock"><AdminLocked size={ICON.xs} aria-hidden="true" />
