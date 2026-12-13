@@ -9,7 +9,11 @@ import { threadMessageInput, threadMessageOperationKey } from "../src/lib/messag
 import { teamMutationInput } from "../src/lib/teamForm";
 import { materializeTaskEvents } from "../../packages/relay-core/src/task-store";
 import { createTask, updateTask, submitThreadMessage, runLogicalAgents } from "../src/api";
-import { TaskRecordDefinition } from "../src/components/task-record/TaskRecordDefinition";
+import { useTaskRecordFacts } from "../src/components/task-record/useTaskRecordFacts";
+import { RecordBand } from "../src/components/workspace/RecordBand";
+function TaskRecordProperties(props: Parameters<typeof useTaskRecordFacts>[0]) {
+  return <RecordBand facts={useTaskRecordFacts(props)} label="Properties" variant="panel" />;
+}
 import { MessageBlock } from "../src/components/MessageBlock";
 import { taskBoardFormsEqual } from "../src/lib/taskBoardForm";
 import { DialogProvider } from "../src/components/ui/DialogProvider";
@@ -217,9 +221,9 @@ it("sends a chosen workflow by id and never beside a contradicting style alias",
 
 it("shows the task override only for team assignments", () => {
   const task = { id: "t", title: "T", description: "", assignedTeamId: "team", collaborationStyle: "solo" };
-  const { rerender } = render(<TaskRecordDefinition task={task as never} variant="task" locale="en" />);
+  const { rerender } = render(<TaskRecordProperties task={task as never} variant="task" locale="en" />);
   expect(screen.getByText("collab_style.build_review")).toBeTruthy();
-  rerender(<TaskRecordDefinition task={{ ...task, assignedTeamId: undefined } as never} variant="task" locale="en" />);
+  rerender(<TaskRecordProperties task={{ ...task, assignedTeamId: undefined } as never} variant="task" locale="en" />);
   expect(screen.queryByText("collab_style.task_label")).toBeNull();
 });
 

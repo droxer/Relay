@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { TaskRecordView } from "../src/components/task-record/TaskRecordView";
@@ -244,4 +244,34 @@ it.each([
   renderRecord();
   // The trigger shares the outcome's second line with the run's detail.
   expect(await screen.findByText(new RegExp(`^automation\\.ledger\\.${label}( · |$)`))).toBeTruthy();
+});
+
+
+it("keeps settings and provenance in the sidebar outside the definition", async () => {
+  window.history.replaceState({}, "", "/automations/R-42");
+  getTask.mockResolvedValue({ ...ROUTINE, isRoutine: false, tags: ["daily"], creatorDisplayName: "Owner" });
+  renderRecord({ tabSearchKey: "recordTab" });
+  await screen.findByText("daily");
+  const aside = await waitFor(() => {
+    const element = document.querySelector(".record-layout-aside");
+    expect(element).toBeTruthy();
+    return element as HTMLElement;
+  });
+  for (const label of ["tags.label", "backlog.acceptance_policy", "backlog.permission_mode", "record.created_by", "record.created", "record.updated"]) {
+    expect(within(aside).getByText(label)).toBeTruthy();
+  }
+  expect(within(aside).getByText("daily")).toBeTruthy();
+  expect(within(aside).getByText("Owner")).toBeTruthy();
+  expect(within(aside).queryByText("routine.enabled")).toBeNull();
+  await screen.findByText(ROUTINE.description);
+  const definition = screen.getByRole("tabpanel", { name: "record.tab_definition" });
+  expect(within(definition).getByText(ROUTINE.description)).toBeTruthy();
+  expect(within(definition).queryByText("backlog.acceptance_policy")).toBeNull();
+  expect(within(aside).getAllByText("record.created_by")).toHaveLength(1);
+});
+
+it("omits an empty tags row from the properties", async () => {
+  renderRecord();
+  await screen.findByRole("heading", { name: ROUTINE.title });
+  expect(document.querySelector(".record-layout-aside")?.textContent).not.toContain("tags.none");
 });

@@ -26,6 +26,7 @@ import { TaskRecordActions } from "./TaskRecordActions";
 import { InlineAssignee, InlineDue, InlinePriority, InlineStatus } from "../task-board/InlineTaskFields";
 import { useInlineTaskEdits } from "../../hooks/useInlineTaskEdits";
 import { canManageAutomation, type RecordAction } from "./recordActions";
+import { useTaskRecordFacts } from "./useTaskRecordFacts";
 import { TaskRecordDefinition } from "./TaskRecordDefinition";
 import { RecordPrerequisites } from "./RecordPrerequisites";
 import { useUserAgents } from "../../hooks/useUserAgents";
@@ -141,7 +142,7 @@ export function TaskRecordPage({
   const { teams, isSuccess: teamsReady, error: teamsError } = useTeams(currentUser.userId);
   const assignedTeam = teams.find((team) => team.id === task.assignedTeamId);
   const cachedWorkflowName = teamWorkflowName(assignedTeam, task.assignedWorkflowId);
-  const fetchWorkflowName = tab === "definition" && Boolean(task.assignedWorkflowId) && !predefinedStyle(task.assignedWorkflowId)
+  const fetchWorkflowName = Boolean(task.assignedWorkflowId) && !predefinedStyle(task.assignedWorkflowId)
     && !cachedWorkflowName && (!task.assignedTeamId || teamsReady || teamsError);
   const workflowName = useWorkflowName(fetchWorkflowName ? task.assignedWorkflowId : undefined, task.projectId);
   const { agents: logicalAgents } = useUserAgents(currentUser.userId);
@@ -206,6 +207,9 @@ export function TaskRecordPage({
       ) : undefined,
     },
   );
+
+  const settingsFacts = useTaskRecordFacts({ task, variant, locale: i18n.language, team: assignedTeam,
+    workflowLabel: cachedWorkflowName ?? workflowName.data ?? undefined });
 
   const listPath = recordHrefForLocation(variant === "routine" ? "routine" : "backlog", null);
   const backHref = parentRoutine ? recordHrefForLocation("routine", parentRoutine.id) : recordBackHref(listPath);
@@ -290,7 +294,7 @@ export function TaskRecordPage({
         />
       )}
 
-      <RecordLayout facts={facts} label={t("record.record_label")}>
+      <RecordLayout facts={[...facts, ...settingsFacts]} label={t("record.record_label")}>
       <div className="workspace-body">
         {variant === "routine" ? (
           <TabsContent value="runs" className="record-runs-panel">
@@ -328,7 +332,7 @@ export function TaskRecordPage({
           </TabsContent>
         )}
         <TabsContent value="definition">
-          <TaskRecordDefinition workflowLabel={cachedWorkflowName ?? workflowName.data ?? undefined} task={task} variant={variant} locale={i18n.language} team={assignedTeam} />
+          <TaskRecordDefinition task={task} variant={variant} />
           {onOpenTask ? (
             <RecordPrerequisites task={task} tasks={tasks} readOnly={readOnly} onOpenTask={onOpenTask}
               loadChoices={loadPrerequisiteChoices} />
