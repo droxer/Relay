@@ -238,7 +238,19 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
                 />
               </div>
 
-              <div className="home-slot-upcoming">
+              <div className="home-slot-stack home-slot-upcoming">
+                <RunningPanel
+                  rows={running}
+                  title={runTitle}
+                  agentName={runAgent}
+                  computerName={runComputer}
+                  elapsed={runningFor}
+                  hrefFor={(row) => threadPath(row.session.id)}
+                  onOpen={(row) => onOpenThread(row.session.id)}
+                  allHref={hrefForRoute("main")}
+                  onOpenAll={() => void navigateToAppPath(hrefForRoute("main"))}
+                />
+
                 <UpcomingPanel
                   rows={upcoming}
                   today={today}
@@ -246,20 +258,6 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
                   onOpen={row => row.task.isRoutine ? onOpenRoutineRecord(row.task.id) : onOpenTaskRecord(row.task.id)}
                 />
               </div>
-
-              <HomeStatsPanel
-                period={statsPeriod}
-                onPeriodChange={setStatsPeriod}
-                stats={statsQuery.data}
-                isLoading={statsQuery.isLoading}
-                isFetching={statsQuery.isFetching}
-                isError={statsQuery.isError}
-                onRetry={() => void statsQuery.refetch()}
-                tasksHref={tasksPath()}
-                threadsHref={hrefForRoute("main")}
-                onOpenTasks={() => void navigateToAppPath(tasksPath())}
-                onOpenThreads={() => void navigateToAppPath(hrefForRoute("main"))}
-              />
 
               <div className="home-slot-half home-slot-auto">
                 <ProjectsPanel
@@ -280,17 +278,6 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
                   agentsHref={hrefForRoute("agents")}
                   onOpenComputers={() => void navigateToAppPath(hrefForRoute("computers"))}
                   onOpenAgents={() => void navigateToAppPath(hrefForRoute("agents"))}
-                />
-                <RunningPanel
-                  rows={running}
-                  title={runTitle}
-                  agentName={runAgent}
-                  computerName={runComputer}
-                  elapsed={runningFor}
-                  hrefFor={(row) => threadPath(row.session.id)}
-                  onOpen={(row) => onOpenThread(row.session.id)}
-                  allHref={hrefForRoute("main")}
-                  onOpenAll={() => void navigateToAppPath(hrefForRoute("main"))}
                 />
                 {finished.length > 0 ? <FinishedPanel
                   tasks={finished}
@@ -332,6 +319,19 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
                   <BlockersPanel rows={blockers} onOpenTask={onOpenTaskRecord} taskHref={taskPath} />
                 </div>
               ) : null}
+              <HomeStatsPanel
+                period={statsPeriod}
+                onPeriodChange={setStatsPeriod}
+                stats={statsQuery.data}
+                isLoading={statsQuery.isLoading}
+                isFetching={statsQuery.isFetching}
+                isError={statsQuery.isError}
+                onRetry={() => void statsQuery.refetch()}
+                tasksHref={tasksPath()}
+                threadsHref={hrefForRoute("main")}
+                onOpenTasks={() => void navigateToAppPath(tasksPath())}
+                onOpenThreads={() => void navigateToAppPath(hrefForRoute("main"))}
+              />
             </div>
           )}
         </div>

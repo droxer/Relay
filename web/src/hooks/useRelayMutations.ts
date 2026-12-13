@@ -64,7 +64,7 @@ import { invalidateTaskState, invalidateThreadTaskState } from "./taskStateQueri
 type TokenArg = { token?: string };
 
 export const TASK_UPDATE_MUTATION_KEY = ["task-update"] as const;
-export type TaskUpdateVariables = { taskId: string; input: TaskMutationInput };
+export type TaskUpdateVariables = { taskId: string; input: TaskMutationInput; batchMove?: boolean };
 
 type ApplySetupTasksMutation = {
   projectId: string;
@@ -422,14 +422,14 @@ export function useRelayMutations({ onTaskSaveError }: {
       });
     },
     onSuccess: (task, { input }) => publishTaskState(task, task.id, Boolean(input.reviewRevision)),
-    onError: (error, { taskId }, context) => {
+    onError: (error, { taskId, batchMove }, context) => {
       for (const { key, previous, optimistic } of context ?? []) {
         // A newer edit or read can supersede the optimistic row.
         queryClient.setQueryData<RelayTaskSummary[]>(key, current =>
           current?.map(task => task.id === taskId && task === optimistic ? previous : task));
       }
       const key = error instanceof RelayApiError ? taskFlowErrorKey(error.code) : undefined;
-      taskSaveError("Failed to update task", error, key);
+      if (!batchMove) taskSaveError("Failed to update task", error, key);
       invalidateTaskState(queryClient, [taskId]);
     },
   });
@@ -471,7 +471,8 @@ export function useRelayMutations({ onTaskSaveError }: {
       if (failed.length > 0) {
         const active = failed.find(({ error }) => error instanceof RelayApiError && error.code === "task_execution_active");
         const messageKey = active ? "errors.task_execution_active" : "errors.delete_task";
-        reportMutationError("Failed to delete tasks", failed[0].error, t(messageKey));
+        const summary = t("issues.delete_failed", { deleted: succeeded.length, failed: failed.length });
+        reportMutationError("Failed to delete tasks", failed[0].error, [summary, t(messageKey)].join(" "));
       }
     },
     onError: onRelayError("Failed to delete tasks", "errors.delete_task"),

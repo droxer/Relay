@@ -12,6 +12,7 @@ import { nodesAssignedToUser } from "../lib/computerNodes";
 import { WORKFLOW_LIMITS } from "../lib/workflowTeamDraft";
 import type { CurrentUser, DaemonNodeMonitorRecord, WorkflowPreview } from "../types";
 import { ActionAdd, ICON, NavWorkflows } from "./icons";
+import { ContextHelp } from "./ContextHelp";
 import { PageHeader } from "./PageHeader";
 import { ClearSearchButton, RelayEmptyState } from "./RelayEmptyState";
 import { TonePill } from "./StatusPill";
@@ -160,7 +161,8 @@ export function WorkflowsPage({
           titleAs="h1"
           titleVariant="title"
           topbarActions={selectedWorkflow ? "inactive" : true}
-          actions={(
+          actions={<>
+            <ContextHelp topic="workflows" />
             <Button
               variant="ghost"
               type="button"
@@ -170,7 +172,7 @@ export function WorkflowsPage({
             >
               <ActionAdd size={ICON.md} aria-hidden="true" />
             </Button>
-          )}
+          </>}
         />
 
         {workflows.length > 0 && <div className="list-filter-bar">

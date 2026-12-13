@@ -182,7 +182,7 @@ it("clearing filters keeps the selected queue", () => {
 it("keeps project loading failures visible after replacing the project rail", () => {
   render(<QueryClientProvider client={new QueryClient()}><Workspace projectsStatus="error" /></QueryClientProvider>);
   expect(screen.getByRole("alert").textContent).toContain("project.load_failed");
-  expect(screen.getByRole("button", { name: "project.retry" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "workspace.retry" })).toBeTruthy();
 });
 
 it("offers every task filter in the chip bar and applies a chosen one to the list and URL", () => {

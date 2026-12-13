@@ -102,9 +102,10 @@ export function ProjectSettingsPanel({
   const archived = Boolean(project.archivedAt);
   // A linked project works in a folder the owner chose; others in Relay's own.
   const workspaceLabel = project.workspaceHostPath ?? project.workspaceSubpath;
-  useUnsavedChangesGuard(dirty && !busy);
+  const confirmDiscard = useUnsavedChangesGuard(dirty && !busy);
 
   const adopt = (record: ProjectRecord) => {
+    projectSave.resetError();
     setBase(record);
     setDraft(draftOf(record));
     setNameError(null);
@@ -277,7 +278,9 @@ export function ProjectSettingsPanel({
             </div>
           ) : <span />}
           <div className="project-settings-actions">
-            <Button type="button" variant="ghost" disabled={!dirty || busy} onClick={() => adopt(project)}>
+            <Button type="button" variant="ghost" disabled={!dirty || busy} onClick={async () => {
+              if (await confirmDiscard()) adopt(project);
+            }}>
               {t("unsaved.confirm")}
             </Button>
             <Button type="submit" disabled={!dirty || busy || archived} loading={projectSave.pending}>

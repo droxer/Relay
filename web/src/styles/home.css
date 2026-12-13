@@ -91,7 +91,7 @@
   grid-column: span 7;
 }
 
-.home-slot-upcoming {
+.home-board > .home-slot-upcoming {
   grid-column: span 5;
 }
 
@@ -1146,7 +1146,7 @@ a.home-count:hover .home-count-label {
 
 @container (max-width: 900px) {
   .home-slot-queue,
-  .home-slot-upcoming,
+  .home-board > .home-slot-upcoming,
   .home-slot-half,
   .home-slot-stack {
     grid-column: 1 / -1;

@@ -4,6 +4,8 @@ The active direction is **Lunar and Bronze** (dark) paired with **Framed Sheet**
 
 [Relay Design System](docs/design-system.md) is the canonical design
 specification for palette, geometry, elevation, typography and interaction.
+Use the [Nielsen usability checks](docs/design-system.md#nielsens-ten-usability-heuristics)
+when designing or reviewing a user flow.
 The executable source of truth is `web/src/styles/tokens/`.
 
 This entry point adds no separate token definitions or competing rules.

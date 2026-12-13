@@ -75,6 +75,7 @@ import {
 import { TaskStatusNav, BacklogFiltersBar, BacklogViewToggle } from "./task-board/BacklogChrome";
 import { BacklogTaskList } from "./task-board/BacklogRecords";
 import { BacklogBoard } from "./task-board/BacklogBoard";
+import { BatchRecovery, type BatchFailures } from "./task-board/BatchFailures";
 import { TaskSelectAllCheckbox, TaskSelectionBar } from "./task-board/TaskSelection";
 import {
   EMPTY_TASK_SELECTION,
@@ -142,6 +143,7 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
     submit: submitTask,
     remove: deleteBacklog,
   } = useBacklogTaskForm({ currentUser, seed: { projectId, computerId }, agents: logicalAgents, teams });
+  const [failures, setFailures] = useState<BatchFailures | null>(null);
   const [selection, setSelection] = useState<TaskSelection>(EMPTY_TASK_SELECTION);
   const [deletingSelection, setDeletingSelection] = useState(false);
   // Retain the execution record until the drawer has finished closing.
@@ -259,9 +261,8 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
     return channel.subscribe(openInlineCreate);
   }, []);
 
-  async function deleteSelectedTasks() {
-    const targets = selectedTasks(filteredTasks, visibleSelection);
-    if (targets.length === 0 || deletingSelection) return;
+  async function deleteSelectedTasks(targets = selectedTasks(filteredTasks, visibleSelection)) {
+    if (readOnly || targets.length === 0 || deletingSelection) return;
     const confirmed = await confirm({
       title: t("backlog.bulk_delete_title", { count: targets.length }),
       message: t("backlog.bulk_delete_body", { count: targets.length }),
@@ -272,7 +273,8 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
     if (!confirmed) return;
     setDeletingSelection(true);
     try {
-      const { succeeded } = await deleteTasksMutation.mutateAsync({ taskIds: targets.map((task) => task.id) });
+      const { succeeded, failed } = await deleteTasksMutation.mutateAsync({ taskIds: targets.map((task) => task.id) });
+      setFailures(failed.length ? { failed } : null);
       // Only the records that actually went are dropped from the selection —
       // whatever refused stays checked so a retry needs no re-picking.
       setSelection((current) => {
@@ -280,7 +282,7 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
         for (const id of succeeded) next.delete(id);
         return next;
       });
-      if (succeeded.length > 0) {
+      if (!failed.length && succeeded.length > 0) {
         announce({ message: t("backlog.toast_bulk_deleted", { count: succeeded.length }), tone: "success" });
       }
     } catch {
@@ -363,7 +365,7 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
             <div className="backlog-project-toolbar">
               {view === "list" && !statusInFilterBar ? (
                 <div className="backlog-project-status">
-                  <TaskStatusNav value={filters.status} counts={sectionCounts}
+                  <TaskStatusNav value={filters.status} counts={providedTasks !== undefined || response ? sectionCounts : undefined}
                     onChange={(status) => { setFilters({ ...filters, status }); setPage(1); }} />
                 </div>
               ) : null}
@@ -403,7 +405,7 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
         {loadFailed && !response ? (
           <div className="task-project-notice" role="alert">
             <span>{t("issues.load_failed")}</span>
-            <Button variant="ghost" onClick={() => void result.refetch()}>{t("project.retry")}</Button>
+            <Button variant="ghost" onClick={() => void result.refetch()}>{t("workspace.retry")}</Button>
           </div>
         ) : loading ? <ListSkeleton label={t("issues.loading")} /> : showEmptyBoard ? (
           (() => {
@@ -474,11 +476,14 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
         )}
 
         <TaskSelectionBar
-          count={selectedCount}
+          count={readOnly ? 0 : selectedCount}
           deleting={deletingSelection}
+          recovery={<BatchRecovery result={failures} busy={deletingSelection}
+            targets={selectedTasks(filteredTasks, visibleSelection)} onRetry={tasks => { void deleteSelectedTasks(tasks); }}
+          />}
           deleteLabel={t("backlog.delete_selected")}
           onDelete={() => { void deleteSelectedTasks(); }}
-          onClear={() => setSelection(EMPTY_TASK_SELECTION)}
+          onClear={() => { setFailures(null); setSelection(EMPTY_TASK_SELECTION); }}
         />
 
         </div>

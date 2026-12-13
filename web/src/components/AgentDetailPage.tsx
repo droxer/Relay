@@ -141,8 +141,8 @@ export function AgentDetailPage({
             type="button"
             className="record-band-copy"
             data-copied={copiedId ? "true" : undefined}
-            aria-label={copiedId ? t("admin.v2.copied") : t("admin.v2.copy")}
-            title={copiedId ? t("admin.v2.copied") : t("admin.v2.copy")}
+            aria-label={copiedId ? t("admin.copied") : t("admin.copy")}
+            title={copiedId ? t("admin.copied") : t("admin.copy")}
             onClick={() => void handleCopyId()}
           >
             {copiedId ? (

@@ -481,6 +481,9 @@ class SessionReadRows(SessionStoreState):
                 f"EXISTS (SELECT 1 FROM {elements}({runs}) a WHERE {value('status')} = 'running')"
             ).label("hasRunningAgent"),
             literal_column(
+                f"EXISTS (SELECT 1 FROM {elements}({runs}) a WHERE {value('status')} = 'completed')"
+            ).label("hasCompletedRun"),
+            literal_column(
                 f"(SELECT COUNT(DISTINCT COALESCE(NULLIF({value('workspaceRelativePath')}, ''), NULLIF({value('path')}, ''), {value('id')})) FROM {elements}({artifacts}) a WHERE {value('kind')} = 'workspace_file')"
             ).label("artifactCount"),
         )

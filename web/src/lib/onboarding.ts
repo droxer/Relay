@@ -39,7 +39,7 @@ export type OnboardingInputs = {
   nodes: readonly DaemonNodeMonitorRecord[];
   agents: readonly OnboardingAgentCandidate[];
   /** The user's own threads. */
-  threads: readonly Pick<RelaySession, "status" | "agentRuns">[];
+  threads: readonly Pick<RelaySession, "status" | "agentRuns" | "hasCompletedRun">[];
 };
 
 export type OnboardingAgent = Pick<OnboardingAgentCandidate, "id" | "executorKind">;
@@ -83,8 +83,8 @@ function canEnrollComputer(
   return limit === undefined || countUserDeviceComputers(mine) < limit;
 }
 
-function hasFinishedRun(thread: Pick<RelaySession, "status" | "agentRuns">): boolean {
-  return (thread.agentRuns ?? []).some((run) => run.status === "completed");
+function hasFinishedRun(thread: Pick<RelaySession, "status" | "agentRuns" | "hasCompletedRun">): boolean {
+  return thread.hasCompletedRun === true || (thread.agentRuns ?? []).some((run) => run.status === "completed");
 }
 
 export function onboardingProgress({ user, nodes, agents, threads }: OnboardingInputs): OnboardingProgress {

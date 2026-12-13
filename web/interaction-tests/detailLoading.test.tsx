@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { SkillsPage } from "../src/components/SkillsPage";
 import { writeSkillsLayout } from "../src/lib/appStorage";
@@ -82,16 +82,31 @@ it.each([false, true])("shows a detail error rather than a perpetual skeleton (p
   const view = mount(preview);
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(view.container.querySelector(".detail-skeleton")).toBeNull();
-  if (!preview) expect(screen.getByText("skills.not_found")).toBeTruthy();
+  expect(screen.getByText("skills.not_found")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "skills.try_again" })).toBeNull();
   view.unmount(); view.client.clear();
 });
 
 it("keeps file errors readable after file loading fails", async () => {
   getSkill.mockResolvedValue(skill);
-  readSkillFile.mockRejectedValue(new Error("unavailable"));
+  readSkillFile.mockRejectedValueOnce(new Error("unavailable")).mockResolvedValue({ content: "Recovered file", bytes: 14 });
   const view = mount(true);
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(screen.getByText("Release notes")).toBeTruthy();
   expect(view.container.querySelector(".detail-skeleton")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "skills.try_again" }));
+  expect(await screen.findByText("Recovered file")).toBeTruthy();
+  expect(getSkill).toHaveBeenCalledTimes(1);
+  expect(readSkillFile).toHaveBeenCalledTimes(2);
+  view.unmount(); view.client.clear();
+});
+
+it.each([false, true])("retries a failed skill read in place (preview=%s)", async (preview) => {
+  getSkill.mockRejectedValueOnce(new RelayApiError("unavailable", 503)).mockResolvedValue(skill);
+  readSkillFile.mockResolvedValue({ content: "Instructions", bytes: 42 });
+  const view = mount(preview);
+  fireEvent.click(await screen.findByRole("button", { name: "skills.try_again" }));
+  expect(await screen.findByText(preview ? "Instructions" : "Draft release notes")).toBeTruthy();
+  expect(getSkill).toHaveBeenCalledTimes(2);
   view.unmount(); view.client.clear();
 });

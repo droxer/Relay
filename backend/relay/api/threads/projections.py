@@ -95,6 +95,9 @@ def session_brief_item(session: dict[str, Any]) -> dict[str, Any]:
         "artifactCount": session.get(
             "artifactCount", len(workspace_artifacts(session))
         ),
+        "hasCompletedRun": bool(session.get("hasCompletedRun")) or any(
+            run.get("status") == "completed" for run in session.get("agentRuns", [])
+        ),
         "runCount": session.get("runCount", len(session.get("agentRuns", []))),
         "eventCount": session.get("eventCount", len(session.get("events", []))),
         "updatedAt": session.get("updatedAt"),

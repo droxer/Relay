@@ -677,6 +677,30 @@ tr[data-selected="true"] {
   white-space: nowrap;
 }
 
+.batch-failures {
+  max-block-size: min(45vh, 22rem);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.task-selection-bar:has(.batch-retry),
+.task-selection-actions:has(.batch-retry) {
+  flex-wrap: wrap;
+  width: max-content;
+  max-width: calc(100vw - var(--sp-8));
+}
+
+.task-selection-actions:has(.batch-retry) { max-width: 100%; }
+.task-selection-actions .batch-retry {
+  max-width: min(20rem, 100%);
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-block: var(--sp-2);
+}
+
 .task-selection-actions {
   display: flex;
   align-items: center;

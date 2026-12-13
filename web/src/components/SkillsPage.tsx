@@ -1,4 +1,5 @@
 "use client";
+import { SkillLoadError } from "./SkillLoadError";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -13,7 +14,6 @@ import {
   revokeSkillAssignment,
   updateSkill,
 } from "../api";
-import { RelayApiError } from "../api-client/client";
 import { useOlderSkillRevisions, useSkill, useSkills, SKILLS_QUERY_KEY } from "../hooks/useSkills";
 import { useUserAgents, USER_AGENT_RECORD_QUERY_KEY } from "../hooks/useUserAgents";
 import { useTeams } from "../hooks/useTeams";
@@ -26,6 +26,7 @@ import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { ContextHelp } from "./ContextHelp";
 import { PageHeader } from "./PageHeader";
 import { MobileTopbarBack, PHONE_QUERY } from "./MobileTopbarSlot";
 import { useMediaQuery } from "../hooks/useMediaQuery";
@@ -422,6 +423,7 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
 
   const headerActions = (
     <div className="skills-header-actions">
+      <ContextHelp topic="skills" />
       {skills.length > 0 && <div className="view-toggle" role="group" aria-label={t("skills.view_label")}>
         <Button
           variant="ghost"
@@ -966,13 +968,8 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
         {detailQuery.isLoading ? (
           <DetailSkeleton label={t("skills.loading_detail")} />
         ) : detailQuery.error ? (
-          <p className="route-loading" role="alert">
-            {/* A skill is addressable now, so a stale link lands here: say it
-                is gone rather than reporting a failed import. */}
-            {detailQuery.error instanceof RelayApiError && detailQuery.error.status === 404
-              ? t("skills.not_found")
-              : errorText(detailQuery.error)}
-          </p>
+          <SkillLoadError className="route-loading" error={detailQuery.error}
+            message={errorText(detailQuery.error)} retry={() => void detailQuery.refetch()} />
         ) : skill ? (
           <>
             {/* One header vocabulary for the whole route: the record variant a
@@ -1032,11 +1029,8 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
           {detailQuery.isLoading ? (
             <DetailSkeleton label={t("skills.loading_detail")} />
           ) : detailQuery.error ? (
-            <p className="route-loading" role="alert">
-              {detailQuery.error instanceof RelayApiError && detailQuery.error.status === 404
-                ? t("skills.not_found")
-                : errorText(detailQuery.error)}
-            </p>
+            <SkillLoadError className="route-loading" error={detailQuery.error}
+              message={errorText(detailQuery.error)} retry={() => void detailQuery.refetch()} />
           ) : skill ? (
             <div className="skill-detail-body skill-detail-body--drawer">
               {skillDetailContent}

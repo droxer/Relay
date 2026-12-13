@@ -60,6 +60,48 @@ async function project(api: APIRequestContext, node: ControlPanelDaemonNodeRecor
     members: [{ agentId, role: "implementer", responsibilities: "Exercise workspace boundaries", enabled: true }] })).project;
 }
 
+test("first run survives a reload and leads to a completed Task", async ({ page, context }) => {
+  const { identity, agent, path } = await setup(page, context);
+  const api = context.request;
+  const prefs = await api.patch("/api/v1/auth/preferences", { data: { onboarding: { introSeen: true, dismissed: false } } });
+  expect(prefs.ok(), await prefs.text()).toBeTruthy();
+  await page.goto(`${path}/threads/new`);
+  await page.getByRole("textbox", { name: `Message ${agent.displayName}`, exact: true }).fill("First run check");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page).toHaveURL(/\/threads\/(?!new$)[^/]+$/);
+  const id = page.url().split("/").at(-1)!;
+  await expect.poll(async () => (await get(api, "/threads?view=summary&limit=20")).sessions
+    .find((session: { id: string }) => session.id === id)?.hasCompletedRun).toBe(true);
+  await page.goto("/threads/new");
+  await page.reload();
+  await page.getByRole("button", { name: "Open Tasks", exact: true }).click();
+  await expect(page).toHaveURL(/\/(tasks|issues)$/);
+  await page.getByRole("button", { name: "New task", exact: true }).first().click();
+  const drawer = page.getByRole("dialog", { name: "New task" });
+  await drawer.getByRole("textbox", { name: /^Goal/ }).fill("First run check task");
+  await drawer.getByRole("combobox", { name: "Assign to", exact: true }).click();
+  await page.getByRole("option").filter({ hasText: agent.displayName }).click();
+  const created = page.waitForResponse(response =>
+    response.url().endsWith("/api/v1/tasks") && response.request().method() === "POST");
+  await drawer.getByRole("button", { name: "Create task", exact: true }).click();
+  const task = await (await created).json();
+  expect(task).toMatchObject({ assignedAgentId: agent.id, computerId: identity });
+  await page.goto(`${path}/tasks/${task.id}`);
+  expect(task.status).toBe("backlog");
+  await page.getByRole("dialog").getByRole("button", { name: "Status: Backlog. Change status", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Running", exact: true }).click();
+  const sessionId = await taskSession(api, task.id);
+  await expect.poll(async () => (await get(api, `/threads/${sessionId}`)).execution.phase).toBe("terminal");
+  const record = () => get(api, `/tasks/${task.id}`);
+  await expect.poll(async () => (await record()).status).toBe("review");
+  await page.reload();
+  await page.getByRole("tab", { name: "Activity", exact: true }).click();
+  const review = page.locator(".task-review");
+  await expect(review).toContainText("First run check complete");
+  await review.getByRole("button", { name: "Accept", exact: true }).click();
+  await expect.poll(async () => (await record()).status).toBe("done");
+});
+
 test("standalone Thread renders real null Project summaries after reload and polling", async ({ page, context }) => {
   const { node, identity, agent, path } = await setup(page, context);
   await page.goto(`${path}/threads/new`);

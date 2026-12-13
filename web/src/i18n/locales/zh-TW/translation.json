@@ -1,4 +1,22 @@
 {
+  "guidance": {
+    "agents": {
+      "title": "代理在哪裡執行？",
+      "body": "建立代理時選擇電腦和執行環境。如果代理無法使用，請前往「電腦」檢查連線和執行環境。"
+    },
+    "workflows": {
+      "title": "代理如何協作？",
+      "body": "選擇同一台電腦上的代理。將多個步驟放在同一階段可並行執行，再新增評審階段檢查結果。"
+    },
+    "automations": {
+      "title": "自動化何時開始？",
+      "body": "檢查觸發條件、時區和負責人。到達排程時間後，如果電腦名額已滿，執行會排隊。開啟自動化可查看執行記錄。"
+    },
+    "skills": {
+      "title": "如何讓代理使用技能？",
+      "body": "開啟技能，先檢查檔案再授權。代理清單會顯示誰有使用權限以及權限來源。"
+    }
+  },
   "collab_style": {
     "build_review": "執行與評審",
     "build_review_hint": "一名代理執行工作，另一名審查並提出修改；沒有審查者時可單人完成，除非已要求獨立審查。",
@@ -746,7 +764,7 @@
       "unknown": "未知智慧體"
     },
     "placeholder_queue": "排隊一條訊息，下一輪發送…",
-    "queue": "排隊",
+    "queue": "加入下一輪",
     "queue_full": "佇列已滿。請移除一條排隊訊息後重試。",
     "queue_shortcut": "{{shortcut}} 加入佇列，下一輪發送"
   },
@@ -759,6 +777,7 @@
     "resume": "繼續佇列",
     "title_other": "{{count}} 條排隊訊息",
     "steer": "立即傳送",
+    "guidance": "立即傳送可能中斷本輪執行。停止執行也會暫停佇列。",
     "steer_hint": "立即傳給正在工作的代理；如果這次執行無法中途接收訊息，會先停止再接著傳送。",
     "steer_item": "立即把第 {{number}} 條排隊訊息傳給正在工作的代理",
     "send_now": "立即傳送",
@@ -970,7 +989,7 @@
       "assigned": "就緒",
       "running": "執行中",
       "waiting_for_human": "等待你處理",
-      "review": "待評審",
+      "review": "待驗收",
       "blocked": "阻塞",
       "done": "已完成",
       "cancelled": "已取消",
@@ -1353,6 +1372,10 @@
     "usage_hours": "{{count}} 小時限額",
     "usage_minutes": "{{count}} 分鐘限額",
     "runtime_diagnostics": "執行環境診斷",
+    "all_disabled": "所有執行環境均已停用，請在詳細資料中啟用一個。",
+    "check_runtimes": "暫無就緒且已啟用的執行環境，請檢查下方詳細資料。",
+    "slots_available": "可接收任務 · 已用執行名額 {{used}}/{{limit}}",
+    "slots_full": "執行名額已滿（{{used}}/{{limit}}），新任務需等候。",
     "runtime_empty": "尚未回報執行環境。",
     "runtime_on_computer": "{{computer}}上的 {{runtime}}",
     "runtime_save_failed": "儲存失敗，請再次操作開關重試。",
@@ -2259,6 +2282,9 @@
     "create_admin": "建立管理員帳戶",
     "no_bootstrap": "已完成初始設定，請直接登入。",
     "go_bootstrap": "建立首個管理員帳戶",
+    "limited": "登入嘗試次數過多，請稍後再試。",
+    "retry_seconds": "{{seconds}} 秒後可重試。",
+    "unavailable": "Relay 暫時無法完成登入，請稍後再試。",
     "go_login": "返回登入",
     "error_generic": "暫時無法登入。請檢查網路連線後重試。",
     "do_assign": "把對話、任務和自動化交給智慧體。",
@@ -3423,6 +3449,12 @@
     "sub_other": "{{count}} 個任務",
     "new_issue": "新建任務",
     "edit_issue": "編輯任務",
+    "all_queues": "佇列",
+    "failure_details": "失敗詳情（{{total}}）",
+    "retry_move": "重試移入 {{project}}",
+    "retry_delete": "重試刪除失敗項目",
+    "move_failed": "已移動 {{moved}} 項，{{failed}} 項失敗。可查看仍選取任務的失敗詳情。",
+    "delete_failed": "已刪除 {{deleted}} 項，{{failed}} 項刪除失敗。",
     "queues_label": "任務佇列",
     "queues": {
       "needs_me": "待處理",
@@ -3435,7 +3467,7 @@
       "cancelled": "已取消"
     },
     "queue_hints": {
-      "needs_me": "所有專案中等待你回覆或評審的任務。",
+      "needs_me": "所有專案中等待你回覆或驗收的任務。",
       "untriaged": "尚未歸屬專案的任務。加入專案後即可分配智慧體。",
       "blocked": "所有專案中被阻塞的任務及原因。",
       "running": "智慧體正在處理的任務。",
@@ -3725,14 +3757,14 @@
       "title": "首次執行已完成",
       "body": "這就是完整的流程。接下來可以看看這些：",
       "tasks_title": "任務",
-      "tasks_body": "通過專案中的任務跟蹤工作並審閱結果。",
+      "tasks_body": "建立任務，指派智慧體並開始執行。檢查結果後，將任務標記為已完成。",
       "projects_title": "專案",
       "projects_body": "讓多個智慧體共享一個工作區和一份專案簡介。",
       "teams_title": "團隊",
       "teams_body": "在同一臺電腦上組建負責人和成員，讓他們分工協作。",
       "automations_title": "自動化",
       "automations_body": "按計劃或在特定事件發生時執行任務。",
-      "open": "開啟",
+      "open": "開啟{{name}}",
       "close": "關閉{{name}}",
       "done": "完成設定"
     },
@@ -3764,7 +3796,7 @@
     "clear_all": "全部清除",
     "dismiss": "移除通知",
     "clear_failed": "無法清除通知。請重試。",
-    "task_review": "待評審",
+    "task_review": "待驗收",
     "task_done": "任務已完成",
     "approval_requested": "需要審批",
     "task_detail": "{{ref}} {{title}}",
@@ -3784,7 +3816,7 @@
     "kinds_group": "通知我以下內容",
     "kind": {
       "task_completed": "已完成的任務",
-      "task_completed_sub": "當任務已完成或等待評審時。",
+      "task_completed_sub": "當任務已完成或等待驗收時。",
       "approval_requested": "團隊批准請求",
       "approval_requested_sub": "團隊在下一步開始前等待你批准時。",
       "computer_status": "電腦狀態",
@@ -3925,7 +3957,7 @@
     "untriaged_title_other": "{{count}} 個任務沒有專案",
     "open": "開啟",
     "open_thread": "開啟對話",
-    "open_review": "去驗收",
+    "open_review": "驗收",
     "view_computer": "檢視電腦",
     "triage": "選擇專案",
     "snooze": "稍後",

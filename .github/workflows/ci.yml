@@ -140,6 +140,39 @@ jobs:
           include-hidden-files: true
           retention-days: 30
 
+  web-usability:
+    needs: [changes, web-build]
+    if: needs.changes.outputs.web == 'true'
+    name: Task usability and visual regression
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.web-build.outputs.artifact-id }}
+          path: web/out/
+          merge-multiple: true
+      - name: Check task screenshots and mobile WebKit
+        working-directory: web
+        run: |
+          npx playwright install chromium webkit
+          npx playwright test -c playwright.quality.config.ts --project=chromium --project=mobile-webkit --workers=2 --update-snapshots=none
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: web-usability-diffs
+          path: web/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
   web-performance:
     needs: [changes, web-build]
     if: needs.changes.outputs.web == 'true'
@@ -165,6 +198,11 @@ jobs:
         run: |
           npx playwright install --only-shell chromium
           npx playwright test -c playwright.recovery.config.ts performance.spec.ts home.spec.ts --workers=2
+      - name: Check task recovery in Firefox
+        working-directory: web
+        run: |
+          npx playwright install --with-deps firefox
+          npx playwright test -c playwright.quality.config.ts --project=firefox --workers=2
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
