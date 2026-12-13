@@ -807,7 +807,6 @@
 
 #task-record-panel .record-band-value time {
   color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
 }
 
 #task-record-panel .record-band-value {

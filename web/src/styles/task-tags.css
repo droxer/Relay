@@ -144,17 +144,6 @@
   margin-block-start: var(--sp-2);
 }
 
-/* The record's settings list: the tags may wrap, and start on the value
-   column's left edge like every other value in the list. */
-.record-facts .tag-list {
-  flex-wrap: wrap;
-  justify-content: flex-start;
-}
-
-.record-facts .tag-badge {
-  max-width: 100%;
-}
-
 /* ── The drawer's token field ───────────────────────────────────────── */
 
 /* Shaped like the Input primitive beside it — same height floor, border,
