@@ -1,4 +1,4 @@
-"""Only a signed-in Project owner can authorize automatic Issue closure."""
+"""Only a signed-in Project owner can enable read-only GitHub Issue sync."""
 
 from typing import Any
 
@@ -29,6 +29,7 @@ def _response(store: IssueSyncStore, project_id: str) -> dict[str, Any]:
     if not row:
         return {"sync": None}
     return {"sync": {
+        "linked": store.linked_count(project_id), "scannedPages": row["page"] - 1,
         "connectionId": row["connection_id"], "repository": row["repository"],
         "status": row["status"], "lastSyncAt": row["last_sync"], "error": row["error"],
     }}

@@ -3,6 +3,7 @@
 import { useMemo, type ComponentProps, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { PriorityBadge } from "../PriorityBadge";
+import { GitHubIssueRef } from "../GitHubIssueSource";
 import { TaskTagList } from "../TaskTags";
 import { cn } from "@/lib/utils";
 import { type RelayTaskListItem } from "../../types";
@@ -110,6 +111,7 @@ export function BacklogTaskCard({
             <span className="code task-card-id">
               <TaskRefLink task={task} href={hrefForTaskRecord(task.id)} onOpen={onOpen} />
             </span>
+            <GitHubIssueRef source={task.externalSource} />
             <PriorityBadge priority={task.priority} always />
           </div>
           <a
@@ -308,6 +310,7 @@ export function BacklogTaskList({
               }}
             >{task.title}</a>
             {projectName ? <span className="task-project-label">{projectName}</span> : null}
+            <GitHubIssueRef source={task.externalSource} />
             <TaskTagList tags={task.tags} max={1} />
             <TaskHoldupLine task={task} compact className="task-holdup--phone" />
           </div>

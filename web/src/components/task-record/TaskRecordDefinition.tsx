@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
+import { GitHubIssueSource } from "../GitHubIssueSource";
 import { Markdown } from "../LazyMarkdown";
 import type { RelayTaskListItem } from "../../types";
 import { taskAttachmentUrl } from "../../api-client/tasks";
@@ -27,7 +28,9 @@ export function TaskRecordDefinition({ task, variant }: {
   return (
     <div className="record-definition">
       <section className="record-definition-doc" aria-label={t("backlog.description")}>
-        <h3 className="record-section-title">{t("backlog.description")}</h3>
+        {task.externalSource?.synced
+          ? <GitHubIssueSource source={task.externalSource} tags={task.tags} />
+          : <h3 className="record-section-title">{t("backlog.description")}</h3>}
         {task.description.trim() ? (
           <Markdown variant="document" text={task.description} />
         ) : (

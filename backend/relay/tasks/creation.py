@@ -193,7 +193,8 @@ def _create_record(
     task = ctx.task_store.create_task(
         {
             "title": request.title,
-            "description": request.reader.string(body, "description"),
+            "description": (body["description"] if (request.external_source or {}).get("synced")
+                            else request.reader.string(body, "description")),
             "priority": task_priority(body.get("priority")) or "normal",
             **({"tags": tags} if (tags := tags_field(body)) else {}),
             "ownerUserId": request.owner,

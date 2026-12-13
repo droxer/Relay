@@ -79,6 +79,7 @@ export function useBacklogTaskForm({
       projectId: task.projectId,
       computerId: task.computerId,
       sourceRoutineId: task.sourceRoutineId,
+      externalSource: task.externalSource,
       title: task.title,
       description: task.description,
       priority: task.priority,
@@ -171,8 +172,15 @@ export function useBacklogTaskForm({
         ...(movesIntoProject ? { projectId: form.projectId } : {}),
         ...(bindsComputer ? { computerId: derivedComputerId } : {}),
       };
-      if (form.id) await updateTaskMutation.mutateAsync({ taskId: form.id, input: payload });
-      else await createTaskMutation.mutateAsync({ ...payload, ...(form.projectId ? { projectId: form.projectId } : {}), ...(computerId ? { computerId } : {}) });
+      if (form.id) {
+        const input: import("../types").TaskMutationInput = { ...payload };
+        if (form.externalSource?.synced) {
+          delete input.title;
+          delete input.description;
+          delete input.tags;
+        }
+        await updateTaskMutation.mutateAsync({ taskId: form.id, input });
+      } else await createTaskMutation.mutateAsync({ ...payload, ...(form.projectId ? { projectId: form.projectId } : {}), ...(computerId ? { computerId } : {}) });
       dismiss();
     } catch {
       // The mutation reports the save error beside the submit control.

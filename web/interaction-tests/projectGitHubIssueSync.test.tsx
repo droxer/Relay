@@ -83,6 +83,17 @@ describe("ProjectSettingsPanel GitHub Issues sync", () => {
     listConnections = vi.spyOn(connectionsApi, "listConnections").mockResolvedValue({ connections: defaultConnections });
   });
 
+  it("shows the linked count and scan progress without any write-back controls", async () => {
+    getSync.mockResolvedValueOnce({ sync: {
+      connectionId: "conn-1", repository: "octo/relay", status: "active", linked: 37, scannedPages: 5,
+      lastSyncAt: null, error: null,
+    } });
+    renderSettings();
+    expect(await screen.findByText("project.github_sync.counts")).toBeTruthy();
+    expect(screen.getByText("project.github_sync.pages")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "project.github_sync.retry" })).toBeNull();
+  });
+
   it("renders as an independent section without nested forms and links to connection management", async () => {
     const { container } = renderSettings();
     await screen.findByRole("heading", { name: "project.github_sync.title" });

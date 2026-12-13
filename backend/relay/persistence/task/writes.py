@@ -243,6 +243,10 @@ class TaskWriteRows(TaskStoreState):
                 self._check_project_move(conn, current)
             events = number_task_events(events, partial(self._next_task_number, conn))
             task = apply_task_events(current, events, version=sequence)
+            if (current.get("externalSource") or {}).get("synced") and any(
+                task.get(key) != current.get(key) for key in ("title", "description", "tags", "externalSource")
+            ):
+                raise ValueError("github_issue_read_only")
             if any(event.get("type") == PREREQUISITES_EVENT for event in events):
                 self._check_prerequisites(conn, task)
             if needs_wip_admission(current, task):

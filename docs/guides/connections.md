@@ -87,7 +87,7 @@ Use a GitHub **OAuth App** for the new provider-neutral flow. It requests
 `read:user repo offline_access`; GitHub's repository consent is broader than
 Relay's exposed tools. Agent tools can only read Issues on selected repositories.
 [GitHub Issue Sync](github-connection.md#github-issue-sync) lets a Project owner
-separately authorize the backend to close linked Issues. Set `RELAY_CONNECTIONS_GITHUB_CLIENT_ID`,
+enable read-only polling of one repository. Set `RELAY_CONNECTIONS_GITHUB_CLIENT_ID`,
 `RELAY_CONNECTIONS_GITHUB_CLIENT_SECRET`, and
 `RELAY_CONNECTIONS_GITHUB_CALLBACK_URL`. Register the public API origin plus
 `/api/v1/connections/callback/github` as the callback. This is separate from the
@@ -171,11 +171,9 @@ dependent active Automations pause.
 - A failed write is never retried automatically. If the response is lost after
   a provider may have accepted it, inspect the external resource before retrying.
 
-GitHub issue import defaults to anonymous public reads. In the import drawer,
-select a GitHub account to preview and import issues from repositories that
-account can access, including private repositories. Both import endpoints accept
-an optional `connectionId`, validate its owner and availability, and use the
-backend-held credential. Imports do not grant subsequent Tasks access to GitHub.
+Project Issue sync needs a selected GitHub Connection, including for public
+repositories. Only the backend uses the credential. The resulting Tasks
+receive no GitHub access.
 The legacy `/account/github` API remains disabled except for credential cleanup.
 
 ## API

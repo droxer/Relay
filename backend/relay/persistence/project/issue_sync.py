@@ -1,11 +1,11 @@
-"""Durable scan progress and write-back receipts, fenced by a per-scan lease."""
+"""Durable scan progress and source links, fenced by a per-scan lease."""
 
 from collections.abc import Callable
 from time import time
 from typing import Any
 from uuid import uuid4
 
-from sqlalchemy import delete, insert, select, update
+from sqlalchemy import delete, func, insert, select, update
 
 from ..engine import store_transaction
 from ..resource_lock import resource_transaction
@@ -81,20 +81,10 @@ class IssueSyncStore:
             if conn.scalar(select(links.c.task_id).where(links.c.project_id == project, links.c.number == number)):
                 return
             task = create()
-            conn.execute(insert(links).values(project_id=project, number=number, task_id=task["id"], closed=False))
+            conn.execute(insert(links).values(project_id=project, number=number, task_id=task["id"]))
 
-    def pending(self, project: str, lease: str) -> list[int]:
+    def linked_count(self, project: str) -> int:
         with store_transaction(self.engine) as conn:
-            return list(conn.scalars(select(links.c.number)
-                .join(tasks, tasks.c.id == links.c.task_id)
-                .join(syncs, syncs.c.project_id == links.c.project_id)
-                .where(links.c.project_id == project, syncs.c.lease == lease, links.c.closed.is_(False),
-                       tasks.c.status == "done", tasks.c.project_id == project, tasks.c.deleted_at.is_(None))
-                .order_by(links.c.number).limit(10)))
-
-    def acknowledge(self, project: str, lease: str, number: int) -> None:
-        with store_transaction(self.engine) as conn:
-            conn.execute(update(links).where(
-                links.c.project_id == project, links.c.number == number,
-                links.c.project_id.in_(select(syncs.c.project_id).where(syncs.c.lease == lease)),
-            ).values(closed=True))
+            return int(conn.scalar(select(func.count()).select_from(links).join(
+                tasks, tasks.c.id == links.c.task_id,
+            ).where(links.c.project_id == project, tasks.c.project_id == project, tasks.c.deleted_at.is_(None))) or 0)

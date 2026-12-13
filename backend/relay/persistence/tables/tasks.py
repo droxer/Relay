@@ -99,7 +99,7 @@ tasks = Table(
     Column("routine_has_schedule", Boolean, nullable=False, default=False),
     Column("number_scope", Text, nullable=True),
     Column("number", Integer, nullable=True),
-    # ``externalSource.ref`` (``github:owner/repo#12``), so an import can tell
+    # ``externalSource.ref`` (``github:id:77#12``), so an import can tell
     # which issues it already brought in.
     Column("external_ref", Text, nullable=True),
     Column("dispatch_failure_count", Integer, nullable=False, default=0),

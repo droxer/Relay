@@ -1,13 +1,7 @@
-"""Read GitHub Issues and close linked Issues for a configured Project.
+"""Read GitHub Issues through the owner’s selected Connection.
 
-The import only ever reads, and only from ``api.github.com``: the host is
-fixed, redirects are not followed, and a repository is named by validated
-``owner``/``name`` segments, so a request can never be pointed elsewhere.
-Anonymous requests require public visibility. Authenticated requests use only
-a server-held token from an explicitly selected, owner-scoped Connection.
-
-Pull requests share the issues endpoint; they are flagged so the import can
-leave them out.
+Only validated repository names on api.github.com are accepted. Never follow
+redirects or send mutations. Pull requests share the Issues endpoint.
 """
 
 from __future__ import annotations
@@ -23,10 +17,6 @@ API_ROOT = "https://api.github.com"
 API_VERSION = "2022-11-28"
 TIMEOUT_SECONDS = 15.0
 PAGE_SIZE = 50
-MAX_PAGE = 100
-ISSUE_STATES = ("open", "closed", "all")
-MAX_LABEL_FILTER_CHARS = 200
-
 _OWNER = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
 _NAME = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
 
@@ -47,6 +37,7 @@ class GitHubError(Exception):
 class Repository:
     owner: str
     name: str
+    id: int | None = None
 
     @property
     def full_name(self) -> str:
@@ -83,15 +74,15 @@ class IssuePage:
 
 
 class GitHubIssueClient:
-    def __init__(self, *, token: str | None = None):
-        self._authenticated = bool(token)
+    def __init__(self, *, token: str):
+        if not token:
+            raise GitHubError(403, "github_forbidden")
         headers = {
             "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": API_VERSION,
             "User-Agent": "relay-issue-import",
         }
-        if token:
-            headers["Authorization"] = f"Bearer {token}"
+        headers["Authorization"] = f"Bearer {token}"
         self._client = httpx.Client(
             base_url=API_ROOT,
             headers=headers,
@@ -111,50 +102,23 @@ class GitHubIssueClient:
         payload = response.json()
         if not isinstance(payload, dict):
             raise GitHubError(502, "github_unexpected_response")
-        if not self._authenticated and (payload.get("private") is not False or payload.get("visibility") != "public"):
-            raise GitHubError(403, "github_public_repositories_only")
         return payload
 
-    def close_issue(self, repo: Repository, number: int) -> None:
-        if not self._authenticated:
-            raise GitHubError(403, "github_forbidden")
-        try:
-            response = self._client.patch(
-                f"/repos/{repo.full_name}/issues/{number}",
-                json={"state": "closed", "state_reason": "completed"},
-            )
-        except httpx.HTTPError as error:
-            raise GitHubError(502, "github_unreachable") from error
-        if response.status_code != 200:
-            raise _error_for(response)
-        issue = normalize_issue(response.json(), repo)
-        if not issue or issue["number"] != number or issue["state"] != "closed":
-            raise GitHubError(502, "github_unexpected_response")
-
     def list_issues(
-        self, repo: Repository, *, state: str = "open", labels: str = "", page: int = 1, since: str | None = None
+        self, repo: Repository, *, page: int = 1, since: str | None = None
     ) -> IssuePage:
         params: dict[str, Any] = {
-            "state": state, "per_page": PAGE_SIZE, "page": page,
-            "sort": "created", "direction": "desc",
+            "state": "all", "per_page": PAGE_SIZE, "page": page,
+            "sort": "created", "direction": "asc",
         }
         if since:
             params["since"] = since
-        if labels:
-            params["labels"] = labels
         response = self._get(f"/repos/{repo.owner}/{repo.name}/issues", params)
         payload = response.json()
         if not isinstance(payload, list):
             raise GitHubError(502, "github_unexpected_response")
         issues = [issue for item in payload if (issue := normalize_issue(item, repo))]
         return IssuePage(issues, 'rel="next"' in response.headers.get("link", ""))
-
-    def get_issue(self, repo: Repository, number: int) -> dict[str, Any]:
-        response = self._get(f"/repos/{repo.owner}/{repo.name}/issues/{number}", None)
-        issue = normalize_issue(response.json(), repo)
-        if issue is None:
-            raise GitHubError(502, "github_unexpected_response")
-        return issue
 
     def _get(self, path: str, params: dict[str, Any] | None) -> httpx.Response:
         try:

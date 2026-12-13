@@ -1,0 +1,72 @@
+.github-import-manage-link {
+  align-self: flex-start;
+  color: var(--ink-3);
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
+  text-decoration: underline;
+  text-decoration-color: var(--line-1);
+  text-underline-offset: 2px;
+}
+
+.github-import-manage-link:hover {
+  color: var(--ink-1);
+  text-decoration-color: currentColor;
+}
+
+.github-issue-ref,
+.github-issue-lock,
+.github-issue-origin,
+.github-issue-labels {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font: var(--type-body-sm);
+  color: var(--ink-2);
+}
+
+.github-issue-ref,
+.github-issue-lock {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.github-issue-source {
+  display: grid;
+  gap: var(--sp-3);
+  margin-block-end: var(--sp-4);
+  padding-block-end: var(--sp-4);
+  border-block-end: var(--hairline);
+}
+
+.github-issue-origin,
+.github-issue-labels {
+  flex-wrap: wrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.github-issue-origin a {
+  font-weight: 600;
+  color: var(--ink-1);
+  text-underline-offset: var(--sp-1);
+  text-decoration: underline;
+  text-decoration-color: var(--line-1);
+}
+
+.github-issue-origin a:hover {
+  text-decoration-color: currentColor;
+}
+
+.github-issue-lock {
+  margin-inline-start: auto;
+}
+
+.github-issue-body {
+  max-block-size: 14rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font: var(--type-body-sm);
+  color: var(--ink-2);
+}

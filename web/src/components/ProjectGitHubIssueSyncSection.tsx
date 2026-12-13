@@ -218,8 +218,15 @@ export function ProjectGitHubIssueSyncSection({
                   )}
                 </dd>
               </div>
+              <div className="project-github-sync-row">
+                <dt>{t("project.github_sync.progress")}</dt>
+                <dd>{t("project.github_sync.counts", { linked: sync.linked ?? 0 })}</dd>
+              </div>
+              {Boolean(sync.scannedPages) && <div className="project-github-sync-row">
+                <dt>{t("project.github_sync.scanning")}</dt>
+                <dd>{t("project.github_sync.pages", { pages: sync.scannedPages })}</dd>
+              </div>}
             </dl>
-
             <p className="project-settings-hint">{t("project.github_sync.switch_hint")}</p>
             <a className="github-import-manage-link" href="/settings/connections">
               {t("github_import.manage_connections")}

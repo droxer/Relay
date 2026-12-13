@@ -1,9 +1,10 @@
-"""Poll project repositories and close only Issues linked by this opt-in."""
+"""Read GitHub Issues into a Project without writing to the repository."""
 
 import asyncio
 from collections.abc import Callable
 from datetime import UTC, datetime
 from functools import partial
+from time import time
 from typing import Any
 
 from loguru import logger
@@ -20,7 +21,10 @@ from .access import ProjectAccessError, project_for_owner
 
 
 def repository_id(client: GitHubIssueClient, repo: Repository) -> int:
-    value = client.require_repository(repo).get("id")
+    metadata = client.require_repository(repo)
+    if metadata.get("has_issues") is False:
+        raise GitHubError(409, "github_issues_disabled")
+    value = metadata.get("id")
     if type(value) is not int or value <= 0:
         raise GitHubError(502, "github_unexpected_response")
     return value
@@ -75,9 +79,14 @@ class IssueSyncWorker:
         with GitHubIssueClient(token=token) as client:
             if repository_id(client, repo) != row["repository_id"]:
                 raise GitHubError(409, "github_repository_moved")
+            repo = Repository(repo.owner, repo.name, row["repository_id"])
             # Keep the lower bound fixed through pagination. Replay from the
             # start of the scan so updates during a scan are seen next time.
             started = row["scan_started"] or datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+            # Freeze the scan mode across ticks. Include closed records so a
+            # closure cannot shift page offsets. Reconcile deletions daily.
+            if (parse_iso(started) or datetime.now(UTC)).timestamp() >= row["reconcile_at"]:
+                row["last_sync"] = None
             page = row["page"]
             for _ in range(5):
                 current = self.store.read(project)
@@ -89,27 +98,11 @@ class IssueSyncWorker:
                     raise GitHubError(503, "github_unavailable")
                 self._import(row, repo, destination, listing.issues)
                 if not listing.has_more:
-                    # Closing Issues before the last page would shift the remaining offsets.
-                    self._close_completed(row, client, repo, token)
-                    self.store.finish(lease, page=1, scan_started=None, last_sync=started)
+                    reconcile = row["reconcile_at"] if row["last_sync"] else time() + 86400
+                    self.store.finish(lease, page=1, scan_started=None, last_sync=started, reconcile_at=reconcile)
                     return
                 page += 1
             self.store.finish(lease, page=page, scan_started=started)
-
-    def _close_completed(self, row: dict[str, Any], client: GitHubIssueClient, repo: Repository, token: str) -> None:
-        project, lease = row["project_id"], row["lease"]
-        for number in self.store.pending(project, lease):
-            issue = client.get_issue(repo, number)
-            if issue["isPullRequest"] or issue["number"] != number:
-                raise GitHubError(409, "github_repository_moved")
-            if issue["state"] == "open":
-                self._project(row)
-                if number not in self.store.pending(project, lease):
-                    continue
-                if self.ctx.connections.github_import_token(row["owner_id"], row["connection_id"]) != token:
-                    raise GitHubError(503, "github_unavailable")
-                client.close_issue(repo, number)
-            self.store.acknowledge(project, lease, number)
 
     def _import(
         self, row: dict[str, Any], repo: Repository, destination: ImportDestination, issues: list[dict[str, Any]],
@@ -123,8 +116,8 @@ class IssueSyncWorker:
         numbers = [item["number"] for item in candidates]
         if not numbers:
             return
-        existing = imported_tasks(self.ctx.task_store, [issue_ref(repo, n) for n in numbers], destination)
-        request = ImportRequest(repo, numbers, destination, self.reader, self.session_fields)
+        existing = imported_tasks(self.ctx.task_store, repo, numbers, destination)
+        request = ImportRequest(repo, destination, self.reader, self.session_fields)
         actor: Actor = {"userId": row["owner_id"], "isAdmin": False}
         for issue in candidates:
             number = issue["number"]
@@ -137,7 +130,6 @@ class IssueSyncWorker:
                     partial(create_issue_task, self.ctx, actor, request, issue),
                 )
             except TaskAlreadyImportedError:
-                # A concurrent manual import won. It never acquires a write-back link.
                 continue
 
     def start(self) -> None:

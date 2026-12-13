@@ -110,6 +110,11 @@ def update_task(
     ctx: Any, actor: Actor, current: dict[str, Any], request: TaskPatchRequest
 ) -> dict[str, Any]:
     body, move_project = request.body, request.move_project
+    if (current.get("externalSource") or {}).get("synced") and any(
+        field in body and body[field] != current.get(field, [] if field == "tags" else None)
+        for field in ("title", "description", "tags", "externalSource")
+    ):
+        raise TaskRequestError(409, "github_issue_read_only")
     if "verificationCheck" in body:
         return update_verification_check(ctx, current, actor["userId"], body)
     if (body.get("status") == "done" and set(body) <= {"status", "reviewRevision"}

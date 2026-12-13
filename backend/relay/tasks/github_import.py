@@ -1,42 +1,24 @@
-"""Importing GitHub issues as tasks.
-
-An imported issue becomes an ordinary backlog task — created through
-``create_task`` so every admission rule applies — that remembers its source
-as ``externalSource`` (``ref``, ``repository``, ``number``, ``url``). Manual
-imports are one-shot. Project Issue sync reuses creation and separately
-records which Tasks may close their Issues.
-
-An issue lands in one destination (a project's backlog, or the importer's
-intake when no project is named) at most once: the same ``ref`` already live
-there is skipped, so re-running an import only brings in what is new. The
-issue is read from GitHub again at import time; the preview the person saw is
-never trusted for content.
-"""
+"""Create read-only GitHub Issue snapshots in a Project backlog."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
-from loguru import logger
-
 from ..core.task_tags import MAX_TAGS, normalize_tag
-from ..persistence.task.rules import TaskAlreadyImportedError
 from ..security.actor import Actor
 from .creation import TaskCreateRequest, create_task
-from .github_issues import GitHubError, GitHubIssueClient, Repository
+from .github_issues import Repository
 from .requests import TaskRequestReader
 
 PROVIDER = "github"
-MAX_IMPORT_ISSUES = 50
-# A failure that will fail every later issue too, so the import stops.
-_FATAL_CODES = frozenset({"github_rate_limited", "github_forbidden", "github_unreachable"})
 
 
 def issue_ref(repo: Repository, number: int) -> str:
     """The stable key of one issue; GitHub names are case-insensitive."""
-    return f"{PROVIDER}:{repo.full_name.lower()}#{number}"
+    identity = f"id:{repo.id}" if repo.id else repo.full_name.lower()
+    return f"{PROVIDER}:{identity}#{number}"
 
 
 @dataclass(frozen=True)
@@ -51,11 +33,14 @@ class ImportDestination:
 
 
 def imported_tasks(
-    task_store: Any, refs: list[str], destination: ImportDestination
+    task_store: Any, repo: Repository, numbers: list[int], destination: ImportDestination
 ) -> dict[str, dict[str, Any]]:
     """The live task each ``ref`` already became in ``destination``."""
+    # Legacy imports only have the path. Skip them when matching the same destination.
+    legacy = Repository(repo.owner, repo.name)
+    refs = list({issue_ref(identity, n) for identity in (repo, legacy) for n in numbers})
     return {
-        (task.get("externalSource") or {})["ref"]: task
+        issue_ref(repo, task["externalSource"]["number"]): task
         for task in task_store.find_tasks_by_external_refs(refs)
         if destination.holds(task)
     }
@@ -64,11 +49,9 @@ def imported_tasks(
 def task_fields(repo: Repository, issue: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     """The create body and ``externalSource`` one issue becomes."""
     reference = f"{repo.full_name}#{issue['number']}"
-    body = (issue.get("body") or "").strip()
-    footer = f"Imported from GitHub issue [{reference}]({issue['url']})."
     fields: dict[str, Any] = {
-        "title": issue["title"].strip() or reference,
-        "description": f"{body}\n\n---\n{footer}" if body else footer,
+        "title": issue["title"] or reference,
+        "description": issue["body"],
     }
     if tags := _label_tags(issue.get("labels") or []):
         fields["tags"] = tags
@@ -97,62 +80,17 @@ def _label_tags(labels: list[str]) -> list[str]:
     return tags[:MAX_TAGS]
 
 
-@dataclass
-class ImportResult:
-    created: list[dict[str, Any]] = field(default_factory=list)
-    skipped: list[dict[str, Any]] = field(default_factory=list)
-    failed: list[dict[str, Any]] = field(default_factory=list)
-
-
 @dataclass(frozen=True)
 class ImportRequest:
     repo: Repository
-    numbers: list[int]
     destination: ImportDestination
     reader: TaskRequestReader
     project_session_fields: Callable[[dict[str, Any]], dict[str, Any]]
 
 
-def import_issues(
-    ctx: Any, actor: Actor, client: GitHubIssueClient, request: ImportRequest
-) -> ImportResult:
-    result = ImportResult()
-    refs = {number: issue_ref(request.repo, number) for number in request.numbers}
-    existing = imported_tasks(ctx.task_store, list(refs.values()), request.destination)
-    pending = list(request.numbers)
-    while pending:
-        number = pending.pop(0)
-        if task := existing.get(refs[number]):
-            result.skipped.append({"number": number, "reason": "already_imported", "taskId": task["id"]})
-            continue
-        try:
-            issue = client.get_issue(request.repo, number)
-        except GitHubError as error:
-            result.failed.append({"number": number, "reason": error.code})
-            if error.code in _FATAL_CODES:
-                result.failed.extend({"number": rest, "reason": error.code} for rest in pending)
-                break
-            continue
-        if issue["isPullRequest"]:
-            result.skipped.append({"number": number, "reason": "pull_request"})
-            continue
-        try:
-            result.created.append(create_issue_task(ctx, actor, request, issue))
-        except TaskAlreadyImportedError as error:
-            result.skipped.append({"number": number, "reason": "already_imported", "taskId": error.task_id})
-    logger.info(
-        "GitHub issues imported",
-        repository=request.repo.full_name,
-        project_id=(request.destination.project or {}).get("id"),
-        created=len(result.created),
-        skipped=len(result.skipped),
-        failed=len(result.failed),
-    )
-    return result
-
-
 def create_issue_task(ctx: Any, actor: Actor, request: ImportRequest, issue: dict[str, Any]) -> dict[str, Any]:
     fields, source = task_fields(request.repo, issue)
+    source.update(synced=True, labels=issue["labels"], author=issue["author"], createdAt=issue["createdAt"])
     destination = request.destination
     return create_task(
         ctx,

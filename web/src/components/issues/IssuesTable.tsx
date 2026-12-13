@@ -2,6 +2,7 @@
 
 import type { MouseEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { GitHubIssueRef } from "../GitHubIssueSource";
 import { TaskTagList } from "../TaskTags";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -162,6 +163,7 @@ export function IssuesTable({
                     {showStatus && ["review", "blocked", "waiting_for_human", "running", "queued"].includes(task.status) ? (
                       <span className="issue-phone-state" aria-hidden="true">{t(`backlog.statuses.${task.status}`)}</span>
                     ) : null}
+                    <GitHubIssueRef source={task.externalSource} />
                     <TaskTagList tags={task.tags} max={1} />
                     <TaskHoldupLine task={task} compact className={showStatus ? "task-holdup--phone" : undefined} />
                   </div>
