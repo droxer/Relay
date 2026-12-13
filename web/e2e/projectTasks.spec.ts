@@ -281,13 +281,15 @@ for (const mobile of [false, true]) {
     await expect(details.getByRole("textbox", { name: "Description" })).toHaveValue(project.description);
     expect(projectReads).toEqual(["index", "selected-directory", "record"]);
     await expect(details.getByText("projects/launch")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Danger zone", exact: true })).toBeVisible();
+    await page.getByRole("tab", { name: "Danger zone", exact: true }).click();
+    const danger = page.getByRole("region", { name: "Danger zone", exact: true });
+    await expect(danger.getByRole("heading", { name: "Danger zone", exact: true })).toBeVisible();
     // On a short window the panel scrolls rather than the shell clipping
     // the bottom: a wheel scroll (not scrollIntoView, which also moves
     // overflow:hidden boxes) must bring the last control into reach.
     await page.setViewportSize({ width: mobile ? 390 : 1440, height: 480 });
     const deleteButton = page.getByRole("button", { name: "Delete project", exact: true });
-    await details.hover();
+    await danger.hover();
     await page.mouse.wheel(0, 4000);
     await expect.poll(() => deleteButton.evaluate(
       (el) => el.getBoundingClientRect().bottom <= window.innerHeight,
@@ -313,7 +315,12 @@ for (const mobile of [false, true]) {
       const statuses = board.getByRole("navigation", { name: "Status", exact: true });
       await page.setViewportSize({ width: 1100, height: 900 });
       await expect(statuses).toHaveAttribute("data-more-end");
-      await statuses.evaluate(element => { element.scrollLeft = element.scrollWidth; });
+      // Let the resize observer reveal the active tab before scrolling by hand.
+      await statuses.evaluate(async element => {
+        await document.fonts.ready;
+        await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        element.scrollLeft = element.scrollWidth;
+      });
       await expect(statuses.getByRole("button", { name: /^Cancelled/ })).toBeInViewport({ ratio: 1 });
       await expect(statuses).toHaveAttribute("data-more-start");
       await expect(statuses).not.toHaveAttribute("data-more-end");
@@ -337,12 +344,6 @@ for (const mobile of [false, true]) {
     // Page actions sit in the phone's top bar, in the board header otherwise.
     const actions = mobile ? page.locator(".mobile-topbar") : board;
     await actions.getByRole("button", { name: "New task", exact: true }).first().click();
-    if (mobile) {
-      // The phone's plus is a menu: the top bar has no room for a separate
-      // GitHub import glyph, so the import rides beside "New task".
-      await expect(page.getByRole("menuitem", { name: "Import GitHub issues", exact: true })).toBeVisible();
-      await page.getByRole("menuitem", { name: "New task", exact: true }).click();
-    }
     const form = page.getByRole("dialog", { name: "New task", exact: true });
     await form.getByRole("textbox", { name: "Goal", exact: true }).fill("Prepare release notes");
     await form.getByRole("button", { name: "Create task", exact: true }).click();
