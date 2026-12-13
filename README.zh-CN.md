@@ -12,7 +12,7 @@
   <a href="README.zh-TW.md">繁體中文</a>
 </p>
 
-在个人或托管电脑上运行 AI 智能体，通过桌面或手机跟进工作。你可以发起对话、指派任务，也可以让多个智能体按工作流协作。Relay 支持 Codex、Claude Code、Pi、OpenCode、Google Antigravity CLI 和 [Grok Build](#使用-grok-build)。
+在个人或托管电脑上运行 AI 智能体，通过桌面或手机跟进工作。你可以发起对话、指派任务，或让多个智能体按工作流协作，并支持智能体间的直接委派与运行时故障后的自动移交。Relay 支持 Codex、Claude Code、Pi、OpenCode、Google Antigravity CLI 和 [Grok Build](#使用-grok-build)。
 
 后端负责协调工作。Relay 守护进程可以在个人电脑上直接运行智能体，也可以在托管云电脑或 BoxLite 沙箱中运行。[电脑与运行时配置](packages/relay-daemon/README.md)
 
@@ -38,7 +38,8 @@
 
 ### 智能体、工作流与技能
 
-- **智能体。** 接受就绪运行时提供的默认智能体，或创建自己的智能体。可以选择电脑、运行时、模型策略和角色，设置资历级别和指令，查看可用状态与活动，并限制可接手委派工作的智能体。运行时故障后，Relay 可以把工作交给符合条件的智能体。[智能体](docs/guides/agents.md) · [委派权限](docs/api.md#agent-delegation-permissions) · [委派与交接](docs/guides/automations.md#delivery-and-recovery)
+- **智能体。** 接受就绪运行时提供的默认智能体，或创建自己的智能体。可以选择电脑、运行时、模型策略和角色，设置资历级别和指令，查看可用状态与活动，并配置允许接收委派工作的同伴智能体。[智能体](docs/guides/agents.md) · [委派权限](docs/api.md#agent-delegation-permissions)
+- **直接委派与故障自动移交。** 无需预先创建工作流，智能体即可在同一台电脑和同一工作区内将限定范围的子工作直接委派给其他符合条件的智能体，待其完成后收回结果并核查验收。当守护进程确认运行时失败后，Relay 可以自动将下一轮移交给其他符合条件的智能体（优先切换不同运行时），并附带失败信息与此前输出继续推进。项目内的委派与移交始终限定在已启用的项目成员名单内。[委派与移交](docs/guides/automations.md#delivery-and-recovery) · [领域词汇表](CONTEXT.md#language)
 - **自定义工作流。** 为项目或单台电脑上的独立工作创建可复用的步骤。为每一步指定智能体、指令、验收标准和可选的人工审批。评审要求修改时，可以按设置的次数上限重复步骤。受支持的 BoxLite 电脑还能在隔离的工作区副本中执行并行阶段和独立评审。[工作流指南](docs/guides/team-workflows.md)
 - **工作流运行。** 可以直接启动项目工作流，也可以将工作流指派给任务和自动化。在运行记录中查看流程图、批准步骤和重试失败步骤。已保存的旧版团队和预定义工作流指派仍可通过兼容流程运行。[工作流运行](docs/guides/team-workflows.md#execution) · [旧版团队兼容](docs/guides/team-workflows.md#unified-entry-and-compatibility)
 - **技能。** 浏览公开技能、发布私有或公开技能、上传技能包或从 GitHub 导入。可以预览技能文件并导出 ZIP 包。版本历史保留每次发布的内容，你可以将某个版本设为稳定版，并把稳定版、最新版或指定版本分配给智能体、项目或其他受支持的范围。[技能指南](docs/guides/skills.md)

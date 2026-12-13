@@ -4,9 +4,10 @@ import { useEffect, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useWaitlistEnabled } from "../../hooks/useAuthStatus";
 import { useResolvedTheme } from "../../hooks/useResolvedTheme";
-import type { Theme } from "../../lib/appStorage";
+import { normalizeLanguage, type Language, type Theme } from "../../lib/appStorage";
 import {
   LANDING_HIGHLIGHTS,
+  LANDING_LANGUAGES,
   LANDING_PRINCIPLES,
   LANDING_SHOT_SIZE,
   LANDING_SHOWCASE_SHOT,
@@ -23,7 +24,7 @@ import {
   type LandingShot,
 } from "../../lib/landing";
 import { RelayMark } from "../RelayMark";
-import { AutomationRunning, ICON, NavComputer, NavSkills, NavWorkflows, ThemeDark, ThemeLight } from "../icons";
+import { AutomationRunning, ChevronDownIcon, ICON, NavComputer, NavSkills, NavWorkflows, PrefLanguage, ThemeDark, ThemeLight } from "../icons";
 import { PublicLink } from "../waitlist/PublicLink";
 import { GithubLink, GithubMark } from "./GithubMark";
 import { LandingHero } from "./LandingHero";
@@ -45,6 +46,18 @@ const CAPABILITY_CARDS = [
       { titleKey: "landing.cap_workflow_s1_title", bodyKey: "landing.cap_workflow_s1_body" },
       { titleKey: "landing.cap_workflow_s2_title", bodyKey: "landing.cap_workflow_s2_body" },
       { titleKey: "landing.cap_workflow_s3_title", bodyKey: "landing.cap_workflow_s3_body" },
+    ],
+  },
+  {
+    id: "delegation",
+    labelKey: "landing.cap_delegation_label",
+    titleKey: "landing.cap_delegation_title",
+    bodyKey: "landing.cap_delegation_body",
+    flowKey: "landing.cap_delegation_flow",
+    scenarios: [
+      { titleKey: "landing.cap_delegation_s1_title", bodyKey: "landing.cap_delegation_s1_body" },
+      { titleKey: "landing.cap_delegation_s2_title", bodyKey: "landing.cap_delegation_s2_body" },
+      { titleKey: "landing.cap_delegation_s3_title", bodyKey: "landing.cap_delegation_s3_body" },
     ],
   },
   {
@@ -125,6 +138,35 @@ function ThemeToggle({ onThemeChange }: { onThemeChange: (theme: Theme) => void 
   );
 }
 
+/** Switches the public landing page between English, Simplified Chinese, and Traditional Chinese. */
+function LanguagePicker({ onLanguageChange }: { onLanguageChange: (language: Language) => void }) {
+  const { t, i18n } = useTranslation();
+  const current = normalizeLanguage(i18n.language);
+  const label = t("landing.language_label");
+  return (
+    <label className="landing-language-picker" title={label}>
+      <span className="landing-language-icon" aria-hidden="true">
+        <PrefLanguage size={ICON.sm} />
+      </span>
+      <select
+        className="landing-language-select"
+        aria-label={label}
+        value={current}
+        onChange={(event) => onLanguageChange(normalizeLanguage(event.target.value))}
+      >
+        {LANDING_LANGUAGES.map((option) => (
+          <option key={option.code} value={option.code}>
+            {option.nativeLabel}
+          </option>
+        ))}
+      </select>
+      <span className="landing-language-chevron" aria-hidden="true">
+        <ChevronDownIcon size={ICON.xs} />
+      </span>
+    </label>
+  );
+}
+
 function HighlightIcon({ id }: { id: LandingHighlight["id"] }) {
   switch (id) {
     case "computers":
@@ -151,7 +193,13 @@ function Brand() {
  * The signed-out front door at `/`: minimal split hero paired with a calm,
  * scannable overview of how Relay works and its core surfaces.
  */
-export function LandingScreen({ onThemeChange }: { onThemeChange?: (theme: Theme) => void }) {
+export function LandingScreen({
+  onThemeChange,
+  onLanguageChange,
+}: {
+  onThemeChange?: (theme: Theme) => void;
+  onLanguageChange?: (language: Language) => void;
+}) {
   const { t } = useTranslation();
   const ctas = landingCtas(useWaitlistEnabled());
   const year = new Date().getFullYear();
@@ -175,6 +223,7 @@ export function LandingScreen({ onThemeChange }: { onThemeChange?: (theme: Theme
             <SectionLink id={COMPUTERS_ID} className="landing-nav-link" label={t("landing.nav_computers")} />
           </nav>
           <div className="landing-nav-actions">
+            {onLanguageChange ? <LanguagePicker onLanguageChange={onLanguageChange} /> : null}
             {onThemeChange ? <ThemeToggle onThemeChange={onThemeChange} /> : null}
             <GithubLink className="landing-nav-link landing-nav-github">
               <GithubMark size={ICON.md} />

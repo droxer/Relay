@@ -125,6 +125,63 @@
   color: var(--ld-ink);
 }
 
+.landing-language-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: var(--control-h-sm);
+  border-radius: var(--ld-r-control);
+  color: var(--ld-muted);
+  transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+
+.landing-language-picker:hover,
+.landing-language-picker:focus-within {
+  background: var(--control-fill-hover);
+  color: var(--ld-ink);
+}
+
+.landing-language-icon,
+.landing-language-chevron {
+  position: absolute;
+  display: inline-grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.landing-language-icon {
+  left: var(--sp-2);
+}
+
+.landing-language-chevron {
+  right: var(--sp-1-5);
+}
+
+.landing-language-select {
+  appearance: none;
+  height: 100%;
+  padding: 0 var(--sp-5) 0 calc(var(--sp-2) + 1rem + var(--sp-1));
+  border: 0;
+  border-radius: var(--ld-r-control);
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-sans);
+  font-size: var(--ld-fs-meta);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.landing-language-select:focus-visible {
+  outline: var(--stroke-w) solid var(--link);
+  outline-offset: 2px;
+}
+
+.landing-language-select option {
+  background: var(--ld-surface);
+  color: var(--ld-ink);
+}
+
 .landing-nav-github {
   display: inline-flex;
   align-items: center;
@@ -643,11 +700,11 @@
   text-wrap: pretty;
 }
 
-/* ---------- 3. Workflows & MCP capabilities -------------------------- */
+/* ---------- 3. Workflows, Delegation & MCP capabilities -------------- */
 
 .landing-cap-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--sp-6);
 }
 
@@ -958,6 +1015,11 @@
 
   .landing-highlights {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-5);
+  }
+
+  .landing-cap-grid {
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--sp-5);
   }
 

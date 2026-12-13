@@ -7,7 +7,7 @@ import { AUTH_CAPABILITIES_QUERY_KEY, useAuthSession } from "../hooks/useAuthSes
 import { useLocationPathname } from "../hooks/useLocationPathname";
 import i18n from "../i18n";
 import { deviceApprovalCode, isLandingPath, parseAppPath } from "../lib/appRoute";
-import { applyTheme, normalizeLanguage, readLanguage, readSignedInHint, readTheme, writeTheme, type Theme } from "../lib/appStorage";
+import { applyTheme, normalizeLanguage, readLanguage, readSignedInHint, readTheme, writeLanguage, writeTheme, type Language, type Theme } from "../lib/appStorage";
 import { registerPwaServiceWorker } from "../lib/pwa";
 import { preloadRouteChunks } from "../lib/routeChunks";
 import { configurePersonalQueryCache } from "../lib/personalQueryCache";
@@ -40,6 +40,12 @@ function useScreen<Module>(load: () => Promise<Module>, needed: boolean): Module
 function changeTheme(theme: Theme) {
   applyTheme(theme);
   writeTheme(theme);
+}
+
+function changeLanguage(language: Language) {
+  writeLanguage(language);
+  document.documentElement.lang = language;
+  void i18n.changeLanguage(language).catch(() => undefined);
 }
 
 export function RelayEntry({ landingPreview }: { landingPreview: ReactNode }) {
@@ -117,7 +123,7 @@ export function RelayEntry({ landingPreview }: { landingPreview: ReactNode }) {
   const keepLandingPreview = pathname === null || showLanding && !hasOpened && !publicLanguageReady;
   let publicScreen;
   if (showLanding && !keepLandingPreview) {
-    publicScreen = <LandingScreen onThemeChange={changeTheme} />;
+    publicScreen = <LandingScreen onThemeChange={changeTheme} onLanguageChange={changeLanguage} />;
   } else if (!signedIn && authChecked && auth) {
     publicScreen = <auth.AuthScreens publicPage={location?.publicPage} onAuthenticated={setUser} />;
   }
