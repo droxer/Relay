@@ -4,9 +4,11 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { SUPPORTED_LANGUAGES } from "../src/lib/appStorage.js";
 import {
   LANDING_HIGHLIGHTS,
   LANDING_INSTALL_COMMANDS,
+  LANDING_LANGUAGES,
   LANDING_RUNTIME_ITEMS,
   LANDING_SHOWCASE_SHOT,
   LANDING_SUPPORTED_RUNTIMES,
@@ -136,7 +138,18 @@ describe("landing copy", () => {
       "landing.install_copied",
       "landing.runtimes_label",
       "landing.runtimes_note",
+      "landing.language_label",
       "landing.highlights_label",
+      "landing.cap_delegation_label",
+      "landing.cap_delegation_title",
+      "landing.cap_delegation_body",
+      "landing.cap_delegation_flow",
+      "landing.cap_delegation_s1_title",
+      "landing.cap_delegation_s1_body",
+      "landing.cap_delegation_s2_title",
+      "landing.cap_delegation_s2_body",
+      "landing.cap_delegation_s3_title",
+      "landing.cap_delegation_s3_body",
       ...LANDING_HIGHLIGHTS.flatMap((item) => [item.titleKey, item.bodyKey]),
       ...LANDING_STEPS.flatMap((step) => [step.titleKey, step.bodyKey]),
       ...LANDING_TOUR.flatMap((item) => [item.titleKey, item.bodyKey, item.altKey]),
@@ -145,6 +158,7 @@ describe("landing copy", () => {
     assert.equal(LANDING_INSTALL_COMMANDS.unix.command, "curl -fsSL https://get-relay.cc/install.sh | bash");
     assert.equal(LANDING_INSTALL_COMMANDS.windows.command, "irm https://get-relay.cc/install.ps1 | iex");
     assert.equal(LANDING_RUNTIME_ITEMS.length, 6);
+    assert.deepEqual(LANDING_LANGUAGES.map((option) => option.code), [...SUPPORTED_LANGUAGES]);
     for (const locale of ["en", "zh-CN", "zh-TW"]) {
       const file = path.join(webRoot, "src", "i18n", "locales", locale, "translation.json");
       const landing = JSON.parse(readFileSync(file, "utf8")).landing as Record<string, string>;

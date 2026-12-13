@@ -1,4 +1,5 @@
 import type { AgentName } from "../types.js";
+import type { Language } from "./appStorage.js";
 
 /* The signed-out landing page's content model: which screenshots it shows,
    what it says in each section, and which doors it opens. Kept apart from the
@@ -153,6 +154,18 @@ export const LANDING_RUNTIME_ITEMS: readonly LandingRuntimeItem[] = [
 ];
 
 export const LANDING_SUPPORTED_RUNTIMES = LANDING_RUNTIME_ITEMS.map((item) => item.name);
+
+export interface LandingLanguageOption {
+  code: Language;
+  nativeLabel: string;
+}
+
+/** Languages offered in the landing header switcher, in canonical display order. */
+export const LANDING_LANGUAGES: readonly LandingLanguageOption[] = [
+  { code: "en", nativeLabel: "English" },
+  { code: "zh-CN", nativeLabel: "简体中文" },
+  { code: "zh-TW", nativeLabel: "繁體中文" },
+];
 
 export interface LandingCta {
   href: string;

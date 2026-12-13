@@ -12,7 +12,7 @@
   <a href="README.zh-TW.md">繁體中文</a>
 </p>
 
-在個人或受管理的電腦上執行 AI 智慧體，透過桌面或手機追蹤工作。你可以開始對話、指派任務，或讓多個智慧體依工作流程協作。Relay 支援 Codex、Claude Code、Pi、OpenCode、Google Antigravity CLI 和 [Grok Build](#使用-grok-build)。
+在個人或受管理的電腦上執行 AI 智慧體，透過桌面或手機追蹤工作。你可以開始對話、指派任務，或讓多個智慧體依工作流程協作，並支援智慧體間的直接委派與執行時故障後的自動移交。Relay 支援 Codex、Claude Code、Pi、OpenCode、Google Antigravity CLI 和 [Grok Build](#使用-grok-build)。
 
 後端負責協調工作。Relay 常駐程式可以在個人電腦上直接執行智慧體，也可以在受管理的雲端電腦或 BoxLite 沙箱中執行。[電腦與執行時設定](packages/relay-daemon/README.md)
 
@@ -38,7 +38,8 @@
 
 ### 智慧體、工作流程與技能
 
-- **智慧體。** 接受就緒執行時提供的預設智慧體，或建立自己的智慧體。可以選擇電腦、執行時、模型策略與角色，設定資歷級別和指令，查看可用狀態與活動，並限制可接手委派工作的智慧體。執行時故障後，Relay 可以將工作交給符合條件的智慧體。[智慧體](docs/guides/agents.md) · [委派權限](docs/api.md#agent-delegation-permissions) · [委派與交接](docs/guides/automations.md#delivery-and-recovery)
+- **智慧體。** 接受就緒執行時提供的預設智慧體，或建立自己的智慧體。可以選擇電腦、執行時、模型策略與角色，設定資歷級別和指令，查看可用狀態與活動，並設定允許接收委派工作的同伴智慧體。[智慧體](docs/guides/agents.md) · [委派權限](docs/api.md#agent-delegation-permissions)
+- **直接委派與故障自動移交。** 無需預先建立工作流程，智慧體即可在同一台電腦與同一工作區內將限定範圍的子工作直接委派給其他符合條件的智慧體，待其完成後收回結果並核查驗收。當常駐程式確認執行時失敗後，Relay 可以自動將下一輪移交給其他符合條件的智慧體（優先切換不同執行時），並附帶失敗資訊與先前輸出繼續推進。專案內的委派與移交始終限定在已啟用的專案成員名單內。[委派與移交](docs/guides/automations.md#delivery-and-recovery) · [領域詞彙表](CONTEXT.md#language)
 - **自訂工作流程。** 為專案或單台電腦上的獨立工作建立可重複使用的步驟。為每一步指定智慧體、指令、驗收條件和選用的人工核准。審查要求修改時，可以依設定的次數上限重複步驟。支援的 BoxLite 電腦還能在隔離的工作區副本中執行平行階段與獨立審查。[工作流程指南](docs/guides/team-workflows.md)
 - **工作流程執行。** 可以直接啟動專案工作流程，也可以將工作流程指派給任務和自動化。在執行記錄中查看流程圖、核准步驟並重試失敗的步驟。已儲存的舊版團隊與預先定義工作流程指派仍可透過相容流程執行。[工作流程執行](docs/guides/team-workflows.md#execution) · [舊版團隊相容性](docs/guides/team-workflows.md#unified-entry-and-compatibility)
 - **技能。** 瀏覽公開技能、發佈私人或公開技能、上傳技能套件或從 GitHub 匯入。可以預覽技能檔案並匯出 ZIP 套件。版本歷史保留每次發佈的內容，你可以將某個版本設為穩定版，並將穩定版、最新版或指定版本指派給智慧體、專案或其他支援的範圍。[技能指南](docs/guides/skills.md)
