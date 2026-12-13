@@ -282,23 +282,11 @@
 
 /* ── Definition ───────────────────────────────────────────────────── */
 
-/* One reading column: description, then settings, then prerequisites. The
-   record's properties already have a column of their own beside the tab
-   (RecordLayout), so a second settings column here made three columns of
-   facts, each cramped enough to wrap a date onto two lines. Sections are
-   divided by a hairline rule and a title, never boxed: a card inside the
-   record reads as a different surface from the rail beside it. */
+/* The definition owns content; task properties live in the record sidebar. */
 .record-definition {
   display: flex;
   flex-direction: column;
   max-width: var(--measure-wide);
-}
-
-.record-definition-facts {
-  max-width: var(--measure-wide);
-  margin-block-start: var(--sp-6);
-  padding-block-start: var(--sp-5);
-  border-top: var(--hairline);
 }
 
 .record-definition-attachments {
@@ -469,15 +457,6 @@
   font: var(--type-body-sm);
   letter-spacing: var(--type-body-sm-track);
   overflow-wrap: anywhere;
-}
-
-/* Creation and update details recede behind the settings that govern a run. */
-.record-facts-row--meta dd {
-  color: var(--ink-3);
-}
-
-.record-facts-row--meta time {
-  font-variant-numeric: tabular-nums;
 }
 
 /* An empty value is a value, not a paragraph: no block padding in the list. */
@@ -813,4 +792,24 @@
 
 .record-automation-paused p {
   margin: 0;
+}
+
+@container record-page (max-width: 768px) {
+  #task-record-panel .record-layout-aside {
+    max-height: 40dvh;
+    overscroll-behavior: contain;
+  }
+}
+
+#task-record-panel .record-band-value .tag-list {
+  flex-wrap: wrap;
+}
+
+#task-record-panel .record-band-value time {
+  color: var(--ink-3);
+}
+
+#task-record-panel .record-band-value {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

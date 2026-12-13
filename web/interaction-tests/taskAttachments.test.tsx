@@ -377,7 +377,7 @@ describe("TaskRecordDefinition attachments", () => {
     const client = new QueryClient();
     render(
       <QueryClientProvider client={client}>
-        <TaskRecordDefinition task={task} variant="task" locale="en" />
+        <TaskRecordDefinition task={task} variant="task" />
       </QueryClientProvider>,
     );
 
@@ -408,7 +408,7 @@ describe("TaskRecordDefinition attachments", () => {
     const client = new QueryClient();
     render(
       <QueryClientProvider client={client}>
-        <TaskRecordDefinition task={task} variant="task" locale="en" />
+        <TaskRecordDefinition task={task} variant="task" />
       </QueryClientProvider>,
     );
 

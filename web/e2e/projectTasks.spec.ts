@@ -646,3 +646,64 @@ test("edits a task's priority, status and due date from its row", async ({ page 
     { assignedAgentId: "agent-atlas", assignedTeamId: null, assignedWorkflowId: null, collaborationStyle: "" },
   ]);
 });
+
+for (const width of [1440, 390]) {
+  test(`Task properties stay together and priority edits can retry (${width}px)`, async ({ page }, testInfo) => {
+    const stamp = "2026-12-11T00:00:00Z";
+    let task = {
+      id: "metadata-task", title: "Consolidate task properties", description: "Task body remains readable",
+      status: "backlog", priority: "normal", isRoutine: false, ownerUserId: "u", assigneeUserId: "u",
+      tags: ["interface"], creatorDisplayName: "Task owner", permissionMode: "ask", acceptancePolicy: "human",
+      linkedSessionIds: [], events: [], activity: [], createdAt: stamp, updatedAt: stamp,
+    };
+    let attempts = 0;
+    await page.route("**/api/**", async route => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      let body: unknown = { tasks: [task], projects: [], nodes: [], agents: [], teams: [], sessions: [], events: [], runs: [], files: [], artifacts: [], grants: [] };
+      if (path.endsWith("/auth/me")) body = { authenticated: true, user: { id: "u", userId: "u", username: "Owner", role: "user", language: "en", theme: "light" } };
+      else if (path.endsWith(`/tasks/${task.id}`)) {
+        if (request.method() === "PATCH") {
+          attempts++;
+          if (attempts === 1) {
+            await route.fulfill({ status: 503, json: { error: "Temporary failure" } });
+            return;
+          }
+          task = { ...task, ...request.postDataJSON() };
+        }
+        body = task;
+      }
+      await route.fulfill({ json: body });
+    });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/tasks/${task.id}`);
+    const panel = page.locator("#task-record-panel");
+    const aside = panel.locator(".record-layout-aside");
+    await expect(aside.getByText("Task owner", { exact: true })).toBeVisible();
+    await expect(aside.getByText("interface", { exact: true })).toBeVisible();
+    const definition = panel.getByRole("tab", { name: "Definition", exact: true });
+    await definition.click();
+    await expect(panel.getByRole("tabpanel")).toContainText(task.description);
+    await expect(panel.getByRole("tabpanel")).not.toContainText("Task owner");
+    const bodyBox = await panel.locator(".workspace-body").boundingBox();
+    const asideBox = await aside.boundingBox();
+    expect(bodyBox).toBeTruthy();
+    expect(asideBox).toBeTruthy();
+    if (width > 768) expect(asideBox!.x).toBeGreaterThan(bodyBox!.x);
+    else {
+      expect(asideBox!.height).toBeLessThanOrEqual(361);
+      expect(bodyBox!.y).toBeGreaterThanOrEqual(asideBox!.y + asideBox!.height - 1);
+    }
+    const priority = aside.locator(".record-band-cell").filter({ has: page.locator("dt", { hasText: /^Priority$/ }) });
+    await priority.getByRole("button").click();
+    await page.getByRole("menuitem", { name: /High/ }).click();
+    await expect.poll(() => attempts).toBe(1);
+    await expect(priority).toContainText("Normal");
+    await priority.getByRole("button").click();
+    await page.getByRole("menuitem", { name: /High/ }).click();
+    await expect.poll(() => attempts).toBe(2);
+    await expect(priority).toContainText("High");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`task-properties-${width}.png`) });
+  });
+}
