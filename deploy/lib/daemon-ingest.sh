@@ -35,7 +35,9 @@ release_daemon_ingest() {
   deployment=$(railway_deploy_service "$DAEMON_INGEST_SERVICE" "$DAEMON_INGEST_ID")
   railway_wait_deployment "$DAEMON_INGEST_SERVICE" "$DAEMON_INGEST_ID" "$deployment" \
     || die "daemon ingestion deployment failed; the Worker route was not updated"
-  cloudflare_dns "$zone" "$DAEMON_INGEST_ID" "$DAEMON_INGEST_DOMAIN" dns-only
+  if [ "$release_mode" != update ]; then
+    cloudflare_dns "$zone" "$DAEMON_INGEST_ID" "$DAEMON_INGEST_DOMAIN" dns-only
+  fi
   health_wait_probe "$DAEMON_INGEST_SERVICE" || die "daemon ingestion origin did not become reachable"
 
   secret=$(railway_variables "$BACKEND_ID" | jq -r '.RELAY_EDGE_SECRET // empty')

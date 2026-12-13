@@ -40,11 +40,22 @@ needed.
 
 ## Running it
 
-After initial setup, trigger a deployment manually from the repository root:
+For routine code changes, push the commit to the configured GitHub branch,
+then run one command from the repository root.
 
 ```bash
-./deploy/deploy.sh release
+./deploy/deploy.sh update
 ```
+
+`update` deploys the branch head (or `RAILWAY_DEPLOY_COMMIT`) and checks the
+live endpoints. Local edits are excluded. It uses the existing API, background
+worker, Postgres, and any configured ingestion service. It keeps their Railway
+settings and skips DNS and zone setup. The web build still uses the configured
+origins and commit ID, and Worker publication checks its routes.
+
+Use `./deploy/deploy.sh up` for first setup, a missing service, or changes to
+service configuration, backend variables, domains, or Cloudflare settings.
+It provisions the infrastructure, deploys the code, and runs the same checks.
 
 Merging a PR or pushing a commit must not trigger a deployment. The manual
 release disables all existing target-service autodeploy triggers before any
@@ -55,7 +66,8 @@ manual release using this script; local code changes alone do not alter live
 Railway settings.
 
 ```bash
-deploy/deploy.sh up          # everything below, in order
+deploy/deploy.sh up          # provision Railway and Cloudflare, then release and verify
+deploy/deploy.sh update      # release and verify an existing deployment
 deploy/deploy.sh railway     # project, Postgres, services, variables, custom domains
 deploy/deploy.sh cloudflare  # DNS records, TLS Full (strict), origin-lock header, cache rules, speed settings
 deploy/deploy.sh release     # deploy the services and publish the UI for the configured hosting mode
@@ -67,12 +79,12 @@ deploy/deploy.sh restart     # restart the API, worker, and Railway web UI (see 
 deploy/deploy.sh region      # move Postgres and the services to RAILWAY_REGION (see below)
 ```
 
-Every step looks before it writes, so re-running converges and changes nothing
-that is already right. After the first run, `deploy.sh release` is the whole
-redeploy. It resolves `GITHUB_BRANCH` once and passes the same commit SHA to
-all services. It also changes an existing backend's start command to
-`relay serve`, creates `relay-worker` if missing, and sets its start command
-to `relay worker`, so this upgrade needs no separate `railway` phase.
+The standalone `release` command supports upgrades from an older deployment.
+It reapplies backend settings, switches the API to `relay serve`, and creates
+`relay-worker` with `relay worker` if missing. It skips final verification.
+
+All three commands resolve the source once and pin every service to the same
+commit. The web build reuses the validated Git source.
 For private repositories configure Git credentials, or set
 `RAILWAY_DEPLOY_COMMIT` to a full 40-character SHA. Releases remove automatic
 deployment triggers for each target service in the selected environment, so
@@ -93,7 +105,7 @@ Certificates are issued through the `_acme-challenge` records, which stay
 DNS-only, so the traffic records can be proxied from the start.
 
 The Computer ID data migration runs automatically when the backend starts,
-including production deployments through `up` or `release`. After deployment,
+including production deployments through `up`, `update`, or `release`. After deployment,
 run `deploy.sh agent-ids` to read its status from the newest successful backend
 deployment's logs, even if a later release failed. This command only reads
 Railway: it does not create resources or require direct database access.
@@ -122,7 +134,7 @@ restarted only when named, since the API is offline while it comes back). A
 restart keeps the same instance; if Railway refuses it, or the API still does
 not answer within `RESTART_HEALTH_SECONDS` (default 120), the script redeploys
 the same build, which starts a fresh instance and reruns the pre-deploy
-migrations. It never deploys a new commit — that is `release`.
+migrations. Use `update` to deploy a new commit.
 
 ## The web UI Worker
 
@@ -198,8 +210,8 @@ and PostgreSQL heartbeats for job health.
 The hosted Relay deployment uses `DAEMON_INGEST_DOMAIN=ingest.get-relay.cc`.
 For another Cloudflare zone, choose an unused subdomain of that zone. Set
 the hostname in your local deployment config and use an updated checkout.
-Run `deploy/deploy.sh release` for an existing deployment or
-`deploy/deploy.sh up` for a new deployment.
+Run `deploy/deploy.sh up` to provision the ingestion service and its DNS records.
+Subsequent code changes use `deploy/deploy.sh update`.
 
 The release probes the origin's health, checks its edge lock, and checks that
 requests to the browser API return `404` before installing the Worker route.
@@ -278,8 +290,7 @@ stops during Cloudflare setup, resume with:
 
 ```bash
 deploy/deploy.sh cloudflare
-deploy/deploy.sh release
-deploy/deploy.sh verify
+deploy/deploy.sh update
 ```
 
 ## What it sets

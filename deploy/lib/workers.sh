@@ -16,16 +16,12 @@ workers_build_export() (
   local dest=$1 runtime=$2 temporary image container name
   temporary=$(mktemp -d)
   trap 'rm -rf "$temporary"; [ -z "${container:-}" ] || docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
-  git init --bare --quiet "$temporary/source.git"
-  GIT_TERMINAL_PROMPT=0 git --git-dir="$temporary/source.git" fetch --quiet --depth=1 \
-    "https://github.com/$GITHUB_REPO.git" "$RELEASE_COMMIT" \
-    || die "cannot fetch release source $RELEASE_COMMIT; check Git credentials and repository access"
   mkdir -p "$runtime"
   for name in worker.js _headers; do
-    git --git-dir="$temporary/source.git" show "$RELEASE_COMMIT:deploy/workers/$name" > "$runtime/$name" \
+    git --git-dir="$RELEASE_SOURCE" show "$RELEASE_COMMIT:deploy/workers/$name" > "$runtime/$name" \
       || die "release $RELEASE_COMMIT is missing deploy/workers/$name"
   done
-  git --git-dir="$temporary/source.git" archive --format=tar "$RELEASE_COMMIT" \
+  git --git-dir="$RELEASE_SOURCE" archive --format=tar "$RELEASE_COMMIT" \
     | docker build --quiet -f web/Dockerfile --target build \
       --build-arg "NEXT_PUBLIC_RELAY_API_ORIGIN=$API_ORIGIN" \
       --build-arg "NEXT_PUBLIC_RELAY_SITE_URL=$WEB_ORIGIN" \

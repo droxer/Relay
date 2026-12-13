@@ -16,14 +16,7 @@ printf 'newer worker' > "$WORK/source/deploy/workers/worker.js"
 printf 'newer headers' > "$WORK/source/deploy/workers/_headers"
 git -C "$WORK/source" add .
 git -C "$WORK/source" -c user.name=Test -c user.email=test@example.invalid commit -qm newer
-# Redirect only the remote URL to the local fixture.
-git() {
-  local arg args=()
-  for arg in "$@"; do
-    case $arg in https://github.com/*.git) args+=("$WORK/source") ;; *) args+=("$arg") ;; esac
-  done
-  command git "${args[@]}"
-}
+RELEASE_SOURCE=$WORK/source/.git
 docker() {
   case $1 in
     build)

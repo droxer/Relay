@@ -2,6 +2,7 @@
 # Provision and deploy Relay on Railway behind Cloudflare.
 #
 #   deploy/deploy.sh up          railway → cloudflare → release → verify
+#   deploy/deploy.sh update      deploy code with existing backend settings → verify
 #   deploy/deploy.sh railway     project, Postgres, services, variables, domains
 #   deploy/deploy.sh cloudflare  DNS, TLS, origin-lock header, cache, speed settings
 #   deploy/deploy.sh release     deploy the API, background worker, and web UI, wait
@@ -55,7 +56,7 @@ config_path() {
 # Looks up the context and the app services; `railway` creates them. The web
 # service exists only when Railway hosts the UI (WEB_HOSTING=railway).
 resolve_services() {
-  railway_resolve_context
+  railway_resolve_context existing
   BACKEND_ID=$(railway_service_id "$BACKEND_SERVICE")
   [ -n "$BACKEND_ID" ] || die "service $BACKEND_SERVICE not found — run 'deploy.sh railway' first"
   workers_enabled && return
@@ -272,45 +273,65 @@ phase_cloudflare() {
 }
 
 phase_release() (
-  require_r2_storage
+  local release_mode=${1:-release}
+  if [ "$release_mode" != update ]; then
+    require_r2_storage
+  fi
   log "Release: $GITHUB_REPO@$GITHUB_BRANCH"
-  local postgres_id service_id service_repo name release_workspace
-  local -a app_services=("$BACKEND_SERVICE" "$WORKER_SERVICE" "$WEB_SERVICE")
+  local postgres_id service_id service_repo name release_workspace index
+  local -a service_ids app_services=("$BACKEND_SERVICE" "$WORKER_SERVICE" "$WEB_SERVICE")
   RELEASE_COMMIT=$(railway_release_commit)
   info "release commit $RELEASE_COMMIT (GitHub source; local edits are not uploaded)"
+  release_workspace=$(mktemp -d)
+  trap 'rm -rf "$release_workspace"' EXIT
+  local RELEASE_SOURCE="$release_workspace/source.git" INGEST_WORKER_SOURCE=
   if daemon_ingest_enabled; then
-    release_workspace=$(mktemp -d)
-    trap 'rm -rf "$release_workspace"' EXIT
     INGEST_WORKER_SOURCE="$release_workspace/daemon-ingest.js"
     app_services+=("$DAEMON_INGEST_SERVICE")
   fi
-  railway_validate_release
   resolve_services
-  for name in "${app_services[@]}"; do
-    service_id=$(railway_service_id "$name")
-    [ -n "$service_id" ] || continue
+  WORKER_ID=$(railway_service_id "$WORKER_SERVICE")
+  if workers_enabled; then
+    # A retained Railway web service must also have autodeploy disabled.
+    WEB_ID=$(railway_service_id "$WEB_SERVICE")
+  fi
+  service_ids=("$BACKEND_ID" "$WORKER_ID" "$WEB_ID")
+  if daemon_ingest_enabled; then
+    DAEMON_INGEST_ID=$(railway_service_id "$DAEMON_INGEST_SERVICE")
+    service_ids+=("$DAEMON_INGEST_ID")
+  fi
+  for index in "${!app_services[@]}"; do
+    name=${app_services[$index]}
+    service_id=${service_ids[$index]}
+    if [ -z "$service_id" ]; then
+      if [ "$release_mode" = update ] && [ "$name" != "$WEB_SERVICE" ]; then
+        die "service $name not found — run 'deploy.sh up' first"
+      fi
+      continue
+    fi
     service_repo=$(railway_service_repo "$service_id")
     [ -z "$service_repo" ] || [ "$service_repo" = "$GITHUB_REPO" ] \
       || die "$name is connected to $service_repo, expected $GITHUB_REPO"
   done
-  # Include a retained Railway UI even when Cloudflare hosts the web UI:
-  # leaving its branch trigger enabled still creates builds for merged PRs.
-  # Disable every target before any build starts.
-  for name in "${app_services[@]}"; do
-    service_id=$(railway_service_id "$name")
-    [ -n "$service_id" ] || continue
-    railway_disable_autodeploy "$service_id" || die "could not disable autodeploy for $name"
-  done
   postgres_id=$(railway_service_id "$POSTGRES_SERVICE")
   [ -n "$postgres_id" ] || die "service $POSTGRES_SERVICE not found — run 'deploy.sh railway' first"
+  railway_validate_release
+  # Disable every target before any build starts.
+  for index in "${!app_services[@]}"; do
+    service_id=${service_ids[$index]}
+    [ -n "$service_id" ] || continue
+    railway_disable_autodeploy "$service_id" || die "could not disable autodeploy for ${app_services[$index]}"
+  done
   railway_wait_deployment "$POSTGRES_SERVICE" "$postgres_id"
-  # Upgrade an existing combined deployment, including creating a worker when
-  # release is run without a separate provisioning phase.
-  railway_ensure_service "$BACKEND_SERVICE" backend
-  railway_upsert_variables "$BACKEND_ID" "$(backend_variables "$(railway_variables "$BACKEND_ID")")"
-  reconcile_mail_variables
-  configure_worker_service
-  configure_daemon_ingest_service
+  if [ "$release_mode" = release ]; then
+    # Upgrade an existing combined deployment, including creating a worker when
+    # release is run without a separate provisioning phase.
+    railway_ensure_service "$BACKEND_SERVICE" backend
+    railway_upsert_variables "$BACKEND_ID" "$(backend_variables "$(railway_variables "$BACKEND_ID")")"
+    reconcile_mail_variables
+    configure_worker_service
+    configure_daemon_ingest_service
+  fi
   if workers_enabled; then
     release_backend_and_worker
   else
@@ -405,7 +426,7 @@ phase_agent_ids() {
 main() {
   local command=${1:-}
   case $command in
-    up | railway | cloudflare | release | verify | mail | region | agent-ids | status | restart) ;;
+    up | update | railway | cloudflare | release | verify | mail | region | agent-ids | status | restart) ;;
     -h | --help | help | "")
       usage
       [ -n "$command" ] || exit 2
@@ -421,10 +442,12 @@ main() {
   validate_config
 
   case $command in
-    up)
-      phase_railway
-      phase_cloudflare
-      phase_release
+    up | update)
+      if [ "$command" = up ]; then
+        phase_railway
+        phase_cloudflare
+      fi
+      phase_release "$command"
       phase_verify
       ;;
     railway) phase_railway ;;

@@ -158,13 +158,48 @@ run_phases() {
   deploy railway && deploy cloudflare && deploy release
 }
 
+# Probes of the live hostnames answer $TEST_PROBE_CODE; every other request
+# reaches the mock API. Railway calls a hung process SUCCESS, so only the
+# probe can tell it is down.
+REAL_CURL=$(command -v curl)
+export REAL_CURL
+cat > "$WORK/bin/curl" <<'CURL_STUB'
+#!/usr/bin/env bash
+case "$*" in
+  *" -D - "*) printf 'Access-Control-Allow-Origin: https://get-relay.cc\nAccess-Control-Allow-Credentials: true\n' ; exit 0 ;;
+  *" -w "*up.railway.app*) echo 403; exit 0 ;;
+esac
+edge=false
+for arg in "$@"; do
+  case $arg in @/dev/fd/*) edge=true ;; esac
+done
+for arg in "$@"; do
+  case $arg in
+    https://ingest.get-relay.cc/healthz) printf '%s' "${TEST_INGEST_HEALTH_CODE:-200}"; exit 0 ;;
+    https://ingest.get-relay.cc/api/v1/daemon-nodes/release-probe/events)
+      if $edge; then printf 400; else printf 403; fi
+      exit 0 ;;
+    https://ingest.get-relay.cc/api/v1/auth/me)
+      if $edge; then printf 404; else printf 403; fi
+      exit 0 ;;
+  esac
+  case $arg in https://*get-relay.cc*) printf '%s' "${TEST_PROBE_CODE:-200}"; exit 0 ;; esac
+done
+exec "$REAL_CURL" "$@"
+CURL_STUB
+chmod +x "$WORK/bin/curl"
+
 echo "--- first run provisions everything (web UI on Workers)"
 start_mock
 write_config
 expect_failure "agent-ids does not provision a missing project" 'not found' deploy agent-ids
 STATE=$(state)
 check "agent-ids leaves an unprovisioned account untouched" '.projects | length == 0'
-run_phases 2>"$WORK/first.log" || { cat "$WORK/first.log"; exit 1; }
+expect_failure "update requires an existing project" 'not found' deploy update
+STATE=$(state)
+check "update leaves an unprovisioned account untouched" '.projects | length == 0'
+deploy up 2>"$WORK/first.log" || { cat "$WORK/first.log"; exit 1; }
+grep -q "All checks passed" "$WORK/first.log"
 FIRST=$(state)
 STATE=$FIRST
 
@@ -246,9 +281,17 @@ for name in relay-backend relay-worker; do
     "http://127.0.0.1:$PORT/graphql/v2" --data-binary "$(jq -nc --arg id "$SERVICE_ID" \
     '{query: "mutation Connect { serviceConnect }", variables: {id: $id, input: {repo: "droxer/Relay", branch: "main"}}}')" >/dev/null
 done
-deploy release 2>"$WORK/manual-release.log" || { cat "$WORK/manual-release.log"; exit 1; }
+write_config "RELAY_ADMIN_TOKEN=should-not-be-applied"
+deploy update 2>"$WORK/manual-release.log" || { cat "$WORK/manual-release.log"; exit 1; }
+grep -q "All checks passed" "$WORK/manual-release.log"
+if grep -Eq 'Railway: project|Cloudflare: zone' "$WORK/manual-release.log"; then
+  echo "FAIL  update ran provisioning"
+  exit 1
+fi
 STATE=$(state)
-check "manual release removes all legacy branch triggers" "[$BACKEND, $WORKER] | all(.triggers == [] and .deployments[0].commitSha == \"$SOURCE_COMMIT\")"
+check "update preserves deployed backend settings" "$BACKEND | .variables.RELAY_ADMIN_TOKEN != \"should-not-be-applied\""
+write_config
+check "update removes legacy triggers and deploys the selected commit" "[$BACKEND, $WORKER] | all(.triggers == [] and .deployments[0].commitSha == \"$SOURCE_COMMIT\")"
 
 echo "--- a failed backend release does not publish the web UI"
 curl -fsS -X POST -H 'Content-Type: application/json' "http://127.0.0.1:$PORT/__scenario" -d '{"relay-backend":"FAILED"}' >/dev/null
@@ -277,6 +320,7 @@ start_mock
 write_config
 deploy railway 2>/dev/null
 curl -fsS -X POST -H 'Content-Type: application/json' "http://127.0.0.1:$PORT/__remove_service" -d '{"name":"relay-worker"}' >/dev/null
+expect_failure "update refuses to provision a missing worker" 'relay-worker not found' deploy update
 LEGACY_BACKEND_ID=$(state | jq -r '.projects[].services | to_entries[] | select(.value.name == "relay-backend") | .key')
 # Simulate an existing branch-connected service with autodeploy enabled.
 curl -fsS -X POST -H 'Content-Type: application/json' -H 'Authorization: Bearer test-railway-token' \
@@ -362,7 +406,8 @@ expect_failure "a foreign Worker route is refused" "already serves Worker market
 echo "--- web UI on Railway (WEB_HOSTING=railway)"
 start_mock
 write_config 'WEB_HOSTING=railway'
-run_phases 2>"$WORK/railway.log" || { cat "$WORK/railway.log"; exit 1; }
+deploy up 2>"$WORK/railway.log" || { cat "$WORK/railway.log"; exit 1; }
+deploy update 2>>"$WORK/railway.log" || { cat "$WORK/railway.log"; exit 1; }
 STATE=$(state)
 check "four services" '[.projects[] | .services[] | .name] | sort == ["Postgres", "relay-backend", "relay-web", "relay-worker"]'
 check "web Dockerfile and healthcheck" "$WEB | .config | .builder == \"RAILPACK\" and .dockerfilePath == \"web/Dockerfile\" and .healthcheckPath == \"/healthz\" and .preDeployCommand == []"
@@ -543,32 +588,6 @@ deploy railway 2>/dev/null
 expect_failure "agent-ids requires a successful deployment" 'no successful deployment' deploy agent-ids
 
 echo "--- status and restart judge a service by its hostname, not its deployment"
-# Probes of the live hostnames answer $TEST_PROBE_CODE; every other request
-# reaches the mock API. Railway calls a hung process SUCCESS, so only the
-# probe can tell it is down.
-REAL_CURL=$(command -v curl)
-export REAL_CURL
-cat > "$WORK/bin/curl" <<'CURL_STUB'
-#!/usr/bin/env bash
-edge=false
-for arg in "$@"; do
-  case $arg in @/dev/fd/*) edge=true ;; esac
-done
-for arg in "$@"; do
-  case $arg in
-    https://ingest.get-relay.cc/healthz) printf '%s' "${TEST_INGEST_HEALTH_CODE:-200}"; exit 0 ;;
-    https://ingest.get-relay.cc/api/v1/daemon-nodes/release-probe/events)
-      if $edge; then printf 400; else printf 403; fi
-      exit 0 ;;
-    https://ingest.get-relay.cc/api/v1/auth/me)
-      if $edge; then printf 404; else printf 403; fi
-      exit 0 ;;
-  esac
-  case $arg in https://*get-relay.cc*) printf '%s' "${TEST_PROBE_CODE:-200}"; exit 0 ;; esac
-done
-exec "$REAL_CURL" "$@"
-CURL_STUB
-chmod +x "$WORK/bin/curl"
 mock_post() { curl -fsS --max-time 5 -X POST -H 'Content-Type: application/json' "http://127.0.0.1:$PORT/$1" -d "$2" >/dev/null; }
 start_mock
 write_config RESTART_HEALTH_SECONDS=2
@@ -629,7 +648,8 @@ expect_failure "an unhealthy ingestion origin blocks the route" 'ingestion origi
 STATE=$(state)
 check "the Worker route remains absent during failed bootstrap" '[.routes[] | select(.script == "relay-daemon-ingest")] | length == 0'
 unset TEST_INGEST_HEALTH_CODE
-run_phases 2>"$WORK/ingest.log" || { cat "$WORK/ingest.log"; exit 1; }
+deploy up 2>"$WORK/ingest.log" || { cat "$WORK/ingest.log"; exit 1; }
+deploy update 2>>"$WORK/ingest.log" || { cat "$WORK/ingest.log"; exit 1; }
 STATE=$(state)
 INGEST=$(svc relay-daemon-ingest)
 check "ingestion uses the pinned source and has a distinct connection budget" \
