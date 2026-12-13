@@ -273,15 +273,3 @@ button.github-import-row-state:hover {
   letter-spacing: var(--type-body-track);
   color: var(--err);
 }
-
-/* The record band's link to the issue an imported task came from. */
-.record-band-link {
-  color: inherit;
-  text-decoration: underline;
-  text-decoration-color: var(--line-1);
-  text-underline-offset: 2px;
-}
-
-.record-band-link:hover {
-  text-decoration-color: currentColor;
-}

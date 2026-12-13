@@ -44,6 +44,7 @@ input { accent-color: var(--action); margin: 0 }
 <header>
   <h1>Relay design tokens</h1>
   <nav aria-label="Preview settings">
+    <label>Scale <select id="scale"><option value="desktop">Desktop</option><option value="base">Mobile</option></select></label>
     <label>Density <select id="density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
     <label>Sample text <select id="language"><option value="en">English</option><option value="zh-CN">简体中文</option></select></label>
   </nav>
@@ -53,6 +54,7 @@ input { accent-color: var(--action); margin: 0 }
   <iframe title="Framed Sheet" data-theme="light"></iframe>
 </main>
 <template>
+  <link rel="stylesheet" href="../../web/src/styles/tokens/desktop.css">
   <link rel="stylesheet" href="../../web/src/styles/agent-stream.css">
   <link rel="stylesheet" href="../../web/src/styles/markdown.css">
   <link rel="stylesheet" href="../../web/src/styles/backlog-list.css">
@@ -121,14 +123,16 @@ for (const frame of document.querySelectorAll('iframe')) {
       doc.querySelector('#space').append(row)
     }
     function update() {
+      doc.body.classList.toggle('workspace-specimen', document.querySelector('#scale').value === 'desktop')
       doc.documentElement.lang = language.value
       article.dataset.density = density.value
       for (const row of doc.querySelectorAll('.scale')) {
         const css = frame.contentWindow.getComputedStyle(row.querySelector('span, i'))
         row.lastChild.textContent = row.querySelector('i') ? css.width :
-          Math.round(parseFloat(css.fontSize)) + ' / ' + Math.round(parseFloat(css.lineHeight)) + ' px · ' + css.fontWeight
+          Math.round(parseFloat(css.fontSize)) + ' / ' + Math.round(parseFloat(css.lineHeight)) + ' px · ' + css.fontWeight + ' · ' + (css.letterSpacing === 'normal' ? '0' : parseFloat(css.letterSpacing).toFixed(2)) + ' px tracking'
       }
     }
+    document.querySelector('#scale').addEventListener('change', update)
     density.addEventListener('change', update)
     language.addEventListener('change', update)
     update()

@@ -1,5 +1,6 @@
 "use client";
 
+import "../../styles/github-import-drawer.css";
 import { useId, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";

@@ -60,9 +60,9 @@ verification of the full application.
 ## Live preview
 
 Open [Design tokens](design-options/tokens.html) from a local checkout. Compare
-the dark and light sheets, toggle the task checkboxes, and switch density and
-sample language. The page reads production CSS and shows computed type and
-spacing values. Check the signed-in app separately for layout changes.
+the dark and light sheets, toggle the task checkboxes, and switch type scale, density and
+sample language. The page reads production CSS and shows computed size, line height,
+weight, tracking and spacing. Check the signed-in app separately for layout changes.
 
 ## Token architecture
 
@@ -360,14 +360,24 @@ and `zh-HK` (`"PingFang TC"`, `"Microsoft JhengHei UI"`,
 counts and table figures stay in the interface face with tabular numerals
 (`.tnum`, `tabular-nums`).
 
-| Use | Size / line | Weight |
-|---|---|---|
-| Page title | 22 / 30 | 600 |
-| Panel title, task detail title | 16 / 24 | 600 |
-| Agent conversation | 15 / 24 (desktop and mobile) | 400 |
-| Navigation, task lists, tables, forms | 14 / 22 | 400 text, 500 labels and buttons |
-| Timestamps, status meta | 12 / 18 | 400 |
-| Code, commands, logs | 13 / 20 | 400 (500–600 available for syntax emphasis) |
+The workspace and admin console load `tokens/desktop.css` at 821px and
+above with a fine primary pointer. Touch devices, narrower windows and
+public pages use the base scale. Both themes use identical metrics.
+Sizes below assume a 16px browser default.
+
+| Use | Desktop size / line | Base size / line | Weight |
+|---|---|---|---|
+| Page title | 20 / 28 | 22 / 30 | 600 |
+| Panel title, task detail title | 15 / 22 | 16 / 24 | 600 |
+| Agent conversation | 14 / 22 | 15 / 24 | 400 |
+| Navigation, task lists, tables, forms | 13 / 20 | 14 / 22 | 400 text, 500 labels and buttons |
+| Timestamps, status meta | 12 / 18 | 12 / 18 | 400 |
+| Code, commands, logs | 13 / 20 | 13 / 20 | 400 |
+
+English desktop labels and names use −0.01em tracking. Chinese keeps
+zero tracking and uses 21px interface lines and 24px transcript lines on
+desktop. Expanded desktop navigation leaves 8px between icon and label.
+The role specifications below describe the base scale.
 
 The display face is chosen by **content origin, not by size**: a fixed UI noun
 (Threads, Backlog, a drawer title) takes the display tier, while
@@ -415,7 +425,7 @@ it may not take a different size or weight — that is a different role.
 **Reading text sets solid; display tightens.** The platform UI
 faces carry per-size tracking of their own, so the reading tracks
 (`--track-body`, `--track-body-sm`) are 0. The display tier takes
-`--track-display` −0.05em (~1.4px at 28px), eveland's display tracking, so
+`--track-display` −0.03em (~0.84px at 28px), eveland's display tracking, so
 titles and numerals settle.
 `--track-caps` 0.03em is read only by short codes that are not translated
 copy — the login skin's mono labels and the language badge's locale codes
@@ -441,10 +451,10 @@ Switzer uses 400 for reading, 500 for names, labels and controls, and 600
 for titles, headings, display and emphasis. The root uses 87.5% of the
 browser default so the rem scale follows user preferences.
 
-The sans scale is **12 / 14 / 15 / 16 / 22 / 28px**. Document subheadings
+The base sans scale is **12 / 14 / 15 / 16 / 22 / 28px**. Document subheadings
 use 18px. The landing hero scales between 22 and 36px. Code stays at 13px
-in JetBrains Mono. Transcripts use 15px on a 24px line with extra leading for
-Chinese text. Consecutive transcript paragraphs have a 20px gap. Inline code
+in JetBrains Mono. Consecutive transcript paragraphs have a 12px gap on
+desktop and 20px on the base scale. Inline code
 uses a light control wash with 4px horizontal padding. Document previews
 retain their own 16px paragraph spacing and code treatment.
 
@@ -513,8 +523,8 @@ through to `--font-cjk`, which follows `<html lang>`.
   height off the ladder means the control is mis-classified. Coarse pointers
   raise every interactive element to `--touch-target` 44px (`a11y.css`).
 - **Density** uses `[data-density="compact"]` on dense containers to reduce
-  `--sp-row` from 16px to 12px and tile height to 116px. List text stays
-  at 14px. Chinese layouts keep their looser leading and 144px tiles.
+  `--sp-row` from 12px to 8px on desktop and 16px to 12px on the base scale.
+  Density changes preserve the active font size. Compact tiles use 116px. Chinese layouts keep their looser leading and 144px tiles.
 - **Atom sizes:** status dots `--dot-sm` 6 (in a chip) · `--dot` 8 (a row's
   pip) · `--dot-lg` 10 (presence on an avatar); avatars `--avatar-xs`…`3xl`
   (20–80px); CSS-drawn glyphs `--icon-*`, mirrored by `ICON` in
@@ -834,7 +844,7 @@ readout: live-carrying elements when work is in flight, none when idle.
 | Default | `--control-h` | 36px | `default`, `icon`, `cta` | `default` |
 | Large | `--control-h-lg` | 40px | `lg`, `icon-lg` | — |
 
-Button labels are 14px/500 (`text-sm font-medium`) at every size; height and
+Button labels are 13px/500 on desktop and 14px/500 on the base scale (`text-sm font-medium`) at every size; height and
 padding separate the tiers. `dimensionScales.test.ts` keeps the primitive's
 sizes on the ladder. Touch controls increase to the shared target floor;
 compact visual controls use separate hit areas. Do not change row density as

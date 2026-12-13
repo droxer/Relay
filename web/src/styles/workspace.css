@@ -149,6 +149,18 @@
 
 /* ---- record band + shared tab body ---------------------------------- */
 
+/* The record band's link to the issue an imported task came from. */
+.record-band-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--line-1);
+  text-underline-offset: 2px;
+}
+
+.record-band-link:hover {
+  text-decoration-color: currentColor;
+}
+
 /* The read-only spine of a record, printed identically under the header on
    every tab. It reuses the metric strip's geometry — flush cells divided by
    hairlines, eyebrow above value — but carries facts instead of counts that

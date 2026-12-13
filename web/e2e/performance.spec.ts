@@ -1061,6 +1061,7 @@ for (const { path, panel } of [
     expect(css).not.toContain(katexStylesSignature);
     if (path.startsWith("/settings")) {
       expect(css.includes(adminDashboardStylesSignature)).toBe(false);
+      expect(css).not.toContain(".github-import-row{");
       const sheets = [...assets].filter(([path]) => path.endsWith(".css"));
       const bytes = (await Promise.all(sheets.map(async ([, body]) => brotliCompressSync(await body, {
         params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 5 },

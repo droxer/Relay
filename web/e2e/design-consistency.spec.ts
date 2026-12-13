@@ -24,8 +24,32 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("button", { name: `${theme === "light" ? "Light" : "Dark"} theme` }).click();
     });
 
+    test("workspace typography follows viewport, pointer and language", async ({ page }) => {
+      const fine = await page.evaluate(() => matchMedia("(pointer: fine)").matches);
+      const answer = page.getByTestId("transcript-sample").locator("p").first();
+      for (const width of [320, 390, 768, 820, 821, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 850 });
+        const desktop = width > 820 && fine;
+        for (const lang of ["en", "zh-CN", "zh-TW"]) {
+          await page.evaluate(locale => { document.documentElement.lang = locale; }, lang);
+          const metrics = await answer.evaluate(el => {
+            const css = getComputedStyle(el);
+            return [parseFloat(getComputedStyle(document.body).fontSize), parseFloat(css.fontSize),
+              parseFloat(css.lineHeight), parseFloat(css.getPropertyValue("--type-label-track")),
+              el.scrollWidth - el.clientWidth];
+          });
+          expect(metrics[0]).toBeCloseTo(desktop ? 13 : 14, 1);
+          expect(metrics[1]).toBeCloseTo(desktop ? 14 : 15, 1);
+          expect(metrics[2]).toBeCloseTo(lang === "en" ? (desktop ? 22 : 24) : (desktop ? 24 : 26.7), 1);
+          expect(metrics[3]).toBe(desktop && lang === "en" ? -0.01 : 0);
+          expect(metrics[4]).toBeLessThanOrEqual(1);
+        }
+      }
+    });
+
     test("controls and file lists stay compact while documents use a reading hierarchy", async ({ page }) => {
       const field = page.getByRole("textbox", { name: "Page input", exact: true });
+      const desktop = await page.evaluate(() => matchMedia("(min-width: 821px) and (pointer: fine)").matches);
       const reading = await tokenStyle(field, "font-size", "var(--fs-2)");
       const caption = await tokenStyle(field, "font-size", "var(--fs-1)");
       const documentBody = await tokenStyle(field, "font-size", "var(--fs-document)");
@@ -45,7 +69,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.locator(".workspace-pick-meta")).toHaveCSS("font-size", reading);
       const answer = page.getByTestId("transcript-sample");
       await expect(answer.locator("p").first()).toHaveCSS("font-size", await tokenStyle(answer, "font-size", "var(--fs-transcript)"));
-      await expect(answer.locator("p").first()).toHaveCSS("margin-bottom", "20px");
+      await expect(answer.locator("p").first()).toHaveCSS("margin-bottom", desktop ? "12px" : "20px");
       await expect(answer.locator("code")).toHaveCSS("padding-inline-start", "4px");
       await expect(page.locator(".doc-prose")).toHaveCSS("font-size", documentBody);
       await expect(page.locator(".doc-prose h1")).toHaveCSS("font-size", documentTitle);
@@ -61,14 +85,15 @@ for (const theme of ["light", "dark"] as const) {
       // font preference; the touch floor must grow rather than stay at 16px.
       await page.evaluate(() => { document.documentElement.style.fontSize = "175%"; });
       const fileName = page.locator(".workspace-pick-title");
+      const desktop = await page.evaluate(() => matchMedia("(min-width: 821px) and (pointer: fine)").matches);
       const reading = await tokenStyle(fileName, "font-size", "var(--fs-2)");
-      expect(parseFloat(reading)).toBeCloseTo(28, 1);
+      expect(parseFloat(reading)).toBeCloseTo(desktop ? 26 : 28, 1);
       await expect(fileName).toHaveCSS("font-size", reading);
       const documentBody = await tokenStyle(fileName, "font-size", "var(--fs-document)");
       expect(parseFloat(documentBody)).toBeCloseTo(32, 1);
       const answer = page.getByTestId("transcript-sample");
       await expect(answer.locator("p").first()).toHaveCSS("font-size", await tokenStyle(answer, "font-size", "var(--fs-transcript)"));
-      await expect(answer.locator("p").first()).toHaveCSS("margin-bottom", "20px");
+      await expect(answer.locator("p").first()).toHaveCSS("margin-bottom", desktop ? "12px" : "20px");
       await expect(answer.locator("code")).toHaveCSS("padding-inline-start", "4px");
       await expect(page.locator(".doc-prose")).toHaveCSS("font-size", documentBody);
       const field = page.getByRole("textbox", { name: "Page input", exact: true });
@@ -438,10 +463,10 @@ test("token preview compares both themes at comfortable and compact densities", 
   for (const theme of ["dark", "light"]) {
     const frame = page.frameLocator(`iframe[data-theme="${theme}"]`);
     const row = frame.locator(".row").first();
-    await expect(row).toHaveCSS("padding-top", "16px");
-    await expect(frame.locator("#type")).toContainText("15 / 24 px");
+    await expect(row).toHaveCSS("padding-top", "12px");
+    await expect(frame.locator("#type")).toContainText("14 / 22 px");
     const prose = frame.locator(".agent-prose:visible");
-    await expect(prose.locator("p").first()).toHaveCSS("margin-bottom", "20px");
+    await expect(prose.locator("p").first()).toHaveCSS("margin-bottom", "12px");
     await expect(prose.locator("code")).toHaveCSS("padding-inline-start", "4px");
     const checkbox = row.getByRole("checkbox");
     await checkbox.press("Space");
@@ -454,8 +479,14 @@ test("token preview compares both themes at comfortable and compact densities", 
   await page.selectOption("#language", "zh-CN");
   for (const theme of ["dark", "light"]) {
     const frame = page.frameLocator(`iframe[data-theme="${theme}"]`);
-    await expect(frame.locator(".row").first()).toHaveCSS("padding-top", "12px");
+    await expect(frame.locator(".row").first()).toHaveCSS("padding-top", "8px");
     await expect(frame.locator(".agent-prose:visible")).toContainText("重试");
+    await expect(frame.locator("#type")).toContainText("14 / 24 px");
+    expect(await frame.locator("article").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+  await page.selectOption("#scale", "base");
+  for (const theme of ["dark", "light"]) {
+    const frame = page.frameLocator(`iframe[data-theme="${theme}"]`);
     await expect(frame.locator("#type")).toContainText("15 / 27 px");
     expect(await frame.locator("article").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   }

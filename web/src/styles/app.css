@@ -5,6 +5,7 @@
    join the same `relay` layer in their original order, after landing.css, and
    a11y.css stays last. */
 
+@import "./tokens/desktop.css" layer(relay) (min-width: 821px) and (pointer: fine);
 @import "./empty-state.css" layer(relay);
 @import "./onboarding.css" layer(relay);
 @import "./shell.css" layer(relay);
@@ -60,7 +61,6 @@
 @import "./issues.css" layer(relay);
 @import "./agents.css" layer(relay);
 @import "./skills.css" layer(relay);
-@import "./github-import.css" layer(relay);
 @import "./teams.css" layer(relay);
 @import "./computer.css" layer(relay);
 @import "./home.css" layer(relay);

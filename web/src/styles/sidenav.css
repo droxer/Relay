@@ -345,7 +345,7 @@
 .sidenav-panel[data-expanded="true"] .sidenav-btn {
   display: flex;
   align-items: center;
-  gap: var(--sp-3);
+  gap: var(--nav-item-gap, var(--sp-3));
   width: 100%;
   /* Lets the label's min-width:0 take effect: without it the row floors at
      its content width and the ellipsis never engages. */
