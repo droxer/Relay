@@ -4,6 +4,7 @@ import { SectionShell, SectionRailPanel } from "./SectionShell";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "./PageHeader";
 import { SectionNav, type SectionNavItem } from "./SectionNav";
+import { settingsSections } from "../lib/settingsSections";
 import { hrefForSettingsSection } from "../lib/appRoute";
 import { AppearanceSection, LanguageSection } from "./settings/PreferenceSections";
 import type { CurrentUser } from "../types";
@@ -37,8 +38,7 @@ type SettingsPageProps = {
  * speaks. The rail-and-content shape is the shared one (see section-rail.css),
  * the same the control panel uses for the org-level equivalents. Each section
  * is a plain option list, so the column gives it a header and a scrolling
- * body. Computers and Skills used to be sections here; they are Infra pages
- * of their own now (`/computers`, `/skills`).
+ * body. The command menu uses the same section labels and destinations.
  */
 export function SettingsPage({
   user,
@@ -52,13 +52,16 @@ export function SettingsPage({
 }: SettingsPageProps) {
   const { t } = useTranslation();
 
-  const items: SectionNavItem<SettingsSection>[] = [
-    { id: "account", label: t("account.title"), Icon: IdentityUser, href: hrefForSettingsSection("account") },
-    { id: "connections", label: t("connections.title"), Icon: AdminConnect, href: hrefForSettingsSection("connections") },
-    { id: "notifications", label: t("notifications.title"), Icon: NavNotifications, href: hrefForSettingsSection("notifications") },
-    { id: "tags", label: t("tags.manager.title"), Icon: PrefTags, href: hrefForSettingsSection("tags") },
-    { id: "appearance", label: t("pref.appearance"), Icon: PrefAppearance, href: hrefForSettingsSection("appearance") },
-  ];
+  const icons = {
+    account: IdentityUser,
+    connections: AdminConnect,
+    notifications: NavNotifications,
+    tags: PrefTags,
+    appearance: PrefAppearance,
+  };
+  const items: SectionNavItem<SettingsSection>[] = settingsSections.map(({ id, labelKey }) => ({
+    id, label: t(labelKey), Icon: icons[id], href: hrefForSettingsSection(id),
+  }));
   const activeNavSection: SettingsSection = section === "language" ? "appearance" : section;
   const sectionLabel = items.find((item) => item.id === activeNavSection)?.label ?? t("nav.settings");
 

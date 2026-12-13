@@ -25,7 +25,7 @@ import { describeAgentRosterStatus } from "../lib/agentStatus";
 import { AgentDetailPage } from "./AgentDetailPage";
 import { MobileTopbarBack } from "./MobileTopbarSlot";
 import { PageHeader } from "./PageHeader";
-import { RelayEmptyState } from "./RelayEmptyState";
+import { ClearSearchButton, RelayEmptyState } from "./RelayEmptyState";
 import { Button } from "@/components/ui/button";
 import { CreateAgentDialog } from "./agents/CreateAgentDialog";
 import { ListSkeleton } from "./ListSkeleton";
@@ -208,7 +208,7 @@ function AgentsPageView({
             the page's heading) at the shared 17px rail-title rung. */}
         <PageHeader
           title={t("agents_page.title")}
-          count={t("agents_page.sub", { count: activeAgents.length })}
+          count={activeAgents.length ? t("agents_page.sub", { count: activeAgents.length }) : undefined}
           titleAs="h1"
           titleVariant="title"
           topbarActions={detailAgent ? "inactive" : true}
@@ -229,7 +229,7 @@ function AgentsPageView({
           }
         />
 
-        <div className="list-filter-bar">
+        {activeAgents.length > 0 && <div className="list-filter-bar">
           <SearchInput
             className="list-filter-search"
             iconSize={ICON.sm}
@@ -239,7 +239,7 @@ function AgentsPageView({
             placeholder={t("agents_page.search_placeholder")}
             onChange={(event) => setQuery(event.target.value)}
           />
-        </div>
+        </div>}
 
         {loading ? (
           <ListSkeleton label={t("admin.loading")} />
@@ -252,8 +252,9 @@ function AgentsPageView({
         ) : visibleAgents.length === 0 ? (
           <RelayEmptyState feature="agents"
             title={activeAgents.length === 0 ? t("agents_page.empty_title") : t("agents_page.empty_filtered_title")}
-            body={activeAgents.length === 0 ? t("agents_page.empty_body") : t("agents_page.empty_filtered_body")}
-            actions={activeAgents.length === 0 && currentUser.userId ? <Button type="button" onClick={() => setCreateOpen(true)}>{t("agents_page.create_action")}</Button> : undefined}
+            body={activeAgents.length === 0 ? t("agents_page.empty_body") : undefined}
+            actions={activeAgents.length ? <ClearSearchButton onClear={() => setQuery("")} />
+                : currentUser.userId ? <Button type="button" onClick={() => setCreateOpen(true)}>{t("agents_page.create_action")}</Button> : undefined}
           />
         ) : (
           // Banded by the computer each agent runs on — the infrastructure is

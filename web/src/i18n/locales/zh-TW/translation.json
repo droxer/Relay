@@ -244,6 +244,7 @@
     "no_matching_threads": "沒有符合的活動",
     "search_label": "搜尋專案",
     "search_placeholder": "搜尋專案…",
+    "no_matches": "沒有符合的專案",
     "no_projects": "暫無專案",
     "shared_workspace": "專案工作區",
     "page_kicker": "專案",
@@ -2212,7 +2213,7 @@
     }
   },
   "pref": {
-    "appearance": "外觀",
+    "appearance": "外觀與語言",
     "language": "語言",
     "save": "儲存",
     "saving": "正在儲存…",
@@ -2220,11 +2221,8 @@
     "theme": {
       "group": "主題",
       "light": "淺色",
-      "light_sub": "暖石邊框與純白畫布",
       "dark": "深色",
-      "dark_sub": "中性炭黑畫布",
-      "system": "系統",
-      "system_sub": "跟隨系統外觀"
+      "system": "跟隨系統"
     }
   },
   "transcript": {
@@ -3372,6 +3370,7 @@
     "loading": "正在載入…"
   },
   "filters": {
+    "clear_search": "清除搜尋",
     "add_filter": "新增篩選",
     "display": "顯示",
     "search_fields": "搜尋篩選項…",

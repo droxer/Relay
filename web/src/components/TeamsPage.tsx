@@ -17,7 +17,7 @@ import {
 } from "./icons";
 import { MobileTopbarBack } from "./MobileTopbarSlot";
 import { PageHeader } from "./PageHeader";
-import { RelayEmptyState } from "./RelayEmptyState";
+import { ClearSearchButton, RelayEmptyState } from "./RelayEmptyState";
 import { IdentityMark } from "./IdentityMark";
 import { ProfileImage } from "./ProfileImagePicker";
 import { TeamDrawer } from "./admin/TeamDrawer";
@@ -131,7 +131,7 @@ export function TeamsPage({
       <div className="teams-roster">
         <PageHeader
           title={t("teams.title")}
-          count={t("teams.count", { count: teams.length })}
+          count={teams.length ? t("teams.count", { count: teams.length }) : undefined}
           titleAs="h2"
           titleVariant="title"
           topbarActions={selectedTeam ? "inactive" : true}
@@ -152,7 +152,7 @@ export function TeamsPage({
 
         {/* The shared filter band every list rail carries (inputs.css), so a
             roster is searched the same way wherever you are. */}
-        <div className="list-filter-bar">
+        {teams.length > 0 && <div className="list-filter-bar">
           <SearchInput
             className="list-filter-search"
             iconSize={ICON.sm}
@@ -162,7 +162,7 @@ export function TeamsPage({
             placeholder={t("teams.search_placeholder")}
             onChange={(event) => setQuery(event.target.value)}
           />
-        </div>
+        </div>}
 
         <div className="teams-page-body">
           {loading ? (
@@ -176,8 +176,9 @@ export function TeamsPage({
           ) : visibleTeams.length === 0 ? (
             <RelayEmptyState feature="teams"
               title={teams.length === 0 ? t("teams.empty_title") : t("teams.empty_filtered_title")}
-              body={teams.length === 0 ? t("teams.empty_body") : t("teams.empty_filtered_body")}
-              actions={teams.length === 0 ? <Button type="button" onClick={() => setAddTeam(true)}>{t("teams.add")}</Button> : undefined}
+              body={teams.length === 0 ? t("teams.empty_body") : undefined}
+              actions={teams.length ? <ClearSearchButton onClear={() => setQuery("")} />
+                : <Button type="button" onClick={() => setAddTeam(true)}>{t("teams.add")}</Button>}
             />
           ) : (
             /* A roster rail, not a table: no column header, and rows are

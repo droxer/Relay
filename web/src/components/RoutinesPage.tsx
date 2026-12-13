@@ -390,6 +390,9 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
      rail says. */
   const sectionNarrowed = activeRoutineFilterCount(filters) > 0 || filters.query.trim().length > 0;
 
+  const filtered = sectionNarrowed || filters.state !== "all";
+  const emptyCatalog = !filtered && routineCount === 0;
+
   // Quick-assign entry from a card/row: same drawer, focus on the picker.
   function assignTask(task: RelayTaskListItem) {
     assignmentTarget.current = task.id;
@@ -492,10 +495,12 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
           ) : loading ? <ListSkeleton label={t("routine.loading")} />
           : filteredTasks.length === 0 ? (
             <BoardEmpty feature="routines"
-              title={routineCount === 0 ? t("routine.no_routines_title") : t("routine.no_match_title")}
-              body={routineCount === 0 ? t("routine.no_routines_body") : t("routine.no_match_body")}
-              createLabel={!readOnly && routineCount === 0 ? t("routine.new") : undefined}
-              onCreate={!readOnly && routineCount === 0 ? () => openRoutineForm(emptyRoutineForm(currentUser)) : undefined}
+              title={emptyCatalog ? t("routine.no_routines_title") : t("routine.no_match_title")}
+              body={emptyCatalog ? t("routine.no_routines_body") : t("routine.no_match_body")}
+              clearLabel={filtered ? t("backlog.clear_filters") : undefined}
+              onClear={filtered ? () => { setFilters(initialRoutineFilters); setPage(1); } : undefined}
+              createLabel={!readOnly && emptyCatalog ? t("routine.new") : undefined}
+              onCreate={!readOnly && emptyCatalog ? () => openRoutineForm(emptyRoutineForm(currentUser)) : undefined}
             />
           ) : (
             /* One table, one header, no bands: the rail beside this list has

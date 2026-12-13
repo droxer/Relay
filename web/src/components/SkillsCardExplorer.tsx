@@ -368,14 +368,14 @@ export function SkillsCardExplorer({
     <div className="skills-cards-shell">
       <PageHeader
         title={t("skills.title")}
-        count={t("skills.count", { count: totalSkillsCount })}
+        count={totalSkillsCount ? t("skills.count", { count: totalSkillsCount }) : undefined}
         titleAs="h2"
         titleVariant="title"
         topbarActions
         actions={headerActions}
       />
 
-      <div className="skills-cards-toolbar">
+      {totalSkillsCount > 0 && <div className="skills-cards-toolbar">
         <SearchInput
           className="list-filter-search skills-cards-search"
           iconSize={ICON.sm}
@@ -454,7 +454,7 @@ export function SkillsCardExplorer({
             </Button>
           ) : null}
         </div>
-      </div>
+      </div>}
 
       <div className="skills-cards-scroll">
         <div className="skills-cards-canvas">

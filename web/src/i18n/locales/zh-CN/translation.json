@@ -244,6 +244,7 @@
     "no_matching_threads": "没有匹配的活动",
     "search_label": "搜索项目",
     "search_placeholder": "搜索项目…",
+    "no_matches": "没有匹配的项目",
     "no_projects": "暂无项目",
     "shared_workspace": "项目工作区",
     "page_kicker": "项目",
@@ -2212,7 +2213,7 @@
     }
   },
   "pref": {
-    "appearance": "外观",
+    "appearance": "外观与语言",
     "language": "语言",
     "save": "保存",
     "saving": "正在保存…",
@@ -2220,11 +2221,8 @@
     "theme": {
       "group": "主题",
       "light": "浅色",
-      "light_sub": "暖石边框与纯白画布",
       "dark": "深色",
-      "dark_sub": "中性炭黑画布",
-      "system": "系统",
-      "system_sub": "跟随系统外观"
+      "system": "跟随系统"
     }
   },
   "transcript": {
@@ -3372,6 +3370,7 @@
     "loading": "正在加载…"
   },
   "filters": {
+    "clear_search": "清空搜索",
     "add_filter": "添加筛选",
     "display": "显示",
     "search_fields": "搜索筛选项…",

@@ -30,7 +30,7 @@ import { PageHeader } from "./PageHeader";
 import { MobileTopbarBack, PHONE_QUERY } from "./MobileTopbarSlot";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { SearchInput } from "@/components/ui/search-input";
-import { RelayEmptyState } from "./RelayEmptyState";
+import { ClearSearchButton, RelayEmptyState } from "./RelayEmptyState";
 import { compactDate } from "../lib/workspaceFormat";
 import { filterSkillGroups, grantedAgentCountFor, groupSkills, isSkillGrantedToViewer, searchSkillGroups, type SkillGrantFilter } from "../lib/skillGroups";
 import { buildSkillAccessModel } from "../lib/skillAccess";
@@ -422,7 +422,7 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
 
   const headerActions = (
     <div className="skills-header-actions">
-      <div className="view-toggle" role="group" aria-label={t("skills.view_label")}>
+      {skills.length > 0 && <div className="view-toggle" role="group" aria-label={t("skills.view_label")}>
         <Button
           variant="ghost"
           type="button"
@@ -445,7 +445,7 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
         >
           <ViewList size={ICON.sm} aria-hidden="true" />
         </Button>
-      </div>
+      </div>}
       <Button
         variant="ghost"
         type="button"
@@ -834,7 +834,7 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
             (source · visibility), not surface identity. */}
         <PageHeader
           title={t("skills.title")}
-          count={t("skills.count", { count: skills.length })}
+          count={skills.length ? t("skills.count", { count: skills.length }) : undefined}
           titleAs="h2"
           titleVariant="title"
           topbarActions={phone && selectedId ? "inactive" : true}
@@ -845,7 +845,7 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
             library rail shipped without one, so it was the only roster of the
             four that could not be searched — and the only one whose header sat
             straight on its list. */}
-        <div className="list-filter-bar">
+        {skills.length > 0 && <div className="list-filter-bar">
           <SearchInput
             className="list-filter-search"
             iconSize={ICON.sm}
@@ -855,7 +855,7 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
             placeholder={t("skills.search_placeholder")}
             onChange={(event) => setQuery(event.target.value)}
           />
-        </div>
+        </div>}
 
         {skillsQuery.isLoading ? (
           <ListSkeleton label={t("skills.loading")} />
@@ -875,9 +875,9 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
              does not — the fix there is to change the search, not to publish. */
           <RelayEmptyState feature="skills"
             title={skills.length ? t("skills.empty_filtered_title") : t("skills.empty_title")}
-            body={skills.length ? t("skills.empty_filtered_body") : t("skills.empty_body")}
+            body={skills.length ? undefined : t("skills.empty_body")}
             actions={
-              skills.length ? undefined : (
+              skills.length ? <ClearSearchButton onClear={() => setQuery("")} /> : (
                 <Button type="button" variant="outline" onClick={openCreate}>
                   {t("skills.create_action")}
                 </Button>

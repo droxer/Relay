@@ -13,7 +13,7 @@ import { WORKFLOW_LIMITS } from "../lib/workflowTeamDraft";
 import type { CurrentUser, DaemonNodeMonitorRecord, WorkflowPreview } from "../types";
 import { ActionAdd, ICON, NavWorkflows } from "./icons";
 import { PageHeader } from "./PageHeader";
-import { RelayEmptyState } from "./RelayEmptyState";
+import { ClearSearchButton, RelayEmptyState } from "./RelayEmptyState";
 import { TonePill } from "./StatusPill";
 import { ListSkeleton } from "./ListSkeleton";
 import { ListRailResizeHandle } from "@/components/ListRailResize";
@@ -156,7 +156,7 @@ export function WorkflowsPage({
       <div className="teams-roster">
         <PageHeader
           title={t("workflows.title")}
-          count={t("workflows.count", { count: workflows.length })}
+          count={workflows.length ? t("workflows.count", { count: workflows.length }) : undefined}
           titleAs="h1"
           titleVariant="title"
           topbarActions={selectedWorkflow ? "inactive" : true}
@@ -173,7 +173,7 @@ export function WorkflowsPage({
           )}
         />
 
-        <div className="list-filter-bar">
+        {workflows.length > 0 && <div className="list-filter-bar">
           <SearchInput
             className="list-filter-search"
             iconSize={ICON.sm}
@@ -183,7 +183,7 @@ export function WorkflowsPage({
             placeholder={t("workflows.search_placeholder")}
             onChange={(event) => setQueryText(event.target.value)}
           />
-        </div>
+        </div>}
 
         <div className="teams-page-body">
           {visibleWorkflows.length > 0 ? (
@@ -236,12 +236,14 @@ export function WorkflowsPage({
               actions={<Button type="button" variant="outline" onClick={() => void query.refetch()}>{t("workspace.retry")}</Button>}
             />
           ) : workflows.length === 0 ? (
-            <RelayEmptyState feature="workflows" title={t("workflows.no_workflows_available")} />
+            <RelayEmptyState feature="workflows" title={t("workflows.no_workflows_available")}
+              actions={<Button type="button" onClick={() => setCreateOpen(true)}>{t("workflow.create")}</Button>}
+            />
           ) : visibleWorkflows.length === 0 ? (
             <RelayEmptyState
               feature="workflows"
               title={t("workflows.empty_filtered_title")}
-              body={t("workflows.empty_filtered_body")}
+              actions={<ClearSearchButton onClear={() => setQueryText("")} />}
             />
           ) : null}
         </div>

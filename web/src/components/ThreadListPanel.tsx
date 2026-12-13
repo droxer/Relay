@@ -8,7 +8,7 @@ import {
 import { PageHeader } from "./PageHeader";
 import { ProjectMark } from "./ProjectMark";
 import { ResizeHandle } from "@/components/ui/ResizeHandle";
-import { RelayEmptyState } from "./RelayEmptyState";
+import { ClearSearchButton, RelayEmptyState } from "./RelayEmptyState";
 import { ThreadRow, type ThreadItem } from "./ThreadRow";
 import { groupThreads, groupThreadsByActivity } from "../lib/threadGroups";
 import { buildThreadWaitIndex } from "../lib/awaitingInput";
@@ -376,7 +376,8 @@ export function ThreadListPanel({
           ) : directoryState === "filtered-empty" ? (
             <RelayEmptyState feature="threads"
               className="conversation-empty"
-              title={t("thread.no_matches")}
+              title={t("project.no_matches")}
+              actions={<ClearSearchButton onClear={() => setQuery("")} />}
             />
           ) : directoryState === "empty" ? (
             <RelayEmptyState feature="threads"
@@ -391,44 +392,20 @@ export function ThreadListPanel({
           ) : null
         ) : threadsLoading && threads.length === 0 ? (
           <ListSkeleton label={t("thread.transcript_loading")} />
-        ) : threads.length === 0 && kindFilter !== THREAD_KIND_FILTER_ALL && !projectFiltered ? (
+        ) : threads.length === 0 && (projectFiltered || kindFilter !== THREAD_KIND_FILTER_ALL) ? (
           <RelayEmptyState feature="threads"
             className="conversation-empty"
-            title={query.trim() ? t("thread.no_matches") : t(`thread.kind_filter_empty_${kindFilter}`)}
+            title={query.trim() ? t("thread.no_matches")
+              : kindFilter === THREAD_KIND_FILTER_ALL ? t("thread.project_filter_empty")
+              : projectFiltered ? t(`thread.project_kind_filter_empty_${kindFilter}`)
+              : t(`thread.kind_filter_empty_${kindFilter}`)}
             actions={(
-              <Button type="button" variant="outline" onClick={() => onKindFilterChange(THREAD_KIND_FILTER_ALL)}>
+              <Button type="button" variant="outline" onClick={() => {
+                setQuery("");
+                if (projectFiltered) onProjectFilterChange(THREAD_PROJECT_FILTER_ALL);
+                if (kindFilter !== THREAD_KIND_FILTER_ALL) onKindFilterChange(THREAD_KIND_FILTER_ALL);
+              }}>
                 {t("thread.kind_filter_clear")}
-              </Button>
-            )}
-          />
-        ) : threads.length === 0 && projectFiltered && kindFilter !== THREAD_KIND_FILTER_ALL ? (
-          // Both filters are active: name the combination and clear both in
-          // one step, so the person never lands on a second empty state.
-          <RelayEmptyState feature="threads"
-            className="conversation-empty"
-            title={query.trim() ? t("thread.no_matches") : t(`thread.project_kind_filter_empty_${kindFilter}`)}
-            actions={(
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  onProjectFilterChange(THREAD_PROJECT_FILTER_ALL);
-                  onKindFilterChange(THREAD_KIND_FILTER_ALL);
-                }}
-              >
-                {t("thread.kind_filter_clear")}
-              </Button>
-            )}
-          />
-        ) : threads.length === 0 && projectFiltered ? (
-          // The filter, not the account, emptied the list: offer the way back
-          // rather than a create that would not land under this filter.
-          <RelayEmptyState feature="threads"
-            className="conversation-empty"
-            title={query.trim() ? t("thread.no_matches") : t("thread.project_filter_empty")}
-            actions={(
-              <Button type="button" variant="outline" onClick={() => onProjectFilterChange(THREAD_PROJECT_FILTER_ALL)}>
-                {t("thread.project_filter_clear")}
               </Button>
             )}
           />
@@ -436,7 +413,7 @@ export function ThreadListPanel({
           <RelayEmptyState feature="threads"
             className="conversation-empty"
             title={query.trim() ? t("thread.no_matches") : t("thread.no_threads")}
-            actions={query.trim() ? undefined : (
+            actions={query.trim() ? <ClearSearchButton onClear={() => setQuery("")} /> : (
               <Button type="button" onClick={() => onNewThread(null)}>
                 {t("thread.new_thread")}
               </Button>

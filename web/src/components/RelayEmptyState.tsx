@@ -1,4 +1,6 @@
 import { useId, type ElementType, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "./ui/button";
 import { RelayMark } from "./RelayMark";
 import {
   NavAgents, NavTeams, NavWorkflows, NavProjects, NavSkills, NavBacklog,
@@ -12,6 +14,11 @@ const FEATURE_MARKS = {
   agents: NavAgents, teams: NavTeams, workflows: NavWorkflows, projects: NavProjects, skills: NavSkills,
   tasks: NavBacklog, threads: NavThreads, computers: NavComputer, routines: NavRoutine,
 };
+
+export function ClearSearchButton({ onClear }: { onClear: () => void }) {
+  const { t } = useTranslation();
+  return <Button type="button" variant="outline" onClick={onClear}>{t("filters.clear_search")}</Button>;
+}
 
 type RelayEmptyStateProps = {
   feature?: keyof typeof FEATURE_MARKS;

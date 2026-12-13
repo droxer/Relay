@@ -16,6 +16,7 @@ import {
   ICON,
   ICON_STROKE_LARGE,
 } from "../icons";
+import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
 import {
   fleetRuntimeSlots,
@@ -405,6 +406,11 @@ export function NodesView({ nodes, users, layout, onLayoutChange, onRevealCreden
           className="adm-fleet-empty"
           fill
           title={nodes.length === 0 ? t("admin.no_nodes") : t("admin.v2.no_nodes_for_filter")}
+          actions={query.trim() || filter !== "all" ? (
+            <Button type="button" variant="outline" onClick={() => { setQuery(""); setFilter("all"); setPage(1); }}>
+              {t("backlog.clear_filters")}
+            </Button>
+          ) : undefined}
           illustration={<AdminNode size={ICON.hero} strokeWidth={ICON_STROKE_LARGE} aria-hidden="true" />}
         />
       ) : layout === "card" ? (

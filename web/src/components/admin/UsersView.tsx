@@ -204,6 +204,11 @@ export function UsersView({
           className="adm-users-empty"
           fill
           title={t(userEmptyStateTranslationKey(query, filter))}
+          actions={query.trim() || filter !== "all" ? (
+            <Button type="button" variant="outline" onClick={() => { setQuery(""); setFilter("all"); setPage(1); }}>
+              {t("backlog.clear_filters")}
+            </Button>
+          ) : undefined}
         />
       ) : layout === "card" ? (
         <div className="adm-fleet-grid">
