@@ -922,7 +922,61 @@ button.project-member-row:hover .project-member-row-open {
 .project-settings {
   display: grid;
   align-content: start;
+  gap: var(--sp-5);
+}
+
+/* Sub-tabs inside Settings (General, Integrations): aligned to the 720px card
+   measure using the same minimal underline grammar as the other tab rows. */
+.project-settings-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: var(--sp-5);
+  width: 100%;
+  max-width: 720px;
+  border-bottom: var(--hairline-soft);
+}
+
+.project-settings-tab {
+  min-height: var(--control-h-sm);
+  padding: 0;
+  margin-bottom: calc(var(--sp-hairline) * -1);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--ink-3);
+  font: var(--type-label-strong);
+  letter-spacing: var(--type-label-strong-track);
+  transition:
+    color var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease);
+}
+
+.project-settings-tab:hover {
+  color: var(--ink-1);
+}
+
+.project-settings-tab[aria-selected="true"],
+.project-settings-tab[data-active] {
+  color: var(--ink-1);
+  border-bottom-color: var(--ink-1);
+}
+
+.project-settings-tab--danger:hover,
+.project-settings-tab--danger[aria-selected="true"],
+.project-settings-tab--danger[data-active] {
+  color: var(--err);
+}
+
+.project-settings-tab--danger[aria-selected="true"],
+.project-settings-tab--danger[data-active] {
+  border-bottom-color: var(--err);
+}
+
+.project-settings-panel {
+  display: grid;
+  align-content: start;
   gap: var(--sp-6);
+  min-width: 0;
 }
 
 /* Both sections are hairline cards: head, body, and footer are split by

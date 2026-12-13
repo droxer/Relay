@@ -341,7 +341,10 @@
     "members_tab": "协作",
     "settings_tab": "设置",
     "members_subtitle": "智能体、职责及其执行的工作流。",
-    "settings_subtitle": "重命名项目、更新简介，或归档、删除项目。",
+    "settings_subtitle": "更新项目基本信息、配置集成，或归档、删除项目。",
+    "settings_sections": "项目设置分区",
+    "settings_general_tab": "基本信息",
+    "settings_integrations_tab": "集成",
     "settings_details": "基本信息",
     "settings_archived": "此项目已归档，基本信息为只读。",
     "github_sync": {

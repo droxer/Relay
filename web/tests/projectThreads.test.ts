@@ -101,6 +101,10 @@ describe("project thread buckets", () => {
     assert.match(pageSource, /<ProjectSettingsPanel/);
     assert.match(panelSource, /projectSave\.save\(/);
     assert.match(panelSource, /archiveProjectMutation\.mutateAsync/);
+    assert.match(panelSource, /<TabsContent value="general"/);
+    assert.match(panelSource, /<TabsContent value="integrations"/);
+    assert.match(panelSource, /<TabsContent value="danger"/);
+    assert.match(panelSource, /<ProjectGitHubIssueSyncSection/);
     // The drawer only creates now; editing lives on the Settings tab.
     assert.doesNotMatch(drawerSource, /updateProjectMutation/);
   });
