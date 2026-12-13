@@ -51,6 +51,7 @@ for (const layout of ["desktop", "narrow", "mobile"] as const) {
     await selectAll.click();
     await expect(drawer.getByText("50 of 55 selected", { exact: true })).toBeVisible();
     await expect(drawer.locator('.github-import-row[data-selected="true"]')).toHaveCount(50);
+    await expect(drawer.locator(".github-import-row").first()).toHaveCSS("display", "grid");
     expect(await drawer.locator(".github-import-row").evaluateAll((rows) => rows.every((row) => row.scrollWidth <= row.clientWidth))).toBe(true);
     await page.screenshot({ path: `/tmp/relay-github-polish-${layout}-selected.png`, fullPage: true, animations: "disabled" });
     await selectAll.click();
