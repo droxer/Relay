@@ -544,7 +544,7 @@ export function ComposerAddMenu({
                         className="composer-add-manage"
                         onClick={() => connections.setMenuOpen(false)}
                       >
-                        <span>{t("settings.manage_connections")}</span>
+                        <span>{t("account.manage_connections")}</span>
                         <ActionPrompt size={ICON.xs} aria-hidden="true" />
                       </a>
                     </div>

@@ -4,7 +4,7 @@ async function routePersonalRuntimes(page: Page, theme: "light" | "dark", langua
   const base = {
     userId: "computer-user", online: true, stale: false, dispatchable: true,
     status: "ready", nodeLocation: "user-device", sandboxMode: "none",
-    activeRuns: [], queuedCommandCount: 0,
+    activeRuns: [], queuedCommandCount: 0, maxConcurrentRuns: 3,
     lastSeenAt: "2026-11-28T06:00:00.000Z", updatedAt: "2026-11-28T06:00:00.000Z",
   };
   const computers = [
@@ -70,6 +70,7 @@ test("saves one runtime at a time per personal computer and retries a failed wri
   const { writes, releaseFirstWrite } = await routePersonalRuntimes(page, "light", "en");
   await page.goto("/computers");
   const desk = page.locator(".computer-card").filter({ has: page.getByRole("heading", { name: "Desk", exact: true }) });
+  await expect(desk).toContainText("Accepting work · 0/3 run slots in use");
   const laptop = page.locator(".computer-card").filter({ has: page.getByRole("heading", { name: "Laptop", exact: true }) });
   const codex = desk.getByRole("switch", { name: "Codex on Desk", exact: true });
   const claude = desk.getByRole("switch", { name: "Claude on Desk", exact: true });
@@ -387,7 +388,13 @@ test("a computer that is not plainly online says why and what to do", async ({ p
     let body: unknown = { sessions: [], agents: [], teams: [], tasks: [], nodes: [], projects: [], sandboxes: [] };
     if (path.endsWith("/auth/me")) body = { authenticated: true, user: { id: "alice", userId: "computer-user", username: "alice", role: "user", theme: "light", language: "en" } };
     if (path.endsWith("/daemon-nodes")) body = { nodes: [
-      node("healthy-node", "Healthy computer", { transport: transport["healthy-node"] }),
+      node("healthy-node", "Healthy computer", {
+        maxConcurrentRuns: 5,
+        activeRuns: Array.from({ length: 5 }, (_, i) => ({
+          commandId: "cmd-" + i, sessionId: "thread-" + i, runId: "run-" + i, agent: "codex",
+          taskGoal: "Review " + "billing_".repeat(24) + i, startedAt: new Date().toISOString(),
+        })),
+        transport: transport["healthy-node"] }),
       node("offline-node", "Offline computer", { online: false, stale: true, dispatchable: false }),
       node("stopped-node", "Stopped computer", { online: false, stale: true, dispatchable: false, status: "stopped" }),
       node("retrying-node", "Retrying computer", { transport: transport["retrying-node"] }),
@@ -403,6 +410,9 @@ test("a computer that is not plainly online says why and what to do", async ({ p
 
   await expect(card("Healthy computer").locator(".adm-presence-pill")).toHaveText("Online");
   await expect(card("Healthy computer").locator(".computer-card-connection")).toHaveCount(0);
+
+  await expect(card("Healthy computer")).toContainText("All run slots in use (5/5). New tasks wait.");
+  await expect(card("Healthy computer").locator(".computer-run-open")).toHaveCount(5);
 
   const offline = card("Offline computer").locator(".computer-card-connection");
   await expect(card("Offline computer").locator(".adm-presence-pill")).toHaveText("Offline");

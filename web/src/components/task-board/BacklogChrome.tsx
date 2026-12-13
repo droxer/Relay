@@ -217,17 +217,17 @@ export function BacklogViewToggle({ view, onChange }: { view: BacklogView; onCha
  */
 export function TaskStatusNav({ value, counts, onChange }: {
   value: "all" | TaskStatus;
-  counts: Record<TaskWorkflowStage, number>;
+  counts?: Record<TaskWorkflowStage, number>;
   onChange: (status: "all" | TaskStatus) => void;
 }) {
   const { t } = useTranslation();
   const items: SectionNavItem<"all" | TaskStatus>[] = [
-    { id: "all", label: t("backlog.title"), count: Object.values(counts).reduce((sum, count) => sum + count, 0) },
+    { id: "all", label: t("backlog.title"), count: counts && Object.values(counts).reduce((sum, count) => sum + count, 0) },
     ...TASK_FLOW_STAGES.map((status) => ({
       id: status,
       label: t(`backlog.statuses.${status}`),
-      mark: <span className="task-status-nav-icon"><TaskStatusIcon status={status} empty={counts[status] === 0} /></span>,
-      count: counts[status],
+      mark: <span className="task-status-nav-icon"><TaskStatusIcon status={status} empty={counts?.[status] === 0} /></span>,
+      count: counts?.[status],
     })),
   ];
   return <SectionNav items={items} value={value} onChange={onChange} label={t("backlog.status")} variant="tabs" />;

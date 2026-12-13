@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { login, RelayApiError } from "../api";
 import type { CurrentUser } from "../types";
@@ -22,20 +22,29 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
   const [resetFor] = useState(completedReset);
   const [username, setUsername] = useState(() => resetFor ?? "");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<"invalid" | "limited" | "unavailable" | "error_generic" | null>(null);
+  const [retryAt, setRetryAt] = useState(0);
+  const [seconds, setSeconds] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const waitlistEnabled = useWaitlistEnabled();
   const passwordResetEnabled = usePasswordResetEnabled();
 
-  function errorMessage(err: unknown, unauthorizedMessage?: string): string {
-    if (err instanceof RelayApiError && err.status === 401 && unauthorizedMessage) {
-      return unauthorizedMessage;
-    }
-    return t("login.error_generic");
-  }
+  useEffect(() => {
+    if (!retryAt) return;
+    const timer = window.setInterval(() => {
+      const left = Math.max(0, Math.ceil((retryAt - Date.now()) / 1000));
+      setSeconds(left);
+      if (!left) {
+        setRetryAt(0);
+        setError(null);
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [retryAt]);
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isLoading || seconds) return;
     setError(null);
     setIsLoading(true);
     try {
@@ -43,7 +52,17 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
       forgetCompletedReset();
       onAuthenticated(result.user);
     } catch (err) {
-      setError(errorMessage(err, t("login.invalid")));
+      if (err instanceof RelayApiError && err.status === 429) {
+        setError("limited");
+        if (err.retryAfterSeconds) {
+          setRetryAt(Date.now() + err.retryAfterSeconds * 1000);
+          setSeconds(err.retryAfterSeconds);
+        }
+      } else if (err instanceof RelayApiError) {
+        setError(err.status === 401 ? "invalid" : "unavailable");
+      } else {
+        setError("error_generic");
+      }
     } finally {
       setIsLoading(false);
     }
@@ -69,13 +88,21 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
             className="login-input"
             name="username"
             value={username}
-            onChange={(event) => setUsername(event.target.value)}
+            onChange={(event) => {
+              const next = event.target.value;
+              if (next.trim().toLowerCase() !== username.trim().toLowerCase()) {
+                setRetryAt(0);
+                setSeconds(0);
+                setError(null);
+              }
+              setUsername(next);
+            }}
             autoComplete="username"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
             required
-            aria-invalid={error ? true : undefined}
+            aria-invalid={error === "invalid" ? true : undefined}
             aria-describedby={error ? "login-error" : undefined}
           />
         </Field>
@@ -88,7 +115,7 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
             onChange={(event) => setPassword(event.target.value)}
             autoComplete="current-password"
             required
-            aria-invalid={error ? true : undefined}
+            aria-invalid={error === "invalid" ? true : undefined}
             aria-describedby={error ? "login-error" : undefined}
           />
         </Field>
@@ -102,7 +129,7 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
 
         {error && (
           <p className="login-error" id="login-error" role="alert">
-            {error}
+            {t(`login.${error}`)}
           </p>
         )}
 
@@ -111,10 +138,11 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
           size="lg"
           type="submit"
           className="login-submit w-full"
+          disabled={seconds > 0}
           loading={isLoading}
           loadingLabel={t("login.loading")}
         >
-          {t("login.sign_in")}
+          {seconds > 0 ? t("login.retry_seconds", { seconds }) : t("login.sign_in")}
         </Button>
       </form>
 

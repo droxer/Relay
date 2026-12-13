@@ -102,6 +102,13 @@
   font: var(--type-meta);
   letter-spacing: var(--type-meta-track);
 }
+.message-queue-guidance {
+  margin: var(--sp-1);
+  color: var(--ink-2);
+  font: var(--type-meta);
+  overflow-wrap: anywhere;
+}
+
 .message-queue-error { margin: var(--sp-2); color: var(--ink-1); font: var(--type-body); overflow-wrap: anywhere; }
 @media (pointer: coarse) {
   .message-queue button { min-height: 44px; }

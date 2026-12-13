@@ -112,6 +112,16 @@ export function ComputerCard({
     : visibleRuntimes;
   const activeRuns = node.activeRuns ?? [];
   const online = isNodeOnline(node);
+  const capacity = node.maxConcurrentRuns;
+  const enabled = runtimes.filter(agent => !node.disabledAgents?.includes(agent));
+  const readyRuntime = enabled.some(agent => node.agents[agent] === "ready");
+  const runtimeIssue = runtimes.length === 0 ? t("computer.runtime_empty")
+    : enabled.length === 0 ? t("computer.all_disabled")
+    : t("computer.check_runtimes");
+  const availability = !readyRuntime ? runtimeIssue
+    : !capacity || !node.dispatchable ? null
+    : t(activeRuns.length >= capacity ? "computer.slots_full" : "computer.slots_available",
+      { used: activeRuns.length, limit: capacity });
   const waitingForConnection = connection.state === "pending";
   const revokedConnection = connection.state === "revoked";
   // The status pill only earns its place when it says something the presence
@@ -211,6 +221,9 @@ export function ComputerCard({
               />
             ) : null}
           </div>
+          {connection.state === "online" && !showStatus && !node.clientOutdated && availability ? (
+            <p className="computer-card-sub">{availability}</p>
+          ) : null}
           {!online && node.lastSeenAt ? (
             <p className="computer-card-sub">{t("computer.last_seen", { time: formatRelativeTime(node.lastSeenAt, t) })}</p>
           ) : null}
@@ -289,6 +302,15 @@ export function ComputerCard({
       ) : waitingForConnection ? (
         <div className="computer-card-connection" data-tone="neutral" role="status">
           <p className="computer-card-connection-body">{t("computer.connect_waiting_hint")}</p>
+        </div>
+      ) : null}
+      {connection.state === "online" && !showStatus && !node.clientOutdated
+        && enabled.some(agent => ["failed", "unresponsive"].includes(node.agents[agent] ?? "")) ? (
+        <div>
+          <Button type="button" variant="outline" size="sm" onClick={() => onManageExecutors(node)}>
+            <AdminManageExecutors size={ICON.sm} aria-hidden="true" />
+            {onRuntimeChange ? t("computer.runtime_diagnostics") : t("admin.v2.manage_executors")}
+          </Button>
         </div>
       ) : null}
       {reportActions}

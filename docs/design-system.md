@@ -57,6 +57,99 @@ Review both themes when changing tokens. The concept preview's C variant
 reads the production palette and role files; it is not a substitute for
 verification of the full application.
 
+## Nielsen’s ten usability heuristics
+
+Use [Jakob Nielsen’s ten heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/)
+to review a complete journey, from choosing an action through checking its
+result. The checks below apply the principles to Relay. Record the screen,
+action, observed result and user impact for each failure.
+
+| Principle | Relay design rule | Check in the interface |
+| --- | --- | --- |
+| 1. Visibility of system status | Distinguish loading, empty, stale and failed results. | Slow down a task search. A queue shows zero only after a response establishes that it is empty. |
+| 2. Match between system and the real world | Describe what someone can do in terms they use for their work. | On Computers, distinguish a connected Computer from one able to receive work. Explain a full Computer in terms of waiting tasks. |
+| 3. User control and freedom | Provide an exit and a way to recover work. | Cancel a discard prompt. The full draft remains editable. Remove a queued message and undo the removal. |
+| 4. Consistency and standards | Give each state one name across surfaces in each locale. | Follow a Task from Home to Tasks and Notifications. In Simplified Chinese, the review state reads “待验收” and its action reads “验收”. |
+| 5. Error prevention | Explain significant consequences before commitment. | On a touch screen, check that the queue explains when sending immediately may interrupt a run and what Stop does to queued messages. |
+| 6. Recognition rather than recall | Pair unfamiliar symbols with words when a decision depends on them. | Identify a blocked Task and one awaiting review on a phone without hovering or opening either record. |
+| 7. Flexibility and efficiency of use | Keep frequent paths short and alternatives discoverable. | Reach every queue on a narrow screen. On desktop, complete the same work with a keyboard. Retry failed batch items without repeating successes. |
+| 8. Aesthetic and minimalist design | Give the most important next action visual priority. | With one actionable item on Home, read the work and its action once. Check that secondary information stays reachable. |
+| 9. Help users recognize, diagnose and recover from errors | Explain what happened, what was saved and what to do next. | Compare incorrect credentials, a rate limit and a lost connection. Show a retry time when supplied. For partial success, report both counts. |
+| 10. Help and documentation | Place short, task-specific guidance beside the decision. | Find runtime diagnostics from the affected Computer and understand message delivery timing from the composer without a tooltip. |
+
+Run the relevant checks with keyboard and touch input, in light and dark
+themes, and with the supported locales. Include a slow response and a failure
+in flows that depend on the network. Confirm that the recovery action works
+and that focus returns to a useful control.
+
+### Repeatable checks
+
+Run `npm run build -w web` at the repository root. From `web/`, run
+`../node_modules/.bin/playwright test -c playwright.recovery.config.ts usability.spec.ts`.
+Set `RELAY_CAPTURE=1` to keep a screenshot for each route in the test output.
+The [route checks](../web/e2e/usability.spec.ts) cover both themes, English,
+Simplified Chinese and Traditional Chinese at 375, 768 and 1440 CSS pixels.
+They check page overflow, keyboard access to contextual help, focus return
+and axe accessibility rules. The fixtures exercise empty workspaces and
+unavailable admin data. Review populated states separately, including long
+names, partial failures and work in progress.
+
+The [batch tests](../web/e2e/filterChips.spec.ts) add another selection after a
+partial failure. Retry must affect only previously failed records that are
+still visible and selected. Confirm deletion again with the new target count.
+On Computers, a ready runtime alone cannot establish available capacity.
+Only show free capacity when the Computer is accepting commands and has
+reported its limit.
+
+### Populated workspaces and visual regression
+
+After building, run `../node_modules/.bin/playwright test -c playwright.quality.config.ts`
+from `web/` with Chromium, Firefox and WebKit installed. The browser fixtures
+serve 302 Tasks in pages of 25, including a long unbroken title. They delay
+the first read, return a temporary failure and check that a retry restores
+the list without moving the filter bar. Desktop tests use Tab, Enter and
+Escape to check the filter and its focus return. The [zoom check](../web/e2e/browserZoom.spec.ts)
+uses a temporary Chromium profile to set the browser zoom to 200%. It
+verifies the zoom factor and the resulting 640 CSS pixel width, applies a
+priority filter by keyboard, clears it and checks that results return.
+This check needs the full Playwright Chromium installation.
+
+For a local integration check, build the daemon with
+`npm run build -w relay-daemon` at the repository root. From `web/`, run
+`../node_modules/.bin/playwright test -c playwright.concurrency.config.ts -g "first run survives"`.
+A disposable database, connected Computer and Agent support the first
+chat. The [browser test](../web/e2e/workspaceScope.spec.ts) reloads the
+guide, creates and assigns a Task, starts it, reviews the evidence and
+accepts the result. The backend and daemon run locally. A controlled CLI
+provides the report without a model account.
+
+On macOS, Chromium also compares the populated list at 375, 640 and 1280
+CSS pixels against [reviewed screenshots](../web/e2e/taskQuality.spec.ts-snapshots/).
+For an intentional layout change, inspect the expected, actual and diff
+images in `web/test-results/` before updating the affected baseline with
+`--project=chromium --update-snapshots=changed`. Review the changed PNGs
+and run the comparison again with `--update-snapshots=none`.
+
+Use the [primitive checks](../web/tests/uiPrimitiveContracts.test.ts),
+[palette checks](../web/tests/paletteTokens.test.ts) and
+[translation checks](../web/tests/i18nCoverage.test.ts) in the web unit suite.
+They cover shared controls, colors and literal translation keys. Check
+dynamic labels and the meaning of translations in the running interface.
+
+### Manual checks before release
+
+- In Safari at 200% browser zoom, use only the keyboard to open a filter,
+  clear it and retry a failed request. Check focus visibility at each step.
+- With VoiceOver, listen for loading, failure, recovery and selection counts.
+  Verify that closing contextual help returns to the named trigger.
+- With a fresh test account, connect a Computer, create an Agent and finish
+  a first chat. Reload, choose Open Tasks, create and assign a Task, then
+  review its result and mark it complete. A failed run alone must leave
+  the first chat step open.
+- For a failed write, verify the draft is intact. For an undoable action,
+  check that Undo restores the item. For a permanent deletion, verify the
+  confirmation names the affected items and cancellation changes nothing.
+
 ## Live preview
 
 Open [Design tokens](design-options/tokens.html) from a local checkout. Compare

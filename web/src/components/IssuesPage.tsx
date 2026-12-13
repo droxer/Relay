@@ -52,6 +52,7 @@ import { taskCreateIntent } from "../lib/taskCreateIntent";
 import { taskAgentDisplayName, taskAssigneeLabel, taskAssigneeRole, teamReady } from "../lib/taskAssignment";
 import { taskRef } from "../lib/taskRef";
 import {
+  batchOutcome,
   EMPTY_TASK_SELECTION,
   pruneSelection,
   selectedTasks,
@@ -69,6 +70,7 @@ import { TaskDrawer } from "./task-board/TaskDrawer";
 import { TaskRecordView } from "./task-record/TaskRecordView";
 import { BacklogFiltersBar, BacklogViewToggle } from "./task-board/BacklogChrome";
 import { BacklogBoard } from "./task-board/BacklogBoard";
+import { BatchRecovery, type BatchFailures } from "./task-board/BatchFailures";
 import { TaskSelectAllCheckbox, TaskSelectionBar } from "./task-board/TaskSelection";
 import {
   activeFilterCount,
@@ -185,8 +187,10 @@ function IssuesPageView({
   });
   const recordMirror = useRecordDrawerMirror(recordTaskId ?? null, recordTaskId ?? null);
   const drawerRecordId = recordMirror.record;
+  const [failures, setFailures] = useState<BatchFailures | null>(null);
   const [selection, setSelection] = useState<TaskSelection>(EMPTY_TASK_SELECTION);
-  const [batchBusy, setBatchBusy] = useState(false);
+  const [batchAction, setBatchAction] = useState<"move" | "delete" | null>(null);
+  const batchBusy = batchAction !== null;
 
   const projectName = useMemo(() => {
     const names = new Map(projects.map((project) => [project.id, project.name]));
@@ -236,7 +240,10 @@ function IssuesPageView({
   );
   const scoped = useMemo(() => remote ? issues : filterTasks(issues, { ...filters, status: "all" })
     .filter((task) => !projectFilter || task.projectId === projectFilter), [issues, filters, projectFilter, remote]);
-  const counts = useMemo(() => response?.counts ?? issueQueueCounts(scoped, queueContext), [response?.counts, scoped, queueContext]);
+  const countsKnown = providedTasks !== undefined || !!response;
+  const counts = useMemo(() => countsKnown
+    ? response?.counts ?? issueQueueCounts(scoped, queueContext)
+    : undefined, [countsKnown, response?.counts, scoped, queueContext]);
   const visible = useMemo(
     () => remote ? scoped : applySort(issuesInQueue(scoped, queue, queueContext), sortColumns, sort),
     [scoped, queue, queueContext, sortColumns, sort, remote],
@@ -333,38 +340,45 @@ function IssuesPageView({
     });
   }
 
-  async function moveSelected(projectId: string): Promise<void> {
-    if (!movable.length || batchBusy) return;
-    setBatchBusy(true);
-    const results = await Promise.allSettled(movable.map((task) =>
-      updateTaskMutation.mutateAsync({ taskId: task.id, input: { projectId } })));
-    const moved = movable.filter((_, index) => results[index].status === "fulfilled").map((task) => task.id);
-    dropFromSelection(moved);
-    setBatchBusy(false);
-    if (moved.length) {
-      announce({ message: t("issues.toast_moved", { count: moved.length, project: projectName(projectId) }), tone: "success" });
+  async function moveSelected(projectId: string, targets = movable): Promise<void> {
+    if (!targets.length || batchBusy) return;
+    setBatchAction("move");
+    try {
+      const results = await Promise.allSettled(targets.map((task) =>
+        updateTaskMutation.mutateAsync({ taskId: task.id, input: { projectId }, batchMove: true })));
+      const { succeeded, failed } = batchOutcome(targets.map(task => task.id), results);
+      dropFromSelection(succeeded);
+      setFailures(failed.length ? { failed, projectId } : null);
+      if (failed.length) {
+        announce({ message: t("issues.move_failed", { moved: succeeded.length, failed: failed.length }), tone: "error" });
+      } else {
+        announce({ message: t("issues.toast_moved", { count: succeeded.length, project: projectName(projectId) }), tone: "success" });
+      }
+    } finally {
+      setBatchAction(null);
     }
   }
 
-  async function deleteSelected(): Promise<void> {
-    if (!selected.length || batchBusy) return;
+  async function deleteSelected(targets = selected): Promise<void> {
+    if (!targets.length || batchBusy) return;
     const confirmed = await confirm({
-      title: t("backlog.bulk_delete_title", { count: selected.length }),
-      message: t("backlog.bulk_delete_body", { count: selected.length }),
+      title: t("backlog.bulk_delete_title", { count: targets.length }),
+      message: t("backlog.bulk_delete_body", { count: targets.length }),
       confirmLabel: t("backlog.delete_selected"),
       cancelLabel: t("dialog.cancel"),
       tone: "danger",
     });
     if (!confirmed) return;
-    setBatchBusy(true);
+    setBatchAction("delete");
     try {
-      const { succeeded } = await deleteTasksMutation.mutateAsync({ taskIds: selected.map((task) => task.id) });
+      const { succeeded, failed } = await deleteTasksMutation.mutateAsync({ taskIds: targets.map((task) => task.id) });
+      setFailures(failed.length ? { failed } : null);
       dropFromSelection(succeeded);
-      if (succeeded.length) announce({ message: t("backlog.toast_bulk_deleted", { count: succeeded.length }), tone: "success" });
+      if (!failed.length && succeeded.length) announce({ message: t("backlog.toast_bulk_deleted", { count: succeeded.length }), tone: "success" });
     } catch {
       // The mutation's onError toasts; the selection stays for a retry.
     } finally {
-      setBatchBusy(false);
+      setBatchAction(null);
     }
   }
 
@@ -390,8 +404,8 @@ function IssuesPageView({
       <SectionShell storageScope="tasks" id="backlog-panel" className="backlog-page issues-page sec-shell" data-view={view} aria-label={t("issues.title")} tabIndex={-1}>
         <SectionRailPanel>
           <PageHeader title={t("issues.title")} titleAs="h1"
-            count={loading ? undefined : t("issues.sub", { count: response?.issueCount ?? issues.length })} titleVariant="title" />
-          <IssueQueueNav value={queue} counts={counts} onChange={(next) => { setQueue(next); setPage(1); }} />
+            count={!countsKnown ? undefined : t("issues.sub", { count: response?.issueCount ?? issues.length })} titleVariant="title" />
+          <IssueQueueNav phone={phone} value={queue} counts={counts} onChange={(next) => { setQueue(next); setPage(1); }} />
         </SectionRailPanel>
         <div className="sec-main" ref={listRef}>
           {!board && !waitingForSearch && refreshList
@@ -416,7 +430,7 @@ function IssuesPageView({
           {loadFailed ? (
             <div className="task-project-notice" role="alert">
               <span>{t("issues.load_failed")}</span>
-              <Button variant="ghost" onClick={() => void issuePage.refetch()}>{t("project.retry")}</Button>
+              <Button variant="ghost" onClick={() => void issuePage.refetch()}>{t("workspace.retry")}</Button>
             </div>
           ) : null}
           <BacklogFiltersBar
@@ -521,9 +535,15 @@ function IssuesPageView({
           <TaskSelectionBar
             count={visibleSelection.size}
             deleting={batchBusy}
+            moving={batchAction === "move"}
             deleteLabel={t("backlog.delete_selected")}
             onDelete={() => { void deleteSelected(); }}
-            onClear={() => setSelection(EMPTY_TASK_SELECTION)}
+            onClear={() => { setFailures(null); setSelection(EMPTY_TASK_SELECTION); }}
+            recovery={<BatchRecovery result={failures} busy={batchBusy}
+              targets={failures?.projectId ? movable : selected}
+              destination={openProjects.find(project => project.id === failures?.projectId)?.name}
+              onRetry={tasks => { void (failures?.projectId ? moveSelected(failures.projectId, tasks) : deleteSelected(tasks)); }}
+            />}
             actions={movable.length ? (
               <Select value="" onValueChange={(value) => { if (value) void moveSelected(value); }}>
                 <SelectTrigger className="issues-move" aria-label={t("issues.move_to_project")} disabled={batchBusy || !openProjects.length}>

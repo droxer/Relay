@@ -24,6 +24,7 @@ import { StateMark } from "./StateMark";
 import { describeAgentRosterStatus } from "../lib/agentStatus";
 import { AgentDetailPage } from "./AgentDetailPage";
 import { MobileTopbarBack } from "./MobileTopbarSlot";
+import { ContextHelp } from "./ContextHelp";
 import { PageHeader } from "./PageHeader";
 import { ClearSearchButton, RelayEmptyState } from "./RelayEmptyState";
 import { Button } from "@/components/ui/button";
@@ -212,8 +213,9 @@ function AgentsPageView({
           titleAs="h1"
           titleVariant="title"
           topbarActions={detailAgent ? "inactive" : true}
-          actions={
-            currentUser.userId ? (
+          actions={<>
+            <ContextHelp topic="agents" />
+            {currentUser.userId ? (
               // The shared list-header create affordance, same as the
               // projects/threads rail.
               <Button
@@ -225,8 +227,8 @@ function AgentsPageView({
               >
                 <ActionAdd size={ICON.md} aria-hidden="true" />
               </Button>
-            ) : null
-          }
+            ) : null}
+          </>}
         />
 
         {activeAgents.length > 0 && <div className="list-filter-bar">

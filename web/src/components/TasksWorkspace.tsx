@@ -32,7 +32,7 @@ function TasksWorkspaceView({ projects, projectsStatus, tasks, nodes,
   const projectNotice = useMemo(() => (projectsStatus !== "ready" ? (
     <div className="task-project-notice" role={projectsStatus === "error" ? "alert" : "status"}>
       <span>{t(projectsStatus === "error" ? "project.load_failed" : "project.loading")}</span>
-      {projectsStatus === "error" ? <Button variant="ghost" onClick={() => void onRefresh()}>{t("project.retry")}</Button> : null}
+      {projectsStatus === "error" ? <Button variant="ghost" onClick={() => void onRefresh()}>{t("workspace.retry")}</Button> : null}
     </div>
   ) : undefined), [onRefresh, projectsStatus, t]);
   const openProjectDrawer = useCallback((onCreated: (id: string) => void) => setDrawer({ onCreated }), []);

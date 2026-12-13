@@ -329,6 +329,7 @@ def test_postgres_performance_projections_and_queue_pages(migrated_schema):
         )
     summary = sessions.list_session_summaries(owner_user_id=owner)[0]
     assert summary["runCount"] == 1 and summary["hasRunningAgent"]
+    assert not summary["hasCompletedRun"]
     assert summary["artifactCount"] == 1
     artifacts = sessions.list_artifact_summaries(
         owner_user_id=owner, workspace_path="/work", limit=2

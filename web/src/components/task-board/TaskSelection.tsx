@@ -71,6 +71,8 @@ export function TaskSelectionBar({
   deleteLabel,
   selectedLabel,
   actions,
+  recovery,
+  moving,
 }: {
   count: number;
   deleting: boolean;
@@ -80,6 +82,8 @@ export function TaskSelectionBar({
   selectedLabel?: string;
   /** Surface-specific batch actions (Issues' move-to-project), set before Clear. */
   actions?: ReactNode;
+  recovery?: ReactNode;
+  moving?: boolean;
 }) {
   const { t } = useTranslation();
   if (count === 0) return null;
@@ -88,13 +92,14 @@ export function TaskSelectionBar({
     <div className="task-selection-bar" role="region" aria-label={t("backlog.selection")}>
       <p className="task-selection-count" aria-live="polite">{selectedLabel ?? t("backlog.selected", { count })}</p>
       <div className="task-selection-actions">
+        {recovery}
         {actions}
         <Button variant="ghost" type="button" onClick={onClear} disabled={deleting}>
           {t("backlog.clear_selection")}
         </Button>
         <Button variant="destructive" type="button" onClick={onDelete} disabled={deleting}>
           <AdminDelete size={ICON.sm} />
-          {deleting ? t("backlog.deleting") : deleteLabel}
+          {deleting && !moving ? t("backlog.deleting") : deleteLabel}
         </Button>
       </div>
     </div>

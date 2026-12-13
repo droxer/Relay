@@ -70,9 +70,9 @@ try {
   });
   if (!provision.ok) throw new Error(`Provision failed: ${await provision.text()}`);
   const { node, nodeToken } = await provision.json();
-  const permissionCodex = join(root, "permission-codex");
-  await copyFile(join(repo, "web/e2e/permission-codex.cjs"), permissionCodex);
-  await chmod(permissionCodex, 0o700);
+  const controlledCodex = join(root, "controlled-codex.mjs");
+  await copyFile(join(repo, "web/e2e/controlled-codex.mjs"), controlledCodex);
+  await chmod(controlledCodex, 0o700);
   const agentScript = join(root, "agent.cjs");
   // A real, cancellable child process. No model credentials or network calls.
   await writeFile(agentScript, `
@@ -90,9 +90,9 @@ setInterval(() => {}, 1000);
       // Only agent invocations stream transcript output. Run auxiliary
       // commands such as generated-image import as issued by the daemon.
       if (!options?.stdoutRenderer) return localProcessExecStream(command, args, options);
-      if (args?.some(arg => arg.includes("Permission probe"))) {
+      if (args?.some(arg => arg.includes("Permission probe") || arg.includes("First run check"))) {
         return localProcessExecStream(command, args, {
-          ...options, env: { ...options.env, RELAY_CODEX_BIN: permissionCodex },
+          ...options, env: { ...options.env, RELAY_CODEX_BIN: controlledCodex },
         });
       }
       const result = await localProcessExecStream(process.execPath, [agentScript], options);

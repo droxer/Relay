@@ -1,5 +1,6 @@
 "use client";
 
+import { SkillLoadError } from "./SkillLoadError";
 import { useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -184,7 +185,8 @@ export function SkillPreviewDrawer({
       {detailQuery.isLoading ? (
         <DetailSkeleton variant="preview" label={t("skills.loading_detail")} />
       ) : detailQuery.error ? (
-        <p className="skill-muted" role="alert">{errorText(detailQuery.error)}</p>
+        <SkillLoadError className="skill-muted" error={detailQuery.error}
+          message={errorText(detailQuery.error)} retry={() => void detailQuery.refetch()} />
       ) : skill ? (
         <>
           <div className="skill-preview-viewer">
@@ -201,7 +203,8 @@ export function SkillPreviewDrawer({
             {fileQuery.isLoading ? (
               <DetailSkeleton variant="file" label={t("skills.preview_loading")} />
             ) : fileQuery.error ? (
-              <p className="skill-preview-state" role="alert">{errorText(fileQuery.error)}</p>
+              <SkillLoadError className="skill-preview-state" file error={fileQuery.error}
+                message={errorText(fileQuery.error)} retry={() => void fileQuery.refetch()} />
             ) : file?.binary ? (
               <p className="skill-preview-state">{t("skills.preview_binary")}</p>
             ) : file ? (

@@ -17,7 +17,7 @@ vi.mock("../src/hooks/useRelayMutations", () => ({ useRelayMutations: () => ({
   unarchiveProjectMutation: { isPending: false, mutateAsync: unarchive },
   deleteProjectMutation: { isPending: false, mutateAsync: remove },
 }) }));
-vi.mock("../src/hooks/useUnsavedChangesGuard", () => ({ useUnsavedChangesGuard: () => async () => true }));
+vi.mock("../src/hooks/useUnsavedChangesGuard", () => ({ useUnsavedChangesGuard: () => confirm }));
 vi.mock("../src/components/ui/DialogProvider", () => ({ useDialogs: () => ({ confirm }) }));
 
 const project = { id: "p", version: 1, name: "Original", computerId: "node:node", members: [], leadAgentId: null, enabled: true } as ProjectRecord;
@@ -73,11 +73,15 @@ it("adopts a newer project while nothing is being edited", () => {
   expect(nameInput().value).toBe("Latest");
 });
 
-it("discards a draft back to the saved project", () => {
+it("keeps the draft on cancel and restores the saved version on confirmed discard", async () => {
+  confirm.mockResolvedValueOnce(false);
   renderPanel();
   fireEvent.change(nameInput(), { target: { value: "Throwaway" } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "unsaved.confirm" })); });
+  expect(confirm).toHaveBeenCalledOnce();
+  expect(nameInput().value).toBe("Throwaway");
   fireEvent.click(screen.getByRole("button", { name: "unsaved.confirm" }));
-  expect(nameInput().value).toBe("Original");
+  await waitFor(() => expect(nameInput().value).toBe("Original"));
 });
 
 it("validates an empty name without saving", () => {
@@ -149,7 +153,7 @@ it("archives a project only after confirmation", async () => {
   await waitFor(() => expect(archive).toHaveBeenCalledWith({ projectId: "p", expectedVersion: 1 }));
 });
 
-it("requires saving or discarding changes before archiving", () => {
+it("requires saving or discarding changes before archiving", async () => {
   renderPanel();
   fireEvent.change(nameInput(), { target: { value: "Keep my edits" } });
   openSettingsTab("admin.v2.danger_zone");
@@ -161,6 +165,7 @@ it("requires saving or discarding changes before archiving", () => {
   openSettingsTab("project.settings_general_tab");
   expect(nameInput().value).toBe("Keep my edits");
   fireEvent.click(screen.getByRole("button", { name: "unsaved.confirm" }));
+  await waitFor(() => expect(nameInput().value).toBe("Original"));
   openSettingsTab("admin.v2.danger_zone");
   expect((screen.getByRole("button", { name: "project.archive" }) as HTMLButtonElement).disabled).toBe(false);
 });

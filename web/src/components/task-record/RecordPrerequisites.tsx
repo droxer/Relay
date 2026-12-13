@@ -53,7 +53,7 @@ function PrerequisitePicker({ task, projectId, onSelect }: {
       {awaitingSearch || choices.isPending ? <p role="status">{t("issues.loading")}</p> : choices.isError ? (
         <div role="alert">
           <p>{t("issues.load_failed")}</p>
-          <Button type="button" variant="ghost" onClick={() => void choices.refetch()}>{t("project.retry")}</Button>
+          <Button type="button" variant="ghost" onClick={() => void choices.refetch()}>{t("workspace.retry")}</Button>
         </div>
       ) : visible.items.length ? (
         <>

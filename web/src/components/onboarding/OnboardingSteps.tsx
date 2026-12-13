@@ -231,7 +231,7 @@ export function ExploreStep({
             </div>
             <div className="onboarding-card-actions">
               <Button type="button" variant="outline" size="dense" onClick={() => onOpenRoute(CARD_ROUTES[card])}>
-                {t("onboarding.explore.open")}
+                {t("onboarding.explore.open", { name: t(`onboarding.explore.${card}_title`) })}
               </Button>
               <Button
                 type="button"

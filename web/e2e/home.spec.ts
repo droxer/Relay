@@ -274,7 +274,9 @@ for (const theme of ["dark", "light"] as const) {
     await expect(queue(page).locator(".home-band-title")).toHaveText([
       "Needs attention", "Blocked", "Follow-up",
     ]);
-    await expect(queue(page).getByRole("heading", {name:"Next action"})).toBeVisible();
+    const focus = queue(page).locator(".home-focus");
+    await expect(focus.getByRole("heading", { name: "Next action" })).toHaveClass(/sr-only/);
+    await expect(focus.locator(".home-item-actions button")).toBeVisible();
     await expect(queue(page).locator(".home-item-title").filter({hasText:"Migrate billing tables"})).toHaveCount(1);
     await expect(page.getByRole("region", {name:"Upcoming"})).toContainText("Review the release checklist");
     await expect(queue(page).locator(".home-item-title").first()).toContainText("Migrate billing tables");
@@ -589,3 +591,18 @@ for (const language of ["en", "zh-CN"]) {
     });
   }
 }
+
+test("after the first run the guide names the task destination and opens it", async ({ page }) => {
+  await serve(page, "light", { introSeenAt: ago(30) });
+  await page.route(/\/api\/v1\/agents(?:\?|$)/, route => route.fulfill({ json: {
+    agents: [agent], onboardingAgents: [agent], defaultAgentOffers: [],
+  } }));
+  await page.route(/\/api\/v1\/threads(?:\?|$)/, route => route.fulfill({ json: {
+    sessions: [{ ...pricing, hasCompletedRun: true }],
+  } }));
+  await page.goto("/threads/new");
+  const guide = page.getByRole("region", { name: "Your first run is complete" });
+  await expect(guide).toContainText("Review the result");
+  await guide.getByRole("button", { name: "Open Tasks", exact: true }).press("Enter");
+  await expect(page).toHaveURL(/\/(tasks|issues)(\?|$)/);
+});

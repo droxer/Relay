@@ -159,6 +159,9 @@ export function IssuesTable({
                       {task.title}
                     </a>
                     {intake && task.status !== "done" ? <Badge variant="warning" className="issue-intake-chip">{t("issues.needs_project")}</Badge> : null}
+                    {showStatus && ["review", "blocked", "waiting_for_human", "running", "queued"].includes(task.status) ? (
+                      <span className="issue-phone-state" aria-hidden="true">{t(`backlog.statuses.${task.status}`)}</span>
+                    ) : null}
                     <TaskTagList tags={task.tags} max={1} />
                     <TaskHoldupLine task={task} compact className={showStatus ? "task-holdup--phone" : undefined} />
                   </div>

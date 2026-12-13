@@ -45,6 +45,7 @@ import {
   RoutineStateNav,
 } from "./task-board/RoutineChrome";
 import { RoutineTable } from "./task-board/RoutineRecords";
+import { BatchRecovery, type BatchFailures } from "./task-board/BatchFailures";
 import { TaskSelectAllCheckbox, TaskSelectionBar } from "./task-board/TaskSelection";
 import {
   EMPTY_TASK_SELECTION,
@@ -55,6 +56,7 @@ import {
   toggleSelected,
   type TaskSelection,
 } from "../lib/taskSelection";
+import { ContextHelp } from "./ContextHelp";
 import { PageHeader } from "./PageHeader";
 import { PHONE_QUERY } from "./MobileTopbarSlot";
 import { BoardEmpty } from "./BoardEmpty";
@@ -117,6 +119,7 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [creatingProject, setCreatingProject] = useState(false);
+  const [failures, setFailures] = useState<BatchFailures | null>(null);
   const [selection, setSelection] = useState<TaskSelection>(EMPTY_TASK_SELECTION);
   const [deletingSelection, setDeletingSelection] = useState(false);
   const startInFlight = useRef<string | null>(null);
@@ -191,6 +194,7 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
      overdue", so they are counted against every filter EXCEPT the one the
      rail itself owns. Counting the already-narrowed list would put the whole
      board in the selected section and a 0 beside every other one. */
+  const countsKnown = allTasks !== undefined || !!response;
   const sectionCounts = useMemo(
     () => response?.counts ?? routineStateCounts(filterRoutineTasks(tasks, { ...filters, state: "all" }), runningIds),
     [response?.counts, filters, runningIds, tasks],
@@ -319,10 +323,8 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
     }
   }
 
-  async function deleteSelectedRoutines() {
-    if (readOnly) return;
-    const targets = selectedTasks(filteredTasks, visibleSelection);
-    if (targets.length === 0 || deletingSelection) return;
+  async function deleteSelectedRoutines(targets = selectedTasks(filteredTasks, visibleSelection)) {
+    if (readOnly || targets.length === 0 || deletingSelection) return;
     const confirmed = await confirm({
       title: t("routine.bulk_delete_title", { count: targets.length }),
       message: t("routine.bulk_delete_body", { count: targets.length }),
@@ -333,7 +335,8 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
     if (!confirmed) return;
     setDeletingSelection(true);
     try {
-      const { succeeded } = await deleteTasksMutation.mutateAsync({ taskIds: targets.map((task) => task.id) });
+      const { succeeded, failed } = await deleteTasksMutation.mutateAsync({ taskIds: targets.map((task) => task.id) });
+      setFailures(failed.length ? { failed } : null);
       // Only the records that actually went are dropped from the selection —
       // whatever refused stays checked so a retry needs no re-picking.
       setSelection((current) => {
@@ -341,7 +344,7 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
         for (const id of succeeded) next.delete(id);
         return next;
       });
-      if (succeeded.length > 0) {
+      if (!failed.length && succeeded.length > 0) {
         announce({ message: t("routine.toast_bulk_deleted", { count: succeeded.length }), tone: "success" });
       }
     } catch {
@@ -436,14 +439,14 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
               kicker: the sidebar group already says where the reader is. */}
           <PageHeader
             title={t("routine.title")}
-            count={loading ? undefined : t("routine.sub", { count: routineCount })}
+            count={!countsKnown ? undefined : t("routine.sub", { count: routineCount })}
             titleAs="h1"
             titleVariant="title"
           />
           <RoutineStateNav
             value={filters.state}
-            counts={sectionCounts}
-            total={sectionTotal}
+            counts={countsKnown ? sectionCounts : undefined}
+            total={countsKnown ? sectionTotal : undefined}
             onChange={(state) => { setFilters({ ...filters, state }); setPage(1); }}
           />
         </SectionRailPanel> : null}
@@ -454,9 +457,10 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
             titleAs="h2"
             titleVariant="title"
             topbarActions
-            count={!loading && (projectId || sectionNarrowed) ? t("routine.sub", { count: pagedTasks.total }) : undefined}
+            count={countsKnown && (projectId || sectionNarrowed) ? t("routine.sub", { count: pagedTasks.total }) : undefined}
             actions={
               <TaskBoardHeaderActions
+                leading={<ContextHelp topic="automations" />}
                 refreshLabel={t("nav.refresh")}
                 createLabel={t("routine.new")}
                 isRefreshing={isRefreshing}
@@ -490,7 +494,7 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
           {loadFailed && !response ? (
             <div className="task-project-notice" role="alert">
               <span>{t("routine.load_failed")}</span>
-              <Button type="button" variant="ghost" onClick={() => void result.refetch()}>{t("project.retry")}</Button>
+              <Button type="button" variant="ghost" onClick={() => void result.refetch()}>{t("workspace.retry")}</Button>
             </div>
           ) : loading ? <ListSkeleton label={t("routine.loading")} />
           : filteredTasks.length === 0 ? (
@@ -538,9 +542,12 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
         <TaskSelectionBar
           count={readOnly ? 0 : visibleSelection.size}
           deleting={deletingSelection}
+          recovery={<BatchRecovery result={failures} busy={deletingSelection}
+            targets={selectedTasks(filteredTasks, visibleSelection)} onRetry={tasks => { void deleteSelectedRoutines(tasks); }}
+          />}
           deleteLabel={t("routine.delete_selected")}
           onDelete={() => { void deleteSelectedRoutines(); }}
-          onClear={() => setSelection(EMPTY_TASK_SELECTION)}
+          onClear={() => { setFailures(null); setSelection(EMPTY_TASK_SELECTION); }}
         />
 
         {form ? (

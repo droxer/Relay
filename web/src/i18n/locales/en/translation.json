@@ -1,4 +1,22 @@
 {
+  "guidance": {
+    "agents": {
+      "title": "Where does an agent run?",
+      "body": "Choose a computer and a runtime when creating an agent. If it is unavailable, open Computers to check the connection and runtime status."
+    },
+    "workflows": {
+      "title": "How do agents work together?",
+      "body": "Choose agents on the same computer. Put steps in one stage to run them in parallel. Add a review stage to check the results."
+    },
+    "automations": {
+      "title": "When will work start?",
+      "body": "Check the trigger, time zone and assignee. A scheduled run can wait for a free slot on its computer. Open the automation to review its run history."
+    },
+    "skills": {
+      "title": "How does an agent get a skill?",
+      "body": "Open a skill and review its files before granting access. Check the agent list to see which agents have access and how they received it."
+    }
+  },
   "collab_style": {
     "build_review": "Execute and review",
     "build_review_hint": "One Agent executes the work; another reviews and requests revisions. Without a reviewer, the executor works alone unless independent review is required.",
@@ -761,7 +779,7 @@
       "unknown": "unknown agent"
     },
     "placeholder_queue": "Queue a follow-up for the next turn…",
-    "queue": "Queue",
+    "queue": "Next turn",
     "queue_full": "The queue is full. Remove a queued message, then try again.",
     "queue_shortcut": "{{shortcut}} to queue for the next turn"
   },
@@ -776,6 +794,7 @@
     "title_one": "{{count}} queued message",
     "title_other": "{{count}} queued messages",
     "steer": "Send now",
+    "guidance": "Send now may interrupt this run. Stop also pauses the queue.",
     "steer_hint": "Send this to the working agent now. If its run can't take messages, it stops and this goes next.",
     "steer_item": "Send queued message {{number}} to the working agent now",
     "send_now": "Send now",
@@ -1385,6 +1404,10 @@
     "usage_hours": "{{count}}-hour limit",
     "usage_minutes": "{{count}}-minute limit",
     "runtime_diagnostics": "Runtime diagnostics",
+    "all_disabled": "All runtimes are disabled. Enable one in Runtime details.",
+    "check_runtimes": "No enabled runtime is ready. Check runtime details below.",
+    "slots_available": "Accepting work · {{used}}/{{limit}} run slots in use",
+    "slots_full": "All run slots in use ({{used}}/{{limit}}). New tasks wait.",
     "runtime_empty": "No runtimes reported yet.",
     "runtime_on_computer": "{{runtime}} on {{computer}}",
     "runtime_save_failed": "Could not save. Use the switch to try again.",
@@ -2314,6 +2337,9 @@
     "create_admin": "Create admin account",
     "no_bootstrap": "Setup is already complete. Sign in.",
     "go_bootstrap": "Create the first admin account",
+    "limited": "Too many sign-in attempts. Please wait before trying again.",
+    "retry_seconds": "Try again in {{seconds}}s.",
+    "unavailable": "Relay could not complete sign-in. Try again later.",
     "go_login": "Back to sign in",
     "error_generic": "Could not sign you in. Check your connection and try again.",
     "do_assign": "Hand agents threads, tasks, and automations.",
@@ -3503,6 +3529,12 @@
     "sub_other": "{{count}} tasks",
     "new_issue": "New task",
     "edit_issue": "Edit task",
+    "all_queues": "Queues",
+    "failure_details": "Failed ({{total}})",
+    "retry_move": "Retry move to {{project}}",
+    "retry_delete": "Retry failed deletions",
+    "move_failed": "Moved {{moved}}. Failed to move {{failed}}. Review the selected items for details.",
+    "delete_failed": "Deleted {{deleted}}. Failed to delete {{failed}}.",
     "queues_label": "Task queues",
     "queues": {
       "needs_me": "Needs attention",
@@ -3810,14 +3842,14 @@
       "title": "Your first run is complete",
       "body": "That’s the whole loop. Here’s where to go next.",
       "tasks_title": "Tasks",
-      "tasks_body": "Track work and review results as tasks in a project.",
+      "tasks_body": "Create a task, assign an agent and start the run. Review the result before marking the task complete.",
       "projects_title": "Projects",
       "projects_body": "Give several agents one shared workspace and a brief.",
       "teams_title": "Teams",
       "teams_body": "Put a lead and members on one computer and let them split the work.",
       "automations_title": "Automations",
       "automations_body": "Run a task on a schedule or when something happens.",
-      "open": "Open",
+      "open": "Open {{name}}",
       "close": "Close {{name}}",
       "done": "Finish setup"
     },

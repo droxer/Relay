@@ -6,6 +6,7 @@ import threading
 from types import SimpleNamespace
 import pytest
 
+from relay.api.threads.projections import session_brief_item
 from relay.persistence.session.store import DatabaseSessionStore
 from relay.persistence.events import relay_event
 from relay.persistence.task.store import DatabaseTaskStore
@@ -145,6 +146,8 @@ def test_thread_summary_does_not_transfer_completed_run_logs(tmp_path):
     summary = store.list_session_summaries()[0]
     assert len(json.dumps(summary)) < 5000
     assert summary["runCount"] == 1
+    assert session_brief_item(summary)["hasCompletedRun"] is True
+    assert "agentRuns" not in session_brief_item(summary)
     assert "SELECT sessions.snapshot," not in statements[0]
 
 

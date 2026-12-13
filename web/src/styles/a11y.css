@@ -109,6 +109,7 @@
     min-height: max(var(--touch-target), calc(1lh + var(--sp-2) + var(--sp-0-5)));
   }
 
+  button[data-help],
   [data-slot="button"],
   [data-slot="link-button"] {
     min-width: var(--touch-target);

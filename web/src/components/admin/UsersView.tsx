@@ -198,7 +198,7 @@ export function UsersView({
       {loading ? (
         <ListSkeleton label={t("admin.loading")} />
       ) : error && !response ? (
-        <Button variant="ghost" onClick={() => void refetch()}>{t("project.retry")}</Button>
+        <Button variant="ghost" onClick={() => void refetch()}>{t("workspace.retry")}</Button>
       ) : filtered.length === 0 ? (
         <RelayEmptyState
           className="adm-users-empty"

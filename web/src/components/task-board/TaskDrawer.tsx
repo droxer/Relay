@@ -492,7 +492,7 @@ export function TaskDrawer({
         </SelectContent>
       </Select>
       {projectOpen && projectDirectory.isFetching ? <p role="status">{t("project.loading")}</p> : null}
-      {projectOpen && projectDirectory.isError ? <Alert>{t("project.load_failed")} <Button type="button" variant="ghost" onClick={() => void projectDirectory.refetch()}>{t("project.retry")}</Button></Alert> : null}
+      {projectOpen && projectDirectory.isError ? <Alert>{t("project.load_failed")} <Button type="button" variant="ghost" onClick={() => void projectDirectory.refetch()}>{t("workspace.retry")}</Button></Alert> : null}
       {!availableProjects.length && onCreateProject ? <Button type="button" variant="ghost" onClick={onCreateProject}>{t("project.create_action")}</Button> : null}
     </Field>
   ) : project && !creatingTask ? (

@@ -49,6 +49,9 @@ export function MessageQueue({ messages, running, pending, paused, waiting, send
         <span>{t(status, { count: messages.length })}</span>
         {paused ? <Button type="button" size="xs" variant="ghost" disabled={pending} onClick={onResume}>{t("queue.resume")}</Button> : null}
       </div> : null}
+      {running && messages.length > 0 && !sending ? (
+        <p className="message-queue-guidance">{t("queue.guidance")}</p>
+      ) : null}
       {error ? <p className="message-queue-error" role="alert">{error}</p> : null}
       {undoAvailable ? <div className="message-queue-status" role="status">
         <span>{t("queue.removed")}</span>

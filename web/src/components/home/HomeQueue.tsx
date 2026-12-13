@@ -50,9 +50,7 @@ export function HomeQueue({ items, readyFocus, contextLinks, actions, agentName,
       </header>
       {focus ? (
         <div className="home-focus">
-          <div className="home-focus-heading">
-            <h3>{t("home.plan.start_here")}</h3>
-          </div>
+          <h3 className="sr-only">{t("home.plan.start_here")}</h3>
           <ul className="home-items">
             <HomeQueueItem
               item={focus} primary actions={actions} agentName={agentName} projectName={projectName}

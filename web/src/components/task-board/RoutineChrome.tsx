@@ -162,8 +162,8 @@ export function RoutineStateNav({
   onChange,
 }: {
   value: RoutineSection;
-  counts: Record<RoutineListState, number>;
-  total: number;
+  counts?: Record<RoutineListState, number>;
+  total?: number;
   onChange: (next: RoutineSection) => void;
 }) {
   const { t } = useTranslation();
@@ -172,8 +172,8 @@ export function RoutineStateNav({
     ...ROUTINE_STATE_ORDER.map((state) => ({
       id: state,
       label: t(`routine.states.${state}`),
-      mark: <RoutineStateIcon state={state} empty={(counts[state] ?? 0) === 0} />,
-      count: counts[state] ?? 0,
+      mark: <RoutineStateIcon state={state} empty={counts !== undefined && (counts[state] ?? 0) === 0} />,
+      count: counts ? counts[state] ?? 0 : undefined,
     })),
   ];
 

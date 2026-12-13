@@ -1,28 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 /* The list filter bars are ReUI filter chips over state that still lives in
    the URL. These drive the real chips (the interaction tests stub them). */
 
-const stamp = "2026-09-01T00:00:00.000Z";
-const user = { id: "u", userId: "u", username: "review", role: "user", theme: "light", language: "en" };
-// Real tasks carry an id and a per-scope number; the row's ref link reads
-// "#1", so its name never collides with the title link beside it.
-function task(number: number, title: string, priority: string) {
-  return { id: `task_${number}`, number, title, description: "", priority, status: "backlog", workflowStage: "backlog", ownerUserId: "u", computerId: "node:filters",
-    acceptancePolicy: "human", isRoutine: false, linkedSessionIds: [], createdAt: stamp,
-    updatedAt: stamp, eventCount: 1, activityCount: 0 };
-}
-
-async function mockApi(page: Page, extra: Record<string, unknown> = {}) {
-  await page.route("**/api/v1/**", async (route) => {
-    const path = new URL(route.request().url()).pathname;
-    const body = path.endsWith("/auth/me") ? { authenticated: true, user } : {
-      tasks: [task(1, "Urgent fix", "high"), task(2, "Tidy docs", "low")],
-      sessions: [], agents: [], teams: [], nodes: [{ id: "filters", userId: "u", online: true, stale: false, status: "ready", activeRuns: [], agents: {} }], projects: [], sandboxes: [], ...extra,
-    };
-    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
-  });
-}
+import { mockApi, stamp, task } from "./taskListFixture";
 
 test("a filter is added as a chip, lands in the URL, and filters the list", async ({ page }) => {
   await mockApi(page);
@@ -117,3 +98,81 @@ test("the agent roster quick search filters agents and survives reload through t
   await expect(roster.getByRole("button", { name: /Ada/ })).toHaveCount(0);
   await expect(roster.getByRole("button", { name: /Ben/ })).toBeVisible();
 });
+
+test("phone task queues name review work and offer all destinations", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await mockApi(page, { tasks: [{ ...task(1, "Confirm launch", "high"), status: "review", workflowStage: "review" }] });
+  await page.goto("/issues");
+  await expect(page.locator(".issue-phone-state")).toBeVisible();
+  await page.getByRole("combobox", { name: "Task queues" }).click();
+  await expect(page.getByRole("option")).toHaveCount(8);
+  await page.getByRole("option", { name: /Needs attention/ }).click();
+  await expect(page).toHaveURL(/queue=needs_me/);
+  await expect(page.getByText("Confirm launch")).toBeVisible();
+});
+
+test("queue counts stay unknown until the first task response", async ({ page }) => {
+  await mockApi(page);
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/v1/tasks?*", async route => {
+    await pending;
+    await route.fallback();
+  });
+  await page.goto("/issues");
+  const nav = page.getByRole("navigation", { name: "Task queues" });
+  await expect(nav).toBeVisible();
+  await expect(nav.locator(".sec-nav-count")).toHaveCount(0);
+  release();
+  await expect(nav.getByRole("button", { name: /All open/ })).toContainText("2");
+});
+
+for (const operation of ["move", "delete"] as const) {
+  test(`batch ${operation} retries only the visible failures, even after selection changes`, async ({ page }) => {
+    const tasks = ["First", "Second", "Third"].map((title, index) => ({
+      ...task(index + 1, title, "normal"), computerId: undefined, events: [], activity: [],
+    }));
+    const project = { id: "target", name: "Target", ownerUserId: "u", enabled: true, members: [],
+      computerId: "node:filters", workspaceLayout: "project", workspaceSubpath: "target",
+      version: 1, leadAgentId: null, createdAt: stamp, updatedAt: stamp };
+    await mockApi(page, { tasks, projects: [project], project });
+    const writes: string[] = [];
+    await page.route("**/api/v1/tasks/task_*", async route => {
+      const request = route.request();
+      if (request.method() !== (operation === "move" ? "PATCH" : "DELETE")) return route.fallback();
+      const id = new URL(request.url()).pathname.split("/").at(-1)!;
+      writes.push(id);
+      if (operation === "move") expect(request.postDataJSON().projectId).toBe(project.id);
+      if (id === "task_2" && writes.filter(item => item === id).length === 1) {
+        return route.fulfill({ status: 409, json: { detail: operation === "move" ? "task_prerequisite_scope" : "task_execution_active" } });
+      }
+      return route.fulfill({ json: { ...tasks.find(item => item.id === id), projectId: project.id } });
+    });
+    await page.goto("/issues");
+    const pick = (title: string) => page.getByRole("checkbox", { name: "Select " + title }).click();
+    await pick("First");
+    await pick("Second");
+    const confirm = page.getByRole("alertdialog").getByRole("button", { name: "Delete tasks" });
+    if (operation === "move") {
+      await page.getByRole("combobox", { name: "Move to project" }).click();
+      await page.getByRole("option", { name: "Target" }).click();
+    } else {
+      await page.getByRole("button", { name: "Delete tasks" }).click();
+      await confirm.click();
+    }
+    await page.getByRole("button", { name: "Failed (1)" }).click();
+    await expect(page.locator(".batch-failures")).toContainText("Second");
+    await expect(page.locator(".batch-failures")).not.toContainText("First");
+    await page.keyboard.press("Escape");
+    await pick("Third");
+    await page.getByRole("button", { name: operation === "move" ? "Retry move to Target" : "Retry failed deletions" }).click();
+    if (operation === "delete") {
+      await expect(confirm).toBeVisible();
+      expect(writes).toHaveLength(2);
+      await confirm.click();
+    }
+    await expect(page.locator(".batch-retry")).toHaveCount(0);
+    expect(writes.sort()).toEqual(["task_1", "task_2", "task_2"]);
+    await expect(page.getByRole("checkbox", { name: "Select Third" })).toBeChecked();
+  });
+}

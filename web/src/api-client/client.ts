@@ -9,6 +9,7 @@ export class RelayApiError extends Error {
     public readonly code?: string,
     /** The response's structured `detail`, for errors that carry more than a code. */
     public readonly detail?: unknown,
+    public readonly retryAfterSeconds?: number,
   ) {
     super(message);
   }
@@ -180,13 +181,16 @@ export async function readApiResponse<T>(
   endpoint: string,
   guard?: ResponseGuard<T>,
 ): Promise<T> {
+  const retry = response.status === 429 ? response.headers.get("retry-after") : null;
+  const retryAfterSeconds = retry && /^\d+$/.test(retry) && Number.isSafeInteger(Number(retry))
+    ? Number(retry) : undefined;
   const text = await response.text();
   let parsed: unknown;
   try {
     parsed = text.trim() ? JSON.parse(text) : undefined;
   } catch (error) {
     if (!response.ok) {
-      throw new RelayApiError(text.trim() || response.statusText, response.status);
+      throw new RelayApiError(text.trim() || response.statusText, response.status, undefined, undefined, retryAfterSeconds);
     }
     if (response.headers.get("content-type")?.includes("text/html") || text.trimStart().startsWith("<")) {
       throw new RelayApiError(
@@ -203,7 +207,7 @@ export async function readApiResponse<T>(
       ?? apiErrorMessage(error)
       ?? (text.trim() || response.statusText);
     const code = apiErrorCode(detail) ?? apiErrorCode(error);
-    throw new RelayApiError(message, response.status, code, detail);
+    throw new RelayApiError(message, response.status, code, detail, retryAfterSeconds);
   }
   if (!guard) return parsed as T;
   try {
