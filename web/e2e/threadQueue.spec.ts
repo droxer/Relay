@@ -8,8 +8,14 @@ const stamp = "2026-11-12T00:00:00Z";
 const agent = { id: "agt_reviewer", displayName: "Reviewer", executorKind: "claude", defaultRole: "reviewer", supervisorUserId: "u", enabled: true, availability: "ready", version: 1, skills: [], deletedAt: null, createdAt: stamp, updatedAt: stamp,
   placements: [{ id: "p1", agentId: "agt_reviewer", computerId: "device:u:host", daemonNodeId: "node", desiredState: "active", status: "ready" }] };
 const node = { id: "node", userId: "u", computerId: "device:u:host", workspaceId: "host", name: "Laptop", activeRuns: [], online: true, stale: false, status: "ready", agents: { claude: "ready" }, capabilities: ["thread-workspaces"] };
+const fillerOutput = Array.from({ length: 48 }, (_, i) => `Checking release item ${i + 1}.`).join("\n\n");
 const thread = { id: "queue-thread", taskGoal: "Review the release", workspacePath: "/workspace", computerId: node.computerId, daemonNodeId: node.id, ownerUserId: "u", ownerAgentId: agent.id, participants: ["human"], participantAgentIds: [agent.id], status: "running", phase: "claude", createdAt: stamp, updatedAt: stamp,
-  execution: { phase: "running", confirmed: true }, agentRuns: [{ id: "r1", agent: "claude", logicalAgentId: agent.id, status: "running", startedAt: stamp, artifactIds: [] }], artifacts: [], decisions: [], collaborationRounds: [], events: [], eventCount: 0 };
+  execution: { phase: "running", confirmed: true }, agentRuns: [{ id: "r1", agent: "claude", logicalAgentId: agent.id, status: "running", startedAt: stamp, artifactIds: [] }], artifacts: [], decisions: [], collaborationRounds: [],
+  events: [
+    { id: "e1", sessionId: "queue-thread", runId: "r1", agent: "claude", logicalAgentId: agent.id, type: "agent.started", timestamp: stamp },
+    { id: "e2", sessionId: "queue-thread", runId: "r1", agent: "claude", type: "agent.output", stream: "stdout", text: `${JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: fillerOutput }] } })}\n`, timestamp: stamp },
+  ],
+  eventCount: 2 };
 
 for (const theme of ["light", "dark"] as const) for (const language of ["en", "zh-CN", "zh-TW"] as const) {
   const catalog = language === "en" ? en : language === "zh-CN" ? zhCN : zhTW;
@@ -61,6 +67,11 @@ for (const theme of ["light", "dark"] as const) for (const language of ["en", "z
     }
     const a = await laptop.newPage(); const b = await phone.newPage();
     await serve(a);
+    // At the bottom of the transcript, the turn's own live indicator is in view so the composer does not repeat it.
+    await expect(a.locator(".composer-working-text")).toHaveCount(0);
+    await expect(a.locator(".thread-status-badge")).toHaveCount(1); // Only the rail row's icon-only badge; header badge stands down.
+    await expect(a.locator(".conversation-status")).toHaveCount(0); // Selected row subline stands down too.
+    await a.locator(".transcript").evaluate(el => { el.scrollTop = 0; });
     await expect(a.locator(".composer-working-text")).toBeVisible();
     await expect(a.locator(".composer-working-text")).toHaveText(catalog.thread.agent_working.replace("{{agent}}", agent.displayName));
     const editor = a.locator("textarea").first();

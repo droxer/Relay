@@ -174,7 +174,7 @@ export const ThreadRow = memo(function ThreadRow({
   const chatKind = !hasLifecycle && !discussion ? t("thread.kind_chat") : undefined;
   const context = projectName ?? originContext;
   const contextLabel = projectName ? projectLabel : originLabel;
-  const visibleStatus = runStartingInTranscript && status?.tone === "run" ? null : status;
+  const visibleStatus = runStartingInTranscript && (status?.tone === "run" || status?.tone === "queued") ? null : status;
   const { subline } = threadRowMeta({
     layout,
     hasStatus: Boolean(visibleStatus),

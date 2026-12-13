@@ -542,7 +542,7 @@ for (const width of [1280, 390]) {
     });
     await page.goto("/threads/opencode");
     await expect(page.locator(".agent-stream-activity")).toBeVisible();
-    await expect(page.locator(".composer-working-text")).toHaveText("Working…");
+    await expect(page.locator(".composer-working-text")).toHaveCount(0);
     await expect(page.locator(".composer-textarea")).not.toHaveAttribute("placeholder", /Claude/);
     const emit = async (event: unknown) => page.evaluate((value) => {
       const source = (window as unknown as { __openCodeSource: { onmessage: (event: { data: string }) => void } }).__openCodeSource;
@@ -578,6 +578,7 @@ for (const width of [1280, 390]) {
     await transcript.evaluate(el => { el.scrollTop = 0; });
     const readingAnchor = prose.locator("p").first();
     await expect(readingAnchor).toBeInViewport();
+    await expect(page.locator(".composer-working-text")).toHaveText("Working…");
     const readingDrift = await sampleTranscriptDrift(readingAnchor, ".agent-prose p");
     await chunk("\n\nOutput while reading.");
     await expect(prose.getByText("Output while reading.", { exact: true })).toBeAttached();
@@ -585,6 +586,7 @@ for (const width of [1280, 390]) {
 
     await transcript.evaluate(el => { el.scrollTop = el.scrollHeight; });
     await expect.poll(distanceToBottom).toBeLessThanOrEqual(24);
+    await expect(page.locator(".composer-working-text")).toHaveCount(0);
     await chunk("\n\n" + "Continued output after returning to the bottom. ".repeat(80));
     await expect(prose.getByText(/Continued output after returning to the bottom/)).toBeInViewport();
     await expect.poll(distanceToBottom).toBeLessThanOrEqual(24);

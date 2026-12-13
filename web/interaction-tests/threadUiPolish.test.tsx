@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { Composer } from "../src/components/composer/Composer";
 import { MessageBlock, type DerivedMessage } from "../src/components/MessageBlock";
 import { DialogProvider } from "../src/components/ui/DialogProvider";
 
@@ -163,5 +164,32 @@ describe("Thread internal UI polish", () => {
 
     const adaPill = [...container.querySelectorAll(".msg-mention")].find((el) => el.textContent === "@Ada");
     expect(adaPill?.tagName).toBe("SPAN");
+  });
+
+  it("shows the composer floating working line only when requested", () => {
+    const baseProps = {
+      logicalAgents: [],
+      activeLogicalAgentId: "a1",
+      mentionCandidates: [],
+      onLogicalAgentPicked: vi.fn(),
+      activeAgentDisplayName: "Frigg",
+      workingAgentName: "Frigg",
+      selectedUser: "u",
+      initializingThread: false,
+      runtimeNodes: [],
+      runtimeNodeId: "n1",
+      selectedRuntimeNode: null,
+      activeRuntimeNode: null,
+      onRuntimeNodeChange: vi.fn(),
+      running: true,
+      onSend: vi.fn(),
+      onCancelRun: vi.fn(),
+    };
+
+    const { container, rerender } = render(<Composer {...baseProps} showWorkingLine={false} />);
+    expect(container.querySelector(".composer-working-line")).toBeNull();
+
+    rerender(<Composer {...baseProps} showWorkingLine />);
+    expect(container.querySelector(".composer-working-text")?.textContent).toContain("thread.agent_working");
   });
 });
