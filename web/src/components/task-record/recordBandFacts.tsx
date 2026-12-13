@@ -109,7 +109,7 @@ export function recordBandFacts(
      server-side and re-checked here, so it can only open github.com. */
   const source = task.externalSource;
   const sourceUrl = safeGitHubUrl(source?.url);
-  if (source && sourceUrl) {
+  if (source && !source.synced && sourceUrl) {
     facts.push({
       key: "source",
       label: t("github_import.source"),

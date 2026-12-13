@@ -409,22 +409,12 @@ plus every tag on their own work; renaming, merging, or deleting a tag there
 edits that work through ordinary task events.
 _Avoid_: Label, category
 
-**Issue Import**:
-Bringing a GitHub repository's issues into Relay as backlog Tasks, into a
-Project or the importer's intake. It is one-way and one-shot: the Task keeps a
-link to its issue (`externalSource`) but never writes back or follows later
-edits, and an issue already in the same destination is skipped. GitHub labels
-become Tags. Public repositories can be read anonymously; private repositories
-require an explicitly selected, User-owned GitHub Connection. Importing does not
-create Connection Grants for the resulting Tasks.
-_Avoid_: Sync, mirror, GitHub task
-
 **GitHub Issue Sync**:
-A Project owner's opt-in to import all open Issues from one repository and
-then new open Issues into the Project's Backlog. Only Tasks created by this
-binding can close their linked Issue on reaching `done`. The backend uses
-the owner's selected GitHub Connection. Tasks receive no Connection Grant.
-Disabling sync revokes the links and keeps the Tasks.
+A Project owner's opt-in to read open GitHub Issues from one repository
+through the owner's Connection. Relay creates a Backlog Task with a read-only
+snapshot of the original title, body, labels and source. Task status is local
+to Relay. No Task change writes to GitHub. Tasks receive no Connection Grant.
+Disabling sync stops polling and keeps existing snapshots read-only.
 
 **Connection**:
 A User-owned authorization to use one external service identity and
@@ -443,9 +433,8 @@ _Avoid_: Skill, Placement, global agent access
 
 **GitHub Connection**:
 A Connection through a GitHub OAuth App. Selected work can read Issues.
-The Project owner can separately authorize GitHub Issue Sync. The older Account GitHub App installation flow remains disabled;
-Issue Import can use an explicitly selected GitHub Connection for private
-repository reads, and defaults to anonymous reads for public repositories.
+The Project owner can separately enable GitHub Issue Sync. The older
+Account GitHub App installation flow remains disabled.
 
 **Wait**:
 A Task parked at `waiting_for_human` on a person, recorded as its

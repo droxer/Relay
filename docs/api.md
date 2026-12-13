@@ -1523,15 +1523,7 @@ result. The Thread decision also requires that the displayed revision came from
 that Thread. Review applies to the checked commit. Uncommitted workspace files
 are outside that delivery.
 
-### Importing GitHub issues
-
-GitHub issue imports default to anonymous public reads, verifying `private: false`
-and `visibility: public` before reading issues. An optional `connectionId` selects
-the signed-in User’s GitHub Connection for authenticated reads, including private
-repositories accessible to that account. Both routes check connection ownership,
-provider and availability; credentials remain on the backend. Raw request tokens
-and legacy Account connections are never used. Importing does not grant the
-created Tasks ongoing access to GitHub.
+### Legacy Account GitHub App
 
 The legacy Account GitHub App connection is **coming soon**. `GET /api/v1/account/github` (browser login
 required) answers `{configured: false, connected: false, comingSoon: true,
@@ -1539,54 +1531,6 @@ login: null, manageUrl: null}`. The authenticated connect and callback endpoints
 answer `501 github_connection_coming_soon`, including when App environment settings
 are present. `DELETE /api/v1/account/github` remains available for removing
 previously saved credentials and pending authorizations.
-
-`POST /api/v1/tasks/github/issues` previews a page of a repository's issues;
-`POST /api/v1/tasks/github/import` brings the chosen ones in as `backlog`
-tasks. Both take a JSON body:
-
-| Field | Routes | Meaning |
-|---|---|---|
-| `repository` | both | `owner/name` or a `https://github.com/owner/name[...]` URL |
-| `connectionId` | both | Optional owning User’s GitHub Connection; omitted for anonymous public reads |
-| `projectId` | both | Destination project; omitted for the caller's intake |
-| `state` | preview | `open` (default), `closed`, or `all` |
-| `labels` | preview | Comma-separated label filter, as GitHub takes it |
-| `page` | preview | 1–100; pages are 50 issues |
-| `numbers` | import | 1–50 issue numbers |
-
-The preview answers `{repository, page, hasMore, issues}`; each issue carries
-`number`, `title`, `url`, `state`, `labels`, `author`, `comments`,
-`createdAt`, `updatedAt`, and `importedTaskId` — the task it already became in
-that destination, else `null`. Pull requests are left out.
-
-The import re-reads each issue from GitHub and answers `201` with
-`{created, skipped, failed}`: `created` holds the new tasks, `skipped` names
-`{number, reason, taskId?}` for `already_imported` and `pull_request`, and
-`failed` names `{number, reason}` with a `github_*` code. A rate limit, access
-denial, or unreachable GitHub API fails the remaining issues instead of retrying each.
-
-An imported task records `externalSource`
-(`{provider: "github", ref: "github:owner/name#12", repository, number, url}`;
-`url` is always built from the validated repository). Its title is the
-issue's, its description the issue body followed by a link back, and its tags
-the issue's labels that are valid tags. `POST /tasks` cannot set
-`externalSource`.
-
-A supplied `token` field answers 400 `github_public_repositories_only`; repository
-metadata that is private, internal, or not explicitly public answers the same code
-with 403 when no Connection is selected. Invalid `connectionId` values answer
-400 `github_connection_invalid`; unavailable, missing or unauthorized Connections
-use the Connections API error codes and never fall back to anonymous reads. Anonymous GitHub reads of inaccessible repositories answer
-`github_not_found`.
-
-Errors are the `detail` codes `github_repository_required`,
-`github_repository_invalid`,
-`github_issue_numbers_required`, `github_issue_numbers_invalid`,
-`github_import_too_large`, `github_state_invalid`, `github_labels_invalid`,
-`github_page_invalid` (400); `github_forbidden` (403); `github_not_found`,
-`github_issues_disabled` (404); `github_repository_moved` (409);
-`github_rate_limited` (429);
-`github_unavailable`, `github_unreachable` (502); and `github_timeout` (504).
 
 ### Project GitHub Issue Sync
 
@@ -1597,21 +1541,22 @@ The signed-in Project owner can configure one repository through
 |---|---|
 | `GET` | Read the configuration and current sync status |
 | `PUT` | Enable or retry with exactly `{connectionId, repository}` |
-| `DELETE` | Disable sync and revoke existing write-back links; keep Tasks |
+| `DELETE` | Stop polling and keep read-only snapshots |
 
 All successful responses are `{sync: null}` when disabled, or
-`{sync: {connectionId, repository, status, lastSyncAt, error}}`. Status is
+`{sync: {connectionId, repository, status, lastSyncAt, error, linked, scannedPages}}`. Status is
 `active`, `retrying`, or `paused`; `lastSyncAt` and `error` may be null.
 Enabling requires the owner's connected GitHub Connection and an enabled,
 unarchived Project. Changing an active binding returns
 `409 github_sync_already_configured`; disable it first.
 
-The backend first imports all open Issues, then new open Issues, into Backlog.
-Pull requests and existing imports are skipped. Only Tasks created by this
-binding can close their corresponding Issue when `done`. Local Tasks never
-create or update GitHub Issues, and manual imports never write back. Temporary
-failures retry independently of Task completion; authorization failures pause
-sync. Archived or disabled Projects stop polling and writing back.
+The backend reads open Issues into Backlog and skips pull requests and
+existing references. `linked` counts live Tasks created by the current
+binding in this Project. `scannedPages` counts pages in an unfinished scan.
+GitHub requests are read-only. The manual preview and import routes are retired.
+For Tasks with `externalSource.synced`, changes to `title`, `description`, `tags`
+or `externalSource` return 409 `github_issue_read_only`, including after
+disabling sync. Status and assignment changes remain local.
 
 ### Live Thread activity
 
@@ -2189,8 +2134,7 @@ per-process auth rate limiter with a separate per-User key.
 
 The provider-neutral Connections API is separate from the legacy Account GitHub
 App API. It authenticates external identities for use in Threads, Tasks, and
-Automations. GitHub issue imports may explicitly select an owning User’s
-Connection for private repository reads, and otherwise remain anonymous.
+Automations. GitHub Issue Sync requires the Project owner’s selected Connection.
 
 `GET /api/v1/connection-providers` returns deployment availability and supported
 actions. `GET /api/v1/connections` returns only the signed-in User's redacted

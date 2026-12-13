@@ -87,3 +87,23 @@ it.each([
   act(() => result.current.editTask({ ...task, ...evidence }));
   expect(result.current.projectChoice).toBe("locked");
 });
+
+it("keeps the GitHub snapshot visible and out of the edit payload", async () => {
+  const synced: RelayTask = { ...task, tags: ["bug"], externalSource: {
+    provider: "github", number: 7, repository: "octo/relay", url: "https://github.com/octo/relay/issues/7",
+    ref: "github:id:123#7", synced: true, labels: ["bug", "original, label"],
+  } };
+  render(<Editor initial={synced} />, { wrapper });
+  await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+  expect(screen.getByText("project.github_sync.read_only")).toBeTruthy();
+  expect(screen.getByText("original, label")).toBeTruthy();
+  expect(screen.queryByDisplayValue(task.title)).toBeNull();
+  expect(screen.queryByDisplayValue(task.description)).toBeNull();
+  await userEvent.click(screen.getByRole("combobox", { name: "project.project" }));
+  await userEvent.click(await screen.findByRole("option", { name: "new", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "backlog.save_task" }));
+  await waitFor(() => expect(update).toHaveBeenCalled());
+  const { input } = update.mock.lastCall![0];
+  expect(input.projectId).toBe("new");
+  for (const key of ["tags", "title", "description", "externalSource"]) expect(input).not.toHaveProperty(key);
+});

@@ -60,21 +60,16 @@ describe("project GitHub issue sync API client", () => {
     ]);
   });
 
-  it("documents backfill, ongoing import, done close, and manual non-writeback in EN and ZH-CN", () => {
+  it("documents immutable snapshots and local-only Task changes in EN and ZH-CN", () => {
     const localesDir = path.join(process.cwd(), "web", "src", "i18n", "locales");
     const en = JSON.parse(readFileSync(path.join(localesDir, "en", "translation.json"), "utf8"));
     const zh = JSON.parse(readFileSync(path.join(localesDir, "zh-CN", "translation.json"), "utf8"));
 
-    assert.match(en.project.github_sync.description, /backfills all currently open issues/i);
-    assert.match(en.project.github_sync.description, /new open issues/i);
-    assert.match(en.project.github_sync.description, /done/i);
-    assert.match(en.project.github_sync.description, /manually imported/i);
-    assert.match(en.project.github_sync.description, /locally created tasks never create or update GitHub issues/i);
-
-    assert.match(zh.project.github_sync.description, /补导.*开放 Issue/);
-    assert.match(zh.project.github_sync.description, /持续导入/);
-    assert.match(zh.project.github_sync.description, /done/);
-    assert.match(zh.project.github_sync.description, /手动导入.*不会回写/);
-    assert.match(zh.project.github_sync.description, /本地新建任务不会创建或更新 GitHub Issue/);
+    assert.match(en.project.github_sync.description, /open issues.*backlog/i);
+    assert.match(en.project.github_sync.description, /title, body and labels locked/i);
+    assert.match(en.project.github_sync.description, /task changes never update GitHub/i);
+    assert.match(zh.project.github_sync.description, /开放的 Issue.*待办列表/);
+    assert.match(zh.project.github_sync.description, /标题、正文和标签只读/);
+    assert.match(zh.project.github_sync.description, /任务变更不会写回 GitHub/);
   });
 });

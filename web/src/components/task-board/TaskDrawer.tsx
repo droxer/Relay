@@ -4,6 +4,7 @@ import { TriggerKindField, EventTriggerFields } from "./AutomationTriggerFields"
 import { AutomationPauseBanner } from "./AutomationPauseBanner";
 import { ScheduleFields } from "./ScheduleFields";
 import { WebhookSecretPanel } from "./WebhookSecretPanel";
+import { GitHubIssueSource } from "../GitHubIssueSource";
 import { TaskTagsField } from "./TaskTagsField";
 import { TaskAttachmentsField } from "./TaskAttachmentsField";
 import { ConnectionGrantField } from "../connections/ConnectionGrantField";
@@ -536,32 +537,42 @@ export function TaskDrawer({
     >
       <form id={formId} className={`adm-form task-board-drawer-form${form.id ? "" : " task-board-drawer-form--create"}`}
         onSubmit={handleSubmit} onKeyDown={handleKeyDown} noValidate>
-        <Field label={t("backlog.title_field")} required={!form.id} error={titleError ?? undefined} errorId="task-drawer-title-error">
-          <Input
-            placeholder={t(form.variant === "routine" ? "routine.title_placeholder" : "backlog.title_placeholder")}
-            data-modal-initial-focus={initialFocus === "title" ? "" : undefined}
-            name={`${fieldPrefix}-title`}
-            autoComplete="off"
-            required
-            value={form.title}
-            onChange={(event) => {
-              updateBase({ title: event.target.value });
-              if (titleError) setTitleError(null);
-            }}
-            aria-invalid={Boolean(titleError) || undefined}
-            aria-describedby={titleError ? "task-drawer-title-error" : undefined}
-          />
-        </Field>
-        {!form.id ? schedule : null}
-        <Field label={t("backlog.description")} optional={t("admin.v2.optional")}>
-          <Textarea
-            name={`${fieldPrefix}-description`}
-            autoComplete="off"
-            value={form.description}
-            rows={creatingTask ? 2 : 3}
-            onChange={(event) => updateBase({ description: event.target.value })}
-          />
-        </Field>
+        {form.externalSource?.synced ? (
+          <section>
+            <GitHubIssueSource source={form.externalSource} tags={form.tags} />
+            <strong>{form.title}</strong>
+            <p className="github-issue-body">{form.description}</p>
+          </section>
+        ) : (
+          <>
+            <Field label={t("backlog.title_field")} required={!form.id} error={titleError ?? undefined} errorId="task-drawer-title-error">
+              <Input
+                placeholder={t(form.variant === "routine" ? "routine.title_placeholder" : "backlog.title_placeholder")}
+                data-modal-initial-focus={initialFocus === "title" ? "" : undefined}
+                name={`${fieldPrefix}-title`}
+                autoComplete="off"
+                required
+                value={form.title}
+                onChange={(event) => {
+                  updateBase({ title: event.target.value });
+                  if (titleError) setTitleError(null);
+                }}
+                aria-invalid={Boolean(titleError) || undefined}
+                aria-describedby={titleError ? "task-drawer-title-error" : undefined}
+              />
+            </Field>
+            {!form.id ? schedule : null}
+            <Field label={t("backlog.description")} optional={t("admin.v2.optional")}>
+              <Textarea
+                name={`${fieldPrefix}-description`}
+                autoComplete="off"
+                value={form.description}
+                rows={creatingTask ? 2 : 3}
+                onChange={(event) => updateBase({ description: event.target.value })}
+              />
+            </Field>
+          </>
+        )}
         {form.variant === "backlog" && !form.sourceRoutineId ? (
           <TaskAttachmentsField
             key={`${open}:${form.id ?? "new"}`}
@@ -659,13 +670,13 @@ export function TaskDrawer({
               ]}
             />
           </Field>
-          <TaskTagsField
+          {!form.externalSource?.synced && <TaskTagsField
             name={`${fieldPrefix}-tags`}
             tags={form.tags}
             suggestions={tagSuggestions}
             disabled={busy}
             onChange={(tags) => updateBase({ tags })}
-          />
+          />}
           </div>
         </details>
         {form.id && onDelete ? (

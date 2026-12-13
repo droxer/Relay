@@ -114,7 +114,12 @@ export interface TaskAwaiting {
 /** The issue an imported task came from (`relay/tasks/github_import.py`). */
 export interface TaskExternalSource {
   provider: "github";
-  /** `github:owner/repo#12`, lowercased; the key re-imports skip on. */
+  /** Automatic snapshots stay read-only after unlinking. */
+  synced?: boolean;
+  labels?: string[];
+  author?: string | null;
+  createdAt?: string | null;
+  /** Stable repository id and issue number, or a legacy path reference. */
   ref: string;
   /** `owner/repo` as the importer named it. */
   repository: string;

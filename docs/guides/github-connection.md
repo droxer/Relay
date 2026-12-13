@@ -1,53 +1,29 @@
 # GitHub Issues
 
-GitHub issue imports support public repositories anonymously and private
-repositories through a selected [Connection](connections.md). The Connection's
-GitHub account must have access to the repository.
-
 ## GitHub Issue Sync
 
-1. Connect your GitHub account under **Settings → Connections**. Choose an
-   account that can read and close Issues in the repository.
-2. Open the Project settings, select the GitHub account under **GitHub Issues
-   sync**, enter `owner/repository`, and enable sync.
-3. Check the status and last sync time in the same panel. The backend polls
-   about once a minute. Large imports continue across polls.
+1. Connect a GitHub account that can read the repository under **Settings → Connections**.
+2. As Project owner, open Project settings, select that account under **GitHub Issues sync**,
+   enter `owner/repository`, and enable sync.
+3. Check the linked Task count, pages scanned and last sync time in the same panel.
+   If access is lost, reconnect the account and retry.
 
-Relay imports existing open Issues and then new open Issues into Backlog.
-It skips pull requests and Issues already in this Project. It copies the
-title, body, labels and source link once. Later edits do not change the Task.
+Relay reads open Issues into Backlog, skipping pull requests and duplicates.
+Each Task retains its first title, body, labels and source link. The GitHub mark
+and Issue number identify it on the board. Open Definition for the read-only
+original and a link to GitHub. Status, priority and assignment are managed in
+Relay. Completing, cancelling or editing a Task never changes GitHub.
 
-When a Task created by this binding reaches `done`, the backend closes its
-Issue as completed. Review and cancellation do not close Issues. Relay never
-reopens Issues or closes Issues for manual imports. Local Tasks never create
-GitHub Issues or write back to GitHub. A failed GitHub request does not undo
-Task completion. Temporary failures retry automatically.
-If access is lost, reconnect the account and retry in Project settings.
+The backend polls about once a minute. It scans all states in creation order
+to keep page offsets stable when Issues close. Only open Issues create Tasks.
+A daily full scan catches skipped records. Disabling sync keeps Tasks and their
+read-only content. Disable before changing repository or account. Archived and
+disabled Projects stop polling.
 
-Disable sync before changing the account or repository. This keeps existing
-Tasks and permanently removes their write-back links. Re-enabling skips those
-Tasks. Archived or disabled Projects do not run sync.
-
-Operators should apply migration `20261212_0146` and run the backend with its
-embedded services or the external worker. No public webhook is required.
-
-## Manual Issue Import
-
-To import issues:
-
-1. Open Tasks or a Project's task board and select **Import GitHub issues**.
-2. For a private repository, choose a connected **GitHub account**. Connect or
-   reconnect an account in **Settings → Connections** if needed. Leave
-   **Public repositories (no account)** selected for anonymous public reads.
-3. Enter `owner/repository` or its GitHub URL.
-4. Load issues, select the ones to import, and choose Import.
-
-Relay validates Connection ownership and availability for both preview and
-import, using the backend-held credential. It checks access to the selected
-repository through GitHub. Credentials never reach the browser or Computer.
-Changing the selected account requires loading a new preview. Imports create
-ordinary Tasks; they do not grant those Tasks ongoing access to GitHub.
-Raw access tokens are rejected. Anonymous reads still require public visibility.
+Stop old workers before applying migration `20261213_0147` and start the updated
+embedded services or external worker. The migration removes closure receipts
+and marks previously linked Tasks as synced. Historical imports without a link
+lack reliable provenance and remain unchanged. No public webhook is required.
 
 The legacy Account GitHub App installation flow remains disabled. The
 `RELAY_GITHUB_*` settings do not enable it and are ignored at startup. Its

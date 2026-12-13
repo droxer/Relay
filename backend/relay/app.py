@@ -60,7 +60,6 @@ from .api.projects import mcp as project_mcp_routes
 from .api.tasks import (
     attachments as task_attachment_routes,
     automations as automation_routes,
-    github as task_github_routes,
     history as task_history_routes,
     prerequisites as task_prerequisite_routes,
     records as task_record_routes,
@@ -490,7 +489,6 @@ API_ROUTERS = (
     chat_gateway_routes.router,
     thread_attachment_routes.router,
     thread_message_routes.router,
-    task_github_routes.router,
     task_attachment_routes.router,
     task_record_routes.router,
     task_prerequisite_routes.router,

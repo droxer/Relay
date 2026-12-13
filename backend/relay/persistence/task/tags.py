@@ -1,11 +1,6 @@
-"""A person's tags: the names they saved and the tags on their own work.
+"""Tag catalog operations skip immutable GitHub snapshots.
 
-A mixin of ``DatabaseTaskStore``. Saved names live in ``user_tags``; tags on
-work stay in each Task and Automation snapshot, so ``tag_usage_rows`` reads
-them from there and a catalog operation changes them only through a
-``task.updated`` event (``rewrite_task_tags``), never by editing a snapshot
-or an earlier event. ``relay/tags/catalog.py`` is the one caller; it wraps
-reads and writes in ``resource_transaction`` so they commit together.
+Editable tags change through task.updated events in the catalog transaction.
 """
 
 from __future__ import annotations
@@ -35,7 +30,8 @@ class TaskTagRows(TaskStoreState):
         statement = (
             select(
                 tasks.c.id, tasks.c.title, tasks.c.number, tasks.c.is_routine,
-                tasks.c.project_id, tasks.c.version, tasks.c.snapshot["tags"].label("tags"),
+                tasks.c.project_id, tasks.c.version, tasks.c.snapshot["externalSource"]["synced"].as_boolean().label("synced"),
+                tasks.c.snapshot["tags"].label("tags"),
             )
             .where(tasks.c.owner_user_id == owner, tasks.c.deleted_at.is_(None))
             # The same orphan rule as the task list, so counts match what it shows.
@@ -62,7 +58,7 @@ class TaskTagRows(TaskStoreState):
                 "tags": [tag for tag in row["tags"] if isinstance(tag, str)],
             }
             for row in rows
-            if isinstance(row["tags"], list) and row["tags"]
+            if not row["synced"] and isinstance(row["tags"], list) and row["tags"]
         ]
 
     def saved_tags(self, owner: str) -> list[dict[str, str]]:

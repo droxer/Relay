@@ -241,6 +241,8 @@ export interface ProjectGitHubIssueSync {
   connectionId: string;
   repository: string;
   status: ProjectGitHubIssueSyncStatus;
+  linked?: number;
+  scannedPages?: number;
   lastSyncAt: string | null;
   error: string | null;
 }

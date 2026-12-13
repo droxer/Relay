@@ -1,6 +1,6 @@
-"""Project authorization and the exact Tasks eligible for GitHub write-back."""
+"""Project authorization and the Tasks created by this binding."""
 
-from sqlalchemy import BigInteger, Boolean, Column, Float, ForeignKey, Integer, Table, Text
+from sqlalchemy import BigInteger, Column, Float, ForeignKey, Integer, Table, Text
 
 from ..sql import entity_uuid_type, metadata
 
@@ -13,6 +13,7 @@ syncs = Table(
     Column("repository_id", BigInteger, nullable=False),
     Column("status", Text, nullable=False),
     Column("error", Text),
+    Column("reconcile_at", Float, nullable=False, server_default="0"),
     Column("last_sync", Text),
     Column("scan_started", Text),
     Column("page", Integer, nullable=False),
@@ -26,5 +27,4 @@ links = Table(
            primary_key=True),
     Column("number", BigInteger, primary_key=True),
     Column("task_id", entity_uuid_type(), ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, unique=True),
-    Column("closed", Boolean, nullable=False),
 )

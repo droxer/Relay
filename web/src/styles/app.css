@@ -36,6 +36,7 @@
 @import "./workspace-files.css" layer(relay);
 @import "./workspace-dossier.css" layer(relay);
 @import "./project-page.css" layer(relay);
+@import "./github-issue.css" layer(relay);
 @import "./tasks-workspace.css" layer(relay);
 @import "./backlog.css" layer(relay);
 @import "./task-status.css" layer(relay);

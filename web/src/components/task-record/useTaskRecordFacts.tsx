@@ -50,7 +50,7 @@ export function useTaskRecordFacts({ task, variant, locale, team, workflowLabel 
     key: "workflow", label: t("workflow.section_title"),
     value: t("workflow.step_count", { count: team.workflowStepCount ?? team.workflowSteps?.length ?? 0 }),
   });
-  if (task.tags?.length) rows.unshift({
+  if (!task.externalSource?.synced && task.tags?.length) rows.unshift({
     key: "tags", label: t("tags.label"), value: <TaskTagList tags={task.tags} />,
   });
   const creatorKnown = Boolean(task.createdByUserId || task.createdByAgentId);
