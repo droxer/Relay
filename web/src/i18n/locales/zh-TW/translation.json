@@ -341,7 +341,10 @@
     "members_tab": "協作",
     "settings_tab": "設定",
     "members_subtitle": "智慧體、職責及其執行的工作流。",
-    "settings_subtitle": "重新命名專案、更新簡介，或歸檔、刪除專案。",
+    "settings_subtitle": "更新專案基本資訊、設定整合，或歸檔、刪除專案。",
+    "settings_sections": "專案設定分區",
+    "settings_general_tab": "基本資訊",
+    "settings_integrations_tab": "整合",
     "settings_details": "基本資訊",
     "settings_archived": "此專案已歸檔，基本資訊為只讀。",
     "github_sync": {

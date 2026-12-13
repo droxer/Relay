@@ -6,10 +6,18 @@ import { timestampTitle } from "../lib/workspaceFormat";
 import { useProjectSave } from "../hooks/useProjectSave";
 import { useRelayMutations } from "../hooks/useRelayMutations";
 import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
+import { useUrlSearchState } from "../hooks/useUrlSearchState";
 import { formatRelativeTime } from "../lib/adminHelpers";
+import {
+  DEFAULT_PROJECT_SETTINGS_TAB,
+  parseProjectSettingsTab,
+  PROJECT_SETTINGS_TABS,
+  type ProjectSettingsTab,
+} from "../lib/projectPage";
 import type { ProjectRecord } from "../types";
 import { Button } from "@/components/ui/button";
 import { useDialogs } from "@/components/ui/DialogProvider";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   ActionCalendar,
   AdminDelete,
@@ -25,6 +33,12 @@ import { ProjectGitHubIssueSyncSection } from "./ProjectGitHubIssueSyncSection";
 type Draft = { name: string; description: string; goal: string; context: string };
 const briefFields = ["description", "goal", "context"] as const;
 
+const SETTINGS_TAB_LABEL: Record<ProjectSettingsTab, string> = {
+  general: "project.settings_general_tab",
+  integrations: "project.settings_integrations_tab",
+  danger: "admin.v2.danger_zone",
+};
+
 /** The computer a project lives on, as the page resolved it. */
 export type ProjectComputerSummary = { label: string; ownership: NodeOwnership };
 
@@ -35,16 +49,18 @@ const draftOf = (project: ProjectRecord): Draft => ({
   context: project.context ?? "",
 });
 
-/** The Settings tab, two cards: the project's brief (its computer and
- *  folder are fixed, shown as one line in the card head) and the danger
- *  zone. What agents propose — context suggestions and the plan/refine
- *  request — lives on the Dashboard with the proposal review. It replaced the edit mode of
- *  the settings drawer, which now only creates projects.
+/** The Settings tab, split into focused sub-tabs so project details, external
+ *  integrations (such as GitHub Issues sync), and danger-zone lifecycle actions
+ *  each occupy their own clean surface instead of stacking into one long scroll.
+ *  What agents propose — context suggestions and the plan/refine request —
+ *  lives on the Dashboard with the proposal review. It replaced the edit mode
+ *  of the settings drawer, which now only creates projects.
  *
  *  The draft is edited against a BASE — the record as it stood when editing
  *  began — so a save carries that revision and a concurrent change surfaces
  *  as a conflict instead of being overwritten. While nothing is edited, a
- *  newer record (a poll, an archive) is adopted as the new base. */
+ *  newer record (a poll, an archive) is adopted as the new base. Keeping the
+ *  draft above the sub-tabs preserves unsaved edits while switching sections. */
 export function ProjectSettingsPanel({
   project,
   computer,
@@ -59,6 +75,13 @@ export function ProjectSettingsPanel({
 }) {
   const { t, i18n } = useTranslation();
   const { confirm } = useDialogs();
+  const [settingsTab, setSettingsTab] = useUrlSearchState<ProjectSettingsTab>(
+    "section",
+    DEFAULT_PROJECT_SETTINGS_TAB,
+    parseProjectSettingsTab,
+    (value) => (value === DEFAULT_PROJECT_SETTINGS_TAB ? null : value),
+    "push",
+  );
   const { updateProjectMutation, archiveProjectMutation, unarchiveProjectMutation, deleteProjectMutation } = useRelayMutations();
   const projectSave = useProjectSave(updateProjectMutation.mutateAsync);
   const [base, setBase] = useState(project);
@@ -161,13 +184,34 @@ export function ProjectSettingsPanel({
   }
 
   return (
-    <div className="project-profile project-settings">
-      <form
-        className="project-settings-section"
-        aria-labelledby="project-settings-details"
-        onSubmit={(event) => void save(event)}
-        noValidate
+    <Tabs
+      render={<div className="project-profile project-settings" />}
+      value={settingsTab}
+      onValueChange={(value) => setSettingsTab(value as ProjectSettingsTab)}
+    >
+      <TabsList
+        className="project-settings-tabs"
+        stripKey={settingsTab}
+        aria-label={t("project.settings_sections")}
       >
+        {PROJECT_SETTINGS_TABS.map((tab) => (
+          <TabsTrigger
+            key={tab}
+            value={tab}
+            className={`project-settings-tab${tab === "danger" ? " project-settings-tab--danger" : ""}`}
+          >
+            {t(SETTINGS_TAB_LABEL[tab])}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+
+      <TabsContent value="general" className="project-settings-panel">
+        <form
+          className="project-settings-section"
+          aria-labelledby="project-settings-details"
+          onSubmit={(event) => void save(event)}
+          noValidate
+        >
         <header className="project-settings-head">
           <h2 id="project-settings-details" className="workspace-dossier-section-title">
             {t("project.settings_details")}
@@ -241,11 +285,15 @@ export function ProjectSettingsPanel({
             </Button>
           </div>
         </footer>
-      </form>
+        </form>
+      </TabsContent>
 
-      <ProjectGitHubIssueSyncSection key={project.id} projectId={project.id} archived={archived} />
+      <TabsContent value="integrations" className="project-settings-panel">
+        <ProjectGitHubIssueSyncSection key={project.id} projectId={project.id} archived={archived} />
+      </TabsContent>
 
-      <section className="project-settings-section project-settings-section--danger" aria-labelledby="project-settings-danger">
+      <TabsContent value="danger" className="project-settings-panel">
+        <section className="project-settings-section project-settings-section--danger" aria-labelledby="project-settings-danger">
         <header className="project-settings-head">
           <h2 id="project-settings-danger" className="workspace-dossier-section-title">
             {t("admin.v2.danger_zone")}
@@ -309,7 +357,8 @@ export function ProjectSettingsPanel({
             </Button>
           </div>
         </div>
-      </section>
-    </div>
+        </section>
+      </TabsContent>
+    </Tabs>
   );
 }

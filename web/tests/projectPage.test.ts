@@ -3,9 +3,12 @@ import { describe, it } from "node:test";
 
 import {
   DEFAULT_PROJECT_PAGE_TAB,
+  DEFAULT_PROJECT_SETTINGS_TAB,
   PROJECT_PAGE_TABS,
+  PROJECT_SETTINGS_TABS,
   orderedProjectMembers,
   parseProjectPageTab,
+  parseProjectSettingsTab,
   projectBoardTasks,
   projectActivitiesState,
   scopeProjectActivities,
@@ -89,6 +92,16 @@ describe("project page behavior", () => {
 
   it("lists the default tab first in the strip", () => {
     assert.equal(PROJECT_PAGE_TABS[0], DEFAULT_PROJECT_PAGE_TAB);
+  });
+
+  it("canonicalizes project settings sub-tabs with general first as the default", () => {
+    assert.deepEqual(PROJECT_SETTINGS_TABS, ["general", "integrations", "danger"]);
+    assert.equal(PROJECT_SETTINGS_TABS[0], DEFAULT_PROJECT_SETTINGS_TAB);
+    assert.equal(parseProjectSettingsTab(null), "general");
+    assert.equal(parseProjectSettingsTab("unknown"), "general");
+    assert.equal(parseProjectSettingsTab("general"), "general");
+    assert.equal(parseProjectSettingsTab("integrations"), "integrations");
+    assert.equal(parseProjectSettingsTab("danger"), "danger");
   });
 
   it("anchors the lead while preserving the remaining stored roster order", () => {

@@ -28,7 +28,6 @@ import { SortMenu } from "@/components/ui/SortMenu";
 import { emptyBacklogForm } from "../lib/taskBoardForm";
 import { collectTags } from "../lib/taskTags";
 import { TaskDrawer } from "./task-board/TaskDrawer";
-import { GitHubImportDrawer } from "./task-board/GitHubImportDrawer";
 import { TaskRecordView } from "./task-record/TaskRecordView";
 import { taskCreateIntent } from "../lib/taskCreateIntent";
 import { BoardEmpty } from "./BoardEmpty";
@@ -117,12 +116,10 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
      rather than emptying the board. */
   const filters = useMemo<BacklogFilters>(() => ({ ...urlFilters, source: "all" }), [urlFilters]);
   const [view, setView] = useState<BacklogView>("list");
-  const [importOpen, setImportOpen] = useState(false);
   const mounted = useClientMounted();
   useKeyChange(mounted, (isMounted) => {
     if (isMounted) {
       setView(parseBacklogView(null));
-      if (new URLSearchParams(window.location.search).get("githubImport") === "1") setImportOpen(true);
     }
   }, { from: false });
   /* The form is a shared controller, not this board's own: the project board
@@ -337,8 +334,6 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
       isRefreshing={isRefreshing}
       onRefresh={onRefresh ? () => void onRefresh() : undefined}
       onCreate={openCreate}
-      importLabel={t("github_import.action")}
-      onImport={readOnly || !projectId ? undefined : () => setImportOpen(true)}
     />
   );
 
@@ -509,15 +504,6 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
               onDeleted={() => onOpenRecord(null)}
             />
         </TagFilterContext>
-        ) : null}
-
-        {importOpen && currentProject ? (
-          <GitHubImportDrawer
-            open
-            lockedProject={currentProject}
-            onClose={() => setImportOpen(false)}
-            onOpenTask={(taskId) => { setImportOpen(false); onOpenRecord(taskId); }}
-          />
         ) : null}
 
         {form ? (

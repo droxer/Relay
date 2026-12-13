@@ -46,6 +46,7 @@ const defaultConnections: ServiceConnection[] = [
 ];
 
 function renderSettings(project: ProjectRecord = makeProject()) {
+  window.history.replaceState({}, "", `/projects/${encodeURIComponent(project.id)}?tab=settings&section=integrations`);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = render(
     <QueryClientProvider client={client}>

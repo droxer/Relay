@@ -1,7 +1,14 @@
 import { shouldReloadOnNavigation } from "./buildFreshness.ts";
 import { CHANNELS_ENABLED } from "./features.ts";
 import { requestNavigation } from "./navigationGuard.ts";
-import { DEFAULT_PROJECT_PAGE_TAB, parseProjectPageTab, PROJECT_PAGE_TAB_ALIASES, PROJECT_PAGE_TABS } from "./projectPage.ts";
+import {
+  DEFAULT_PROJECT_PAGE_TAB,
+  DEFAULT_PROJECT_SETTINGS_TAB,
+  parseProjectPageTab,
+  PROJECT_PAGE_TAB_ALIASES,
+  PROJECT_PAGE_TABS,
+  PROJECT_SETTINGS_TABS,
+} from "./projectPage.ts";
 import { readConnectionResult } from "../domain-types/connections.ts";
 import type { TaskListScope } from "../domain-types/tasks.ts";
 import {
@@ -324,6 +331,7 @@ function recordTabParam(value: string | null, aliases = TASK_RECORD_TAB_ALIASES)
 /* Derived, not restated: a tab the page offers but the route dropped would
    canonicalize straight back out and be a dead control. */
 const PROJECT_TABS = new Set<string>(PROJECT_PAGE_TABS);
+const PROJECT_SETTINGS_TABS_SET = new Set<string>(PROJECT_SETTINGS_TABS);
 const AGENT_AVAILABILITY = new Set(["ready", "busy", "pending", "offline"]);
 
 /**
@@ -573,6 +581,12 @@ function canonicalSearchForPath(pathname: string, search = ""): string {
     if (tab === "workspace") {
       copyParam(source, target, "path");
       copyParam(source, target, "item");
+    }
+    if (tab === "settings") {
+      const section = source.get("section");
+      if (section && section !== DEFAULT_PROJECT_SETTINGS_TAB && PROJECT_SETTINGS_TABS_SET.has(section)) {
+        target.set("section", section);
+      }
     }
     /* A project task opens as a drawer over the project rather than sending
        the reader to the backlog board, so the open record is addressable

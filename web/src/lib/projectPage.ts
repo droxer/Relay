@@ -7,6 +7,7 @@ import type {
 } from "../types.js";
 
 export type ProjectPageTab = "dashboard" | "members" | "tasks" | "discussions" | "automations" | "workspace" | "settings";
+export type ProjectSettingsTab = "general" | "integrations" | "danger";
 export type ProjectCollectionStatus = "loading" | "error" | "ready";
 type ProjectOverviewState = "hidden" | "loading" | "error" | "not-found" | "ready";
 
@@ -20,6 +21,9 @@ type ProjectOverviewState = "hidden" | "loading" | "error" | "not-found" | "read
 export const PROJECT_PAGE_TABS: readonly ProjectPageTab[] = ["dashboard", "tasks", "discussions", "automations", "workspace", "members", "settings"];
 export const PROJECT_PAGE_TAB_ALIASES: Readonly<Record<string, ProjectPageTab>> = { discussion: "discussions", workflows: "members" };
 export const DEFAULT_PROJECT_PAGE_TAB: ProjectPageTab = "dashboard";
+
+export const PROJECT_SETTINGS_TABS: readonly ProjectSettingsTab[] = ["general", "integrations", "danger"];
+export const DEFAULT_PROJECT_SETTINGS_TAB: ProjectSettingsTab = "general";
 
 /** Backend roster cap — the add-member affordance hides at the limit. */
 export const MAX_PROJECT_MEMBERS = 32;
@@ -55,6 +59,12 @@ export function parseProjectPageTab(value: string | null): ProjectPageTab {
   return PROJECT_PAGE_TABS.includes(tab as ProjectPageTab)
     ? tab as ProjectPageTab
     : DEFAULT_PROJECT_PAGE_TAB;
+}
+
+export function parseProjectSettingsTab(value: string | null): ProjectSettingsTab {
+  return PROJECT_SETTINGS_TABS.includes(value as ProjectSettingsTab)
+    ? value as ProjectSettingsTab
+    : DEFAULT_PROJECT_SETTINGS_TAB;
 }
 
 export function orderedProjectMembers<T extends ProjectMemberSummary>(project: { members: T[]; leadAgentId: string | null }): T[] {
