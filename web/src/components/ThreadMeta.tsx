@@ -12,7 +12,7 @@ import { computerId as stableComputerId } from "../lib/createAgent";
 import { useProjectLookup } from "../hooks/useProjectLookup";
 import type { DaemonNodeMonitorRecord, UserAgent, RelaySession, TaskStatus } from "../types";
 import { MobileTopbarActions } from "./MobileTopbarSlot";
-import { ThreadStatusBadge } from "./ThreadStatusBadge";
+import { ThreadStatusBadge, threadActivityState } from "./ThreadStatusBadge";
 import { TaskStatusIcon } from "./TaskStatusIcon";
 import { ICON, NodeOwnershipIcon, StatusInfo, StatusWarn } from "./icons";
 
@@ -40,6 +40,7 @@ export function ThreadMeta({
   onOpenProject,
   taskStatus,
   mobileActive,
+  liveProgressInTranscript = false,
 }: {
   session: RelaySession;
   /** The task this thread works on, when it has one. */
@@ -53,6 +54,8 @@ export function ThreadMeta({
   /** Where the task stands and how it got there, opened from its chip. */
   taskStatus?: ReactNode;
   mobileActive: boolean;
+  /** The open transcript is already showing the active run's progress cue. */
+  liveProgressInTranscript?: boolean;
 }) {
   const { t } = useTranslation();
   const projectOf = useProjectLookup();
@@ -68,10 +71,18 @@ export function ThreadMeta({
   const contextLabel = t("thread.band_label");
   const title = session.title?.trim() || session.taskGoal || contextLabel;
 
+  const activityState = task ? null : threadActivityState(session, reading);
+  const showStatusBadge = !task && !(
+    liveProgressInTranscript
+    && (activityState === "queued" || activityState === "starting" || activityState === "running")
+  );
+  const hasDetails = Boolean(project || names || computerId);
+  if (!task && !showStatusBadge && !hasDetails) return null;
+
   return (
     <div className="thread-meta" aria-label={t("thread.band_label")}>
-      {task ? <TaskChip task={task}>{taskStatus}</TaskChip> : <ThreadStatusBadge session={session} reading={reading} />}
-      {project || names || computerId ? (
+      {task ? <TaskChip task={task}>{taskStatus}</TaskChip> : showStatusBadge ? <ThreadStatusBadge session={session} reading={reading} /> : null}
+      {hasDetails ? (
         <MobileTopbarActions active={mobileActive}>
           <Popover>
             <PopoverTrigger render={(

@@ -505,12 +505,20 @@ export function ThreadsView({
     }
   }
   const handoffStatus = deriveHandoffStatus(activeSession);
+  const hasStreamingAgentTurn = displayMessages.some((message) => message.kind === "agent" && message.streaming);
   // The reply owns progress once its stream is present, even when the
   // execution snapshot still shows the earlier queue phase.
   const showRunStarting = running && !activeQueuedRun && handoffStatus?.status !== "running" && (
     executionPhase === "queued" || executionPhase === "starting" || Boolean(pendingUserMessage)
     || ((!executionPhase || executionPhase === "running") && lastTurnMessage?.kind !== "agent")
-  ) && !displayMessages.some((message) => message.kind === "agent" && message.streaming);
+  ) && !hasStreamingAgentTurn;
+  const hasTranscriptProgressCue = running && (
+    Boolean(activeQueuedRun)
+    || showRunStarting
+    || hasStreamingAgentTurn
+    || handoffStatus?.status === "running"
+  );
+  const liveProgressInTranscript = transcriptVisible && !transcriptPending && hasTranscriptProgressCue;
   // The task's own next move — accept a result, lift a block — offered in the
   // chip's popover and, while nothing else is asking, docked on the composer.
   const actionTask = lifecycle.task?.current && taskNeedsAction(lifecycle.task.status) ? lifecycle.task : undefined;
@@ -615,7 +623,7 @@ export function ThreadsView({
            occupies the pane, so no thread row may claim selection — the
            active session outlives the route that opened it. */
         selectedSessionId={projectOverviewState === "hidden" && !showProjectDirectoryEmpty ? activeSession?.id : undefined}
-        selectedRunStarting={transcriptVisible && !transcriptPending && showRunStarting}
+        selectedRunStarting={liveProgressInTranscript}
         selectedProjectId={selectedProjectId}
         listOnScreen={listOnScreen}
         onSelectThread={onSelectThread}
@@ -725,6 +733,7 @@ export function ThreadsView({
               computer={activeRuntimeNode}
               onOpenProject={onSelectProject}
               mobileActive={!listOnScreen}
+              liveProgressInTranscript={liveProgressInTranscript}
             />
           ) : null}
           artifactCount={artifactCount}
@@ -932,6 +941,7 @@ export function ThreadsView({
           onTeamPicked={onTeamPicked}
           activeAgentDisplayName={activeAgentDisplayName}
           workingAgentName={workingAgentId ? logicalAgentNames[workingAgentId] : undefined}
+          showWorkingLine={transcriptScrolledUp || !hasTranscriptProgressCue}
           selectedUser={selectedUser}
           initializingThread={initializingThread}
           contextPending={threadsLoading || projectLoading || taskContextPending}

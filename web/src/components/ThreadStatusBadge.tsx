@@ -7,7 +7,7 @@ import { NavThreads } from "./icons";
 
 /** Conversation activity, independent of a task's persistent workflow. An
  * answered conversation is ready for another message, rather than done. */
-function threadActivityState(session: RelaySession, reading: QueueReading) {
+export function threadActivityState(session: RelaySession, reading: QueueReading = {}) {
   const phase = shownExecutionPhase(session, reading);
   return phase && phase !== "terminal" && phase !== "running" ? phase
     : threadAwaitsHuman(session, []) ? "waiting_for_human"

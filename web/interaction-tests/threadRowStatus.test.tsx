@@ -181,16 +181,24 @@ it("names the running agent, never its executor kind", () => {
   expect(unnamed.querySelector(".conversation-status")?.textContent).toBe("thread.group_running");
 });
 
-it("hides the selected row's working label while the transcript shows startup", () => {
-  const item: ThreadItem = { session: session("active", "running"), runningAgentName: "Ada" };
-  const row = (runStartingInTranscript: boolean) => (
-    <ul><ThreadRow item={item} tone="run" selected onSelect={vi.fn()} now={0} runStartingInTranscript={runStartingInTranscript} /></ul>
+it("hides the selected row's live progress label while the transcript owns progress", () => {
+  const runningItem: ThreadItem = { session: session("active", "running"), runningAgentName: "Ada" };
+  const row = (item: ThreadItem, tone: "run" | "queued", runStartingInTranscript: boolean) => (
+    <ul><ThreadRow item={item} tone={tone} selected onSelect={vi.fn()} now={0} runStartingInTranscript={runStartingInTranscript} /></ul>
   );
-  const { rerender } = render(row(true));
-  expect(screen.queryByText("thread.agent_working:Ada")).toBeNull();
+  const { container, rerender } = render(row(runningItem, "run", true));
+  expect(container.querySelector(".conversation-status")).toBeNull();
   expect(screen.getByRole("button", { name: /Thread active/ })).toBeTruthy();
-  rerender(row(false));
-  expect(screen.getByText("thread.agent_working:Ada")).toBeTruthy();
+  rerender(row(runningItem, "run", false));
+  expect(container.querySelector(".conversation-status")?.textContent).toBe("thread.agent_working:Ada");
+
+  const queuedItem: ThreadItem = {
+    session: session("queued", "running", { execution: { phase: "queued", queueWaitConfirmed: true } as never }),
+  };
+  rerender(row(queuedItem, "queued", true));
+  expect(container.querySelector(".conversation-status")).toBeNull();
+  rerender(row(queuedItem, "queued", false));
+  expect(container.querySelector(".conversation-status")?.textContent).toBe("thread.execution_queued");
 });
 
 it.each(["completed", "cancelled", "failed"])("gives a settled standalone %s conversation its own badge and chat kind label", (status) => {

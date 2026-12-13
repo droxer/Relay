@@ -85,6 +85,9 @@ const ComposerView = forwardRef<ComposerHandle, {
   onTeamPicked?: (team: AgentTeam) => void;
   activeAgentDisplayName: string;
   workingAgentName?: string;
+  /** Show the floating working indicator above the composer (e.g. when the
+   *  transcript's own tail progress cue is scrolled out of view). */
+  showWorkingLine?: boolean;
   selectedUser: string;
   initializingThread: boolean;
   /** A project room owns its Computer and roster, so neither is editable here. */
@@ -134,7 +137,7 @@ const ComposerView = forwardRef<ComposerHandle, {
   placeholder?: string;
 }>(function Composer({
   draftKey, sessionId, taskId, canEditConnections = true, logicalAgents, activeLogicalAgentId, onLogicalAgentPicked,
-  teams, activeTeamId, onTeamPicked, activeAgentDisplayName, workingAgentName, selectedUser,
+  teams, activeTeamId, onTeamPicked, activeAgentDisplayName, workingAgentName, showWorkingLine = false, selectedUser,
   initializingThread, contextPending = false, projectName, draftProject, projectRoom = null,
   projectRoomSelected = false, onProjectRoomPicked, readOnly = false,
   runtimeNodes, runtimeNodeId, selectedRuntimeNode, activeRuntimeNode, onRuntimeNodeChange,
@@ -442,7 +445,7 @@ const ComposerView = forwardRef<ComposerHandle, {
 
   return (
     <form className="composer" onSubmit={(e) => { e.preventDefault(); triggerSend(); }}>
-      {running && !prompt && !hasUnconfirmedSend ? (
+      {running && showWorkingLine && !prompt && !hasUnconfirmedSend ? (
         <div className="composer-working-line" aria-live="off">
           <div className="composer-working-inner">
             <StateMark tone="live" />
