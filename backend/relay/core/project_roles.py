@@ -40,6 +40,9 @@ def upgrade_members(members: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def member_with_agent_role(
     member: dict[str, Any], role: str, role_level: str | None,
 ) -> dict[str, Any]:
+    # Keep inherited responsibilities aligned when the profile role changes.
+    if member.get("role") != role and member.get("responsibilities") == role_charter(member.get("role")):
+        member = {**member, "responsibilities": role_charter(role)}
     return {
         **{key: value for key, value in member.items() if key != "roleLevel"},
         "role": role,

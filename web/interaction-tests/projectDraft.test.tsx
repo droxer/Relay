@@ -27,11 +27,11 @@ it("preserves a dirty member draft when polling advances the project version", (
 
 const lead = { agentId: "a", role: "implementer", responsibilities: "Build", enabled: true };
 const other = { ...lead, agentId: "b" };
-function editor(members = [lead], member: typeof lead | null = lead, leadAgentId: string | null = "a") {
+function editor(members = [lead], member: typeof lead | null = lead, leadAgentId: string | null = "a", defaultRole: string | null = "planner") {
   const onClose = vi.fn();
   const view = render(<ProjectMemberEditor open member={member as any}
     project={{ id: "p", version: 1, name: "Project", computerId: "c", members, leadAgentId } as any}
-    agents={[{ id: "a", displayName: "Alice", defaultRole: "planner", roleLevel: "senior", executorKind: "codex", enabled: true, placements: [{ computerId: "c", desiredState: "active" }] }] as any}
+    agents={[{ id: "a", displayName: "Alice", defaultRole, roleLevel: "senior", executorKind: "codex", enabled: true, placements: [{ computerId: "c", desiredState: "active" }] }] as any}
     computers={[]} onClose={onClose} />);
   return { ...view, onClose };
 }
@@ -40,12 +40,13 @@ it("assigns the first added agent as lead by default", async () => {
   editor([], null, null);
   fireEvent.change(screen.getByRole("combobox", { name: "project.member_agent" }), { target: { value: "a" } });
   expect(screen.getAllByRole("combobox")).toHaveLength(1);
-  fireEvent.change(screen.getByRole("textbox", { name: "project.responsibilities" }), { target: { value: "Build" } });
+  expect(screen.queryByRole("textbox", { name: "project.responsibilities" })).toBeNull();
+  expect(screen.getByText("role_levels.senior")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "project.member_save" }));
   await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
   expect(mutateAsync.mock.calls[0][0].input).toEqual({
     expectedVersion: 1, leadAgentId: "a",
-    memberChange: { op: "add", agentId: "a", fields: { responsibilities: "Build", enabled: true } },
+    memberChange: { op: "add", agentId: "a", fields: { enabled: true } },
   });
 });
 
@@ -125,10 +126,11 @@ it("allows removing the final member and clearing the lead", async () => {
 it("keeps the existing lead when adding another member", async () => {
   editor([other], null, "b");
   fireEvent.change(screen.getByRole("combobox", { name: "project.member_agent" }), { target: { value: "a" } });
-  fireEvent.change(screen.getByRole("textbox", { name: "project.responsibilities" }), { target: { value: "Build" } });
+  fireEvent.change(screen.getByRole("textbox", { name: "project.instructions" }), { target: { value: "Check scope" } });
   fireEvent.click(screen.getByRole("button", { name: "project.member_save" }));
   await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
   expect(mutateAsync.mock.calls[0][0].input.leadAgentId).toBeUndefined();
+  expect(mutateAsync.mock.calls[0][0].input.memberChange.fields).toEqual({ enabled: true, instructions: "Check scope" });
 });
 
 it("allows assigning another enabled member as lead", async () => {
@@ -211,4 +213,18 @@ it("requires an explicit Lead transfer before removing the current Lead", () => 
   expect(screen.getByRole("alert").textContent).toBe("project.member_lead_required");
   expect(confirm).not.toHaveBeenCalled();
   expect(mutateAsync).not.toHaveBeenCalled();
+});
+
+it("requires responsibilities when adding an agent without a role", async () => {
+  editor([], null, null, null);
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "a" } });
+  const save = screen.getByRole("button", { name: "project.member_save" });
+  const responsibilities = screen.getByRole("textbox", { name: "project.responsibilities" });
+  fireEvent.click(save);
+  expect(mutateAsync).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(responsibilities);
+  fireEvent.change(responsibilities, { target: { value: "Build" } });
+  fireEvent.click(save);
+  await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
+  expect(mutateAsync.mock.calls[0][0].input.memberChange.fields).toEqual({ enabled: true, responsibilities: "Build" });
 });

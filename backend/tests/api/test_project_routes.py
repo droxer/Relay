@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 import pytest
 from fastapi.testclient import TestClient
 from relay.app import create_app
+from relay.core.role_charters import role_charter
 from relay.core.computer_identity import computer_id
 from user_ids import user_id
 
@@ -233,6 +234,31 @@ def test_project_roster_reads_the_current_agent_profile(monkeypatch, tmp_path) -
         data = client.get(url).json()
         projected, = (data["projects"][0] if "projects" in data else data["project"])["members"]
         assert projected["role"] == "reviewer" and "roleLevel" not in projected
+
+
+def test_added_agent_inherits_profile_responsibilities_without_instructions(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("RELAY_ADMIN_TOKEN", "admin_token")
+    app = create_app(str(tmp_path))
+    client = TestClient(app)
+    _bootstrap(client)
+    node = _register_computer(app, "node_alice_inherit", "inherit-machine")
+    agent_id = _agent(client, app, node, "Architect", "codex", role="planner")["id"]
+    _login_alice(client)
+    project = client.post("/api/v1/projects", json={
+        "name": "Inherited role", "daemonNodeId": node["id"], "members": [],
+    }).json()["project"]
+    path = f"/api/v1/projects/{project['id']}"
+    response = client.patch(path, json={
+        "expectedVersion": project["version"], "leadAgentId": agent_id,
+        "memberChange": {"op": "add", "agentId": agent_id, "fields": {"enabled": True}},
+    })
+    assert response.status_code == 200, response.text
+    member, = response.json()["project"]["members"]
+    assert member["responsibilities"] == role_charter("planner")
+    assert "instructions" not in member
+    assert client.patch(f"/api/v1/agents/{agent_id}", json={"defaultRole": "reviewer"}).status_code == 200
+    current, = client.get(path).json()["project"]["members"]
+    assert current["responsibilities"] == role_charter("reviewer")
 
 
 def test_project_member_changes_preserve_the_rest_of_the_roster(monkeypatch, tmp_path) -> None:

@@ -334,9 +334,10 @@ the project's folder — the folder is the directory, never the Project itself.
 _Avoid_: Project path, mount, external workspace
 
 **Project Agent**:
-A Logical Agent enlisted in a Project with Project-specific responsibilities
-and optional instructions. The Agent's profile supplies its Agent Role and
-Role Level for display and new runs, including the Pipeline stage and phase.
+A Logical Agent enlisted in a Project with responsibilities inherited from
+its Agent Role or specified for the Project, plus optional instructions.
+The Agent's profile supplies its Agent Role and Role Level for display and
+new runs, including the Pipeline stage and phase.
 Each round records the identity it used in its snapshot.
 _Avoid_: Project Member, collaborator
 
