@@ -104,3 +104,14 @@ describe("filterCommands", () => {
     assert.deepEqual(filterCommands(adminCommands, "zzzz-nothing"), []);
   });
 });
+
+it("opens specific settings from search without expanding the default menu", () => {
+  const commands = buildCommands({ isAdmin: false, isPhone: true, t: key =>
+    key === "pref.appearance" ? "外观与语言" : key === "notifications.title" ? "通知" : fakeT(key),
+  });
+  assert.ok(!filterCommands(commands, "").some(item => item.id.startsWith("settings:")));
+  for (const [query, id] of [["语言", "appearance"], ["language", "appearance"], ["通知", "notifications"],
+    ["tags", "tags"], ["connections", "connections"], ["account", "account"]]) {
+    assert.equal(filterCommands(commands, query)[0]?.id, `settings:${id}`);
+  }
+});

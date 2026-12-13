@@ -111,7 +111,7 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
   const locale = i18n.resolvedLanguage ?? "en";
   const todayFormatted = useMemo(
     () => new Date(now).toLocaleDateString(locale, { weekday: "short", month: "short", day: "numeric" }),
-    [locale, today],
+    [locale, now],
   );
   const sinceLabel = useCallback((iso: string) => formatThreadStamp(iso, locale, now), [locale, now]);
   const runningFor = useCallback((iso: string) => t("home.running_for", {
@@ -165,7 +165,7 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
       : { tone: "ok", text: t("home.brief.clear") };
   const summary = [
     first,
-    { tone: running.length ? "live" : "neutral", text: t("home.brief.running", { count: running.length }) },
+    ...(running.length ? [{ tone: "live", text: t("home.brief.running", { count: running.length }) }] : []),
   ];
   const readyVisible = readyExpanded ? readyRest : readyRest.slice(0, READY_PREVIEW);
 
@@ -292,12 +292,12 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
                   allHref={hrefForRoute("main")}
                   onOpenAll={() => void navigateToAppPath(hrefForRoute("main"))}
                 />
-                <FinishedPanel
+                {finished.length > 0 ? <FinishedPanel
                   tasks={finished}
                   sinceLabel={sinceLabel}
                   hrefFor={(task) => taskPath(task.id)}
                   onOpen={(task) => onOpenTaskRecord(task.id)}
-                />
+                /> : null}
               </div>
 
               <div className="home-slot-half home-slot-auto">

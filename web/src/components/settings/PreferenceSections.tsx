@@ -57,7 +57,6 @@ function ThemeOption({ value, selected }: { value: Theme; selected: boolean }) {
       <ThemeSwatch tone={value} />
       <span className="pref-option-copy">
         <span className="pref-option-label">{t(`pref.theme.${value}`)}</span>
-        <span className="pref-option-sub">{t(`pref.theme.${value}_sub`)}</span>
       </span>
       {selected ? <PrefSelectedCheck /> : null}
     </RadioGroupChoice>

@@ -97,3 +97,25 @@ it('renders the older activity group alongside OlderThreadsLoader without duplic
     errorSpy.mockRestore();
   }
 });
+
+it('clears the search together with both activity filters in one step', () => {
+  const setQuery = vi.fn();
+  const onProjectFilterChange = vi.fn();
+  const onKindFilterChange = vi.fn();
+  render(panel('/threads', undefined, {
+    threads: [], query: 'absent', setQuery, projectFilter: 'p', kindFilter: 'tasks',
+    onProjectFilterChange, onKindFilterChange,
+  }));
+  fireEvent.click(screen.getByRole('button', { name: 'thread.kind_filter_clear' }));
+  expect(setQuery).toHaveBeenCalledWith('');
+  expect(onProjectFilterChange).toHaveBeenCalledWith('all');
+  expect(onKindFilterChange).toHaveBeenCalledWith('all');
+});
+
+it.each(['/threads', '/projects'])('clears a search with no matches on %s', path => {
+  const setQuery = vi.fn();
+  render(panel(path, undefined, { threads: [], projects: [], query: 'absent', setQuery }));
+  expect(screen.getByText(path === '/projects' ? 'project.no_matches' : 'thread.no_matches')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'filters.clear_search' }));
+  expect(setQuery).toHaveBeenCalledWith('');
+});

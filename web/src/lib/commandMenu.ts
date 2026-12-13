@@ -1,5 +1,6 @@
 import { CHANNELS_ENABLED } from "./features.ts";
-import type { AppRoute } from "./viewTypes.js";
+import { settingsSections } from "./settingsSections.ts";
+import type { AppRoute, SettingsSection } from "./viewTypes.js";
 
 /* Command-menu model — the command list and its ranking are pure so the
    palette component stays a thin renderer and the whole catalogue is
@@ -9,6 +10,7 @@ export type CommandGroup = "navigate" | "create" | "view";
 
 export type CommandId =
   | `go:${AppRoute}`
+  | `settings:${SettingsSection}`
   | "new-thread"
   | "new-task"
   | "toggle-sidebar"
@@ -24,6 +26,8 @@ export type CommandItem = {
   hint?: string;
   /** Extra match terms (English aliases for localized labels). */
   keywords: string[];
+  /** Direct links offered only while searching. */
+  searchItems?: CommandItem[];
 };
 
 const NAV_COMMANDS: readonly { route: AppRoute; labelKey: string; hint: string; keywords: string[] }[] = [
@@ -37,9 +41,7 @@ const NAV_COMMANDS: readonly { route: AppRoute; labelKey: string; hint: string; 
   { route: "skills", labelKey: "nav.skills", hint: "G K", keywords: ["skills", "library", "workforce"] },
   { route: "computers", labelKey: "nav.computers", hint: "G C", keywords: ["computers", "computer", "machines", "infra", "daemon"] },
   { route: "channels", labelKey: "nav.channels", hint: "G H", keywords: ["channels", "integrations"] },
-  // The section names stay searchable: a reader looking for "theme" finds
-  // Settings, which holds it.
-  { route: "settings", labelKey: "nav.settings", hint: "G S", keywords: ["settings", "preferences", "appearance", "theme", "language", "notifications"] },
+  { route: "settings", labelKey: "nav.settings", hint: "G S", keywords: ["settings", "preferences"] },
   { route: "admin", labelKey: "nav.admin", hint: "G D", keywords: ["admin", "dashboard"] },
 ];
 
@@ -61,6 +63,14 @@ export function buildCommands({
       label: t(labelKey),
       hint,
       keywords: [...keywords, t(labelKey).toLowerCase()],
+      searchItems: route === "settings" ? settingsSections.map(({ id, labelKey, keywords }) => ({
+        id: `settings:${id}` as const,
+        group: "navigate" as const,
+        label: t(labelKey),
+        keywords: id === "appearance" ? [...keywords, t("pref.theme.group")]
+          : id === "account" ? [...keywords, t("account.profile"), t("account.change_password")]
+          : [...keywords],
+      })) : undefined,
     }));
   return [
     ...navigate,
@@ -115,7 +125,8 @@ export function buildCommands({
 export function filterCommands(commands: CommandItem[], query: string): CommandItem[] {
   const needle = query.trim().toLowerCase();
   if (!needle) return commands;
-  const scored = commands.flatMap((command) => {
+  const candidates = commands.flatMap(command => command.searchItems ? [command, ...command.searchItems] : [command]);
+  const scored = candidates.flatMap((command) => {
     const label = command.label.toLowerCase();
     if (label === needle) return [{ command, rank: 0 }];
     if (label.startsWith(needle)) return [{ command, rank: 1 }];

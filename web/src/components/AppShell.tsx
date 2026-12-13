@@ -15,11 +15,12 @@ import { ArtifactNavButton } from "./ArtifactNavButton";
 import { CommandMenu as CommandMenuView } from "./CommandMenu";
 import { ShortcutsHelp as ShortcutsHelpView } from "./ShortcutsHelp";
 import { useGlobalShortcuts } from "@/hooks/useGlobalShortcuts";
+import { hrefForSettingsSection, navigateToAppPath } from "@/lib/appRoute";
 import { buildCommands, type CommandId } from "@/lib/commandMenu";
 import { mobileTopbarMode } from "@/lib/mobileTopbar";
 import { taskCreateIntent } from "@/lib/taskCreateIntent";
 import type { ShortcutAction } from "@/lib/shortcuts";
-import type { AppRoute, MobileView } from "@/lib/viewTypes";
+import { isSettingsSection, type AppRoute, type MobileView } from "@/lib/viewTypes";
 import type { CurrentUser } from "@/types";
 import { Button } from "@/components/ui/button";
 import { DetailSkeleton } from "./DetailSkeleton";
@@ -141,6 +142,11 @@ export function AppShell({
   const runCommand = useCallback((id: CommandId) => {
     if (id.startsWith("go:")) {
       onNavigateRoute(id.slice(3) as AppRoute);
+      return;
+    }
+    if (id.startsWith("settings:")) {
+      const section = id.slice("settings:".length);
+      if (isSettingsSection(section)) void navigateToAppPath(hrefForSettingsSection(section));
       return;
     }
     switch (id) {

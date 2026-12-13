@@ -44,7 +44,7 @@ export function HomeQueue({ items, readyFocus, contextLinks, actions, agentName,
       <header className="home-card-header">
         <div className="home-card-heading">
           <h2 id="home-queue-title" className="home-card-title">{t("home.up_next")}</h2>
-          <span className="home-section-count tnum">{live.length}</span>
+          {live.length > 0 ? <span className="home-section-count tnum">{live.length}</span> : null}
         </div>
         <HomeLink className="home-link" href={needsMeHref} onOpen={onOpenNeedsMe}>{t("home.all_needs_me")}</HomeLink>
       </header>
@@ -66,7 +66,7 @@ export function HomeQueue({ items, readyFocus, contextLinks, actions, agentName,
       <div className="home-card-body">
         {bands.length === 0 ? (
           focus || readyFocus ? (
-            <p className="home-card-empty" role="status">{t("home.plan.no_other_items")}</p>
+            <p className="sr-only" role="status">{t("home.plan.no_other_items")}</p>
           ) : (
             <div className="home-clear" role="status">
               <p className="home-clear-title">{t("home.clear_title")}</p>

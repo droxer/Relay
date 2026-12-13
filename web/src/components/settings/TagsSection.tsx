@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ListSkeleton } from "../ListSkeleton";
 import { Alert } from "@/components/ui/alert";
+import { ClearSearchButton } from "../RelayEmptyState";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/Drawer";
 import {
@@ -277,7 +278,10 @@ export function TagsSection() {
         value={search} autoComplete="off" spellCheck={false} onChange={event => setSearch(event.target.value)} /> : null}
       <p className="tag-manager-notice" role="status">{notice}</p>
       {!entries.length ? <p className="tag-manager-hint">{t("tags.manager.empty")}</p>
-        : !shown.length ? <p className="tag-manager-hint">{t("tags.manager.no_results")}</p>
+        : !shown.length ? <div>
+          <p className="tag-manager-hint">{t("tags.manager.no_results")}</p>
+          <ClearSearchButton onClear={() => { setSearch(""); searchRef.current?.focus(); }} />
+        </div>
         : <ul className="tag-manager-list">
           {shown.map(entry => <TagRow key={entry.name} entry={entry} disabled={create.isPending} onEdit={openEditor} />)}
         </ul>}

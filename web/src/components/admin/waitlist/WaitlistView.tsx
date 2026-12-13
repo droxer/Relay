@@ -7,7 +7,7 @@ import type { WaitlistInviteResult } from "../../../types";
 import { SearchInput } from "@/components/ui/search-input";
 import { Pagination } from "@/components/ui/Pagination";
 import { Alert } from "@/components/ui/alert";
-import { RelayEmptyState } from "@/components/RelayEmptyState";
+import { ClearSearchButton, RelayEmptyState } from "@/components/RelayEmptyState";
 import { ListGroup } from "../../ListGroup";
 import { AdminInbox, ICON, ICON_STROKE_LARGE } from "../../icons";
 import { useLanePagination } from "../../../hooks/usePagination";
@@ -89,6 +89,7 @@ export function WaitlistView({ waitlistOpen, invites, onInvited, onDismissInvite
           body={settledQuery
             ? undefined
             : t(waitlistOpen ? "admin.waitlist.empty_body" : "admin.waitlist.empty_body_closed")}
+          actions={settledQuery ? <ClearSearchButton onClear={() => setQuery("")} /> : undefined}
           illustration={<AdminInbox size={ICON.hero} strokeWidth={ICON_STROKE_LARGE} aria-hidden="true" />}
         />
       ) : (

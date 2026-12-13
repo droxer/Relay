@@ -271,6 +271,7 @@
     "no_matching_threads": "No matching activity",
     "search_label": "Search projects",
     "search_placeholder": "Search projects…",
+    "no_matches": "No matching projects",
     "no_projects": "No projects yet",
     "shared_workspace": "Project workspace",
     "page_kicker": "Project",
@@ -2264,7 +2265,7 @@
     }
   },
   "pref": {
-    "appearance": "Appearance",
+    "appearance": "Appearance and language",
     "language": "Language",
     "save": "Save",
     "saving": "Saving…",
@@ -2272,11 +2273,8 @@
     "theme": {
       "group": "Theme",
       "light": "Light",
-      "light_sub": "Stone frame, white sheets",
       "dark": "Dark",
-      "dark_sub": "Neutral charcoal canvas",
-      "system": "System",
-      "system_sub": "Use system appearance"
+      "system": "Use system theme"
     }
   },
   "transcript": {
@@ -3445,6 +3443,7 @@
     "loading": "Loading…"
   },
   "filters": {
+    "clear_search": "Clear search",
     "add_filter": "Add filter",
     "display": "Display",
     "search_fields": "Search filters…",
