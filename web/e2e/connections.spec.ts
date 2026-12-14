@@ -3,11 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 const connection = { id: "github-1", provider: "github", label: "Personal GitHub", identity: "octocat", status: "connected", actions: ["github.list_issues"] };
 const mailbox = { id: "10aaf069-13fe-40a2-87b9-59b22bf47b78", provider: "gmail", label: "mail@example.com",
   identity: "mail@example.com", status: "connected", actions: ["gmail.list_messages", "gmail.get_message"] };
-const outlookMailbox = { id: "c2b1c25b-dc8a-4ba8-9362-60216664d76e", provider: "outlook", label: "outlook@example.net",
-  identity: "outlook@example.net", status: "connected", actions: ["outlook.list_messages", "outlook.get_message"] };
 const mailProviders = [
   { id: "gmail", name: "Gmail", actions: mailbox.actions },
-  { id: "outlook", name: "Outlook", actions: outlookMailbox.actions },
 ];
 const stamp = "2026-11-06T00:00:00Z";
 
@@ -33,7 +30,7 @@ async function serve(page: Page, theme = "light", language = "en", runs: Record<
       { id: "github", name: "GitHub", configured: true, actions: connection.actions },
       ...mailProviders.map(provider => ({ ...provider, configured: withMail })),
     ] };
-    if (path.endsWith("/connections")) body = { connections: [...(connected ? [connection] : []), ...(withMail ? [mailbox, outlookMailbox] : [])] };
+    if (path.endsWith("/connections")) body = { connections: [...(connected ? [connection] : []), ...(withMail ? [mailbox] : [])] };
     if (path.endsWith("/connections/github-1") && method === "DELETE") { connected = false; body = { disconnected: true }; }
     if (path.endsWith("/connections/github-1/usage")) body = { usage: [{ targetType: "automation", targetId: "routine-1" }] };
     if (path.endsWith("/connections/github-1/resources")) body = { resources: [{ id: "octo/hello", name: "octo/hello" }], nextCursor: null };
@@ -64,13 +61,13 @@ for (const [name, viewport, theme, language] of [
   await expect(page.getByText("octocat", { exact: true })).toBeVisible();
   await expect(page.getByText("Slack", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Gmail", { exact: true })).toBeVisible();
-  await expect(page.getByText("Outlook", { exact: true })).toBeVisible();
+  await expect(page.getByText("Outlook", { exact: true })).toHaveCount(0);
   for (const provider of mailProviders) {
     const icon = page.locator(`img[src="/brand/${provider.id}.svg"]`);
     await expect(icon).toBeVisible();
     await expect.poll(() => icon.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   }
-  await expect(page.getByRole("button", { name: /Gmail|Outlook/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Gmail/ })).toHaveCount(0);
   const panel = page.locator("#settings-panel");
   const overflow = await panel.evaluate(el => el.scrollWidth > el.clientWidth + 1);
   expect(overflow).toBe(false);
@@ -194,7 +191,6 @@ for (const automation of [false, true]) test(`Inbox access in a new ${automation
   await form.getByRole("textbox", { name: "Goal", exact: true }).fill("Summarize the Inbox");
   await form.locator("summary").filter({ hasText: "More options" }).click();
   await form.locator("summary").filter({ hasText: "Connections" }).click();
-  await expect(form.getByRole("checkbox", { name: /outlook@example\.net/ })).toBeVisible();
   for (const provider of mailProviders) await expect(form.locator(`img[src="/brand/${provider.id}.svg"]`)).toBeVisible();
   await form.getByRole("checkbox", { name: /mail@example\.com/ }).check();
   await form.getByRole("checkbox", { name: "Inbox", exact: true }).check();
@@ -303,8 +299,8 @@ test("the composer + menu filters connections with quick search when many are co
     { id: "github-2", provider: "github", label: "Work GitHub", identity: "work-octo", status: "connected", actions: ["github.list_issues"] },
     mailbox,
     { id: "gmail-2", provider: "gmail", label: "billing@example.com", identity: "billing@example.com", status: "connected", actions: mailbox.actions },
-    outlookMailbox,
-    { id: "outlook-2", provider: "outlook", label: "support@contoso.test", identity: "support@contoso.test", status: "connected", actions: outlookMailbox.actions },
+    { ...mailbox, id: "gmail-3", label: "ops@example.com", identity: "ops@example.com" },
+    { id: "gmail-4", provider: "gmail", label: "support@contoso.test", identity: "support@contoso.test", status: "connected", actions: mailbox.actions },
   ] } }));
   await page.goto("/computers/device%3Au1%3Ahost/threads");
   const composer = page.locator(".composer").last();

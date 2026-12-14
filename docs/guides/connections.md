@@ -10,9 +10,8 @@ Multiple external accounts are supported.
 | --- | --- | --- |
 | GitHub | Read up to 50 issues per call; optional open/closed/all filter | Selected repositories |
 | Gmail | List messages and optionally read message bodies | Inbox of a personal Gmail or Google Workspace mailbox |
-| Outlook | List messages and optionally read message bodies | Inbox of an Outlook.com or Microsoft 365 work/school mailbox |
 
-For Gmail and Outlook, choose the mailbox and Inbox in the work's **Connections**
+For Gmail, choose the mailbox and Inbox in the work's **Connections**
 section. Grant **List messages** for sender, subject, received time, and unread
 status. Grant **Read message bodies** as well to let work retrieve the plain-text
 body. Mail data returned to an Agent is visible to its runtime and model provider
@@ -71,10 +70,6 @@ RELAY_CONNECTIONS_ENCRYPTION_KEY=<existing-or-new-Fernet-key>
 RELAY_CONNECTIONS_GMAIL_CLIENT_ID=<Google-OAuth-client-ID>
 RELAY_CONNECTIONS_GMAIL_CLIENT_SECRET=<Google-OAuth-client-secret>
 RELAY_CONNECTIONS_GMAIL_CALLBACK_URL=https://api.get-relay.cc/api/v1/connections/callback/gmail
-
-RELAY_CONNECTIONS_OUTLOOK_CLIENT_ID=<Entra-application-client-ID>
-RELAY_CONNECTIONS_OUTLOOK_CLIENT_SECRET=<Entra-client-secret-value>
-RELAY_CONNECTIONS_OUTLOOK_CALLBACK_URL=https://api.get-relay.cc/api/v1/connections/callback/outlook
 ```
 
 Set all three variables for each provider you enable. Leave that provider's
@@ -110,24 +105,12 @@ providers under Google's Limited Use requirements.
 [Restricted scope verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification),
 [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy).
 
-For **Outlook**, register a Microsoft Entra application for accounts in any
-organizational directory and personal Microsoft accounts. In **Authentication**,
-add the Outlook callback under the **Web** platform. In **API permissions**,
-add Microsoft Graph delegated `Mail.Read`. Copy the **Application (client) ID**
-from **Overview** and the client secret's **Value** from **Certificates &
-secrets**. Relay also requests `openid profile offline_access` for identity and
-token refresh. An organization can require administrator approval. Verify that
-the test identity has a mailbox on the global Microsoft Graph service.
-[Microsoft app registration](https://learn.microsoft.com/en-us/graph/auth-register-app-v2),
-[Microsoft supported account types](https://learn.microsoft.com/en-us/entra/identity-platform/v2-supported-account-types),
-[Microsoft Graph permissions](https://learn.microsoft.com/en-us/graph/permissions-reference#mailread).
-
 ### Release and smoke test
 
 Publish the release from the configured GitHub branch, normally `main`.
 The Railway pre-deploy command runs the database migrations. For a manual
 installation, run `make backend-migrate` before starting the new backend.
-Gmail and Outlook use the existing Connections tables from revision
+Gmail uses the existing Connections tables from revision
 `20261106_0114`.
 
 ```bash
@@ -135,7 +118,7 @@ deploy/deploy.sh release
 deploy/deploy.sh verify
 ```
 
-For each enabled provider, connect a real mailbox in **Settings → Connections**.
+To test Gmail, connect a real mailbox in **Settings → Connections**.
 Create a Task or Automation with that mailbox's Inbox selected, grant **List
 messages** and **Read message bodies**, and ask a Codex or Claude Agent to read
 one message. Use a Computer that advertises `service-connections`. For an

@@ -723,7 +723,7 @@
       "back": "返回连接列表",
       "apply": "应用",
       "connect_service": "连接服务",
-      "connect_service_hint": "授权 GitHub、Gmail 或 Outlook",
+      "connect_service_hint": "授权 GitHub 或 Gmail",
       "search_connections": "搜索连接",
       "no_matching_connections": "没有匹配的连接"
     },
@@ -2318,7 +2318,7 @@
     "highlight_live_title": "实时输出与工作区",
     "highlight_live_body": "实时跟进命令输出、回答结构化问题，并在桌面或手机上查看差异与交付文件。",
     "highlight_mcp_title": "受控 MCP 与外部连接",
-    "highlight_mcp_body": "通过 Relay MCP 开放项目上下文、任务与自动化，并按范围授权读取 GitHub、Gmail 或 Outlook。",
+    "highlight_mcp_body": "通过 Relay MCP 开放项目上下文、任务与自动化，并按范围授权读取 GitHub 或 Gmail。",
     "page_title": "Relay — 让 AI 智能体在你自己的电脑上工作",
     "headline": "让 AI 智能体在你自己的电脑上工作",
     "lede": "通过会话、任务和自动化把工作交给智能体，让它们在已连接的电脑上运行，并在桌面或手机上审阅结果。",
@@ -2442,7 +2442,7 @@
     "cap_mcp_s2_title": "本地智能体运行时",
     "cap_mcp_s2_body": "使用可撤销的令牌，将 Codex、Claude Code、Pi 或 OpenCode 接入 Relay MCP。",
     "cap_mcp_s3_title": "GitHub 与收件箱连接",
-    "cap_mcp_s3_body": "为受支持的运行授权读取指定 GitHub 仓库的议题，或读取 Gmail、Outlook 收件箱。",
+    "cap_mcp_s3_body": "为受支持的运行授权读取指定 GitHub 仓库的议题，或读取 Gmail 收件箱。",
     "features_link": "查看 Relay 的完整功能"
   },
   "status": {
@@ -4297,7 +4297,6 @@
     "mail_consent": "邮箱服务会授予读取整个邮箱的权限。Relay 仅允许工作访问收件箱并执行你授权的操作。",
     "mail_shared_with_agent": "你授权读取的邮件数据会提供给执行此工作的 Agent 运行时及其模型供应商。Agent 可能在工作记录中引用这些内容。",
     "inbox": "收件箱",
-    "organization": "组织 {{tenant}}",
     "authorization_result": {
       "connected": "已连接 {{identity}}。",
       "cancelled": "已取消邮箱授权。",
@@ -4310,14 +4309,11 @@
     },
     "provider_hint": {
       "gmail": "读取收件箱中的邮件。",
-      "outlook": "读取收件箱中的邮件。",
       "github": "授权 GitHub 仓库访问。Relay 仅开放所选仓库的议题读取操作。"
     },
     "action": {
       "gmail_list_messages": "列出邮件",
       "gmail_get_message": "读取邮件正文",
-      "outlook_list_messages": "列出邮件",
-      "outlook_get_message": "读取邮件正文",
       "github_list_issues": "读取议题"
     },
     "targets": {

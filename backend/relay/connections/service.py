@@ -87,9 +87,7 @@ class ConnectionService:
             "response_type": "code", "scope": definition.scopes, "state": state}
         if provider in MAIL_PROVIDERS:
             fields["nonce"] = pending["nonce"] = secrets.token_urlsafe(32)
-            fields["prompt"] = "select_account"
-            if provider == "gmail":
-                fields.update(access_type="offline", prompt="consent select_account")
+            fields.update(access_type="offline", prompt="consent select_account")
         if definition.pkce:
             fields.update(code_challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode(),
                 code_challenge_method="S256")
@@ -293,7 +291,7 @@ class ConnectionService:
                         if not run_id:
                             raise ConnectionError("connection_run_unavailable", 409)
                         references = mail.MailReferences(connection_id, run_id, self._seal, self._open)
-                        return mail.call(provider, token, action, arguments, references)
+                        return mail.call(token, action, arguments, references)
                     return providers.call(provider, token, action, resource, arguments)
                 except ConnectionError as error:
                     if error.code == "connection_reconnect_required":
@@ -315,9 +313,6 @@ def _supported(record: dict[str, Any]) -> bool:
 def _require_scope(provider: str, tokens: dict[str, Any]) -> None:
     scopes = set(str(tokens.get("scope", "")).replace(",", " ").split())
     required = PROVIDERS[provider].required_scope
-    if provider == "outlook":
-        scopes = {scope.lower().removeprefix("https://graph.microsoft.com/") for scope in scopes}
-        required = required.lower().removeprefix("https://graph.microsoft.com/")
     if required not in scopes:
         raise ConnectionError("connection_permissions_invalid", 422)
 

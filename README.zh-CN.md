@@ -46,7 +46,7 @@
 
 ### 集成
 
-- **连接。** 配置服务提供方后，可以授权 Codex 或 Claude 为特定会话、任务或自动化读取外部数据。选择要读取议题的 GitHub 仓库，或选择 Gmail、Outlook 收件箱，并指定是否允许读取邮件正文。可以连接多个账户，也可以在设置中撤销访问权限。[连接指南](docs/guides/connections.md)
+- **连接。** 配置服务提供方后，可以授权 Codex 或 Claude 为特定会话、任务或自动化读取外部数据。选择要读取议题的 GitHub 仓库，或选择 Gmail 收件箱，并指定是否允许读取邮件正文。可以连接多个账户，也可以在设置中撤销访问权限。[连接指南](docs/guides/connections.md)
 - **GitHub 议题导入。** 预览并选择议题，创建带来源链接和标签的 Relay 任务。支持公开仓库，也可以用已授权的 GitHub 连接导入私有仓库的议题。[议题导入指南](docs/guides/github-connection.md)
 - **Relay MCP。** 为智能体和兼容客户端提供有权限范围的工具，可用于读取项目上下文、处理任务和自动化，以及执行项目负责人操作。[Relay MCP](#relay-mcp)
 - **HTTP API 与频道。** 可以使用版本化 API、交互式 OpenAPI 文档和可恢复的会话事件流。可选的频道 API 通过独立运行的客户端接入 Discord、Telegram 和 Lark。[HTTP API](docs/api.md) · [聊天集成 API](docs/guides/chat-integrations.md)

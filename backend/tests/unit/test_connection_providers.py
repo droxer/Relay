@@ -61,7 +61,7 @@ def test_retired_records_are_unavailable_but_remain_removable(tmp_path, provider
     service.store.save("owner", record, service._seal({"access_token": "old-secret"}))
     assert service.list("owner") == []
     assert not service.catalog()[0]["configured"]
-    error = "connection_identity_mismatch" if provider in {"gmail", "outlook"} else "connection_provider_not_configured"
+    error = "connection_identity_mismatch" if provider == "gmail" else "connection_provider_not_configured"
     with pytest.raises(ConnectionError, match=error):
         service.start("owner", "session", provider, "/settings/connections", "retired")
     with pytest.raises(ConnectionError, match="connection_unavailable"):

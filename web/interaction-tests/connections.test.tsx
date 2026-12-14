@@ -53,12 +53,12 @@ it("selects explicit resources and read actions for a work draft", async () => {
 it("explains mail consent before leaving Settings and shows the deployment availability", async () => {
   vi.mocked(connectionsApi.listConnectionProviders).mockResolvedValueOnce({ providers: [
     { id: "gmail", name: "Gmail", configured: true, actions: ["gmail.list_messages", "gmail.get_message"] },
-    { id: "outlook", name: "Outlook", configured: false, actions: ["outlook.list_messages", "outlook.get_message"] },
+    { id: "github", name: "GitHub", configured: false, actions: ["github.list_issues"] },
   ] });
   vi.mocked(connectionsApi.startConnection).mockClear();
   render(<ConnectionsSection />, { wrapper: Wrapper });
-  expect(await screen.findByText("Outlook")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "connections.connect Outlook" })).toBeNull();
+  expect(await screen.findByText("GitHub")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "connections.connect GitHub" })).toBeNull();
   fireEvent.click(await screen.findByRole("button", { name: "connections.connect Gmail" }));
   expect(await screen.findByText("connections.mail_consent")).toBeTruthy();
   expect(connectionsApi.startConnection).not.toHaveBeenCalled();
@@ -213,8 +213,8 @@ it("shows quick search in the composer Connections list when many connections ex
     { id: "gh-2", provider: "github", identity: "acme-bot", label: "Acme GitHub", status: "connected" as const, actions: ["github.list_issues"] },
     { id: "gm-1", provider: "gmail", identity: "alice@example.com", label: "alice@example.com", status: "connected" as const, actions: ["gmail.list_messages", "gmail.get_message"] },
     { id: "gm-2", provider: "gmail", identity: "ops@example.com", label: "ops@example.com", status: "connected" as const, actions: ["gmail.list_messages", "gmail.get_message"] },
-    { id: "ol-1", provider: "outlook", identity: "work@contoso.com", label: "work@contoso.com", tenantLabel: "Contoso", status: "connected" as const, actions: ["outlook.list_messages", "outlook.get_message"] },
-    { id: "ol-2", provider: "outlook", identity: "finance@contoso.com", label: "finance@contoso.com", tenantLabel: "Contoso", status: "connected" as const, actions: ["outlook.list_messages", "outlook.get_message"] },
+    { id: "gm-3", provider: "gmail", identity: "work@contoso.com", label: "work@contoso.com", status: "connected" as const, actions: ["gmail.list_messages", "gmail.get_message"] },
+    { id: "gm-4", provider: "gmail", identity: "finance@contoso.com", label: "finance@contoso.com", status: "connected" as const, actions: ["gmail.list_messages", "gmail.get_message"] },
   ];
   vi.mocked(connectionsApi.listConnections).mockResolvedValueOnce({ connections: manyConnections });
   const view = render(composer(vi.fn(async () => true), { initializingThread: true }), { wrapper: Wrapper });

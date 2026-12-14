@@ -29,7 +29,7 @@ def test_access_logs_omit_connection_oauth_callback_parameters():
     filter_ = server.ConnectionCallbackLogFilter()
     for path, expected in (
         ("/api/v1/connections/callback/gmail?code=private&state=private", "/api/v1/connections/callback/gmail"),
-        ("/api/v1/connections/callback/outlook?error_description=private", "/api/v1/connections/callback/outlook"),
+        ("/api/v1/connections/callback/gmail?error_description=private", "/api/v1/connections/callback/gmail"),
         ("/api/v1/tasks?view=summary", "/api/v1/tasks?view=summary"),
     ):
         entry = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
