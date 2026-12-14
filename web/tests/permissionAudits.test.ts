@@ -7,7 +7,7 @@ import { placePermissionAudits } from "../src/lib/permissionAudits.js";
 import type { PermissionAudit } from "../src/lib/projectMessages.js";
 
 function audit(id: string, fields: Partial<PermissionAudit>): PermissionAudit {
-  return { id, toolName: "Bash", outcome: "allow", tone: "info", label: "You allowed Bash", ...fields };
+  return { id, toolName: "Bash", outcome: "allow", tone: "info", label: "Allowed Bash", ...fields };
 }
 
 function place(segments: AgentSegment[], audits: PermissionAudit[]) {

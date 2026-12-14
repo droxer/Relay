@@ -280,10 +280,10 @@ for (const theme of ["dark", "light"] as const) {
     await expect(queue(page).locator(".home-item-title").filter({hasText:"Migrate billing tables"})).toHaveCount(1);
     await expect(page.getByRole("region", {name:"Upcoming"})).toContainText("Review the release checklist");
     await expect(queue(page).locator(".home-item-title").first()).toContainText("Migrate billing tables");
-    await expect(queue(page).locator(".home-item-why").first()).toContainText("psql -f migrations/0042_split_invoices.sql");
+    await expect(queue(page).locator(".home-item-why").first()).toContainText("requests Bash: psql -f migrations/0042_split_invoices.sql");
     await expect(page.getByRole("region", { name: "Projects" })).toContainText("Billing v2");
     const runningRegion = page.getByRole("region", { name: "Running now" });
-    await expect(runningRegion).toContainText("paused for permission");
+    await expect(runningRegion).toContainText("Awaiting confirmation");
     await expect(runningRegion).not.toContainText("Orphaned import");
     const runningBox = await runningRegion.boundingBox();
     const queueBox = await queue(page).boundingBox();

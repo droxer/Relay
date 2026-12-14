@@ -766,7 +766,7 @@ test("Task Thread shows the Task tool permission when idle", async ({ browser })
     tasks: [{ ...task, permissionMode: "yolo" }, routine],
     threadTaskContext: { threadId: session.id, eventCount: session.eventCount, nextSteps: [], permissionMode: "yolo" },
   });
-  await expect(page.getByRole("combobox", { name: "Tool permissions" })).toContainText("Allow automatically");
+  await expect(page.getByRole("combobox", { name: "Tool permissions" })).toContainText("Bypass permissions");
   await page.context().close();
 });
 
@@ -775,7 +775,7 @@ test("Task Thread displays Ask when the linked Task cannot supply its permission
     tasks: [{ ...task, permissionMode: "yolo" }, routine],
     threadTaskContext: { threadId: session.id, eventCount: session.eventCount, nextSteps: [], permissionMode: "ask" },
   });
-  await expect(page.getByRole("combobox", { name: "Tool permissions" })).toContainText("Ask first");
+  await expect(page.getByRole("combobox", { name: "Tool permissions" })).toContainText("Ask permissions");
   await page.context().close();
 });
 
@@ -814,15 +814,15 @@ for (const touch of [false, true]) {
       const mode = page.getByRole("combobox", { name: "Tool permissions" });
       const stop = page.locator(".composer-footer .send-button");
       await expect(stop).toHaveText("Stop");
-      await expect(mode).toContainText("Ask first");
+      await expect(mode).toContainText("Ask permissions");
       if (touch) await mode.tap(); else await mode.press("Enter");
-      const option = page.getByRole("option", { name: "Allow automatically" });
+      const option = page.getByRole("option", { name: "Bypass permissions" });
       await expect(option).toBeVisible();
       const menu = (await page.getByRole("listbox").boundingBox())!;
       expect(menu.x).toBeGreaterThanOrEqual(0);
       expect(menu.x + menu.width).toBeLessThanOrEqual(page.viewportSize()!.width);
       if (touch) await option.tap(); else await option.click();
-      await expect(mode).toContainText("Allow automatically");
+      await expect(mode).toContainText("Bypass permissions");
       await expect(stop).toHaveText("Stop");
       if (touch) expect((await mode.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       const control = (await mode.boundingBox())!;
@@ -830,9 +830,9 @@ for (const touch of [false, true]) {
       expect(control.x + control.width).toBeLessThanOrEqual(send.x);
       nextMode = "ask";
       if (touch) await mode.tap(); else await mode.press("Enter");
-      const ask = page.getByRole("option", { name: "Ask for permission" });
+      const ask = page.getByRole("option", { name: "Ask permissions" });
       if (touch) await ask.tap(); else await ask.click();
-      await expect(mode).toContainText("Ask first");
+      await expect(mode).toContainText("Ask permissions");
       await page.context().close();
     });
   }
@@ -866,7 +866,7 @@ test("mobile composer keeps agent identity and permission mode compact while run
   const stop = page.locator(".composer-footer .send-button");
 
   await expect(stop).toHaveText("Stop");
-  await expect(mode).toContainText("Allow automatically");
+  await expect(mode).toContainText("Bypass permissions");
   await expect(agentName).toBeVisible();
   await expect(roleLabel).toBeVisible();
 
