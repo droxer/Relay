@@ -14,7 +14,7 @@ from typing import Any
 
 from .schedule import ScheduleError, normalize_schedule
 
-TRIGGER_KINDS = ("schedule", "task_event", "run_event", "webhook")
+TRIGGER_KINDS = ("schedule", "task_event", "run_event", "webhook", "connection")
 EVENT_KINDS = ("task_event", "run_event")
 TRIGGER_ON = {
     "task_event": ("created", "status_changed"),
@@ -125,12 +125,22 @@ def normalize_triggers(raw: Any) -> list[dict[str, Any]]:
             raise TriggerError(f"{at}.{error}") from error
     if sum(1 for trigger in triggers if trigger["kind"] == "webhook") > 1:
         raise TriggerError("routineTriggers may hold only one webhook trigger.")
+    if sum(trigger["kind"] == "connection" for trigger in triggers) > 1:
+        raise TriggerError("Only one Connection trigger is allowed per automation.")
     return triggers
 
 
 def _normalize_one(item: Any, at: str) -> dict[str, Any]:
     if not isinstance(item, dict) or item.get("kind") not in TRIGGER_KINDS:
         raise TriggerError(f"{at}.kind must be one of: {', '.join(TRIGGER_KINDS)}.")
+    if item["kind"] == "connection":
+        if item.get("on") not in ("new_mail", "new_issue", "issue_state"):
+            raise TriggerError(f"{at}.on must be new_mail, new_issue or issue_state.")
+        allowed = {"kind", "on", "connectionId", "resource", "sender" if item["on"] == "new_mail" else "label"}
+        if set(item) - allowed or not all(isinstance(item.get(key), str) and 0 < len(item[key]) <= 200
+                                         for key in (set(item) | {"connectionId", "resource"})):
+            raise TriggerError(f"{at} requires a Connection and resource with valid filters.")
+        return dict(item)
     if item["kind"] != "schedule":
         return _normalize_event_trigger(item, at)
     if "schedule" not in item or set(item) - {"kind", "schedule"}:
@@ -141,6 +151,15 @@ def _normalize_one(item: Any, at: str) -> dict[str, Any]:
 def triggers_of(task: dict[str, Any]) -> list[dict[str, Any]]:
     triggers = task.get("routineTriggers")
     return [trigger for trigger in triggers if isinstance(trigger, dict)] if isinstance(triggers, list) else []
+
+
+def connection_grant(task: dict[str, Any], grants: list[dict[str, Any]]) -> dict[str, Any] | None:
+    trigger = next((t for t in triggers_of(task) if t.get("kind") == "connection"), None)
+    if not trigger:
+        return None
+    actions = {"gmail.list_messages"} if trigger["on"] == "new_mail" else {"github.list_issues"}
+    return next((g for g in grants if g["connectionId"] == trigger["connectionId"]
+                 and trigger["resource"] in g["resources"] and actions.intersection(g["actions"])), None)
 
 
 def schedule_triggers(task: dict[str, Any]) -> list[dict[str, Any]]:

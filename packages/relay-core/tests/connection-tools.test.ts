@@ -93,3 +93,29 @@ test('connection proxy overlaps reads, bounds concurrency, orders initialization
   assert.equal(replies.length, 22);
   assert.ok(peak > 1 && peak <= 8, `peak active calls: ${peak}`);
 });
+
+test("Pi and ACP launchers get only a run-scoped server, including trusted OpenCode", async () => {
+  const { buildPiCommand, buildOpenCodeCommand, buildAntigravityCommand, buildGrokCommand } = await import("../src/commands.js");
+  const previous = process.env;
+  process.env = { ...previous, RELAY_RUN_AS_CURRENT_USER: "1", RELAY_LOCAL_PERMISSION_POLICY: "native" };
+  const state = { ...initialAgentState("Read issues"), connection_tools: { url: "https://relay.example/api/v1/connection-tools", token: "run-only" } };
+  try {
+    for (const [adapter, build] of [
+      ["pi-extension", buildPiCommand], ["opencode-acp", buildOpenCodeCommand],
+      ["grok-acp", buildGrokCommand], ["antigravity-acp", buildAntigravityCommand],
+    ] as const) {
+      const permission_prompt = { adapter, command: "node", args: ["adapter.js"], env: { RELAY_PERMISSION_FILE: "broker" } };
+      const command = build({ ...state, permission_prompt });
+      assert.match(command, /RELAY_PERMISSION_CONNECTION/);
+      assert.match(command, /relay_connections/);
+      assert.match(command, /run-only/);
+      assert.match(command, /RELAY_PERMISSION_FILE/);
+      assert.doesNotMatch(build({ ...initialAgentState("No access"), permission_prompt }), /relay_connections/);
+    }
+    process.env.RELAY_LOCAL_PERMISSION_POLICY = "trusted";
+    assert.match(buildOpenCodeCommand(state), /OPENCODE_CONFIG_CONTENT.*relay_connections.*--standalone/s);
+    assert.throws(() => buildPiCommand(state), /extension/);
+  } finally {
+    process.env = previous;
+  }
+});

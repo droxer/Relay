@@ -155,7 +155,7 @@ export function useBacklogTaskForm({
       const payload: import("../types").TaskMutationInput & { title: string } = {
         title: form.title.trim(),
         ...(!form.id || form.description !== formBaseline?.description ? { description: form.description } : {}),
-        ...(form.connectionGrants !== undefined ? { connectionGrants: form.connectionGrants } : {}),
+        ...(form.connectionGrants !== undefined ? { connectionGrants: form.connectionGrants, ...(form.id ? { expectedGrantIds: form.expectedGrantIds } : {}) } : {}),
         ...(attachmentIds !== undefined ? { attachmentIds } : {}),
         priority: form.priority,
         tags: form.tags,

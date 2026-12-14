@@ -431,6 +431,11 @@ resources and actions through one Connection. A Task's linked Threads use the
 Task's Grants; an Automation's generated Tasks receive a bounded snapshot.
 _Avoid_: Skill, Placement, global agent access
 
+**Connection event**:
+An Automation trigger that polls one explicitly granted Inbox or GitHub
+repository for new messages, new Issues or Issue state changes. It uses the
+Automation’s Connection Grant and establishes a fresh baseline on resume.
+
 **GitHub Connection**:
 A Connection through a GitHub OAuth App. Selected work can read Issues.
 The Project owner can separately enable GitHub Issue Sync. The older

@@ -11,18 +11,32 @@ import { ICON, NavMore } from "../icons";
 import { mailProviderName, readConnectionResult } from "../../domain-types/connections";
 import { TASKS_QUERY_KEY } from "../../hooks/useRelayData";
 import { TASK_RECORD_QUERY_KEY } from "../../hooks/useTaskRecord";
-import { listConnections, listConnectionProviders, startConnection, disconnectConnection, connectionUsage } from "../../api-client/connections";
+import { listConnections, listConnectionProviders, startConnection, disconnectConnection, connectionUsage, getConnectionGrants, saveConnectionGrants } from "../../api-client/connections";
 
 export function ConnectionsSection() {
   const { t } = useTranslation();
   const client = useQueryClient();
   const [removing, setRemoving] = useState<string | null>(null);
+  const [inspecting, setInspecting] = useState<string | null>(null);
+  const selected = removing ?? inspecting;
   const [consent, setConsent] = useState<{ provider: string; id?: string } | null>(null);
   const [outcome] = useState(() => typeof window === "undefined" ? null
     : readConnectionResult(new URLSearchParams(window.location.search)));
   const connections = useQuery({ queryKey: ["connections", "list"], queryFn: listConnections });
   const providers = useQuery({ queryKey: ["connections", "providers"], queryFn: listConnectionProviders });
-  const usage = useQuery({ queryKey: ["connections", "usage", removing], queryFn: () => connectionUsage(removing!), enabled: Boolean(removing) });
+  const usage = useQuery({ queryKey: ["connections", "usage", selected], queryFn: () => connectionUsage(selected!), enabled: Boolean(selected) });
+  const revoke = useMutation({
+    mutationFn: async (item: Awaited<ReturnType<typeof connectionUsage>>["usage"][number]) => {
+      const { grants } = await getConnectionGrants(item.targetType, item.targetId);
+      if (!grants.some(g => g.id === item.grant.id)) throw new Error("connection_grants_changed");
+      return saveConnectionGrants(item.targetType, item.targetId, grants.filter(g => g.id !== item.grant.id), grants);
+    },
+    onSettled: () => Promise.all([
+      client.invalidateQueries({ queryKey: ["connections"] }),
+      client.invalidateQueries({ queryKey: TASKS_QUERY_KEY }),
+      client.invalidateQueries({ queryKey: [TASK_RECORD_QUERY_KEY] }),
+    ]),
+  });
   const authorize = useMutation({ mutationFn: ({ provider, id }: { provider: string; id?: string }) => startConnection(provider, id),
     onSuccess: ({ url }) => window.location.assign(url) });
   useEffect(() => {
@@ -43,6 +57,7 @@ export function ConnectionsSection() {
   } });
   const requestAuthorization = (provider: string, id?: string) => {
     setRemoving(null);
+    setInspecting(null);
     authorize.reset();
     if (mailProviderName(provider)) setConsent({ provider, id });
     else {
@@ -103,27 +118,47 @@ export function ConnectionsSection() {
               </Button>
             )} />
             <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => {
+                setRemoving(null);
+                setConsent(null);
+                revoke.reset();
+                setInspecting(connection.id);
+              }}>{t("connections.manage_usage")}</DropdownMenuItem>
               <DropdownMenuItem danger onClick={() => {
                 setConsent(null);
+                setInspecting(null);
                 setRemoving(connection.id);
               }}>{t("connections.disconnect")}</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
         {confirmation(connection.provider, connection.id)}
-        {removing === connection.id && <div className="connection-impact" role="group" aria-label={t("connections.disconnect")}>
-          <p>{t("connections.disconnect_body", { identity: connection.label })}</p>
+        {selected === connection.id && <div className="connection-impact" role="group" aria-label={t(removing ? "connections.disconnect" : "connections.manage_usage")}>
+          {removing && <p>{t("connections.disconnect_body", { identity: connection.label })}</p>}
           {usage.isPending ? <DetailSkeleton variant="section" label={t("connections.loading")} /> : usage.error
             ? <p role="alert">{t("connections.usage_failed")}</p>
             : <p>{t("connections.used_by", { count: usage.data?.usage.length ?? 0 })}</p>}
           <ul>{usage.data?.usage.map(item => <li key={`${item.targetType}:${item.targetId}`}>
             <a href={item.targetType === "thread" ? `/threads/${item.targetId}` : `/${item.targetType === "automation" ? "automations" : "tasks"}/${item.targetId}`}>
-              {t(`connections.targets.${item.targetType}`)} · {item.targetId}
+              {t(`connections.targets.${item.targetType}`)} · {item.title || item.targetId}
             </a>
+            {item.grant && <>
+              <p>{item.grant.resources.join(", ")} · {item.grant.actions.map(action =>
+                t(`connections.action.${action.replaceAll(".", "_")}`)).join(", ")}</p>
+              <p>{item.lastUsedAt ? t("connections.last_call", {
+                time: new Date(item.lastUsedAt).toLocaleString(),
+                result: item.lastResult === "ok" ? t("connections.succeeded") : item.lastResult,
+              }) : t("connections.not_used")}</p>
+              {!removing && !item.readOnly && <Button type="button" variant="outline" disabled={revoke.isPending}
+                onClick={() => { if (window.confirm(t("connections.confirm_revoke"))) revoke.mutate(item); }}>
+                {t("connections.revoke")}
+              </Button>}
+            </>}
           </li>)}</ul>
+          {!removing && revoke.error && <p role="alert">{t("connections.revoke_failed")}</p>}
           <div className="connection-actions">
-            <Button type="button" variant="destructive" disabled={disconnect.isPending} onClick={() => disconnect.mutate(connection.id)}>{t("connections.confirm_disconnect")}</Button>
-            <Button type="button" variant="outline" disabled={disconnect.isPending} onClick={() => setRemoving(null)}>{t("connections.cancel")}</Button>
+            {removing && <Button type="button" variant="destructive" disabled={disconnect.isPending} onClick={() => disconnect.mutate(connection.id)}>{t("connections.confirm_disconnect")}</Button>}
+            <Button type="button" variant="outline" disabled={disconnect.isPending} onClick={() => { setRemoving(null); setInspecting(null); }}>{t(removing ? "connections.cancel" : "connections.close_usage")}</Button>
           </div>
         </div>}
       </div>)}

@@ -58,6 +58,7 @@ const TRIGGER_FILTER_ICONS = {
   task_event: NavBacklog,
   run_event: AutomationRunning,
   webhook: AutomationListening,
+  connection: AutomationListening,
   none: AutomationOnDemand,
 } as const;
 

@@ -18,6 +18,9 @@ grants = Table("service_connection_grants", metadata,
     database_id_column(), Column("owner_user_id", Text, nullable=False),
     Column("target_type", Text, nullable=False), Column("target_id", Text, nullable=False),
     Column("record", json_type(), nullable=False),
+    Column("last_used_at", Text), Column("last_result", Text),
+    Column("poll_due", Float), Column("poll_state", json_type()),
+    Index("ix_connection_poll_due", "poll_due"),
     Index("ix_service_connection_grants_target", "owner_user_id", "target_type", "target_id"))
 
 events = Table("service_connection_events", metadata,

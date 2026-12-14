@@ -152,6 +152,7 @@ export type TaskRunAssignment = Omit<RunInput["assignments"][number], "agent"> &
 export interface TaskMutationInput {
   /** Associates legacy standalone work once; cannot move an existing workspace. */
   computerId?: string;
+  expectedGrantIds?: string[];
   connectionGrants?: import("./connections.ts").ConnectionGrant[];
   /** Accept only the recorded work shown in this review revision. */
   reviewRevision?: string;

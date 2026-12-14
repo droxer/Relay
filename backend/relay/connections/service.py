@@ -237,10 +237,10 @@ class ConnectionService:
                 "actions": list(set(current["actions"]) & set(source["actions"]))}
         return current
 
-    def set_grants(self, owner: str, target_type: str, target_id: str, raw: Any) -> builtins.list[dict[str, Any]]:
+    def set_grants(self, owner: str, target_type: str, target_id: str, raw: Any, *, expected_ids: Any = None) -> builtins.list[dict[str, Any]]:
         if target_type not in {"thread", "task", "automation"}:
             raise ConnectionError("connection_grants_invalid")
-        return self.store.set_grants(owner, target_type, target_id, self.validate_grants(owner, raw))
+        return self.store.set_grants(owner, target_type, target_id, self.validate_grants(owner, raw), expected_ids=expected_ids)
 
     def validate_grants(self, owner: str, raw: Any) -> builtins.list[dict[str, Any]]:
         if not isinstance(raw, list) or len(raw) > 10:
@@ -285,18 +285,23 @@ class ConnectionService:
                     and resource in grant["resources"] and resource in current["resources"]):
                 if not isinstance(arguments, dict):
                     raise ConnectionError("connection_arguments_invalid")
-                token = self.token(owner, connection_id)
+                token: str | None = None
                 try:
+                    token = self.token(owner, connection_id)
                     if provider in MAIL_PROVIDERS:
                         if not run_id:
                             raise ConnectionError("connection_run_unavailable", 409)
                         references = mail.MailReferences(connection_id, run_id, self._seal, self._open)
-                        return mail.call(token, action, arguments, references)
-                    return providers.call(provider, token, action, resource, arguments)
+                        result = mail.call(token, action, arguments, references)
+                    else:
+                        result = providers.call(provider, token, action, resource, arguments)
                 except ConnectionError as error:
-                    if error.code == "connection_reconnect_required":
+                    self.store.record_use(owner, current["id"], error.code)
+                    if error.code == "connection_reconnect_required" and token is not None:
                         self._unavailable(owner, record, token)
                     raise
+                self.store.record_use(owner, current["id"], "ok")
+                return result
         raise ConnectionError("connection_access_denied", 403)
 
 

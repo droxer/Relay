@@ -11,6 +11,7 @@
 // an agent that can reach the broker can put questions of its own in front of
 // the person. Verified against Pi 0.73.1 (`tool_call` carries `toolName`,
 // `toolCallId`, `input`; returning `{ block, reason }` stops the call).
+import registerConnections, { type PiConnections } from "./pi-connections.js";
 import {
   BROKER_UNAVAILABLE,
   askBroker,
@@ -33,7 +34,7 @@ export type PiToolCallVerdict = { block: true; reason?: string } | undefined;
 export type PiToolCallHandler = (event: PiToolCallEvent, ctx?: unknown) => Promise<PiToolCallVerdict> | PiToolCallVerdict;
 
 /** The slice of Pi's ExtensionAPI this extension uses; typed structurally so the daemon never depends on the Pi package. */
-export interface PiExtensionApi {
+export interface PiExtensionApi extends PiConnections {
   on(event: "tool_call", handler: PiToolCallHandler): unknown;
   /** Pi 0.73.1: while the agent streams, `deliverAs: "steer"` joins the turn in progress. */
   sendUserMessage?(content: string, options?: { deliverAs?: "steer" | "followUp" }): unknown;
@@ -141,9 +142,11 @@ export function createLiveMessageHandler(pi: PiExtensionApi): LiveMessageHandler
 }
 
 /** The extension factory Pi calls once at load. */
-export default function relayPermissionExtension(pi: PiExtensionApi): void {
+export default function relayPermissionExtension(pi: PiExtensionApi): Promise<void> | undefined {
+  const connections = registerConnections(pi);
   const brokerEnv = captureBrokerEnv();
   pi.on("tool_call", createToolCallHandler((question) => askBroker(question, brokerEnv)));
   // The listener never holds Pi open; it ends with the process.
   listenForLiveMessages(createLiveMessageHandler(pi), brokerEnv);
+  return connections;
 }

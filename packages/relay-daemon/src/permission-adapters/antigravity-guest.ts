@@ -23,18 +23,20 @@ try {
 /** Stage the daemon's own ACP adapter in a guest without exposing host paths. */
 export async function stageAntigravityAcp(
   execution: Pick<WorkspaceExecution, "execStream">, cwd: string, signal?: AbortSignal,
+  adapter: "antigravity-acp" | "pi-extension" = "antigravity-acp",
 ): Promise<{ launch: PermissionPromptLaunch; dispose(): Promise<void> }> {
-  const files = await Promise.all(MODULES.map(async (name) => [
+  const modules = adapter === "pi-extension" ? ["pi-connections.js"] : MODULES;
+  const files = await Promise.all(modules.map(async (name) => [
     name, await readFile(new URL(name, import.meta.url), "utf8"),
   ]));
   const invocation = commandExecution(runAsAgent(shellCommand(["node", "-e", STAGE, JSON.stringify(files)]), cwd));
   const staged = await execution.execStream(invocation.command, invocation.args, { signal, sink: () => undefined });
   const root = staged.stdout.trim();
   if (staged.exit_code !== 0 || !/^\/tmp\/relay-agy-acp-[A-Za-z0-9]+$/.test(root)) {
-    throw new Error(`Could not stage Antigravity ACP in the guest: ${staged.error_message || staged.stderr.trim() || "invalid staging result"}`);
+    throw new Error(`Could not stage ${adapter} in the guest: ${staged.error_message || staged.stderr.trim() || "invalid staging result"}`);
   }
   return {
-    launch: { adapter: "antigravity-acp", command: "node", args: [`${root}/${ENTRY}`], env: {} },
+    launch: { adapter, command: "node", args: [`${root}/${modules[0]}`], env: {} },
     async dispose() {
       const removal = commandExecution(runAsAgent(shellCommand(["rm", "-rf", "--", root]), cwd));
       await execution.execStream(removal.command, removal.args, { signal: AbortSignal.timeout(5_000), sink: () => undefined })

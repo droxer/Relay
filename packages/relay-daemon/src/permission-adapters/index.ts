@@ -22,6 +22,11 @@ export function permissionAdapterScript(adapter: PermissionPromptAdapter): strin
 /** Claude reads its prompt once; this launcher holds its input open for live messages. */
 const CLAUDE_LIVE_LAUNCHER = "./claude-stream.js";
 
+export function piConnectionLaunch(): PermissionPromptLaunch {
+  return { adapter: "pi-extension", command: process.execPath,
+    args: [fileURLToPath(new URL("./pi-connections.js", import.meta.url))], env: {} };
+}
+
 export function permissionAdapterLaunch(
   adapter: PermissionPromptAdapter,
   broker: { readonly env: Record<string, string> },
@@ -34,6 +39,7 @@ export function permissionAdapterLaunch(
 
 const GUEST_ADAPTER_STAGERS: Partial<Record<PermissionPromptAdapter, typeof stageAntigravityAcp>> = {
   "antigravity-acp": stageAntigravityAcp,
+  "pi-extension": (execution, cwd, signal) => stageAntigravityAcp(execution, cwd, signal, "pi-extension"),
 };
 
 export function stageGuestPermissionAdapter(

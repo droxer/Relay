@@ -3,6 +3,7 @@ firing — each automation isolated within one locked transaction."""
 
 from __future__ import annotations
 from ..connections.service import ConnectionService
+from ..core.connections import ConnectionError
 
 import os
 from datetime import datetime, UTC
@@ -14,11 +15,13 @@ from loguru import logger
 from sqlalchemy import text
 
 from ..persistence.automation.store import AUTOMATION_LOCK_KEY
+from ..persistence.connection.polls import reset_poll
 from ..persistence.engine import store_transaction
 from .clock import ScheduleClock, next_run_at, seed_from_legacy
 from .firing import AutomationFiring, in_flight_occurrence, triggered_target
 from .matcher import AutomationMatcher, Delivery
 from .model import (
+    connection_grant,
     LEGACY_FIELDS,
     TriggerError,
     normalize_triggers,
@@ -198,7 +201,9 @@ class AutomationService:
             if task.get("ownerUserId") != actor.get("userId"):
                 raise PermissionError("Only the automation's owner can resume it.")
             if self.connections:
-                self.connections.check_target(actor["userId"], "automation", task_id)
+                grants = self.connections.check_target(actor["userId"], "automation", task_id)
+                if any(t["kind"] == "connection" for t in triggers_of(task)) and not connection_grant(task, grants):
+                    raise ConnectionError("connection_trigger_grant_required", 409)
             if state_of(task) == "active":
                 return task
             validate_future_once(triggers_of(task), now)
@@ -231,6 +236,8 @@ def prepare_resume(conn: Any, automation_store: Any, task_store: Any, task: dict
     if previous_state == "active":
         return
     lock_automation_state(conn)
+    if any(t["kind"] == "connection" for t in triggers_of(task)):
+        reset_poll(conn, task_id)
     if previous_state == "paused_by_relay":
         automation_store.reset_rate_window(task_id)
     else:

@@ -26,7 +26,7 @@ from .persistence.engine import postgres_conninfo
 
 CONTROL_QUEUE = "relay_control"
 CONTROL_TASKS = frozenset({
-    "relay.github_issue_sync", "relay.scheduler", "relay.computer_notifications", "relay.execution_recovery",
+    "relay.connection_polls", "relay.github_issue_sync", "relay.scheduler", "relay.computer_notifications", "relay.execution_recovery",
     "relay.artifact_index", "relay.artifact_deletion", "relay.recover_stalled_jobs", "relay.prune_jobs",
 })
 
@@ -71,6 +71,7 @@ class BackgroundServices:
     artifact_indexer: Any = None
     artifact_deletion: Any = None
     issue_sync: Any = None
+    connection_poller: Any = None
 
     @classmethod
     def from_state(cls, state: Any) -> BackgroundServices:
@@ -81,6 +82,7 @@ class BackgroundServices:
             getattr(state, "artifact_indexer", None),
             getattr(state, "artifact_deletion", None),
             getattr(state, "issue_sync", None),
+            getattr(state, "connection_poller", None),
         )
 
 
@@ -137,6 +139,11 @@ def create_worker_app(
     @periodic("relay.execution_recovery", services.execution_lifecycle.interval_seconds)
     async def execution_recovery(timestamp: int) -> None:
         await _finish_thread(services.execution_lifecycle.tick)
+
+    if services.connection_poller is not None:
+        @periodic("relay.connection_polls", services.connection_poller.interval_seconds)
+        async def connection_polls(timestamp: int) -> None:
+            await _finish_thread(services.connection_poller.tick)
 
     if services.issue_sync is not None:
         @periodic("relay.github_issue_sync", services.issue_sync.interval_seconds)

@@ -30,7 +30,7 @@ import {
 } from "../icons";
 import type { useComposerImages } from "./ComposerImages";
 
-const CONNECTION_RUNTIMES = new Set(["codex", "claude"]);
+const CONNECTION_RUNTIMES = new Set(["codex", "claude", "pi", "opencode", "antigravity", "grok"]);
 export const CONNECTION_SEARCH_THRESHOLD = 6;
 const FALLBACK_QUERY_CLIENT = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
@@ -120,7 +120,7 @@ export function useComposerConnections({
     }
     setSaving(true);
     try {
-      const result = await saveConnectionGrants("thread", sessionId!, nextGrants) as {
+      const result = await saveConnectionGrants("thread", sessionId!, nextGrants, savedData?.grants ?? []) as {
         grants?: ConnectionGrant[];
         targetType?: "thread" | "task" | "automation";
         targetId?: string;
@@ -135,14 +135,14 @@ export function useComposerConnections({
         targetId: actualId,
         readOnly: false,
       });
-      void queryClient.invalidateQueries({ queryKey: ["connections", "grants", "thread", sessionId] });
-      if (actualType === "task" && actualId) {
-        void queryClient.invalidateQueries({ queryKey: ["connections", "grants", "task", actualId] });
-      }
+      void queryClient.invalidateQueries({ queryKey: ["connections"] });
       return true;
     } catch (cause) {
+      void queryClient.invalidateQueries({ queryKey: ["connections", "grants"] });
       if (mounted.current) {
-        setSaveError(cause instanceof RelayApiError ? cause.message : t("connections.action_failed"));
+        setSaveError(cause instanceof RelayApiError
+          ? cause.message === "connection_grants_changed" ? t("connections.changed") : cause.message
+          : t("connections.action_failed"));
       }
       return false;
     } finally {

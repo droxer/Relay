@@ -282,7 +282,7 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
         acceptancePolicy: form.acceptancePolicy ?? NEW_TASK_ACCEPTANCE_POLICY,
         ...(form.permissionMode !== formBaseline?.permissionMode ? { permissionMode: form.permissionMode } : {}),
         ...(!form.id || form.description !== formBaseline?.description ? { description: form.description } : {}),
-        ...(form.connectionGrants !== undefined ? { connectionGrants: form.connectionGrants } : {}),
+        ...(form.connectionGrants !== undefined ? { connectionGrants: form.connectionGrants, ...(form.id ? { expectedGrantIds: form.expectedGrantIds } : {}) } : {}),
         priority: form.priority,
         tags: form.tags,
         ...routineMutationFields(form, form.id ? formBaseline : undefined),

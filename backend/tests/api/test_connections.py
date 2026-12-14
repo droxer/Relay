@@ -12,6 +12,10 @@ from relay.connections import mail_oauth, providers
 from relay.core.connections import ConnectionConfig, PROVIDERS
 from relay.core.ids import new_database_id
 from relay.automations.service import automation_service
+from relay.automations.connection_events import ConnectionPoller, observe
+from relay.core.daemon_capabilities import connection_runtime_error
+from relay.persistence.connection.polls import claim_poll
+from test_unified_workflows import unified_world, setup_definitions
 from datetime import datetime, UTC
 from test_github_issue_import import ALICE
 from test_github_issue_import import context as context
@@ -172,6 +176,7 @@ def test_mail_callback_and_run_broker(context, monkeypatch):
 
 def test_automation_occurrence_snapshots_grants_and_cannot_expand_them(context):
     app, client, project = context
+    _enable_connections(app)
     connection = _connect(client)
     routine_response = client.post("/api/v1/tasks", json={"title": "Weekly issues", "projectId": project["id"],
         "isRoutine": True, "routineState": "active", "routineTriggers": []})
@@ -243,10 +248,7 @@ def test_new_thread_saves_access_before_delivery(context):
     app, client, project = context
     connection = _connect(client)
     grant = {"connectionId": connection["id"], "resources": ["octo/hello"], "actions": ["github.list_issues"]}
-    node = app.state.registry.monitor_nodes()[0]
-    app.state.registry.register({**node, "sandboxId": node["id"], "token": "token_node_alice_github",
-        "protocolVersion": 2, "supportedAgents": ["codex", "claude"],
-        "capabilities": [*node["capabilities"], "service-connections", "work-results", "task-workspaces"]})
+    node = _enable_connections(app)
     response = client.post("/api/v1/agent-runs", json={"taskGoal": "Read issues", "projectId": project["id"], "connectionGrants": [grant]})
     assert response.status_code == 202, response.text
     thread = response.json()
@@ -258,6 +260,7 @@ def test_new_thread_saves_access_before_delivery(context):
 
 def test_unavailable_service_pauses_before_automation_fires_and_prevents_resume(context):
     app, client, project = context
+    _enable_connections(app)
     connection = _connect(client)
     routine = client.post("/api/v1/tasks", json={"title": "Read issues", "projectId": project["id"],
         "isRoutine": True, "routineState": "active", "routineTriggers": [], "connectionGrants": [{
@@ -279,3 +282,144 @@ def test_admin_cannot_access_another_users_connections(context):
     assert client.get("/api/v1/connections").json()["connections"] == []
     assert client.delete(f"/api/v1/connections/{connection['id']}").status_code == 404
     assert client.get(f"/api/v1/connections/{connection['id']}/resources").status_code == 404
+
+
+def _enable_connections(app):
+    node = app.state.registry.monitor_nodes()[0]
+    app.state.registry.register({**node, "sandboxId": node["id"], "token": "token_node_alice_github",
+        "protocolVersion": 2, "supportedAgents": ["codex", "claude"],
+        "capabilities": [*node["capabilities"], "service-connections", "work-results", "task-workspaces"]})
+    return node
+
+
+def test_connection_grant_set_conflict_and_explicit_removal(context):
+    _, client, _ = context
+    connection = _connect(client)
+    task = client.post("/api/v1/tasks", json={"title": "Two editors"}).json()
+    url = f"/api/v1/connection-grants/task/{task['id']}"
+    grant = {"connectionId": connection["id"], "resources": ["octo/hello"], "actions": ["github.list_issues"]}
+    saved = client.put(url, json={"grants": [grant], "expectedGrantIds": []}).json()["grants"]
+    assert client.put(url, json={"grants": [], "expectedGrantIds": []}).status_code == 409
+    task_url = f"/api/v1/tasks/{task['id']}"
+    patch = {"title": "Stale", "connectionGrants": [], "expectedGrantIds": []}
+    assert client.patch(task_url, json=patch).status_code == 409
+    assert client.get(task_url).json()["title"] == "Two editors"
+    assert client.get(url).json()["grants"] == saved
+    patch["expectedGrantIds"] = [saved[0]["id"]]
+    assert client.patch(task_url, json=patch).status_code == 200
+    assert client.get(url).json()["grants"] == []
+
+
+def test_old_computer_cannot_save_incompatible_automation(context):
+    _, client, project = context
+    connection = _connect(client)
+    response = client.post("/api/v1/tasks", json={"title": "Check before dispatch", "isRoutine": True,
+        "projectId": project["id"], "routineTriggers": [], "connectionGrants": [{"connectionId": connection["id"],
+        "resources": ["octo/hello"], "actions": ["github.list_issues"]}]})
+    assert response.status_code == 409 and "connection_client_update_required" in response.text
+
+
+@pytest.mark.parametrize("runtime", ["codex", "claude", "opencode", "pi", "grok", "antigravity"])
+def test_connection_runtime_capabilities(runtime):
+    capabilities = ["service-connections"]
+    node = {"capabilities": capabilities}
+    assert bool(connection_runtime_error(node, runtime)) == (runtime not in ("codex", "claude"))
+    capabilities.append("connection-adapters")
+    assert connection_runtime_error(node, runtime) is None
+    assert connection_runtime_error(node, "unknown") == "connection_runtime_unsupported"
+
+
+def test_connection_workflow_grants_survive_retry(monkeypatch):
+    with unified_world(monkeypatch) as (app, client, node, _, project, payload):
+        app.state.registry.register({**node, "protocolVersion": 1, "supportedAgents": ["codex", "claude"],
+            "sandboxId": node["id"], "token": "token_node_here",
+            "capabilities": [*node["capabilities"], "work-results", "service-connections"]})
+        team, workflow = setup_definitions(client, project, payload)
+        grant = {"connectionId": _connect(client)["id"], "resources": ["octo/hello"], "actions": ["github.list_issues"]}
+        body = {"taskGoal": "Read issues", "teamId": team["id"], "workflowId": workflow["id"],
+                "idempotencyKey": new_database_id(), "connectionGrants": [grant]}
+        response = client.post("/api/v1/agent-runs", json=body)
+        assert response.status_code == 202, response.text
+        url = f"/api/v1/connection-grants/thread/{response.json()['id']}"
+        saved = client.get(url).json()["grants"]
+        assert saved[0]["connectionId"] == grant["connectionId"]
+        assert client.put(url, json={"grants": [], "expectedGrantIds": [saved[0]["id"]]}).status_code == 200
+        assert client.post("/api/v1/agent-runs", json=body).status_code == 202
+        assert client.get(url).json()["grants"] == []
+
+
+def test_issue_trigger_baseline_change_and_delivery(context, monkeypatch):
+    app, client, project = context
+    _enable_connections(app)
+    connection = _connect(client)
+    trigger = {"kind": "connection", "connectionId": connection["id"], "resource": "octo/hello", "on": "issue_state"}
+    body = {"title": "Watch Issues", "projectId": project["id"], "isRoutine": True,
+            "routineState": "active", "routineTriggers": [trigger]}
+    assert client.post("/api/v1/tasks", json=body).status_code == 400
+    response = client.post("/api/v1/tasks", json={**body, "connectionGrants": [
+        {"connectionId": connection["id"], "resources": ["octo/hello"], "actions": ["github.list_issues"]}]})
+    assert response.status_code == 201, response.text
+    target = response.json()["id"]
+    service = automation_service(app.state.automation_store, app.state.context)
+    poller = ConnectionPoller(service)
+    issues = [{"number": 2, "state": "open"}]
+    monkeypatch.setattr(providers, "recent_issues", lambda *_: issues)
+    poller.tick()
+    assert not app.state.automation_store.get_state(target)["pending"]
+    issues[0]["state"] = "closed"
+    now = datetime.now(UTC)
+    row = claim_poll(poller.engine, now.timestamp() + 65)
+    poller._poll(row, now)
+    poller._poll(row, now)
+    assert len(app.state.automation_store.get_state(target)["pending_events"]) == 1
+    assert service.tick(now) == 1
+    task = app.state.task_store.get_task(target)
+    assert len(task["occurrenceIds"]) == 1
+    assert 'closed' in app.state.task_store.get_task(task["occurrenceIds"][0])["description"]
+    usage = client.get(f"/api/v1/connections/{connection['id']}/usage").json()["usage"]
+    assert any(item["title"] == "Watch Issues" and item["lastResult"] == "ok" for item in usage)
+    assert any(item["readOnly"] for item in usage)
+    removed = client.put(f"/api/v1/connection-grants/automation/{target}",
+                         json={"grants": [], "expectedGrantIds": [row["id"]]})
+    assert removed.status_code == 200, removed.text
+    assert app.state.task_store.get_task(target)["routinePauseReason"] == "connection_unavailable"
+    assert client.post(f"/api/v1/tasks/{target}/automation/resume").status_code == 409
+
+
+def test_inbox_trigger_matches_only_selected_sender(monkeypatch):
+    now = datetime.now(UTC)
+    state = {"trigger": {"on": "new_mail", "sender": "me@example.com"}, "since": "2026-01-01T00:00:00+00:00"}
+    monkeypatch.setattr("relay.automations.connection_events.mail.inbox_since", lambda *_: ([
+        {"sender": sender, "subject": "Test", "receivedAt": now.isoformat(), "id": "private"}
+        for sender in ["Me <me@example.com>", "other@example.com"]], None))
+    _, matches = observe("gmail", "token", state, now)
+    assert len(matches) == 1 and "id" not in matches[0]
+
+
+def test_inbox_poll_retains_cutoff_across_pages(monkeypatch):
+    first = datetime.fromisoformat("2026-12-01T00:01:00+00:00")
+    next_poll = datetime.fromisoformat("2026-12-01T00:02:00+00:00")
+    state = {"trigger": {"on": "new_mail"}, "since": "2026-12-01T00:00:00+00:00"}
+
+    def read(_provider, _token, since, cursor):
+        assert since == state["since"]
+        item = {"sender": "agent@example.org", "subject": "Hello", "receivedAt": first.isoformat()}
+        return ([item], "next") if not cursor else ([{**item, "receivedAt": next_poll.isoformat()}], None)
+
+    monkeypatch.setattr("relay.automations.connection_events.mail.inbox_since", read)
+    pending, matches = observe("gmail", "token", state, first)
+    assert pending["cursor"] == "next" and len(matches) == 1
+    finished, matches = observe("gmail", "token", pending, next_poll)
+    assert not matches
+    assert finished == {"trigger": state["trigger"], "since": first.isoformat()}
+
+
+def test_github_trigger_ignores_pull_requests_and_unmatched_labels(monkeypatch):
+    since = "2026-12-01T00:00:00+00:00"
+    issue = {"number": 1, "state": "open", "labels": [{"name": "bug"}], "created_at": "2026-12-01T00:00:10Z"}
+    monkeypatch.setattr(providers, "recent_issues", lambda *_: [
+        issue, {**issue, "number": 2, "pull_request": {}}, {**issue, "number": 3, "labels": []}])
+    state = {"trigger": {"on": "new_issue", "resource": "octo/hello", "label": "bug"}, "since": since}
+    after, events = observe("github", "token", state, datetime.now(UTC))
+    assert events == [{"number": 1, "state": "open", "repository": "octo/hello"}]
+    assert not observe("github", "token", after, datetime.now(UTC))[1]

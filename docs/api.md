@@ -303,13 +303,15 @@ the newest 200 entries are kept, one per key. The account reads them back as
 Automations are stored as routine tasks; the routine* field names are the wire names.
 
 An automation carries `routineTriggers`, 0 to 5 triggers that are OR-ed (an
-empty list means Run now only), and at most one `webhook`:
+empty list means Run now only), with at most one webhook and one Connection event.
 
 ```text
 { kind: "schedule",   schedule: { timezone: string|null, repeat: ... } }
 { kind: "task_event", on: "created"|"status_changed", filters?: {...} }
 { kind: "run_event",  on: "completed"|"failed",       filters?: {...} }
 { kind: "webhook" }
+{ kind: "connection", on: "new_mail", connectionId, resource: "inbox", sender?: string }
+{ kind: "connection", on: "new_issue"|"issue_state", connectionId, resource: "owner/repo", label?: string }
 repeat: { every: "hour", minute } | { every: "day"|"weekday", at: "HH:MM" }
       | { every: "week", at, days: [1..7] }   // ISO weekdays, non-empty; duplicates ignored
       | { every: "month", at, day: 1..31 }    // clamps to the month's end
@@ -2129,6 +2131,8 @@ per-process auth rate limiter with a separate per-User key.
 
 ## Service Connections
 
+See [How Agent Runtimes use Connections](guides/connection-runtime-integration.md) for a JSON-RPC example and the command lease exchange.
+
 The provider-neutral Connections API is separate from the legacy Account GitHub
 App API. It authenticates external identities for use in Threads, Tasks, and
 Automations. GitHub Issue Sync requires the Project owner’s selected Connection.
@@ -2145,7 +2149,12 @@ confirm the connected identity.
 Work access is read and replaced through
 `/api/v1/connection-grants/{thread|task|automation}/{id}` (GET/PUT). A PUT body
 contains `grants`, each naming `connectionId`, `resources`, and `actions`.
-Preserve returned `id`/`revision` pairs when editing; stale pairs answer 409.
+Preserve returned `id`/`revision` pairs when editing. For both PUT and Task
+PATCH, send `expectedGrantIds` with the full set of originally loaded Grant
+IDs, including deletions. Omission assumes an empty set. A stale pair or
+changed set returns 409 `connection_grants_changed`. A Connection event
+requires list access to the selected resource. Removing its required Grant
+pauses an active Automation.
 Task create/PATCH and new `/api/v1/agent-runs` requests also accept
 `connectionGrants`, saved before dispatch. Linked Threads use Task access;
 generated Automation Tasks expose read-only access snapshots.

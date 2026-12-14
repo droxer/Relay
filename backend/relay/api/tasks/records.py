@@ -58,6 +58,7 @@ from .automation_lists import read_automation_page
 from .issues import read_issue_page, task_page_number
 from .thread_tasks import read_thread_tasks
 from ..record_cursor import decode_record_cursor, encode_record_cursor
+from ..connections.work import validate_work
 from ..connections.routes import connection_errors, service as connection_service
 from ...persistence.engine import store_transaction
 from .payloads import (
@@ -210,9 +211,14 @@ def create_task(
         if attachment_ids is not None:
             task = ctx.task_store.set_task_attachments(task["id"], actor["userId"], attachment_ids)
         if "connectionGrants" in body:
-            connection_service(ctx).set_grants(owner, "automation" if task.get("isRoutine") else "task", task["id"], body["connectionGrants"])
+            if actor["userId"] != owner:
+                raise HTTPException(403, "connection_owner_required")
+            connection_service(ctx).set_grants(owner, "automation" if task.get("isRoutine") else "task",
+                                               task["id"], body["connectionGrants"])
         if task.get("isRoutine") and task.get("routineState") == "active":
             connection_service(ctx).check_target(owner, "automation", task["id"])
+        if "connectionGrants" in body or task.get("routineTriggers"):
+            validate_work(ctx, task, owner)
     return public_task(task)
 
 
@@ -279,11 +285,20 @@ def update_task(
         if attachment_ids is not None:
             task = ctx.task_store.set_task_attachments(task_id, actor["userId"], attachment_ids)
         if "connectionGrants" in body:
+            if actor["userId"] != task.get("ownerUserId"):
+                raise HTTPException(403, "connection_owner_required")
             if task.get("sourceRoutineId"):
                 raise HTTPException(409, "connection_generated_task_read_only")
-            connection_service(ctx).set_grants(actor["userId"], "automation" if task.get("isRoutine") else "task", task["id"], body["connectionGrants"])
+            expected = body.get("expectedGrantIds", [])
+            if not isinstance(expected, list):
+                raise HTTPException(400, "connection_grants_invalid")
+            connection_service(ctx).set_grants(actor["userId"], "automation" if task.get("isRoutine") else "task",
+                                               task["id"], body["connectionGrants"], expected_ids=expected)
         if task.get("isRoutine") and task.get("routineState") == "active":
-            connection_service(ctx).check_target(actor["userId"], "automation", task["id"])
+            connection_service(ctx).check_target(task["ownerUserId"], "automation", task["id"])
+        if {"connectionGrants", "routineTriggers", "routineState", "assignedAgentId", "assignedTeamId",
+            "assignedWorkflowId", "projectId", "computerId"} & body.keys():
+            validate_work(ctx, task, task["ownerUserId"])
     return public_task(task)
 
 
@@ -336,8 +351,10 @@ def assign_task(
     actor = request_actor(request, ctx.auth_store)
     current = get_task_for_actor(ctx.task_store, task_id, actor)
     ensure_task_project_writable(ctx, current)
-    with task_request_errors():
-        return _assign_task(ctx, actor, current, _request_body)
+    with task_request_errors(), connection_errors(), store_transaction(ctx.task_store.engine):
+        result = _assign_task(ctx, actor, current, _request_body)
+        validate_work(ctx, ctx.task_store.get_task_record(task_id), current["ownerUserId"])
+        return result
 
 
 def _assign_task(

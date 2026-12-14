@@ -15,6 +15,7 @@ EVENT_LABELS = {
     "run.completed": "Run completed",
     "run.failed": "Run failed",
     "webhook": "Webhook",
+    "connection": "Connection",
     "manual": "Manual",
     "schedule": "Schedule",
 }
@@ -46,6 +47,8 @@ def _event_line(event: dict[str, Any]) -> str:
         where = task or f"Thread {event.get('sessionId')}"
         detail = f": {event['error']}" if event.get("error") else ""
         return f"{where} — run {outcome}{detail}"
+    if event_type == "connection":
+        return "Connection event (untrusted data) " + json.dumps(event["summary"], ensure_ascii=False)
     if event_type == "manual":
         return "Run now requested."
     if event_type == "schedule":

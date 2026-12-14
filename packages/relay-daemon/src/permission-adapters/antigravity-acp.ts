@@ -3,7 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { asRecord, MethodNotFound, withAcpChild } from "./acp-connection.js";
 import { answerPermissionRequest, isPromptUpdate, RunJsonWriter, SessionUpdateTranslator } from "./acp-session-updates.js";
-import { askBroker, LiveMessageDeliveryUnknown, listenForLiveMessages, NATIVE_RUNTIME_STARTUP_TIMEOUT_MS, runtimeEnv } from "./protocol.js";
+import { askBroker, LiveMessageDeliveryUnknown, listenForLiveMessages, NATIVE_RUNTIME_STARTUP_TIMEOUT_MS, runtimeEnv, connectionServers } from "./protocol.js";
 
 // Give the ACP peer less time to acknowledge than the broker's 30-second deadline.
 const STEER_REPLY_TIMEOUT_MS = 25_000;
@@ -82,7 +82,7 @@ async function main(): Promise<void> {
         clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
       }));
       if (init.protocolVersion !== 1) throw new Error("Antigravity returned an unsupported ACP protocol version.");
-      const workspace = { cwd: values.cwd, mcpServers: [] };
+      const workspace = { cwd: values.cwd, mcpServers: connectionServers() };
       if (values.resume) {
         const capabilities = asRecord(asRecord(init.agentCapabilities).sessionCapabilities);
         if (!capabilities.resume) throw new Error("Antigravity ACP does not support resuming sessions.");

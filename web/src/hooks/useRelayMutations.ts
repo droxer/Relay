@@ -167,6 +167,12 @@ export function useRelayMutations({ onTaskSaveError }: {
   };
 
   function taskSaveError(context: string, error: unknown, key = "errors.save_task") {
+    if (error instanceof RelayApiError) {
+      const code = error.code ?? error.message;
+      if (code === "connection_grants_changed") key = "connections.changed";
+      if (code === "connection_trigger_grant_required") key = "connections.trigger_required";
+      if (code === "connection_client_update_required") key = "composer.connections_client_outdated";
+    }
     if (onTaskSaveError) onTaskSaveError(key);
     else onRelayError(context, key)(error);
   }
@@ -360,7 +366,8 @@ export function useRelayMutations({ onTaskSaveError }: {
 
   const createTaskMutation = useMutation({
     mutationFn: (input: CreateTaskInput) => createTask(input),
-    onSuccess: async (task) => {
+    onSuccess: async (task, input) => {
+      if (input.connectionGrants) void queryClient.invalidateQueries({ queryKey: ["connections"] });
       // A list poll started before creation can still carry the old rows.
       // Cancel it before publishing the new task or automation, otherwise its
       // response removes the new record until another refresh.
@@ -386,6 +393,9 @@ export function useRelayMutations({ onTaskSaveError }: {
   // hidden by the drawer closing anyway.
   const updateTaskMutation = useMutation({
     mutationKey: TASK_UPDATE_MUTATION_KEY,
+    onSettled: (_data, _error, { input }) => {
+      if (input.connectionGrants) void queryClient.invalidateQueries({ queryKey: ["connections"] });
+    },
     mutationFn: ({ taskId, input }: TaskUpdateVariables) => updateTask(taskId, input),
     onMutate: async ({ taskId, input }) => {
       // Keep the reviewed work visible until acceptance actually commits;

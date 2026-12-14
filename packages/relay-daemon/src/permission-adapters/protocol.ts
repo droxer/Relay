@@ -243,3 +243,9 @@ function parseLiveMessage(line: string): LiveMessage | undefined {
     return undefined;
   }
 }
+
+/** Only the adapter and its MCP subprocess see the per-run credential. */
+export function connectionServers(env: NodeJS.ProcessEnv = process.env): Record<string, unknown>[] {
+  const spec = env.RELAY_PERMISSION_CONNECTION;
+  return spec ? [JSON.parse(spec)] : [];
+}

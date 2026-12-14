@@ -18,6 +18,7 @@ from ...automations.service import automation_service
 from ...automations.schedule import ScheduleError, next_fires, normalize_schedule, summarize
 from ...security.edge import client_ip
 from ...core.connections import ConnectionError
+from ..connections.work import validate_work
 from ..contract import API_PREFIX
 from ..deps import AppContextDep, app_context
 from ..actors import get_task_for_actor, request_actor
@@ -122,6 +123,8 @@ async def resume_automation(task_id: str, request: Request, ctx: AppContextDep) 
         raise HTTPException(404, "Not an automation.")
     service = automation_service(ctx.automation_store, ctx)
     try:
+        if task.get("ownerUserId") == actor["userId"]:
+            await run_in_threadpool(validate_work, ctx, task, actor["userId"], configure=False)
         resumed = await run_in_threadpool(service.resume, task_id, actor, datetime.now(UTC))
     except PermissionError as error:
         raise HTTPException(403, str(error)) from error
