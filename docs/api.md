@@ -765,7 +765,7 @@ projects so historical project threads keep their original grouping.
 `?view=index` supplies the Projects rail with IDs, names, status, versions,
 and member counts. The selected Project can load its roster and setup
 indicators through `GET /api/v1/projects/{id}?view=directory`.
-The full detail route supplies context, pending suggestions, and member contracts.
+The full detail route supplies context, pending suggestions, and Agent instructions.
 The Dashboard reads a Project Lead's identity and availability through
 `GET /api/v1/agents/{id}?view=badge`.
 Creating a
@@ -780,8 +780,6 @@ POST /api/v1/projects
   "leadAgentId": "agent-id",
   "members": [{
     "agentId": "agent-id",
-    "role": "planner",
-    "responsibilities": "Plan and accept delivery",
     "instructions": "Optional project-only instructions"
   }]
 }
@@ -818,17 +816,16 @@ must be an enabled agent with an active placement on that Computer. A project
 may start with an empty roster and `leadAgentId: null`; adding members requires
 an enabled lead from that roster. Removing the last member clears the lead.
 A project has at most 32 members. Names are limited to 120
-characters, responsibilities to 4,000 characters, and optional project
-instructions to 8,000 characters. Updates use optimistic versions; stale writes
+characters and optional project instructions to 12,002 characters. Updates use optimistic versions; stale writes
 return `project_version_conflict`. Duplicate live names return
 `project_name_taken`. Existing members that lose readiness may still be edited,
 disabled, or removed; adding or reactivating a member and changing the lead
 require readiness. Execution validates the selected members again.
 
 Project responses display each Agent's profile `defaultRole` as `role` and
-include its `roleLevel` when set. When adding an Agent with a profile role, omit
-`responsibilities` to use the role's default responsibilities, or supply
-Project-specific text. Project `instructions` are optional. Project writes accept
+include its `roleLevel` when set. The response derives `responsibilities` from
+the Agent's role. Send only optional `instructions` for Project-specific guidance.
+Legacy custom responsibilities are prepended to instructions on read or write. Project writes accept
 older `role` and `roleLevel` fields for compatibility and derive the values
 from the Agent profile. Profile changes apply to existing Project memberships
 and new rounds. Admitted rounds keep their recorded assignments.

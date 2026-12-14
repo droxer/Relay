@@ -8,7 +8,7 @@ import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
 import { projectMemberRole } from "../lib/agentRoleLabel";
 import { AgentRoleMeta } from "./RoleLevelBadge";
 import { computerId as stableComputerId } from "../lib/createAgent";
-import { agentsEligibleForProject } from "../lib/projectPage";
+import { agentsEligibleForProject, MAX_PROJECT_INSTRUCTIONS } from "../lib/projectPage";
 import {
   type DaemonNodeMonitorRecord,
   type UserAgent,
@@ -31,7 +31,6 @@ import {
 
 type MemberDraft = {
   agentId: string;
-  responsibilities: string;
   instructions: string;
   enabled: boolean;
   lead: boolean;
@@ -39,7 +38,6 @@ type MemberDraft = {
 
 const EMPTY_DRAFT: MemberDraft = {
   agentId: "",
-  responsibilities: "",
   instructions: "",
   enabled: true,
   lead: false,
@@ -53,7 +51,6 @@ function draftKey(draft: MemberDraft): string {
 function rosterPayload(project: ProjectRecord) {
   return project.members.map((member) => ({
     agentId: member.agentId,
-    responsibilities: member.responsibilities,
     ...(member.instructions ? { instructions: member.instructions } : {}),
     enabled: member.enabled,
   }));
@@ -85,7 +82,6 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
   const [draft, setDraft] = useState<MemberDraft>(() => member
     ? {
         agentId: member.agentId,
-        responsibilities: member.responsibilities,
         instructions: member.instructions ?? "",
         enabled: member.enabled,
         lead: member.agentId === project.leadAgentId,
@@ -93,9 +89,7 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
     : { ...EMPTY_DRAFT, lead: project.members.length === 0 });
   const [leadError, setLeadError] = useState<string | null>(null);
   const [agentError, setAgentError] = useState<string | null>(null);
-  const [responsibilitiesError, setResponsibilitiesError] = useState<string | null>(null);
   const agentTriggerRef = useRef<HTMLButtonElement>(null);
-  const responsibilitiesRef = useRef<HTMLTextAreaElement>(null);
   const [initialProject] = useState(project);
   const projectSave = useProjectSave(updateProjectMutation.mutateAsync, Object.fromEntries(agents.map((agent) => [agent.id, agent.displayName])));
   const [initialDraftKey] = useState(() => draftKey(draft));
@@ -121,7 +115,6 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
   );
   const selectedAgent = member ? editingAgent : candidates.find((agent) => agent.id === draft.agentId);
   const roleIdentity = projectMemberRole(selectedAgent, member);
-  const useRoleResponsibilities = !member && Boolean(selectedAgent?.defaultRole);
   // Project membership is an agent roster only — a member is one agent with a
   // role, never a whole team — so the shared picker renders no tab strip here.
   const rosterTabs: RosterTab<"agents">[] = [
@@ -138,7 +131,6 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
     setDraft((current) => ({ ...current, ...patchDraft }));
     setLeadError(null);
     setAgentError(null);
-    setResponsibilitiesError(null);
   }
 
   async function requestClose() {
@@ -154,14 +146,8 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
       agentTriggerRef.current?.focus();
       return;
     }
-    if (!useRoleResponsibilities && !draft.responsibilities.trim()) {
-      setResponsibilitiesError(t("project.member_fields_required"));
-      responsibilitiesRef.current?.focus();
-      return;
-    }
     const payload = {
       agentId: draft.agentId,
-      responsibilities: useRoleResponsibilities ? "" : draft.responsibilities.trim(),
       ...(draft.instructions.trim() ? { instructions: draft.instructions.trim() } : {}),
       enabled: draft.enabled,
     };
@@ -278,26 +264,11 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
                 <AgentRoleMeta identity={roleIdentity} className="" compact={false} />
               </Field>
             ) : null}
-            {!useRoleResponsibilities && (
-              <Field label={t("project.responsibilities")} error={responsibilitiesError ?? undefined} errorId="project-member-responsibilities-error">
-                <Textarea
-                  ref={responsibilitiesRef}
-                  name="responsibilities"
-                  autoComplete="off"
-                  maxLength={4000}
-                  rows={3}
-                  value={draft.responsibilities}
-                  onChange={(event) => patch({ responsibilities: event.target.value })}
-                  aria-invalid={Boolean(responsibilitiesError) || undefined}
-                  aria-describedby={responsibilitiesError ? "project-member-responsibilities-error" : undefined}
-                />
-              </Field>
-            )}
             <Field label={t("project.instructions")}>
               <Textarea
                 name="instructions"
                 autoComplete="off"
-                maxLength={8000}
+                maxLength={MAX_PROJECT_INSTRUCTIONS}
                 rows={5}
                 value={draft.instructions}
                 onChange={(event) => patch({ instructions: event.target.value })}

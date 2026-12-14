@@ -70,16 +70,15 @@ export function ProjectMembersPanel({
   );
 }
 
-/** One Agent as one row: name, lead mark, role, level, and responsibility. An
- *  exceptional state — disabled, unavailable — earns a pill. Instructions
- *  live in the editor; the whole row opens it. */
+/** One Agent as one row: name, lead mark, role, level, and project instructions. An
+ *  exceptional state — disabled, unavailable — earns a pill. */
 function ProjectMemberRow({
   member,
   agent,
   lead,
   onEdit,
 }: {
-  member: ProjectMemberSummary;
+  member: ProjectMember | ProjectMemberSummary;
   agent?: UserAgent;
   lead: boolean;
   onEdit?: () => void;
@@ -106,8 +105,8 @@ function ProjectMemberRow({
           {lead ? <LeadBadge /> : null}
         </span>
         <AgentRoleMeta identity={roleIdentity} className="project-member-row-meta" />
-        {"responsibilities" in member && typeof member.responsibilities === "string" && member.responsibilities ? (
-          <span className="project-member-row-duty">{member.responsibilities}</span>
+        {"responsibilities" in member && member.instructions ? (
+          <span className="project-member-row-duty">{member.instructions}</span>
         ) : null}
       </span>
       {/* Always present, so every row's chevron sits in the same column. */}

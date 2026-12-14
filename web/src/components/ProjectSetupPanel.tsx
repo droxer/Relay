@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { getProjectSetup, RelayApiError } from "../api";
 import { useRelayMutations } from "../hooks/useRelayMutations";
+import { MAX_PROJECT_INSTRUCTIONS } from "../lib/projectPage";
 import { AgentRoleMeta } from "./RoleLevelBadge";
 import {
   effectiveLead,
@@ -477,34 +478,20 @@ function SetupMemberRow({ member, name, agent, lead, onChange, onMakeLead }: {
       {blocked ? (
         <p id={issueId} className="project-settings-hint text-destructive">{t(`project.setup_issue.${member.issue}`)}</p>
       ) : (
-        <>
-          <details className="project-setup-disclosure">
-            <summary>{t("project.responsibilities")}
-              <span className="project-setup-preview">{member.responsibilities}</span>
-            </summary>
-            <Textarea
-              name={`setup-responsibilities-${member.agentId}`}
-              aria-label={`${t("project.responsibilities")} · ${name}`}
-              rows={2}
-              maxLength={4000}
-              disabled={!member.include}
-              value={member.responsibilities}
-              onChange={(event) => onChange({ responsibilities: event.target.value })}
-            />
-          </details>
-          <details className="project-setup-disclosure">
-            <summary>{t("project.instructions")}</summary>
-            <Textarea
-              name={`setup-instructions-${member.agentId}`}
-              aria-label={`${t("project.instructions")} · ${name}`}
-              rows={2}
-              maxLength={8000}
-              disabled={!member.include}
-              value={member.instructions ?? ""}
-              onChange={(event) => onChange({ instructions: event.target.value })}
-            />
-          </details>
-        </>
+        <details className="project-setup-disclosure">
+          <summary>{t("project.instructions")}
+            {member.instructions && <span className="project-setup-preview">{member.instructions}</span>}
+          </summary>
+          <Textarea
+            name={`setup-instructions-${member.agentId}`}
+            aria-label={`${t("project.instructions")} · ${name}`}
+            rows={2}
+            maxLength={MAX_PROJECT_INSTRUCTIONS}
+            disabled={!member.include}
+            value={member.instructions ?? ""}
+            onChange={(event) => onChange({ instructions: event.target.value })}
+          />
+        </details>
       )}
     </li>
   );

@@ -39,7 +39,6 @@ export interface ProjectSetupProposal {
     agentId: string;
     role?: ProjectRole;
     roleLevel?: ProjectRoleLevel;
-    responsibilities: string;
     instructions?: string;
     issue?: ProjectSetupMemberIssue;
     projectManager?: boolean;
@@ -204,7 +203,6 @@ export interface CreateProjectInput {
   leadAgentId?: string | null;
   members: Array<{
     agentId: string;
-    responsibilities: string;
     instructions?: string;
     enabled?: boolean;
     projectManager?: boolean;
@@ -228,7 +226,7 @@ export interface UpdateProjectInput {
   resolveContextSuggestions?: string[];
 }
 
-type ProjectMemberFields = Pick<ProjectMember, "responsibilities" | "enabled"> & { instructions?: string | null };
+type ProjectMemberFields = Pick<ProjectMember, "enabled"> & { instructions?: string | null };
 
 export type ProjectMemberChange =
   | { op: "add"; agentId: string; fields: Partial<ProjectMemberFields> & { enabled: boolean } }

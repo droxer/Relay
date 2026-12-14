@@ -4,7 +4,7 @@ Status: Accepted
 
 ## Context
 
-Relay previously treated every task conversation as an independent workspace. A project needs several conversations to cooperate on the same files, while the execution plane can only guarantee local filesystem access for agents running on one Computer. Project agents also need stable, project-specific responsibilities instead of ad-hoc agent selection on every message.
+Relay previously treated every task conversation as an independent workspace. A project needs several conversations to cooperate on the same files, while the execution plane can only guarantee local filesystem access for agents running on one Computer. Project Agents also need a stable roster and a place for project-specific instructions.
 
 ## Decision
 
@@ -13,7 +13,7 @@ Relay introduces an owner-scoped `Project` aggregate with:
 - one immutable stable `computerId`;
 - one relative `workspaceSubpath` (`projects/<project-id>` by default);
 - one lead agent and an ordered Project Agent roster;
-- a required role, function title, and responsibilities for every member;
+- each Agent’s profile role, level, and role responsibilities, with optional Project instructions for that Agent;
 - versioned, event-authoritative updates and archival.
 
 Tasks and sessions may reference `projectId`. Historical rows remain unclassified; Relay does not infer or backfill projects from filesystem paths.

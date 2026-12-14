@@ -6,7 +6,7 @@ Execution roles remain independent of project leadership.
 """
 from typing import Any
 
-from .role_charters import role_charter
+from .role_charters import ROLE_CHARTERS, role_charter
 
 # Earlier releases stored the responsibility as a member role. It is still
 # accepted on the wire and upgraded wherever a roster is read.
@@ -33,19 +33,37 @@ def upgrade_member(member: dict[str, Any]) -> dict[str, Any]:
     return member
 
 
+# Old rosters allowed 4,000 characters of duties beside 8,000 of guidance.
+PROJECT_INSTRUCTIONS_MAX_LENGTH = 4_000 + 2 + 8_000
+
+
+def project_instructions(duties: str | None, instructions: str | None) -> str:
+    """Fold legacy custom duties into guidance, skipping generated profile text."""
+    text = instructions or ""
+    if not duties or duties in ROLE_CHARTERS.values() or duties == _LEGACY_MANAGER_RESPONSIBILITIES:
+        return text
+    if text == duties or text.startswith(duties + "\n\n"):
+        return text
+    return f"{duties}\n\n{text}" if text else duties
+
+
 def upgrade_members(members: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    return [upgrade_member(member) for member in members]
+    return [
+        member_with_agent_role(member, member.get("role") or "implementer", member.get("roleLevel"))
+        if "responsibilities" in member else member  # Directory entries omit member text.
+        for member in map(upgrade_member, members)
+    ]
 
 
 def member_with_agent_role(
     member: dict[str, Any], role: str, role_level: str | None,
 ) -> dict[str, Any]:
-    # Keep inherited responsibilities aligned when the profile role changes.
-    if member.get("role") != role and member.get("responsibilities") == role_charter(member.get("role")):
-        member = {**member, "responsibilities": role_charter(role)}
+    instructions = project_instructions(member.get("responsibilities"), member.get("instructions"))
     return {
         **{key: value for key, value in member.items() if key != "roleLevel"},
         "role": role,
+        "responsibilities": role_charter(role),
+        **({"instructions": instructions} if instructions else {}),
         **({"roleLevel": role_level} if role_level else {}),
     }
 
@@ -96,6 +114,17 @@ def project_with_manager(project: dict[str, Any]) -> dict[str, Any]:
         for member in upgrade_members(project.get("members") or [])
     ]
     current = {k: v for k, v in project.items() if k not in RETIRED_MANAGER_FIELDS}
+    setup = current.get("setup") or {}
+    proposal = setup.get("proposal") or {}
+    if any("responsibilities" in entry for entry in proposal.get("members", [])):
+        entries = []
+        for entry in proposal["members"]:
+            item = dict(entry)
+            guidance = project_instructions(item.pop("responsibilities", None), item.get("instructions"))
+            if guidance:
+                item["instructions"] = guidance
+            entries.append(item)
+        current["setup"] = {**setup, "proposal": {**proposal, "members": entries}}
     return {**current, "members": members, "managerAgentId": project_manager_id(members)}
 
 

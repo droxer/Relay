@@ -31,9 +31,9 @@ const proposal: ProjectSetupProposal = {
   context: "Use Next.js.",
   leadAgentId: "gone",
   members: [
-    { agentId: "gone", role: "planner", responsibilities: "Plan", issue: "agent_not_found" },
-    { agentId: "ada", role: "planner", roleLevel: "senior", responsibilities: "Own the plan" },
-    { agentId: "bo", role: "implementer", responsibilities: "Build pages", instructions: "Mobile first" },
+    { agentId: "gone", role: "planner", issue: "agent_not_found" },
+    { agentId: "ada", role: "planner", roleLevel: "senior" },
+    { agentId: "bo", role: "implementer", instructions: "Mobile first" },
   ],
   tasks: [
     { key: "sitemap", title: "Draft the sitemap", assignedAgentId: "ada" },
