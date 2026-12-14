@@ -736,7 +736,7 @@
       "back": "Back to connections",
       "apply": "Apply",
       "connect_service": "Connect a service",
-      "connect_service_hint": "Authorize GitHub, Gmail, or Outlook",
+      "connect_service_hint": "Authorize GitHub or Gmail",
       "search_connections": "Search connections",
       "no_matching_connections": "No matching connections"
     },
@@ -2371,7 +2371,7 @@
     "highlight_live_title": "Live output & workspaces",
     "highlight_live_body": "Follow streamed commands, answer structured questions, and inspect diffs and deliverables from desktop or phone.",
     "highlight_mcp_title": "Scoped MCP & Connections",
-    "highlight_mcp_body": "Expose Project context, Tasks, and Automations via Relay MCP, plus read access to GitHub, Gmail, and Outlook.",
+    "highlight_mcp_body": "Expose Project context, Tasks, and Automations via Relay MCP, plus read access to GitHub and Gmail.",
     "page_title": "Relay — Put AI agents to work on your own computers",
     "headline": "Put AI agents to work on your own computers",
     "lede": "Give agents work in chats, tasks, and automations. Run them on a connected computer and review results from your desktop or phone.",
@@ -2495,7 +2495,7 @@
     "cap_mcp_s2_title": "Local agent runtimes",
     "cap_mcp_s2_body": "Connect Codex, Claude Code, Pi, or OpenCode to Relay MCP with a revocable token.",
     "cap_mcp_s3_title": "GitHub and inbox Connections",
-    "cap_mcp_s3_body": "Give supported runs read access to issues in selected GitHub repositories or a Gmail or Outlook inbox.",
+    "cap_mcp_s3_body": "Give supported runs read access to issues in selected GitHub repositories or a Gmail inbox.",
     "features_link": "See all Relay features"
   },
   "status": {
@@ -4381,7 +4381,6 @@
     "mail_consent": "Your provider grants read access to the mailbox. Relay limits work to the Inbox and the actions you allow.",
     "mail_shared_with_agent": "Mail data you allow is shared with the Agent runtime and its model provider for this work. The Agent may quote it in the work history.",
     "inbox": "Inbox",
-    "organization": "Organization {{tenant}}",
     "authorization_result": {
       "connected": "Connected as {{identity}}.",
       "cancelled": "Mailbox authorization was cancelled.",
@@ -4394,14 +4393,11 @@
     },
     "provider_hint": {
       "gmail": "Read messages from your Inbox.",
-      "outlook": "Read messages from your Inbox.",
       "github": "Authorize GitHub repository access. Relay exposes issue reads only for the repositories you choose."
     },
     "action": {
       "gmail_list_messages": "List messages",
       "gmail_get_message": "Read message bodies",
-      "outlook_list_messages": "List messages",
-      "outlook_get_message": "Read message bodies",
       "github_list_issues": "Read issues"
     },
     "targets": {

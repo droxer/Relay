@@ -419,7 +419,7 @@ Disabling sync stops polling and keeps existing snapshots read-only.
 **Connection**:
 A User-owned authorization to use one external service identity and
 its permitted resources. Connecting a service makes it available for explicit
-use by work; it does not give every Agent access. A Gmail or Outlook Connection
+use by work; it does not give every Agent access. A Gmail Connection
 gives work read-only access to an external mailbox's Inbox through an explicit
 Connection Grant.
 _Avoid_: Integration (the existing administrative chat-client configuration),

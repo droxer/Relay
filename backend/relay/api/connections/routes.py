@@ -69,8 +69,7 @@ def callback(provider: str, request: Request, ctx: AppContextDep) -> RedirectRes
     user = owner(request, ctx)
     params = request.query_params
     error = params.get("error", "")
-    organization_policy = error == "admin_policy_enforced" or (provider == "outlook" and any(
-        code in params.get("error_description", "") for code in ("AADSTS65001:", "AADSTS90094:", "AADSTS900941:")))
+    organization_policy = error == "admin_policy_enforced"
     record = None
     with connection_errors():
         try:

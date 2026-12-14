@@ -8,19 +8,16 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from html.parser import HTMLParser
 from typing import Any
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import quote
 
 from ..core.connections import ConnectionError
 from . import providers
-from .mail_oauth import GMAIL, GRAPH_INBOX
+from .mail_oauth import GMAIL
 
 MAX_BODY_BYTES = 16 * 1024
 REFERENCE_TTL = 15 * 60
-GRAPH_FIELDS = "id,parentFolderId,from,subject,receivedDateTime,isRead"
-GRAPH_HEADERS = {"Prefer": 'IdType="ImmutableId"'}
 RFC3339 = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})", re.ASCII)
 MESSAGE_ID = re.compile(r"[A-Za-z0-9_+=/-]{1,1024}", re.ASCII)
-GRAPH_INBOX_PATH = re.compile(r"/v1\.0/me/mailfolders(?:/([^/]+)|\('([^/']+)'\))/messages", re.IGNORECASE | re.ASCII)
 
 
 class MailReferences:
@@ -48,24 +45,21 @@ class MailReferences:
         return str(claims["value"])
 
 
-def call(provider: str, token: str, action: str, arguments: dict[str, Any], references: MailReferences) -> dict[str, Any]:
-    if action == f"{provider}.get_message":
+def call(token: str, action: str, arguments: dict[str, Any], references: MailReferences) -> dict[str, Any]:
+    if action == "gmail.get_message":
         if set(arguments) != {"messageId"}:
             raise ConnectionError("connection_arguments_invalid")
         message_id = references.read("mail-message", arguments["messageId"])
-        original, text = _get_message(provider, token, message_id)
+        original, text = _get_message(token, message_id)
         body = text.encode("utf-8", errors="replace")
         return {**original, "id": arguments["messageId"], "body": body[:MAX_BODY_BYTES].decode("utf-8", errors="ignore"),
                 "truncated": len(body) > MAX_BODY_BYTES}
 
-    if action != f"{provider}.list_messages":
+    if action != "gmail.list_messages":
         raise ConnectionError("connection_access_denied", 403)
     filters = _filters(arguments)
     cursor = references.read("mail-cursor", arguments["cursor"], filters) if "cursor" in arguments else None
-    if provider == "gmail":
-        messages, next_cursor = _gmail_list(token, filters, cursor)
-    else:
-        messages, next_cursor = _outlook_list(token, filters, cursor)
+    messages, next_cursor = _gmail_list(token, filters, cursor)
     return {
         "messages": [{**item, "id": references.issue("mail-message", item["id"])} for item in messages],
         "nextCursor": references.issue("mail-cursor", next_cursor, filters) if next_cursor else None,
@@ -122,64 +116,10 @@ def _gmail_list(token: str, filters: dict[str, Any], cursor: str | None) -> tupl
     return messages, _next(data, "nextPageToken")
 
 
-def _outlook_list(token: str, filters: dict[str, Any], cursor: str | None) -> tuple[list[dict[str, Any]], str | None]:
-    inbox = _outlook_inbox_id(token)
-    url = _graph_cursor(cursor, inbox) if cursor else f"{GRAPH_INBOX}/messages"
-    params: dict[str, Any] = {}
-    if not cursor:
-        params = {"$select": GRAPH_FIELDS, "$top": filters["limit"]}
-        conditions = []
-        if filters["receivedAfter"]:
-            conditions.append(f"receivedDateTime gt {filters['receivedAfter']}")
-        if filters["unreadOnly"]:
-            conditions.append("isRead eq false")
-        if conditions:
-            params["$filter"] = " and ".join(conditions)
-    data = _object(providers.request("GET", url, mail=True, token=token, headers=GRAPH_HEADERS, params=params or None))
-    items = [_outlook_metadata(item) for item in _items(data, "value", filters["limit"])
-             if item.get("parentFolderId") == inbox]
-    next_link = _next(data, "@odata.nextLink")
-    return items, _graph_cursor(next_link, inbox) if next_link else None
-
-
-def _graph_cursor(value: str, inbox: str) -> str:
-    try:
-        url = urlsplit(value)
-    except ValueError as exc:
-        raise ConnectionError("connection_cursor_invalid") from exc
-    folder_path = GRAPH_INBOX_PATH.fullmatch(url.path)
-    if (url.scheme != "https" or url.netloc != "graph.microsoft.com" or url.fragment or not folder_path
-            or not url.query or any(ord(char) <= 32 for char in value)):
-        raise ConnectionError("connection_cursor_invalid")
-    folder = unquote(folder_path[1] or folder_path[2])
-    if folder.lower() != "inbox" and folder != inbox:
-        raise ConnectionError("connection_cursor_invalid")
-    return value
-
-
-def _outlook_inbox_id(token: str) -> str:
-    inbox = providers.request("GET", GRAPH_INBOX, mail=True, token=token, headers=GRAPH_HEADERS,
-        params={"$select": "id"}, missing="connection_mailbox_unavailable")
-    return _provider_id(_object(inbox))
-
-
-def _get_message(provider: str, token: str, message_id: str) -> tuple[dict[str, Any], str]:
-    if provider == "gmail":
-        item = _gmail_get(token, message_id, details=True)
-        plain, html = _gmail_body(_object(item.get("payload")))
-        return _gmail_metadata(item), "\n".join(plain) if plain else _strip_html("\n".join(html))
-
-    inbox = _outlook_inbox_id(token)
-    data = _object(providers.request("GET", f"{GRAPH_INBOX}/messages/{quote(message_id, safe='')}",
-        mail=True, token=token, headers={"Prefer": 'IdType="ImmutableId", outlook.body-content-type="text"'},
-        params={"$select": f"{GRAPH_FIELDS},body"}, missing="connection_message_unavailable"))
-    if data.get("parentFolderId") != inbox or _provider_id(data) != message_id:
-        raise ConnectionError("connection_message_unavailable", 404)
-    body = _object(data.get("body"))
-    content = body.get("content")
-    if not isinstance(content, str) or body.get("contentType") not in ("text", "html"):
-        raise ConnectionError("connection_provider_rejected", 422)
-    return _outlook_metadata(data), _strip_html(content) if body["contentType"] == "html" else content
+def _get_message(token: str, message_id: str) -> tuple[dict[str, Any], str]:
+    item = _gmail_get(token, message_id, details=True)
+    plain, html = _gmail_body(_object(item.get("payload")))
+    return _gmail_metadata(item), "\n".join(plain) if plain else _strip_html("\n".join(html))
 
 
 def _gmail_get(token: str, message_id: str, *, details: bool) -> dict[str, Any]:
@@ -230,14 +170,6 @@ def _gmail_body(payload: dict[str, Any]) -> tuple[list[str], list[str]]:
         elif isinstance(kind, str) and kind.startswith("multipart/") and isinstance(children, list):
             stack.extend(child for child in reversed(children) if isinstance(child, dict))
     return plain, html
-
-
-def _outlook_metadata(data: dict[str, Any]) -> dict[str, Any]:
-    sender = data.get("from")
-    address = sender.get("emailAddress") if isinstance(sender, dict) else None
-    return {"id": _provider_id(data), "sender": _text(address.get("address")) if isinstance(address, dict) else "",
-            "subject": _text(data.get("subject")), "receivedAt": _text(data.get("receivedDateTime")),
-            "unread": data.get("isRead") is False}
 
 
 def _object(value: Any) -> dict[str, Any]:

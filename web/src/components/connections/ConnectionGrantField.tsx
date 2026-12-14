@@ -156,7 +156,6 @@ function ConnectionGrantContent({ targetType = "thread", targetId, disabled, onC
             <ConnectionProviderMark provider={connection.provider} size={ICON.lg} className="connection-account-mark" />
             <span className="connection-account-copy"><span>{connectionDisplayName(connection)}</span>
               {(!mailName || connection.identity !== connection.label) && <span className="connection-account-identity">{connection.identity}</span>}
-              {connection.tenantLabel && <span className="connection-account-identity">{t("connections.organization", { tenant: connection.tenantLabel })}</span>}
             </span>
           </label>
           {connection.status !== "connected" && <p role="alert">{t("connections.status.reconnect_required")}

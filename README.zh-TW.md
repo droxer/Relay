@@ -46,7 +46,7 @@
 
 ### 整合
 
-- **連線。** 設定服務提供者後，可以授權 Codex 或 Claude 為特定會話、任務或自動化讀取外部資料。選擇要讀取 Issue 的 GitHub 儲存庫，或選擇 Gmail、Outlook 收件匣，並指定是否允許讀取郵件本文。可以連線多個帳戶，也可以在設定中撤銷存取權限。[連線指南](docs/guides/connections.md)
+- **連線。** 設定服務提供者後，可以授權 Codex 或 Claude 為特定會話、任務或自動化讀取外部資料。選擇要讀取 Issue 的 GitHub 儲存庫，或選擇 Gmail 收件匣，並指定是否允許讀取郵件本文。可以連線多個帳戶，也可以在設定中撤銷存取權限。[連線指南](docs/guides/connections.md)
 - **GitHub Issue 匯入。** 預覽並選擇 Issue，建立附有來源連結和標籤的 Relay 任務。支援公開儲存庫，也可以透過已授權的 GitHub 連線匯入私人儲存庫的 Issue。[Issue 匯入指南](docs/guides/github-connection.md)
 - **Relay MCP。** 為智慧體和相容用戶端提供有權限範圍的工具，可用於讀取專案上下文、處理任務和自動化，以及執行專案負責人操作。[Relay MCP](#relay-mcp)
 - **HTTP API 與頻道。** 可以使用版本化的 API、互動式 OpenAPI 文件和可恢復的會話事件串流。選用的頻道 API 透過獨立執行的用戶端接入 Discord、Telegram 和 Lark。[HTTP API](docs/api.md) · [聊天整合 API](docs/guides/chat-integrations.md)

@@ -89,7 +89,6 @@ export function ConnectionsSection() {
             <span className="pref-option-label">{providers.data?.providers.find(p => p.id === connection.provider)?.name} · {connection.label}</span>
             {(!mailProviderName(connection.provider) || connection.identity !== connection.label) &&
               <span className="pref-option-sub">{connection.identity}</span>}
-            {connection.tenantLabel && <span className="pref-option-sub">{t("connections.organization", { tenant: connection.tenantLabel })}</span>}
             <Badge variant={connection.status === "connected" ? "neutral" : "warning"}>{t(`connections.status.${connection.status}`)}</Badge>
           </div>
         </div>

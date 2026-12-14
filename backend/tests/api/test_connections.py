@@ -1,5 +1,6 @@
 """Public connection routes authenticate, scope grants, and keep secrets private."""
 
+import base64
 import json
 from urllib.parse import parse_qs, urlsplit
 
@@ -83,11 +84,11 @@ def test_catalog_distinguishes_configured_and_unconfigured_providers(context):
     response = client.get("/api/v1/connection-providers")
     assert response.status_code == 200
     assert {p["id"]: p["configured"] for p in response.json()["providers"]} == {
-        "github": True, "gmail": False, "outlook": False}
+        "github": True, "gmail": False}
 
 
-@pytest.mark.parametrize("provider", ["gmail", "outlook"])
-def test_mail_callback_and_run_broker(context, monkeypatch, provider):
+def test_mail_callback_and_run_broker(context, monkeypatch):
+    provider = "gmail"
     app, client, project = context
     callback_path = f"/api/v1/connections/callback/{provider}"
     app.state.connections.configs[provider] = ConnectionConfig(provider, "client", "secret", "https://relay.example" + callback_path)
@@ -99,19 +100,21 @@ def test_mail_callback_and_run_broker(context, monkeypatch, provider):
             return httpx.Response(200, json={"access_token": "private-access", "refresh_token": "private-refresh",
                 "expires_in": 3600, "scope": PROVIDERS[provider].required_scope})
         path = request.url.path
-        if path.endswith("/mailFolders/inbox"):
-            return httpx.Response(200, json={"id": "inbox-folder"})
-        if provider == "outlook" and path.endswith(("/messages", "/messages/msg1")):
-            item = {"id": "msg1", "parentFolderId": "inbox-folder", "subject": "Meeting",
-                "receivedDateTime": "2026-11-19T00:00:00Z", "isRead": False,
-                "body": {"contentType": "text", "content": "Private agenda"}}
-            return httpx.Response(200, json={"value": [item]} if path.endswith("/messages") else item)
         if path.endswith("/messages"):
             return httpx.Response(200, json={"messages": [{"id": "msg1"}]})
         if path.endswith("/messages/msg1"):
+            payload = {"headers": [{"name": "Subject", "value": "Meeting"}]}
+            if request.url.params["format"] == "full":
+                html = b"<p>Private agenda</p><script>hidden</script>"
+                payload.update(mimeType="multipart/mixed", parts=[
+                    {"mimeType": "text/html", "body": {"data": base64.urlsafe_b64encode(html).decode()}},
+                    {"mimeType": "text/plain", "filename": "notes.txt", "body": {"data": "bm90ZXM="}},
+                ])
+            else:
+                assert request.url.params["format"] == "metadata"
+                assert request.url.params.get_list("metadataHeaders") == ["From", "Subject"]
             return httpx.Response(200, json={"id": "msg1", "labelIds": ["INBOX"], "internalDate": "1710000000000",
-                "payload": {"mimeType": "text/plain", "headers": [{"name": "Subject", "value": "Meeting"}],
-                    "body": {"data": "UHJpdmF0ZSBhZ2VuZGE"}}})
+                "payload": payload})
         raise AssertionError(str(request.url))
 
     monkeypatch.setattr(providers, "transport", httpx.MockTransport(reply))

@@ -3,7 +3,6 @@ export interface ServiceConnection {
   provider: string;
   identity: string;
   label: string;
-  tenantLabel?: string;
   status: "connected" | "reconnect_required" | "disconnected";
   actions: string[];
 }
@@ -13,7 +12,6 @@ export type ConnectionTarget = "thread" | "task" | "automation";
 
 export function mailProviderName(provider: string): string | undefined {
   if (provider === "gmail") return "Gmail";
-  if (provider === "outlook") return "Outlook";
 }
 
 const AUTHORIZATION_RESULTS = ["connected", "cancelled", "failed", "organization_policy", "mailbox_unavailable",

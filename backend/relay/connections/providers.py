@@ -67,14 +67,13 @@ def _mail_error(result: dict[str, Any], status: int, missing: str | None) -> Non
             if isinstance(details, list):
                 codes.update(item["reason"] for item in details
                     if isinstance(item, dict) and isinstance(item.get("reason"), str))
-    if codes & {"rateLimitExceeded", "userRateLimitExceeded", "ErrorThrottled"}:
+    if codes & {"rateLimitExceeded", "userRateLimitExceeded"}:
         raise ConnectionError("connection_rate_limited", 429)
-    if codes & {"admin_policy_enforced", "organizationPolicy", "domainPolicy", "insufficient_claims"}:
+    if codes & {"admin_policy_enforced", "organizationPolicy", "domainPolicy"}:
         raise ConnectionError("connection_organization_policy", 403)
     if codes & {"insufficientPermissions", "ACCESS_TOKEN_SCOPE_INSUFFICIENT"}:
         raise ConnectionError("connection_reconnect_required", 409)
-    if missing and codes & {"failedPrecondition", "MailboxNotEnabledForRESTAPI", "ErrorMailboxNotEnabledForRESTAPI",
-                            "ErrorInvalidUser", "ErrorItemNotFound"}:
+    if missing and "failedPrecondition" in codes:
         raise ConnectionError(missing, 404)
     if status == 403:
         raise ConnectionError("connection_provider_access_denied", 403)

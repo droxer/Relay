@@ -275,7 +275,6 @@ export function ComposerAddMenu({
         connection.label,
         connection.identity,
         connection.provider,
-        connection.tenantLabel ?? "",
         hint,
       ].join(" ").toLowerCase();
       return haystack.includes(normalizedQuery);

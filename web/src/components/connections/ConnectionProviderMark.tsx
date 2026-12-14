@@ -9,8 +9,8 @@ interface Props {
 
 export function ConnectionProviderMark({ provider, size, className }: Props) {
   if (provider === "github") return <GithubMark size={size} className={className} />;
-  if (provider !== "gmail" && provider !== "outlook") return null;
+  if (provider !== "gmail") return null;
 
-  return <Image src={`/brand/${provider}.svg`} alt="" width={size} height={size}
+  return <Image src="/brand/gmail.svg" alt="" width={size} height={size}
     className={className} style={{ objectFit: "contain" }} unoptimized />;
 }

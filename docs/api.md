@@ -2138,7 +2138,7 @@ actions. `GET /api/v1/connections` returns only the signed-in User's redacted
 identities. `POST /api/v1/connections/authorizations` accepts `provider`, a safe
 local `returnTo`, and optionally `reconnectId`. The browser follows its `url`;
 the provider callback validates the initiating session and single-use state.
-Gmail and Outlook callbacks append a `connectionResult` to the validated return
+Gmail callbacks append a `connectionResult` to the validated return
 URL and include `connectionResultId` on success. Fetch the Connection list to
 confirm the connected identity.
 
@@ -2156,7 +2156,7 @@ removes saved credentials and pauses dependent active Automations without
 claiming that an executing agent has exited. Run-scoped MCP calls use
 `POST /api/v1/connection-tools`; browser sessions cannot authorize those calls.
 
-Gmail and Outlook expose the `inbox` resource and provider-prefixed
+Gmail exposes the `inbox` resource and provider-prefixed
 `list_messages` and `get_message` actions. The body-read action requires the
 list action in the same Grant. Lists accept optional `unreadOnly`,
 `receivedAfter` (RFC 3339), `limit` (1–25, default 20), and `cursor`. Reuse the
