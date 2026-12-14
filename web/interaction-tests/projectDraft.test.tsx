@@ -19,7 +19,7 @@ it("preserves a dirty member draft when polling advances the project version", (
   const project = { id: "p", version: 1, name: "Project", members: [member], leadAgentId: null, computerId: "c" } as any;
   const props = { open: true, member: member as any, project, agents: [], computers: [], onClose: vi.fn() };
   const view = render(<ProjectMemberEditor {...props} />);
-  const input = view.container.querySelector('textarea[name="responsibilities"]') as HTMLTextAreaElement;
+  const input = view.container.querySelector('textarea[name="instructions"]') as HTMLTextAreaElement;
   fireEvent.change(input, { target: { value: "Unsaved work" } });
   view.rerender(<ProjectMemberEditor {...props} project={{ ...project, version: 2 }} />);
   expect(input.value).toBe("Unsaved work");
@@ -50,18 +50,19 @@ it("assigns the first added agent as lead by default", async () => {
   });
 });
 
-it("sends only the changed responsibility even with long instructions on the roster", async () => {
+it("sends only the changed instructions even with long instructions on the roster", async () => {
   const member = { ...lead, instructions: "Keep this private to the member. ".repeat(100) };
   editor([member, { ...other, instructions: "Keep their instructions too. ".repeat(100) }], member);
   expect(screen.getByText("role_levels.senior")).toBeTruthy();
   expect(screen.getByText("admin.v2.agent_role.planner")).toBeTruthy();
   expect(screen.queryByRole("combobox")).toBeNull();
-  fireEvent.change(screen.getByRole("textbox", { name: "project.responsibilities" }), { target: { value: "Ship the release" } });
+  expect(screen.queryByRole("textbox", { name: "project.responsibilities" })).toBeNull();
+  fireEvent.change(screen.getByRole("textbox", { name: "project.instructions" }), { target: { value: "Ship the release" } });
   fireEvent.click(screen.getByRole("button", { name: "project.member_save" }));
   await waitFor(() => expect(mutateAsync).toHaveBeenCalledExactlyOnceWith({
     projectId: "p",
     baseProject: expect.objectContaining({ version: 1 }),
-    input: { expectedVersion: 1, memberChange: { op: "update", agentId: "a", fields: { responsibilities: "Ship the release" } } },
+    input: { expectedVersion: 1, memberChange: { op: "update", agentId: "a", fields: { instructions: "Ship the release" } } },
   }));
 });
 
@@ -80,11 +81,11 @@ it("clears saved instructions with an explicit null", async () => {
 it("falls back once when an older server rejects the member change field", async () => {
   mutateAsync.mockRejectedValueOnce(new RelayApiError("project_patch_unsupported", 400, "project_patch_unsupported"));
   const { onClose } = editor([lead, other]);
-  fireEvent.change(screen.getByRole("textbox", { name: "project.responsibilities" }), { target: { value: "Ship the release" } });
+  fireEvent.change(screen.getByRole("textbox", { name: "project.instructions" }), { target: { value: "Ship the release" } });
   fireEvent.click(screen.getByRole("button", { name: "project.member_save" }));
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   expect(mutateAsync).toHaveBeenCalledTimes(2);
-  expect(mutateAsync.mock.calls[1][0].input.members).toEqual([{ ...lead, responsibilities: "Ship the release" }, other]);
+  expect(mutateAsync.mock.calls[1][0].input.members).toEqual([{ ...lead, instructions: "Ship the release" }, other]);
   expect(getProject).not.toHaveBeenCalled();
 });
 
@@ -155,7 +156,7 @@ it("recovers a stale save while retaining other members and unedited fields", as
   getProject.mockResolvedValue({ project: { ...base, version: 2, members: [{ ...lead, instructions: "Concurrent instructions" }, other] } });
   mutateAsync.mockRejectedValueOnce(new RelayApiError("project_version_conflict", 409, "project_version_conflict"));
   render(<ProjectMemberEditor open member={lead as any} project={base} agents={[]} computers={[]} onClose={vi.fn()} />);
-  fireEvent.change(screen.getByRole("textbox", { name: "project.responsibilities" }), { target: { value: "My draft" } });
+  fireEvent.change(screen.getByRole("textbox", { name: "project.instructions" }), { target: { value: "My draft" } });
   fireEvent.click(screen.getByRole("button", { name: "project.member_save" }));
   await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2));
   const patch = mutateAsync.mock.calls[1][0].input;
@@ -163,33 +164,33 @@ it("recovers a stale save while retaining other members and unedited fields", as
   expect(mutateAsync.mock.calls[1][0].baseProject).toMatchObject({
     version: 2, members: [{ ...lead, instructions: "Concurrent instructions" }, other],
   });
-  expect(patch.memberChange).toEqual({ op: "update", agentId: "a", fields: { responsibilities: "My draft" } });
+  expect(patch.memberChange).toEqual({ op: "update", agentId: "a", fields: { instructions: "My draft" } });
   expect(patch.members).toBeUndefined();
   expect(confirm).toHaveBeenCalled();
 });
 
 it("preserves the draft if the user declines replacing a concurrent edit", async () => {
   const base = { id: "p", version: 1, name: "Project", computerId: "c", members: [lead], leadAgentId: "a", enabled: true } as any;
-  getProject.mockResolvedValue({ project: { ...base, version: 2, members: [{ ...lead, responsibilities: "Their title" }] } });
+  getProject.mockResolvedValue({ project: { ...base, version: 2, members: [{ ...lead, instructions: "Their title" }] } });
   mutateAsync.mockRejectedValueOnce(new RelayApiError("project_version_conflict", 409, "project_version_conflict"));
   confirm.mockResolvedValue(false);
   const onClose = vi.fn();
   render(<ProjectMemberEditor open member={lead as any} project={base} agents={[]} computers={[]} onClose={onClose} />);
-  fireEvent.change(screen.getByRole("textbox", { name: "project.responsibilities" }), { target: { value: "My title" } });
+  fireEvent.change(screen.getByRole("textbox", { name: "project.instructions" }), { target: { value: "My title" } });
   fireEvent.click(screen.getByRole("button", { name: "project.member_save" }));
   await waitFor(() => expect(confirm).toHaveBeenCalled());
   expect(confirm.mock.calls[0][0].message).toContain("Their title");
   expect(confirm.mock.calls[0][0].message).toContain("My title");
   expect(mutateAsync).toHaveBeenCalledTimes(1);
   expect(onClose).not.toHaveBeenCalled();
-  expect((screen.getByRole("textbox", { name: "project.responsibilities" }) as HTMLInputElement).value).toBe("My title");
+  expect((screen.getByRole("textbox", { name: "project.instructions" }) as HTMLInputElement).value).toBe("My title");
 });
 
 it("does not resurrect a member removed during editing", async () => {
   getProject.mockResolvedValue({ project: { id: "p", version: 2, enabled: true, members: [], leadAgentId: null } });
   mutateAsync.mockRejectedValueOnce(new RelayApiError("project_version_conflict", 409, "project_version_conflict"));
   const { onClose } = editor();
-  fireEvent.change(screen.getByRole("textbox", { name: "project.responsibilities" }), { target: { value: "My draft" } });
+  fireEvent.change(screen.getByRole("textbox", { name: "project.instructions" }), { target: { value: "My draft" } });
   fireEvent.click(screen.getByRole("button", { name: "project.member_save" }));
   await screen.findByRole("alert");
   expect(mutateAsync).toHaveBeenCalledTimes(1);
@@ -215,16 +216,12 @@ it("requires an explicit Lead transfer before removing the current Lead", () => 
   expect(mutateAsync).not.toHaveBeenCalled();
 });
 
-it("requires responsibilities when adding an agent without a role", async () => {
+it("allows empty instructions when adding an agent without a role", async () => {
   editor([], null, null, null);
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "a" } });
   const save = screen.getByRole("button", { name: "project.member_save" });
-  const responsibilities = screen.getByRole("textbox", { name: "project.responsibilities" });
-  fireEvent.click(save);
-  expect(mutateAsync).not.toHaveBeenCalled();
-  expect(document.activeElement).toBe(responsibilities);
-  fireEvent.change(responsibilities, { target: { value: "Build" } });
+  expect(screen.queryByRole("textbox", { name: "project.responsibilities" })).toBeNull();
   fireEvent.click(save);
   await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
-  expect(mutateAsync.mock.calls[0][0].input.memberChange.fields).toEqual({ enabled: true, responsibilities: "Build" });
+  expect(mutateAsync.mock.calls[0][0].input.memberChange.fields).toEqual({ enabled: true });
 });

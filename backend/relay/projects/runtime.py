@@ -511,8 +511,6 @@ def _member_details(member: dict[str, Any], *, lead: bool) -> list[str]:
     parts = [
         *([f"Project lead: {PROJECT_MANAGER_RESPONSIBILITIES}"] if lead else []),
     ]
-    if member.get("responsibilities") and member["responsibilities"] != role_charter(member.get("role")):
-        parts.append(f"Responsibilities: {member['responsibilities']}.")
     if member.get("instructions"):
         parts.append(f"Project instructions: {member['instructions']}")
     return parts

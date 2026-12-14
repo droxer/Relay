@@ -14,7 +14,7 @@ def test_proposal_is_held_to_the_shape_the_patch_accepts() -> None:
             {"agentId": "a", "role": "planner", "responsibilities": "Plan"},
             {"agentId": "a", "role": "tester", "responsibilities": "Duplicate"},
             {"agentId": "b", "role": "wizard", "responsibilities": "Build"},
-            {"agentId": "c", "role": "tester", "responsibilities": "   "},
+            {"agentId": "c"},
             "not a member",
         ],
         "firstTasks": [{"title": "One"}, {"description": "no title"}],
@@ -24,8 +24,9 @@ def test_proposal_is_held_to_the_shape_the_patch_accepts() -> None:
     assert proposal is not None
     assert proposal["name"] == "Launch"
     assert len(proposal["goal"]) == 280
-    assert [m["agentId"] for m in proposal["members"]] == ["a", "b"]
-    assert proposal["members"][1] == {"agentId": "b", "responsibilities": "Build"}
+    assert [m["agentId"] for m in proposal["members"]] == ["a", "b", "c"]
+    assert proposal["members"][1] == {"agentId": "b", "instructions": "Build"}
+    assert proposal["members"][2] == {"agentId": "c"}
     assert proposal["leadAgentId"] == "a", "an unknown lead falls back to the first member"
     assert proposal["tasks"] == [{"key": "task-1", "title": "One"}], "an unkeyed task is keyed by position"
     assert "unknown" not in proposal

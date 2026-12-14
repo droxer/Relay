@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 from relay.app import create_app
+from relay.core.role_charters import role_charter
 
 from task_setup import mark_task_ready
 from test_project_routes import _agent, _bootstrap, _login_alice, _register_computer
@@ -59,7 +60,9 @@ def test_project_task_run_tells_the_agent_about_the_project(briefed_project):
     brief = commands[0]["state"]["project_brief"]
     assert brief.startswith("Project: Website launch")
     assert "Goal: Ship the marketing site by Friday" in brief
-    assert "- Lead (planner, project lead): Plan and build" in brief
+    assert f"- Lead (planner, project lead): {role_charter('planner')}" in brief
+    assert "Plan and build" not in brief
+    assert "Project instructions: Plan and build" in commands[0]["state"]["assignment_brief"]
     assert "Lighthouse above 90" in brief
 
 

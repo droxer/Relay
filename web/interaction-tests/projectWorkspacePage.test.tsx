@@ -308,8 +308,9 @@ it("has no General tab; a retired ?tab=general link lands on the Dashboard", () 
 it("shows the crew's cards and the add action on Members", () => {
   window.history.replaceState({}, "", "/projects/p?tab=members");
   renderPage(project({
-    members: [{ agentId: "a1", role: "planner", responsibilities: "Plans the release", enabled: true }],
+    members: [{ agentId: "a1", role: "planner", responsibilities: "Planner charter", instructions: "Plans the release", enabled: true }],
   } as Partial<ProjectRecord>));
+  expect(screen.queryByText("Planner charter")).toBeNull();
   expect(screen.getByText("Plans the release")).toBeTruthy();
   expect(screen.getByRole("button", { name: /project\.member_add/ })).toBeTruthy();
 });

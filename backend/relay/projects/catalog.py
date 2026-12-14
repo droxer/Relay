@@ -3,8 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..core.computer_identity import computer_id
-from ..core.role_charters import role_charter
-from ..core.project_roles import member_with_agent_role, upgrade_member
+from ..core.project_roles import PROJECT_INSTRUCTIONS_MAX_LENGTH, member_with_agent_role, upgrade_member
 from ..persistence.project.store import ProjectValidationError, ProjectVersionConflict
 from ..agents.location import agent_placed_on_computer
 from ..core.workflow_selection import WORKFLOW_RETIRED
@@ -14,7 +13,6 @@ from ..core.daemon_capabilities import DAEMON_CAPABILITY_PROJECT_WORKSPACES, has
 PROJECT_NAME_MAX_LENGTH = 120
 PROJECT_MEMBER_MAX_COUNT = 32
 PROJECT_RESPONSIBILITIES_MAX_LENGTH = 4_000
-PROJECT_INSTRUCTIONS_MAX_LENGTH = 8_000
 PROJECT_DESCRIPTION_MAX_LENGTH = 4_000
 PROJECT_GOAL_MAX_LENGTH = 280
 PROJECT_CONTEXT_MAX_LENGTH = 8_000
@@ -300,13 +298,11 @@ def validate_project_roster(
         if agent.get("supervisorUserId") != owner_user_id:
             raise ProjectValidationError("project_member_wrong_owner")
         previous = previous_members.get(member["agentId"])
-        if "responsibilities" not in member:
-            if previous is not None or not agent.get("defaultRole"):
-                raise ProjectValidationError("project_responsibilities_required")
-            member["responsibilities"] = role_charter(agent["defaultRole"])
         members[index] = member_with_agent_role(
             member, agent.get("defaultRole") or "implementer", agent.get("roleLevel"),
         )
+        if len(members[index].get("instructions", "")) > PROJECT_INSTRUCTIONS_MAX_LENGTH:
+            raise ProjectValidationError("project_member_text_too_long")
         newly_enabled = member["enabled"] and previous and not previous.get("enabled", True)
         newly_lead = (
             member["agentId"] == lead_agent_id

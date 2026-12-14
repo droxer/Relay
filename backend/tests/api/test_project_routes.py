@@ -229,7 +229,8 @@ def test_project_roster_reads_the_current_agent_profile(monkeypatch, tmp_path) -
     saved = current.json()["project"]
     assert saved["version"] == previous.json()["project"]["version"]
     expected = {key: value for key, value in member.items() if key != "roleLevel"}
-    assert saved["members"] == [{**expected, "role": "reviewer"}]
+    assert saved["members"] == [{**expected, "role": "reviewer", "responsibilities": role_charter("reviewer")}]
+    assert saved["members"][0]["instructions"] == "Plan\n\nCheck scope"
     for url in (f"{path}?view=directory", "/api/v1/projects?view=directory", "/api/v1/projects?view=summary"):
         data = client.get(url).json()
         projected, = (data["projects"][0] if "projects" in data else data["project"])["members"]
@@ -282,11 +283,11 @@ def test_project_member_changes_preserve_the_rest_of_the_roster(monkeypatch, tmp
     assert created.status_code == 201, created.text
     base = created.json()["project"]
     path = f"/api/v1/projects/{base['id']}"
-    update = {"op": "update", "agentId": lead, "fields": {"responsibilities": "  Update the release plan  "}}
+    update = {"op": "update", "agentId": lead, "fields": {"instructions": "  Update the release plan  "}}
     response = client.patch(path, json={"expectedVersion": base["version"], "memberChange": update})
     assert response.status_code == 200, response.text
     edited = response.json()["project"]
-    assert edited["members"][0] == {**base["members"][0], "responsibilities": "Update the release plan"}
+    assert edited["members"][0] == {**base["members"][0], "instructions": "Update the release plan"}
     assert edited["members"][1] == base["members"][1]
 
     stale = client.patch(path, json={
@@ -308,7 +309,7 @@ def test_project_member_changes_preserve_the_rest_of_the_roster(monkeypatch, tmp
     added = client.patch(compact_path, json={
         "expectedVersion": edited["version"],
         "memberChange": {"op": "add", "agentId": new_member, "fields": {
-            "responsibilities": "Build", "instructions": "Run the tests",
+            "instructions": "Run the tests",
         }},
     })
     assert added.status_code == 200, added.text
@@ -318,7 +319,7 @@ def test_project_member_changes_preserve_the_rest_of_the_roster(monkeypatch, tmp
     assert receipt["version"] == after_add["version"]
     assert receipt["memberChanges"] == [{
         "op": "add", "agentId": new_member,
-        "fields": {"role": "implementer", "roleLevel": "junior", "responsibilities": "Build",
+        "fields": {"role": "implementer", "roleLevel": "junior", "responsibilities": role_charter("implementer"),
                    "instructions": "Run the tests", "enabled": True},
     }]
     assert [member["agentId"] for member in after_add["members"]] == [lead, reviewer, new_member]
@@ -417,8 +418,8 @@ def test_user_creates_and_updates_computer_bound_project(monkeypatch) -> None:
         assert project["members"][1] == {
             "agentId": reviewer["id"],
             "role": "reviewer",
-            "responsibilities": "审查风险与回归测试",
-            "instructions": "优先检查并发写入风险。",
+            "responsibilities": role_charter("reviewer"),
+            "instructions": "审查风险与回归测试\n\n优先检查并发写入风险。",
             "enabled": True,
         }
 
@@ -698,7 +699,7 @@ def test_project_update_revalidates_legacy_placements(monkeypatch) -> None:
 
         assert updated.status_code == 200, updated.text
         assert (
-            updated.json()["project"]["members"][0]["responsibilities"]
+            updated.json()["project"]["members"][0]["instructions"]
             == "Plan and coordinate"
         )
 

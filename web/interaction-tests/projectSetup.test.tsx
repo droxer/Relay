@@ -217,8 +217,8 @@ const proposedSetup: ProjectSetup = {
   proposal: {
     name: "Spring launch", goal: "Ship by Friday", context: "Use Next.js.", leadAgentId: "ada",
     members: [
-      { agentId: "ada", role: "reviewer", roleLevel: "junior", responsibilities: "Own the plan" },
-      { agentId: "bo", role: "implementer", responsibilities: "Build pages" },
+      { agentId: "ada", role: "reviewer", roleLevel: "junior" },
+      { agentId: "bo", role: "implementer" },
     ],
     tasks: [
       { key: "sitemap", title: "Draft the sitemap", assignedAgentId: "bo" },
@@ -252,7 +252,7 @@ it("saves the brief and roster while leaving the draft open to file tasks", asyn
   expect(input).not.toHaveProperty("setupResolution");
   expect(input.members.map((m: { agentId: string }) => m.agentId)).toEqual(["ada", "bo"]);
   expect(input.members[0]).toEqual({
-    agentId: "ada", responsibilities: "Own the plan", instructions: "Confirm owners before applying",
+    agentId: "ada", instructions: "Confirm owners before applying",
     enabled: true, projectManager: true,
   });
   expect(applyTasks).toHaveBeenCalledWith(expect.objectContaining({ projectId: "p", input: {
