@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
-/* Home: the signed-in landing. A ranked "Up next" queue (a paused run, then
-   what needs the person, then what is stuck, then what is worth doing) beside
-   their tasks, projects, running work, and what finished. Each inline action
-   is asserted on the wire, not only on screen. */
+/* Home: the signed-in landing. Running work leads, followed by a ranked
+   "Up next" queue (a paused run, then what needs the person, then what is
+   stuck, then what is worth doing) beside upcoming dates, projects, and what
+   finished. Each inline action is asserted on the wire, not only on screen. */
 const now = Date.now();
 const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
 const yesterday = new Date(now - 86_400_000);
@@ -282,8 +282,12 @@ for (const theme of ["dark", "light"] as const) {
     await expect(queue(page).locator(".home-item-title").first()).toContainText("Migrate billing tables");
     await expect(queue(page).locator(".home-item-why").first()).toContainText("psql -f migrations/0042_split_invoices.sql");
     await expect(page.getByRole("region", { name: "Projects" })).toContainText("Billing v2");
-    await expect(page.getByRole("region", { name: "Running now" })).toContainText("paused for permission");
-    await expect(page.getByRole("region", { name: "Running now" })).not.toContainText("Orphaned import");
+    const runningRegion = page.getByRole("region", { name: "Running now" });
+    await expect(runningRegion).toContainText("paused for permission");
+    await expect(runningRegion).not.toContainText("Orphaned import");
+    const runningBox = await runningRegion.boundingBox();
+    const queueBox = await queue(page).boundingBox();
+    expect(runningBox!.y + runningBox!.height).toBeLessThanOrEqual(queueBox!.y);
     await expect(page.locator(".home-brief")).toContainText("1 run in progress");
     // The header counts the Next action item too, so it agrees with the brief.
     // The bands already say which items need the person: no tabs restate them,
@@ -299,6 +303,22 @@ for (const theme of ["dark", "light"] as const) {
     // Review work stays in the queue, not also under Recently completed.
     await expect(page.getByRole("region", { name: "Recently completed" })).not.toContainText("Add retry budget");
     await page.screenshot({ path: testInfo.outputPath(`home-${theme}.png`), fullPage: true });
+  });
+}
+
+for (const width of [1440, 390]) {
+  test(`hides the empty Running now card at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await serve(page, "light");
+    await page.route(/\/api\/v1\/threads(?:\?|$)/, route => route.fulfill({ json: { sessions: [] } }));
+    await page.route("**/api/v1/daemon-nodes*", route =>
+      route.fulfill({ json: { nodes: [{ ...node, activeRuns: [] }, darkNode] } }));
+    await page.goto("/home");
+    await expect(queue(page)).toBeVisible();
+    await expect(page.getByRole("region", { name: "Running now" })).toHaveCount(0);
+    await expect(page.locator("#home-running-title")).toHaveCount(0);
+    await expect(page.locator(".home-slot-queue > :first-child")).toHaveAttribute("aria-labelledby", "home-queue-title");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 }
 
@@ -352,6 +372,9 @@ test("stacks into one column on a phone", async ({ page }, testInfo) => {
   await serve(page, "light");
   await page.goto("/home");
 
+  const runningBox = await page.getByRole("region", { name: "Running now" }).boundingBox();
+  const queueBox = await queue(page).boundingBox();
+  expect(runningBox!.y + runningBox!.height).toBeLessThanOrEqual(queueBox!.y);
   await expect(queue(page).getByRole("button", { name: "Open thread", exact: true })).toBeInViewport({ ratio: 1 });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
