@@ -237,6 +237,14 @@ function piRun({ bridged }: { bridged: boolean }): string {
 }
 
 describe("runtime transcripts: pi", () => {
+  it("keeps one Pi reply when only the compact turn_end survives after streaming", () => {
+    const raw = piRun({ bridged: false }).split("\n")
+      .filter((line) => !line.includes('"type":"message_end"')).join("\n");
+    const reply = "研究已完成，交付物已就绪。";
+    assert.deepEqual(texts(assertRendersTranscript("pi", raw)), [reply]);
+    assert.equal(new PiStreamRenderer().feed(raw).split(reply).length - 1, 1);
+  });
+
   it("preserves standalone whitespace and completes each indexed content block", () => {
     const content = [
       { type: "text", text: "First\n\nsecond" },

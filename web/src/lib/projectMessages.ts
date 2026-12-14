@@ -233,13 +233,31 @@ type OpenPrompt = {
   target?: string;
 };
 
+// Pi log tails can start several frames before live output stops. Only
+// consume a contiguous overlap: unrelated turns share lifecycle frames.
+function appendPiLog(live: string, saved: string): string {
+  const first = saved.slice(0, saved.indexOf("\n") + 1);
+  if (first.trimStart().startsWith("{")) {
+    let start = Math.max(0, live.length - saved.length);
+    while ((start = live.indexOf(first, start)) !== -1) {
+      if ((start === 0 || live[start - 1] === "\n") && saved.startsWith(live.slice(start))) {
+        return live.slice(0, start) + saved;
+      }
+      start += first.length;
+    }
+  }
+  return appendMissingStream(live, saved);
+}
+
 function applyCompletedLogFallback(
   state: RunStreams, fallback: RunStreams, agent: AgentName, t: TFunction,
 ): void {
   if (!state.stdout.includes(fallback.stdout.trim())) {
     const fallbackText = agentMessagePlainText(agent, fallback.stdout, "", t);
     if (fallbackText && !agentMessagePlainText(agent, state.stdout, "", t).includes(fallbackText)) {
-      state.stdout = appendMissingStream(state.stdout, fallback.stdout);
+      state.stdout = agent === "pi"
+        ? appendPiLog(state.stdout, fallback.stdout)
+        : appendMissingStream(state.stdout, fallback.stdout);
     }
   }
   state.stderr = appendMissingStream(state.stderr, fallback.stderr);
