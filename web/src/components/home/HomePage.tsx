@@ -67,7 +67,7 @@ const tasksPath = (search = "") => `${hrefForRoute("backlog")}${search}`;
 const READY_PREVIEW = 3;
 const MINUTE_MS = 60_000;
 
-/** Home puts the ranked attention queue and upcoming work ahead of personal stats. */
+/** Home leads with live runs, then the ranked attention queue and upcoming work, ahead of personal stats. */
 export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskProjects, sessions, projects, nodes, onOpenThread, onOpenTaskRecord, dataStatus, setupProgress, onOpenOnboarding, onRefresh, onOpenRoutineRecord }: HomePageProps) {
   const { t, i18n } = useTranslation();
   const now = useMinuteClock();
@@ -164,10 +164,11 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
       ? { tone: "neutral", text: t("home.brief.setup", { done: setupProgress.done, total: setupProgress.total }) }
       : { tone: "ok", text: t("home.brief.clear") };
   const summary = [
-    first,
     ...(running.length ? [{ tone: "live", text: t("home.brief.running", { count: running.length }) }] : []),
+    first,
   ];
   const readyVisible = readyExpanded ? readyRest : readyRest.slice(0, READY_PREVIEW);
+  const hasJumpLinks = Boolean(upcoming.length || readyRest.length || blockers.length);
 
   const nextLabel = (row: HomeProjectRow): string => {
     if (row.next) return t("home.project_next", { what: nextSummary(row.next, t) });
@@ -213,17 +214,30 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
             </div>
           ) : (
             <div className="home-board">
-              <div className="home-slot-queue">
+              <div className="home-slot-stack home-slot-queue">
+                {running.length > 0 ? (
+                  <RunningPanel
+                    rows={running}
+                    title={runTitle}
+                    agentName={runAgent}
+                    computerName={runComputer}
+                    elapsed={runningFor}
+                    hrefFor={(row) => threadPath(row.session.id)}
+                    onOpen={(row) => onOpenThread(row.session.id)}
+                    allHref={hrefForRoute("main")}
+                    onOpenAll={() => void navigateToAppPath(hrefForRoute("main"))}
+                  />
+                ) : null}
+
                 <HomeQueue
                   items={items}
-                  contextLinks={
+                  contextLinks={hasJumpLinks ? (
                     <nav className="home-mobile-context" aria-label={t("home.plan.jump_to")}>
-                      {running.length ? <a href="#home-running-title">{t("home.plan.running_jump", { count: running.length })}</a> : null}
-                      {readyRest.length ? <a href="#home-ready-title">{t("home.plan.ready_jump", { count: readyRest.length })}</a> : null}
                       {upcoming.length ? <a href="#home-upcoming-title">{t("home.plan.upcoming_jump", { count: upcoming.length })}</a> : null}
+                      {readyRest.length ? <a href="#home-ready-title">{t("home.plan.ready_jump", { count: readyRest.length })}</a> : null}
                       {blockers.length ? <a href="#home-blockers-title">{t("home.plan.blockers_jump", { count: blockers.length })}</a> : null}
                     </nav>
-                  }
+                  ) : undefined}
                   readyFocus={setupProgress
                     ? <HomeSetupFocus progress={setupProgress} onOpen={onOpenOnboarding} />
                     : readyFocus ? <ReadyTask key={readyFocus.id} task={readyFocus} onStart={actions.startTask} href={taskPath(readyFocus.id)} onOpen={() => onOpenTaskRecord(readyFocus.id)} focus /> : undefined}
@@ -238,19 +252,7 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
                 />
               </div>
 
-              <div className="home-slot-stack home-slot-upcoming">
-                <RunningPanel
-                  rows={running}
-                  title={runTitle}
-                  agentName={runAgent}
-                  computerName={runComputer}
-                  elapsed={runningFor}
-                  hrefFor={(row) => threadPath(row.session.id)}
-                  onOpen={(row) => onOpenThread(row.session.id)}
-                  allHref={hrefForRoute("main")}
-                  onOpenAll={() => void navigateToAppPath(hrefForRoute("main"))}
-                />
-
+              <div className="home-slot-upcoming">
                 <UpcomingPanel
                   rows={upcoming}
                   today={today}

@@ -1,5 +1,5 @@
-/* Home: a 12-column workspace with the attention queue and upcoming work
-   first, followed by a full-width statistics disclosure. */
+/* Home: a 12-column workspace leading with live runs, the attention queue,
+   and upcoming work, followed by a full-width statistics disclosure. */
 
 .home-page {
   --home-completed: var(--ok);
@@ -87,7 +87,7 @@
   min-width: 0;
 }
 
-.home-slot-queue {
+.home-board > .home-slot-queue {
   grid-column: span 7;
 }
 
@@ -822,7 +822,7 @@ a.home-stat:hover .home-stat-label {
   letter-spacing: var(--type-body-sm-track);
 }
 
-/* ── Running now & Setup & Recently completed (Row 2 right, span 3) ─── */
+/* ── Running now, Setup & Recently completed ────────────────────────── */
 
 .home-run {
   display: grid;
@@ -1145,7 +1145,7 @@ a.home-count:hover .home-count-label {
 .home-mobile-context { display: none; }
 
 @container (max-width: 900px) {
-  .home-slot-queue,
+  .home-board > .home-slot-queue,
   .home-board > .home-slot-upcoming,
   .home-slot-half,
   .home-slot-stack {
