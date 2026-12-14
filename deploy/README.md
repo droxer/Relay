@@ -54,7 +54,7 @@ settings and skips DNS and zone setup. The web build still uses the configured
 origins and commit ID, and Worker publication checks its routes.
 
 Use `./deploy/deploy.sh up` for first setup, a missing service, or changes to
-service configuration, backend variables, domains, or Cloudflare settings.
+service profiles, domains, or Cloudflare settings.
 It provisions the infrastructure, deploys the code, and runs the same checks.
 
 Merging a PR or pushing a commit must not trigger a deployment. The manual
@@ -68,9 +68,9 @@ Railway settings.
 ```bash
 deploy/deploy.sh up          # provision Railway and Cloudflare, then release and verify
 deploy/deploy.sh update      # release and verify an existing deployment
+deploy/deploy.sh config      # apply variables and redeploy the currently running commits
 deploy/deploy.sh railway     # project, Postgres, services, variables, custom domains
 deploy/deploy.sh cloudflare  # DNS records, TLS Full (strict), origin-lock header, cache rules, speed settings
-deploy/deploy.sh release     # deploy the services and publish the UI for the configured hosting mode
 deploy/deploy.sh verify      # probe the live hostnames
 deploy/deploy.sh mail        # check the invite email token and sender (also run by verify)
 deploy/deploy.sh agent-ids   # read Computer ID migration status from backend startup logs
@@ -79,11 +79,25 @@ deploy/deploy.sh restart     # restart the API, worker, and Railway web UI (see 
 deploy/deploy.sh region      # move Postgres and the services to RAILWAY_REGION (see below)
 ```
 
-The standalone `release` command supports upgrades from an older deployment.
-It reapplies backend settings, switches the API to `relay serve`, and creates
-`relay-worker` with `relay worker` if missing. It skips final verification.
+Use `./deploy/deploy.sh config` to apply environment variables on an existing
+installation. Before writing, it checks that every target service exists and
+identifies the Git commit each is serving. It syncs managed backend settings
+and defaults, updates references on the worker and optional daemon ingest
+service, and syncs web origins when Railway hosts the UI. To disable invite
+email, set all three mail variables to empty strings.
 
-All three commands resolve the source once and pin every service to the same
+The command deploys each service at its own running commit, starting with
+the API. It waits for Railway deployment success and checks each available
+health endpoint before continuing. Pre-deploy commands run again. Even if the
+saved values match, it repeats the deployment so a retry can recover from a
+partial failure. A failure stops the sequence and leaves earlier changes in
+place. No separate `update` is needed.
+
+`config` skips Postgres, infrastructure provisioning and Cloudflare publication.
+Use `up` for a new domain or Cloudflare Worker build settings. Use `railway`
+to provision services, Postgres and domains without publishing an app build.
+
+`up` and `update` resolve the source once and pin every service to the same
 commit. The web build reuses the validated Git source.
 For private repositories configure Git credentials, or set
 `RAILWAY_DEPLOY_COMMIT` to a full 40-character SHA. Releases remove automatic
@@ -91,8 +105,8 @@ deployment triggers for each target service in the selected environment, so
 later pushes and merged PRs do not deploy independently. `GITHUB_BRANCH` is
 used only to resolve a SHA when no explicit commit is supplied.
 
-`release` also removes explicitly blanked email settings before reconciling the
-worker's references. With `WEB_HOSTING=railway`, it refreshes the web service's
+`railway` also removes explicitly blanked email settings before reconciling the
+worker's references. With `WEB_HOSTING=railway`, each deployment refreshes the web service's
 API and site build origins from the config before deploying it.
 
 The first `railway` run prints the generated `RELAY_ADMIN_TOKEN` once. Keep
@@ -105,7 +119,7 @@ Certificates are issued through the `_acme-challenge` records, which stay
 DNS-only, so the traffic records can be proxied from the start.
 
 The Computer ID data migration runs automatically when the backend starts,
-including production deployments through `up`, `update`, or `release`. After deployment,
+including production deployments through `up`, `update` or `config`. After deployment,
 run `deploy.sh agent-ids` to read its status from the newest successful backend
 deployment's logs, even if a later release failed. This command only reads
 Railway: it does not create resources or require direct database access.
@@ -138,7 +152,7 @@ migrations. Use `update` to deploy a new commit.
 
 ## The web UI Worker
 
-`release` first builds the export of the release commit in Docker (`web/Dockerfile`'s
+The script first builds the export of the release commit in Docker (`web/Dockerfile`'s
 `build` stage, fed by `git archive`, so nothing from the working tree is used
 and the remote source never runs on this machine). The Docker build sets
 `RELAY_BUILD_ID` to the full release commit SHA, so `/version.json` and the
@@ -233,13 +247,13 @@ relay migrate-blobs-to-r2 --data-dir /data
 ```
 
 Repeat the dry run until no objects remain to move, then run
-`deploy/deploy.sh release`. Existing volume-only files cannot be read by the
+`deploy/deploy.sh up`. Existing volume-only files cannot be read by the
 new worker until migrated. The script neither detaches nor deletes the old
 volume. New installations need no migration.
 
 For rollback to a combined service, stop the separate worker first, then set
 the backend start command to `relay serve-with-worker` and redeploy. Keep the
-queue schema and R2 configuration. The next scripted `railway` or `release`
+queue schema and R2 configuration. The next scripted `railway` or `up`
 run restores separate services; a permanent rollback also requires reverting
 the deployment profiles. Local edits alone change no production resources.
 
@@ -309,9 +323,12 @@ origin, which makes the landing page indexable) are baked into the export at
 build time (build arguments for the Worker, service variables with
 `WEB_HOSTING=railway`).
 
-For Gmail or GitHub OAuth, add the provider variables and the shared
-Fernet key to `relay-backend` in Railway. The release script carries their
-references into `relay-worker`. See [Connections deployment setup](../docs/guides/connections.md#deployment-setup)
+For Gmail or GitHub OAuth, set each provider’s client ID, client secret and
+callback URL together in the deploy config or on Railway’s `relay-backend`.
+`config`, `railway` and `up` apply configured triples and leave omitted providers
+unchanged. They use the local Fernet key only when the backend has none.
+The worker and optional daemon ingest service reference the backend variables.
+Users connect mailboxes in **Settings → Connections**. See [Connections deployment setup](../docs/guides/connections.md#deployment-setup)
 for the exact variable names, callback URLs, and provider setup.
 
 **Cloudflare:** a proxied CNAME for the API host and a proxied record plus
@@ -339,13 +356,13 @@ enabled and preserve Railway's DNS verification and ACME records; see
 ## Rotating the edge secret
 
 Set `RELAY_EDGE_SECRET=<old>,<new>` in `deploy/.env` and run
-`deploy.sh railway`, `deploy.sh release`, then `deploy.sh cloudflare`. The
+`deploy.sh config`, then `deploy.sh cloudflare`. The
 backend then accepts both secrets, and the edge sends the last one. Then set it
-to `<new>` alone and run `railway` and `release` again.
+to `<new>` alone and run `config` again.
 
 ## Source changes and releases
 
-`release` builds the selected GitHub commit, not the local working tree.
+`up` and `update` build the selected GitHub commit. Local edits are excluded.
 Before any deployment request, it fetches that exact commit into a temporary
 Git object database and checks required backend/web build files and Railway
 cache-mount constraints, including the worker and process-supervisor modules.

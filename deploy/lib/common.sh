@@ -59,7 +59,7 @@ daemon_ingest_enabled() {
 
 validate_config() {
   [ -n "${RAILWAY_API_TOKEN:-}" ] || die "RAILWAY_API_TOKEN is required (an account or workspace token, not a project token)"
-  [ -n "${CLOUDFLARE_API_TOKEN:-}" ] || die "CLOUDFLARE_API_TOKEN is required"
+  [ "${1:-}" = config ] || [ -n "${CLOUDFLARE_API_TOKEN:-}" ] || die "CLOUDFLARE_API_TOKEN is required"
   validate_hostname "$CLOUDFLARE_ZONE" CLOUDFLARE_ZONE
   validate_hostname "$WEB_DOMAIN" WEB_DOMAIN
   validate_hostname "$API_DOMAIN" API_DOMAIN
@@ -101,6 +101,16 @@ validate_config() {
       eval "[ -n \"\${$key:-}\" ]" || die "$key is required when RELAY_R2_BUCKET or any RELAY_R2_* key is set"
     done
   fi
+  local provider id secret callback
+  for provider in GMAIL GITHUB; do
+    id=RELAY_CONNECTIONS_${provider}_CLIENT_ID
+    secret=RELAY_CONNECTIONS_${provider}_CLIENT_SECRET
+    callback=RELAY_CONNECTIONS_${provider}_CALLBACK_URL
+    if [ -n "${!id:-}${!secret:-}${!callback:-}" ]; then
+      [ -n "${!id:-}" ] && [ -n "${!secret:-}" ] && [ -n "${!callback:-}" ] \
+        || die "$id, $secret and $callback must all be set together"
+    fi
+  done
   if mail_enabled; then
     local key
     for key in $MAIL_KEYS; do

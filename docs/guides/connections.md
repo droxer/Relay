@@ -43,9 +43,10 @@ external requests cannot be recalled.
 
 ### Backend variables
 
-For the Railway deployment, set the variables in **Production → relay-backend →
-Variables**. The release script makes `relay-worker` reference the backend
-variables. For a manual deployment with a separate worker, give it the same
+For Railway, set the variables in `deploy/config.env` (or `deploy/.env` if present)
+or in **Production → relay-backend → Variables**. Both `config` and `up` apply the local
+OAuth settings, preserve the existing backend encryption key and make
+`relay-worker` reference the backend variables. For a manual deployment with a separate worker, give it the same
 values through service variable references. Store the OAuth credentials and
 encryption key on the backend and worker. [Railway deployment](../../deploy/README.md#railway-service-configuration).
 
@@ -111,11 +112,11 @@ Publish the release from the configured GitHub branch, normally `main`.
 The Railway pre-deploy command runs the database migrations. For a manual
 installation, run `make backend-migrate` before starting the new backend.
 Gmail uses the existing Connections tables from revision
-`20261106_0114`.
+`20261106_0114`. On an existing deployment, apply settings to the running
+commits and wait for the services to become healthy. For a new installation use `deploy/deploy.sh up`.
 
 ```bash
-deploy/deploy.sh release
-deploy/deploy.sh verify
+deploy/deploy.sh config
 ```
 
 To test Gmail, connect a real mailbox in **Settings → Connections**.

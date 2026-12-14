@@ -133,7 +133,7 @@ railway_restart_service() {
   local name=$1 id=$2 data serving deployment_id
   data=$(railway_deployments "$id") || return 1
   serving=$(railway_serving_deployment "$data")
-  [ -n "$serving" ] || { warn "$name has no running deployment to restart; run 'deploy.sh release'"; return 1; }
+  [ -n "$serving" ] || { warn "$name has no running deployment to restart; run 'deploy.sh update'"; return 1; }
   deployment_id=$(jq -r .id <<<"$serving")
   info "restarting $name ($deployment_id)"
   # gql exits on API errors; capture it in a subshell so a refused restart

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Provision and deploy Relay on Railway behind Cloudflare.
 #
-#   deploy/deploy.sh up          railway → cloudflare → release → verify
+#   deploy/deploy.sh up          railway → cloudflare → deploy services and UI → verify
 #   deploy/deploy.sh update      deploy code with existing backend settings → verify
+#   deploy/deploy.sh config      apply variables and redeploy the currently running commits
 #   deploy/deploy.sh railway     project, Postgres, services, variables, domains
 #   deploy/deploy.sh cloudflare  DNS, TLS, origin-lock header, cache, speed settings
-#   deploy/deploy.sh release     deploy the API, background worker, and web UI, wait
 #   deploy/deploy.sh verify      check the live hostnames (and email, as `mail` does)
 #   deploy/deploy.sh mail        check the invite email settings against Cloudflare
 #   deploy/deploy.sh agent-ids   inspect the backend's startup Computer ID migration status
@@ -76,11 +76,15 @@ backend_process_variables() {
   }' <<<"$1"
 }
 
-configure_web_variables() {
-  railway_upsert_variables "$WEB_ID" "$(jq -nc --arg api "$API_ORIGIN" --arg web "$WEB_ORIGIN" \
+web_variables() {
+  jq -nc --arg api "$API_ORIGIN" --arg web "$WEB_ORIGIN" \
     --arg build "${RELEASE_COMMIT:-}" \
     '{NEXT_PUBLIC_RELAY_API_ORIGIN: $api, NEXT_PUBLIC_RELAY_SITE_URL: $web}
-      + (if $build == "" then {} else {RELAY_BUILD_ID: $build} end)')"
+      + (if $build == "" then {} else {RELAY_BUILD_ID: $build} end)'
+}
+
+configure_web_variables() {
+  railway_upsert_variables "$WEB_ID" "$(web_variables)"
 }
 
 # Reference the API's effective variables so custom scheduler settings, mail,
@@ -151,7 +155,7 @@ backend_variables() {
     admin_token=$(random_secret)
     printf '\n    RELAY_ADMIN_TOKEN (shown once; it seeds the admin token on first boot):\n    %s\n\n' "$admin_token" >&2
   fi
-  jq -nc \
+  jq -c \
     --argjson processes "$(backend_process_variables "$current")" \
     --arg db "\${{${POSTGRES_SERVICE}.DATABASE_URL}}" \
     --arg api "$API_ORIGIN" --arg web "$WEB_ORIGIN" --arg cookie "$COOKIE_DOMAIN" \
@@ -178,6 +182,17 @@ backend_variables() {
       RELAY_MANAGED_NODE_PROVIDER: "fly-machines"
     }
     + $processes
+    + (env | with_entries(select(
+        (.key | test("^RELAY_CONNECTIONS_(GMAIL|GITHUB)_(CLIENT_ID|CLIENT_SECRET|CALLBACK_URL)$"))
+        and .value != ""
+      )))
+    + (if has("RELAY_CONNECTIONS_ENCRYPTION_KEY") then {}
+       elif (env.RELAY_CONNECTIONS_ENCRYPTION_KEY // "") != "" then
+         {RELAY_CONNECTIONS_ENCRYPTION_KEY: env.RELAY_CONNECTIONS_ENCRYPTION_KEY}
+       elif (env.RELAY_CONNECTIONS_GMAIL_CLIENT_ID // "") != "" or
+            (env.RELAY_CONNECTIONS_GITHUB_CLIENT_ID // "") != "" then
+         error("Connections require RELAY_CONNECTIONS_ENCRYPTION_KEY on the backend or in the deploy config")
+       else {} end)
     + (if $pg != "" then {PG_CLIENT_MAJOR: $pg} else {} end)
     + (if $r2_bucket != "" then {
         RELAY_BLOB_STORE: "r2",
@@ -190,7 +205,84 @@ backend_variables() {
         RELAY_MAIL_CLOUDFLARE_ACCOUNT_ID: $mail_account,
         RELAY_MAIL_CLOUDFLARE_API_TOKEN: $mail_token,
         RELAY_MAIL_FROM: $mail_from
-      } else {} end)'
+      } else {} end)' <<<"$current"
+}
+
+configure_backend_variables() {
+  local current variables
+  current=$(railway_variables "$BACKEND_ID") || return 1
+  variables=$(backend_variables "$current") || return 1
+  railway_upsert_variables "$BACKEND_ID" "$variables"
+}
+
+sync_variables() {
+  local id=$1 current=$2 desired=$3 changes
+  changes=$(jq -c --argjson current "$current" '
+    with_entries(select(.value != $current[.key]))' <<<"$desired")
+  [ "$changes" != '{}' ] || return 0
+  railway_upsert_variables "$id" "$changes"
+}
+
+phase_config() {
+  local service id current desired shared references
+  local -a services=("$WORKER_SERVICE") ids=()
+  resolve_services
+  daemon_ingest_enabled && services+=("$DAEMON_INGEST_SERVICE")
+  for service in "${services[@]}"; do
+    id=$(railway_service_id "$service")
+    [ -n "$id" ] || die "service $service not found — run 'deploy.sh up' first"
+    ids+=("$id")
+  done
+
+  # Resolve every serving commit before writing variables. Never fall back
+  # to a branch head or a configured release SHA during a config change.
+  local -a targets=("$BACKEND_SERVICE" "${services[@]}") target_ids=("$BACKEND_ID" "${ids[@]}") commits=()
+  local index deployments commit deployment
+  if ! workers_enabled; then
+    targets+=("$WEB_SERVICE")
+    target_ids+=("$WEB_ID")
+  fi
+  for index in "${!targets[@]}"; do
+    service=${targets[$index]}
+    id=${target_ids[$index]}
+    deployments=$(railway_deployments "$id")
+    commit=$(railway_serving_deployment "$deployments" | jq -r '.commit // empty')
+    [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || die "cannot identify the running commit for $service; run 'deploy.sh up' first"
+    commits+=("$commit")
+  done
+
+  current=$(railway_variables "$BACKEND_ID")
+  desired=$(backend_variables "$current")
+  # Railway deletes can trigger deployments. Empty mail values also disable mail.
+  if mail_disabled_explicitly; then
+    desired=$(jq -c --arg keys "$MAIL_KEYS" '
+      . + ($keys | split(" ") | map({key: ., value: ""}) | from_entries)' <<<"$desired")
+  fi
+  sync_variables "$BACKEND_ID" "$current" "$desired"
+  # Retain the shared key reference when the API already has a key.
+  shared=$(jq -c --argjson current "$current" '
+    . + ($current | with_entries(select(.key == "RELAY_CONNECTIONS_ENCRYPTION_KEY")))' <<<"$desired")
+  for id in "${ids[@]}"; do
+    current=$(railway_variables "$id")
+    references=$(worker_variables "$shared" "$current")
+    sync_variables "$id" "$current" "$references"
+  done
+  if ! workers_enabled; then
+    current=$(railway_variables "$WEB_ID")
+    desired=$(web_variables)
+    sync_variables "$WEB_ID" "$current" "$desired"
+  fi
+  # Reapply even after a partial failure left the saved variables unchanged.
+  for index in "${!targets[@]}"; do
+    service=${targets[$index]}
+    id=${target_ids[$index]}
+    commit=${commits[$index]}
+    info "Applying configuration to $service at $commit"
+    deployment=$(railway_deploy_commit "$service" "$id" "$commit")
+    railway_wait_deployment "$service" "$id" "$deployment" || die "config deployment failed for $service"
+    health_wait_probe "$service" || die "$service did not become healthy after config deployment"
+  done
+  log "Railway configuration applied"
 }
 
 phase_railway() {
@@ -200,7 +292,7 @@ phase_railway() {
   railway_ensure_postgres
   railway_ensure_service "$BACKEND_SERVICE" backend
   BACKEND_ID=$(railway_service_id "$BACKEND_SERVICE")
-  railway_upsert_variables "$BACKEND_ID" "$(backend_variables "$(railway_variables "$BACKEND_ID")")"
+  configure_backend_variables
   reconcile_mail_variables
   info "backend variables set"
   configure_worker_service
@@ -273,10 +365,7 @@ phase_cloudflare() {
 }
 
 phase_release() (
-  local release_mode=${1:-release}
-  if [ "$release_mode" != update ]; then
-    require_r2_storage
-  fi
+  local release_mode=$1
   log "Release: $GITHUB_REPO@$GITHUB_BRANCH"
   local postgres_id service_id service_repo name release_workspace index
   local -a service_ids app_services=("$BACKEND_SERVICE" "$WORKER_SERVICE" "$WEB_SERVICE")
@@ -304,7 +393,7 @@ phase_release() (
     name=${app_services[$index]}
     service_id=${service_ids[$index]}
     if [ -z "$service_id" ]; then
-      if [ "$release_mode" = update ] && [ "$name" != "$WEB_SERVICE" ]; then
+      if [ "$name" != "$WEB_SERVICE" ]; then
         die "service $name not found — run 'deploy.sh up' first"
       fi
       continue
@@ -323,15 +412,6 @@ phase_release() (
     railway_disable_autodeploy "$service_id" || die "could not disable autodeploy for ${app_services[$index]}"
   done
   railway_wait_deployment "$POSTGRES_SERVICE" "$postgres_id"
-  if [ "$release_mode" = release ]; then
-    # Upgrade an existing combined deployment, including creating a worker when
-    # release is run without a separate provisioning phase.
-    railway_ensure_service "$BACKEND_SERVICE" backend
-    railway_upsert_variables "$BACKEND_ID" "$(backend_variables "$(railway_variables "$BACKEND_ID")")"
-    reconcile_mail_variables
-    configure_worker_service
-    configure_daemon_ingest_service
-  fi
   if workers_enabled; then
     release_backend_and_worker
   else
@@ -426,7 +506,7 @@ phase_agent_ids() {
 main() {
   local command=${1:-}
   case $command in
-    up | update | railway | cloudflare | release | verify | mail | region | agent-ids | status | restart) ;;
+    up | update | config | railway | cloudflare | verify | mail | region | agent-ids | status | restart) ;;
     -h | --help | help | "")
       usage
       [ -n "$command" ] || exit 2
@@ -439,7 +519,7 @@ main() {
   esac
   require_cmd curl jq openssl
   load_config "$(config_path)"
-  validate_config
+  validate_config "$command"
 
   case $command in
     up | update)
@@ -450,9 +530,9 @@ main() {
       phase_release "$command"
       phase_verify
       ;;
+    config) phase_config ;;
     railway) phase_railway ;;
     cloudflare) phase_cloudflare ;;
-    release) phase_release ;;
     verify) phase_verify ;;
     mail) phase_mail ;;
     region) phase_region ;;

@@ -66,8 +66,7 @@ The deploy profile applies Alembic migrations and `relay worker-schema` before
 launching the container. This is the installed-CLI equivalent of preparing the
 database and starting `make backend-worker`; the image does not need Make.
 The scripts configure at least 35 seconds of Railway draining time. An
-existing service is upgraded by `deploy/deploy.sh release` after the selected
-source is validated. The worker deploys after the API's migrations and health
+existing service is upgraded by `deploy/deploy.sh up`. The worker deploys after the API's migrations and health
 check succeed, using the same commit. Migrate existing volume-only skill files
 to R2 before splitting; see [Deployment setup](../../deploy/README.md).
 

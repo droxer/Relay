@@ -16,6 +16,31 @@ class ReleaseTests(unittest.TestCase):
                                 text=True, capture_output=True, check=False)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_connections_reach_api_and_worker_without_rotating_key(self):
+        self.run_shell('''
+POSTGRES_SERVICE=db API_ORIGIN=https://api.example.com WEB_ORIGIN=https://example.com
+COOKIE_DOMAIN=.example.com RELAY_ADMIN_TOKEN=test RELAY_EDGE_SECRET=test BACKEND_SERVICE=api
+export RELAY_CONNECTIONS_GMAIL_CLIENT_ID=client RELAY_CONNECTIONS_GMAIL_CLIENT_SECRET=secret
+export RELAY_CONNECTIONS_GMAIL_CALLBACK_URL=$API_ORIGIN/api/v1/connections/callback/gmail
+export RELAY_CONNECTIONS_ENCRYPTION_KEY=local RELAY_CONNECTIONS_UNKNOWN=ignore
+fresh=$(backend_variables '{}')
+jq -e '.RELAY_CONNECTIONS_GMAIL_CLIENT_ID == "client" and
+       .RELAY_CONNECTIONS_GMAIL_CLIENT_SECRET == "secret" and
+       .RELAY_CONNECTIONS_GMAIL_CALLBACK_URL == "https://api.example.com/api/v1/connections/callback/gmail" and
+       .RELAY_CONNECTIONS_ENCRYPTION_KEY == "local" and (has("RELAY_CONNECTIONS_UNKNOWN") | not)' <<<"$fresh"
+worker_variables "$fresh" '{}' | jq -e '.RELAY_CONNECTIONS_GMAIL_CLIENT_SECRET == "${{api.RELAY_CONNECTIONS_GMAIL_CLIENT_SECRET}}"'
+backend_variables '{"RELAY_CONNECTIONS_ENCRYPTION_KEY":"existing"}' |
+  jq -e 'has("RELAY_CONNECTIONS_ENCRYPTION_KEY") | not'
+unset RELAY_CONNECTIONS_ENCRYPTION_KEY
+if backend_variables '{}' >/dev/null; then exit 1; fi
+unset RELAY_CONNECTIONS_GMAIL_CLIENT_SECRET
+RAILWAY_API_TOKEN=test CLOUDFLARE_API_TOKEN=test CLOUDFLARE_ZONE=example.com
+WEB_DOMAIN=example.com API_DOMAIN=api.example.com WORKER_SERVICE=worker WEB_SERVICE=web
+WEB_HOSTING=workers WORKERS_SCRIPT=relay GITHUB_REPO=test/repo
+if message=$(validate_config 2>&1); then exit 1; fi
+grep -q RELAY_CONNECTIONS_GMAIL_CLIENT_SECRET <<<"$message"
+''')
+
     def test_build_failure_does_not_start_api(self):
         self.run_shell('''
 WORK=$(mktemp -d)
@@ -31,36 +56,9 @@ if (release_backend_and_worker); then exit 1; fi
 [ ! -e "$WORK/deployed" ]
 ''')
 
-    def test_release_removes_explicitly_disabled_mail_before_worker_config(self):
-        self.run_shell('''
-GITHUB_REPO=test/repo
-GITHUB_BRANCH=main
-BACKEND_SERVICE=api
-WORKER_SERVICE=worker
-WEB_SERVICE=web
-POSTGRES_SERVICE=db
-BACKEND_ID=api-id
-RELAY_MAIL_CLOUDFLARE_ACCOUNT_ID=
-RELAY_MAIL_CLOUDFLARE_API_TOKEN=
-RELAY_MAIL_FROM=
-require_r2_storage() { :; }
-railway_release_commit() { echo sha; }
-railway_validate_release() { :; }
-resolve_services() { :; }
-railway_service_id() { echo "$1"; }
-railway_service_repo() { echo "$GITHUB_REPO"; }
-railway_disable_autodeploy() { :; }
-railway_wait_deployment() { :; }
-railway_ensure_service() { :; }
-railway_variables() { echo '{"RELAY_MAIL_FROM":"old@example.com"}'; }
-backend_variables() { echo '{}'; }
-railway_upsert_variables() { :; }
-railway_delete_variable() { REMOVED_MAIL=$2; }
-configure_worker_service() { [ "${REMOVED_MAIL:-}" = RELAY_MAIL_FROM ] || exit 1; }
-workers_enabled() { return 0; }
-release_backend_and_worker() { :; }
-phase_release
-''')
+    def test_release_is_not_a_command(self):
+        help_text = subprocess.check_output(["bash", str(DEPLOY), "--help"], text=True, stderr=subprocess.STDOUT)
+        self.assertNotIn("deploy.sh release", help_text)
 
     def test_railway_web_release_refreshes_build_variables(self):
         self.run_shell('''

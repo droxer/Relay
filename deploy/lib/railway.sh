@@ -344,8 +344,7 @@ $(jq -r '.deploymentTriggers.edges[].node.id' <<<"$data")"
 # Set the source without serviceConnect, which creates a branch-head deployment
 # and autodeploy trigger. Only the explicit RELEASE_COMMIT deployment may run.
 railway_deploy_service() {
-  local name=$1 service_id=$2 data deployment_id
-  local repo
+  local name=$1 service_id=$2 data repo
   repo=$(railway_service_repo "$service_id") || return 1
   [ -z "$repo" ] || [ "$repo" = "$GITHUB_REPO" ] || die "$name is connected to $repo, expected $GITHUB_REPO"
   railway_disable_autodeploy "$service_id" || return 1
@@ -357,19 +356,25 @@ railway_deploy_service() {
     jq -e '.serviceInstanceUpdate == true' >/dev/null <<<"$data" || die "could not set release source for $name"
     info "set $name source to $GITHUB_REPO (manual releases only)"
   fi
+  railway_deploy_commit "$name" "$service_id" "$RELEASE_COMMIT"
+}
+
+# Deploy a pinned commit without changing source settings or branch triggers.
+railway_deploy_commit() {
+  local name=$1 service_id=$2 sha=$3 data deployment_id
   # Callers run this in a command substitution, which does not inherit errexit:
   # every failure must return explicitly or the caller gets an empty ID.
   data=$(gql 'mutation Deploy($s: String!, $e: String!, $commitSha: String!) { serviceInstanceDeployV2(serviceId: $s, environmentId: $e, commitSha: $commitSha) }' \
-    "$(jq -nc --arg s "$service_id" --arg e "$ENVIRONMENT_ID" --arg sha "$RELEASE_COMMIT" '{s: $s, e: $e, commitSha: $sha}')") || return 1
+    "$(jq -nc --arg s "$service_id" --arg e "$ENVIRONMENT_ID" --arg sha "$sha" '{s: $s, e: $e, commitSha: $sha}')") || return 1
   deployment_id=$(jq -r '.serviceInstanceDeployV2 // empty' <<<"$data")
   [ -n "$deployment_id" ] || die "Railway returned no deployment ID for $name"
   printf '%s' "$deployment_id"
 }
 
 railway_deployments() {
-  gql 'query Deployments($input: DeploymentListInput!) { deployments(first: 10, input: $input) { edges { node { id status } } } }' \
+  gql 'query Deployments($input: DeploymentListInput!) { deployments(first: 10, input: $input) { edges { node { id status meta } } } }' \
     "$(jq -nc --arg p "$PROJECT_ID" --arg e "$ENVIRONMENT_ID" --arg s "$1" '{input: {projectId: $p, environmentId: $e, serviceId: $s}}')" \
-    | jq -c '[.deployments.edges[].node]'
+    | jq -c '[.deployments.edges[].node | {id, status, commit: .meta.commitHash}]'
 }
 
 # Startup migration status from the newest successful backend deployment.

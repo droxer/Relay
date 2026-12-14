@@ -154,10 +154,6 @@ expect_failure() {
   fi
 }
 
-run_phases() {
-  deploy railway && deploy cloudflare && deploy release
-}
-
 # Probes of the live hostnames answer $TEST_PROBE_CODE; every other request
 # reaches the mock API. Railway calls a hung process SUCCESS, so only the
 # probe can tell it is down.
@@ -195,6 +191,7 @@ write_config
 expect_failure "agent-ids does not provision a missing project" 'not found' deploy agent-ids
 STATE=$(state)
 check "agent-ids leaves an unprovisioned account untouched" '.projects | length == 0'
+expect_failure "config requires an existing project" 'not found' deploy config
 expect_failure "update requires an existing project" 'not found' deploy update
 STATE=$(state)
 check "update leaves an unprovisioned account untouched" '.projects | length == 0'
@@ -261,7 +258,7 @@ else
 fi
 
 echo "--- second run changes nothing"
-run_phases 2>"$WORK/second.log" || { cat "$WORK/second.log"; exit 1; }
+deploy up 2>"$WORK/second.log" || { cat "$WORK/second.log"; exit 1; }
 STATE=$(jq -n --argjson a "$FIRST" --argjson b "$(state)" '{a: $a, b: $b}')
 for op in ProjectCreate ServiceCreate TemplateDeploy ServiceRedeploy VolumeCreate DomainCreate Connect cf.dns.create cf.dns.update \
   cf.settings.ssl cf.settings.always_use_https cf.settings.http3 cf.settings.0rtt cf.settings.early_hints \
@@ -273,6 +270,31 @@ check "secrets are not rotated" "(.a | $BACKEND | .variables) == (.b | $BACKEND 
 check "DNS records are not duplicated" '(.a.dns | length) == (.b.dns | length)'
 check "backend deployed again" ".b | $BACKEND | .deployments | length == 2"
 check "Worker republished" '.b.calls["cf.workers.script"] == 2'
+
+echo "--- config applies variables at the running commits without provisioning"
+write_config 'CLOUDFLARE_API_TOKEN=
+RESTART_HEALTH_SECONDS=0
+RAILWAY_DEPLOY_COMMIT=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+RELAY_CONNECTIONS_GMAIL_CLIENT_ID=client
+RELAY_CONNECTIONS_GMAIL_CLIENT_SECRET=mail-secret
+RELAY_CONNECTIONS_GMAIL_CALLBACK_URL=https://api.get-relay.cc/api/v1/connections/callback/gmail
+RELAY_CONNECTIONS_ENCRYPTION_KEY=test-key'
+BEFORE=$(state)
+deploy config 2>"$WORK/config.log" || { cat "$WORK/config.log"; exit 1; }
+STATE=$(state)
+check "config sets Gmail on the API" "$BACKEND | .variables.RELAY_CONNECTIONS_GMAIL_CLIENT_SECRET == \"mail-secret\""
+check "worker references Gmail credentials" "$WORKER | .variables.RELAY_CONNECTIONS_GMAIL_CLIENT_SECRET == \"\${{relay-backend.RELAY_CONNECTIONS_GMAIL_CLIENT_SECRET}}\""
+check "new API deployment loads Gmail" "$BACKEND | .deployments[0].appliedVariables.RELAY_CONNECTIONS_GMAIL_CLIENT_SECRET == \"mail-secret\""
+check "config keeps serving commits" "[$BACKEND, $WORKER] | all(.deployments[0].commitSha == \"$SOURCE_COMMIT\")"
+export TEST_PROBE_CODE=502
+expect_failure "config stops at an unhealthy API" "relay-backend did not become healthy" deploy config
+unset TEST_PROBE_CODE
+deploy config 2>>"$WORK/config.log"
+STATE=$(jq -nc --argjson a "$BEFORE" --argjson b "$(state)" '{a:$a,b:$b}')
+check "config leaves infrastructure intact" 'def fixed: del(.calls, .observed_successful_deployments, .projects[].services[].variables, .projects[].services[].deployments); (.a|fixed) == (.b|fixed)'
+check "repeat config skips unchanged values" '.b.calls.VariablesUpsert == (.a.calls.VariablesUpsert + 2)'
+check "config refreshes API and worker on retry" '.b.calls.Deploy == (.a.calls.Deploy + 5)'
+check "config preserves service settings and Cloudflare" '.a.calls as $a | .b.calls as $b | ["ServiceConfig","VariableDelete","cf.workers.script"] | all(. as $k | $a[$k] == $b[$k])'
 
 echo "--- manual release disables every legacy branch trigger before building"
 for name in relay-backend relay-worker; do
@@ -297,13 +319,13 @@ echo "--- a failed backend release does not publish the web UI"
 curl -fsS -X POST -H 'Content-Type: application/json' "http://127.0.0.1:$PORT/__scenario" -d '{"relay-backend":"FAILED"}' >/dev/null
 BEFORE=$(state | jq '.calls["cf.workers.script"]')
 BEFORE_WORKER_DEPLOYMENTS=$(state | jq -c "$WORKER | .deployments")
-expect_failure "backend failure stops the release" "the web UI was not published" deploy release
+expect_failure "backend failure stops the release" "the web UI was not published" deploy update
 STATE=$(jq -nc --argjson before "$BEFORE" --argjson after "$(state | jq '.calls["cf.workers.script"]')" '{before: $before, after: $after}')
 check "no Worker upload after a failed backend" '.before == .after'
 STATE=$(state)
 check "API failure leaves the previous worker deployment running" "$WORKER | .deployments == $BEFORE_WORKER_DEPLOYMENTS"
 curl -fsS -X POST -H 'Content-Type: application/json' "http://127.0.0.1:$PORT/__scenario" -d '{"relay-worker":"CRASHED"}' >/dev/null
-expect_failure "worker failure stops the release" "worker deployment failed" deploy release
+expect_failure "worker failure stops the release" "worker deployment failed" deploy update
 if grep -q "Railway returned no build or deployment logs" <<<"$LAST_FAILURE_OUTPUT" \
   && grep -q "railway.com/project/.*&id=" <<<"$LAST_FAILURE_OUTPUT"; then
   echo "ok    a failure without Railway logs says where to look"
@@ -315,11 +337,15 @@ STATE=$(jq -nc --argjson before "$BEFORE" --argjson after "$(state | jq '.calls[
 check "no UI publish after a failed worker" '.before == .after'
 
 
-echo "--- release upgrades an existing backend without a separate provisioning run"
+echo "--- up upgrades an existing backend"
 start_mock
 write_config
 deploy railway 2>/dev/null
 curl -fsS -X POST -H 'Content-Type: application/json' "http://127.0.0.1:$PORT/__remove_service" -d '{"name":"relay-worker"}' >/dev/null
+BEFORE=$(state | jq '.calls.VariablesUpsert')
+expect_failure "config refuses to provision a missing worker" 'relay-worker not found' deploy config
+STATE=$(state)
+check "missing worker blocks config before writes" ".calls.VariablesUpsert == $BEFORE"
 expect_failure "update refuses to provision a missing worker" 'relay-worker not found' deploy update
 LEGACY_BACKEND_ID=$(state | jq -r '.projects[].services | to_entries[] | select(.value.name == "relay-backend") | .key')
 # Simulate an existing branch-connected service with autodeploy enabled.
@@ -333,13 +359,13 @@ curl -fsS -X POST -H 'Content-Type: application/json' -H 'Authorization: Bearer 
 curl -fsS -X POST -H 'Content-Type: application/json' -H 'Authorization: Bearer test-railway-token' \
   "http://127.0.0.1:$PORT/graphql/v2" --data-binary "$(jq -nc --arg id "$LEGACY_BACKEND_ID" \
   '{query: "mutation VariablesUpsert { variableCollectionUpsert }", variables: {input: {serviceId: $id, variables: {RELAY_BACKGROUND_MODE: "embedded", CUSTOM_RUNTIME_SETTING: "keep-me", RELAY_TASK_SCHEDULER_INTERVAL_SECONDS: "30", PORT: "9000", RAILWAY_RUN_UID: "0", RAILWAY_DEPLOYMENT_DRAINING_SECONDS: "90"}, skipDeploys: true}}}')" >/dev/null
-deploy release 2>"$WORK/legacy-release.log" || { cat "$WORK/legacy-release.log"; exit 1; }
+deploy up 2>"$WORK/legacy-release.log" || { cat "$WORK/legacy-release.log"; exit 1; }
 STATE=$(state)
-check "release installs API-only startup and queue setup" "$BACKEND | .config.startCommand == \"relay serve\" and .config.preDeployCommand == $BACKEND_PREDEPLOY"
-check "release enables external mode without replacing custom variables" "$BACKEND | .variables.RELAY_BACKGROUND_MODE == \"external\" and .variables.CUSTOM_RUNTIME_SETTING == \"keep-me\""
-check "release preserves a longer configured drain period" "$BACKEND | .variables.RAILWAY_DEPLOYMENT_DRAINING_SECONDS == \"90\""
-check "release disables legacy autodeploy and pins the selected commit" "$BACKEND | .triggers == [] and .deployments[0].commitSha == \"$SOURCE_COMMIT\""
-check "release creates a missing worker" "$WORKER | .config.startCommand == \"relay worker\" and .deployments[0].commitSha == \"$SOURCE_COMMIT\""
+check "up installs API-only startup and queue setup" "$BACKEND | .config.startCommand == \"relay serve\" and .config.preDeployCommand == $BACKEND_PREDEPLOY"
+check "up enables external mode without replacing custom variables" "$BACKEND | .variables.RELAY_BACKGROUND_MODE == \"external\" and .variables.CUSTOM_RUNTIME_SETTING == \"keep-me\""
+check "up preserves a longer configured drain period" "$BACKEND | .variables.RAILWAY_DEPLOYMENT_DRAINING_SECONDS == \"90\""
+check "up disables legacy autodeploy and pins the selected commit" "$BACKEND | .triggers == [] and .deployments[0].commitSha == \"$SOURCE_COMMIT\""
+check "up creates a missing worker" "$WORKER | .config.startCommand == \"relay worker\" and .deployments[0].commitSha == \"$SOURCE_COMMIT\""
 check "custom scheduler configuration follows the API" "$WORKER | .variables.RELAY_TASK_SCHEDULER_INTERVAL_SECONDS == \"\${{relay-backend.RELAY_TASK_SCHEDULER_INTERVAL_SECONDS}}\""
 check "worker does not inherit API listener or platform settings" "$WORKER | .variables | (has(\"PORT\") or has(\"RAILWAY_RUN_UID\")) | not"
 
@@ -347,7 +373,7 @@ check "worker does not inherit API listener or platform settings" "$WORKER | .va
 echo "--- moving region"
 start_mock
 write_config 'WEB_HOSTING=railway'
-run_phases 2>/dev/null || exit 1
+deploy up 2>/dev/null || exit 1
 write_config 'WEB_HOSTING=railway
 RAILWAY_REGION=europe-west4-drams3a'
 deploy railway 2>"$WORK/region-railway.log"
@@ -382,7 +408,7 @@ curl -fsS -X POST -H 'Content-Type: application/json' -H 'Authorization: Bearer 
   "http://127.0.0.1:$PORT/graphql/v2" --data-binary "$(jq -nc --arg id "$LEGACY_WEB_ID" \
   '{query: "mutation Connect { serviceConnect }", variables: {id: $id, input: {repo: "droxer/Relay", branch: "main"}}}')" >/dev/null
 write_config
-run_phases 2>"$WORK/move.log" || { cat "$WORK/move.log"; exit 1; }
+deploy up 2>"$WORK/move.log" || { cat "$WORK/move.log"; exit 1; }
 STATE=$(state)
 check "the Railway CNAME stays as the rollback path" '[.dns[] | select(.name == "get-relay.cc") | .type] == ["CNAME"]'
 check "the route answers in front of it" '.routes[0].pattern == "get-relay.cc/*" and .routes[0].script == "relay-web"'
@@ -401,7 +427,7 @@ write_config
 deploy railway 2>/dev/null && deploy cloudflare 2>/dev/null
 curl -s -X POST -H 'Content-Type: application/json' \
   "http://127.0.0.1:$PORT/__seed_route" -d '{"pattern": "get-relay.cc/*", "script": "marketing-site"}' >/dev/null
-expect_failure "a foreign Worker route is refused" "already serves Worker marketing-site" deploy release
+expect_failure "a foreign Worker route is refused" "already serves Worker marketing-site" deploy update
 
 echo "--- web UI on Railway (WEB_HOSTING=railway)"
 start_mock
@@ -483,7 +509,7 @@ RELAY_R2_SECRET_ACCESS_KEY=
 RELAY_R2_BUCKET='
 BEFORE=$(state | jq '.calls.ServiceConfig')
 expect_failure "missing shared R2 storage stops provisioning" "separate API and worker services require R2" deploy railway
-expect_failure "missing shared R2 storage stops release" "separate API and worker services require R2" deploy release
+expect_failure "missing shared R2 storage stops up" "separate API and worker services require R2" deploy up
 STATE=$(jq -nc --argjson before "$BEFORE" --argjson after "$(state | jq '.calls.ServiceConfig')" '{before: $before, after: $after}')
 check "missing R2 changes no service configuration" '.before == .after'
 
@@ -527,22 +553,23 @@ expect_failure "an existing unrelated CNAME is never overwritten" "already point
 STATE=$(state)
 check "foreign CNAME target is preserved" '.dns[0].content == "other.example.com"'
 write_config 'RAILWAY_DEPLOY_COMMIT=not-a-sha'
-expect_failure "invalid release SHA is refused" "must be a full lowercase commit SHA" deploy release
+expect_failure "invalid release SHA is refused" "must be a full lowercase commit SHA" deploy update
 # Use already-connected services to exercise the repository guard.
 write_config
-deploy release 2>/dev/null
+deploy update 2>/dev/null
 write_config 'GITHUB_REPO=someone/else'
 BEFORE_CONFIG=$(state | jq '.calls.ServiceConfig')
-expect_failure "connected repository mismatch is refused" "expected someone/else" deploy release
+expect_failure "connected repository mismatch is refused" "expected someone/else" deploy update
 STATE=$(jq -nc --argjson before "$BEFORE_CONFIG" --argjson after "$(state | jq '.calls.ServiceConfig')" '{before: $before, after: $after}')
 check "a repository mismatch never changes service configuration" '.before == .after'
+expect_failure "standalone release is removed" "unknown command: release" deploy release
 expect_failure "unknown command" "unknown command" deploy nonsense
 
 echo "--- release validates source before creating deployments"
 write_config "RAILWAY_DEPLOY_COMMIT=$BAD_SOURCE_COMMIT"
 BEFORE=$(state | jq '.calls.Deploy')
 BEFORE_CONFIG=$(state | jq '.calls.ServiceConfig')
-expect_failure "unfixed selected commit is rejected" "missing required build input: web/Dockerfile" deploy release
+expect_failure "unfixed selected commit is rejected" "missing required build input: web/Dockerfile" deploy update
 STATE=$(jq -nc --argjson before "$BEFORE" --argjson after "$(state | jq '.calls.Deploy')" '{before: $before, after: $after}')
 check "invalid source creates no deployments" '.before == .after'
 STATE=$(jq -nc --argjson before "$BEFORE_CONFIG" --argjson after "$(state | jq '.calls.ServiceConfig')" '{before: $before, after: $after}')
@@ -550,7 +577,7 @@ check "invalid source never changes the running service configuration" '.before 
 write_config 'WEB_HOSTING=railway'
 curl -fsS -X POST -H 'Content-Type: application/json' "http://127.0.0.1:$PORT/__scenario" \
   -d '{"relay-backend":"FAILED","relay-web":"CRASHED"}' >/dev/null
-if deploy release > "$WORK/failure.out" 2>&1; then
+if deploy update > "$WORK/failure.out" 2>&1; then
   echo 'FAIL release succeeded with failed services'
   FAILURES=$((FAILURES + 1))
 fi
@@ -591,7 +618,7 @@ echo "--- status and restart judge a service by its hostname, not its deployment
 mock_post() { curl -fsS --max-time 5 -X POST -H 'Content-Type: application/json' "http://127.0.0.1:$PORT/$1" -d "$2" >/dev/null; }
 start_mock
 write_config RESTART_HEALTH_SECONDS=2
-run_phases 2>/dev/null || { echo "FAIL  provisioning for status and restart"; exit 1; }
+deploy up 2>/dev/null || { echo "FAIL  provisioning for status and restart"; exit 1; }
 export TEST_PROBE_CODE=200
 if output=$(deploy status 2>&1) && grep -q 'ok    relay-backend SUCCESS' <<<"$output" \
   && grep -q 'ok    relay-worker SUCCESS' <<<"$output" && grep -q 'ok    Postgres SUCCESS' <<<"$output" \
@@ -644,14 +671,18 @@ write_config 'DAEMON_INGEST_DOMAIN=ingest.get-relay.cc
 RESTART_HEALTH_SECONDS=0'
 export TEST_INGEST_HEALTH_CODE=502
 deploy railway 2>/dev/null
-expect_failure "an unhealthy ingestion origin blocks the route" 'ingestion origin did not become reachable' deploy release
+expect_failure "an unhealthy ingestion origin blocks the route" 'ingestion origin did not become reachable' deploy update
 STATE=$(state)
 check "the Worker route remains absent during failed bootstrap" '[.routes[] | select(.script == "relay-daemon-ingest")] | length == 0'
 unset TEST_INGEST_HEALTH_CODE
 deploy up 2>"$WORK/ingest.log" || { cat "$WORK/ingest.log"; exit 1; }
 deploy update 2>>"$WORK/ingest.log" || { cat "$WORK/ingest.log"; exit 1; }
+write_config 'DAEMON_INGEST_DOMAIN=ingest.get-relay.cc
+RELAY_WAITLIST_ENABLED=0'
+deploy config 2>>"$WORK/ingest.log" || { cat "$WORK/ingest.log"; exit 1; }
 STATE=$(state)
 INGEST=$(svc relay-daemon-ingest)
+check "config preserves ingest overrides" "$INGEST | .variables.RELAY_HTTP_ROLE == \"daemon-ingest\" and .variables.RELAY_WAITLIST_ENABLED == \"\${{relay-backend.RELAY_WAITLIST_ENABLED}}\""
 check "ingestion uses the pinned source and has a distinct connection budget" \
   "$INGEST | .config.preDeployCommand == [] and .deployments[0].commitSha == \"$SOURCE_COMMIT\" and (.variables | .DATABASE_URL == \"\${{relay-backend.DATABASE_URL}}\" and .RELAY_HTTP_ROLE == \"daemon-ingest\" and .RELAY_DB_POOL_SIZE == \"8\" and .RELAY_DB_MAX_OVERFLOW == \"0\")"
 check "the ingress origin is DNS-only and the API route is installed" \

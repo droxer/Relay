@@ -250,7 +250,8 @@ def railway(op, v):
             dep = backend["deployments"][0]
             assert dep["id"] in STATE["observed_successful_deployments"], "worker deployed before API readiness was checked"
             assert dep["commitSha"] == v["commitSha"], "worker must use the API release commit"
-        dep = add_deployment(svc, commitSha=v["commitSha"])
+        dep = add_deployment(svc, commitSha=v["commitSha"], meta={"commitHash": v["commitSha"]})
+        dep["appliedVariables"] = dict(svc["variables"])
         return {"serviceInstanceDeployV2": dep["id"]}
     if op == "FailureLogs":
         for svc in project()["services"].values():
