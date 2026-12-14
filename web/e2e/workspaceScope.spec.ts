@@ -135,13 +135,13 @@ test("Task tool permissions reach a running Codex turn and can be changed in the
     const editor = page.getByRole("dialog", { name: "Edit task", exact: true });
     // Two options, so the editor shows them side by side (ChoiceGroup), not a select.
     await editor.getByRole("radiogroup", { name: "Tool permissions" })
-      .getByRole("radio", { name: "Allow automatically", exact: true }).click();
+      .getByRole("radio", { name: "Bypass permissions", exact: true }).click();
     await editor.getByRole("button", { name: "Save task", exact: true }).click();
     await expect.poll(async () => (await get(api, `/tasks/${task.id}`)).permissionMode).toBe("yolo");
 
     await page.goto(`${path}/threads/${sessionId}`);
     const mode = page.getByRole("combobox", { name: "Tool permissions" });
-    await expect(mode).toContainText("Allow automatically");
+    await expect(mode).toContainText("Bypass permissions");
     await page.getByRole("textbox", { name: `Message ${agent.displayName}`, exact: true }).fill("Permission probe");
     await page.getByRole("button", { name: "Send", exact: true }).click();
 
@@ -161,18 +161,18 @@ test("Task tool permissions reach a running Codex turn and can be changed in the
     const updated = await api.patch(`/api/v1/tasks/${task.id}`, { data: { permissionMode: "ask" } });
     expect(updated.ok(), await updated.text()).toBeTruthy();
     expect((await thread()).execution.permissionMode).toBe("yolo");
-    await expect(mode).toContainText("Allow automatically");
-    await chooseMode("Ask for permission");
-    await expect(mode).toContainText("Ask first");
+    await expect(mode).toContainText("Bypass permissions");
+    await chooseMode("Ask permissions");
+    await expect(mode).toContainText("Ask permissions");
     await answer("Blue");
     await expect(page.getByRole("button", { name: "Allow once", exact: true })).toBeVisible();
-    await chooseMode("Allow automatically");
+    await chooseMode("Bypass permissions");
     await expect(transcript).toContainText('pending: {"decision":"accept"}');
     await expect(page.getByText("Which shape?", { exact: true })).toBeVisible();
-    await chooseMode("Ask for permission");
-    await expect(mode).toContainText("Ask first");
+    await chooseMode("Ask permissions");
+    await expect(mode).toContainText("Ask permissions");
     await page.reload();
-    await expect(mode).toContainText("Ask first");
+    await expect(mode).toContainText("Ask permissions");
     await expect(page.getByText("Which shape?", { exact: true })).toBeVisible();
     await answer("Circle");
     await page.getByRole("button", { name: "Deny", exact: true }).click();

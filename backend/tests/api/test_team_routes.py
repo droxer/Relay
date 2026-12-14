@@ -3983,9 +3983,9 @@ def test_recovery_cannot_take_a_task_reserved_by_another_thread(recovery_team_th
 
 
 @pytest.mark.parametrize("source", ["thread", "task"])
-@pytest.mark.parametrize("omit_member", [False, True])
+@pytest.mark.parametrize("omissions", [0, 1, 2])
 @pytest.mark.parametrize("member_reports", [True, False])
-def test_default_team_delegates_all_members_then_lead_reviews(monkeypatch, source, omit_member, member_reports):
+def test_default_team_delegates_all_members_then_lead_reviews(monkeypatch, source, omissions, member_reports):
     monkeypatch.setenv("RELAY_ADMIN_TOKEN", "admin_token")
     with TemporaryDirectory() as root:
         app = create_app(root)
@@ -4028,14 +4028,24 @@ def test_default_team_delegates_all_members_then_lead_reviews(monkeypatch, sourc
             }, "node_token")
 
         good = {"status": "done", "evidence": ["Focused validation passed"]}
-        selected = members[:1] if omit_member else members
-        finish(coordinator, {**good, "plan": [{
+        plan = [{
             "agentId": member["id"], "objective": f"Implement {member['displayName']}",
             "acceptanceCriteria": ["Feature works"], "expectedOutputs": ["Implementation and tests"],
-        } for member in selected]})
-        if omit_member:
+        } for member in members]
+        if omissions:
+            finish(coordinator, {**good, "plan": plan[:1]})
+            [retry] = app.state.registry.take_commands(node_id, "node_token")
+            assert retry["logicalAgentId"] == lead["id"]
+            assert retry["state"]["team_plan_candidates"] == coordinator["state"]["team_plan_candidates"]
+            assert members[1]["id"] in retry["state"]["repair_note"]
+            coordinator = retry
+        finish(coordinator, {**good, "plan": plan[:1] if omissions == 2 else plan})
+        if omissions == 2:
             assert app.state.registry.take_commands(node_id, "node_token") == []
-            assert "omitted a required" in app.state.session_store.get_session(session_id)["finalOutcome"]
+            stopped = app.state.session_store.get_session(session_id)
+            assert stopped["workOutcome"] == "blocked"
+            assert "omitted a required" in stopped["finalOutcome"]
+            assert "without reporting" not in stopped["finalOutcome"]
             if task:
                 assert app.state.task_store.get_task(task["id"])["status"] != "done"
             return

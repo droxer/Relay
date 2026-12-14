@@ -6,7 +6,9 @@ from typing import Any, Literal
 from .models import COLLABORATION_MANIFEST_STATE_KEY, RUNTIME_FAILURE_HANDOFF
 from .styles import collaboration_snapshot
 from .work import (
+    IncompleteTeamPlan,
     MAX_REPAIRS,
+    PLAN_OMISSIONS,
     QUESTION_NOTE,
     QUESTION_RESUME,
     QUESTION_TARGET,
@@ -273,6 +275,18 @@ def next_work_transition(
         else None
     )
     return WorkTransition(next_index, state, plan)
+
+
+def refused_plan_state(state: dict[str, Any], error: ValueError) -> dict[str, Any]:
+    """Give the lead one chance to include omitted members before dispatch."""
+    if (
+        isinstance(error, IncompleteTeamPlan)
+        and PLAN_OMISSIONS not in state
+        and (state.get(ROUND_RESULT_STATE_KEY) or {}).get("status") != "blocked"
+    ):
+        retry = {key: value for key, value in state.items() if key != ROUND_RESULT_STATE_KEY}
+        return {**retry, PLAN_OMISSIONS: error.missing}
+    return {**state, WORK_PLAN_ERROR: str(error)}
 
 
 def without_report_reminder(state: dict[str, Any]) -> dict[str, Any]:

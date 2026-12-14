@@ -280,9 +280,9 @@ for (const theme of ["dark", "light"] as const) {
     await expect(queue(page).locator(".home-item-title").filter({hasText:"Migrate billing tables"})).toHaveCount(1);
     await expect(page.getByRole("region", {name:"Upcoming"})).toContainText("Review the release checklist");
     await expect(queue(page).locator(".home-item-title").first()).toContainText("Migrate billing tables");
-    await expect(queue(page).locator(".home-item-why").first()).toContainText("psql -f migrations/0042_split_invoices.sql");
+    await expect(queue(page).locator(".home-item-why").first()).toContainText("requests Bash: psql -f migrations/0042_split_invoices.sql");
     await expect(page.getByRole("region", { name: "Projects" })).toContainText("Billing v2");
-    await expect(page.getByRole("region", { name: "Running now" })).toContainText("paused for permission");
+    await expect(page.getByRole("region", { name: "Running now" })).toContainText("Awaiting confirmation");
     await expect(page.getByRole("region", { name: "Running now" })).not.toContainText("Orphaned import");
     await expect(page.locator(".home-brief")).toContainText("1 run in progress");
     // The header counts the Next action item too, so it agrees with the brief.

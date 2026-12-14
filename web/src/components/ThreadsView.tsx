@@ -1,5 +1,6 @@
 "use client";
 
+import "../styles/thread-collaboration.css";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type Dispatch, type ReactNode, RefObject, SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 import {

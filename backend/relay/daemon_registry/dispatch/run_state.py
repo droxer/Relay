@@ -11,7 +11,7 @@ from typing import Any
 from ...collaboration.models import COLLABORATION_MANIFEST_STATE_KEY
 from ...collaboration.delegation import DELEGATION_REFUSAL, MAX_DELEGATIONS
 from ...collaboration.work import (
-    WORK_PROTOCOL, WORK_RESULTS, work_repair_notes,
+    PLAN_OMISSIONS, WORK_PROTOCOL, WORK_RESULTS, work_repair_notes,
     QUESTION_RESUME, QUESTION_NOTE, predecessor_context,
 )
 from ...collaboration.policy import (
@@ -414,6 +414,12 @@ def _work_protocol_state(
             and QUESTION_RESUME not in request_state
         ):
             next_state["team_plan_candidates"] = _team_plan_candidates(assignments)
+            if missing := request_state.get(PLAN_OMISSIONS):
+                next_state["repair_note"] = (
+                    f"Your plan omitted required contributors: {', '.join(missing)}. "
+                    "Resubmit the complete work.plan including every required contributor. "
+                    "No member has been dispatched. This is the only plan correction."
+                )
         next_state["work_messages"] = _work_messages(request_state, next_state["work_item_id"])
         if request_state.get(QUESTION_NOTE):
             next_state["work_question"] = request_state[QUESTION_NOTE]
