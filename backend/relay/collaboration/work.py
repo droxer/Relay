@@ -23,6 +23,7 @@ WORK_REPAIRS = "_relay_work_repairs"
 RUNTIME_REPAIRS = "_relay_repair_count"
 WORK_REPAIR_NOTE = "_relay_work_repair_note"
 WORK_REPAIR_TARGET = "_relay_work_repair_target"
+PLAN_OMISSIONS = "_relay_plan_omissions"
 WORK_PLAN_ERROR = "_relay_work_plan_error"
 QUESTION_RESUME = "_relay_question_resume"
 QUESTION_TARGET = "_relay_question_target"
@@ -37,6 +38,7 @@ WORK_STATE_KEYS = frozenset(
         WORK_REPAIR_NOTE,
         WORK_REPAIR_TARGET,
         WORK_PLAN_ERROR,
+        PLAN_OMISSIONS,
         QUESTION_RESUME,
         QUESTION_TARGET,
         QUESTION_NOTE,
@@ -214,8 +216,13 @@ def completion_blockers(
             for finding in report.get("findings", []):
                 if finding["workItemId"] in required_work:
                     blockers.append(f"A review found a problem that is still open: {finding['note']}")
+        results = state.get(WORK_RESULTS) or {}
         for assignment_id in required:
-            result = (state.get(WORK_RESULTS) or {}).get(assignment_id) or {}
+            # A refused plan never dispatched the remaining steps. A turn
+            # that ran without a report has an explicit "missing" result.
+            if state.get(WORK_PLAN_ERROR) and assignment_id not in results:
+                continue
+            result = results.get(assignment_id) or {}
             # A valid unfinished report may request another bounded task round.
             # Findings, missing reports and blocked work still fail closed.
             if (
@@ -407,6 +414,12 @@ def question_transition(
     return None
 
 
+class IncompleteTeamPlan(ValueError):
+    def __init__(self, missing: set[str]) -> None:
+        super().__init__("The plan omitted a required team contribution.")
+        self.missing = sorted(missing)
+
+
 def compile_proposed_plan(
     assignments: list[dict[str, Any]], plan: Any, round_id: str
 ) -> list[dict[str, Any]]:
@@ -485,7 +498,7 @@ def compile_proposed_plan(
         compiled.append(item)
         selected.add(agent_id)
     if required - selected:
-        raise ValueError("The plan omitted a required team contribution.")
+        raise IncompleteTeamPlan(required - selected)
     # Verification/review may not precede writes, even if proposed out of order.
     compiled[1:] = sorted(compiled[1:], key=lambda item: role_stage(item.get("role")))
     final = next(
