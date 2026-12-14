@@ -11,6 +11,8 @@ export function ComposerPermissionMode({ mode, pending, onChange }: {
   const { t } = useTranslation();
   // Reserve the trigger's space while a deep link loads its permission mode.
   const loading = mode === undefined;
+  const askLabel = t("composer.permission_ask_option");
+  const yoloLabel = t("composer.permission_yolo_option");
   return (
     <Select
       value={mode ?? "ask"}
@@ -26,9 +28,19 @@ export function ComposerPermissionMode({ mode, pending, onChange }: {
         <ComposerPermissionShield size={ICON.sm} aria-hidden="true" />
         <SelectValue>{t(mode === "yolo" ? "composer.permission_yolo" : "composer.permission_ask")}</SelectValue>
       </SelectTrigger>
-      <SelectContent side="top" align="start" alignItemWithTrigger={false} className="w-max max-w-(--available-width)">
-        <SelectItem value="ask">{t("composer.permission_ask_option")}</SelectItem>
-        <SelectItem value="yolo">{t("composer.permission_yolo_option")}</SelectItem>
+      <SelectContent side="top" align="start" alignItemWithTrigger={false} className="composer-permission-content">
+        <SelectItem value="ask" label={askLabel} aria-label={askLabel}>
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="font-medium text-foreground">{askLabel}</span>
+            <span className="text-sm leading-normal text-muted-foreground">{t("composer.permission_ask_desc")}</span>
+          </span>
+        </SelectItem>
+        <SelectItem value="yolo" label={yoloLabel} aria-label={yoloLabel}>
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="font-medium text-foreground">{yoloLabel}</span>
+            <span className="text-sm leading-normal text-muted-foreground">{t("composer.permission_yolo_desc")}</span>
+          </span>
+        </SelectItem>
       </SelectContent>
     </Select>
   );

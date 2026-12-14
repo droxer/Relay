@@ -72,7 +72,7 @@ test("the inbox shows complete subjects and keeps keyboard focus through read an
     const subjects = ["before rollout", "after rollout"].map(when =>
       `Verify the production reconciliation report for the European billing integration ${when}`);
     const notices = subjects.map((title, index) => ({ id: `n-${index}`, kind: "permission_requested", createdAt: stamp, readAt: null as string | null,
-      data: { sessionId: `s-${index}`, title, toolName: "workspace_export_with_read_only_scope" } }));
+      data: { sessionId: `s-${index}`, title, toolName: "workspace_export_with_read_only_scope", question: index === 1 } }));
     const dismissed: string[] = [];
     await page.route("**/api/**", async route => {
       const { pathname } = new URL(route.request().url());
@@ -101,6 +101,10 @@ test("the inbox shows complete subjects and keeps keyboard focus through read an
     await expect(rows).toHaveCount(2);
     const first = rows.filter({ hasText: subjects[0] });
     const second = rows.filter({ hasText: subjects[1] });
+    await expect(first).toContainText("Request to run workspace_export_with_read_only_scope");
+    await expect(second).toContainText("Agent requests confirmation");
+    await expect(first.getByRole("link")).toHaveAttribute("href", "/threads/s-0");
+    await expect(second.getByRole("link")).toHaveAttribute("href", "/threads/s-1");
     await expect(first.getByRole("link")).toHaveAttribute("data-unread");
     for (const row of [first, second]) {
       const detail = row.locator(".notif-detail");

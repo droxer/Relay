@@ -306,6 +306,7 @@ it("asks when it runs before the settings that carry a default", () => {
   // folded away on a new automation, their values named in the summary.
   expect(details.open).toBe(false);
   expect(details.querySelector("summary")?.textContent).toContain("backlog.priorities.normal");
+  expect(details.querySelector("summary")?.textContent).toContain("backlog.permission_ask");
   expect(schedule().compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(within(details).getByText("backlog.priority")).toBeTruthy();
   expect(within(details).getByText("backlog.acceptance_policy")).toBeTruthy();
@@ -314,5 +315,11 @@ it("asks when it runs before the settings that carry a default", () => {
 
 it("opens More options on a saved automation", () => {
   render(<Form initial={{ ...emptyRoutineForm(user), id: "task_1", title: "Digest", projectId: "p" }} />);
-  expect(screen.getByText("backlog.more_options").closest("details")!.open).toBe(true);
+  const details = screen.getByText("backlog.more_options").closest("details")!;
+  expect(details.open).toBe(true);
+  const permissions = screen.getByRole("radiogroup", { name: "backlog.permission_mode" });
+  expect(within(permissions).getByRole("radio", { name: "backlog.permission_ask" })).toBeTruthy();
+  expect(screen.getByText("backlog.permission_mode_hint")).toBeTruthy();
+  fireEvent.click(within(permissions).getByRole("radio", { name: "backlog.permission_yolo" }));
+  expect(latest().permissionMode).toBe("yolo");
 });

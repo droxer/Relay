@@ -422,6 +422,12 @@
   color: inherit;
 }
 
+.composer-permission-content {
+  width: max-content;
+  min-width: min(260px, var(--available-width, 260px));
+  max-width: min(360px, var(--available-width, 360px));
+}
+
 .composer-targets .agent-state {
   width: var(--avatar-xs);
   height: var(--avatar-xs);
