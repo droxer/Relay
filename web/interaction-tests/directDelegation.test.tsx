@@ -153,3 +153,17 @@ it("switches between all eligible agents and an explicit custom list", async () 
   fireEvent.click(all);
   await waitFor(() => expect(save).toHaveBeenLastCalledWith(null));
 });
+
+it("shows the returned evidence and addresses follow-up to the delegate", () => {
+  const follow = vi.fn();
+  render(<DirectDelegationCard names={{ a: "Ada", b: "Ben" }} onFollowUp={follow} delegation={{
+    id: "d", requestedByAgentId: "a", targetAgentId: "b", requesterAssignmentId: "a1",
+    childAssignmentId: "b1", resumeAssignmentId: "a2", objective: "Check login", expectedOutputs: [],
+    acceptanceCriteria: [], status: "returned", child: { workResult: { status: "done", evidence: ["Login passed"] } } as never,
+  }} />);
+  fireEvent.click(screen.getByText("delegation.receipt"));
+  fireEvent.click(screen.getByText("delegation.evidence"));
+  expect(screen.getByText("Login passed")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "delegation.follow_up" }));
+  expect(follow).toHaveBeenCalledWith("Ben");
+});

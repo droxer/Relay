@@ -22,3 +22,28 @@ it.each(["agent-1", "agent-2"])("sends a continued direct Thread to the footer's
     expect(await sending).toBe(true);
   });
 });
+
+it.each(["delegate", "handoff"] as const)("routes a %s to the intended participant only", async kind => {
+  const { deps, dispatch, accept, session } = setup(true);
+  session.agentRuns = [{ logicalAgentId: "agent-1" }] as never;
+  deps.composerRef.current!.getText = () => "@Ben check the patch";
+  deps.threadMentionCandidates = [{ id: "agent-1", displayName: "Ada", eligible: true }, { id: "agent-2", displayName: "Ben", eligible: true }];
+  deps.effectiveSelectableLogicalAgents = [{ ...deps.composerLogicalAgents[0]!, id: "agent-2" }];
+  deps.requestThreadRecoveryMutation = { mutateAsync: dispatch } as never;
+  useRelayStore.getState().openSession(session.id);
+  const { result } = renderHook(() => useThreadDispatch(deps));
+  await act(async () => {
+    const sending = result.current.sendMessage(undefined, undefined, {
+      mentionAction: { kind, targetId: "agent-2", requesterId: "agent-1", sessionId: session.id },
+    });
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+      sessionId: session.id,
+      input: expect.objectContaining(kind === "delegate"
+        ? { text: "delegation.request\ncheck the patch", addressAgentIds: ["agent-1"] }
+        : { kind, note: "check the patch", targetAgentId: "agent-2", idempotencyKey: expect.any(String) }),
+    }));
+    accept(session);
+    expect(await sending).toBe(true);
+  });
+});

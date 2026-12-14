@@ -57,6 +57,8 @@ import { threadOriginIndex } from "../lib/threads";
 import { threadPanelLayout } from "../lib/threadPanel";
 import { resolveProjectOverviewState, type ProjectCollectionStatus } from "../lib/projectPage";
 import { HandoffStatus } from "./HandoffStatus";
+import { recordOwnerAgentId } from "../lib/handoffRecord";
+import { HandoffRecordCard } from "./HandoffRecordCard";
 import { deriveHandoffStatus } from "../lib/handoffStatus";
 import { TeamHandoffCue } from "./TeamHandoffCue";
 import { ThreadWorkflowSlip, workflowNeedsOwner } from "./composer/WorkflowSlip";
@@ -362,6 +364,35 @@ export function ThreadsView({
     .map((round) => activeSession?.agentRuns.find((run) => run.assignmentId === round.assignments[0]?.assignmentId)?.id)),
   [activeSession?.agentRuns, activeSession?.collaborationRounds]);
   const delegations = useMemo(() => directDelegations(activeSession), [activeSession]);
+  const transfersByAssignment = useMemo(() => {
+    const transfers = new Map<string, { kind: "delegate" | "return" | "recovery" | "handoff"; from: string; to: string } | null>();
+    const completed = new Set([...runsById.values()].filter(run => run.status === "completed").map(run => run.assignmentId));
+    for (const { delegation, handoffContext, source, workGraph } of activeSession?.collaborationRounds ?? []) {
+      if (!delegation && !handoffContext && workGraph?.items) {
+        workGraph.items.forEach((item, index) => {
+          const prior = workGraph.items[index - 1];
+          // An independent step has no sender, even when another Agent spoke immediately before it.
+          transfers.set(item.assignmentId, null);
+          if (prior && completed.has(prior.assignmentId) && item.dependsOnWorkItemIds?.includes(prior.workItemId)
+            && prior.ownerAgentId !== item.ownerAgentId) {
+            transfers.set(item.assignmentId, { kind: "handoff", from: prior.ownerAgentId, to: item.ownerAgentId });
+          }
+        });
+      }
+      if (delegation) {
+        const { requestedByAgentId: from, targetAgentId: to } = delegation;
+        transfers.set(delegation.childAssignmentId, { kind: "delegate", from, to });
+        transfers.set(delegation.resumeAssignmentId, { kind: "return", from: to, to: from });
+      }
+      if (handoffContext?.targetAgentId) {
+        const from = handoffContext.sourceAgentId ?? runsById.get(handoffContext.sourceRunId ?? "")?.logicalAgentId;
+        if (from) transfers.set(handoffContext.assignmentId, {
+          kind: source === "runtime_failure_handoff" ? "recovery" : "handoff", from, to: handoffContext.targetAgentId,
+        });
+      }
+    }
+    return transfers;
+  }, [activeSession?.collaborationRounds, runsById]);
   // An automation run's first turn draws as the automation's card. A fired
   // run says so in its goal's trigger block; a scheduled one carries none, so
   // the task list is what marks the thread as a routine occurrence.
@@ -464,6 +495,11 @@ export function ThreadsView({
     }),
     [activeSession, running, taskContextPending, waiting, followUpWait, awaitingDecision],
   );
+  const recordReadOnly = Boolean(projectReadOnly)
+    || Boolean(activeSession?.deletionRequestedAt)
+    || Boolean(activeSession?.archived)
+    || Boolean(activeSession
+      && activeSession.ownerUserId !== (currentUser.userId ?? currentUser.username));
   const showFollowUpSteps = followUpWait && nextSteps.length > 0;
   const activeWorkScope = activeSession?.collaborationRounds?.find(
     (round) => round.roundId === activeSession.activeRoundId,
@@ -505,6 +541,11 @@ export function ThreadsView({
     }
   }
   const handoffStatus = deriveHandoffStatus(activeSession);
+  const renderDelegation = (delegation: (typeof delegations)[number]) => (
+    <DirectDelegationCard key={delegation.id} delegation={delegation} names={logicalAgentNames}
+      onFollowUp={!recordReadOnly && mentionableAgentIds.has(delegation.targetAgentId)
+        ? handleMentionAgent : undefined} />
+  );
   const hasStreamingAgentTurn = displayMessages.some((message) => message.kind === "agent" && message.streaming);
   // The reply owns progress once its stream is present, even when the
   // execution snapshot still shows the earlier queue phase.
@@ -796,10 +837,15 @@ export function ThreadsView({
                   // full transcript, not the mounted slice.
                   const i = transcriptStart + offset;
                   const grouped = isGroupedContinuation(displayMessages, i) && !(msg.kind === "agent" && runSlots.get(msg.runId));
-                  const phaseLabel = phaseDividerLabel(displayMessages, i, t);
+                  const transfer = msg.kind === "agent" && !msg.continued
+                    ? transfersByAssignment.get(runsById.get(msg.runId)?.assignmentId ?? "") : undefined;
+                  const phaseLabel = transfer ? t(`transfer.${transfer.kind}`, {
+                    from: logicalAgentNames[transfer.from] ?? t("delegation.requester"),
+                    to: logicalAgentNames[transfer.to] ?? t("delegation.delegate"),
+                  }) : transfer === null ? null : phaseDividerLabel(displayMessages, i, t);
                   const showTurnSeparator = !phaseLabel && hasTurnSeparator(displayMessages, i, { grouped });
-                  const source = handoffSource(displayMessages, i);
-                  const isHandoff = source !== undefined;
+                  const source = transfer === null ? undefined : handoffSource(displayMessages, i);
+                  const isHandoff = !!transfer || source !== undefined;
                   const PhaseIcon = msg.kind === "agent" && isHandoff ? ActionRoute : null;
                   return (
                     <div key={msg.id} className="transcript-turn">
@@ -841,9 +887,9 @@ export function ThreadsView({
                         retryDisabled={running}
                         pickupFrom={source ? labelForAgentRun(source, logicalAgentNames, agentDisplayNames) : undefined}
                       />
-                      {msg.kind === "agent" && !msg.continued ? delegations.filter((delegation) => delegation.requesterRunId === msg.runId).map((delegation) => (
-                        <DirectDelegationCard key={delegation.id} delegation={delegation} names={logicalAgentNames} />
-                      )) : null}
+                      {msg.kind === "agent" && !msg.continued
+                        ? delegations.filter(item => item.requesterRunId === msg.runId).map(renderDelegation)
+                        : null}
                       {activeThreadProject && placedProposals.byMessageId.get(msg.id)?.length ? (
                         <ManagerProposalList
                           projectId={activeThreadProject.id}
@@ -857,6 +903,9 @@ export function ThreadsView({
                     </div>
                   );
                 })}
+                {delegations.filter(item => !displayMessages.some(msg =>
+                  msg.kind === "agent" && !msg.continued && msg.runId === item.requesterRunId,
+                )).map(renderDelegation)}
                 <TeamHandoffCue
                   session={activeSession}
                   logicalAgentNames={logicalAgentNames}
@@ -873,6 +922,19 @@ export function ThreadsView({
                   ? <RunStartingCue node={activeRuntimeNode} sendingMessage={Boolean(pendingUserMessage)} />
                   : null}
                 <HandoffStatus handoff={handoffStatus} />
+                <HandoffRecordCard
+                  // Keyed by thread: a draft, a submitted request, and a live
+                  // read all belong to one thread's record and never follow
+                  // the reader to another one.
+                  key={`handoff-record-${activeSession?.id}`}
+                  session={activeSession}
+                  agentNames={logicalAgentNames}
+                  readOnly={recordReadOnly}
+                  running={running}
+                  onSubmitUpdate={(text, addressAgentIds) =>
+                    threadQueue.enqueue(text.trimStart().startsWith("@") ? `${t("handoff_record.update")}\n${text}` : text, { addressAgentIds })}
+                  submitError={threadQueue.error}
+                />
                 {activeThreadProject && activeSession && placedProposals.trailing.length > 0 ? (
                   <ManagerProposalList
                     projectId={activeThreadProject.id}
@@ -926,6 +988,7 @@ export function ThreadsView({
         <Composer
           key={currentUser.userId ?? currentUser.username}
           draftKey={threadDraftKey(currentUser, activeSession?.id)}
+          requesterId={!recordReadOnly && !waiting && threadDetailsReady ? recordOwnerAgentId(activeSession) : undefined}
           sessionId={activeSession?.id}
           taskId={lifecycle.task?.id}
           canEditConnections={!activeSession || (

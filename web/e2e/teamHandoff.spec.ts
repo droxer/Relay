@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-type Stage = "gap" | "staged";
+type Stage = "gap" | "staged" | "completed" | "delegate" | "recovery" | "parallel" | "sequential";
 
 // A build/review round where the builder has finished. "gap" is the quiet
 // window before the reviewer's run exists; "staged" is the reviewer's run
@@ -34,13 +34,50 @@ async function fixture(page: Page, stage: Stage, theme: "light" | "dark" = "ligh
   const agentRuns: unknown[] = [
     { id: "run-ada", assignmentId: "a-build", agent: "claude", logicalAgentId: "ada", role: "implementer", status: "completed", startedAt: stamp, completedAt: finished, artifactIds: [] },
   ];
-  if (stage === "staged") {
+  if (stage === "delegate" || stage === "recovery") {
+    Object.assign(round, {
+      workScope: { kind: "task", taskId: "task" },
+      source: stage === "delegate" ? "direct_delegation" : "runtime_failure_handoff",
+      ...(stage === "delegate" ? {
+        delegation: {
+          id: "delegation", requestedByAgentId: "ada", targetAgentId: "rex",
+          requesterAssignmentId: "a-build", childAssignmentId: "a-review", resumeAssignmentId: "a-resume",
+          objective: "Review the patch", acceptanceCriteria: ["No regressions"], expectedOutputs: ["Test report"],
+        },
+      } : {
+        handoffContext: {
+          assignmentId: "a-review", sourceAgentId: "ada", sourceRunId: "run-ada",
+          targetAgentId: "rex", targetDisplayName: "Rex", note: "Check the workspace",
+        },
+      }),
+    });
+  }
+  if (stage === "parallel" || stage === "sequential") {
+    Object.assign(round, {
+      workScope: { kind: "task", taskId: "task" },
+      workGraph: { items: round.assignments.map(({ assignmentId, agentId }, index) => ({
+        assignmentId, workItemId: assignmentId, ownerAgentId: agentId,
+        dependsOnWorkItemIds: index && stage === "sequential" ? ["a-build"] : [],
+      })) },
+    });
+  }
+  if (stage !== "gap" && stage !== "completed") {
     events.push({ id: "e5", type: "agent.started", sessionId: "handoff", timestamp: finished, runId: "run-rex", assignmentId: "a-review", agent: "claude", logicalAgentId: "rex", role: "reviewer" });
     agentRuns.push({ id: "run-rex", assignmentId: "a-review", agent: "claude", logicalAgentId: "rex", role: "reviewer", status: "running", startedAt: finished, artifactIds: [] });
   }
+  if (stage === "delegate") {
+    const workResult = { status: "done", evidence: ["12 tests passed"], note: "Reviewed" };
+    Object.assign(agentRuns[1] as object, { status: "completed", workResult, completedAt: finished });
+    events.push(
+      { id: "e6", type: "agent.output", sessionId: "handoff", timestamp: finished, runId: "run-rex", agent: "claude", stream: "stdout", text: reply + "\n" },
+      { id: "e7", type: "agent.completed", sessionId: "handoff", timestamp: finished, runId: "run-rex", assignmentId: "a-review", agent: "claude", status: "completed", exitCode: 0, workResult },
+      { id: "e8", type: "agent.started", sessionId: "handoff", timestamp: finished, runId: "run-resume", assignmentId: "a-resume", agent: "claude", logicalAgentId: "ada" },
+    );
+    agentRuns.push({ id: "run-resume", assignmentId: "a-resume", agent: "claude", logicalAgentId: "ada", status: "running", startedAt: finished, artifactIds: [] });
+  }
   const session = { id: "handoff", title: "Retry guard", taskGoal: "Add a retry guard to the uploader", teamId: team.id,
     ownerUserId: "alice", ownerAgentId: "ada", daemonNodeId: "node", computerId,
-    workspacePath: "/workspace", status: "running", phase: "team", participants: ["human"],
+    workspacePath: "/workspace", status: stage === "completed" ? "completed" : "running", phase: "team", participants: ["human"],
     activeRoundId: "round", collaborationRounds: [round], agentRuns, artifacts: [], decisions: [], events,
     eventCount: events.length, artifactCount: 0, runCount: agentRuns.length, createdAt: stamp, updatedAt: finished };
   const node = { id: "node", userId: "alice", workspaceId: "host", computerId, name: "Computer", activeRuns: [],
@@ -49,7 +86,12 @@ async function fixture(page: Page, stage: Stage, theme: "light" | "dark" = "ligh
     const path = new URL(route.request().url()).pathname;
     let body: unknown = { sessions: [session], agents, teams: [team], tasks: [], nodes: [node], projects: [], sandboxes: [], skills: [] };
     if (path.endsWith("/auth/me")) body = { authenticated: true, user: { id: "alice", userId: "alice", username: "alice", role: "user", theme, language: "en" } };
-    if (path.endsWith("/threads/handoff")) body = session;
+    if (path.endsWith("/threads/handoff") || path.endsWith("/recoveries") || path.endsWith("/messages")) body = session;
+    if (path.endsWith("/handoff-record")) body = {
+      sessionId: session.id, recordsId: session.id, scope: "thread", paths: { notes: [], checkpoint: [] },
+      notes: { status: "recorded", content: "Check the retry guard" },
+      checkpoint: { status: "missing" },
+    };
     if (path.endsWith("/threads/handoff/events")) {
       await route.fulfill({ status: 200, contentType: "text/event-stream", body: "" });
       return;
@@ -82,3 +124,82 @@ test("a staged handoff turn says whose work it picks up", async ({ page }) => {
   expect(await page.locator("body").evaluate((el) => el.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
   await page.screenshot({ path: "/tmp/relay-team-handoff-staged.png" });
 });
+
+for (const mode of ["Delegate", "Hand off"] as const) {
+  test(`single mention routes via ${mode}`, async ({ page }) => {
+    await fixture(page, "completed");
+    await page.goto("/threads/handoff");
+    const box = page.locator(".composer-textarea");
+    await box.fill("@Rex check the retry guard");
+    await page.getByRole("button", { name: mode, exact: true }).click();
+    const request = page.waitForRequest(req => req.method() === "POST" && /\/threads\/handoff\/(messages|recoveries)/.test(req.url()));
+    await box.press("Enter");
+    const body = (await request).postDataJSON();
+    if (mode === "Delegate") {
+      expect(body.addressAgentIds).toEqual(["ada"]);
+      expect(body.text).toContain("@Rex");
+      expect(body.text).toContain("check the retry guard");
+    } else {
+      expect(body).toMatchObject({ kind: "handoff", targetAgentId: "rex", note: "check the retry guard" });
+    }
+    await expect(box).toHaveValue("");
+  });
+}
+
+test("a narrow thread can read and request a record update without losing the message draft", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixture(page, "completed");
+  await page.route("**/threads/handoff/queue?*", route =>
+    route.fulfill({ json: { messages: [], version: 1 } }));
+  await page.goto("/threads/handoff");
+  const box = page.locator(".composer-textarea");
+  await box.fill("My unfinished message");
+  const record = page.locator(".handoff-record");
+  await expect(record).toHaveCount(1);
+  await record.locator("summary").click();
+  await record.getByRole("button", { name: "HANDOFF.md" }).click();
+  await expect(record.getByText("Check the retry guard", { exact: true })).toBeVisible();
+  await record.getByRole("button", { name: "Update record" }).click();
+  await record.getByRole("textbox").fill("Record the test result");
+  const request = page.waitForRequest(req => req.method() === "POST" && req.url().includes("/threads/handoff/queue"));
+  await record.getByRole("button", { name: "Send update request" }).click();
+  expect((await request).postDataJSON()).toMatchObject({
+    action: "enqueue", addressAgentIds: ["ada"], text: "Record the test result",
+  });
+  await expect(record.getByText(/Update request sent to Ada/)).toBeVisible();
+  await expect(box).toHaveValue("My unfinished message");
+  expect(await page.locator("body").evaluate(el => el.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+});
+
+test("a Task delegate returns evidence to the requester in the running Thread", async ({ page }) => {
+  await fixture(page, "delegate");
+  await page.goto("/threads/handoff");
+  await expect(page.getByRole("separator", { name: "@Ada delegated to @Rex" })).toBeVisible();
+  await expect(page.getByRole("separator", { name: "@Rex returned work to @Ada" })).toBeVisible();
+  const card = page.locator(".direct-delegation");
+  await card.locator(":scope > summary").click();
+  await card.getByText(/View evidence/).click();
+  await expect(card.getByText("12 tests passed")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("separator", { name: "@Rex returned work to @Ada" })).toBeVisible();
+});
+
+test("a Task runtime failure identifies both agents without a return obligation", async ({ page }) => {
+  await fixture(page, "recovery");
+  await page.goto("/threads/handoff");
+  await expect(page.getByRole("separator", { name: "@Ada failed · @Rex takes over" })).toBeVisible();
+  await expect(page.locator(".direct-delegation")).toHaveCount(0);
+});
+
+for (const stage of ["parallel", "sequential"] as const) {
+  test(`a Task distinguishes ${stage} work from an unrelated turn`, async ({ page }) => {
+    await fixture(page, stage);
+    await page.goto("/threads/handoff");
+    await expect(page.locator(".msg-agent").filter({ hasText: "Rex" })).toBeVisible();
+    if (stage === "parallel") {
+      await expect(page.locator(".transcript-phase")).toHaveCount(0);
+    } else {
+      await expect(page.getByRole("separator", { name: "@Ada handed off to @Rex" })).toBeVisible();
+    }
+  });
+}

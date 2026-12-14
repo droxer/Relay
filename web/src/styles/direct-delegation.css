@@ -111,3 +111,39 @@
 .direct-delegation h3 {
   margin: var(--sp-4) 0 var(--sp-2);
 }
+
+.mention-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-3);
+  color: var(--ink-3);
+  font: var(--type-meta);
+}
+
+.mention-actions button {
+  min-height: var(--touch-target);
+  padding-inline: var(--sp-3);
+  border-radius: var(--r-2);
+  cursor: pointer;
+}
+
+.mention-actions button[aria-pressed="true"],
+.mention-actions button:enabled:hover {
+  background: var(--row-hover);
+  color: var(--ink-1);
+}
+
+.mention-actions button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px currentcolor;
+}
+
+.mention-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.mention-actions span {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
