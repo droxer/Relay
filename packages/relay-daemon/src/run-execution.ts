@@ -686,7 +686,7 @@ async function executeInWorkspace(
       });
     }
     const projectSetup = consumeProjectSetup(threadWorkspace.hostPath, state.project_setup?.file);
-    // Only a clean finish offers its person a next step.
+    // Keep each step's suggestions even when its process exits unsuccessfully.
     const nextSteps = consumeNextSteps(threadWorkspace.hostPath, nextStepsPath);
     if (!signal?.aborted && command.agent === "codex" && next.last_exit_code === 0 && patch.runtime_session_id) {
       try {
@@ -732,6 +732,7 @@ async function executeInWorkspace(
         error: `Daemon lost agent output: ${outputPostFailure.message}`,
         agentLog,
         exitCode: next.last_exit_code || 1,
+        ...(nextSteps.length > 0 ? { nextSteps } : {}),
         ...(next.token_usage ? { tokenUsage: next.token_usage } : {}),
         ...(generatedFiles.length > 0 ? { generatedFiles } : {}),
         ...runtimeSessionEventFields(patch),
@@ -757,7 +758,7 @@ async function executeInWorkspace(
       ...(roundResult ? { roundResult } : {}),
       ...(verificationResult ? { verificationResult } : {}),
       ...(roundOutcome.kind === "rejected" ? { roundResultRejected: { reason: roundOutcome.reason } } : {}),
-      ...(nextSteps.length > 0 && next.last_exit_code === 0 ? { nextSteps } : {}),
+      ...(nextSteps.length > 0 ? { nextSteps } : {}),
       ...(outputBatchesRejected > 0 || outputDeliveryDeferred || hasPendingOutput(fetchFn, command.id) ? { outputTruncated: true } : {}),
       ...runtimeSessionEventFields(patch),
       ...(projectSetup && state.project_setup ? { projectSetup } : {}),

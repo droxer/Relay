@@ -442,6 +442,7 @@ def _run_failed(value: dict[str, Any], envelope: EventFields) -> EventFields:
         **_optional_agent_log(value),
         **({"exitCode": int(exit_code)} if isinstance(exit_code, (int, float)) else {}),
         **usage,
+        **_if_instance(value, "nextSteps", list),
         # An agent process may finish successfully and write deliverables
         # even when delivery of its live output fails. The registry sanitizes
         # these reports before indexing them, exactly as for run.completed.

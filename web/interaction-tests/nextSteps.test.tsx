@@ -1,34 +1,72 @@
+import { useState } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+import type { WorkflowRun } from "relay-core";
 import { NextSteps, type NextStepAdoption } from "../src/components/NextSteps";
+import { WorkflowRunLedger } from "../src/components/workflow/WorkflowProgress";
 import type { RelayTaskListItem } from "../src/types";
 
-it("sends a suggested next step in one click", async () => {
-  const onSend = vi.fn(async () => true);
-  render(<NextSteps steps={["Add tests for the parser", "Ship it"]} onSend={onSend} />);
+it("prefills the composer on click without sending until the user explicitly submits", () => {
+  const sendRequest = vi.fn();
+  function Harness() {
+    const [draft, setDraft] = useState("");
+    return (
+      <div>
+        <NextSteps
+          steps={["Add tests for the parser", "Ship it"]}
+          onSelect={(step) => setDraft(step)}
+        />
+        <textarea aria-label="composer" value={draft} onChange={(e) => setDraft(e.target.value)} />
+        <button type="button" onClick={() => sendRequest(draft)}>Send</button>
+      </div>
+    );
+  }
+  render(<Harness />);
   expect(screen.getByRole("region", { name: "next_steps.title" })).toBeTruthy();
+
   fireEvent.click(screen.getByRole("button", { name: "Add tests for the parser" }));
-  await waitFor(() => expect(onSend).toHaveBeenCalledWith("Add tests for the parser"));
-  // Nothing else can be sent while that one goes out.
-  for (const button of screen.getByRole("list").querySelectorAll("button")) expect((button as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByLabelText("composer") as HTMLTextAreaElement).value).toBe("Add tests for the parser");
+  expect(sendRequest).toHaveBeenCalledTimes(0);
+
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect(sendRequest).toHaveBeenCalledTimes(1);
+  expect(sendRequest).toHaveBeenCalledWith("Add tests for the parser");
 });
 
-it("unlocks the suggestions when the send did not go through", async () => {
-  const onSend = vi.fn(async () => false);
-  render(<NextSteps steps={["Ship it"]} onSend={onSend} />);
-  const button = screen.getByRole("button", { name: "Ship it" });
-  fireEvent.click(button);
-  await waitFor(() => expect(onSend).toHaveBeenCalledOnce());
-  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+it("renders historical or fenced suggestions read-only with no execute or adopt buttons", () => {
+  const onSelect = vi.fn();
+  const adopt = adoption();
+  render(
+    <NextSteps
+      steps={["Old step suggestion"]}
+      onSelect={onSelect}
+      adoption={adopt}
+      readOnly
+      statusNote="step_followup.advanced"
+    />,
+  );
+  expect(screen.getByText("Old step suggestion")).toBeTruthy();
+  expect(screen.getByText("step_followup.advanced")).toBeTruthy();
+  expect(screen.getByText("next_steps.readonly_badge")).toBeTruthy();
+  expect(screen.queryAllByRole("button")).toEqual([]);
+  expect(onSelect).not.toHaveBeenCalled();
+  expect(adopt.onAdopt).not.toHaveBeenCalled();
 });
 
-it("renders nothing without a suggestion", () => {
-  const { container } = render(<NextSteps steps={[]} onSend={vi.fn()} />);
+it("renders a truthful status cue when a step has no agent suggestions", () => {
+  render(<NextSteps steps={[]} statusNote="step_followup.failed" statusTone="error" embedded />);
+  const status = screen.getByTestId("step-followup-status");
+  expect(status.textContent).toBe("step_followup.failed");
+  expect(screen.queryAllByRole("button")).toEqual([]);
+});
+
+it("renders nothing without suggestions or status", () => {
+  const { container } = render(<NextSteps steps={[]} onSelect={vi.fn()} />);
   expect(container.innerHTML).toBe("");
 });
 
 it("offers the suggestions inline, with no control to fold them away", () => {
-  render(<NextSteps steps={["Ship it"]} onSend={vi.fn()} />);
+  render(<NextSteps steps={["Ship it"]} onSelect={vi.fn()} />);
   expect(screen.getByRole("heading", { name: "next_steps.title" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "next_steps.title" })).toBeNull();
   expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Ship it"]);
@@ -46,7 +84,7 @@ function adoption(overrides: Partial<NextStepAdoption> = {}): NextStepAdoption {
 
 it("creates a task from a suggestion only after the person confirms", async () => {
   const adopt = adoption();
-  render(<NextSteps steps={["Ship it"]} onSend={vi.fn()} adoption={adopt} />);
+  render(<NextSteps steps={["Ship it"]} onSelect={vi.fn()} adoption={adopt} />);
   expect(screen.getByText("next_steps.hint")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "next_steps.adopt_label" }));
   expect(adopt.onAdopt).not.toHaveBeenCalled();
@@ -64,7 +102,7 @@ it("creates a task from a suggestion only after the person confirms", async () =
 
 it("cancels the confirm without creating anything", () => {
   const adopt = adoption();
-  render(<NextSteps steps={["Ship it"]} onSend={vi.fn()} adoption={adopt} />);
+  render(<NextSteps steps={["Ship it"]} onSelect={vi.fn()} adoption={adopt} />);
   fireEvent.click(screen.getByRole("button", { name: "next_steps.adopt_label" }));
   fireEvent.click(screen.getByRole("button", { name: "next_steps.cancel" }));
   expect(screen.queryByRole("group", { name: "next_steps.confirm_label" })).toBeNull();
@@ -73,7 +111,7 @@ it("cancels the confirm without creating anything", () => {
 
 it("says so and offers a retry when the task was not created", async () => {
   const adopt = adoption({ onAdopt: vi.fn(async () => { throw new Error("offline"); }) });
-  render(<NextSteps steps={["Ship it"]} onSend={vi.fn()} adoption={adopt} />);
+  render(<NextSteps steps={["Ship it"]} onSelect={vi.fn()} adoption={adopt} />);
   fireEvent.click(screen.getByRole("button", { name: "next_steps.adopt_label" }));
   fireEvent.click(screen.getByRole("button", { name: "next_steps.create" }));
   expect(await screen.findByText("next_steps.adopt_failed")).toBeTruthy();
@@ -82,7 +120,43 @@ it("says so and offers a retry when the task was not created", async () => {
 
 it("shows a suggestion that is already a task instead of offering it again", () => {
   const existing = { id: "task_9", number: 9, title: "Ship it" } as RelayTaskListItem;
-  render(<NextSteps steps={["Ship it"]} onSend={vi.fn()} adoption={adoption({ adoptedTask: () => existing })} />);
+  render(<NextSteps steps={["Ship it"]} onSelect={vi.fn()} adoption={adoption({ adoptedTask: () => existing })} />);
   expect(screen.queryByRole("button", { name: "next_steps.adopt_label" })).toBeNull();
   expect(screen.getByRole("button", { name: "next_steps.open_task" }).textContent).toContain("next_steps.adopted");
+});
+
+it("shows historical workflow attempt suggestions read-only and prefills only on completed final attempt", () => {
+  const onPrefill = vi.fn();
+  const run: WorkflowRun = {
+    workflowRunId: "wf_1",
+    teamSnapshot: {
+      id: "team_1",
+      workflowSteps: [
+        { id: "build", name: "Build", agentId: "a1", instructions: "Build", acceptanceCriteria: [], requiresApproval: false },
+        { id: "verify", name: "Verify", agentId: "a2", instructions: "Verify", acceptanceCriteria: [], requiresApproval: false },
+      ],
+    },
+    assignments: [
+      { workflowRunId: "wf_1", workflowStepId: "build", workflowAttempt: 1, assignmentId: "asg_1", workItemId: "wi_1", workOwnerAgentId: "a1", workObjective: "Build", awaitApproval: false, expectedOutputs: [], acceptanceCriteria: [] },
+      { workflowRunId: "wf_1", workflowStepId: "verify", workflowAttempt: 1, assignmentId: "asg_2", workItemId: "wi_2", workOwnerAgentId: "a2", workObjective: "Verify", awaitApproval: false, expectedOutputs: [], acceptanceCriteria: [] },
+    ],
+    currentIndex: 1,
+    revision: 2,
+    status: "completed",
+    gateDecisions: [],
+    attemptResults: [
+      { workflowStepId: "build", workflowAttempt: 1, assignmentId: "asg_1", runId: "r1", commandId: "c1", timestamp: "2026-10-25T00:01:00.000Z", status: "succeeded", outputs: {}, nextSteps: ["Inspect build output"] },
+      { workflowStepId: "verify", workflowAttempt: 1, assignmentId: "asg_2", runId: "r2", commandId: "c2", timestamp: "2026-10-25T00:02:00.000Z", status: "succeeded", outputs: {}, nextSteps: ["Tag release"] },
+    ],
+    startedAt: "2026-10-25T00:00:00.000Z",
+  };
+
+  render(<WorkflowRunLedger run={run} agentName={(id) => id} canPrefillNextStep onPrefillNextStep={onPrefill} />);
+  // Historical step suggestion is visible as text, never as a button.
+  expect(screen.getByText("Inspect build output")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Inspect build output" })).toBeNull();
+  // Final completed step suggestion is clickable to prefill.
+  fireEvent.click(screen.getByRole("button", { name: "Tag release" }));
+  expect(onPrefill).toHaveBeenCalledTimes(1);
+  expect(onPrefill).toHaveBeenCalledWith("Tag release");
 });

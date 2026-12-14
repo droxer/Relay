@@ -1,5 +1,6 @@
 import type { AgentName } from "./state.js";
 import type { PermissionAnswers, PermissionQuestionItem } from "./daemon-node-protocol.js";
+import { sanitizeNextSteps } from "./next-steps.js";
 import { mergeTokenUsage, type TokenUsage } from "./token-usage.js";
 import type { CodexCollaborationEvent } from "./codex-collaboration.js";
 
@@ -84,6 +85,8 @@ export interface AgentRun {
   completedAt?: string;
   exitCode?: number;
   agentLog?: string;
+  /** Follow-up requests this step suggested; retained per run for review. */
+  nextSteps?: string[];
   tokenUsage?: TokenUsage;
   /** The backend refused part of the live output; the result itself is whole. */
   outputTruncated?: boolean;
@@ -406,6 +409,8 @@ export interface WorkflowAttemptResult {
   optionEffects?: string[];
   evidence?: string[];
   note?: string;
+  /** Follow-up requests this attempt suggested; retained after advancement. */
+  nextSteps?: string[];
 }
 
 /** The ledger fields every owner decision binds to. */
@@ -752,6 +757,7 @@ export type RelayEvent =
       status: AgentRun["status"];
       exitCode: number;
       agentLog?: string;
+      nextSteps?: string[];
       tokenUsage?: TokenUsage;
       outputTruncated?: boolean;
       runtimeSessionId?: string;
@@ -856,7 +862,8 @@ function applyInputRequest(
   if (event.inputOptions?.length) session.inputOptions = [...event.inputOptions];
   if (event.inputOptionEffects?.length) session.inputOptionEffects = [...event.inputOptionEffects];
   if (event.inputNotes?.length) session.inputNotes = [...event.inputNotes];
-  if (event.nextSteps?.length) session.nextSteps = [...event.nextSteps];
+  const nextSteps = sanitizeNextSteps(event.nextSteps);
+  if (nextSteps.length) session.nextSteps = nextSteps;
 }
 
 /** Close the open prompts of `runId` (or every one) — their run is gone. */
@@ -1011,6 +1018,7 @@ export function materializeEvents(events: RelayEvent[]): RelaySession {
         run.exitCode = event.exitCode;
         if (event.workResult) run.workResult = event.workResult;
         if (event.agentLog !== undefined) run.agentLog = event.agentLog;
+        if (event.nextSteps !== undefined) run.nextSteps = sanitizeNextSteps(event.nextSteps);
         if (event.tokenUsage) run.tokenUsage = event.tokenUsage;
         if (event.runtimeSessionId) run.runtimeSessionId = event.runtimeSessionId;
         if (event.runtimeInputUnconfirmed) run.runtimeInputUnconfirmed = true;

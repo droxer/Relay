@@ -273,6 +273,15 @@ keyset on the thread's last update, so a thread that moves to the top between
 two page loads is neither repeated nor skipped. The web rail loads 20 at a
 time.
 
+Thread detail retains each finished Agent Run's bounded `nextSteps` on
+`agentRuns[]` and its `agent.completed` event, including unsuccessful exits.
+Workflow detail and Task Workflow history also retain `nextSteps` on each
+`attemptResults[]` entry. Later steps retire the current actionable offer but
+do not erase earlier steps' suggestions. Suggestions are attributed Agent
+output, not execution approval; selecting one fills the composer and sending
+the message requires the User's confirmation. Question options and Workflow
+approval/recovery decisions continue through their existing fenced endpoints.
+
 The signed-in web directory requests `?view=summary&include=activity`. Each
 row in the requested page then carries `taskActivity` with an `origin`
 (`kind`, `taskId`, `ref`, `title`, `status`, or `null` for a chat) and an

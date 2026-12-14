@@ -6,6 +6,7 @@ from typing import Any
 
 from loguru import logger
 
+from ..core.next_steps import sanitize_next_steps
 from ..core.run_request_ids import message_receipt_event_id
 from ..persistence.events import relay_event
 from .agent_state import merge_agent_state
@@ -214,6 +215,7 @@ class SessionAgentRunMixin(SessionControllerState):
             "status": step_result["status"],
             "exitCode": step_result["exitCode"],
             "agentLog": step_result.get("agentLog", ""),
+            "nextSteps": sanitize_next_steps(step_result.get("nextSteps")),
         }
         if step_result.get("workResult"):
             completed_payload["workResult"] = step_result["workResult"]

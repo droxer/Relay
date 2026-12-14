@@ -39,6 +39,7 @@ import { NextSteps } from "./NextSteps";
 import { useNextStepAdoption } from "../hooks/useNextStepAdoption";
 import { awaitingInput } from "../lib/awaitingInput";
 import { threadNextSteps } from "../lib/nextSteps";
+import { deriveRunFollowUp, type StepFollowUp } from "../lib/stepFollowUp";
 import { ThreadHeader } from "./ThreadHeader";
 import { ThreadMeta } from "./ThreadMeta";
 import { TranscriptEmpty } from "./TranscriptEmpty";
@@ -407,6 +408,10 @@ export function ThreadsView({
     composer.setText(next);
     composer.focus();
   }, [composerRef, mentionCandidates]);
+  const handlePrefillNextStep = useCallback((step: string) => {
+    composerRef.current?.setText(step);
+    composerRef.current?.focus();
+  }, [composerRef]);
   const workflowRun = activeWorkflowRun(activeSession);
   // Only the run's owner can decide; anyone else sees the progress, not the slip.
   const workflowOwnerWait = workflowNeedsOwner(workflowRun)
@@ -464,7 +469,45 @@ export function ThreadsView({
     }),
     [activeSession, running, taskContextPending, waiting, followUpWait, awaitingDecision],
   );
-  const showFollowUpSteps = followUpWait && nextSteps.length > 0;
+  const recordReadOnly = Boolean(projectReadOnly)
+    || Boolean(activeSession?.deletionRequestedAt)
+    || Boolean(activeSession?.archived)
+    || Boolean(activeSession
+      && activeSession.ownerUserId !== (currentUser.userId ?? currentUser.username));
+  const actionTask = lifecycle.task?.current && taskNeedsAction(lifecycle.task.status) ? lifecycle.task : undefined;
+  const hasOpenPermissions = openPermissionRequests(activeSession).length > 0;
+  const stepFollowUpsByRunId = useMemo(() => {
+    const map = new Map<string, StepFollowUp>();
+    if (!activeSession?.agentRuns.length) return map;
+    const context = {
+      running,
+      readOnly: recordReadOnly,
+      waiting,
+      followUpWait,
+      awaitingDecision,
+      hasOpenPermissions,
+      workflowRun,
+      workflowOwnerWait,
+      taskContextPending,
+      taskStatus: actionTask?.status,
+    };
+    for (const run of activeSession.agentRuns) {
+      const followUp = deriveRunFollowUp(activeSession, run, context);
+      if (followUp) map.set(run.id, followUp);
+    }
+    return map;
+  }, [
+    activeSession, running, recordReadOnly, waiting, followUpWait,
+    awaitingDecision, hasOpenPermissions, workflowRun, workflowOwnerWait,
+    taskContextPending, actionTask?.status,
+  ]);
+  const hasStepInteractiveSuggestions = useMemo(() => (
+    displayMessages.some((msg) => (
+      msg.kind === "agent" && !msg.streaming && !msg.continued
+      && Boolean(stepFollowUpsByRunId.get(msg.runId)?.interactive)
+    ))
+  ), [displayMessages, stepFollowUpsByRunId]);
+  const showFollowUpSteps = followUpWait && (nextSteps.length > 0 || hasStepInteractiveSuggestions);
   const activeWorkScope = activeSession?.collaborationRounds?.find(
     (round) => round.roundId === activeSession.activeRoundId,
   )?.workScope;
@@ -521,7 +564,6 @@ export function ThreadsView({
   const liveProgressInTranscript = transcriptVisible && !transcriptPending && hasTranscriptProgressCue;
   // The task's own next move — accept a result, lift a block — offered in the
   // chip's popover and, while nothing else is asking, docked on the composer.
-  const actionTask = lifecycle.task?.current && taskNeedsAction(lifecycle.task.status) ? lifecycle.task : undefined;
   const taskActions = actionTask ? (
     <Button
       type="button"
@@ -752,6 +794,8 @@ export function ThreadsView({
               run={workflowRun}
               agentName={(agentId) => logicalAgentNames[agentId] ?? t("project.member_unavailable")}
               agentImage={(agentId) => logicalAgentImages[agentId]}
+              canPrefillNextStep={Boolean(stepFollowUpsByRunId.get(workflowRun.attemptResults?.at(-1)?.runId ?? "")?.interactive)}
+              onPrefillNextStep={handlePrefillNextStep}
             />
           ) : null}
         </div>
@@ -839,6 +883,11 @@ export function ThreadsView({
                         onMentionAgent={!projectReadOnly ? handleMentionAgent : undefined}
                         mentionableAgentIds={mentionableAgentIds}
                         retryDisabled={running}
+                        stepFollowUp={msg.kind === "agent" && !msg.streaming && !msg.continued
+                          ? stepFollowUpsByRunId.get(msg.runId)
+                          : undefined}
+                        onPrefillNextStep={!recordReadOnly ? handlePrefillNextStep : undefined}
+                        nextStepAdoption={nextStepAdoption}
                         pickupFrom={source ? labelForAgentRun(source, logicalAgentNames, agentDisplayNames) : undefined}
                       />
                       {msg.kind === "agent" && !msg.continued ? delegations.filter((delegation) => delegation.requesterRunId === msg.runId).map((delegation) => (
@@ -893,12 +942,15 @@ export function ThreadsView({
                     onOpenProject={onSelectProject}
                   />
                 ) : null}
-                <NextSteps
-                  key={JSON.stringify([activeSession?.id, activeSession?.activeRoundId, waitingQuestionId, followUpWait])}
-                  steps={nextSteps}
-                  onSend={(text) => composerRef.current?.send(text) ?? Promise.resolve(false)}
-                  adoption={nextStepAdoption}
-                />
+                {!hasStepInteractiveSuggestions ? (
+                  <NextSteps
+                    key={JSON.stringify([activeSession?.id, activeSession?.activeRoundId, waitingQuestionId, followUpWait])}
+                    steps={nextSteps}
+                    readOnly={recordReadOnly}
+                    onSelect={!recordReadOnly ? handlePrefillNextStep : undefined}
+                    adoption={nextStepAdoption}
+                  />
+                ) : null}
               </>
             ) : (
               <TranscriptEmpty selectedUser={selectedUser} greetingName={greetingName(currentUser)} />

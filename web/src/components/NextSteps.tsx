@@ -4,8 +4,9 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { taskRef } from "../lib/taskRef";
+import type { StepFollowUpTone } from "../lib/stepFollowUp";
 import type { RelayTaskListItem } from "../types";
-import { ActionAdoptStep, ActionFollowUp, ActionSendStep, StatusOk, ICON } from "./icons";
+import { ActionAdoptStep, ActionFollowUp, StatusOk, ICON } from "./icons";
 
 /** Turning a suggestion into a task, when the thread's scope allows it. */
 export type NextStepAdoption = {
@@ -19,62 +20,105 @@ export type NextStepAdoption = {
 };
 
 /**
- * What the agent suggests asking next, under its finished turn.
+ * Follow-up suggestions and status recorded under a finished step.
  *
- * Each is a complete request in the person's own voice, so one click sends it
- * as the next message — the same contract as an offered answer. They are
- * offers, not the agent's words: quiet outline rows that light up on intent,
- * and gone as soon as anything new happens in the thread. Beside each, Adopt
- * keeps the suggestion as a task instead — after a confirm that names where
- * the task will land, since it outlives the thread.
+ * Current suggestions prefill the composer so the person can review, edit, and
+ * explicitly send them — clicking a suggestion never dispatches a network
+ * request. Historical or gated suggestions render read-only with no execute or
+ * adopt controls. Beside each current suggestion, Adopt keeps it as a task
+ * after confirming where it will land.
  */
-export function NextSteps({ steps, onSend, adoption }: {
+export function NextSteps({
+  steps,
+  onSelect,
+  adoption,
+  readOnly = false,
+  title,
+  statusNote,
+  statusTone = "neutral",
+  embedded = false,
+}: {
   steps: readonly string[];
-  /** Send this as the next message; resolves false when it was not sent. */
-  onSend: (text: string) => Promise<boolean>;
+  /** Fill the composer with this suggestion for confirmation; never sends. */
+  onSelect?: (text: string) => void;
   adoption?: NextStepAdoption;
+  /** Historical or fenced suggestions remain visible for review without actions. */
+  readOnly?: boolean;
+  title?: string;
+  /** Real follow-up status or guidance for the step. */
+  statusNote?: string | null;
+  statusTone?: StepFollowUpTone;
+  /** True when nested inside a step turn or workflow attempt instead of the transcript tail. */
+  embedded?: boolean;
 }) {
   const { t } = useTranslation();
   const headingId = useId();
-  const [sending, setSending] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
-  if (!steps.length) return null;
-  const send = async (step: string) => {
-    if (sending !== null) return;
-    setSending(step);
-    try {
-      if (!(await onSend(step))) setSending(null);
-    } catch {
-      setSending(null);
-    }
-  };
-  const destination = adoption?.projectName ?? t("next_steps.no_project");
+  const interactive = !readOnly && Boolean(onSelect);
+  const activeAdoption = interactive ? adoption : undefined;
+  const hasSteps = steps.length > 0;
+  if (!hasSteps && !statusNote) return null;
+
+  if (!hasSteps && statusNote) {
+    return (
+      <div
+        className="step-followup-status-only"
+        data-embedded={embedded || undefined}
+        data-tone={statusTone}
+        data-testid="step-followup-status"
+      >
+        <p className="step-followup-status" data-tone={statusTone}>{statusNote}</p>
+      </div>
+    );
+  }
+
+  const destination = activeAdoption?.projectName ?? t("next_steps.no_project");
+  const headingText = title ?? (interactive ? t("next_steps.title") : t("next_steps.history_title"));
+
   return (
-    <section className="next-steps" aria-labelledby={headingId}>
-      <h2 id={headingId} className="next-steps-title">{t("next_steps.title")}</h2>
-      {adoption ? <p className="next-steps-hint">{t("next_steps.hint", { destination })}</p> : null}
+    <section
+      className="next-steps"
+      data-embedded={embedded || undefined}
+      data-readonly={!interactive || undefined}
+      aria-labelledby={headingId}
+    >
+      <div className="next-steps-head">
+        <h2 id={headingId} className="next-steps-title">{headingText}</h2>
+        {!interactive ? <span className="next-steps-readonly-badge">{t("next_steps.readonly_badge")}</span> : null}
+      </div>
+      {statusNote ? (
+        <p className="step-followup-status" data-tone={statusTone} data-testid="step-followup-status">{statusNote}</p>
+      ) : null}
+      {interactive ? (
+        <p className="next-steps-hint">
+          {activeAdoption ? t("next_steps.hint", { destination }) : t("next_steps.hint_prefill")}
+        </p>
+      ) : null}
       <ul className="next-steps-list">
         {steps.map((step) => (
           <li key={step} className="next-steps-row">
             <div className="next-steps-line">
-              <button
-                type="button"
-                className="next-steps-item"
-                data-sending={sending === step || undefined}
-                disabled={sending !== null}
-                aria-busy={sending === step || undefined}
-                onClick={() => void send(step)}
-              >
-                <ActionFollowUp className="next-steps-mark" size={ICON.sm} aria-hidden="true" />
-                <span className="next-steps-label">{step}</span>
-                <ActionSendStep className="next-steps-send" size={ICON.sm} aria-hidden="true" />
-              </button>
-              {adoption ? (
+              {interactive ? (
+                <button
+                  type="button"
+                  className="next-steps-item"
+                  onClick={() => onSelect?.(step)}
+                >
+                  <ActionFollowUp className="next-steps-mark" size={ICON.sm} aria-hidden="true" />
+                  <span className="next-steps-label">{step}</span>
+                </button>
+              ) : (
+                <div className="next-steps-item next-steps-item-readonly">
+                  <ActionFollowUp className="next-steps-mark" size={ICON.sm} aria-hidden="true" />
+                  <span className="next-steps-label">{step}</span>
+                </div>
+              )}
+              {activeAdoption ? (
                 <AdoptStep
                   step={step}
                   destination={destination}
-                  adoption={adoption}
-                  disabled={sending !== null}
+                  adoption={activeAdoption}
+                  disabled={false}
                   onAdopted={(task) => setAnnouncement(t("next_steps.adopted_announce", { ref: taskRef(task), destination }))}
                 />
               ) : null}
@@ -82,7 +126,7 @@ export function NextSteps({ steps, onSend, adoption }: {
           </li>
         ))}
       </ul>
-      <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
+      {interactive ? <p className="sr-only" role="status" aria-live="polite">{announcement}</p> : null}
     </section>
   );
 }
