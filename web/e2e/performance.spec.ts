@@ -778,6 +778,9 @@ test("scrolling up through turns not yet laid out keeps every step where the rea
 });
 
 test("a cold conversation opens on its latest window and requests older messages on demand", async ({ page }) => {
+  // Keep the button in view. Scrolling up to click it also prefetches history
+  // and can consume the first failure before the click reaches the button.
+  await page.setViewportSize({ width: 1280, height: 1000 });
   const thread = session("paged-history", 0, 2);
   const eventStart = 3;
   let historyReads = 0;
@@ -814,7 +817,7 @@ test("a cold conversation opens on its latest window and requests older messages
   await expect(output).toHaveCount(1);
   await expect(output.first()).toContainText("turn1");
   const older = page.getByRole("button", { name: "Load earlier messages" });
-  await expect(older).toBeVisible();
+  await expect(older).toBeInViewport({ ratio: 1 });
   expect({ historyReads, queueReads }).toEqual({ historyReads: 0, queueReads: 0 });
   await older.click();
   await expect(page.locator(".transcript-history [role=alert]")).toBeVisible();

@@ -76,6 +76,9 @@ export function TaskWorkflowTimeline({ taskId, currentUserId, sessionIds, agentN
     canDecide: !query.isError && !!currentUserId && query.data?.ownerUserId === currentUserId
       && query.data.activeWorkflowRunId === run.workflowRunId,
   }))).reverse().sort((a, b) => (Date.parse(b.run.startedAt) || 0) - (Date.parse(a.run.startedAt) || 0));
+  const transfers = queries.flatMap(({ data }, index) => (data?.taskTransfers ?? [])
+    .filter(item => item.taskId === taskId)
+    .map(item => ({ item, sessionId: readable[index] }))).reverse();
   const active = runs.find(({ run }) => isOpenRun(run));
   const primary = active ?? runs[0];
   const history = runs.filter(entry => entry !== primary);
@@ -86,6 +89,34 @@ export function TaskWorkflowTimeline({ taskId, currentUserId, sessionIds, agentN
   );
 
   return <>
+    {transfers.length ? (
+      <section className="record-workflow-timeline" aria-label={t("transfer.title")}>
+        <h2 className="record-workflow-heading">{t("transfer.title")}</h2>
+        {transfers.map(({ item, sessionId }) => {
+          const from = agentName(item.from);
+          const to = agentName(item.to);
+          const owner = item.kind === "delegate" ? from : to;
+          return (
+            <details key={JSON.stringify([sessionId, item.roundId, item.runId])} className="direct-delegation">
+              <summary>
+                {t(`transfer.${item.kind}`, { from, to })}
+                <span className="direct-delegation-status">{t(`transfer.${item.stage}`, { from, to, owner })}</span>
+              </summary>
+              {item.description ? <p>{item.description}</p> : null}
+              {item.result ? <h3>{t("delegation.returned_report", { target: to })} · {t(`delegation.work_status.${item.result}`)}</h3> : null}
+              {item.note ? <p>{item.note}</p> : null}
+              {item.evidence.length ? <ul>{item.evidence.map((text, index) => <li key={index}>{text}</li>)}</ul> : null}
+              <a className="record-inline-action" href={pathForAppState({ route: "main", mobileView: "chat", sessionId })}
+                onClick={event => {
+                  if (!onOpenThread || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+                  event.preventDefault();
+                  onOpenThread(sessionId);
+                }}>{t("backlog.open_thread")}</a>
+            </details>
+          );
+        })}
+      </section>
+    ) : null}
     {primary ? (
       <section className="record-workflow-timeline" aria-label={t("workflow.timeline_title")}>
         <h2 className="record-workflow-heading">{t(active ? "workflow.current_run" : "workflow.latest_run")}</h2>

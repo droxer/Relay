@@ -246,3 +246,25 @@ it("enables typographic mention ink for parsed mentions and pauses it during IME
   fireEvent.compositionEnd(field);
   expect(wrap?.hasAttribute("data-mention-ink")).toBe(true);
 });
+
+it.each(["delegate", "handoff"] as const)("sends a single @ %s action and keeps a rejected draft", async kind => {
+  const onSend = vi.fn(async () => false);
+  const { field } = setup({ sessionId: "s", requesterId: "a1", onSend });
+  fireEvent.change(field, { target: { value: "@Alan check" } });
+  await userEvent.click(screen.getByRole("button", { name: "delegation.action_" + kind }));
+  await userEvent.keyboard("{Enter}");
+  expect(onSend).toHaveBeenCalledWith(undefined, undefined, {
+    mentionAction: { kind, targetId: "a2", requesterId: "a1", sessionId: "s" },
+  });
+  expect(field.value).toBe("@Alan check");
+  fireEvent.change(field, { target: { value: "@Alan @Ada check" } });
+  expect(screen.queryByRole("group", { name: "delegation.mode" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "composer.send" }));
+  expect(onSend).toHaveBeenLastCalledWith(undefined, undefined, {});
+});
+
+it("does not offer delegation to a restricted target", () => {
+  const { field } = setup({ sessionId: "s", requesterId: "a1", logicalAgents: AGENTS.map(agent => ({ ...agent, delegationAgentIds: [] })) });
+  fireEvent.change(field, { target: { value: "@Alan check" } });
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "delegation.action_delegate" }).disabled).toBe(true);
+});

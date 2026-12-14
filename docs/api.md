@@ -208,6 +208,12 @@ the first page and fetches older pages on demand.
 `GET /tasks/{id}/workflow-history` returns `{threads}` with Workflow projections
 for all of the Task's linked Threads owned by the caller. Task Activity uses
 that response to open the timeline and keeps polling per active Thread.
+Both projections include optional `taskTransfers` for Task-scoped Agent
+handoffs, runtime recovery and Direct Delegation. Each entry identifies the
+Task, round, sender, recipient and stage. The timeline filters by `taskId`.
+Descriptions and report notes are previews of up to 500 characters each.
+Evidence previews contain up to three items of 300 characters each. Open the
+Thread for the full report. Reported completion does not imply acceptance.
 
 Personal task lists are scoped to the signed-in user for every role, including
 administrators. Tasks and automations appear only for their owner. Both projections apply this scope
@@ -272,6 +278,12 @@ page — is passed back as `cursor` for the next page. The page boundary is a
 keyset on the thread's last update, so a thread that moves to the top between
 two page loads is neither repeated nor skipped. The web rail loads 20 at a
 time.
+
+`GET /api/v1/threads/{id}/handoff-record` reads the authorized Thread's
+recorded handoff notes and checkpoint. Automation occurrences share a record
+directory by routine ID. Use `?source=live` to request current files from
+the Computer. Live read failures remain separate from recorded snapshots.
+Updates go through the Thread queue as requests to the Agent.
 
 The signed-in web directory requests `?view=summary&include=activity`. Each
 row in the requested page then carries `taskActivity` with an `origin`

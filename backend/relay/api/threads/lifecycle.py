@@ -12,6 +12,7 @@ from ...collaboration.queue import change_queue, stop_and_send
 from ...core.computer_identity import computer_id as resolve_computer_id
 from ...execution.session_deletion import delete_thread
 from ...persistence.events import relay_event
+from ...persistence.session.transfers import task_transfers
 from ...core.daemon_records import (
     TERMINAL_CLAIM_EXPIRES_STATE_KEY,
     TERMINAL_CLAIM_ID_STATE_KEY,
@@ -219,6 +220,7 @@ def get_session(
             "id": session["id"],
             "ownerUserId": session.get("ownerUserId"),
             "status": session["status"],
+            **task_transfers(session),
             "workflowRuns": session.get("workflowRuns", []),
             "activeWorkflowRunId": session.get("activeWorkflowRunId"),
         }
