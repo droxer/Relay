@@ -749,6 +749,26 @@ describe("projectMessages artifact projection", () => {
     assert.equal(messages.filter((message) => message.kind === "system").length, 1);
   });
 
+  it("merges overlapping Pi output and completed log frames without replaying a turn", () => {
+    const run = { sessionId: "ses_1", timestamp, runId: "run_1", agent: "pi" } as const;
+    const turn = (text: string) => [
+      { type: "turn_start" },
+      { type: "message_update", assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: text } },
+      { type: "message_end", message: { role: "assistant", content: [{ type: "text", text }] } },
+    ].map((frame) => JSON.stringify(frame) + "\n").join("");
+    const live = turn("First") + turn("Second");
+    for (const saved of [turn("Second") + turn("Third"), turn("Third")]) {
+      const messages = projectMessages(session([
+        { ...run, id: "started", type: "agent.started" },
+        { ...run, id: "streamed", type: "agent.output", stream: "stdout", text: live },
+        { ...run, id: "completed", type: "agent.completed", status: "completed", exitCode: 0, agentLog: `stdout:\n${saved}` },
+      ]), t);
+      const block = messages.find((message) => message.kind === "agent");
+      assert.ok(block?.kind === "agent");
+      assert.deepEqual(parseAgentStream("pi", block.stdout), ["First", "Second", "Third"].map((text) => ({ kind: "text", text })));
+    }
+  });
+
   it("renders Pi completed-log tails without leaking JSON or replaying the live reply", () => {
     const frame = `${JSON.stringify({ type: "message_end", message: {
       role: "assistant", content: [{ type: "text", text: "你好！我是 Jack。" }],

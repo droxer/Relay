@@ -131,6 +131,18 @@ export class PiStreamDecoder {
   }
 
   private snapshot(message: Record<string, unknown>): PiStreamEvent[] {
+    // A compact final snapshot can omit thinking/tool blocks, shifting the
+    // reply to index zero. Match text blocks in order within this message only.
+    const content = message.text ?? message.content;
+    const compact = typeof content === "string" ? [content]
+      : Array.isArray(content) ? content.map((item) => asRecord(item).text) : [];
+    if (compact.length && compact.every((text) => typeof text === "string")) {
+      const streamed = [...this.blocks.values()].filter((block) => block.kind === "text")
+        .sort((a, b) => a.index - b.index);
+      if (streamed.length === compact.length && streamed.every((block, i) => compact[i].startsWith(block.text))) {
+        return streamed.flatMap((block, i) => this.content("text", block.index, compact[i]));
+      }
+    }
     if (typeof message.text === "string" || typeof message.content === "string") {
       return this.content("text", 0, message.text ?? message.content);
     }
