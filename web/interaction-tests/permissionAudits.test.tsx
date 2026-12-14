@@ -9,10 +9,10 @@ it.each(["allow", "allow_always", "allow_granted"] as const)("keeps the complete
   ] } }) + "\n";
   const { container } = render(<AgentStream
     agent="claude" stdout={stdout} stderr="" streaming={false} collaborations={[]}
-    permissions={[{ id: "allow_1", toolName: "Bash", toolUseId: "toolu_1", outcome, tone: "info", label: "You allowed Bash", detail: command }]}
+    permissions={[{ id: "allow_1", toolName: "Bash", toolUseId: "toolu_1", outcome, tone: "info", label: "Allowed Bash", detail: command }]}
   />);
 
-  expect(screen.getByText(`agent_stream.permission.${outcome}`).getAttribute("title")).toBe(`You allowed Bash · ${command}`);
+  expect(screen.getByText(`agent_stream.permission.${outcome}`).getAttribute("title")).toBe(`Allowed Bash · ${command}`);
   expect(container.querySelectorAll(".agent-tool .agent-permission-mark")).toHaveLength(1);
   expect(container.querySelectorAll(".agent-permission-line")).toHaveLength(0);
 });
