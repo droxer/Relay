@@ -1,0 +1,96 @@
+/* The thread's handoff record: one expandable card under the transcript. */
+.handoff-record {
+  margin: var(--sp-3) 0 var(--sp-5);
+  padding: var(--sp-3) var(--sp-4);
+  border: var(--hairline);
+  border-radius: var(--r-3);
+  color: var(--ink-1);
+  overflow-wrap: anywhere;
+}
+
+.handoff-record summary {
+  min-height: var(--touch-target);
+  align-content: center;
+  cursor: pointer;
+  font: var(--type-label);
+}
+
+.handoff-record-title { display: block; }
+
+.handoff-record-status,
+.handoff-record-next,
+.handoff-record-source,
+.handoff-record-note {
+  display: block;
+  margin-top: var(--sp-1);
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.handoff-record-body {
+  display: grid;
+  gap: var(--sp-3);
+  margin-top: var(--sp-2);
+}
+
+.handoff-record-body h3 {
+  margin: 0 0 var(--sp-1);
+  color: var(--ink-2);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+}
+
+.handoff-record-body ul {
+  margin: 0;
+  padding-inline-start: var(--sp-5);
+}
+
+.handoff-record-body p { margin: 0; }
+
+.handoff-record-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.handoff-record-raw {
+  max-height: calc(var(--fs-code) * 1.5 * 16);
+  margin: 0;
+  overflow: auto;
+  padding: var(--sp-1-5) var(--sp-2);
+  border: var(--hairline-soft);
+  border-radius: var(--r-2);
+  background: var(--surface-0);
+  color: var(--ink-2);
+  font: var(--type-code);
+  letter-spacing: var(--type-code-track);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.handoff-record-draft-label {
+  display: block;
+  margin-bottom: var(--sp-1);
+  color: var(--ink-2);
+  font: var(--type-meta);
+}
+
+.handoff-record-draft {
+  width: 100%;
+  padding: var(--sp-1-5) var(--sp-2);
+  border: var(--hairline);
+  border-radius: var(--r-2);
+  background: var(--surface-0);
+  color: var(--ink-1);
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
+  resize: vertical;
+}
+
+.handoff-record-update,
+.handoff-record-live,
+.handoff-record-receipt {
+  display: grid;
+  gap: var(--sp-2);
+}

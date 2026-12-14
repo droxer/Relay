@@ -45,6 +45,7 @@ from .rows import (
     hydrate_session_logs,
 )
 from .state import SessionStoreState
+from .transfers import task_transfers
 
 # Where a summary page ends: the last row's ``updated_at`` and id.
 SummaryPosition = tuple[datetime, str]
@@ -323,13 +324,18 @@ class SessionReadRows(SessionStoreState):
         statement = select(
             sessions.c.id, sessions.c.owner_user_id.label("ownerUserId"), sessions.c.status,
             sessions.c.snapshot["workflowRuns"].label("workflowRuns"),
+            sessions.c.snapshot["collaborationRounds"].label("collaborationRounds"),
+            sessions.c.snapshot["agentRuns"].label("agentRuns"),
             sessions.c.snapshot["activeWorkflowRunId"].as_string().label("activeWorkflowRunId"),
         ).where(sessions.c.owner_user_id == owner_user_id)
         results: dict[str, dict[str, Any]] = {}
         with store_transaction(self.engine) as conn:
             for start in range(0, len(ids), 500):
                 for row in conn.execute(statement.where(sessions.c.id.in_(ids[start:start + 500]))).mappings():
-                    results[row["id"]] = {**row, "workflowRuns": row["workflowRuns"] or []}
+                    data = dict(row)
+                    transfers = task_transfers(data)
+                    del data["agentRuns"], data["collaborationRounds"]
+                    results[row["id"]] = {**data, "workflowRuns": row["workflowRuns"] or [], **transfers}
         return [results[session_id] for session_id in dict.fromkeys(ids) if session_id in results]
 
     def list_sessions(

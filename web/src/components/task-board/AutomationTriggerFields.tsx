@@ -65,7 +65,7 @@ export function EventTriggerFields({ trigger, agents, teams, projects, onChange 
   const errorId = useId();
   const titleLabelId = useId();
   const filtersLabelId = useId();
-  if (trigger.kind === "schedule" || trigger.kind === "webhook") return null;
+  if (trigger.kind === "schedule" || trigger.kind === "webhook" || trigger.kind === "connection") return null;
   const filters = trigger.filters ?? {};
   const setFilter = (key: keyof RoutineTriggerFilters, value: string) =>
     onChange({ ...trigger, filters: { ...filters, [key]: value === ANY ? undefined : value } });

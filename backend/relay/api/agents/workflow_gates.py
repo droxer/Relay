@@ -8,6 +8,8 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 from fastapi import APIRouter, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
+from ...core.daemon_capabilities import connection_runtime_error
+from ..connections.routes import connection_errors, service as connection_service
 from ...core.workflow_selection import predefined_style
 from ...collaboration.models import RunIntent
 from ...collaboration.service import CollaborationConductor
@@ -34,7 +36,7 @@ router = APIRouter()
 
 
 def _body(body: dict[str, Any]) -> tuple[str, str]:
-    if set(body) != {"requestId", "taskGoal"}:
+    if set(body) - {"connectionGrants"} != {"requestId", "taskGoal"}:
         raise HTTPException(400, "workflow_staging_body_invalid")
     request_id, goal = body["requestId"], body["taskGoal"]
     if not isinstance(request_id, str) or len(request_id) > 36:
@@ -118,6 +120,14 @@ def stage_workflow_gate(
                 "workspaceLayout": "project", "workspaceSubpath": project["workspaceSubpath"],
                 "taskGoal": goal,
             }, assignments)
+            if "connectionGrants" in _request_body:
+                with connection_errors():
+                    grants = connection_service(ctx).set_grants(owner, "thread", session_id, _request_body["connectionGrants"])
+                if grants:
+                    for assignment in assignments:
+                        reason = connection_runtime_error(node, assignment["executorKind"])
+                        if reason:
+                            raise HTTPException(409, reason)
             if (current_workflow_run(session)["status"] == "ready" or "parallelSteps" in current_workflow_run(session)) and session.get("status") not in ("completed", "failed", "cancelled"):
                 session = ctx.registry.admit_workflow_first_step(
                     session["id"], validate=lambda snapshot: validate_workflow_write(ctx, owner, snapshot),
@@ -144,7 +154,7 @@ async def start_team_workflow(
     request_id, goal = _body(_request_body)
     try:
         return await CollaborationConductor(ctx).submit(RunIntent(
-            task_goal=goal, session_id=None, raw_assignments=None, requested_team_id=team_id, style=style,
+            task_goal=goal, connection_grants=_request_body.get("connectionGrants"), session_id=None, raw_assignments=None, requested_team_id=team_id, style=style,
             idempotency_key=f"workflow:{team_id}:{workflow_id}:{request_id}",
         ), {"userId": team["ownerUserId"], "isAdmin": False})
     except CollaborationError as error:

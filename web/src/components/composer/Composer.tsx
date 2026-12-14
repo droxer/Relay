@@ -65,7 +65,8 @@ export type ComposerSendOptions = {
  *  sent as written — a leading "@" is the agent's wording, not an address.
  *  `questionId`: the wait this message answers (see `AwaitingInput`).
  *  `approve`: the answer approves that wait's held step. */
-export type ComposerDispatchOptions = { userMessageId?: string; attachmentIds?: string[]; connectionGrants?: ConnectionGrant[]; literal?: boolean; questionId?: string; approve?: boolean };
+export type MentionAction = { kind: "delegate" | "handoff"; targetId: string; requesterId: string; sessionId: string };
+export type ComposerDispatchOptions = { mentionAction?: MentionAction; userMessageId?: string; attachmentIds?: string[]; connectionGrants?: ConnectionGrant[]; literal?: boolean; questionId?: string; approve?: boolean };
 
 // Message composer: textarea, agent control, and the send/cancel
 // control. Draft state stays inside this component so every
@@ -73,6 +74,7 @@ export type ComposerDispatchOptions = { userMessageId?: string; attachmentIds?: 
 const ComposerView = forwardRef<ComposerHandle, {
   draftKey?: string;
   sessionId?: string;
+  requesterId?: string;
   taskId?: string | null;
   canEditConnections?: boolean;
   logicalAgents: UserAgent[];
@@ -136,7 +138,7 @@ const ComposerView = forwardRef<ComposerHandle, {
   /** Replaces the default placeholder, e.g. to name who is being answered. */
   placeholder?: string;
 }>(function Composer({
-  draftKey, sessionId, taskId, canEditConnections = true, logicalAgents, activeLogicalAgentId, onLogicalAgentPicked,
+  draftKey, sessionId, requesterId, taskId, canEditConnections = true, logicalAgents, activeLogicalAgentId, onLogicalAgentPicked,
   teams, activeTeamId, onTeamPicked, activeAgentDisplayName, workingAgentName, showWorkingLine = false, selectedUser,
   initializingThread, contextPending = false, projectName, draftProject, projectRoom = null,
   projectRoomSelected = false, onProjectRoomPicked, readOnly = false,
@@ -200,6 +202,16 @@ const ComposerView = forwardRef<ComposerHandle, {
     ?? targetTeam?.name
     ?? (roomSelected && projectRoom?.projectLead ? t("project.roles.project_manager")
       : roomSelected && projectRoom?.agentIds.length ? t("composer.target_room") : activeAgentDisplayName);
+  const requester = logicalAgents.find(agent => agent.id === requesterId);
+  const singleTarget = sessionId && requesterId && !initializingThread && !readOnly
+    && parsed.mentions.length === 1 && !parsed.blocked && addressedLogicalAgentId !== requesterId
+    ? addressedLogicalAgentId : null;
+  const [action, setAction] = useState<MentionAction | null>(null);
+  if (action && (action.sessionId !== sessionId || action.targetId !== singleTarget || action.requesterId !== requesterId)) {
+    setAction(null);
+  }
+  const canDelegate = requester && singleTarget && mentionCandidates.some(c => c.id === requester.id && c.eligible)
+    && (requester.delegationAgentIds == null || requester.delegationAgentIds.includes(singleTarget));
   const highlightRef = useRef<HTMLDivElement | null>(null);
   const [composing, setComposing] = useState(false);
   const mentions = useMentionAutocomplete({
@@ -264,13 +276,15 @@ const ComposerView = forwardRef<ComposerHandle, {
   // already drifted: the button also refused a staged thread with no computer
   // picked, but `triggerSend` did not, so the keyboard shortcut dispatched a round with no
   // runtime — the very bypass the mention comment below was added to close.
-  const targetAgent = !targetTeam && !roomSelected
-    ? logicalAgents.find((agent) => agent.id === (addressedLogicalAgentId ?? activeLogicalAgentId))
-    : undefined;
-  const connectionCompatibilityWarning = initializingThread && connections.grants.length > 0
-    ? uploadNode && !uploadNode.capabilities?.includes("service-connections")
+  const recipients = addressedLogicalAgentId ? parsed.addressAgentIds
+    : roomSelected && projectRoom ? projectRoom.agentIds : targetTeam?.memberAgentIds ?? [activeLogicalAgentId];
+  const runtimes = logicalAgents.filter(agent => recipients?.includes(agent.id)).map(agent => agent.executorKind);
+  const needsAdapter = runtimes.some(runtime => !["codex", "claude"].includes(runtime));
+  const connectionCompatibilityWarning = connections.grants.length > 0
+    ? uploadNode && (!uploadNode.capabilities?.includes("service-connections")
+        || (needsAdapter && !uploadNode.capabilities.includes("connection-adapters")))
       ? t("composer.connections_client_outdated")
-      : targetAgent && !connectionRuntimeSupported(targetAgent.executorKind)
+      : runtimes.some(runtime => !connectionRuntimeSupported(runtime))
         ? t("composer.connections_runtime_unsupported")
         : undefined
     : undefined;
@@ -282,10 +296,12 @@ const ComposerView = forwardRef<ComposerHandle, {
     || (!composerText.trim() && !imageInput.images.length)
     || (initializingThread && !projectName && !runtimeNodeId)
     || (initializingThread && defaultWorkflowId(targetTeam) === RETIRED_WORKFLOW_ID);
-  const cannotSend = cannotSendAsWritten || parsed.blocked;
+  const cannotSend = cannotSendAsWritten || parsed.blocked || Boolean(action && (
+    imageInput.images.length || (action.kind === "delegate" && (!canDelegate || !composerText.slice(parsed.mentions[0]?.end).trim()))
+  ));
   // A draft written mid-run waits in the queue. Text only: an image is an
   // upload bound to this box, so a draft carrying one waits here instead.
-  const canQueue = !hasUnconfirmedSend && running && !!onQueue && !readOnly && !!composerText.trim() && !imageInput.images.length && !imageInput.busy;
+  const canQueue = !action && !hasUnconfirmedSend && running && !!onQueue && !readOnly && !!composerText.trim() && !imageInput.images.length && !imageInput.busy;
   const triggerSend = async (intent?: ThreadMessageInput["intent"], literal = false, approve = false, userMessageId?: string): Promise<boolean> => {
     if (sendingKeys.current.has(sendScope) || queuePending || !mounted.current) return false;
     const enqueue = !literal && canQueue ? onQueue : undefined;
@@ -315,6 +331,7 @@ const ComposerView = forwardRef<ComposerHandle, {
       }
 
       const sent = await onSend(undefined, intent, {
+        ...(!literal && !userMessageId && action ? { mentionAction: action } : {}),
         ...(userMessageId ? { userMessageId } : {}),
         ...(literal ? { literal: true } : {}),
         ...(approve ? { approve: true } : {}),
@@ -324,6 +341,9 @@ const ComposerView = forwardRef<ComposerHandle, {
       if (sent === false) return false;
       if (!mounted.current) return true;
       if (currentDraft.current.key === draftKey) {
+        if (action && !literal && !userMessageId && currentDraft.current.text === composerText) {
+          setComposerText("");
+        }
         imageInput.clear();
         if (initializingThread) connections.clearDraft();
       }
@@ -478,6 +498,22 @@ const ComposerView = forwardRef<ComposerHandle, {
       <div className="composer-input-wrap" data-running={running || undefined}>
         <div className="composer-input">
           <ComposerImagePreviews input={imageInput} />
+          {singleTarget && requesterId && sessionId && (!running || action) ? (
+            <div className="mention-actions" role="group" aria-label={t("delegation.mode")}>
+              {(["direct", "delegate", "handoff"] as const).map(kind => (
+                <button key={kind} type="button" aria-pressed={(action?.kind ?? "direct") === kind}
+                  disabled={sendPending || (kind === "delegate" && !canDelegate)}
+                  onClick={() => {
+                    setAction(kind === "direct" ? null : { kind, requesterId, sessionId, targetId: singleTarget });
+                    textareaRef.current?.focus();
+                  }}>
+                  {t(`delegation.action_${kind}`)}
+                </button>
+              ))}
+              {action ? <span role="status">{t(imageInput.images.length ? "delegation.text_only" : `delegation.hint_${action.kind}`,
+                { requester: requester?.displayName, target: targetName })}</span> : null}
+            </div>
+          ) : null}
           <MentionPopup matches={mentions.matches} onPick={mentions.pick}>
           {/* The mirror sits under the textarea inside a positioned wrapper so
               the pills track the text through resize and scroll. */}

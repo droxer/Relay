@@ -17,7 +17,7 @@ import {
   LiveMessageDeliveryUnknown,
   listenForLiveMessages,
   NATIVE_RUNTIME_STARTUP_TIMEOUT_MS,
-  runtimeEnv,
+  runtimeEnv, connectionServers,
   type LiveMessageHandler,
   type LiveMessageListener,
 } from "./protocol.js";
@@ -108,6 +108,7 @@ export async function runOpenCodeAcp(options: OpenCodeAcpOptions, io: OpenCodeAc
             markStarted,
             progress,
             writer,
+            connectionServers(io.env),
           );
           if (stopReason !== "end_turn") {
             reportFailure(io, writer, `OpenCode stopped the turn (${stopReason}).`);
@@ -137,13 +138,14 @@ async function runPrompt(
   markStarted: () => void,
   progress: { active?: ActivePrompt },
   writer: RunJsonWriter,
+  mcpServers: Record<string, unknown>[],
 ): Promise<string> {
   await connection.request("initialize", {
     protocolVersion: ACP_PROTOCOL_VERSION,
     // OpenCode runs its own tools; the adapter offers no file system or terminal.
     clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
   });
-  const session = asRecord(await connection.request("session/new", { cwd: options.cwd, mcpServers: [] }));
+  const session = asRecord(await connection.request("session/new", { cwd: options.cwd, mcpServers }));
   const sessionId = session.sessionId;
   if (typeof sessionId !== "string" || !sessionId) throw new Error("OpenCode did not open a session");
   if (options.model) {

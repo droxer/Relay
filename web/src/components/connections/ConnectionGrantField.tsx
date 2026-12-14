@@ -15,7 +15,7 @@ interface Props {
   targetId?: string;
   disabled?: boolean;
   mailOnly?: boolean;
-  onChange: (grants: ConnectionGrant[]) => void;
+  onChange: (grants: ConnectionGrant[], baseline: string[]) => void;
 }
 
 function connectionDisplayName(connection: ServiceConnection): string {
@@ -136,7 +136,7 @@ function ConnectionGrantContent({ targetType = "thread", targetId, disabled, onC
     if (readonly) return;
     const others = selected.filter(grant => grant.connectionId !== connectionId);
     const prior = selected.find(grant => grant.connectionId === connectionId);
-    onChange(patch ? [...others, { connectionId, resources: [], actions: [], ...prior, ...patch }] : others);
+    onChange(patch ? [...others, { connectionId, resources: [], actions: [], ...prior, ...patch }] : others, (savedData?.grants ?? []).map(grant => grant.id!));
   };
   return <div className="connection-grants-body">
       <p className="connections-hint">{t("connections.grant_hint")}</p>

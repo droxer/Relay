@@ -6,6 +6,8 @@ import type { ComposerHandle } from "../components/composer/Composer";
 import type { useRelayMutations } from "./useRelayMutations";
 import type { useTranscriptPin } from "./useTranscriptPin";
 import type { useThreadTargets } from "./useThreadTargets";
+import { parseMentions } from "../lib/mentions";
+import { recordOwnerAgentId } from "../lib/handoffRecord";
 import { chooseSendAction, sendThreadSessionId, suppressActiveSessionDuringPendingSend } from "../lib/sendAction";
 import { canCancelThreadRun, threadCancelNodeId } from "../lib/threadRunning";
 import { resolveThreadMessageAddress, threadMessageInput, threadMessageOperationKey, threadRoundTeam } from "../lib/messageRouting";
@@ -130,9 +132,9 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
   async function sendMessage(
     requestedStyle?: import("../types").CollaborationStyle,
     intent: import("../types").ThreadMessageInput["intent"] = "accomplish",
-    { literal = false, questionId, approve = false, attachmentIds = [], connectionGrants, userMessageId: queuedMessageId }: import("../components/composer/Composer").ComposerDispatchOptions = {},
+    { mentionAction, literal = false, questionId, approve = false, attachmentIds = [], connectionGrants, userMessageId: queuedMessageId }: import("../components/composer/Composer").ComposerDispatchOptions = {},
   ) {
-    const raw = composerRef.current?.getText().trim() ?? "";
+    let raw = composerRef.current?.getText().trim() ?? "";
     if ((!raw && !attachmentIds.length) || !selectedUser || threadRunning || projectDispatchDisabled || pending.read()) return false;
     if (requiresRuntimeSelection && !selectedThreadNodeId) {
       reportMutationError("Computer required", null, t("errors.thread_computer_required"));
@@ -152,6 +154,22 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
     const sessionId = action.kind === "append" ? action.sessionId : undefined;
     const sendKey = threadSendKey(selectedUser, sessionId, threadDraftId);
     if (sessionId !== activeThreadId || useThreadSendStore.getState().operations[sendKey]?.dispatching) return false;
+    if (mentionAction) {
+      const { kind, requesterId, targetId } = mentionAction;
+      const parsed = parseMentions(raw, threadMentionCandidates);
+      const target = parsed.mentions[0];
+      if (!sessionId || sessionId !== mentionAction.sessionId || requesterId !== recordOwnerAgentId(activeSession)
+        || requesterId === targetId || parsed.blocked || parsed.mentions.length !== 1 || target?.agentId !== targetId
+        || attachmentIds.length || literal || questionId || approve) return false;
+      const objective = raw.slice(target.end).trim();
+      if (kind === "handoff") {
+        return dispatchRecovery({ prefer: targetId, kind, note: objective || undefined,
+          failureLabel: "Failed to send handoff", failureMessageKey: "errors.send_handoff" });
+      }
+      const requester = composerLogicalAgents.find(agent => agent.id === requesterId);
+      if (!objective || !requester || (requester.delegationAgentIds != null && !requester.delegationAgentIds.includes(targetId))) return false;
+      raw = [t("delegation.request", { target: target.text, targetId }), objective].join("\n");
+    }
     // A team picked while staging a new thread turns the message into a team
     // thread: no single-agent routing, the backend expands the roster.
     const pendingTeam = action.kind === "create" && pendingThreadTeamId
@@ -167,7 +185,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
           roomTarget: projectRoomTarget,
         })
       : { teamId: null, addressTeamId: null };
-    const addressedTeamId = roundTeam.addressTeamId
+    const addressedTeamId = !mentionAction && roundTeam.addressTeamId
       && composerTeams.some((team) => team.id === roundTeam.addressTeamId)
       ? roundTeam.addressTeamId
       : null;
@@ -185,9 +203,9 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
       text: raw,
       literal,
       candidates: threadMentionCandidates,
-      defaultAgentId: projectDefaultRecipient || pendingTeam || roundTeam.teamId
+      defaultAgentId: mentionAction?.requesterId ?? (projectDefaultRecipient || pendingTeam || roundTeam.teamId
         ? undefined
-        : activeLogicalAgentId,
+        : activeLogicalAgentId),
     });
     if (messageAddress.blocked) {
       reportMutationError(
@@ -214,7 +232,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
       intent,
       addressAgentIds: messageAddress.addressAgentIds,
       addressTeamId: addressedTeamId,
-      style: roundTeam.teamId ? requestedStyle : undefined,
+      style: !mentionAction && roundTeam.teamId ? requestedStyle : undefined,
       questionId,
       approve,
     });
@@ -227,7 +245,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
           addressAgentIds: messageAddress.addressAgentIds,
           addressTeamId: addressedTeamId,
           userMessageId,
-          workflowId: roundTeam.teamId && requestedStyle ? `preset:${requestedStyle}` : undefined,
+          workflowId: !mentionAction && roundTeam.teamId && requestedStyle ? `preset:${requestedStyle}` : undefined,
           questionId,
           approve,
         }), attachmentIds } }
@@ -417,6 +435,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
     kind,
     note,
     resume = false,
+    fromPanel = false,
     failureLabel,
     failureMessageKey,
   }: {
@@ -426,6 +445,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
     note?: string;
     /** Rerun inside the agent's own runtime conversation instead of afresh. */
     resume?: boolean;
+    fromPanel?: boolean;
     failureLabel: string;
     failureMessageKey: string;
   }) {
@@ -474,7 +494,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
       recoveryOperationIdsRef.current.delete(recoveryKey);
       if (view.isCurrent()) {
         useRelayStore.getState().setSelectedSessionId(done.id);
-        if (kind === "handoff") useHandoffStore.getState().finishSend();
+        if (fromPanel) useHandoffStore.getState().finishSend();
         syncThreadUrl(done.id, true, done.projectId ?? activeSession.projectId, undefined, threadComputerId(done));
       }
       if (useThreadSendStore.getState().operations[sendKey]?.stopRequested) await cancelSessionRun(done.id, done.projectId);
@@ -551,6 +571,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
     const { agentId, note } = useHandoffStore.getState();
     await dispatchRecovery({
       prefer: agentId,
+      fromPanel: true,
       kind: "handoff",
       note: note.trim() || undefined,
       failureLabel: "Failed to send handoff",

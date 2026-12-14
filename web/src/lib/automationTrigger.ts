@@ -6,7 +6,7 @@ type Translate = (key: string, options?: Record<string, unknown>) => string;
 /* What starts an automation. Mirrors backend/relay/automations/model.py —
    keep the kinds, `on` values, and filter rules in step with it. */
 
-export const TRIGGER_KINDS: readonly RoutineTriggerKind[] = ["schedule", "task_event", "run_event", "webhook"];
+export const TRIGGER_KINDS: readonly RoutineTriggerKind[] = ["schedule", "task_event", "run_event", "webhook", "connection"];
 export const MAX_TRIGGERS = 5;
 export const TRIGGER_ON: Readonly<Record<"task_event" | "run_event", readonly RoutineTriggerOn[]>> = {
   task_event: ["status_changed", "created"],
@@ -24,12 +24,13 @@ export function triggersOf(task: { routineTriggers?: RoutineTrigger[] | null }):
 
 export function triggerForKind(kind: RoutineTriggerKind): RoutineTrigger {
   if (kind === "schedule") return { kind, schedule: defaultSchedule() };
+  if (kind === "connection") return { kind, on: "new_mail", connectionId: "", resource: "" };
   if (isEventKind(kind)) return { kind, on: TRIGGER_ON[kind][0] };
   return { kind: "webhook" };
 }
 
 export function normalizeTriggerForSave(trigger: RoutineTrigger): RoutineTrigger {
-  if (trigger.kind === "schedule") return trigger;
+  if (trigger.kind === "schedule" || trigger.kind === "connection") return trigger;
   if (trigger.kind === "webhook") return { kind: "webhook" };
   const on = trigger.on && TRIGGER_ON[trigger.kind].includes(trigger.on) ? trigger.on : TRIGGER_ON[trigger.kind][0];
   const entries = Object.entries(trigger.filters ?? {})
@@ -46,6 +47,7 @@ export function triggersEqual(a: RoutineTrigger[], b: RoutineTrigger[]): boolean
 
 /** The i18n key of the first problem the form must show, or null. */
 export function triggerError(trigger: RoutineTrigger): string | null {
+  if (trigger.kind === "connection") return trigger.connectionId && trigger.resource ? null : "connections.trigger_required";
   if (trigger.kind === "schedule") return scheduleError(trigger.schedule);
   const title = "filters" in trigger ? trigger.filters?.titleContains ?? "" : "";
   return title.length > TITLE_CONTAINS_MAX ? "automation.errors.title_too_long" : null;
@@ -58,6 +60,7 @@ const FIRED_BY_KEYS: Readonly<Record<string, string>> = {
   "run.completed": "run_completed",
   "run.failed": "run_failed",
   webhook: "webhook",
+  connection: "connection",
   manual: "manual",
   schedule: "schedule",
 };
@@ -86,8 +89,9 @@ export function runTriggerLabel(run: Pick<TaskRun, "triggerKind" | "triggerSumma
 /** One short phrase for one trigger. */
 export function describeTrigger(trigger: RoutineTrigger, t: Translate): string {
   if (trigger.kind === "schedule") return t(`automation.presets.${presetOf(trigger.schedule.repeat)}`);
+  if (trigger.kind === "connection") return t(`connections.${trigger.on}`);
   if (trigger.kind === "webhook") return t("automation.kinds.webhook");
-  const on = trigger.on ?? TRIGGER_ON[trigger.kind][0];
+  const on = trigger.on;
   return (on === "status_changed" ? statusLabel(trigger.filters?.toStatus, t) : null)
     ?? t(`automation.ledger.${ON_KEYS[on]}`);
 }

@@ -179,6 +179,15 @@ def test_task_keeps_its_execution_owner_through_handoff(env):
     assert after["status"] == before["status"]
     assert before["executionOwner"]
     assert after["executionOwner"] == before["executionOwner"]
+    history = client.get(f"/api/v1/tasks/{task_id}/workflow-history").json()["threads"]
+    [transfer] = history[0]["taskTransfers"]
+    assert transfer["kind"] == "recovery"
+    assert transfer["from"] == first_agent["id"]
+    assert transfer["to"] == replacement["id"]
+    assert transfer["stage"] == "queued"
+    finish(app, successor, "run.executing")
+    history = client.get(f"/api/v1/tasks/{task_id}/workflow-history").json()["threads"]
+    assert history[0]["taskTransfers"][0]["stage"] == "assigned"
     assert successor["logicalAgentId"] == replacement["id"]
     assert successor["workspaceSubpath"] == first["workspaceSubpath"]
     assert app.state.session_store.get_session(first["sessionId"])["collaborationRounds"][-1]["workScope"] == {
@@ -187,6 +196,8 @@ def test_task_keeps_its_execution_owner_through_handoff(env):
     assert "Include the final checklist." in successor["state"]["prior_conversation"]
     finish(app, successor, "run.completed", exit_code=0, roundResult={"status": "done"})
     assert app.state.task_store.get_task(task_id)["status"] == "done"
+    history = client.get(f"/api/v1/tasks/{task_id}/workflow-history").json()["threads"]
+    assert history[0]["taskTransfers"][0]["stage"] == "completed"
 
 
 def test_stopping_a_run_takes_priority_over_a_late_error(env):

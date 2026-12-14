@@ -44,10 +44,10 @@ it("selects explicit resources and read actions for a work draft", async () => {
   const view = render(<ConnectionGrantField value={[]} onChange={onChange} />, { wrapper: Wrapper });
   fireEvent.click(await screen.findByText("connections.title"));
   fireEvent.click(await screen.findByRole("checkbox", { name: /Personal/ }));
-  expect(onChange).toHaveBeenCalledWith([{ connectionId: "github-1", resources: [], actions: ["github.list_issues"] }]);
+  expect(onChange).toHaveBeenCalledWith([{ connectionId: "github-1", resources: [], actions: ["github.list_issues"] }], []);
   view.rerender(<ConnectionGrantField value={[{ connectionId: "github-1", resources: [], actions: ["github.list_issues"] }]} onChange={onChange} />);
   fireEvent.click(await screen.findByRole("checkbox", { name: "octo/hello" }));
-  await waitFor(() => expect(onChange).toHaveBeenLastCalledWith([{ connectionId: "github-1", resources: ["octo/hello"], actions: ["github.list_issues"] }]));
+  await waitFor(() => expect(onChange).toHaveBeenLastCalledWith([{ connectionId: "github-1", resources: ["octo/hello"], actions: ["github.list_issues"] }], []));
 });
 
 it("explains mail consent before leaving Settings and shows the deployment availability", async () => {
@@ -74,7 +74,7 @@ it("requires an explicit list permission before allowing mail body access", asyn
   const view = render(<ConnectionGrantField value={[]} onChange={onChange} />, { wrapper: Wrapper });
   fireEvent.click(await screen.findByText("connections.title"));
   fireEvent.click(await screen.findByRole("checkbox", { name: /Gmail mailbox/ }));
-  expect(onChange).toHaveBeenLastCalledWith([{ connectionId: "gmail-1", resources: [], actions: [] }]);
+  expect(onChange).toHaveBeenLastCalledWith([{ connectionId: "gmail-1", resources: [], actions: [] }], []);
   const grant = { connectionId: "gmail-1", resources: ["inbox"], actions: [] };
   view.rerender(<ConnectionGrantField value={[grant]} onChange={onChange} />);
   const body = await screen.findByRole("checkbox", { name: "connections.action.gmail_get_message" });
@@ -82,7 +82,7 @@ it("requires an explicit list permission before allowing mail body access", asyn
   expect(await screen.findByText("connections.mail_shared_with_agent")).toBeTruthy();
   view.rerender(<ConnectionGrantField value={[{ ...grant, actions: ["gmail.list_messages", "gmail.get_message"] }]} onChange={onChange} />);
   fireEvent.click(screen.getByRole("checkbox", { name: "connections.action.gmail_list_messages" }));
-  expect(onChange).toHaveBeenLastCalledWith([grant]);
+  expect(onChange).toHaveBeenLastCalledWith([grant], []);
 });
 
 function composer(
@@ -189,7 +189,9 @@ it("loads and updates connections in an existing Task Thread composer", async ()
 
   const remove = await screen.findByRole("button", { name: "composer.remove_connection" });
   fireEvent.click(remove);
-  await waitFor(() => expect(connectionsApi.saveConnectionGrants).toHaveBeenCalledWith("thread", "session-task-1", []));
+  await waitFor(() => expect(connectionsApi.saveConnectionGrants).toHaveBeenCalledWith("thread", "session-task-1", [], [
+    { id: "g1", revision: 1, connectionId: "github-1", resources: ["octo/hello"], actions: ["github.list_issues"] },
+  ]));
   view.unmount();
 });
 

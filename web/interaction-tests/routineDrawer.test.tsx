@@ -153,7 +153,7 @@ it("offers only a schedule or Run now when the server switches triggers off", as
 it("offers every trigger kind while the switch is unknown or on", () => {
   session.capabilities = undefined;
   render(<Form initial={emptyRoutineForm(user)} />);
-  expect(kindOptions()).toEqual(["automation.kinds.schedule", "automation.kinds.task_event", "automation.kinds.run_event", "automation.kinds.webhook", "automation.kinds.none"]);
+  expect(kindOptions()).toEqual(["automation.kinds.schedule", "automation.kinds.task_event", "automation.kinds.run_event", "automation.kinds.webhook", "automation.kinds.connection", "automation.kinds.none"]);
 });
 
 it("lists several triggers read-only and keeps them", () => {

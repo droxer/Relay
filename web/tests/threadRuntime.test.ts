@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { teamsForThreadNode, threadNodeOffline } from "../src/lib/threadRuntime.js";
+import { teamsForThreadNode, threadNodeOffline, threadComputerSignature } from "../src/lib/threadRuntime.js";
 
 type TestNode = {
   id: string;
@@ -27,6 +27,12 @@ function node(overrides: Partial<TestNode> = {}): TestNode {
 function session(overrides: Record<string, unknown> = {}) {
   return { daemonNodeId: "sbx_alice", agentRuns: [], ...overrides };
 }
+
+it("refreshes composer access checks when the Computer upgrades its adapters", () => {
+  const before = { ...node(), capabilities: ["service-connections"] };
+  const after = { ...before, capabilities: [...before.capabilities, "connection-adapters"] };
+  assert.notEqual(threadComputerSignature([before]), threadComputerSignature([after]));
+});
 
 describe("threadNodeOffline", () => {
   it("is false when the pinned computer is online and fresh", () => {

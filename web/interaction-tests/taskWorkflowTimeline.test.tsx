@@ -149,3 +149,29 @@ it("uses individual reads when the backend predates batch history", async () => 
   await screen.findByRole("heading", { name: "workflow.latest_run" });
   expect(getThreadWorkflow).toHaveBeenCalledOnce();
 });
+
+it("keeps task transfers visible without a Workflow and excludes other work in the same Thread", async () => {
+  const thread = session("ordinary", "ready", "");
+  const transfer = {
+    roundId: "d", taskId: "task", kind: "delegate", from: "Ada", to: "Ben", stage: "reassigned",
+    description: "Check the patch", note: "Patch reviewed", evidence: ["12 tests passed"], result: "done",
+  } as const;
+  thread.taskTransfers = [
+    { ...transfer, evidence: [...transfer.evidence] },
+    { ...transfer, roundId: "other", taskId: "other", description: "Another task", evidence: [] },
+    { ...transfer, roundId: "h", kind: "recovery", stage: "queued", description: "Resume the patch", evidence: [], result: null, note: "" },
+  ];
+  vi.mocked(getTaskWorkflowHistory).mockResolvedValue({ threads: [thread] });
+  const open = vi.fn();
+  show([thread.id], "owner", open);
+  const section = await screen.findByRole("region", { name: "transfer.title" });
+  expect(within(section).getByText("transfer.recovery")).toBeTruthy();
+  expect(within(section).getByText("transfer.queued")).toBeTruthy();
+  expect(within(section).queryByText("Another task")).toBeNull();
+  fireEvent.click(within(section).getByText("transfer.delegate"));
+  expect(within(section).getByText("transfer.reassigned")).toBeTruthy();
+  expect(within(section).getByText("12 tests passed")).toBeTruthy();
+  const receipt = within(section).getByText("transfer.delegate").closest("details")!;
+  fireEvent.click(within(receipt).getByRole("link", { name: "backlog.open_thread" }));
+  expect(open).toHaveBeenCalledWith("ordinary");
+});

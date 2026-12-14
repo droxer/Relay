@@ -20,6 +20,7 @@ export type OpeningEvent =
   | { kind: "status_changed"; taskId: string; title: string; from: string; to: string }
   | { kind: "task_created"; taskId: string; title: string }
   | { kind: "run"; outcome: "completed" | "failed"; taskId?: string; title?: string; sessionId?: string; error?: string }
+  | { kind: "connection"; payload: string }
   | { kind: "webhook"; payload: string }
   | { kind: "other"; text: string };
 
@@ -53,6 +54,7 @@ const EVENT_TYPES_BY_LABEL: Readonly<Record<string, string>> = {
   "Run completed": "run.completed",
   "Run failed": "run.failed",
   Webhook: "webhook",
+  Connection: "connection",
   Manual: "manual",
   Schedule: "schedule",
 };
@@ -145,6 +147,8 @@ function parseEvent(text: string): OpeningEvent {
       ...(error ? { error } : {}),
     };
   }
+  const prefix = "Connection event (untrusted data) ";
+  if (text.startsWith(prefix)) return { kind: "connection", payload: text.slice(prefix.length) };
   const webhook = WEBHOOK.exec(text);
   if (webhook) return { kind: "webhook", payload: webhook[1] };
   return { kind: "other", text };
@@ -156,6 +160,7 @@ const TRIGGER_KINDS_BY_EVENT: Readonly<Record<string, RoutineOccurrenceTriggerKi
   "run.completed": "run_event",
   "run.failed": "run_event",
   webhook: "webhook",
+  connection: "connection",
   manual: "manual",
   schedule: "schedule",
 };

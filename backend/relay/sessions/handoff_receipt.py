@@ -73,6 +73,18 @@ def _checkpoint(content: bytes | None, assignment_id: str | None) -> dict[str, A
     return {"status": "recorded", "claims": claims}
 
 
+def checkpoint_claims(
+    content: bytes | None, assignment_id: str | None
+) -> dict[str, Any]:
+    """Validate recorded checkpoint bytes for a reader.
+
+    The one rule for what a checkpoint may claim, shared by the receipt and by
+    anyone showing the record: ``recorded`` with its claims, ``stale`` when it
+    was written for another assignment, ``invalid``, or ``snapshot_missing``.
+    """
+    return _checkpoint(content, assignment_id)
+
+
 def capture_handoff_receipt(
     session: dict[str, Any],
     context: dict[str, Any],

@@ -43,7 +43,7 @@ async def custom_workflow_entry(
         snapshot = workflow_execution_snapshot(team, workflow_id)
     except ValueError as error:
         raise HTTPException(409, str(error)) from error
-    if body.get('assignments') is not None or body.get('attachmentIds') or body.get('connectionGrants'):
+    if body.get('assignments') is not None or body.get('attachmentIds'):
         raise HTTPException(400, 'workflow_start_overrides_unsupported')
     project_id = body.get('projectId') or body.get('project_id')
     if project_id and project_id != snapshot['projectId']:
@@ -55,8 +55,11 @@ async def custom_workflow_entry(
             raise HTTPException(409, 'workflow_computer_mismatch')
     key = string_field(body, 'idempotencyKey') or string_field(body, 'idempotency_key') or str(uuid4())
     request_id = str(uuid5(NAMESPACE_URL, f'workflow-entry:{team["ownerUserId"]}:{key}'))
+    start: dict[str, Any] = {'requestId': request_id, 'taskGoal': goal}
+    if 'connectionGrants' in body:
+        start['connectionGrants'] = body['connectionGrants']
     session = await run_in_threadpool(stage_workflow_gate, team_id, request, ctx,
-                                    _request_body={'requestId': request_id, 'taskGoal': goal}, workflow_id=workflow_id)
+                                    _request_body=start, workflow_id=workflow_id)
     # Reconcile the composer's optimistic turn once, including retried HTTP responses.
     message_id = string_field(body, 'userMessageId') or str(uuid5(NAMESPACE_URL, f'workflow-entry-message:{session["id"]}'))
     session = await run_in_threadpool(_record_opening_turn, ctx, session['id'], team['ownerUserId'], goal, message_id)

@@ -110,35 +110,32 @@ export function RunningPanel({ rows, title, agentName, computerName, elapsed, hr
   onOpenAll: () => void;
 }) {
   const { t } = useTranslation();
+  if (rows.length === 0) return null;
   const more = <HomeLink className="home-link" href={allHref} onOpen={onOpenAll}>{t("home.all_threads")}</HomeLink>;
   return (
     <section className="home-card" aria-labelledby="home-running-title">
       <CardHeader id="home-running-title" title={t("home.running_now")} count={rows.length} more={more} />
-      {rows.length === 0 ? (
-        <p className="home-card-empty">{t("home.no_running")}</p>
-      ) : (
-        <ul className="home-list home-runs">
-          {rows.map((row) => {
-            const agent = agentName(row);
-            const computer = computerName(row);
-            return (
-              <li key={row.session.id}>
-                <HomeLink className="home-run" href={hrefFor(row)} onOpen={() => onOpen(row)}>
-                  <StateMark className="home-run-mark" tone={row.paused ? "warn" : "live"} />
-                  <span className="home-run-body">
-                    <span className="home-run-title">{title(row)}</span>
-                    <span className="home-run-sub">
-                      {[agent, computer].filter(Boolean).join(" · ")}
-                      {row.paused ? <span className="home-run-paused"> · {t("home.paused_for_permission")}</span> : null}
-                    </span>
+      <ul className="home-list home-runs">
+        {rows.map((row) => {
+          const agent = agentName(row);
+          const computer = computerName(row);
+          return (
+            <li key={row.session.id}>
+              <HomeLink className="home-run" href={hrefFor(row)} onOpen={() => onOpen(row)}>
+                <StateMark className="home-run-mark" tone={row.paused ? "warn" : "live"} />
+                <span className="home-run-body">
+                  <span className="home-run-title">{title(row)}</span>
+                  <span className="home-run-sub">
+                    {[agent, computer].filter(Boolean).join(" · ")}
+                    {row.paused ? <span className="home-run-paused"> · {t("home.paused_for_permission")}</span> : null}
                   </span>
-                  <span className="home-run-time tnum">{elapsed(row.startedAt)}</span>
-                </HomeLink>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                </span>
+                <span className="home-run-time tnum">{elapsed(row.startedAt)}</span>
+              </HomeLink>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

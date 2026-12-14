@@ -20,6 +20,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from .models import AGENT_NAMES
+
 DAEMON_CAPABILITY_IMAGE_ATTACHMENTS = "image-attachments"
 DAEMON_CAPABILITY_WORK_RESULTS = "work-results"
 DAEMON_CAPABILITY_DIRECT_DELEGATION = "direct-delegation"
@@ -69,6 +71,7 @@ DAEMON_CAPABILITY_REPORT_CLEANUP = "report-cleanup"
 # budget; keep unacknowledged output in the durable outbox for late replay.
 DAEMON_CAPABILITY_DURABLE_OUTPUT_ACK = "durable-output-ack"
 
+DAEMON_CAPABILITY_CONNECTION_ADAPTERS = "connection-adapters"
 DAEMON_CAPABILITY_SERVICE_CONNECTIONS = "service-connections"
 
 DAEMON_CAPABILITY_WORKSPACE_SCOPE = "workspace-scope"
@@ -131,6 +134,7 @@ DAEMON_CAPABILITY_PARALLEL_WORKFLOW = "parallel-workflow"
 # stop-and-send stands in for live messages, and a transcript replay stands in
 # for a continued conversation.
 DAEMON_RECOGNIZED_CAPABILITIES = DAEMON_NODE_CAPABILITIES | {
+    DAEMON_CAPABILITY_CONNECTION_ADAPTERS,
     DAEMON_CAPABILITY_WORKSPACE_LIST_THREAD_RECORDS,
     DAEMON_CAPABILITY_NATIVE_RUNTIME_STARTUP,
     DAEMON_CAPABILITY_LIVE_MESSAGES,
@@ -165,3 +169,13 @@ def missing_capabilities(
 
 def client_outdated(node: Mapping[str, Any]) -> bool:
     return bool(missing_capabilities(node))
+
+
+def connection_runtime_error(node: Mapping[str, Any] | None, runtime: str | None) -> str | None:
+    if runtime and runtime not in AGENT_NAMES:
+        return "connection_runtime_unsupported"
+    if not has_capability(node, DAEMON_CAPABILITY_SERVICE_CONNECTIONS) or (
+        runtime and runtime not in ("codex", "claude") and not has_capability(node, DAEMON_CAPABILITY_CONNECTION_ADAPTERS)
+    ):
+        return "connection_client_update_required"
+    return None

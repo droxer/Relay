@@ -68,12 +68,36 @@ def test_project_work_delegates_and_returns_only_among_members(project_context, 
     [child] = app.state.registry.take_commands(node["id"], f"token_{node['id']}")
     assert child["logicalAgentId"] == worker["id"]
     assert child["sessionId"] == first["sessionId"]
+    path = f"/api/v1/threads/{first['sessionId']}?view=workflow"
+    assert client.get(path).json()["taskTransfers"][0]["stage"] == "queued"
+    app.state.registry.handle_event(node["id"], {
+        "type": "run.executing", "commandId": child["id"], "leaseId": child["leaseId"],
+        "runId": child["runId"], "sessionId": child["sessionId"], "agent": child["agent"],
+    }, f"token_{node['id']}")
+    [transfer] = client.get(path).json()["taskTransfers"]
+    assert transfer["kind"] == "delegate"
+    assert (transfer["from"], transfer["to"], transfer["stage"]) == (lead["id"], worker["id"], "assigned")
     finish(app, node, child, {"status": "done", "evidence": ["Tests pass"]})
     [resumed] = app.state.registry.take_commands(node["id"], f"token_{node['id']}")
     assert resumed["logicalAgentId"] == lead["id"]
     request = app.state.registry.daemon_store.list_active_run_requests()[0]
     scope = request["state"]["_relay_collaboration_manifest"]["workScope"]
     assert scope["kind"] == "task"
+    history = client.get(f"/api/v1/tasks/{scope['taskId']}/workflow-history").json()["threads"]
+    thread = next(item for item in history if item["id"] == first["sessionId"])
+    assert "agentRuns" not in thread and "collaborationRounds" not in thread
+    [returned] = thread["taskTransfers"]
+    assert returned["taskId"] == scope["taskId"]
+    assert returned["stage"] == "returned"
+    assert returned["evidence"] == ["Tests pass"]
+    assert thread["taskTransfers"] == client.get(path).json()["taskTransfers"]
+    app.state.registry.handle_event(node["id"], {
+        "type": "run.executing", "commandId": resumed["id"], "leaseId": resumed["leaseId"],
+        "runId": resumed["runId"], "sessionId": resumed["sessionId"], "agent": resumed["agent"],
+    }, f"token_{node['id']}")
+    assert client.get(path).json()["taskTransfers"][0]["stage"] == "reassigned"
+    finish(app, node, resumed, {"status": "done", "evidence": ["Verified tests"]})
+    assert client.get(path).json()["taskTransfers"][0]["stage"] == "reported_done"
     assert not app.state.task_store.get_task(scope["taskId"]).get("isRoutine")
 
 

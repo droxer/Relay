@@ -8,6 +8,7 @@ import type {
 } from "../types.ts";
 import { apiJson, fetchWithSession, RelayApiError, RelayApiShapeError, readApiResponse, revisionPath } from "./client.ts";
 import type { PermissionAnswerInput } from "../lib/permissionRequests.ts";
+import type { HandoffRecord } from "../lib/handoffRecord.ts";
 import type { ThreadKindFilter } from "../lib/threadKindFilter.ts";
 import type { ThreadPermissionMode, WorkflowAttemptBinding } from "relay-core";
 import { sessionGuard, sessionSummariesGuard } from "./responseShape.ts";
@@ -49,8 +50,22 @@ export async function listSessionSummaries(
 /** One thread's last server-validated snapshot, owned by its Account's QueryClient. */
 export type SessionSnapshotCache = { snapshot?: RelaySession; etag?: string; eventsRevision?: string };
 
+export type TaskTransfer = {
+  runId?: string | null;
+  taskId: string;
+  roundId: string;
+  kind: "delegate" | "handoff" | "recovery";
+  from: string;
+  to: string;
+  stage: "queued" | "completed" | "assigned" | "returned" | "reassigned" | "reported_done" | "needs_attention" | "cancelled" | "failed";
+  description: string;
+  note: string;
+  evidence: string[];
+  result: "done" | "blocked" | "continue" | null;
+};
+
 export type ThreadWorkflow = Pick<RelaySession, "id" | "status" | "workflowRuns" | "activeWorkflowRunId">
-  & { ownerUserId?: string | null };
+  & { ownerUserId?: string | null; taskTransfers?: TaskTransfer[] };
 
 export function getThreadWorkflow(sessionId: string, signal?: AbortSignal): Promise<ThreadWorkflow> {
   return apiJson(`/threads/${encodeURIComponent(sessionId)}?view=workflow`, { signal });
@@ -341,4 +356,18 @@ export async function uploadThreadImage(file: File, signal?: AbortSignal): Promi
     headers: { "Content-Type": file.type }, body,
   });
   return readApiResponse(response, "POST /thread-attachments");
+}
+
+/** What this thread's runs recorded about its handoff record. */
+export async function getThreadHandoffRecord(sessionId: string, signal?: AbortSignal): Promise<HandoffRecord> {
+  const record = await apiJson<HandoffRecord>(`/threads/${encodeURIComponent(sessionId)}/handoff-record`, { signal });
+  if (record?.sessionId !== sessionId || !record.notes || !record.checkpoint || !record.paths) {
+    throw new Error("Invalid thread handoff record");
+  }
+  return record;
+}
+
+/** The same record read from the thread's Computer right now. */
+export function getThreadHandoffRecordLive(sessionId: string, signal?: AbortSignal): Promise<HandoffRecord> {
+  return apiJson<HandoffRecord>(`/threads/${encodeURIComponent(sessionId)}/handoff-record?source=live`, { signal });
 }

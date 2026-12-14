@@ -249,8 +249,19 @@ function permissionPromptLaunch(state: AgentState, adapter: PermissionPromptAdap
   return launch;
 }
 
+function connectionLaunch(state: AgentState, launch: PermissionPromptLaunch): PermissionPromptLaunch {
+  if (!state.connection_tools) return launch;
+  const { command, args, env } = connectionServer(state.connection_tools);
+  const server = { name: "relay_connections", command, args,
+    env: Object.entries(env).map(([name, value]) => ({ name, value })) };
+  // The adapter removes RELAY_PERMISSION_* before starting its ACP child.
+  return { ...launch, env: { ...launch.env, RELAY_PERMISSION_CONNECTION: JSON.stringify(server) } };
+}
+
 export function buildPiCommand(state: AgentState, workspacePath?: string, outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
-  return buildPiInvocation(piTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state.skill_paths, workspacePath, state.agent_model, permissionPromptLaunch(state, "pi-extension"), outputMode, stageInput);
+  const launch = state.connection_tools ? state.permission_prompt : permissionPromptLaunch(state, "pi-extension");
+  if (state.connection_tools && launch?.adapter !== "pi-extension") throw new Error("Pi needs the Connections extension.");
+  return buildPiInvocation(piTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state.skill_paths, workspacePath, state.agent_model, launch && connectionLaunch(state, launch), outputMode, stageInput);
 }
 /**
  * Pi has no permission system, so a run that asks a person loads the Pi
@@ -318,23 +329,31 @@ function withSkillEnv(command: string, state: AgentState, allowedKey: string): s
 export function buildOpenCodeCommand(state: AgentState, workspacePath?: string, _outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
   const prompt = withSkillInstructions(opencodeTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state);
   const launch = permissionPromptLaunch(state, "opencode-acp");
-  if (launch) return buildOpenCodeAcpInvocation(launch, prompt, workspacePath, state.agent_model, stageInput);
+  if (launch) return buildOpenCodeAcpInvocation(connectionLaunch(state, launch), prompt, workspacePath, state.agent_model, stageInput);
   // `opencode run` never waits for an answer: a tool that needs approval
   // hangs the run. A native local run must reach the adapter, so without one
   // the run is refused here rather than started headless.
   if (!trustedExecution()) {
     throw new Error("OpenCode cannot ask a person on this run: its permission adapter is not attached.");
   }
-  return buildOpenCodeRunInvocation(prompt, workspacePath, state.agent_model, stageInput);
+  return buildOpenCodeRunInvocation(prompt, workspacePath, state.agent_model, stageInput, state.connection_tools);
 }
 
 /** Trusted runs only: `--auto` approves every tool that is not explicitly denied. */
-function buildOpenCodeRunInvocation(prompt: string, workspacePath?: string, pinnedModel?: string, stageInput?: StageAgentInput): string {
-  const argv = [...agentArgv("opencode"), "run", "--format", "json", "--thinking", "--auto"];
+function buildOpenCodeRunInvocation(prompt: string, workspacePath?: string, pinnedModel?: string, stageInput?: StageAgentInput, connections?: AgentState["connection_tools"]): string {
+  // A shared service may have been started with another run's configuration.
+  const argv = [...agentArgv("opencode"), "run", "--format", "json", "--thinking", "--auto",
+    ...(connections ? ["--standalone"] : [])];
   const model = runtimeModel(pinnedModel, () => undefined);
   if (model) argv.push("--model", model);
   if (!stageInput) argv.push("--", prompt);
-  return runAsAgent(shellCommand(argv, stageInput ? { stdinFile: stageInput(prompt) } : undefined), workspacePath);
+  const run = shellCommand(argv, stageInput ? { stdinFile: stageInput(prompt) } : undefined);
+  if (!connections) return runAsAgent(run, workspacePath);
+  const spec = connectionServer(connections);
+  const config = { mcp: { relay_connections: {
+    type: "local", command: [spec.command, ...spec.args], environment: spec.env, enabled: true,
+  } } };
+  return runAsAgent(chainCommands([...envExports({ OPENCODE_CONFIG_CONTENT: JSON.stringify(config) }), run]), workspacePath);
 }
 
 /** A native run that asks a person drives `opencode acp` through the OpenCode adapter. */
@@ -354,7 +373,7 @@ function buildOpenCodeAcpInvocation(
 }
 
 export function buildAntigravityCommand(state: AgentState, workspacePath?: string, _outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
-  const launch = state.permission_prompt;
+  const launch = state.permission_prompt && connectionLaunch(state, state.permission_prompt);
   if (launch?.adapter !== "antigravity-acp") throw new Error("Antigravity requires its ACP launcher.");
   const prompt = withResumeNote(withSkillInstructions(agentTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state), state);
   const argv = [launch.command, ...launch.args, "--cwd", workspacePath ?? agentWorkspacePath()];
@@ -369,7 +388,7 @@ export function buildAntigravityCommand(state: AgentState, workspacePath?: strin
 }
 
 export function buildGrokCommand(state: AgentState, workspacePath?: string, _outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
-  const launch = state.permission_prompt;
+  const launch = state.permission_prompt && connectionLaunch(state, state.permission_prompt);
   if (launch?.adapter !== "grok-acp") throw new Error("Grok Build requires its ACP launcher.");
   const prompt = withResumeNote(withSkillInstructions(agentTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state), state);
   const argv = [launch.command, ...launch.args, "--cwd", workspacePath ?? agentWorkspacePath()];

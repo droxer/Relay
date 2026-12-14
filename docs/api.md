@@ -208,6 +208,12 @@ the first page and fetches older pages on demand.
 `GET /tasks/{id}/workflow-history` returns `{threads}` with Workflow projections
 for all of the Task's linked Threads owned by the caller. Task Activity uses
 that response to open the timeline and keeps polling per active Thread.
+Both projections include optional `taskTransfers` for Task-scoped Agent
+handoffs, runtime recovery and Direct Delegation. Each entry identifies the
+Task, round, sender, recipient and stage. The timeline filters by `taskId`.
+Descriptions and report notes are previews of up to 500 characters each.
+Evidence previews contain up to three items of 300 characters each. Open the
+Thread for the full report. Reported completion does not imply acceptance.
 
 Personal task lists are scoped to the signed-in user for every role, including
 administrators. Tasks and automations appear only for their owner. Both projections apply this scope
@@ -282,6 +288,12 @@ output, not execution approval; selecting one fills the composer and sending
 the message requires the User's confirmation. Question options and Workflow
 approval/recovery decisions continue through their existing fenced endpoints.
 
+`GET /api/v1/threads/{id}/handoff-record` reads the authorized Thread's
+recorded handoff notes and checkpoint. Automation occurrences share a record
+directory by routine ID. Use `?source=live` to request current files from
+the Computer. Live read failures remain separate from recorded snapshots.
+Updates go through the Thread queue as requests to the Agent.
+
 The signed-in web directory requests `?view=summary&include=activity`. Each
 row in the requested page then carries `taskActivity` with an `origin`
 (`kind`, `taskId`, `ref`, `title`, `status`, or `null` for a chat) and an
@@ -312,13 +324,15 @@ the newest 200 entries are kept, one per key. The account reads them back as
 Automations are stored as routine tasks; the routine* field names are the wire names.
 
 An automation carries `routineTriggers`, 0 to 5 triggers that are OR-ed (an
-empty list means Run now only), and at most one `webhook`:
+empty list means Run now only), with at most one webhook and one Connection event.
 
 ```text
 { kind: "schedule",   schedule: { timezone: string|null, repeat: ... } }
 { kind: "task_event", on: "created"|"status_changed", filters?: {...} }
 { kind: "run_event",  on: "completed"|"failed",       filters?: {...} }
 { kind: "webhook" }
+{ kind: "connection", on: "new_mail", connectionId, resource: "inbox", sender?: string }
+{ kind: "connection", on: "new_issue"|"issue_state", connectionId, resource: "owner/repo", label?: string }
 repeat: { every: "hour", minute } | { every: "day"|"weekday", at: "HH:MM" }
       | { every: "week", at, days: [1..7] }   // ISO weekdays, non-empty; duplicates ignored
       | { every: "month", at, day: 1..31 }    // clamps to the month's end
@@ -2138,6 +2152,8 @@ per-process auth rate limiter with a separate per-User key.
 
 ## Service Connections
 
+See [How Agent Runtimes use Connections](guides/connection-runtime-integration.md) for a JSON-RPC example and the command lease exchange.
+
 The provider-neutral Connections API is separate from the legacy Account GitHub
 App API. It authenticates external identities for use in Threads, Tasks, and
 Automations. GitHub Issue Sync requires the Project owner’s selected Connection.
@@ -2154,7 +2170,12 @@ confirm the connected identity.
 Work access is read and replaced through
 `/api/v1/connection-grants/{thread|task|automation}/{id}` (GET/PUT). A PUT body
 contains `grants`, each naming `connectionId`, `resources`, and `actions`.
-Preserve returned `id`/`revision` pairs when editing; stale pairs answer 409.
+Preserve returned `id`/`revision` pairs when editing. For both PUT and Task
+PATCH, send `expectedGrantIds` with the full set of originally loaded Grant
+IDs, including deletions. Omission assumes an empty set. A stale pair or
+changed set returns 409 `connection_grants_changed`. A Connection event
+requires list access to the selected resource. Removing its required Grant
+pauses an active Automation.
 Task create/PATCH and new `/api/v1/agent-runs` requests also accept
 `connectionGrants`, saved before dispatch. Linked Threads use Task access;
 generated Automation Tasks expose read-only access snapshots.

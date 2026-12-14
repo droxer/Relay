@@ -1,10 +1,14 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
+import { HomePage } from "../src/components/home/HomePage";
 import { HomeQueueItem } from "../src/components/home/HomeQueueItem";
 import { HomeQueue } from "../src/components/home/HomeQueue";
+import { DialogProvider } from "../src/components/ui/DialogProvider";
 import type { HomeItem } from "../src/lib/homeQueue";
 import type { HomeActions } from "../src/components/home/useHomeActions";
+import type { CurrentUser, DaemonNodeMonitorRecord, RelaySession, RelayTaskListItem } from "../src/types";
 
 it("opens the Start here thread without composing or sending a reply", async () => {
   const answerWait = vi.fn();
@@ -92,4 +96,107 @@ it("keeps Start available when Relay refuses dispatch and the Task is still read
   expect(screen.getByRole("status").textContent).toContain("Computer unavailable");
   await user.click(screen.getByRole("button", { name: "home.plan.start" }));
   expect(onStart).toHaveBeenCalledTimes(2);
+});
+
+it("renders Running now ahead of Up next and keeps jump links focused on sections below", () => {
+  const client = new QueryClient({ defaultOptions: { queries: { enabled: false, retry: false } } });
+  const nowIso = new Date().toISOString();
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  const user: CurrentUser = { id: "u", userId: "u", username: "fei", displayName: "Fei", role: "user" };
+  const session = {
+    id: "s-live",
+    title: "Deploy release",
+    ownerUserId: "u",
+    status: "running",
+    execution: { phase: "running" },
+    updatedAt: nowIso,
+  } as unknown as RelaySession;
+  const node = {
+    id: "node-1",
+    userId: "u",
+    computerId: "device:u:mac",
+    displayName: "build-mac",
+    status: "ready",
+    online: true,
+    stale: false,
+    agents: { claude: "ready" },
+    activeRuns: [{ commandId: "c1", sessionId: "s-live", runId: "r1", agent: "claude", taskGoal: "Deploy", startedAt: nowIso }],
+    queuedCommandCount: 0,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  } as unknown as DaemonNodeMonitorRecord;
+  const item = {
+    kind: "wait",
+    key: "task:t-wait",
+    stamp: nowIso,
+    tier: "needs_you",
+    since: nowIso,
+    task: { id: "t-wait", title: "Confirm migration" },
+    awaiting: { kind: "question", questionId: "q1", sessionId: "s-wait", text: "Proceed?", options: [], notes: [], resumable: true },
+  } as unknown as HomeItem;
+  const dueTask = {
+    id: "t-due",
+    number: 12,
+    title: "Prepare release notes",
+    priority: "normal",
+    status: "assigned",
+    isRoutine: false,
+    ownerUserId: "u",
+    dueDate: tomorrow,
+    linkedSessionIds: [],
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  } as unknown as RelayTaskListItem;
+
+  const home = (sessions: RelaySession[], nodes: DaemonNodeMonitorRecord[]) => (
+    <QueryClientProvider client={client}>
+      <DialogProvider>
+        <HomePage
+          user={user}
+          userId="u"
+          setUser={vi.fn()}
+          items={[item]}
+          needsYou={1}
+          dataStatus="ready"
+          setupProgress={null}
+          onOpenOnboarding={vi.fn()}
+          onRefresh={vi.fn()}
+          onOpenRoutineRecord={vi.fn()}
+          tasks={[dueTask]}
+          sessions={sessions}
+          projects={[]}
+          nodes={nodes}
+          onOpenThread={vi.fn()}
+          onOpenTaskRecord={vi.fn()}
+        />
+      </DialogProvider>
+    </QueryClientProvider>
+  );
+  const { rerender } = render(home([session], [node]));
+
+  const runningRegion = screen.getByRole("region", { name: "home.running_now" });
+  const queueRegion = screen.getByRole("region", { name: "home.up_next" });
+  expect(runningRegion.compareDocumentPosition(queueRegion) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+
+  const statuses = Array.from(document.querySelectorAll(".home-brief-status")).map((el) => el.textContent);
+  expect(statuses).toEqual(["home.brief.running", "home.brief.needs"]);
+
+  const jumpNav = screen.getByRole("navigation", { name: "home.plan.jump_to" });
+  const jumpHrefs = Array.from(jumpNav.querySelectorAll("a")).map((a) => a.getAttribute("href"));
+  expect(jumpHrefs).toEqual(["#home-upcoming-title"]);
+  rerender(home([], [{ ...node, activeRuns: [] }]));
+  expect(screen.queryByRole("region", { name: "home.running_now" })).toBeNull();
+  expect(screen.queryByText("home.no_running")).toBeNull();
+  expect(document.querySelector(".home-slot-queue")?.firstElementChild).toBe(
+    screen.getByRole("region", { name: "home.up_next" }),
+  );
+  expect(document.querySelector(".home-brief")?.textContent).not.toContain("home.brief.running");
+
+  rerender(home([session], [node]));
+  expect(screen.getByRole("region", { name: "home.running_now" }).compareDocumentPosition(
+    screen.getByRole("region", { name: "home.up_next" }),
+  ) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  client.clear();
 });
