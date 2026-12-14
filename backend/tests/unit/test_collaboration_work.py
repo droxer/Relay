@@ -4,6 +4,7 @@ import pytest
 
 from relay.collaboration.manifest import compile_assignment_work_graph, create_round_manifest
 from relay.collaboration.work import (
+    WORK_PLAN_ERROR,
     WORK_RESULTS,
     completion_blockers,
     record_work_result,
@@ -293,6 +294,14 @@ def test_blocker_reasons_name_no_internal_ids():
     reasons = completion_blockers([items[1]], state, require_evidence=True)
     assert reasons == ["A required step ended without reporting what it did."]
     assert all(item["assignmentId"] not in " ".join(reasons) for item in items)
+
+
+def test_plan_error_preserves_a_missing_report_only_for_a_turn_that_ran():
+    items = assignments()
+    state = record_work_result({WORK_PLAN_ERROR: "Plan refused."}, items[0], None)
+    assert completion_blockers(items, state, require_evidence=True) == [
+        "Plan refused.", "A required step ended without reporting what it did.",
+    ]
 
 
 def test_steps_stopping_the_same_way_give_one_reason():

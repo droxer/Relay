@@ -14,6 +14,7 @@ from ...collaboration.models import (
     RUNTIME_FAILURE_HANDOFF,
 )
 from ...collaboration.work import (
+    PLAN_OMISSIONS,
     WORK_PLAN_ERROR,
     compile_proposed_plan,
 )
@@ -25,6 +26,7 @@ from ...collaboration.policy import (
     allows_runtime_failure_handoff,
     decide_failure,
     next_work_transition,
+    refused_plan_state,
 )
 from ...core.ids import now_iso
 from ...projects.context import (
@@ -179,6 +181,8 @@ class RunTransitionMixin(RegistryState):
             )
             if WORK_PLAN_ERROR in next_state:
                 transition = replace(transition, next_index=None)
+            elif PLAN_OMISSIONS in next_state:
+                transition = replace(transition, next_index=0)
         next_index = (
             len(assignments) if transition.next_index is None else transition.next_index
         )
@@ -234,7 +238,8 @@ class RunTransitionMixin(RegistryState):
                 team_snapshot=parent.get("teamSnapshot"),
             )
         except ValueError as error:
-            return assignments, {**next_state, WORK_PLAN_ERROR: str(error)}
+            return assignments, refused_plan_state(next_state, error)
+        next_state = {key: value for key, value in next_state.items() if key != PLAN_OMISSIONS}
         manifest = {
             **create_round_manifest(
                 source="lead_plan",
