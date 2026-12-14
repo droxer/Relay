@@ -36,7 +36,7 @@ export function useProjectSave(mutate: Save, memberNames: Record<string, string>
           const saved = record.members.find((item) => item.agentId === member.agentId);
           const role = saved?.role ?? addedAgent?.defaultRole ?? "implementer";
           const roleLevel = saved ? saved.roleLevel : addedAgent?.roleLevel;
-          return { ...member, role, ...(roleLevel ? { roleLevel } : {}) };
+          return { ...member, ...(saved ? { responsibilities: saved.responsibilities } : {}), role, ...(roleLevel ? { roleLevel } : {}) };
         });
         return mutate({ projectId: record.id, input: { ...draft, members } });
       }

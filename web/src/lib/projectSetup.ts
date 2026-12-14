@@ -16,7 +16,6 @@ const PROVISIONAL_NAME_MAX = 60;
 
 export interface SetupMemberDraft {
   agentId: string;
-  responsibilities: string;
   instructions?: string;
   include: boolean;
   issue?: ProjectSetupMemberIssue;
@@ -79,7 +78,6 @@ export function setupDraftingAllowed(project: ProjectRecord, mode: ProjectSetupM
 export function setupDraftFromProposal(proposal: ProjectSetupProposal, project: ProjectRecord): SetupDraft {
   const members = (proposal.members ?? []).map((member) => ({
     agentId: member.agentId,
-    responsibilities: member.responsibilities,
     ...(member.instructions ? { instructions: member.instructions } : {}),
     include: !member.issue,
     ...(member.issue ? { issue: member.issue } : {}),
@@ -116,9 +114,8 @@ export function setupApplyInput(
 ): UpdateProjectInput {
   const kept = draft.members.filter(memberKept);
   const managerId = effectiveLead(draft.members, draft.leadAgentId);
-  const members = kept.map(({ agentId, responsibilities, instructions }) => ({
+  const members = kept.map(({ agentId, instructions }) => ({
     agentId,
-    responsibilities: responsibilities.trim(),
     ...(instructions?.trim() ? { instructions: instructions.trim() } : {}),
     enabled: true,
     ...(agentId === managerId ? { projectManager: true } : {}),
@@ -168,10 +165,9 @@ export function keptMemberIds(draft: SetupDraft): Set<string> {
   return new Set(draft.members.filter(memberKept).map((member) => member.agentId));
 }
 
-/** A member Apply would carry: kept by the owner, with nothing blocking it,
- *  and an outcome contract the roster requires. */
+/** Apply includes each eligible Agent the owner kept. */
 export function memberKept(member: SetupMemberDraft): boolean {
-  return member.include && !member.issue && Boolean(member.responsibilities.trim());
+  return member.include && !member.issue;
 }
 
 function changed<K extends "goal" | "description" | "context">(key: K, draft: string, saved: string | undefined) {

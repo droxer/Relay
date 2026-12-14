@@ -27,6 +27,7 @@ export const DEFAULT_PROJECT_SETTINGS_TAB: ProjectSettingsTab = "general";
 
 /** Backend roster cap — the add-member affordance hides at the limit. */
 export const MAX_PROJECT_MEMBERS = 32;
+export const MAX_PROJECT_INSTRUCTIONS = 12_002;
 
 /* Member eligibility mirrors the backend's project_member_computer_mismatch
    rule exactly (backend/relay/projects/catalog.py): an agent can join

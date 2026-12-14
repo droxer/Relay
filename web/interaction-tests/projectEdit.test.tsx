@@ -12,26 +12,26 @@ describe("project member profile fields", () => {
   it("sends only Project fields when adding an Agent", () => {
     const member = { ...a, agentId: "c", roleLevel: "senior" } satisfies ProjectMember;
     expect(projectMemberPatch(base, input({ members: [a, b, member] }), member.agentId).memberChange).toEqual({
-      op: "add", agentId: "c", fields: { responsibilities: a.responsibilities, enabled: true },
+      op: "add", agentId: "c", fields: { enabled: true },
     });
   });
 
   it("rebases a Project edit without sending concurrent profile changes", () => {
     const current = latest({ members: [{ ...a, role: "reviewer", roleLevel: "junior" }, b] });
-    const desired = { ...a, responsibilities: "Ship" };
+    const desired = { ...a, instructions: "Ship" };
     const { patch, conflicts } = rebaseProjectEdit(base, input({ members: [desired, b] }), current);
-    expect(patch.members?.[0]).toEqual({ agentId: "a", enabled: true, responsibilities: "Ship" });
+    expect(patch.members?.[0]).toEqual({ agentId: "a", enabled: true, instructions: "Ship" });
     expect(conflicts).toEqual([]);
   });
 });
 
 describe("project edit reconciliation", () => {
   it("preserves removal of an unedited sibling", () => {
-    const result = rebaseProjectEdit(base, input({ members: [{ ...a, responsibilities: "My edit" }, b] }), latest({ members: [a] }));
-    expect(result.patch.members).toEqual([{ agentId: "a", enabled: true, responsibilities: "My edit" }]);
+    const result = rebaseProjectEdit(base, input({ members: [{ ...a, instructions: "My edit" }, b] }), latest({ members: [a] }));
+    expect(result.patch.members).toEqual([{ agentId: "a", enabled: true, instructions: "My edit" }]);
   });
-  it("keeps a concurrent lead change when this draft only edits responsibilities", () => {
-    const result = rebaseProjectEdit(base, input({ members: [{ ...a, responsibilities: "My edit" }, b] }), latest({ leadAgentId: "b" }));
+  it("keeps a concurrent lead change when this draft only edits instructions", () => {
+    const result = rebaseProjectEdit(base, input({ members: [{ ...a, instructions: "My edit" }, b] }), latest({ leadAgentId: "b" }));
     expect(result.patch.leadAgentId).toBe("b");
     expect(result.conflicts).toEqual([]);
   });
@@ -41,7 +41,7 @@ describe("project edit reconciliation", () => {
   it("clears instructions even when the profile role changed concurrently", () => {
     const original = { ...base, members: [{ ...a, instructions: "Old instructions" }, b] };
     const result = rebaseProjectEdit(original, input(), latest({ members: [{ ...a, instructions: "Old instructions", role: "reviewer" }, b] }));
-    expect(result.patch.members?.[0]).toEqual({ agentId: "a", enabled: true, responsibilities: "Build" });
+    expect(result.patch.members?.[0]).toEqual({ agentId: "a", enabled: true });
   });
   it("adds a new member without dropping concurrent additions", () => {
     const c = { ...a, agentId: "c" };
@@ -54,7 +54,7 @@ describe("project edit reconciliation", () => {
     expect(() => rebaseProjectEdit(base, input({ members: [a, b, c] }), latest({ members: [a, b, c] }))).toThrow("project.edit_member_added");
   });
   it("shows current values before removing a concurrently edited member", () => {
-    const result = rebaseProjectEdit(base, input({ members: [a] }), latest({ members: [a, { ...b, responsibilities: "New job" }] }));
+    const result = rebaseProjectEdit(base, input({ members: [a] }), latest({ members: [a, { ...b, instructions: "New job" }] }));
     expect(result.conflicts[0].field).toBe("member_remove");
     expect(result.conflicts[0].saved).toContain("New job");
   });

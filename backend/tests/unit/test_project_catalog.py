@@ -2,6 +2,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from relay.core.project_roles import project_with_manager
+from relay.core.role_charters import role_charter
 from relay.persistence.project.store import ProjectValidationError
 from relay.projects.catalog import update_project_payload
 
@@ -54,3 +56,25 @@ def test_new_members_activation_and_lead_changes_still_require_readiness(operati
 def test_existing_members_cannot_bypass_ownership_checks():
     with pytest.raises(ProjectValidationError, match="project_member_wrong_owner"):
         update(project(), project()["members"], foreign=("a",))
+
+
+def test_legacy_roster_and_pending_setup_keep_guidance_once_without_mutating_history():
+    duties = "d" * 4000
+    instructions = "i" * 8000
+    legacy = {**member("lead"), "responsibilities": duties, "instructions": instructions}
+    original = {
+        **project(), "members": [legacy],
+        "setup": {"state": "proposed", "proposal": {"members": [legacy]}},
+    }
+    current = project_with_manager(original)
+    merged = f"{duties}\n\n{instructions}"
+    assert current["members"][0]["instructions"] == merged
+    assert current["members"][0]["responsibilities"] == role_charter("implementer")
+    proposal, = current["setup"]["proposal"]["members"]
+    assert proposal["instructions"] == merged and "responsibilities" not in proposal
+    assert project_with_manager(current) == current
+    assert legacy["instructions"] == instructions and legacy["responsibilities"] == duties
+    saved = update(current, [{"agentId": "lead", "instructions": merged}])
+    assert saved["members"][0]["instructions"] == merged
+    with pytest.raises(ProjectValidationError, match="project_member_text_too_long"):
+        update(current, [{"agentId": "lead", "instructions": merged + "!"}])

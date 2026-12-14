@@ -335,7 +335,7 @@ _Avoid_: Project path, mount, external workspace
 
 **Project Agent**:
 A Logical Agent enlisted in a Project with responsibilities inherited from
-its Agent Role or specified for the Project, plus optional instructions.
+its Agent Role, plus optional Project-specific instructions.
 The Agent's profile supplies its Agent Role and Role Level for display and
 new runs, including the Pipeline stage and phase.
 Each round records the identity it used in its snapshot.

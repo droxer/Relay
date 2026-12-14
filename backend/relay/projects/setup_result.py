@@ -10,7 +10,7 @@ import re
 from typing import Any
 
 from ..core.ids import now_iso
-from ..core.project_roles import upgrade_member
+from ..core.project_roles import PROJECT_INSTRUCTIONS_MAX_LENGTH, project_instructions, upgrade_member
 
 
 SETUP_TASKS_MAX = 8
@@ -30,7 +30,7 @@ _LIMITS = {
     "description": 4_000,
     "context": 8_000,
     "responsibilities": 4_000,
-    "instructions": 8_000,
+    "instructions": PROJECT_INSTRUCTIONS_MAX_LENGTH,
     "rationale": 2_000,
     "taskTitle": 200,
     "taskDescription": 4_000,
@@ -85,7 +85,7 @@ def generated_setup_name(project: dict[str, Any], setup: dict[str, Any]) -> str 
 def normalize_setup_proposal(raw: Any, *, mode: str = "setup") -> dict[str, Any] | None:
     """Hold an agent-written proposal to the shape the PATCH accepts.
 
-    Overlong text is clipped and a member without responsibilities is
+    Overlong text is clipped and a member without an Agent id is
     dropped. A proposed member carries only Project-specific fields. A plan
     proposal keeps only its tasks and rationale: planning never restaffs.
     """
@@ -126,18 +126,19 @@ def _proposal_members(raw: Any) -> list[dict[str, Any]]:
             continue
         agent_id = item.get("agentId")
         responsibilities = _clip(item.get("responsibilities"), _LIMITS["responsibilities"])
-        if not isinstance(agent_id, str) or not agent_id.strip() or not responsibilities:
+        if not isinstance(agent_id, str) or not agent_id.strip():
             continue
         agent_id = agent_id.strip()
         if agent_id in seen:
             continue
         seen.add(agent_id)
         item = upgrade_member(item)
-        instructions = _clip(item.get("instructions"), _LIMITS["instructions"])
+        instructions = project_instructions(
+            responsibilities, _clip(item.get("instructions"), _LIMITS["instructions"]),
+        )[:PROJECT_INSTRUCTIONS_MAX_LENGTH]
         members.append(
             {
                 "agentId": agent_id,
-                "responsibilities": responsibilities,
                 **({"instructions": instructions} if instructions else {}),
                 **({"projectManager": True} if item.get("projectManager") is True else {}),
             }

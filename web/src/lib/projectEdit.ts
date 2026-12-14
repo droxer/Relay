@@ -10,14 +10,14 @@ interface ProjectEditConflict {
 export class ProjectEditError extends Error {}
 
 const projectFields = ["name", "description", "goal", "context", "leadAgentId", "enabled"] as const;
-const memberFields = ["responsibilities", "instructions", "enabled"] as const;
+const memberFields = ["instructions", "enabled"] as const;
 const labels: Record<string, string> = {
   leadAgentId: "member_make_lead", enabled: "member_enabled",
 };
 
 function normalizeMember(member: NonNullable<UpdateProjectInput["members"]>[number]) {
-  const { agentId, responsibilities, instructions, enabled = true } = member;
-  return { agentId, responsibilities, enabled, ...(instructions ? { instructions } : {}) };
+  const { agentId, instructions, enabled = true } = member;
+  return { agentId, enabled, ...(instructions ? { instructions } : {}) };
 }
 
 /** The member editor works with a roster draft for validation and rebasing.
@@ -33,16 +33,15 @@ export function projectMemberPatch(base: ProjectRecord, input: UpdateProjectInpu
   if (!desired) {
     if (previous) patch.memberChange = { op: "remove", agentId };
   } else if (!previous) {
-    const { responsibilities, instructions, enabled } = normalizeMember(desired);
+    const { instructions, enabled } = normalizeMember(desired);
     patch.memberChange = {
       op: "add", agentId, fields: {
-        ...(responsibilities ? { responsibilities } : {}), enabled, ...(instructions ? { instructions } : {}),
+        enabled, ...(instructions ? { instructions } : {}),
       },
     };
   } else {
     const next = normalizeMember(desired);
     const fields: Extract<ProjectMemberChange, { op: "update" }>["fields"] = {
-      ...(next.responsibilities.trim() !== previous.responsibilities.trim() ? { responsibilities: next.responsibilities } : {}),
       ...(next.enabled !== previous.enabled ? { enabled: next.enabled } : {}),
       ...((next.instructions?.trim() ?? "") !== (previous.instructions?.trim() ?? "") ? { instructions: next.instructions ?? null } : {}),
     };

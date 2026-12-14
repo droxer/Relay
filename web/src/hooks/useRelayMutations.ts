@@ -608,7 +608,7 @@ export function useRelayMutations({ onTaskSaveError }: {
       const change = input.memberChange;
       const editsMemberText = change?.op === "update"
         && input.leadAgentId === undefined
-        && Object.keys(change.fields).every(field => field === "responsibilities" || field === "instructions");
+        && Object.keys(change.fields).every(field => field === "instructions");
       const directoryCached = Boolean(baseProject) && (
         queryClient.getQueryData(PROJECTS_QUERY_KEY) !== undefined || queryClient.getQueryData(PROJECT_INDEX_QUERY_KEY) !== undefined);
       if (directoryCached) await queryClient.cancelQueries({ queryKey: PROJECTS_QUERY_KEY });
