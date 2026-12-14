@@ -9,7 +9,7 @@ import {
   LiveMessageDeliveryUnknown,
   listenForLiveMessages,
   NATIVE_RUNTIME_STARTUP_TIMEOUT_MS,
-  runtimeEnv,
+  runtimeEnv, connectionServers,
 } from "./protocol.js";
 
 const CANCELLED_PERMISSION = { outcome: { outcome: "cancelled" } };
@@ -19,7 +19,7 @@ async function restoreSession(connection: AcpConnection, capabilities: Record<st
   const resume = Boolean(asRecord(capabilities.sessionCapabilities).resume);
   const load = capabilities.loadSession === true;
   if (!resume && !load) throw new Error("Grok Build ACP does not support resuming sessions.");
-  const params = { cwd, mcpServers: [], sessionId };
+  const params = { cwd, mcpServers: connectionServers(), sessionId };
   try {
     if (resume) {
       try {
@@ -162,7 +162,7 @@ async function main(): Promise<void> {
         sessionId = values.resume;
         if (model) await applyPinnedModel(connection, sessionId, model, resumed);
       } else {
-        const created = asRecord(await connection.request("session/new", { cwd: values.cwd, mcpServers: [] }));
+        const created = asRecord(await connection.request("session/new", { cwd: values.cwd, mcpServers: connectionServers() }));
         if (typeof created.sessionId !== "string" || !created.sessionId) {
           throw new Error("Grok Build ACP did not return a session ID.");
         }

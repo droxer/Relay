@@ -104,10 +104,11 @@ function OpeningEventLine({ event }: { event: OpeningEvent }) {
       );
     case "schedule":
       return <span className="automation-opening-subject">{event.summary}</span>;
+    case "connection":
     case "webhook":
       return (
         <>
-          <span className="automation-opening-subject">{t("automation.opening.webhook_payload")}</span>
+          <span className="automation-opening-subject">{t(event.kind === "connection" ? "automation.ledger.connection" : "automation.opening.webhook_payload")}</span>
           <pre className="automation-opening-payload"><code>{prettyPayload(event.payload)}</code></pre>
         </>
       );

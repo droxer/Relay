@@ -8,6 +8,7 @@ import { GitHubIssueSource } from "../GitHubIssueSource";
 import { TaskTagsField } from "./TaskTagsField";
 import { TaskAttachmentsField } from "./TaskAttachmentsField";
 import { ConnectionGrantField } from "../connections/ConnectionGrantField";
+import { ConnectionTriggerFields, useWorkAccess } from "./ConnectionTriggerFields";
 import { validConnectionGrants } from "../../api-client/connections";
 import { describeTrigger, triggerError } from "../../lib/automationTrigger";
 import { useSessionCapabilities } from "../../hooks/useSessionCapabilities";
@@ -320,7 +321,7 @@ export function TaskDrawer({
       focusTarget?.focus();
       return;
     }
-    if (!validConnectionGrants(form.connectionGrants)) return;
+    if (access.warning || !validConnectionGrants(form.connectionGrants)) return;
     if (attachmentsUploading) return;
     if (workflowIssue || (form.assignedAgentId && !selectedAgent)) return;
     onSubmit(event);
@@ -345,6 +346,10 @@ export function TaskDrawer({
   });
   const selectedAgent = agentOptions.find((agent) => agent.id === form.assignedAgentId);
   const selectedTeam = teamOptions.find((team) => team.id === form.assignedTeamId);
+  const participants = activeWorkflowQuery.data?.workflows.find(workflow => workflow.id === form.assignedWorkflowId)
+    ?.stepAgentIds ?? selectedTeam?.memberAgentIds;
+  const access = useWorkAccess(form, project?.computerId ?? form.computerId ?? selectedAgent?.computerId ?? selectedTeam?.computerId,
+    selectedAgent ? [selectedAgent] : logicalAgents.filter(agent => participants?.includes(agent.id)));
   /* Both Project and standalone work run with one Agent or one Workflow.
      Creating a task offers both sides in one compact tabbed picker; editing
      or creating an automation uses the segmented switch above the picker. */
@@ -602,9 +607,13 @@ export function TaskDrawer({
             value={form.assignedWorkflowId || (form.collaborationStyle ? `preset:${form.collaborationStyle}` : null)}
             onChange={workflowId => onChange({ ...form, assignedWorkflowId: workflowId ?? "", collaborationStyle: null })} />
         </Field> : null}
+        {access.warning && <p role="alert" className="text-destructive">{t(access.warning)}</p>}
+        {form.variant === "routine" && form.routineTriggers.length === 1 && form.routineTriggers[0].kind === "connection" &&
+          <ConnectionTriggerFields trigger={form.routineTriggers[0]} grants={access.grants}
+            onChange={trigger => onChange({ ...form, routineTriggers: [trigger] })} />}
         <ConnectionGrantField key={form.id ?? "new"} targetType={form.variant === "routine" ? "automation" : "task"}
           targetId={form.id} value={form.connectionGrants} disabled={saving || Boolean(form.sourceRoutineId)}
-          onChange={connectionGrants => onChange({ ...form, connectionGrants })} />
+          onChange={(connectionGrants, baseline) => onChange({ ...form, connectionGrants, expectedGrantIds: form.expectedGrantIds ?? baseline })} />
         {form.variant === "backlog" && form.id ? (
           <TaskDueField form={form} onChange={onChange} />
         ) : null}

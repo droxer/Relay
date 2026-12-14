@@ -33,6 +33,7 @@ export interface RoutineSchedule {
 export type RoutineTrigger =
   | { kind: "schedule"; schedule: RoutineSchedule }
   | { kind: "task_event" | "run_event"; on: RoutineTriggerOn; filters?: RoutineTriggerFilters }
+  | { kind: "connection"; on: "new_mail" | "new_issue" | "issue_state"; connectionId: string; resource: string; sender?: string; label?: string }
   | { kind: "webhook" };
 export type RoutineState = "active" | "paused" | "paused_by_relay";
 export type RoutinePauseReason = "rate_limited" | "failing" | "no_target" | "invalid_schedule" | "connection_unavailable";

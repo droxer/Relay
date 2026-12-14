@@ -141,3 +141,13 @@ def call(provider: str, token: str, action: str, resource: str, arguments: dict[
 def _require_provider(provider: str) -> None:
     if provider not in PROVIDERS:
         raise ConnectionError("connection_access_denied", 403)
+
+
+def recent_issues(token: str, repository: str) -> list[dict[str, Any]]:
+    if not valid_resource("github", repository):
+        raise ConnectionError("connection_access_denied", 403)
+    data = request("GET", f"https://api.github.com/repos/{repository}/issues", token=token,
+        params={"state": "all", "per_page": 50, "sort": "updated", "direction": "desc"})
+    if not isinstance(data, list) or not all(isinstance(issue, dict) for issue in data):
+        raise ConnectionError("connection_provider_unavailable", 502)
+    return data

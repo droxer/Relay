@@ -6,6 +6,8 @@ the resources and actions a Thread, Task, or Automation may use. Open
 chat input’s **+** menu, or in a Task or Automation’s **Connections** section.
 Multiple external accounts are supported.
 
+See [How Agent Runtimes use Connections](connection-runtime-integration.md) for the MCP request flow, runtime adapters and event polling.
+
 | Service | Actions | Resources |
 | --- | --- | --- |
 | GitHub | Read up to 50 issues per call; optional open/closed/all filter | Selected repositories |
@@ -16,12 +18,14 @@ section. Grant **List messages** for sender, subject, received time, and unread
 status. Grant **Read message bodies** as well to let work retrieve the plain-text
 body. Mail data returned to an Agent is visible to its runtime and model provider
 and can appear in work history or runtime session logs. The email tools support
-read-only Inbox access. Sending, replying, attachments, and mail triggers are
-outside the available access.
+read-only Inbox access. Sending, replying and attachments remain unavailable.
 
-Agents receive a per-run MCP tool through Codex or Claude. Other runtimes are
-refused when work selects Connections. Computers must advertise the
-`service-connections` capability. The tool process must be able to reach the
+Agents receive a per-run tool through Codex, Claude, Pi, OpenCode, Google
+Antigravity or Grok Build. Computers must advertise `service-connections`.
+Pi, OpenCode, Antigravity and Grok also require `connection-adapters`. Pi loads
+an extension, ACP sessions receive a stdio server and trusted OpenCode runs
+use a private server (requires `--standalone`). Upgrade the Computer before
+selecting work that requires the new adapters. The tool process must be able to reach the
 backend URL; a VM cannot reach a host-only loopback backend by using its own
 loopback address. Use an HTTPS backend reachable from the Computer/VM.
 
@@ -38,6 +42,29 @@ lease for a bounded run credential. Every service call checks the current
 command lease, its original Grant snapshot, and current non-revoked access.
 Removing access or disconnecting stops subsequent calls; already-issued
 external requests cannot be recalled.
+
+## Connection events
+
+In an Automation, choose **Connection**, select a connected account and its
+list permission under **Connections**, then choose the event and resource.
+An Inbox can watch for new mail with an optional exact sender address. A
+repository can watch for new Issues or changes between open and closed, with
+an optional exact label. Pull requests are excluded. The first check after
+activation or resume establishes a baseline. Mail summaries include sender,
+subject and time, so these can appear in the generated Task and Agent history.
+
+The scheduler worker checks due Connections in batches of four every 15 seconds.
+A successful check schedules the next one after a minute. Inbox pages carry
+up to 25 messages and a continuation keeps the original time window. GitHub
+compares the 50 most recently updated records. Changes outside that window or
+between polls can be missed. The normal pending-event, rate-limit and pause
+rules apply. No separate provider webhook registration is needed.
+
+Open **Settings → Connections → Actions → Manage access** to see work titles,
+granted resources and actions, and the last recorded call for each Grant.
+Removing access pauses an active Automation that requires it for its trigger.
+Restore the Grant or change the trigger before resuming. Generated Tasks keep
+a read-only snapshot, and their source Automation controls continued use.
 
 ## Deployment setup
 
@@ -111,8 +138,8 @@ providers under Google's Limited Use requirements.
 Publish the release from the configured GitHub branch, normally `main`.
 The Railway pre-deploy command runs the database migrations. For a manual
 installation, run `make backend-migrate` before starting the new backend.
-Gmail uses the existing Connections tables from revision
-`20261106_0114`. On an existing deployment, apply settings to the running
+Revision `20261214_0148` adds Grant activity and polling checkpoints.
+On an existing deployment, apply settings to the running
 commits and wait for the services to become healthy. For a new installation use `deploy/deploy.sh up`.
 
 ```bash
@@ -141,8 +168,8 @@ dependent active Automations pause.
   those runs. An unchanged Grant keeps its identity. Generated Tasks referring
   to a replaced Automation Grant require a new Automation occurrence to use
   the new access. Submitted Grant IDs and revisions are checked for stale edits.
-- Schedules, Relay events, generic webhooks, and Run now can all use Connections.
-  Native provider-event subscriptions are future work.
+- Schedules, Relay events, Connection events, generic webhooks and Run now
+  can all use Connections.
 - Unavailable required access pauses an Automation before another occurrence is
   created. Reconnect the same external identity, then explicitly Resume. Resume
   checks access and uses the existing schedule cutoff instead of replaying
@@ -179,6 +206,10 @@ initiating session and a single-use, ten-minute authorization state.
 | `PUT /connection-grants/{thread\|task\|automation}/{id}` | Replace explicit work access |
 
 Task create/PATCH and new `/agent-runs` requests also accept `connectionGrants`.
+On PUT or Task PATCH send `expectedGrantIds` containing all Grant IDs from
+the original read, including those being removed. Omission assumes an empty
+set. A concurrent addition, removal or scope edit returns 409. Refresh the
+work before editing again. Custom Workflow starts also accept Grants.
 Each entry contains `connectionId`, `resources` (provider resource identifiers),
 and `actions` (catalog action identifiers). Preserve the returned `id` and
 `revision` when editing existing entries; a stale pair returns 409

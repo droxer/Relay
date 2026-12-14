@@ -9,6 +9,8 @@ type ThreadComputer = {
   online: boolean;
   stale: boolean;
   status: string;
+  capabilities?: readonly string[];
+  clientOutdated?: boolean;
 };
 
 type ThreadRuntimeSession = {
@@ -77,7 +79,10 @@ export function threadComputerSignature(
   nodes: readonly (ThreadComputer & { displayName?: string; nodeLocation?: string })[],
 ): string {
   return nodes
-    .map((node) => `${node.id}:${node.displayName ?? ""}:${node.nodeLocation ?? ""}`)
+    .map((node) => [
+      node.id, node.displayName, node.nodeLocation, node.clientOutdated,
+      node.capabilities?.includes("service-connections"), node.capabilities?.includes("connection-adapters"),
+    ].join(":"))
     .join("|");
 }
 

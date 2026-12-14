@@ -26,6 +26,7 @@ export function taskAcceptancePolicy(task: Pick<RelayTaskListItem, "acceptancePo
 
 export type TaskBoardFormBase = {
   externalSource?: RelayTaskListItem["externalSource"];
+  expectedGrantIds?: string[];
   connectionGrants?: import("../domain-types/connections.ts").ConnectionGrant[];
   id?: string;
   number?: number;

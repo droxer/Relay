@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from typing import Any
+from ..core.daemon_capabilities import connection_runtime_error
 
 from starlette.concurrency import run_in_threadpool
 
@@ -334,10 +335,9 @@ class CollaborationConductor(
             if normalized_grants:
                 for assignment in parsed["assignments"]:
                     connection_node = next((n for n in daemon_nodes if n["id"] == assignment["daemonNodeId"]), {})
-                    if "service-connections" not in connection_node.get("capabilities", []):
-                        raise CollaborationError("connection_client_update_required", "Update this Computer to use Connections.", status=409)
-                    if assignment["executorKind"] not in ("codex", "claude"):
-                        raise CollaborationError("connection_runtime_unsupported", "Connections require Codex or Claude.", status=409)
+                    reason = connection_runtime_error(connection_node, assignment["executorKind"])
+                    if reason:
+                        raise CollaborationError(reason, "Check the Computer and its runtime for Connections.", status=409)
             connection_fields = {"connectionGrants": normalized_grants}
         message_images = self.ctx.session_store.resolve_attachments(
             intent.attachment_ids, actor["userId"], intent.session_id

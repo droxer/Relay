@@ -114,7 +114,9 @@ authority in the Python control plane while Agent Runtimes execute on Computers.
 | Surface | Purpose | Backend boundary | Runtime access |
 | --- | --- | --- | --- |
 | Relay MCP | Manage standalone work, read Project records, create and manage Tasks by creator, and manage all Project work as the Lead | `backend/relay/mcp/`, `POST /api/v1/mcp` | Codex, Claude Code, OpenCode, and Pi through the local bridge or daemon run proxy |
-| Service Connections | Call external services within explicitly selected work Grants; currently GitHub issue reads | `backend/relay/api/connections/tools.py`, `POST /api/v1/connection-tools` | Per-run stdio proxy for Codex and Claude; requires `service-connections` |
+| Service Connections | Call external services within explicitly selected work Grants; GitHub Issue and Gmail Inbox reads | `backend/relay/api/connections/tools.py`, `POST /api/v1/connection-tools` | Per-run stdio proxy for all six runtimes. Pi, OpenCode, Antigravity and Grok additionally require `connection-adapters` |
+
+See [How Agent Runtimes use Connections](guides/connection-runtime-integration.md) for the dispatch sequence and adapter matrix.
 
 These endpoints have separate catalogs, credentials and authorization rules.
 A Relay MCP token does not grant access to a Connection or its provider secrets.

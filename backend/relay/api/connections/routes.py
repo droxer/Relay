@@ -14,6 +14,8 @@ from ...security.request_auth import require_user_session, user_session_token_fr
 from ..actors import get_session_header_for_actor, get_task_for_actor, request_actor
 from ..bodies import JsonBodyDep
 from ..deps import AppContext, AppContextDep
+from .work import validate_work
+from ...persistence.engine import store_transaction
 
 router = APIRouter()
 
@@ -135,12 +137,16 @@ def target(request: Request, ctx: AppContext, kind: str, target_id: str) -> tupl
     actor = request_actor(request, ctx.auth_store)
     if kind == "thread":
         thread = get_session_header_for_actor(ctx.session_store, target_id, actor)
+        if thread.get("ownerUserId") != actor["userId"]:
+            raise HTTPException(404, "thread_not_found")
         if thread.get("taskId"):
             return target(request, ctx, "task", thread["taskId"])
         return kind, target_id, False
     if kind not in {"task", "automation"}:
         raise HTTPException(400, "connection_target_invalid")
     task = get_task_for_actor(ctx.task_store, target_id, actor)
+    if task.get("ownerUserId") != actor["userId"]:
+        raise HTTPException(404, "task_not_found")
     if bool(task.get("isRoutine")) != (kind == "automation"):
         raise HTTPException(400, "connection_target_invalid")
     return kind, target_id, bool(task.get("sourceRoutineId"))
@@ -160,6 +166,13 @@ def save_grants(kind: str, target_id: str, request: Request, ctx: AppContextDep,
     actual_kind, actual_id, readonly = target(request, ctx, kind, target_id)
     if readonly:
         raise HTTPException(409, "connection_generated_task_read_only")
-    with connection_errors():
-        saved = service(ctx).set_grants(user, actual_kind, actual_id, body.get("grants"))
+    with connection_errors(), store_transaction(service(ctx).store.engine):
+        expected = body.get("expectedGrantIds", [])
+        if not isinstance(expected, list):
+            raise HTTPException(400, "connection_grants_invalid")
+        work = ctx.task_store.get_task_record(actual_id, for_update=True) if actual_kind != "thread" else None
+        saved = service(ctx).set_grants(user, actual_kind, actual_id, body.get("grants"), expected_ids=expected)
+        if work:
+            removing_only = len(saved) < len(expected) and all(g["id"] in expected for g in saved)
+            validate_work(ctx, work, user, revoking=removing_only)
     return {"grants": saved, "targetType": actual_kind, "targetId": actual_id}

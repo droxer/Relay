@@ -126,7 +126,12 @@ class AutomationFiring:
             return False
         if self.connections:
             try:
-                self.connections.check_target(routine.get("ownerUserId") or "", "automation", routine_id)
+                effective = self.connections.check_target(routine.get("ownerUserId") or "", "automation", routine_id)
+                grant_ids = {g["id"] for g in effective}
+                events = [e for e in events if e["eventType"] != "connection" or e.get("grantId") in grant_ids]
+                if not events:
+                    self.automation_store.clear_state(routine_id)
+                    return False
             except ConnectionError:
                 self.pause(routine_id, "connection_unavailable", "Automation paused: reconnect a required service before resuming.")
                 return False
@@ -216,6 +221,8 @@ def still_listened(routine: dict[str, Any], event: dict[str, Any]) -> bool:
         # retain every schedule sharing the slot and compare their full config.
         return (any(schedule in schedules for schedule in event["schedules"])
                 if "schedules" in event else any(event.get("summary") == summarize(schedule) for schedule in schedules))
+    if event_type == "connection":
+        return event.get("trigger") in routine.get("routineTriggers", [])
     if event_type == "webhook":
         return has_webhook(routine)
     return listens_for(routine, event)
@@ -225,7 +232,7 @@ def fired_kind(events: list[dict[str, Any]], manual: bool) -> str:
     if manual:
         return "manual"
     event_type = events[0]["eventType"]
-    if event_type in ("schedule", "webhook"):
+    if event_type in ("schedule", "webhook", "connection"):
         return event_type
     return "task_event" if event_type.startswith("task.") else "run_event"
 

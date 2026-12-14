@@ -234,3 +234,10 @@ def _strip_html(value: str) -> str:
     parser.feed(value)
     parser.close()
     return "".join(parser.parts).strip()
+
+
+def inbox_since(provider: str, token: str, since: str, cursor: str | None) -> tuple[list[dict[str, Any]], str | None]:
+    """Read metadata only. Never persist provider message ids in a trigger."""
+    if provider != "gmail":
+        raise ConnectionError("connection_access_denied", 403)
+    return _gmail_list(token, _filters({"limit": 25, "receivedAfter": since}), cursor)

@@ -52,6 +52,7 @@ from .api.projects import issue_sync as issue_sync_routes
 from .api.projects.access import project_session_fields
 from .api.tasks.payloads import request_reader
 from .projects.issue_sync import IssueSyncWorker
+from .automations.connection_events import ConnectionPoller
 from .api.projects import plan as project_plan_routes
 from .api.projects import projects as project_routes
 from .api.projects import setup as project_setup_routes
@@ -327,6 +328,10 @@ def create_app(
     if mode == "embedded" and not ingest_only:
         services.append(app.state.issue_sync)
     if scheduler is not None:
+        if scheduler.automations and connections and connections.configs:
+            app.state.connection_poller = ConnectionPoller(scheduler.automations)
+            if mode == "embedded" and not ingest_only:
+                services.append(app.state.connection_poller)
         thread_queue = ThreadQueueDispatcher(app.state.context)
         scheduler.thread_queue = thread_queue
         stores.daemon.set_thread_queue_listener(

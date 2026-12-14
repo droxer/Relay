@@ -7,6 +7,7 @@ A mixin of ``DaemonNodeRegistry``: it shares the registry's state and locks
 from __future__ import annotations
 
 from typing import Any
+from ...core.daemon_capabilities import connection_runtime_error
 from loguru import logger
 from ...collaboration.models import (
     COLLABORATION_MANIFEST_STATE_KEY,
@@ -376,10 +377,9 @@ class AssignmentDeliveryMixin(RegistryState):
             except ValueError as error:
                 raise _DeliveryRefused(str(error)) from error
             if connection_grants:
-                if not has_capability(sandbox, "service-connections"):
-                    raise _DeliveryRefused("connection_client_update_required")
-                if assignment["executorKind"] not in ("codex", "claude"):
-                    raise _DeliveryRefused("connection_runtime_unsupported")
+                reason = connection_runtime_error(sandbox, assignment["executorKind"])
+                if reason:
+                    raise _DeliveryRefused(reason)
                 command["connections"] = connection_grants
         follow_up = run_follow_up(request_state, assignment, state)
         return {

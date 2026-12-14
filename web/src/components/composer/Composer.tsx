@@ -276,13 +276,15 @@ const ComposerView = forwardRef<ComposerHandle, {
   // already drifted: the button also refused a staged thread with no computer
   // picked, but `triggerSend` did not, so the keyboard shortcut dispatched a round with no
   // runtime — the very bypass the mention comment below was added to close.
-  const targetAgent = !targetTeam && !roomSelected
-    ? logicalAgents.find((agent) => agent.id === (addressedLogicalAgentId ?? activeLogicalAgentId))
-    : undefined;
-  const connectionCompatibilityWarning = initializingThread && connections.grants.length > 0
-    ? uploadNode && !uploadNode.capabilities?.includes("service-connections")
+  const recipients = addressedLogicalAgentId ? parsed.addressAgentIds
+    : roomSelected && projectRoom ? projectRoom.agentIds : targetTeam?.memberAgentIds ?? [activeLogicalAgentId];
+  const runtimes = logicalAgents.filter(agent => recipients?.includes(agent.id)).map(agent => agent.executorKind);
+  const needsAdapter = runtimes.some(runtime => !["codex", "claude"].includes(runtime));
+  const connectionCompatibilityWarning = connections.grants.length > 0
+    ? uploadNode && (!uploadNode.capabilities?.includes("service-connections")
+        || (needsAdapter && !uploadNode.capabilities.includes("connection-adapters")))
       ? t("composer.connections_client_outdated")
-      : targetAgent && !connectionRuntimeSupported(targetAgent.executorKind)
+      : runtimes.some(runtime => !connectionRuntimeSupported(runtime))
         ? t("composer.connections_runtime_unsupported")
         : undefined
     : undefined;

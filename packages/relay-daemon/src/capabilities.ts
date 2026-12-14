@@ -48,6 +48,7 @@ export const DAEMON_ADVERTISED_CAPABILITIES: readonly DaemonNodeCapability[] = [
   DAEMON_CAPABILITY_DURABLE_OUTPUT_ACK,
   "runtime-refresh",
   "service-connections",
+  "connection-adapters",
   DAEMON_CAPABILITY_AGENT_SKILLS,
   DAEMON_CAPABILITY_IMAGE_ATTACHMENTS,
   DAEMON_CAPABILITY_HANDOFF_VALIDATION,

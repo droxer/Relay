@@ -8,13 +8,13 @@ const mailProviders = [
 ];
 const stamp = "2026-11-06T00:00:00Z";
 
-async function serve(page: Page, theme = "light", language = "en", runs: Record<string, unknown>[] = [], withMail = false) {
+async function serve(page: Page, theme = "light", language = "en", runs: Record<string, unknown>[] = [], withMail = false, runtime = "codex", adapters = false) {
   let connected = true;
   const saved: Record<string, unknown>[] = [];
   const computerId = "device:u1:host";
   const node = { id: "node", userId: "u1", workspaceId: "host", computerId, name: "Work computer", activeRuns: [],
-    online: true, stale: false, status: "ready", agents: { codex: "ready" }, capabilities: ["thread-workspaces", "service-connections", "image-attachments"] };
-  const agent = { id: "agent", displayName: "Ada", executorKind: "codex", defaultRole: "implementer", supervisorUserId: "u1",
+    online: true, stale: false, status: "ready", agents: { [runtime]: "ready" }, capabilities: [...(adapters ? ["connection-adapters"] : []), "thread-workspaces", "service-connections", "image-attachments"] };
+  const agent = { id: "agent", displayName: "Ada", executorKind: runtime, defaultRole: "implementer", supervisorUserId: "u1",
     enabled: true, availability: "ready", version: 1, skills: [], computerId,
     placements: [{ id: "placement", agentId: "agent", computerId, daemonNodeId: "node", desiredState: "active", status: "ready" }],
     createdAt: stamp, updatedAt: stamp };
@@ -287,6 +287,7 @@ test("a Task Thread composer saves Connection changes to the Task", async ({ pag
 
   await expect.poll(() => grantSaves.length).toBe(1);
   expect(grantSaves[0].body).toEqual({
+    expectedGrantIds: [],
     grants: [{ connectionId: mailbox.id, resources: ["inbox"], actions: ["gmail.list_messages"] }],
   });
   await expect(composer.getByRole("button", { name: "Remove Gmail", exact: true })).toBeVisible();
@@ -312,4 +313,71 @@ test("the composer + menu filters connections with quick search when many are co
   await expect(page.getByRole("button", { name: /Personal GitHub/ })).toHaveCount(0);
   await search.fill("no-such-service");
   await expect(page.getByText("No matching connections", { exact: true })).toBeVisible();
+});
+
+test("a service trigger selects only granted resources and carries its filter", async ({ page }) => {
+  const saved = await serve(page);
+  await page.goto("/computers/device%3Au1%3Ahost/automations");
+  await page.getByRole("button", { name: "New automation", exact: true }).first().click();
+  const form = page.getByRole("dialog", { name: "New automation", exact: true });
+  await form.getByRole("textbox", { name: "Goal", exact: true }).fill("Summarize incoming issues");
+  await form.getByText("Connection", { exact: true }).first().click();
+  await form.locator("summary").filter({ hasText: "More options" }).click();
+  await form.locator("summary").filter({ hasText: "Connections" }).click();
+  await form.getByRole("checkbox", { name: /Personal GitHub/ }).check();
+  await form.getByRole("checkbox", { name: "octo/hello", exact: true }).check();
+  await form.getByRole("combobox", { name: "Choose a service event" }).click();
+  await page.getByRole("option", { name: /New Issue/ }).click();
+  await form.getByLabel("Issue label (optional)").fill("bug");
+  await form.getByRole("button", { name: "Create automation", exact: true }).click();
+  await expect.poll(() => saved.length).toBe(1);
+  expect(saved[0].routineTriggers).toEqual([
+    { kind: "connection", on: "new_issue", resource: "octo/hello", connectionId: "github-1", label: "bug" },
+  ]);
+});
+
+test("remove one association without disconnecting the external account", async ({ page }) => {
+  await serve(page);
+  const grant = { id: "grant-1", revision: 1, connectionId: connection.id, resources: ["octo/hello"], actions: connection.actions };
+  let removed = false;
+  await page.route("**/api/v1/connections/github-1/usage", route => route.fulfill({ json: {
+    usage: removed ? [] : [{ title: "Read issues", targetType: "task", targetId: "task-1", grant }],
+  } }));
+  await page.route("**/api/v1/connection-grants/task/task-1", route => {
+    if (route.request().method() === "PUT") {
+      expect(route.request().postDataJSON()).toEqual({ grants: [], expectedGrantIds: [grant.id] });
+      removed = true;
+    }
+    return route.fulfill({ json: { grants: removed ? [] : [grant] } });
+  });
+  await page.goto("/settings/connections");
+  await page.getByRole("button", { name: "Actions for Personal GitHub" }).click();
+  await page.getByRole("menuitem", { name: "Manage access" }).click();
+  await expect(page.getByRole("link", { name: /Read issues/ })).toBeVisible();
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("button", { name: "Remove access" }).click();
+  await expect.poll(() => removed).toBe(true);
+  await expect(page.getByRole("link", { name: /Read issues/ })).toHaveCount(0);
+  await expect(page.getByText("octocat", { exact: true })).toBeVisible();
+});
+
+for (const adapters of [false, true]) test(`Pi checks the Computer before sending with access (adapters=${adapters})`, async ({ page }) => {
+  const runs: Record<string, unknown>[] = [];
+  await serve(page, "light", "en", runs, false, "pi", adapters);
+  await page.goto("/computers/device%3Au1%3Ahost/threads");
+  const composer = page.locator(".composer").last();
+  await composer.getByRole("button", { name: "Add images or connections", exact: true }).click();
+  await page.getByRole("button", { name: /Personal GitHub/ }).click();
+  await page.getByRole("checkbox", { name: "octo/hello", exact: true }).check();
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await composer.getByRole("textbox", { name: "Message Ada" }).fill("Read Issues");
+  const send = composer.getByRole("button", { name: "Send", exact: true });
+  if (adapters) {
+    await send.click();
+    await expect.poll(() => runs.length).toBe(1);
+  } else {
+    await expect(composer.getByText(/Update the Relay client/)).toBeVisible();
+    await expect(send).toBeDisabled();
+    expect(runs).toHaveLength(0);
+  }
 });
