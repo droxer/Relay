@@ -1514,6 +1514,7 @@
   "routine": {
     "loading": "正在載入自動化…",
     "load_failed": "無法載入自動化。",
+    "computer_required": "請選擇電腦，或指派已有執行電腦的智慧體或工作流程。",
     "save_failed": "無法儲存自動化，請重試。",
     "schedule": "觸發器",
     "enabled_needs_target": "啟用此自動化前，請選擇專案、智慧體或團隊。",

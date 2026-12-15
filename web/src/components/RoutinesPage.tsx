@@ -15,11 +15,13 @@ import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
 import { taskRecordQueryOptions } from "../hooks/useTaskRecord";
 import { computerWorkHref, taskComputer } from "../lib/workspaceScope";
 import { useUserAgents } from "../hooks/useUserAgents";
+import { useComputerOptions } from "../hooks/useComputerOptions";
+import { useStandaloneWorkflowChoices } from "../hooks/useProjectWorkflows";
 import { useTeams } from "../hooks/useTeams";
 import { useDialogs } from "@/components/ui/DialogProvider";
 import type { ProjectListItem, CurrentUser, DaemonNodeMonitorRecord, RelaySession, RelayTaskListItem } from "../types";
 import { agentReadyForTask } from "../lib/backlog";
-import { taskAgentDisplayName, taskAssigneeLabel, taskAssigneeRole, teamReady } from "../lib/taskAssignment";
+import { assignmentComputerId, taskAgentDisplayName, taskAssigneeLabel, taskAssigneeRole, teamReady } from "../lib/taskAssignment";
 import type { AgentRoleIdentity } from "../lib/agentRoleLabel";
 import { triggerError } from "../lib/automationTrigger";
 import { collectTags } from "../lib/taskTags";
@@ -115,6 +117,12 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
   const [form, setForm] = useState<RoutineTaskFormState | null>(null);
   const [formBaseline, setFormBaseline] = useState<RoutineTaskFormState | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const standaloneDraft = drawerOpen && form && !form.id && !form.projectId && !computerId;
+  const computers = useComputerOptions(currentUser.userId ?? currentUser.username, Boolean(standaloneDraft));
+  const workflows = useStandaloneWorkflowChoices(Boolean(standaloneDraft && form?.assignedWorkflowId));
+  const inferredComputer = standaloneDraft && form
+    ? assignmentComputerId(form, logicalAgents, teams, workflows.data?.workflows)
+    : undefined;
   const [assignmentFocus, setAssignmentFocus] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -253,6 +261,7 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
       id: task.id,
       number: task.number,
       projectId: task.projectId,
+      computerId: task.computerId,
       title: task.title,
       acceptancePolicy: taskAcceptancePolicy(task),
       permissionMode: task.permissionMode ?? "ask",
@@ -273,6 +282,11 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
     event.preventDefault();
     if (readOnly || !form || !form.title.trim()) return;
     if (form.routineTriggers.some((trigger) => triggerError(trigger))) return;
+    const targetComputer = form.computerId || inferredComputer;
+    if (!form.id && !form.projectId && !targetComputer) {
+      setSaveErrorKey("routine.computer_required");
+      return;
+    }
     const keepRetiredWorkflow = form.assignedWorkflowId === RETIRED_WORKFLOW_ID && taskAssignmentUnchanged(form, formBaseline);
     setSaveErrorKey(null);
     setSaving(true);
@@ -292,7 +306,7 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
         }),
       };
       if (form.id) await updateTaskMutation.mutateAsync({ taskId: form.id, input: payload });
-      else await createTaskMutation.mutateAsync({ ...payload, ...(form.projectId ? { projectId: form.projectId } : {}), ...(computerId ? { computerId } : {}) });
+      else await createTaskMutation.mutateAsync({ ...payload, ...(form.projectId ? { projectId: form.projectId } : { computerId: targetComputer }) });
       dismissRoutineForm();
     } catch {
       // The mutation reports the save error beside the submit control.
@@ -557,6 +571,7 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
             formBaseline={formBaseline}
             logicalAgents={logicalAgents}
             projects={projects}
+            routineComputers={standaloneDraft && !inferredComputer ? computers : undefined}
             projectChoice={projectId || computerId ? "locked" : undefined}
             tagSuggestions={tagOptions}
             onCreateProject={projectId || computerId ? undefined : () => setCreatingProject(true)}
@@ -570,6 +585,7 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
             onClose={() => { void closeRoutineForm(); }}
             onClosed={releaseRoutineForm}
             onChange={(next) => {
+              if (saveErrorKey === "routine.computer_required") setSaveErrorKey(null);
               if (next.variant === "routine") setForm(next);
             }}
             onSubmit={(event) => void submitRoutine(event)}
@@ -608,7 +624,7 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
         ) : null}
         <ProjectDrawer open={creatingProject} computers={nodes} userId={currentUser.userId} layer={drawerRecord ? 2 : 1}
           onClose={() => setCreatingProject(false)}
-          onSaved={(project) => setForm((current) => current ? { ...current, projectId: project.id } : current)} />
+          onSaved={(project) => setForm((current) => current ? { ...current, projectId: project.id, computerId: undefined } : current)} />
       </SectionShell>
     </TagFilterContext>
   );
