@@ -5,6 +5,9 @@ import { AutomationPauseBanner } from "./AutomationPauseBanner";
 import { ScheduleFields } from "./ScheduleFields";
 import { WebhookSecretPanel } from "./WebhookSecretPanel";
 import { GitHubIssueSource } from "../GitHubIssueSource";
+import type { useComputerOptions } from "../../hooks/useComputerOptions";
+import { ComputerSelect } from "../ComputerSelect";
+import { ComputerOptionsFeedback } from "../computer/ComputerOptionsFeedback";
 import { TaskTagsField } from "./TaskTagsField";
 import { TaskAttachmentsField } from "./TaskAttachmentsField";
 import { ConnectionGrantField } from "../connections/ConnectionGrantField";
@@ -100,6 +103,7 @@ type TaskDrawerProps = {
    * `locked` (the default once saved) only names it, because a project is
    * where work runs and moving run work would strand its thread.
    */
+  routineComputers?: ReturnType<typeof useComputerOptions>;
   projectChoice?: "required" | "optional" | "locked";
 };
 
@@ -211,6 +215,7 @@ export function TaskDrawer({
   title,
   subtitle,
   deleting = false,
+  routineComputers,
   initialFocus = "title",
   onClose,
   onChange,
@@ -257,6 +262,7 @@ export function TaskDrawer({
     && (assignmentKind === "workflow" || (creatingTask && assignmentOpen) || Boolean(form.assignedWorkflowId)));
   const activeWorkflowQuery = project ? workflowQuery : standaloneWorkflowQuery;
   const availableProjects = projects.filter((item) => item.enabled && !item.archivedAt);
+  const computerLabelId = useId();
   const projectLabelId = useId();
   const projectErrorId = useId();
   const projectTriggerRef = useRef<HTMLButtonElement>(null);
@@ -589,6 +595,20 @@ export function TaskDrawer({
           />
         ) : null}
         {projectField}
+        {routineComputers ? (
+          <Field label={t("project.computer")} labelId={computerLabelId} wrapper="div" required>
+            <ComputerSelect
+              options={routineComputers.options}
+              value={form.computerId ?? ""}
+              onChange={(computerId) => updateBase({ computerId })}
+              placeholder={t("project.choose_computer")}
+              labelledBy={computerLabelId}
+              required
+              disabled={busy || routineComputers.isLoading || !routineComputers.options.length}
+            />
+            <ComputerOptionsFeedback {...routineComputers} empty={!routineComputers.options.length} />
+          </Field>
+        ) : null}
         {showAssignment ? assignmentField : null}
         {creatingTask && form.assignedWorkflowId && !form.assignedTeamId ? (
           activeWorkflowQuery.isError ? <div role="alert">

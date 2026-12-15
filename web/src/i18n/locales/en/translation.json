@@ -1549,6 +1549,7 @@
   "routine": {
     "loading": "Loading automations…",
     "load_failed": "Could not load automations.",
+    "computer_required": "Choose a computer or assign an agent or workflow that has one.",
     "save_failed": "Could not save the automation. Try again.",
     "schedule": "Trigger",
     "enabled_needs_target": "Choose a project, agent, or team before enabling this automation.",
