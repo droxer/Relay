@@ -52,7 +52,7 @@ railway_ensure_project() {
     return
   fi
   local workspace data id
-  workspace=$(railway_workspace_id)
+  workspace=$(railway_workspace_id) || return 1
   data=$(gql 'query Projects($workspaceId: String) { projects(workspaceId: $workspaceId) { edges { node { id name } } } }' \
     "$(jq -nc --arg w "$workspace" '{workspaceId: $w}')")
   id=$(jq -r --arg n "$RAILWAY_PROJECT_NAME" '[.projects.edges[].node | select(.name == $n)][0].id // empty' <<<"$data")
@@ -82,7 +82,7 @@ railway_resolve_context() {
 railway_service_id() {
   local data
   data=$(gql 'query Services($id: String!) { project(id: $id) { services { edges { node { id name } } } } }' \
-    "$(jq -nc --arg id "$PROJECT_ID" '{id: $id}')")
+    "$(jq -nc --arg id "$PROJECT_ID" '{id: $id}')") || return 1
   jq -r --arg n "$1" '[.project.services.edges[].node | select(.name == $n)][0].id // empty' <<<"$data"
 }
 
@@ -186,10 +186,12 @@ railway_ensure_service() {
   info "$name settings configured ($profile)"
 }
 
-# Raw (unrendered) variables of a service, as a JSON object.
+# Preserve references by default. Pass rendered to verify resolved settings.
 railway_variables() {
-  gql 'query Variables($p: String!, $e: String!, $s: String) { variables(projectId: $p, environmentId: $e, serviceId: $s, unrendered: true) }' \
-    "$(jq -nc --arg p "$PROJECT_ID" --arg e "$ENVIRONMENT_ID" --arg s "$1" '{p: $p, e: $e, s: $s}')" | jq -c '.variables // {}'
+  local raw=true
+  [ "${2:-}" != rendered ] || raw=false
+  gql 'query Variables($p: String!, $e: String!, $s: String, $raw: Boolean!) { variables(projectId: $p, environmentId: $e, serviceId: $s, unrendered: $raw) }' \
+    "$(jq -nc --arg p "$PROJECT_ID" --arg e "$ENVIRONMENT_ID" --arg s "$1" --argjson raw "$raw" '{p: $p, e: $e, s: $s, raw: $raw}')" | jq -ce '.variables | objects'
 }
 
 # railway_upsert_variables <service-id> <json-object>. Merges; never deploys.

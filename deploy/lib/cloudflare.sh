@@ -228,18 +228,24 @@ cf_ensure_worker_host() {
   info "$name keeps its proxied record; the Worker route answers in front of it"
 }
 
-# cf_ensure_worker_route <zone-id> <pattern> <script>. Never takes over a
-# route that serves another Worker.
-cf_ensure_worker_route() {
-  local zone=$1 pattern=$2 script=$3 route current body
+# Check before starting builds and again immediately before routing traffic.
+cf_check_worker_route() {
+  local zone=$1 pattern=$2 script=$3 route current
   route=$(cf GET "/zones/$zone/workers/routes") || return 1
   route=$(jq -c --arg p "$pattern" '[.[] | select(.pattern == $p)][0] // empty' <<<"$route")
+  current=$(jq -r '.script // empty' <<<"${route:-null}")
+  [ -z "$current" ] || [ "$current" = "$script" ] || die "route $pattern already serves Worker $current; delete that route, then re-run"
+  printf '%s' "$route"
+}
+
+cf_ensure_worker_route() {
+  local zone=$1 pattern=$2 script=$3 route current body
+  route=$(cf_check_worker_route "$zone" "$pattern" "$script") || return 1
   current=$(jq -r '.script // empty' <<<"${route:-null}")
   if [ -n "$route" ] && [ "$current" = "$script" ]; then
     info "route $pattern -> $script is up to date"
     return
   fi
-  [ -z "$current" ] || die "route $pattern already serves Worker $current; delete that route, then re-run"
   body=$(jq -nc --arg p "$pattern" --arg s "$script" '{pattern: $p, script: $s}')
   if [ -n "$route" ]; then
     # A route with no Worker disables Workers on the pattern; point it at ours.

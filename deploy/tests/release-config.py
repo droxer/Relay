@@ -31,7 +31,10 @@ jq -e '.RELAY_CONNECTIONS_GMAIL_CLIENT_ID == "client" and
 worker_variables "$fresh" '{}' | jq -e '.RELAY_CONNECTIONS_GMAIL_CLIENT_SECRET == "${{api.RELAY_CONNECTIONS_GMAIL_CLIENT_SECRET}}"'
 backend_variables '{"RELAY_CONNECTIONS_ENCRYPTION_KEY":"existing"}' |
   jq -e 'has("RELAY_CONNECTIONS_ENCRYPTION_KEY") | not'
+backend_variables '{"RELAY_CONNECTIONS_ENCRYPTION_KEY":"  "}' |
+  jq -e '.RELAY_CONNECTIONS_ENCRYPTION_KEY == "local"'
 unset RELAY_CONNECTIONS_ENCRYPTION_KEY
+if backend_variables '{"RELAY_CONNECTIONS_ENCRYPTION_KEY":""}' >/dev/null; then exit 1; fi
 if backend_variables '{}' >/dev/null; then exit 1; fi
 unset RELAY_CONNECTIONS_GMAIL_CLIENT_SECRET
 RAILWAY_API_TOKEN=test CLOUDFLARE_API_TOKEN=test CLOUDFLARE_ZONE=example.com
@@ -39,6 +42,47 @@ WEB_DOMAIN=example.com API_DOMAIN=api.example.com WORKER_SERVICE=worker WEB_SERV
 WEB_HOSTING=workers WORKERS_SCRIPT=relay GITHUB_REPO=test/repo
 if message=$(validate_config 2>&1); then exit 1; fi
 grep -q RELAY_CONNECTIONS_GMAIL_CLIENT_SECRET <<<"$message"
+''')
+
+    def test_failed_service_lookup_is_not_an_absent_service(self):
+        self.run_shell('''
+PROJECT_ID=project
+gql() { return 1; }
+if id=$(railway_service_id relay-web); then exit 1; fi
+gql() { echo '{"project":{"services":{"edges":[]}}}'; }
+id=$(railway_service_id relay-web)
+[ -z "$id" ]
+''')
+
+    def test_update_detects_invalid_railway_mail_despite_valid_local_mail(self):
+        self.run_shell('''
+resolve_services() { BACKEND_ID=api; }
+RELAY_MAIL_CLOUDFLARE_ACCOUNT_ID=acct RELAY_MAIL_CLOUDFLARE_API_TOKEN=valid
+RELAY_MAIL_FROM=invite@example.com CLOUDFLARE_ZONE=example.com
+railway_variables() {
+  [ "$2" = rendered ] || return 1
+  echo '{"RELAY_MAIL_CLOUDFLARE_ACCOUNT_ID":"acct","RELAY_MAIL_CLOUDFLARE_API_TOKEN":"expired","RELAY_MAIL_FROM":"invite@example.com"}'
+}
+mail_token_active() { [ "$RELAY_MAIL_CLOUDFLARE_API_TOKEN" = valid ]; }
+verify_deployment() { verify_mail; }
+phase_verify update
+[ "$VERIFY_FAILURES" = 1 ]
+''')
+
+    def test_ingest_route_conflict_stops_railway_hosted_web_release(self):
+        self.run_shell('''
+GITHUB_REPO=test/repo GITHUB_BRANCH=main WEB_HOSTING=railway API_DOMAIN=api.example.com
+BACKEND_SERVICE=api WORKER_SERVICE=worker WEB_SERVICE=web POSTGRES_SERVICE=db
+DAEMON_INGEST_SERVICE=ingest DAEMON_INGEST_WORKER=ingest DAEMON_INGEST_DOMAIN=ingest.example.com
+railway_release_commit() { echo commit; }
+railway_resolve_context() { :; }
+railway_service_id() { echo "$1-id"; }
+railway_service_repo() { echo "$GITHUB_REPO"; }
+cf_zone_id() { echo zone; }
+cf() { echo '[{"pattern":"api.example.com/api/v1/daemon-nodes/*","script":"foreign"}]'; }
+railway_validate_release() { die "unexpected build preflight"; }
+if message=$(phase_release update 2>&1); then exit 1; fi
+grep -q 'already serves Worker foreign' <<<"$message"
 ''')
 
     def test_build_failure_does_not_start_api(self):
