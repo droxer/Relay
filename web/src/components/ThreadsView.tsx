@@ -581,7 +581,7 @@ export function ThreadsView({
   }
   const handoffStatus = deriveHandoffStatus(activeSession);
   const renderDelegation = (delegation: (typeof delegations)[number]) => (
-    <DirectDelegationCard key={delegation.id} delegation={delegation} names={logicalAgentNames}
+    <DirectDelegationCard key={delegation.id} delegation={delegation} names={logicalAgentNames} images={logicalAgentImages}
       onFollowUp={!recordReadOnly && mentionableAgentIds.has(delegation.targetAgentId)
         ? handleMentionAgent : undefined} />
   );
@@ -966,7 +966,7 @@ export function ThreadsView({
                 ) : showRunStarting
                   ? <RunStartingCue node={activeRuntimeNode} sendingMessage={Boolean(pendingUserMessage)} />
                   : null}
-                <HandoffStatus handoff={handoffStatus} />
+                <HandoffStatus handoff={handoffStatus} image={handoffStatus?.targetId ? logicalAgentImages[handoffStatus.targetId] : undefined} />
                 <HandoffRecordCard
                   // Keyed by thread: a draft, a submitted request, and a live
                   // read all belong to one thread's record and never follow

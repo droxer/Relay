@@ -51,6 +51,7 @@ export function deriveHandoffStatus(session: RelaySession | undefined) {
     : undefined;
   return {
     status,
+    targetId: context.targetAgentId,
     target: context.targetDisplayName || context.targetAgentId || context.targetExecutor,
     note: context.note,
     reason: status === "failed" || status === "cancelled"

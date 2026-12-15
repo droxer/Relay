@@ -81,7 +81,7 @@ test("a settled thread shows no handoff in progress", () => {
 
 test("a failed handoff keeps its reason after the thread settles", () => {
   const s = { ...session(), status: "failed" as const, finalOutcome: "Daemon offline", agentRuns: [{id: "run", assignmentId: "a", agent: "codex", status: "failed"}] as RelaySession["agentRuns"] };
-  assert.deepEqual(deriveHandoffStatus(s), { status: "failed", target: "Reviewer", note: "verify", reason: "Daemon offline" });
+  assert.deepEqual(deriveHandoffStatus(s), { status: "failed", targetId: "reviewer", target: "Reviewer", note: "verify", reason: "Daemon offline" });
 });
 
 test("a running thread still reports its completed handoff", () => {

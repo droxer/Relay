@@ -8,12 +8,6 @@
   border-top: var(--hairline);
 }
 
-.direct-delegation h3 {
-  padding: 0;
-  color: var(--ink-1);
-  font: var(--type-label);
-}
-
 /* The profile's second section head, set like the first (Personality,
    workspace-dossier.css). A legend otherwise sits ON the fieldset's top
    border, so the rule ran out beside the words instead of above them. A
@@ -35,18 +29,6 @@
   font: var(--type-body-sm);
   letter-spacing: var(--type-body-sm-track);
   text-wrap: pretty;
-}
-
-.direct-delegation-note,
-.direct-delegation-status {
-  color: var(--ink-3);
-  font: var(--type-meta);
-}
-
-.direct-delegation-objective {
-  display: block;
-  margin-top: var(--sp-2);
-  font: var(--type-body);
 }
 
 .agent-delegation-option {
@@ -78,36 +60,116 @@
   background: transparent;
 }
 
+/* The summary is the opening message. Expanding it continues the same
+   message under its author, then starts a new row for the reply. */
 .direct-delegation {
-  margin: var(--sp-3) 0 var(--sp-5);
-  padding: var(--sp-3) var(--sp-4);
-  border: var(--hairline);
-  border-radius: var(--r-3);
-  color: var(--ink-1);
+  min-width: 0;
   overflow-wrap: anywhere;
+  font: var(--type-body);
+  letter-spacing: var(--type-body-track);
 }
 
-.direct-delegation summary {
+.direct-delegation > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-1) var(--sp-2);
   min-height: var(--touch-target);
-  align-content: center;
   cursor: pointer;
-  font: var(--type-label);
+  list-style: none;
 }
 
-.direct-delegation-status {
-  display: block;
-  margin-top: var(--sp-1);
+.direct-delegation > summary::-webkit-details-marker { display: none; }
+
+.direct-delegation > summary > svg {
+  align-self: start;
+  margin-block-start: var(--sp-1);
+  color: var(--ink-3);
+  transform: rotate(-90deg);
+}
+
+.direct-delegation[open] > summary > svg { transform: none; }
+.direct-delegation > summary:hover > svg { color: var(--ink-1); }
+.delegation-to { color: var(--ink-2); }
+
+.direct-delegation-objective {
+  grid-column: 1 / -1;
+  white-space: pre-wrap;
+}
+
+.direct-delegation-objective,
+.delegation-request,
+.direct-delegation article > :not(.transfer-heading),
+.direct-delegation-body > p {
+  margin-inline-start: calc(var(--avatar-sm) + var(--sp-2));
 }
 
 .direct-delegation p,
-.direct-delegation ul {
-  margin: var(--sp-3) 0;
+.direct-delegation ul,
+.direct-delegation h3 {
+  margin-block: 0;
+  white-space: pre-wrap;
 }
 
 .direct-delegation ul {
   padding-inline-start: var(--sp-5);
+  list-style: disc;
+}
+
+.direct-delegation li::marker { color: var(--ink-3); }
+
+.delegation-request {
+  display: grid;
+  gap: var(--sp-2);
+  color: var(--ink-2);
+}
+
+.delegation-request:not(:empty) { margin-block-start: var(--sp-1); }
+
+.delegation-request > div {
+  border-inline-start: var(--hairline);
+  padding-inline-start: var(--sp-3);
 }
 
 .direct-delegation h3 {
-  margin: var(--sp-4) 0 var(--sp-2);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+}
+
+.direct-delegation article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-1);
+  margin-block-start: var(--sp-4);
+}
+
+.direct-delegation-body > p {
+  margin-block-start: var(--sp-3);
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.direct-delegation-body > .delegation-failure,
+.direct-delegation[data-status="needs_attention"] summary .msg-speaker-slot {
+  color: var(--err);
+}
+
+.direct-delegation:is([data-status="working"], [data-status="resuming"]) summary .msg-speaker-slot {
+  color: var(--live);
+}
+
+.direct-delegation article summary {
+  display: list-item;
+  width: fit-content;
+  color: var(--ink-2);
+  font: var(--type-label);
+  cursor: pointer;
+}
+
+.direct-delegation article button {
+  justify-self: start;
+  max-width: calc(100% - var(--avatar-sm) - var(--sp-2));
+  white-space: normal;
+  height: auto;
+  min-height: var(--control-h-xs);
 }
