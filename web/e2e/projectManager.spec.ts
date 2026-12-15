@@ -145,11 +145,15 @@ for (const width of [390, 1440]) {
     const name = page.getByRole("textbox", { name: /Bot name/ });
     const save = page.getByRole("button", { name: "Save", exact: true });
     await name.fill("Atlas");
+    const icons = page.getByRole("radio", { name: /Robot avatar/ });
+    await expect(icons).toHaveCount(6);
+    await icons.nth(2).click();
     await expect(save).toBeEnabled();
     await page.screenshot({ animations: "disabled", path: `../output/playwright/project-bot-setup-${width}.png` });
     await save.click();
     const line = page.getByRole("group", { name: "Project Bot", exact: true });
     await expect(line).toContainText("@Atlas");
+    await expect(line.locator("img")).toHaveAttribute("src", "/avatars/project-bots/robot-03.svg");
     await expect(line).toContainText("Private");
     await expect(line.getByRole("link")).toHaveCount(0);
     expect(writes[0]).toMatchObject({ expectedVersion: 1, agent: { displayName: "Atlas", executorKind: "codex", defaultRole: "planner" } });
@@ -157,9 +161,12 @@ for (const width of [390, 1440]) {
     const edit = line.getByRole("button", { name: "Edit bot" });
     await edit.click();
     await expect(name).toHaveValue("Atlas");
+    await expect(icons.nth(2)).toBeChecked();
+    await icons.nth(4).click();
     await name.fill("Atlas II");
     await save.click();
     await expect(line).toContainText("@Atlas II");
+    await expect(line.locator("img")).toHaveAttribute("src", "/avatars/project-bots/robot-05.svg");
     await edit.click();
     await page.getByRole("button", { name: "Delete bot" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete bot" }).click();
@@ -174,7 +181,7 @@ for (const status of ["running", "completed"]) {
     const running = status === "running";
     const timestamp = "2026-12-16T00:00:00Z";
     const bot = {
-      id: "private", displayName: "Atlas", profileImageUrl: "/avatars/agents/lorelei-03.svg",
+      id: "private", displayName: "Atlas", profileImageUrl: running ? "/avatars/project-bots/robot-03.svg" : "/avatars/agents/lorelei-03.svg",
       executorKind: "codex", defaultRole: "planner", enabled: true, availability: "ready", placements: [],
     };
     const project = {

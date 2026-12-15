@@ -18,7 +18,8 @@ import { AgentMark } from "../AgentMark";
 import { AgentRoleSelect } from "./AgentRoleSelect";
 import { AgentRoleLevelSelect } from "./AgentRoleLevelSelect";
 import { RelayApiError } from "../../api-client/client";
-import { randomPresetAvatar } from "../../lib/presetAvatars";
+import { PresetAvatarGrid } from "../PresetAvatarGrid";
+import { randomPresetAvatar, isPresetAvatarUrl } from "../../lib/presetAvatars";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -50,6 +51,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
   const bot = project?.botAgent;
   const queryClient = useQueryClient();
   const formId = useId();
+  const avatarLabelId = useId();
   const computerLabelId = useId();
   const runtimeLabelId = useId();
   const roleLabelId = useId();
@@ -71,7 +73,8 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
   // A model belongs to the selected computer and runtime.
   const [modelPick, setModelPick] = useState<{ kind: AgentName | ""; model: string }>({ kind: "", model: "" });
   const [displayName, setDisplayName] = useState("");
-  const [profileImageUrl, setProfileImageUrl] = useState(() => randomPresetAvatar("agents"));
+  const [initialBotAvatar] = useState(() => bot?.profileImageUrl || randomPresetAvatar("project-bots"));
+  const [profileImageUrl, setProfileImageUrl] = useState(() => project ? initialBotAvatar : randomPresetAvatar("agents"));
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{
     computerId?: string;
@@ -114,7 +117,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
     setRoleLevel(bot?.roleLevel ?? "");
     setModelPick({ kind: bot?.executorKind ?? "", model: String(bot?.modelPolicy.model ?? "") });
     setDisplayName(project?.botName ?? "");
-    setProfileImageUrl(bot?.profileImageUrl || randomPresetAvatar("agents"));
+    setProfileImageUrl(project ? initialBotAvatar : randomPresetAvatar("agents"));
     setError(null);
     setFieldErrors({});
     setIsBusy(false);
@@ -140,7 +143,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
   const modelProblem = modelIdProblem(model);
 
   const hasUnsavedChanges = project ? (
-    displayName !== (project.botName ?? "") || pickedExecutorKind !== (bot?.executorKind ?? "")
+    profileImageUrl !== initialBotAvatar || displayName !== (project.botName ?? "") || pickedExecutorKind !== (bot?.executorKind ?? "")
     || defaultRole !== (bot?.defaultRole ?? "planner") || roleLevel !== (bot?.roleLevel ?? "")
     || modelPick.model !== (bot?.modelPolicy.model ?? "")
   ) : Boolean(
@@ -253,6 +256,13 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
             <Input value={displayName} onChange={event => setDisplayName(event.target.value)}
               maxLength={64} disabled={isBusy} autoComplete="off" data-modal-initial-focus
               placeholder={t("project_manager.title")} />
+          </Field>
+        ) : null}
+        {project ? (
+          <Field label={t("project_manager.bot_icon")} labelId={avatarLabelId} wrapper="div"
+            hint={!isPresetAvatarUrl("project-bots", profileImageUrl) ? t("project_manager.keep_avatar") : undefined}>
+            <PresetAvatarGrid kind="project-bots" labelledBy={avatarLabelId} disabled={isBusy}
+              value={profileImageUrl} onChange={setProfileImageUrl} />
           </Field>
         ) : null}
         <Field

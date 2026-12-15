@@ -295,7 +295,8 @@
   gap: var(--sp-2);
 }
 
-.preset-avatar-grid[data-kind="teams"] {
+.preset-avatar-grid[data-kind="teams"],
+.preset-avatar-grid[data-kind="project-bots"] {
   grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
@@ -369,6 +370,16 @@
   .preset-avatar-option {
     min-width: var(--touch-target);
     min-height: var(--touch-target);
+  }
+
+  @container avatar-picker (max-width: 360px) {
+    .preset-avatar-grid[data-kind="project-bots"] {
+      gap: var(--sp-1);
+    }
+
+    .preset-avatar-grid[data-kind="project-bots"] .preset-avatar-option {
+      min-width: 0;
+    }
   }
 
   @container avatar-picker (max-width: 420px) {

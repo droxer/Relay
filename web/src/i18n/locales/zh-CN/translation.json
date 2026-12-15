@@ -1215,6 +1215,7 @@
     "preset_option": "{{style}} 头像 {{index}}/{{total}}",
     "upload": "上传图片",
     "style": {
+      "robot": "机器人",
       "lorelei": "插画",
       "pixel-art": "像素风",
       "personas": "人物",
@@ -4500,6 +4501,8 @@
     "private": "私有",
     "delete_bot": "删除机器人",
     "delete_hint": "从此项目中删除 @{{name}}？现有讨论和任务将保留。",
+    "bot_icon": "机器人图标",
+    "keep_avatar": "选择机器人图标可替换当前头像。未选择时保留原头像。",
     "bot_name": "机器人名称",
     "name_hint": "在讨论中使用 @名称。此智能体仅在当前项目中可见和使用。",
     "invalid_name": "请选择唯一的名称，不含 @ 或换行符。",

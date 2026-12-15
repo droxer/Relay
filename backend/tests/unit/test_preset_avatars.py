@@ -19,12 +19,14 @@ WEB_AVATARS = Path(__file__).resolve().parents[3] / "web" / "public" / "avatars"
 def test_every_preset_has_a_committed_svg_and_every_svg_is_a_preset() -> None:
     on_disk = {
         kind: {f"/avatars/{kind}/{path.name}" for path in (WEB_AVATARS / kind).glob("*.svg")}
-        for kind in ("agents", "teams")
+        for kind in ("agents", "teams", "project-bots")
     }
 
     assert on_disk == {kind: set(urls) for kind, urls in PRESET_AVATAR_URLS.items()}
     assert len(PRESET_AVATAR_URLS["agents"]) == 48
     assert len(PRESET_AVATAR_URLS["teams"]) == 12
+    assert len(PRESET_AVATAR_URLS["project-bots"]) == 6
+    assert not is_preset_avatar_url("agents", "/avatars/project-bots/robot-01.svg")
 
 
 @pytest.mark.parametrize(
