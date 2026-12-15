@@ -427,3 +427,144 @@ def test_github_trigger_ignores_pull_requests_and_unmatched_labels(monkeypatch):
     after, events = observe("github", "token", state, datetime.now(UTC))
     assert events == [{"number": 1, "state": "open", "repository": "octo/hello"}]
     assert not observe("github", "token", after, datetime.now(UTC))[1]
+
+
+@pytest.mark.parametrize("automation", [False, True])
+def test_task_run_delivers_selected_connection(context, automation):
+    app, client, project = context
+    node = _enable_connections(app)
+    connection = _connect(client)
+    grant = {"connectionId": connection["id"], "resources": ["octo/hello"], "actions": ["github.list_issues"]}
+    body = {"title": "Read issues", "projectId": project["id"], "connectionGrants": [grant]}
+    if automation:
+        body.update(isRoutine=True, routineState="active", routineTriggers=[])
+    created = client.post("/api/v1/tasks", json=body)
+    assert created.status_code == 201, created.text
+    started = client.post(f"/api/v1/tasks/{created.json()['id']}/runs", json={})
+    assert started.status_code == 202, started.text
+    [lease] = [row for row in app.state.daemon_store.take_queued_commands(node["id"])
+               if row["command"]["type"] == "run.start"]
+    thread_id = lease["command"]["sessionId"]
+    task_id = created.json()["id"]
+    if automation:
+        [task_id] = app.state.task_store.get_task(task_id)["occurrenceIds"]
+    access = client.get(f"/api/v1/connection-grants/task/{task_id}").json()
+    [saved] = access["grants"]
+    assert saved["connectionId"] == connection["id"]
+    assert lease["command"].get("connections") == [saved]
+    thread_path = f"/api/v1/connection-grants/thread/{thread_id}"
+    assert client.get(thread_path).json() == access
+    if automation:
+        assert client.put(thread_path, json={"grants": []}).status_code == 409
+
+    credential = client.post(f"/api/v1/daemon-nodes/{node['id']}/commands/{lease['id']}/connections",
+        json={"leaseId": lease["leaseId"]}, headers={"Authorization": "Bearer token_node_alice_github"})
+    assert credential.status_code == 200, credential.text
+    result = client.post("/api/v1/connection-tools", headers={"Authorization": f"Bearer {credential.json()['token']}"},
+        json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "connection_call",
+            "arguments": {"connectionId": connection["id"], "action": "github.list_issues",
+                          "resource": "octo/hello", "arguments": {}}}})
+    assert "Connections" in result.json()["result"]["content"][0]["text"]
+
+
+def _shared_thread(app, client):
+    connection = _connect(client)
+    grant = {"connectionId": connection["id"], "resources": ["octo/hello"], "actions": ["github.list_issues"]}
+    first = client.post("/api/v1/tasks", json={"title": "First", "connectionGrants": [grant]}).json()["id"]
+    second = client.post("/api/v1/tasks", json={"title": "Second"}).json()["id"]
+    thread = app.state.session_store.create_session({"workspacePath": "/workspace", "ownerUserId": ALICE,
+        "originTaskId": first, "taskGoal": "First"})
+    for task_id in (first, second):
+        app.state.task_store.link_session(task_id, thread["id"])
+    return thread, first, second, grant
+
+
+@pytest.mark.parametrize("deleted", [True, False])
+def test_retained_thread_does_not_inherit_detached_task_access(context, deleted):
+    app, client, _ = context
+    thread, first, _, grant = _shared_thread(app, client)
+    path = f"/api/v1/connection-grants/thread/{thread['id']}"
+    assert client.get(path).json()["targetId"] == first
+    resolve = app.state.registry.connection_grant_resolver
+    assert resolve(thread, {})[0]["connectionId"] == grant["connectionId"]
+    if deleted:
+        app.state.task_store.delete_task(first)
+    else:
+        app.state.task_store.unlink_session(first, thread["id"])
+    assert resolve(thread, {}) == []
+    assert client.get(path).json()["grants"] == []
+    assert client.put(path, json={"grants": [grant]}).status_code == 409
+
+
+def test_shared_thread_edits_only_the_executing_task(context):
+    app, client, _ = context
+    thread, first, second, grant = _shared_thread(app, client)
+    node = _enable_connections(app)
+    run = app.state.daemon_store.create_run_request({"sessionId": thread["id"], "taskId": second,
+        "nodeId": node["id"], "taskGoal": "Second", "assignments": [], "state": {}})
+    path = f"/api/v1/connection-grants/thread/{thread['id']}"
+    assert client.get(path).json()["targetId"] == second
+    assert app.state.registry.connection_grant_resolver(thread, run) == []
+    assert client.put(path, json={"grants": [grant], "expectedTargetId": first}).status_code == 409
+    saved = client.put(path, json={"grants": [grant], "expectedTargetId": second}).json()["grants"]
+    assert app.state.registry.connection_grant_resolver(thread, run) == saved
+    assert client.get(f"/api/v1/connection-grants/task/{first}").json()["grants"] != saved
+
+
+def test_settings_can_revoke_legacy_thread_grant_without_changing_task(context):
+    app, client, _ = context
+    thread, first, _, grant = _shared_thread(app, client)
+    [old] = app.state.connections.set_grants(ALICE, "thread", thread["id"], [grant])
+    path = f"/api/v1/connection-grants/thread/{thread['id']}/{old['id']}"
+    response = client.delete(path)
+    assert response.status_code == 200, response.text
+    assert not app.state.connections.grants(ALICE, "thread", thread["id"])
+    assert app.state.connections.grants(ALICE, "task", first)
+    assert client.delete(path).status_code == 409
+
+
+def test_remove_access_with_disconnected_sibling(context):
+    app, client, _ = context
+    connection = _connect(client)
+    other = new_database_id()
+    app.state.connections.store.save(ALICE, {**connection, "id": other}, None)
+    grants = [{"connectionId": cid, "resources": ["octo/hello"], "actions": ["github.list_issues"]}
+              for cid in (connection["id"], other)]
+    task = client.post("/api/v1/tasks", json={"title": "Both", "connectionGrants": grants}).json()
+    url = f"/api/v1/connection-grants/task/{task['id']}"
+    rows = client.get(url).json()["grants"]
+    [retained] = [row for row in rows if row["connectionId"] == other]
+    app.state.connections.disconnect(ALICE, other)
+    baseline = {"expectedGrantIds": [row["id"] for row in rows]}
+    changed = {**retained, "resources": ["octo/other"]}
+    assert client.put(url, json={**baseline, "grants": [changed]}).status_code == 400
+    result = client.put(url, json={**baseline, "grants": [retained]})
+    assert result.status_code == 200, result.text
+    assert result.json()["grants"] == [retained]
+
+
+def test_independent_workflow_validates_and_saves_grants_before_admission(monkeypatch):
+    with unified_world(monkeypatch) as (app, client, node, _, project, payload):
+        workflow = client.post("/api/v1/workflows", json={
+            "name": "Read", "projectId": project["id"],
+            "workflowSteps": [{**payload["workflowSteps"][0], "requiresApproval": False}],
+        }).json()["workflow"]
+        grant = {"connectionId": _connect(client)["id"], "resources": ["octo/hello"], "actions": ["github.list_issues"]}
+        path = f"/api/v1/workflows/{workflow['id']}/runs"
+        body = {"requestId": new_database_id(), "taskGoal": "Read issues", "connectionGrants": [grant]}
+        assert client.post(path, json={**body, "connectionGrants": [{**grant, "actions": ["unknown"]}]}).status_code == 400
+        assert client.post(path, json=body).status_code == 409
+        app.state.registry.register({**node, "protocolVersion": 1, "supportedAgents": ["codex", "claude"],
+            "sandboxId": node["id"], "token": "token_node_here",
+            "capabilities": [*node["capabilities"], "work-results", "service-connections"]})
+        response = client.post(path, json=body)
+        assert response.status_code == 201, response.text
+        url = f"/api/v1/connection-grants/thread/{response.json()['id']}"
+        [saved] = client.get(url).json()["grants"]
+        assert saved["connectionId"] == grant["connectionId"]
+        [lease] = [row for row in app.state.daemon_store.take_queued_commands(node["id"])
+                   if row["command"]["type"] == "run.start"]
+        assert lease["command"]["connections"] == [saved]
+        assert client.put(url, json={"grants": [], "expectedGrantIds": [saved["id"]]}).status_code == 200
+        assert client.post(path, json=body).status_code == 201
+        assert client.get(url).json()["grants"] == []

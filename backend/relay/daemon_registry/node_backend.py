@@ -21,7 +21,7 @@ from ..core.daemon_records import ComputerRunCapacityError
 from ..core.models import AGENT_NAMES, DAEMON_NODE_SUPPORTED_PROTOCOL_VERSIONS
 from ..persistence.protocols import AgentPlacementStore, AgentStore
 from ..skills.bundle import resolve_bundle
-from ..connections.service import ConnectionService
+from ..connections.service import ConnectionService, thread_grant_target
 from .credentials import sandbox_node_auth_error, sandbox_ui_auth_error
 from .registry import DaemonNodeRegistry
 from ..tasks.execution import request_execution_owner
@@ -58,13 +58,21 @@ class ServerDaemonNodeBackend(
         self.project_store = project_store
         self.connections = connections
         if connections:
-            self.registry.connection_grant_resolver = lambda session: connections.for_work(
-                session.get("ownerUserId") or "", session["id"], session.get("taskId"))
+            self.registry.connection_grant_resolver = self._connection_grants
         self.agent_placement_store = agent_placement_store
         self.registry.logical_assignment_validator = self._validate_logical_assignment
         self.registry.delegation_publication_validator = self._validate_delegation_for_publication
         self.registry.runtime_handoff_candidates = self._runtime_handoff_candidates
         self.registry.logical_skill_bundle_resolver = self._resolve_logical_skill_bundle
+
+    def _connection_grants(self, thread: dict[str, Any], run: dict[str, Any]) -> list[dict[str, Any]]:
+        target = thread_grant_target(thread, run, self.registry.task_store)
+        if target is None or not self.connections:
+            return []
+        kind, target_id, _ = target
+        return self.connections.for_work(
+            thread.get("ownerUserId") or "", thread["id"], target_id if kind == "task" else None,
+        )
 
     def _resolve_logical_skill_bundle(
         self, agent_id: str, project_id: str | None = None

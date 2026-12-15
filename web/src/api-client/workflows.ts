@@ -162,7 +162,13 @@ export async function updateWorkflowDraft(base: Workflow, changes: WorkflowDraft
 export function deleteWorkflow(workflowId: string): Promise<{ deletedWorkflowId: string }> {
   return apiJson(`/workflows/${encodeURIComponent(workflowId)}`, { method: "DELETE" });
 }
-export function startProjectWorkflow(workflowId: string, input: { requestId: string; taskGoal: string; teamId?: string; projectId?: string }): Promise<RelaySession> {
+export function startProjectWorkflow(workflowId: string, input: {
+  requestId: string;
+  taskGoal: string;
+  teamId?: string;
+  projectId?: string;
+  connectionGrants?: import("../domain-types/connections.ts").ConnectionGrant[];
+}): Promise<RelaySession> {
   return apiJson(`/workflows/${encodeURIComponent(workflowId)}/runs`, { method: "POST", body: input });
 }
 export function linkTeamWorkflow(teamId: string, workflowId: string, linked = true): Promise<TeamWorkflowWriteResponse> {

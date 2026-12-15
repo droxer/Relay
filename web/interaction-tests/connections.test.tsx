@@ -23,6 +23,7 @@ vi.mock("../src/api-client/connections", async importOriginal => ({
   getConnectionGrants: vi.fn(async () => ({ grants: [], readOnly: false })),
   disconnectConnection: vi.fn(async () => ({ disconnected: true })),
   startConnection: vi.fn(async () => ({ url: "https://github.com/authorize" })),
+  revokeThreadGrant: vi.fn(async () => ({ revoked: true })),
   saveConnectionGrants: vi.fn(async () => ({})),
 }));
 
@@ -227,7 +228,7 @@ it("loads and updates connections in an existing Task Thread composer", async ()
   fireEvent.click(remove);
   await waitFor(() => expect(connectionsApi.saveConnectionGrants).toHaveBeenCalledWith("thread", "session-task-1", [], [
     { id: "g1", revision: 1, connectionId: "github-1", resources: ["octo/hello"], actions: ["github.list_issues"] },
-  ]));
+  ], "task-1"));
   view.unmount();
 });
 
@@ -336,4 +337,22 @@ it.each(["backlog", "routine"] as const)("shows Connections outside More options
   // Clicking Connections on a new task or automation reveals GitHub (not mail-only).
   fireEvent.click(connectionsTitle);
   expect(await screen.findByRole("checkbox", { name: /Personal/ })).toBeTruthy();
+});
+
+it("revokes the direct Thread grant listed in Settings even when the Thread now uses Task access", async () => {
+  vi.mocked(connectionsApi.connectionUsage).mockResolvedValueOnce({ usage: [{
+    targetType: "thread", targetId: "thread", title: "Old run", readOnly: false,
+    grant: { id: "direct", connectionId: "github-1", resources: ["octo/hello"], actions: ["github.list_issues"] },
+  }] });
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  try {
+    render(<ConnectionsSection />, { wrapper: Wrapper });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "connections.more_actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "connections.manage_usage" }));
+    await user.click(await screen.findByRole("button", { name: "connections.revoke" }));
+    await waitFor(() => expect(connectionsApi.revokeThreadGrant).toHaveBeenCalledWith("thread", "direct"));
+  } finally {
+    confirm.mockRestore();
+  }
 });

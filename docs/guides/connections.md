@@ -164,7 +164,11 @@ dependent active Automations pause.
 - New Tasks and Automations save Grants in the same database transaction as
   the work. New Threads created through the API save their Grants before
   daemon delivery.
-- A Task's linked Threads use its Grants. An Automation occurrence receives
+- A Thread uses the Grants of the Task currently executing. Follow-ups use
+  the originating Task while it remains linked and live. If that Task is
+  removed, other linked Tasks do not automatically supply access. Older direct
+  Thread Grants can still be revoked through **Manage access**.
+- An Automation occurrence receives
   an immutable access snapshot when its Task is created; its access cannot be
   expanded through Task editing. Removing access from its Automation also
   removes that access from existing snapshots.
@@ -209,6 +213,7 @@ initiating session and a single-use, ten-minute authorization state.
 | `DELETE /connections/{id}` | Disconnect and pause dependent Automations |
 | `GET /connection-grants/{thread\|task\|automation}/{id}` | Read effective work configuration |
 | `PUT /connection-grants/{thread\|task\|automation}/{id}` | Replace explicit work access |
+| `DELETE /connection-grants/thread/{thread_id}/{grant_id}` | Revoke one direct Thread Grant |
 
 Task create/PATCH and new `/agent-runs` requests also accept `connectionGrants`.
 On PUT or Task PATCH send `expectedGrantIds` containing all Grant IDs from

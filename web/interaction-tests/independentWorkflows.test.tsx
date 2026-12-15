@@ -6,6 +6,10 @@ import { WorkflowEditor } from "../src/components/workflow/WorkflowEditor";
 import { listWorkflowPreviews, saveWorkflow, startProjectWorkflow } from "../src/api";
 import type { AgentTeam, ProjectRecord, UserAgent, Workflow } from "../src/types";
 
+vi.mock("../src/api-client/connections", async importOriginal => ({
+  ...await importOriginal<typeof import("../src/api-client/connections")>(),
+  listConnections: async () => ({ connections: [{ id: "mail", provider: "gmail", label: "Work", status: "connected", actions: ["gmail.list_messages"] }] }),
+}));
 vi.mock("../src/api", () => ({ listWorkflowPreviews: vi.fn(), saveWorkflow: vi.fn(async () => ({})), deleteWorkflow: vi.fn(), startProjectWorkflow: vi.fn(async () => ({ id: "run" })) }));
 vi.mock("../src/hooks/useTeams", () => ({ TEAMS_QUERY_KEY: "teams", TEAM_RECORD_QUERY_KEY: "team-record", useTeams: () => ({ teams: [], isSuccess: true }) }));
 vi.mock("@/components/ui/Drawer", () => ({ Drawer: ({ open, children, footer }: any) => open ? <div>{children}{footer}</div> : null }));
@@ -113,4 +117,18 @@ it("adds a parallel step directly inside a stage", async () => {
   expect(screen.getByText("workflow.stage_parallel_badge")).toBeTruthy();
   expect(screen.getByRole("checkbox", { name: "workflow.loop_toggle" }).getAttribute("aria-disabled")
     ?? (screen.getByRole("checkbox", { name: "workflow.loop_toggle" }) as HTMLInputElement).disabled).toBeTruthy();
+});
+
+it("passes the selected Inbox to an independent Workflow", async () => {
+  mount(<ProjectWorkflows project={project} agents={agents} userId="owner" readOnly={false} onOpenThread={vi.fn()} />);
+  const custom = (await screen.findByRole("heading", { name: "Release" })).closest("li")!;
+  fireEvent.click(within(custom).getByRole("button", { name: "workflow.start" }));
+  fireEvent.change(screen.getByRole("textbox", { name: /workflow.goal/ }), { target: { value: "Read Inbox" } });
+  fireEvent.click(await screen.findByText("connections.title"));
+  fireEvent.click(await screen.findByRole("checkbox", { name: /Work/ }));
+  fireEvent.click(screen.getAllByRole("button", { name: "workflow.start" }).at(-1)!);
+  await waitFor(() => expect(startProjectWorkflow).toHaveBeenCalledWith("w", {
+    requestId: expect.any(String), taskGoal: "Read Inbox",
+    connectionGrants: [{ connectionId: "mail", actions: ["gmail.list_messages"], resources: ["inbox"] }],
+  }));
 });

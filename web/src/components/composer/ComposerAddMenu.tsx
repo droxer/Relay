@@ -42,12 +42,14 @@ export function useComposerConnections({
   draftKey,
   sessionId,
   taskId,
+  running,
   readOnly = false,
   canEdit = true,
 }: {
   draftKey?: string;
   sessionId?: string;
   taskId?: string | null;
+  running: boolean;
   readOnly?: boolean;
   canEdit?: boolean;
 }) {
@@ -79,7 +81,7 @@ export function useComposerConnections({
   }
 
   const savedQuery = useQuery({
-    queryKey: ["connections", "grants", "thread", sessionId],
+    queryKey: ["connections", "grants", "thread", sessionId, taskId, running],
     queryFn: () => getConnectionGrants("thread", sessionId!),
     enabled: hasQueryClient && isExisting,
     retry: false,
@@ -120,7 +122,7 @@ export function useComposerConnections({
     }
     setSaving(true);
     try {
-      const result = await saveConnectionGrants("thread", sessionId!, nextGrants, savedData?.grants ?? []) as {
+      const result = await saveConnectionGrants("thread", sessionId!, nextGrants, savedData?.grants ?? [], savedData?.targetId) as {
         grants?: ConnectionGrant[];
         targetType?: "thread" | "task" | "automation";
         targetId?: string;
@@ -129,7 +131,7 @@ export function useComposerConnections({
       const savedGrants = Array.isArray(result?.grants) ? result.grants : nextGrants;
       const actualType = result?.targetType ?? savedData?.targetType ?? (taskId ? "task" : "thread");
       const actualId = result?.targetId ?? savedData?.targetId ?? (taskId ?? sessionId!);
-      queryClient.setQueryData(["connections", "grants", "thread", sessionId], {
+      queryClient.setQueryData(["connections", "grants", "thread", sessionId, taskId, running], {
         grants: savedGrants,
         targetType: actualType,
         targetId: actualId,
@@ -148,7 +150,7 @@ export function useComposerConnections({
     } finally {
       if (mounted.current) setSaving(false);
     }
-  }, [effectiveReadOnly, isExisting, queryClient, savedData, saving, sessionId, t, taskId]);
+  }, [effectiveReadOnly, isExisting, queryClient, running, savedData, saving, sessionId, t, taskId]);
 
   const upsertGrant = useCallback(async (grant: ConnectionGrant): Promise<boolean> => {
     const others = grants.filter((item) => item.connectionId !== grant.connectionId);

@@ -160,6 +160,7 @@ const ComposerView = forwardRef<ComposerHandle, {
     draftKey,
     sessionId: initializingThread ? undefined : sessionId,
     taskId,
+    running,
     readOnly,
     canEdit: canEditConnections,
   });

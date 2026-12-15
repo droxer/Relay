@@ -12,7 +12,7 @@ import { ICON, NavMore } from "../icons";
 import { mailProviderName, readConnectionResult } from "../../domain-types/connections";
 import { TASKS_QUERY_KEY } from "../../hooks/useRelayData";
 import { TASK_RECORD_QUERY_KEY } from "../../hooks/useTaskRecord";
-import { listConnections, listConnectionProviders, startConnection, disconnectConnection, connectionUsage, getConnectionGrants, saveConnectionGrants } from "../../api-client/connections";
+import { listConnections, listConnectionProviders, startConnection, disconnectConnection, connectionUsage, revokeThreadGrant, getConnectionGrants, saveConnectionGrants } from "../../api-client/connections";
 
 type Authorization = { provider: string; id?: string; readMessageBodies?: boolean };
 
@@ -30,6 +30,8 @@ export function ConnectionsSection() {
   const usage = useQuery({ queryKey: ["connections", "usage", selected], queryFn: () => connectionUsage(selected!), enabled: Boolean(selected) });
   const revoke = useMutation({
     mutationFn: async (item: Awaited<ReturnType<typeof connectionUsage>>["usage"][number]) => {
+      if (!item.grant.id) throw new Error("connection_grants_changed");
+      if (item.targetType === "thread") return revokeThreadGrant(item.targetId, item.grant.id);
       const { grants } = await getConnectionGrants(item.targetType, item.targetId);
       if (!grants.some(g => g.id === item.grant.id)) throw new Error("connection_grants_changed");
       return saveConnectionGrants(item.targetType, item.targetId, grants.filter(g => g.id !== item.grant.id), grants);
