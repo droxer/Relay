@@ -10,7 +10,7 @@ vi.mock("../src/hooks/useRelayMutations", () => ({ useRelayMutations: () => ({
   updateProjectMutation: { isPending: false, mutateAsync: update },
 }) }));
 
-const project = { id: "p", version: 1, name: "Original", computerId: "node:node", members: [], leadAgentId: null, enabled: true } as ProjectRecord;
+const project = { id: "p", version: 1, name: "Original", computerId: "node:node", members: [], botAgentId: null, enabled: true } as ProjectRecord;
 const suggestion = { id: "r:0", text: "Pricing lives in content/pricing.json.", evidence: "Created it", threadId: "t", runId: "r" };
 const withSuggestions = { ...project, context: "Use Next.js.", contextSuggestions: [suggestion, { ...suggestion, id: "r:1", text: "Noise" }] };
 const conflict = () => new RelayApiError("project_version_conflict", 409, "project_version_conflict");

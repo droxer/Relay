@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..core.human_waits import QUESTION_ID_PREFIX
-from ..core.project_roles import project_lead_id, project_member_ids
+from ..core.project_roles import PROJECT_BOT_ADDRESS, project_bot_id, project_member_ids
 from ..core.workflow_selection import default_workflow_id, predefined_style, require_selectable_workflow
 from ..projects.runtime import (
     ProjectDispatchError,
@@ -111,6 +111,11 @@ class RosterMixin(ConductorState):
         project = self._round_project(project_id, session, actor)
         project_snapshot = project_runtime_snapshot(project)
         selected_ids = _project_selected_ids(intent.raw_assignments)
+        if intent.source == "message" and selected_ids and PROJECT_BOT_ADDRESS in selected_ids:
+            bot_id = project_bot_id(project)
+            if not bot_id:
+                raise CollaborationError("manager_unconfigured", "Create a Project Bot on the dashboard.")
+            selected_ids = list(dict.fromkeys(bot_id if item == PROJECT_BOT_ADDRESS else item for item in selected_ids))
         if session and _is_recovery_decision(intent.decision):
             source: dict[str, Any] = next((
                 round_ for round_ in session.get("collaborationRounds", [])
@@ -148,9 +153,9 @@ class RosterMixin(ConductorState):
             session and intent.source == "message" and intent.address.get("kind") == "room"
             and (session.get("projectLeadDiscussion") or session["id"] == project.get("managerThreadId"))
         ):
-            lead_id = project_lead_id(project)
+            lead_id = project_bot_id(project)
             if lead_id is None:
-                raise CollaborationError("manager_unconfigured", "Assign the Project Bot role to an Agent.")
+                raise CollaborationError("manager_unconfigured", "Create a Project Bot on the dashboard.")
             selected_ids = [lead_id]
         if intent.project_setup is not None:
             raw_assignments = self._project_setup_assignments(

@@ -1,5 +1,7 @@
 "use client";
 
+import type { CreateAgentInput } from "../types";
+import { saveProjectBot } from "../api-client/project-manager";
 import { taskFlowErrorKey } from "../lib/taskFlow";
 import { useSupersededQuestionStore } from "../lib/supersededQuestionStore";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -611,13 +613,30 @@ export function useRelayMutations({ onTaskSaveError }: {
     onError: onRelayError("Failed to save prerequisites", "errors.save_prerequisites"),
   });
 
+  const setProjectBotMutation = useMutation({
+    mutationFn: ({ id, agent, version }: { id: string; agent: CreateAgentInput | null; version: number }) =>
+      saveProjectBot(id, agent, version),
+    onSuccess: async (result) => {
+      await queryClient.cancelQueries({ queryKey: PROJECTS_QUERY_KEY });
+      cacheProject(result.project);
+      queryClient.setQueryData(["project-manager", result.project.id], result);
+      void invalidateProjects();
+      void invalidateIssues();
+      void invalidateTeamWorkflowChoices();
+    },
+    onError: (error) => {
+      if (error instanceof RelayApiError && error.code === "project_bot_name_taken") return;
+      onRelayError("Failed to change Project Bot", "errors.save_project")(error);
+    },
+  });
+
   const updateProjectMutation = useMutation({
     mutationFn: ({ projectId, input, baseProject }: { projectId: string; input: UpdateProjectInput; baseProject?: ProjectRecord }) =>
       updateProject(projectId, input, baseProject),
     onSuccess: async ({ project }, { input, baseProject }) => {
       const change = input.memberChange;
       const editsMemberText = change?.op === "update"
-        && input.leadAgentId === undefined
+        && input.botAgentId === undefined
         && Object.keys(change.fields).every(field => field === "instructions");
       const directoryCached = Boolean(baseProject) && (
         queryClient.getQueryData(PROJECTS_QUERY_KEY) !== undefined || queryClient.getQueryData(PROJECT_INDEX_QUERY_KEY) !== undefined);
@@ -816,6 +835,7 @@ export function useRelayMutations({ onTaskSaveError }: {
     applySetupTasksMutation,
     setTaskPrerequisitesMutation,
     updateProjectMutation,
+    setProjectBotMutation,
     archiveProjectMutation,
     unarchiveProjectMutation,
     deleteProjectMutation,

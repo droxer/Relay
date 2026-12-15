@@ -60,7 +60,7 @@ def setup_mode(value: Any, project: dict[str, Any]) -> str:
     mode = value if value is not None else "setup"
     if not isinstance(mode, str) or mode not in SETUP_MODES:
         raise ProjectSetupError("project_setup_mode_invalid", status=400)
-    if mode == "plan" and not project.get("leadAgentId"):
+    if mode == "plan" and not project.get("botAgentId"):
         raise ProjectSetupError("project_plan_needs_crew")
     return mode
 
@@ -121,6 +121,9 @@ def setup_candidates(
                 ),
             }
         )
+    if bot := project.get("botAgent"):
+        candidates.insert(0, {"agentId": bot["id"], "name": bot["displayName"],
+                              "executorKind": bot["executorKind"], "defaultRole": bot["defaultRole"]})
     return candidates[:SETUP_CANDIDATES_MAX]
 
 
@@ -128,10 +131,10 @@ def choose_setup_agent(
     candidates: list[dict[str, Any]],
     requested_agent_id: Any,
     *,
-    lead_agent_id: str | None = None,
+    bot_agent_id: str | None = None,
 ) -> str:
     """The requested agent when it is a candidate; otherwise the project's
-    lead (who knows the work when an existing crew is refined), then the
+    bot (which knows the work when an existing crew is refined), then the
     first planner, then the first candidate."""
     if not candidates:
         raise ProjectSetupError("project_setup_no_agents")
@@ -141,10 +144,10 @@ def choose_setup_agent(
         }:
             raise ProjectSetupError("project_setup_agent_unavailable", status=400)
         return requested_agent_id
-    if lead_agent_id is not None and lead_agent_id in {
+    if bot_agent_id is not None and bot_agent_id in {
         candidate["agentId"] for candidate in candidates
     }:
-        return lead_agent_id
+        return bot_agent_id
     planner = next(
         (c for c in candidates if c.get("defaultRole") == "planner"), None
     )

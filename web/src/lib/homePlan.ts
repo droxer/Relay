@@ -38,7 +38,7 @@ export function homeProjectWorkflowReady(
       const agent = runnable.get(id);
       return agent ? [agent] : [];
     });
-    const lead = project.botAgentId ? participants[0]?.id : project.leadAgentId ?? undefined;
+    const lead = participants[0]?.id;
     if (template === "lead_led") return participants.some(agent => agent.id === lead);
     if (template === "build_review" && project.predefinedWorkflows?.build_review?.requireIndependentReview) {
       return previewSlots(participants, lead, template).slots.some(slot => slot.slot === "reviewer");

@@ -14,7 +14,7 @@ function project(id: string, name: string, archivedAt?: string): ProjectRecord {
     computerId: "device:user-1:main",
     workspaceLayout: "project",
     workspaceSubpath: `projects/${id}`,
-    leadAgentId: "agent-1",
+    botAgentId: "agent-1",
     members: [],
     enabled: true,
     version: 1,

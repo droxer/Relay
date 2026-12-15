@@ -211,7 +211,7 @@ def test_empty_project_migration_preserves_data_and_guards_downgrade(
         "displayName": "Lead", "executorKind": "codex", "defaultRole": "planner",
     })
     populated = store.update_project(project["id"], {
-        "leadAgentId": agent["id"],
+        "botAgentId": agent["id"],
         "members": [{
             "agentId": agent["id"], "role": "planner",
             "responsibilities": "Plan",

@@ -34,8 +34,8 @@ export function ProjectMembersPanel({
 }) {
   const { t } = useTranslation();
   const agentsById = useMemo(() => new Map(agents.map((agent) => [agent.id, agent])), [agents]);
-  const members = useMemo(() => orderedProjectMembers(project), [project]);
-  const canAdd = Boolean(onAddMember) && members.length > 0 && members.length < MAX_PROJECT_MEMBERS;
+  const members = useMemo(() => orderedProjectMembers(project).filter(member => member.agentId !== project.botAgent?.id), [project]);
+  const canAdd = Boolean(onAddMember) && members.length > 0 && project.members.length < MAX_PROJECT_MEMBERS;
 
   return (
     <div className="project-profile project-members">
@@ -70,18 +70,16 @@ export function ProjectMembersPanel({
   );
 }
 
-/** One Agent as one row: name, lead mark, role, level, and project instructions. An
+/** One Agent as one row: name, bot badge, role, level, and project instructions. An
  *  exceptional state — disabled, unavailable — earns a pill. */
 function ProjectMemberRow({
   member,
   agent,
-  lead,
   bot,
   onEdit,
 }: {
   member: ProjectMember | ProjectMemberSummary;
   agent?: UserAgent;
-  lead: boolean;
   bot: boolean;
   onEdit?: () => void;
 }) {
@@ -104,7 +102,7 @@ function ProjectMemberRow({
       <span className="project-member-row-main">
         <span className="project-member-row-name">
           <strong>{name}</strong>
-          {lead ? <Badge variant="info">{t(bot ? "project.roles.project_manager" : "project_manager.legacy_role")}</Badge> : null}
+          {bot ? <Badge variant="info">{t("project.roles.project_manager")}</Badge> : null}
         </span>
         <AgentRoleMeta identity={roleIdentity} className="project-member-row-meta" />
         {"responsibilities" in member && member.instructions ? (
@@ -154,7 +152,6 @@ function ProjectCrew({
               member={member}
               agent={agentsById.get(member.agentId)}
               bot={member.agentId === project.botAgentId}
-              lead={member.agentId === project.leadAgentId}
               onEdit={onEditMember && "responsibilities" in member ? () => onEditMember(member) : undefined}
             />
           ))}

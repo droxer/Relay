@@ -1,4 +1,4 @@
-"""Relay's manager is an ordinary Agent holding a Project role.
+"""Private Project Bots and legacy linked Agents.
 
 It reads live project records and stages owner-applied changes; the owner
 talks to it through the ordinary Thread message route.
@@ -285,7 +285,7 @@ def test_manager_configuration_is_stable_and_disabled_projects_are_read_only(man
     changed = client.put(url, json={"agentId": builder["id"], "expectedVersion": initial["project"]["version"]})
     assert changed.status_code == 200, changed.text
     assert changed.json()["manager"]["agentId"] == builder["id"]
-    assert changed.json()["project"]["leadAgentId"] == builder["id"]
+    assert changed.json()["project"]["botAgentId"] == builder["id"]
     assert client.put(url, json={"agentId": planner["id"], "expectedVersion": initial["project"]["version"]}).status_code == 409
     current = changed.json()["project"]
     client.patch(f"/api/v1/projects/{project['id']}", json={"enabled": False, "expectedVersion": current["version"]})
@@ -487,7 +487,7 @@ def test_archived_history_remains_readable_and_new_work_is_refused(managed_env):
     assert _say(client, started['threadId'], 'More work', project['managerAgentId'], 'archived').status_code in (404, 409)
 
 
-def test_legacy_manager_role_upgrades_but_management_follows_the_lead(setup_env):
+def test_legacy_manager_and_lead_do_not_grant_bot_access(setup_env):
     app, client, _, project, planner, builder = setup_env
     legacy = app.state.project_store.create_project(project['ownerUserId'], {
         'name': 'Legacy project', 'computerId': project['computerId'], 'leadAgentId': builder['id'],
@@ -497,10 +497,11 @@ def test_legacy_manager_role_upgrades_but_management_follows_the_lead(setup_env)
         ],
     })
     read = client.get(f"/api/v1/projects/{legacy['id']}").json()['project']
-    assert read['managerAgentId'] == builder['id']
+    assert read['managerAgentId'] is read['botAgentId'] is None
+    assert 'leadAgentId' not in read
     assert read['members'][0]['role'] == 'planner'
     assert 'projectManager' not in read['members'][0]
-    assert read['members'][1]['projectManager'] is True
+    assert 'projectManager' not in read['members'][1]
     assert 'managerInitialized' not in read
     unassigned = app.state.project_store.create_project(project['ownerUserId'], {
         'name': 'Never assigned', 'computerId': project['computerId'], 'leadAgentId': None, 'members': [],
@@ -518,7 +519,7 @@ def test_crewed_project_manager_does_not_dispatch_the_roster(setup_env):
     view=client.get(f"/api/v1/projects/{project['id']}/manager").json()
     response=client.put(f"/api/v1/projects/{project['id']}/manager",json={'agentId':builder['id'],'expectedVersion':view['project']['version']})
     assert response.status_code == 200
-    assert response.json()['project']['leadAgentId'] == builder['id']
+    assert response.json()['project']['botAgentId'] == builder['id']
     assert [m['role'] for m in response.json()['project']['members']] == ['planner','implementer']
     _,command=_start(setup_env)
     assert command['logicalAgentId'] == builder['id']
@@ -537,10 +538,10 @@ def test_project_creation_accepts_manager_choice_without_executing(setup_env):
     assert empty.json()['project']['managerAgentId'] is None
     crew=[{'agentId':builder['id'],'role':'reviewer','responsibilities':'Review','enabled':True}]
     led=client.post('/api/v1/projects',json={'name':'Led','daemonNodeId':node['id'],'members':crew,'leadAgentId':builder['id']}).json()['project']
-    assert led['managerAgentId'] == builder['id']
+    assert led['managerAgentId'] is None
     assert led['members'][0]['role'] == builder['defaultRole']
     open_role=client.post('/api/v1/projects',json={'name':'Open role','daemonNodeId':node['id'],'members':crew,'leadAgentId':builder['id'],'managerAgentId':None}).json()['project']
-    assert open_role['managerAgentId'] == builder['id']
+    assert open_role['managerAgentId'] is None
     assert not app.state.session_store.list_sessions()
 
 
@@ -555,11 +556,11 @@ def test_project_updates_include_agent_reports_from_project_conversations(manage
     assert any(item['event'].get('type') == 'agent.completed' and 'Drafted the setup.' in item['event'].get('agentLog','') for item in activity['events'])
 
 
-def test_project_lead_management_preserves_execution_and_global_agent_roles(setup_env):
+def test_project_bot_preserves_global_agent_roles(setup_env):
     app,client,node,project,planner,builder=setup_env
     current=client.get(f"/api/v1/projects/{project['id']}").json()['project']
     response=client.patch(f"/api/v1/projects/{project['id']}",json={
-        'expectedVersion':current['version'],'leadAgentId':builder['id'],
+        'expectedVersion':current['version'],'botAgentId':builder['id'],
         'members':[
             {'agentId':planner['id'],'role':'project_manager','responsibilities':'Manage this project','enabled':True},
             {'agentId':builder['id'],'role':'implementer','responsibilities':'Build','enabled':True},
@@ -571,7 +572,7 @@ def test_project_lead_management_preserves_execution_and_global_agent_roles(setu
     assert saved['members'][0]['role'] == 'planner'
     assert 'projectManager' not in saved['members'][0]
     assert saved['members'][1]['projectManager'] is True
-    assert saved['leadAgentId'] == builder['id']
+    assert saved['botAgentId'] == builder['id']
     assert app.state.agent_store.get_agent(planner['id'])['defaultRole'] == 'planner'
     reviewer=client.patch(f"/api/v1/projects/{project['id']}",json={
         'expectedVersion':saved['version'],'leadAgentId':builder['id'],'members':[
@@ -615,7 +616,7 @@ def test_handover_keeps_the_thread_and_roles_and_the_former_manager_stays_normal
     project = client.get(f"/api/v1/projects/{project['id']}").json()['project']
     first_role = next(m for m in project['members'] if m['agentId'] == first['id'])['role']
     changed = client.patch(f"/api/v1/projects/{project['id']}",json={
-        'expectedVersion':project['version'],'leadAgentId':second['id'],'members':[
+        'expectedVersion':project['version'],'botAgentId':second['id'],'members':[
             {k:v for k,v in m.items() if k != 'projectManager'} for m in project['members']
         ]+[{'agentId':second['id'],'role':'implementer','responsibilities':'Coordinate','enabled':True}],
     }) if via_roster else client.put(f"/api/v1/projects/{project['id']}/manager", json={
@@ -798,13 +799,13 @@ def test_a_setup_draft_by_the_manager_keeps_its_own_workflow(managed_env):
     assert "project_reader" not in command["state"]
 
 
-def test_changing_only_the_lead_transfers_management_tools(managed_env):
+def test_changing_the_linked_bot_transfers_management_tools(managed_env):
     _, client, _, project, former, successor = managed_env
     assert client.patch(f"/api/v1/agents/{successor['id']}", json={"defaultRole": "reviewer"}).status_code == 200
     _join(managed_env, successor)
     current = client.get(f"/api/v1/projects/{project['id']}").json()["project"]
     response = client.patch(f"/api/v1/projects/{project['id']}", json={
-        "expectedVersion": current["version"], "leadAgentId": successor["id"],
+        "expectedVersion": current["version"], "botAgentId": successor["id"],
     })
     assert response.status_code == 200, response.text
     saved = response.json()["project"]
@@ -868,3 +869,98 @@ def test_message_browser_response_only_returns_a_bounded_transcript(managed_env)
     assert body["eventStart"] + len(body["events"]) == body["eventCount"]
     assert len(response.content) < 150_000
     assert body["execution"]
+
+
+def test_named_bot_follows_reassignment_without_renaming_agents(managed_env):
+    app, client, node, project, first, second = managed_env
+    _ready(app, node)
+    url = f"/api/v1/projects/{project['id']}/manager"
+    data = {"expectedVersion": project["version"], "agentId": first["id"]}
+    for invalid in ("@bad", "bad\nname", "a" * 65, second["displayName"]):
+        assert client.put(url, json={**data, "botName": invalid}).status_code == 400
+    saved = client.put(url, json={**data, "botName": "  Atlas  "}).json()["project"]
+    assert saved["botName"] == "Atlas"
+    assert "leadAgentId" not in saved
+    thread = client.post(f"{url}/conversation").json()["threadId"]
+    assert client.get(f"/api/v1/threads/{thread}").json()["title"].endswith(" · Atlas")
+    changed = _assign(client, project, second)
+    assert changed["botName"] == "Atlas"
+    assert app.state.agent_store.get_agent(first["id"])["displayName"] == first["displayName"]
+    response = _say(client, thread, "@Atlas Check progress", first["id"], "atlas-after-switch")
+    assert response.status_code == 202, response.text
+    command = _take_command(app, node)
+    assert command["logicalAgentId"] == second["id"]
+    _complete(app, node, command, thread)
+    cleared = client.put(url, json={"agentId": None, "expectedVersion": changed["version"]}).json()["project"]
+    assert cleared["botAgentId"] is None and cleared["botName"] == "Atlas"
+    assert _say(client, thread, "@Atlas Check progress", first["id"], "atlas-cleared").status_code == 409
+
+
+def test_queued_bot_mention_uses_current_assignment(managed_env):
+    import asyncio
+    from relay.collaboration.thread_queue.dispatcher import ThreadQueueDispatcher
+
+    app, client, node, project, first, second = managed_env
+    url = f"/api/v1/projects/{project['id']}/manager"
+    saved = client.put(url, json={
+        "expectedVersion": project["version"], "agentId": first["id"], "botName": "Atlas",
+    }).json()["project"]
+    discussion, active = _start(managed_env)
+    thread_id = discussion["threadId"]
+    queued = client.post(f"/api/v1/threads/{thread_id}/queue", json={
+        "action": "enqueue", "id": "q_switch", "text": "@Atlas Status?", "addressAgentIds": [first["id"]],
+    })
+    assert queued.status_code == 200, queued.text
+    _assign(client, saved, second)
+    _complete(app, node, active, thread_id)
+    asyncio.run(ThreadQueueDispatcher(app.state.context).dispatch(thread_id))
+    assert _take_command(app, node)["logicalAgentId"] == second["id"]
+
+
+def test_private_bot_is_project_only_editable_and_deletable(setup_env, monkeypatch):
+    app, client, node, project, planner, _ = setup_env
+    _ready(app, node)
+    url = f"/api/v1/projects/{project['id']}/manager"
+    profile = {"displayName": "Atlas", "executorKind": "codex", "defaultRole": "planner"}
+    response = client.put(url, json={"expectedVersion": project["version"], "agent": profile})
+    assert response.status_code == 200, response.text
+    saved = response.json()["project"]
+    bot = saved["botAgentId"]
+    assert bot and app.state.agent_store.get_agent(bot) is None
+    assert saved["botAgent"]["availability"] == "ready"
+    directory = client.get("/api/v1/projects?view=directory").json()["projects"]
+    assert directory[0]["botAgent"]["id"] == bot
+    with monkeypatch.context() as offline:
+        offline.setattr(app.state.registry, "monitor_nodes", lambda: [])
+        detail = client.get(f"/api/v1/projects/{project['id']}").json()["project"]
+        assert detail["botAgent"]["availability"] == "offline"
+    other = client.post("/api/v1/projects", json={
+        "name": "Other", "daemonNodeId": node["id"], "members": [],
+    }).json()["project"]
+    assert bot not in str(other)
+    denied = client.patch(f"/api/v1/projects/{other['id']}", json={
+        "expectedVersion": other["version"], "members": [{"agentId": bot, "enabled": True}],
+    })
+    assert denied.status_code == 400 and denied.json()["detail"] == "project_member_not_found"
+    assert client.get(f"/api/v1/agents/{bot}").status_code == 404
+    assert bot not in client.get("/api/v1/agents").text
+    assert client.put(url, json={"expectedVersion": saved["version"], "agentId": planner["id"]}).status_code == 409
+    assert client.patch(url.removesuffix("/manager"), json={
+        "expectedVersion": saved["version"], "botAgentId": planner["id"],
+    }).status_code == 400
+    edited = client.put(url, json={
+        "expectedVersion": saved["version"], "agent": {**profile, "roleLevel": "senior"},
+    }).json()["project"]
+    assert edited["botAgentId"] == bot and edited["botAgent"]["version"] == 2
+    thread = client.post(f"{url}/conversation").json()["threadId"]
+    assert thread not in client.get("/api/v1/threads").text
+    assert thread in client.get(f"/api/v1/threads?projectId={project['id']}").text
+    response = _say(client, thread, "@Atlas Check progress", bot, "private")
+    assert response.status_code == 202, response.text
+    command = _take_command(app, node)
+    assert command["logicalAgentId"] == bot
+    assert command["state"]["project_manager"]["projectId"] == project["id"]
+    _complete(app, node, command, thread)
+    deleted = client.put(url, json={"expectedVersion": edited["version"], "agent": None}).json()["project"]
+    assert not deleted["botAgentId"] and not deleted["botAgent"] and not deleted["members"]
+    assert client.get(f"/api/v1/threads/{thread}").status_code == 200

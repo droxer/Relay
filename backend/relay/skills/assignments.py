@@ -190,8 +190,6 @@ def _agent_is_project_member(ctx: Any, project_id: str, agent_id: str) -> bool:
     project = ctx.project_store.get_project(project_id)
     if not project or project.get("archivedAt"):
         return False
-    if project.get("leadAgentId") == agent_id:
-        return True
     return any(
         member.get("agentId") == agent_id and member.get("enabled", True)
         for member in (project.get("members") or [])

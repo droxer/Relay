@@ -38,6 +38,15 @@ def computer_nodes(
 def create_agent_for_user(
     ctx: Any, supervisor_user_id: str, body: dict[str, Any]
 ) -> dict[str, Any]:
+    nodes = validate_agent_setup(ctx, supervisor_user_id, body)
+    agent = ctx.agent_store.create_agent(supervisor_user_id, agent_profile(body))
+    _place_on_a_live_node(ctx, agent, nodes)
+    return agent
+
+
+def validate_agent_setup(ctx: Any, supervisor_user_id: str, body: dict[str, Any]) -> list[dict[str, Any]]:
+    if any(not isinstance(body.get(key, ""), str) for key in ("computerId", "executorKind", "defaultRole")):
+        raise AgentCreationError("agent_profile_invalid", "Invalid agent profile.")
     if "skillPolicy" in body:
         raise AgentCreationError(
             "skill_policy_grants_only",
@@ -65,37 +74,23 @@ def create_agent_for_user(
             f"defaultRole must be one of: {', '.join(AGENT_ROLES)}.",
         )
     raw_role_level = body.get("roleLevel")
-    role_level: str | None = None
     if raw_role_level is not None and raw_role_level != "":
         if not isinstance(raw_role_level, str) or raw_role_level.strip() not in AGENT_ROLE_LEVELS:
             raise AgentCreationError(
                 "role_level_invalid",
                 f"roleLevel must be one of: {', '.join(AGENT_ROLE_LEVELS)}.",
             )
-        role_level = raw_role_level.strip()
-    agent = ctx.agent_store.create_agent(
-        supervisor_user_id,
-        {
-            **{
-                key: value
-                for key, value in body.items()
-                if key
-                in (
-                    "displayName",
-                    "profileImageUrl",
-                    "instructions",
-                    "toolPolicy",
-                    "modelPolicy",
-                )
-            },
-            "computerId": target_computer_id,
-            "executorKind": executor_kind,
-            "defaultRole": default_role,
-            **({"roleLevel": role_level} if role_level else {}),
-        },
-    )
-    _place_on_a_live_node(ctx, agent, nodes)
-    return agent
+    return nodes
+
+
+def agent_profile(body: dict[str, Any]) -> dict[str, Any]:
+    return {
+        **{key: body[key] for key in ("displayName", "profileImageUrl", "instructions", "toolPolicy", "modelPolicy") if key in body},
+        "computerId": body["computerId"].strip(),
+        "executorKind": body["executorKind"].strip(),
+        "defaultRole": body["defaultRole"].strip(),
+        **({"roleLevel": body["roleLevel"].strip()} if body.get("roleLevel") else {}),
+    }
 
 
 def _place_on_a_live_node(

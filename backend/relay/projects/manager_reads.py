@@ -59,7 +59,7 @@ def manager_overview(
             "occupied": ctx.task_store.count_wip(project["ownerUserId"]),
         }} if include_management_details else {}
         return {
-            "project": {k: project.get(k) for k in ("id", "name", "goal", "description", "context", "contextRevision", "version", "members", "leadAgentId", "botAgentId", "managerAgentId", "computerId")},
+            "project": {k: project.get(k) for k in ("id", "name", "goal", "description", "context", "contextRevision", "version", "members", "botAgentId", "botName", "managerAgentId", "computerId")},
             "readAt": now_iso(), **counts, "total": total,
             "agents": [{"id": a["id"], "name": a["displayName"], "role": a.get("defaultRole")}
                        for a in manager_candidates(ctx, project) if include_management_details or a["id"] in roster],

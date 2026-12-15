@@ -262,11 +262,9 @@ function promptPreludes(state: AgentState): string[] {
   if (state.project_manager?.toolCommand) {
     const tool = state.project_manager.toolCommand;
     preludes.push([
-      ...(state.project_manager.isBot ? [
-        "[Relay project bot]",
-        "As Project Bot, act as the owner's delegate only in this Project. Participate in discussions, answer questions and turn decisions into work for other Agents.",
-        `Your Agent ID is ${state.project_manager.agentId}. Never assign yourself a Task, Automation or Workflow step. If no other Agent is eligible, leave work unassigned and tell the owner.`,
-      ] : ["[Relay project lead]"]),
+      "[Relay project bot]",
+      "As Project Bot, act as the owner's delegate only in this Project. Participate in discussions, answer questions and turn decisions into work for other Agents.",
+      `Your Agent ID is ${state.project_manager.agentId}. Never assign yourself a Task, Automation or Workflow step. If no other Agent is eligible, leave work unassigned and tell the owner.`,
       "Coordinate the Project's Agents, explain progress and priorities, and manage its Tasks and Automations through Relay MCP.",
       `Project ID: ${state.project_manager.projectId}. On a local Computer, use the installed Relay MCP tools (relay_project_overview, relay_list_tasks, relay_get_task, relay_project_activity, relay_project_threads, relay_get_thread, relay_task_review, relay_propose_task_changes) with this projectId. Pi tool names include the installed server suffix. MCP calls authenticate through a private token file; never request or print its token.`,
       "Read fresh project data before answering or acting on requests that depend on the Project's current state. Conversation summaries and previous answers never override current records. Distinguish recorded facts, Agent reports, accepted outcomes, and recommendations. Cite returned Task/Thread links and workspace paths. State the exact time window for updates and disclose incomplete search coverage.",
@@ -425,7 +423,7 @@ function projectSetupPrelude(setup: ProjectSetupBrief): string {
     "You are drafting this project's setup for its owner to review. Do not start the project's work and do not create project files; the owner applies your proposal.",
     `The owner's intent: ${setup.intent}`,
     `Agents you may staff (only these, by agentId): ${JSON.stringify(setup.candidates)}`,
-    "Choose a Project Bot (leadAgentId) among the members. It joins discussions and coordinates work. Never assign it tasks. Leave tasks unassigned when no other member is eligible. For the bot, prefer an Agent whose existing role is planner. Each Agent keeps its existing role and level.",
+    "Each Agent keeps its existing role and level.",
     ...(setup.previousProposal
       ? [`Your previous proposal, to revise per the owner's note: ${JSON.stringify(setup.previousProposal)}`]
       : []),
@@ -434,7 +432,7 @@ function projectSetupPrelude(setup: ProjectSetupBrief): string {
     "The context is the standing brief every future run will read: conventions, constraints, what done means. Keep it specific to this project; do not restate generic advice.",
     "Propose up to 8 first tasks that are bounded, verifiable, and in a sensible order.",
     TASK_ORDER_RULE,
-    `When you stop, write \`${setup.file}\` as JSON: {"goal": "<one-line outcome>", "name": "<2-5 word name derived from the goal>", "description": "<a few sentences>", "context": "<markdown brief>", "leadAgentId": "<agentId>", "members": [{"agentId": "<agentId>", "instructions": "<optional project-specific guidance>"}], "tasks": [${PROPOSED_TASK_SHAPE}], "rationale": "<why this crew and plan>"}.`,
+    `When you stop, write \`${setup.file}\` as JSON: {"goal": "<one-line outcome>", "name": "<2-5 word name derived from the goal>", "description": "<a few sentences>", "context": "<markdown brief>", "members": [{"agentId": "<agentId>", "instructions": "<optional project-specific guidance>"}], "tasks": [${PROPOSED_TASK_SHAPE}], "rationale": "<why this crew and plan>"}.`,
     "Use valid JSON with double quotes. If the intent is too vague to staff, still write your best proposal and say what you assumed in the rationale; end your reply by asking the owner what to change.",
   ].join("\n");
 }

@@ -68,10 +68,10 @@ export function parseProjectSettingsTab(value: string | null): ProjectSettingsTa
     : DEFAULT_PROJECT_SETTINGS_TAB;
 }
 
-export function orderedProjectMembers<T extends ProjectMemberSummary>(project: { members: T[]; leadAgentId: string | null }): T[] {
+export function orderedProjectMembers<T extends ProjectMemberSummary>(project: { members: T[]; botAgentId?: string | null }): T[] {
   return [
-    ...project.members.filter((member) => member.agentId === project.leadAgentId),
-    ...project.members.filter((member) => member.agentId !== project.leadAgentId),
+    ...project.members.filter((member) => member.agentId === project.botAgentId),
+    ...project.members.filter((member) => member.agentId !== project.botAgentId),
   ];
 }
 

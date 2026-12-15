@@ -8,7 +8,6 @@ import { useRelayMutations } from "../hooks/useRelayMutations";
 import { MAX_PROJECT_INSTRUCTIONS } from "../lib/projectPage";
 import { AgentRoleMeta } from "./RoleLevelBadge";
 import {
-  effectiveLead,
   keptMemberIds,
   setupApplyInput,
   setupDraftFromProposal,
@@ -202,7 +201,7 @@ function SetupReview({ project, setup, agents, onOpenThread, onTasksCreated, onV
         const issue = issues.get(member.agentId);
         return issue ? { ...member, issue, include: false } : member;
       });
-      return { ...current, members, leadAgentId: effectiveLead(members, current.leadAgentId) };
+      return { ...current, members };
     });
   }
   const [revision, setRevision] = useState("");
@@ -219,12 +218,12 @@ function SetupReview({ project, setup, agents, onOpenThread, onTasksCreated, onV
     ? selectedMembers
     : new Set(project.members.filter((member) => member.enabled).map((member) => member.agentId));
 
-  const botId = !plan && selectedMembers.size ? draft.leadAgentId : project.botAgentId;
+  const botId = project.botAgentId;
   if (botId) assignees.delete(botId);
 
   const patchMember = (agentId: string, patch: Partial<SetupMemberDraft>) => setDraft((current) => {
     const members = current.members.map((member) => (member.agentId === agentId ? { ...member, ...patch } : member));
-    return { ...current, members, leadAgentId: effectiveLead(members, current.leadAgentId) };
+    return { ...current, members };
   });
 
   async function apply() {
@@ -329,7 +328,6 @@ function SetupReview({ project, setup, agents, onOpenThread, onTasksCreated, onV
 
         <div className="project-setup-group">
           <h3 className="project-setup-subhead">{t("project.setup_crew")}</h3>
-          {draft.members.length > 0 ? <p className="project-settings-hint">{t("project_manager.bot_hint")}</p> : null}
           {draft.members.length === 0 ? <p className="project-settings-hint">{t("project.setup_crew_empty")}</p> : (
             <ul className="project-setup-list">
               {draft.members.map((member) => (
@@ -338,9 +336,7 @@ function SetupReview({ project, setup, agents, onOpenThread, onTasksCreated, onV
                   member={member}
                   name={agentName(member.agentId)}
                   agent={agents.find((agent) => agent.id === member.agentId)}
-                  lead={draft.leadAgentId === member.agentId}
                   onChange={(patch) => patchMember(member.agentId, patch)}
-                  onMakeLead={() => setDraft((current) => ({ ...current, leadAgentId: effectiveLead(current.members, member.agentId) }))}
                 />
               ))}
             </ul>
@@ -447,14 +443,12 @@ function SetupTaskRow({ task, tasks, assignee, onInclude }: {
   );
 }
 
-function SetupMemberRow({ member, name, agent, lead, onChange, onMakeLead }: {
+function SetupMemberRow({ member, name, agent, onChange }: {
   member: SetupMemberDraft;
   name: string;
   /** Absent when the proposed agent is no longer on the roster. */
   agent?: UserAgent;
-  lead: boolean;
   onChange: (patch: Partial<SetupMemberDraft>) => void;
-  onMakeLead: () => void;
 }) {
   const { t } = useTranslation();
   const blocked = Boolean(member.issue);
@@ -474,10 +468,6 @@ function SetupMemberRow({ member, name, agent, lead, onChange, onMakeLead }: {
           <strong translate="no">{name}</strong>
         </label>
         <AgentRoleMeta identity={agent} className="project-settings-hint" />
-        <label className="project-member-flag">
-          <Checkbox checked={lead} disabled={inactive} onCheckedChange={(value) => { if (value === true) onMakeLead(); }} />
-          <span>{t("project.setup_member_lead")}</span>
-        </label>
       </div>
       {blocked ? (
         <p id={issueId} className="project-settings-hint text-destructive">{t(`project.setup_issue.${member.issue}`)}</p>

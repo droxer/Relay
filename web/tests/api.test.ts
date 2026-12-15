@@ -655,7 +655,7 @@ describe("project mutations", () => {
       await updateProject("project/1", {
         expectedVersion: 3,
         name: "Relay GA",
-        leadAgentId: "agent-1",
+        botAgentId: "agent-1",
         members: [{
           agentId: "agent-1",
           instructions: "Ship",
@@ -671,7 +671,7 @@ describe("project mutations", () => {
       body: {
         expectedVersion: 3,
         name: "Relay GA",
-        leadAgentId: "agent-1",
+        botAgentId: "agent-1",
         members: [{
           agentId: "agent-1",
           instructions: "Ship",
@@ -683,14 +683,14 @@ describe("project mutations", () => {
   it("applies a compact member update to its original revision without another read", async () => {
     const kept = { agentId: "reviewer", role: "reviewer" as const, responsibilities: "Review", enabled: true };
     const base = {
-      id: "project/1", version: 3, leadAgentId: "agent-1", managerAgentId: "agent-1",
+      id: "project/1", version: 3, botAgentId: "agent-1", managerAgentId: "agent-1",
       members: [{
         agentId: "agent-1", role: "implementer", responsibilities: "Build", instructions: "Long instructions",
         enabled: true, projectManager: true,
       }, kept],
     } as ProjectRecord;
     const input = {
-      expectedVersion: 3, leadAgentId: "agent-2", memberChange: { op: "add" as const, agentId: "agent-2",
+      expectedVersion: 3, botAgentId: "agent-2", memberChange: { op: "add" as const, agentId: "agent-2",
         fields: { enabled: true } },
     };
     const calls: Array<{ url: string; method?: string; body: unknown }> = [];
@@ -698,7 +698,7 @@ describe("project mutations", () => {
     globalThis.fetch = (async (url: string, init?: RequestInit) => {
       calls.push({ url: String(url), method: init?.method, body: JSON.parse(String(init?.body ?? "{}")) });
       return Response.json({ projectMemberUpdate: {
-        id: "project/1", baseVersion: 3, version: 4, leadAgentId: "agent-2", managerAgentId: "agent-2", updatedAt: "2026-11-20T00:00:00Z",
+        id: "project/1", baseVersion: 3, version: 4, botAgentId: "agent-2", managerAgentId: "agent-2", updatedAt: "2026-11-20T00:00:00Z",
         memberChanges: [
           { op: "update", agentId: "agent-1", fields: { projectManager: null } },
           { op: "add", agentId: "agent-2", fields: { ...input.memberChange.fields, responsibilities: "Plan", role: "planner", projectManager: true } },
@@ -708,7 +708,7 @@ describe("project mutations", () => {
     try {
       const { project } = await updateProject(base.id, input, base);
       assert.equal(project.version, 4);
-      assert.equal(project.leadAgentId, "agent-2");
+      assert.equal(project.botAgentId, "agent-2");
       assert.deepEqual(project.members, [
         { agentId: "agent-1", role: "implementer", responsibilities: "Build", instructions: "Long instructions", enabled: true },
         kept,
@@ -734,7 +734,7 @@ describe("project mutations", () => {
       } } : { project: saved });
     }) as typeof fetch;
     try {
-      assert.deepEqual(await updateProject(base.id, { expectedVersion: 3, leadAgentId: null }, base), { project: saved });
+      assert.deepEqual(await updateProject(base.id, { expectedVersion: 3, botAgentId: null }, base), { project: saved });
       assert.deepEqual(calls, [
         "PATCH /api/v1/projects/project%2F1?view=member-update",
         "GET /api/v1/projects/project%2F1",

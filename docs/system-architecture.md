@@ -176,7 +176,7 @@ latency guarantee at arbitrary database sizes.
 
 The catalog reflects the grant and the live Project roster. Project Agents see
 Project read tools and Task create, update, and delete. The backend binds the
-latter two to creation provenance. A Project Lead run can manage all Project
+latter two to creation provenance. A Project Bot run can manage all Project
 Tasks and stage Task proposals. Apply requires the owner's browser session
 and normal domain validation. See the [tool catalog and capability rules](guides/project-manager.md#mcp-tools).
 

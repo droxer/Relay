@@ -16,7 +16,7 @@ vi.mock("@/components/ui/select", () => ({
 vi.mock("@/components/ui/Drawer", () => ({ Drawer: ({ children, footer }: any) => <>{children}{footer}</> }));
 it("preserves a dirty member draft when polling advances the project version", () => {
   const member = { agentId: "a", role: "implementer", responsibilities: "Build", enabled: true };
-  const project = { id: "p", version: 1, name: "Project", members: [member], leadAgentId: null, computerId: "c" } as any;
+  const project = { id: "p", version: 1, name: "Project", members: [member], botAgentId: null, computerId: "c" } as any;
   const props = { open: true, member: member as any, project, agents: [], computers: [], onClose: vi.fn() };
   const view = render(<ProjectMemberEditor {...props} />);
   const input = view.container.querySelector('textarea[name="instructions"]') as HTMLTextAreaElement;
@@ -27,16 +27,16 @@ it("preserves a dirty member draft when polling advances the project version", (
 
 const lead = { agentId: "a", role: "implementer", responsibilities: "Build", enabled: true };
 const other = { ...lead, agentId: "b" };
-function editor(members = [lead], member: typeof lead | null = lead, leadAgentId: string | null = "a", defaultRole: string | null = "planner") {
+function editor(members = [lead], member: typeof lead | null = lead, botAgentId: string | null = "a", defaultRole: string | null = "planner") {
   const onClose = vi.fn();
   const view = render(<ProjectMemberEditor open member={member as any}
-    project={{ id: "p", version: 1, name: "Project", computerId: "c", members, leadAgentId, botAgentId: leadAgentId } as any}
+    project={{ id: "p", version: 1, name: "Project", computerId: "c", members, botAgentId } as any}
     agents={[{ id: "a", displayName: "Alice", defaultRole, roleLevel: "senior", executorKind: "codex", enabled: true, placements: [{ computerId: "c", desiredState: "active" }] }] as any}
     computers={[]} onClose={onClose} />);
   return { ...view, onClose };
 }
 
-it("assigns the first added agent as lead by default", async () => {
+it("adds a worker without requiring a bot", async () => {
   editor([], null, null);
   fireEvent.change(screen.getByRole("combobox", { name: "project.member_agent" }), { target: { value: "a" } });
   expect(screen.getAllByRole("combobox")).toHaveLength(1);
@@ -45,7 +45,7 @@ it("assigns the first added agent as lead by default", async () => {
   fireEvent.click(screen.getByRole("button", { name: "project.member_save" }));
   await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
   expect(mutateAsync.mock.calls[0][0].input).toEqual({
-    expectedVersion: 1, leadAgentId: "a", botAgentId: "a",
+    expectedVersion: 1,
     memberChange: { op: "add", agentId: "a", fields: { enabled: true } },
   });
 });
@@ -89,16 +89,14 @@ it("falls back once when an older server rejects the member change field", async
   expect(getProject).not.toHaveBeenCalled();
 });
 
-it.each(["project.member_make_lead", "project.member_enabled"])("validates %s before submitting a roster without an enabled lead", async (name) => {
-  const { onClose } = editor();
-  fireEvent.click(screen.getByRole("checkbox", { name }));
-  fireEvent.click(screen.getByRole("button", { name: "project.member_save" }));
-  expect(mutateAsync).not.toHaveBeenCalled();
-  expect(screen.getByRole("alert").textContent).toBe("project.member_lead_required");
-  expect(onClose).not.toHaveBeenCalled();
+it("keeps bot assignment on the dashboard and protects the bot from removal", () => {
+  editor();
+  expect(screen.queryByRole("checkbox", { name: "project.member_make_lead" })).toBeNull();
+  expect(screen.getByText("project.member_lead_required")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "project.member_remove" }).hasAttribute("disabled")).toBe(true);
 });
 
-it("can remove the former Lead after an explicit transfer", async () => {
+it("can remove the former bot after an explicit transfer", async () => {
   editor([lead, other], lead, "b");
   fireEvent.click(screen.getByRole("button", { name: "project.member_remove" }));
   await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
@@ -107,52 +105,18 @@ it("can remove the former Lead after an explicit transfer", async () => {
   });
 });
 
-it("blocks removing the only enabled lead while disabled members remain", async () => {
-  editor([lead, { ...other, enabled: false }]);
-  fireEvent.click(screen.getByRole("button", { name: "project.member_remove" }));
-  await screen.findByRole("alert");
-  expect(mutateAsync).not.toHaveBeenCalled();
-});
-
-it("allows removing the final member and clearing the lead", async () => {
-  editor();
-  fireEvent.click(screen.getByRole("button", { name: "project.member_remove" }));
-  await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({
-    projectId: "p",
-    baseProject: expect.objectContaining({ version: 1 }),
-    input: { expectedVersion: 1, leadAgentId: null, memberChange: { op: "remove", agentId: "a" } },
-  }));
-});
-
-it("keeps the existing lead when adding another member", async () => {
+it("keeps the existing bot when adding another member", async () => {
   editor([other], null, "b");
   fireEvent.change(screen.getByRole("combobox", { name: "project.member_agent" }), { target: { value: "a" } });
   fireEvent.change(screen.getByRole("textbox", { name: "project.instructions" }), { target: { value: "Check scope" } });
   fireEvent.click(screen.getByRole("button", { name: "project.member_save" }));
   await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
-  expect(mutateAsync.mock.calls[0][0].input.leadAgentId).toBeUndefined();
+  expect(mutateAsync.mock.calls[0][0].input.botAgentId).toBeUndefined();
   expect(mutateAsync.mock.calls[0][0].input.memberChange.fields).toEqual({ enabled: true, instructions: "Check scope" });
 });
 
-it("allows assigning another enabled member as lead", async () => {
-  editor([lead, other], other);
-  fireEvent.click(screen.getByRole("checkbox", { name: "project.member_make_lead" }));
-  fireEvent.click(screen.getByRole("button", { name: "project.member_save" }));
-  await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
-  expect(mutateAsync.mock.calls[0][0].input.leadAgentId).toBe("b");
-});
-
-it("hands over Project Bot management without changing execution roles", async () => {
-  editor([{ ...lead, projectManager: true } as typeof lead, other], other);
-  expect(screen.queryByRole("checkbox", { name: "project.member_make_manager" })).toBeNull();
-  fireEvent.click(screen.getByRole("checkbox", { name: "project.member_make_lead" }));
-  fireEvent.click(screen.getByRole("button", { name: "project.member_save" }));
-  await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
-  expect(mutateAsync.mock.calls[0][0].input).toEqual({ expectedVersion: 1, leadAgentId: "b", botAgentId: "b" });
-});
-
 it("recovers a stale save while retaining other members and unedited fields", async () => {
-  const base = { id: "p", version: 1, name: "Project", computerId: "c", members: [lead], leadAgentId: "a", enabled: true } as any;
+  const base = { id: "p", version: 1, name: "Project", computerId: "c", members: [lead], botAgentId: "a", enabled: true } as any;
   getProject.mockResolvedValue({ project: { ...base, version: 2, members: [{ ...lead, instructions: "Concurrent instructions" }, other] } });
   mutateAsync.mockRejectedValueOnce(new RelayApiError("project_version_conflict", 409, "project_version_conflict"));
   render(<ProjectMemberEditor open member={lead as any} project={base} agents={[]} computers={[]} onClose={vi.fn()} />);
@@ -170,7 +134,7 @@ it("recovers a stale save while retaining other members and unedited fields", as
 });
 
 it("preserves the draft if the user declines replacing a concurrent edit", async () => {
-  const base = { id: "p", version: 1, name: "Project", computerId: "c", members: [lead], leadAgentId: "a", enabled: true } as any;
+  const base = { id: "p", version: 1, name: "Project", computerId: "c", members: [lead], botAgentId: "a", enabled: true } as any;
   getProject.mockResolvedValue({ project: { ...base, version: 2, members: [{ ...lead, instructions: "Their title" }] } });
   mutateAsync.mockRejectedValueOnce(new RelayApiError("project_version_conflict", 409, "project_version_conflict"));
   confirm.mockResolvedValue(false);
@@ -187,7 +151,7 @@ it("preserves the draft if the user declines replacing a concurrent edit", async
 });
 
 it("does not resurrect a member removed during editing", async () => {
-  getProject.mockResolvedValue({ project: { id: "p", version: 2, enabled: true, members: [], leadAgentId: null } });
+  getProject.mockResolvedValue({ project: { id: "p", version: 2, enabled: true, members: [], botAgentId: null } });
   mutateAsync.mockRejectedValueOnce(new RelayApiError("project_version_conflict", 409, "project_version_conflict"));
   const { onClose } = editor();
   fireEvent.change(screen.getByRole("textbox", { name: "project.instructions" }), { target: { value: "My draft" } });
@@ -198,7 +162,7 @@ it("does not resurrect a member removed during editing", async () => {
 });
 
 it("rebases removal without dropping a concurrently added member", async () => {
-  getProject.mockResolvedValue({ project: { id: "p", version: 2, enabled: true, members: [lead, other, { ...other, agentId: "c" }], leadAgentId: "a" } });
+  getProject.mockResolvedValue({ project: { id: "p", version: 2, enabled: true, members: [lead, other, { ...other, agentId: "c" }], botAgentId: "a" } });
   mutateAsync.mockRejectedValueOnce(new RelayApiError("project_version_conflict", 409, "project_version_conflict"));
   editor([lead, other], other);
   fireEvent.click(screen.getByRole("button", { name: "project.member_remove" }));
@@ -206,14 +170,6 @@ it("rebases removal without dropping a concurrently added member", async () => {
   expect(mutateAsync.mock.calls[1][0].input).toEqual({
     expectedVersion: 2, memberChange: { op: "remove", agentId: "b" },
   });
-});
-
-it("requires an explicit Lead transfer before removing the current Lead", () => {
-  editor([lead, other]);
-  fireEvent.click(screen.getByRole("button", { name: "project.member_remove" }));
-  expect(screen.getByRole("alert").textContent).toBe("project.member_lead_required");
-  expect(confirm).not.toHaveBeenCalled();
-  expect(mutateAsync).not.toHaveBeenCalled();
 });
 
 it("allows empty instructions when adding an agent without a role", async () => {

@@ -437,7 +437,7 @@ def test_lead_transfer_revokes_active_run_writes_and_disabled_members_lose_reads
         assert not converted["isRoutine"]
         current = owner.get(f"/api/v1/projects/{project['id']}").json()["project"]
         changed = owner.patch(f"/api/v1/projects/{project['id']}", json={
-            "expectedVersion": current["version"], "leadAgentId": successor["id"],
+            "expectedVersion": current["version"], "botAgentId": successor["id"],
         })
         assert changed.status_code == 200, changed.text
         call(client, token, "relay_project_overview", projectId=project["id"])

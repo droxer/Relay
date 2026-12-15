@@ -38,10 +38,10 @@ def create_project_payload(
     if not has_capability(node, DAEMON_CAPABILITY_PROJECT_WORKSPACES):
         raise ProjectValidationError("project_workspace_unsupported")
     target_computer_id = computer_id(node)
-    members, lead_agent_id = validate_project_roster(
+    members, bot_agent_id = validate_project_roster(
         owner_user_id,
         payload.get("members"),
-        payload.get("leadAgentId"),
+        payload.get("botAgentId"),
         target_computer_id=target_computer_id,
         target_node_id=node["id"],
         agent_store=agent_store,
@@ -60,7 +60,7 @@ def create_project_payload(
         "goal": project_goal(payload.get("goal")),
         "context": project_context(payload.get("context")),
         "computerId": target_computer_id,
-        "leadAgentId": lead_agent_id,
+        "botAgentId": bot_agent_id,
         "members": members,
         "enabled": enabled,
     }
@@ -209,15 +209,23 @@ def update_project_payload(
         # Runs pin the revision they read, so a changed brief is a new one.
         if patch["context"] != (current.get("context") or ""):
             patch["contextRevision"] = int(current.get("contextRevision") or 0) + 1
-    if "botAgentId" in patch:
-        if not patch["botAgentId"] or patch.get("leadAgentId", patch["botAgentId"]) != patch["botAgentId"]:
-            raise ProjectValidationError("project_lead_not_member")
-        patch["leadAgentId"] = patch["botAgentId"]
-    if "members" in patch or "leadAgentId" in patch:
-        members, lead_agent_id = validate_project_roster(
+    # Earlier clients sent a lead with every roster write. It grants no authority.
+    legacy = patch.pop("leadAgentId", None)
+    if "botAgentId" in patch and legacy is not None and legacy != patch["botAgentId"]:
+        raise ProjectValidationError("project_bot_not_member")
+    bot = current.get("botAgent")
+    if bot and ("members" in patch or "botAgentId" in patch):
+        if patch.get("botAgentId", bot["id"]) != bot["id"]:
+            raise ProjectValidationError("project_bot_private")
+        if "members" in patch and (not isinstance(patch["members"], list) or not any(
+            isinstance(m, dict) and m.get("agentId") == bot["id"] for m in patch["members"]
+        )):
+            raise ProjectValidationError("project_bot_private")
+    if "members" in patch or "botAgentId" in patch:
+        members, bot_agent_id = validate_project_roster(
             owner_user_id,
             patch.get("members", current["members"]),
-            patch.get("leadAgentId", current["leadAgentId"]),
+            patch.get("botAgentId", current.get("botAgentId")),
             target_computer_id=current["computerId"],
             # Create resolves the node's id up front; updates must do the same
             # (via the caller) or legacy placements — those recorded before
@@ -230,11 +238,7 @@ def update_project_payload(
         )
         if "members" in patch:
             patch["members"] = members
-        # Clearing the last member also clears its lead, even when the caller
-        # only supplies members. Keep the roster and lead as one valid update.
-        patch["leadAgentId"] = lead_agent_id
-        if current.get("botAgentId") or "botAgentId" in patch:
-            patch["botAgentId"] = lead_agent_id
+        patch["botAgentId"] = bot_agent_id
     return patch, expected_version
 
 
@@ -269,7 +273,7 @@ def _apply_member_change(members: list[dict[str, Any]], change: Any) -> list[dic
 def validate_project_roster(
     owner_user_id: str,
     raw_members: Any,
-    lead_agent_id: Any,
+    bot_agent_id: Any,
     *,
     target_computer_id: str,
     target_node_id: str | None,
@@ -289,16 +293,19 @@ def validate_project_roster(
     agent_ids = [member["agentId"] for member in members]
     if len(set(agent_ids)) != len(agent_ids):
         raise ProjectValidationError("project_members_duplicate")
-    if not isinstance(lead_agent_id, str) or lead_agent_id not in agent_ids:
-        raise ProjectValidationError("project_lead_not_member")
-    lead = next(member for member in members if member["agentId"] == lead_agent_id)
-    if not lead.get("enabled", True):
-        raise ProjectValidationError("project_lead_disabled")
+    if bot_agent_id is not None and (not isinstance(bot_agent_id, str) or bot_agent_id not in agent_ids):
+        raise ProjectValidationError("project_bot_not_member")
+    bot = next((member for member in members if member["agentId"] == bot_agent_id), None)
+    if bot and not bot.get("enabled", True):
+        raise ProjectValidationError("project_bot_disabled")
     previous_members = {
         member["agentId"]: member
         for member in (previous_project or {}).get("members", [])
     }
     for index, member in enumerate(members):
+        if (previous_project or {}).get("botAgent") and member["agentId"] == bot_agent_id:
+            members[index] = previous_members[member["agentId"]]
+            continue
         agent = agent_store.get_agent(member["agentId"])
         if not agent or agent.get("deletedAt"):
             raise ProjectValidationError("project_member_not_found")
@@ -311,15 +318,15 @@ def validate_project_roster(
         if len(members[index].get("instructions", "")) > PROJECT_INSTRUCTIONS_MAX_LENGTH:
             raise ProjectValidationError("project_member_text_too_long")
         newly_enabled = member["enabled"] and previous and not previous.get("enabled", True)
-        newly_lead = (
-            member["agentId"] == lead_agent_id
-            and lead_agent_id != (previous_project or {}).get("leadAgentId")
+        newly_bot = (
+            member["agentId"] == bot_agent_id
+            and bot_agent_id != (previous_project or {}).get("botAgentId")
         )
         # Existing members may lose readiness independently of this project.
         # Permit metadata edits, disabling, and incremental removal without
         # requiring every other member to be repaired first. Admission still
         # checks runtime readiness; additions and activation check it here too.
-        if previous is not None and not newly_enabled and not newly_lead:
+        if previous is not None and not newly_enabled and not newly_bot:
             continue
         if not agent.get("enabled", True):
             raise ProjectValidationError("project_member_disabled")
@@ -330,7 +337,7 @@ def validate_project_roster(
             placement_store=placement_store,
         ):
             raise ProjectValidationError("project_member_computer_mismatch")
-    return members, lead_agent_id
+    return members, bot_agent_id
 
 
 def _normalize_member(value: Any) -> dict[str, Any]:

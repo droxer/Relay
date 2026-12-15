@@ -330,16 +330,14 @@ export function workflowDraftValid(errors: WorkflowDraftErrors): boolean {
 /** The Team write body. A workflow Team never sends the legacy collaboration
  *  style or human approval: the backend refuses both
  *  (`team_workflow_legacy_policy_conflict`). Members are the steps' Agents;
- *  the Project lead leads when it owns a step, else the first step's Agent. */
+ *  the first step's Agent leads the Team. */
 export function workflowTeamInput(
   draft: WorkflowTeamDraft,
-  project: Pick<ProjectListItem, "id" | "computerId" | "leadAgentId">,
+  project: Pick<ProjectListItem, "id" | "computerId">,
   enabled = true,
 ): TeamMutationInput {
   const memberAgentIds = [...new Set(draft.steps.map((step) => step.agentId))];
-  const leadAgentId = project.leadAgentId && memberAgentIds.includes(project.leadAgentId)
-    ? project.leadAgentId
-    : memberAgentIds[0] ?? "";
+  const leadAgentId = memberAgentIds[0] ?? "";
   return {
     ...workflowDraftFields(draft),
     projectId: project.id,

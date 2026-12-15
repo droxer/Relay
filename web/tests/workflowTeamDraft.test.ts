@@ -51,7 +51,7 @@ describe("workflowTeamInput", () => {
       ["design", "designer"], ["build", "builder"], ["verify", "designer"], ["deploy", "lead"],
     ]);
     assert.deepEqual(input.memberAgentIds, ["designer", "builder", "lead"]);
-    assert.equal(input.leadAgentId, "lead");
+    assert.equal(input.leadAgentId, "designer");
     assert.equal(input.projectId, "project-1");
     assert.equal(input.computerId, "computer-1");
     assert.equal(input.name, "Ship it");
@@ -69,7 +69,7 @@ describe("workflowTeamInput", () => {
     assert.deepEqual(input.workflowSteps?.[0].acceptanceCriteria, ["one", "two"]);
   });
 
-  it("leads with the first step's agent when the project lead owns no step", () => {
+  it("leads with the first step's agent", () => {
     const input = workflowTeamInput({ name: "x", steps: [step("a", "builder")] }, project);
     assert.equal(input.leadAgentId, "builder");
   });

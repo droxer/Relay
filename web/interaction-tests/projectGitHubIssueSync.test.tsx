@@ -30,7 +30,7 @@ function makeProject(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     workspaceLayout: "project",
     workspaceSubpath: "projects/alpha",
     members: [],
-    leadAgentId: null,
+    botAgentId: null,
     enabled: true,
     createdAt: "2026-10-01T00:00:00Z",
     updatedAt: "2026-10-01T00:00:00Z",

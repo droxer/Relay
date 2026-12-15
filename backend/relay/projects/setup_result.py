@@ -105,9 +105,6 @@ def normalize_setup_proposal(raw: Any, *, mode: str = "setup") -> dict[str, Any]
     members = _proposal_members(raw.get("members"))
     if members:
         proposal["members"] = members
-        lead = raw.get("leadAgentId")
-        member_ids = [member["agentId"] for member in members]
-        proposal["leadAgentId"] = lead if lead in member_ids else member_ids[0]
     tasks = _proposal_tasks(raw.get("tasks") or raw.get("firstTasks"))
     if tasks:
         proposal["tasks"] = tasks
@@ -140,7 +137,6 @@ def _proposal_members(raw: Any) -> list[dict[str, Any]]:
             {
                 "agentId": agent_id,
                 **({"instructions": instructions} if instructions else {}),
-                **({"projectManager": True} if item.get("projectManager") is True else {}),
             }
         )
         if len(members) == _MEMBERS_MAX:

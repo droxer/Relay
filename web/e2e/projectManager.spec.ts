@@ -109,3 +109,62 @@ test('a legacy Lead Thread ignores a stale Agent target after handover',async({p
  expect(sent[0]).not.toHaveProperty('addressAgentIds');
  expect(sent[0]).not.toHaveProperty('addressTeamId');
 });
+
+for (const width of [390, 1440]) {
+  test(`optional private bot setup, edit and deletion at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const stamp = "2026-11-06T00:00:00Z";
+    const node = { id: "node", userId: "u", workspaceId: "m", name: "Studio", activeRuns: [], capabilities: ["project-workspaces", "project-manager-mcp"], online: true, status: "ready", agents: { codex: "ready" } };
+    const project = {
+      id: "launch", name: "Autumn launch", ownerUserId: "u", computerId: "device:u:m", enabled: true,
+      members: [], botAgentId: null, version: 1, workspaceLayout: "project",
+      workspaceSubpath: "projects/launch", createdAt: stamp, updatedAt: stamp,
+    };
+    const writes: Record<string, unknown>[] = [];
+    const badgeRequests: string[] = [];
+    await page.route("**/api/**", async route => {
+      const path = new URL(route.request().url()).pathname;
+      let json: unknown = { sessions: [], agents: [], projects: [project], project, nodes: [node], tasks: [], teams: [], skills: [], sandboxes: [] };
+      if (path.endsWith("/auth/me")) json = { authenticated: true, user: { id: "u", userId: "u", username: "Fei", role: "user", language: "en" } };
+      if (path.endsWith("/agents/private")) badgeRequests.push(path);
+      if (path.endsWith("/manager") && route.request().method() === "PUT") {
+        const input = route.request().postDataJSON();
+        writes.push(input);
+        const bot = input.agent && { ...input.agent, id: "private", enabled: true, modelPolicy: {}, availability: "ready", placements: [] };
+        Object.assign(project, {
+          version: project.version + 1, botAgent: bot, botName: bot?.displayName, botAgentId: bot?.id ?? null,
+          members: bot ? [{ agentId: bot.id, enabled: true, role: bot.defaultRole, projectManager: true }] : [],
+        });
+        json = { project, manager: { candidates: [] }, proposals: [] };
+      }
+      await route.fulfill({ json });
+    });
+    await page.goto("/projects/launch");
+    const create = page.getByRole("button", { name: "Create Project Bot" });
+    await create.click();
+    const name = page.getByRole("textbox", { name: /Bot name/ });
+    const save = page.getByRole("button", { name: "Save", exact: true });
+    await name.fill("Atlas");
+    await expect(save).toBeEnabled();
+    await page.screenshot({ animations: "disabled", path: `../output/playwright/project-bot-setup-${width}.png` });
+    await save.click();
+    const line = page.getByRole("group", { name: "Project Bot", exact: true });
+    await expect(line).toContainText("@Atlas");
+    await expect(line).toContainText("Private");
+    await expect(line.getByRole("link")).toHaveCount(0);
+    expect(writes[0]).toMatchObject({ expectedVersion: 1, agent: { displayName: "Atlas", executorKind: "codex", defaultRole: "planner" } });
+    await page.screenshot({ animations: "disabled", path: `../output/playwright/project-bot-dashboard-${width}.png` });
+    const edit = line.getByRole("button", { name: "Edit bot" });
+    await edit.click();
+    await expect(name).toHaveValue("Atlas");
+    await name.fill("Atlas II");
+    await save.click();
+    await expect(line).toContainText("@Atlas II");
+    await edit.click();
+    await page.getByRole("button", { name: "Delete bot" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete bot" }).click();
+    await expect(create).toBeVisible();
+    expect(writes[2]).toEqual({ expectedVersion: 3, agent: null });
+    expect(badgeRequests).toEqual([]);
+  });
+}

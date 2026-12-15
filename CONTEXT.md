@@ -200,10 +200,9 @@ Removing a Team's reference to a Project Workflow preserves that definition.
 A **Predefined Workflow** assigns work by Team roles or by the roles of enabled
 Project Agents: Execute and review or Lead delegation. Execute and review can run
 with a single builder when it cannot fill the review role. Lead delegation
-uses the enabled Project Lead in a Project to plan, delegate, and synthesize
-the result. A lone Lead completes the work in one turn.
-Saved Project configurations can limit eligibility to specific enabled Agents.
-When a Project has a Project Bot, the first eligible worker coordinates Lead delegation. A Workflow with no
+uses the first eligible worker to plan, delegate, and synthesize the result.
+A lone worker completes the work in one turn. Saved Project configurations
+can limit eligibility to specific enabled Agents. A Workflow with no
 eligible Agent cannot start. Saved independent review policies require a second
 eligible Agent. Tasks and Automation occurrences block until that role can be
 filled.
@@ -349,12 +348,12 @@ Pinning is a display preference and preserves the Thread's activity timestamp.
 _Avoid_: Project, room
 
 **Project Bot**:
-An enabled Project Agent that the owner designates as their delegate for one
-Project. It participates in Project Conversations, including direct mentions
-and group discussions. It never takes Tasks, runs Automations or performs
-Workflow steps in that Project. It can still work elsewhere.
-A legacy **Project Lead** keeps its execution eligibility until the owner
-designates a Project Bot. The delegate coordinates the roster, explains progress and
+An optional private Logical Agent created on a Project dashboard. Its name,
+profile and identity belong to that Project. The owner can edit it in place
+or delete it. It is absent from the account Agent list and cannot be selected
+in another Project. The bot participates in Project Conversations, including
+direct mentions and group discussions. It never takes Tasks, runs Automations
+or performs Workflow steps. It coordinates the roster, explains progress and
 priorities, manages Project Tasks and Automations, and can start or stop Task
 execution. The Project Bot can stage batch Task proposals. The
 owner applies proposals, accepts work and reconciles executions. Other enabled
@@ -362,9 +361,8 @@ Project Agents can read Project records, create Tasks, and edit or delete the
 Tasks they created through Relay MCP. Relay records the creating Agent on the
 Task independently of its assignment. Project runs may access only their
 admitted Project.
-The dashboard lets the owner start a Project Conversation addressed to the
-Project Bot role. Follow-up messages addressed to the role reach its current holder
-in the same Thread, with its history.
+The owner can start a discussion from the dashboard or address the bot by
+name in a Project Conversation. Edits preserve its identity and history.
 _Avoid_: Project Manager, Project Owner, global Agent Role
 
 **Relay MCP**:

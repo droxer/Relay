@@ -50,7 +50,7 @@ class DatabaseAgentStore:
     def create_agent(
         self, supervisor_user_id: str, payload: dict[str, Any]
     ) -> dict[str, Any]:
-        agent = _new_agent(
+        agent = new_agent_snapshot(
             supervisor_user_id,
             payload,
             name_taken=_name_taken(self, supervisor_user_id),
@@ -442,7 +442,7 @@ def _name_taken(store: Any, supervisor_user_id: str) -> Callable[[str], bool]:
     return lambda candidate: candidate.casefold() in existing
 
 
-def _new_agent(
+def new_agent_snapshot(
     supervisor_user_id: str,
     payload: dict[str, Any],
     *,
@@ -654,7 +654,7 @@ def _ensure_compatibility_agent(
         )
         if declared:
             return declared[0]
-    agent = _new_agent(
+    agent = new_agent_snapshot(
         supervisor_user_id,
         {
             "displayName": _compatibility_display_name(owned, executor_kind),

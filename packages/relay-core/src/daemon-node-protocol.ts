@@ -103,7 +103,7 @@ export const DAEMON_CAPABILITY_TASK_ATTACHMENTS: DaemonNodeCapability = "task-at
 export const DAEMON_CAPABILITY_DURABLE_OUTPUT_ACK: DaemonNodeCapability = "durable-output-ack";
 export const DAEMON_CAPABILITY_DURABLE_REPORTS: DaemonNodeCapability = "durable-reports";
 export const DAEMON_CAPABILITY_PROJECT_MANAGER_MCP: DaemonNodeCapability = "project-manager-mcp";
-/** Roster members other than the Project Lead get read-only Relay MCP tools. */
+/** Roster members other than the Project Bot get read-only Relay MCP tools. */
 export const DAEMON_CAPABILITY_PROJECT_READER_MCP: DaemonNodeCapability = "project-reader-mcp";
 /** Tokenless Relay MCP transport for every run, including standalone work. */
 export const DAEMON_CAPABILITY_RELAY_WORK_MCP: DaemonNodeCapability = "relay-work-mcp";

@@ -172,7 +172,7 @@ def test_intake_cannot_move_to_another_users_project(triage_context):
     app, client, _node, project, _lead = triage_context
     other = app.state.project_store.create_project(user_id("bob"), {
         "name": "Private", "computerId": project["computerId"],
-        "leadAgentId": project["leadAgentId"], "members": project["members"],
+        "botAgentId": project["botAgentId"], "members": project["members"],
     })
     issue = _issue(client)
     response = client.patch(f"/api/v1/tasks/{issue['id']}", json={"projectId": other["id"]})

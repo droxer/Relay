@@ -43,6 +43,8 @@ def workspace_thread_scope(
     filters = [sessions.c.owner_user_id == owner]
     if project_id is not None:
         filters.append(sessions.c.project_id == project_id)
+    else:
+        filters.append(sessions.c.snapshot["privateBotDiscussion"].as_boolean().is_not(True))
     if team_id is not None:
         filters.append(sessions.c.snapshot["teamId"].as_string() == team_id)
     if agent_id is not None:

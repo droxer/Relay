@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
-  effectiveLead,
   provisionalProjectName,
   setupApplyInput,
   setupDraftFromProposal,
@@ -22,14 +21,14 @@ const project = {
   name: "Launch our marketing site",
   description: "Launch our marketing site",
   members: [],
-  leadAgentId: null,
+  botAgentId: null,
 } as unknown as ProjectRecord;
 
 const proposal: ProjectSetupProposal = {
   name: "Spring launch",
   goal: "Ship by March 14",
   context: "Use Next.js.",
-  leadAgentId: "gone",
+  botAgentId: "gone",
   members: [
     { agentId: "gone", role: "planner", issue: "agent_not_found" },
     { agentId: "ada", role: "planner", roleLevel: "senior" },
@@ -57,11 +56,9 @@ describe("provisionalProjectName", () => {
 });
 
 describe("setup drafts", () => {
-  it("leaves blocked members unchecked and moves the lead to a kept member", () => {
+  it("leaves blocked members unchecked", () => {
     const draft = setupDraftFromProposal(proposal, project);
     assert.deepEqual(draft.members.map((m) => m.include), [false, true, true]);
-    assert.equal(draft.leadAgentId, "ada");
-    assert.equal(effectiveLead(draft.members.map((m) => ({ ...m, include: false })), "ada"), null);
   });
 
   it("applies the brief, kept roster, and the setup closing in one patch", () => {
@@ -75,41 +72,29 @@ describe("setup drafts", () => {
     assert.deepEqual(input.members?.map((m) => m.agentId), ["ada", "bo"]);
     assert.ok(input.members?.every((member) => !("role" in member) && !("roleLevel" in member)));
     assert.equal(input.members?.[1].instructions, "Mobile first");
-    assert.equal(input.leadAgentId, "ada");
-  });
-
-  it("gives management to the chosen lead even when a former manager is kept", () => {
-    const managed = { ...project, managerAgentId: "bo" } as ProjectRecord;
-    const input = setupApplyInput(managed, setupDraftFromProposal(proposal, managed));
-    assert.deepEqual(input.members?.map((m) => m.projectManager ?? false), [true, false]);
+    assert.equal(input.botAgentId, undefined);
   });
 
   it("leaves the proposal open while the selected tasks are filed", () => {
     const draft = setupDraftFromProposal(proposal, project);
     const input = setupApplyInput(project, draft, { resolveSetup: false });
     assert.equal(input.goal, "Ship by March 14");
-    assert.equal(input.leadAgentId, "ada");
+    assert.equal(input.botAgentId, undefined);
     assert.equal(input.setupResolution, undefined);
   });
 
-  it("keeps management with the chosen lead when a legacy proposal names another manager", () => {
+  it("ignores legacy management hints in setup proposals", () => {
     const managed = { ...project, managerAgentId: "bo" } as ProjectRecord;
     const named = { ...proposal, members: proposal.members?.map((m) => (m.agentId === "bo" ? { ...m, projectManager: true } : m)) };
     const input = setupApplyInput(managed, setupDraftFromProposal(named, managed));
-    assert.deepEqual(input.members?.map((m) => m.projectManager ?? false), [true, false]);
-  });
-
-  it("gives the lead management when the former manager is not kept", () => {
-    const managed = { ...project, managerAgentId: "someone-else" } as ProjectRecord;
-    const input = setupApplyInput(managed, setupDraftFromProposal(proposal, managed));
-    assert.equal(input.members?.find((m) => m.projectManager)?.agentId, input.leadAgentId);
+    assert.deepEqual(input.members?.map((m) => m.projectManager ?? false), [false, false]);
   });
 
   it("leaves the roster alone when the owner keeps no members", () => {
     const draft = setupDraftFromProposal(proposal, project);
     const input = setupApplyInput(project, { ...draft, members: draft.members.map((m) => ({ ...m, include: false })) });
     assert.equal(input.members, undefined);
-    assert.equal(input.leadAgentId, undefined);
+    assert.equal(input.botAgentId, undefined);
   });
 
   it("applies kept tasks by key and drops assignees who are not kept members", () => {

@@ -41,7 +41,7 @@ const project = (overrides: Partial<ProjectRecord> = {}): ProjectRecord => ({
   computerId: "device:user-1:main",
   workspaceLayout: "project",
   workspaceSubpath: "projects/project-1",
-  leadAgentId: "lead",
+  botAgentId: "lead",
   members: [member("reviewer"), member("lead")],
   enabled: true,
   version: 1,

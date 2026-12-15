@@ -103,11 +103,10 @@ export function ProjectDashboard({ steward, review, proposals, planning, confirm
   );
 }
 
-export function ProjectTaskPlanning({ project, empty, onOpenBoard, onAssignLead }: {
+export function ProjectTaskPlanning({ project, empty, onOpenBoard }: {
   project: ProjectRecord;
   empty: boolean;
   onOpenBoard: () => void;
-  onAssignLead: () => void;
 }) {
   const { t } = useTranslation();
   const { startProjectSetupMutation, updateProjectMutation } = useRelayMutations();
@@ -122,7 +121,7 @@ export function ProjectTaskPlanning({ project, empty, onOpenBoard, onAssignLead 
 
   async function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !project.leadAgentId || (needsGoal && !goal.trim())) return;
+    if (busy || !project.botAgentId || (needsGoal && !goal.trim())) return;
     setBusy(true);
     setError(null);
     try {
@@ -144,7 +143,7 @@ export function ProjectTaskPlanning({ project, empty, onOpenBoard, onAssignLead 
     }
   }
 
-  if (!empty && !project.leadAgentId) return null;
+  if (!empty && !project.botAgentId) return null;
   if (!empty && !expanded) {
     return <Button type="button" variant="outline" size="dense" onClick={() => setExpanded(true)}>{t("project.plan_next_tasks")}</Button>;
   }
@@ -154,10 +153,9 @@ export function ProjectTaskPlanning({ project, empty, onOpenBoard, onAssignLead 
       <CardHeader>
         <CardTitle render={<h2 />}>{t(empty ? "project.dashboard_empty" : "project.plan_next_tasks")}</CardTitle>
         {empty && savedGoal ? <CardDescription className="project-plan-goal">{savedGoal}</CardDescription> : null}
-        {!project.leadAgentId ? <CardDescription>{t("project.plan_assign_lead_hint")}</CardDescription> : null}
       </CardHeader>
       <form className="project-setup-group" onSubmit={(event) => void start(event)}>
-        {project.leadAgentId && (needsGoal || !empty) ? (
+        {project.botAgentId && (needsGoal || !empty) ? (
           <fieldset className="project-setup-group" disabled={busy}>
             {needsGoal ? <ProjectGoalField value={goal} onChange={setGoal} /> : (
               <Field label={t("project.plan_focus")}>
@@ -169,16 +167,14 @@ export function ProjectTaskPlanning({ project, empty, onOpenBoard, onAssignLead 
         ) : null}
         {error ? <p role="alert" className="text-destructive project-setup-error">{error}</p> : null}
         <div className="project-plan-actions">
-          {project.leadAgentId ? (
+          {project.botAgentId ? (
             <Button type="submit" size="dense" loading={busy}
               disabled={busy || (needsGoal ? !goal.trim() : !hasContext && !intent.trim())}>
               {t(empty ? needsGoal ? "project.plan_save_goal" : "project.plan_from_goal" : "project.plan_draft")}
             </Button>
-          ) : (
-            <Button type="button" size="dense" onClick={onAssignLead}>{t("project.plan_assign_lead")}</Button>
-          )}
+          ) : null}
           {empty ? (
-            <Button type="button" variant="ghost" size="dense" onClick={onOpenBoard}>{t("project.plan_create_manually")}</Button>
+            <Button type="button" variant={project.botAgentId ? "ghost" : "outline"} size="dense" onClick={onOpenBoard}>{t("project.plan_create_manually")}</Button>
           ) : (
             <Button type="button" variant="ghost" size="dense" disabled={busy} onClick={() => setExpanded(false)}>{t("dialog.cancel")}</Button>
           )}

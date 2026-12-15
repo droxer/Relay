@@ -46,8 +46,9 @@ const MENTION_PREFIX = "@";
  */
 export function mentionCandidates(
   agents: readonly UserAgent[],
+  project?: { botName?: string; botAgentId?: string | null } | null,
 ): MentionCandidate[] {
-  return agents
+  const candidates: MentionCandidate[] = agents
     .filter((agent) => !agent.deletedAt)
     .map((agent) => {
       const routable = isUserAgentRoutable(agent);
@@ -61,6 +62,13 @@ export function mentionCandidates(
         ...(routable ? {} : { reason: "unavailable" as const }),
       };
     });
+  if (!project?.botName) return candidates;
+  const bot = candidates.find(agent => agent.id === project.botAgentId);
+  if (bot?.displayName === project.botName) return candidates;
+  const alias: MentionCandidate = bot
+    ? { ...bot, displayName: project.botName }
+    : { id: "@project-bot", displayName: project.botName, eligible: false, reason: "unavailable" };
+  return [alias, ...candidates];
 }
 
 /**

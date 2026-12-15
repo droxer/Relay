@@ -24,7 +24,7 @@ from ...agents.routing import (
 from ...tasks.execution import require_open_execution
 from ...tasks.workspace import recorded_task_session_id, recorded_task_workspace, resolve_task_workspace
 from ...agents.delegation import delegation_candidates
-from ...core.project_roles import project_member_ids
+from ...core.project_roles import bot_placement, private_bot, project_member_ids
 from .state import NodeBackendState
 
 
@@ -62,13 +62,19 @@ class RunTargetValidationMixin(NodeBackendState):
         agents = {key: self.agent_store.get_agent(key, for_update=True) for key in sorted({requester_id, target_id})}
         _assert_delegation_grant(agents[requester_id], agents[target_id])
 
-    def _validate_logical_assignment(self, assignment: dict[str, Any]) -> None:
+    def _validate_logical_assignment(self, assignment: dict[str, Any], project_id: str | None = None) -> None:
         if self.agent_store is None or self.agent_placement_store is None:
             raise ValueError("logical assignments require agent and placement stores")
         agent_id = assignment.get("agentId")
         if not isinstance(agent_id, str):
             raise ValueError("logical agent is disabled or missing")
         agent = self.agent_store.get_agent(agent_id)
+        bot = None
+        if not agent and assignment.get("_sessionId") and project_id is None:
+            project_id = self.registry.store.get_session_header(assignment["_sessionId"]).get("projectId")
+        if not agent and project_id and self.project_store:
+            bot = private_bot(self.project_store.get_project(project_id), agent_id)
+            agent = bot
         if not agent or agent.get("deletedAt") or not agent.get("enabled", True):
             raise ValueError("logical agent is disabled or missing")
         snapshot = assignment.get("teamSnapshot") or {}
@@ -98,7 +104,7 @@ class RunTargetValidationMixin(NodeBackendState):
         placement_id = assignment.get("placementId")
         if not isinstance(placement_id, str):
             raise ValueError("placement is not active")
-        placement = self.agent_placement_store.get_placement(placement_id)
+        placement = bot_placement(bot) if bot and placement_id == agent_id else self.agent_placement_store.get_placement(placement_id)
         if not placement or placement.get("desiredState") != "active":
             raise ValueError("placement is not active")
 
@@ -277,7 +283,7 @@ class RunTargetValidationMixin(NodeBackendState):
                 scope = "team" if assignment.get("teamSnapshot") else "Project Workflow"
                 raise ValueError(f"This {scope} requires a daemon with work-results support. Upgrade the daemon before dispatch.")
             if assignment.get("agentId"):
-                self._validate_logical_assignment(assignment)
+                self._validate_logical_assignment(assignment, request.get("projectId") or "")
             if not self.registry.is_live(node_id):
                 raise ComputerNotDispatchableError(node_id, online=False)
             if not self.registry.is_dispatchable(node_id):

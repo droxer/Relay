@@ -12,6 +12,7 @@ from typing import Any
 
 from starlette.concurrency import run_in_threadpool
 
+from ..core.project_roles import private_bot
 from ..collaboration.models import (
     COLLABORATION_ADMISSION_EXPIRED_OUTCOME,
     COLLABORATION_NEW_SESSION_STATE_KEY,
@@ -80,6 +81,8 @@ class ServerDaemonNodeBackend(
         if self.agent_store is None or self.skill_store is None:
             return None, []
         agent = self.agent_store.get_agent(agent_id)
+        if not agent and project_id and self.project_store:
+            agent = private_bot(self.project_store.get_project(project_id), agent_id)
         if not agent or agent.get("deletedAt") or not agent.get("enabled", True):
             raise ValueError("logical agent is disabled or missing")
         context = type(
@@ -263,9 +266,13 @@ class ServerDaemonNodeBackend(
             if prepared_request:
                 target_nodes.add(prepared_request["nodeId"])
             active_runs_by_node = self._active_runs_by_node(target_nodes)
-            self._validate_run_assignments(sandbox_id, request, active_runs_by_node)
+            # A follow-up inherits the Thread's Project. Never resolve a private
+            # Agent against a Project supplied by a different Thread.
+            project_id = existing_session.get("projectId") if existing_session else request.get("projectId")
+            scoped_request = {**request, "projectId": project_id}
+            self._validate_run_assignments(sandbox_id, scoped_request, active_runs_by_node)
             actor_user_id, owner_agent_id, owner_user_id = self._run_owner(
-                request, sandbox
+                scoped_request, sandbox
             )
             self._validate_existing_session(
                 request,

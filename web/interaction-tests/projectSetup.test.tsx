@@ -44,7 +44,7 @@ vi.mock("@/components/ui/select", () => {
 });
 
 const computers = [{ id: "node", workspaceId: "mac", userId: "alice", capabilities: ["project-workspaces"] }] as unknown as DaemonNodeMonitorRecord[];
-const created = { id: "p", version: 1, name: "Launch the site", members: [], leadAgentId: null, enabled: true } as unknown as ProjectRecord;
+const created = { id: "p", version: 1, name: "Launch the site", members: [], botAgentId: null, enabled: true } as unknown as ProjectRecord;
 
 beforeEach(() => {
   create.mockReset().mockResolvedValue({ project: created });
@@ -81,7 +81,7 @@ it("uses the only Computer and keeps the drafting agent under Advanced", async (
   await waitFor(() => expect(onSaved).toHaveBeenCalled());
   expect(create).toHaveBeenCalledWith({
     name: "Launch the site", description: "Launch the site.\nWith pricing.", daemonNodeId: "node",
-    managerAgentId: null, leadAgentId: null, members: [],
+    members: [],
   });
   expect(startSetup).toHaveBeenCalledWith({ projectId: "p", input: { intent: "Launch the site.\nWith pricing.", agentId: "bo" } });
   expect(onSaved.mock.calls[0][0].version).toBe(2);
@@ -215,7 +215,7 @@ it("pins the computer's refusal to the folder field", async () => {
 const proposedSetup: ProjectSetup = {
   state: "proposed", intent: "Launch", agentId: "ada", threadId: "t", startedAt: "s", finishedAt: "f", draftId: "setup_1",
   proposal: {
-    name: "Spring launch", goal: "Ship by Friday", context: "Use Next.js.", leadAgentId: "ada",
+    name: "Spring launch", goal: "Ship by Friday", context: "Use Next.js.", botAgentId: "ada",
     members: [
       { agentId: "ada", role: "reviewer", roleLevel: "junior" },
       { agentId: "bo", role: "implementer" },
@@ -248,12 +248,12 @@ it("saves the brief and roster while leaving the draft open to file tasks", asyn
   fireEvent.click(screen.getByRole("button", { name: "project.setup_apply_tasks" }));
   await waitFor(() => expect(applyTasks).toHaveBeenCalled());
   const input = update.mock.calls[0][0].input;
-  expect(input).toMatchObject({ expectedVersion: 3, name: "Spring launch", goal: "Ship by Friday", leadAgentId: "ada" });
+  expect(input).toMatchObject({ expectedVersion: 3, name: "Spring launch", goal: "Ship by Friday" });
   expect(input).not.toHaveProperty("setupResolution");
   expect(input.members.map((m: { agentId: string }) => m.agentId)).toEqual(["ada", "bo"]);
   expect(input.members[0]).toEqual({
     agentId: "ada", instructions: "Confirm owners before applying",
-    enabled: true, projectManager: true,
+    enabled: true,
   });
   expect(applyTasks).toHaveBeenCalledWith(expect.objectContaining({ projectId: "p", input: {
     draftId: "setup_1", taskKeys: ["sitemap", "pages"], assignedAgentIds: { sitemap: "bo", pages: null },
@@ -387,8 +387,8 @@ it("links to the drafting Thread without exposing its bookkeeping Task", () => {
 });
 
 it("saves a missing goal before starting the first task plan", async () => {
-  const project = { ...created, leadAgentId: "ada" };
-  render(<ProjectTaskPlanning project={project} empty onOpenBoard={vi.fn()} onAssignLead={vi.fn()} />);
+  const project = { ...created, botAgentId: "ada" };
+  render(<ProjectTaskPlanning project={project} empty onOpenBoard={vi.fn()} />);
   const submit = screen.getByRole<HTMLButtonElement>("button", { name: "project.plan_save_goal" });
   expect(submit.disabled).toBe(true);
   fireEvent.change(screen.getByRole("textbox", { name: /^project\.goal/ }), { target: { value: "  Ship pricing  " } });
@@ -398,10 +398,10 @@ it("saves a missing goal before starting the first task plan", async () => {
   expect(update.mock.invocationCallOrder[0]).toBeLessThan(startSetup.mock.invocationCallOrder[0]);
 });
 
-it("sends the owner to Collaboration when the project has no Lead", () => {
-  const onAssignLead = vi.fn();
-  render(<ProjectTaskPlanning project={created} empty onOpenBoard={vi.fn()} onAssignLead={onAssignLead} />);
-  fireEvent.click(screen.getByRole("button", { name: "project.plan_assign_lead" }));
-  expect(onAssignLead).toHaveBeenCalled();
+it("allows manual tasks without configuring a bot", () => {
+  const onOpenBoard = vi.fn();
+  render(<ProjectTaskPlanning project={created} empty onOpenBoard={onOpenBoard} />);
+  fireEvent.click(screen.getByRole("button", { name: "project.plan_create_manually" }));
+  expect(onOpenBoard).toHaveBeenCalled();
   expect(startSetup).not.toHaveBeenCalled();
 });

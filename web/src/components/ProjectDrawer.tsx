@@ -78,8 +78,6 @@ function ProjectDrawerBody({ open, computers, userId, agents, onClose, onSaved, 
   const [description, setDescription] = useState("");
   const [intent, setIntent] = useState("");
   const [setupAgentId, setSetupAgentId] = useState(AUTO_SETUP_AGENT);
-  // Undefined until the owner picks: the oldest eligible agent is shown and sent.
-  const [managerChoice, setManagerChoice] = useState<string | null>();
   const [computerChoice, setComputerChoice] = useState("");
   const [folder, setFolder] = useState("");
   const [checkingFolder, setCheckingFolder] = useState(false);
@@ -108,10 +106,6 @@ function ProjectDrawerBody({ open, computers, userId, agents, onClose, onSaved, 
     () => (selectedComputer ? agentsEligibleForProject(agents, stableComputerId(selectedComputer), selectedComputer.id) : []),
     [agents, selectedComputer],
   );
-  const defaultManagerId = [...setupAgents].sort((a, b) => (a.createdAt || "").localeCompare(b.createdAt || "") || a.id.localeCompare(b.id))[0]?.id;
-  const chosenManager = managerChoice === undefined ? defaultManagerId : managerChoice;
-  // A choice made for one computer cannot stand on another.
-  const managerAgentId = chosenManager && setupAgents.some((agent) => agent.id === chosenManager) ? chosenManager : null;
   const busy = checkingFolder || createProjectMutation.isPending || startProjectSetupMutation.isPending;
   const hasUnsavedChanges = Boolean(name || goal || description || intent || computerChoice || folder);
   const confirmDiscardChanges = useUnsavedChangesGuard(open && hasUnsavedChanges && !busy);
@@ -141,7 +135,6 @@ function ProjectDrawerBody({ open, computers, userId, agents, onClose, onSaved, 
 
   function chooseComputer(value: string) {
     if (busy) return;
-    if (value !== computerId) setManagerChoice(undefined);
     if (value !== computerId) setFolder("");
     setComputerChoice(value);
     setComputerError(null);
@@ -182,9 +175,7 @@ function ProjectDrawerBody({ open, computers, userId, agents, onClose, onSaved, 
       ...(goal.trim() ? { goal: goal.trim() } : {}),
       ...(nextDescription ? { description: nextDescription } : {}),
       daemonNodeId: computerId,
-      managerAgentId: managerAgentId ?? null,
       ...(workspaceHostPath ? { workspaceHostPath } : {}),
-      leadAgentId: null,
       members: [],
     });
     if (!result) return;
@@ -207,8 +198,6 @@ function ProjectDrawerBody({ open, computers, userId, agents, onClose, onSaved, 
       name: provisionalProjectName(brief, t("project.setup_fallback_name")),
       description: brief,
       daemonNodeId: computerId,
-      managerAgentId: null,
-      leadAgentId: null,
       members: [],
     });
     if (!created) return;
@@ -363,10 +352,6 @@ function ProjectDrawerBody({ open, computers, userId, agents, onClose, onSaved, 
           </>
         )}
 
-        {!describing && selectedComputer && setupAgents.length ? (
-          <ManagerAgentField agents={setupAgents} value={managerAgentId ?? ""} disabled={busy}
-            onChange={(value) => setManagerChoice(value || null)} />
-        ) : null}
       </form>
     </Drawer>
   );
@@ -435,33 +420,6 @@ function SetupAgentField({ agents, value, disabled, hint, onChange }: {
         </SelectTrigger>
         <SelectContent>
           <RosterEmptyOption value={AUTO_SETUP_AGENT} label={t("project.setup_agent_auto")} />
-          {agents.map((agent) => <RosterAgentItem key={agent.id} value={agent.id} agent={agent} />)}
-        </SelectContent>
-      </Select>
-    </Field>
-  );
-}
-
-/** Project Bot selection for manual creation. */
-function ManagerAgentField({ agents, value, disabled, onChange }: {
-  agents: UserAgent[];
-  value: string;
-  disabled: boolean;
-  onChange: (value: string) => void;
-}) {
-  const { t } = useTranslation();
-  const labelId = useId();
-  const selectedAgent = agents.find((agent) => agent.id === value);
-  return (
-    <Field label={t("project_manager.agent")} hint={t("project_manager.bot_hint")} labelId={labelId} wrapper="div">
-      <Select value={value} onValueChange={(next) => onChange(next ?? "")}>
-        <SelectTrigger id="new-project-manager" className="w-full" disabled={disabled} aria-labelledby={labelId}>
-          {selectedAgent ? <RosterTriggerValue agent={selectedAgent} /> : (
-            <SelectValue>{() => t("project_manager.none")}</SelectValue>
-          )}
-        </SelectTrigger>
-        <SelectContent>
-          <RosterEmptyOption value="" label={t("project_manager.none")} />
           {agents.map((agent) => <RosterAgentItem key={agent.id} value={agent.id} agent={agent} />)}
         </SelectContent>
       </Select>

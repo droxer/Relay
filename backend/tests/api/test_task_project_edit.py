@@ -11,7 +11,7 @@ from user_ids import user_id
 def _target(app, project):
     return app.state.project_store.create_project(project["ownerUserId"], {
         "name": "New target", "computerId": project["computerId"],
-        "leadAgentId": project["leadAgentId"], "members": project["members"],
+        "botAgentId": project["botAgentId"], "members": project["members"],
     })
 
 

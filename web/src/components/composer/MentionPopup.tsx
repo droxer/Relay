@@ -62,7 +62,7 @@ export function MentionPopup({
         >
           {matches.map((candidate) => (
               <CommandItem
-                key={candidate.id}
+                key={`${candidate.id}:${candidate.displayName}`}
                 value={candidate}
                 disabled={!candidate.eligible}
                 className="mention-option"

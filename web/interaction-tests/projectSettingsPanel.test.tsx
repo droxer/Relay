@@ -20,7 +20,7 @@ vi.mock("../src/hooks/useRelayMutations", () => ({ useRelayMutations: () => ({
 vi.mock("../src/hooks/useUnsavedChangesGuard", () => ({ useUnsavedChangesGuard: () => confirm }));
 vi.mock("../src/components/ui/DialogProvider", () => ({ useDialogs: () => ({ confirm }) }));
 
-const project = { id: "p", version: 1, name: "Original", computerId: "node:node", members: [], leadAgentId: null, enabled: true } as ProjectRecord;
+const project = { id: "p", version: 1, name: "Original", computerId: "node:node", members: [], botAgentId: null, enabled: true } as ProjectRecord;
 const computer = { label: "Work computer", ownership: "local" as const };
 const nameInput = () => screen.getByRole("textbox", { name: "project.name" }) as HTMLInputElement;
 const save = () => fireEvent.click(screen.getByRole("button", { name: "project.save" }));
@@ -247,7 +247,7 @@ it("stays on settings when deletion fails", async () => {
 
 it("leaves agent proposals to the Dashboard", () => {
   const suggestion = { id: "r:0", text: "Pricing lives in content/pricing.json.", threadId: "t", runId: "r" };
-  renderPanel({ ...project, leadAgentId: "a", contextSuggestions: [suggestion] } as ProjectRecord);
+  renderPanel({ ...project, botAgentId: "a", contextSuggestions: [suggestion] } as ProjectRecord);
   expect(screen.queryByText(suggestion.text)).toBeNull();
   expect(screen.queryByRole("button", { name: "project.plan_start" })).toBeNull();
 });

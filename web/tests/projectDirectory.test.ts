@@ -24,7 +24,7 @@ function project(id: string, archivedAt?: string): ProjectRecord {
     computerId: "device:mac:one",
     workspaceLayout: "project",
     workspaceSubpath: id,
-    leadAgentId: null,
+    botAgentId: null,
     members: [],
     enabled: true,
     version: 1,

@@ -9,10 +9,10 @@ interface ProjectEditConflict {
 
 export class ProjectEditError extends Error {}
 
-const projectFields = ["name", "description", "goal", "context", "leadAgentId", "botAgentId", "enabled"] as const;
+const projectFields = ["name", "description", "goal", "context", "botAgentId", "enabled"] as const;
 const memberFields = ["instructions", "enabled"] as const;
 const labels: Record<string, string> = {
-  botAgentId: "member_make_lead", leadAgentId: "member_make_lead", enabled: "member_enabled",
+  botAgentId: "member_make_lead", enabled: "member_enabled",
 };
 
 function normalizeMember(member: NonNullable<UpdateProjectInput["members"]>[number]) {
@@ -23,9 +23,9 @@ function normalizeMember(member: NonNullable<UpdateProjectInput["members"]>[numb
 /** The member editor works with a roster draft for validation and rebasing.
  *  The request carries the selected member's changes against that revision. */
 export function projectMemberPatch(base: ProjectRecord, input: UpdateProjectInput, agentId: string): UpdateProjectInput {
-  const { members, leadAgentId, ...fieldsToUpdate } = input;
+  const { members, botAgentId, ...fieldsToUpdate } = input;
   const patch: UpdateProjectInput = fieldsToUpdate;
-  if (leadAgentId !== undefined && leadAgentId !== base.leadAgentId) patch.leadAgentId = leadAgentId;
+  if (botAgentId !== undefined && botAgentId !== base.botAgentId) patch.botAgentId = botAgentId;
   const previous = base.members.find(member => member.agentId === agentId);
   const desired = members?.find(member => member.agentId === agentId);
   if (!members) return patch;
@@ -58,7 +58,7 @@ export function rebaseProjectEdit(base: ProjectRecord, input: UpdateProjectInput
   const conflicts: ProjectEditConflict[] = [];
   const patch: UpdateProjectInput = { expectedVersion: latest.version };
   function displayValue(field: string, value: unknown): string {
-    if ((field === "leadAgentId" || field === "botAgentId") && value) {
+    if (field === "botAgentId" && value) {
       return memberNames[String(value)] ?? String(value);
     }
     return String(value ?? "");
@@ -120,11 +120,11 @@ export function rebaseProjectEdit(base: ProjectRecord, input: UpdateProjectInput
       current.delete(id);
     }
     patch.members = [...current.values()].map(normalizeMember);
-    const lead = patch.leadAgentId === undefined ? latest.leadAgentId : patch.leadAgentId;
-    if (patch.members.length && !patch.members.some((member) => member.agentId === lead && member.enabled)) {
+    const lead = patch.botAgentId === undefined ? latest.botAgentId : patch.botAgentId;
+    if (lead && patch.members.length && !patch.members.some((member) => member.agentId === lead && member.enabled)) {
       throw new ProjectEditError("project.member_lead_required");
     }
-    if (!patch.members.length) patch.leadAgentId = null;
+    if (!patch.members.length) patch.botAgentId = null;
   }
   return { patch, conflicts };
 }

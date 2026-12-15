@@ -177,7 +177,7 @@ def test_project_refuses_direct_team_assignment(scope_context, routine, entry):
 @pytest.mark.parametrize("entry", ["create", "patch"])
 def test_project_refuses_a_workflow_owned_by_another_project(scope_context, routine, entry):
     _, client, _, project, other, _, _, _ = scope_context
-    foreign = _workflow(client, other, other["leadAgentId"], name="Foreign delivery")
+    foreign = _workflow(client, other, other["members"][0]["agentId"], name="Foreign delivery")
     payload = _project_payload(project, routine=routine)
     response = (_create_with(client, payload, "assignedWorkflowId", foreign["id"])
                 if entry == "create"
@@ -541,7 +541,7 @@ def test_bot_handover_blocks_saved_tasks_and_workflows_only_here(scope_context):
         "expectedVersion": project["version"], "botAgentId": worker["id"],
     })
     assert changed.status_code == 200, changed.text
-    assert changed.json()["project"]["leadAgentId"] == worker["id"]
+    assert changed.json()["project"]["botAgentId"] == worker["id"]
     directory = client.get("/api/v1/projects?view=directory").json()["projects"]
     assert next(p for p in directory if p["id"] == project["id"])["botAgentId"] == worker["id"]
     reason = "project_bot_cannot_take_tasks"
