@@ -34,6 +34,7 @@ type ParsedMentions = {
 };
 
 const MENTION_PREFIX = "@";
+export const PROJECT_BOT_ADDRESS = "@project-bot";
 
 /**
  * The agents `@` can name in this thread.
@@ -67,7 +68,7 @@ export function mentionCandidates(
   if (bot?.displayName === project.botName) return candidates;
   const alias: MentionCandidate = bot
     ? { ...bot, displayName: project.botName }
-    : { id: "@project-bot", displayName: project.botName, eligible: false, reason: "unavailable" };
+    : { id: PROJECT_BOT_ADDRESS, displayName: project.botName, eligible: false, reason: "unavailable" };
   return [alias, ...candidates];
 }
 

@@ -917,6 +917,7 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
             onCloseThread={(id, title) => void deleteThread(id, title)}
             onDeleteDiscussions={deleteDiscussions}
             logicalAgents={logicalAgents}
+            threadBot={activeProject && activeProject.id === activeSession?.projectId ? activeProject.botAgent : null}
             selectableLogicalAgents={effectiveSelectableLogicalAgents}
             composerLogicalAgents={composerLogicalAgents}
             activeLogicalAgentId={activeLogicalAgentId}
