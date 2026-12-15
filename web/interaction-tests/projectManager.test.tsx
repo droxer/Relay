@@ -34,14 +34,15 @@ const wrap=(ui:React.ReactNode)=>render(<QueryClientProvider client={new QueryCl
 beforeEach(()=>{vi.clearAllMocks();api.proposals.mockResolvedValue({proposals:[]});api.get.mockResolvedValue({project:{id:'p',version:1},manager:{agentId:'a',agentName:'Ada',threadId:null,reason:null,toolsAvailable:true,candidates:[{id:'a',displayName:'Ada'}]},proposals:[]});api.apply.mockResolvedValue({proposal:{...proposal,state:'applied'},tasks:[]});});
 
 const ada={id:'a',displayName:'Ada',executorKind:'codex',enabled:true,availability:'ready',placements:[]} as any;
-const managed=(member:Record<string,unknown>={})=>({id:'p',version:1,leadAgentId:'a',members:[{agentId:'a',role:'reviewer',responsibilities:'Review',enabled:true,projectManager:true,...member}]}) as any;
+const managed=(member:Record<string,unknown>={})=>({id:'p',version:1,leadAgentId:'a',botAgentId:'a',members:[{agentId:'a',role:'reviewer',responsibilities:'Review',enabled:true,projectManager:true,...member}]}) as any;
 
-it.each([false,true])('keeps the Project Lead visible on the dashboard with tasks=%s',(hasTasks)=>{
+it.each([false,true])('keeps the Project Bot visible on the dashboard with tasks=%s',(hasTasks)=>{
  const tasks=hasTasks?[{id:'task',title:'Build login',status:'backlog',priority:'normal',createdAt:'2026-11-06T00:00:00Z',updatedAt:'2026-11-06T00:00:00Z'} as RelayTaskListItem]:[];
  const onManage=vi.fn();
  const view=wrap(<ProjectDashboard tasks={tasks} onOpenRecord={vi.fn()} onOpenBoard={vi.fn()}
   steward={<ProjectManagerLine project={managed()} agents={[ada]} onManage={onManage} />} />);
  const lead=screen.getByRole('group',{name:'project.roles.project_manager'});
+ expect(within(lead).getByText('project_manager.bot_hint')).toBeTruthy();
  expect(lead.querySelector('a')?.textContent).toBe('Ada');
  expect(view.container.querySelector('.project-dashboard')?.firstElementChild).toBe(lead);
  expect(hasTasks?screen.getByRole('group',{name:'backlog.metrics'}):screen.getByText('project.dashboard_empty')).toBeTruthy();
@@ -49,7 +50,7 @@ it.each([false,true])('keeps the Project Lead visible on the dashboard with task
  expect(onManage).toHaveBeenCalledOnce();
 });
 
-it('names the Project Lead on the dashboard and offers no discussion unless asked',()=>{
+it('names the Project Bot on the dashboard and offers no discussion unless asked',()=>{
  const onManage=vi.fn();
  wrap(<ProjectManagerLine project={managed({roleLevel:'junior'})} agents={[{...ada,defaultRole:'planner',roleLevel:'senior'}]} onManage={onManage} />);
  const line=screen.getByRole('group',{name:'project.roles.project_manager'});

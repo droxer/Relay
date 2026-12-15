@@ -655,7 +655,7 @@ export function ThreadsView({
   );
   const threadProposals = useThreadManagerProposals({
     projectId: activeThreadProject?.id,
-    threadId: activeSession?.id,
+    threadId: transcriptVisible ? activeSession?.id : undefined,
     running,
   });
   const placedProposals = useMemo(() => placeThreadProposals(

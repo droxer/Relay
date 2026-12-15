@@ -7,7 +7,7 @@ import { MAX_PROJECT_MEMBERS, orderedProjectMembers, projectMemberState } from "
 import type { UserAgent, ProjectMember, ProjectListItem, ProjectMemberSummary } from "../types";
 import { AgentStateBadge } from "./AgentStateBadge";
 import { ActionAdd, ICON, RowOpen } from "./icons";
-import { LeadBadge } from "./LeadBadge";
+import { Badge } from "@/components/ui/badge";
 import { AgentRoleMeta } from "./RoleLevelBadge";
 import { ProjectMark } from "./ProjectMark";
 import { TonePill } from "./StatusPill";
@@ -76,11 +76,13 @@ function ProjectMemberRow({
   member,
   agent,
   lead,
+  bot,
   onEdit,
 }: {
   member: ProjectMember | ProjectMemberSummary;
   agent?: UserAgent;
   lead: boolean;
+  bot: boolean;
   onEdit?: () => void;
 }) {
   const { t } = useTranslation();
@@ -102,7 +104,7 @@ function ProjectMemberRow({
       <span className="project-member-row-main">
         <span className="project-member-row-name">
           <strong>{name}</strong>
-          {lead ? <LeadBadge /> : null}
+          {lead ? <Badge variant="info">{t(bot ? "project.roles.project_manager" : "project_manager.legacy_role")}</Badge> : null}
         </span>
         <AgentRoleMeta identity={roleIdentity} className="project-member-row-meta" />
         {"responsibilities" in member && member.instructions ? (
@@ -151,6 +153,7 @@ function ProjectCrew({
               key={member.agentId}
               member={member}
               agent={agentsById.get(member.agentId)}
+              bot={member.agentId === project.botAgentId}
               lead={member.agentId === project.leadAgentId}
               onEdit={onEditMember && "responsibilities" in member ? () => onEditMember(member) : undefined}
             />

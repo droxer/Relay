@@ -76,7 +76,7 @@ export function useThreadManagerProposals({ projectId, threadId, running }: {
   };
   return {
     proposals,
-    agents: manager?.manager?.candidates,
+    agents: manager?.manager?.candidates?.filter(agent => agent.id !== manager.project.botAgentId),
     teams: manager?.teams,
     refresh,
   };

@@ -63,6 +63,8 @@ def stage_proposal(ctx: Any, project: dict[str, Any], command: dict[str, Any], r
                 raise ManagerError("manager_operation_invalid", 400)
             kind = item["kind"]
             fields = checked_fields(item.get("fields"), create=kind == "create") if kind != "prerequisites" else {}
+            if fields.get("assignedAgentId") and fields["assignedAgentId"] == current.get("botAgentId"):
+                raise ManagerError("project_bot_cannot_take_tasks", 400)
             after = _ids(item.get("after", []))
             if any(key not in keys for key in after):
                 raise ManagerError("manager_plan_order_invalid", 400)

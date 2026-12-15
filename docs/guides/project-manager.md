@@ -1,36 +1,32 @@
-# Project Lead and Relay MCP
+# Project Bot and Relay MCP
 
-Project Lead is the role that supervises the Project's work and coordinates
-its roster.
-The owner assigns an enabled Project Agent on the Project's Computer using
-`leadAgentId`. That Agent takes on Lead duties alongside its execution role.
+Choose **Project Bot** when creating a Project or editing an Agent in
+**Collaboration**. The bot acts for you in this Project. Ask it to explain
+progress, plan work, coordinate other Agents or manage the backlog. Use
+**Discuss** on the dashboard, mention the bot in a Project Conversation
+or include it in a group discussion.
 
-The lead is the only source of management authority. Historical
-`managerAgentId` and member `projectManager` fields are derived aliases for
-compatibility with existing clients and daemons. Reading an existing Project
-uses its lead even if a different member carried the old manager flag; this
-does not write a new event or revision. The legacy manager assignment endpoint
-now changes the lead. At creation a legacy `managerAgentId` choice assigns the
-lead; null does not clear an explicitly supplied lead.
+The bot never takes a Task, runs an Automation or performs a Workflow step
+in its Project. Add another enabled Agent to execute work. If you promote
+an Agent with saved assignments, reassign those Tasks and Workflow steps
+before starting them again. The same Agent remains eligible elsewhere.
 
-The manager does its job through the work it is given: the Tasks and
-Automations it runs in the Project. The Dashboard names it as one line above
-the Project's numbers (`ProjectManagerLine`) — the Agent, its role, whether it
-can work, and a way to the Agents tab where the role changes hands — drawn from
-the project and agents the page already loaded. For day-to-day management the
-owner of an active Project whose lead is enabled also gets **Discuss** there.
-Each click starts a new Project Conversation (`useProjectLeadDiscussion` →
+Existing Projects with only a legacy lead keep their execution behavior.
+Designating a bot reserves the selected Agent for coordination. The dashboard
+shows which role the Agent holds.
+
+Each click on **Discuss** starts a new Project Conversation (`useProjectLeadDiscussion` →
 `POST /projects/{id}/manager/conversation`). The menu offers everyday
 topics (`web/src/lib/projectLeadTopics.ts`: project update over the last seven
 days, what needs me, next tasks, plan work) that open a new Thread with an
 unsent question drafted in its composer.
 
 Each discussion appears in Threads, where the owner can reopen it and continue
-the conversation. A new discussion starts with the current Lead as its first
-participant and selects the Project Lead role in the composer. Relay resolves
+the conversation. A new discussion starts with the current bot as its first
+participant and selects the Project Bot role in the composer. Relay resolves
 messages addressed to the role against the current assignment when dispatching
 them, including queued follow-ups. After a handover, the next message to the
-role reaches the new Lead in the same Thread, with its conversation history.
+role reaches the new bot in the same Thread, with its conversation history.
 The owner can still select or mention individual Agents.
 
 To start a Project Conversation, open **New chat** and choose a **Project**
@@ -44,7 +40,7 @@ one confirmation. If a deletion fails, that discussion stays selected for retry.
 
 The role reads live Project records, updates the backlog, assigns work, reviews
 evidence, starts and stops Task execution, manages Automations, and saves
-reusable Workflows through Relay MCP. The Lead can also stage batch Task changes.
+reusable Workflows through Relay MCP. The bot can also stage batch Task changes.
 The owner reviews proposals in the Thread, selects operations, and applies or
 dismisses them. Proposal application uses ordinary validation, revision checks
 and idempotency, and leaves new Tasks in backlog. The owner accepts outcomes
@@ -52,15 +48,11 @@ and reconciles runs.
 
 ## Capability resolution
 
-`create_round_manifest` attaches the manager context
-(`round_manager_context` in `core/project_roles.py`) to every round in a
-Project whose pinned snapshot names an enabled holder among its assignments:
-a Task run, an Automation occurrence, a Thread message, or a continuation,
-alone or beside other Agents. The context pins that Project/Agent/binding
-revision, and the registry hands the tools to the holder's own assignment only.
-Manager capability does not depend on the Thread; proposals appear in the
-Thread of the run that produced them. Project setup drafts keep their separate
-setup workflow and drop the context.
+Relay stores the dedicated delegate in `botAgentId` and keeps `leadAgentId`,
+`managerAgentId` and the member's `projectManager` flag aligned for existing
+clients. The round manifest pins the Project, Agent and binding revision.
+Only the holder's assignment receives management tools. Setup drafts use
+a separate planning contract. Proposals appear in the Thread that produced them.
 
 Every other enabled Project Agent runs with a `project_reader` scope, the
 existing wire name for Project member access. It can read the overview, Tasks,
@@ -68,15 +60,15 @@ Automations, review evidence, activity and Threads. It can create Tasks in
 Backlog and edit or delete Tasks it created through Relay MCP. The backend
 records the creating Agent on `task.created` from the authenticated run, so
 the permission follows the Agent across runs and survives assignment changes.
-Older Tasks with no recorded creator are managed by the Project Lead or owner.
+Older Tasks with no recorded creator are managed by the Project Bot or owner.
 Member deletions preserve linked Threads.
 
 Only the holder's `project_manager` scope grants Project-wide Task management,
 Task execution controls, Automation writes, Workflow creation and proposal
-staging. Transfer the Lead explicitly in **Project → Members** before removing
-the current Lead while other members remain. The catalog uses the current
-roster and Lead. Project members see an overview limited to Project metadata,
-and their catalog omits Lead-only operations.
+staging. Transfer the bot role explicitly in **Project → Collaboration** before removing
+the current bot while other members remain. The catalog uses the current
+roster and bot. Project members see an overview limited to Project metadata,
+and their catalog omits management operations.
 
 The backend requires an issued Project grant as well as live roster membership.
 Reader scopes go to Computers advertising `project-reader-mcp`. Setup runs,
@@ -89,7 +81,7 @@ manager view reports `project_manager_update_required` to the owner.
 
 `GET /projects/{id}/manager` reports the holder, candidates, availability reason
 and proposals. Its historical Thread ID refers to the Project's original shared
-lead discussion when that record exists.
+bot discussion when that record exists.
 
 ## Local Agent Runtimes
 
@@ -152,7 +144,7 @@ stores only a SHA-256 digest; issuance returns plaintext once with `no-store`.
 For standalone local CLI sessions, an enrolled Computer obtains a 90-day token
 using its existing daemon credential.
 That token manages only standalone Tasks and Automations bound to its Computer.
-It cannot read or mutate Project work. It cannot act as a Project Lead, and stops
+It cannot read or mutate Project work. It cannot act as a Project Bot, and stops
 working if the Computer is retired or ownership changes. Tokens can be revoked
 individually. Reconciliation checks the saved credential with the backend and
 renews it within seven days of expiry, including recovery after expiry. Renewal
@@ -201,8 +193,8 @@ share the refresh, and a late refusal for an older token cannot discard a newer
 one. A refused request is not replayed automatically; a 401 clears its credential
 for the next explicit call. Proposals retain the
 actual Logical Agent, run and producing Thread. Each call rechecks enabled
-roster membership. Transferring leadership immediately revokes the former
-Lead's Project-wide write authority, while an enabled former Lead retains
+roster membership. Transferring the role immediately revokes the former
+bot’s Project-wide write authority. An enabled former bot retains
 member permissions. Subsequent rounds resolve the new holder.
 
 These are tool-request scope guarantees. Native runtimes share the owner's OS
@@ -242,7 +234,7 @@ adapters over the same Python operations for older clients and workspace helpers
 - `relay_list_tasks`, `relay_get_task`, `relay_task_review`: current Task records
   and evidence, including revisions for proposed edits.
 - `relay_create_task`, `relay_update_task`, `relay_delete_task`: direct Task management.
-- `relay_start_task` starts an existing Project Task from the current Lead's run.
+- `relay_start_task` starts an existing Project Task from the current bot's run.
   Use `taskId` and optionally `projectId`. Relay uses the saved assignment and
   enforces prerequisites, capacity and Workflow approval gates. The result
   contains the Task, dispatch outcome, and Thread ID when available.
@@ -254,14 +246,14 @@ adapters over the same Python operations for older clients and workspace helpers
   `relay_update_automation`, `relay_delete_automation`: Automation records,
   schedules/triggers, assignment, pause/resume and deletion.
 - `relay_create_workflow` saves a reusable Workflow in the Project of the current
-  Lead run. Pass `projectId`, `name`, `workflowSteps` in execution order, and
+  bot run. Pass `projectId`, `name`, `workflowSteps` in execution order, and
   optionally `enabled` (defaults to `true`). Each step takes `id`, `name`,
   `agentId`, `instructions`, `acceptanceCriteria`, and optional `requiresApproval`.
   The tool returns the saved definition for use in Project → Workflows.
 - `relay_project_activity`, `relay_project_threads`, `relay_get_thread`: scoped
   activity and conversation history with bounded coverage.
 - `relay_propose_task_changes`: stage create, update and prerequisite operations
-  for owner review. Proposals record MCP provenance and the lead's actual
+  for owner review. Proposals record MCP provenance and the bot's actual
   daemon run. Pi adds the installed server suffix to tool names.
 
 Work lists and creates accept optional `projectId`; omitting it selects the admitted Project for a Project run and the current
@@ -272,7 +264,7 @@ Automation fields include `routineTriggers` and `routineState`
 (`active`/`paused`). Lists are bounded to 100 snapshots with a keyset `nextCursor`.
 Standalone Agents may manage only their Computer's standalone work. Enabled
 Project Agents may read Project work, create Tasks, and edit or delete their
-own Tasks. The admitted Project Lead can manage any Project Task, move Tasks
+own Tasks. The admitted Project Bot can manage any Project Task, move Tasks
 to Ready, control Task execution, and stage proposals. Local Computer and
 owner tokens carry their own scopes. Writes cannot change resource
 ownership or move work between Projects. Proposal application, acceptance and
@@ -292,7 +284,7 @@ Migrations 0113 (proposals), 0114 (Connections), 0115 (MCP token digests) and
 0121 (bounded Project reads and Unicode search) must run before serving this
 version. See [the 0121 rollout and rollback procedure](backend-operations.md#project-mcp-read-migration).
 Rebuild and install the Computer client advertising `project-manager-mcp`; older
-clients run the manager without its tools until updated. Native provider
+clients run the bot without its tools until updated. Native provider
 sessions are not simulated by the browser fixtures; actual stdio/API transport,
 configuration preservation and authorization have separate tests.
 

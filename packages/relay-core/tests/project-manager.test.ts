@@ -10,10 +10,12 @@ function withPermissionAdapter(agent: AgentName, state: AgentState): AgentState 
   } : state;
 }
 
-test('all runtime commands receive the same live project lead tool contract', () => {
-  const state={...initialAgentState('What should we do next?'), project_manager:{projectId:'p',agentId:'a',bindingRevision:1,toolCommand:'node ".relay/manager-test/tool.cjs"'}};
+test('all runtime commands receive the same live project bot tool contract', () => {
+  const state={...initialAgentState('What should we do next?'), project_manager:{isBot:true,projectId:'p',agentId:'a',bindingRevision:1,toolCommand:'node ".relay/manager-test/tool.cjs"'}};
   const prompt=agentTaskPrompt(state);
   assert.match(prompt,/Read fresh project data before answering or acting on requests that depend on the Project's current state/);
+  assert.match(prompt,/Never assign yourself a Task/);
+  assert.match(prompt,/Participate in discussions/);
   assert.match(prompt,/owner reviews and applies/);
   assert.match(prompt,/taskId,fields/);
   assert.match(prompt,/relay_create_workflow.*projectId.*workflowSteps/);
@@ -21,7 +23,7 @@ test('all runtime commands receive the same live project lead tool contract', ()
   assert.match(prompt,/relay_stop_task.*taskId.*stop_requested/);
   for(const kind of AGENT_NAMES) {
     const command=getAgent(kind).buildCommand(withPermissionAdapter(kind,state));
-    assert.match(command,/Relay project lead/);
+    assert.match(command,/Relay project bot/);
     assert.match(command,/manager-test\/tool.cjs/);
   }
 });
@@ -47,7 +49,7 @@ test('a Project Agent gets scoped reads and Task creation and editing instructio
   assert.match(prompt,/relay_list_tasks/);
   assert.match(prompt,/relay_create_task/);
   assert.match(prompt,/Tasks you created/);
-  assert.doesNotMatch(prompt,/relay_propose_task_changes|relay_create_workflow|relay_create_automation|relay_(?:start|stop)_task|Relay project lead/);
+  assert.doesNotMatch(prompt,/relay_propose_task_changes|relay_create_workflow|relay_create_automation|relay_(?:start|stop)_task|Relay project bot/);
 });
 
 test('a Project run without a role scope receives no work tool instructions', () => {

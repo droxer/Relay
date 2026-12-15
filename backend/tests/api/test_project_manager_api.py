@@ -106,7 +106,7 @@ def test_each_manager_discussion_is_a_separate_project_thread(managed_env):
     summaries = client.get("/api/v1/threads", params={"view": "summary"}).json()["sessions"]
     assert next(row for row in summaries if row["id"] == new_thread_id)["projectLeadDiscussion"] is True
     assert new_thread["participantAgentIds"] == [planner["id"]]
-    assert new_thread["title"] == f"{project['name']} · Project Lead"
+    assert new_thread["title"] == f"{project['name']} · Project Bot"
     assert new_thread["taskGoal"] == ""
     assert not new_thread["agentRuns"]
     assert not any(event["type"] == "user.message" for event in new_thread["events"])
@@ -720,13 +720,22 @@ def _run_task(env, body):
     return _take_command(app, node)
 
 
-def test_manager_brings_its_tools_to_its_own_task_runs(managed_env):
-    _, _, _, project, planner, builder = managed_env
-    command = _run_task(managed_env, {"title": "Groom the backlog", "assignedAgentId": planner["id"]})
+@pytest.mark.parametrize("routine", [False, True])
+def test_project_bot_discusses_but_cannot_take_work(managed_env, routine):
+    from automation_helpers import WEEKLY_TRIGGERS
+
+    app, client, node, project, planner, _ = managed_env
+    assert project["botAgentId"] == planner["id"]
+    fields = {"isRoutine": True, "routineState": "active", "routineTriggers": WEEKLY_TRIGGERS} if routine else {}
+    response = client.post("/api/v1/tasks", json={
+        "projectId": project["id"], "title": "Weekly digest", "assignedAgentId": planner["id"], **fields,
+    })
+    assert response.status_code == 400, response.text
+    assert response.json()["detail"] == "project_bot_cannot_take_tasks"
+    assert app.state.registry.take_commands(node["id"], f"token_{node['id']}") == []
+    _, command = _start(managed_env)
     assert command["logicalAgentId"] == planner["id"]
-    assert command["state"]["project_manager"] == {
-        **command["state"]["project_manager"], "projectId": project["id"], "agentId": planner["id"],
-    }
+    assert command["state"]["project_manager"]["isBot"] is True
     assert _tool(managed_env, command, "overview").status_code == 200
 
 
@@ -776,17 +785,6 @@ def test_an_older_computer_runs_a_roster_member_without_read_tools(managed_env):
     assert "project_reader" not in command["state"]
 
 
-def test_manager_brings_its_tools_to_its_own_automation_runs(managed_env):
-    from automation_helpers import WEEKLY_TRIGGERS
-    _, _, _, project, planner, _ = managed_env
-    command = _run_task(managed_env, {
-        "title": "Weekly status digest", "assignedAgentId": planner["id"],
-        "isRoutine": True, "routineState": "active", "routineTriggers": WEEKLY_TRIGGERS,
-    })
-    assert command["logicalAgentId"] == planner["id"]
-    assert command["state"]["project_manager"]["projectId"] == project["id"]
-
-
 def test_a_setup_draft_by_the_manager_keeps_its_own_workflow(managed_env):
     app, client, node, project, planner, _ = managed_env
     _ready(app, node, setup=True)
@@ -813,7 +811,8 @@ def test_changing_only_the_lead_transfers_management_tools(managed_env):
     assert saved["managerAgentId"] == successor["id"]
     assert next(m for m in saved["members"] if m["agentId"] == successor["id"])["role"] == "reviewer"
     assert not next(m for m in saved["members"] if m["agentId"] == former["id"]).get("projectManager")
-    command = _run_task(managed_env, {"title": "Plan next steps", "assignedAgentId": successor["id"]})
+    assert saved["botAgentId"] == successor["id"]
+    _, command = _start(managed_env)
     assert command["state"]["project_manager"]["agentId"] == successor["id"]
     staged = _tool(managed_env, command, "propose", {
         "operations": [{"kind": "create", "fields": {"title": "Proposed by lead"}}],

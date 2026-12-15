@@ -31,7 +31,7 @@ export function useProjectLeadDiscussion({ projectId, currentUser, onOpenThread 
       void queryClient.invalidateQueries({ queryKey: SESSIONS_QUERY_KEY, exact: true });
       void queryClient.invalidateQueries({ queryKey: [...PROJECT_DISCUSSIONS_QUERY_KEY, projectId] });
     },
-    onError: (error) => reportMutationError("Failed to open the Project Lead discussion", error, t("errors.open_project_lead")),
+    onError: (error) => reportMutationError("Failed to open the Project Bot discussion", error, t("errors.open_project_lead")),
   });
   async function discuss(topic?: ProjectLeadTopic) {
     if (queryClient.isMutating(filter)) return;

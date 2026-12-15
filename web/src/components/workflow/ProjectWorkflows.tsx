@@ -37,7 +37,7 @@ export function ProjectWorkflows({ project, agents, userId, readOnly, onOpenThre
   const [editing, setEditing] = useState<{ workflow: WorkflowPreview | null } | null>(null);
   const [starting, setStarting] = useState<WorkflowPreview | null>(null);
   const canManage = Boolean(userId) && userId === project.ownerUserId && !readOnly;
-  const canCreate = canManage && project.members.some(member => member.enabled);
+  const canCreate = canManage && project.members.some(member => member.enabled && member.agentId !== project.botAgentId);
   const agentName = (id: string) => agents.find(agent => agent.id === id)?.displayName ?? t("project.member_unavailable");
   const linkedTeams = (workflow: WorkflowPreview) => teams.filter(team => team.enabled && !team.deletedAt
     && workflowOptions(team).some(item => item.id === workflow.id)
@@ -57,6 +57,7 @@ export function ProjectWorkflows({ project, agents, userId, readOnly, onOpenThre
       : <ul className="workflow-team-list">
         {workflows.map(workflow => {
           const availableTeams = linkedTeams(workflow);
+          const botStep = workflow.workflowSteps.some(step => step.agentId === project.botAgentId);
           return <li key={workflow.id} className="workflow-team-row workflow-project-row" data-enabled={workflow.enabled}>
             <div className="workflow-project-row-head">
               <div className="workflow-library-main">
@@ -67,9 +68,10 @@ export function ProjectWorkflows({ project, agents, userId, readOnly, onOpenThre
               </div>
               {canManage ? <div className="workflow-team-actions">
                 <Button type="button" variant="ghost" size="dense" onClick={() => setEditing({ workflow })}>{t("workflow.edit_steps")}</Button>
-                <Button type="button" variant="outline" size="dense" disabled={!workflow.enabled} onClick={() => setStarting(workflow)}><ActionStart size={ICON.sm} aria-hidden="true" />{t("workflow.start")}</Button>
+                <Button type="button" variant="outline" size="dense" disabled={!workflow.enabled || botStep} onClick={() => setStarting(workflow)}><ActionStart size={ICON.sm} aria-hidden="true" />{t("workflow.start")}</Button>
               </div> : null}
             </div>
+            {botStep ? <p className="workflow-editor-note">{t("workflow.bot_step")}</p> : null}
             <WorkflowGraph
               mode="definition"
               title={workflow.name}

@@ -80,10 +80,13 @@ def project_computer_assignment_error(
 
 def project_task_assignment_error(
     project: dict[str, Any], *, agent_id: str | None, team: dict[str, Any] | None,
+    observation: bool = False,
 ) -> str | None:
     """Tasks and Automations may run only enabled Project Agents."""
     if team and team.get("projectId") and team["projectId"] != project["id"]:
         return "team_workflow_project_mismatch"
+    if not observation and agent_id and agent_id == project.get("botAgentId"):
+        return "project_bot_cannot_take_tasks"
     members = project_member_ids(project)
     if agent_id and agent_id not in members:
         return "project_agent_not_member"
@@ -110,7 +113,7 @@ def project_workflow_members(
         if not member.get("enabled", True):
             continue
         agent_id = member["agentId"]
-        if eligible is not None and agent_id not in eligible:
+        if agent_id == project.get("botAgentId") or (eligible is not None and agent_id not in eligible):
             continue
         agent = agent_store.get_agent(agent_id)
         if (
@@ -129,7 +132,7 @@ def project_workflow_members(
         }
     if not members:
         raise ProjectDispatchError("project_roster_invalid", permanent=True)
-    if style == LEAD_LED and project.get("leadAgentId") not in members:
+    if style == LEAD_LED and not project.get("botAgentId") and project.get("leadAgentId") not in members:
         raise ProjectDispatchError("project_lead_required", permanent=True)
     return members
 
@@ -146,7 +149,8 @@ def project_styled_assignments(
     agents = list(members.values())
     if recovery_builder_id is not None and recovery_builder_id not in members:
         raise ProjectDispatchError("project_workflow_agent_not_member", permanent=True)
-    lead_id = project.get("leadAgentId")
+    # The first eligible worker coordinates legacy lead-led Tasks.
+    lead_id = next(iter(members)) if project.get("botAgentId") else project.get("leadAgentId")
     snapshot = {
         **project_runtime_snapshot(project),
         "workflowId": workflow_id_for_style(style),
@@ -210,7 +214,7 @@ def project_styled_assignments(
             "coordinator": coordinator,
             "synthesizer": turn.synthesizer,
             "required": True,
-            "brief": " ".join([turn.brief, *_member_details(turn.agent, lead=agent_id == lead_id)]),
+            "brief": " ".join([turn.brief, *_member_details(turn.agent, lead=agent_id == project.get("leadAgentId"))]),
             "projectSnapshot": snapshot,
         })
     return assignments, snapshot
@@ -237,11 +241,12 @@ def resolve_project_task_assignments(
         # team assignment predates this scope rule and must be reassigned
         # before it can run, without enqueueing any daemon command.
         raise ProjectDispatchError("project_team_assignment_forbidden", permanent=True)
-    # Only an unassigned task falls back to the project's full roster.
+    # Recheck saved assignments after a Project Bot change.
     workflow_id = task.get("assignedWorkflowId")
-    names_runner = task.get("assignedAgentId") or workflow_id
-    if not names_runner and project.get("leadAgentId") not in project_member_ids(project):
+    if not task.get("assignedAgentId") and not workflow_id and project.get("leadAgentId") not in project_member_ids(project):
         raise ProjectDispatchError("project_roster_invalid", permanent=True)
+    if code := project_task_assignment_error(project, agent_id=task.get("assignedAgentId"), team=None):
+        raise ProjectDispatchError(code, permanent=True)
     style = predefined_style(workflow_id) if workflow_id else None
     if style:
         if task.get("assignedAgentId"):
@@ -305,9 +310,15 @@ def _project_task_assignments(
             )
         ]
     assigned_agent_id = task.get("assignedAgentId")
+    selected = [assigned_agent_id] if assigned_agent_id else None
+    if selected is None and project.get("botAgentId"):
+        selected = [m["agentId"] for m in project["members"]
+                    if m.get("enabled", True) and m["agentId"] != project["botAgentId"]]
+        if not selected:
+            raise ProjectDispatchError("project_roster_invalid", permanent=True)
     return project_member_assignments(
         project,
-        selected_agent_ids=[assigned_agent_id] if assigned_agent_id else None,
+        selected_agent_ids=selected,
         snapshot=snapshot,
     )
 
@@ -367,7 +378,8 @@ def project_member_assignments(
             "mode": mode,
             "phase": "discussion" if mode == "ask" else _phase(member["role"]),
             "coordinator": member["agentId"] == project["leadAgentId"],
-            "brief": _member_brief(member, lead=member["agentId"] == project["leadAgentId"]),
+            "brief": _member_brief(member, lead=member["agentId"] == project["leadAgentId"],
+                                   bot=member["agentId"] == project.get("botAgentId")),
             "projectSnapshot": project_snapshot,
         }
         for member in members
@@ -484,6 +496,7 @@ def project_runtime_snapshot(project: dict[str, Any]) -> dict[str, Any]:
         "computerId": project["computerId"],
         "workspaceSubpath": project["workspaceSubpath"],
         "leadAgentId": project["leadAgentId"],
+        **({"botAgentId": project["botAgentId"]} if project.get("botAgentId") else {}),
         "members": [dict(member) for member in project.get("members", [])],
     }
 
@@ -500,7 +513,14 @@ def _phase(role: str) -> str:
     return "review" if role == "reviewer" else "execution"
 
 
-def _member_brief(member: dict[str, Any], *, lead: bool) -> str:
+def _member_brief(member: dict[str, Any], *, lead: bool, bot: bool) -> str:
+    if bot:
+        return " ".join([
+            "As Project Bot, join discussions and act for the owner in this Project.",
+            PROJECT_MANAGER_RESPONSIBILITIES,
+            "Never take Tasks yourself. Delegate them to other Agents.",
+            *_member_details(member, lead=False),
+        ])
     return " ".join([
         role_charter(member.get("role"), member.get("roleLevel")),
         *_member_details(member, lead=lead),

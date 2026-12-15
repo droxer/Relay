@@ -596,7 +596,8 @@ class AssignmentDeliveryMixin(RegistryState):
             if context and context.get("assignmentId") == assignment.get("assignmentId") else None
         )
         project_id = task_handoff or (
-            snapshot.get("projectId") if requester_id or snapshot.get("workflowKind") == "predefined" else None
+            snapshot.get("projectId") if requester_id or snapshot.get("workflowKind") == "predefined"
+            or (task_id and not manifest.get("projectSetup")) else None
         )
         if not (project_id or requester_id):
             return self.daemon_store.publish_command(command_id, request_id=request["id"])
@@ -604,7 +605,7 @@ class AssignmentDeliveryMixin(RegistryState):
         # Publication and staged-command recovery share this check. Keep the
         # rows that govern permission locked until the command is claimable.
         with self.dispatch_scope([request["nodeId"]]), store_transaction(self.daemon_store.engine):
-            refusal = self._publication_refusal(project_id, agent_id, requester_id)
+            refusal = self._publication_refusal(project_id, agent_id, requester_id, task_id=task_id)
             if not (task_handoff or runtime_handoff):
                 if refusal:
                     staged = self.daemon_store.get_command(command_id)
@@ -633,12 +634,14 @@ class AssignmentDeliveryMixin(RegistryState):
                 return None
 
     def _publication_refusal(
-        self, project_id: str | None, agent_id: str | None, requester_id: str | None,
+        self, project_id: str | None, agent_id: str | None, requester_id: str | None, *, task_id: str | None,
     ) -> str | None:
         if project_id:
             project = self.project_store.get_project(project_id, for_update=True) if self.project_store else None
             if not project or project.get("archivedAt") or not project.get("enabled", True):
                 return "project_unavailable"
+            if task_id and agent_id == project.get("botAgentId"):
+                return "project_bot_cannot_take_tasks"
             members = project_member_ids(project)
             if agent_id not in members or (requester_id and requester_id not in members):
                 return "project_agent_not_member"

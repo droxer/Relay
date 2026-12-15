@@ -219,6 +219,9 @@ function SetupReview({ project, setup, agents, onOpenThread, onTasksCreated, onV
     ? selectedMembers
     : new Set(project.members.filter((member) => member.enabled).map((member) => member.agentId));
 
+  const botId = !plan && selectedMembers.size ? draft.leadAgentId : project.botAgentId;
+  if (botId) assignees.delete(botId);
+
   const patchMember = (agentId: string, patch: Partial<SetupMemberDraft>) => setDraft((current) => {
     const members = current.members.map((member) => (member.agentId === agentId ? { ...member, ...patch } : member));
     return { ...current, members, leadAgentId: effectiveLead(members, current.leadAgentId) };
@@ -326,6 +329,7 @@ function SetupReview({ project, setup, agents, onOpenThread, onTasksCreated, onV
 
         <div className="project-setup-group">
           <h3 className="project-setup-subhead">{t("project.setup_crew")}</h3>
+          {draft.members.length > 0 ? <p className="project-settings-hint">{t("project_manager.bot_hint")}</p> : null}
           {draft.members.length === 0 ? <p className="project-settings-hint">{t("project.setup_crew_empty")}</p> : (
             <ul className="project-setup-list">
               {draft.members.map((member) => (

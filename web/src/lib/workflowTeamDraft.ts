@@ -270,8 +270,8 @@ function lines(value: string): string[] {
 }
 
 /** Agents a step may name: the Project's enabled members. */
-export function enabledProjectAgentIds(project: Pick<ProjectListItem, "members">): string[] {
-  return project.members.filter((member) => member.enabled).map((member) => member.agentId);
+export function enabledProjectAgentIds(project: Pick<ProjectListItem, "members" | "botAgentId">): string[] {
+  return project.members.filter((member) => member.enabled && member.agentId !== project.botAgentId).map((member) => member.agentId);
 }
 
 export function validateWorkflowDraft(draft: WorkflowTeamDraft, allowedAgentIds: readonly string[]): WorkflowDraftErrors {

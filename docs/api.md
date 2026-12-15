@@ -789,7 +789,7 @@ projects so historical project threads keep their original grouping.
 and member counts. The selected Project can load its roster and setup
 indicators through `GET /api/v1/projects/{id}?view=directory`.
 The full detail route supplies context, pending suggestions, and Agent instructions.
-The Dashboard reads a Project Lead's identity and availability through
+The Dashboard reads a Project Bot's identity and availability through
 `GET /api/v1/agents/{id}?view=badge`.
 Creating a
 project binds an immutable stable Computer identity and creates one shared
@@ -1000,7 +1000,7 @@ drafts (`mode: "plan"`) are not. `POST …/setup` rejects a setup draft for a
 linked project with `project_setup_fresh_only` (409).
 
 The Project Owner can request a Task plan with `mode: "plan"` once the Project
-has a Project Lead.
+has a Project Bot.
 For a new plan, an omitted or blank `intent` uses the Project Goal and
 Description. Setup drafts and revisions require an explicit `intent`.
 
@@ -2211,28 +2211,30 @@ run's list result and returns a plain-text body capped at 16 KiB with a
 See [Connections](guides/connections.md) for all routes, resource pagination, provider
 configuration, supported runtime adapters, and deployment verification limits.
 
-## Project Lead management
+## Project Bot management
 
-The Project Lead selected by `leadAgentId` holds management responsibility
-beside its execution role. Legacy `managerAgentId` and member `projectManager`
-fields are derived aliases of that lead, including on existing Projects.
-A legacy `role: "project_manager"` still upgrades to `role: "planner"`, but does
-not override the lead. These routes require the Project Owner; admin status
-and daemon credentials do not confer owner authority. Wire names remain
-unchanged for compatibility.
+On creation, `botAgentId` or the compatible `managerAgentId` designates an
+Agent on the Project's Computer. PATCH with `botAgentId` and `expectedVersion`
+designates an enabled member. The bot holds the management role and participates
+in Project Conversations. Assigning a Task, Automation or Workflow step to it
+in this Project fails with `project_bot_cannot_take_tasks`. Reassign saved
+work before dispatch. Standalone work and other Projects are unaffected.
+
+Projects with only a legacy `leadAgentId` retain their execution behavior.
+Once a bot is designated, transferring the lead also moves the bot role.
+The response keeps `leadAgentId`, `managerAgentId` and member `projectManager`
+aligned. These routes require the Project owner.
 
 - `GET /api/v1/projects/{id}/manager` returns the binding, eligible candidates,
   availability reason, the historical shared Thread ID if present, and recent proposal cards. Reading
   writes nothing: it never assigns the role and creates no Thread or run.
   Archived history remains readable.
 - `PUT /api/v1/projects/{id}/manager` accepts `agentId` and `expectedVersion`
-  and changes `leadAgentId`; every member keeps its execution role. An Agent
-  outside the roster joins with its default role. Project creation accepts
-  legacy `managerAgentId` as a lead choice; omitted or `null`, the supplied
-  lead holds management responsibility.
+  and designates the Project Bot. An Agent outside the roster joins with
+  its default role.
 - `POST /api/v1/projects/{id}/manager/conversation` creates a new Project
   Conversation on each request and returns `threadId` and `agentId`. The current
-  Project Lead joins as its first Agent participant. The Thread snapshot and
+  Project Bot joins as its first Agent participant. The Thread snapshot and
   summary carry `projectLeadDiscussion: true`. Messages without an explicit
   recipient go to the current Lead when dispatched.
 - `GET /api/v1/projects/{id}/manager/overview` returns live Project context,
@@ -2259,7 +2261,7 @@ a canonical Thread ID. New daemons route both native MCP and isolated host/guest
 calls through the MCP bearer-token API using a command-bound token held in daemon
 memory. Both MCP paths expose scoped reads, Task/Automation management and proposal
 staging, never owner Apply. The legacy JSON adapter retains its read/proposal
-operations. See the [Project Manager guide](guides/project-manager.md)
+operations. See the [Project Bot guide](guides/project-manager.md)
 for runtime installation and rollout requirements.
 
 
@@ -2269,7 +2271,7 @@ for runtime installation and rollout requirements.
 `{id, token, ...metadata}` once, with `Cache-Control: no-store`. All Projects
 must belong to the caller. Explicit Project lists grant read-only Project access;
 omitting `projectIds` also enables standalone Task/Automation management and reads
-of owned Projects. Neither form grants Project Lead authority. Tokens expire after 90 days. `GET /mcp/tokens` lists
+of owned Projects. Neither form grants Project Bot authority. Tokens expire after 90 days. `GET /mcp/tokens` lists
 metadata only; `DELETE /mcp/tokens/{id}` revokes the owner's token.
 
 `POST /api/v1/daemon-nodes/{id}/mcp-token` uses the enrolled Computer credential
@@ -2282,7 +2284,7 @@ for the next explicit call, but the refused request is never replayed automatica
 Every run may manage
 the owner's standalone Tasks and Automations. Project reads require the admitted
 Project's enabled roster identity. Writes and Task execution controls require
-its current Project Lead. `tools/list` omits `relay_propose_task_changes`,
+its current Project Bot. `tools/list` omits `relay_propose_task_changes`,
 `relay_start_task` and `relay_stop_task` for readers, while still exposing
 standalone mutation tools. Unauthorized Project writes return a tool error
 `project_manager_required`; omitting `projectId` never bypasses stored resource scope.
@@ -2300,7 +2302,7 @@ through MCP `tools/list`.
 Enabled Project Agents with a run grant can create Tasks in Backlog. They can
 edit or delete records they originally created as Tasks in that Project. The
 creation event records the authenticated `createdByAgentId` and original work
-scope. The current Project Lead can manage any Task in the Project and move
+scope. The current Project Bot can manage any Task in the Project and move
 Tasks to Ready. Member deletions
 preserve linked Threads. Automation writes, Workflow creation, and proposal
 staging require the current Lead's run grant.
@@ -2336,7 +2338,7 @@ which delegate to the same Python authorization and operations:
 
 `propose` accepts `arguments.operations` with the same validated operation format
 as manager proposals. Direct MCP proposals have `source: "mcp"`, token provenance
-and the Project Lead's actual run ID. They remain pending until the owner applies them with
+and the Project Bot's actual run ID. They remain pending until the owner applies them with
 a browser session. MCP bearer tokens cannot use owner mutation endpoints.
 
 

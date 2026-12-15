@@ -175,9 +175,11 @@ async def create_project(
         raise _project_error(error) from error
     try:
         candidate = {**payload, "ownerUserId": actor["userId"]}
-        # The legacy manager choice assigns the Project Lead; null keeps the supplied lead.
-        selected = initial_manager_id(ctx, candidate, body.get("managerAgentId"))
-        if selected:
+        # A lead alone keeps legacy execution behavior. An explicit manager is a dedicated bot.
+        if "botAgentId" in body and body.get("managerAgentId") not in (None, body["botAgentId"]):
+            raise ManagerError("manager_agent_ineligible", 400)
+        selected = initial_manager_id(ctx, candidate, body.get("botAgentId", body.get("managerAgentId")))
+        if selected and (body.get("botAgentId") or body.get("managerAgentId")):
             payload.update(manager_role_patch(ctx, candidate, selected))
     except ManagerError as error:
         raise HTTPException(error.status, error.code) from error
@@ -308,6 +310,7 @@ def update_project(
     if (
         request.query_params.get("view") == "member-update"
         and body.keys() <= {"expectedVersion", "leadAgentId", "memberChange"}
+        and current.get("botAgentId") == project.get("botAgentId")
         and current.get("predefinedWorkflows") == project.get("predefinedWorkflows")
     ):
         return {"projectMemberUpdate": _project_member_update(current, project)}

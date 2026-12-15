@@ -150,7 +150,7 @@ class RosterMixin(ConductorState):
         ):
             lead_id = project_lead_id(project)
             if lead_id is None:
-                raise CollaborationError("manager_unconfigured", "Assign the Project Lead role to an Agent.")
+                raise CollaborationError("manager_unconfigured", "Assign the Project Bot role to an Agent.")
             selected_ids = [lead_id]
         if intent.project_setup is not None:
             raw_assignments = self._project_setup_assignments(

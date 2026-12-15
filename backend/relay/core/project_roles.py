@@ -2,7 +2,8 @@
 
 The Project's leadAgentId is authoritative. projectManager and managerAgentId
 are derived aliases so existing daemons and clients keep the same tool contract.
-Execution roles remain independent of project leadership.
+An explicit botAgentId reserves the holder for coordination in this Project.
+Projects with only a legacy execution lead retain their saved assignments.
 """
 from typing import Any
 
@@ -157,7 +158,8 @@ def manager_run_context(project: dict[str, Any], agent_id: str | None) -> dict[s
     holder = project_lead_id(project)
     if not holder or agent_id != holder:
         return None
-    return {"projectId": project["id"], "agentId": holder, "bindingRevision": project["version"]}
+    return {"projectId": project["id"], "agentId": holder, "bindingRevision": project["version"],
+            **({"isBot": True} if project.get("botAgentId") == holder else {})}
 
 
 def round_manager_context(project_snapshot: dict[str, Any] | None, assignments: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -170,6 +172,7 @@ def round_manager_context(project_snapshot: dict[str, Any] | None, assignments: 
     if not project_snapshot:
         return None
     project = {"id": project_snapshot["projectId"], "version": project_snapshot["projectRevision"],
+               "botAgentId": project_snapshot.get("botAgentId"),
                "members": project_snapshot.get("members") or [], "leadAgentId": project_snapshot.get("leadAgentId")}
     return next((context for assignment in assignments
                  if (context := manager_run_context(project, assignment.get("agentId")))), None)

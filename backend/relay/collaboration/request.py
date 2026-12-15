@@ -59,6 +59,8 @@ class RoundRequestMixin(ConductorState):
         manifest = {**manifest, **scope_fields}
         if task_id and project_snapshot and intent.project_setup is None:
             project = self.ctx.project_store.get_project(project_snapshot["projectId"])
+            if any(item["agentId"] == project.get("botAgentId") for item in resolved):
+                raise CollaborationError("project_bot_cannot_take_tasks", status=400)
             if any(item["agentId"] not in project_member_ids(project) for item in resolved):
                 raise CollaborationError("project_agent_not_member", status=400)
         if len(resolved) == 1 and not team_snapshot and intent.mode == "action" and not is_recovery and intent.project_setup is None:

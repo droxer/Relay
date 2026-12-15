@@ -160,7 +160,7 @@ export function taskAssignmentOptions({
   teams,
   assigneeUserId,
 }: {
-  project?: Pick<ProjectListItem, "computerId" | "members"> & { id?: string } | null;
+  project?: Pick<ProjectListItem, "computerId" | "members" | "botAgentId"> & { id?: string } | null;
   computerId?: string;
   agents: readonly UserAgent[];
   teams: readonly AgentTeam[];
@@ -171,7 +171,7 @@ export function taskAssignmentOptions({
   allowWorkflowSelection?: boolean;
 }): { agents: UserAgent[]; teams: AgentTeam[] } {
   const identity = project?.computerId ?? computerId;
-  const projectMembers = new Set(project?.members.filter((member) => member.enabled).map((member) => member.agentId));
+  const projectMembers = new Set(project?.members.filter((member) => member.enabled && member.agentId !== project.botAgentId).map((member) => member.agentId));
   const agentOnTaskComputer = (agent: UserAgent) => project
     ? projectMembers.has(agent.id)
     : !identity || agentOnComputer(agent, identity);

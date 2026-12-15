@@ -2196,7 +2196,7 @@ test("a drawer on a touch phone is dismissed by pulling its header down", async 
   await context.close();
 });
 
-/* The Project Lead line carries the lead's name and, for the owner, Discuss,
+/* The Project Bot line carries the lead's name and, for the owner, Discuss,
    its topic menu, and Change — three touch-height controls. On one row a 360px
    phone left the name 30px and a 320px phone none, with Change past the edge,
    so below 480px the controls take their own row and the topics open as the
@@ -2209,7 +2209,7 @@ const leadAgent = {
 const leadProject = {
   id: "launch", name: "Autumn launch", ownerUserId: "review-user", computerId: "computer", enabled: true,
   members: [{ agentId: "ada", role: "planner", projectManager: true, enabled: true }],
-  managerAgentId: "ada", managerThreadId: null, leadAgentId: "ada", version: 1,
+  botAgentId: "ada", managerAgentId: "ada", managerThreadId: null, leadAgentId: "ada", version: 1,
   workspaceLayout: "project", workspaceSubpath: "projects/launch", createdAt: stamp, updatedAt: stamp,
 };
 
@@ -2243,10 +2243,10 @@ test("desktop Project workflows scroll inside a stationary app shell", async ({ 
 });
 
 for (const width of [320, 390]) {
-  test(`the Project Lead line keeps the name and its discuss controls inside a ${width}px phone`, async ({ browser }) => {
+  test(`the Project Bot line keeps the name and its discuss controls inside a ${width}px phone`, async ({ browser }) => {
     const page = await openPage(browser, "/projects/launch", true, undefined, undefined, { agent: leadAgent, agents: [leadAgent], projects: [leadProject], tasks: [], sessions: [] });
     await page.setViewportSize({ width, height: 844 });
-    const line = page.getByRole("group", { name: "Project Lead", exact: true });
+    const line = page.getByRole("group", { name: "Project Bot", exact: true });
     await expect(line.getByRole("button", { name: "Discuss", exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
     const metrics = await line.evaluate((element) => {

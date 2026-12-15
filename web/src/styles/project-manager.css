@@ -46,16 +46,17 @@
   white-space: nowrap;
 }
 
-.project-manager-line-empty {
-  display: block;
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  color: var(--ink-4);
+.project-bot-hint {
+  color: var(--ink-3);
   font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  margin-top: var(--sp-1);
+  overflow-wrap: anywhere;
+}
+
+.project-manager-line-empty {
+  color: var(--ink-3);
+  font: var(--type-meta);
+  overflow-wrap: anywhere;
 }
 
 .project-manager-line-actions {
@@ -79,10 +80,6 @@
 @container (max-width: 480px) {
   .project-manager-line.is-open > .project-manager-line-text {
     flex-basis: 100%;
-  }
-
-  .project-manager-line.is-open .project-manager-line-empty {
-    white-space: normal;
   }
 
   .project-manager-line:has(> [data-slot="badge"]) > .project-manager-line-text {
