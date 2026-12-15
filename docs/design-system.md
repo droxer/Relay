@@ -970,11 +970,13 @@ and command lines fold into one activity group.
   the first settled step or the current live step and shows the step count.
 - Body lines stay verbatim: one line per paragraph, `pre-wrap`, never reflowed
   as Markdown — the model's own line breaks carry the structure.
-- Every finished turn closes with a **run receipt** (`RunReceipt.tsx`,
-  `styles/run-receipt.css`): an ink ledger — outcome on a head line, then
-  duration, fresh tokens with cached beside them, files, and runtime as
-  label/value rows in tabular figures. It stays in ink; only a failed
-  outcome turns its head `--err`.
+- A successful standalone chat turn ends with the answer and its actions.
+  Its header omits the idle badge.
+  Task and automation turns keep the **run receipt** (`RunReceipt.tsx`,
+  `styles/run-receipt.css`) showing outcome, duration and token usage.
+  All threads keep receipts for failures, cancellations and questions
+  awaiting an answer. Workspace thread rows leave successful completion
+  off the status line. Task cards show the task's own status.
 - Disclosure headers and expanders are inline **text** affordances, not
   controls: bare `<button>`s that sit in their tier's ink and take the focus
   ring from base.css. A control-height `Button` in this position puts half a row

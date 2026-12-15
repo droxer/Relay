@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+import { WorkspaceActivities } from "../src/components/workspace/WorkspacePrimitives";
 import { ThreadRow } from "../src/components/ThreadRow";
 import type { RelaySession, RelayTaskListItem, SessionSummary } from "../src/types";
 import type { ThreadItem } from "../src/lib/threads";
@@ -231,3 +232,17 @@ it.each(["backlog", "assigned", "queued", "running", "waiting_for_human", "revie
     }
   },
 );
+
+it("omits completion from workspace thread rows while keeping run counts and failures", () => {
+  render(<WorkspaceActivities onOpenThread={vi.fn()} brief={{
+    activeRuns: [], tasks: [],
+    sessions: [
+      { id: "a", title: "Answered", status: "completed", runCount: 2 },
+      { id: "b", title: "Interrupted", status: "failed", runCount: 1 },
+    ],
+  }} />);
+  const answered = screen.getByRole("button", { name: /Answered/ });
+  expect(answered.textContent).toContain("workspace.session_runs");
+  expect(answered.textContent).not.toContain("thread.statuses.completed");
+  expect(screen.getByRole("button", { name: /Interrupted/ }).textContent).toContain("thread.statuses.failed");
+});
