@@ -18,8 +18,50 @@
   .handoff-form { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* A handoff that is under way, or a project setup draft waiting to be
-   applied: a quiet status line under the last turn, not a card. */
+/* Shared speaker line for transfers in the transcript. */
+.transfer-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-2);
+  position: relative;
+  min-height: var(--avatar-sm);
+  padding-inline-start: calc(var(--avatar-sm) + var(--sp-2));
+  color: var(--ink-1);
+  font: var(--type-label-strong);
+  letter-spacing: var(--type-label-strong-track);
+  overflow-wrap: anywhere;
+}
+
+.transfer-heading > .rail-node-agent {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: 0;
+  width: var(--avatar-sm);
+  height: var(--avatar-sm);
+  border-radius: var(--r-2);
+  border-color: var(--line-drag);
+}
+
+.transcript-handoff {
+  display: grid;
+  align-content: start;
+  gap: var(--sp-1);
+  overflow-wrap: anywhere;
+  font: var(--type-body);
+  letter-spacing: var(--type-body-track);
+}
+
+.transcript-handoff p {
+  margin: 0;
+  margin-inline-start: calc(var(--avatar-sm) + var(--sp-2));
+  white-space: pre-wrap;
+}
+
+.transcript-handoff[data-status="running"] .rail-node-agent { border-color: var(--live); }
+.transcript-handoff[data-status="failed"] .handoff-reason { color: var(--err); }
+
+/* Project setup drafts retain their quiet status line. */
 .handoff-panel {
   display: grid;
   gap: var(--sp-1);

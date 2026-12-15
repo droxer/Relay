@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 import { AgentDelegationSettings } from "../src/components/AgentDelegationSettings";
+import { HandoffStatus } from "../src/components/HandoffStatus";
 import { DirectDelegationCard } from "../src/components/DirectDelegationCard";
 import { USER_AGENTS_QUERY_KEY } from "../src/hooks/useUserAgents";
 import type { UserAgent } from "../src/types";
@@ -57,7 +58,7 @@ it("lets the owner remove a target that moved or was deleted", async () => {
 });
 
 it("renders an expandable receipt with attributed report and acceptance criteria", () => {
-  render(<DirectDelegationCard names={{a: "Ada", b: "Ben"}} delegation={{id: "d", requestedByAgentId: "a", targetAgentId: "b",
+  render(<DirectDelegationCard names={{a: "Ada", b: "Ben"}} images={{a: "/ada.png", b: "/ben.png"}} delegation={{id: "d", requestedByAgentId: "a", targetAgentId: "b",
     requesterAssignmentId: "a1", childAssignmentId: "b1", resumeAssignmentId: "a2", objective: "Write tests",
     expectedOutputs: ["test_login.py"], acceptanceCriteria: ["Expiry is covered"], status: "returned",
     child: {workResult: {status: "blocked", evidence: [], note: "Missing fixture"}} as never }} />);
@@ -65,7 +66,13 @@ it("renders an expandable receipt with attributed report and acceptance criteria
   expect(screen.getByText("Expiry is covered")).toBeTruthy();
   expect(screen.getByText(/Missing fixture/)).toBeTruthy();
   const summary = screen.getByText("delegation.receipt").closest("summary")!;
+  expect(within(summary).getByText("→ @Ben")).toBeTruthy();
+  expect(summary.querySelector("img")?.getAttribute("src")).toBe("/ada.png");
   fireEvent.click(summary);
+  const reply = screen.getByRole("article", { name: "delegation.returned_report" });
+  expect(within(reply).getByText("Ben")).toBeTruthy();
+  expect(within(reply).getByText("Missing fixture")).toBeTruthy();
+  expect(reply.querySelector("img")?.getAttribute("src")).toBe("/ben.png");
   expect(summary.parentElement?.getAttribute("open")).not.toBeNull();
 });
 
@@ -84,6 +91,8 @@ it("shows runtime failures when there is no returned report", () => {
     requesterAssignmentId: "a1", childAssignmentId: "b1", resumeAssignmentId: "a2", objective: "Write tests",
     expectedOutputs: [], acceptanceCriteria: [], status: "returned", child: {status: "failed"} as never }} />);
   expect(screen.getByText("delegation.runtime_failed")).toBeTruthy();
+  expect(screen.queryByRole("article", { hidden: true })).toBeNull();
+  expect(screen.queryByText("delegation.acceptance_criteria")).toBeNull();
 });
 
 it("shows queued work before any delegate has started", () => {
@@ -166,4 +175,14 @@ it("shows the returned evidence and addresses follow-up to the delegate", () => 
   expect(screen.getByText("Login passed")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "delegation.follow_up" }));
   expect(follow).toHaveBeenCalledWith("Ben");
+});
+
+it("keeps handoff notes and failure reasons in the receiving agent's live status", () => {
+  render(<HandoffStatus image="/ben.png" handoff={{
+    status: "failed", targetId: "b", target: "Ben", note: "Verify expiry", reason: "Runtime offline",
+  }} />);
+  const status = screen.getByRole("status");
+  expect(status.querySelector("img")?.getAttribute("src")).toBe("/ben.png");
+  expect(within(status).getByText("Verify expiry")).toBeTruthy();
+  expect(within(status).getByText("Runtime offline")).toBeTruthy();
 });
