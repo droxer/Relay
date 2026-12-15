@@ -2179,9 +2179,20 @@ IDs, including deletions. Omission assumes an empty set. A stale pair or
 changed set returns 409 `connection_grants_changed`. A Connection event
 requires list access to the selected resource. Removing its required Grant
 pauses an active Automation.
-Task create/PATCH and new `/api/v1/agent-runs` requests also accept
-`connectionGrants`, saved before dispatch. Linked Threads use Task access;
-generated Automation Tasks expose read-only access snapshots.
+
+Task create/PATCH, new `/api/v1/agent-runs` requests and custom Workflow starts
+at `/api/v1/workflows/{workflow_id}/runs` accept `connectionGrants` before dispatch.
+Generated Automation Tasks expose read-only access snapshots.
+
+Thread GET and PUT use the executing Task, then the live, linked originating
+Task for follow-ups. If that origin was deleted or unlinked, GET returns
+empty read-only access and PUT returns 409. Send the GET response’s `targetId`
+as `expectedTargetId` on PUT to reject a change of Task even if both Grant
+sets are empty. A removal may retain unchanged Grants on unavailable accounts.
+
+`DELETE /api/v1/connection-grants/thread/{thread_id}/{grant_id}` revokes only
+the owner’s direct Thread Grant shown in Settings, including older Grants
+on Task Threads. It returns 409 if the direct Grant is already gone.
 
 Permission edits replace the previous Grant identity. Existing run snapshots
 cannot recover a removed permission when it is added back later. Disconnect

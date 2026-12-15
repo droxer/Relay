@@ -14,8 +14,10 @@ export const connectionResources = (id: string, cursor = "") => apiJson<{ resour
 export const getConnectionGrants = (kind: ConnectionTarget, id: string) => apiJson<{
   grants: ConnectionGrant[]; targetType: ConnectionTarget; targetId: string; readOnly: boolean;
 }>(`/connection-grants/${kind}/${encodeURIComponent(id)}`);
-export const saveConnectionGrants = (kind: ConnectionTarget, id: string, grants: ConnectionGrant[], baseline: ConnectionGrant[]) =>
-  apiJson(`/connection-grants/${kind}/${encodeURIComponent(id)}`, { method: "PUT", body: { grants, expectedGrantIds: baseline.map(grant => grant.id) } });
+export const revokeThreadGrant = (threadId: string, grantId: string) =>
+  apiJson(`/connection-grants/thread/${encodeURIComponent(threadId)}/${encodeURIComponent(grantId)}`, { method: "DELETE" });
+export const saveConnectionGrants = (kind: ConnectionTarget, id: string, grants: ConnectionGrant[], baseline: ConnectionGrant[], expectedTargetId?: string) =>
+  apiJson(`/connection-grants/${kind}/${encodeURIComponent(id)}`, { method: "PUT", body: { grants, expectedTargetId, expectedGrantIds: baseline.map(grant => grant.id) } });
 
 export function validConnectionGrants(grants: ConnectionGrant[] | undefined): boolean {
   return !grants || grants.every(grant => grant.resources.length > 0 && grant.actions.length > 0);

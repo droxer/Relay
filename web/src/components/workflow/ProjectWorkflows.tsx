@@ -3,6 +3,8 @@
 import { useId, useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ListSkeleton } from "../ListSkeleton";
+import { ConnectionGrantField } from "../connections/ConnectionGrantField";
+import { validConnectionGrants, type ConnectionGrant } from "../../api-client/connections";
 import { startProjectWorkflow } from "../../api";
 import { useTeams } from "../../hooks/useTeams";
 import { useProjectWorkflows } from "../../hooks/useProjectWorkflows";
@@ -114,6 +116,7 @@ function WorkflowRunStarter({
   const { t } = useTranslation();
   const { announce } = useDialogs();
   const [teamId, setTeamId] = useState("");
+  const [grants, setGrants] = useState<ConnectionGrant[]>([]);
   const [goal, setGoal] = useState("");
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -122,7 +125,7 @@ function WorkflowRunStarter({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!workflow || pending) return;
+    if (!workflow || pending || !validConnectionGrants(grants)) return;
     if (!goal.trim()) {
       setFailure(t("workflow.goal_required"));
       return;
@@ -132,6 +135,7 @@ function WorkflowRunStarter({
     try {
       const session = await startProjectWorkflow(workflow.id, {
         requestId, taskGoal: goal.trim(),
+        ...(grants.length ? { connectionGrants: grants } : {}),
         ...(teamId ? { teamId } : {}),
       });
       announce({ message: firstGated ? t("workflow.started_gated") : t("workflow.started"), tone: "success" });
@@ -157,7 +161,7 @@ function WorkflowRunStarter({
           <Button size="cta" type="button" variant="ghost" onClick={onClose} disabled={pending}>
             {t("dialog.cancel")}
           </Button>
-          <Button size="cta" type="submit" form={formId} loading={pending}>
+          <Button size="cta" type="submit" form={formId} loading={pending} disabled={!validConnectionGrants(grants)}>
             {t("workflow.start")}
           </Button>
         </>
@@ -182,6 +186,7 @@ function WorkflowRunStarter({
             aria-describedby={failure ? "workflow-run-goal-error" : undefined}
           />
         </Field>
+        <ConnectionGrantField value={grants} disabled={pending} onChange={setGrants} />
         {firstGated ? <p className="workflow-editor-note">{t("workflow.first_gate_note")}</p> : null}
       </form>
     </Drawer>

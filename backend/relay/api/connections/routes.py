@@ -8,7 +8,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 
-from ...connections.service import ConnectionService, MailAuthorizationError
+from ...connections.service import ConnectionService, MailAuthorizationError, thread_grant_target
 from ...core.connections import ConnectionError, MAIL_PROVIDERS
 from ...security.request_auth import require_user_session, user_session_token_from_request
 from ..actors import get_session_header_for_actor, get_task_for_actor, request_actor
@@ -137,15 +137,14 @@ def disconnect(connection_id: str, request: Request, ctx: AppContextDep) -> dict
     return {"disconnected": True}
 
 
-def target(request: Request, ctx: AppContext, kind: str, target_id: str) -> tuple[str, str, bool]:
+def target(request: Request, ctx: AppContext, kind: str, target_id: str) -> tuple[str, str, bool] | None:
     actor = request_actor(request, ctx.auth_store)
     if kind == "thread":
         thread = get_session_header_for_actor(ctx.session_store, target_id, actor)
         if thread.get("ownerUserId") != actor["userId"]:
             raise HTTPException(404, "thread_not_found")
-        if thread.get("taskId"):
-            return target(request, ctx, "task", thread["taskId"])
-        return kind, target_id, False
+        run = ctx.daemon_store.active_run_request_for_session_any_node(target_id)
+        return thread_grant_target(thread, run, ctx.task_store)
     if kind not in {"task", "automation"}:
         raise HTTPException(400, "connection_target_invalid")
     task = get_task_for_actor(ctx.task_store, target_id, actor)
@@ -159,7 +158,10 @@ def target(request: Request, ctx: AppContext, kind: str, target_id: str) -> tupl
 @router.get("/connection-grants/{kind}/{target_id}")
 def get_grants(kind: str, target_id: str, request: Request, response: Response, ctx: AppContextDep) -> dict[str, Any]:
     user = owner(request, ctx, response)
-    actual_kind, actual_id, readonly = target(request, ctx, kind, target_id)
+    resolved = target(request, ctx, kind, target_id)
+    if resolved is None:
+        return {"grants": [], "targetType": kind, "targetId": target_id, "readOnly": True}
+    actual_kind, actual_id, readonly = resolved
     return {"grants": service(ctx).grants(user, actual_kind, actual_id),
         "targetType": actual_kind, "targetId": actual_id, "readOnly": readonly}
 
@@ -167,7 +169,10 @@ def get_grants(kind: str, target_id: str, request: Request, response: Response, 
 @router.put("/connection-grants/{kind}/{target_id}")
 def save_grants(kind: str, target_id: str, request: Request, ctx: AppContextDep, *, body: JsonBodyDep) -> dict[str, Any]:
     user = owner(request, ctx)
-    actual_kind, actual_id, readonly = target(request, ctx, kind, target_id)
+    resolved = target(request, ctx, kind, target_id)
+    if resolved is None or body.get("expectedTargetId", resolved[1]) != resolved[1]:
+        raise HTTPException(409, "connection_grants_changed")
+    actual_kind, actual_id, readonly = resolved
     if readonly:
         raise HTTPException(409, "connection_generated_task_read_only")
     with connection_errors(), store_transaction(service(ctx).store.engine):
@@ -180,3 +185,20 @@ def save_grants(kind: str, target_id: str, request: Request, ctx: AppContextDep,
             removing_only = len(saved) < len(expected) and all(g["id"] in expected for g in saved)
             validate_work(ctx, work, user, revoking=removing_only)
     return {"grants": saved, "targetType": actual_kind, "targetId": actual_id}
+
+
+@router.delete("/connection-grants/thread/{thread_id}/{grant_id}")
+def revoke_thread_grant(thread_id: str, grant_id: str, request: Request, ctx: AppContextDep) -> dict[str, bool]:
+    """Revoke the exact direct Grant listed in Settings, even if a Task now governs the Thread."""
+    user = owner(request, ctx)
+    thread = get_session_header_for_actor(ctx.session_store, thread_id, request_actor(request, ctx.auth_store))
+    if thread.get("ownerUserId") != user:
+        raise HTTPException(404, "thread_not_found")
+    connections = service(ctx)
+    current = connections.grants(user, "thread", thread_id)
+    retained = [grant for grant in current if grant["id"] != grant_id]
+    if len(retained) == len(current):
+        raise HTTPException(409, "connection_grants_changed")
+    with connection_errors():
+        connections.set_grants(user, "thread", thread_id, retained, expected_ids=[g["id"] for g in current])
+    return {"revoked": True}

@@ -35,6 +35,20 @@ from ..projects.access import project_for_owner
 router = APIRouter()
 
 
+def save_workflow_grants(
+    ctx: AppContextDep, owner: str, session_id: str, body: dict[str, Any],
+    node: dict[str, Any], assignments: list[dict[str, Any]],
+) -> None:
+    if "connectionGrants" in body:
+        with connection_errors():
+            grants = connection_service(ctx).set_grants(owner, "thread", session_id, body["connectionGrants"])
+        if grants:
+            for assignment in assignments:
+                reason = connection_runtime_error(node, assignment["executorKind"])
+                if reason:
+                    raise HTTPException(409, reason)
+
+
 def _body(body: dict[str, Any]) -> tuple[str, str]:
     if set(body) - {"connectionGrants"} != {"requestId", "taskGoal"}:
         raise HTTPException(400, "workflow_staging_body_invalid")
@@ -120,14 +134,7 @@ def stage_workflow_gate(
                 "workspaceLayout": "project", "workspaceSubpath": project["workspaceSubpath"],
                 "taskGoal": goal,
             }, assignments)
-            if "connectionGrants" in _request_body:
-                with connection_errors():
-                    grants = connection_service(ctx).set_grants(owner, "thread", session_id, _request_body["connectionGrants"])
-                if grants:
-                    for assignment in assignments:
-                        reason = connection_runtime_error(node, assignment["executorKind"])
-                        if reason:
-                            raise HTTPException(409, reason)
+            save_workflow_grants(ctx, owner, session_id, _request_body, node, assignments)
             if (current_workflow_run(session)["status"] == "ready" or "parallelSteps" in current_workflow_run(session)) and session.get("status") not in ("completed", "failed", "cancelled"):
                 session = ctx.registry.admit_workflow_first_step(
                     session["id"], validate=lambda snapshot: validate_workflow_write(ctx, owner, snapshot),

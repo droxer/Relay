@@ -373,7 +373,7 @@ class AssignmentDeliveryMixin(RegistryState):
         command = self._with_skill_bundle(command, sandbox, session_snapshot.get("projectId"))
         if self.connection_grant_resolver:
             try:
-                connection_grants = self.connection_grant_resolver(session_snapshot)
+                connection_grants = self.connection_grant_resolver(session_snapshot, run_request)
             except ValueError as error:
                 raise _DeliveryRefused(str(error)) from error
             if connection_grants:

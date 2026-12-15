@@ -16,7 +16,7 @@ from ...core.workflow_selection import WORKFLOW_RETIRED, predefined_style
 from ...persistence.sql import names_no_uuid_row
 from ...persistence.resource_lock import resource_transaction
 from ...projects.workflow import validate_project_workflow
-from ..agents.workflow_gates import _body
+from ..agents.workflow_gates import _body, save_workflow_grants
 from ..bodies import JsonBodyDep
 from ..threads.transcript import workflow_transcript
 from ..deps import AppContextDep
@@ -110,6 +110,7 @@ def _start_custom_workflow(workflow_id: str, request: Request, ctx: AppContextDe
                 'workspacePath': node.get('workspacePath') or '/workspace',
                 'workspaceSubpath': project['workspaceSubpath'], 'taskGoal': goal,
             }, assignments)
+            save_workflow_grants(ctx, owner, session_id, _request_body, node, assignments)
             if (session['workflowRuns'][0]['status'] == 'ready' or 'parallelSteps' in session['workflowRuns'][0]):
                 session = ctx.registry.admit_workflow_first_step(session_id)
             return workflow_transcript(ctx.session_store, session)

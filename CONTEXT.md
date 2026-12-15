@@ -427,8 +427,10 @@ Account (the User's Relay login credential)
 
 **Connection Grant**:
 An authorization for a Thread, Task, or Automation to use specified
-resources and actions through one Connection. A Task's linked Threads use the
-Task's Grants; an Automation's generated Tasks receive a bounded snapshot.
+resources and actions through one Connection. A Thread uses the executing
+Task's Grants or, for follow-ups, its live and still-linked originating Task's
+Grants. Other historical links confer no access. An Automation's generated
+Tasks receive a bounded snapshot.
 _Avoid_: Skill, Placement, global agent access
 
 **Connection event**:

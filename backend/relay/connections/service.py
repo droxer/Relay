@@ -16,8 +16,29 @@ from ..core.connections import (
 )
 from ..core.ids import new_database_id, now_iso
 from ..persistence.connection.store import DatabaseConnectionStore
+from ..persistence.protocols import TaskStore
 from ..security.rate_limit import AuthRateLimiter
 from . import mail, mail_oauth, providers
+
+
+def thread_grant_target(
+    thread: dict[str, Any], run: dict[str, Any] | None, tasks: TaskStore | None,
+) -> tuple[str, str, bool] | None:
+    """Use the executing Task or the live origin. Never substitute a historical link."""
+    claimed = (run or {}).get("taskId")
+    task_id = claimed or thread.get("originTaskId")
+    if not task_id:
+        return "thread", thread["id"], False
+    if tasks is None:
+        return None
+    try:
+        task = tasks.get_task_record(task_id)
+    except KeyError:
+        return None
+    if (task.get("deletedAt") or task.get("isRoutine") or task.get("ownerUserId") != thread.get("ownerUserId")
+            or (not claimed and thread["id"] not in task.get("linkedSessionIds", []))):
+        return None
+    return "task", task_id, bool(task.get("sourceRoutineId"))
 
 
 class MailAuthorizationError(ConnectionError):
@@ -250,6 +271,14 @@ class ConnectionService:
     def set_grants(self, owner: str, target_type: str, target_id: str, raw: Any, *, expected_ids: Any = None) -> builtins.list[dict[str, Any]]:
         if target_type not in {"thread", "task", "automation"}:
             raise ConnectionError("connection_grants_invalid")
+        # A removal must still work if another account has disconnected or lost scope.
+        # Reuse only exact stored records. The store compares the full baseline under lock.
+        if (isinstance(raw, list) and isinstance(expected_ids, list) and len(raw) < len(expected_ids)
+                and all(isinstance(row, dict) and type(row.get("revision")) is int for row in raw)):
+            current = self.grants(owner, target_type, target_id)
+            retained = [row for row in current if row in raw]
+            if len(retained) == len(raw):
+                return self.store.set_grants(owner, target_type, target_id, retained, expected_ids=expected_ids)
         return self.store.set_grants(owner, target_type, target_id, self.validate_grants(owner, raw), expected_ids=expected_ids)
 
     def validate_grants(self, owner: str, raw: Any) -> builtins.list[dict[str, Any]]:
