@@ -19,7 +19,7 @@ vi.mock("@/components/ui/select", () => ({
   Select: ({ value, onValueChange }: any) => <select aria-label="project.computer" value={value} onChange={(event) => onValueChange(event.target.value)}><option value="">Choose</option><option value="node">node</option></select>,
   SelectContent: () => null, SelectItem: () => null, SelectTrigger: () => null, SelectValue: () => null,
 }));
-const project = { id: "p", version: 1, name: "Original", computerId: "node:node", members: [], leadAgentId: null, enabled: true } as ProjectRecord;
+const project = { id: "p", version: 1, name: "Original", computerId: "node:node", members: [], botAgentId: null, enabled: true } as ProjectRecord;
 const computers = [{ id: "node", capabilities: ["project-workspaces"] }] as DaemonNodeMonitorRecord[];
 beforeEach(() => { update.mockReset().mockResolvedValue({ project }); create.mockReset(); archive.mockReset(); getProject.mockReset(); confirm.mockReset().mockResolvedValue(true); });
 
@@ -38,7 +38,7 @@ it("creates a project on the selected compatible computer", async () => {
   fireEvent.change(screen.getByRole("textbox", { name: "project.name" }), { target: { value: "New project" } });
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "node" } });
   fireEvent.click(screen.getByRole("button", { name: "project.create" }));
-  await waitFor(() => expect(create).toHaveBeenCalledWith({ name: "New project", daemonNodeId: "node", managerAgentId: null, leadAgentId: null, members: [] }));
+  await waitFor(() => expect(create).toHaveBeenCalledWith({ name: "New project", daemonNodeId: "node", members: [] }));
   expect(onSaved).toHaveBeenCalledWith(project);
 });
 
@@ -50,7 +50,7 @@ it("creates a project with a description", async () => {
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "node" } });
   fireEvent.click(screen.getByRole("button", { name: "project.create" }));
   await waitFor(() => expect(create).toHaveBeenCalledWith({
-    name: "New project", description: "What it is for", daemonNodeId: "node", managerAgentId: null, leadAgentId: null, members: [],
+    name: "New project", description: "What it is for", daemonNodeId: "node", members: [],
   }));
 });
 

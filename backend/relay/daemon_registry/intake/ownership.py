@@ -14,6 +14,7 @@ from ...collaboration.models import (
 )
 from ...core.daemon_records import ThreadRunActiveError
 from ...core.ids import now_iso
+from ...core.project_roles import private_bot
 from ...persistence.protocols import SessionStore
 from .state import NodeBackendState
 
@@ -43,6 +44,10 @@ class RunOwnershipMixin(NodeBackendState):
             if owner_agent_id and self.agent_store
             else actor_user_id or sandbox.get("userId")
         )
+        if not owner_user_id and owner_agent_id and request.get("projectId") and self.project_store:
+            bot = private_bot(self.project_store.get_project(request["projectId"]), owner_agent_id)
+            if bot:
+                owner_user_id = bot["supervisorUserId"]
         return actor_user_id, owner_agent_id, owner_user_id
 
     def _validate_existing_session(

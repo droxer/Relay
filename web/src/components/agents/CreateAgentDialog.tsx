@@ -13,10 +13,11 @@ import { ComputerSelect } from "../ComputerSelect";
 import { USER_AGENT_RECORD_QUERY_KEY, USER_AGENTS_QUERY_KEY } from "../../hooks/useUserAgents";
 import { agentLabel } from "../../lib/plan";
 import { AGENT_NAMES } from "../../types";
-import type { AgentName, AgentRole, AgentRoleLevel, UserAgent } from "../../types";
+import type { CreateAgentInput, ProjectListItem, AgentName, AgentRole, AgentRoleLevel, UserAgent } from "../../types";
 import { AgentMark } from "../AgentMark";
 import { AgentRoleSelect } from "./AgentRoleSelect";
 import { AgentRoleLevelSelect } from "./AgentRoleLevelSelect";
+import { RelayApiError } from "../../api-client/client";
 import { randomPresetAvatar } from "../../lib/presetAvatars";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -35,15 +36,18 @@ interface CreateAgentDialogProps {
   onClose: () => void;
   userId: string;
   /** Fires once the agent exists on the backend, so the caller can select it right away. */
-  onCreated: (agent: UserAgent) => void;
+  onCreated?: (agent: UserAgent) => void;
+  projectBot?: { project: ProjectListItem; save: (profile: CreateAgentInput | null) => Promise<void> };
 }
 
 /**
  * Agent creation starts with the computer, runtime, and role. The computer
  * and runtime options come from the My Computers roster for the current user.
  */
-export function CreateAgentDialog({ open, onClose, userId, onCreated }: CreateAgentDialogProps) {
+export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot }: CreateAgentDialogProps) {
   const { t } = useTranslation();
+  const project = projectBot?.project;
+  const bot = project?.botAgent;
   const queryClient = useQueryClient();
   const formId = useId();
   const computerLabelId = useId();
@@ -104,13 +108,13 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated }: CreateAg
   );
 
   useOnOpen(open, () => {
-    setComputerId("");
-    setExecutorKind("");
-    setDefaultRole("");
-    setRoleLevel("");
-    setModelPick({ kind: "", model: "" });
-    setDisplayName("");
-    setProfileImageUrl(randomPresetAvatar("agents"));
+    setComputerId(project?.computerId ?? "");
+    setExecutorKind(bot?.executorKind ?? "");
+    setDefaultRole(bot?.defaultRole ?? (project ? "planner" : ""));
+    setRoleLevel(bot?.roleLevel ?? "");
+    setModelPick({ kind: bot?.executorKind ?? "", model: String(bot?.modelPolicy.model ?? "") });
+    setDisplayName(project?.botName ?? "");
+    setProfileImageUrl(bot?.profileImageUrl || randomPresetAvatar("agents"));
     setError(null);
     setFieldErrors({});
     setIsBusy(false);
@@ -121,7 +125,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated }: CreateAg
   // pick. A computer with exactly one ready runtime has it pre-selected;
   // there is nothing to choose.
   const executorKind: AgentName | "" =
-    pickedExecutorKind && runtimeOptions.includes(pickedExecutorKind)
+    pickedExecutorKind && (runtimeOptions.includes(pickedExecutorKind) || bot?.executorKind === pickedExecutorKind)
       ? pickedExecutorKind
       : runtimeOptions.length === 1 ? runtimeOptions[0] : "";
   // An outdated daemon would fail every run of a pinned model, so on such a
@@ -132,10 +136,14 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated }: CreateAg
     () => (executorKind ? computerReportedModels(nodeLikes, computerId, executorKind) : []),
     [nodeLikes, computerId, executorKind],
   );
-  const model = canSelectModel && executorKind && modelPick.kind === executorKind ? modelPick.model : "";
+  const model = (canSelectModel || bot?.executorKind === executorKind) && executorKind && modelPick.kind === executorKind ? modelPick.model : "";
   const modelProblem = modelIdProblem(model);
 
-  const hasUnsavedChanges = Boolean(
+  const hasUnsavedChanges = project ? (
+    displayName !== (project.botName ?? "") || pickedExecutorKind !== (bot?.executorKind ?? "")
+    || defaultRole !== (bot?.defaultRole ?? "planner") || roleLevel !== (bot?.roleLevel ?? "")
+    || modelPick.model !== (bot?.modelPolicy.model ?? "")
+  ) : Boolean(
     computerId || executorKind || defaultRole || roleLevel || model.trim() || displayName.trim(),
   );
   const confirmDiscardChanges = useUnsavedChangesGuard(open && hasUnsavedChanges && !isBusy);
@@ -153,6 +161,10 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated }: CreateAg
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (project && (!displayName.trim() || displayName.includes("@"))) {
+      setError(t("project_manager.invalid_name"));
+      return;
+    }
     if (!computerId || !executorKind || modelProblem || !defaultRole) {
       const nextErrors: typeof fieldErrors = {};
       if (!computerId) nextErrors.computerId = t("agents_page.create_computer_required");
@@ -175,7 +187,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated }: CreateAg
     setError(null);
     setIsBusy(true);
     try {
-      const result = await createAgent({
+      const profile: CreateAgentInput = {
         computerId,
         executorKind,
         defaultRole,
@@ -183,13 +195,20 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated }: CreateAg
         ...(model.trim() ? { modelPolicy: modelPolicyFor(model) } : {}),
         displayName: displayName.trim() || undefined,
         profileImageUrl,
-      });
+      };
+      if (projectBot) {
+        await projectBot.save(profile);
+        onClose();
+        return;
+      }
+      const result = await createAgent(profile);
       queryClient.setQueryData([USER_AGENT_RECORD_QUERY_KEY, result.agent.id], result);
       await queryClient.invalidateQueries({ queryKey: [USER_AGENTS_QUERY_KEY] });
-      onCreated(result.agent);
+      onCreated?.(result.agent);
       onClose();
     } catch (err) {
-      setError(t("agents_page.create_error", { message: err instanceof Error ? err.message : String(err) }));
+      setError(err instanceof RelayApiError && err.code?.startsWith("project_bot_name_")
+        ? t("project_manager.invalid_name") : t("agents_page.create_error", { message: err instanceof Error ? err.message : String(err) }));
     } finally {
       setIsBusy(false);
     }
@@ -199,21 +218,43 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated }: CreateAg
     <Drawer
       open={open}
       onClose={() => { void requestClose(); }}
-      title={t("agents_page.create_title")}
+      kicker={project?.name}
+      title={t(project ? bot ? "project_manager.change" : "project_manager.assign_role" : "agents_page.create_title")}
       width="form"
       footerNotice={error ? <Alert variant="boxed">{error}</Alert> : undefined}
       footer={
         <>
+          {bot && projectBot ? (
+            <Button type="button" variant="destructive" disabled={isBusy} onClick={async () => {
+              setIsBusy(true);
+              try {
+                await projectBot.save(null);
+              } catch (err) {
+                setError(err instanceof Error ? err.message : String(err));
+              } finally {
+                setIsBusy(false);
+              }
+            }}>
+              {t("project_manager.delete_bot")}
+            </Button>
+          ) : null}
           <Button size="cta" type="button" variant="ghost" onClick={() => { void requestClose(); }} disabled={isBusy}>
             {t("admin.v2.cancel")}
           </Button>
           <Button size="cta" type="submit" form={formId} loading={isBusy} disabled={computers.isLoading || computerOptions.length === 0}>
-            {isBusy ? t("agents_page.create_creating") : t("agents_page.create_submit")}
+            {isBusy ? t("agents_page.create_creating") : t(project ? "project.member_save" : "agents_page.create_submit")}
           </Button>
         </>
       }
     >
       <form id={formId} className="adm-form create-agent-form" onSubmit={(event) => void handleSubmit(event)} noValidate>
+        {project ? (
+          <Field required label={t("project_manager.bot_name")} hint={t("project_manager.name_hint")}>
+            <Input value={displayName} onChange={event => setDisplayName(event.target.value)}
+              maxLength={64} disabled={isBusy} autoComplete="off" data-modal-initial-focus
+              placeholder={t("project_manager.title")} />
+          </Field>
+        ) : null}
         <Field
           label={t("agents_page.create_computer_label")}
           labelId={computerLabelId}
@@ -224,7 +265,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated }: CreateAg
         >
           <ComputerSelect
             ref={computerTriggerRef}
-            initialFocus
+            initialFocus={!project}
             options={computerOptions}
             value={computerId}
             onChange={(value) => {
@@ -234,7 +275,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated }: CreateAg
               clearFieldError("model");
             }}
             placeholder={computerPlaceholder}
-            disabled={isBusy || computers.isLoading || computerOptions.length === 0}
+            disabled={!!project || isBusy || computers.isLoading || computerOptions.length === 0}
             labelledBy={computerLabelId}
             required
             error={Boolean(fieldErrors.computerId)}
@@ -320,7 +361,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated }: CreateAg
         <details ref={optionalFieldsRef} className="task-drawer-more">
           <summary><span className="task-drawer-more-title">{t("backlog.more_options")}</span></summary>
           <div className="task-drawer-more-body">
-            <Field label={t("agents_page.create_name_label")} optional={t("admin.v2.optional")}>
+            {!project ? <Field label={t("agents_page.create_name_label")} optional={t("admin.v2.optional")}>
               <Input
                 name="create-agent-display-name"
                 autoComplete="off"
@@ -331,7 +372,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated }: CreateAg
                 maxLength={64}
                 disabled={isBusy}
               />
-            </Field>
+            </Field> : null}
             {executorKind ? (
               <Field
                 label={t("agents_page.model_label")}

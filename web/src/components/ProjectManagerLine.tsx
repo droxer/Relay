@@ -19,26 +19,27 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-/** Project delegate and discussion shortcuts. Legacy leads remain task-capable until designated. */
+/** Project delegate and discussion shortcuts. */
 export function ProjectManagerLine({ project, agents, onManage, onDiscuss, discussing = false }: {
   project: ProjectListItem;
   agents: readonly (AgentBadge & Pick<UserAgent, "deletedAt" | "defaultRole" | "roleLevel">)[];
   /** Opens where the role is assigned; absent when the viewer cannot edit. */
   onManage?: () => void;
-  /** Opens the lead Thread, with a topic's question drafted when one is
-   *  picked; absent when the viewer cannot talk to the lead here. */
+  /** Opens the bot Thread, with a topic's question drafted when one is
+   *  picked; absent when the viewer cannot talk to the bot here. */
   onDiscuss?: (topic?: ProjectLeadTopic) => void;
   discussing?: boolean;
 }) {
   const { t } = useTranslation();
-  const member = project.members.find((candidate) => candidate.agentId === project.leadAgentId);
+  const member = project.members.find((candidate) => candidate.agentId === project.botAgentId);
   const label = t("project.roles.project_manager");
+  const botLabel = project.botName ? `@${project.botName}` : label;
 
   if (!member) {
     return (
       <div className="project-manager-line is-open" role="group" aria-label={label}>
         <span className="project-manager-line-text">
-          <span className="project-manager-line-role">{label}</span>
+          <span className="project-manager-line-role">{botLabel}</span>
           <span className="project-manager-line-empty">{t("project_manager.unassigned_role")}</span>
         </span>
         {onManage ? (
@@ -73,9 +74,11 @@ export function ProjectManagerLine({ project, agents, onManage, onDiscuss, discu
         name={name}
       />
       <span className="project-manager-line-text">
-        <a className="project-manager-line-name" href={href} onClick={openAgent}>{name}</a>
+        {project.botName ? <span className="project-manager-line-name">{botLabel}</span> : null}
+        {!project.botAgent ? <a className={project.botName ? "project-manager-line-role" : "project-manager-line-name"} href={href} onClick={openAgent}>{name}</a> : null}
         <span className="project-manager-line-role">
-          <span>{project.botAgentId ? label : t("project_manager.legacy_role")}</span>
+          <span>{label}</span>
+          {project.botAgent ? <span className="project-bot-private">{t("project_manager.private")}</span> : null}
           {roleIdentity?.defaultRole ? (
             <>
               <span aria-hidden="true">·</span>
@@ -83,7 +86,7 @@ export function ProjectManagerLine({ project, agents, onManage, onDiscuss, discu
             </>
           ) : null}
         </span>
-        <span className="project-bot-hint">{t(project.botAgentId ? "project_manager.bot_hint" : "project_manager.legacy_hint")}</span>
+        <span className="project-bot-hint">{t("project_manager.bot_hint")}</span>
       </span>
       {!enabled ? <TonePill tone="neutral" label={t("project.member_disabled")} /> : null}
       {enabled && !available ? <TonePill tone="warn" label={t("project.member_missing")} /> : null}
@@ -93,7 +96,7 @@ export function ProjectManagerLine({ project, agents, onManage, onDiscuss, discu
           {onDiscuss && enabled ? <LeadDiscussActions onDiscuss={onDiscuss} discussing={discussing} /> : null}
           {onManage ? (
             <Button type="button" variant="ghost" size="dense" onClick={onManage}>
-              {t(project.botAgentId ? "project_manager.change" : "project_manager.assign_role")}
+              {t(project.botAgent ? "project_manager.change" : "project_manager.assign_role")}
             </Button>
           ) : null}
         </span>

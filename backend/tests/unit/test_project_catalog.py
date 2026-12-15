@@ -16,7 +16,7 @@ def member(agent_id, *, enabled=True):
 def update(current, members, *, disabled=(), misplaced=(), lead="lead", foreign=()):
     return update_project_payload(
         "alice", current,
-        dict(expectedVersion=1, members=members, leadAgentId=lead),
+        dict(expectedVersion=1, members=members, botAgentId=lead),
         agent_store=SimpleNamespace(get_agent=lambda agent_id: dict(
             id=agent_id, enabled=agent_id not in disabled,
             supervisorUserId="bob" if agent_id in foreign else "alice")),
@@ -27,7 +27,7 @@ def update(current, members, *, disabled=(), misplaced=(), lead="lead", foreign=
 
 def project():
     return dict(members=[member("lead"), member("a"), member("b")],
-                leadAgentId="lead", computerId="computer")
+                botAgentId="lead", computerId="computer")
 
 
 @pytest.mark.parametrize("unhealthy", ["disabled", "misplaced"])

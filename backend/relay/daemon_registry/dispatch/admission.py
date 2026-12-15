@@ -267,7 +267,7 @@ class RunAdmissionMixin(RegistryState):
             # Validation may consult monitor_nodes(), whose reaper must not see
             # a request after it has transitioned to running but before its
             # first command is linked.
-            self.logical_assignment_validator(assignment)
+            self.logical_assignment_validator({**assignment, "_sessionId": request["sessionId"]})
         with self.dispatch_lock, self.dispatch_scope([request["nodeId"]]):
             request = self.daemon_store.get_run_request(request_id)
             if not request:

@@ -3,10 +3,12 @@ from __future__ import annotations
 
 from typing import Any
 from fastapi import APIRouter, HTTPException, Query, Request
+from ...agents.creation import AgentCreationError
+from ...projects.bot import bot_name, private_bot_patch
 from ...projects.manager import ManagerError, create_manager_conversation, manager_candidates, manager_role_patch, manager_view, visible_manager_proposals
 from ...projects.manager_reads import manager_overview, read_manager_tool
 from ...projects.manager_proposals import apply_proposal, stage_proposal
-from ...core.project_roles import command_project_access, project_lead_id
+from ...core.project_roles import command_project_access, project_bot_id
 from ...projects.runtime import project_work_error
 from ...tasks.requests import TaskRequestError
 from ...tasks.prerequisites import PrerequisiteError
@@ -55,17 +57,27 @@ def get_thread_proposals(
 @router.put("/projects/{project_id}/manager")
 def set_manager(project_id: str, request: Request, ctx: AppContextDep, *, _request_body: JsonBodyDep) -> dict[str, Any]:
     project = _owned(ctx, request, project_id, writable=True)
-    agent_id = _request_body.get("agentId")
-    if not isinstance(agent_id, str) or agent_id not in [a["id"] for a in manager_candidates(ctx, project)]:
-        raise HTTPException(400, "manager_agent_ineligible")
     version = _request_body.get("expectedVersion")
     if not isinstance(version, int) or isinstance(version, bool):
         raise HTTPException(400, "project_expected_version_required")
     try:
-        project = ctx.project_store.update_project(project_id, manager_role_patch(ctx, project, agent_id), expected_version=version)
+        if "agent" in _request_body:
+            if "agentId" in _request_body:
+                raise ManagerError("project_bot_invalid", 400)
+            patch = private_bot_patch(ctx, project, _request_body["agent"])
+        else:
+            if project.get("botAgent"):
+                raise ManagerError("project_bot_private")
+            agent_id = _request_body.get("agentId", "")
+            if agent_id is not None and (not isinstance(agent_id, str) or agent_id not in [a["id"] for a in manager_candidates(ctx, project)]):
+                raise ManagerError("manager_agent_ineligible", 400)
+            patch = manager_role_patch(ctx, project, agent_id)
+            if "botName" in _request_body:
+                patch["botName"] = bot_name(ctx, project, _request_body["botName"])
+        project = ctx.project_store.update_project(project_id, patch, expected_version=version)
     except ProjectVersionConflict as error:
         raise HTTPException(409, "project_version_conflict") from error
-    except ManagerError as error:
+    except (AgentCreationError, ManagerError) as error:
         raise HTTPException(error.status, error.code) from error
     return manager_view(ctx, project)
 
@@ -156,7 +168,7 @@ def manager_tool(sandbox_id: str, request: Request, ctx: AppContextDep, *, _requ
             return {"proposal": stage_proposal(ctx, project, command, arguments.get("operations"))}
         return read_manager_tool(
             ctx, project, _request_body.get("tool", ""), arguments,
-            include_management_details=access[1] == "manage" and project_lead_id(project) == command.get("logicalAgentId"),
+            include_management_details=access[1] == "manage" and project_bot_id(project) == command.get("logicalAgentId"),
         )
     except ManagerError as error:
         raise HTTPException(error.status, error.code) from error

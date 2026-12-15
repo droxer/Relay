@@ -2,7 +2,7 @@
 
 from typing import Any
 from ..core.computer_identity import computer_id
-from ..core.project_roles import command_project_access, project_lead_id
+from ..core.project_roles import command_project_access, project_bot_id
 from ..persistence.account.mcp_tokens import DatabaseMcpTokenStore
 from ..persistence.sql import names_no_uuid_row
 from .errors import McpError
@@ -55,7 +55,7 @@ def authorize(ctx: Any, token: str | None) -> dict[str, Any]:
     ):
         raise McpError(401, "This Computer is no longer connected to its owner.")
     # A local CLI credential identifies its owner/Computer, never a Project
-    # Agent. Only a command-bound identity can exercise the lead's authority.
+    # Agent. Only a command-bound identity can exercise the bot's authority.
     return {**grant, "access": "read"}
 
 
@@ -65,7 +65,7 @@ def may_manage(grant: dict[str, Any]) -> bool:
 
 def project_management_allowed(grant: dict[str, Any], project: dict[str, Any]) -> bool:
     agent_id = grant.get("agentId")
-    return bool(grant.get("commandId") and may_manage(grant) and agent_id and project_lead_id(project) == agent_id)
+    return bool(grant.get("commandId") and may_manage(grant) and agent_id and project_bot_id(project) == agent_id)
 
 
 def assert_project_manage(grant: dict[str, Any], project: dict[str, Any]) -> None:

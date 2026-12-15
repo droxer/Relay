@@ -54,7 +54,8 @@ export function useComposerRouting({
   );
   const effectiveSelectableLogicalAgents = useMemo(() => {
     if (activeProject) {
-      return addressableThreadAgents(logicalAgents, projectThreadRoster(activeProject, logicalAgents));
+      const agents = activeProject.botAgent ? [activeProject.botAgent, ...logicalAgents] : logicalAgents;
+      return addressableThreadAgents(agents, projectThreadRoster(activeProject, agents));
     }
     if (activeTeamRoster) {
       return addressableThreadAgents(selectableLogicalAgents, activeTeamRoster)
@@ -70,8 +71,8 @@ export function useComposerRouting({
   const activeLogicalAgentId = activeTarget?.id ?? null;
   const activeAgent = activeTarget?.executorKind ?? chosenExecutor;
   const threadMentionCandidates = useMemo(
-    () => mentionCandidates(composerLogicalAgents),
-    [composerLogicalAgents],
+    () => mentionCandidates(composerLogicalAgents, activeProject),
+    [composerLogicalAgents, activeProject],
   );
   const requiresRuntimeSelection = initializingThread && !activeProject;
   // The team this round runs, for the picker: a staged pick, another team

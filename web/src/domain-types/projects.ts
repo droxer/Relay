@@ -17,7 +17,7 @@ export interface ProjectMember {
   responsibilities: string;
   instructions?: string;
   enabled: boolean;
-  /** Compatibility alias derived from the Project's leadAgentId. */
+  /** Compatibility alias derived from the Project's botAgentId. */
   projectManager?: boolean;
 }
 
@@ -34,7 +34,7 @@ export interface ProjectSetupProposal {
   description?: string;
   context?: string;
   rationale?: string;
-  leadAgentId?: string;
+  botAgentId?: string;
   members?: Array<{
     agentId: string;
     role?: ProjectRole;
@@ -129,6 +129,8 @@ export interface ProjectRecord {
   /** Derived from the roster: the member carrying `projectManager`. */
   managerAgentId?: string | null;
   managerThreadId?: string | null;
+  botName?: string;
+  botAgent?: import("./agents.ts").UserAgent | null;
   id: string;
   ownerUserId: string;
   name: string;
@@ -151,7 +153,6 @@ export interface ProjectRecord {
   workspaceSubpath: string;
   /** The existing directory on the computer the project links, when it links one. */
   workspaceHostPath?: string;
-  leadAgentId: string | null;
   /** A dedicated delegate cannot execute this Project’s Tasks. */
   botAgentId?: string | null;
   members: ProjectMember[];
@@ -171,7 +172,7 @@ export type ProjectSetupSummary = Pick<ProjectSetup, "state" | "mode" | "threadI
 
 export interface ProjectDirectoryEntry extends Pick<ProjectRecord,
   "id" | "ownerUserId" | "name" | "computerId" | "workspaceLayout" | "workspaceSubpath"
-  | "leadAgentId" | "botAgentId" | "managerAgentId" | "managerThreadId" | "enabled" | "version"
+  | "botAgentId" | "botName" | "botAgent" | "managerAgentId" | "managerThreadId" | "enabled" | "version"
   | "createdAt" | "updatedAt" | "archivedAt" | "contextSummary" | "predefinedWorkflows"
 > {
   view: "directory";
@@ -193,7 +194,7 @@ export interface ProjectsResponse {
 }
 
 export interface CreateProjectInput {
-  /** Omitted: the lead holds the role. Null: nobody does yet. */
+  /** Legacy alias for botAgentId. */
   managerAgentId?: string | null;
   name: string;
   description?: string;
@@ -202,8 +203,7 @@ export interface CreateProjectInput {
   daemonNodeId: string;
   /** An existing absolute directory on that computer; omitted creates a new one. */
   workspaceHostPath?: string;
-  leadAgentId?: string | null;
-  botAgentId?: string;
+  botAgentId?: string | null;
   members: Array<{
     agentId: string;
     instructions?: string;
@@ -218,8 +218,7 @@ export interface UpdateProjectInput {
   description?: string;
   goal?: string;
   context?: string;
-  leadAgentId?: string | null;
-  botAgentId?: string;
+  botAgentId?: string | null;
   members?: CreateProjectInput["members"];
   /** One roster edit against expectedVersion. */
   memberChange?: ProjectMemberChange;

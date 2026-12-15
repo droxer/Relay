@@ -19,8 +19,6 @@ export interface SetupMemberDraft {
   instructions?: string;
   include: boolean;
   issue?: ProjectSetupMemberIssue;
-  /** Legacy proposal hint; the applied leadAgentId determines management. */
-  projectManager?: boolean;
 }
 
 export interface SetupTaskDraft {
@@ -43,7 +41,6 @@ export interface SetupDraft {
   goal: string;
   description: string;
   context: string;
-  leadAgentId: string | null;
   members: SetupMemberDraft[];
   tasks: SetupTaskDraft[];
 }
@@ -81,14 +78,12 @@ export function setupDraftFromProposal(proposal: ProjectSetupProposal, project: 
     ...(member.instructions ? { instructions: member.instructions } : {}),
     include: !member.issue,
     ...(member.issue ? { issue: member.issue } : {}),
-    ...(member.projectManager ? { projectManager: true } : {}),
   }));
   return {
     name: proposal.name ?? project.name,
     goal: proposal.goal ?? project.goal ?? "",
     description: proposal.description ?? project.description ?? "",
     context: proposal.context ?? project.context ?? "",
-    leadAgentId: effectiveLead(members, proposal.leadAgentId ?? null),
     members,
     tasks: (proposal.tasks ?? []).map((task, index) => ({
       ...task,
@@ -96,13 +91,6 @@ export function setupDraftFromProposal(proposal: ProjectSetupProposal, project: 
       include: true,
     })),
   };
-}
-
-/** The lead must be a kept member; otherwise the first kept one. */
-export function effectiveLead(members: readonly SetupMemberDraft[], leadAgentId: string | null): string | null {
-  const kept = members.filter(memberKept);
-  if (kept.some((member) => member.agentId === leadAgentId)) return leadAgentId;
-  return kept[0]?.agentId ?? null;
 }
 
 /** Save the brief and roster. When selected Tasks are being created, their
@@ -113,13 +101,15 @@ export function setupApplyInput(
   { resolveSetup = true }: { resolveSetup?: boolean } = {},
 ): UpdateProjectInput {
   const kept = draft.members.filter(memberKept);
-  const managerId = effectiveLead(draft.members, draft.leadAgentId);
   const members = kept.map(({ agentId, instructions }) => ({
     agentId,
     ...(instructions?.trim() ? { instructions: instructions.trim() } : {}),
     enabled: true,
-    ...(agentId === managerId ? { projectManager: true } : {}),
   }));
+  const bot = project.members.find(member => member.agentId === project.botAgentId);
+  if (members.length && bot && !members.some(member => member.agentId === bot.agentId)) {
+    members.push({ agentId: bot.agentId, enabled: bot.enabled });
+  }
   const name = draft.name.trim();
   return {
     expectedVersion: project.version,
@@ -127,7 +117,7 @@ export function setupApplyInput(
     ...changed("goal", draft.goal, project.goal),
     ...changed("description", draft.description, project.description),
     ...changed("context", draft.context, project.context),
-    ...(members.length ? { members, leadAgentId: managerId, ...(managerId ? { botAgentId: managerId } : {}) } : {}),
+    ...(members.length ? { members } : {}),
     ...(resolveSetup ? { setupResolution: "applied" } : {}),
   };
 }

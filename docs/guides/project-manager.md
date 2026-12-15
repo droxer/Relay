@@ -1,19 +1,16 @@
 # Project Bot and Relay MCP
 
-Choose **Project Bot** when creating a Project or editing an Agent in
-**Collaboration**. The bot acts for you in this Project. Ask it to explain
-progress, plan work, coordinate other Agents or manage the backlog. Use
-**Discuss** on the dashboard, mention the bot in a Project Conversation
-or include it in a group discussion.
+A Project works with or without a bot. To add one, open the Project dashboard
+and choose **Create Project Bot**. Give it a name, choose an Agent Runtime
+and role, and optionally set the model and level. The Computer is fixed to
+the Project. The bot appears only in that Project. For example, type
+`@Atlas What should we tackle next?` in a Project Conversation.
 
-The bot never takes a Task, runs an Automation or performs a Workflow step
-in its Project. Add another enabled Agent to execute work. If you promote
-an Agent with saved assignments, reassign those Tasks and Workflow steps
-before starting them again. The same Agent remains eligible elsewhere.
-
-Existing Projects with only a legacy lead keep their execution behavior.
-Designating a bot reserves the selected Agent for coordination. The dashboard
-shows which role the Agent holds.
+Use **Edit bot** to change its profile while keeping its identity. You cannot
+replace it with another Agent. **Delete bot** removes it from the Project
+and keeps existing Tasks and discussion history. A bot coordinates work.
+Other Agents execute Tasks, Automations and Workflow steps. Manage those
+Agents in **Collaboration**.
 
 Each click on **Discuss** starts a new Project Conversation (`useProjectLeadDiscussion` →
 `POST /projects/{id}/manager/conversation`). The menu offers everyday
@@ -21,13 +18,10 @@ topics (`web/src/lib/projectLeadTopics.ts`: project update over the last seven
 days, what needs me, next tasks, plan work) that open a new Thread with an
 unsent question drafted in its composer.
 
-Each discussion appears in Threads, where the owner can reopen it and continue
-the conversation. A new discussion starts with the current bot as its first
-participant and selects the Project Bot role in the composer. Relay resolves
-messages addressed to the role against the current assignment when dispatching
-them, including queued follow-ups. After a handover, the next message to the
-role reaches the new bot in the same Thread, with its conversation history.
-The owner can still select or mention individual Agents.
+Reopen private bot discussions in the Project's **Discussions** tab.
+A new discussion starts with the bot as its first participant. Messages to
+the bot resolve within the Project at dispatch, including queued follow-ups.
+The owner can also select or mention individual Agents.
 
 To start a Project Conversation, open **New chat** and choose a **Project**
 below the composer. **New discussion** in the Project's **Discussions** tab
@@ -48,9 +42,9 @@ and reconciles runs.
 
 ## Capability resolution
 
-Relay stores the dedicated delegate in `botAgentId` and keeps `leadAgentId`,
-`managerAgentId` and the member's `projectManager` flag aligned for existing
-clients. The round manifest pins the Project, Agent and binding revision.
+Relay stores the private Agent with its Project and identifies it by
+`botAgentId`. Existing linked bots remain supported. A legacy lead alone gives
+no management access. The round manifest pins the Project, Agent and binding revision.
 Only the holder's assignment receives management tools. Setup drafts use
 a separate planning contract. Proposals appear in the Thread that produced them.
 

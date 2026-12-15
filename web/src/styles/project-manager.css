@@ -27,7 +27,7 @@
   white-space: nowrap;
 }
 
-.project-manager-line-name:hover {
+a.project-manager-line-name:hover {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -136,4 +136,12 @@
 
   .manager-field select,
   .manager-operation legend label { min-height: var(--touch-target); }
+}
+
+.project-bot-private {
+  padding: 1px var(--sp-2);
+  border: var(--hairline);
+  border-radius: var(--r-2);
+  color: var(--ink-2);
+  white-space: nowrap;
 }

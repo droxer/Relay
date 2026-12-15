@@ -1,9 +1,6 @@
-"""Project Lead management, with legacy manager wire fields for compatibility.
+"""Only the Project Bot manages work. Legacy lead IDs never grant authority.
 
-The Project's leadAgentId is authoritative. projectManager and managerAgentId
-are derived aliases so existing daemons and clients keep the same tool contract.
-An explicit botAgentId reserves the holder for coordination in this Project.
-Projects with only a legacy execution lead retain their saved assignments.
+Keep the old wire aliases for clients and daemon snapshots.
 """
 from typing import Any
 
@@ -11,6 +8,7 @@ from .role_charters import ROLE_CHARTERS, role_charter
 
 # Earlier releases stored the responsibility as a member role. It is still
 # accepted on the wire and upgraded wherever a roster is read.
+PROJECT_BOT_ADDRESS = "@project-bot"
 LEGACY_PROJECT_MANAGER_ROLE = "project_manager"
 LEGACY_MANAGER_FALLBACK_ROLE = "planner"
 _LEGACY_MANAGER_RESPONSIBILITIES = (
@@ -22,7 +20,7 @@ PROJECT_MANAGER_RESPONSIBILITIES = (
     "Workflows, monitor progress, and start or stop Task execution through Relay."
 )
 # Fields that earlier releases stored on the Project beside the roster.
-RETIRED_MANAGER_FIELDS = ("managerInitialized",)
+RETIRED_MANAGER_FIELDS = ("managerInitialized", "leadAgentId")
 
 
 def upgrade_member(member: dict[str, Any]) -> dict[str, Any]:
@@ -81,9 +79,25 @@ def project_member_ids(project: dict[str, Any]) -> set[str]:
     }
 
 
-def project_lead_id(project: dict[str, Any]) -> str | None:
-    lead_id = project.get("leadAgentId")
-    return lead_id if lead_id and lead_id in project_member_ids(project) else None
+def private_bot(project: dict[str, Any] | None, agent_id: str | None) -> dict[str, Any] | None:
+    bot = (project or {}).get("botAgent")
+    if bot and project and bot["id"] == agent_id == project_bot_id(project):
+        return bot
+    return None
+
+
+def bot_placement(bot: dict[str, Any]) -> dict[str, Any]:
+    """The private Agent always runs on its Project's Computer."""
+    return {
+        "id": bot["id"], "agentId": bot["id"], "agentVersion": bot["version"],
+        "supervisorUserId": bot["supervisorUserId"], "computerId": bot["computerId"],
+        "executorKind": bot["executorKind"], "desiredState": "active",
+    }
+
+
+def project_bot_id(project: dict[str, Any]) -> str | None:
+    bot_id = project.get("botAgentId")
+    return bot_id if bot_id and bot_id in project_member_ids(project) else None
 
 
 def with_project_lead_discussion(session: dict[str, Any]) -> dict[str, Any]:
@@ -108,10 +122,10 @@ def project_manager_id(members: list[dict[str, Any]]) -> str | None:
 
 def project_with_manager(project: dict[str, Any]) -> dict[str, Any]:
     """A stored Project as clients see it: upgraded roster, derived holder."""
-    lead_id = project.get("leadAgentId")
+    bot_id = project.get("botAgentId")
     members = [
         {**{k: v for k, v in member.items() if k != "projectManager"},
-         **({"projectManager": True} if member["agentId"] == lead_id else {})}
+         **({"projectManager": True} if member["agentId"] == bot_id else {})}
         for member in upgrade_members(project.get("members") or [])
     ]
     current = {k: v for k, v in project.items() if k not in RETIRED_MANAGER_FIELDS}
@@ -126,7 +140,7 @@ def project_with_manager(project: dict[str, Any]) -> dict[str, Any]:
                 item["instructions"] = guidance
             entries.append(item)
         current["setup"] = {**setup, "proposal": {**proposal, "members": entries}}
-    return {**current, "members": members, "managerAgentId": project_manager_id(members)}
+    return {**current, "members": members, "botAgentId": bot_id, "managerAgentId": project_manager_id(members)}
 
 
 def manager_roster(members: list[dict[str, Any]], agent_id: str | None, default_roles: dict[str, str]) -> list[dict[str, Any]]:
@@ -155,11 +169,11 @@ def manager_roster(members: list[dict[str, Any]], agent_id: str | None, default_
 
 def manager_run_context(project: dict[str, Any], agent_id: str | None) -> dict[str, Any] | None:
     """Resolve capability from the enabled Project role, independently of a Thread."""
-    holder = project_lead_id(project)
+    holder = project_bot_id(project)
     if not holder or agent_id != holder:
         return None
     return {"projectId": project["id"], "agentId": holder, "bindingRevision": project["version"],
-            **({"isBot": True} if project.get("botAgentId") == holder else {})}
+            "isBot": True}
 
 
 def round_manager_context(project_snapshot: dict[str, Any] | None, assignments: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -173,7 +187,7 @@ def round_manager_context(project_snapshot: dict[str, Any] | None, assignments: 
         return None
     project = {"id": project_snapshot["projectId"], "version": project_snapshot["projectRevision"],
                "botAgentId": project_snapshot.get("botAgentId"),
-               "members": project_snapshot.get("members") or [], "leadAgentId": project_snapshot.get("leadAgentId")}
+               "members": project_snapshot.get("members") or []}
     return next((context for assignment in assignments
                  if (context := manager_run_context(project, assignment.get("agentId")))), None)
 
@@ -182,12 +196,12 @@ def project_reader_context(project_snapshot: dict[str, Any] | None, agent_id: st
     """Project member access, using the existing reader wire field.
 
     Enabled Project Agents read Project records and manage the Tasks they create.
-    The Lead's context also grants authority over the entire Project backlog.
+    The bot's context also grants authority over the entire Project backlog.
     """
     if not project_snapshot or not agent_id:
         return None
     members = [m for m in project_snapshot.get("members") or [] if m.get("enabled", True)]
-    if not any(m.get("agentId") == agent_id for m in members) or project_snapshot.get("leadAgentId") == agent_id:
+    if not any(m.get("agentId") == agent_id for m in members) or project_snapshot.get("botAgentId") == agent_id:
         return None
     return {"projectId": project_snapshot["projectId"], "agentId": agent_id,
             "bindingRevision": project_snapshot["projectRevision"]}

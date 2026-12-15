@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from functools import partial
 from typing import Any
-from ...projects.manager import initial_manager_id, manager_role_patch, ManagerError
+from ...projects.manager import initial_manager_id, manager_role_patch, ManagerError, with_bot_availability
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
@@ -100,11 +100,19 @@ def list_projects(request: Request, ctx: AppContextDep) -> dict[str, Any] | Resp
     if view == "index":
         return private_conditional_json(request, {"projects": ctx.project_store.list_project_index(actor["userId"])})
     if view == "directory":
-        return {"projects": ctx.project_store.list_project_directory(actor["userId"])}
-    projects = ctx.project_store.list_projects(actor["userId"], include_archived=True)
+        projects = ctx.project_store.list_project_directory(actor["userId"])
+    else:
+        projects = ctx.project_store.list_projects(actor["userId"], include_archived=True)
+    if any(project.get("botAgent") for project in projects):
+        nodes = ctx.registry.monitor_nodes()
+        projects = [with_bot_availability(project, nodes) for project in projects]
     if view == "summary":
         return {"projects": [_project_summary(project) for project in projects]}
     return {"projects": projects}
+
+
+def _with_bot_status(ctx: AppContextDep, project: dict[str, Any]) -> dict[str, Any]:
+    return with_bot_availability(project, ctx.registry.monitor_nodes()) if project.get("botAgent") else project
 
 
 def _project_summary(project: dict[str, Any]) -> dict[str, Any]:
@@ -175,7 +183,7 @@ async def create_project(
         raise _project_error(error) from error
     try:
         candidate = {**payload, "ownerUserId": actor["userId"]}
-        # A lead alone keeps legacy execution behavior. An explicit manager is a dedicated bot.
+        # A legacy lead alone never opts an Agent out of execution.
         if "botAgentId" in body and body.get("managerAgentId") not in (None, body["botAgentId"]):
             raise ManagerError("manager_agent_ineligible", 400)
         selected = initial_manager_id(ctx, candidate, body.get("botAgentId", body.get("managerAgentId")))
@@ -205,7 +213,7 @@ async def create_project(
         )
     except (ProjectValidationError, ProjectVersionConflict, ValueError) as error:
         raise _project_error(error) from error
-    return {"project": project}
+    return {"project": _with_bot_status(ctx, project)}
 
 
 @router.get("/projects/{project_id}")
@@ -215,7 +223,7 @@ def get_project(
     project = _readable_project(ctx, request, project_id)
     if request.query_params.get("view") == "directory":
         project = _project_directory_entry(project)
-    return private_conditional_json(request, {"project": project})
+    return private_conditional_json(request, {"project": _with_bot_status(ctx, project)})
 
 
 @router.get("/projects/{project_id}/workspace/files")
@@ -309,12 +317,11 @@ def update_project(
         close_setup_task(ctx, project.get("setup"))
     if (
         request.query_params.get("view") == "member-update"
-        and body.keys() <= {"expectedVersion", "leadAgentId", "memberChange"}
-        and current.get("botAgentId") == project.get("botAgentId")
+        and body.keys() <= {"expectedVersion", "botAgentId", "memberChange"}
         and current.get("predefinedWorkflows") == project.get("predefinedWorkflows")
     ):
         return {"projectMemberUpdate": _project_member_update(current, project)}
-    return {"project": project}
+    return {"project": _with_bot_status(ctx, project)}
 
 
 def _project_member_update(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
@@ -332,7 +339,7 @@ def _project_member_update(before: dict[str, Any], after: dict[str, Any]) -> dic
         if fields:
             changes.append({"op": "update" if agent_id in previous else "add", "agentId": agent_id, "fields": fields})
     return {
-        **{key: after[key] for key in ("id", "version", "updatedAt", "leadAgentId", "managerAgentId")},
+        **{key: after[key] for key in ("id", "version", "updatedAt", "botAgentId", "managerAgentId")},
         "baseVersion": before["version"],
         "memberChanges": changes,
     }
@@ -353,7 +360,7 @@ def archive_project(
         raise HTTPException(404, "Project not found.") from error
     except (ProjectValidationError, ProjectVersionConflict, ValueError) as error:
         raise _project_error(error) from error
-    return {"project": project}
+    return {"project": _with_bot_status(ctx, project)}
 
 
 @router.post("/projects/{project_id}/unarchive")
@@ -377,7 +384,7 @@ def unarchive_project(
         raise HTTPException(404, "Project not found.") from error
     except (ProjectValidationError, ProjectVersionConflict, ValueError) as error:
         raise _project_error(error) from error
-    return {"project": project}
+    return {"project": _with_bot_status(ctx, project)}
 
 
 def _required_expected_version(request: Request) -> int:

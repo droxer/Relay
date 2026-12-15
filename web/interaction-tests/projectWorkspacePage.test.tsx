@@ -23,7 +23,7 @@ vi.mock("../src/components/ProjectMemberEditor", () => ({ ProjectMemberEditor: (
 const user: CurrentUser = { id: "u-1", username: "fei", role: "user", userId: "fei" };
 const project = (overrides: Partial<ProjectRecord> = {}): ProjectRecord => ({
   id: "p", ownerUserId: "fei", name: "Launch", computerId: "device:fei:m", workspaceLayout: "project",
-  workspaceSubpath: "projects/p", leadAgentId: null, members: [], enabled: true, version: 1,
+  workspaceSubpath: "projects/p", botAgentId: null, members: [], enabled: true, version: 1,
   createdAt: "2026-09-01T00:00:00Z", updatedAt: "2026-09-01T00:00:00Z", ...overrides,
 });
 const task = (id: string, projectId: string | undefined, deletedAt?: string) =>
@@ -465,7 +465,7 @@ it("moves the Discussions create action into the mobile top bar as the shared ba
           <MobileTopbarSlotContext.Provider value={{ actions: slot, lead: null, title: null }}>
             <ProjectWorkspacePage
               project={project({
-                leadAgentId: "lead-1",
+                botAgentId: "lead-1",
                 members: [{ agentId: "lead-1", role: "lead", responsibilities: "Lead", enabled: true }],
               })}
               agents={[leadAgent]}
@@ -509,4 +509,34 @@ it("moves the Discussions create action into the mobile top bar as the shared ba
     slot.remove();
     window.matchMedia = originalMatchMedia;
   }
+});
+
+it("creates a private bot from the dashboard without opening Collaboration", async () => {
+  const record = project();
+  const writes: unknown[] = [];
+  const node = { id: "node", userId: "fei", workspaceId: "m", online: true, status: "ready", agents: { codex: "ready" } };
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url, options) => {
+    if (String(url).endsWith("/projects/p/manager")) {
+      if (options?.method === "PUT") writes.push(JSON.parse(String(options.body)));
+      return Response.json({
+        project: writes.length ? { ...record, version: 2, botAgentId: "a", botName: "Atlas" } : record,
+        manager: { candidates: [] }, proposals: [],
+      });
+    }
+    return Response.json({ projects: [record], nodes: [node] });
+  });
+  renderPage(record);
+  fireEvent.click(screen.getByRole("button", { name: "project_manager.assign_role" }));
+  const name = await screen.findByRole("textbox", { name: /project_manager.bot_name/ });
+  await waitFor(() => expect(name.hasAttribute("disabled")).toBe(false));
+  fireEvent.change(name, { target: { value: "Atlas" } });
+  const save = screen.getByRole<HTMLButtonElement>("button", { name: "project.member_save" });
+  await waitFor(() => expect(save.disabled).toBe(false));
+  fireEvent.click(save);
+  await waitFor(() => expect(writes).toMatchObject([{
+    agent: { computerId: "device:fei:m", displayName: "Atlas", executorKind: "codex", defaultRole: "planner" },
+    expectedVersion: 1,
+  }]));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.getByRole("tab", { name: "project.dashboard_tab", selected: true })).toBeTruthy();
 });

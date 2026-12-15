@@ -92,7 +92,7 @@ def _prepare_project_setup(
         agent_id = choose_setup_agent(
             candidates,
             body.get("agentId") or (previous.get("agentId") if revising and previous else None),
-            lead_agent_id=project.get("leadAgentId"),
+            bot_agent_id=project.get("botAgentId"),
         )
         nodes = project_runtime_nodes(project, ctx.registry.monitor_nodes())
         if not nodes:
@@ -160,7 +160,7 @@ def _prepare_project_setup(
             project_setup=setup_manifest_block(
                 intent=intent,
                 candidates=[c for c in candidates if c["agentId"] != project.get("botAgentId")]
-                if mode == "plan" else candidates,
+                if mode == "plan" or project.get("botAgent") else candidates,
                 previous_proposal=previous_proposal,
                 draft_id=draft["draftId"],
                 mode=mode,

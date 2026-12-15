@@ -9,6 +9,7 @@ from starlette.concurrency import run_in_threadpool
 from fastapi import APIRouter, HTTPException, Request
 from loguru import logger
 
+from ...core.project_roles import PROJECT_BOT_ADDRESS
 from ...core.thread_attachments import attachment_ids
 from ...core.workflow_selection import requested_workflow_style
 from ...collaboration.queue import change_queue, queue_state
@@ -28,6 +29,20 @@ router = APIRouter()
 
 RECOVERY_KINDS = frozenset({"rerun", "handoff"})
 MODES = frozenset({"action", "ask", "review"})
+
+
+def _message_mentions(
+    ctx: AppContextDep, session: dict[str, Any], owner_id: str, text: str,
+) -> tuple[str, ...]:
+    if not text[_leading_space(text):].startswith("@"):
+        return ()
+    agents = ctx.agent_store.list_agents(supervisor_user_id=owner_id)
+    if session.get("projectId"):
+        project = ctx.project_store.get_project(session["projectId"])
+        if project and project.get("botName"):
+            # Keep the role in queued messages. Resolve it against the roster at admission.
+            agents = [*agents, {"id": PROJECT_BOT_ADDRESS, "displayName": project["botName"]}]
+    return _leading_mention_agent_ids(text, agents)
 
 
 def _leading_mention_agent_ids(
@@ -167,11 +182,8 @@ async def submit_thread_message(
             has_mention=leading_text.startswith("@") and bool(leading_text[1:2].strip()),
         )
         if replay is None:
-            mention_owner_id = session.get("ownerUserId") if actor["isAdmin"] else actor["userId"]
-            mentioned = _leading_mention_agent_ids(
-                text,
-                await run_in_threadpool(ctx.agent_store.list_agents, supervisor_user_id=mention_owner_id),
-            )
+            mention_owner_id = session["ownerUserId"] if actor["isAdmin"] else actor["userId"]
+            mentioned = await run_in_threadpool(_message_mentions, ctx, session, mention_owner_id, text)
             resolved = replace(intent, address_agent_ids=mentioned or intent.address_agent_ids)
             if resolved.address_team_id and resolved.address_agent_ids:
                 raise HTTPException(400, {
@@ -277,8 +289,7 @@ async def update_thread_queue(thread_id: str, request: Request, ctx: AppContextD
             message["addressTeamId"] = team_id
 
     def resolve_queued_address(incoming: dict[str, Any]) -> dict[str, Any]:
-        agents = ctx.agent_store.list_agents(supervisor_user_id=actor["userId"])
-        mentioned = _leading_mention_agent_ids(incoming["text"], agents)
+        mentioned = _message_mentions(ctx, session, actor["userId"], incoming["text"])
         addressed = mentioned or incoming.get("addressAgentIds")
         if incoming.get("addressTeamId") and addressed:
             raise HTTPException(400, "A message addresses either a team or agents, not both.")

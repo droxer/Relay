@@ -49,6 +49,7 @@ import { RoutinesPage } from "./RoutinesPage";
 import { BacklogPage } from "./BacklogPage";
 import { ProjectDashboard, ProjectTaskPlanning, ProjectTasksCreated } from "./ProjectDashboard";
 import { ProjectContextSuggestions } from "./ProjectContextUpkeep";
+import { ProjectBotDrawer } from "./ProjectBotDrawer";
 import { ProjectManagerLine } from "./ProjectManagerLine";
 import { ProjectDiscussionsPanel } from "./ProjectDiscussionsPanel";
 import { canonicalBrowserUrl, navigateToAppPath } from "../lib/appRoute";
@@ -144,19 +145,21 @@ export function ProjectWorkspacePage({
   const directoryEntry = isProjectDirectoryEntry(project);
   const setup = directoryEntry ? project.setupSummary : project.setup;
   const membersReadOnly = projectReadOnly(project);
+  const [choosingBot, setChoosingBot] = useState(false);
   const canPlan = !membersReadOnly && currentUser.userId === project.ownerUserId;
   const showingSetup = pageTab === "dashboard" && canPlan && setupNeedsAttention(setup);
   const { agents: setupAgents } = useUserAgents(currentUser.userId, true, showingSetup);
-  const lead = useOwnAgentBadge(
-    currentUser.userId, project.leadAgentId,
+  const badge = useOwnAgentBadge(
+    currentUser.userId, project.botAgent ? null : project.botAgentId,
     (pageTab === "dashboard" && !showingSetup) || (pageTab === "discussions" && canPlan),
   );
+  const lead = project.botAgent ?? badge;
   const dashboardAgents = showingSetup && setupAgents.length ? setupAgents : agents;
   const managerAgents = lead ? [lead] : dashboardAgents;
   const needsDashboardRecord = pageTab === "dashboard"
     && (Boolean(project.contextSummary?.suggestionCount) || (setupNeedsAttention(setup) && (directoryEntry || Boolean(project.contextSummary))));
   const needsPlanningRecord = pageTab === "dashboard" && canPlan && directoryEntry
-    && (Boolean(project.leadAgentId) || dashboard?.metrics.total === 0 || (!pageOwnsTasks && tasks.length === 0));
+    && (Boolean(project.botAgentId) || dashboard?.metrics.total === 0 || (!pageOwnsTasks && tasks.length === 0));
   const needsProjectRecord = needsDashboardRecord
     || needsPlanningRecord
     || (pageTab === "members" && directoryEntry)
@@ -235,14 +238,14 @@ export function ProjectWorkspacePage({
   ];
 
   const leadDiscussion = useProjectLeadDiscussion({ projectId: project.id, currentUser, onOpenThread });
-  /* Only the owner talks to the lead here (the conversation route is
+  /* Only the owner talks to the bot here (the conversation route is
      owner-scoped), and only while the project can take new work. */
   const canDiscuss = !membersReadOnly
-    && Boolean(project.leadAgentId)
+    && Boolean(project.botAgentId)
     && Boolean(currentUser.userId)
     && currentUser.userId === project.ownerUserId;
-  const leadMember = project.members.find(member => member.agentId === project.leadAgentId);
-  const leadAgent = lead === undefined ? agents.find(agent => agent.id === project.leadAgentId) : lead ?? undefined;
+  const leadMember = project.members.find(member => member.agentId === project.botAgentId);
+  const leadAgent = lead === undefined ? agents.find(agent => agent.id === project.botAgentId) : lead ?? undefined;
   const canDiscussWithLead = canDiscuss && leadMember && projectMemberState(leadMember, leadAgent).enabled;
   const subtitleKey = PROJECT_TAB_SUBTITLE[pageTab];
 
@@ -296,6 +299,7 @@ export function ProjectWorkspacePage({
 
       <div className="workspace-body">
         <TabsContent value="dashboard">
+          {canPlan && choosingBot ? <ProjectBotDrawer key={project.id} project={project} onClose={() => setChoosingBot(false)} /> : null}
           <ProjectDashboard
             confirmation={createdTasks?.projectId === project.id ? (
               <ProjectTasksCreated titles={createdTasks.titles} onOpenBoard={viewCreatedTasks} onDismiss={() => setCreatedTasks(null)} />
@@ -304,7 +308,7 @@ export function ProjectWorkspacePage({
               <ProjectSetupPanel
                 project={projectRecord}
                 setup={projectRecord.setup}
-                agents={dashboardAgents}
+                agents={project.botAgent ? [project.botAgent, ...dashboardAgents] : dashboardAgents}
                 onOpenThread={onOpenThread}
                 onManual={() => setPageTab("members")}
                 onTasksCreated={onTasksCreated}
@@ -317,7 +321,6 @@ export function ProjectWorkspacePage({
                   key={project.id}
                   project={projectRecord}
                   empty={empty}
-                  onAssignLead={() => setPageTab("members")}
                   onOpenBoard={() => setPageTab("tasks")}
                 />
               ) : undefined}
@@ -325,7 +328,7 @@ export function ProjectWorkspacePage({
               <ProjectManagerLine
                 project={project}
                 agents={managerAgents}
-                onManage={membersReadOnly ? undefined : () => setPageTab("members")}
+                onManage={canPlan ? () => setChoosingBot(true) : undefined}
                 onDiscuss={canDiscuss ? leadDiscussion.discuss : undefined}
                 discussing={leadDiscussion.pending}
               />

@@ -125,7 +125,7 @@ def test_deleted_thread_is_not_replaced_with_an_older_review(review_app):
 def test_task_can_start_again_after_deleting_reviewed_thread(monkeypatch):
     with unified_world(monkeypatch) as (app, client, node, _, project, _):
         created = client.post("/api/v1/tasks", json={
-            "title": "Fix the export", "projectId": project["id"], "assignedAgentId": project["leadAgentId"],
+            "title": "Fix the export", "projectId": project["id"], "assignedAgentId": project["members"][0]["agentId"],
         })
         assert created.status_code == 201, created.text
         task_id = created.json()["id"]

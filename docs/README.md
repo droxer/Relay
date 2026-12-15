@@ -8,7 +8,7 @@
 | --- | --- |
 | Get started | [Accounts and onboarding](guides/accounts.md), [install the app](guides/pwa.md) |
 | Organize and run work | [Tasks](guides/task-lifecycle.md), [Automations](guides/automations.md), [Teams and Workflows](guides/team-workflows.md) |
-| Configure Agents | [Agent model](guides/agents.md), [published Skills](guides/skills.md), [Project Lead and Relay MCP](guides/project-manager.md) |
+| Configure Agents | [Agent model](guides/agents.md), [published Skills](guides/skills.md), [Project Bot and Relay MCP](guides/project-manager.md) |
 | Connect services | [Connections](guides/connections.md), [GitHub issue import](guides/github-connection.md) |
 
 ## Deploy and operate

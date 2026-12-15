@@ -1,12 +1,13 @@
 """Project Bot assignment and ordinary Project conversations.
 
-The compatible manager endpoint reserves the selected Agent for coordination
-in this Project while preserving its role on other work.
+Private bots belong to one Project. The manager endpoint also supports
+legacy links to account Agents.
 """
 from __future__ import annotations
 
 from typing import Any
 from ..core.computer_identity import computer_id
+from ..core.node_readiness import is_live_node, ready_runtimes
 from ..core.project_roles import manager_roster
 from ..persistence.events import relay_event
 from ..agents.routing import AgentRoutingError, resolve_agent_assignments
@@ -33,24 +34,23 @@ def manager_candidates(ctx: Any, project: dict[str, Any]) -> list[dict[str, Any]
     ], key=lambda agent: (agent.get("createdAt", ""), agent["id"]))
 
 
-def manager_role_patch(ctx: Any, project: dict[str, Any], agent_id: str) -> dict[str, Any]:
+def manager_role_patch(ctx: Any, project: dict[str, Any], agent_id: str | None) -> dict[str, Any]:
     """The roster update that hands the role to ``agent_id``; roles stay put."""
     defaults = {a["id"]: a.get("defaultRole") or "planner" for a in ctx.agent_store.list_agents(supervisor_user_id=project["ownerUserId"])}
     members = manager_roster(project.get("members", []), agent_id, defaults)
     if len(members) > PROJECT_MEMBER_MAX_COUNT:
         raise ManagerError("project_members_too_many", 400)
-    return {"members": members, "leadAgentId": agent_id, "botAgentId": agent_id}
+    return {"members": members, "botAgentId": agent_id}
 
 
 def initial_manager_id(ctx: Any, project: dict[str, Any], requested: Any = None) -> str | None:
-    """The holder a new Project starts with: the owner's choice, else its lead."""
-    ids = [agent["id"] for agent in manager_candidates(ctx, project)]
+    """Only the owner's explicit choice can grant management access."""
     if requested is not None:
+        ids = [agent["id"] for agent in manager_candidates(ctx, project)]
         if not isinstance(requested, str) or requested not in ids:
             raise ManagerError("manager_agent_ineligible", 400)
         return requested
-    lead = project.get("leadAgentId")
-    return lead if lead in ids else None
+    return None
 
 
 def _manager_reason(
@@ -78,7 +78,7 @@ def _manager_reason(
             agent_store=ctx.agent_store,
             placement_store=ctx.agent_placement_store,
             daemon_nodes=ctx.registry.monitor_nodes(),
-            session_store=ctx.session_store,
+            session_store=ctx.session_store, project=project,
         )
     except AgentRoutingError as error:
         return "manager_computer_busy" if error.code == "capacity_exhausted" else "manager_runtime_unavailable"
@@ -92,6 +92,16 @@ def visible_manager_proposals(ctx: Any, project_id: str, *, thread_id: str | Non
     ]
 
 
+def with_bot_availability(project: dict[str, Any], nodes: list[dict[str, Any]]) -> dict[str, Any]:
+    """Project the current runtime status without persisting it on the private Agent."""
+    bot = project.get("botAgent")
+    if not bot:
+        return project
+    live = [n for n in nodes if is_live_node(n) and computer_id(n) == project["computerId"]]
+    ready = bot["executorKind"] in ready_runtimes(live)
+    return {**project, "botAgent": {**bot, "placements": [], "availability": "ready" if ready else "offline"}}
+
+
 def manager_view(ctx: Any, project: dict[str, Any]) -> dict[str, Any]:
     """What the owner sees about the role. Reads only; never writes."""
     historical_ids: set[str] = set()
@@ -102,7 +112,7 @@ def manager_view(ctx: Any, project: dict[str, Any]) -> dict[str, Any]:
             historical_ids = {run["logicalAgentId"] for run in header.get("agentRuns", []) if run.get("logicalAgentId")}
         except KeyError:
             thread_id = None
-    candidates = manager_candidates(ctx, project)
+    candidates = [project["botAgent"]] if project.get("botAgent") else manager_candidates(ctx, project)
     names = {a["id"]: a["displayName"] for a in candidates}
     for agent_id in historical_ids - names.keys():
         previous = ctx.agent_store.get_agent(agent_id)
@@ -111,7 +121,7 @@ def manager_view(ctx: Any, project: dict[str, Any]) -> dict[str, Any]:
     agent = next((a for a in candidates if a["id"] == project.get("managerAgentId")), None)
     nodes = [n for n in ctx.registry.monitor_nodes() if n.get("online") and computer_id(n) == project["computerId"]]
     tools = any("project-manager-mcp" in (n.get("capabilities") or []) for n in nodes)
-    return {"project": {**project, "managerThreadId": thread_id}, "manager": {
+    return {"project": {**with_bot_availability(project, nodes), "managerThreadId": thread_id}, "manager": {
         "agentId": project.get("managerAgentId"), "threadId": thread_id,
         "agentName": (agent or {}).get("displayName"), "agentNames": names, "toolsAvailable": tools,
         "reason": _manager_reason(ctx, project, agent, nodes, tools),
@@ -123,19 +133,19 @@ def manager_view(ctx: Any, project: dict[str, Any]) -> dict[str, Any]:
 
 
 def create_manager_conversation(ctx: Any, project_id: str) -> dict[str, str]:
-    """Start a Project Conversation addressed to the Lead role by default."""
+    """Start a Project Conversation addressed to the bot by default."""
     with ctx.project_store.manager_transaction(project_id) as project:
         if code := project_work_error(project):
             raise ManagerError(code)
         agent_id = project.get("managerAgentId")
         if not agent_id:
             raise ManagerError("manager_unconfigured")
-        role = "Project Bot" if project.get("botAgentId") else "Coordinator"
         session = ctx.session_store.create_session({
             "workspacePath": "", "workspaceLayout": "project", "workspaceSubpath": project["workspaceSubpath"],
             "ownerUserId": project["ownerUserId"], "computerId": project["computerId"], "projectId": project["id"],
             "projectLeadDiscussion": True,
-            "title": f"{project['name']} · {role}", "taskGoal": "", "participants": ["human"],
+            "privateBotDiscussion": bool(project.get("botAgent")),
+            "title": f"{project['name']} · {project.get('botName') or 'Project Bot'}", "taskGoal": "", "participants": ["human"],
         })
         ctx.session_store.append_event(session["id"], relay_event("thread.participants_joined", session["id"], {
             "agentIds": [agent_id], "actorUserId": project["ownerUserId"],

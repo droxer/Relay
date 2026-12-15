@@ -189,7 +189,7 @@ class AssignmentDeliveryMixin(RegistryState):
                 and self.logical_assignment_validator
                 and assignment.get("agentId")
             ):
-                self.logical_assignment_validator(assignment)
+                self.logical_assignment_validator({**assignment, "_sessionId": run_request["sessionId"]})
             liveness = self._liveness(sandbox)
             if not liveness["online"]:
                 raise ValueError("Runtime node heartbeat is not live.")

@@ -60,7 +60,7 @@ export function agentOnComputer(
  * `project_thread_assignments` in `backend/relay/projects/runtime.py`.
  */
 export function projectThreadRoster(
-  project: Pick<ProjectListItem, "computerId" | "leadAgentId" | "members">,
+  project: Pick<ProjectListItem, "computerId" | "botAgentId" | "members">,
   agents: readonly ComputerPlaced[],
 ): { leadAgentId: string | null; memberAgentIds: string[] } {
   const listed = new Set(project.members.map((member) => member.agentId));
@@ -68,7 +68,7 @@ export function projectThreadRoster(
   const neighbours = agents
     .filter((agent) => !listed.has(agent.id) && agentOnComputer(agent, project.computerId))
     .map((agent) => agent.id);
-  return { leadAgentId: project.leadAgentId ?? null, memberAgentIds: [...crew, ...neighbours] };
+  return { leadAgentId: project.botAgentId ?? null, memberAgentIds: [...crew, ...neighbours] };
 }
 
 /**

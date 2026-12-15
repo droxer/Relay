@@ -301,3 +301,15 @@ describe("splitInlineMentions", () => {
     ]);
   });
 });
+
+it("resolves a Project Bot name independently of direct agent mentions", () => {
+  const agents = ["Ada", "Bea"].map(displayName =>
+    agent({ id: displayName, displayName, placements: [placement("node_1")] }));
+  for (const botAgentId of ["Ada", "Bea", null]) {
+    const candidates = mentionCandidates(agents, { botName: "Atlas", botAgentId });
+    const alias = parseMentions("@Atlas status", candidates);
+    assert.equal(alias.blocked, !botAgentId);
+    assert.deepEqual(alias.addressAgentIds, botAgentId ? [botAgentId] : []);
+    assert.deepEqual(parseMentions("@Ada hello", candidates).addressAgentIds, ["Ada"]);
+  }
+});

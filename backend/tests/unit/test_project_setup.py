@@ -9,7 +9,7 @@ def test_proposal_is_held_to_the_shape_the_patch_accepts() -> None:
     proposal = normalize_setup_proposal({
         "name": "  Launch  ",
         "goal": "g" * 400,
-        "leadAgentId": "nobody",
+        "botAgentId": "nobody",
         "members": [
             {"agentId": "a", "role": "planner", "responsibilities": "Plan"},
             {"agentId": "a", "role": "tester", "responsibilities": "Duplicate"},
@@ -27,7 +27,7 @@ def test_proposal_is_held_to_the_shape_the_patch_accepts() -> None:
     assert [m["agentId"] for m in proposal["members"]] == ["a", "b", "c"]
     assert proposal["members"][1] == {"agentId": "b", "instructions": "Build"}
     assert proposal["members"][2] == {"agentId": "c"}
-    assert proposal["leadAgentId"] == "a", "an unknown lead falls back to the first member"
+    assert "botAgentId" not in proposal
     assert proposal["tasks"] == [{"key": "task-1", "title": "One"}], "an unkeyed task is keyed by position"
     assert "unknown" not in proposal
 
@@ -77,8 +77,8 @@ def test_setup_agent_defaults_to_a_planner() -> None:
 
 def test_refining_an_existing_crew_defaults_to_its_lead() -> None:
     candidates = [{"agentId": "a", "defaultRole": "planner"}, {"agentId": "lead"}]
-    assert choose_setup_agent(candidates, None, lead_agent_id="lead") == "lead"
-    assert choose_setup_agent(candidates, None, lead_agent_id="gone") == "a"
+    assert choose_setup_agent(candidates, None, bot_agent_id="lead") == "lead"
+    assert choose_setup_agent(candidates, None, bot_agent_id="gone") == "a"
 
 
 def test_a_draft_still_dispatching_blocks_a_second_start() -> None:

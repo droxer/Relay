@@ -121,7 +121,9 @@ def test_completed_task_thread_accepts_followups_and_report_replays(real_daemon)
     h.settled(session_id, 1)
     for index in range(20):
         h.fault("ack-loss" if index % 2 else "duplicate")
-        h.follow_up(session_id, f"Follow up {index}")
+        # Exercise staging independently of how much context the project contributes.
+        detail = " Review the release notes." * 400 if index == 19 else ""
+        h.follow_up(session_id, f"Follow up {index}{detail}")
         h.settled(session_id, index + 2)
         assert h.client.get(f"/api/v1/tasks/{task_id}").json()["status"] == "done"
     traces = h.traces()

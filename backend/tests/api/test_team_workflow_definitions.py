@@ -487,7 +487,7 @@ def test_task_workflow_can_be_changed_cleared_and_rejects_foreign_scope(monkeypa
         # A Project Task still names only its own Project's Workflow.
         from issue_projects import project_for_agents
         other = project_for_agents(app.state.project_store, project['ownerUserId'],
-                                   [app.state.agent_store.get_agent(project['leadAgentId'])], name='Other project')
+                                   [app.state.agent_store.get_agent(project['members'][0]['agentId'])], name='Other project')
         foreign = client.post('/api/v1/workflows', json={
             'name': 'Foreign', 'projectId': other['id'], 'workflowSteps': payload['workflowSteps'],
         }).json()['workflow']

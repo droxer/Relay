@@ -22,6 +22,7 @@ export type ProjectRoomOption = {
   agentIds: readonly string[];
   crewAgentIds: readonly string[];
   projectLead?: boolean;
+  botName?: string;
 };
 
 export function teamSelectValue(teamId: string): string {
@@ -99,7 +100,7 @@ export function AgentSelect({ logicalAgents, activeLogicalAgentId, onLogicalAgen
   // trigger never claims the whole room while a mention narrows the round —
   // nor an empty room, whose sends fall back to the picked agent.
   const activeRoom = room && roomSelected && !activeTeam && (room.projectLead || room.agentIds.length > 0) ? room : null;
-  const roomLabel = t(room?.projectLead ? "project.roles.project_manager" : "composer.project_room");
+  const roomLabel = room?.projectLead ? room.botName || t("project.roles.project_manager") : t("composer.project_room");
   const leadName = room?.projectLead
     ? logicalAgents.find((agent) => agent.id === room.agentIds[0])?.displayName
     : undefined;

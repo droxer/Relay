@@ -37,9 +37,9 @@ const ids = (records: ReadonlyArray<{ id: string }>) => records.map((record) => 
 
 describe("task assignment rules", () => {
   it("keeps the Project Bot in discussions and out of this Project's assignee list", () => {
-    const roster = { ...project, leadAgentId: "bot", botAgentId: "bot", members: [
+    const roster = { ...project, botAgentId: "bot", members: [
       { agentId: "bot", enabled: true }, { agentId: "worker", enabled: true },
-    ] } as ProjectRecord;
+    ] } as unknown as ProjectRecord;
     const agents = [agent("bot", "c1"), agent("worker", "c1")];
     const input = { agents, teams: [], assigneeUserId: "me" };
     assert.deepEqual(ids(taskAssignmentOptions({ ...input, project: roster }).agents), ["worker"]);
@@ -68,7 +68,7 @@ describe("task assignment rules", () => {
   it("filters disabled members and mixed teams, including current selections", () => {
     const roster = { ...project, members: [
       { agentId: "here", enabled: true }, { agentId: "disabled", enabled: false },
-    ] } as ProjectRecord;
+    ] } as unknown as ProjectRecord;
     const agents = [agent("here", "c1"), agent("disabled", "c1"), agent("outsider", "c1")];
     const options = taskAssignmentOptions({
       project: roster, agents,
@@ -123,7 +123,7 @@ describe("task assignment rules", () => {
 
 describe("project thread roster", () => {
   const crewed = {
-    computerId: "c1", leadAgentId: "lead",
+    computerId: "c1", botAgentId: "lead",
     members: [
       { agentId: "builder", enabled: true },
       { agentId: "lead", enabled: true },
@@ -140,7 +140,7 @@ describe("project thread roster", () => {
   });
 
   it("addresses the computer's agents in a project without a crew", () => {
-    const crewless = { computerId: "c1", leadAgentId: null, members: [] } as unknown as ProjectRecord;
+    const crewless = { computerId: "c1", botAgentId: null, members: [] } as unknown as ProjectRecord;
     assert.deepEqual(projectThreadRoster(crewless, agents), {
       leadAgentId: null,
       memberAgentIds: ["lead", "builder", "benched", "alex"],
@@ -148,7 +148,7 @@ describe("project thread roster", () => {
   });
 
   it("sends a bare message to the crew, or to the thread's agents without one", () => {
-    const crewless = { computerId: "c1", leadAgentId: null, members: [] } as unknown as ProjectRecord;
+    const crewless = { computerId: "c1", botAgentId: null, members: [] } as unknown as ProjectRecord;
     assert.deepEqual(projectRoomAgentIds(crewed, { participantAgentIds: ["alex"] }), ["builder", "lead"]);
     assert.deepEqual(projectRoomAgentIds(crewless, { participantAgentIds: ["alex"] }), ["alex"]);
     assert.deepEqual(projectRoomAgentIds(crewless, { ownerAgentId: "alex" }), ["alex"]);

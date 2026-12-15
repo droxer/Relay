@@ -152,11 +152,11 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
     return agents.filter((agent) => allowed.has(agent.id) && agent.enabled && !agent.deletedAt);
   }, [agents, allowedAgentIds]);
   const orderedAgentIds = useMemo(() => {
-    const leadId = team?.leadAgentId ?? project?.leadAgentId;
+    const leadId = team?.leadAgentId;
     const ids = stepAgents.map(agent => agent.id);
     if (!leadId || !ids.includes(leadId)) return ids;
     return [leadId, ...ids.filter(id => id !== leadId)];
-  }, [project?.leadAgentId, stepAgents, team?.leadAgentId]);
+  }, [stepAgents, team?.leadAgentId]);
   // A new workflow opens with one step owned by the lead/first agent; the
   // person can switch to a starter pattern or add stages/parallel steps.
   const [saved] = useState<WorkflowTeamDraft>(() => originalWorkflow

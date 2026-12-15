@@ -453,10 +453,11 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
     () => (activeProject
       ? {
           agentIds: projectLeadDiscussion
-            ? activeProject.members.filter(member => member.enabled && member.agentId === activeProject.leadAgentId).map(member => member.agentId)
+            ? activeProject.members.filter(member => member.enabled && member.agentId === activeProject.botAgentId).map(member => member.agentId)
             : projectRoomAgentIds(activeProject, activeSession),
           crewAgentIds: activeProject.members.filter((member) => member.enabled).map((member) => member.agentId),
           projectLead: projectLeadDiscussion,
+          botName: activeProject.botName,
         }
       : null),
     [activeProject, activeSession, projectLeadDiscussion],

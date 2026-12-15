@@ -35,7 +35,7 @@ def test_project_retires_predefined_workflow_choices(monkeypatch, workflow_id):
 
 def saved_project_task(app, client, project, workflow_id, *, title="Deliver and verify", **fields):
     created = client.post("/api/v1/tasks", json={
-        "title": title, "projectId": project["id"], "assignedAgentId": project["leadAgentId"], **fields,
+        "title": title, "projectId": project["id"], "assignedAgentId": project["members"][0]["agentId"], **fields,
     })
     assert created.status_code == 201, created.text
     return app.state.task_store.update_task(created.json()["id"], {
@@ -215,7 +215,7 @@ def test_saved_pipeline_task_and_automation_dispatch(monkeypatch):
         assert take(app.state.registry, node) == []
 
 
-def test_saved_project_workflow_requires_an_enabled_lead(monkeypatch):
+def test_saved_project_workflow_uses_remaining_worker(monkeypatch):
     with workflow_world(monkeypatch) as (app, client, node, _, project, _):
         saved = saved_project_task(app, client, project, "preset:lead_led")
         ready = mark_task_ready(client, saved)
@@ -224,10 +224,9 @@ def test_saved_project_workflow_requires_an_enabled_lead(monkeypatch):
             "members": [{**lead, "enabled": False}, other],
         }, expected_version=project["version"])
         tick(app)
-        blocked = app.state.task_store.get_task(ready["id"])
-        assert blocked["status"] == "blocked"
-        assert blocked["attention"]["code"] == "project_lead_required"
-        assert take(app.state.registry, node) == []
+        assert app.state.task_store.get_task(ready["id"])["status"] == "assigned"
+        command, = take(app.state.registry, node)
+        assert command["logicalAgentId"] == other["agentId"]
 
 
 def test_saved_project_workflow_keeps_selected_agents_and_prunes_removed_members(monkeypatch):

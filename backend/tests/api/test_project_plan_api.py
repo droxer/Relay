@@ -21,7 +21,7 @@ def _crewed(client, project, planner, builder, **brief) -> dict:
     response = client.patch(f"/api/v1/projects/{project['id']}", json={
         "expectedVersion": latest["version"],
         **brief,
-        "leadAgentId": planner["id"],
+        "botAgentId": planner["id"],
         "members": [
             {"agentId": planner["id"], "role": "planner", "responsibilities": "Plan", "enabled": True},
             {"agentId": builder["id"], "role": "implementer", "responsibilities": "Build", "enabled": True},
@@ -285,3 +285,16 @@ def test_setup_refuses_invalid_mode_types(setup_env, mode):
         "intent": "Plan", "mode": mode,
     })
     assert (response.status_code, response.json()["detail"]) == (400, "project_setup_mode_invalid")
+
+
+def test_private_bot_plans_without_taking_a_task(setup_env):
+    app, client, node, project, _, _ = setup_env
+    saved = client.put(f"/api/v1/projects/{project['id']}/manager", json={
+        "expectedVersion": project["version"],
+        "agent": {"displayName": "Atlas", "executorKind": "codex", "defaultRole": "planner"},
+    }).json()["project"]
+    command = _plan(app, client, node, saved, [{"title": "Draft design"}])
+    assert command["logicalAgentId"] == saved["botAgentId"]
+    setup = client.get(f"/api/v1/projects/{project['id']}/setup").json()["setup"]
+    assert setup["state"] == "proposed"
+    assert not app.state.task_store.get_task(setup["taskId"]).get("assignedAgentId")

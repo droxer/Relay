@@ -27,11 +27,12 @@ def project_context_brief(
     if snapshot.get("description"):
         lines.append(f"Summary: {snapshot['description']}")
     crew = [
-        _crew_line(member, names, lead=member["agentId"] == snapshot.get("leadAgentId"),
-                   bot=member["agentId"] == snapshot.get("botAgentId"))
+        _crew_line(member, names, bot=member["agentId"] == snapshot.get("botAgentId"))
         for member in snapshot.get("members", [])
         if member.get("enabled", True)
     ]
+    if snapshot.get("botName") and snapshot.get("botAgentId"):
+        lines.append(f"Project Bot: @{snapshot['botName']}")
     if crew:
         lines.append("Crew:")
         lines.extend(crew)
@@ -41,8 +42,8 @@ def project_context_brief(
     return "\n".join(lines)
 
 
-def _crew_line(member: dict[str, Any], names: dict[str, str], *, lead: bool, bot: bool) -> str:
-    marker = ", Project Bot" if bot else ", project lead" if lead else ""
+def _crew_line(member: dict[str, Any], names: dict[str, str], *, bot: bool) -> str:
+    marker = ", Project Bot" if bot else ""
     name = names.get(member["agentId"])
     label = f"{name} ({member['role']}{marker})" if name else f"{member['role']}{marker}"
     if bot:

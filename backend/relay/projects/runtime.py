@@ -106,8 +106,6 @@ def project_workflow_members(
     node_ids = {node["id"] for node in daemon_nodes if computer_id(node) == project_computer_id}
     selected = selected_agent_ids(project, style)
     eligible = set(selected) if selected is not None else None
-    if eligible is not None and style == LEAD_LED and project.get("leadAgentId"):
-        eligible.add(project["leadAgentId"])
     members = {}
     for member in project.get("members", []):
         if not member.get("enabled", True):
@@ -132,8 +130,6 @@ def project_workflow_members(
         }
     if not members:
         raise ProjectDispatchError("project_roster_invalid", permanent=True)
-    if style == LEAD_LED and not project.get("botAgentId") and project.get("leadAgentId") not in members:
-        raise ProjectDispatchError("project_lead_required", permanent=True)
     return members
 
 
@@ -150,7 +146,7 @@ def project_styled_assignments(
     if recovery_builder_id is not None and recovery_builder_id not in members:
         raise ProjectDispatchError("project_workflow_agent_not_member", permanent=True)
     # The first eligible worker coordinates legacy lead-led Tasks.
-    lead_id = next(iter(members)) if project.get("botAgentId") else project.get("leadAgentId")
+    lead_id = next(iter(members))
     snapshot = {
         **project_runtime_snapshot(project),
         "workflowId": workflow_id_for_style(style),
@@ -214,7 +210,7 @@ def project_styled_assignments(
             "coordinator": coordinator,
             "synthesizer": turn.synthesizer,
             "required": True,
-            "brief": " ".join([turn.brief, *_member_details(turn.agent, lead=agent_id == project.get("leadAgentId"))]),
+            "brief": " ".join([turn.brief, *_member_details(turn.agent)]),
             "projectSnapshot": snapshot,
         })
     return assignments, snapshot
@@ -243,7 +239,7 @@ def resolve_project_task_assignments(
         raise ProjectDispatchError("project_team_assignment_forbidden", permanent=True)
     # Recheck saved assignments after a Project Bot change.
     workflow_id = task.get("assignedWorkflowId")
-    if not task.get("assignedAgentId") and not workflow_id and project.get("leadAgentId") not in project_member_ids(project):
+    if not task.get("assignedAgentId") and not workflow_id and not project_member_ids(project):
         raise ProjectDispatchError("project_roster_invalid", permanent=True)
     if code := project_task_assignment_error(project, agent_id=task.get("assignedAgentId"), team=None):
         raise ProjectDispatchError(code, permanent=True)
@@ -367,8 +363,10 @@ def project_member_assignments(
     if any(agent_id not in by_id for agent_id in selected):
         raise ProjectDispatchError("project_agent_not_member", permanent=True)
     members = [by_id[agent_id] for agent_id in selected]
-    if selected_agent_ids is None:
-        members = _ordered_members(members, project["leadAgentId"])
+    coordinator = project.get("botAgentId")
+    if selected_agent_ids is None and members:
+        coordinator = coordinator or members[0]["agentId"]
+        members = _ordered_members(members, coordinator)
     project_snapshot = snapshot or project_runtime_snapshot(project)
     assignments = [
         {
@@ -377,9 +375,8 @@ def project_member_assignments(
             **({"roleLevel": member["roleLevel"]} if member.get("roleLevel") else {}),
             "mode": mode,
             "phase": "discussion" if mode == "ask" else _phase(member["role"]),
-            "coordinator": member["agentId"] == project["leadAgentId"],
-            "brief": _member_brief(member, lead=member["agentId"] == project["leadAgentId"],
-                                   bot=member["agentId"] == project.get("botAgentId")),
+            "coordinator": member["agentId"] == coordinator,
+            "brief": _member_brief(member, bot=member["agentId"] == project.get("botAgentId")),
             "projectSnapshot": project_snapshot,
         }
         for member in members
@@ -495,17 +492,17 @@ def project_runtime_snapshot(project: dict[str, Any]) -> dict[str, Any]:
         "contextRevision": int(project.get("contextRevision") or 0),
         "computerId": project["computerId"],
         "workspaceSubpath": project["workspaceSubpath"],
-        "leadAgentId": project["leadAgentId"],
+        **({"botName": project["botName"]} if project.get("botName") else {}),
         **({"botAgentId": project["botAgentId"]} if project.get("botAgentId") else {}),
         "members": [dict(member) for member in project.get("members", [])],
     }
 
 
 def _ordered_members(
-    members: list[dict[str, Any]], lead_agent_id: str
+    members: list[dict[str, Any]], bot_agent_id: str | None
 ) -> list[dict[str, Any]]:
-    lead = [member for member in members if member["agentId"] == lead_agent_id]
-    rest = [member for member in members if member["agentId"] != lead_agent_id]
+    lead = [member for member in members if member["agentId"] == bot_agent_id]
+    rest = [member for member in members if member["agentId"] != bot_agent_id]
     return [*lead, *rest]
 
 
@@ -513,24 +510,22 @@ def _phase(role: str) -> str:
     return "review" if role == "reviewer" else "execution"
 
 
-def _member_brief(member: dict[str, Any], *, lead: bool, bot: bool) -> str:
+def _member_brief(member: dict[str, Any], *, bot: bool) -> str:
     if bot:
         return " ".join([
             "As Project Bot, join discussions and act for the owner in this Project.",
             PROJECT_MANAGER_RESPONSIBILITIES,
             "Never take Tasks yourself. Delegate them to other Agents.",
-            *_member_details(member, lead=False),
+            *_member_details(member),
         ])
     return " ".join([
         role_charter(member.get("role"), member.get("roleLevel")),
-        *_member_details(member, lead=lead),
+        *_member_details(member),
     ])
 
 
-def _member_details(member: dict[str, Any], *, lead: bool) -> list[str]:
-    parts = [
-        *([f"Project lead: {PROJECT_MANAGER_RESPONSIBILITIES}"] if lead else []),
-    ]
+def _member_details(member: dict[str, Any]) -> list[str]:
+    parts = []
     if member.get("instructions"):
         parts.append(f"Project instructions: {member['instructions']}")
     return parts

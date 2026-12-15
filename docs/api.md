@@ -789,8 +789,7 @@ projects so historical project threads keep their original grouping.
 and member counts. The selected Project can load its roster and setup
 indicators through `GET /api/v1/projects/{id}?view=directory`.
 The full detail route supplies context, pending suggestions, and Agent instructions.
-The Dashboard reads a Project Bot's identity and availability through
-`GET /api/v1/agents/{id}?view=badge`.
+The Dashboard reads the private bot from the Project's `botAgent` field.
 Creating a
 project binds an immutable stable Computer identity and creates one shared
 workspace subpath for every task conversation in that project:
@@ -800,7 +799,6 @@ POST /api/v1/projects
 {
   "name": "Relay GA",
   "daemonNodeId": "computer-node-id",
-  "leadAgentId": "agent-id",
   "members": [{
     "agentId": "agent-id",
     "instructions": "Optional project-only instructions"
@@ -808,7 +806,7 @@ POST /api/v1/projects
 }
 
 GET    /api/v1/projects/{id}
-PATCH  /api/v1/projects/{id}     { expectedVersion, name?, description?, goal?, context?, leadAgentId?, members?, enabled?, setupResolution?, resolveContextSuggestions? }
+PATCH  /api/v1/projects/{id}     { expectedVersion, name?, description?, goal?, context?, members?, enabled?, setupResolution?, resolveContextSuggestions? }
 POST   /api/v1/projects/{id}/archive?expectedVersion={version}
 POST   /api/v1/projects/{id}/unarchive?expectedVersion={version}
 DELETE /api/v1/projects/{id}?expectedVersion={version}
@@ -836,14 +834,12 @@ delivery if a daemon's capabilities change after queueing.
 
 The selected Computer must advertise `project-workspaces`; every enabled member
 must be an enabled agent with an active placement on that Computer. A project
-may start with an empty roster and `leadAgentId: null`; adding members requires
-an enabled lead from that roster. Removing the last member clears the lead.
+may start with an empty roster. A bot is optional regardless of roster size.
 A project has at most 32 members. Names are limited to 120
 characters and optional project instructions to 12,002 characters. Updates use optimistic versions; stale writes
 return `project_version_conflict`. Duplicate live names return
 `project_name_taken`. Existing members that lose readiness may still be edited,
-disabled, or removed; adding or reactivating a member and changing the lead
-require readiness. Execution validates the selected members again.
+disabled or removed. Adding or reactivating a member requires readiness. Execution validates the selected members again.
 
 Project responses display each Agent's profile `defaultRole` as `role` and
 include its `roleLevel` when set. The response derives `responsibilities` from
@@ -854,7 +850,7 @@ from the Agent profile. Profile changes apply to existing Project memberships
 and new rounds. Admitted rounds keep their recorded assignments.
 
 A project task with `assignedAgentId` runs only that enabled project member.
-Without an explicit assignee it runs the enabled roster, lead first.
+Without an explicit assignee it runs eligible workers in roster order.
 
 Archiving is a soft delete. Archived and disabled projects reject new tasks,
 threads, user task mutations, starts, and routine promotion. Schedules do not
@@ -2213,25 +2209,24 @@ configuration, supported runtime adapters, and deployment verification limits.
 
 ## Project Bot management
 
-On creation, `botAgentId` or the compatible `managerAgentId` designates an
-Agent on the Project's Computer. PATCH with `botAgentId` and `expectedVersion`
-designates an enabled member. The bot holds the management role and participates
-in Project Conversations. Assigning a Task, Automation or Workflow step to it
-in this Project fails with `project_bot_cannot_take_tasks`. Reassign saved
-work before dispatch. Standalone work and other Projects are unaffected.
+The owner can create an optional private Agent on the Project's Computer.
+The Project returns `botAgent`, `botName` and `botAgentId`. The private Agent
+is absent from account Agent endpoints. Task, Automation and Workflow
+assignments to the bot fail with `project_bot_cannot_take_tasks`.
 
-Projects with only a legacy `leadAgentId` retain their execution behavior.
-Once a bot is designated, transferring the lead also moves the bot role.
-The response keeps `leadAgentId`, `managerAgentId` and member `projectManager`
-aligned. These routes require the Project owner.
+Existing linked bots still support `agentId` writes. The legacy `leadAgentId`
+grants no authority. `managerAgentId` and member `projectManager` reflect the
+bot for older clients. These routes require the Project owner.
 
 - `GET /api/v1/projects/{id}/manager` returns the binding, eligible candidates,
   availability reason, the historical shared Thread ID if present, and recent proposal cards. Reading
   writes nothing: it never assigns the role and creates no Thread or run.
   Archived history remains readable.
-- `PUT /api/v1/projects/{id}/manager` accepts `agentId` and `expectedVersion`
-  and designates the Project Bot. An Agent outside the roster joins with
-  its default role.
+- `PUT /api/v1/projects/{id}/manager` accepts `expectedVersion` and `agent`.
+  Send a profile such as `{"displayName":"Atlas","executorKind":"codex","defaultRole":"planner"}`
+  to create or update the private bot. Updates preserve the Agent ID. Send
+  `agent: null` to delete the bot and retain discussion history. Reassigning
+  a private bot through `agentId` or roster changes is rejected.
 - `POST /api/v1/projects/{id}/manager/conversation` creates a new Project
   Conversation on each request and returns `threadId` and `agentId`. The current
   Project Bot joins as its first Agent participant. The Thread snapshot and
@@ -2307,7 +2302,7 @@ Tasks to Ready. Member deletions
 preserve linked Threads. Automation writes, Workflow creation, and proposal
 staging require the current Lead's run grant.
 
-`relay_start_task` accepts `taskId` and optional `projectId` from a current Lead
+`relay_start_task` accepts `taskId` and optional `projectId` from a current Project Bot
 run. It uses the Task's saved assignment and the ordinary Task dispatch path,
 including prerequisites, capacity and Workflow approval gates. The response
 includes `task`, `dispatch` and a nullable `threadId`.

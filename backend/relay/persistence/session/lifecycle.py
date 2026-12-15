@@ -60,6 +60,7 @@ class SessionLifecycleRows(SessionStoreState):
                         if payload.get("projectId")
                         else {}
                     ),
+                    **({"privateBotDiscussion": True} if payload.get("privateBotDiscussion") else {}),
                     **({"projectLeadDiscussion": True} if payload.get("projectLeadDiscussion") else {}),
                     **({"originTaskId": payload["originTaskId"]} if payload.get("originTaskId") else {}),
                     **(

@@ -138,7 +138,7 @@ def test_project_directory_defers_member_contracts_and_setup_proposals(
     assert client.patch(f"/api/v1/agents/{agent['id']}", json={"roleLevel": "senior"}).status_code == 200
     created = client.post("/api/v1/projects", json={
         "name": "Directory", "context": "Full context", "description": "Full description", "goal": "Full goal",
-        "daemonNodeId": node["id"], "leadAgentId": agent["id"], "members": [{
+        "daemonNodeId": node["id"], "botAgentId": agent["id"], "members": [{
             "agentId": agent["id"], "role": "implementer", "roleLevel": "senior", "enabled": True,
             "responsibilities": "Write the release plan", "instructions": "Private instructions",
         }],
@@ -168,7 +168,7 @@ def test_project_directory_defers_member_contracts_and_setup_proposals(
     row, = result.json()["projects"]
     assert row["view"] == "directory"
     assert row["id"] == project["id"] and row["version"] == project["version"]
-    assert row["leadAgentId"] == agent["id"]
+    assert row["botAgentId"] == agent["id"]
     assert row["members"] == [{
         "agentId": agent["id"], "role": "implementer", "roleLevel": "senior", "enabled": True, "projectManager": True,
     }]
@@ -274,7 +274,7 @@ def test_project_member_changes_preserve_the_rest_of_the_roster(monkeypatch, tmp
     _login_alice(client)
     assert client.patch(f"/api/v1/agents/{new_member}", json={"roleLevel": "junior"}).status_code == 200
     created = client.post("/api/v1/projects", json={
-        "name": "Member edits", "daemonNodeId": node["id"], "leadAgentId": lead,
+        "name": "Member edits", "daemonNodeId": node["id"], "botAgentId": lead,
         "members": [
             {"agentId": lead, "role": "implementer", "responsibilities": "Lead", "instructions": "Keep this"},
             {"agentId": reviewer, "role": "reviewer", "responsibilities": "Review", "instructions": "Retain this too"},
@@ -342,12 +342,12 @@ def test_project_member_changes_preserve_the_rest_of_the_roster(monkeypatch, tmp
     ]
 
     removed = client.patch(compact_path, json={
-        "expectedVersion": after_promotion["version"], "leadAgentId": new_member,
+        "expectedVersion": after_promotion["version"], "botAgentId": new_member,
         "memberChange": {"op": "remove", "agentId": lead},
     })
     assert removed.status_code == 200, removed.text
     after_remove = client.get(path).json()["project"]
-    assert after_remove["managerAgentId"] == after_remove["leadAgentId"] == new_member
+    assert after_remove["managerAgentId"] == after_remove["botAgentId"] == new_member
     assert after_remove["members"] == [base["members"][1], {**after_promotion["members"][2], "projectManager": True}]
     assert removed.json()["projectMemberUpdate"]["memberChanges"] == [
         {"op": "remove", "agentId": lead},
@@ -365,7 +365,7 @@ def test_project_member_changes_preserve_the_rest_of_the_roster(monkeypatch, tmp
     assert "instructions" not in saved_member and saved_member["roleLevel"] == "senior"
 
     reassigned = client.patch(compact_path, json={
-        "expectedVersion": cleared.json()["projectMemberUpdate"]["version"], "leadAgentId": reviewer,
+        "expectedVersion": cleared.json()["projectMemberUpdate"]["version"], "botAgentId": reviewer,
     })
     assert reassigned.status_code == 200, reassigned.text
     assert reassigned.json()["projectMemberUpdate"]["memberChanges"] == [
@@ -390,7 +390,7 @@ def test_user_creates_and_updates_computer_bound_project(monkeypatch) -> None:
             json={
                 "name": "Relay launch",
                 "daemonNodeId": computer["id"],
-                "leadAgentId": lead["id"],
+                "botAgentId": lead["id"],
                 "members": [
                     {
                         "agentId": lead["id"],
@@ -413,7 +413,7 @@ def test_user_creates_and_updates_computer_bound_project(monkeypatch) -> None:
         assert project["computerId"] == f"device:{ALICE}:machine-a"
         assert project["workspaceLayout"] == "project"
         assert project["workspaceSubpath"] == f"projects/{project['id']}"
-        assert project["leadAgentId"] == lead["id"]
+        assert project["botAgentId"] == lead["id"]
         assert project["version"] == 1
         assert project["members"][1] == {
             "agentId": reviewer["id"],
@@ -1457,7 +1457,7 @@ def test_project_room_run_expands_fixed_roster(monkeypatch) -> None:
             json={
                 "name": "Project room run",
                 "daemonNodeId": computer["id"],
-                "leadAgentId": lead["id"],
+                "botAgentId": lead["id"],
                 "members": [
                     {
                         "agentId": lead["id"],
@@ -1788,7 +1788,7 @@ def test_empty_project_can_add_and_remove_its_last_member(monkeypatch) -> None:
         })
         assert created.status_code == 201, created.text
         project = created.json()["project"]
-        assert project["leadAgentId"] is None
+        assert project["botAgentId"] is None
         member = {
             "agentId": lead["id"], "role": "planner",
             "responsibilities": "Plan",
@@ -1802,7 +1802,7 @@ def test_empty_project_can_add_and_remove_its_last_member(monkeypatch) -> None:
         })
         assert cleared.status_code == 200, cleared.text
         assert cleared.json()["project"]["members"] == []
-        assert cleared.json()["project"]["leadAgentId"] is None
+        assert cleared.json()["project"]["botAgentId"] is None
 
 
 def _finish_only_command(app, computer: dict) -> None:

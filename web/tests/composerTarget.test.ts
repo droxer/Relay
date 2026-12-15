@@ -77,7 +77,7 @@ describe("composer agent selection", () => {
     // under test. Recovery keeps a team thread's roster separately.
     const targets = await readFile(resolve("web/src/hooks/useThreadTargets.ts"), "utf8");
     assert.match(targets, /agentsForThreadNode\(logicalAgents,\s*selectedThreadNodeId\)/);
-    assert.match(app, /mentionCandidates\(composerLogicalAgents\)/);
+    assert.match(app, /mentionCandidates\(composerLogicalAgents, activeProject\)/);
     assert.match(app, /logicalAgents=\{composerLogicalAgents\}|composerLogicalAgents=\{composerLogicalAgents\}/);
     assert.match(app, /effectiveSelectableLogicalAgents = useMemo/);
     // Recovery narrows through the same seam, so the handoff picker cannot

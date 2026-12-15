@@ -473,7 +473,7 @@ export interface RelaySession {
   projectId?: string;
   /** The Task that originated this Thread. */
   originTaskId?: string;
-  /** This Project Conversation defaults to the current Project Lead. */
+  /** This Project Conversation defaults to the current Project Bot. */
   projectLeadDiscussion?: true;
   /** Whether this Thread is pinned in its Project's Discussions. */
   discussionPinned?: boolean;

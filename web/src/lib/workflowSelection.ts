@@ -23,17 +23,17 @@ export type ProjectWorkflowOption = {
   name: string;
 };
 
-type PresetProject = Pick<ProjectListItem, "members" | "leadAgentId" | "botAgentId" | "predefinedWorkflows">;
+type PresetProject = Pick<ProjectListItem, "members" | "botAgentId" | "predefinedWorkflows">;
 
 /** Who takes part in a Predefined Workflow in this Project: the owner's
  *  selection limited to enabled Project Agents (every enabled Agent when none
- *  was made), plus the Lead for Lead-led. Mirrors projects/runtime.py. */
+ *  was made), excluding the Project Bot. Mirrors projects/runtime.py. */
 export function projectPresetParticipants(project: PresetProject, template: ProjectPredefinedTemplate): string[] {
   const enabled = project.members.filter(member => member.enabled && member.agentId !== project.botAgentId).map(member => member.agentId);
   const selected = project.predefinedWorkflows?.[template]?.agentIds;
   if (!selected) return enabled;
   const chosen = new Set(selected);
-  return enabled.filter(id => chosen.has(id) || (template === "lead_led" && id === project.leadAgentId));
+  return enabled.filter(id => chosen.has(id));
 }
 
 export function projectWorkflowOptions(

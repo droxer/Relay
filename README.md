@@ -33,7 +33,7 @@ The backend coordinates work. Relay daemons run agents directly on personal comp
 
 - **Tasks and intake.** Triage standalone and Project Tasks in filtered lists or on a Kanban board. Assign an Agent or Workflow, set priority and due date, add tags and private attachments, and specify Project prerequisites. Start work yourself or let Relay dispatch Ready Tasks when capacity opens. [Task lifecycle](docs/guides/task-lifecycle.md) · [Task attachments](docs/api.md#task-attachments)
 - **Task review and history.** Track who created, changed, and ran a Task. Review acceptance criteria, Agent reports, and captured evidence. Accept the result, request changes, or set automatic acceptance before work starts. Cancel or reopen work with its history intact. [Task review](docs/api.md#task-review) · [Task flow and acceptance](docs/api.md#task-flow-and-acceptance)
-- **Projects.** Keep a brief, an Agent roster, Tasks, Automations, and discussions in one persistent workspace. Create a workspace or link an existing directory. Pin discussions, review Agent-drafted setup and context suggestions, and ask the Project Lead to summarize progress, plan work with prerequisites, or prepare changes for you to apply. Archive Projects and return to their history. [Projects](docs/api.md#projects) · [Agent-drafted setup](docs/api.md#project-brief-agent-drafted-setup-and-context-suggestions) · [Project Lead](docs/guides/project-manager.md)
+- **Projects.** Keep a brief, an Agent roster, Tasks, Automations, and discussions in one persistent workspace. Create a workspace or link an existing directory. Pin discussions, review Agent-drafted setup and context suggestions, and optionally create a private Project Bot on the dashboard to summarize progress, plan work with prerequisites, or prepare changes for you to apply. Archive Projects and return to their history. [Projects](docs/api.md#projects) · [Agent-drafted setup](docs/api.md#project-brief-agent-drafted-setup-and-context-suggestions) · [Project Bot](docs/guides/project-manager.md)
 - **Automations.** Run an Agent or Workflow manually, on a timezone-aware schedule (including cron or one-off runs), on Task or run events, or from an authenticated webhook. Combine triggers, preview schedules, pause or resume a definition, and inspect individual occurrences and their outputs. Relay can pause an Automation after repeated failures. [Automations guide](docs/guides/automations.md)
 
 ### Agents, Workflows, and Skills
@@ -48,7 +48,7 @@ The backend coordinates work. Relay daemons run agents directly on personal comp
 
 - **Connections.** When a provider is configured, grant Codex or Claude read access for a specific Thread, Task, or Automation. Choose GitHub repositories for issue reads or a Gmail inbox for message lists and permitted message bodies. Connect multiple accounts and revoke access from Settings. [Connections guide](docs/guides/connections.md)
 - **GitHub issue import.** Preview and select issues to create Relay Tasks with source links and tags. Import from public repositories or use an authorized GitHub Connection for private repositories. [Issue import guide](docs/guides/github-connection.md)
-- **Relay MCP.** Give Agents and compatible clients scoped tools for Project context, Tasks, Automations, and Project Lead operations. [Relay MCP](#relay-mcp)
+- **Relay MCP.** Give Agents and compatible clients scoped tools for Project context, Tasks, Automations, and Project Bot operations. [Relay MCP](#relay-mcp)
 - **HTTP API and Channels.** Use the versioned API, interactive OpenAPI docs, and resumable Thread event streams. Optional Channels APIs support Discord, Telegram, and Lark through a separately operated client. [HTTP API](docs/api.md) · [Chat integration APIs](docs/guides/chat-integrations.md)
 
 ### Computers, accounts, and administration
@@ -69,11 +69,11 @@ Relay MCP brings Relay work into Codex, Claude Code, OpenCode, Pi, and other cli
 
 - **Capture follow-up work.** Ask an enabled Project Agent to check the backlog, read review evidence, and file a Task for a bug it found. It can update Tasks it created.
 - **Automate recurring work.** Ask an agent on an enrolled Computer to create a standalone Automation that runs tests every night.
-- **Coordinate a Project.** Ask the Project Lead which Tasks are blocked and what to tackle next. The Lead can manage Project Tasks and Automations, start or stop Task runs, create Workflows, and prepare a batch of Task changes for the owner to review and apply.
+- **Coordinate a Project.** Ask the Project Bot which Tasks are blocked and what to tackle next. The bot can manage Project Tasks and Automations, start or stop Task runs, create Workflows, and prepare a batch of Task changes for the owner to review and apply.
 
 Connect with **Streamable HTTP** at `https://api.get-relay.cc/api/v1/mcp` and send `Authorization: Bearer <Relay MCP token>`. For self-hosted Relay, use your backend origin with `/api/v1/mcp`.
 
-Direct client tokens can read authorized Projects and may also grant standalone Task and Automation management. Project Lead actions use the Lead’s permissions in a Relay-managed run. Relay can configure supported local Agent Runtimes when you enroll a Computer.
+Direct client tokens can read authorized Projects and may also grant standalone Task and Automation management. Project Bot actions use the bot’s permissions in a Relay-managed run. Relay can configure supported local Agent Runtimes when you enroll a Computer.
 
 [Setup and permissions](docs/guides/project-manager.md#local-agent-runtimes) · [MCP token API](docs/api.md#relay-mcp-bearer-token-api)
 

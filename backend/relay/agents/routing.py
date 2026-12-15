@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Iterator, Mapping
 from typing import Any
 
+from ..core.project_roles import bot_placement, private_bot
 from ..core.computer_identity import computer_id
 from ..core.daemon_records import ThreadRunActiveError
 from ..core.model_policy import policy_model
@@ -167,6 +168,7 @@ def resolve_agent_assignments(
     daemon_store: Any | None = None,
     session_store: Any | None = None,
     defer_thread_run_check: bool = False,
+    project: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     nodes = {node["id"]: node for node in daemon_nodes}
     resolved: list[dict[str, Any]] = []
@@ -191,7 +193,8 @@ def resolve_agent_assignments(
             raise AgentRoutingError(
                 "agent_not_found", "agentId is required for agent-first dispatch."
             )
-        agent = agent_store.get_agent(agent_id)
+        bot = private_bot(project, agent_id)
+        agent = bot or agent_store.get_agent(agent_id)
         if not agent or agent.get("deletedAt"):
             raise AgentRoutingError(
                 "agent_not_found", f"Agent {agent_id} was not found."
@@ -216,7 +219,7 @@ def resolve_agent_assignments(
                 "executor_mismatch",
                 f"Agent {agent['displayName']} uses {agent['executorKind']}, not {requested_kind}.",
             )
-        placements = placement_store.list_placements(agent_id=agent["id"])
+        placements = [bot_placement(bot)] if bot else placement_store.list_placements(agent_id=agent["id"])
         candidates = []
         rejection_reasons: set[str] = set()
         for placement, node in _placement_candidates(placements, nodes):
@@ -247,7 +250,7 @@ def resolve_agent_assignments(
             candidates.append((placement, node))
         if not candidates and "agent_forbidden" in rejection_reasons:
             raise AgentRoutingError("agent_forbidden", "Only its owner may run work on a personal computer.")
-        if not candidates and session is None and session_store is not None:
+        if not bot and not candidates and session is None and session_store is not None:
             attached = _attach_never_run_agent_to_managed_capacity(
                 agent,
                 placements,

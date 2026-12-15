@@ -34,7 +34,7 @@ const wrap=(ui:React.ReactNode)=>render(<QueryClientProvider client={new QueryCl
 beforeEach(()=>{vi.clearAllMocks();api.proposals.mockResolvedValue({proposals:[]});api.get.mockResolvedValue({project:{id:'p',version:1},manager:{agentId:'a',agentName:'Ada',threadId:null,reason:null,toolsAvailable:true,candidates:[{id:'a',displayName:'Ada'}]},proposals:[]});api.apply.mockResolvedValue({proposal:{...proposal,state:'applied'},tasks:[]});});
 
 const ada={id:'a',displayName:'Ada',executorKind:'codex',enabled:true,availability:'ready',placements:[]} as any;
-const managed=(member:Record<string,unknown>={})=>({id:'p',version:1,leadAgentId:'a',botAgentId:'a',members:[{agentId:'a',role:'reviewer',responsibilities:'Review',enabled:true,projectManager:true,...member}]}) as any;
+const managed=(member:Record<string,unknown>={})=>({id:'p',version:1,botAgentId:'a',members:[{agentId:'a',role:'reviewer',responsibilities:'Review',enabled:true,projectManager:true,...member}]}) as any;
 
 it.each([false,true])('keeps the Project Bot visible on the dashboard with tasks=%s',(hasTasks)=>{
  const tasks=hasTasks?[{id:'task',title:'Build login',status:'backlog',priority:'normal',createdAt:'2026-11-06T00:00:00Z',updatedAt:'2026-11-06T00:00:00Z'} as RelayTaskListItem]:[];
@@ -46,7 +46,7 @@ it.each([false,true])('keeps the Project Bot visible on the dashboard with tasks
  expect(lead.querySelector('a')?.textContent).toBe('Ada');
  expect(view.container.querySelector('.project-dashboard')?.firstElementChild).toBe(lead);
  expect(hasTasks?screen.getByRole('group',{name:'backlog.metrics'}):screen.getByText('project.dashboard_empty')).toBeTruthy();
- fireEvent.click(screen.getByRole('button',{name:'project_manager.change'}));
+ fireEvent.click(screen.getByRole('button',{name:'project_manager.assign_role'}));
  expect(onManage).toHaveBeenCalledOnce();
 });
 
@@ -60,7 +60,7 @@ it('names the Project Bot on the dashboard and offers no discussion unless asked
  expect(api.get).not.toHaveBeenCalled();
  fireEvent.click(screen.getByRole('link',{name:'Ada'}));
  expect(nav).toHaveBeenCalledWith('/agents/a');
- fireEvent.click(screen.getByRole('button',{name:'project_manager.change'}));
+ fireEvent.click(screen.getByRole('button',{name:'project_manager.assign_role'}));
  expect(onManage).toHaveBeenCalled();
 });
 
@@ -233,11 +233,11 @@ it('reports a failed open and stays on the dashboard',async()=>{
  await waitFor(()=>expect(result.current.pending).toBe(false));
 });
 
-it('shows the lead even when a legacy manager flag points to another agent',()=>{
+it('shows only the bot when a stale lead alias points to another agent',()=>{
  const project={...managed(),leadAgentId:'b',members:[...managed().members,{agentId:'b',role:'implementer',enabled:true,responsibilities:'Build'}]};
  wrap(<ProjectManagerLine project={project} agents={[ada,{...ada,id:'b',displayName:'Bea'}]} />);
- expect(screen.getByRole('link',{name:'Bea'})).toBeTruthy();
- expect(screen.queryByRole('link',{name:'Ada'})).toBeNull();
+ expect(screen.getByRole('link',{name:'Ada'})).toBeTruthy();
+ expect(screen.queryByRole('link',{name:'Bea'})).toBeNull();
 });
 
 it('says when the role is open, and when its holder cannot work',()=>{

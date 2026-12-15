@@ -78,7 +78,7 @@ def _proposal(planner, builder) -> dict:
         "name": "Spring site launch",
         "goal": "Launch the marketing site by March 14",
         "context": "Use Next.js. Lighthouse above 90.",
-        "leadAgentId": planner["id"],
+        "botAgentId": planner["id"],
         "members": [
             {"agentId": planner["id"], "role": "planner", "responsibilities": "Own the launch plan"},
             {"agentId": builder["id"], "role": "wizard", "responsibilities": "Build the pages"},
@@ -128,7 +128,7 @@ def test_setup_drafts_a_proposal_the_owner_applies(setup_env, database_io_off_ev
         "name": setup["proposal"]["name"],
         "goal": setup["proposal"]["goal"],
         "context": setup["proposal"]["context"],
-        "leadAgentId": planner["id"],
+        "botAgentId": planner["id"],
         "members": [
             {k: v for k, v in member.items() if k != "issue"}
             for member in setup["proposal"]["members"] if "issue" not in member
@@ -482,7 +482,7 @@ def test_every_kind_of_draft_runs_under_its_own_task(setup_env):
     planned = client.post(url, json={"intent": "Plan the next work", "mode": "plan"})
     assert planned.status_code == 202, planned.text
     plan_task = _assert_draft_owns_its_task(app, client, project["id"], planned.json()["threadId"])
-    assert plan_task["assignedAgentId"] == planner["id"], "the lead drafts the plan"
+    assert not plan_task.get("assignedAgentId"), "the bot drafts without a board assignment"
 
 
 def test_a_draft_that_never_dispatched_names_no_deleted_task(setup_env, monkeypatch):

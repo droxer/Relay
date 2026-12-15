@@ -53,7 +53,7 @@ def test_unarchive_reopens_the_project_as_it_stood(env) -> None:
     assert reopened["enabled"] is True
     assert reopened["version"] == archived["version"] + 1
     assert reopened["members"] == project["members"]
-    assert reopened["leadAgentId"] == project["leadAgentId"]
+    assert reopened["botAgentId"] == project["botAgentId"]
     listed = client.get("/api/v1/projects").json()["projects"]
     assert [item["id"] for item in listed if not item.get("archivedAt")] == [project["id"]]
     events = [event["type"] for event in env["app"].state.project_store.events(project["id"])]

@@ -208,7 +208,7 @@ class DatabaseProjectStore(ManagerRows, ProjectToolReads):
                 project_id = row["id"]
                 project = directory.get(project_id)
                 if project is None:
-                    project = {key: row[key] for key in fields if row[key] is not None or key in ("leadAgentId", "managerThreadId")}
+                    project = {key: row[key] for key in fields if row[key] is not None or key in ("botAgentId", "managerThreadId")}
                     project.update(view="directory", members=[])
                     if row["suggestion_count"]:
                         project["contextSummary"] = {"suggestionCount": row["suggestion_count"]}
@@ -656,9 +656,7 @@ def _new_project(owner_user_id: str, payload: dict[str, Any]) -> dict[str, Any]:
             if payload.get("workspaceHostPath")
             else {}
         ),
-        "leadAgentId": payload.get("leadAgentId"),
-        "managerAgentId": payload.get("leadAgentId"),
-        **({"botAgentId": payload["botAgentId"]} if payload.get("botAgentId") else {}),
+        "botAgentId": payload.get("botAgentId"),
         "managerThreadId": None,
         "members": list(payload["members"]),
         "enabled": payload.get("enabled") is not False,
@@ -677,8 +675,9 @@ def _normalize_project_patch(patch: dict[str, Any]) -> dict[str, Any]:
         "contextRevision",
         "setup",
         "contextSuggestions",
-        "leadAgentId",
         "botAgentId",
+        "botName",
+        "botAgent",
         "members",
         "predefinedWorkflows",
         "enabled",
@@ -729,7 +728,7 @@ def _project_row(
         "name_key": project["name"].casefold(),
         "computer_id": project["computerId"],
         "workspace_subpath": project["workspaceSubpath"],
-        "lead_agent_id": project["leadAgentId"],
+        "lead_agent_id": project.get("botAgentId"),  # Legacy downgrade projection.
         "enabled": project.get("enabled", True),
         "snapshot": project,
         "event_version": project["version"],

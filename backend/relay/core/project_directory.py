@@ -2,6 +2,6 @@
 
 PROJECT_DIRECTORY_FIELDS = (
     "id", "ownerUserId", "name", "computerId", "workspaceLayout", "workspaceSubpath",
-    "leadAgentId", "botAgentId", "managerAgentId", "managerThreadId", "enabled", "version",
+    "botAgentId", "botAgent", "botName", "managerAgentId", "managerThreadId", "enabled", "version",
     "createdAt", "updatedAt", "archivedAt", "predefinedWorkflows",
 )

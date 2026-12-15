@@ -33,14 +33,12 @@ type MemberDraft = {
   agentId: string;
   instructions: string;
   enabled: boolean;
-  lead: boolean;
 };
 
 const EMPTY_DRAFT: MemberDraft = {
   agentId: "",
   instructions: "",
   enabled: true,
-  lead: false,
 };
 
 function draftKey(draft: MemberDraft): string {
@@ -84,10 +82,8 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
         agentId: member.agentId,
         instructions: member.instructions ?? "",
         enabled: member.enabled,
-        lead: member.agentId === project.botAgentId,
       }
-    : { ...EMPTY_DRAFT, lead: project.members.length === 0 });
-  const [leadError, setLeadError] = useState<string | null>(null);
+    : EMPTY_DRAFT);
   const [agentError, setAgentError] = useState<string | null>(null);
   const agentTriggerRef = useRef<HTMLButtonElement>(null);
   const [initialProject] = useState(project);
@@ -129,7 +125,6 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
 
   function patch(patchDraft: Partial<MemberDraft>) {
     setDraft((current) => ({ ...current, ...patchDraft }));
-    setLeadError(null);
     setAgentError(null);
   }
 
@@ -156,19 +151,8 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
     const members = member
       ? base.map((item) => (item.agentId === member.agentId ? payload : item))
       : [...base, payload];
-    const leadAgentId = draft.lead
-      ? draft.agentId
-      : baseProject.botAgentId === draft.agentId
-        ? null
-        : baseProject.leadAgentId;
-    if (members.length && !members.some((item) => item.agentId === leadAgentId && item.enabled)) {
-      setLeadError(t("project.member_lead_required"));
-      return;
-    }
-    setLeadError(null);
     const result = await projectSave.save(baseProject, {
-      expectedVersion: baseProject.version, leadAgentId, members,
-      ...(draft.lead && baseProject.botAgentId !== draft.agentId ? { botAgentId: draft.agentId } : {}),
+      expectedVersion: baseProject.version, members,
     }, draft.agentId, selectedAgent);
     if (result) onClose();
   }
@@ -177,11 +161,6 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
     if (!member || busy) return;
     const baseProject = initialProject;
     const members = rosterPayload(baseProject).filter((item) => item.agentId !== member.agentId);
-    const leadAgentId = baseProject.leadAgentId === member.agentId ? null : baseProject.leadAgentId;
-    if (members.length && !members.some((item) => item.agentId === leadAgentId && item.enabled)) {
-      setLeadError(t("project.member_lead_required"));
-      return;
-    }
     const name = editingAgent?.displayName ?? member.agentId;
     const accepted = await confirm({
       title: t("project.member_remove_confirm_title", { name }),
@@ -190,9 +169,8 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
       tone: "danger",
     });
     if (!accepted) return;
-    setLeadError(null);
     const result = await projectSave.save(baseProject, {
-      expectedVersion: baseProject.version, leadAgentId, members,
+      expectedVersion: baseProject.version, members,
     }, member.agentId);
     if (result) onClose();
   }
@@ -276,27 +254,17 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
               />
             </Field>
 
-            {/* The wrapping <label> is the whole accessible name: base-ui
-                already points the control's aria-labelledby at it, so an
-                aria-label repeating the same copy is concatenated onto it and
-                the flag announces twice ("Make lead Make lead"). */}
             <div className="project-member-flags">
               <label className="project-member-flag">
                 <Checkbox
-                  checked={draft.lead}
-                  onCheckedChange={(value) => patch({ lead: value === true })}
-                />
-                <span>{t("project.member_make_lead")}</span>
-              </label>
-              <label className="project-member-flag">
-                <Checkbox
+                  disabled={draft.agentId === project.botAgentId}
                   checked={draft.enabled}
                   onCheckedChange={(value) => patch({ enabled: value === true })}
                 />
                 <span>{t("project.member_enabled")}</span>
               </label>
             </div>
-            <p className="project-settings-hint">{t("project_manager.bot_hint")}</p>
+            {draft.agentId === project.botAgentId ? <p className="project-settings-hint">{t("project.member_lead_required")}</p> : null}
           </>
         ) : null}
 
@@ -307,7 +275,7 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
                 type="button"
                 variant="destructive"
                 onClick={() => void remove()}
-                disabled={busy}
+                disabled={busy || member.agentId === project.botAgentId}
               >
                 <AdminDelete size={ICON.sm} aria-hidden="true" />
                 {t("project.member_remove")}
@@ -317,7 +285,6 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
         ) : null}
 
         {projectSave.error ? <p role="alert" className="text-destructive">{projectSave.error}</p> : null}
-        {leadError ? <p role="alert" className="text-destructive">{leadError}</p> : null}
       </form>
     </Drawer>
   );

@@ -66,7 +66,7 @@ def _project(*, enabled: bool = True) -> dict:
 
 
 def test_project_roster_runs_lead_first_then_keeps_configured_order() -> None:
-    assignments = project_member_assignments(_project())
+    assignments = project_member_assignments({**_project(), "botAgentId": "lead"})
 
     assert [assignment["agentId"] for assignment in assignments] == [
         "lead",
@@ -78,7 +78,7 @@ def test_project_roster_runs_lead_first_then_keeps_configured_order() -> None:
 
 
 def test_project_crew_plan_has_an_explicit_lead_result_owner() -> None:
-    assignments = project_member_assignments(_project())
+    assignments = project_member_assignments({**_project(), "botAgentId": "lead"})
     for index, assignment in enumerate(assignments):
         assignment["assignmentId"] = f"assignment-{index}"
     plan = [
@@ -101,8 +101,8 @@ def test_project_crew_plan_has_an_explicit_lead_result_owner() -> None:
     assert [item["agentId"] for item in compiled[1:-1]] == ["builder", "tester", "reviewer"]
 
 
-def test_solo_project_lead_executes_once_and_owns_the_result() -> None:
-    project = _project()
+def test_solo_project_bot_answers_once_and_owns_the_result() -> None:
+    project = {**_project(), "botAgentId": "lead"}
     project["members"] = [member for member in project["members"] if member["agentId"] == "lead"]
 
     assignments = project_member_assignments(project)
@@ -289,10 +289,10 @@ def test_preset_runs_only_the_selected_agents_and_records_them():
     assert sorted(snapshot["participantAgentIds"]) == ["builder", "reviewer"]
 
 
-def test_lead_led_selection_always_keeps_the_lead():
+def test_lead_led_selection_uses_only_selected_workers():
     project, agents = _preset_world({"lead_led": {"agentIds": ["builder"]}})
     assignments, _ = _preset(project, agents, "lead_led")
-    assert {item["agentId"] for item in assignments} == {"lead", "builder"}
+    assert {item["agentId"] for item in assignments} == {"builder"}
 
 
 def test_selection_with_no_enabled_member_fails_closed():

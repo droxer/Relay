@@ -4,9 +4,9 @@ import type { ProjectMember, ProjectRecord, UpdateProjectInput } from "../src/ty
 
 const a: ProjectMember = { agentId: "a", role: "implementer", responsibilities: "Build", enabled: true };
 const b: ProjectMember = { ...a, agentId: "b" };
-const base = { id: "p", version: 1, name: "Project", enabled: true, members: [a, b], leadAgentId: "a" } as ProjectRecord;
+const base = { id: "p", version: 1, name: "Project", enabled: true, members: [a, b], botAgentId: "a" } as ProjectRecord;
 const latest = (patch: Partial<ProjectRecord> = {}): ProjectRecord => ({ ...base, version: 2, ...patch });
-const input = (patch: Partial<UpdateProjectInput> = {}): UpdateProjectInput => ({ expectedVersion: 1, members: base.members, leadAgentId: "a", ...patch });
+const input = (patch: Partial<UpdateProjectInput> = {}): UpdateProjectInput => ({ expectedVersion: 1, members: base.members, botAgentId: "a", ...patch });
 
 describe("project member profile fields", () => {
   it("sends only Project fields when adding an Agent", () => {
@@ -31,8 +31,8 @@ describe("project edit reconciliation", () => {
     expect(result.patch.members).toEqual([{ agentId: "a", enabled: true, instructions: "My edit" }]);
   });
   it("keeps a concurrent lead change when this draft only edits instructions", () => {
-    const result = rebaseProjectEdit(base, input({ members: [{ ...a, instructions: "My edit" }, b] }), latest({ leadAgentId: "b" }));
-    expect(result.patch.leadAgentId).toBe("b");
+    const result = rebaseProjectEdit(base, input({ members: [{ ...a, instructions: "My edit" }, b] }), latest({ botAgentId: "b" }));
+    expect(result.patch.botAgentId).toBe("b");
     expect(result.conflicts).toEqual([]);
   });
   it("does not replace a newer name when the name was unedited", () => {
@@ -59,10 +59,10 @@ describe("project edit reconciliation", () => {
     expect(result.conflicts[0].saved).toContain("New job");
   });
   it("clears the lead when removing the last member", () => {
-    expect(rebaseProjectEdit(base, input({ members: [], leadAgentId: null }), latest()).patch.leadAgentId).toBeNull();
+    expect(rebaseProjectEdit(base, input({ members: [], botAgentId: null }), latest()).patch.botAgentId).toBeNull();
   });
   it("refuses a retry that would leave a roster without an enabled lead", () => {
-    expect(() => rebaseProjectEdit(base, input({ members: [b], leadAgentId: "b" }), latest({ members: [a, { ...b, enabled: false }] }))).toThrow("project.member_lead_required");
+    expect(() => rebaseProjectEdit(base, input({ members: [b], botAgentId: "b" }), latest({ members: [a, { ...b, enabled: false }] }))).toThrow("project.member_lead_required");
   });
   it.each([{ archivedAt: "today" }, { enabled: false }, { id: "different" }])("refuses closed or mismatched latest projects", (change) => {
     expect(() => rebaseProjectEdit(base, input(), latest(change))).toThrow("project.edit_closed");
@@ -71,6 +71,6 @@ describe("project edit reconciliation", () => {
 
 it("identifies a conflicting lead change with a translated field and member names", () => {
   const c = { ...a, agentId: "c" };
-  const result = rebaseProjectEdit(base, input({ leadAgentId: "b" }), latest({ members: [a, b, c], leadAgentId: "c" }), { a: "A", b: "B", c: "C" });
+  const result = rebaseProjectEdit(base, input({ botAgentId: "b" }), latest({ members: [a, b, c], botAgentId: "c" }), { a: "A", b: "B", c: "C" });
   expect(result.conflicts).toEqual([{ field: "member_make_lead", member: undefined, saved: "C", draft: "B" }]);
 });

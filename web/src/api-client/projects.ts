@@ -54,7 +54,7 @@ export function checkProjectWorkspace(
   });
 }
 
-type ProjectMemberUpdate = Pick<ProjectRecord, "id" | "version" | "leadAgentId" | "managerAgentId" | "updatedAt"> & {
+type ProjectMemberUpdate = Pick<ProjectRecord, "id" | "version" | "botAgentId" | "managerAgentId" | "updatedAt"> & {
   baseVersion: number;
   memberChanges: (
     | { op: "remove"; agentId: string }
