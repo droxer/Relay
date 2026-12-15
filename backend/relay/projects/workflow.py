@@ -23,6 +23,8 @@ def validate_project_workflow(ctx: Any, definition: dict[str, Any], team: dict[s
     enabled = {member['agentId'] for member in project.get('members', []) if member.get('enabled', True)}
     node_ids = {node['id'] for node in ctx.registry.monitor_nodes() if computer_id(node) == project['computerId']}
     for step in definition['workflowSteps']:
+        if step['agentId'] == project.get('botAgentId'):
+            raise TeamValidationError('project_bot_cannot_take_tasks')
         agent = ctx.agent_store.get_agent(step['agentId'])
         if step['agentId'] not in enabled:
             raise TeamValidationError('team_workflow_project_not_member')

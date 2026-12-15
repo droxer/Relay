@@ -13,6 +13,18 @@ managed_env = manager_api.managed_env
 setup_env = setup_api.setup_env
 
 
+def add_reviewer(env):
+    _, owner, _, project, *_ = env
+    created = owner.post("/api/v1/agents", json={
+        "computerId": project["computerId"], "executorKind": "codex",
+        "defaultRole": "reviewer", "displayName": "Reviewer",
+    })
+    assert created.status_code == 201, created.text
+    reviewer = created.json()["agent"]
+    _join(env, reviewer)
+    return reviewer
+
+
 def credential(app, node, command=None):
     response = TestClient(app).post(
         f"/api/v1/daemon-nodes/{node['id']}/mcp-token",
@@ -56,13 +68,15 @@ def test_current_lead_can_start_a_project_task_with_its_saved_assignment(managed
         names = {tool["name"] for tool in _rpc(client, worker_token, "tools/list").json()["result"]["tools"]}
         assert "relay_start_task" not in names
         retry_task = owner.post("/api/v1/tasks", json={
-            "title": "Follow-up", "projectId": project["id"], "assignedAgentId": former["id"],
+            "title": "Follow-up", "projectId": project["id"], "assignedAgentId": worker["id"],
         }).json()
         args = {"taskId": retry_task["id"]}
         assert _rpc(client, worker_token, "tools/call", {
             "name": "relay_start_task", "arguments": args,
         }).json()["result"]["isError"]
         manager_api._assign(owner, project, worker)
+        reassigned = owner.patch(f"/api/v1/tasks/{retry_task['id']}", json={"assignedAgentId": former["id"]})
+        assert reassigned.status_code == 200, reassigned.text
         stale = _rpc(client, lead_token, "tools/call", {"name": "relay_start_task", "arguments": args}).json()["result"]
         assert stale["isError"]
         assert stale["content"][0]["text"] == "project_manager_required"
@@ -488,6 +502,7 @@ def test_agents_cannot_change_a_named_assignment_without_owner_approval(
     app, owner, node, project, planner, builder = managed_env
     _join(managed_env, builder)
     if project_work:
+        planner = add_reviewer(managed_env)
         _, command = _start(managed_env)
         token = credential(app, node, command)
     else:
@@ -524,8 +539,9 @@ def test_agents_cannot_change_a_named_assignment_without_owner_approval(
 
 
 def test_project_assignment_proposal_waits_for_owner_apply(managed_env):
-    app, owner, node, project, planner, builder = managed_env
+    app, owner, node, project, _, builder = managed_env
     _join(managed_env, builder)
+    reviewer = add_reviewer(managed_env)
     _, command = _start(managed_env)
     token = credential(app, node, command)
     created = owner.post("/api/v1/tasks", json={
@@ -535,7 +551,7 @@ def test_project_assignment_proposal_waits_for_owner_apply(managed_env):
     task = created.json()
     with TestClient(app) as client:
         proposal = call(client, token, "relay_propose_task_changes", projectId=project["id"], operations=[{
-            "kind": "update", "taskId": task["id"], "fields": {"assignedAgentId": planner["id"]},
+            "kind": "update", "taskId": task["id"], "fields": {"assignedAgentId": reviewer["id"]},
         }])["proposal"]
         assert app.state.task_store.get_task(task["id"])["assignedAgentId"] == builder["id"]
         url = f"/api/v1/projects/{project['id']}/manager/proposals/{proposal['id']}/apply"
@@ -543,4 +559,4 @@ def test_project_assignment_proposal_waits_for_owner_apply(managed_env):
                            json={"idempotencyKey": "agent-cannot-approve"}).status_code == 401
     approved = owner.post(url, json={"idempotencyKey": "owner-approved-switch"})
     assert approved.status_code == 200, approved.text
-    assert app.state.task_store.get_task(task["id"])["assignedAgentId"] == planner["id"]
+    assert app.state.task_store.get_task(task["id"])["assignedAgentId"] == reviewer["id"]

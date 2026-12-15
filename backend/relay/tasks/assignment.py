@@ -165,7 +165,7 @@ def validate_project_assignment(
     ):
         raise TaskRequestError(400, code)
     if code := project_task_assignment_error(
-        project, agent_id=assigned_agent_id, team=team,
+        project, agent_id=assigned_agent_id, team=team, observation=allow_team,
     ):
         raise TaskRequestError(400, code)
 

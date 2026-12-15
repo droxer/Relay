@@ -80,6 +80,8 @@ class RunTransitionMixin(RegistryState):
         )
         if project:
             members = project_member_ids(project)
+            if run_request.get("taskId") and project.get("botAgentId"):
+                members.discard(project["botAgentId"])
             candidates = [target for target in candidates if target["agentId"] in members]
         if state.get("input_attachments"):
             candidates = [target for target in candidates if target["executorKind"] in IMAGE_ATTACHMENT_AGENTS]

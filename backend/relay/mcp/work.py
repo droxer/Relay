@@ -170,7 +170,7 @@ def stop_project_task(ctx: Any, grant: dict[str, Any], arguments: dict[str, Any]
             raise McpError(403, "Task execution scope mismatch.")
         if not ctx.registry.get(request["nodeId"]):
             raise McpError(409, "task_run_not_stoppable")
-        reason = arguments.get("reason", "").strip() or "Stopped by the Project Lead."
+        reason = arguments.get("reason", "").strip() or "Stopped by the Project Bot."
         stopped = ctx.backend.cancel_run(
             request["nodeId"], thread_id, reason, actor_user_id=grant["ownerUserId"], hydrate=False,
         )

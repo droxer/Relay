@@ -19,12 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-/** Who manages the Project, as one quiet line above its numbers.
- *  The holder is an ordinary roster member that brings the manager tools to
- *  its own tasks and automations. Discuss opens a Thread addressed to the Lead role
- *  — directly, or with an everyday question waiting in the composer — and
- *  the Agents tab stays the one place the role changes hands. Everything shown
- *  comes from the project and agents the page already has. */
+/** Project delegate and discussion shortcuts. Legacy leads remain task-capable until designated. */
 export function ProjectManagerLine({ project, agents, onManage, onDiscuss, discussing = false }: {
   project: ProjectListItem;
   agents: readonly (AgentBadge & Pick<UserAgent, "deletedAt" | "defaultRole" | "roleLevel">)[];
@@ -80,7 +75,7 @@ export function ProjectManagerLine({ project, agents, onManage, onDiscuss, discu
       <span className="project-manager-line-text">
         <a className="project-manager-line-name" href={href} onClick={openAgent}>{name}</a>
         <span className="project-manager-line-role">
-          <span>{label}</span>
+          <span>{project.botAgentId ? label : t("project_manager.legacy_role")}</span>
           {roleIdentity?.defaultRole ? (
             <>
               <span aria-hidden="true">·</span>
@@ -88,6 +83,7 @@ export function ProjectManagerLine({ project, agents, onManage, onDiscuss, discu
             </>
           ) : null}
         </span>
+        <span className="project-bot-hint">{t(project.botAgentId ? "project_manager.bot_hint" : "project_manager.legacy_hint")}</span>
       </span>
       {!enabled ? <TonePill tone="neutral" label={t("project.member_disabled")} /> : null}
       {enabled && !available ? <TonePill tone="warn" label={t("project.member_missing")} /> : null}
@@ -97,7 +93,7 @@ export function ProjectManagerLine({ project, agents, onManage, onDiscuss, discu
           {onDiscuss && enabled ? <LeadDiscussActions onDiscuss={onDiscuss} discussing={discussing} /> : null}
           {onManage ? (
             <Button type="button" variant="ghost" size="dense" onClick={onManage}>
-              {t("project_manager.change")}
+              {t(project.botAgentId ? "project_manager.change" : "project_manager.assign_role")}
             </Button>
           ) : null}
         </span>

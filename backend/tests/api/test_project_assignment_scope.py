@@ -529,3 +529,27 @@ def test_event_trigger_observation_filter_may_still_name_a_project_team(scope_co
         }}],
     })
     assert response.status_code == 201, response.text
+
+
+def test_bot_handover_blocks_saved_tasks_and_workflows_only_here(scope_context):
+    app, client, node, project, _, lead, worker, _ = scope_context
+    payload = _project_payload(project)
+    workflow = _workflow(client, project, worker["id"])
+    saved = _create_with(client, payload, "assignedAgentId", worker["id"])
+    assert saved.status_code == 201
+    changed = client.patch(f"/api/v1/projects/{project['id']}", json={
+        "expectedVersion": project["version"], "botAgentId": worker["id"],
+    })
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["project"]["leadAgentId"] == worker["id"]
+    directory = client.get("/api/v1/projects?view=directory").json()["projects"]
+    assert next(p for p in directory if p["id"] == project["id"])["botAgentId"] == worker["id"]
+    reason = "project_bot_cannot_take_tasks"
+    _assert_refused(_patch_with(client, payload, "assignedAgentId", worker["id"]), 400, reason)
+    _assert_refused(_put_assignment(client, payload, "agentId", worker["id"]), 400, reason)
+    _assert_refused(_create_with(client, payload, "assignedWorkflowId", workflow["id"]), 409, reason)
+    started = client.post(f"/api/v1/tasks/{saved.json()['id']}/runs", json={})
+    assert reason in started.text, started.text
+    assert app.state.registry.take_commands(node["id"], f"token_{node['id']}") == []
+    assert _create_with(client, payload, "assignedAgentId", lead["id"]).status_code == 201
+    assert _create_with(client, _standalone_payload(node=node), "assignedAgentId", worker["id"]).status_code == 201

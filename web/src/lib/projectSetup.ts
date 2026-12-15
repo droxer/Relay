@@ -127,7 +127,7 @@ export function setupApplyInput(
     ...changed("goal", draft.goal, project.goal),
     ...changed("description", draft.description, project.description),
     ...changed("context", draft.context, project.context),
-    ...(members.length ? { members, leadAgentId: managerId } : {}),
+    ...(members.length ? { members, leadAgentId: managerId, ...(managerId ? { botAgentId: managerId } : {}) } : {}),
     ...(resolveSetup ? { setupResolution: "applied" } : {}),
   };
 }

@@ -84,7 +84,7 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
         agentId: member.agentId,
         instructions: member.instructions ?? "",
         enabled: member.enabled,
-        lead: member.agentId === project.leadAgentId,
+        lead: member.agentId === project.botAgentId,
       }
     : { ...EMPTY_DRAFT, lead: project.members.length === 0 });
   const [leadError, setLeadError] = useState<string | null>(null);
@@ -158,7 +158,7 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
       : [...base, payload];
     const leadAgentId = draft.lead
       ? draft.agentId
-      : baseProject.leadAgentId === draft.agentId
+      : baseProject.botAgentId === draft.agentId
         ? null
         : baseProject.leadAgentId;
     if (members.length && !members.some((item) => item.agentId === leadAgentId && item.enabled)) {
@@ -168,6 +168,7 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
     setLeadError(null);
     const result = await projectSave.save(baseProject, {
       expectedVersion: baseProject.version, leadAgentId, members,
+      ...(draft.lead && baseProject.botAgentId !== draft.agentId ? { botAgentId: draft.agentId } : {}),
     }, draft.agentId, selectedAgent);
     if (result) onClose();
   }
@@ -295,6 +296,7 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
                 <span>{t("project.member_enabled")}</span>
               </label>
             </div>
+            <p className="project-settings-hint">{t("project_manager.bot_hint")}</p>
           </>
         ) : null}
 

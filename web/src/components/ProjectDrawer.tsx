@@ -442,7 +442,7 @@ function SetupAgentField({ agents, value, disabled, hint, onChange }: {
   );
 }
 
-/** Project Lead selection for manual creation. */
+/** Project Bot selection for manual creation. */
 function ManagerAgentField({ agents, value, disabled, onChange }: {
   agents: UserAgent[];
   value: string;
@@ -453,7 +453,7 @@ function ManagerAgentField({ agents, value, disabled, onChange }: {
   const labelId = useId();
   const selectedAgent = agents.find((agent) => agent.id === value);
   return (
-    <Field label={t("project_manager.agent")} labelId={labelId} wrapper="div">
+    <Field label={t("project_manager.agent")} hint={t("project_manager.bot_hint")} labelId={labelId} wrapper="div">
       <Select value={value} onValueChange={(next) => onChange(next ?? "")}>
         <SelectTrigger id="new-project-manager" className="w-full" disabled={disabled} aria-labelledby={labelId}>
           {selectedAgent ? <RosterTriggerValue agent={selectedAgent} /> : (

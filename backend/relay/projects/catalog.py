@@ -145,6 +145,7 @@ def update_project_payload(
         "goal",
         "context",
         "leadAgentId",
+        "botAgentId",
         "members",
         "memberChange",
         "predefinedWorkflowChange",
@@ -158,7 +159,7 @@ def update_project_payload(
     if "predefinedWorkflowChange" in payload:
         raise ProjectValidationError(WORKFLOW_RETIRED)
     if (
-        payload.keys() & {"memberChange", "leadAgentId"}
+        payload.keys() & {"memberChange", "leadAgentId", "botAgentId"}
         and expected_version != current.get("version", expected_version)
     ):
         raise ProjectVersionConflict(current["id"])
@@ -208,6 +209,10 @@ def update_project_payload(
         # Runs pin the revision they read, so a changed brief is a new one.
         if patch["context"] != (current.get("context") or ""):
             patch["contextRevision"] = int(current.get("contextRevision") or 0) + 1
+    if "botAgentId" in patch:
+        if not patch["botAgentId"] or patch.get("leadAgentId", patch["botAgentId"]) != patch["botAgentId"]:
+            raise ProjectValidationError("project_lead_not_member")
+        patch["leadAgentId"] = patch["botAgentId"]
     if "members" in patch or "leadAgentId" in patch:
         members, lead_agent_id = validate_project_roster(
             owner_user_id,
@@ -228,6 +233,8 @@ def update_project_payload(
         # Clearing the last member also clears its lead, even when the caller
         # only supplies members. Keep the roster and lead as one valid update.
         patch["leadAgentId"] = lead_agent_id
+        if current.get("botAgentId") or "botAgentId" in patch:
+            patch["botAgentId"] = lead_agent_id
     return patch, expected_version
 
 

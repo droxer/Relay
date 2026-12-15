@@ -77,7 +77,7 @@ def overview(project_id: str, request: Request, ctx: AppContextDep) -> dict[str,
 
 @router.post("/projects/{project_id}/manager/conversation")
 def manager_conversation(project_id: str, request: Request, ctx: AppContextDep) -> dict[str, str]:
-    """Start a new Thread for the owner's discussion with the Project Lead."""
+    """Start a new Thread for the owner's discussion with the Project Bot."""
     _owned(ctx, request, project_id)
     try:
         return create_manager_conversation(ctx, project_id)

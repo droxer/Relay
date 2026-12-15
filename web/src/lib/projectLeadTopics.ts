@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 
-/** The everyday questions an owner opens a Project Lead discussion with. */
+/** The everyday questions an owner opens a Project Bot discussion with. */
 export const PROJECT_LEAD_TOPICS = ["update", "attention", "next", "plan"] as const;
 export type ProjectLeadTopic = (typeof PROJECT_LEAD_TOPICS)[number];
 

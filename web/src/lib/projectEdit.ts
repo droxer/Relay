@@ -9,10 +9,10 @@ interface ProjectEditConflict {
 
 export class ProjectEditError extends Error {}
 
-const projectFields = ["name", "description", "goal", "context", "leadAgentId", "enabled"] as const;
+const projectFields = ["name", "description", "goal", "context", "leadAgentId", "botAgentId", "enabled"] as const;
 const memberFields = ["instructions", "enabled"] as const;
 const labels: Record<string, string> = {
-  leadAgentId: "member_make_lead", enabled: "member_enabled",
+  botAgentId: "member_make_lead", leadAgentId: "member_make_lead", enabled: "member_enabled",
 };
 
 function normalizeMember(member: NonNullable<UpdateProjectInput["members"]>[number]) {
@@ -58,7 +58,7 @@ export function rebaseProjectEdit(base: ProjectRecord, input: UpdateProjectInput
   const conflicts: ProjectEditConflict[] = [];
   const patch: UpdateProjectInput = { expectedVersion: latest.version };
   function displayValue(field: string, value: unknown): string {
-    if (field === "leadAgentId" && value) {
+    if ((field === "leadAgentId" || field === "botAgentId") && value) {
       return memberNames[String(value)] ?? String(value);
     }
     return String(value ?? "");

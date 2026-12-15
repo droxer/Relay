@@ -361,7 +361,7 @@ export function TaskDrawer({
      or creating an automation uses the segmented switch above the picker. */
   const offersWorkflow = !form.assignedTeamId;
   const offersKindSwitch = !creatingTask;
-  const projectAgentIds = project?.members.filter(member => member.enabled).map(member => member.agentId);
+  const projectAgentIds = project?.members.filter(member => member.enabled && member.agentId !== project.botAgentId).map(member => member.agentId);
   const teamWorkflowIssue = workflowSelectionIssue(selectedTeam,
     form.assignedWorkflowId || (form.collaborationStyle ? `preset:${form.collaborationStyle}` : null), project?.id, projectAgentIds);
   const projectWorkflows = project ? projectWorkflowOptions(project, workflowQuery.isError ? [] : workflowQuery.data?.workflows) : [];

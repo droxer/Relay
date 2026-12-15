@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 import test_project_manager_api as manager_api
 from test_relay_mcp_api import _token
 from test_relay_mcp_protocol import _rpc
-from test_relay_mcp_work import credential
+from test_relay_mcp_work import add_reviewer, credential
 
 managed_env = manager_api.managed_env
 setup_env = manager_api.setup_env
@@ -41,12 +41,16 @@ def _denied(client, token, **arguments):
 def test_project_lead_can_create_a_reusable_workflow(managed_env):
     app, owner, node, project, lead, builder = managed_env
     manager_api._join(managed_env, builder)
+    reviewer = add_reviewer(managed_env)
     _, command = manager_api._start(managed_env)
     token = credential(app, node, command)
-    steps = [_step("build", builder), {**_step("review", lead), "requiresApproval": True}]
+    steps = [_step("build", builder), {**_step("review", reviewer), "requiresApproval": True}]
     inputs = {"projectId": project["id"], "name": "Build and review", "workflowSteps": steps, "enabled": False}
     with TestClient(app) as client:
         assert TOOL in _tools(client, token)
+        assert "project_bot_cannot_take_tasks" in _denied(
+            client, token, **{**inputs, "workflowSteps": [_step("review", lead)]},
+        )
         result = _result(client, token, inputs)
         assert not result.get("isError"), result
         workflow = result["structuredContent"]["workflow"]

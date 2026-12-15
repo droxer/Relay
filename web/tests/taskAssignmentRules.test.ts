@@ -36,6 +36,18 @@ function task(over: Partial<RelayTaskListItem> = {}): RelayTaskListItem {
 const ids = (records: ReadonlyArray<{ id: string }>) => records.map((record) => record.id);
 
 describe("task assignment rules", () => {
+  it("keeps the Project Bot in discussions and out of this Project's assignee list", () => {
+    const roster = { ...project, leadAgentId: "bot", botAgentId: "bot", members: [
+      { agentId: "bot", enabled: true }, { agentId: "worker", enabled: true },
+    ] } as ProjectRecord;
+    const agents = [agent("bot", "c1"), agent("worker", "c1")];
+    const input = { agents, teams: [], assigneeUserId: "me" };
+    assert.deepEqual(ids(taskAssignmentOptions({ ...input, project: roster }).agents), ["worker"]);
+    assert.deepEqual(ids(taskAssignmentOptions(input).agents), ["bot", "worker"]);
+    assert.deepEqual(projectRoomAgentIds(roster, undefined), ["bot", "worker"]);
+    assert.deepEqual(projectThreadRoster(roster, agents).memberAgentIds, ["bot", "worker"]);
+  });
+
   it("offers only enabled Project roster Agents and no Teams", () => {
     const agents = [agent("here", "c1"), agent("away", "c2"), agent("remote-member", "c2"), agent("theirs", "c1", "someone-else")];
     const teams = [team("local", ["here"]), team("split", ["here", "away"])];

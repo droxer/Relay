@@ -208,7 +208,7 @@ def tool_definitions(operations: Collection[str] | None = None) -> list[Tool]:
             tools.append(Tool(
                 name=name,
                 description=(
-                    "Start an existing Task as the current Project Lead. Relay uses its saved assignment "
+                    "Start an existing Task as the current Project Bot. Relay uses its saved assignment "
                     "and enforces prerequisites, capacity and Workflow approval gates. "
                     "Returns the dispatch outcome and the Thread ID when started."
                 ),
@@ -220,7 +220,7 @@ def tool_definitions(operations: Collection[str] | None = None) -> list[Tool]:
             tools.append(Tool(
                 name=name,
                 description=(
-                    "Request that an active Project Task execution stop. Only the current Project Lead "
+                    "Request that an active Project Task execution stop. Only the current Project Bot "
                     "can request a stop. The Task and its assignment are retained."
                 ),
                 inputSchema=STOP_TASK_INPUT,
@@ -258,10 +258,10 @@ def tool_definitions(operations: Collection[str] | None = None) -> list[Tool]:
                 }
                 required.append("fields")
             authority = (
-                "The Project Lead manages Automations in its Project."
+                "The Project Bot manages Automations in its Project."
                 if kind == "automation" else
                 "Enabled Project Agents can create Tasks and edit or delete Tasks they created. "
-                "The Project Lead can manage any Project Task and move Tasks to Ready."
+                "The Project Bot can manage any Project Task and move Tasks to Ready."
             )
             tools.append(Tool(
                 name=name,

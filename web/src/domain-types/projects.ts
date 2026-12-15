@@ -1,7 +1,7 @@
 import type { AgentRole, AgentRoleLevel } from "relay-core";
 import { AGENT_ROLE_LEVEL_OPTIONS, AGENT_ROLE_OPTIONS } from "./agents.ts";
 
-/** What a member does in the Project's rounds; the Project Lead manages it.
+/** What a member does in the Project's rounds; the Project Bot manages it.
     The Project offers the same Agent-role vocabulary, in the same order, as a
     Team and an Agent's own default, so one role means the same thing
     everywhere. */
@@ -152,6 +152,8 @@ export interface ProjectRecord {
   /** The existing directory on the computer the project links, when it links one. */
   workspaceHostPath?: string;
   leadAgentId: string | null;
+  /** A dedicated delegate cannot execute this Project’s Tasks. */
+  botAgentId?: string | null;
   members: ProjectMember[];
   /** Per Predefined Workflow: the Project Agents allowed to take part. Absent = every enabled Project Agent. */
   predefinedWorkflows?: ProjectPredefinedWorkflows;
@@ -169,7 +171,7 @@ export type ProjectSetupSummary = Pick<ProjectSetup, "state" | "mode" | "threadI
 
 export interface ProjectDirectoryEntry extends Pick<ProjectRecord,
   "id" | "ownerUserId" | "name" | "computerId" | "workspaceLayout" | "workspaceSubpath"
-  | "leadAgentId" | "managerAgentId" | "managerThreadId" | "enabled" | "version"
+  | "leadAgentId" | "botAgentId" | "managerAgentId" | "managerThreadId" | "enabled" | "version"
   | "createdAt" | "updatedAt" | "archivedAt" | "contextSummary" | "predefinedWorkflows"
 > {
   view: "directory";
@@ -201,6 +203,7 @@ export interface CreateProjectInput {
   /** An existing absolute directory on that computer; omitted creates a new one. */
   workspaceHostPath?: string;
   leadAgentId?: string | null;
+  botAgentId?: string;
   members: Array<{
     agentId: string;
     instructions?: string;
@@ -216,6 +219,7 @@ export interface UpdateProjectInput {
   goal?: string;
   context?: string;
   leadAgentId?: string | null;
+  botAgentId?: string;
   members?: CreateProjectInput["members"];
   /** One roster edit against expectedVersion. */
   memberChange?: ProjectMemberChange;

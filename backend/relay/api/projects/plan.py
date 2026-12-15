@@ -101,6 +101,8 @@ def _create_missing(
         if task["key"] in applied:
             continue
         create_body = task_create_body(task, project["id"], overrides)
+        if task["key"] not in overrides and create_body.get("assignedAgentId") == project.get("botAgentId"):
+            create_body.pop("assignedAgentId", None)
         try:
             record = create_task_record(
                 ctx,

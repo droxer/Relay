@@ -203,7 +203,7 @@ with a single builder when it cannot fill the review role. Lead delegation
 uses the enabled Project Lead in a Project to plan, delegate, and synthesize
 the result. A lone Lead completes the work in one turn.
 Saved Project configurations can limit eligibility to specific enabled Agents.
-Lead delegation always includes the current Project Lead. A Workflow with no
+When a Project has a Project Bot, the first eligible worker coordinates Lead delegation. A Workflow with no
 eligible Agent cannot start. Saved independent review policies require a second
 eligible Agent. Tasks and Automation occurrences block until that role can be
 filled.
@@ -348,18 +348,22 @@ Project Conversations above the rest of the Project's **Discussions** list.
 Pinning is a display preference and preserves the Thread's activity timestamp.
 _Avoid_: Project, room
 
-**Project Lead**:
-The role that supervises Project work. Its holder is an enabled Project Agent
-chosen by the owner. The holder coordinates the roster, explains progress and
+**Project Bot**:
+An enabled Project Agent that the owner designates as their delegate for one
+Project. It participates in Project Conversations, including direct mentions
+and group discussions. It never takes Tasks, runs Automations or performs
+Workflow steps in that Project. It can still work elsewhere.
+A legacy **Project Lead** keeps its execution eligibility until the owner
+designates a Project Bot. The delegate coordinates the roster, explains progress and
 priorities, manages Project Tasks and Automations, and can start or stop Task
-execution. The Lead can stage batch Task proposals. The
+execution. The Project Bot can stage batch Task proposals. The
 owner applies proposals, accepts work and reconciles executions. Other enabled
 Project Agents can read Project records, create Tasks, and edit or delete the
 Tasks they created through Relay MCP. Relay records the creating Agent on the
 Task independently of its assignment. Project runs may access only their
 admitted Project.
 The dashboard lets the owner start a Project Conversation addressed to the
-Lead role. Follow-up messages addressed to the role reach its current holder
+Project Bot role. Follow-up messages addressed to the role reach its current holder
 in the same Thread, with its history.
 _Avoid_: Project Manager, Project Owner, global Agent Role
 
@@ -370,7 +374,7 @@ protocol and Task, Automation and Project operations. The bridge forwards messag
 using a private, revocable bearer token scoped to the user's Projects or Computer.
 It exposes Project records and Task/Automation management. Project writes require
 an explicitly granted Project run. An enabled Project Agent can create Tasks
-and edit or delete the Tasks it created. The Project Lead can manage any Project
+and edit or delete the Tasks it created. The Project Bot can manage any Project
 Task and controls execution, Workflows, Automations, and proposal staging. Batch
 Task proposals still require a separate owner Apply.
 Runtime configuration references a private token file rather than embedding

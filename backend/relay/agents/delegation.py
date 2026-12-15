@@ -44,7 +44,7 @@ def delegation_candidates(
             if target["id"] != agent["id"] and target.get("computerId") == agent.get("computerId")
         ]
     for agent_id in target_ids:
-        if project and agent_id not in project_member_ids(project):
+        if project and (agent_id == project.get("botAgentId") or agent_id not in project_member_ids(project)):
             continue
         try:
             validate_delegation_targets(ctx, agent, [agent_id])

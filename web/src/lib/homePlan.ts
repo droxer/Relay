@@ -29,7 +29,7 @@ export function homeProjectWorkflowReady(
 ): boolean {
   const runnable = new Map(project.members.flatMap(member => {
     const agent = agents.find(candidate => candidate.id === member.agentId);
-    return member.enabled && agent && isUserAgentRoutable(agent) && agentOnComputer(agent, project.computerId)
+    return member.enabled && member.agentId !== project.botAgentId && agent && isUserAgentRoutable(agent) && agentOnComputer(agent, project.computerId)
       ? [[agent.id, { id: agent.id, role: agent.defaultRole ?? "implementer" }] as const] : [];
   }));
   const template = predefinedStyle(workflowId);
@@ -38,7 +38,7 @@ export function homeProjectWorkflowReady(
       const agent = runnable.get(id);
       return agent ? [agent] : [];
     });
-    const lead = project.leadAgentId ?? undefined;
+    const lead = project.botAgentId ? participants[0]?.id : project.leadAgentId ?? undefined;
     if (template === "lead_led") return participants.some(agent => agent.id === lead);
     if (template === "build_review" && project.predefinedWorkflows?.build_review?.requireIndependentReview) {
       return previewSlots(participants, lead, template).slots.some(slot => slot.slot === "reviewer");

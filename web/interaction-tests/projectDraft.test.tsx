@@ -30,7 +30,7 @@ const other = { ...lead, agentId: "b" };
 function editor(members = [lead], member: typeof lead | null = lead, leadAgentId: string | null = "a", defaultRole: string | null = "planner") {
   const onClose = vi.fn();
   const view = render(<ProjectMemberEditor open member={member as any}
-    project={{ id: "p", version: 1, name: "Project", computerId: "c", members, leadAgentId } as any}
+    project={{ id: "p", version: 1, name: "Project", computerId: "c", members, leadAgentId, botAgentId: leadAgentId } as any}
     agents={[{ id: "a", displayName: "Alice", defaultRole, roleLevel: "senior", executorKind: "codex", enabled: true, placements: [{ computerId: "c", desiredState: "active" }] }] as any}
     computers={[]} onClose={onClose} />);
   return { ...view, onClose };
@@ -45,7 +45,7 @@ it("assigns the first added agent as lead by default", async () => {
   fireEvent.click(screen.getByRole("button", { name: "project.member_save" }));
   await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
   expect(mutateAsync.mock.calls[0][0].input).toEqual({
-    expectedVersion: 1, leadAgentId: "a",
+    expectedVersion: 1, leadAgentId: "a", botAgentId: "a",
     memberChange: { op: "add", agentId: "a", fields: { enabled: true } },
   });
 });
@@ -142,13 +142,13 @@ it("allows assigning another enabled member as lead", async () => {
   expect(mutateAsync.mock.calls[0][0].input.leadAgentId).toBe("b");
 });
 
-it("hands over Project Lead management without changing execution roles", async () => {
+it("hands over Project Bot management without changing execution roles", async () => {
   editor([{ ...lead, projectManager: true } as typeof lead, other], other);
   expect(screen.queryByRole("checkbox", { name: "project.member_make_manager" })).toBeNull();
   fireEvent.click(screen.getByRole("checkbox", { name: "project.member_make_lead" }));
   fireEvent.click(screen.getByRole("button", { name: "project.member_save" }));
   await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
-  expect(mutateAsync.mock.calls[0][0].input).toEqual({ expectedVersion: 1, leadAgentId: "b" });
+  expect(mutateAsync.mock.calls[0][0].input).toEqual({ expectedVersion: 1, leadAgentId: "b", botAgentId: "b" });
 });
 
 it("recovers a stale save while retaining other members and unedited fields", async () => {

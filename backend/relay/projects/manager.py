@@ -1,7 +1,7 @@
-"""Project Lead management and ordinary Project conversations.
+"""Project Bot assignment and ordinary Project conversations.
 
-Legacy manager API names remain compatible; assigning through them changes the
-Project Lead. The lead keeps its Agent identity and execution role.
+The compatible manager endpoint reserves the selected Agent for coordination
+in this Project while preserving its role on other work.
 """
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ def manager_role_patch(ctx: Any, project: dict[str, Any], agent_id: str) -> dict
     members = manager_roster(project.get("members", []), agent_id, defaults)
     if len(members) > PROJECT_MEMBER_MAX_COUNT:
         raise ManagerError("project_members_too_many", 400)
-    return {"members": members, "leadAgentId": agent_id}
+    return {"members": members, "leadAgentId": agent_id, "botAgentId": agent_id}
 
 
 def initial_manager_id(ctx: Any, project: dict[str, Any], requested: Any = None) -> str | None:
@@ -130,11 +130,12 @@ def create_manager_conversation(ctx: Any, project_id: str) -> dict[str, str]:
         agent_id = project.get("managerAgentId")
         if not agent_id:
             raise ManagerError("manager_unconfigured")
+        role = "Project Bot" if project.get("botAgentId") else "Coordinator"
         session = ctx.session_store.create_session({
             "workspacePath": "", "workspaceLayout": "project", "workspaceSubpath": project["workspaceSubpath"],
             "ownerUserId": project["ownerUserId"], "computerId": project["computerId"], "projectId": project["id"],
             "projectLeadDiscussion": True,
-            "title": f"{project['name']} · Project Lead", "taskGoal": "", "participants": ["human"],
+            "title": f"{project['name']} · {role}", "taskGoal": "", "participants": ["human"],
         })
         ctx.session_store.append_event(session["id"], relay_event("thread.participants_joined", session["id"], {
             "agentIds": [agent_id], "actorUserId": project["ownerUserId"],
