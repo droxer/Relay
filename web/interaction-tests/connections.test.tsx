@@ -62,9 +62,15 @@ it("explains mail consent before leaving Settings and shows the deployment avail
   fireEvent.click(await screen.findByRole("button", { name: "connections.connect Gmail" }));
   expect(await screen.findByText("connections.mail_consent")).toBeTruthy();
   expect(connectionsApi.startConnection).not.toHaveBeenCalled();
+  const body = screen.getByRole("checkbox", { name: "connections.action.gmail_get_message" });
+  expect(body.getAttribute("aria-checked")).toBe("false");
+  fireEvent.click(body);
+  vi.mocked(connectionsApi.startConnection).mockRejectedValueOnce(new Error("cancelled"));
+  fireEvent.click(screen.getByRole("button", { name: /connections.continue_to_provider/ }));
+  await waitFor(() => expect(connectionsApi.startConnection).toHaveBeenCalledWith("gmail", undefined, true));
 });
 
-it("requires an explicit list permission before allowing mail body access", async () => {
+it("defaults Gmail to Inbox listing and requires listing for body access", async () => {
   const onChange = vi.fn();
   vi.mocked(connectionsApi.listConnections).mockResolvedValueOnce({ connections: [
     { id: "gmail-1", provider: "gmail", identity: "mail@example.com", label: "Gmail mailbox", status: "connected",
@@ -74,7 +80,7 @@ it("requires an explicit list permission before allowing mail body access", asyn
   const view = render(<ConnectionGrantField value={[]} onChange={onChange} />, { wrapper: Wrapper });
   fireEvent.click(await screen.findByText("connections.title"));
   fireEvent.click(await screen.findByRole("checkbox", { name: /Gmail mailbox/ }));
-  expect(onChange).toHaveBeenLastCalledWith([{ connectionId: "gmail-1", resources: [], actions: [] }], []);
+  expect(onChange).toHaveBeenLastCalledWith([{ connectionId: "gmail-1", resources: ["inbox"], actions: ["gmail.list_messages"] }], []);
   const grant = { connectionId: "gmail-1", resources: ["inbox"], actions: [] };
   view.rerender(<ConnectionGrantField value={[grant]} onChange={onChange} />);
   const body = await screen.findByRole("checkbox", { name: "connections.action.gmail_get_message" });
@@ -95,6 +101,36 @@ function composer(
     onRuntimeNodeChange={vi.fn()} running={false} onSend={onSend} onCancelRun={vi.fn()}
     {...overrides} />;
 }
+
+const gmail = { id: "primary", provider: "gmail", label: "Primary", identity: "p@example.com",
+  status: "connected" as const, readMessageBodies: true, actions: ["gmail.list_messages", "gmail.get_message"] };
+
+it("adds a configured Gmail mailbox in one click to a new Thread", async () => {
+  vi.mocked(connectionsApi.listConnections).mockResolvedValueOnce({ connections: [gmail] });
+  const send = vi.fn(async () => true);
+  const readyNode = { id: "node", agents: { codex: "ready" }, capabilities: ["service-connections"] } as never;
+  render(composer(send, { initializingThread: true, selectedRuntimeNode: readyNode }), { wrapper: Wrapper });
+  fireEvent.click(screen.getByRole("button", { name: "composer.add_menu.trigger" }));
+  fireEvent.click(await screen.findByRole("button", { name: /p@example.com/ }));
+  await screen.findByRole("button", { name: "composer.remove_connection" });
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Summarize mail" } });
+  fireEvent.submit(document.querySelector("form.composer")!);
+  await waitFor(() => expect(send).toHaveBeenCalledWith(undefined, undefined, {
+    connectionGrants: [{ connectionId: gmail.id, resources: ["inbox"], actions: gmail.actions }],
+  }));
+});
+
+it.each(["task", "automation"] as const)("uses the selected mailbox permissions in a %s", async targetType => {
+  const other = { ...gmail, id: "other", label: "Other", identity: "o@example.com", readMessageBodies: false };
+  vi.mocked(connectionsApi.listConnections).mockResolvedValueOnce({ connections: [gmail, other] });
+  const onChange = vi.fn();
+  render(<ConnectionGrantField targetType={targetType} value={[]} onChange={onChange} />, { wrapper: Wrapper });
+  fireEvent.click(await screen.findByText("connections.title"));
+  fireEvent.click(await screen.findByRole("checkbox", { name: /Primary/ }));
+  expect(onChange).toHaveBeenLastCalledWith([{ connectionId: gmail.id, resources: ["inbox"], actions: gmail.actions }], []);
+  fireEvent.click(screen.getByRole("checkbox", { name: /Other/ }));
+  expect(onChange).toHaveBeenLastCalledWith([{ connectionId: other.id, resources: ["inbox"], actions: ["gmail.list_messages"] }], []);
+});
 
 it("keeps Connections out of the composer even when GitHub is connected", async () => {
   vi.mocked(connectionsApi.listConnections).mockClear();

@@ -3,6 +3,7 @@ export interface ServiceConnection {
   provider: string;
   identity: string;
   label: string;
+  readMessageBodies?: boolean;
   status: "connected" | "reconnect_required" | "disconnected";
   actions: string[];
 }
@@ -23,4 +24,13 @@ export function readConnectionResult(params: URLSearchParams) {
   const id = params.get("connectionResultId");
   const validId = id && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id);
   return { result, id: result === "connected" && validId ? id : null };
+}
+
+// Older connections advertised all supported actions before the owner chose
+// a scope. Only an explicit mailbox opt-in can preselect body access.
+export function initialConnectionScope(connection: ServiceConnection) {
+  if (connection.provider !== "gmail") return { resources: [], actions: connection.actions };
+  const actions = connection.actions.filter(action => action === "gmail.list_messages"
+    || (action === "gmail.get_message" && connection.readMessageBodies === true));
+  return { resources: ["inbox"], actions };
 }

@@ -61,8 +61,12 @@ def start(request: Request, ctx: AppContextDep, *, body: JsonBodyDep) -> dict[st
     provider, return_to, reconnect = body.get("provider"), body.get("returnTo", "/settings/connections"), body.get("reconnectId")
     if not isinstance(provider, str) or not isinstance(return_to, str) or (reconnect is not None and not isinstance(reconnect, str)):
         raise HTTPException(400, "connection_authorization_invalid")
+    read_bodies = body.get("readMessageBodies")
+    if "readMessageBodies" in body and (provider != "gmail" or not isinstance(read_bodies, bool)):
+        raise HTTPException(400, "connection_authorization_invalid")
     with connection_errors():
-        url = service(ctx).start(user, user_session_token_from_request(request) or "", provider, return_to, reconnect)
+        url = service(ctx).start(user, user_session_token_from_request(request) or "", provider, return_to,
+                                 reconnect, read_message_bodies=read_bodies)
     return {"url": url}
 
 

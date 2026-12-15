@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ListSkeleton } from "../ListSkeleton";
 import { DetailSkeleton } from "../DetailSkeleton";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ConnectionProviderMark } from "../connections/ConnectionProviderMark";
@@ -13,13 +14,15 @@ import { TASKS_QUERY_KEY } from "../../hooks/useRelayData";
 import { TASK_RECORD_QUERY_KEY } from "../../hooks/useTaskRecord";
 import { listConnections, listConnectionProviders, startConnection, disconnectConnection, connectionUsage, getConnectionGrants, saveConnectionGrants } from "../../api-client/connections";
 
+type Authorization = { provider: string; id?: string; readMessageBodies?: boolean };
+
 export function ConnectionsSection() {
   const { t } = useTranslation();
   const client = useQueryClient();
   const [removing, setRemoving] = useState<string | null>(null);
   const [inspecting, setInspecting] = useState<string | null>(null);
   const selected = removing ?? inspecting;
-  const [consent, setConsent] = useState<{ provider: string; id?: string } | null>(null);
+  const [consent, setConsent] = useState<Authorization | null>(null);
   const [outcome] = useState(() => typeof window === "undefined" ? null
     : readConnectionResult(new URLSearchParams(window.location.search)));
   const connections = useQuery({ queryKey: ["connections", "list"], queryFn: listConnections });
@@ -37,7 +40,7 @@ export function ConnectionsSection() {
       client.invalidateQueries({ queryKey: [TASK_RECORD_QUERY_KEY] }),
     ]),
   });
-  const authorize = useMutation({ mutationFn: ({ provider, id }: { provider: string; id?: string }) => startConnection(provider, id),
+  const authorize = useMutation({ mutationFn: ({ provider, id, readMessageBodies }: Authorization) => startConnection(provider, id, readMessageBodies),
     onSuccess: ({ url }) => window.location.assign(url) });
   useEffect(() => {
     if (!outcome) return;
@@ -59,7 +62,9 @@ export function ConnectionsSection() {
     setRemoving(null);
     setInspecting(null);
     authorize.reset();
-    if (mailProviderName(provider)) setConsent({ provider, id });
+    if (mailProviderName(provider)) setConsent({ provider, id,
+      readMessageBodies: connections.data?.connections.find(item => item.id === id)?.readMessageBodies ?? false,
+    });
     else {
       setConsent(null);
       authorize.mutate({ provider, id });
@@ -68,6 +73,13 @@ export function ConnectionsSection() {
   const confirmation = (provider: string, id?: string) => consent?.provider === provider && consent.id === id && (
     <div className="connection-impact" role="group" aria-label={t("connections.mail_consent_title", { provider: mailProviderName(provider) })}>
       <p>{t("connections.mail_consent")}</p>
+      <label className="connection-choice"><Checkbox checked disabled />{t("connections.action.gmail_list_messages")}</label>
+      <label className="connection-choice">
+        <Checkbox checked={consent.readMessageBodies} disabled={authorize.isPending}
+          onCheckedChange={checked => setConsent({ ...consent, readMessageBodies: checked })} />
+        {t("connections.action.gmail_get_message")}
+      </label>
+      <p>{t("connections.mail_shared_with_agent")}</p>
       <div className="connection-actions">
         <Button type="button" disabled={authorize.isPending} onClick={() => authorize.mutate(consent)}>
           {t("connections.continue_to_provider", { provider: mailProviderName(provider) })}
@@ -124,6 +136,10 @@ export function ConnectionsSection() {
                 revoke.reset();
                 setInspecting(connection.id);
               }}>{t("connections.manage_usage")}</DropdownMenuItem>
+              {connection.provider === "gmail" && connection.status === "connected" &&
+                <DropdownMenuItem onClick={() => requestAuthorization(connection.provider, connection.id)}>
+                  {t("connections.reconnect")}
+                </DropdownMenuItem>}
               <DropdownMenuItem danger onClick={() => {
                 setConsent(null);
                 setInspecting(null);

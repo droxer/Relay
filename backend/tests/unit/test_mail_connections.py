@@ -65,8 +65,8 @@ def mailbox(tmp_path, monkeypatch):
 
     monkeypatch.setattr(providers, "transport", httpx.MockTransport(handler))
 
-    def authorize(reconnect=None):
-        url = service.start("owner", "session", provider, "/settings/connections", reconnect)
+    def authorize(reconnect=None, *, bodies=None):
+        url = service.start("owner", "session", provider, "/settings/connections", reconnect, read_message_bodies=bodies)
         query = parse_qs(urlsplit(url).query)
         control["nonce"] = query["nonce"][0]
         assert query["code_challenge_method"] == ["S256"]
@@ -75,6 +75,22 @@ def mailbox(tmp_path, monkeypatch):
         return service.complete("owner", "session", provider, query["state"][0], code="code")[0]
 
     return service, provider, control, authorize
+
+
+def test_mailbox_permissions_survive_reconnect_and_bound_existing_runs(mailbox):
+    service, _, _, authorize = mailbox
+    record = authorize(bodies=True)
+    cid = record["id"]
+    assert service.list("owner")[0]["readMessageBodies"] is True
+    grant = {"connectionId": cid, "resources": ["inbox"], "actions": ["gmail.list_messages", "gmail.get_message"]}
+    snapshot = service.set_grants("owner", "task", "task", [grant])
+    assert authorize(cid, bodies=False)["actions"] == ["gmail.list_messages"]
+    assert authorize(cid)["readMessageBodies"] is False
+    assert service.check_target("owner", "task", "task")[0]["actions"] == ["gmail.list_messages"]
+    with pytest.raises(ConnectionError, match="connection_grants_invalid"):
+        service.validate_grants("owner", [grant])
+    with pytest.raises(ConnectionError, match="connection_access_denied"):
+        service.call("owner", snapshot, cid, "gmail.get_message", "inbox", {})
 
 
 def test_verified_inbox_grant_refresh_and_revocation(mailbox):
