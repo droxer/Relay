@@ -111,6 +111,11 @@ validate_config() {
         || die "$id, $secret and $callback must all be set together"
     fi
   done
+  [ "${1:-}" != update ] || return 0
+  validate_mail
+}
+
+validate_mail() {
   if mail_enabled; then
     local key
     for key in $MAIL_KEYS; do

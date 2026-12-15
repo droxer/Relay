@@ -429,6 +429,9 @@ curl -s -X POST -H 'Content-Type: application/json' \
   "http://127.0.0.1:$PORT/__seed_route" -d '{"pattern": "get-relay.cc/*", "script": "marketing-site"}' >/dev/null
 expect_failure "a foreign Worker route is refused" "already serves Worker marketing-site" deploy update
 
+STATE=$(state)
+check "route conflict blocks Railway deployments and Worker uploads" '(.calls.Deploy // 0) == 0 and (.calls["cf.workers.script"] // 0) == 0'
+
 echo "--- web UI on Railway (WEB_HOSTING=railway)"
 start_mock
 write_config 'WEB_HOSTING=railway'
@@ -473,6 +476,10 @@ if grep -q "email token is active on account acct" <<<"$MAIL_OUT" && grep -q "se
 else
   echo "FAIL  mail preflight: $MAIL_OUT"; FAILURES=$((FAILURES + 1))
 fi
+
+write_config 'RELAY_MAIL_CLOUDFLARE_API_TOKEN=stale-local-token'
+deploy update 2>"$WORK/update-mail.log" || { cat "$WORK/update-mail.log"; exit 1; }
+grep -q "email token is active on account acct" "$WORK/update-mail.log"
 
 echo "--- dropping the mail keys leaves Railway alone; blanking them removes them"
 write_config 'RELAY_WAITLIST_ENABLED=1'
@@ -677,11 +684,19 @@ check "the Worker route remains absent during failed bootstrap" '[.routes[] | se
 unset TEST_INGEST_HEALTH_CODE
 deploy up 2>"$WORK/ingest.log" || { cat "$WORK/ingest.log"; exit 1; }
 deploy update 2>>"$WORK/ingest.log" || { cat "$WORK/ingest.log"; exit 1; }
+API_ID=$(state | jq -r '.projects[].services | to_entries[] | select(.value.name == "relay-backend") | .key')
+curl -fsS -H 'Authorization: Bearer test-railway-token' -H 'Content-Type: application/json' \
+  "http://127.0.0.1:$PORT/graphql/v2" --data-binary "$(jq -nc --arg id "$API_ID" \
+  '{query:"mutation VariablesUpsert { variableCollectionUpsert }",variables:{input:{serviceId:$id,skipDeploys:true,variables:{
+    RELAY_TASK_SCHEDULER_INTERVAL_SECONDS:"25",RELAY_DB_POOL_SIZE:"40",RELAY_CONNECTIONS_GITHUB_CLIENT_ID:"id",
+    RELAY_CONNECTIONS_GITHUB_CLIENT_SECRET:"secret",RELAY_CONNECTIONS_GITHUB_CALLBACK_URL:"https://api.get-relay.cc/api/v1/connections/callback/github",
+    RELAY_CONNECTIONS_ENCRYPTION_KEY:"existing"}}}}')" >/dev/null
 write_config 'DAEMON_INGEST_DOMAIN=ingest.get-relay.cc
 RELAY_WAITLIST_ENABLED=0'
 deploy config 2>>"$WORK/ingest.log" || { cat "$WORK/ingest.log"; exit 1; }
 STATE=$(state)
 INGEST=$(svc relay-daemon-ingest)
+check "config shares Railway-only credentials and scheduler settings" "[$WORKER, $INGEST] | all(.variables.RELAY_CONNECTIONS_GITHUB_CLIENT_SECRET == \"\${{relay-backend.RELAY_CONNECTIONS_GITHUB_CLIENT_SECRET}}\" and .variables.RELAY_TASK_SCHEDULER_INTERVAL_SECONDS == \"\${{relay-backend.RELAY_TASK_SCHEDULER_INTERVAL_SECONDS}}\")"
 check "config preserves ingest overrides" "$INGEST | .variables.RELAY_HTTP_ROLE == \"daemon-ingest\" and .variables.RELAY_WAITLIST_ENABLED == \"\${{relay-backend.RELAY_WAITLIST_ENABLED}}\""
 check "ingestion uses the pinned source and has a distinct connection budget" \
   "$INGEST | .config.preDeployCommand == [] and .deployments[0].commitSha == \"$SOURCE_COMMIT\" and (.variables | .DATABASE_URL == \"\${{relay-backend.DATABASE_URL}}\" and .RELAY_HTTP_ROLE == \"daemon-ingest\" and .RELAY_DB_POOL_SIZE == \"8\" and .RELAY_DB_MAX_OVERFLOW == \"0\")"
@@ -689,6 +704,16 @@ check "the ingress origin is DNS-only and the API route is installed" \
   'any(.dns[]; .name == "ingest.get-relay.cc" and .proxied == false) and any(.routes[]; .pattern == "api.get-relay.cc/api/v1/daemon-nodes/*" and .script == "relay-daemon-ingest")'
 check "the Worker uses an origin-lock secret binding" \
   '.workers["relay-daemon-ingest"].metadata | any(.bindings[]; .name == "RELAY_INGEST_EDGE_SECRET" and .type == "secret_text" and (.text | length) == 64)'
+OLD_SECRET=$(state | jq -r "$BACKEND | .variables.RELAY_EDGE_SECRET")
+write_config "DAEMON_INGEST_DOMAIN=ingest.get-relay.cc
+RELAY_EDGE_SECRET=$OLD_SECRET,new-secret"
+deploy config 2>>"$WORK/ingest.log"
+deploy cloudflare 2>>"$WORK/ingest.log"
+write_config 'DAEMON_INGEST_DOMAIN=ingest.get-relay.cc
+RELAY_EDGE_SECRET=new-secret'
+deploy config 2>>"$WORK/ingest.log"
+STATE=$(state)
+check "rotation refreshes the ingest Worker binding" '.workers["relay-daemon-ingest"].metadata | any(.bindings[]; .name == "RELAY_INGEST_EDGE_SECRET" and .text == "new-secret")'
 write_config
 deploy cloudflare 2>"$WORK/ingest-rollback.log" || { cat "$WORK/ingest-rollback.log"; exit 1; }
 STATE=$(state)

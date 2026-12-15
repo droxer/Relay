@@ -372,6 +372,12 @@ def form_parts(content_type, raw):
 def workers(method, account, rest, body):
     """Workers static-assets direct upload: session, buckets, script."""
     assert account == "acct-1"
+    if rest[:2] == ["workers", "scripts"] and rest[3:] == ["secrets"] and method == "PUT":
+        bindings = STATE["workers"][rest[2]]["metadata"]["bindings"]
+        binding = next(item for item in bindings if item["name"] == body["name"])
+        assert body["type"] == "secret_text"
+        binding.update(body)
+        return 200, {"name": body["name"], "type": body["type"]}
     if rest[:2] == ["workers", "scripts"] and rest[3:] == ["assets-upload-session"]:
         count("cf.workers.session")
         manifest = body["manifest"]

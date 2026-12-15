@@ -51,7 +51,10 @@ then run one command from the repository root.
 live endpoints. Local edits are excluded. It uses the existing API, background
 worker, Postgres, and any configured ingestion service. It keeps their Railway
 settings and skips DNS and zone setup. The web build still uses the configured
-origins and commit ID, and Worker publication checks its routes.
+origins and commit ID. The script checks web and ingestion route ownership
+before starting builds and again when publishing each Worker. Invite email
+checks during `update` use the API's resolved Railway settings, including
+when the local mail settings differ or are absent.
 
 Use `./deploy/deploy.sh up` for first setup, a missing service, or changes to
 service profiles, domains, or Cloudflare settings.
@@ -83,7 +86,9 @@ Use `./deploy/deploy.sh config` to apply environment variables on an existing
 installation. Before writing, it checks that every target service exists and
 identifies the Git commit each is serving. It syncs managed backend settings
 and defaults, updates references on the worker and optional daemon ingest
-service, and syncs web origins when Railway hosts the UI. To disable invite
+service, and syncs web origins when Railway hosts the UI. References include
+settings added directly to the API in Railway. The ingestion service keeps
+its own role, concurrency and database pool settings. To disable invite
 email, set all three mail variables to empty strings.
 
 The command deploys each service at its own running commit, starting with
@@ -356,9 +361,11 @@ enabled and preserve Railway's DNS verification and ACME records; see
 ## Rotating the edge secret
 
 Set `RELAY_EDGE_SECRET=<old>,<new>` in `deploy/.env` and run
-`deploy.sh config`, then `deploy.sh cloudflare`. The
-backend then accepts both secrets, and the edge sends the last one. Then set it
-to `<new>` alone and run `config` again.
+`deploy.sh config`. Once the backend accepts both secrets, run
+`deploy.sh cloudflare` with the same config. This switches the edge rule
+and the configured, active daemon ingestion Worker to the new secret.
+Wait for that command to succeed before setting `RELAY_EDGE_SECRET=<new>`
+and running `deploy.sh config` again.
 
 ## Source changes and releases
 

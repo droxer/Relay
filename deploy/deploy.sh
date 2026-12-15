@@ -186,8 +186,8 @@ backend_variables() {
         (.key | test("^RELAY_CONNECTIONS_(GMAIL|GITHUB)_(CLIENT_ID|CLIENT_SECRET|CALLBACK_URL)$"))
         and .value != ""
       )))
-    + (if has("RELAY_CONNECTIONS_ENCRYPTION_KEY") then {}
-       elif (env.RELAY_CONNECTIONS_ENCRYPTION_KEY // "") != "" then
+    + (if (.RELAY_CONNECTIONS_ENCRYPTION_KEY // "" | test("[^[:space:]]")) then {}
+       elif (env.RELAY_CONNECTIONS_ENCRYPTION_KEY // "" | test("[^[:space:]]")) then
          {RELAY_CONNECTIONS_ENCRYPTION_KEY: env.RELAY_CONNECTIONS_ENCRYPTION_KEY}
        elif (env.RELAY_CONNECTIONS_GMAIL_CLIENT_ID // "") != "" or
             (env.RELAY_CONNECTIONS_GITHUB_CLIENT_ID // "") != "" then
@@ -259,12 +259,16 @@ phase_config() {
       . + ($keys | split(" ") | map({key: ., value: ""}) | from_entries)' <<<"$desired")
   fi
   sync_variables "$BACKEND_ID" "$current" "$desired"
-  # Retain the shared key reference when the API already has a key.
-  shared=$(jq -c --argjson current "$current" '
-    . + ($current | with_entries(select(.key == "RELAY_CONNECTIONS_ENCRYPTION_KEY")))' <<<"$desired")
-  for id in "${ids[@]}"; do
+  # Include settings managed directly on Railway, just as provisioning does.
+  shared=$(jq -c --argjson desired "$desired" '. + $desired' <<<"$current")
+  for index in "${!ids[@]}"; do
+    id=${ids[$index]}
     current=$(railway_variables "$id")
     references=$(worker_variables "$shared" "$current")
+    if daemon_ingest_enabled && [ "${services[$index]}" = "$DAEMON_INGEST_SERVICE" ]; then
+      references=$(jq -c --argjson overrides "$(daemon_ingest_overrides)" \
+        'delpaths($overrides | keys | map([.]))' <<<"$references")
+    fi
     sync_variables "$id" "$current" "$references"
   done
   if ! workers_enabled; then
@@ -359,16 +363,21 @@ phase_cloudflare() {
   # sends the newest (last), which is how a rotation is staged.
   secret=$(railway_variables "$BACKEND_ID" | jq -r '.RELAY_EDGE_SECRET // empty')
   [ -n "$secret" ] || die "the backend has no RELAY_EDGE_SECRET — run 'deploy.sh railway' first"
-  secret=$(printf '%s' "${secret##*,}" | tr -d '[:space:]')
-  cf_upsert_phase_rules "$zone" http_request_late_transform "$(cf_edge_secret_rule "$secret")"
+  local latest
+  latest=$(printf '%s' "${secret##*,}" | tr -d '[:space:]')
+  [ -n "$latest" ] || die "the newest edge secret is empty"
+  if [ "$1" = cloudflare ] && daemon_ingest_enabled && [[ "$secret" = *,* ]]; then
+    rotate_daemon_ingest_secret "$zone" "$latest"
+  fi
+  cf_upsert_phase_rules "$zone" http_request_late_transform "$(cf_edge_secret_rule "$latest")"
   cf_upsert_phase_rules "$zone" http_request_cache_settings "$(cf_cache_rules)"
 }
 
 phase_release() (
   local release_mode=$1
   log "Release: $GITHUB_REPO@$GITHUB_BRANCH"
-  local postgres_id service_id service_repo name release_workspace index
-  local -a service_ids app_services=("$BACKEND_SERVICE" "$WORKER_SERVICE" "$WEB_SERVICE")
+  local postgres_id service_id service_repo name release_workspace
+  local -a app_services=("$BACKEND_SERVICE" "$WORKER_SERVICE" "$WEB_SERVICE")
   RELEASE_COMMIT=$(railway_release_commit)
   info "release commit $RELEASE_COMMIT (GitHub source; local edits are not uploaded)"
   release_workspace=$(mktemp -d)
@@ -378,38 +387,44 @@ phase_release() (
     INGEST_WORKER_SOURCE="$release_workspace/daemon-ingest.js"
     app_services+=("$DAEMON_INGEST_SERVICE")
   fi
-  resolve_services
-  WORKER_ID=$(railway_service_id "$WORKER_SERVICE")
-  if workers_enabled; then
-    # A retained Railway web service must also have autodeploy disabled.
-    WEB_ID=$(railway_service_id "$WEB_SERVICE")
-  fi
-  service_ids=("$BACKEND_ID" "$WORKER_ID" "$WEB_ID")
-  if daemon_ingest_enabled; then
-    DAEMON_INGEST_ID=$(railway_service_id "$DAEMON_INGEST_SERVICE")
-    service_ids+=("$DAEMON_INGEST_ID")
-  fi
-  for index in "${!app_services[@]}"; do
-    name=${app_services[$index]}
-    service_id=${service_ids[$index]}
+  railway_resolve_context existing
+  # Collect name/ID pairs for trigger removal after every preflight passes.
+  set --
+  for name in "${app_services[@]}"; do
+    service_id=$(railway_service_id "$name")
     if [ -z "$service_id" ]; then
-      if [ "$name" != "$WEB_SERVICE" ]; then
-        die "service $name not found — run 'deploy.sh up' first"
-      fi
-      continue
+      # A rollback web service is optional when Cloudflare serves the UI.
+      if workers_enabled && [ "$name" = "$WEB_SERVICE" ]; then continue; fi
+      die "service $name not found — run 'deploy.sh up' first"
     fi
+    case $name in
+      "$BACKEND_SERVICE") BACKEND_ID=$service_id ;;
+      "$WORKER_SERVICE") WORKER_ID=$service_id ;;
+      "$WEB_SERVICE") WEB_ID=$service_id ;;
+      "$DAEMON_INGEST_SERVICE") DAEMON_INGEST_ID=$service_id ;;
+    esac
+    set -- "$@" "$name" "$service_id"
     service_repo=$(railway_service_repo "$service_id")
     [ -z "$service_repo" ] || [ "$service_repo" = "$GITHUB_REPO" ] \
       || die "$name is connected to $service_repo, expected $GITHUB_REPO"
   done
   postgres_id=$(railway_service_id "$POSTGRES_SERVICE")
   [ -n "$postgres_id" ] || die "service $POSTGRES_SERVICE not found — run 'deploy.sh railway' first"
+  if workers_enabled || daemon_ingest_enabled; then
+    local zone
+    zone=$(cf_zone_id)
+    if workers_enabled; then
+      cf_check_worker_route "$zone" "$WEB_DOMAIN/*" "$WORKERS_SCRIPT" >/dev/null
+    fi
+    if daemon_ingest_enabled; then
+      cf_check_worker_route "$zone" "$(daemon_ingest_worker_route)" "$DAEMON_INGEST_WORKER" >/dev/null
+    fi
+  fi
   railway_validate_release
   # Disable every target before any build starts.
-  for index in "${!app_services[@]}"; do
-    service_id=${service_ids[$index]}
-    [ -n "$service_id" ] || continue
-    railway_disable_autodeploy "$service_id" || die "could not disable autodeploy for ${app_services[$index]}"
+  while [ "$#" -gt 0 ]; do
+    railway_disable_autodeploy "$2" || die "could not disable autodeploy for $1"
+    shift 2
   done
   railway_wait_deployment "$POSTGRES_SERVICE" "$postgres_id"
   if workers_enabled; then
@@ -484,6 +499,14 @@ phase_region() {
 
 phase_verify() {
   resolve_services
+  if [ "${1:-}" = update ]; then
+    local variables RELAY_MAIL_CLOUDFLARE_ACCOUNT_ID RELAY_MAIL_CLOUDFLARE_API_TOKEN RELAY_MAIL_FROM
+    variables=$(railway_variables "$BACKEND_ID" rendered)
+    RELAY_MAIL_CLOUDFLARE_ACCOUNT_ID=$(jq -r '.RELAY_MAIL_CLOUDFLARE_ACCOUNT_ID // empty' <<<"$variables")
+    RELAY_MAIL_CLOUDFLARE_API_TOKEN=$(jq -r '.RELAY_MAIL_CLOUDFLARE_API_TOKEN // empty' <<<"$variables")
+    RELAY_MAIL_FROM=$(jq -r '.RELAY_MAIL_FROM // empty' <<<"$variables")
+    validate_mail
+  fi
   verify_deployment "$BACKEND_ID"
 }
 
@@ -525,14 +548,14 @@ main() {
     up | update)
       if [ "$command" = up ]; then
         phase_railway
-        phase_cloudflare
+        phase_cloudflare up
       fi
       phase_release "$command"
-      phase_verify
+      phase_verify "$command"
       ;;
     config) phase_config ;;
     railway) phase_railway ;;
-    cloudflare) phase_cloudflare ;;
+    cloudflare) phase_cloudflare cloudflare ;;
     verify) phase_verify ;;
     mail) phase_mail ;;
     region) phase_region ;;
