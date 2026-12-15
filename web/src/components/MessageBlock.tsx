@@ -4,6 +4,8 @@ import {
   ICON,
 } from "./icons";
 import { relayApiEndpoint } from "../lib/apiOrigin";
+import type { StepFollowUp } from "../lib/stepFollowUp";
+import { NextSteps, type NextStepAdoption } from "./NextSteps";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -233,6 +235,9 @@ type MessageBlockProps = {
   onMentionAgent?: (displayName: string) => void;
   mentionableAgentIds?: ReadonlySet<string>;
   retryDisabled?: boolean;
+  stepFollowUp?: StepFollowUp | null;
+  onPrefillNextStep?: (step: string) => void;
+  nextStepAdoption?: NextStepAdoption;
   /** Name of the teammate this turn takes over from, when it is a handoff.
    * Until the first output lands the turn says so instead of "Working…". */
   pickupFrom?: string;
@@ -259,6 +264,9 @@ export const MessageBlock = memo(function MessageBlock({
   onMentionAgent,
   mentionableAgentIds,
   retryDisabled = false,
+  stepFollowUp,
+  onPrefillNextStep,
+  nextStepAdoption,
   pickupFrom,
 }: MessageBlockProps) {
   const { t } = useTranslation();
@@ -425,6 +433,17 @@ export const MessageBlock = memo(function MessageBlock({
               onResume={onResumeAgent}
             />
           </footer>}
+          {!message.streaming && !message.continued && stepFollowUp ? (
+            <NextSteps
+              embedded
+              steps={stepFollowUp.suggestions}
+              readOnly={!stepFollowUp.interactive}
+              onSelect={stepFollowUp.interactive ? onPrefillNextStep : undefined}
+              adoption={stepFollowUp.interactive ? nextStepAdoption : undefined}
+              statusNote={stepFollowUp.statusKey ? t(stepFollowUp.statusKey) : null}
+              statusTone={stepFollowUp.tone}
+            />
+          ) : null}
         </div>
       </article>
     );

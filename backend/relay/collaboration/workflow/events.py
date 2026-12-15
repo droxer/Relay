@@ -16,6 +16,7 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
+from ...core.next_steps import sanitize_next_steps
 from ...core.team_workflows import REVIEW_VERDICT
 from ...core.workflows import snapshot_team_id, workflow_thread_matches_snapshot
 from .attempts import retry_workflow_assignment
@@ -193,10 +194,12 @@ def apply_workflow_step_finished(session: dict[str, Any], event: dict[str, Any])
         if index == loop["reviewIndex"]:
             result = workflow_review_result(result, loop)
     updated = deepcopy(current)
+    next_steps = sanitize_next_steps(evidence.get("nextSteps"))
     updated.setdefault("attemptResults", []).append({
         **{key: assignment[key] for key in ("workflowStepId", "workflowAttempt", "assignmentId")},
         "runId": evidence["runId"], "commandId": evidence["commandId"], **loop_fields,
         "timestamp": event["timestamp"], **result,
+        **({"nextSteps": next_steps} if next_steps else {}),
     })
     updated["revision"] += 1
     if parallel:

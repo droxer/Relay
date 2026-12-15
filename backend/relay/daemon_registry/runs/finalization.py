@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
+from ...core.next_steps import sanitize_next_steps
 from ...collaboration.work import (
     WORK_PROTOCOL, validate_work_result,
 )
@@ -114,6 +115,7 @@ def _agent_completed_payload(
         "status": status,
         "exitCode": exit_code,
         "agentLog": agent_log,
+        "nextSteps": sanitize_next_steps(event.get("nextSteps")),
         **(details or {}),
         "tokenUsage": event.get("tokenUsage"),
         **({"runtimeSessionId": event["runtimeSessionId"]} if event.get("runtimeSessionId") else {}),

@@ -802,6 +802,8 @@ export type DaemonNodeEvent =
       exitCode?: number;
       /** Usage the agent process reported before the run failed. */
       tokenUsage?: TokenUsage;
+      /** Follow-up requests recorded before failure; bounded, untrusted. */
+      nextSteps?: string[];
       /** Files written by an otherwise successful agent process before output delivery failed. */
       generatedFiles?: DaemonGeneratedFile[];
       /** The runtime CLI's own conversation id, for a later resume. */

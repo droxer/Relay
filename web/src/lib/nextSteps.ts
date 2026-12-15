@@ -2,8 +2,21 @@ import type { CreateTaskInput, RelaySession, RelayTaskListItem } from "../types.
 
 /** Bounds mirrored from relay-core's `next-steps.ts` and the backend's
  *  `core/next_steps.py` (`backend/tests/unit/test_next_steps.py`). */
-const NEXT_STEPS_MAX = 3;
-const NEXT_STEP_MAX_CHARS = 160;
+export const NEXT_STEPS_MAX = 3;
+export const NEXT_STEP_MAX_CHARS = 160;
+
+/** Trimmed, whitespace-collapsed, distinct, and bounded; anything else is dropped. */
+export function sanitizeNextSteps(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const steps: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== "string") continue;
+    const text = item.split(/\s+/).filter(Boolean).join(" ").slice(0, NEXT_STEP_MAX_CHARS);
+    if (text && !steps.includes(text)) steps.push(text);
+    if (steps.length === NEXT_STEPS_MAX) break;
+  }
+  return steps;
+}
 
 /**
  * The follow-up requests a finished turn suggested, when the thread is free to
@@ -17,14 +30,7 @@ export function threadNextSteps(
 ): string[] {
   if (!session || busy || session.status !== "completed") return [];
   if (session.events.at(-1)?.type === "user.message") return [];
-  const steps: string[] = [];
-  for (const item of session.nextSteps ?? []) {
-    if (typeof item !== "string") continue;
-    const text = item.split(/\s+/).filter(Boolean).join(" ").slice(0, NEXT_STEP_MAX_CHARS);
-    if (text && !steps.includes(text)) steps.push(text);
-    if (steps.length === NEXT_STEPS_MAX) break;
-  }
-  return steps;
+  return sanitizeNextSteps(session.nextSteps);
 }
 
 /**

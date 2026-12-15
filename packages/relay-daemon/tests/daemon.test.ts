@@ -8240,7 +8240,7 @@ test("parallel project runs retain their own verdicts and next steps", async () 
         if (isInventoryProbe(args)) return { exit_code: 0, stdout: "", stderr: "" };
         const prompt = args?.join(" ") ?? "";
         const result = /When you stop, write `([^`]+)`/.exec(prompt)?.[1];
-        const steps = /When you finish, you may write `([^`]+)`/.exec(prompt)?.[1];
+        const steps = /After each Task or Workflow step, write `([^`]+)`/.exec(prompt)?.[1];
         const runId = /Include "runId": "([^"\n]+)"/.exec(prompt)?.[1];
         assert.ok(result && steps && runId, prompt);
         mkdirSync(join(root, "projects/shared/.relay"), { recursive: true });
@@ -8285,7 +8285,7 @@ test("parallel project runs retain their own verdicts and next steps", async () 
 });
 
 for (const mode of ["linked", "node-root", "boxlite"] as const) {
-  for (const report of ["present", "missing", "unrequested"] as const) {
+  for (const report of ["present", "failed", "missing", "unrequested"] as const) {
     test(`control report uses execution path and warns only when expected (${mode}, ${report})`, async () => {
       const root = realpathSync(mkdtempSync(join(tmpdir(), "relay-control-path-")));
       const node = join(root, "node");
@@ -8310,13 +8310,13 @@ for (const mode of ["linked", "node-root", "boxlite"] as const) {
         const prompt = args?.join(" ") ?? "";
         if (report !== "unrequested") {
           const file = /When you stop, write `([^`]+)`/.exec(prompt)?.[1];
-          const steps = /When you finish, you may write `([^`]+)`/.exec(prompt)?.[1];
+          const steps = /After each Task or Workflow step, write `([^`]+)`/.exec(prompt)?.[1];
           assert.ok(file && steps, prompt);
           const paths = mode === "boxlite" ? posix : { dirname, join };
           for (const controlPath of [file, steps]) {
             assert.equal(paths.dirname(controlPath), paths.join(execution, ".relay"));
           }
-          if (report === "present") {
+          if (report === "present" || report === "failed") {
             // Emulate a tool resolving against a different cwd. BoxLite maps
             // the absolute guest path back to the mounted host workspace.
             const target = mode === "boxlite" ? join(host, file.slice("/workspace/".length)) : resolve(otherCwd, file);
@@ -8326,7 +8326,7 @@ for (const mode of ["linked", "node-root", "boxlite"] as const) {
             writeFileSync(next, JSON.stringify({ nextSteps: ["Review changes"] }));
           }
         }
-        return { exit_code: 0, stdout: "done", stderr: "" };
+        return { exit_code: report === "failed" ? 1 : 0, stdout: "done", stderr: "" };
       } });
       const runtime: DaemonExecutionEnvironment = { ...environment, sandboxMode: mode === "boxlite" ? "boxlite" : "none" };
       try {
@@ -8343,7 +8343,8 @@ for (const mode of ["linked", "node-root", "boxlite"] as const) {
           assert.equal(missing[0].fields?.path, join(host, relative));
           assert.equal(missing[0].fields?.runId, command.runId);
         }
-        if (report === "present") {
+        assert.equal(event.exitCode, report === "failed" ? 1 : 0);
+        if (report === "present" || report === "failed") {
           assert.deepEqual(event.roundResult?.work, { status: "done", evidence: ["checked linked cwd"] });
           assert.equal(event.roundResult?.runId, command.runId);
           assert.deepEqual(event.nextSteps, ["Review changes"]);

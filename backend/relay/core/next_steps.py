@@ -1,8 +1,10 @@
 """Suggested next steps: follow-up requests a finished run offers its person.
 
 The run writes them to a private control file; the daemon reports them on
-`run.completed` and the thread's `session.completed` carries them, so the web
-offers each as a one-click reply. Agent-written, so bounded here with the
+terminal event. Each `agent.completed` keeps its suggestions, and Workflow
+attempt results retain them after advancement. The thread's `session.completed`
+also carries the latest successful turn's offers. The web places a selected
+offer in the composer for confirmation. Agent-written, so bounded here with the
 limits relay-core's `next-steps.ts` uses (`tests/unit/test_next_steps_parity.py`).
 """
 

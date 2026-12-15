@@ -752,13 +752,15 @@ test("scrolling up through turns not yet laid out keeps every step where the rea
   const transcript = page.locator(".transcript");
   await expect(page.locator(".agent-code").last()).toContainText("turn149");
   await expect.poll(() => transcript.evaluate(element => element.scrollTop)).toBeGreaterThan(600);
-  const { steps, worst } = await transcript.evaluate(async (scroller) => {
+  const { steps, worst, remaining } = await transcript.evaluate(async (scroller) => {
     // Read after the frame renders: a read inside requestAnimationFrame forces
     // layout ahead of the corrections that run before paint.
     const painted = () => new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
     const errors: number[] = [];
     let steps = 0;
-    for (; scroller.scrollTop > 0 && steps < 300; steps++) {
+    // Finished-step followups change the transcript height. Reach the top
+    // instead of assuming a fixed number of flicks; the test timeout bounds it.
+    for (; scroller.scrollTop > 0; steps++) {
       const top = scroller.getBoundingClientRect().top;
       const reference = [...scroller.querySelectorAll(".msg")].find(turn => turn.getBoundingClientRect().top >= top);
       if (!reference) break;
@@ -770,8 +772,9 @@ test("scrolling up through turns not yet laid out keeps every step where the rea
         errors.push(Math.abs(reference.getBoundingClientRect().top - before - step));
       }
     }
-    return { steps, worst: Math.max(...errors) };
+    return { steps, worst: Math.max(...errors), remaining: scroller.scrollTop };
   });
+  expect(remaining, "the reader reached the top").toBe(0);
   expect(steps, "steps taken to reach the first turn").toBeGreaterThan(20);
   expect(worst, "largest unrequested move of the reading position").toBeLessThanOrEqual(2);
   await expect(page.locator(".agent-code").first()).toContainText("turn0");
@@ -1067,10 +1070,12 @@ for (const { path, panel } of [
     if (path.startsWith("/settings")) {
       expect(css.includes(adminDashboardStylesSignature)).toBe(false);
       expect(css).not.toContain(".github-import-row{");
+      expect(css).not.toContain(".next-steps{");
       const sheets = [...assets].filter(([path]) => path.endsWith(".css"));
       const bytes = (await Promise.all(sheets.map(async ([, body]) => brotliCompressSync(await body, {
         params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 5 },
       }).byteLength))).reduce((total, size) => total + size, 0);
+      test.info().annotations.push({ type: "settings-css-brotli-bytes", description: String(bytes) });
       expect(bytes, "cold Settings stylesheet transfer budget").toBeLessThanOrEqual(90 * 1024);
     }
   });

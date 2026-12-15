@@ -3,6 +3,7 @@ import { mergeTokenUsage } from "./tokenUsage.ts";
 import { withPermissionRequested, withPermissionResolved, withPermissionsExpired } from "./permissionRequests.ts";
 import { applyWorkflowEvent, cancelOpenWorkflowRuns, isWorkflowEvent, workflowSnapshotDue } from "./workflowRuns.ts";
 import { observedSessionEventCount, summaryEventCountOf } from "./sessionPollMerge.ts";
+import { sanitizeNextSteps } from "./nextSteps.ts";
 import { sameOrigin } from "./threads.ts";
 
 type RelayEvent = RelaySession["events"][number];
@@ -178,6 +179,7 @@ function applySessionEventProjection(session: RelaySession, event: RelayEvent): 
             exitCode: event.exitCode,
             ...(event.workResult ? { workResult: event.workResult } : {}),
             ...(event.agentLog !== undefined ? { agentLog: event.agentLog } : {}),
+            ...(event.nextSteps !== undefined ? { nextSteps: sanitizeNextSteps(event.nextSteps) } : {}),
             ...(event.tokenUsage ? { tokenUsage: event.tokenUsage } : {}),
             ...(event.outputTruncated ? { outputTruncated: true } : {}),
             ...(event.runtimeSessionId ? { runtimeSessionId: event.runtimeSessionId } : {}),
@@ -269,7 +271,8 @@ function applySessionEventProjection(session: RelaySession, event: RelayEvent): 
         if (event.inputOptions?.length) updated.inputOptions = [...event.inputOptions];
         if (event.inputOptionEffects?.length) updated.inputOptionEffects = [...event.inputOptionEffects];
         if (event.inputNotes?.length) updated.inputNotes = [...event.inputNotes];
-        if (event.nextSteps?.length) updated.nextSteps = [...event.nextSteps];
+        const nextSteps = sanitizeNextSteps(event.nextSteps);
+        if (nextSteps.length) updated.nextSteps = nextSteps;
         delete updated.currentAgent;
         delete updated.pendingDecision;
         return withPermissionsExpired(updated, event.timestamp);

@@ -6,6 +6,7 @@ from collections.abc import Callable
 from copy import deepcopy
 from typing import Any
 
+from ...core.next_steps import sanitize_next_steps
 from ...collaboration.workflow.events import (
     apply_parallel_step_delivery,
     apply_workflow_gate_decided, apply_workflow_started, apply_workflow_step_finished,
@@ -222,6 +223,8 @@ def _completed_run(run: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]
     }
     if "agentLog" in event:
         completed["agentLog"] = event["agentLog"]
+    if "nextSteps" in event:
+        completed["nextSteps"] = sanitize_next_steps(event["nextSteps"])
     for key in ("workResult", "verificationResult", "tokenUsage", "runtimeSessionId", "runtimeInputUnconfirmed"):
         if event.get(key):
             completed[key] = event[key]

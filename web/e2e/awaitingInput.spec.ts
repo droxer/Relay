@@ -155,6 +155,9 @@ test("a gate stop offers the agent's own next steps below the response with a fr
   await prompt.screenshot({ path: testInfo.outputPath("awaiting-check.png") });
   const message = page.waitForRequest((request) => request.method() === "POST" && new URL(request.url()).pathname.endsWith(`/threads/${session.id}/messages`));
   await prompt.getByRole("button", { name: steps[0], exact: true }).click();
+  await expect(page.locator(".composer-input-wrap textarea")).toHaveValue(steps[0]);
+  expect(sent).toEqual([]);
+  await page.getByRole("button", { name: "Send", exact: true }).click();
   expect((await message).postDataJSON().questionId).toBe("wait-1");
   await expect.poll(() => sent).toEqual([steps[0]]);
 });
@@ -292,7 +295,7 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-test("a finished turn offers its suggested next steps, one click each", async ({ page }, testInfo) => {
+test("a finished turn prefills its suggested next step for confirmation", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const steps = ["Rotate the production key the same way", "Add a runbook entry for this rotation"];
   const sent = await serve(page, "light", true, {
@@ -306,5 +309,8 @@ test("a finished turn offers its suggested next steps, one click each", async ({
   await offers.getByRole("button", { name: steps[1], exact: true }).hover();
   await page.screenshot({ path: testInfo.outputPath("next-steps.png") });
   await offers.getByRole("button", { name: steps[0], exact: true }).click();
+  await expect(page.locator(".composer-input-wrap textarea")).toHaveValue(steps[0]);
+  expect(sent).toEqual([]);
+  await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect.poll(() => sent).toEqual([steps[0]]);
 });

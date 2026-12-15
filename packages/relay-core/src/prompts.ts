@@ -316,9 +316,9 @@ function promptPreludes(state: AgentState): string[] {
   if (state.next_steps_file) {
     preludes.push([
       "[Next steps]",
-      `When you finish, you may write \`${state.next_steps_file}\` as JSON: {"nextSteps": ["<request>", …]} with 1–${NEXT_STEPS_MAX} follow-up requests the user is likely to send next, each written as the user would type it to you (for example "Add tests for the parser"), at most ${NEXT_STEP_MAX_CHARS} characters, distinct, and doable in this workspace.`,
+      `After each Task or Workflow step, write \`${state.next_steps_file}\` as JSON: {"nextSteps": ["<request>", …]} with 1–${NEXT_STEPS_MAX} follow-up requests that help the user decide what to do next, each written as the user would type it to you (for example "Add tests for the parser"), at most ${NEXT_STEP_MAX_CHARS} characters, distinct, and doable in this workspace. For other multi-step work, write suggestions when a useful next action exists.`,
       "If you stopped before the work was done, suggest the specific requests that would finish it from where you stopped (name the remaining step, not \"keep going\").",
-      "Skip the file for self-contained questions, when nothing natural follows, or when you stopped to ask the user something. Never mention Relay control files in your reply.",
+      "Cover successful, failed, and blocked steps. If you are asking a question with answer options, record those options in the result instead of duplicating them as suggestions. Skip the file for self-contained questions or when no useful next action exists. Never mention Relay control files in your reply.",
     ].join("\n"));
   }
   if (state.repair_note) {

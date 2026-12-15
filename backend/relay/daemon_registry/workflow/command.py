@@ -8,6 +8,7 @@ from uuid import NAMESPACE_URL, uuid5
 from ...collaboration.workflow.brief import workflow_step_brief
 from ...collaboration.workflow.parallel import workflow_review_attempt
 from ...core.team_workflows import REVIEW_VERDICT
+from ...core.next_steps import NEXT_STEPS_RELATIVE_PATH
 from ...sessions.agent_state import initial_agent_state
 
 
@@ -20,6 +21,7 @@ def populate_workflow_command(
         **initial_agent_state(task_goal),
         **command["state"],
         "round_result_file": ".relay/round-result.json",
+        "next_steps_file": NEXT_STEPS_RELATIVE_PATH,
         "assignment_brief": workflow_step_brief(run, index),
         "workflow_expected_outputs": step["expectedOutputs"],
     }
@@ -35,7 +37,6 @@ def populate_workflow_command(
         manager = state.pop("project_manager", None)
         if manager:
             state["project_reader"] = manager
-        state.pop("next_steps_file", None)
 
 
 def _snapshot_isolation(run: dict[str, Any], step: dict[str, Any], index: int) -> dict[str, Any]:

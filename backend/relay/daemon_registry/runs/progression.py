@@ -110,6 +110,7 @@ class RunProgressionMixin(RegistryState):
             "runId": run["id"], "agent": run["agent"], "status": outcome,
             "exitCode": event.get("exitCode", 130 if outcome == "cancelled" else 1),
             "agentLog": event.get("agentLog", run.get("agentLog", "")),
+            "nextSteps": sanitize_next_steps(event.get("nextSteps")),
         }
         if event.get("tokenUsage"):
             payload["tokenUsage"] = event["tokenUsage"]

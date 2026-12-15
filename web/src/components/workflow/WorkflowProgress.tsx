@@ -18,6 +18,8 @@ import {
 import { OVERLAY_TAKEOVER_QUERY } from "../../lib/breakpoints";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { useSheetDrag } from "../../hooks/useSheetDrag";
+import { deriveWorkflowAttemptFollowUp, type StepFollowUp } from "../../lib/stepFollowUp";
+import { NextSteps } from "../NextSteps";
 import { DisclosureChevron, ICON } from "../icons";
 import { Button } from "../ui/button";
 import { WorkflowAgentFace } from "./WorkflowAgentFace";
@@ -73,7 +75,17 @@ function RecordedTime({ timestamp, lead = "" }: { timestamp?: string; lead?: str
   return <>{lead}<time dateTime={timestamp}>{new Date(timestamp).toLocaleString(i18n.language || undefined)}</time></>;
 }
 
-function AttemptResult({ result, inputs }: { result: WorkflowAttemptResult; inputs?: string[] }) {
+function AttemptResult({
+  result,
+  inputs,
+  followUp,
+  onPrefillNextStep,
+}: {
+  result: WorkflowAttemptResult;
+  inputs?: string[];
+  followUp?: StepFollowUp;
+  onPrefillNextStep?: (step: string) => void;
+}) {
   const { t } = useTranslation();
   const reason = (WORKFLOW_RESULT_REASONS as readonly string[]).includes(result.reason ?? "")
     ? result.reason : "unknown";
@@ -103,6 +115,16 @@ function AttemptResult({ result, inputs }: { result: WorkflowAttemptResult; inpu
           ))}
         </dl>
       ) : null}
+      {followUp ? (
+        <NextSteps
+          embedded
+          steps={followUp.suggestions}
+          readOnly={!followUp.interactive}
+          onSelect={followUp.interactive ? onPrefillNextStep : undefined}
+          statusNote={followUp.statusKey ? t(followUp.statusKey) : null}
+          statusTone={followUp.tone}
+        />
+      ) : null}
     </div>
   );
 }
@@ -111,6 +133,8 @@ type RunViewProps = {
   run: WorkflowRun;
   agentName: (agentId: string) => string;
   agentImage?: (agentId: string) => string | null | undefined;
+  canPrefillNextStep?: boolean;
+  onPrefillNextStep?: (step: string) => void;
 };
 
 export function WorkflowRunSummary({ run, agentName, agentImage }: RunViewProps) {
@@ -144,7 +168,7 @@ export function WorkflowRunSummary({ run, agentName, agentImage }: RunViewProps)
   );
 }
 
-export function WorkflowProgress({ run, agentName, agentImage }: RunViewProps) {
+export function WorkflowProgress({ run, agentName, agentImage, canPrefillNextStep, onPrefillNextStep }: RunViewProps) {
   const { t } = useTranslation();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
@@ -228,6 +252,11 @@ export function WorkflowProgress({ run, agentName, agentImage }: RunViewProps) {
                   agentName={agentName}
                   agentImage={agentImage}
                   selectedStepId={selectedStepId}
+                  canPrefillNextStep={canPrefillNextStep}
+                  onPrefillNextStep={onPrefillNextStep ? (step) => {
+                    setOpen(false);
+                    onPrefillNextStep(step);
+                  } : undefined}
                 />
               </div>
             </DialogContent>
@@ -244,6 +273,8 @@ export function WorkflowRunLedger({
   agentName,
   agentImage,
   selectedStepId,
+  canPrefillNextStep = false,
+  onPrefillNextStep,
 }: RunViewProps & { selectedStepId?: string | null }) {
   const { t } = useTranslation();
   const states = workflowStepStates(run);
@@ -292,7 +323,15 @@ export function WorkflowRunLedger({
             </p>
             {reason ? <p className="workflow-timeline-reason">{t(reason[0], reason[1])}</p> : null}
             {waitingOn.length ? <p className="workflow-timeline-meta">{t("workflow.parallel_waiting_on", { steps: waitingOn.join(t("workflow.list_separator")) })}</p> : null}
-            {results.map(result => <AttemptResult key={result.assignmentId} result={result} inputs={inputs(result)} />)}
+            {results.map(result => (
+              <AttemptResult
+                key={result.assignmentId}
+                result={result}
+                inputs={inputs(result)}
+                followUp={deriveWorkflowAttemptFollowUp(run, result, { canPrefill: canPrefillNextStep && Boolean(onPrefillNextStep) })}
+                onPrefillNextStep={onPrefillNextStep}
+              />
+            ))}
             {[...run.gateDecisions, ...(run.recoveryDecisions ?? [])]
               .filter(decision => decision.workflowStepId === assignment.workflowStepId)
               .map((decision, index) => <div className="workflow-timeline-decision" key={decision.id ?? `${decision.kind}-${index}`}>
