@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Button } from "./ui/button";
 import { ChevronDownIcon, ICON } from "./icons";
-import { TransferHeading } from "./TransferHeading";
+import { MentionTag, stripLeadingMention, TransferHeading } from "./TransferHeading";
 import type { DirectDelegationView } from "../lib/directDelegations";
 
 export function DirectDelegationCard({ delegation, names, images, onFollowUp }: {
@@ -14,21 +14,46 @@ export function DirectDelegationCard({ delegation, names, images, onFollowUp }: 
   const requester = names?.[delegation.requestedByAgentId] ?? t("delegation.requester");
   const target = names?.[delegation.targetAgentId] ?? t("delegation.delegate");
   const report = delegation.child?.workResult;
+  const objective = stripLeadingMention(delegation.objective, target);
+  const replyNote = report?.note ? stripLeadingMention(report.note, requester) : "";
+  const hasDetails = Boolean(
+    delegation.context
+    || delegation.expectedOutputs.length
+    || delegation.acceptanceCriteria.length
+    || report
+    || delegation.child?.status === "failed",
+  );
+  const heading = (
+    <TransferHeading
+      image={images?.[delegation.requestedByAgentId]}
+      label={
+        <>
+          <span className="sr-only">{t("delegation.receipt", { requester, target })}</span>
+          <span aria-hidden="true">{requester}</span>
+        </>
+      }
+      status={t(`delegation.status.${delegation.status}`)}
+    />
+  );
+  const message = (
+    <span className="direct-delegation-objective">
+      <MentionTag name={target} /> {objective}
+    </span>
+  );
+  if (!hasDetails) {
+    return (
+      <div className="direct-delegation direct-delegation-static" data-status={delegation.status}>
+        {heading}
+        {message}
+      </div>
+    );
+  }
   return (
     <details className="direct-delegation" data-status={delegation.status}>
       <summary>
-        <TransferHeading
-          image={images?.[delegation.requestedByAgentId]}
-          label={
-            <>
-              <span className="sr-only">{t("delegation.receipt", { requester, target })}</span>
-              <span aria-hidden="true">{requester} <span className="delegation-to">→ @{target}</span></span>
-            </>
-          }
-          status={t(`delegation.status.${delegation.status}`)}
-        />
+        {heading}
         <ChevronDownIcon size={ICON.sm} aria-hidden="true" />
-        <span className="direct-delegation-objective">{delegation.objective}</span>
+        {message}
       </summary>
       <div className="direct-delegation-body">
         <div className="delegation-request">
@@ -53,7 +78,7 @@ export function DirectDelegationCard({ delegation, names, images, onFollowUp }: 
               label={target}
               status={t(`delegation.work_status.${report.status}`)}
             />
-            {report.note ? <p>{report.note}</p> : null}
+            {replyNote ? <p><MentionTag name={requester} /> {replyNote}</p> : null}
             {report.evidence.length ? (
               <details>
                 <summary>{t("delegation.evidence", { count: report.evidence.length })}</summary>
@@ -69,7 +94,6 @@ export function DirectDelegationCard({ delegation, names, images, onFollowUp }: 
         ) : delegation.child?.status === "failed" ? (
           <p className="delegation-failure">{t("delegation.runtime_failed", { target })}</p>
         ) : null}
-        <p className="direct-delegation-note">{t("delegation.accountability", { requester })}</p>
       </div>
     </details>
   );

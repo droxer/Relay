@@ -40,13 +40,14 @@
   width: var(--avatar-sm);
   height: var(--avatar-sm);
   border-radius: var(--r-2);
-  border-color: var(--line-drag);
+  border-color: var(--line-1);
 }
 
 .transcript-handoff {
   display: grid;
   align-content: start;
   gap: var(--sp-1);
+  margin-block: var(--sp-3);
   overflow-wrap: anywhere;
   font: var(--type-body);
   letter-spacing: var(--type-body-track);

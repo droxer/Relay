@@ -49,8 +49,11 @@ export function deriveHandoffStatus(session: RelaySession | undefined) {
   const cancellation = status === "cancelled"
     ? session.decisions.filter((decision) => decision.kind === "cancel").at(-1)?.note
     : undefined;
+  const sourceId = context.sourceAgentId
+    ?? (context.sourceRunId ? session.agentRuns.find((item) => item.id === context.sourceRunId)?.logicalAgentId : undefined);
   return {
     status,
+    ...(sourceId ? { sourceId } : {}),
     targetId: context.targetAgentId,
     target: context.targetDisplayName || context.targetAgentId || context.targetExecutor,
     note: context.note,

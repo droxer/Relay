@@ -64,16 +64,21 @@
    message under its author, then starts a new row for the reply. */
 .direct-delegation {
   min-width: 0;
+  margin-block: var(--sp-3);
   overflow-wrap: anywhere;
   font: var(--type-body);
   letter-spacing: var(--type-body-track);
+}
+
+.direct-delegation-static {
+  display: grid;
+  gap: var(--sp-1);
 }
 
 .direct-delegation > summary {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--sp-1) var(--sp-2);
-  min-height: var(--touch-target);
   cursor: pointer;
   list-style: none;
 }
@@ -83,13 +88,13 @@
 .direct-delegation > summary > svg {
   align-self: start;
   margin-block-start: var(--sp-1);
-  color: var(--ink-3);
+  color: var(--ink-4);
   transform: rotate(-90deg);
+  transition: transform var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
 
 .direct-delegation[open] > summary > svg { transform: none; }
 .direct-delegation > summary:hover > svg { color: var(--ink-1); }
-.delegation-to { color: var(--ink-2); }
 
 .direct-delegation-objective {
   grid-column: 1 / -1;

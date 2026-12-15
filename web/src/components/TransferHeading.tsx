@@ -2,6 +2,20 @@ import type { ReactNode } from "react";
 import { IdentityMark } from "./IdentityMark";
 import { ProfileImage } from "./ProfileImagePicker";
 
+export function stripLeadingMention(text: string, name: string): string {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return text.replace(new RegExp(`^@${escaped}(?:\\s+|(?=[,:;!?]))`, "i"), "");
+}
+
+export function MentionTag({ name }: { name: string }) {
+  return (
+    <span className="msg-mention" translate="no">
+      <span className="msg-mention-sigil">@</span>
+      {name}
+    </span>
+  );
+}
+
 export function TransferHeading({ image, label, status }: {
   image?: string;
   label: ReactNode;

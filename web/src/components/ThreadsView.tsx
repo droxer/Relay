@@ -60,7 +60,6 @@ import { threadPanelLayout } from "../lib/threadPanel";
 import { resolveProjectOverviewState, type ProjectCollectionStatus } from "../lib/projectPage";
 import { HandoffStatus } from "./HandoffStatus";
 import { recordOwnerAgentId } from "../lib/handoffRecord";
-import { HandoffRecordCard } from "./HandoffRecordCard";
 import { deriveHandoffStatus } from "../lib/handoffStatus";
 import { TeamHandoffCue } from "./TeamHandoffCue";
 import { ThreadWorkflowSlip, workflowNeedsOwner } from "./composer/WorkflowSlip";
@@ -966,19 +965,11 @@ export function ThreadsView({
                 ) : showRunStarting
                   ? <RunStartingCue node={activeRuntimeNode} sendingMessage={Boolean(pendingUserMessage)} />
                   : null}
-                <HandoffStatus handoff={handoffStatus} image={handoffStatus?.targetId ? logicalAgentImages[handoffStatus.targetId] : undefined} />
-                <HandoffRecordCard
-                  // Keyed by thread: a draft, a submitted request, and a live
-                  // read all belong to one thread's record and never follow
-                  // the reader to another one.
-                  key={`handoff-record-${activeSession?.id}`}
-                  session={activeSession}
-                  agentNames={logicalAgentNames}
-                  readOnly={recordReadOnly}
-                  running={running}
-                  onSubmitUpdate={(text, addressAgentIds) =>
-                    threadQueue.enqueue(text.trimStart().startsWith("@") ? `${t("handoff_record.update")}\n${text}` : text, { addressAgentIds })}
-                  submitError={threadQueue.error}
+                <HandoffStatus
+                  handoff={handoffStatus}
+                  image={handoffStatus?.targetId ? logicalAgentImages[handoffStatus.targetId] : undefined}
+                  sourceName={handoffStatus?.sourceId ? logicalAgentNames[handoffStatus.sourceId] : undefined}
+                  sourceImage={handoffStatus?.sourceId ? logicalAgentImages[handoffStatus.sourceId] : undefined}
                 />
                 {activeThreadProject && activeSession && placedProposals.trailing.length > 0 ? (
                   <ManagerProposalList

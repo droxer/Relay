@@ -4,6 +4,7 @@ import { expect, it, vi } from "vitest";
 import { AgentDelegationSettings } from "../src/components/AgentDelegationSettings";
 import { HandoffStatus } from "../src/components/HandoffStatus";
 import { DirectDelegationCard } from "../src/components/DirectDelegationCard";
+import { formatDelegationRequestDisplay } from "../src/lib/directDelegations";
 import { USER_AGENTS_QUERY_KEY } from "../src/hooks/useUserAgents";
 import type { UserAgent } from "../src/types";
 
@@ -62,28 +63,28 @@ it("renders an expandable receipt with attributed report and acceptance criteria
     requesterAssignmentId: "a1", childAssignmentId: "b1", resumeAssignmentId: "a2", objective: "Write tests",
     expectedOutputs: ["test_login.py"], acceptanceCriteria: ["Expiry is covered"], status: "returned",
     child: {workResult: {status: "blocked", evidence: [], note: "Missing fixture"}} as never }} />);
-  expect(screen.getByText("Write tests")).toBeTruthy();
+  expect(screen.getByText(/Write tests/)).toBeTruthy();
   expect(screen.getByText("Expiry is covered")).toBeTruthy();
   expect(screen.getByText(/Missing fixture/)).toBeTruthy();
   const summary = screen.getByText("delegation.receipt").closest("summary")!;
-  expect(within(summary).getByText("→ @Ben")).toBeTruthy();
+  expect(within(summary).getByText("Ada")).toBeTruthy();
+  expect(summary.querySelector(".direct-delegation-objective")?.textContent).toBe("@Ben Write tests");
   expect(summary.querySelector("img")?.getAttribute("src")).toBe("/ada.png");
   fireEvent.click(summary);
   const reply = screen.getByRole("article", { name: "delegation.returned_report" });
   expect(within(reply).getByText("Ben")).toBeTruthy();
-  expect(within(reply).getByText("Missing fixture")).toBeTruthy();
+  expect(reply.querySelector("p")?.textContent).toBe("@Ada Missing fixture");
   expect(reply.querySelector("img")?.getAttribute("src")).toBe("/ben.png");
   expect(summary.parentElement?.getAttribute("open")).not.toBeNull();
 });
 
-it("shows returned evidence and context without treating the report as acceptance", () => {
+it("shows returned evidence and context when expanded", () => {
   render(<DirectDelegationCard delegation={{id: "d", requestedByAgentId: "a", targetAgentId: "b",
     requesterAssignmentId: "a1", childAssignmentId: "b1", resumeAssignmentId: "a2", objective: "Write tests",
     context: "Use the existing fixtures", expectedOutputs: ["tests"], acceptanceCriteria: ["Tests pass"], status: "returned",
     child: {workResult: {status: "done", evidence: ["pytest: 8 passed"]}} as never }} />);
   expect(screen.getByText("pytest: 8 passed")).toBeTruthy();
   expect(screen.getByText("Use the existing fixtures")).toBeTruthy();
-  expect(screen.getByText("delegation.accountability")).toBeTruthy();
 });
 
 it("shows runtime failures when there is no returned report", () => {
@@ -95,11 +96,12 @@ it("shows runtime failures when there is no returned report", () => {
   expect(screen.queryByText("delegation.acceptance_criteria")).toBeNull();
 });
 
-it("shows queued work before any delegate has started", () => {
-  render(<DirectDelegationCard delegation={{id: "d", requestedByAgentId: "a", targetAgentId: "b",
+it("shows queued work cleanly without an empty disclosure", () => {
+  const { container } = render(<DirectDelegationCard delegation={{id: "d", requestedByAgentId: "a", targetAgentId: "b",
     requesterAssignmentId: "a1", childAssignmentId: "b1", resumeAssignmentId: "a2", objective: "Write tests",
     expectedOutputs: [], acceptanceCriteria: [], status: "queued"}} />);
   expect(screen.getByText("delegation.status.queued")).toBeTruthy();
+  expect(container.querySelector("details")).toBeNull();
   expect(screen.queryByText("delegation.runtime_failed")).toBeNull();
 });
 
@@ -177,12 +179,23 @@ it("shows the returned evidence and addresses follow-up to the delegate", () => 
   expect(follow).toHaveBeenCalledWith("Ben");
 });
 
-it("keeps handoff notes and failure reasons in the receiving agent's live status", () => {
-  render(<HandoffStatus image="/ben.png" handoff={{
-    status: "failed", targetId: "b", target: "Ben", note: "Verify expiry", reason: "Runtime offline",
+it("keeps handoff notes and failure reasons in conversational @mention style", () => {
+  render(<HandoffStatus image="/ben.png" sourceName="Ada" sourceImage="/ada.png" handoff={{
+    status: "failed", sourceId: "a", targetId: "b", target: "Ben", note: "Verify expiry", reason: "Runtime offline",
   }} />);
   const status = screen.getByRole("status");
-  expect(status.querySelector("img")?.getAttribute("src")).toBe("/ben.png");
-  expect(within(status).getByText("Verify expiry")).toBeTruthy();
+  expect(status.querySelector("img")?.getAttribute("src")).toBe("/ada.png");
+  expect(within(status).getByText("Ada")).toBeTruthy();
+  expect(status.querySelector("p")?.textContent).toBe("@Ben Verify expiry");
   expect(within(status).getByText("Runtime offline")).toBeTruthy();
+});
+
+it("formats composer delegation instructions as conversational @mentions", () => {
+  expect(formatDelegationRequestDisplay(
+    "Please use Direct Delegation to ask @Ada [agent-1] to do the following, then verify the result and reply. If delegation is unavailable, explain why.\nplease take this task",
+  )).toBe("@Ada please take this task");
+  expect(formatDelegationRequestDisplay(
+    "请使用直接委派功能将以下工作交给 @Ada [agent-1]，收到结果后核验并回复。如无法委派，请说明原因。\nplease take this task",
+  )).toBe("@Ada please take this task");
+  expect(formatDelegationRequestDisplay("Regular message")).toBe("Regular message");
 });

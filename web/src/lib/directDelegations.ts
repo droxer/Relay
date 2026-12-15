@@ -7,6 +7,16 @@ export type DirectDelegationView = NonNullable<CollaborationRoundManifest["deleg
   status: DirectDelegationStatus;
 };
 
+const DELEGATION_REQUEST_PREFIX = /^(?:Please use Direct Delegation to ask|请使用直接委派功能将以下工作交给|請使用直接委派功能將以下工作交給)\s+(@[^\s[\]]+(?:\s+[^\s[\]]+)*?)\s+\[[^\]\n]+\][^\n]*\n([\s\S]+)$/;
+
+/** Present a composer-generated delegation instruction in conversational `@target <task>` form. */
+export function formatDelegationRequestDisplay(text: string): string {
+  const match = text.match(DELEGATION_REQUEST_PREFIX);
+  if (!match) return text;
+  const [, target, objective] = match;
+  return `${target} ${objective.trimStart()}`;
+}
+
 export function directDelegations(session?: RelaySession | null): DirectDelegationView[] {
   if (!session) return [];
   const latestRun = (id: string) => session.agentRuns.filter((run) => run.assignmentId === id).at(-1);
