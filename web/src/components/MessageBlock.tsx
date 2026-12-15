@@ -210,6 +210,8 @@ function ArtifactChip({ artifact, sessionId, onOpenArtifact }: { artifact: Relay
 }
 
 type MessageBlockProps = {
+  /** Task and automation threads keep a receipt for ordinary successful turns. */
+  showCompletionReceipt?: boolean;
   waitingForAnswer?: boolean;
   slotLabel?: string;
   runIdentity?: Pick<AgentRun, "role" | "roleLevel" | "runtimeSessionId">;
@@ -247,6 +249,7 @@ type MessageBlockProps = {
 export const MessageBlock = memo(function MessageBlock({
   slotLabel,
   runIdentity,
+  showCompletionReceipt,
   waitingForAnswer,
   styleFallback,
   message,
@@ -353,7 +356,9 @@ export const MessageBlock = memo(function MessageBlock({
       defaultRole: message.role ?? runIdentity?.role,
       roleLevel: message.roleLevel ?? runIdentity?.roleLevel,
     };
-    const receipt = runReceipt(message);
+    const receipt = message.outcome === "completed" && !showCompletionReceipt && !waitingForAnswer
+      ? null
+      : runReceipt(message);
     return (
       <article
         className={`msg msg-agent ${message.streaming ? "streaming" : ""} ${grouped ? "grouped" : ""}`}
@@ -418,8 +423,7 @@ export const MessageBlock = memo(function MessageBlock({
           {receipt ? (
             <RunReceipt waitingForAnswer={waitingForAnswer} receipt={receipt} usage={message.tokenUsage} />
           ) : null}
-          {/* Actions lead under the answer, where the eye ends; the run's
-              cost and outcome live in the receipt above. A block a live
+          {/* Actions lead under the answer. A block a live
               message cut has none: the run's actions follow its last block. */}
           {message.continued ? null : <footer className="msg-turn-foot">
             <MessageTurnActions

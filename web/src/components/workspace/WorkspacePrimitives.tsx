@@ -128,14 +128,12 @@ function taskTitle(task: WorkspaceBriefTask): string {
   return task.title?.trim() || task.id;
 }
 
-/** Sessions carry `SessionStatus`, not `TaskStatus` — `completed`, `failed`,
- *  and `cancelled` have no `backlog.statuses.*` key and used to fall through
- *  to the raw lowercase enum. Label them from the thread vocabulary. */
+/** The thread stays open for follow-ups. Task completion belongs on the task card. */
 function sessionStatusLabel(
   status: WorkspaceBriefSession["status"] | undefined,
   t: (key: string, options?: Record<string, unknown>) => string,
 ): string {
-  if (!status) return "";
+  if (!status || status === "completed") return "";
   return t(`thread.statuses.${status}`, { defaultValue: status });
 }
 

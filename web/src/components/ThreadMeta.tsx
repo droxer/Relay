@@ -72,7 +72,7 @@ export function ThreadMeta({
   const title = session.title?.trim() || session.taskGoal || contextLabel;
 
   const activityState = task ? null : threadActivityState(session, reading);
-  const showStatusBadge = !task && !(
+  const showStatusBadge = !task && activityState !== "ready" && !(
     liveProgressInTranscript
     && (activityState === "queued" || activityState === "starting" || activityState === "running")
   );

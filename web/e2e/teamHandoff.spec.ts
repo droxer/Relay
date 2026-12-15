@@ -152,6 +152,9 @@ test("a thread does not show the handoff record card", async ({ page }) => {
   await page.goto("/threads/handoff");
   await expect(page.locator(".composer-textarea")).toBeVisible();
   await expect(page.locator(".handoff-record")).toHaveCount(0);
+  await expect(page.locator(".msg-agent")).toBeVisible();
+  await expect(page.locator(".thread-meta .thread-status-badge")).toHaveCount(0);
+  await expect(page.locator(".run-receipt")).toHaveCount(0);
   expect(await page.locator("body").evaluate(el => el.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
 });
 

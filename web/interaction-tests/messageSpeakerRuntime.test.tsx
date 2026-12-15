@@ -29,9 +29,30 @@ function agentTurn(overrides: Partial<Extract<DerivedMessage, { kind: "agent" }>
   } as DerivedMessage;
 }
 
+it("leaves a successful chat reply without a receipt and keeps task and automation receipts", () => {
+  const turn = agentTurn({ stdout: "Here is the answer" });
+  const view = render(<DialogProvider><MessageBlock message={turn} sessionId="s" /></DialogProvider>);
+  expect(screen.getByText("Here is the answer")).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "thread.receipt.label" })).toBeNull();
+
+  view.rerender(<DialogProvider><MessageBlock message={turn} sessionId="s" showCompletionReceipt /></DialogProvider>);
+  expect(screen.getByText("thread.receipt.outcome_completed")).toBeTruthy();
+  expect(screen.getByText("thread.receipt.tokens_count")).toBeTruthy();
+});
+
+it.each([
+  ["failed", "outcome_failed"],
+  ["cancelled", "outcome_cancelled"],
+  ["completed", "waiting_for_answer"],
+] as const)("keeps the %s chat receipt when it signals %s", (outcome, label) => {
+  render(<DialogProvider><MessageBlock message={agentTurn({ outcome })} sessionId="s"
+    waitingForAnswer={outcome === "completed"} /></DialogProvider>);
+  expect(screen.getByText(`thread.receipt.${label}`)).toBeTruthy();
+});
+
 it("shows the recorded role and level beside the Agent name", () => {
   render(<DialogProvider><MessageBlock message={agentTurn({ role: "reviewer", roleLevel: "senior" })}
-    sessionId="s" logicalAgentNames={{ "agent-1": "Reviewer" }} /></DialogProvider>);
+    sessionId="s" showCompletionReceipt logicalAgentNames={{ "agent-1": "Reviewer" }} /></DialogProvider>);
 
   const header = screen.getByText("Reviewer").closest("header")!;
   expect(within(header).getByText("role_levels.badge_senior")).toBeTruthy();

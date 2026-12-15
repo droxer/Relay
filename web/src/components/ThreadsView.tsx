@@ -905,6 +905,7 @@ export function ThreadsView({
                       ) : null}
                       <MessageBlock
                         message={msg}
+                        showCompletionReceipt={Boolean(lifecycle.task || activeSession?.taskActivity?.origin)}
                         waitingForAnswer={msg.kind === "agent" && waiting?.kind === "question" && waiting.run?.id === msg.runId}
                         runIdentity={msg.kind === "agent" ? runsById.get(msg.runId) : undefined}
                         automationOpening={msg.id === `${activeSessionId}:goal` ? automationOpening : null}
