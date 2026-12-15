@@ -152,25 +152,29 @@ for (const operation of ["move", "delete"] as const) {
     const pick = (title: string) => page.getByRole("checkbox", { name: "Select " + title }).click();
     await pick("First");
     await pick("Second");
-    const confirm = page.getByRole("alertdialog").getByRole("button", { name: "Delete tasks" });
+    const confirmDeletion = async (expectedWrites: number) => {
+      const dialog = page.getByRole("alertdialog");
+      await expect(dialog).toBeVisible();
+      expect(writes).toHaveLength(expectedWrites);
+      await dialog.getByRole("button", { name: "Delete tasks" }).click();
+      // The mutation can finish before the closing dialog releases pointer input.
+      await expect(page.locator('[data-slot="dialog-backdrop"]')).toHaveCount(0);
+    };
     if (operation === "move") {
       await page.getByRole("combobox", { name: "Move to project" }).click();
       await page.getByRole("option", { name: "Target" }).click();
     } else {
       await page.getByRole("button", { name: "Delete tasks" }).click();
-      await confirm.click();
+      await confirmDeletion(0);
     }
     await page.getByRole("button", { name: "Failed (1)" }).click();
     await expect(page.locator(".batch-failures")).toContainText("Second");
     await expect(page.locator(".batch-failures")).not.toContainText("First");
     await page.keyboard.press("Escape");
+    await expect(page.locator(".batch-failures")).toBeHidden();
     await pick("Third");
     await page.getByRole("button", { name: operation === "move" ? "Retry move to Target" : "Retry failed deletions" }).click();
-    if (operation === "delete") {
-      await expect(confirm).toBeVisible();
-      expect(writes).toHaveLength(2);
-      await confirm.click();
-    }
+    if (operation === "delete") await confirmDeletion(2);
     await expect(page.locator(".batch-retry")).toHaveCount(0);
     expect(writes.sort()).toEqual(["task_1", "task_2", "task_2"]);
     await expect(page.getByRole("checkbox", { name: "Select Third" })).toBeChecked();
