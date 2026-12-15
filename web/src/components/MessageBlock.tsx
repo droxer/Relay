@@ -25,6 +25,7 @@ import { AGENT_NAMES } from "../types";
 import { imageForAgentRun, labelForExecutor } from "../lib/agentDisplayNames";
 import { AgentRoleMeta } from "./RoleLevelBadge";
 import { extractLeadingMentionTokens } from "../lib/mentions";
+import { formatDelegationRequestDisplay } from "../lib/directDelegations";
 import { IdentityMark } from "./IdentityMark";
 import { ProfileImage } from "./ProfileImagePicker";
 import { runReceipt } from "../lib/runReceipt";
@@ -297,11 +298,15 @@ export const MessageBlock = memo(function MessageBlock({
     }
     return map.size > 0 ? map : undefined;
   }, [onMentionAgent, logicalAgentNames, mentionableAgentIds]);
+  const displayUserText = useMemo(
+    () => (message.kind === "user" ? formatDelegationRequestDisplay(message.text) : ""),
+    [message],
+  );
   const leadingMentions = useMemo(() => {
     if (message.kind !== "user" || !mentionNames) return undefined;
-    const tokens = extractLeadingMentionTokens(message.text, mentionNames);
+    const tokens = extractLeadingMentionTokens(displayUserText, mentionNames);
     return tokens.length > 0 ? tokens : undefined;
-  }, [message, mentionNames]);
+  }, [message, displayUserText, mentionNames]);
   if (message.kind === "user" && automationOpening) {
     return <AutomationOpening opening={automationOpening} time={<MsgTime value={message.timestamp} />} />;
   }
@@ -318,7 +323,7 @@ export const MessageBlock = memo(function MessageBlock({
               Same escaped pipeline as the agent side — no raw HTML. */}
           <div className="user-text md-body agent-prose">
             <MarkdownContent
-              text={message.text}
+              text={displayUserText}
               leadingMentions={leadingMentions}
               mentionableNames={mentionableNames}
               onMentionClick={mentionableNames ? onMentionAgent : undefined}
@@ -333,7 +338,7 @@ export const MessageBlock = memo(function MessageBlock({
         </div>
         {message.live ? <p className="msg-user-note">{t("message.sent_live")}</p> : null}
         <div className="msg-user-foot">
-          <UserMessageCopy text={message.text} />
+          <UserMessageCopy text={displayUserText} />
           <MsgTime value={message.timestamp} />
         </div>
       </article>

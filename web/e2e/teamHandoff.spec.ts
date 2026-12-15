@@ -146,28 +146,12 @@ for (const mode of ["Delegate", "Hand off"] as const) {
   });
 }
 
-test("a narrow thread can read and request a record update without losing the message draft", async ({ page }) => {
+test("a thread does not show the handoff record card", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fixture(page, "completed");
-  await page.route("**/threads/handoff/queue?*", route =>
-    route.fulfill({ json: { messages: [], version: 1 } }));
   await page.goto("/threads/handoff");
-  const box = page.locator(".composer-textarea");
-  await box.fill("My unfinished message");
-  const record = page.locator(".handoff-record");
-  await expect(record).toHaveCount(1);
-  await record.locator("summary").click();
-  await record.getByRole("button", { name: "HANDOFF.md" }).click();
-  await expect(record.getByText("Check the retry guard", { exact: true })).toBeVisible();
-  await record.getByRole("button", { name: "Update record" }).click();
-  await record.getByRole("textbox").fill("Record the test result");
-  const request = page.waitForRequest(req => req.method() === "POST" && req.url().includes("/threads/handoff/queue"));
-  await record.getByRole("button", { name: "Send update request" }).click();
-  expect((await request).postDataJSON()).toMatchObject({
-    action: "enqueue", addressAgentIds: ["ada"], text: "Record the test result",
-  });
-  await expect(record.getByText(/Update request sent to Ada/)).toBeVisible();
-  await expect(box).toHaveValue("My unfinished message");
+  await expect(page.locator(".composer-textarea")).toBeVisible();
+  await expect(page.locator(".handoff-record")).toHaveCount(0);
   expect(await page.locator("body").evaluate(el => el.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
 });
 
