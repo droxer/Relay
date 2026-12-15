@@ -11,7 +11,7 @@
 
 .mention-actions button {
   height: var(--control-h-xs);
-  padding-inline: var(--sp-2-5);
+  padding-inline: var(--sp-2);
   border: var(--sp-hairline) solid transparent;
   border-radius: var(--r-2);
   color: var(--ink-3);
