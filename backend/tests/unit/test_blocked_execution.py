@@ -26,8 +26,9 @@ from issue_projects import PROJECT_CAPABILITY, project_for
 def execution(tmp_path):
     tasks = make_task_store(tmp_path)
     sessions = make_session_store(tmp_path)
+    projects = DatabaseProjectStore(f"sqlite:///{tmp_path}/projects.db", create_schema=True)
     registry = DaemonNodeRegistry(
-        sessions, make_daemon_store(tmp_path), task_store=tasks
+        sessions, make_daemon_store(tmp_path), task_store=tasks, project_store=projects,
     )
     node = registry.register(
         {
@@ -56,7 +57,6 @@ def execution(tmp_path):
     backend = ServerDaemonNodeBackend(
         registry, agent_store=agents, agent_placement_store=placements
     )
-    projects = DatabaseProjectStore(f"sqlite:///{tmp_path}/projects.db", create_schema=True)
     project = project_for(projects, "alice", node, [agent["id"]])
     task = tasks.create_task(
         {

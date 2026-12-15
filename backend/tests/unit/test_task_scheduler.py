@@ -1490,8 +1490,9 @@ class _FixedOrgSettings:
 
 def _round_scheduler_fixture(root: str, *, max_task_rounds: int, automation: bool = False):
     task_store = make_task_store(root)
+    projects = DatabaseProjectStore(f"sqlite:///{root}/projects.db", create_schema=True)
     registry = DaemonNodeRegistry(
-        make_session_store(root), make_daemon_store(root), task_store=task_store
+        make_session_store(root), make_daemon_store(root), task_store=task_store, project_store=projects,
     )
     node = registry.register(
         {
@@ -1517,7 +1518,6 @@ def _round_scheduler_fixture(root: str, *, max_task_rounds: int, automation: boo
         registry, agent_store=agent_store, agent_placement_store=placements
     )
     # Rounds are backlog work, and backlog work runs inside a project.
-    projects = DatabaseProjectStore(f"sqlite:///{root}/projects.db", create_schema=True)
     project = project_for(projects, "alice", node, [agent["id"]])
     scheduler = TaskScheduler(
         task_store=task_store,
