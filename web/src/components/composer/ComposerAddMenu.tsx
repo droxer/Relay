@@ -15,7 +15,7 @@ import {
   type ConnectionGrant,
   type ServiceConnection,
 } from "../../api-client/connections";
-import { mailProviderName } from "../../domain-types/connections";
+import { initialConnectionScope, mailProviderName } from "../../domain-types/connections";
 import { ConnectionProviderMark } from "../connections/ConnectionProviderMark";
 import {
   ActionAdd,
@@ -223,7 +223,10 @@ function connectionRowSubtitle(
     return { text: grantScopeSummary(connection, grant, t), tone: "active" };
   }
   const mailName = mailProviderName(connection.provider);
-  if (mailName) return { text: connection.identity };
+  if (mailName) {
+    const permission = connection.readMessageBodies ? "connections.action.gmail_get_message" : "connections.action.gmail_list_messages";
+    return { text: `${connection.identity} · ${t(permission)}` };
+  }
   const hint = t(`connections.provider_hint.${connection.provider}`, { defaultValue: "" });
   if (connection.identity && hint) return { text: `${connection.identity} · ${hint}` };
   return { text: connection.identity || hint };
@@ -451,6 +454,7 @@ export function ComposerAddMenu({
                     </div>
                   ))}
 
+                  {connections.saveError && <p className="composer-add-note composer-add-note--warn" role="alert">{connections.saveError}</p>}
                   {!connections.connectionsPending && !connections.connectionsFailed && connections.records.length > 0 ? (
                     <>
                       {showSearch ? (
@@ -468,7 +472,8 @@ export function ComposerAddMenu({
                           {filteredRecords.map((connection) => {
                             const grant = connections.grants.find((item) => item.connectionId === connection.id);
                             const subtitle = connectionRowSubtitle(connection, grant, t);
-                            const rowDisabled = (connection.status !== "connected" && !grant)
+                            const addMailbox = !grant && connection.provider === "gmail";
+                            const rowDisabled = connections.saving || (connection.status !== "connected" && !grant)
                               || (connections.readOnly && !grant);
                             return (
                               <div key={connection.id} role="listitem">
@@ -479,7 +484,10 @@ export function ComposerAddMenu({
                                   disabled={rowDisabled}
                                   onClick={() => {
                                     connections.clearSaveError();
-                                    connections.setEditingConnectionId(connection.id);
+                                    if (addMailbox) {
+                                      void connections.upsertGrant({ connectionId: connection.id, ...initialConnectionScope(connection) })
+                                        .then(ok => { if (ok) handleOpenChange(false); });
+                                    } else connections.setEditingConnectionId(connection.id);
                                   }}
                                 >
                                   <span className="composer-add-icon">
@@ -498,7 +506,7 @@ export function ComposerAddMenu({
                                   </span>
                                   <span className="composer-add-trail" aria-hidden="true">
                                     {grant ? <CheckIcon size={ICON.sm} className="composer-add-check" /> : null}
-                                    {!rowDisabled ? <DisclosureChevron size={ICON.sm} className="composer-add-chevron" /> : null}
+                                    {!rowDisabled && !addMailbox ? <DisclosureChevron size={ICON.sm} className="composer-add-chevron" /> : null}
                                   </span>
                                 </button>
                               </div>

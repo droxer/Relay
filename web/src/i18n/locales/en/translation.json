@@ -4497,7 +4497,7 @@
     },
     "mail_consent_title": "Connect {{provider}}",
     "continue_to_provider": "Continue to {{provider}}",
-    "mail_consent": "Your provider grants read access to the mailbox. Relay limits work to the Inbox and the actions you allow.",
+    "mail_consent": "Google grants read access to the mailbox. Relay limits work to the Inbox and uses the permissions below whenever you select this Gmail account.",
     "mail_shared_with_agent": "Mail data you allow is shared with the Agent runtime and its model provider for this work. The Agent may quote it in the work history.",
     "inbox": "Inbox",
     "authorization_result": {

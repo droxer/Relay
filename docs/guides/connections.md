@@ -13,10 +13,15 @@ See [How Agent Runtimes use Connections](connection-runtime-integration.md) for 
 | GitHub | Read up to 50 issues per call; optional open/closed/all filter | Selected repositories |
 | Gmail | List messages and optionally read message bodies | Inbox of a personal Gmail or Google Workspace mailbox |
 
-For Gmail, choose the mailbox and Inbox in the work's **Connections**
-section. Grant **List messages** for sender, subject, received time, and unread
-status. Grant **Read message bodies** as well to let work retrieve the plain-text
-body. Mail data returned to an Agent is visible to its runtime and model provider
+When connecting Gmail in Settings, **List messages** includes sender, subject,
+received time, and unread status. Enable **Read message bodies** to allow
+plain-text access. Selecting this mailbox in a Thread, Task, or Automation
+applies those permissions to its Inbox. For older connections, new work
+defaults to listing only. Use **Actions → Reconnect** to set or change the
+mailbox permissions. Disabling body access blocks body reads even on existing
+runs. Enabling it does not expand list-only Grants.
+
+Mail data returned to an Agent is visible to its runtime and model provider
 and can appear in work history or runtime session logs. The email tools support
 read-only Inbox access. Sending, replying and attachments remain unavailable.
 
@@ -45,8 +50,8 @@ external requests cannot be recalled.
 
 ## Connection events
 
-In an Automation, choose **Connection**, select a connected account and its
-list permission under **Connections**, then choose the event and resource.
+In an Automation, choose **Connection**, select a connected account
+under **Connections**, then choose the event and resource.
 An Inbox can watch for new mail with an optional exact sender address. A
 repository can watch for new Issues or changes between open and closed, with
 an optional exact label. Pull requests are excluded. The first check after

@@ -4411,7 +4411,7 @@
     },
     "mail_consent_title": "連接 {{provider}}",
     "continue_to_provider": "繼續前往 {{provider}}",
-    "mail_consent": "信箱服務會授予讀取整個信箱的權限。Relay 僅允許工作存取收件匣並執行你授權的操作。",
+    "mail_consent": "Google 會授予信箱唯讀權限。每次選用此 Gmail 帳號時，Relay 僅允許存取收件匣，並沿用下方權限。",
     "mail_shared_with_agent": "你授權讀取的郵件資料會提供給執行此工作的 Agent 執行環境及其模型供應商。Agent 可能在工作記錄中引用這些內容。",
     "inbox": "收件匣",
     "authorization_result": {

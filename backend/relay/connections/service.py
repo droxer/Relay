@@ -70,7 +70,7 @@ class ConnectionService:
         return record
 
     def start(self, owner: str, session: str, provider: str, return_to: str,
-              reconnect_id: str | None = None) -> str:
+              reconnect_id: str | None = None, *, read_message_bodies: bool | None = None) -> str:
         return_to = safe_return(return_to)
         config = self.configs.get(provider)
         if not config:
@@ -80,8 +80,10 @@ class ConnectionService:
             if record["provider"] != provider or not _supported(record) or record["status"] == "disconnected":
                 raise ConnectionError("connection_identity_mismatch", 409)
         state, verifier = secrets.token_urlsafe(32), secrets.token_urlsafe(48)
-        pending = {"provider": provider, "session": hashlib.sha256(session.encode()).hexdigest(),
+        pending: dict[str, Any] = {"provider": provider, "session": hashlib.sha256(session.encode()).hexdigest(),
             "verifier": verifier, "returnTo": return_to, "reconnectId": reconnect_id}
+        if provider == "gmail" and read_message_bodies is not None:
+            pending["readMessageBodies"] = read_message_bodies
         definition = PROVIDERS[provider]
         fields = {"client_id": config.client_id, "redirect_uri": config.callback_url,
             "response_type": "code", "scope": definition.scopes, "state": state}
@@ -135,6 +137,12 @@ class ConnectionService:
                 "label": old["label"] if old else identity["identity"], "status": "connected",
                 "revision": old["revision"] + 1 if old else 1, "updatedAt": now_iso(),
                 "actions": list(PROVIDERS[provider].actions)}
+            if provider == "gmail":
+                read_bodies = pending.get("readMessageBodies", old.get("readMessageBodies") if old else None)
+                if read_bodies is not None:
+                    record["readMessageBodies"] = read_bodies
+                    if not read_bodies:
+                        record["actions"] = ["gmail.list_messages"]
             secret = _tokens(tokens)
             if is_mail:
                 record["mailAuthorizationVersion"] = MAIL_AUTHORIZATION_VERSION
@@ -216,6 +224,8 @@ class ConnectionService:
             if record["status"] != "connected" or record["provider"] not in self.configs or not _supported(record):
                 raise ConnectionError("connection_unavailable", 409)
             current = self._current_grant(owner, grant)
+            if current:
+                current = {**current, "actions": [action for action in current["actions"] if action in record["actions"]]}
             if not current or not current["resources"] or not current["actions"]:
                 raise ConnectionError("connection_access_denied", 403)
             effective.append(current)
@@ -276,7 +286,7 @@ class ConnectionService:
         provider = record["provider"]
         if record["status"] != "connected" or not _supported(record):
             raise ConnectionError("connection_unavailable", 409)
-        if action not in PROVIDERS[provider].actions or not providers.valid_resource(provider, resource):
+        if action not in record["actions"] or action not in PROVIDERS[provider].actions or not providers.valid_resource(provider, resource):
             raise ConnectionError("connection_access_denied", 403)
         for grant in snapshot:
             current = self._current_grant(owner, grant)

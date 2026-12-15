@@ -123,8 +123,11 @@ def test_mail_callback_and_run_broker(context, monkeypatch):
 
     monkeypatch.setattr(providers, "transport", httpx.MockTransport(reply))
 
+    invalid = client.post("/api/v1/connections/authorizations", json={"provider": provider, "readMessageBodies": "false"})
+    assert invalid.status_code == 400
+
     def start_callback(**params):
-        start = client.post("/api/v1/connections/authorizations", json={"provider": provider})
+        start = client.post("/api/v1/connections/authorizations", json={"provider": provider, "readMessageBodies": True})
         assert start.status_code == 200, start.text
         state = parse_qs(urlsplit(start.json()["url"]).query)["state"][0]
         return client.get(callback_path, params={"state": state, **params}, follow_redirects=False)
@@ -138,6 +141,7 @@ def test_mail_callback_and_run_broker(context, monkeypatch):
     [connection] = client.get("/api/v1/connections").json()["connections"]
     connection_id = connection["id"]
     assert callback.headers["location"] == f"/settings/connections?connectionResult=connected&connectionResultId={connection_id}"
+    assert connection["readMessageBodies"] is True
     assert "private-" not in str(connection)
 
     grant = {"connectionId": connection_id, "resources": ["inbox"], "actions": list(PROVIDERS[provider].actions)}

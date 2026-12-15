@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const connection = { id: "github-1", provider: "github", label: "Personal GitHub", identity: "octocat", status: "connected", actions: ["github.list_issues"] };
-const mailbox = { id: "10aaf069-13fe-40a2-87b9-59b22bf47b78", provider: "gmail", label: "mail@example.com",
+const mailbox = { readMessageBodies: true, id: "10aaf069-13fe-40a2-87b9-59b22bf47b78", provider: "gmail", label: "mail@example.com",
   identity: "mail@example.com", status: "connected", actions: ["gmail.list_messages", "gmail.get_message"] };
 const mailProviders = [
   { id: "gmail", name: "Gmail", actions: mailbox.actions },
@@ -118,6 +118,7 @@ test("mailbox consent returns to the verified mailbox in Settings", async ({ pag
   await page.goto("/settings/connections");
   await page.getByRole("button", { name: "Connect Gmail", exact: true }).click();
   await expect(page.getByText(/Relay limits work to the Inbox/)).toBeVisible();
+  await page.getByRole("checkbox", { name: "Read message bodies" }).check();
   const overflow = await page.locator("#settings-panel").evaluate(el => el.scrollWidth > el.clientWidth + 1);
   expect(overflow).toBe(false);
   await page.getByRole("button", { name: "Continue to Gmail" }).click();
@@ -193,13 +194,6 @@ for (const automation of [false, true]) test(`Inbox access in a new ${automation
   await form.locator("summary").filter({ hasText: "Connections" }).click();
   for (const provider of mailProviders) await expect(form.locator(`img[src="/brand/${provider.id}.svg"]`)).toBeVisible();
   await form.getByRole("checkbox", { name: /mail@example\.com/ }).check();
-  await form.getByRole("checkbox", { name: "Inbox", exact: true }).check();
-  const list = form.getByRole("checkbox", { name: "List messages", exact: true });
-  const body = form.getByRole("checkbox", { name: "Read message bodies", exact: true });
-  await expect(list).not.toBeChecked();
-  await expect(body).toBeDisabled();
-  await list.check();
-  await body.check();
   await form.getByRole("button", { name: automation ? "Create automation" : "Create task", exact: true }).click();
   await expect.poll(() => saved.length).toBe(1);
   expect(saved[0].connectionGrants).toEqual([{ connectionId: mailbox.id, resources: ["inbox"], actions: mailbox.actions }]);
@@ -281,14 +275,10 @@ test("a Task Thread composer saves Connection changes to the Task", async ({ pag
   const composer = page.locator(".composer").last();
   await composer.getByRole("button", { name: "Add images or connections", exact: true }).click();
   await page.getByRole("button", { name: /Gmail/ }).click();
-  await page.getByRole("checkbox", { name: "Inbox", exact: true }).check();
-  await page.getByRole("checkbox", { name: "List messages", exact: true }).check();
-  await page.getByRole("button", { name: "Apply", exact: true }).click();
-
   await expect.poll(() => grantSaves.length).toBe(1);
   expect(grantSaves[0].body).toEqual({
     expectedGrantIds: [],
-    grants: [{ connectionId: mailbox.id, resources: ["inbox"], actions: ["gmail.list_messages"] }],
+    grants: [{ connectionId: mailbox.id, resources: ["inbox"], actions: mailbox.actions }],
   });
   await expect(composer.getByRole("button", { name: "Remove Gmail", exact: true })).toBeVisible();
 });

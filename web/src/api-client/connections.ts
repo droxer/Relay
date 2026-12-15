@@ -5,8 +5,8 @@ import type { ServiceConnection, ConnectionProvider, ConnectionGrant, Connection
 export type { ServiceConnection, ConnectionProvider, ConnectionGrant, ConnectionTarget } from "../domain-types/connections.ts";
 export const listConnections = () => apiJson<{ connections: ServiceConnection[] }>("/connections", { guard: connectionsGuard });
 export const listConnectionProviders = () => apiJson<{ providers: ConnectionProvider[] }>("/connection-providers", { guard: connectionProvidersGuard });
-export const startConnection = (provider: string, reconnectId?: string) => apiJson<{ url: string }>("/connections/authorizations", {
-  method: "POST", body: { provider, reconnectId, returnTo: "/settings/connections" },
+export const startConnection = (provider: string, reconnectId?: string, readMessageBodies?: boolean) => apiJson<{ url: string }>("/connections/authorizations", {
+  method: "POST", body: { provider, reconnectId, readMessageBodies, returnTo: "/settings/connections" },
 });
 export const disconnectConnection = (id: string) => apiJson(`/connections/${encodeURIComponent(id)}`, { method: "DELETE" });
 export const connectionUsage = (id: string) => apiJson<{ usage: Array<{ targetType: ConnectionTarget; targetId: string; title: string; readOnly: boolean; grant: ConnectionGrant; lastUsedAt?: string; lastResult?: string }> }>(`/connections/${encodeURIComponent(id)}/usage`);
