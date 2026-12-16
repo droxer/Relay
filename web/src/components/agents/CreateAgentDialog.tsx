@@ -258,7 +258,6 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
               placeholder={t("project_manager.title")} />
           </Field>
         ) : null}
-        {projectBot?.channelField}
         {project ? (
           <Field label={t("project_manager.bot_icon")} labelId={avatarLabelId} wrapper="div"
             hint={!isPresetAvatarUrl("project-bots", profileImageUrl) ? t("project_manager.keep_avatar") : undefined}>
@@ -368,6 +367,8 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
             errorId="create-agent-role-error"
           />
         </Field> : null}
+
+        {projectBot?.channelField}
 
         <details ref={optionalFieldsRef} className="task-drawer-more">
           <summary><span className="task-drawer-more-title">{t("backlog.more_options")}</span></summary>

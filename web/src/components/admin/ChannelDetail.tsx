@@ -601,7 +601,9 @@ export function ChannelDetail({
             </Button>
           )}
         </div>
-        <p role="status">{selected.health.message}</p>
+        {selected.health.message ? (
+          <p className="adm-chat-status-note" role="status">{selected.health.message}</p>
+        ) : null}
       </ChannelSection>
       {active && (
         <div className="adm-chat-success" tabIndex={-1} data-channel-step="success">
