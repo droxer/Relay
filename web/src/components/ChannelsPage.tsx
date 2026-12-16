@@ -30,6 +30,7 @@ export function ChannelsPage() {
         subtitle={t("admin.v2.sub_channels")}
         titleVariant="display"
         layout="stacked"
+        topbarActions
         actions={
           hasChannels ? (
             // The shared create action names itself when the header has room.
@@ -37,6 +38,7 @@ export function ChannelsPage() {
               type="button"
               variant="ghost"
               className="page-header-icon-action page-header-icon-action--primary page-header-create-action"
+              aria-label={t("admin.v2.chat_create")}
               tooltip={t("admin.v2.chat_create")}
               onClick={() => setCreateOpen(true)}
             >

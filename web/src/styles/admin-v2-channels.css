@@ -22,81 +22,68 @@
   line-height: var(--leading-normal);
 }
 
-/* Empty connect stage — one composition: mark, copy, credentials. */
 .adm-chat-stage {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--sp-6);
-  max-width: 460px;
+  max-width: 720px;
   margin: 0 auto;
-  padding: var(--sp-7);
+  padding: var(--sp-6);
   border: var(--hairline);
   border-radius: var(--r-3);
-  /* An in-page card, not an overlay: the card plane (ui/card.tsx bg-card). */
   background: var(--surface-1);
 }
 
-.adm-chat-stage-intro {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-6);
-}
-
-/* Wide viewports: split the onboarding stage into pitch + form so it reads as
-   an intentional two-up rather than a lone card floating in a large canvas.
-   Collapses back to the single stacked card below the breakpoint. */
-@media (min-width: 1040px) {
-  .adm-chat-stage {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
-    gap: var(--sp-8);
-    max-width: 880px;
-    padding: var(--sp-8);
-  }
-
-  .adm-chat-stage-form {
-    padding-top: 0;
-    padding-left: var(--sp-8);
-    border-top: none;
-    border-left: var(--hairline-soft);
-  }
-
-  .adm-chat-stage-mark {
-    justify-content: flex-start;
-  }
-}
-
-.adm-chat-stage-mark {
-  display: flex;
-  justify-content: center;
-}
-
-.adm-chat-stage-empty {
-  max-width: none;
-  margin: 0;
-  padding: 0;
-  align-items: flex-start;
-  text-align: left;
-}
-
-.adm-chat-stage-empty .relay-empty-title {
+.adm-chat-stage h2 {
   font: var(--type-title);
   letter-spacing: var(--type-title-track);
 }
 
-.adm-chat-stage-form {
-  padding-top: var(--sp-2);
-  border-top: var(--hairline-soft);
+.adm-chat-stage p {
+  margin-top: var(--sp-1);
 }
 
-.adm-chat-stage-form .adm-chat-form {
-  padding-top: var(--sp-4);
+.adm-chat-providers {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr));
 }
 
-/* Populated chrome — metrics pulse + primary create. */
+.adm-chat-providers label {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: var(--hairline);
+  border-radius: var(--r-2);
+  cursor: pointer;
+  font: var(--type-label-strong);
+}
+
+.adm-chat-providers label:has([aria-checked="true"]) {
+  border-color: var(--ink-1);
+  background: var(--action-soft);
+}
+
+.adm-chat-fields {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+@media (min-width: 821px) {
+  .adm-chat-stage .adm-chat-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .adm-chat-stage .adm-chat-fields > :has(input[type="url"]),
+  .adm-chat-stage .adm-chat-fields > :has(input[name="chat-appId"]),
+  .adm-chat-stage .adm-chat-fields:has(input[name="chat-botToken"]) > * {
+    grid-column: 1 / -1;
+  }
+}
+
+.adm-chat-form > .adm-chat-section:first-child {
+  padding-top: 0;
+}
+
+/* Directory filters and channel rows. */
 .adm-chat-toolbar {
+  margin-bottom: var(--sp-3);
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
@@ -104,51 +91,67 @@
   gap: var(--sp-4);
 }
 
-/* Flush inline stat strip — same grammar as the Backlog/Routine metric row
-   (eyebrow · value, hairline-separated) rather than a raised card, so the
-   Channels toolbar reads as one system with the rest of the app. */
-.adm-chat-metrics {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  flex: 1;
-  min-width: min(100%, 280px);
+.adm-chat-detail {
+  max-width: 800px;
+  margin-inline: auto;
 }
 
-.adm-chat-metric {
-  display: inline-flex;
-  align-items: baseline;
+.adm-chat-directory {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: var(--hairline);
+  border-radius: var(--r-3);
+  background: var(--surface-1);
+}
+
+.adm-chat-directory:empty {
+  display: none;
+}
+
+.adm-chat-directory li + li {
+  border-top: var(--hairline-soft);
+}
+
+.adm-chat-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1.4fr) minmax(0, 1fr) auto minmax(96px, auto) auto;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-4);
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  font: var(--type-body);
+}
+
+.adm-chat-row:hover {
+  background: var(--action-soft);
+}
+
+.adm-chat-name,
+.adm-chat-projects {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sp-1);
 }
 
-.adm-chat-metric:not(:last-child)::after {
-  content: "·";
-  margin: 0 var(--sp-3);
+.adm-chat-row small,
+.adm-chat-links,
+.adm-chat-name code {
   color: var(--ink-3);
+  font-size: var(--fs-2);
 }
 
-.adm-chat-metric-label {
-  font: var(--type-micro);
-  letter-spacing: var(--type-micro-track);
-  color: var(--ink-3);
+.adm-chat-row [data-slot="badge"] {
+  justify-self: end;
 }
 
-.adm-chat-metric-value {
-  /* The one KPI/metric numeral role (see admin-v2-dashboard.css). */
-  font: var(--type-number);
-  letter-spacing: var(--type-number-track);
-  line-height: var(--leading-none);
-  color: var(--ink-1);
-  font-feature-settings: var(--font-features), "tnum" 1;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Master–detail: list leads, inspector follows. */
-.adm-chat-grid {
-  display: grid;
-  grid-template-columns: minmax(260px, 0.85fr) minmax(0, 1.55fr);
-  gap: var(--sp-4);
-  align-items: start;
+.adm-chat-panel-head--detail > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* The card recipe (ui/card.tsx): --surface-1 plane, --sp-5 padding. --surface-3
@@ -220,17 +223,6 @@
   /* Half the plate, as the --avatar-md glyph is: no icon rung sits at 20px. */
   width: calc(var(--avatar-lg) / 2);
   height: calc(var(--avatar-lg) / 2);
-}
-
-/* Hero size of the same ink-on-neutral provider glyph — ownership is not an
-   action, so no accent wash here either. */
-.adm-chat-avatar--hero {
-  width: var(--avatar-2xl);
-  height: var(--avatar-2xl);
-  border-radius: var(--r-3);
-  background: var(--control-fill);
-  border-color: var(--control-border);
-  color: var(--ink-1);
 }
 
 .adm-chat-panel-head h2,
@@ -311,61 +303,6 @@
    label, control, hint, and error styling comes from the shared components,
    not from descendant rules here. */
 
-.adm-chat-integration-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-  padding-top: var(--sp-4);
-}
-
-.adm-chat-integration {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  width: 100%;
-  padding: var(--sp-3);
-  border: var(--hairline-soft);
-  border-radius: var(--r-2);
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
-}
-
-.adm-chat-integration:hover {
-  border-color: var(--line-strong);
-  background: var(--surface-1);
-}
-
-.adm-chat-integration.active,
-.adm-chat-integration[data-active="true"] {
-  /* Selected edge: nearest action-edge token (40% ≈ 30% on a 1px hairline). */
-  border-color: var(--line-drag);
-  background: var(--action-soft);
-}
-
-.adm-chat-integration-main {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  gap: var(--sp-0-5);
-}
-
-.adm-chat-integration-main strong {
-  color: var(--ink-1);
-  font-size: var(--fs-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.adm-chat-integration-main span {
-  color: var(--ink-3);
-  font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
-}
-
 .adm-chat-readiness {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
@@ -377,24 +314,67 @@
 .adm-chat-ready {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: var(--sp-1);
-  /* Sits in the place a button would, so it holds the control height. */
-  min-height: var(--control-h);
-  padding: 0 var(--sp-2);
-  border: var(--hairline);
-  border-radius: var(--r-2);
-  color: var(--ink-3);
+  gap: var(--sp-2);
+  color: var(--ink-2);
   font: var(--type-label-strong);
-  letter-spacing: var(--type-label-strong-track);
-  text-align: center;
-  transition: border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
 }
 
-.adm-chat-ready.ready {
-  --tone: var(--ok);
-  border-color: var(--tone-line);
+.adm-chat-ready small {
+  display: block;
+  color: var(--ink-3);
+  font: var(--type-meta);
+}
+
+.adm-chat-ready.ready small,
+.adm-chat-success strong {
   color: var(--ok);
+}
+
+.adm-chat-success {
+  display: grid;
+  gap: var(--sp-2);
+  margin-top: var(--sp-4);
+  padding: var(--sp-4);
+  border: var(--hairline);
+  border-radius: var(--r-2);
+  background: var(--action-soft);
+  overflow-wrap: anywhere;
+}
+
+.adm-chat-copy {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.adm-chat-copy code {
+  flex: 1 1 200px;
+  min-width: 0;
+  user-select: all;
+}
+
+.adm-chat-section > summary {
+  cursor: pointer;
+  padding-block: var(--sp-2);
+  list-style: none;
+}
+
+.adm-chat-section > summary::after {
+  content: "+";
+  margin-left: auto;
+}
+
+.adm-chat-section[open] > summary::after {
+  content: "−";
+}
+
+.adm-chat-section[open] > summary {
+  margin-bottom: var(--sp-2);
+}
+
+.adm-chat-panel [data-channel-step] {
+  scroll-margin-block: var(--sp-4);
 }
 
 .adm-chat-actions {
@@ -406,7 +386,6 @@
 .adm-chat-callback {
   display: grid;
   gap: var(--sp-2);
-  margin-top: var(--sp-3);
   padding: var(--sp-3);
   border: var(--hairline);
   border-radius: var(--r-2);
@@ -513,25 +492,31 @@
   cursor: pointer;
 }
 
-@media (max-width: 1040px) {
-  .adm-chat-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .adm-chat-panel--list {
-    order: 1;
-  }
-
-  .adm-chat-panel--detail {
-    order: 2;
-  }
-
-  .adm-chat-toolbar {
-    order: 0;
-  }
-}
-
 @media (max-width: 820px) {
+  .adm-chat-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--sp-2);
+    padding: var(--sp-3);
+  }
+
+  .adm-chat-row > svg {
+    display: none;
+  }
+
+  .adm-chat-row [data-slot="badge"] {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .adm-chat-projects {
+    grid-column: 2;
+  }
+
+  .adm-chat-providers label {
+    gap: var(--sp-1);
+    padding-inline: var(--sp-2);
+  }
+
   .adm-chat-split {
     grid-template-columns: 1fr;
   }

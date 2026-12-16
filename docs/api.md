@@ -466,7 +466,8 @@ POST   /api/v1/tasks/{id}/runs
 POST   /api/v1/tasks/{id}/pickups
 PUT    /api/v1/admin/daemon-nodes/{id}/assignment
 DELETE /api/v1/admin/daemon-nodes/{id}/assignment
-POST   /api/v1/admin/chat-integrations/{id}/feishu-links
+POST   /api/v1/admin/chat-integrations/{id}/feishu-links    { userId, code }
+POST   /api/v1/admin/chat-integrations/{id}/telegram-links  { code } for the signed-in admin, or { userId, code } for an explicit owner
 POST   /api/v1/admin/chat-integrations/{id}/activations
 POST   /api/v1/admin/chat-integrations/{id}/health-checks
 POST   /api/v1/admin/chat-integrations/{id}/webhook-secret-rotations
@@ -791,6 +792,8 @@ projects so historical project threads keep their original grouping.
 `?view=index` supplies the Projects rail with IDs, names, status, versions,
 and member counts. The selected Project can load its roster and setup
 indicators through `GET /api/v1/projects/{id}?view=directory`.
+The owner’s directory rows include `feishuIntegrationId` and
+`telegramIntegrationId` when the Project Bot has selected those channels.
 The full detail route supplies context, pending suggestions, and Agent instructions.
 The Dashboard reads the private bot from the Project's `botAgent` field.
 Creating a
