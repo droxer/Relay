@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { useRosterTabs } from "../src/components/roster/RosterTabs";
 import { AgentSelect } from "../src/components/composer/AgentSelect";
@@ -106,4 +106,40 @@ it("selects a composer team with Enter after switching rosters", async () => {
   });
   fireEvent.keyDown(document.activeElement!, { key: "Enter" });
   expect(onTeamPicked).toHaveBeenCalledWith(team);
+});
+
+it.each([false, true])("gives the Project Bot its own section in a project chat (bot discussion=%s)", async (projectLead) => {
+  const bot = { id: "bot", displayName: "Atlas", executorKind: "codex", enabled: true, availability: "ready" } as UserAgent;
+  const crew = { ...bot, id: "crew", displayName: "Alice" };
+  const other = { ...bot, id: "other", displayName: "Bob" };
+  const onLogicalAgentPicked = vi.fn();
+  const onRoomPicked = vi.fn();
+  render(<AgentSelect
+    logicalAgents={[bot, crew, other]}
+    activeLogicalAgentId={crew.id}
+    onLogicalAgentPicked={onLogicalAgentPicked}
+    room={{ agentIds: projectLead ? [bot.id] : [bot.id, crew.id], crewAgentIds: [bot.id, crew.id], botAgentId: bot.id, botName: bot.displayName, projectLead }}
+    onRoomPicked={onRoomPicked}
+  />);
+  const trigger = screen.getByRole("combobox");
+  trigger.focus();
+  fireEvent.keyDown(trigger, { key: "ArrowDown" });
+  const botGroup = await screen.findByRole("group", { name: "project.roles.project_manager" });
+  const botOption = within(botGroup).getByRole("option", { name: /Atlas/ });
+  expect(screen.getAllByRole("option", { name: /Atlas/ })).toHaveLength(1);
+  const crewGroup = screen.getByRole("group", { name: "composer.project_members_group" });
+  expect(within(crewGroup).getAllByRole("option")).toHaveLength(1);
+  expect(within(crewGroup).getByRole("option", { name: /Alice/ })).toBeTruthy();
+  const computerGroup = screen.getByRole("group", { name: "composer.project_computer_group" });
+  expect(within(computerGroup).getAllByRole("option")).toHaveLength(1);
+  expect(within(computerGroup).getByRole("option", { name: /Bob/ })).toBeTruthy();
+  act(() => botOption.focus());
+  fireEvent.keyDown(botOption, { key: "Enter" });
+  if (projectLead) {
+    expect(onRoomPicked).toHaveBeenCalledOnce();
+    expect(onLogicalAgentPicked).not.toHaveBeenCalled();
+  } else {
+    expect(onLogicalAgentPicked).toHaveBeenCalledWith(bot);
+    expect(onRoomPicked).not.toHaveBeenCalled();
+  }
 });

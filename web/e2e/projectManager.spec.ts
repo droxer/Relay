@@ -1,5 +1,37 @@
 import {expect,test} from '@playwright/test';
 
+for (const width of [390, 1440]) {
+  test(`project chat lists its private bot separately from agents at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const stamp = "2026-11-06T00:00:00Z";
+    const placement = { computerId: "computer", daemonNodeId: "node", desiredState: "active", status: "ready" };
+    const agent = { id: "ada", displayName: "Ada", executorKind: "codex", defaultRole: "implementer", supervisorUserId: "u", enabled: true, availability: "ready", version: 1, skills: [], placements: [{ ...placement, id: "p-ada", agentId: "ada" }], createdAt: stamp, updatedAt: stamp };
+    const bot = { ...agent, id: "bot", displayName: "Atlas", placements: [{ ...placement, id: "p-bot", agentId: "bot" }] };
+    const project = { id: "launch", name: "Launch", ownerUserId: "u", computerId: "computer", enabled: true, members: [{ agentId: "ada", role: "implementer", enabled: true }, { agentId: "bot", role: "planner", projectManager: true, enabled: true }], botAgentId: "bot", botAgent: bot, botName: "Atlas", version: 1, workspaceLayout: "project", workspaceSubpath: "projects/launch", createdAt: stamp, updatedAt: stamp };
+    const session = { id: "project-chat", taskGoal: "Plan launch", projectId: "launch", ownerUserId: "u", participantAgentIds: ["ada", "bot"], participants: ["human"], computerId: "computer", daemonNodeId: "node", status: "completed", phase: "done", agentRuns: [], events: [], artifacts: [], decisions: [], collaborationRounds: [], createdAt: stamp, updatedAt: stamp, execution: { phase: "terminal", executionConfirmed: true, deletionRequested: false, canDelete: true, blockingReason: null, lastConfirmedAt: stamp, nextRecoveryAt: null } };
+    const node = { id: "node", userId: "u", workspaceId: "host", computerId: "computer", name: "Computer", activeRuns: [], online: true, status: "ready", agents: { codex: "ready" }, capabilities: ["thread-workspaces", "project-workspaces"] };
+    await page.route("**/api/**", async route => {
+      const path = new URL(route.request().url()).pathname;
+      let json: unknown = { sessions: [session], agents: [agent], projects: [project], project, nodes: [node], teams: [], tasks: [], skills: [], sandboxes: [] };
+      if (path.endsWith("/auth/me")) json = { authenticated: true, user: { id: "u", userId: "u", username: "Fei", role: "user", language: "en" } };
+      if (path.endsWith("/threads/project-chat")) json = session;
+      if (path.endsWith("/queue")) json = { messages: [], paused: false };
+      if (path.endsWith("/events")) { await route.fulfill({ contentType: "text/event-stream", body: "" }); return; }
+      await route.fulfill({ json });
+    });
+    await page.goto("/threads/project-chat");
+    await page.getByRole("combobox", { name: "Choose the project team or an agent" }).click();
+    const botGroup = page.getByRole("group", { name: "Project Bot", exact: true });
+    await expect(botGroup.getByRole("option", { name: /Atlas/ })).toBeVisible();
+    await expect(page.getByRole("option", { name: /Atlas/ })).toHaveCount(1);
+    const agents = page.getByRole("group", { name: "Project agents", exact: true });
+    await expect(agents.getByRole("option")).toHaveCount(1);
+    await expect(agents.getByRole("option", { name: /Ada/ })).toBeVisible();
+    await botGroup.getByRole("option", { name: /Atlas/ }).click();
+    await expect(page.getByRole("combobox", { name: "Choose the project team or an agent" })).toContainText("Atlas");
+  });
+}
+
 for (const variant of [{mobile:false,zh:false},{mobile:true,zh:false},{mobile:true,zh:true}]) {
   const {mobile,zh}=variant;
   test(`Project Bot is an Agent role named on the dashboard (${mobile ? 'mobile' : 'desktop'} ${zh ? 'Chinese' : 'English'})`, async ({page}) => {

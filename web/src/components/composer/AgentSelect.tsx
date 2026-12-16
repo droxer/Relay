@@ -21,6 +21,7 @@ const ROOM_VALUE = "room:all";
 export type ProjectRoomOption = {
   agentIds: readonly string[];
   crewAgentIds: readonly string[];
+  botAgentId?: string | null;
   projectLead?: boolean;
   botName?: string;
 };
@@ -110,8 +111,10 @@ export function AgentSelect({ logicalAgents, activeLogicalAgentId, onLogicalAgen
   const roomRoutable = logicalAgents.some(
     (agent) => room?.agentIds.includes(agent.id) && isUserAgentRoutable(agent),
   );
-  const crewAgents = logicalAgents.filter((agent) => room?.crewAgentIds.includes(agent.id));
-  const computerAgents = logicalAgents.filter((agent) => !room?.crewAgentIds.includes(agent.id));
+  const botAgent = logicalAgents.find((agent) => agent.id === room?.botAgentId);
+  const agents = logicalAgents.filter((agent) => agent.id !== room?.botAgentId);
+  const crewAgents = agents.filter((agent) => room?.crewAgentIds.includes(agent.id));
+  const computerAgents = agents.filter((agent) => !room?.crewAgentIds.includes(agent.id));
   const handleSelected = (value: string | null) => {
     if (value === ROOM_VALUE) {
       onRoomPicked?.();
@@ -209,11 +212,11 @@ export function AgentSelect({ logicalAgents, activeLogicalAgentId, onLogicalAgen
               : agentOptions({ logicalAgents, t })}
           </SelectGroup>
         ) : room ? (
-          // A project thread's targets are one roster — the room, its crew,
-          // and the other agents on its computer — stacked under their labels.
+          // Keep the Project Bot separate from the crew and computer agents.
+          // In a bot discussion the room target already addresses the bot.
           <>
             <SelectGroup>
-              <SelectLabel>{t("composer.project_group")}</SelectLabel>
+              <SelectLabel>{t(room.projectLead ? "project.roles.project_manager" : "composer.project_group")}</SelectLabel>
               <SelectItem
                 value={ROOM_VALUE}
                 label={roomLabel}
@@ -236,6 +239,12 @@ export function AgentSelect({ logicalAgents, activeLogicalAgentId, onLogicalAgen
                 </span>
               </SelectItem>
             </SelectGroup>
+            {botAgent && !room.projectLead ? (
+              <SelectGroup>
+                <SelectLabel>{t("project.roles.project_manager")}</SelectLabel>
+                {agentOptions({ logicalAgents: [botAgent], t })}
+              </SelectGroup>
+            ) : null}
             {crewAgents.length > 0 ? (
               <SelectGroup>
                 <SelectLabel>{t("composer.project_members_group")}</SelectLabel>
