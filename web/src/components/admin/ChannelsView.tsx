@@ -343,17 +343,20 @@ export function ChannelsView({
       )}
       {selected ? (
         <div ref={detail} className="adm-chat-detail">
-          <Button type="button" variant="ghost" className="mb-3" disabled={busy !== null}
-            onClick={() => setSelectedId(null)}>
-            <NavBack size={ICON.md} aria-hidden="true" />
-            {t("admin.v2.chat_all_channels")}
-          </Button>
+          <div className="adm-chat-back-bar">
+            <Button type="button" variant="ghost" size="sm" className="adm-chat-back-btn" disabled={busy !== null}
+              onClick={() => setSelectedId(null)}>
+              <NavBack size={ICON.sm} aria-hidden="true" />
+              {t("admin.v2.chat_all_channels")}
+            </Button>
+          </div>
           <ChannelDetail
             key={selected.id}
             selected={selected}
             error={error}
             notice={notice}
             busy={busy !== null}
+            busyAction={busy}
             mutate={mutate}
             provision={provision}
             confirm={confirm}

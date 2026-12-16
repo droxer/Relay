@@ -2,10 +2,13 @@
 
 import { type ReactNode, type RefObject, useEffect, useRef } from "react";
 import {
+  ActionApprove,
+  ActionPrompt,
   AdminConnect,
   AdminUsers,
   AdminLocked,
   AdminVerified,
+  DisclosureChevron,
   ICON,
 } from "../icons";
 import { useTranslation } from "react-i18next";
@@ -213,8 +216,16 @@ export function ChannelCreateForm({
       <ChannelSection title={t("admin.v2.chat_provider")} step="1">
         <RadioGroup<"telegram" | "feishu"> aria-label={t("admin.v2.chat_provider")} className="adm-chat-providers"
           value={provider} onValueChange={onProviderChange} disabled={busy}>
-          <label><RadioGroupItem value="telegram" /><ProviderGlyph provider="telegram" /> Telegram</label>
-          <label><RadioGroupItem value="feishu" /><ProviderGlyph provider="feishu" /> Feishu / 飞书</label>
+          <label className="adm-chat-provider-option">
+            <RadioGroupItem value="telegram" />
+            <span className="adm-chat-provider-glyph" aria-hidden="true"><ProviderGlyph provider="telegram" /></span>
+            <span>Telegram</span>
+          </label>
+          <label className="adm-chat-provider-option">
+            <RadioGroupItem value="feishu" />
+            <span className="adm-chat-provider-glyph" aria-hidden="true"><ProviderGlyph provider="feishu" /></span>
+            <span>Feishu / 飞书</span>
+          </label>
         </RadioGroup>
       </ChannelSection>
       <div className="adm-chat-guide">
@@ -225,8 +236,10 @@ export function ChannelCreateForm({
               href={provider === "feishu" ? "https://open.feishu.cn/app" : "https://t.me/BotFather"}
               target="_blank"
               rel="noopener noreferrer"
+              className="adm-chat-external-link"
             >
-              {t(provider === "feishu" ? "admin.v2.chat_open_feishu" : "admin.v2.chat_open_telegram")}
+              <span>{t(provider === "feishu" ? "admin.v2.chat_open_feishu" : "admin.v2.chat_open_telegram")}</span>
+              <ActionPrompt size={ICON.xs} aria-hidden="true" />
             </a>
           </li>
           <li>{t(provider === "feishu" ? "admin.v2.chat_prepare_feishu" : "admin.v2.chat_prepare_telegram")}</li>
@@ -276,7 +289,7 @@ export function ChannelCreateForm({
               spellCheck={false}
               value={publicBaseUrl}
               onChange={(event) => onPublicBaseUrlChange(event.target.value)}
-              placeholder="https://relay.example.com"
+              placeholder="https://relay.example.com" // taste-skill-ignore: RFC 2606 example domain
               aria-invalid={Boolean(fieldErrors.publicBaseUrl) || undefined}
               aria-describedby={fieldErrors.publicBaseUrl ? `${idPrefix}-public-base-url-error` : undefined}
             />
@@ -319,6 +332,9 @@ export function ChannelCreateForm({
 export function ChannelSection({
   title,
   step,
+  complete,
+  activeStep,
+  summaryMeta,
   children,
   className = "",
   target,
@@ -326,15 +342,28 @@ export function ChannelSection({
 }: {
   title: string;
   step?: string;
+  complete?: boolean;
+  activeStep?: boolean;
+  summaryMeta?: ReactNode;
   children: ReactNode;
   className?: string;
   target?: string;
   collapsed?: boolean;
 }) {
+  const stepClass = [
+    "adm-chat-section-step",
+    complete ? "is-complete" : activeStep ? "is-active" : "",
+  ].filter(Boolean).join(" ");
+
   const heading = (
     <>
-      {step ? <span className="adm-chat-section-step" aria-hidden="true">{step}</span> : null}
+      {step ? (
+        <span className={stepClass} aria-hidden="true">
+          {complete ? <ActionApprove size={ICON.xs} /> : step}
+        </span>
+      ) : null}
       <h3>{title}</h3>
+      {summaryMeta ? <span className="adm-chat-section-meta">{summaryMeta}</span> : null}
     </>
   );
   const props = {
@@ -345,15 +374,18 @@ export function ChannelSection({
   if (collapsed !== undefined) {
     return (
       <details {...props} open={!collapsed}>
-        <summary className="adm-chat-section-head">{heading}</summary>
-        {children}
+        <summary className="adm-chat-section-head adm-chat-section-summary">
+          {heading}
+          <DisclosureChevron size={ICON.sm} className="adm-chat-section-chevron" aria-hidden="true" />
+        </summary>
+        <div className="adm-chat-section-body">{children}</div>
       </details>
     );
   }
   return (
     <section {...props}>
       <header className="adm-chat-section-head">{heading}</header>
-      {children}
+      <div className="adm-chat-section-body">{children}</div>
     </section>
   );
 }
