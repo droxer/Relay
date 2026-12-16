@@ -8,7 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ConnectionProviderMark } from "../connections/ConnectionProviderMark";
-import { ICON, NavMore } from "../icons";
+import { AdminConnect, ICON, NavMore } from "../icons";
 import { mailProviderName, readConnectionResult } from "../../domain-types/connections";
 import { TASKS_QUERY_KEY } from "../../hooks/useRelayData";
 import { TASK_RECORD_QUERY_KEY } from "../../hooks/useTaskRecord";
@@ -93,7 +93,7 @@ export function ConnectionsSection() {
     </div>
   );
   if (connections.isPending || providers.isPending) return <ListSkeleton compact rows={3} label={t("connections.loading")} />;
-  if (connections.error || providers.error) return <div role="alert">{t("connections.load_failed")} <Button variant="outline" onClick={() => {
+  if (connections.error || providers.error) return <div className="connections-load-error" role="alert">{t("connections.load_failed")} <Button variant="outline" onClick={() => {
     void connections.refetch(); void providers.refetch();
   }}>{t("connections.retry")}</Button></div>;
   const records = connections.data?.connections ?? [];
@@ -102,23 +102,29 @@ export function ConnectionsSection() {
     ? records.find(record => record.id === outcome.id && record.status === "connected" && mailProviderName(record.provider))
     : undefined;
   return <div className="connections-section">
-    <p className="connections-hint">{t("connections.intro")}</p>
     {(authorize.error || disconnect.error) && <p role="alert">{t("connections.action_failed")}</p>}
     {outcome && <p role={connectedMailbox || outcome.result === "cancelled" ? "status" : "alert"}>
       {connectedMailbox ? t("connections.authorization_result.connected", { identity: connectedMailbox.identity })
         : t(`connections.authorization_result.${outcome.result === "connected" ? "failed" : outcome.result}`)}
     </p>}
     <section aria-labelledby="your-connections">
-      <h3 id="your-connections" className="pref-group-label">{t("connections.yours")}</h3>
-      {!records.length && <p className="connections-hint">{t("connections.empty")}</p>}
+      <div className="connections-section-heading">
+        <h2 id="your-connections">{t("connections.yours")}</h2>
+        <Badge size="compact" className="tnum">{records.length}</Badge>
+      </div>
+      {!records.length && <div className="connections-empty">
+        <AdminConnect size={ICON.xl} aria-hidden="true" />
+        <div><h3>{t("connections.none_connected")}</h3><p>{t("connections.empty")}</p></div>
+      </div>}
       {records.map(connection => <div className="connection-row connection-saved-row" key={connection.id}>
         <div className="connection-overview">
           <ConnectionProviderMark provider={connection.provider} size={ICON.xl} className="connection-provider-mark" />
           <div className="connection-identity">
-            <span className="pref-option-label">{providers.data?.providers.find(p => p.id === connection.provider)?.name} · {connection.label}</span>
-            {(!mailProviderName(connection.provider) || connection.identity !== connection.label) &&
+            <span className="pref-option-label">{connection.label}</span>
+            {(connection.identity !== connection.label) &&
               <span className="pref-option-sub">{connection.identity}</span>}
-            <Badge variant={connection.status === "connected" ? "neutral" : "warning"}>{t(`connections.status.${connection.status}`)}</Badge>
+            <div className="connection-status-line"><span>{providers.data?.providers.find(p => p.id === connection.provider)?.name ?? connection.provider}</span>
+              <Badge variant={connection.status === "connected" ? "success" : "warning"}>{t(`connections.status.${connection.status}`)}</Badge></div>
           </div>
         </div>
         <div className="connection-actions connection-saved-actions">
@@ -182,14 +188,15 @@ export function ConnectionsSection() {
       </div>)}
     </section>
     <section aria-labelledby="available-connections">
-      <h3 id="available-connections" className="pref-group-label">{t("connections.available")}</h3>
-      {providers.data?.providers.map(provider => <div className="connection-row" key={provider.id}>
+      <div className="connections-section-heading"><h2 id="available-connections">{t("connections.available")}</h2></div>
+      {providers.data?.providers.map(provider => <div className="connection-row connection-service-row" key={provider.id}>
         <div className="connection-overview">
           <ConnectionProviderMark provider={provider.id} size={ICON.xl} className="connection-provider-mark" />
           <div className="connection-identity"><span className="pref-option-label">{provider.name}</span>
-            <span className="pref-option-sub">{t(provider.configured ? `connections.provider_hint.${provider.id}` : "connections.not_configured")}</span>
+            <span className="pref-option-sub">{t(`connections.provider_hint.${provider.id}`)}</span>
           </div>
         </div>
+        {!provider.configured && <Badge variant="neutral" title={t("connections.not_configured")}>{t("connections.unavailable")}</Badge>}
         {provider.configured && <Button type="button" variant="outline" disabled={busy}
           aria-label={`${t("connections.connect")} ${provider.name}`}
           onClick={() => requestAuthorization(provider.id)}>{t(records.some(c => c.provider === provider.id) ? "connections.add_another" : "connections.connect")}</Button>}

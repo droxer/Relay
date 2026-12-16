@@ -40,6 +40,7 @@ const NAV_COMMANDS: readonly { route: AppRoute; labelKey: string; hint: string; 
   { route: "workflows", labelKey: "nav.workflows", hint: "G W", keywords: ["workflows", "workflow", "workforce"] },
   { route: "skills", labelKey: "nav.skills", hint: "G K", keywords: ["skills", "library", "workforce"] },
   { route: "computers", labelKey: "nav.computers", hint: "G C", keywords: ["computers", "computer", "machines", "infra", "daemon"] },
+  { route: "connections", labelKey: "connections.title", hint: "G N", keywords: ["connections", "integrations", "github", "gmail", "resources"] },
   { route: "channels", labelKey: "nav.channels", hint: "G H", keywords: ["channels", "integrations"] },
   { route: "settings", labelKey: "nav.settings", hint: "G S", keywords: ["settings", "preferences"] },
   { route: "admin", labelKey: "nav.admin", hint: "G D", keywords: ["admin", "dashboard"] },

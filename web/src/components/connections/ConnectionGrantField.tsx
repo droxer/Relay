@@ -64,7 +64,7 @@ export function ConnectionGrantField(props: Props) {
           </div>
           <a
             className="connection-grants-empty-link"
-            href="/settings/connections"
+            href="/connections"
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -165,7 +165,7 @@ function ConnectionGrantContent({ targetType = "thread", targetId, disabled, onC
             disabled={Boolean(readonly)} onChange={patch => update(connection.id, patch)} />}
         </div>;
       })}
-      <a className="connection-grants-footer-link" href="/settings/connections" target="_blank" rel="noopener noreferrer">{t("connections.connect_new_tab")}</a>
+      <a className="connection-grants-footer-link" href="/connections" target="_blank" rel="noopener noreferrer">{t("connections.connect_new_tab")}</a>
   </div>;
 }
 

@@ -42,6 +42,7 @@ const CLIENT_ROUTES = [
   "/workflows/:path*",
   "/teams",
   "/teams/:path*",
+  "/connections",
   "/computers",
   "/computers/:path*",
   "/skills",

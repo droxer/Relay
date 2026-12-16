@@ -4360,6 +4360,7 @@
     "yours": "我的连接",
     "empty": "尚未连接服务。请在下方选择一个服务开始。",
     "available": "可用服务",
+    "unavailable": "暂不可用",
     "not_configured": "当前 Relay 部署未配置此服务。",
     "connect": "连接",
     "add_another": "添加其他账号",
@@ -4406,7 +4407,7 @@
     "remove": "移除",
     "inherited": "此任务沿用创建时从自动化继承的权限。若要增加权限，请修改来源自动化的连接授权，再运行自动化生成新任务。",
     "task_managed": "此对话使用所属任务的连接，请在任务中修改。",
-    "connect_new_tab": "在设置中连接服务（在新标签页打开）",
+    "connect_new_tab": "连接服务（在新标签页打开）",
     "status": {
       "connected": "已连接",
       "reconnect_required": "需要重新连接",

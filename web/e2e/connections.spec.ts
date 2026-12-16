@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import axe from "axe-core";
 
 const connection = { id: "github-1", provider: "github", label: "Personal GitHub", identity: "octocat", status: "connected", actions: ["github.list_issues"] };
 const mailbox = { readMessageBodies: true, id: "10aaf069-13fe-40a2-87b9-59b22bf47b78", provider: "gmail", label: "mail@example.com",
@@ -54,10 +55,10 @@ for (const [name, viewport, theme, language] of [
   ["desktop", { width: 1440, height: 960 }, "light", "en"],
   ["mobile", { width: 390, height: 844 }, "dark", "en"],
   ["chinese", { width: 390, height: 844 }, "light", "zh-CN"],
-] as const) test(`Connections settings and disconnect impact (${name})`, async ({ page }) => {
+] as const) test(`Connections page and disconnect impact (${name})`, async ({ page }) => {
   await page.setViewportSize(viewport);
   await serve(page, theme, language);
-  await page.goto("/settings/connections");
+  await page.goto("/connections");
   await expect(page.getByText("octocat", { exact: true })).toBeVisible();
   await expect(page.getByText("Slack", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Gmail", { exact: true })).toBeVisible();
@@ -68,7 +69,7 @@ for (const [name, viewport, theme, language] of [
     await expect.poll(() => icon.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   }
   await expect(page.getByRole("button", { name: /Gmail/ })).toHaveCount(0);
-  const panel = page.locator("#settings-panel");
+  const panel = page.locator("#connections-panel");
   const overflow = await panel.evaluate(el => el.scrollWidth > el.clientWidth + 1);
   expect(overflow).toBe(false);
   await page.screenshot({ path: `../.impeccable/review/connections-${name}.png`, fullPage: true });
@@ -88,7 +89,7 @@ test("a narrow connection row keeps reconnect visible beside a long account iden
     { ...mailbox, label: address, identity: address, status: "reconnect_required" },
   ] } }));
   await page.route(`**/api/v1/connections/${mailbox.id}/usage`, route => route.fulfill({ json: { usage: [] } }));
-  await page.goto("/settings/connections");
+  await page.goto("/connections");
   const saved = page.getByRole("region", { name: "Your connections" });
   await expect(saved.getByText("Reconnect required", { exact: true })).toBeVisible();
   const reconnect = saved.getByRole("button", { name: "Reconnect", exact: true });
@@ -106,26 +107,26 @@ test("a narrow connection row keeps reconnect visible beside a long account iden
 test("Connect redirects to provider authentication", async ({ page }) => {
   await serve(page);
   await page.route("https://github.example.test/**", route => route.fulfill({ contentType: "text/html", body: "Provider authentication" }));
-  await page.goto("/settings/connections");
+  await page.goto("/connections");
   await page.getByRole("button", { name: "Connect GitHub", exact: true }).click();
   await expect(page).toHaveURL("https://github.example.test/authorize");
 });
 
-test("mailbox consent returns to the verified mailbox in Settings", async ({ page }) => {
+test("mailbox consent returns to the verified mailbox on Connections", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await serve(page, "dark", "en", [], true);
   await page.route("https://gmail.example.test/**", route => route.fulfill({ contentType: "text/html", body: "Google consent" }));
-  await page.goto("/settings/connections");
+  await page.goto("/connections");
   await page.getByRole("button", { name: "Connect Gmail", exact: true }).click();
   await expect(page.getByText(/Relay limits work to the Inbox/)).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Read message bodies" })).toBeChecked();
-  const overflow = await page.locator("#settings-panel").evaluate(el => el.scrollWidth > el.clientWidth + 1);
+  const overflow = await page.locator("#connections-panel").evaluate(el => el.scrollWidth > el.clientWidth + 1);
   expect(overflow).toBe(false);
   await page.getByRole("button", { name: "Continue to Gmail" }).click();
   await expect(page).toHaveURL("https://gmail.example.test/authorize");
   await page.goto(`/settings/connections?connectionResult=connected&connectionResultId=${mailbox.id}`);
   await expect(page.getByText("Connected as mail@example.com.")).toBeVisible();
-  await expect(page).toHaveURL(/\/settings\/connections$/);
+  await expect(page).toHaveURL(/\/connections$/);
 });
 
 for (const automation of [false, true]) test(`connection access in a new ${automation ? "automation" : "task"}`, async ({ page }) => {
@@ -405,7 +406,7 @@ test("remove one association without disconnecting the external account", async 
     }
     return route.fulfill({ json: { grants: removed ? [] : [grant] } });
   });
-  await page.goto("/settings/connections");
+  await page.goto("/connections");
   await page.getByRole("button", { name: "Actions for Personal GitHub" }).click();
   await page.getByRole("menuitem", { name: "Manage access" }).click();
   await expect(page.getByRole("link", { name: /Read issues/ })).toBeVisible();
@@ -435,4 +436,79 @@ for (const adapters of [false, true]) test(`Pi checks the Computer before sendin
     await expect(send).toBeDisabled();
     expect(runs).toHaveLength(0);
   }
+});
+
+for (const theme of ["light", "dark"] as const) {
+  for (const viewport of [{ width: 1440, height: 960 }, { width: 1024, height: 768 }, { width: 390, height: 844 }, { width: 320, height: 568 }]) {
+    test.describe(`Connections devices: ${theme}, ${viewport.width}px`, () => {
+      test.use({ viewport, hasTouch: viewport.width <= 1024, isMobile: viewport.width <= 820 });
+      test("layout and navigation", async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await serve(page, theme, "en", [], true);
+        await page.goto("/connections");
+        const panel = page.locator("#connections-panel");
+        await expect(panel.getByText("octocat", { exact: true })).toBeVisible();
+        await expect(panel.getByText("mail@example.com", { exact: true })).toBeVisible();
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+        const heading = panel.locator(".connections-section-heading").first();
+        const labelBounds = await heading.getByRole("heading").boundingBox();
+        const countBounds = await heading.locator('[data-slot="badge"]').boundingBox();
+        expect(countBounds!.x).toBeGreaterThan(labelBounds!.x + labelBounds!.width);
+        const bounds = await panel.boundingBox();
+        expect(bounds!.width).toBeGreaterThan(viewport.width * 0.65);
+        const services = page.getByRole("region", { name: "Available services" });
+        await services.getByRole("button", { name: "Connect Gmail" }).scrollIntoViewIfNeeded();
+        await expect(services.getByRole("button", { name: "Connect Gmail" })).toBeInViewport({ ratio: 1 });
+        if (viewport.width <= 820) {
+          await page.getByRole("button", { name: "More pages" }).click();
+          const sheet = page.getByRole("dialog");
+          await expect(sheet.getByRole("link", { name: "Connections", exact: true })).toHaveAttribute("aria-current", "page");
+          await sheet.getByRole("link", { name: "Connections", exact: true }).click();
+          await expect(sheet).toBeHidden();
+        } else {
+          const expand = page.locator('[data-nav="collapse"]');
+          if (await page.locator(".sidenav-panel").getAttribute("data-expanded") === "false") await expand.click();
+          const resources = page.locator(".sidenav-nav").getByRole("group", { name: "Resources" });
+          const links = resources.getByRole("link");
+          await expect(links).toHaveCount(2);
+          await expect(links.nth(0)).toHaveAttribute("href", "/computers");
+          await expect(links.nth(1)).toHaveAttribute("href", "/connections");
+          await expect(links.nth(1)).toHaveAttribute("aria-current", "page");
+        }
+        await panel.locator(".connections-page-body").evaluate(el => { el.scrollTop = 0; });
+        await page.evaluate(async () => {
+          await document.fonts.ready;
+          for (const animation of document.getAnimations()) {
+            const endTime = animation.effect?.getComputedTiming().endTime;
+            if (typeof endTime === "number" && Number.isFinite(endTime) && animation.playbackRate !== 0) animation.finish();
+          }
+          await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+        });
+        await page.addScriptTag({ content: axe.source });
+        const violations = await page.evaluate(async () => {
+          const report = await (window as Window & { axe: typeof axe }).axe.run(document, {
+            runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] },
+          });
+          return report.violations.map(rule => ({ id: rule.id, targets: rule.nodes.map(node => node.target) }));
+        });
+        expect(violations).toEqual([]);
+        await page.screenshot({ path: `../.impeccable/review/connections-${theme}-${viewport.width}.png`, fullPage: true });
+      });
+    });
+  }
+}
+
+test("the empty directory offers services and recovers from a failed load", async ({ page }) => {
+  await serve(page, "dark");
+  let failed = true;
+  await page.route("**/api/v1/connections", route => route.fulfill(failed
+    ? { status: 503, json: { detail: "temporarily_unavailable" } }
+    : { json: { connections: [] } }));
+  await page.goto("/connections");
+  await expect(page.locator("#connections-panel").getByRole("alert")).toContainText("Connections could not load");
+  failed = false;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("heading", { name: "No services connected yet" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connect GitHub" })).toBeVisible();
 });

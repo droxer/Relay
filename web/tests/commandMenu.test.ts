@@ -41,7 +41,7 @@ describe("buildCommands", () => {
     const navigate = userCommands.filter((command) => command.group === "navigate");
     assert.deepEqual(
       navigate.map((command) => command.id),
-      ["go:home", "go:main", "go:projects", "go:backlog", "go:routine", "go:agents", "go:workflows", "go:skills", "go:computers", "go:settings"],
+      ["go:home", "go:main", "go:projects", "go:backlog", "go:routine", "go:agents", "go:workflows", "go:skills", "go:computers", "go:connections", "go:settings"],
     );
     for (const command of navigate) {
       assert.match(command.hint ?? "", /^G [A-Z]$/, `${command.id} lost its go-to hint`);
@@ -111,7 +111,7 @@ it("opens specific settings from search without expanding the default menu", () 
   });
   assert.ok(!filterCommands(commands, "").some(item => item.id.startsWith("settings:")));
   for (const [query, id] of [["语言", "appearance"], ["language", "appearance"], ["通知", "notifications"],
-    ["tags", "tags"], ["connections", "connections"], ["account", "account"]]) {
+    ["tags", "tags"], ["account", "account"]]) {
     assert.equal(filterCommands(commands, query)[0]?.id, `settings:${id}`);
   }
 });

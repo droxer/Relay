@@ -2150,6 +2150,9 @@ per-process auth rate limiter with a separate per-User key.
 
 See [How Agent Runtimes use Connections](guides/connection-runtime-integration.md) for a JSON-RPC example and the command lease exchange.
 
+The browser manages service Connections at `/connections`, under **Resources**.
+Legacy `/settings/connections` links resolve to the same page and preserve OAuth results.
+
 The provider-neutral Connections API is separate from the legacy Account GitHub
 App API. It authenticates external identities for use in Threads, Tasks, and
 Automations. GitHub Issue Sync requires the Project owner’s selected Connection.

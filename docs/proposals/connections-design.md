@@ -41,10 +41,10 @@ ownership; the Account authenticates the person establishing the Connection.
 
 ## Entry and layout
 
-Use **Settings → Connections** at `/settings/connections`. Account's existing
-Connections group becomes a link to this section. Do not add another global
-navigation item for the first release. Contextual “Connect a service” links open
-the same flow and return to the initiating draft or record.
+Use **Resources → Connections** at `/connections`, directly below Computers
+in the side navigation and in the mobile More sheet. This dedicated page
+replaces the former Settings section; `/settings/connections` remains a
+compatible address. Contextual “Connect a service” links open the same flow.
 
 Inherit `docs/design-system.md` and executable tokens: compact, flat option
 lists, system typography, ink controls, semantic status color, light/dark modes.
@@ -319,7 +319,7 @@ this release.
 
 ### Settings and work selection
 
-- Add a Gmail row under **Settings → Connections → Available
+- Add a Gmail row under **Resources → Connections → Available
   services**. The row says “Read messages from your Inbox” and shows **Connect**
   when enabled. An unconfigured service has the existing deployment-unavailable
   state. **Your connections** shows the provider, mailbox address or sign-in

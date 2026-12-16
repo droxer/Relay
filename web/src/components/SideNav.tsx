@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import {
   ActionSearch,
+  AdminConnect,
   ICON,
   NavAdmin,
   NavAgents,
@@ -53,6 +54,7 @@ const MORE_GROUPS: readonly { labelKey: string; routes: readonly MoreRoute[] }[]
   ] },
   { labelKey: "nav.infra", routes: [
     { route: "computers", Icon: NavComputer, labelKey: "nav.computers" },
+    { route: "connections", Icon: AdminConnect, labelKey: "connections.title" },
   ] },
   { labelKey: "nav.manage", routes: [
     { route: "settings", Icon: NavPreferences, labelKey: "nav.settings" },
@@ -312,6 +314,21 @@ export function SideNav({ sidenavExpanded, setSidenavExpanded, width, onResize, 
           >
             <NavComputer size={ICON.lg} />
             <span className="sidenav-label sr-only">{t("nav.computers")}</span>
+          </a>
+          <a
+            className={`sidenav-btn sidenav-secondary-item sidenav-overflow-item ${route === "connections" ? "active" : ""}`}
+            data-nav="connections"
+            href={hrefForRoute("connections")}
+            aria-label={t("connections.title")}
+            aria-current={route === "connections" ? "page" : undefined}
+            onClick={(event) => handleRouteClick(event, "connections")}
+            onMouseEnter={(e) => showNavTooltip(t("connections.title"), e.currentTarget)}
+            onMouseLeave={hideNavTooltip}
+            onFocus={(e) => showNavTooltip(t("connections.title"), e.currentTarget)}
+            onBlur={hideNavTooltip}
+          >
+            <AdminConnect size={ICON.lg} />
+            <span className="sidenav-label sr-only">{t("connections.title")}</span>
           </a>
         </div>
         {/* Mobile-only: the destinations that do not fit the bottom tab bar. */}

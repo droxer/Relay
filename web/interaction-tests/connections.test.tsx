@@ -1,9 +1,9 @@
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
-import { ConnectionsSection } from "../src/components/settings/ConnectionsSection";
+import { ConnectionsSection } from "../src/components/connections/ConnectionsSection";
 import { ConnectionGrantField } from "../src/components/connections/ConnectionGrantField";
 import { Composer } from "../src/components/composer/Composer";
 import { TaskDrawer } from "../src/components/task-board/TaskDrawer";
@@ -51,14 +51,14 @@ it("selects explicit resources and read actions for a work draft", async () => {
   await waitFor(() => expect(onChange).toHaveBeenLastCalledWith([{ connectionId: "github-1", resources: ["octo/hello"], actions: ["github.list_issues"] }], []));
 });
 
-it("explains mail consent before leaving Settings and shows the deployment availability", async () => {
+it("explains mail consent before leaving Connections and shows the deployment availability", async () => {
   vi.mocked(connectionsApi.listConnectionProviders).mockResolvedValueOnce({ providers: [
     { id: "gmail", name: "Gmail", configured: true, actions: ["gmail.list_messages", "gmail.get_message"] },
     { id: "github", name: "GitHub", configured: false, actions: ["github.list_issues"] },
   ] });
   vi.mocked(connectionsApi.startConnection).mockClear();
   render(<ConnectionsSection />, { wrapper: Wrapper });
-  expect(await screen.findByText("GitHub")).toBeTruthy();
+  expect(await within(await screen.findByRole("region", { name: "connections.available" })).findByText("GitHub")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "connections.connect GitHub" })).toBeNull();
   fireEvent.click(await screen.findByRole("button", { name: "connections.connect Gmail" }));
   expect(await screen.findByText("connections.mail_consent")).toBeTruthy();
@@ -364,7 +364,7 @@ it("shows a connect prompt when no services are connected yet", async () => {
   render(<ConnectionGrantField value={[]} onChange={vi.fn()} />, { wrapper: Wrapper });
   expect(await screen.findByText("connections.none_connected")).toBeTruthy();
   const link = screen.getByRole("link", { name: "connections.connect" }) as HTMLAnchorElement;
-  expect(link.getAttribute("href")).toBe("/settings/connections");
+  expect(link.getAttribute("href")).toBe("/connections");
 });
 
 it("summarizes selected connections on the collapsed card", async () => {
