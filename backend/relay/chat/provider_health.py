@@ -31,13 +31,15 @@ async def probe_chat_integration(
             _required(secrets, "webhookSecret")
             token = _required(secrets, "botToken")
             response = await client.get(f"https://api.telegram.org/bot{token}/getMe")
-        elif provider == "lark":
+        elif provider in ("feishu", "lark"):
             app_id = _required(config, "appId")
             app_secret = _required(secrets, "appSecret")
             _required(secrets, "verificationToken")
-            _required(secrets, "encryptKey")
+            if provider == "lark":
+                _required(secrets, "encryptKey")
+            host = "open.feishu.cn" if provider == "feishu" else "open.larksuite.com"
             response = await client.post(
-                "https://open.larksuite.com/open-apis/auth/v3/tenant_access_token/internal",
+                f"https://{host}/open-apis/auth/v3/tenant_access_token/internal",
                 json={"app_id": app_id, "app_secret": app_secret},
             )
         else:
@@ -54,8 +56,8 @@ async def probe_chat_integration(
             return False, "Provider credential check returned an invalid response."
         if provider == "telegram" and payload.get("ok") is not True:
             return False, "Telegram rejected the configured credentials."
-        if provider == "lark" and (payload.get("code") != 0 or not payload.get("tenant_access_token")):
-            return False, "Lark rejected the configured credentials."
+        if provider in ("feishu", "lark") and (payload.get("code") != 0 or not payload.get("tenant_access_token")):
+            return False, f"{provider.title()} rejected the configured credentials."
         if provider == "discord" and not payload.get("id"):
             return False, "Discord rejected the configured credentials."
         return True, "Provider credentials verified."

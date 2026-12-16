@@ -165,6 +165,8 @@ class DatabaseChatIntegrationStore:
                 updated["tenantId"] = _string(payload.get("tenantId"))
             if "status" in payload:
                 updated["status"] = _status(payload.get("status"))
+                if integration.get("provider") == "feishu" and updated["status"] == "active":
+                    self._validate_activation_integration(integration)
             if "config" in payload:
                 updated["config"] = _public_config(payload.get("config"))
             if {"tenantId", "config", "secrets"}.intersection(payload):
@@ -376,6 +378,8 @@ class DatabaseChatIntegrationStore:
         conversation = _required_string(payload.get("conversationId"), "conversationId")
         thread = _string(payload.get("threadId"))
         for integration in records.identity_candidates(self.engine, provider, tenant_id):
+            if payload.get("integrationId") and integration["id"] != payload["integrationId"]:
+                continue
             if integration.get("tenantId") and integration.get("tenantId") != tenant_id:
                 continue
             if not _conversation_allowed(integration, conversation, thread):

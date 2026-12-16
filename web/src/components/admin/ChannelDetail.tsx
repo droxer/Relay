@@ -30,7 +30,7 @@ import {
   ProviderAvatar,
   readiness,
   statusTone,
-  TELEGRAM_CREDENTIAL_FIELDS,
+  credentialFields,
 } from "./ChannelPrimitives";
 import { useKeyChange } from "../../hooks/useKeyChange";
 
@@ -98,7 +98,7 @@ export function ChannelDetail({
       typeof next.config.publicBaseUrl === "string" ? next.config.publicBaseUrl : "",
     );
     setEditCredentials(Object.fromEntries(
-      TELEGRAM_CREDENTIAL_FIELDS
+      credentialFields(next.provider)
         .filter((field) => !field.secret)
         .map((field) => {
           const value = next.config[field.key];
@@ -153,7 +153,7 @@ export function ChannelDetail({
       externalUserId: identityForm.externalUserId,
       userId: identityForm.userId,
       displayName: identityForm.displayName || undefined,
-      defaultAgentId: identityForm.defaultAgentId || undefined,
+      defaultAgentId: selected.provider === "feishu" ? undefined : identityForm.defaultAgentId || undefined,
     }));
     setIdentityForm({ externalUserId: "", userId: "", displayName: "", defaultAgentId: "" });
   }
@@ -162,7 +162,7 @@ export function ChannelDetail({
     if (!selected) return;
     await mutate("conversation", () => addChatAllowedConversation(selected.id, {
       conversationId: conversationForm.conversationId,
-      threadId: conversationForm.threadId || undefined,
+      threadId: selected.provider === "feishu" ? undefined : conversationForm.threadId || undefined,
       label: conversationForm.label || undefined,
     }));
     setConversationForm({ conversationId: "", threadId: "", label: "" });
@@ -202,7 +202,7 @@ export function ChannelDetail({
       onError(t("admin.v2.chat_error_public_url"));
       return;
     }
-    const fields = TELEGRAM_CREDENTIAL_FIELDS;
+    const fields = credentialFields(selected.provider);
     const missingPublicField = fields.find((field) => !field.secret && !editCredentials[field.key]?.trim());
     if (missingPublicField) {
       onError(t("admin.v2.chat_error_field_required", { field: t(missingPublicField.labelKey) }));
@@ -279,7 +279,7 @@ export function ChannelDetail({
 
       <ChannelSection title={t("admin.v2.chat_connection_title")} step="1">
         <div className="adm-chat-form compact adm-chat-connection-form">
-          {selected.provider === "telegram" ? (
+          {selected.provider === "telegram" || selected.provider === "feishu" ? (
             <Field label={t("admin.v2.chat_public_url")}>
               <Input
                 name="chat-edit-public-base-url"
@@ -291,7 +291,7 @@ export function ChannelDetail({
               />
             </Field>
           ) : null}
-          {TELEGRAM_CREDENTIAL_FIELDS.map((field) => (
+          {credentialFields(selected.provider).map((field) => (
             <Field key={field.key} label={t(field.labelKey)}>
               <Input
                 name={`chat-edit-${field.key}`}
@@ -347,11 +347,11 @@ export function ChannelDetail({
             {t("admin.v2.chat_activate")}
           </Button>
         </div>
-        {selected.provider === "telegram" && typeof selected.config.publicBaseUrl === "string" ? (
+        {typeof selected.config.publicBaseUrl === "string" ? (
           <div className="adm-chat-callback">
             <strong>{t("admin.v2.chat_callback_url")}</strong>
             <code>
-              {`${String(selected.config.publicBaseUrl).replace(/\/+$/, "")}/webhooks/${selected.provider}/${selected.id}`}
+              {`${String(selected.config.publicBaseUrl).replace(/\/+$/, "")}/${selected.provider === "feishu" ? "api/v1/feishu/events" : "webhooks/telegram"}/${selected.id}`}
             </code>
             <small>{t(`admin.v2.chat_callback_help_${selected.provider}`)}</small>
           </div>
@@ -387,7 +387,7 @@ export function ChannelDetail({
               }
               placeholder={`${t("admin.v2.placeholder_user_id")}…`}
             />
-            <Select
+            {selected.provider !== "feishu" && <Select
               name="chat-default-agent-id"
               value={identityForm.defaultAgentId || null}
               onValueChange={(value) =>
@@ -421,7 +421,7 @@ export function ChannelDetail({
                   ))}
                 </SelectGroup>
               </SelectContent>
-            </Select>
+            </Select>}
             <Button
               type="button"
               variant="secondary"
@@ -465,7 +465,7 @@ export function ChannelDetail({
               }
               placeholder={`${t("admin.v2.chat_conversation_id")}…`}
             />
-            <Input
+            {selected.provider !== "feishu" && <Input
               name="chat-thread-id"
               autoComplete="off"
               spellCheck={false}
@@ -475,7 +475,7 @@ export function ChannelDetail({
                 setConversationForm((prev) => ({ ...prev, threadId: event.target.value }))
               }
               placeholder={`${t("admin.v2.chat_thread_optional")}…`}
-            />
+            />}
             <Input
               name="chat-conversation-label"
               autoComplete="off"

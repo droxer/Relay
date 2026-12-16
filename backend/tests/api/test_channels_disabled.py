@@ -9,6 +9,8 @@ from relay.app import create_app
 from relay.core.settings import AppSettings
 
 CHANNEL_REQUESTS = (
+    ("POST", "/feishu/events/chat_1"),
+    ("GET", "/feishu/projects/project_1"),
     ("GET", "/admin/chat-integrations"),
     ("POST", "/admin/chat-integrations"),
     ("GET", "/admin/chat-integrations/chat_1/audit"),

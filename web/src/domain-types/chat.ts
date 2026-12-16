@@ -1,4 +1,4 @@
-export type ChatProvider = "discord" | "telegram" | "lark";
+export type ChatProvider = "discord" | "telegram" | "feishu" | "lark";
 export type ChatIntegrationStatus = "draft" | "active" | "degraded" | "disabled";
 
 export interface ChatIdentityLink {
