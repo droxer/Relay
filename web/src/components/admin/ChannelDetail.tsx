@@ -35,6 +35,7 @@ import {
   statusTone,
   credentialFields,
 } from "./ChannelPrimitives";
+import { useCopyFeedback } from "../../hooks/useCopyFeedback";
 import { useKeyChange } from "../../hooks/useKeyChange";
 
 /**
@@ -50,6 +51,8 @@ import { useKeyChange } from "../../hooks/useKeyChange";
  * view-level busy/error channels.
  */
 interface ChannelDetailProps {
+  notice: { action: string; message: string } | null;
+  error: string | null;
   selected: ChatIntegration | undefined;
   busy: boolean;
   mutate: (label: string, action: () => Promise<{ integration: ChatIntegration }>) => Promise<boolean>;
@@ -71,6 +74,8 @@ interface ChannelDetailProps {
 
 export function ChannelDetail({
   selected,
+  notice,
+  error,
   busy,
   mutate,
   provision,
@@ -113,6 +118,21 @@ export function ChannelDetail({
 
   const nativeTelegram = selected?.provider === "telegram" && selected.config.delivery === "relay";
   const guided = selected?.provider === "feishu" || nativeTelegram;
+  const { copy, copiedField } = useCopyFeedback();
+  const active = selected?.status === "active";
+  const checks = selected ? readiness(selected) : [];
+  const ready = checks.every(item => item.ready);
+  const paired = Boolean(selected?.identityLinkCount && selected.allowedConversationCount);
+  const callback = selected && typeof selected.config.publicBaseUrl === "string"
+    ? `${selected.config.publicBaseUrl.replace(/\/+$/, "")}/${guided ? `api/v1/${selected.provider}/events` : "webhooks/telegram"}/${selected.id}`
+    : "";
+  // A credential probe cannot confirm delivery. Only claim verification after
+  // successful registration or a fresh /link exchange for this connection.
+  const [verified, setVerified] = useState(false);
+  useKeyChange(callback, () => setVerified(false));
+  useKeyChange(notice, (result) => {
+    if (result && nativeTelegram) setVerified(true);
+  });
   const userId = identityForm.userId.trim();
   const pickerVisible = Boolean(selected) && agentPickerOpen;
   const { data: agentRoster } = useQuery({
@@ -149,12 +169,18 @@ export function ChannelDetail({
     label: t("admin.v2.chat_agent_placeholder"),
   });
 
+  const canLink = Boolean(linkCode.trim() && (nativeTelegram || userId));
+
   async function onLinkAccount() {
-    if (!selected || !linkCode.trim() || !userId) return;
+    if (!selected || !canLink) return;
     const provider = selected.provider;
     if (provider !== "feishu" && provider !== "telegram") return;
-    const saved = await mutate("link", () => linkChannelAccount(selected.id, provider, userId, linkCode.trim()));
+    const code = linkCode.trim();
+    const saved = await mutate("link", () => linkChannelAccount(
+      selected.id, provider === "telegram" ? { provider, code } : { provider, code, userId },
+    ));
     if (saved) {
+      setVerified(true);
       setLinkCode("");
       setIdentityForm({ externalUserId: "", userId: "", displayName: "", defaultAgentId: "" });
     }
@@ -237,10 +263,12 @@ export function ChannelDetail({
         .filter((field) => field.secret && editCredentials[field.key]?.trim())
         .map((field) => [field.key, editCredentials[field.key].trim()]),
     );
-    await mutate("update", () => updateChatIntegration(selected.id, {
+    const saved = await mutate("update", () => updateChatIntegration(selected.id, {
       config,
       ...(Object.keys(secrets).length ? { secrets } : {}),
     }));
+    if (!saved) return;
+    setVerified(false);
     setEditCredentials((current) => Object.fromEntries(
       Object.entries(current).map(([key, value]) => [
         key,
@@ -269,7 +297,7 @@ export function ChannelDetail({
         <ProviderAvatar provider={selected.provider} size="lg" />
         <div>
           <h2>{selected.displayName}</h2>
-          <p>{providerLabel(selected.provider)}</p>
+          <p>{providerLabel(selected.provider)} · <code>{selected.id}</code></p>
         </div>
         <TonePill
           tone={statusTone(selected.status)}
@@ -278,24 +306,29 @@ export function ChannelDetail({
         />
       </header>
 
+      {error && <p role="alert" className="text-destructive" tabIndex={-1} data-channel-step="error">{error}</p>}
       <div className="adm-chat-readiness" role="list" aria-label={t("admin.v2.chat_readiness_label")}>
-        {readiness(selected).map((item) => {
+        {checks.map((item) => {
           const Icon = item.icon;
+          const isCallback = item.key === "callback";
+          const confirmed = item.ready && (!isCallback || verified);
+          const state = !item.ready ? "chat_pending" : isCallback && verified ? "chat_verified" : "chat_configured";
           return (
             <span
               key={item.key}
               role="listitem"
-              className={`adm-chat-ready ${item.ready ? "ready" : ""}`}
+              className={`adm-chat-ready ${confirmed ? "ready" : ""}`}
             >
               <Icon size={ICON.sm} aria-hidden="true" />
-              <span>{t(item.labelKey)}</span>
+              <span>{t(item.labelKey)}<small>{t(`admin.v2.${state}`)}</small></span>
             </span>
           );
         })}
       </div>
 
-      <ChannelSection title={t("admin.v2.chat_connection_title")} step="1">
+      <ChannelSection title={t("admin.v2.chat_advanced")} collapsed={Boolean(callback && selected.secretConfigured)}>
         <div className="adm-chat-form compact adm-chat-connection-form">
+          {notice?.action === "rotate-secret" && <p role="status" className="adm-view-notice">{notice.message}</p>}
           {selected.provider === "telegram" || selected.provider === "feishu" ? (
             <Field label={t("admin.v2.chat_public_url")}>
               <Input
@@ -346,12 +379,15 @@ export function ChannelDetail({
         </div>
       </ChannelSection>
 
-      <ChannelSection title={t("admin.v2.chat_callback_url")} step="2">
+      <ChannelSection title={t("admin.v2.chat_callback_url")} step={active ? undefined : "3"} target="callback" collapsed={active || (guided && paired)}>
         {typeof selected.config.publicBaseUrl === "string" ? (
           <div className="adm-chat-callback">
-            <code>
-              {`${String(selected.config.publicBaseUrl).replace(/\/+$/, "")}/${guided ? `api/v1/${selected.provider}/events` : "webhooks/telegram"}/${selected.id}`}
-            </code>
+            <div className="adm-chat-copy">
+              <code>{callback}</code>
+              <Button type="button" variant="outline" size="sm" onClick={() => void copy(callback, callback)}>
+                <span aria-live="polite">{t(copiedField === callback ? "admin.v2.chat_copied" : "admin.v2.chat_copy_url")}</span>
+              </Button>
+            </div>
             <small>{t(guided ? `admin.v2.chat_callback_help_${selected.provider}` : "admin.v2.chat_callback_help_gateway")}</small>
             {nativeTelegram && (
               <Button type="button" variant="secondary" disabled={busy} onClick={async () => {
@@ -366,27 +402,30 @@ export function ChannelDetail({
       </ChannelSection>
 
       {guided && (
-        <ChannelSection title={t("admin.v2.channel_link_title")} step="3">
+        <ChannelSection title={t("admin.v2.channel_link_title")} step={active ? undefined : "4"} target="pair" collapsed={paired && notice?.action !== "register"}>
           <div className="adm-chat-form compact">
-            <small>{t("admin.v2.channel_link_help")}</small>
-            <Field label={t("admin.v2.channel_handle")}>
-              <Input name={`${selected.provider}-user`} autoComplete="off" spellCheck={false}
-                value={identityForm.userId} disabled={busy}
-                onChange={event => setIdentityForm(prev => ({ ...prev, userId: event.target.value }))} />
-            </Field>
+            {notice?.action === "register" && <p role="status" className="adm-view-notice">{notice.message}</p>}
+            <small>{t(nativeTelegram ? "admin.v2.telegram_link_help" : "admin.v2.channel_link_help")}</small>
+            {!nativeTelegram && (
+              <Field label={t("admin.v2.channel_handle")}>
+                <Input name="feishu-user" autoComplete="off" spellCheck={false}
+                  value={identityForm.userId} disabled={busy}
+                  onChange={event => setIdentityForm(prev => ({ ...prev, userId: event.target.value }))} />
+              </Field>
+            )}
             <Field label={t("admin.v2.channel_code")}>
               <Input name={`${selected.provider}-code`} type="password" autoComplete="new-password" value={linkCode}
                 disabled={busy} onChange={event => setLinkCode(event.target.value)} />
             </Field>
             <Button type="button" variant="secondary" onClick={() => void onLinkAccount()}
-              disabled={busy || !userId || !linkCode.trim()}>{t("admin.v2.channel_link_title")}</Button>
+              disabled={busy || !canLink}>{t("admin.v2.channel_link_title")}</Button>
           </div>
         </ChannelSection>
       )}
 
       {(!guided || selected.identityLinkCount > 0 || selected.allowedConversationCount > 0) && (
       <div className="adm-chat-split">
-        <ChannelSection title={t("admin.v2.chat_links_title")} step={guided ? undefined : "3"}>
+        <ChannelSection title={t("admin.v2.chat_links_title")} step={guided || active ? undefined : "4"}>
           {!guided && <div className="adm-chat-form compact">
             <Input
               name="chat-external-user-id"
@@ -479,7 +518,7 @@ export function ChannelDetail({
           </ul>
         </ChannelSection>
 
-        <ChannelSection title={t("admin.v2.chat_allow_title")} step={guided ? undefined : "4"}>
+        <ChannelSection title={t("admin.v2.chat_allow_title")} step={guided || active ? undefined : "5"}>
           {!guided && <div className="adm-chat-form compact">
             <Input
               name="chat-conversation-id"
@@ -545,32 +584,37 @@ export function ChannelDetail({
       </div>
       )}
 
-      <ChannelSection title={t("admin.v2.chat_live_title")} step={guided ? "4" : "5"}>
+      <ChannelSection target="activation" title={t("admin.v2.chat_live_title")} step={active ? undefined : guided ? "5" : "6"}>
         <div className="adm-chat-actions">
           <Button
             type="button"
             variant="secondary"
             onClick={() => void onCheck()}
-            disabled={busy || !readiness(selected).every(item => item.ready)}
+            disabled={busy || !ready}
           >
             {t("admin.v2.chat_check")}
           </Button>
-          <Button
-            type="button"
-            onClick={() => void onActivate()}
-            disabled={busy || !selected.health.ok || selected.status === "active"}
-          >
-            {t("admin.v2.chat_activate")}
-          </Button>
+          {!active && (
+            <Button type="button" onClick={() => void onActivate()}
+              disabled={busy || !selected.health.ok || !ready}>
+              {t("admin.v2.chat_activate")}
+            </Button>
+          )}
         </div>
         {selected.health.message ? (
           <p className="adm-chat-status-note" role="status">{selected.health.message}</p>
         ) : null}
       </ChannelSection>
-      {guided && selected.status === "active" && (
-        <ChannelSection title={t("admin.v2.channel_bots")} step="5">
-          <p className="adm-chat-next-copy">{t("admin.v2.channel_next")}</p>
-        </ChannelSection>
+      {active && (
+        <div className="adm-chat-success" tabIndex={-1} data-channel-step="success">
+          <strong role="status">{t("admin.v2.chat_activated", { name: selected.displayName })}</strong>
+          {guided && (
+            <>
+              <p>{t("admin.v2.channel_next")}</p>
+              <a className="record-inline-action" href="/projects">{t("workflow.open_projects")}</a>
+            </>
+          )}
+        </div>
       )}
     </>
   ) : (

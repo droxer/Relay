@@ -61,11 +61,13 @@ export function registerTelegramWebhook(integrationId: string) {
 }
 
 export function linkChannelAccount(
-  integrationId: string, provider: "feishu" | "telegram", userId: string, code: string,
+  integrationId: string,
+  pairing: { provider: "telegram"; code: string } | { provider: "feishu"; userId: string; code: string },
 ): Promise<{ integration: ChatIntegration }> {
+  const { provider, ...body } = pairing;
   return apiJson<{ integration: ChatIntegration }>(
     `/admin/chat-integrations/${encodeURIComponent(integrationId)}/${provider}-links`,
-    { method: "POST", body: { userId, code } },
+    { method: "POST", body },
   );
 }
 

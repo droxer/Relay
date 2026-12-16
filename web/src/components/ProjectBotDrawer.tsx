@@ -29,6 +29,7 @@ interface ProjectChannelState {
   isLoading: boolean;
   errorMessage: string | null;
   connections: { id: string; name: string }[];
+  duplicateNames: Set<string>;
   selected: string;
   effectiveValue: string;
   staleSelected: boolean;
@@ -141,9 +142,11 @@ function ProjectChannelRow({
   busy: boolean;
 }) {
   const { t } = useTranslation();
-  const { provider, label, connections, selected, effectiveValue, staleSelected, setChoice } = channel;
+  const { provider, label, connections, duplicateNames, selected, effectiveValue, staleSelected, setChoice } = channel;
   const singleConnection = connections.length === 1 && !staleSelected ? connections[0] : null;
   const hasOptions = connections.length > 0 || Boolean(selected);
+  const connectionLabel = (item: { id: string; name: string }) =>
+    duplicateNames.has(item.name) ? `${item.name} · ${item.id}` : item.name;
 
   return (
     <div className="project-bot-channel-row">
@@ -181,7 +184,7 @@ function ProjectChannelRow({
               {(value: string | null) => {
                 if (!value) return t("admin.v2.channel_off");
                 const match = connections.find((item) => item.id === value);
-                if (match) return match.name;
+                if (match) return connectionLabel(match);
                 return t("admin.v2.channel_inactive");
               }}
             </SelectValue>
@@ -195,7 +198,7 @@ function ProjectChannelRow({
             ) : null}
             {connections.map((item) => (
               <SelectItem key={item.id} value={item.id}>
-                {item.name}
+                {connectionLabel(item)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -216,6 +219,12 @@ function useProjectChannel(provider: ProjectChannelProvider, initial: ProjectLis
   const effectiveValue = choice ?? selected;
   const changed = choice !== undefined && choice !== selected;
   const connections = options.data?.connections ?? [];
+  const names = new Set<string>();
+  const duplicateNames = new Set<string>();
+  for (const { name } of connections) {
+    if (names.has(name)) duplicateNames.add(name);
+    names.add(name);
+  }
   const staleSelected = Boolean(selected) && !connections.some((item) => item.id === selected);
 
   return {
@@ -224,6 +233,7 @@ function useProjectChannel(provider: ProjectChannelProvider, initial: ProjectLis
     isLoading: options.isLoading,
     errorMessage: options.isError ? options.error.message : null,
     connections,
+    duplicateNames,
     selected,
     effectiveValue,
     staleSelected,

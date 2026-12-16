@@ -1,17 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ListSkeleton } from "../ListSkeleton";
 import {
   ActionAdd,
+  NavBack,
   ICON,
 } from "../icons";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { useDialogs } from "@/components/ui/DialogProvider";
-import { RelayEmptyState } from "../RelayEmptyState";
-import { TonePill } from "../StatusPill";
+import { ChannelList, type ChannelFilter } from "./ChannelList";
 import { Drawer } from "@/components/ui/Drawer";
 import {
   activateChatIntegration,
@@ -26,9 +26,7 @@ import type { ChatIntegration } from "../../types";
 import {
   ChannelCreateForm,
   normalizePublicBaseUrl,
-  ProviderAvatar,
   providerLabel,
-  statusTone,
   credentialFields,
 } from "./ChannelPrimitives";
 import { ChannelDetail } from "./ChannelDetail";
@@ -55,14 +53,16 @@ export function ChannelsView({
   const [provider, setProvider] = useState<"telegram" | "feishu">("feishu");
   const [displayName, setDisplayName] = useState("Feishu Bot");
   const [tenantId, setTenantId] = useState("");
-  const [publicBaseUrl, setPublicBaseUrl] = useState(() => backendPublicOrigin(""));
+  const [publicBaseUrl, setPublicBaseUrl] = useState(() => normalizePublicBaseUrl(backendPublicOrigin("")) ?? "");
   const [credentials, setCredentials] = useState<Record<string, string>>({});
   const [selectedId, setSelectedId] = useUrlSearchState<string | null>(
     "channel",
     null,
     (value) => value,
     (value) => value,
+    "push",
   );
+  const [filter, setFilter] = useState<ChannelFilter>({ provider: "all", search: "" });
   const [createFieldErrors, setCreateFieldErrors] = useState<{
     displayName?: string;
     publicBaseUrl?: string;
@@ -73,13 +73,34 @@ export function ChannelsView({
   const createCredentialRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ action: string; message: string } | null>(null);
+  const detail = useRef<HTMLDivElement>(null);
+  const focusAfter = useRef<"callback" | "activation" | "success" | "pair" | "error" | null>(null);
   const [internalCreateOpen, setInternalCreateOpen] = useState(false);
-
   const createControlled = createOpenProp !== undefined;
-  const createOpen = createControlled ? Boolean(createOpenProp) : internalCreateOpen;
+  const createOpen = createOpenProp ?? internalCreateOpen;
+
+  function focusStep() {
+    const step = focusAfter.current;
+    if (!step) return;
+    const target = detail.current?.querySelector<HTMLElement>(`[data-channel-step="${step}"]`);
+    if (!target) return;
+    focusAfter.current = null;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView?.({ block: "nearest" });
+  }
+
+  function resetCreate() {
+    setCredentials({});
+    setCreateFieldErrors({});
+    setCreateError(null);
+    setTenantId("");
+    setDisplayName(providerLabel(provider) + " Bot");
+  }
 
   function setCreateOpen(open: boolean) {
+    if (!open) resetCreate();
     if (!createControlled) setInternalCreateOpen(open);
     onCreateOpenChange?.(open);
   }
@@ -89,13 +110,23 @@ export function ChannelsView({
     queryFn: async ({ signal }) => (await listChatIntegrations(signal)).integrations,
   });
   const integrations = (query.data ?? []).filter((integration) => integration.provider === "telegram" || integration.provider === "feishu");
-  const selected = useMemo(
-    () => integrations.find((integration) => integration.id === selectedId) ?? integrations[0] ?? null,
-    [integrations, selectedId],
-  );
+  const selected = integrations.find(item => item.id === selectedId);
   const hasChannels = integrations.length > 0;
-  const activeCount = integrations.filter((integration) => integration.status === "active").length;
-  const linkCount = integrations.reduce((sum, integration) => sum + integration.identityLinkCount, 0);
+
+  // Opening a row halfway down a long list should always reveal its heading.
+  useEffect(() => {
+    if (selectedId) detail.current?.scrollIntoView?.({ block: "start" });
+  }, [selectedId]);
+
+  useEffect(() => {
+    if (busy || createOpen) return;
+    focusStep();
+  }, [busy, createOpen, selectedId, error]);
+
+  useKeyChange(selectedId, () => {
+    setError(null);
+    setNotice(null);
+  });
 
   useEffect(() => {
     onHasChannelsChange?.(hasChannels);
@@ -107,19 +138,29 @@ export function ChannelsView({
   // mid-render.
   const createOrphaned = !hasChannels && createOpen;
   useKeyChange(createOrphaned, (orphaned) => {
-    if (orphaned && !createControlled) setInternalCreateOpen(false);
+    if (!orphaned) return;
+    resetCreate();
+    if (!createControlled) setInternalCreateOpen(false);
   });
   useEffect(() => {
     if (createOrphaned) onCreateOpenChange?.(false);
   }, [createOrphaned, onCreateOpenChange]);
-
 
   function mergeIntegration(updated: ChatIntegration) {
     queryClient.setQueryData<ChatIntegration[]>(CHAT_INTEGRATIONS_KEY, (prev) => {
       const current = prev ?? [];
       return [updated, ...current.filter((integration) => integration.id !== updated.id)];
     });
-    setSelectedId(updated.id);
+  }
+
+  function showFailure(label: string, err: unknown) {
+    const message = t("admin.v2.action_failed", { message: err instanceof Error ? err.message : String(err) });
+    if (label === "create") {
+      setCreateError(message);
+    } else {
+      focusAfter.current = "error";
+      setError(message);
+    }
   }
 
   async function mutate(label: string, action: () => Promise<{ integration: ChatIntegration }>) {
@@ -129,9 +170,14 @@ export function ChannelsView({
     try {
       const result = await action();
       mergeIntegration(result.integration);
+      if (label === "create") {
+        focusAfter.current = "callback";
+        setSelectedId(result.integration.id);
+      }
+      if (label === "link" || label === "check") focusAfter.current = "activation";
       return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      showFailure(label, err);
       return false;
     } finally {
       setBusy(null);
@@ -148,9 +194,15 @@ export function ChannelsView({
     try {
       const result = await action();
       mergeIntegration(result.integration);
-      setNotice(result.provisioning.message);
+      if (!result.provisioning.ok) {
+        showFailure(label, result.provisioning.message);
+        return;
+      }
+      setNotice({ action: label, message: result.provisioning.message });
+      if (label === "activate") focusAfter.current = "success";
+      if (label === "register") focusAfter.current = "pair";
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      showFailure(label, err);
     } finally {
       setBusy(null);
     }
@@ -161,6 +213,7 @@ export function ChannelsView({
   }
 
   async function handleCreate() {
+    setCreateError(null);
     const nextFieldErrors: typeof createFieldErrors = {};
     if (!displayName.trim()) nextFieldErrors.displayName = t("admin.v2.chat_error_name_required");
     const normalizedPublicBaseUrl = normalizePublicBaseUrl(publicBaseUrl.trim());
@@ -196,7 +249,6 @@ export function ChannelsView({
       },
     }));
     if (!created) return;
-    setCredentials({});
     setCreateOpen(false);
   }
 
@@ -204,6 +256,7 @@ export function ChannelsView({
     provider,
     onProviderChange: (next: "telegram" | "feishu") => {
       if (displayName === providerLabel(provider) + " Bot") setDisplayName(providerLabel(next) + " Bot");
+      setCreateError(null);
       setProvider(next);
       setCredentials({});
       setCreateFieldErrors({});
@@ -237,16 +290,6 @@ export function ChannelsView({
 
   const alerts = (
     <>
-      {error ? (
-        <Alert className="mb-4" aria-live="polite">
-          {t("admin.v2.action_failed", { message: error })}
-        </Alert>
-      ) : null}
-      {notice ? (
-        <p className="adm-view-notice" role="status" aria-live="polite">
-          {notice}
-        </p>
-      ) : null}
       {query.error ? (
         <Alert className="mb-4" render={<div />}>
           <span>{t("admin.v2.chat_load_error")}</span>{" "}
@@ -278,20 +321,11 @@ export function ChannelsView({
       <div className="adm-view adm-chat">
         {alerts}
         <div className="adm-chat-stage">
-          <div className="adm-chat-stage-intro">
-            <div className="adm-chat-stage-mark">
-              <ProviderAvatar provider={provider} size="hero" />
-            </div>
-            <RelayEmptyState
-              className="adm-chat-stage-empty"
-              title={t("admin.v2.chat_stage_title")}
-              body={t("admin.v2.chat_stage_body")}
-              titleId="channels-stage-title"
-            />
-          </div>
-          <div className="adm-chat-stage-form">
-            <ChannelCreateForm {...createFormProps} idPrefix="chat" />
-          </div>
+          <header>
+            <h2>{t("admin.v2.chat_stage_title")}</h2>
+            <p>{t("admin.v2.chat_stage_body")}</p>
+          </header>
+          <ChannelCreateForm {...createFormProps} idPrefix="chat" error={createError} />
         </div>
       </div>
     );
@@ -301,96 +335,61 @@ export function ChannelsView({
     <div className="adm-view adm-chat">
       {alerts}
 
-      <div className="adm-chat-toolbar">
-        <div className="adm-chat-metrics" role="group" aria-label={t("admin.v2.chat_metrics_label")}>
-          <span className="adm-chat-metric">
-            <span className="adm-chat-metric-label">{t("admin.v2.chat_metric_channels")}</span>
-            <strong className="adm-chat-metric-value tnum">{integrations.length}</strong>
-          </span>
-          <span className="adm-chat-metric">
-            <span className="adm-chat-metric-label">{t("admin.v2.chat_metric_active")}</span>
-            <strong className="adm-chat-metric-value tnum">{activeCount}</strong>
-          </span>
-          <span className="adm-chat-metric">
-            <span className="adm-chat-metric-label">{t("admin.v2.chat_metric_links")}</span>
-            <strong className="adm-chat-metric-value tnum">{linkCount}</strong>
-          </span>
-        </div>
-        {showToolbarCreate ? (
-          // The shared list-header create affordance, same as every other
-          // list page (see .page-header-icon-action, shell.css).
-          <Button
-            type="button"
-            variant="ghost"
-            className="page-header-icon-action page-header-icon-action--primary"
-            tooltip={t("admin.v2.chat_create")}
-            onClick={() => setCreateOpen(true)}
-            disabled={busy !== null}
-          >
-            <ActionAdd size={ICON.md} aria-hidden="true" />
+      {showToolbarCreate && (
+        <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => setCreateOpen(true)}>
+          <ActionAdd size={ICON.md} aria-hidden="true" />
+          {t("admin.v2.chat_create")}
+        </Button>
+      )}
+      {selected ? (
+        <div ref={detail} className="adm-chat-detail">
+          <Button type="button" variant="ghost" className="mb-3" disabled={busy !== null}
+            onClick={() => setSelectedId(null)}>
+            <NavBack size={ICON.md} aria-hidden="true" />
+            {t("admin.v2.chat_all_channels")}
           </Button>
-        ) : null}
-      </div>
-
-      <div className="adm-chat-grid">
-        <section className="adm-chat-panel adm-chat-panel--list">
-          <header className="adm-chat-panel-head adm-chat-panel-head--list">
-            <h2>{t("admin.v2.chat_existing_title")}</h2>
-            <span className="adm-chat-list-count tnum">{integrations.length}</span>
-          </header>
-          <div className="adm-chat-integration-list">
-            {integrations.map((integration) => {
-              const active = selected?.id === integration.id;
-              return (
-                <Button
-                  variant="ghost"
-                  key={integration.id}
-                  type="button"
-                  className="adm-chat-integration"
-                  data-active={active ? "true" : "false"}
-                  onClick={() => setSelectedId(integration.id)}
-                >
-                  <ProviderAvatar provider={integration.provider} />
-                  <span className="adm-chat-integration-main">
-                    <strong>{integration.displayName}</strong>
-                    <span>
-                      {providerLabel(integration.provider)}
-                      {integration.tenantId ? <> · <span className="code">{integration.tenantId}</span></> : null}
-                    </span>
-                  </span>
-                  <TonePill
-                    tone={statusTone(integration.status)}
-                    label={t(`admin.v2.chat_status_${integration.status}`, { defaultValue: integration.status })}
-                    live={statusTone(integration.status) === "info"}
-                  />
-                </Button>
-              );
-            })}
-          </div>
-        </section>
-
-        <ChannelDetail
-          key={selected?.id}
-          selected={selected}
-          busy={busy !== null}
-          mutate={mutate}
-          provision={provision}
-          confirm={confirm}
-          onError={setError}
-          onCheck={() => void mutate("check", () => checkChatIntegration(selected!.id))}
-          onActivate={() => void provision("activate", () => activateChatIntegration(selected!.id))}
-        />
-      </div>
+          <ChannelDetail
+            key={selected.id}
+            selected={selected}
+            error={error}
+            notice={notice}
+            busy={busy !== null}
+            mutate={mutate}
+            provision={provision}
+            confirm={confirm}
+            onError={message => {
+              focusAfter.current = "error";
+              setError(message);
+            }}
+            onCheck={() => void mutate("check", () => checkChatIntegration(selected.id))}
+            onActivate={() => void provision("activate", () => activateChatIntegration(selected.id))}
+          />
+        </div>
+      ) : (
+        <ChannelList integrations={integrations} filter={filter} onFilter={setFilter} onSelect={setSelectedId} />
+      )}
 
       <Drawer
         open={createOpen && hasChannels}
-        onClose={() => setCreateOpen(false)}
+        onClose={() => { if (busy !== "create") setCreateOpen(false); }}
+        onClosed={focusStep}
+        footerNotice={createError ? <Alert variant="boxed">{createError}</Alert> : undefined}
+        footer={
+          <>
+            <Button size="cta" type="button" variant="ghost" onClick={() => setCreateOpen(false)} disabled={busy === "create"}>
+              {t("admin.v2.cancel")}
+            </Button>
+            <Button size="cta" type="submit" form="chat-drawer-form" disabled={busy !== null}
+              loading={busy === "create"} loadingLabel={t("admin.creating")}>
+              {t("admin.v2.chat_create")}
+            </Button>
+          </>
+        }
         title={t("admin.v2.chat_new_title")}
         subtitle={t("admin.v2.chat_new_sub")}
-        bodyClassName="adm-drawer-body--column"
         width="form"
       >
-        <ChannelCreateForm {...createFormProps} idPrefix="chat-drawer" onCancel={() => setCreateOpen(false)} />
+        <ChannelCreateForm {...createFormProps} idPrefix="chat-drawer" externalSubmit />
       </Drawer>
     </div>
   );

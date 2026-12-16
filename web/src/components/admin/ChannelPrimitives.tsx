@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, type RefObject } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef } from "react";
 import {
   AdminConnect,
   AdminUsers,
@@ -87,7 +87,7 @@ function ProviderGlyph({ provider }: { provider: ChatProvider }) {
   return null;
 }
 
-export function ProviderAvatar({ provider, size }: { provider: ChatProvider; size?: "lg" | "hero" }) {
+export function ProviderAvatar({ provider, size }: { provider: ChatProvider; size?: "lg" }) {
   return (
     <span
       className={`adm-chat-avatar${size ? ` adm-chat-avatar--${size}` : ""}`}
@@ -122,7 +122,7 @@ export function readiness(integration: ChatIntegration): Array<{
       ? [{
           key: "callback",
           labelKey: "admin.v2.chat_readiness_callback",
-          ready: typeof integration.config.publicBaseUrl === "string",
+          ready: typeof integration.config.publicBaseUrl === "string" && Boolean(normalizePublicBaseUrl(integration.config.publicBaseUrl)),
           icon: AdminConnect,
         }]
       : []),
@@ -159,6 +159,7 @@ export function ChannelCreateForm({
   publicBaseUrl,
   credentials,
   busy,
+  error,
   fieldErrors,
   displayNameRef,
   publicBaseUrlRef,
@@ -169,7 +170,7 @@ export function ChannelCreateForm({
   onCredentialChange,
   onSubmit,
   submitLabel,
-  onCancel,
+  externalSubmit,
   idPrefix = "chat",
 }: {
   provider: "feishu" | "telegram";
@@ -179,6 +180,7 @@ export function ChannelCreateForm({
   publicBaseUrl: string;
   credentials: Record<string, string>;
   busy: boolean;
+  error?: string | null;
   fieldErrors: { displayName?: string; publicBaseUrl?: string; credential?: string };
   displayNameRef: RefObject<HTMLInputElement | null>;
   publicBaseUrlRef: RefObject<HTMLInputElement | null>;
@@ -190,12 +192,17 @@ export function ChannelCreateForm({
   onCredentialChange: (key: string, value: string) => void;
   onSubmit: () => void;
   submitLabel: string;
-  onCancel?: () => void;
+  externalSubmit?: boolean;
   idPrefix?: string;
 }) {
   const { t } = useTranslation();
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [error]);
   return (
     <form
+      id={`${idPrefix}-form`}
       className="adm-chat-form"
       onSubmit={(event) => {
         event.preventDefault();
@@ -203,26 +210,13 @@ export function ChannelCreateForm({
       }}
       noValidate
     >
-      <Field label={t("admin.v2.chat_provider")} wrapper="div">
-        <RadioGroup<"telegram" | "feishu">
-          aria-label={t("admin.v2.chat_provider")}
-          className="adm-chat-provider-group"
-          value={provider}
-          onValueChange={onProviderChange}
-          disabled={busy}
-        >
-          <label className="adm-chat-provider-option">
-            <RadioGroupItem value="telegram" />
-            <ProviderAvatar provider="telegram" />
-            <span>Telegram</span>
-          </label>
-          <label className="adm-chat-provider-option">
-            <RadioGroupItem value="feishu" />
-            <ProviderAvatar provider="feishu" />
-            <span>Feishu / 飞书</span>
-          </label>
+      <ChannelSection title={t("admin.v2.chat_provider")} step="1">
+        <RadioGroup<"telegram" | "feishu"> aria-label={t("admin.v2.chat_provider")} className="adm-chat-providers"
+          value={provider} onValueChange={onProviderChange} disabled={busy}>
+          <label><RadioGroupItem value="telegram" /><ProviderGlyph provider="telegram" /> Telegram</label>
+          <label><RadioGroupItem value="feishu" /><ProviderGlyph provider="feishu" /> Feishu / 飞书</label>
         </RadioGroup>
-      </Field>
+      </ChannelSection>
       <div className="adm-chat-guide">
         <strong>{t("admin.v2.chat_before_setup")}</strong>
         <ol>
@@ -239,85 +233,80 @@ export function ChannelCreateForm({
           <li>{t(provider === "feishu" ? "admin.v2.chat_credentials_feishu" : "admin.v2.chat_credentials_telegram")}</li>
         </ol>
       </div>
-      <Field
-        label={t("admin.v2.chat_display_name")}
-        error={fieldErrors.displayName}
-        errorId={`${idPrefix}-display-name-error`}
-      >
-        <Input
-          ref={displayNameRef}
-          data-modal-initial-focus
-          name={`${idPrefix}-display-name`}
-          autoComplete="organization"
-          value={displayName}
-          onChange={(event) => onDisplayNameChange(event.target.value)}
-          placeholder={`${providerLabel(provider)} Bot…`}
-          aria-invalid={Boolean(fieldErrors.displayName) || undefined}
-          aria-describedby={fieldErrors.displayName ? `${idPrefix}-display-name-error` : undefined}
-        />
-      </Field>
-      {provider === "feishu" && <Field label={t("admin.v2.chat_tenant")} optional={t("admin.v2.optional")}>
-        <Input
-          name={`${idPrefix}-tenant-id`}
-          autoComplete="off"
-          spellCheck={false}
-          value={tenantId}
-          onChange={(event) => onTenantIdChange(event.target.value)}
-          placeholder={`${t("admin.v2.optional")}…`}
-        />
-      </Field>}
-      <Field
-        label={t("admin.v2.chat_public_url")}
-        hint={t("admin.v2.chat_public_url_help")}
-        error={fieldErrors.publicBaseUrl}
-        errorId={`${idPrefix}-public-base-url-error`}
-      >
-        <Input
-          ref={publicBaseUrlRef}
-          name={`${idPrefix}-public-base-url`}
-          type="url"
-          autoComplete="url"
-          spellCheck={false}
-          value={publicBaseUrl}
-          onChange={(event) => onPublicBaseUrlChange(event.target.value)}
-          placeholder="https://relay.example.com"
-          aria-invalid={Boolean(fieldErrors.publicBaseUrl) || undefined}
-          aria-describedby={fieldErrors.publicBaseUrl ? `${idPrefix}-public-base-url-error` : undefined}
-        />
-      </Field>
-      {credentialFields(provider).map((field) => (
-        <Field
-          key={field.key}
-          label={t(field.labelKey)}
-          error={invalidCredential === field.key ? fieldErrors.credential : undefined}
-          errorId={`${idPrefix}-${field.key}-error`}
-        >
-          <Input
-            ref={input => { credentialRefs.current[field.key] = input; }}
-            name={`${idPrefix}-${field.key}`}
-            autoComplete={field.secret ? "new-password" : "off"}
-            spellCheck={false}
-            value={credentials[field.key] ?? ""}
-            onChange={(event) => onCredentialChange(field.key, event.target.value)}
-            type={field.secret ? "password" : "text"}
-            placeholder={`${t(field.labelKey)}…`}
-            aria-invalid={invalidCredential === field.key || undefined}
-            aria-describedby={invalidCredential === field.key ? `${idPrefix}-${field.key}-error` : undefined}
-          />
-        </Field>
-      ))}
-      <small>{t(provider === "telegram" ? "admin.v2.chat_telegram_create_help" : "admin.v2.feishu_create_help")}</small>
-      {onCancel ? (
-        <div className="adm-form-actions">
-          <Button size="cta" type="button" variant="ghost" onClick={onCancel} disabled={busy}>
-            {t("admin.v2.cancel")}
-          </Button>
-          <Button size="cta" type="submit" loading={busy} loadingLabel={t("admin.creating")}>
-            <AdminConnect size={ICON.md} aria-hidden="true" />
-            <span>{submitLabel}</span>
-          </Button>
+      <ChannelSection title={t("admin.v2.chat_connection_title")} step="2">
+        <div className="adm-chat-fields">
+          <Field
+            label={t("admin.v2.chat_display_name")}
+            error={fieldErrors.displayName}
+            errorId={`${idPrefix}-display-name-error`}
+          >
+            <Input
+              ref={displayNameRef}
+              data-modal-initial-focus
+              name={`${idPrefix}-display-name`}
+              autoComplete="organization"
+              value={displayName}
+              onChange={(event) => onDisplayNameChange(event.target.value)}
+              placeholder={`${providerLabel(provider)} Bot…`}
+              aria-invalid={Boolean(fieldErrors.displayName) || undefined}
+              aria-describedby={fieldErrors.displayName ? `${idPrefix}-display-name-error` : undefined}
+            />
+          </Field>
+          {provider === "feishu" && <Field label={t("admin.v2.chat_tenant")} optional={t("admin.v2.optional")}>
+            <Input
+              name={`${idPrefix}-tenant-id`}
+              autoComplete="off"
+              spellCheck={false}
+              value={tenantId}
+              onChange={(event) => onTenantIdChange(event.target.value)}
+              placeholder={`${t("admin.v2.optional")}…`}
+            />
+          </Field>}
+          <Field
+            label={t("admin.v2.chat_public_url")}
+            hint={t("admin.v2.chat_public_url_help")}
+            error={fieldErrors.publicBaseUrl}
+            errorId={`${idPrefix}-public-base-url-error`}
+          >
+            <Input
+              ref={publicBaseUrlRef}
+              name={`${idPrefix}-public-base-url`}
+              type="url"
+              autoComplete="url"
+              spellCheck={false}
+              value={publicBaseUrl}
+              onChange={(event) => onPublicBaseUrlChange(event.target.value)}
+              placeholder="https://relay.example.com"
+              aria-invalid={Boolean(fieldErrors.publicBaseUrl) || undefined}
+              aria-describedby={fieldErrors.publicBaseUrl ? `${idPrefix}-public-base-url-error` : undefined}
+            />
+          </Field>
+          {credentialFields(provider).map((field) => (
+            <Field
+              key={field.key}
+              label={t(field.labelKey)}
+              error={invalidCredential === field.key ? fieldErrors.credential : undefined}
+              errorId={`${idPrefix}-${field.key}-error`}
+            >
+              <Input
+                ref={input => { credentialRefs.current[field.key] = input; }}
+                name={`${idPrefix}-${field.key}`}
+                autoComplete={field.secret ? "new-password" : "off"}
+                spellCheck={false}
+                value={credentials[field.key] ?? ""}
+                onChange={(event) => onCredentialChange(field.key, event.target.value)}
+                type={field.secret ? "password" : "text"}
+                placeholder={`${t(field.labelKey)}…`}
+                aria-invalid={invalidCredential === field.key || undefined}
+                aria-describedby={invalidCredential === field.key ? `${idPrefix}-${field.key}-error` : undefined}
+              />
+            </Field>
+          ))}
         </div>
-      ) : (
+      </ChannelSection>
+      <small>{t(provider === "telegram" ? "admin.v2.chat_telegram_create_help" : "admin.v2.feishu_create_help")}</small>
+      {error && <p role="alert" className="text-destructive" ref={errorRef}>{error}</p>}
+      {!externalSubmit && (
         <Button type="submit" loading={busy} loadingLabel={t("admin.creating")}>
           <AdminConnect size={ICON.md} aria-hidden="true" />
           <span>{submitLabel}</span>
@@ -332,18 +321,38 @@ export function ChannelSection({
   step,
   children,
   className = "",
+  target,
+  collapsed,
 }: {
   title: string;
   step?: string;
   children: ReactNode;
   className?: string;
+  target?: string;
+  collapsed?: boolean;
 }) {
+  const heading = (
+    <>
+      {step ? <span className="adm-chat-section-step" aria-hidden="true">{step}</span> : null}
+      <h3>{title}</h3>
+    </>
+  );
+  const props = {
+    className: `adm-chat-section ${className}`.trim(),
+    "data-channel-step": target,
+    tabIndex: target ? -1 : undefined,
+  };
+  if (collapsed !== undefined) {
+    return (
+      <details {...props} open={!collapsed}>
+        <summary className="adm-chat-section-head">{heading}</summary>
+        {children}
+      </details>
+    );
+  }
   return (
-    <section className={`adm-chat-section ${className}`.trim()}>
-      <header className="adm-chat-section-head">
-        {step ? <span className="adm-chat-section-step" aria-hidden="true">{step}</span> : null}
-        <h3>{title}</h3>
-      </header>
+    <section {...props}>
+      <header className="adm-chat-section-head">{heading}</header>
       {children}
     </section>
   );
