@@ -299,7 +299,14 @@ export function ProjectWorkspacePage({
 
       <div className="workspace-body">
         <TabsContent value="dashboard">
-          {canPlan && choosingBot ? <ProjectBotDrawer key={project.id} project={project} onClose={() => setChoosingBot(false)} /> : null}
+          {canPlan && choosingBot ? (
+            <ProjectBotDrawer
+              key={project.id}
+              project={project}
+              isAdmin={currentUser.role === "admin"}
+              onClose={() => setChoosingBot(false)}
+            />
+          ) : null}
           <ProjectDashboard
             confirmation={createdTasks?.projectId === project.id ? (
               <ProjectTasksCreated titles={createdTasks.titles} onOpenBoard={viewCreatedTasks} onDismiss={() => setCreatedTasks(null)} />

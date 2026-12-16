@@ -204,10 +204,23 @@ export function ChannelCreateForm({
       noValidate
     >
       <Field label={t("admin.v2.chat_provider")} wrapper="div">
-        <RadioGroup<"telegram" | "feishu"> aria-label={t("admin.v2.chat_provider")} className="flex gap-4"
-          value={provider} onValueChange={onProviderChange} disabled={busy}>
-          <label><RadioGroupItem value="telegram" /> Telegram</label>
-          <label><RadioGroupItem value="feishu" /> Feishu / 飞书</label>
+        <RadioGroup<"telegram" | "feishu">
+          aria-label={t("admin.v2.chat_provider")}
+          className="adm-chat-provider-group"
+          value={provider}
+          onValueChange={onProviderChange}
+          disabled={busy}
+        >
+          <label className="adm-chat-provider-option">
+            <RadioGroupItem value="telegram" />
+            <ProviderAvatar provider="telegram" />
+            <span>Telegram</span>
+          </label>
+          <label className="adm-chat-provider-option">
+            <RadioGroupItem value="feishu" />
+            <ProviderAvatar provider="feishu" />
+            <span>Feishu / 飞书</span>
+          </label>
         </RadioGroup>
       </Field>
       <div className="adm-chat-guide">

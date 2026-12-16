@@ -147,3 +147,139 @@ a.project-manager-line-name:hover {
   color: var(--ink-2);
   white-space: nowrap;
 }
+
+/* Project Bot — Channels group inside the drawer. */
+.project-bot-channels {
+  display: flex;
+  flex-direction: column;
+  border: var(--hairline);
+  border-radius: var(--r-2);
+  background: var(--surface-sheet);
+  overflow: hidden;
+}
+
+.project-bot-channel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: calc(var(--control-h) + var(--sp-3));
+  padding: var(--sp-2) var(--sp-3);
+}
+
+.project-bot-channel-row + .project-bot-channel-row {
+  border-top: var(--hairline-soft);
+}
+
+.project-bot-channel-info {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+  flex: 1;
+}
+
+/* Self-contained avatar geometry so ProjectBotDrawer never depends on
+   channels.css having been loaded in the same session. */
+.project-bot-channel-row .adm-chat-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--avatar-sm);
+  height: var(--avatar-sm);
+  border-radius: var(--r-2);
+  color: var(--ink-1);
+  background: var(--control-fill);
+  border: var(--sp-hairline) solid var(--control-border);
+}
+
+.project-bot-channel-row .adm-chat-avatar svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+
+.project-bot-channel-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: var(--sp-0-5);
+}
+
+.project-bot-channel-name {
+  color: var(--ink-1);
+  font: var(--type-name);
+  letter-spacing: var(--type-name-track);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-bot-channel-meta {
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-bot-channel-meta--warn {
+  color: var(--warn);
+}
+
+.project-bot-channel-unavailable {
+  color: var(--ink-4);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  white-space: nowrap;
+}
+
+.project-bot-channel-select {
+  min-width: 120px;
+  max-width: 180px;
+}
+
+.project-bot-channels-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-3);
+  border: var(--hairline-soft);
+  border-radius: var(--r-2);
+  background: var(--surface-sheet);
+}
+
+.project-bot-channels-empty p {
+  margin: 0;
+  flex: 1 1 200px;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  line-height: var(--leading-normal);
+}
+
+.project-bot-channels-link {
+  color: var(--link);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+.project-bot-channels-link:hover {
+  color: var(--link-hover);
+}
+
+.project-bot-channels--loading {
+  padding: var(--sp-2) var(--sp-3);
+  gap: var(--sp-2);
+}
+
+.project-bot-channel-skeleton {
+  height: var(--control-h);
+  border-radius: var(--r-1);
+  background: var(--skeleton-fill);
+}

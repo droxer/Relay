@@ -563,11 +563,13 @@ export function ChannelDetail({
             {t("admin.v2.chat_activate")}
           </Button>
         </div>
-        <p role="status">{selected.health.message}</p>
+        {selected.health.message ? (
+          <p className="adm-chat-status-note" role="status">{selected.health.message}</p>
+        ) : null}
       </ChannelSection>
       {guided && selected.status === "active" && (
         <ChannelSection title={t("admin.v2.channel_bots")} step="5">
-          <p>{t("admin.v2.channel_next")}</p>
+          <p className="adm-chat-next-copy">{t("admin.v2.channel_next")}</p>
         </ChannelSection>
       )}
     </>

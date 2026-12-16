@@ -5,7 +5,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ListSkeleton } from "../ListSkeleton";
 import {
   ActionAdd,
-  AdminChannel,
   ICON,
 } from "../icons";
 import { useTranslation } from "react-i18next";
@@ -335,12 +334,9 @@ export function ChannelsView({
 
       <div className="adm-chat-grid">
         <section className="adm-chat-panel adm-chat-panel--list">
-          <header className="adm-chat-panel-head">
-            <AdminChannel size={ICON.lg} aria-hidden="true" />
-            <div>
-              <h2>{t("admin.v2.chat_existing_title")}</h2>
-              <p>{t("admin.v2.chat_existing_sub")}</p>
-            </div>
+          <header className="adm-chat-panel-head adm-chat-panel-head--list">
+            <h2>{t("admin.v2.chat_existing_title")}</h2>
+            <span className="adm-chat-list-count tnum">{integrations.length}</span>
           </header>
           <div className="adm-chat-integration-list">
             {integrations.map((integration) => {
