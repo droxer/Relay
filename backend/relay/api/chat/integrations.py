@@ -195,12 +195,18 @@ def link_channel_account(
     integration_id: str, request: Request, ctx: AppContextDep, *, _request_body: JsonBodyDep,
 ) -> dict[str, Any]:
     account = require_admin_session(request, ctx.auth_store)
-    handle = string_field(_request_body, "userId").removeprefix("@")
-    user_id = resolve_user_id(ctx.auth_store, handle)
+    provider = "telegram" if request.url.path.endswith("/telegram-links") else "feishu"
+    if provider == "telegram" and "userId" not in _request_body:
+        # A deployment admin token has no personal Relay identity.
+        user_id = account.get("userId")
+        if not user_id:
+            raise HTTPException(400, "Sign in to link your Telegram account or specify a Relay user ID.")
+    else:
+        handle = string_field(_request_body, "userId").removeprefix("@")
+        user_id = resolve_user_id(ctx.auth_store, handle)
     if not user_record(ctx.auth_store, user_id):
         raise HTTPException(404, "User not found.")
     try:
-        provider = "telegram" if request.url.path.endswith("/telegram-links") else "feishu"
         integration = ctx.chat_store.link_channel_account(
             integration_id, provider, string_field(_request_body, "code"), user_id, actor=_actor_name(account),
         )

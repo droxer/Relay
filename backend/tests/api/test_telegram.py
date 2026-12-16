@@ -134,6 +134,8 @@ def test_telegram_project_conversation(setup_env, monkeypatch, decision):
     }
     saved = client.put(bot_url, json=body).json()["project"]
     assert client.get(options).json()["selected"] == connection
+    directory = client.get("/api/v1/projects?view=directory").json()["projects"]
+    assert next(row for row in directory if row["id"] == project["id"])["telegramIntegrationId"] == connection
     for _ in range(2):
         assert client.post(url, json=event, headers=callback).status_code == 200
     assert len(threads) == 1
@@ -171,3 +173,33 @@ def test_legacy_channel_source_requires_an_owner_matched_binding(setup_env):
     assert sources[old] == "telegram"
     assert sources[native] is sources[unrelated] is None
     assert client.get(f"/api/v1/threads/{old}").json()["chatProvider"] == "telegram"
+
+
+def test_telegram_pairing_defaults_to_the_signed_in_admin(setup_env):
+    app, client, *_ = setup_env
+    store = app.state.context.chat_store
+    connection = store.create_integration({
+        "provider": "telegram",
+        "config": {"delivery": "relay", "publicBaseUrl": "https://relay.test"},
+        "secrets": {"botToken": "test"},
+    })["id"]
+    code = store.channel_link_code({
+        "provider": "telegram", "integrationId": connection,
+        "externalUserId": "42", "conversationId": "42",
+    }, store.connection_settings(connection))
+    endpoint = f"/api/v1/admin/chat-integrations/{connection}/telegram-links"
+    assert client.post(endpoint, json={"code": code}).status_code == 403
+    headers = {"Authorization": "Bearer admin_token"}
+    assert client.post(endpoint, headers=headers, json={"code": code}).status_code == 400
+
+    account = app.state.auth_store.create_account(
+        "owner", "kestrel-vault-8820", role="admin", email="owner@example.com",
+    )
+    login = client.post("/api/v1/auth/login", json={"username": "owner", "password": "kestrel-vault-8820"})
+    assert login.status_code == 200
+    assert client.post(endpoint, json={"code": "invalid"}).status_code == 400
+    response = client.post(endpoint, json={"code": code})
+    assert response.status_code == 200, response.text
+    link, = response.json()["integration"]["identityLinks"]
+    assert link["userId"] == account["userId"]
+    assert link["externalUserId"] == "42"

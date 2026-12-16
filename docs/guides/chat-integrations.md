@@ -11,6 +11,23 @@ direct messages. Discord and Lark still require a separate gateway.
   secret manager. Relay uses it to encrypt provider credentials.
 - For an external gateway only, configure `RELAY_CHAT_TOKEN` for its bearer credential.
 
+## Find a channel
+
+Admins can create several Feishu or Telegram channels. Give each channel a
+display name that identifies its purpose. Open **Resources → Channels** to
+filter by provider or search by name, channel ID, tenant key or project.
+**Your projects** shows non-archived projects you own that have selected
+the channel. Other owners’ projects stay private.
+
+![Channels with two Telegram integrations for different projects](../images/relay-channels.png)
+
+[View the mobile layout](../images/relay-channels-mobile.png)
+
+Open a row to manage its connection, links and activation. If two channels
+in the same provider have the same name, match the ID in Project Bot settings
+to the ID in the channel list. Each Project Bot can select one channel per
+provider. A channel can serve several Project Bots.
+
 ## Connect Feishu to Project Bots
 
 1. Create a custom app on the [Feishu Open Platform](https://open.feishu.cn/).
@@ -40,8 +57,9 @@ direct messages. Discord and Lark still require a separate gateway.
    token and a public HTTPS origin that routes to the Relay backend.
 2. Select **Register webhook**. This replaces the bot's existing webhook.
    Relay verifies the registered URL and checks the secret on incoming updates.
-3. Send the bot a private `/link` message. Verify the sender, then enter the
-   owner's Relay handle and the reply in **Link account** within 10 minutes.
+3. Send the bot a private `/link` message from your Telegram account. Paste the
+   reply into **Link account** within 10 minutes. Relay links that Telegram
+   account to your signed-in Relay account. Only use your own reply.
    Select **Check setup**, then **Activate**.
 4. In each Project Bot's settings, select this **Telegram** channel and save.
    Telegram and Feishu are independent and both start off. Only link senders

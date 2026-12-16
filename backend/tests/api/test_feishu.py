@@ -144,6 +144,8 @@ def test_feishu_project_conversation(setup_env, monkeypatch):
     assert not replies
     saved = client.put(bot_url, json=body).json()["project"]
     assert client.get(options).json()["selected"] == connection
+    directory = client.get("/api/v1/projects?view=directory").json()["projects"]
+    assert next(row for row in directory if row["id"] == project["id"])["feishuIntegrationId"] == connection
     for field, value in [("chat_type", "group"), ("chat_id", "other")]:
         original = message[field]
         message[field] = value
