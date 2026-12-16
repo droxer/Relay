@@ -7,6 +7,7 @@ import { logout, reconcileExecution, retryExecutionRecovery } from "./api";
 import type { AgentName, AgentTeam, CollaborationStyle, CurrentUser, UserAgent, RelayArtifact, ThreadMessageInput } from "./types";
 import type { PermissionAnswerInput } from "./lib/permissionRequests";
 import type { ThreadPermissionMode } from "relay-core";
+import { chatProviderName } from "./components/ChatSource";
 import { ScreenErrorBoundary } from "./components/ScreenErrorBoundary";
 import { WorkRoutePage, showsWorkRoutePage, skipLinkTarget } from "./components/WorkRoutePage";
 import { useRelayData } from "./hooks/useRelayData";
@@ -100,7 +101,7 @@ interface AuthenticatedAppProps {
 /** The signed-in shell and its workspace routes. */
 export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAppProps) {
   const queryClient = useQueryClient();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { reportMutationError } = useMutationError();
   const {
     answerPermissionMutation,
@@ -535,7 +536,7 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
   const activeThreadLabel = showProjectOverview && activeProject
     ? activeProject.name
     : activeSession
-      ? (activeSession.title?.trim() || activeSession.taskGoal)
+      ? [chatProviderName(activeSession.chatProvider, i18n.language), activeSession.title?.trim() || activeSession.taskGoal].filter(Boolean).join(" · ")
       : t("thread.new_thread");
 
   const skipLinkHref = skipLinkTarget({

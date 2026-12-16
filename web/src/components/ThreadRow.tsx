@@ -9,6 +9,7 @@ import {
   NavRoutine,
 } from "./icons";
 import { memo } from "react";
+import { ChatSource, chatProviderName } from "./ChatSource";
 import { useTranslation } from "react-i18next";
 import { ThreadStatusBadge, threadStatusLabelKey } from "./ThreadStatusBadge";
 import { TaskStatusIcon } from "./TaskStatusIcon";
@@ -123,7 +124,8 @@ export const ThreadRow = memo(function ThreadRow({
         mark: <AgentMark agent={agent} size={ICON.sm} />,
       }));
   const participantNames = faces.map((face) => face.name).join(", ");
-  const rowLabel = [label, participantNames, projectLabel, originLabel, relatedLabel, relatedLabels, offlineLabel, stateLabel, stamp].filter(Boolean).join(" · ");
+  const source = chatProviderName(session.chatProvider, i18n.language);
+  const rowLabel = [label, source, participantNames, projectLabel, originLabel, relatedLabel, relatedLabels, offlineLabel, stateLabel, stamp].filter(Boolean).join(" · ");
   const deleteEnabled = canDeleteThread(item);
   const menuActions = (discussion || compact) && (onRename || onClose || onSetDiscussionPin);
   const PinIcon = session.discussionPinned ? ActionUnpin : ActionPin;
@@ -171,14 +173,14 @@ export const ThreadRow = memo(function ThreadRow({
   const originContext = item.origin && showOrigin
     ? (item.origin.title.trim() === label.trim() ? originKind : item.origin.title)
     : undefined;
-  const chatKind = !hasLifecycle && !discussion ? t("thread.kind_chat") : undefined;
+  const chatKind = !source && !hasLifecycle && !discussion ? t("thread.kind_chat") : undefined;
   const context = projectName ?? originContext;
   const contextLabel = projectName ? projectLabel : originLabel;
   const visibleStatus = runStartingInTranscript && (status?.tone === "run" || status?.tone === "queued") ? null : status;
   const { subline } = threadRowMeta({
     layout,
     hasStatus: Boolean(visibleStatus),
-    hasContext: Boolean(context || chatKind || relatedLabel),
+    hasContext: Boolean(source || context || chatKind || relatedLabel),
   });
 
   function handleClose() {
@@ -237,6 +239,7 @@ export const ThreadRow = memo(function ThreadRow({
                     {item.origin.ref}
                   </span>
                 ) : null}
+                {layout === "nested" && <ChatSource name={source} />}
                 <strong title={label}>{label}</strong>
                 {offlineMark}
               </span>
@@ -253,6 +256,7 @@ export const ThreadRow = memo(function ThreadRow({
                 /* One muted line of words: status first, then where the work
                    lives. The tone is drawn once, by the title's status icon. */
                 <span className="conversation-subline">
+                  <ChatSource name={source} />
                   {visibleStatus ? (
                     <span className="conversation-status" data-tone={visibleStatus.tone}>{visibleStatus.text}</span>
                   ) : null}

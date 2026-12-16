@@ -132,7 +132,7 @@ def manager_view(ctx: Any, project: dict[str, Any]) -> dict[str, Any]:
                   if team.get("projectId", project["id"]) == project["id"] and team.get("computerId") == project["computerId"] and team.get("enabled", True)]}
 
 
-def create_manager_conversation(ctx: Any, project_id: str) -> dict[str, str]:
+def create_manager_conversation(ctx: Any, project_id: str, *, channel: str | None = None) -> dict[str, str]:
     """Start a Project Conversation addressed to the bot by default."""
     with ctx.project_store.manager_transaction(project_id) as project:
         if code := project_work_error(project):
@@ -144,6 +144,7 @@ def create_manager_conversation(ctx: Any, project_id: str) -> dict[str, str]:
             "workspacePath": "", "workspaceLayout": "project", "workspaceSubpath": project["workspaceSubpath"],
             "ownerUserId": project["ownerUserId"], "computerId": project["computerId"], "projectId": project["id"],
             "projectLeadDiscussion": True,
+            **({"chatProvider": channel} if channel else {}),
             "privateBotDiscussion": bool(project.get("botAgent")),
             "title": f"{project['name']} · {project.get('botName') or 'Project Bot'}", "taskGoal": "", "participants": ["human"],
         })

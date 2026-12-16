@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ChatSource, chatProviderName } from "./ChatSource";
 import { useTranslation } from "react-i18next";
 import type { RelaySession } from "../types";
 import {
@@ -21,7 +22,7 @@ export function ThreadHeader({ taskThread = false, activeSession, facts, artifac
   onToggleThreadList: () => void;
   onBackToThreads: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   return (
     <header className="chat-header">
       <div className="chat-title">
@@ -30,9 +31,10 @@ export function ThreadHeader({ taskThread = false, activeSession, facts, artifac
         </Button>
         <div className="chat-title-text">
           <h2 title={activeSession ? (activeSession.title?.trim() || activeSession.taskGoal) : undefined}>{activeSession ? (activeSession.title?.trim() || activeSession.taskGoal) : t("thread.new_thread")}</h2>
-        {activeSession?.deletionRequestedAt ? (
-          <span className="chat-title-status" role="status">{t("thread.deletion_pending")}</span>
-        ) : null}
+          <ChatSource name={chatProviderName(activeSession?.chatProvider, i18n.language)} />
+          {activeSession?.deletionRequestedAt ? (
+            <span className="chat-title-status" role="status">{t("thread.deletion_pending")}</span>
+          ) : null}
         </div>
       </div>
       {facts ? <div className="chat-meta">{facts}</div> : null}

@@ -60,6 +60,22 @@ def session_artifact(
     )
 
 
+def with_chat_providers(ctx: AppContext, sessions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    # Older creation events predate chatProvider. Resolve their existing
+    # bindings in one indexed read, without exposing external identities.
+    owners = {
+        str(s["id"]): s["ownerUserId"] for s in sessions
+        if s.get("privateBotDiscussion") and not s.get("chatProvider") and s.get("ownerUserId")
+    }
+    if not owners:
+        return sessions
+    providers = ctx.chat_store.conversation_providers(owners)
+    return [
+        {**s, "chatProvider": provider} if (provider := providers.get(str(s["id"]))) else s
+        for s in sessions
+    ]
+
+
 def session_brief_item(session: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": session["id"],
@@ -79,6 +95,7 @@ def session_brief_item(session: dict[str, Any]) -> dict[str, Any]:
         "participantAgentIds": session.get("participantAgentIds") or [],
         "teamId": session.get("teamId"),
         "projectId": session.get("projectId"),
+        **({"chatProvider": session["chatProvider"]} if session.get("chatProvider") else {}),
         **({"projectLeadDiscussion": True} if session.get("projectLeadDiscussion") else {}),
         **({"discussionPinned": bool(session.get("discussionPinned"))} if session.get("projectId") else {}),
         "workspaceLayout": session.get("workspaceLayout"),

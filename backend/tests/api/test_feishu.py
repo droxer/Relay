@@ -45,9 +45,46 @@ def test_feishu_project_conversation(setup_env, monkeypatch):
     assert client.post(url, json={**challenge, "token": "wrong"}).status_code == 401
     replies, threads = [], []
 
+    waiting = []
+
     async def finish(_):
-        command = manager._take_command(app, node)
-        threads.append(command["sessionId"])
+        if waiting:
+            command = waiting.pop()
+            prompt = replies.pop()
+            assert "@Nova" in prompt and "Which day?" in prompt and "Tomorrow" in prompt
+            action = next(line for line in prompt.splitlines() if line.startswith("/answer "))
+            for index, expected in enumerate(("Answer sent.", "No matching open permission")):
+                answer = {**message, "message_id": f"om_answer_{index}",
+                          "content": json.dumps({"text": action + "\nTomorrow"})}
+                callback = {**event, "event": {**event["event"], "message": answer}}
+                assert client.post(url, json=callback).status_code == 200
+                assert replies.pop().startswith(expected)
+            poll = client.get(
+                f"/api/v1/daemon-nodes/{node['id']}/permission-requests/perm_01234567",
+                params={"sessionId": threads[-1]},
+                headers={"Authorization": f"Bearer token_{node['id']}"},
+            )
+            assert poll.json() == {"status": "allow", "answers": {"day": ["Tomorrow"]}}
+        else:
+            command = manager._take_command(app, node)
+            threads.append(command["sessionId"])
+            if message["message_id"] == "om_4":
+                waiting.append(command)
+                response = client.post(
+                    f"/api/v1/daemon-nodes/{node['id']}/events",
+                    headers={"Authorization": f"Bearer token_{node['id']}"},
+                    json={
+                        "type": "run.permission_requested",
+                        "commandId": command["id"],
+                        **{k: command[k] for k in ("leaseId", "sessionId", "runId", "agent")},
+                        "request": {
+                            "id": "perm_01234567", "toolName": "AskUserQuestion", "input": "",
+                            "questions": [{"id": "day", "text": "Which day?", "options": [{"label": "Tomorrow"}]}],
+                        },
+                    },
+                )
+                assert response.status_code == 200, response.text
+                return
         log = '[Codex Exit 0]\nstderr:\nprivate diagnostic\nstdout:\n' + json.dumps({
             "type": "item.completed", "item": {"type": "agent_message", "text": "Tomorrow"},
         })
@@ -131,6 +168,12 @@ def test_feishu_project_conversation(setup_env, monkeypatch):
     assert client.post(url, json=event).status_code == 200
     assert replies.pop() == "Tomorrow"
     assert len(threads) == 2 and threads[0] == threads[1]
+    detail = client.get(f"/api/v1/threads/{threads[0]}?view=transcript&window=compact").json()
+    assert detail["chatProvider"] == "feishu"
+    summaries = client.get("/api/v1/threads", params={
+        "view": "summary", "projectId": project["id"], "kind": "chats",
+    }).json()["sessions"]
+    assert next(row for row in summaries if row["id"] == threads[0])["chatProvider"] == "feishu"
     other = client.post(
         "/api/v1/projects",
         json={

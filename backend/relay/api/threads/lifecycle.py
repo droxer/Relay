@@ -46,7 +46,7 @@ from ..projects.access import (
 )
 from ..schemas import ThreadCreateBody, ThreadCreateBodyDep, openapi_body
 from .full_snapshot import FULL_SNAPSHOT_EVENT_THRESHOLD, full_thread_response
-from .projections import ensure_session_managed_affinity
+from .projections import ensure_session_managed_affinity, with_chat_providers
 from .transcript import read_transcript_page, transcript_response
 from .workflow_decisions import assert_workflow_owner_session
 
@@ -236,6 +236,7 @@ def get_session(
     elif not large_history:
         session = get_session_or_404(ctx.session_store, session_id)
     session = ensure_session_managed_affinity(ctx, session)
+    [session] = with_chat_providers(ctx, [session])
     index_status = getattr(ctx.session_store, "artifact_index_status", None)
     snapshot = {
         **session,

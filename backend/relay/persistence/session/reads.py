@@ -216,6 +216,14 @@ class SessionReadRows(SessionStoreState):
         """Read the Thread and whether this run already has a completion event."""
         return self._read_session_header(session_id, completed_run_id=run_id)
 
+    def pending_permissions(self, session_id: str) -> list[dict[str, Any]]:
+        """Poll open prompts without transferring the Thread's run logs."""
+        statement = select(self.sessions.c.snapshot["permissionRequests"]).where(
+            self.sessions.c.id == _canonical_database_session_id(session_id)
+        )
+        with store_transaction(self.engine) as conn:
+            return list(conn.scalar(statement) or [])
+
     def session_has_agent_run(self, session_id: str, run_id: str) -> bool:
         """Check the Thread's run list, which also holds runs without a placement."""
         session_pk = _canonical_database_session_id(session_id)
@@ -437,6 +445,8 @@ class SessionReadRows(SessionStoreState):
             "teamId",
             "projectId",
             "projectLeadDiscussion",
+            "privateBotDiscussion",
+            "chatProvider",
             "workspaceLayout",
             "workspaceSubpath",
             "computerId",
