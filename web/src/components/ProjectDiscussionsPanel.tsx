@@ -11,7 +11,7 @@ import { PROJECT_LEAD_TOPICS, projectLeadTopicLabel, type ProjectLeadTopic } fro
 import { mergeSessionSummaries } from "../lib/sessionPollMerge";
 import { groupThreads } from "../lib/threadGroups";
 import { threadNodeOffline } from "../lib/threadRuntime";
-import { canDeleteThread, runningAgentName } from "../lib/threads";
+import { canDeleteThread, runningAgentName, type ThreadParticipant } from "../lib/threads";
 import { pruneSelection, selectionCheckState, toggleAllSelected, toggleSelected } from "../lib/taskSelection";
 import type { DaemonNodeMonitorRecord, RelaySession, UserAgent } from "../types";
 import { ActionAdd, ActionPin, ChevronDownIcon, ICON, NavThreads } from "./icons";
@@ -27,12 +27,13 @@ import { SearchInput } from "./ui/search-input";
 import { WorkspaceEmpty, WorkspaceError } from "./workspace/WorkspacePrimitives";
 
 export function ProjectDiscussionsPanel({
-  projectId, archived, agents, computers, onOpenThread, onNewThread, onRenameThread,
+  projectId, archived, agents, lead, computers, onOpenThread, onNewThread, onRenameThread,
   onCloseThread, onDeleteDiscussions, onDiscussWithLead, discussing,
 }: {
   projectId: string;
   archived: boolean;
   agents: readonly UserAgent[];
+  lead?: ThreadParticipant | null;
   computers: readonly DaemonNodeMonitorRecord[];
   onOpenThread: (sessionId: string) => void;
   onNewThread?: () => void;
@@ -54,7 +55,9 @@ export function ProjectDiscussionsPanel({
   const sessions = useMemo(() => mergeSessionSummaries([], discussions.sessions), [discussions.sessions]);
   const items = useMemo(() => {
     const running = new Map(computers.flatMap(node => node.activeRuns.map(run => [run.sessionId, run] as const)));
-    const names = new Map(agents.map(agent => [agent.id, agent.displayName]));
+    const participantsById = new Map<string, ThreadParticipant>(agents.map(agent => [agent.id, agent]));
+    if (lead && !participantsById.has(lead.id)) participantsById.set(lead.id, lead);
+    const names = new Map(Array.from(participantsById, ([id, agent]) => [id, agent.displayName]));
     return sessions.map((session) => {
       const run = running.get(session.id);
       return {
@@ -63,9 +66,12 @@ export function ProjectDiscussionsPanel({
         runningAgentName: runningAgentName(session, run, names),
         nodeOffline: threadNodeOffline(session, agents, computers),
         taskAwaitsHuman: session.taskActivity?.awaitsHuman,
+        participants: (session.participantAgentIds ?? [])
+          .map(agentId => participantsById.get(agentId))
+          .filter((agent): agent is ThreadParticipant => Boolean(agent)),
       };
     });
-  }, [agents, computers, sessions]);
+  }, [agents, computers, lead, sessions]);
   const now = useQueueClock(sessions);
   const groups = groupThreads(items, [], now);
   const statusSections = [

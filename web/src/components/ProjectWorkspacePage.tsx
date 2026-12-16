@@ -380,6 +380,7 @@ export function ProjectWorkspacePage({
             projectId={project.id}
             archived={Boolean(project.archivedAt)}
             agents={agents}
+            lead={lead}
             computers={computers}
             onOpenThread={onOpenThread}
             onNewThread={canPlan ? () => onNewThread(project.id) : undefined}

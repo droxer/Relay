@@ -158,7 +158,7 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
   const projectOverview = projectRailVisible && Boolean(openingRoute?.projectId);
   const workspaceRosters = workspaceDirectories && !projectRailVisible;
   const agentRosterVisible = workspaceRosters || surface === "agents"
-    || (projectOverview && ["tasks", "automations", "members"].includes(projectTab));
+    || (projectOverview && ["tasks", "automations", "members", "discussions"].includes(projectTab));
   const teamRosterVisible = workspaceRosters
     || (projectOverview && ["tasks", "automations", "members"].includes(projectTab));
   const setupOnly = openingRoute !== null && !agentRosterVisible;

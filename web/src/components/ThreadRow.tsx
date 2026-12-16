@@ -271,7 +271,7 @@ export const ThreadRow = memo(function ThreadRow({
                   {relatedLabel ? <span className="conversation-origin" title={relatedLabels}>{relatedLabel}</span> : null}
                 </span>
               ) : null}
-              <AvatarStack className="conversation-agents" items={faces} max={2} label={participantNames} />
+              <AvatarStack className="conversation-agents" items={faces} max={discussion ? 4 : 2} label={participantNames} />
             </span>
           ) : null}
         </span>

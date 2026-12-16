@@ -540,3 +540,60 @@ it("creates a private bot from the dashboard without opening Collaboration", asy
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(screen.getByRole("tab", { name: "project.dashboard_tab", selected: true })).toBeTruthy();
 });
+
+it("displays participant agents for each discussion in the project discussion list", async () => {
+  window.history.replaceState({}, "", "/projects/p?tab=discussions");
+  const makeAgent = (id: string, displayName: string, profileImageUrl?: string): UserAgent => ({
+    id, displayName, profileImageUrl,
+  } as unknown as UserAgent);
+  const lead = makeAgent("lead", "Atlas", "/profile-images/atlas.png");
+  const roster = [
+    makeAgent("ada", "Ada", "/profile-images/ada.png"),
+    makeAgent("grace", "Grace"),
+    makeAgent("linus", "Linus"),
+    makeAgent("margaret", "Margaret"),
+  ];
+  const pair: SessionSummary = {
+    ...discussion("pair", "Architecture review"),
+    participantAgentIds: ["lead", "ada"],
+  };
+  const group: SessionSummary = {
+    ...discussion("group", "Launch readiness"),
+    participantAgentIds: ["lead", "ada", "grace", "linus", "margaret"],
+  };
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ sessions: [pair, group], nextCursor: null }));
+
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <DialogProvider>
+        <ProjectWorkspacePage
+          project={project({ botAgentId: lead.id, botAgent: lead })}
+          agents={roster}
+          currentUser={user}
+          computers={[]}
+          tasks={[]}
+          onOpenThread={vi.fn()}
+          onNewThread={vi.fn()}
+          onRenameThread={vi.fn()}
+          onCloseThread={vi.fn()}
+          onDeleteDiscussions={vi.fn().mockResolvedValue([])}
+          onDeleted={vi.fn()}
+          onBack={vi.fn()}
+        />
+      </DialogProvider>
+    </QueryClientProvider>,
+  );
+
+  const pairRow = (await screen.findByRole("button", { name: /Architecture review/ })).closest("li")!;
+  expect(pairRow.querySelector("button")?.getAttribute("aria-label")).toContain("Atlas, Ada");
+  expect(pairRow.querySelectorAll(".avatar-stack-face")).toHaveLength(2);
+  expect(pairRow.querySelectorAll(".avatar-stack img")).toHaveLength(2);
+  expect(pairRow.querySelector(".avatar-stack-face")?.getAttribute("title")).toBe("Atlas");
+
+  const groupRow = screen.getByRole("button", { name: /Launch readiness/ }).closest("li")!;
+  expect(groupRow.querySelector("button")?.getAttribute("aria-label")).toContain("Atlas, Ada, Grace, Linus, Margaret");
+  expect(groupRow.querySelectorAll(".avatar-stack-face")).toHaveLength(4);
+  expect(groupRow.querySelector(".avatar-stack-more")?.textContent).toBe("+1");
+  expect(groupRow.querySelector(".avatar-stack-more")?.getAttribute("title")).toBe("Margaret");
+});
