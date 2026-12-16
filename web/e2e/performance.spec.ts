@@ -493,7 +493,7 @@ test(`a mobile deep link keeps the composer docked while summary and detail arri
     await expect(loading).toBeVisible();
     releaseList();
     await expect(page.locator(".mobile-topbar")).toContainText(thread.title);
-    await expect(permissions).toContainText("Ask permissions");
+    await expect(permissions).toContainText("Default permissions");
     // A summary has a goal but no turns. Painting it now would insert a
     // temporary opening message that the full transcript then displaces.
     await expect(page.locator(".transcript .msg")).toHaveCount(0);
