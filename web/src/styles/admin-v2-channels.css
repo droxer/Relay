@@ -516,6 +516,7 @@
      mono face already separates the string, so it takes plain ink. */
   color: var(--ink-1);
   font: var(--type-code);
+  letter-spacing: var(--type-code-track);
 }
 
 .adm-chat-callback small,
