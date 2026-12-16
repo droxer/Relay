@@ -345,7 +345,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
           ) : null}
         </Field>
 
-        <Field
+        {!project ? <Field
           label={t("admin.v2.agent_role_label")}
           labelId={roleLabelId}
           wrapper="div"
@@ -366,7 +366,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
             error={Boolean(fieldErrors.defaultRole)}
             errorId="create-agent-role-error"
           />
-        </Field>
+        </Field> : null}
 
         <details ref={optionalFieldsRef} className="task-drawer-more">
           <summary><span className="task-drawer-more-title">{t("backlog.more_options")}</span></summary>
