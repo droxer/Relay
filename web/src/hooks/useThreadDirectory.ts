@@ -1,7 +1,17 @@
 import { useMemo, useState } from "react";
 import { sessionComputer } from "../lib/workspaceScope";
 import type { ProjectRailItem } from "../types";
-import { matchesThreadQuery, reuseThreadItems, runningAgentName, threadOriginIndex, threadsForDirectory, type ThreadItem, type ThreadParticipant } from "../lib/threads";
+import {
+  matchesThreadQuery,
+  resolveThreadParticipants,
+  reuseThreadItems,
+  runningAgentName,
+  threadOriginIndex,
+  threadParticipantsById,
+  threadsForDirectory,
+  type ThreadItem,
+  type ThreadParticipant,
+} from "../lib/threads";
 import { threadNodeOffline } from "../lib/threadRuntime";
 import {
   applyThreadProjectFilter,
@@ -86,25 +96,28 @@ export function useThreadDirectory({
   // Everything an item reads besides its own session, indexed once per
   // change of the fleet, roster, projects, or task list — a poll every few
   // seconds, never a streamed frame.
-  const world = useMemo(() => ({
-    logicalAgents,
-    runtimeNodes,
-    origins,
-    preferTaskActivity,
-    runningBy: new Map(
-      visibleNodes.flatMap((node) => node.activeRuns.map((run) => [run.sessionId, run] as const)),
-    ),
-    projectNames: new Map(projects.map((project) => [project.id, project.name])),
-    agentsById: new Map(logicalAgents.map((agent) => [agent.id, agent])),
-    agentNames: new Map(logicalAgents.map((agent) => [agent.id, agent.displayName])),
-    // The item built for each session object, remembered while the world
-    // stands still. A streamed frame replaces one session object in the
-    // list; every other thread's item — its node-offline resolution walks the
-    // fleet and the agent placements — comes straight back from here.
-    // Reading the cache in render is safe: a session object is immutable, so
-    // the same key always maps to the same answer.
-    items: new WeakMap<ThreadItem["session"], ThreadItem>(),
-  }), [visibleNodes, logicalAgents, runtimeNodes, origins, projects, preferTaskActivity]);
+  const world = useMemo(() => {
+    const agentsById = threadParticipantsById(logicalAgents, projects);
+    return {
+      logicalAgents,
+      runtimeNodes,
+      origins,
+      preferTaskActivity,
+      runningBy: new Map(
+        visibleNodes.flatMap((node) => node.activeRuns.map((run) => [run.sessionId, run] as const)),
+      ),
+      projectNames: new Map(projects.map((project) => [project.id, project.name])),
+      agentsById,
+      agentNames: new Map(Array.from(agentsById, ([id, agent]) => [id, agent.displayName])),
+      // The item built for each session object, remembered while the world
+      // stands still. A streamed frame replaces one session object in the
+      // list; every other thread's item — its node-offline resolution walks the
+      // fleet and the agent placements — comes straight back from here.
+      // Reading the cache in render is safe: a session object is immutable, so
+      // the same key always maps to the same answer.
+      items: new WeakMap<ThreadItem["session"], ThreadItem>(),
+    };
+  }, [visibleNodes, logicalAgents, runtimeNodes, origins, projects, preferTaskActivity]);
 
   // Items are rebuilt whenever any input moves — a node or task poll — but a
   // row is memoized on its item, so each unchanged item keeps its previous
@@ -123,12 +136,10 @@ export function useThreadDirectory({
       origin: taskActivity ? taskActivity.origin ?? undefined : world.origins.get(session.id),
       taskAwaitsHuman: taskActivity?.awaitsHuman,
       projectName: session.projectId ? world.projectNames.get(session.projectId) ?? session.projectId : undefined,
-      // Resolved against the logical agent list, not stored on the session:
-      // a renamed or re-imaged agent must not need a session rewrite for the
-      // rail to draw its current face.
-      participants: (session.participantAgentIds ?? [])
-        .map((agentId) => world.agentsById.get(agentId))
-        .filter((agent): agent is DirectoryAgent => Boolean(agent)),
+      // Resolved against the logical agent list and project bots, not stored on
+      // the session: a renamed or re-imaged agent must not need a session
+      // rewrite for the rail to draw its current face.
+      participants: resolveThreadParticipants(session, world.agentsById),
     };
     world.items.set(session, item);
     return item;
