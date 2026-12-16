@@ -246,3 +246,21 @@ it("omits completion from workspace thread rows while keeping run counts and fai
   expect(answered.textContent).not.toContain("thread.statuses.completed");
   expect(screen.getByRole("button", { name: /Interrupted/ }).textContent).toContain("thread.statuses.failed");
 });
+
+it.each([["feishu", "Feishu"], ["telegram", "Telegram"]] as const)(
+  "identifies %s in Project Discussions and the open conversation",
+  async (chatProvider, name) => {
+    const { ThreadHeader } = await import("../src/components/ThreadHeader");
+    const thread = session("launch", "completed", { projectId: "project", chatProvider, title: "Launch plan" });
+    const { container } = render(<>
+      <ul className="conversation-rows"><ThreadRow item={{ session: thread }} discussion tone="idle"
+        selected={false} onSelect={vi.fn()} now={Date.parse(thread.updatedAt)} /></ul>
+      <ThreadHeader activeSession={thread} artifactCount={0} spaceOpen={false} threadListHidden={false}
+        onToggleSpace={vi.fn()} onToggleThreadList={vi.fn()} onBackToThreads={vi.fn()} />
+    </>);
+    expect(container.querySelector(".conversation-row-inner")?.getAttribute("aria-label")).toContain(name);
+    expect(container.querySelector(".conversation-row .chat-source")?.textContent).toBe(name);
+    expect(container.querySelector(".chat-header .chat-source")?.textContent).toBe(name);
+    expect(container.querySelector("h2")?.textContent).toBe("Launch plan");
+  },
+);

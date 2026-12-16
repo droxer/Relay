@@ -78,6 +78,21 @@
   gap: var(--sp-2);
 }
 
+.chat-source {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--ink-2);
+  font: var(--type-meta);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.chat-source svg {
+  color: var(--ink-3);
+}
+
 .chat-title h2 {
   min-width: 0;
   margin: 0;

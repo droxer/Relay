@@ -56,10 +56,25 @@ create a new channel and register its webhook when ready to switch traffic.
 Send a plain text DM when one bot is enabled. With several bots, send
 `@Atlas What is blocking launch?` using the bot's name. An unaddressed message
 lists the choices. Give bots distinct names. Groups and attachments are ignored.
-Relay keeps a separate Project Conversation per bot and sender. Replies are
+Relay keeps a separate Project Conversation per bot and sender. In Relay, the Discussions list and conversation header show which
+channel started the conversation. Conversations started in Relay have no
+channel label. Replies are
 best effort. The backend waits up to five minutes and sends up to 5,000
 characters to Feishu or 4,096 to Telegram. Longer results and work that
 finishes after a restart remain in Relay.
+
+### Answering permission prompts
+
+During the five-minute reply window, Relay sends the linked private chat the
+tool name, an input preview and commands for the pending prompt. Review the
+preview and copy the entire `/allow` or `/deny` line back to the bot. Approval
+applies once. If you need more context, review the prompt in Relay first.
+
+For a question, copy the `/answer` line and add one answer per question on
+separate lines in the same message. Use Relay to select multiple options for
+a question. The commands identify the bot and prompt even when several bots
+share a channel. They only work in the linked conversation while the prompt
+is open. After the reply window, follow the Project Conversation in Relay.
 
 ## Identity and access
 

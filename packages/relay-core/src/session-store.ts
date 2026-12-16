@@ -475,6 +475,7 @@ export interface RelaySession {
   originTaskId?: string;
   /** This Project Conversation defaults to the current Project Bot. */
   projectLeadDiscussion?: true;
+  chatProvider?: "feishu" | "telegram";
   /** Whether this Thread is pinned in its Project's Discussions. */
   discussionPinned?: boolean;
   /** Relative directory below the Computer's configured workspace root. */
@@ -572,6 +573,7 @@ export type RelayEvent =
       projectId?: string;
       originTaskId?: string;
       projectLeadDiscussion?: true;
+      chatProvider?: RelaySession["chatProvider"];
       workspaceSubpath?: string;
       computerId?: string;
       daemonNodeId?: string;
@@ -928,6 +930,7 @@ export function materializeEvents(events: RelayEvent[]): RelaySession {
     ...(created.workspaceLayout ? { workspaceLayout: created.workspaceLayout } : {}),
     ...(created.projectId ? { projectId: created.projectId } : {}),
     ...(created.originTaskId ? { originTaskId: created.originTaskId } : {}),
+    ...(created.chatProvider ? { chatProvider: created.chatProvider } : {}),
     ...(created.projectLeadDiscussion ? { projectLeadDiscussion: true } : {}),
     ...(created.daemonNodeId ? { daemonNodeId: created.daemonNodeId } : {}),
     ...(created.managedNodeId ? { managedNodeId: created.managedNodeId } : {}),

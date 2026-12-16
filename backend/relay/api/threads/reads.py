@@ -23,6 +23,7 @@ from .projections import (
     session_brief_item,
     task_brief_item,
     user_for_workspace_brief,
+    with_chat_providers,
 )
 
 router = APIRouter()
@@ -30,7 +31,7 @@ router = APIRouter()
 ACTIVE_TASK_STATUSES = frozenset(
     {"assigned", "queued", "running", "waiting_for_human", "review", "blocked"}
 )
-_SUMMARY_REPRESENTATION = ("thread-summary-v2", os.environ.get("RAILWAY_GIT_COMMIT_SHA"))
+_SUMMARY_REPRESENTATION = ("thread-summary-v3", os.environ.get("RAILWAY_GIT_COMMIT_SHA"))
 
 
 class WorkspaceScope(TypedDict):
@@ -126,7 +127,7 @@ def list_sessions(request: Request, ctx: AppContextDep) -> dict[str, Any] | Resp
     )
     sessions = ensure_sessions_managed_affinity(ctx, visible)
     sessions = ctx.execution_lifecycle.annotate(sessions)
-    return {"sessions": sessions, "nextCursor": encode_record_cursor(position) if position else None}
+    return {"sessions": with_chat_providers(ctx, sessions), "nextCursor": encode_record_cursor(position) if position else None}
 
 
 def _session_summary_page(
@@ -137,7 +138,7 @@ def _session_summary_page(
         owner_user_id=actor["userId"], limit=limit, before=before, **scope,
     )
     sessions = ctx.execution_lifecycle.annotate(ensure_sessions_managed_affinity(ctx, summaries))
-    rows = [session_brief_item(session) for session in sessions]
+    rows = [session_brief_item(session) for session in with_chat_providers(ctx, sessions)]
     if include_activity and activity is None:
         activity = read_thread_list_activity(
             ctx, actor, [row["id"] for row in rows], include_home_count=before is None and scope["project_id"] is None,

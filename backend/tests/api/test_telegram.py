@@ -17,7 +17,8 @@ def channels(monkeypatch):
     monkeypatch.setenv("RELAY_CHAT_SECRET_KEY", Fernet.generate_key().decode())
 
 
-def test_telegram_project_conversation(setup_env, monkeypatch):
+@pytest.mark.parametrize("decision", [None, "allow", "deny"])
+def test_telegram_project_conversation(setup_env, monkeypatch, decision):
     app, client, node, project, *_ = setup_env
     manager._ready(app, node)
     store = app.state.context.chat_store
@@ -51,9 +52,40 @@ def test_telegram_project_conversation(setup_env, monkeypatch):
             assert method == "getMe"
         return httpx.Response(200, json={"ok": True, "result": result}, request=request)
 
+    commands = []
+
     async def finish(_):
-        command = manager._take_command(app, node)
-        threads.append(command["sessionId"])
+        if not commands:
+            command = manager._take_command(app, node)
+            commands.append(command)
+            threads.append(command["sessionId"])
+            if decision:
+                response = client.post(
+                    f"/api/v1/daemon-nodes/{node['id']}/events",
+                    headers={"Authorization": f"Bearer token_{node['id']}"},
+                    json={
+                        "type": "run.permission_requested",
+                        "commandId": command["id"],
+                        **{k: command[k] for k in ("leaseId", "sessionId", "runId", "agent")},
+                        "request": {"id": "perm_12345678", "toolName": "Bash", "input": "pwd"},
+                    },
+                )
+                assert response.status_code == 200, response.text
+                return
+        command = commands[0]
+        if decision:
+            assert replies, "No permission prompt reached Telegram"
+            prompt = replies.pop()["text"]
+            assert "Bash" in prompt and "pwd" in prompt
+            action = next(line for line in prompt.splitlines() if line.startswith("/" + decision + " "))
+            answer = {"message": {**message, "message_id": 4, "text": action}}
+            assert client.post(url, json=answer, headers=callback).status_code == 200
+            poll = client.get(
+                f"/api/v1/daemon-nodes/{node['id']}/permission-requests/perm_12345678",
+                params={"sessionId": threads[-1]},
+                headers={"Authorization": f"Bearer token_{node['id']}"},
+            )
+            assert poll.json() == {"status": decision}
         log = '[Codex Exit 0]\nstdout:\n{"type":"item.completed","item":{"type":"agent_message","text":"Tomorrow"}}'
         manager._complete(app, node, command, threads[-1], agent_log=log)
 
@@ -105,6 +137,12 @@ def test_telegram_project_conversation(setup_env, monkeypatch):
     for _ in range(2):
         assert client.post(url, json=event, headers=callback).status_code == 200
     assert len(threads) == 1
+    detail = client.get(f"/api/v1/threads/{threads[0]}?view=transcript&window=compact").json()
+    assert detail["chatProvider"] == "telegram"
+    summaries = client.get("/api/v1/threads", params={
+        "view": "summary", "projectId": project["id"], "kind": "chats",
+    }).json()["sessions"]
+    assert next(row for row in summaries if row["id"] == threads[0])["chatProvider"] == "telegram"
     assert replies[-1] == {
         "chat_id": 42,
         "text": "Tomorrow",
@@ -116,3 +154,20 @@ def test_telegram_project_conversation(setup_env, monkeypatch):
     message.update(message_id=3)
     assert client.post(url, json=event, headers=callback).status_code == 200
     assert not replies
+
+
+def test_legacy_channel_source_requires_an_owner_matched_binding(setup_env):
+    app, client, node, project, *_ = setup_env
+    manager._ready(app, node)
+    url = f"/api/v1/projects/{project['id']}/manager"
+    profile = {"displayName": "Atlas", "executorKind": "codex", "defaultRole": "planner"}
+    assert client.put(url, json={"expectedVersion": project["version"], "agent": profile}).status_code == 200
+    native, old, unrelated = [client.post(url + "/conversation").json()["threadId"] for _ in range(3)]
+    store = app.state.context.chat_store
+    store.set_conversation_session({"provider": "telegram", "conversationId": "42"}, old, project["ownerUserId"])
+    store.set_conversation_session({"provider": "feishu", "conversationId": "other"}, unrelated, "someone-else")
+    rows = client.get("/api/v1/threads", params={"view": "summary", "projectId": project["id"]}).json()["sessions"]
+    sources = {row["id"]: row.get("chatProvider") for row in rows}
+    assert sources[old] == "telegram"
+    assert sources[native] is sources[unrelated] is None
+    assert client.get(f"/api/v1/threads/{old}").json()["chatProvider"] == "telegram"

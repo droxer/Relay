@@ -440,6 +440,20 @@ class DatabaseChatIntegrationStore:
                 }
         return None
 
+    def conversation_providers(self, owners: dict[str, str]) -> dict[str, str]:
+        """Project only provider names for older bound Project Conversations."""
+        if not owners:
+            return {}
+        rows = tables.conversations.c
+        statement = select(
+            rows.session_id, rows.payload["ownerUserId"].as_string(), rows.payload["provider"].as_string(),
+        ).where(rows.session_id.in_(list(owners))).order_by(rows.sequence)
+        with store_transaction(self.engine) as conn:
+            return {
+                thread: provider for thread, owner, provider in conn.execute(statement)
+                if owners.get(thread) == owner and provider in ("telegram", "feishu")
+            }
+
     def get_conversation_session(self, payload: dict[str, Any]) -> dict[str, Any] | None:
         return get_conversation(self.engine, _conversation_key(payload))
 

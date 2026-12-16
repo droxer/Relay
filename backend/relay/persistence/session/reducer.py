@@ -64,6 +64,8 @@ def materialize_events(events: list[dict[str, Any]]) -> dict[str, Any]:
         session["projectId"] = created["projectId"]
     if created.get("privateBotDiscussion") is True:
         session["privateBotDiscussion"] = True
+        if created.get("chatProvider") in ("feishu", "telegram"):
+            session["chatProvider"] = created["chatProvider"]
     if created.get("projectLeadDiscussion") is True:
         session["projectLeadDiscussion"] = True
     if created.get("originTaskId"):

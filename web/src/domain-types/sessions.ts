@@ -36,6 +36,7 @@ export interface SessionSummary {
   participantAgentIds?: string[];
   teamId?: string;
   projectId?: string;
+  chatProvider?: RelaySession["chatProvider"];
   projectLeadDiscussion?: RelaySession["projectLeadDiscussion"];
   discussionPinned?: RelaySession["discussionPinned"];
   workspaceLayout?: "node-root" | "thread" | "project" | "task";
