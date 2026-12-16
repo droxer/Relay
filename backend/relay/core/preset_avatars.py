@@ -15,6 +15,7 @@ from typing import Any
 # (style, count) per kind, in picker order.
 PRESET_AVATAR_STYLES: dict[str, tuple[tuple[str, int], ...]] = {
     "agents": (("lorelei", 48),),
+    "project-bots": (("robot", 6),),
     "teams": (("shape-grid", 12),),
 }
 

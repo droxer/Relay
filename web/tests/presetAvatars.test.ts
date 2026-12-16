@@ -26,7 +26,7 @@ function findRepoRoot(): string {
 describe("preset avatars", () => {
   it("lists exactly the committed SVGs for each kind", () => {
     const root = findRepoRoot();
-    for (const kind of ["agents", "teams"] as const) {
+    for (const kind of ["agents", "teams", "project-bots"] as const) {
       const onDisk = readdirSync(path.join(root, AVATARS_DIR, kind))
         .filter((name) => name.endsWith(".svg"))
         .map((name) => `/avatars/${kind}/${name}`)
@@ -35,6 +35,8 @@ describe("preset avatars", () => {
     }
     assert.equal(PRESET_AVATARS.agents.length, 48);
     assert.equal(PRESET_AVATARS.teams.length, 12);
+    assert.equal(PRESET_AVATARS["project-bots"].length, 6);
+    assert.equal(isPresetAvatarUrl("agents", PRESET_AVATARS["project-bots"][0]), false);
   });
 
   it("offers agents one drawing style", () => {

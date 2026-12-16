@@ -145,11 +145,15 @@ for (const width of [390, 1440]) {
     const name = page.getByRole("textbox", { name: /Bot name/ });
     const save = page.getByRole("button", { name: "Save", exact: true });
     await name.fill("Atlas");
+    const icons = page.getByRole("radio", { name: /Robot avatar/ });
+    await expect(icons).toHaveCount(6);
+    await icons.nth(2).click();
     await expect(save).toBeEnabled();
     await page.screenshot({ animations: "disabled", path: `../output/playwright/project-bot-setup-${width}.png` });
     await save.click();
     const line = page.getByRole("group", { name: "Project Bot", exact: true });
     await expect(line).toContainText("@Atlas");
+    await expect(line.locator("img")).toHaveAttribute("src", "/avatars/project-bots/robot-03.svg");
     await expect(line).toContainText("Private");
     await expect(line.getByRole("link")).toHaveCount(0);
     expect(writes[0]).toMatchObject({ expectedVersion: 1, agent: { displayName: "Atlas", executorKind: "codex", defaultRole: "planner" } });
@@ -157,14 +161,65 @@ for (const width of [390, 1440]) {
     const edit = line.getByRole("button", { name: "Edit bot" });
     await edit.click();
     await expect(name).toHaveValue("Atlas");
+    await expect(icons.nth(2)).toBeChecked();
+    await icons.nth(4).click();
     await name.fill("Atlas II");
     await save.click();
     await expect(line).toContainText("@Atlas II");
+    await expect(line.locator("img")).toHaveAttribute("src", "/avatars/project-bots/robot-05.svg");
     await edit.click();
     await page.getByRole("button", { name: "Delete bot" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete bot" }).click();
     await expect(create).toBeVisible();
     expect(writes[2]).toEqual({ expectedVersion: 3, agent: null });
     expect(badgeRequests).toEqual([]);
+  });
+}
+
+for (const status of ["running", "completed"]) {
+  test(`a private bot shows its name and avatar in a ${status} thread without a global agent`, async ({ page }) => {
+    const running = status === "running";
+    const timestamp = "2026-12-16T00:00:00Z";
+    const bot = {
+      id: "private", displayName: "Atlas", profileImageUrl: running ? "/avatars/project-bots/robot-03.svg" : "/avatars/agents/lorelei-03.svg",
+      executorKind: "codex", defaultRole: "planner", enabled: true, availability: "ready", placements: [],
+    };
+    const project = {
+      id: "launch", name: "Launch", ownerUserId: "u", computerId: "computer", enabled: true, version: 1,
+      botAgent: bot, botAgentId: bot.id, botName: bot.displayName,
+      members: [{ agentId: bot.id, role: "planner", enabled: true, projectManager: true }],
+      workspaceLayout: "project", workspaceSubpath: "projects/launch", createdAt: timestamp, updatedAt: timestamp,
+    };
+    const run = { sessionId: "discussion", timestamp, runId: "run", agent: "codex" };
+    const session = {
+      id: run.sessionId, projectId: project.id, projectLeadDiscussion: true, ownerUserId: "u",
+      taskGoal: "Project progress", participantAgentIds: [bot.id], participants: ["human"],
+      status, phase: running ? "codex" : "done", createdAt: timestamp, updatedAt: timestamp,
+      agentRuns: [{ id: run.runId, agent: run.agent, logicalAgentId: bot.id, status, startedAt: timestamp, completedAt: running ? undefined : timestamp, artifactIds: [] }],
+      events: [
+        { ...run, id: "e1", type: "agent.started", logicalAgentId: bot.id },
+        { ...run, id: "e2", type: "agent.output", stream: "stdout", text: "Launch is on track.\n" },
+        ...(running ? [] : [{ ...run, id: "e3", type: "agent.completed", status, exitCode: 0 }]),
+      ],
+      artifacts: [], decisions: [], collaborationRounds: [],
+      execution: { phase: running ? "running" : "terminal", executionConfirmed: true, deletionRequested: false, canDelete: true },
+    };
+    await page.route("**/api/**", async route => {
+      const path = new URL(route.request().url()).pathname;
+      let json: unknown = { sessions: [session], projects: [project], project, agents: [], teams: [], tasks: [], nodes: [], skills: [], sandboxes: [], proposals: [] };
+      if (path.endsWith("/auth/me")) json = { authenticated: true, user: { id: "u", userId: "u", username: "Fei", role: "user", language: "zh-CN" } };
+      if (path.endsWith("/threads/discussion")) json = session;
+      if (path.endsWith("/events")) return route.fulfill({ contentType: "text/event-stream", body: "" });
+      if (path.endsWith("/queue")) json = {
+        messages: [{ id: "queued", text: "@Atlas Next steps?", addressAgentIds: ["@project-bot"] }], paused: true,
+      };
+      await route.fulfill({ json });
+    });
+    await page.goto("/threads/discussion");
+    const reply = page.locator(running ? ".msg-agent.streaming" : ".msg-agent").first();
+    await expect(reply.locator(".msg-speaker-name")).toHaveText(bot.displayName);
+    await expect(reply.locator(".rail-node-agent img")).toHaveAttribute("src", bot.profileImageUrl);
+    await expect(page.locator(".message-queue-recipient-name")).toHaveText("@Atlas");
+    await expect(page.locator(".message-queue-recipient img")).toHaveAttribute("src", bot.profileImageUrl);
   });
 }

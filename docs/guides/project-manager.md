@@ -2,7 +2,8 @@
 
 A Project works with or without a bot. To add one, open the Project dashboard
 and choose **Create Project Bot**. Give it a name, choose an Agent Runtime
-and role, and optionally set the model and level. The Computer is fixed to
+and role, and optionally set the model and level. Pick one of six robot icons.
+The same icon and name appear on the dashboard and in discussion replies. The Computer is fixed to
 the Project. The bot appears only in that Project. For example, type
 `@Atlas What should we tackle next?` in a Project Conversation.
 

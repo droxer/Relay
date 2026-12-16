@@ -28,7 +28,7 @@ import { useThreadQueue } from "../hooks/useThreadQueue";
 import { useQueueClock } from "../hooks/useQueueClock";
 import { MessageQueue } from "./composer/MessageQueue";
 import type { ThreadItem } from "./ThreadRow";
-import { parseMentions, replaceAddressRun, type MentionCandidate } from "../lib/mentions";
+import { parseMentions, PROJECT_BOT_ADDRESS, replaceAddressRun, type MentionCandidate } from "../lib/mentions";
 import { ThreadListPanel, type ThreadListPaging } from "./ThreadListPanel";
 import type { ThreadProjectFilter, ThreadProjectOption } from "../lib/threadProjectFilter";
 import type { ThreadKindFilter } from "../lib/threadKindFilter";
@@ -164,6 +164,7 @@ type ThreadsViewProps = {
   onCloseThread: (sessionId: string, title?: string) => void;
   onDeleteDiscussions: (ids: readonly string[]) => Promise<readonly string[]>;
   logicalAgents: UserAgent[];
+  threadBot?: UserAgent | null;
   /** Who recovery (rerun / handoff) may reach — a team thread's own roster. */
   selectableLogicalAgents: UserAgent[];
   /** Who a new round may reach — every agent on the thread's computer. */
@@ -292,6 +293,7 @@ export function ThreadsView({
   onCloseThread,
   onDeleteDiscussions,
   logicalAgents,
+  threadBot,
   selectableLogicalAgents,
   composerLogicalAgents,
   activeLogicalAgentId,
@@ -423,7 +425,13 @@ export function ThreadsView({
     transcriptVisible && hasEarlierMessages && !earlierFailed ? loadEarlier : undefined,
   );
   const agentDisplayNames = useMemo(() => buildExecutorDisplayNameMap(logicalAgents), [logicalAgents]);
-  const logicalAgentNames = useMemo(() => buildLogicalAgentNameMap(logicalAgents), [logicalAgents]);
+  // A private bot identifies its own runs only. Keep it out of the account
+  // roster and the fallback labels shared by runs using the same runtime.
+  const threadAgents = useMemo(
+    () => threadBot ? [...logicalAgents, threadBot] : logicalAgents,
+    [logicalAgents, threadBot],
+  );
+  const logicalAgentNames = useMemo(() => buildLogicalAgentNameMap(threadAgents), [threadAgents]);
   const mentionableAgentIds = useMemo(
     () => new Set(mentionCandidates.filter((candidate) => candidate.eligible).map((candidate) => candidate.id)),
     [mentionCandidates],
@@ -448,10 +456,10 @@ export function ThreadsView({
   const workflowOwnerWait = workflowNeedsOwner(workflowRun)
     && Boolean(currentUser.userId) && activeSession?.ownerUserId === currentUser.userId
     ? workflowRun : undefined;
-  const logicalAgentImages = useMemo(() => buildLogicalAgentImageMap(logicalAgents), [logicalAgents]);
+  const logicalAgentImages = useMemo(() => buildLogicalAgentImageMap(threadAgents), [threadAgents]);
   const activeLogicalAgent = useMemo(
-    () => logicalAgents.find((agent) => agent.id === activeLogicalAgentId && !agent.deletedAt),
-    [activeLogicalAgentId, logicalAgents],
+    () => threadAgents.find((agent) => agent.id === activeLogicalAgentId && !agent.deletedAt),
+    [activeLogicalAgentId, threadAgents],
   );
   const activeAgentDisplayName = activeLogicalAgent?.displayName ?? "";
   const runningAgents = running ? activeSession?.agentRuns.filter(run => run.status === "running") : undefined;
@@ -1079,7 +1087,8 @@ export function ThreadsView({
             <MessageQueue
               messages={threadQueue.messages}
               recipients={Object.fromEntries([
-                ...logicalAgents.map(agent => [agent.id, { name: agent.displayName, profileImageUrl: agent.profileImageUrl, kind: "agent" as const }]),
+                ...(threadBot ? [[PROJECT_BOT_ADDRESS, { name: threadBot.displayName, profileImageUrl: threadBot.profileImageUrl, kind: "agent" as const }]] : []),
+                ...threadAgents.map(agent => [agent.id, { name: agent.displayName, profileImageUrl: agent.profileImageUrl, kind: "agent" as const }]),
                 ...composerTeams.map(team => [team.id, { name: team.name, profileImageUrl: team.profileImageUrl, kind: "team" as const }]),
               ])}
               removedAt={threadQueue.removedAt}

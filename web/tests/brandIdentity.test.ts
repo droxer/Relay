@@ -102,7 +102,7 @@ describe("ink controls, one brand orange in the mark", () => {
     // The palette check above cannot see the DiceBear presets, which once
     // shipped lavender chips and violet robots. Same violet arc, same chroma
     // floor; regenerate with web/scripts/generate-preset-avatars.mjs.
-    for (const kind of ["agents", "teams"]) {
+    for (const kind of ["agents", "teams", "project-bots"]) {
       const dir = path.join(repoRoot, "web", "public", "avatars", kind);
       for (const file of readdirSync(dir).filter((name) => name.endsWith(".svg"))) {
         const svg = readFileSync(path.join(dir, file), "utf8");
@@ -116,7 +116,7 @@ describe("ink controls, one brand orange in the mark", () => {
     }
   });
 
-  it("draws no robots and no sparkle stars in the preset avatars", () => {
+  it("keeps robots out of agent portraits and sparkle stars out of team icons", () => {
     // A robot face and a four-point sparkle are the stock pictures of "AI";
     // Relay's agents are named colleagues. The generator drops Bottts and
     // Shape Grid's star ("plus", whose path opens M4.06.78a1).

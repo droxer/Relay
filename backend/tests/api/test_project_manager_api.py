@@ -928,6 +928,7 @@ def test_private_bot_is_project_only_editable_and_deletable(setup_env, monkeypat
     bot = saved["botAgentId"]
     assert bot and app.state.agent_store.get_agent(bot) is None
     assert saved["botAgent"]["availability"] == "ready"
+    assert saved["botAgent"]["profileImageUrl"] == "/avatars/project-bots/robot-01.svg"
     directory = client.get("/api/v1/projects?view=directory").json()["projects"]
     assert directory[0]["botAgent"]["id"] == bot
     with monkeypatch.context() as offline:
@@ -948,9 +949,15 @@ def test_private_bot_is_project_only_editable_and_deletable(setup_env, monkeypat
     assert client.patch(url.removesuffix("/manager"), json={
         "expectedVersion": saved["version"], "botAgentId": planner["id"],
     }).status_code == 400
+    for invalid in ["/avatars/project-bots/robot-07.svg", "https://example.org/robot.svg"]:
+        assert client.put(url, json={
+            "expectedVersion": saved["version"], "agent": {**profile, "profileImageUrl": invalid},
+        }).status_code == 400
     edited = client.put(url, json={
-        "expectedVersion": saved["version"], "agent": {**profile, "roleLevel": "senior"},
+        "expectedVersion": saved["version"],
+        "agent": {**profile, "roleLevel": "senior", "profileImageUrl": "/avatars/project-bots/robot-04.svg"},
     }).json()["project"]
+    assert edited["botAgent"]["profileImageUrl"] == "/avatars/project-bots/robot-04.svg"
     assert edited["botAgentId"] == bot and edited["botAgent"]["version"] == 2
     thread = client.post(f"{url}/conversation").json()["threadId"]
     assert thread not in client.get("/api/v1/threads").text

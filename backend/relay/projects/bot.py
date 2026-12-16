@@ -2,6 +2,7 @@
 from typing import Any
 
 from ..agents.creation import agent_profile, validate_agent_setup
+from ..core.preset_avatars import is_preset_avatar_url
 from ..core.role_charters import role_charter
 from ..persistence.agent.store import new_agent_snapshot
 from .manager import ManagerError, PROJECT_MEMBER_MAX_COUNT
@@ -38,6 +39,14 @@ def private_bot_patch(ctx: Any, project: dict[str, Any], profile: Any) -> dict[s
         raise ManagerError("project_bot_name_invalid", 400)
     owner = project["ownerUserId"]
     body = {**profile, "computerId": project["computerId"], "displayName": name}
+    # Bot presets are deliberately unavailable to ordinary Agents. Preserve
+    # the original portrait on edits until the owner chooses a robot.
+    previous_image = (current or {}).get("profileImageUrl")
+    image = body.pop("profileImageUrl", None)
+    if image is None:
+        image = previous_image or "/avatars/project-bots/robot-01.svg"
+    if image != previous_image and not is_preset_avatar_url("project-bots", image):
+        raise ManagerError("project_bot_invalid", 400)
     if current and "instructions" not in body:
         body["instructions"] = current.get("instructions")
     validate_agent_setup(ctx, owner, body)
@@ -45,6 +54,7 @@ def private_bot_patch(ctx: Any, project: dict[str, Any], profile: Any) -> dict[s
         agent = new_agent_snapshot(owner, agent_profile(body))
     except ValueError as error:
         raise ManagerError("project_bot_invalid", 400) from error
+    agent["profileImageUrl"] = image
     if current:
         agent.update(id=current["id"], version=current["version"] + 1, createdAt=current["createdAt"])
     role = agent["defaultRole"]

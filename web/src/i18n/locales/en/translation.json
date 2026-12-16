@@ -1244,6 +1244,7 @@
     "preset_option": "{{style}} avatar {{index}} of {{total}}",
     "upload": "Upload image",
     "style": {
+      "robot": "Robot",
       "lorelei": "Illustrated",
       "pixel-art": "Pixel art",
       "personas": "Personas",
@@ -4588,6 +4589,8 @@
     "private": "Private",
     "delete_bot": "Delete bot",
     "delete_hint": "Delete @{{name}} from this project? Existing discussions and tasks will be kept.",
+    "bot_icon": "Bot icon",
+    "keep_avatar": "Choose a robot to replace the current portrait. Otherwise it stays as is.",
     "bot_name": "Bot name",
     "name_hint": "Mention @Name in discussions here. This agent is private to this project.",
     "invalid_name": "Choose a unique name without @ or line breaks.",

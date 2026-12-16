@@ -1215,6 +1215,7 @@
     "preset_option": "{{style}} 頭像 {{index}}/{{total}}",
     "upload": "上傳圖片",
     "style": {
+      "robot": "機器人",
       "lorelei": "插畫",
       "pixel-art": "畫素風",
       "personas": "人物",
@@ -4500,6 +4501,8 @@
     "private": "私有",
     "delete_bot": "刪除機器人",
     "delete_hint": "從此專案刪除 @{{name}}？現有討論和任務將保留。",
+    "bot_icon": "機器人圖示",
+    "keep_avatar": "選擇機器人圖示可更換目前的頭像。未選擇時保留原頭像。",
     "bot_name": "機器人名稱",
     "name_hint": "在討論中使用 @名稱。此智慧體僅在目前專案中可見和使用。",
     "invalid_name": "請選擇唯一的名稱，不含 @ 或換行符。",
