@@ -118,7 +118,7 @@ test("mailbox consent returns to the verified mailbox in Settings", async ({ pag
   await page.goto("/settings/connections");
   await page.getByRole("button", { name: "Connect Gmail", exact: true }).click();
   await expect(page.getByText(/Relay limits work to the Inbox/)).toBeVisible();
-  await page.getByRole("checkbox", { name: "Read message bodies" }).check();
+  await expect(page.getByRole("checkbox", { name: "Read message bodies" })).toBeChecked();
   const overflow = await page.locator("#settings-panel").evaluate(el => el.scrollWidth > el.clientWidth + 1);
   expect(overflow).toBe(false);
   await page.getByRole("button", { name: "Continue to Gmail" }).click();

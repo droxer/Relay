@@ -64,11 +64,38 @@ it("explains mail consent before leaving Settings and shows the deployment avail
   expect(await screen.findByText("connections.mail_consent")).toBeTruthy();
   expect(connectionsApi.startConnection).not.toHaveBeenCalled();
   const body = screen.getByRole("checkbox", { name: "connections.action.gmail_get_message" });
-  expect(body.getAttribute("aria-checked")).toBe("false");
-  fireEvent.click(body);
+  expect(body.getAttribute("aria-checked")).toBe("true");
   vi.mocked(connectionsApi.startConnection).mockRejectedValueOnce(new Error("cancelled"));
   fireEvent.click(screen.getByRole("button", { name: /connections.continue_to_provider/ }));
   await waitFor(() => expect(connectionsApi.startConnection).toHaveBeenCalledWith("gmail", undefined, true));
+});
+
+it("allows a new Gmail connection to opt out of reading bodies", async () => {
+  vi.mocked(connectionsApi.listConnectionProviders).mockResolvedValueOnce({ providers: [
+    { id: "gmail", name: "Gmail", configured: true, actions: ["gmail.list_messages", "gmail.get_message"] },
+  ] });
+  vi.mocked(connectionsApi.startConnection).mockClear();
+  vi.mocked(connectionsApi.startConnection).mockRejectedValueOnce(new Error("cancelled"));
+  render(<ConnectionsSection />, { wrapper: Wrapper });
+  fireEvent.click(await screen.findByRole("button", { name: "connections.connect Gmail" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "connections.action.gmail_get_message" }));
+  fireEvent.click(screen.getByRole("button", { name: /connections.continue_to_provider/ }));
+  await waitFor(() => expect(connectionsApi.startConnection).toHaveBeenCalledWith("gmail", undefined, false));
+});
+
+it.each([true, false, undefined])("preserves Gmail body permission %s when reconnecting", async readMessageBodies => {
+  vi.mocked(connectionsApi.listConnections).mockResolvedValueOnce({ connections: [
+    { id: "gmail-1", provider: "gmail", identity: "mail@example.com", label: "Mailbox", status: "reconnect_required",
+      readMessageBodies, actions: ["gmail.list_messages", "gmail.get_message"] },
+  ] });
+  vi.mocked(connectionsApi.startConnection).mockClear();
+  vi.mocked(connectionsApi.startConnection).mockRejectedValueOnce(new Error("cancelled"));
+  render(<ConnectionsSection />, { wrapper: Wrapper });
+  fireEvent.click(await screen.findByRole("button", { name: "connections.reconnect" }));
+  expect(screen.getByRole("checkbox", { name: "connections.action.gmail_get_message" }).getAttribute("aria-checked"))
+    .toBe(String(readMessageBodies ?? false));
+  fireEvent.click(screen.getByRole("button", { name: /connections.continue_to_provider/ }));
+  await waitFor(() => expect(connectionsApi.startConnection).toHaveBeenCalledWith("gmail", "gmail-1", readMessageBodies ?? false));
 });
 
 it("defaults Gmail to Inbox listing and requires listing for body access", async () => {

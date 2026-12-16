@@ -77,6 +77,45 @@ def mailbox(tmp_path, monkeypatch):
     return service, provider, control, authorize
 
 
+def test_new_mailbox_defaults_to_body_access_and_preserves_it_on_reconnect(mailbox):
+    service, _, _, authorize = mailbox
+    record = authorize()
+    assert record["readMessageBodies"] is True
+    assert record["actions"] == ["gmail.list_messages", "gmail.get_message"]
+    assert service.list("owner")[0]["readMessageBodies"] is True
+    assert authorize(record["id"])["readMessageBodies"] is True
+
+
+def test_new_mailbox_can_opt_out_of_body_access(mailbox):
+    _, _, _, authorize = mailbox
+    record = authorize(bodies=False)
+    assert record["readMessageBodies"] is False
+    assert record["actions"] == ["gmail.list_messages"]
+    assert authorize(record["id"])["readMessageBodies"] is False
+
+
+def test_legacy_mailbox_does_not_gain_body_access_on_reconnect(mailbox):
+    service, _, _, authorize = mailbox
+    record = authorize()
+    stored = service.store.get("owner", record["id"])
+    secret = stored.pop("sealedSecret")
+    stored.pop("readMessageBodies")
+    service.store.save("owner", stored, secret)
+    assert "readMessageBodies" not in authorize(record["id"])
+
+
+def test_enabling_body_access_does_not_expand_existing_list_only_grants(mailbox):
+    service, _, _, authorize = mailbox
+    record = authorize(bodies=False)
+    cid = record["id"]
+    grant = {"connectionId": cid, "resources": ["inbox"], "actions": ["gmail.list_messages"]}
+    snapshot = service.set_grants("owner", "task", "task", [grant])
+    assert authorize(cid, bodies=True)["readMessageBodies"] is True
+    assert service.check_target("owner", "task", "task")[0]["actions"] == ["gmail.list_messages"]
+    with pytest.raises(ConnectionError, match="connection_access_denied"):
+        service.call("owner", snapshot, cid, "gmail.get_message", "inbox", {})
+
+
 def test_mailbox_permissions_survive_reconnect_and_bound_existing_runs(mailbox):
     service, _, _, authorize = mailbox
     record = authorize(bodies=True)

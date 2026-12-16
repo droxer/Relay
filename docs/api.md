@@ -2159,8 +2159,9 @@ actions. `GET /api/v1/connections` returns only the signed-in User's redacted
 identities. `POST /api/v1/connections/authorizations` accepts `provider`, a safe
 local `returnTo`, and optionally `reconnectId`. For Gmail, pass the boolean
 `readMessageBodies` to select list-only access (false) or listing and reading
-bodies (true). The callback saves the choice on the Connection. Omitting it
-on reconnect preserves the previous choice. The browser follows its `url`;
+bodies (true). New Connections default to reading bodies. The callback saves
+the choice on the Connection. Omitting it on reconnect preserves the previous
+choice. The browser follows its `url`;
 the provider callback validates the initiating session and single-use state.
 Gmail callbacks append a `connectionResult` to the validated return
 URL and include `connectionResultId` on success. Fetch the Connection list to
