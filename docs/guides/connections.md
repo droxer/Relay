@@ -14,12 +14,14 @@ See [How Agent Runtimes use Connections](connection-runtime-integration.md) for 
 | Gmail | List messages and optionally read message bodies | Inbox of a personal Gmail or Google Workspace mailbox |
 
 When connecting Gmail in Settings, **List messages** includes sender, subject,
-received time, and unread status. Enable **Read message bodies** to allow
-plain-text access. Selecting this mailbox in a Thread, Task, or Automation
+received time, and unread status. **Read message bodies** is enabled by default
+for new connections to allow plain-text access; turn it off for listing only.
+Selecting this mailbox in a Thread, Task, or Automation
 applies those permissions to its Inbox. For older connections, new work
 defaults to listing only. Use **Actions → Reconnect** to set or change the
-mailbox permissions. Disabling body access blocks body reads even on existing
-runs. Enabling it does not expand list-only Grants.
+mailbox permissions; reconnecting preserves the previous choice. Disabling body
+access blocks body reads even on existing runs. Enabling it does not expand
+list-only Grants.
 
 Mail data returned to an Agent is visible to its runtime and model provider
 and can appear in work history or runtime session logs. The email tools support

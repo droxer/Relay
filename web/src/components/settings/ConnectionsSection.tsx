@@ -65,7 +65,7 @@ export function ConnectionsSection() {
     setInspecting(null);
     authorize.reset();
     if (mailProviderName(provider)) setConsent({ provider, id,
-      readMessageBodies: connections.data?.connections.find(item => item.id === id)?.readMessageBodies ?? false,
+      readMessageBodies: id ? connections.data?.connections.find(item => item.id === id)?.readMessageBodies ?? false : true,
     });
     else {
       setConsent(null);

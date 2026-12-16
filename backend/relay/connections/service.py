@@ -159,7 +159,7 @@ class ConnectionService:
                 "revision": old["revision"] + 1 if old else 1, "updatedAt": now_iso(),
                 "actions": list(PROVIDERS[provider].actions)}
             if provider == "gmail":
-                read_bodies = pending.get("readMessageBodies", old.get("readMessageBodies") if old else None)
+                read_bodies = pending.get("readMessageBodies", old.get("readMessageBodies") if old else True)
                 if read_bodies is not None:
                     record["readMessageBodies"] = read_bodies
                     if not read_bodies:
