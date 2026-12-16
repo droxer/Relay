@@ -199,6 +199,70 @@ for (const automation of [false, true]) test(`Inbox access in a new ${automation
   expect(saved[0].connectionGrants).toEqual([{ connectionId: mailbox.id, resources: ["inbox"], actions: mailbox.actions }]);
 });
 
+test("an existing Automation can explicitly upgrade list-only Gmail access after reconnect", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await serve(page, "dark", "en", [], true);
+  const automation = { id: "mail-automation", computerId: "device:u1:host", title: "Summarize the Inbox",
+    description: "", status: "backlog", priority: "normal", isRoutine: true, routineState: "paused",
+    routineTriggers: [], linkedSessionIds: [], assignedAgentId: "agent", ownerUserId: "u1",
+    createdAt: stamp, updatedAt: stamp, events: [], activity: [] };
+  const grant = { id: "list-only-grant", revision: 1, connectionId: mailbox.id,
+    resources: ["inbox"], actions: ["gmail.list_messages"] };
+  const patches: Record<string, unknown>[] = [];
+  await page.route("**/api/v1/tasks**", async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/tasks/mail-automation")) {
+      if (route.request().method() === "PATCH") patches.push(route.request().postDataJSON());
+      return route.fulfill({ json: automation });
+    }
+    if (path.endsWith("/tasks")) return route.fulfill({ json: { tasks: [automation] } });
+    if (path.endsWith("/runs")) return route.fulfill({ json: { runs: [], nextCursor: null } });
+    if (path.endsWith("/events")) return route.fulfill({ json: { events: [] } });
+    return route.fallback();
+  });
+  await page.route("**/api/v1/connection-grants/automation/mail-automation", route => route.fulfill({
+    json: { grants: [grant], targetType: "automation", targetId: automation.id, readOnly: false },
+  }));
+  await page.goto("/automations/mail-automation");
+  await page.getByRole("button", { name: "More actions", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "Edit automation", exact: true });
+  await editor.locator("summary").filter({ hasText: "Connections" }).click();
+  const bodyAccess = editor.getByRole("checkbox", { name: "Read message bodies", exact: true });
+  await expect(bodyAccess).not.toBeChecked();
+  await bodyAccess.check();
+  await editor.getByRole("button", { name: "Save automation", exact: true }).click();
+  await expect(editor).toBeHidden();
+  expect(patches).toHaveLength(1);
+  expect(patches[0].connectionGrants).toEqual([{ ...grant, actions: mailbox.actions }]);
+  expect(patches[0].expectedGrantIds).toEqual([grant.id]);
+});
+
+test("an inherited Task explains how to get new permissions and keeps its original Gmail scope", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await serve(page, "dark", "en", [], true);
+  const thread = { id: "inherited-thread", taskId: "occurrence", title: "Inbox triage", taskGoal: "Inbox triage",
+    ownerUserId: "u1", ownerAgentId: "agent", daemonNodeId: "node", computerId: "device:u1:host",
+    workspacePath: "/workspace", status: "completed", phase: "completed", participants: ["human"],
+    events: [], agentRuns: [], artifacts: [], decisions: [], collaborationRounds: [], createdAt: stamp, updatedAt: stamp };
+  let saves = 0;
+  await page.route("**/api/v1/threads/inherited-thread**", route => route.fulfill({ json: thread }));
+  await page.route("**/api/v1/connection-grants/thread/inherited-thread", route => {
+    if (route.request().method() === "PUT") saves++;
+    return route.fulfill({ json: { targetType: "task", targetId: "occurrence", readOnly: true,
+      grants: [{ id: "inherited-grant", revision: 1, connectionId: mailbox.id,
+        resources: ["inbox"], actions: ["gmail.list_messages"] }] } });
+  });
+  await page.goto("/threads/inherited-thread");
+  await page.locator(".composer").last().getByRole("button", { name: "Add images or connections", exact: true }).click();
+  await page.getByRole("dialog", { name: "Add images or connections", exact: true }).getByRole("button", { name: /^Gmail/ }).click();
+  await expect(page.getByText(/To add access, update the Automation’s Connections and run it again to create a new Task/)).toBeVisible();
+  const bodyAccess = page.getByRole("checkbox", { name: "Read message bodies", exact: true });
+  await expect(bodyAccess).not.toBeChecked();
+  await expect(bodyAccess).toBeDisabled();
+  expect(saves).toBe(0);
+});
+
 // Without picking a Connection in the composer, a new Thread carries no
 // implicit connection grants even when a service is connected.
 test("the composer sends a new Thread without connection access by default", async ({ page }) => {

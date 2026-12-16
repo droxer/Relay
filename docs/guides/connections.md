@@ -23,6 +23,12 @@ mailbox permissions; reconnecting preserves the previous choice. Disabling body
 access blocks body reads even on existing runs. Enabling it does not expand
 list-only Grants.
 
+To update an existing Task or Automation after enabling body access on the
+mailbox, open its **Connections**, select **Read message bodies**, and save.
+New permissions apply to new runs. An Automation-generated Task keeps
+the access it inherited when it was created: update the source Automation's
+**Connections**, then run it again to create a new Task with body access.
+
 Mail data returned to an Agent is visible to its runtime and model provider
 and can appear in work history or runtime session logs. The email tools support
 read-only Inbox access. Sending, replying and attachments remain unavailable.

@@ -160,6 +160,51 @@ it.each(["task", "automation"] as const)("uses the selected mailbox permissions 
   expect(onChange).toHaveBeenLastCalledWith([{ connectionId: other.id, resources: ["inbox"], actions: ["gmail.list_messages"] }], []);
 });
 
+it.each(["task", "automation"] as const)("lets the owner add newly allowed Gmail body access to an existing %s", async targetType => {
+  const grant = { id: "saved-grant", revision: 2, connectionId: gmail.id, resources: ["inbox"], actions: ["gmail.list_messages"] };
+  vi.mocked(connectionsApi.listConnections).mockResolvedValueOnce({ connections: [gmail] });
+  vi.mocked(connectionsApi.getConnectionGrants).mockResolvedValueOnce({ targetType, targetId: "work", readOnly: false, grants: [grant] });
+  vi.mocked(connectionsApi.connectionResources).mockResolvedValueOnce({ resources: [{ id: "inbox", name: "Inbox" }], nextCursor: null });
+  const onChange = vi.fn();
+  render(<ConnectionGrantField targetType={targetType} targetId="work" onChange={onChange} />, { wrapper: Wrapper });
+  fireEvent.click(await screen.findByText("connections.title"));
+  const body = await screen.findByRole("checkbox", { name: "connections.action.gmail_get_message" });
+  expect(body.getAttribute("aria-checked")).toBe("false");
+  expect(body.getAttribute("aria-disabled")).not.toBe("true");
+  expect(onChange).not.toHaveBeenCalled();
+  fireEvent.click(body);
+  expect(onChange).toHaveBeenLastCalledWith([{ ...grant, actions: gmail.actions }], [grant.id]);
+});
+
+it("keeps Gmail body access unavailable when the mailbox allows listing only", async () => {
+  vi.mocked(connectionsApi.listConnections).mockResolvedValueOnce({ connections: [
+    { ...gmail, readMessageBodies: false, actions: ["gmail.list_messages"] },
+  ] });
+  vi.mocked(connectionsApi.connectionResources).mockResolvedValueOnce({ resources: [{ id: "inbox", name: "Inbox" }], nextCursor: null });
+  const onChange = vi.fn();
+  render(<ConnectionGrantField value={[{ connectionId: gmail.id, resources: ["inbox"], actions: ["gmail.list_messages"] }]}
+    onChange={onChange} />, { wrapper: Wrapper });
+  fireEvent.click(await screen.findByText("connections.title"));
+  expect(screen.queryByRole("checkbox", { name: "connections.action.gmail_get_message" })).toBeNull();
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+it("shows the inherited Gmail scope without letting an Automation-generated Task expand it", async () => {
+  const grant = { id: "occurrence-grant", revision: 1, connectionId: gmail.id, resources: ["inbox"], actions: ["gmail.list_messages"] };
+  vi.mocked(connectionsApi.listConnections).mockResolvedValueOnce({ connections: [gmail] });
+  vi.mocked(connectionsApi.getConnectionGrants).mockResolvedValueOnce({ targetType: "task", targetId: "occurrence", readOnly: true, grants: [grant] });
+  vi.mocked(connectionsApi.connectionResources).mockResolvedValueOnce({ resources: [{ id: "inbox", name: "Inbox" }], nextCursor: null });
+  const onChange = vi.fn();
+  render(<ConnectionGrantField targetType="task" targetId="occurrence" onChange={onChange} />, { wrapper: Wrapper });
+  fireEvent.click(await screen.findByText("connections.title"));
+  expect(await screen.findByText("connections.inherited")).toBeTruthy();
+  const body = await screen.findByRole("checkbox", { name: "connections.action.gmail_get_message" });
+  expect(body.getAttribute("aria-checked")).toBe("false");
+  expect(body.getAttribute("aria-disabled")).toBe("true");
+  fireEvent.click(body);
+  expect(onChange).not.toHaveBeenCalled();
+});
+
 it("keeps Connections out of the composer even when GitHub is connected", async () => {
   vi.mocked(connectionsApi.listConnections).mockClear();
   vi.mocked(connectionsApi.getConnectionGrants).mockClear();

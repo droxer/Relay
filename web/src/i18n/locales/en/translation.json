@@ -4490,7 +4490,7 @@
     "load_more": "Load more",
     "missing": "A selected connection is unavailable. Reconnect it or remove it.",
     "remove": "Remove",
-    "inherited": "This run uses the access saved by its automation.",
+    "inherited": "This Task uses the access granted by its Automation when it was created. To add access, update the Automation’s Connections and run it again to create a new Task.",
     "task_managed": "This thread uses its task’s connections. Edit them on the task.",
     "connect_new_tab": "Connect a service in Settings (opens a new tab)",
     "status": {
