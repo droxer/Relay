@@ -64,8 +64,8 @@ for (const { load, reducedMotion } of [
 const pages = [
   ["/home", "#home-panel"], ["/threads", "#thread-panel"], ["/threads/new", "form.composer"],
   ["/tasks", ".tasks-workspace"], ["/automations", ".routine-page"], ["/projects", "#thread-panel"],
-  ["/agents", "#agents-panel"], ["/workflows", "#workflows-panel"], ["/computers", "#computer-panel"], ["/skills", "#skills-panel"],
-  ...["account", "connections", "notifications", "tags", "appearance", "language"].map(section => [`/settings/${section}`, "#settings-panel"]),
+  ["/agents", "#agents-panel"], ["/workflows", "#workflows-panel"], ["/computers", "#computer-panel"], ["/connections", "#connections-panel"], ["/settings/connections", "#connections-panel"], ["/skills", "#skills-panel"],
+  ...["account", "notifications", "tags", "appearance", "language"].map(section => [`/settings/${section}`, "#settings-panel"]),
   ...["dashboard", "users", "computers", "waitlist", "organization"].map(section => [`/admin/${section}`, "#admin-panel"]),
 ] as const;
 
@@ -88,7 +88,8 @@ for (const [path, selector] of pages) {
     });
     await page.goto(path);
     await expect(page.locator(selector)).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`${path.replaceAll("/", "\\/")}$`));
+    const expectedPath = path === "/settings/connections" ? "/connections" : path;
+    await expect(page).toHaveURL(new RegExp(`${expectedPath.replaceAll("/", "\\/")}$`));
     await page.reload();
     await expect(page.locator(selector)).toBeVisible();
     expect(errors).toEqual([]);

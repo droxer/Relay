@@ -1,15 +1,14 @@
 export type MobileView = "threads" | "chat";
-export type AppRoute = "home" | "main" | "projects" | "backlog" | "routine" | "agents" | "workflows" | "computers" | "skills" | "settings" | "channels" | "admin";
+export type AppRoute = "home" | "main" | "projects" | "backlog" | "routine" | "agents" | "workflows" | "computers" | "connections" | "skills" | "settings" | "channels" | "admin";
 
 /* Personal settings sections: what the app tells a person about, and how it
    looks and speaks — the same rail-of-sections shape the control panel uses.
-   Computers and Skills are not here: they are the Infra a person runs agents
-   on, so they are top-level routes of their own (`/computers`, `/skills`).
+   Computers and Connections live under Resources as top-level destinations.
+   Skills lives under Workforce.
    Adding a section = one entry here plus its case in SettingsPage. */
-export type SettingsSection = "account" | "connections" | "notifications" | "tags" | "appearance" | "language";
+export type SettingsSection = "account" | "notifications" | "tags" | "appearance" | "language";
 
 const SETTINGS_SECTIONS: readonly SettingsSection[] = [
-  "connections",
   "account",
   "notifications",
   "tags",

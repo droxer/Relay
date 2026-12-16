@@ -36,6 +36,7 @@ export const GO_SHORTCUTS: Readonly<Record<string, AppRoute>> = {
   a: "agents",
   w: "workflows",
   c: "computers",
+  n: "connections",
   k: "skills",
   s: "settings",
   ...(CHANNELS_ENABLED ? { h: "channels" as const } : {}),

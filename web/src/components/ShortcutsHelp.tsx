@@ -37,6 +37,7 @@ const NAVIGATE_ROWS: ShortcutRow[] = [
   { keys: "G A", labelKey: "nav.agents" },
   { keys: "G W", labelKey: "nav.workflows" },
   { keys: "G C", labelKey: "nav.computers" },
+  { keys: "G N", labelKey: "connections.title" },
   { keys: "G K", labelKey: "nav.skills" },
   ...(CHANNELS_ENABLED ? [{ keys: "G H", labelKey: "nav.channels" }] : []),
   { keys: "G S", labelKey: "nav.settings" },

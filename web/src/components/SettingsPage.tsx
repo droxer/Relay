@@ -10,11 +10,9 @@ import { AppearanceSection, LanguageSection } from "./settings/PreferenceSection
 import type { CurrentUser } from "../types";
 import { TagsSection } from "./settings/TagsSection";
 import { AccountSection } from "./settings/AccountSection";
-import { ConnectionsSection } from "./settings/ConnectionsSection";
 import { NotificationsSection } from "./settings/NotificationsSection";
 import {
   IdentityUser,
-  AdminConnect,
   NavNotifications,
   PrefAppearance,
   PrefTags,
@@ -54,7 +52,6 @@ export function SettingsPage({
 
   const icons = {
     account: IdentityUser,
-    connections: AdminConnect,
     notifications: NavNotifications,
     tags: PrefTags,
     appearance: PrefAppearance,
@@ -94,8 +91,6 @@ export function SettingsPage({
         <div className="sec-section-body">
           {section === "account" ? (
             <AccountSection key={user.id} user={user} onUserChange={onUserChange} />
-          ) : section === "connections" ? (
-            <ConnectionsSection />
           ) : section === "notifications" ? (
             <NotificationsSection />
           ) : section === "tags" ? (

@@ -101,6 +101,7 @@ html[data-theme="dark"] .page-header {
 .routine-page,
 .workspace-page,
 .computer-page,
+.connections-page,
 .agents-page,
 .teams-page,
 .skills-page,
@@ -189,7 +190,8 @@ html[data-theme="dark"] .page-header {
 html[data-theme="light"] .home-page .page-header,
 html[data-theme="light"] .backlog-page .page-header,
 html[data-theme="light"] .routine-page .page-header,
-html[data-theme="light"] .computer-page .page-header {
+html[data-theme="light"] .computer-page .page-header,
+html[data-theme="light"] .connections-page .page-header {
   --surface-header-bg: var(--surface-1);
 }
 
@@ -274,6 +276,7 @@ html[data-theme="light"] .computer-page .page-header {
   .routine-page,
   .workspace-page,
   .computer-page,
+  .connections-page,
   .agents-page,
   .teams-page,
   .skills-page,

@@ -2,7 +2,7 @@
 
 ## GitHub Issue Sync
 
-1. Connect a GitHub account that can read the repository under **Settings → Connections**.
+1. Connect a GitHub account that can read the repository under **Resources → Connections**.
 2. As Project owner, open Project settings, select that account under **GitHub Issues sync**,
    enter `owner/repository`, and enable sync.
 3. Check the linked Task count, pages scanned and last sync time in the same panel.

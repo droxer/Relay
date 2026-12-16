@@ -19,6 +19,7 @@
 .messenger-shell[data-route="agents"],
 .messenger-shell[data-route="workflows"],
 .messenger-shell[data-route="computers"],
+.messenger-shell[data-route="connections"],
 .messenger-shell[data-route="skills"],
 .messenger-shell[data-route="settings"] {
   grid-template-columns: var(--shell-nav-track) minmax(0, 1fr);
@@ -37,6 +38,7 @@
   .messenger-shell[data-route="agents"],
   .messenger-shell[data-route="workflows"],
   .messenger-shell[data-route="computers"],
+  .messenger-shell[data-route="connections"],
   .messenger-shell[data-route="skills"],
   .messenger-shell[data-route="settings"],
   .messenger-shell[data-route="channels"][data-sidenav="open"],
@@ -47,6 +49,7 @@
   .messenger-shell[data-route="agents"][data-sidenav="open"],
   .messenger-shell[data-route="workflows"][data-sidenav="open"],
   .messenger-shell[data-route="computers"][data-sidenav="open"],
+  .messenger-shell[data-route="connections"][data-sidenav="open"],
   .messenger-shell[data-route="skills"][data-sidenav="open"],
   .messenger-shell[data-route="settings"][data-sidenav="open"] {
     grid-template-columns: 1fr;

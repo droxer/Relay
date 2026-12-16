@@ -101,7 +101,7 @@ describe("ProjectSettingsPanel GitHub Issues sync", () => {
     expect(screen.getByText("project.github_sync.description")).toBeTruthy();
 
     const manageLink = await screen.findByRole("link", { name: "github_import.manage_connections" });
-    expect(manageLink.getAttribute("href")).toBe("/settings/connections");
+    expect(manageLink.getAttribute("href")).toBe("/connections");
 
     const trigger = screen.getByRole("combobox", { name: "project.github_sync.connection" });
     await waitFor(() => expect((trigger as HTMLButtonElement).disabled).toBe(false));
@@ -194,7 +194,7 @@ describe("ProjectSettingsPanel GitHub Issues sync", () => {
     await waitFor(() => expect(retryButton.disabled).toBe(true));
     expect(screen.getByText("project.github_sync.reconnect_required")).toBeTruthy();
     expect(screen.getByText("Authorization expired")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "github_import.manage_connections" }).getAttribute("href")).toBe("/settings/connections");
+    expect(screen.getByRole("link", { name: "github_import.manage_connections" }).getAttribute("href")).toBe("/connections");
   });
 
   it("disables sync via DELETE and reopens the form to configure another repository", async () => {

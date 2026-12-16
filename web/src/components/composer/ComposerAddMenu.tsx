@@ -525,7 +525,7 @@ export function ComposerAddMenu({
 
                   {!connections.connectionsPending && !connections.connectionsFailed && connections.records.length === 0 ? (
                     <a
-                      href="/settings/connections"
+                      href="/connections"
                       target="_blank"
                       rel="noopener noreferrer"
                       className="composer-add-row composer-add-link-row"
@@ -547,7 +547,7 @@ export function ComposerAddMenu({
                   {connections.records.length > 0 ? (
                     <div className="composer-add-foot">
                       <a
-                        href="/settings/connections"
+                        href="/connections"
                         target="_blank"
                         rel="noopener noreferrer"
                         className="composer-add-manage"

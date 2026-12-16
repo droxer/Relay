@@ -17,6 +17,7 @@ const ROUTE_CHUNKS: Partial<Record<AppRoute, () => Promise<unknown>>> = {
   agents: () => import("../components/AgentsPage"),
   workflows: () => import("../components/WorkflowsPage"),
   computers: () => import("../components/ComputerPage"),
+  connections: () => import("../components/connections/ConnectionsPage"),
   skills: () => import("../components/SkillsPage"),
   settings: () => import("../components/SettingsPage"),
 };

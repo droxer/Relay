@@ -134,7 +134,7 @@ describe("shortcut resolver", () => {
   it("keeps every go-to letter mapped to a distinct route", () => {
     const routes = Object.values(GO_SHORTCUTS);
     assert.equal(new Set(routes).size, routes.length);
-    assert.deepEqual([...routes].sort(), ["admin", "agents", "backlog", "computers", "home", "main", "projects", "routine", "settings", "skills", "workflows"]);
+    assert.deepEqual([...routes].sort(), ["admin", "agents", "backlog", "computers", "connections", "home", "main", "projects", "routine", "settings", "skills", "workflows"]);
   });
 });
 

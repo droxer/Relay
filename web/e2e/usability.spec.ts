@@ -4,8 +4,8 @@ import { test, expect } from "@playwright/test";
 const screens = [
   ["/home", "#home-panel"], ["/threads", "#thread-panel"], ["/issues", ".issues-page"],
   ["/tasks", ".tasks-workspace"], ["/automations", ".routine-page"], ["/projects", "#thread-panel"],
-  ["/agents", "#agents-panel"], ["/workflows", "#workflows-panel"], ["/computers", "#computer-panel"], ["/skills", "#skills-panel"],
-  ...["account", "connections", "notifications", "tags", "appearance", "language"].map(section => ["/settings/" + section, "#settings-panel"]),
+  ["/agents", "#agents-panel"], ["/workflows", "#workflows-panel"], ["/computers", "#computer-panel"], ["/connections", "#connections-panel"], ["/skills", "#skills-panel"],
+  ...["account", "notifications", "tags", "appearance", "language"].map(section => ["/settings/" + section, "#settings-panel"]),
   ...["dashboard", "users", "computers", "waitlist", "organization"].map(section => ["/admin/" + section, "#admin-panel"]),
 ];
 

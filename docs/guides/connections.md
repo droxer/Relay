@@ -2,7 +2,7 @@
 
 Connections let a User authenticate an external service and explicitly select
 the resources and actions a Thread, Task, or Automation may use. Open
-**Settings → Connections**, connect a service, and choose it in a Thread or Task
+**Resources → Connections**, connect a service, and choose it in a Thread or Task
 chat input’s **+** menu, or in a Task or Automation’s **Connections** section.
 Multiple external accounts are supported.
 
@@ -73,7 +73,7 @@ compares the 50 most recently updated records. Changes outside that window or
 between polls can be missed. The normal pending-event, rate-limit and pause
 rules apply. No separate provider webhook registration is needed.
 
-Open **Settings → Connections → Actions → Manage access** to see work titles,
+Open **Resources → Connections → Actions → Manage access** to see work titles,
 granted resources and actions, and the last recorded call for each Grant.
 Removing access pauses an active Automation that requires it for its trigger.
 Restore the Grant or change the trigger before resuming. Generated Tasks keep
@@ -159,7 +159,7 @@ commits and wait for the services to become healthy. For a new installation use 
 deploy/deploy.sh config
 ```
 
-To test Gmail, connect a real mailbox in **Settings → Connections**.
+To test Gmail, connect a real mailbox in **Resources → Connections**.
 Create a Task or Automation with that mailbox's Inbox selected, grant **List
 messages** and **Read message bodies**, and ask a Codex or Claude Agent to read
 one message. Use a Computer that advertises `service-connections`. For an

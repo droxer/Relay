@@ -25,6 +25,7 @@ const AgentsPage = lazy(() => import("./AgentsPage").then((m) => ({ default: m.A
 const WorkflowsPage = lazy(() => import("./WorkflowsPage").then((m) => ({ default: m.WorkflowsPage })));
 const ComputerPage = lazy(() => import("./ComputerPage").then((m) => ({ default: m.ComputerPage })));
 const SkillsPage = lazy(() => import("./SkillsPage").then((m) => ({ default: m.SkillsPage })));
+const ConnectionsPage = lazy(() => import("./connections/ConnectionsPage").then((m) => ({ default: m.ConnectionsPage })));
 const SettingsPage = lazy(() => import("./SettingsPage").then((m) => ({ default: m.SettingsPage })));
 
 const WORK_ROUTE_SKIP_IDS: Record<Exclude<AppRoute, "main" | "projects">, string> = {
@@ -34,6 +35,7 @@ const WORK_ROUTE_SKIP_IDS: Record<Exclude<AppRoute, "main" | "projects">, string
   agents: "agents-panel",
   workflows: "workflows-panel",
   computers: "computer-panel",
+  connections: "connections-panel",
   skills: "skills-panel",
   settings: "settings-panel",
   channels: "channels-panel",
@@ -222,6 +224,8 @@ export const WorkRoutePage = memo(function WorkRoutePage(props: WorkRoutePagePro
   ) : route === "computers" ? (
     <ComputerPage nodes={props.runtimeNodes} nodesStatus={props.nodesStatus} onRetry={props.refetchNodes}
       currentUser={user} onOpenThread={onOpenThread} />
+  ) : route === "connections" ? (
+    <ConnectionsPage />
   ) : route === "skills" ? (
     <SkillsPage currentUser={user} skillId={props.skillId} onSelectSkill={props.onSelectSkill} />
   ) : route === "settings" ? (

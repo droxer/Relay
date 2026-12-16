@@ -4447,6 +4447,7 @@
     "yours": "Your connections",
     "empty": "No services connected yet. Connect a service below to get started.",
     "available": "Available services",
+    "unavailable": "Unavailable",
     "not_configured": "Not available on this Relay deployment.",
     "connect": "Connect",
     "add_another": "Add another account",
@@ -4492,7 +4493,7 @@
     "remove": "Remove",
     "inherited": "This Task uses the access granted by its Automation when it was created. To add access, update the Automation’s Connections and run it again to create a new Task.",
     "task_managed": "This thread uses its task’s connections. Edit them on the task.",
-    "connect_new_tab": "Connect a service in Settings (opens a new tab)",
+    "connect_new_tab": "Connect a service (opens a new tab)",
     "status": {
       "connected": "Connected",
       "reconnect_required": "Reconnect required",

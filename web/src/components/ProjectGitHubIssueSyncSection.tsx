@@ -228,7 +228,7 @@ export function ProjectGitHubIssueSyncSection({
               </div>}
             </dl>
             <p className="project-settings-hint">{t("project.github_sync.switch_hint")}</p>
-            <a className="github-import-manage-link" href="/settings/connections">
+            <a className="github-import-manage-link" href="/connections">
               {t("github_import.manage_connections")}
             </a>
 
@@ -325,7 +325,7 @@ export function ProjectGitHubIssueSyncSection({
                   {t("github_import.errors.connection_unavailable")}
                 </p>
               ) : null}
-              <a className="github-import-manage-link" href="/settings/connections">
+              <a className="github-import-manage-link" href="/connections">
                 {t("github_import.manage_connections")}
               </a>
             </Field>

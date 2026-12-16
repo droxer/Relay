@@ -29,20 +29,22 @@ const WORK_PATHS: Record<Exclude<AppRoute, "main" | "projects">, string> = {
   agents: "/agents",
   workflows: "/workflows",
   computers: "/computers",
+  connections: "/connections",
   skills: "/skills",
   settings: "/settings",
   channels: "/channels",
   admin: "/admin",
 };
 
-/* Where Computers and Skills lived before they became Infra routes of their
+/* Where Resources and Skills lived before they became routes of their
    own: `/computer` first, then sections of personal settings. Old links,
    bookmarks, and anything that shipped with those hrefs still resolve, and
    `canonicalPathname` rewrites the address bar on arrival. */
-const LEGACY_INFRA_PATHS: Readonly<Record<string, "computers" | "skills">> = {
+const LEGACY_INFRA_PATHS: Readonly<Record<string, "computers" | "connections" | "skills">> = {
   "/computer": "computers",
   "/settings/computers": "computers",
   "/settings/skills": "skills",
+  "/settings/connections": "connections",
 };
 
 // A device-setup link's `?connect=` code, as the backend mints it.
@@ -667,7 +669,8 @@ function canonicalSearchForPath(pathname: string, search = ""): string {
     const result = source.get("githubConnection");
     if (result && ["connected", "cancelled", "failed", "permissions"].includes(result)) target.set("githubConnection", result);
   }
-  if (head === "settings" && entityId === "connections" && rest.length === 0) {
+  if ((head === "connections" && !entityId)
+    || (head === "settings" && entityId === "connections" && rest.length === 0)) {
     const outcome = readConnectionResult(source);
     if (outcome) {
       target.set("connectionResult", outcome.result);

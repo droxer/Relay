@@ -7,6 +7,7 @@ const WORK_ROUTE_LABEL_KEYS: Record<Exclude<AppRoute, "main" | "projects">, stri
   agents: "nav.agents",
   workflows: "nav.workflows",
   computers: "nav.computers",
+  connections: "connections.title",
   skills: "nav.skills",
   settings: "nav.settings",
   channels: "nav.channels",

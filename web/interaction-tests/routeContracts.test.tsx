@@ -5,7 +5,7 @@ import type { RelayTaskListItem } from "../src/types";
 
 const collections = {
   home: "/home", main: "/threads", projects: "/projects", backlog: "/tasks", routine: "/automations",
-  agents: "/agents", workflows: "/workflows", computers: "/computers", skills: "/skills",
+  agents: "/agents", workflows: "/workflows", computers: "/computers", connections: "/connections", skills: "/skills",
   settings: "/settings/notifications", admin: "/admin/dashboard",
 } as const;
 
@@ -19,7 +19,7 @@ const details = [
   "/threads/new", "/threads/a%2Fb", "/projects/a%2Fb", "/projects/a%2Fb/new", "/projects/p/threads/a%2Fb",
   "/tasks/a%2Fb", "/tasks/t/threads/a%2Fb", "/automations/a%2Fb", "/automations/a/runs/a%2Fb",
   "/agents/a%2Fb", "/workflows/a%2Fb", "/skills/a%2Fb",
-  ...["account", "connections", "notifications", "appearance", "language"].map(section => `/settings/${section}`),
+  ...["account", "notifications", "appearance", "language"].map(section => `/settings/${section}`),
   ...["dashboard", "users", "computers", "waitlist", "organization"].map(section => `/admin/${section}`),
   ...["threads", "threads/new", "threads/a%2Fb", "tasks", "tasks/a%2Fb", "tasks/t/threads/a%2Fb", "automations", "automations/a%2Fb", "automations/a/runs/a%2Fb"].map(path => `/computers/device%3Au%3Am/${path}`),
 ];
@@ -63,4 +63,12 @@ it("retains the selected channel when Channels is enabled", async () => {
   const routes = await import("../src/lib/appRoute");
   expect(routes.parseAppPath("/channels").notFound).toBeUndefined();
   expect(routes.canonicalBrowserUrl("/channels", "?channel=chat-one")).toBe("/channels?channel=chat-one");
+});
+
+// OAuth returns can still arrive at the Settings address from an in-flight authorization.
+it.each(["/connections", "/settings/connections"])("preserves OAuth results at %s", path => {
+  const search = "?connectionResult=connected&connectionResultId=10aaf069-13fe-40a2-87b9-59b22bf47b78&unexpected=discard";
+  expect(parseAppPath(path).route).toBe("connections");
+  expect(canonicalBrowserUrl(path, search)).toBe("/connections?connectionResult=connected&connectionResultId=10aaf069-13fe-40a2-87b9-59b22bf47b78");
+  expect(validatedReturnTo(path + search)).toBe("/connections?connectionResult=connected&connectionResultId=10aaf069-13fe-40a2-87b9-59b22bf47b78");
 });
