@@ -42,7 +42,7 @@ export function nativeCommand(command: string, args: string[], env: NodeJS.Proce
 }
 
 /** Runs inside the supervised native script, so every CLI remains in its execution tree. */
-export async function relayRun(argv: string[], options: { capture?: boolean; allowFailure?: boolean; stdinFile?: string; discardStdout?: boolean } = {}): Promise<{ code: number; stdout: string; stderr: string }> {
+export async function relayRun(argv: string[], options: { capture?: boolean; allowFailure?: boolean; stdinFile?: string; discardStdout?: boolean; timeoutMs?: number } = {}): Promise<{ code: number; stdout: string; stderr: string }> {
   const invocation = nativeCommand(argv[0]!, argv.slice(1));
   let temporary: string | undefined;
   // Node-based CLIs can receive even large prompts/config JSON without putting them on
@@ -68,6 +68,8 @@ export async function relayRun(argv: string[], options: { capture?: boolean; all
       const child = spawn(invocation.command, invocation.args, {
         stdio: options.capture ? [inputFd ?? 'ignore', 'pipe', 'pipe'] : [inputFd ?? 'ignore', 'inherit', 'inherit'],
         windowsHide: true,
+        timeout: options.timeoutMs,
+        killSignal: 'SIGKILL',
       });
       let stdout = '', stderr = '';
       // Discovery is bounded, including a malformed runtime that floods output.

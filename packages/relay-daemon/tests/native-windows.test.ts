@@ -118,7 +118,9 @@ test('native model discovery keeps model ids and excludes provider credentials',
   ] as const;
   for (const entry of cases) {
     const stub = `const relayRun = async () => ({code:0,stdout:${JSON.stringify(entry.output)},stderr:''});\n`;
-    const result = await localProcessExecStream('relay-native', [stub + nativeModelDiscoveryScript(entry.agent)]);
+    const result = await localProcessExecStream('relay-native', [stub + nativeModelDiscoveryScript(entry.agent)], {
+      env: { OPENAI_BASE_URL: 'https://api.openai.com/v1' },
+    });
     assert.equal(result.exit_code, 0, result.stderr);
     assert.deepEqual(parseAgentModels(entry.agent, result.stdout), entry.expected);
     for (const line of result.stdout.trim().split('\n')) {

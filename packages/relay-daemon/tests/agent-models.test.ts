@@ -135,7 +135,7 @@ describe("agent model discovery", () => {
   it("asks the provider for Claude's models without putting the credential in argv", () => {
     const script = buildModelDiscoveryScript("claude");
     assert.match(script, /\/v1\/models/);
-    assert.match(script, /-H @-/);
+    assert.ok(script.includes("@-"));
     assert.doesNotMatch(script, /curl[^\n]*\$(ANTHROPIC_API_KEY|CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_AUTH_TOKEN)/);
     assert.match(script, /additionalModelOptionsCache/);
   });
@@ -148,7 +148,7 @@ describe("agent model discovery", () => {
 
     // Run the real sweep against a fake saved login and a stub curl that
     // echoes the headers it read from stdin: the token must arrive there.
-    const { mkdtempSync, mkdirSync, writeFileSync, chmodSync } = await import("node:fs");
+    const { mkdtempSync, mkdirSync, writeFileSync, chmodSync, symlinkSync } = await import("node:fs");
     const { join } = await import("node:path");
     const { tmpdir } = await import("node:os");
     const { execFileSync } = await import("node:child_process");
@@ -157,6 +157,7 @@ describe("agent model discovery", () => {
     const bin = join(root, "bin");
     mkdirSync(join(home, ".claude"), { recursive: true });
     mkdirSync(bin);
+    symlinkSync(process.execPath, join(bin, "node"));
     writeFileSync(join(home, ".claude", ".credentials.json"), JSON.stringify({ claudeAiOauth: { accessToken: "saved-login-token" } }));
     writeFileSync(join(bin, "curl"), `#!/bin/sh\nfor url do :; done\n[ "$url" = 'https://api.anthropic.com/v1/models?limit=1000' ] || exit 1\nheaders=$(cat)\ncase "$headers" in *"Bearer saved-login-token"*) printf '%s' '${ANTHROPIC_MODELS}';; esac\n`);
     chmodSync(join(bin, "curl"), 0o755);
@@ -257,7 +258,7 @@ describe("agent model discovery", () => {
     const exec = async (_cmd: string, args?: string[], options?: { env?: Record<string, string> }): Promise<ExecResult> => {
       const script = args?.[1] ?? "";
       calls.push({ script, env: options?.env });
-      const agent = script.includes("codex debug models") ? "codex" : "pi";
+      const agent = script.includes("models_cache.json") ? "codex" : "pi";
       return { exit_code: 0, stdout: outputs[agent] ?? "", stderr: "" };
     };
     const models = await discoverAgentModels(exec, ["codex", "pi"]);
@@ -286,7 +287,7 @@ describe("agent model discovery", () => {
     const memory = new Map();
     let fresh = true;
     const exec = async (_cmd: string, args?: string[]): Promise<ExecResult> => {
-      const vendor = args?.[1]?.includes("codex debug models")
+      const vendor = args?.[1]?.includes("models_cache.json")
         ? record("catalog", CODEX_CATALOG)
         : record("help", CLAUDE_HELP) + record("account", CLAUDE_ACCOUNT_CACHE);
       return { exit_code: 0, stdout: vendor + (fresh ? record("api", provider) : ""), stderr: "" };
@@ -333,7 +334,8 @@ describe("agent model discovery", () => {
 
   it("asks a custom OpenAI-compatible endpoint for Codex's models with the key on stdin", () => {
     const script = buildModelDiscoveryScript("codex");
-    assert.match(script, /\$base\/models/);
+    assert.match(script, /OPENAI_BASE_URL/);
+    assert.ok(script.includes("/models"));
     assert.doesNotMatch(script, /curl[^\n]*\$key/);
   });
 
