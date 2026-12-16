@@ -34,7 +34,17 @@ for (const width of [375, 768, 1440]) {
           await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
           await page.evaluate(() => document.fonts.ready);
           await page.keyboard.press("Tab");
-          await page.evaluate(() => Promise.allSettled(document.getAnimations().filter(a => a.effect?.getTiming().iterations === 1).map(a => a.finished)));
+          // These checks measure settled layout, not animation playback.
+          // A finished promise can remain pending for an idle/paused animation.
+          await page.evaluate(() => new Promise<void>(resolve => {
+            for (const animation of document.getAnimations()) {
+              const endTime = animation.effect?.getComputedTiming().endTime;
+              if (typeof endTime === "number" && Number.isFinite(endTime) && animation.playbackRate !== 0) {
+                animation.finish();
+              }
+            }
+            requestAnimationFrame(() => resolve());
+          }));
           const findings = await page.evaluate(() => {
             const results = [];
             if (document.documentElement.scrollWidth > innerWidth + 1) results.push("overflow");

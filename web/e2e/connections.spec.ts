@@ -278,6 +278,7 @@ test("a Task Thread composer saves Connection changes to the Task", async ({ pag
   await expect.poll(() => grantSaves.length).toBe(1);
   expect(grantSaves[0].body).toEqual({
     expectedGrantIds: [],
+    expectedTargetId: "task-1",
     grants: [{ connectionId: mailbox.id, resources: ["inbox"], actions: mailbox.actions }],
   });
   await expect(composer.getByRole("button", { name: "Remove Gmail", exact: true })).toBeVisible();

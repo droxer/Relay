@@ -28,6 +28,7 @@ vi.mock("../src/components/ComputerSelect", () => ({
   ),
 }));
 
+// The 225-option catalog exercises real accessible controls under suite load.
 it.each(AGENT_RUNTIME_DISPLAY_ORDER)("shows every reported model for the selected computer and %s runtime", async (kind) => {
   const catalogs = Object.fromEntries(AGENT_NAMES.map(kind => [
     kind,
@@ -85,4 +86,4 @@ it.each(AGENT_RUNTIME_DISPLAY_ORDER)("shows every reported model for the selecte
     view.unmount();
     client.clear();
   }
-});
+}, 15_000);

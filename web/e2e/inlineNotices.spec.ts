@@ -195,7 +195,7 @@ for (const language of ["en", "zh-CN"] as const) for (const state of ["pending",
     if (touch) {
       const sizes = await page.locator(".manager-field input, .manager-field textarea, .manager-field select").evaluateAll(els => els.map(el => parseFloat(getComputedStyle(el).fontSize)));
       for (const size of sizes) expect(size).toBeGreaterThanOrEqual(16);
-      await expect(page.locator(".next-steps-send").first()).toHaveCSS("opacity", "1");
+      await expect(page.locator("button.next-steps-item").first()).toHaveCSS("opacity", "1");
     }
 
     // Composite actual theme surfaces before measuring text contrast, including

@@ -456,6 +456,7 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
             ? activeProject.members.filter(member => member.enabled && member.agentId === activeProject.botAgentId).map(member => member.agentId)
             : projectRoomAgentIds(activeProject, activeSession),
           crewAgentIds: activeProject.members.filter((member) => member.enabled).map((member) => member.agentId),
+          botAgentId: activeProject.botAgentId,
           projectLead: projectLeadDiscussion,
           botName: activeProject.botName,
         }

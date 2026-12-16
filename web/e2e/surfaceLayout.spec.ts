@@ -92,6 +92,10 @@ async function openPage(browser: Browser, path: string, touch: boolean, layout?:
     let body: unknown = { sessions: [session, waiting], agents: [], teams: [], workflows: [], tasks: [task, routine], nodes: [computer], projects: [], sandboxes: [], skills: [], ...fixtures };
     if (pathname.endsWith("/auth/me")) body = { authenticated: true, user: fixtures?.user ?? USER };
     if (pathname.endsWith("/threads/review-thread")) body = { ...session, ...thread };
+    if (Array.isArray(fixtures?.skills)) {
+      const skill = fixtures.skills.find((item: { id: string }) => pathname.endsWith(`/skills/${encodeURIComponent(item.id)}`));
+      if (skill) body = skill;
+    }
     await route.fulfill({ status: 200, contentType: "application/json", headers, body: JSON.stringify(body) });
   });
   await prepare?.(page);
@@ -1081,6 +1085,25 @@ const COLLECTION_RAILS = [
   ["/skills", ".skills-list"],
 ] as const;
 
+const collectionAgent = {
+  id: "layout-agent", displayName: "Layout agent", executorKind: "claude", enabled: true,
+  availability: "ready", supervisorUserId: USER.id, placements: [], skills: [], createdAt: stamp, updatedAt: stamp,
+};
+const collectionSkill = {
+  id: "layout-skill", slug: "layout-skill", name: "Layout skill", displayName: "Layout skill",
+  ownerUserId: USER.id, namespace: "studio", visibility: "private", source: "authored",
+  description: "Check the release layout.", grantedAgentIds: [], createdAt: stamp, updatedAt: stamp,
+  currentRevisionId: "layout-r1", stableRevisionId: "layout-r1", files: [], assignments: [],
+  revisions: [{ id: "layout-r1", revision: 1, createdAt: stamp }],
+};
+const collectionFixtures = {
+  sessions: [], agents: [collectionAgent], projects: [refreshProject], skills: [collectionSkill],
+  teams: [{ id: "layout-team", name: "Layout team", ownerUserId: USER.id, enabled: true,
+    computerId: "node:layout", members: [collectionAgent], memberAgentIds: [collectionAgent.id], createdAt: stamp, updatedAt: stamp }],
+  workflows: [{ id: "layout-workflow", name: "Layout workflow", ownerUserId: USER.id, enabled: true,
+    computerId: "node:layout", projectId: null, kind: "steps", workflowSteps: [], createdAt: stamp, updatedAt: stamp }],
+};
+
 async function collectionHeader(page: Page, rail: string) {
   return page.locator(`${rail} > .page-header`).evaluate((header) => {
     const title = header.querySelector<HTMLElement>(".page-header-title")!;
@@ -1107,7 +1130,7 @@ test("collection headers share one recipe across agents, teams, projects, and sk
   test.slow();
   const measured = [];
   for (const [path, rail] of COLLECTION_RAILS) {
-    const page = await openPage(browser, path, false, skillsList);
+    const page = await openPage(browser, path, false, skillsList, undefined, collectionFixtures);
     await expect(page.locator(`${rail} > .page-header`)).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`${path.slice(1)}-desktop.png`) });
     measured.push({ path, ...await collectionHeader(page, rail) });
@@ -1133,7 +1156,7 @@ test("collection headers share one recipe across agents, teams, projects, and sk
   // screen; a rail behind an open thread stands down instead (its plus would
   // land on the thread's own bar).
   for (const [path, rail] of COLLECTION_RAILS) {
-    const page = await openPage(browser, path, true, skillsList, undefined, { sessions: [] });
+    const page = await openPage(browser, path, true, skillsList, undefined, collectionFixtures);
     expect((await collectionHeader(page, rail)).display, path).toBe("none");
     await page.screenshot({ path: testInfo.outputPath(`${path.slice(1)}-phone.png`) });
     await expect(page.locator(".mobile-topbar-tools").getByRole("button", { name: /^New \S+$/ })).toHaveCount(1);
@@ -1270,11 +1293,15 @@ for (const [theme, language, seniorBadge, roleName] of [
       computerId: "node:layout", supervisorUserId: "review-user",
       placements: [{ id: "placement", daemonNodeId: "layout", computerId: "node:layout", desiredState: "active", status: "ready" }],
     };
+    const bot = { ...agent, id: "role-bot", displayName: "Review bot" };
     const project = {
       id: "proj-role", name: "Role Layout", ownerUserId: USER.id, computerId: "node:layout",
-      enabled: true, leadAgentId: agent.id, version: 1, workspaceLayout: "project", workspaceSubpath: "projects/role",
+      enabled: true, botAgentId: bot.id, botAgent: bot, version: 1, workspaceLayout: "project", workspaceSubpath: "projects/role",
       createdAt: stamp, updatedAt: stamp,
-      members: [{ agentId: agent.id, role: "reviewer", roleLevel: "senior", responsibilities: "Review UI", enabled: true }],
+      members: [
+        { agentId: agent.id, role: "reviewer", roleLevel: "senior", responsibilities: "Review UI", enabled: true },
+        { agentId: bot.id, role: "reviewer", roleLevel: "senior", responsibilities: "Coordinate reviews", enabled: true },
+      ],
     };
     const assignedTask = { ...task, projectId: project.id, status: "assigned", assignedAgentId: agent.id, assignedAgent: "claude" };
     const page = await openPage(browser, "/projects/proj-role", false, undefined, undefined, {
@@ -1581,7 +1608,9 @@ for (const presentation of [...artifactPresentations, ...systemArtifactPresentat
 
   const transcript = page.locator(".msg-agent");
   await expect(page.locator("html")).toHaveAttribute("data-theme", resolved);
-  await expect(transcript.locator('img[alt="Image from Codex"]')).toHaveJSProperty("naturalWidth", 1);
+  const embeddedImage = transcript.locator('img[alt="Image from Codex"]');
+  await embeddedImage.scrollIntoViewIfNeeded();
+  await expect(embeddedImage).toHaveJSProperty("naturalWidth", 1);
   const chart = transcript.getByRole("button", { name: "Quarterly chart" });
   await expect(chart.locator('.md-file-icon [data-format="image"]')).toBeVisible();
   if (touch) await chart.tap();
@@ -1728,6 +1757,8 @@ for (const presentation of artifactPresentations) test(`artwork preview retries 
     return reads === 1 ? route.fulfill({ status: 503, body: "Unavailable" })
       : route.fulfill({ contentType: "image/svg+xml", body: svg });
   });
+  // The header can paint before its session-scoped toggle has a Thread.
+  await expect(page.locator(".msg-agent")).toBeVisible();
   await page.getByRole("button", { name: "Toggle the files panel" }).click();
   const drawer = page.locator(".thread-space-panel");
   await expect(page.locator("html")).toHaveAttribute("data-theme", presentation.resolved);
@@ -2460,7 +2491,7 @@ test("empty directories give one invitation without asking for a selection", asy
 });
 
 test("Skills card search keeps the icon beside the field on a phone", async ({ browser }) => {
-  const page = await openPage(browser, "/skills", true);
+  const page = await openPage(browser, "/skills", true, undefined, undefined, { skills: [collectionSkill] });
   const search = page.locator(".skills-cards-search");
   await expect(search).toBeVisible();
   const offset = await search.evaluate((row) => {
