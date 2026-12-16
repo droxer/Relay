@@ -63,9 +63,14 @@ it.each(["feishu", "telegram"])("guides a %s admin through setup, pairing and ac
   const button = (key: string) => screen.getByRole<HTMLButtonElement>("button", { name: "admin.v2." + key });
   const feishu = await screen.findByRole("radio", { name: /Feishu/ });
   expect(feishu.getAttribute("aria-checked")).toBe("true");
+  const guideLink = (provider: string) => screen.getByRole("link", { name: `admin.v2.chat_open_${provider}` });
+  expect(guideLink("feishu").getAttribute("href")).toBe("https://open.feishu.cn/app");
   fireEvent.click(screen.getByRole("radio", { name: "Telegram" }));
-  expect(screen.getByText("admin.v2.chat_callback_help_telegram")).toBeTruthy();
+  expect(guideLink("telegram").getAttribute("href")).toBe("https://t.me/BotFather");
+  expect(screen.queryByText("admin.v2.chat_credentials_feishu")).toBeNull();
+  expect(screen.getByText("admin.v2.chat_public_url_help")).toBeTruthy();
   if (!telegram) fireEvent.click(feishu);
+  expect(screen.getByText(`admin.v2.chat_credentials_${provider}`)).toBeTruthy();
   fill("chat-public-base-url", "https://relay.test");
   fireEvent.click(button("chat_create"));
   if (telegram) {
