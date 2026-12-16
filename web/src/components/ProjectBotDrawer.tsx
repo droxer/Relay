@@ -47,6 +47,12 @@ function useProjectChannel(provider: "feishu" | "telegram", initial: ProjectList
   const selected = options.data?.selected ?? "";
   const channelChanged = choice !== undefined && choice !== selected;
   const connections = options.data?.connections ?? [];
+  const names = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const { name } of connections) {
+    if (names.has(name)) duplicates.add(name);
+    names.add(name);
+  }
   const channelField = CHANNELS_ENABLED && (
     <Field label={provider === "feishu" ? "Feishu / 飞书" : "Telegram"} wrapper="div" hint={t("admin.v2.channel_hint")}>
       {options.isError ? <small role="alert">{options.error.message}</small> : null}
@@ -56,7 +62,12 @@ function useProjectChannel(provider: "feishu" | "telegram", initial: ProjectList
           {selected && !connections.some(item => item.id === selected) ? (
             <label><RadioGroupItem value={selected} disabled /> {t("admin.v2.channel_inactive")}</label>
           ) : null}
-          {connections.map(item => <label key={item.id}><RadioGroupItem value={item.id} /> {item.name}</label>)}
+          {connections.map(item => (
+            <label key={item.id}>
+              <RadioGroupItem value={item.id} /> {item.name}
+              {duplicates.has(item.name) && <code className="break-all"> · {item.id}</code>}
+            </label>
+          ))}
         </RadioGroup>
       ) : null}
     </Field>
