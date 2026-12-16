@@ -9,8 +9,13 @@ export function getProjectManager(id: string, signal?: AbortSignal): Promise<Pro
 export function listThreadProposals(projectId: string, threadId: string, signal?: AbortSignal): Promise<{ proposals: ManagerProposal[] }> {
   return apiJson(`${path(projectId)}/proposals?${new URLSearchParams({ threadId })}`, { signal });
 }
-export function saveProjectBot(id: string, agent: CreateAgentInput | null, expectedVersion: number): Promise<ProjectManagerResponse> {
-  return apiJson(path(id), { method: "PUT", body: { agent, expectedVersion } });
+export function feishuOptions(id: string, signal?: AbortSignal): Promise<{
+  selected: string | null; connections: { id: string; name: string }[];
+}> {
+  return apiJson(`/feishu/projects/${encodeURIComponent(id)}`, { signal });
+}
+export function saveProjectBot(id: string, agent: CreateAgentInput | null, expectedVersion: number, feishuIntegrationId?: string | null): Promise<ProjectManagerResponse> {
+  return apiJson(path(id), { method: "PUT", body: { agent, expectedVersion, feishuIntegrationId } });
 }
 /** Starts a new Project Conversation with the current bot as its first Agent. */
 export function openProjectLeadConversation(id: string): Promise<{ threadId: string; agentId: string }> {

@@ -1,0 +1,162 @@
+import asyncio
+import json
+from types import SimpleNamespace
+
+import httpx
+import pytest
+from cryptography.fernet import Fernet
+
+import test_project_manager_api as manager
+from relay.api.chat import feishu
+from relay.chat import feishu as provider
+from relay.chat.provider_health import probe_chat_integration
+
+setup_env = manager.setup_env
+
+
+@pytest.fixture(autouse=True)
+def channels(monkeypatch):
+    monkeypatch.setenv("RELAY_CHANNELS_ENABLED", "1")
+    monkeypatch.setenv("RELAY_CHAT_SECRET_KEY", Fernet.generate_key().decode())
+
+
+def test_feishu_project_conversation(setup_env, monkeypatch):
+    app, client, node, project, *_ = setup_env
+    manager._ready(app, node)
+    store = app.state.context.chat_store
+    connection = store.create_integration(
+        {
+            "provider": "feishu",
+            "config": {"appId": "cli_test"},
+            "secrets": {"verificationToken": "verify", "appSecret": "test"},
+        }
+    )["id"]
+    url = f"/api/v1/feishu/events/{connection}"
+    options = f"/api/v1/feishu/projects/{project['id']}"
+    bot_url = f"/api/v1/projects/{project['id']}/manager"
+    body = {
+        "agent": {"displayName": "Atlas", "executorKind": "codex", "defaultRole": "planner"},
+        "expectedVersion": project["version"],
+        "feishuIntegrationId": connection,
+    }
+    assert client.put(bot_url, json=body).status_code == 409
+    challenge = {"type": "url_verification", "token": "verify", "challenge": "proof"}
+    assert client.post(url, json=challenge).json() == {"challenge": "proof"}
+    assert client.post(url, json={**challenge, "token": "wrong"}).status_code == 401
+    store.add_identity_link(connection, {"externalUserId": "ou_me", "userId": project["ownerUserId"]})
+    store.add_allowed_conversation(connection, {"conversationId": "oc_dm"})
+    store.check_integration(connection, provider_health=(True, "OK"))
+    store.activate_integration(connection)
+    assert client.get(options).json()["selected"] is None
+    replies, threads = [], []
+
+    async def finish(_):
+        command = manager._take_command(app, node)
+        threads.append(command["sessionId"])
+        manager._complete(app, node, command, threads[-1], agent_log="Tomorrow")
+
+    async def reply(settings, message_id, text):
+        replies.append(text)
+
+    monkeypatch.setattr(feishu, "reply", reply)
+    monkeypatch.setattr(feishu, "asyncio", SimpleNamespace(sleep=finish))
+    event = {
+        "header": {
+            "token": "verify",
+            "app_id": "cli_test",
+            "event_type": "im.message.receive_v1",
+            "tenant_key": "tenant",
+        },
+        "event": {
+            "sender": {"sender_type": "user", "sender_id": {"open_id": "ou_me"}},
+            "message": {
+                "chat_type": "p2p",
+                "message_type": "text",
+                "chat_id": "oc_dm",
+                "message_id": "om_1",
+                "content": json.dumps({"text": "When?"}),
+            },
+        },
+    }
+    message = event["event"]["message"]
+    message["content"] = json.dumps({"text": "/id"})
+    assert client.post(url, json=event).status_code == 200
+    assert replies.pop() == "open_id = ou_me\nchat_id = oc_dm"
+    message["content"] = json.dumps({"text": "When?"})
+    assert client.post(url, json=event).status_code == 200
+    assert not replies
+    saved = client.put(bot_url, json=body).json()["project"]
+    assert client.get(options).json()["selected"] == connection
+    for field, value in [("chat_type", "group"), ("chat_id", "other")]:
+        original = message[field]
+        message[field] = value
+        assert client.post(url, json=event).status_code == 200
+        message[field] = original
+    assert not replies
+    for index in (1, 2):
+        message["message_id"] = f"om_{index}"
+        assert client.post(url, json=event).status_code == 200
+        assert replies[-1] == "Tomorrow"
+    assert len(threads) == 2 and threads[0] == threads[1]
+    other = client.post(
+        "/api/v1/projects",
+        json={
+            "name": "Second",
+            "daemonNodeId": node["id"],
+            "members": [],
+        },
+    ).json()["project"]
+    second = client.put(
+        f"/api/v1/projects/{other['id']}/manager",
+        json={
+            **body,
+            "expectedVersion": other["version"],
+            "agent": {**body["agent"], "displayName": "Nova"},
+        },
+    )
+    assert second.status_code == 200, second.text
+    message["message_id"] = "om_3"
+    assert client.post(url, json=event).status_code == 200
+    menu = replies.pop()
+    assert "@Atlas" in menu and "@Nova" in menu
+    assert len(threads) == 2
+    message.update(message_id="om_4", content=json.dumps({"text": "@Nova What next?"}))
+    assert client.post(url, json=event).status_code == 200
+    assert replies.pop() == "Tomorrow"
+    assert len(threads) == 3 and threads[-1] != threads[0]
+    assert app.state.context.session_store.get_session_header(threads[-1])["projectId"] == other["id"]
+    assert (
+        client.put(bot_url, json={**body, "expectedVersion": saved["version"], "feishuIntegrationId": None}).status_code
+        == 200
+    )
+    message.update(message_id="om_5", content=json.dumps({"text": "@Atlas Hello"}))
+    assert client.post(url, json=event).status_code == 200
+    assert "@Atlas" not in replies.pop()
+    assert len(threads) == 3
+
+
+def test_feishu_probe_and_reply(monkeypatch):
+    settings = {
+        "provider": "feishu",
+        "config": {"appId": "cli_test"},
+        "secrets": {"appSecret": "secret", "verificationToken": "verify"},
+    }
+    sent = []
+
+    def handle(request):
+        assert request.url.host == "open.feishu.cn"
+        body = json.loads(request.content)
+        if request.url.path == "/open-apis/auth/v3/tenant_access_token/internal":
+            assert body == {"app_id": "cli_test", "app_secret": "secret"}
+            return httpx.Response(200, json={"code": 0, "tenant_access_token": "access"})
+        assert request.url.path == "/open-apis/im/v1/messages/om_1/reply"
+        assert request.headers["Authorization"] == "Bearer access"
+        assert body["msg_type"] == "text"
+        sent.append(json.loads(body["content"])["text"])
+        return httpx.Response(200, json={"code": 0})
+
+    client = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: client(transport=httpx.MockTransport(handle), **kw))
+    assert asyncio.run(probe_chat_integration(settings))[0]
+    asyncio.run(provider.reply(settings, "om_1", "明天"))
+    assert sent == ["明天"]

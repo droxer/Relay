@@ -30,7 +30,7 @@ import {
   ProviderAvatar,
   providerLabel,
   statusTone,
-  TELEGRAM_CREDENTIAL_FIELDS,
+  credentialFields,
 } from "./ChannelPrimitives";
 import { ChannelDetail } from "./ChannelDetail";
 import { Alert } from "@/components/ui/alert";
@@ -53,6 +53,7 @@ export function ChannelsView({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { confirm } = useDialogs();
+  const [provider, setProvider] = useState<"telegram" | "feishu">("telegram");
   const [displayName, setDisplayName] = useState("Telegram Bot");
   const [tenantId, setTenantId] = useState("");
   // Chat providers post webhooks straight to the backend, so this defaults to
@@ -90,7 +91,7 @@ export function ChannelsView({
     queryKey: CHAT_INTEGRATIONS_KEY,
     queryFn: async ({ signal }) => (await listChatIntegrations(signal)).integrations,
   });
-  const integrations = (query.data ?? []).filter((integration) => integration.provider === "telegram");
+  const integrations = (query.data ?? []).filter((integration) => integration.provider === "telegram" || integration.provider === "feishu");
   const selected = useMemo(
     () => integrations.find((integration) => integration.id === selectedId) ?? integrations[0] ?? null,
     [integrations, selectedId],
@@ -167,7 +168,7 @@ export function ChannelsView({
     if (!displayName.trim()) nextFieldErrors.displayName = t("admin.v2.chat_error_name_required");
     const normalizedPublicBaseUrl = normalizePublicBaseUrl(publicBaseUrl.trim());
     if (!normalizedPublicBaseUrl) nextFieldErrors.publicBaseUrl = t("admin.v2.chat_error_public_url");
-    const fields = TELEGRAM_CREDENTIAL_FIELDS;
+    const fields = credentialFields(provider);
     const missing = fields.find((field) => !credentials[field.key]?.trim());
     if (missing) {
       nextFieldErrors.credential = t("admin.v2.chat_error_field_required", { field: t(missing.labelKey) });
@@ -191,7 +192,7 @@ export function ChannelsView({
       fields.filter((field) => field.secret).map((field) => [field.key, credentials[field.key].trim()]),
     );
     const created = await mutate("create", () => createChatIntegration({
-      provider: "telegram",
+      provider,
       displayName: displayName.trim(),
       tenantId: tenantId.trim() || undefined,
       secrets,
@@ -213,6 +214,13 @@ export function ChannelsView({
 
 
   const createFormProps = {
+    provider,
+    onProviderChange: (next: "telegram" | "feishu") => {
+      if (displayName === providerLabel(provider) + " Bot") setDisplayName(providerLabel(next) + " Bot");
+      setProvider(next);
+      setCredentials({});
+      setCreateFieldErrors({});
+    },
     displayName,
     tenantId,
     publicBaseUrl,
@@ -284,7 +292,7 @@ export function ChannelsView({
         <div className="adm-chat-stage">
           <div className="adm-chat-stage-intro">
             <div className="adm-chat-stage-mark">
-              <ProviderAvatar provider="telegram" size="hero" />
+              <ProviderAvatar provider={provider} size="hero" />
             </div>
             <RelayEmptyState
               className="adm-chat-stage-empty"

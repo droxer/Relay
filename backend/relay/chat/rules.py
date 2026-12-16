@@ -3,10 +3,10 @@
 from typing import Any, Literal
 from urllib.parse import urlparse, urlunsplit
 
-ChatProvider = Literal["discord", "telegram", "lark"]
+ChatProvider = Literal["discord", "telegram", "feishu", "lark"]
 ChatIntegrationStatus = Literal["draft", "active", "degraded", "disabled"]
 
-CHAT_PROVIDERS = {"discord", "telegram", "lark"}
+CHAT_PROVIDERS = {"discord", "telegram", "feishu", "lark"}
 CHAT_STATUSES = {"draft", "active", "degraded", "disabled"}
 
 SECRET_FIELDS = {
@@ -22,7 +22,7 @@ SECRET_FIELDS = {
 
 def _provider(value: Any) -> ChatProvider:
     if value not in CHAT_PROVIDERS:
-        raise ValueError("provider must be discord, telegram, or lark.")
+        raise ValueError("provider must be discord, telegram, feishu, or lark.")
     return value
 
 

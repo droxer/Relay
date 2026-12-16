@@ -24,7 +24,7 @@ describe("Admin channel setup navigation", () => {
     assert.match(primitives, /chat_field_bot_token/);
     assert.match(primitives, /idPrefix = "chat"/);
     assert.match(primitives, /adm-chat-section/);
-    assert.match(primitives, /adm-chat-provider-static/);
+    assert.match(primitives, /value="feishu"/);
     const detail = await readFile(resolve("web/src/components/admin/ChannelDetail.tsx"), "utf8");
     assert.match(detail, /chat-edit-public-base-url/);
     assert.match(detail, /updateChatIntegration/);
@@ -33,7 +33,7 @@ describe("Admin channel setup navigation", () => {
     assert.match(channelsPage, /ChannelsView/);
     assert.match(channelsPage, /showToolbarCreate=\{false\}/);
     assert.doesNotMatch(setupSource, /value="lark"/);
-    assert.match(englishCopy, /"sub_channels": "Telegram channels\."/);
+    assert.match(englishCopy, /"sub_channels": "Telegram and Feishu channels\."/);
     assert.match(englishCopy, /"chat_stage_title"/);
     assert.match(englishCopy, /"chat_live_title"/);
     assert.doesNotMatch(englishCopy, /Lark/);

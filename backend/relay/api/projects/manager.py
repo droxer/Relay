@@ -15,6 +15,7 @@ from ...tasks.prerequisites import PrerequisiteError
 from ...persistence.project.store import ProjectVersionConflict
 from ...persistence.sql import names_no_uuid_row
 from ...daemon_registry.records import DeletedDaemonNodeError
+from ...chat.feishu import choices
 from ..actors import bearer_token, request_actor
 from ..bodies import JsonBodyDep
 from ..deps import AppContextDep
@@ -35,6 +36,13 @@ def _owned(ctx: AppContextDep, request: Request, project_id: str, *, writable: b
     if writable and (code := project_work_error(project)):
         raise HTTPException(409, code)
     return project
+
+
+@router.get("/feishu/projects/{project_id}")
+def feishu_choices(project_id: str, request: Request, ctx: AppContextDep) -> dict[str, Any]:
+    project = _owned(ctx, request, project_id)
+    return {"connections": choices(ctx.chat_store, project["ownerUserId"]),
+            "selected": project.get("feishuIntegrationId")}
 
 
 @router.get("/projects/{project_id}/manager")
@@ -65,6 +73,16 @@ def set_manager(project_id: str, request: Request, ctx: AppContextDep, *, _reque
             if "agentId" in _request_body:
                 raise ManagerError("project_bot_invalid", 400)
             patch = private_bot_patch(ctx, project, _request_body["agent"])
+            if not patch["botAgent"]:
+                patch["feishuIntegrationId"] = None
+            elif "feishuIntegrationId" in _request_body:
+                selected = _request_body["feishuIntegrationId"]
+                if selected is not None and (
+                    not ctx.settings.channels_enabled or
+                    selected not in [item["id"] for item in choices(ctx.chat_store, project["ownerUserId"])]
+                ):
+                    raise ManagerError("feishu_connection_unavailable", 409)
+                patch["feishuIntegrationId"] = selected
         else:
             if project.get("botAgent"):
                 raise ManagerError("project_bot_private")

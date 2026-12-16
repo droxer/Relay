@@ -363,6 +363,9 @@ Task independently of its assignment. Project runs may access only their
 admitted Project.
 The owner can start a discussion from the dashboard or address the bot by
 name in a Project Conversation. Edits preserve its identity and history.
+The owner can enable an active, linked Feishu connection separately for each
+Project Bot. Private text messages continue a Project Conversation for that
+sender and bot. Deleting the bot removes its connection selection.
 _Avoid_: Project Manager, Project Owner, global Agent Role
 
 **Relay MCP**:

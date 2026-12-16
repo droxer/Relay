@@ -43,7 +43,7 @@ WEB_UI_ROUTE_ROOTS = frozenset(
 
 # Chat channels: the gateway's internal API and the admin surface that
 # configures it. They are published together or not at all.
-CHANNEL_ROUTE_PREFIXES = ("/internal/chat/", "/admin/chat-integrations")
+CHANNEL_ROUTE_PREFIXES = ("/internal/chat/", "/admin/chat-integrations", "/feishu/")
 
 
 def is_channel_route(path: str) -> bool:

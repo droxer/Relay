@@ -38,7 +38,7 @@ interface CreateAgentDialogProps {
   userId: string;
   /** Fires once the agent exists on the backend, so the caller can select it right away. */
   onCreated?: (agent: UserAgent) => void;
-  projectBot?: { project: ProjectListItem; save: (profile: CreateAgentInput | null) => Promise<void> };
+  projectBot?: { channelField?: React.ReactNode; channelChanged?: boolean; project: ProjectListItem; save: (profile: CreateAgentInput | null) => Promise<void> };
 }
 
 /**
@@ -143,7 +143,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
   const modelProblem = modelIdProblem(model);
 
   const hasUnsavedChanges = project ? (
-    profileImageUrl !== initialBotAvatar || displayName !== (project.botName ?? "") || pickedExecutorKind !== (bot?.executorKind ?? "")
+    projectBot?.channelChanged || profileImageUrl !== initialBotAvatar || displayName !== (project.botName ?? "") || pickedExecutorKind !== (bot?.executorKind ?? "")
     || defaultRole !== (bot?.defaultRole ?? "planner") || roleLevel !== (bot?.roleLevel ?? "")
     || modelPick.model !== (bot?.modelPolicy.model ?? "")
   ) : Boolean(
@@ -258,6 +258,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
               placeholder={t("project_manager.title")} />
           </Field>
         ) : null}
+        {projectBot?.channelField}
         {project ? (
           <Field label={t("project_manager.bot_icon")} labelId={avatarLabelId} wrapper="div"
             hint={!isPresetAvatarUrl("project-bots", profileImageUrl) ? t("project_manager.keep_avatar") : undefined}>

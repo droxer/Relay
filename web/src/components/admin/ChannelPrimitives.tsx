@@ -9,6 +9,7 @@ import {
   ICON,
 } from "../icons";
 import { useTranslation } from "react-i18next";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -28,6 +29,14 @@ import type { ChatIntegration, ChatProvider, Tone } from "../../types";
 export const TELEGRAM_CREDENTIAL_FIELDS = [
   { key: "botToken", secret: true, labelKey: "admin.v2.chat_field_bot_token" },
 ] as const;
+
+export function credentialFields(provider: ChatProvider) {
+  return provider === "feishu" ? [
+    { key: "appId", secret: false, labelKey: "admin.v2.feishu_app_id" },
+    { key: "appSecret", secret: true, labelKey: "admin.v2.feishu_app_secret" },
+    { key: "verificationToken", secret: true, labelKey: "admin.v2.feishu_token" },
+  ] as const : TELEGRAM_CREDENTIAL_FIELDS;
+}
 
 export function providerLabel(provider: ChatProvider): string {
   return provider[0].toUpperCase() + provider.slice(1);
@@ -55,7 +64,7 @@ function ProviderGlyph({ provider }: { provider: ChatProvider }) {
       </svg>
     );
   }
-  if (provider === "lark") {
+  if (provider === "lark" || provider === "feishu") {
     return (
       <svg viewBox="0 0 33 25.37" width="1em" height="1em" aria-hidden="true" focusable="false">
         <path
@@ -144,6 +153,7 @@ export function normalizePublicBaseUrl(value: string): string | undefined {
 }
 
 export function ChannelCreateForm({
+  provider, onProviderChange,
   displayName,
   tenantId,
   publicBaseUrl,
@@ -162,6 +172,8 @@ export function ChannelCreateForm({
   onCancel,
   idPrefix = "chat",
 }: {
+  provider: "feishu" | "telegram";
+  onProviderChange: (value: "feishu" | "telegram") => void;
   displayName: string;
   tenantId: string;
   publicBaseUrl: string;
@@ -191,7 +203,11 @@ export function ChannelCreateForm({
       noValidate
     >
       <Field label={t("admin.v2.chat_provider")} wrapper="div">
-        <span className="adm-chat-provider-static">Telegram</span>
+        <RadioGroup<"telegram" | "feishu"> aria-label={t("admin.v2.chat_provider")} className="flex gap-4"
+          value={provider} onValueChange={onProviderChange} disabled={busy}>
+          <label><RadioGroupItem value="telegram" /> Telegram</label>
+          <label><RadioGroupItem value="feishu" /> Feishu / 飞书</label>
+        </RadioGroup>
       </Field>
       <Field
         label={t("admin.v2.chat_display_name")}
@@ -239,7 +255,7 @@ export function ChannelCreateForm({
           aria-describedby={fieldErrors.publicBaseUrl ? `${idPrefix}-public-base-url-error` : undefined}
         />
       </Field>
-      {TELEGRAM_CREDENTIAL_FIELDS.map((field) => (
+      {credentialFields(provider).map((field) => (
         <Field
           key={field.key}
           label={t(field.labelKey)}
@@ -260,7 +276,7 @@ export function ChannelCreateForm({
           />
         </Field>
       ))}
-      <small>{t("admin.v2.chat_telegram_secret_generated")}</small>
+      <small>{t(provider === "telegram" ? "admin.v2.chat_telegram_secret_generated" : "admin.v2.chat_callback_help_feishu")}</small>
       {onCancel ? (
         <div className="adm-form-actions">
           <Button size="cta" type="button" variant="ghost" onClick={onCancel} disabled={busy}>
