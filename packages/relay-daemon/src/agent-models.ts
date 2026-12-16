@@ -1,6 +1,8 @@
 import { commandExecution, GROK_MODELS_SIGNED_OUT, nativeWindowsExecution, shellQuote } from "relay-core";
 import { defaultModelDiscoveryScript } from "./agent-default-models.js";
 import { nativeModelDiscoveryScript } from "./native-discovery.js";
+import { providerModelRequestScript } from "./provider-models.js";
+import { codexCatalogDiscoveryScript } from "./codex-models.js";
 import { agentCredentialEnv, customModelEndpointAgents, runAsAgent, type AgentExecutor, type AgentName } from "relay-core";
 
 // ── Agent model discovery ───────────────────────────────────────────────────
@@ -18,8 +20,8 @@ import { agentCredentialEnv, customModelEndpointAgents, runAsAgent, type AgentEx
 //           a custom OPENAI_BASE_URL, that endpoint's `/models` instead.
 //           The catalog carries each model's full instructions (hundreds of
 //           KB), so the sweep keeps only the slug/visibility/priority keys.
-//   pi      `pi --list-models` — only providers it can authenticate.
-//   opencode  `opencode models` — provider-qualified ids.
+//   pi      Refresh its catalog, then `pi --list-models` — authenticated providers.
+//   opencode  Refresh v1's catalog or query a fresh v2 standalone instance.
 //   antigravity  `agy models` — tab-separated model id and label.
 //   grok         `grok models` — bulleted model ids and `Default model:` line.
 //
@@ -38,7 +40,6 @@ const MODEL_ID_MAX_LENGTH = 128;
 const MAX_MODEL_DISCOVERY_OUTPUT = 4 * 1024 * 1024;
 const DEFAULT_MODEL_DISCOVERY_TIMEOUT_MS = 10_000;
 const RECORD_SEPARATOR = "\t";
-const PROVIDER_LIST_TIMEOUT_SECONDS = 8;
 
 // Each source prints one `<source>\t<base64 payload>` record. The commands are
 // constants; nothing caller-supplied reaches the shell.
@@ -60,8 +61,8 @@ const CLAUDE_SAVED_LOGIN_TOKEN = [
 const ANTHROPIC_MODELS_REQUEST = [
   CLAUDE_SAVED_LOGIN_TOKEN,
   'base="${ANTHROPIC_BASE_URL:-https://api.anthropic.com}"; base="${base%/}"; base="${base%/v1}"',
-  `models() { curl -fsS --max-time ${PROVIDER_LIST_TIMEOUT_SECONDS} -H @- -H 'anthropic-version: 2023-06-01' "$@" "$base/v1/models?limit=1000" 2>/dev/null | emit api; }`,
-  "oauth() { printf 'authorization: Bearer %s\\n' \"$1\" | models -H 'anthropic-beta: oauth-2025-04-20'; }",
+  `models() { { cat; printf 'anthropic-version: 2023-06-01\\n'; } | node --input-type=module -e ${shellQuote(providerModelRequestScript("claude"))} 2>/dev/null | emit api; }`,
+  "oauth() { printf 'authorization: Bearer %s\\nanthropic-beta: oauth-2025-04-20\\n' \"$1\" | models; }",
   "if command -v curl >/dev/null 2>&1; then",
   "  if [ -n \"${ANTHROPIC_API_KEY:-}\" ]; then printf 'x-api-key: %s\\n' \"$ANTHROPIC_API_KEY\" | models",
   "  elif [ -n \"${CLAUDE_CODE_OAUTH_TOKEN:-}\" ]; then oauth \"$CLAUDE_CODE_OAUTH_TOKEN\"",
@@ -77,29 +78,61 @@ const OPENAI_ENDPOINT_MODELS_REQUEST = [
   'base="${OPENAI_BASE_URL:-}"; base="${base%/}"; key="${OPENAI_API_KEY:-${CODEX_API_KEY:-}}"',
   'case "$base" in ""|https://api.openai.com|https://api.openai.com/v1) ;; *)',
   "  if [ -n \"$key\" ] && command -v curl >/dev/null 2>&1; then",
-  `    printf 'authorization: Bearer %s\\n' "$key" | curl -fsS --max-time ${PROVIDER_LIST_TIMEOUT_SECONDS} -H @- "$base/models" 2>/dev/null | emit api`,
+  `    printf 'authorization: Bearer %s\\n' "$key" | node --input-type=module -e ${shellQuote(providerModelRequestScript("codex"))} 2>/dev/null | emit api`,
   "  fi;;",
   "esac",
 ].join("\n");
 
+// Leave time inside the sweep deadline to read cached models when refreshing
+// is slow. Node is also available in the guest and on macOS without `timeout`.
+function boundedModelCommand(command: string, args: string[], timeoutMs: number): string {
+  const script = `const { spawnSync } = require('node:child_process');
+const result = spawnSync(${JSON.stringify(command)}, ${JSON.stringify(args)}, {
+  timeout: ${timeoutMs}, killSignal: 'SIGKILL', maxBuffer: ${MAX_MODEL_DISCOVERY_OUTPUT}, stdio: ['ignore', 'pipe', 'ignore'],
+});
+if (result.status === 0) process.stdout.write(result.stdout);
+process.exitCode = result.status === 0 ? 0 : 1;`;
+  return `node -e ${shellQuote(script)}`;
+}
+
 const MODEL_SOURCES: Record<AgentName, readonly string[]> = {
   claude: [
-    "if command -v claude >/dev/null 2>&1; then claude --help 2>/dev/null | emit help; fi",
+    `if command -v claude >/dev/null 2>&1; then ${boundedModelCommand("claude", ["--help"], 2_000)} 2>/dev/null | emit help; fi`,
     'f="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"; if [ -f "$f" ]; then emit settings < "$f"; fi',
     // `.claude.json` also holds project history; keep only the cached options.
     'f="${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json"; if [ -f "$f" ]; then tr -d \'\\n\' < "$f" | grep -oE \'"additionalModelOptionsCache":[[:space:]]*\\[([^][]|\\[[^][]*\\])*\\]\' | emit account; fi',
     ANTHROPIC_MODELS_REQUEST,
   ],
   codex: [
-    'catalog=""; if command -v codex >/dev/null 2>&1; then catalog=$(codex debug models 2>/dev/null); fi',
-    'f="${CODEX_HOME:-$HOME/.codex}/models_cache.json"; if [ -z "$catalog" ] && [ -f "$f" ]; then catalog=$(cat "$f"); fi',
-    `printf '%s' "$catalog" | grep -oE '"(slug|visibility|priority)":[[:space:]]*("[^"]*"|-?[0-9]+)' | emit catalog`,
+    // A proxy's own catalog is authoritative; probing the vendor first can
+    // exhaust the sweep deadline before the proxy is ever asked.
+    'case "${OPENAI_BASE_URL:-}" in ""|https://api.openai.com|https://api.openai.com/|https://api.openai.com/v1|https://api.openai.com/v1/)',
+    `  catalog=""; if command -v codex >/dev/null 2>&1; then catalog=$(${boundedModelCommand("codex", ["debug", "models"], 5_000)} 2>/dev/null); fi`,
+    `  printf '%s' "$catalog" | node --input-type=module -e ${shellQuote(codexCatalogDiscoveryScript)} 2>/dev/null | emit catalog;;`,
+    'esac',
     OPENAI_ENDPOINT_MODELS_REQUEST,
   ],
-  // Pi prints its table on stderr.
-  pi: ["if command -v pi >/dev/null 2>&1; then pi --list-models 2>&1 | emit list; fi"],
-  // `opencode models` prints one `provider/model` id per line.
-  opencode: ["if command -v opencode >/dev/null 2>&1; then opencode models 2>/dev/null | emit list; fi"],
+  // Metadata-only listing can use an old catalog. Check support before asking
+  // Pi to update models, so an older CLI never updates packages by accident.
+  pi: [
+    "if command -v pi >/dev/null 2>&1; then",
+    `  if ${boundedModelCommand("pi", ["update", "--help"], 2_000)} 2>/dev/null | grep -q -- '--models'; then ${boundedModelCommand("pi", ["update", "--models"], 5_000)} >/dev/null 2>&1 || :; fi`,
+    "  pi --list-models 2>&1 | emit list",
+    "fi",
+  ],
+  // V1 refreshes its catalog explicitly. V2 has no --refresh: a standalone
+  // instance reads current configuration rather than a long-lived service.
+  opencode: [
+    "if command -v opencode >/dev/null 2>&1; then",
+    `  help=$(${boundedModelCommand("opencode", ["models", "--help"], 2_000)} 2>/dev/null)`,
+    '  case "$help" in',
+    `    *--refresh*) models=$(${boundedModelCommand("opencode", ["models", "--refresh"], 5_000)} 2>/dev/null) || models=$(opencode models 2>/dev/null);;`,
+    `    *--standalone*) models=$(${boundedModelCommand("opencode", ["models", "--standalone"], 5_000)} 2>/dev/null) || models=$(opencode models 2>/dev/null);;`,
+    '    *) models=$(opencode models 2>/dev/null);;',
+    "  esac",
+    "  printf '%s' \"$models\" | emit list",
+    "fi",
+  ],
   antigravity: ['if command -v agy >/dev/null 2>&1 && models=$(agy models < /dev/null 2>/dev/null); then printf "%s\\n" "$models" | emit list; fi'],
   grok: ['if command -v grok >/dev/null 2>&1 && models=$(grok models < /dev/null 2>/dev/null); then printf "%s\\n" "$models" | emit list; fi'],
 };
@@ -111,12 +144,12 @@ export function buildModelDiscoveryScript(agent: AgentName): string {
 }
 
 /**
- * The last model list each provider returned, kept for the daemon's lifetime.
+ * The last complete list each runtime and provider endpoint returned.
  * A local computer's saved login is short-lived and refreshed only when its
  * runtime runs, so a sweep can find it expired; reusing the last good list
  * keeps the picker on versioned ids instead of flipping back to aliases.
  */
-export type ProviderListMemory = Map<AgentName, string>;
+export type ProviderListMemory = Map<string, string>;
 
 /**
  * Ask each of `agents` which models it offers. Agents that report nothing are
@@ -137,6 +170,9 @@ export async function discoverAgentModels(
   const entries = await Promise.all(agents.map(async (agent) => {
     const timeoutSignal = AbortSignal.timeout(timeoutMs);
     const discoverySignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+    const env = Object.fromEntries(agentCredentialEnv(agent));
+    const endpoint = agent === "claude" ? env.ANTHROPIC_BASE_URL : agent === "codex" ? env.OPENAI_BASE_URL : undefined;
+    const providerKey = `${agent}:${customEndpoints.has(agent) ? endpoint?.trim().replace(/\/+$/, "") : "vendor"}`;
     try {
       const invocation = commandExecution(runAsAgent(buildModelDiscoveryScript(agent)));
       // Run transcript retention may cut a base64 catalog record in half.
@@ -145,7 +181,7 @@ export async function discoverAgentModels(
       let overflow = false;
       const result = await execStream(invocation.command, invocation.args, {
         signal: discoverySignal,
-        env: Object.fromEntries(agentCredentialEnv(agent)),
+        env,
         stdoutRenderer: (chunk) => {
           overflow ||= output.length + chunk.length > MAX_MODEL_DISCOVERY_OUTPUT;
           if (!overflow) output += chunk;
@@ -165,8 +201,8 @@ export async function discoverAgentModels(
           : records.find(({ source }) => source === "default-model")?.text;
       if (configuredDefault && validModels([configuredDefault]).length) defaultModels[agent] = configuredDefault;
       const fresh = providerListText(stdout);
-      if (fresh) providerLists.set(agent, fresh);
-      return [agent, parseAgentModels(agent, stdout, providerLists.get(agent), {
+      if (fresh) providerLists.set(providerKey, fresh);
+      return [agent, parseAgentModels(agent, stdout, providerLists.get(providerKey), {
         customEndpoint: customEndpoints.has(agent),
       })] as const;
     } catch {
@@ -176,10 +212,10 @@ export async function discoverAgentModels(
   return Object.fromEntries(entries.filter(([, models]) => models.length > 0));
 }
 
-/** The provider's model list in a sweep, when it returned one with any ids. */
+/** A complete provider response, including an authoritative empty list. */
 export function providerListText(stdout: string): string | undefined {
   return decodeRecords(stdout)
-    .filter((record) => record.source === "api" && providerListModels(record.text).length > 0)
+    .filter((record) => record.source === "api" && Array.isArray(parseJsonObject(record.text)?.data))
     .map((record) => record.text)
     .at(-1);
 }

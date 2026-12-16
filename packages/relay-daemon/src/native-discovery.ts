@@ -1,5 +1,7 @@
 /** Node implementations of host discovery; output matches the existing guest record parsers. */
 import type { AgentName } from 'relay-core';
+import { providerModelCollectorScript } from './provider-models.js';
+import { codexModelHelpersScript } from './codex-models.js';
 
 const FILE_HELPERS = String.raw`
 const fs = await import('node:fs'), path = await import('node:path');
@@ -10,25 +12,25 @@ const emit = (source, text) => { if (text) process.stdout.write(source + '\t' + 
 `;
 
 export function nativeModelDiscoveryScript(agent: AgentName): string {
-  return FILE_HELPERS + `const agent = ${JSON.stringify(agent)};\n` + String.raw`
-const cli = async args => {
-  try { const r = await relayRun([agent === 'antigravity' ? 'agy' : agent, ...args], { capture: true, allowFailure: true }); return r.code === 0 ? r.stdout + r.stderr : ''; }
+  return FILE_HELPERS + providerModelCollectorScript + codexModelHelpersScript + `const agent = ${JSON.stringify(agent)};\n` + String.raw`
+const cli = async (args, timeoutMs, includeStderr = true) => {
+  try { const r = await relayRun([agent === 'antigravity' ? 'agy' : agent, ...args], { capture: true, allowFailure: true, timeoutMs }); return r.code === 0 ? r.stdout + (includeStderr ? r.stderr : '') : ''; }
   catch { return ''; }
 };
 const api = async (url, headers) => {
   try {
-    const response = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
-    if (response.ok) {
-      const body = await response.json();
-      // Never emit provider metadata or credentials, only model ids.
-      if (Array.isArray(body.data)) emit('api', JSON.stringify({data: body.data.map(m => ({id:m.id}))}));
-    }
+    const models = await collectProviderModels(url, async (page, timeoutMs) => {
+      const response = await fetch(page, { headers, signal: AbortSignal.timeout(timeoutMs) });
+      if (!response.ok) throw Error('Model request failed');
+      return response.json();
+    });
+    emit('api', JSON.stringify(models));
   } catch { /* Discovery keeps local CLI sources when the provider is unreachable. */ }
 };
 switch (agent) {
   case 'claude': {
     const config = process.env.CLAUDE_CONFIG_DIR || path.join(home, '.claude');
-    emit('help', await cli(['--help']));
+    emit('help', await cli(['--help'], 2000));
     emit('settings', read(path.join(config, 'settings.json')));
     const account = json(read(path.join(process.env.CLAUDE_CONFIG_DIR || home, '.claude.json')));
     if (Array.isArray(account.additionalModelOptionsCache)) emit('account', '"additionalModelOptionsCache":' + JSON.stringify(account.additionalModelOptionsCache));
@@ -47,17 +49,31 @@ switch (agent) {
     break;
   }
   case 'codex': {
-    const catalog = json(await cli(['debug', 'models']) || read(path.join(process.env.CODEX_HOME || path.join(home,'.codex'), 'models_cache.json')));
-    const models = Array.isArray(catalog) ? catalog : catalog.models;
-    if (Array.isArray(models)) emit('catalog', models.flatMap(m => ['slug','visibility','priority'].filter(k => m[k] !== undefined).map(k => JSON.stringify(k) + ':' + JSON.stringify(m[k]))).join('\n'));
     const base = (process.env.OPENAI_BASE_URL || '').replace(/\/$/, '');
     const key = process.env.OPENAI_API_KEY || process.env.CODEX_API_KEY;
-    if (base && base !== 'https://api.openai.com' && base !== 'https://api.openai.com/v1' && key) await api(base + '/models', {authorization:'Bearer '+key});
+    if (base && base !== 'https://api.openai.com' && base !== 'https://api.openai.com/v1') {
+      if (key) await api(base + '/models', {authorization:'Bearer '+key});
+    } else {
+      const models = readCodexCatalog(await cli(['debug', 'models'], 5000, false))
+        ?? readCodexCatalog(read(path.join(process.env.CODEX_HOME || path.join(home,'.codex'), 'models_cache.json')));
+      if (models) emit('catalog', codexCatalogTokens(models));
+    }
     break;
   }
-  case 'pi': emit('list', await cli(['--list-models'])); break;
+  case 'pi': {
+    const help = await cli(['update', '--help'], 2000);
+    if (help.includes('--models')) await cli(['update', '--models'], 5000);
+    emit('list', await cli(['--list-models']));
+    break;
+  }
 
-  case 'opencode': emit('list', await cli(['models'])); break;
+  case 'opencode': {
+    const help = await cli(['models', '--help'], 2000);
+    const flag = help.includes('--refresh') ? '--refresh' : help.includes('--standalone') ? '--standalone' : undefined;
+    const fresh = flag ? await cli(['models', flag], 5000) : '';
+    emit('list', fresh || await cli(['models']));
+    break;
+  }
   case 'antigravity': emit('list', await cli(['models'])); break;
   case 'grok': emit('list', await cli(['models'])); break;
 }
