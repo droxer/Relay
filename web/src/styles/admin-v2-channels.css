@@ -285,6 +285,24 @@
   padding-top: var(--sp-4);
 }
 
+.adm-chat-guide {
+  color: var(--ink-2);
+  font: var(--type-body);
+  line-height: var(--leading-normal);
+  overflow-wrap: anywhere;
+}
+
+.adm-chat-guide ol {
+  margin: var(--sp-1) 0 0;
+  padding-inline-start: 1.5em;
+  list-style: decimal;
+}
+
+.adm-chat-guide a {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
 .adm-chat-form.compact {
   padding-top: 0;
 }

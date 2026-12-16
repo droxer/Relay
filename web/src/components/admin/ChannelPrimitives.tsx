@@ -210,6 +210,22 @@ export function ChannelCreateForm({
           <label><RadioGroupItem value="feishu" /> Feishu / 飞书</label>
         </RadioGroup>
       </Field>
+      <div className="adm-chat-guide">
+        <strong>{t("admin.v2.chat_before_setup")}</strong>
+        <ol>
+          <li>
+            <a
+              href={provider === "feishu" ? "https://open.feishu.cn/app" : "https://t.me/BotFather"}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t(provider === "feishu" ? "admin.v2.chat_open_feishu" : "admin.v2.chat_open_telegram")}
+            </a>
+          </li>
+          <li>{t(provider === "feishu" ? "admin.v2.chat_prepare_feishu" : "admin.v2.chat_prepare_telegram")}</li>
+          <li>{t(provider === "feishu" ? "admin.v2.chat_credentials_feishu" : "admin.v2.chat_credentials_telegram")}</li>
+        </ol>
+      </div>
       <Field
         label={t("admin.v2.chat_display_name")}
         error={fieldErrors.displayName}
@@ -239,7 +255,7 @@ export function ChannelCreateForm({
       </Field>}
       <Field
         label={t("admin.v2.chat_public_url")}
-        hint={t(provider === "telegram" ? "admin.v2.chat_callback_help_telegram" : "admin.v2.chat_public_url_help")}
+        hint={t("admin.v2.chat_public_url_help")}
         error={fieldErrors.publicBaseUrl}
         errorId={`${idPrefix}-public-base-url-error`}
       >
@@ -251,7 +267,7 @@ export function ChannelCreateForm({
           spellCheck={false}
           value={publicBaseUrl}
           onChange={(event) => onPublicBaseUrlChange(event.target.value)}
-          placeholder="https://relay.local…"
+          placeholder="https://relay.example.com"
           aria-invalid={Boolean(fieldErrors.publicBaseUrl) || undefined}
           aria-describedby={fieldErrors.publicBaseUrl ? `${idPrefix}-public-base-url-error` : undefined}
         />
@@ -277,7 +293,7 @@ export function ChannelCreateForm({
           />
         </Field>
       ))}
-      <small>{t(provider === "telegram" ? "admin.v2.chat_telegram_secret_generated" : "admin.v2.feishu_create_help")}</small>
+      <small>{t(provider === "telegram" ? "admin.v2.chat_telegram_create_help" : "admin.v2.feishu_create_help")}</small>
       {onCancel ? (
         <div className="adm-form-actions">
           <Button size="cta" type="button" variant="ghost" onClick={onCancel} disabled={busy}>
