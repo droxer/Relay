@@ -22,6 +22,7 @@ WEB_UI_ROUTE_ROOTS = frozenset(
         "channels",
         "computer",
         "computers",
+        "connections",
         "forgot-password",
         "home",
         "issues",
