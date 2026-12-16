@@ -53,6 +53,22 @@ export function rotateTelegramWebhookSecret(
   );
 }
 
+export function registerTelegramWebhook(integrationId: string) {
+  return apiJson<{ integration: ChatIntegration; provisioning: { ok: boolean; message: string } }>(
+    `/admin/chat-integrations/${encodeURIComponent(integrationId)}/telegram-webhooks`,
+    { method: "POST" },
+  );
+}
+
+export function linkChannelAccount(
+  integrationId: string, provider: "feishu" | "telegram", userId: string, code: string,
+): Promise<{ integration: ChatIntegration }> {
+  return apiJson<{ integration: ChatIntegration }>(
+    `/admin/chat-integrations/${encodeURIComponent(integrationId)}/${provider}-links`,
+    { method: "POST", body: { userId, code } },
+  );
+}
+
 export function addChatIdentityLink(
   integrationId: string,
   input: { externalUserId: string; userId: string; displayName?: string; defaultAgentId?: string },

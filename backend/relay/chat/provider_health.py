@@ -44,7 +44,10 @@ async def probe_chat_integration(
             )
         else:
             return False, "Unsupported chat provider."
-    except (httpx.HTTPError, ValueError) as error:
+    except httpx.HTTPError:
+        # Telegram embeds its bot token in the request URL.
+        return False, "Could not reach the chat provider."
+    except ValueError as error:
         return False, str(error)
     finally:
         if owns_client:
@@ -53,6 +56,8 @@ async def probe_chat_integration(
         try:
             payload = response.json()
         except ValueError:
+            return False, "Provider credential check returned an invalid response."
+        if not isinstance(payload, dict):
             return False, "Provider credential check returned an invalid response."
         if provider == "telegram" and payload.get("ok") is not True:
             return False, "Telegram rejected the configured credentials."
@@ -77,6 +82,8 @@ async def provision_chat_integration(
     except ValueError as error:
         return False, str(error)
     callback_url = f"{public_base_url}/webhooks/{provider}/{integration_id}"
+    if provider == "telegram" and config.get("delivery") == "relay":
+        callback_url = f"{public_base_url}/api/v1/telegram/events/{integration_id}"
     owns_client = client is None
     client = client or httpx.AsyncClient(timeout=10)
     try:
@@ -91,12 +98,13 @@ async def provision_chat_integration(
                 },
             )
             payload = response.json()
-            if not response.is_success or payload.get("ok") is not True:
+            if not response.is_success or not isinstance(payload, dict) or payload.get("ok") is not True:
                 return False, "Telegram rejected the webhook configuration."
             response = await client.get(f"https://api.telegram.org/bot{token}/getWebhookInfo")
             payload = response.json()
             if (
                 not response.is_success
+                or not isinstance(payload, dict)
                 or payload.get("ok") is not True
                 or not isinstance(payload.get("result"), dict)
                 or payload["result"].get("url") != callback_url
@@ -104,7 +112,10 @@ async def provision_chat_integration(
                 return False, "Telegram did not confirm the configured webhook URL."
             return True, "Telegram webhook registered."
         return False, "Automatic webhook provisioning is only available for Telegram."
-    except (httpx.HTTPError, ValueError) as error:
+    except httpx.HTTPError:
+        # Telegram embeds its bot token in the request URL.
+        return False, "Could not reach the chat provider."
+    except ValueError as error:
         return False, str(error)
     finally:
         if owns_client:

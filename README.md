@@ -49,7 +49,7 @@ The backend coordinates work. Relay daemons run agents directly on personal comp
 - **Connections.** When a provider is configured, grant Codex or Claude read access for a specific Thread, Task, or Automation. Choose GitHub repositories for issue reads or a Gmail inbox for message lists and permitted message bodies. Connect multiple accounts and revoke access from Settings. [Connections guide](docs/guides/connections.md)
 - **GitHub issue import.** Preview and select issues to create Relay Tasks with source links and tags. Import from public repositories or use an authorized GitHub Connection for private repositories. [Issue import guide](docs/guides/github-connection.md)
 - **Relay MCP.** Give Agents and compatible clients scoped tools for Project context, Tasks, Automations, and Project Bot operations. [Relay MCP](#relay-mcp)
-- **HTTP API and Channels.** Use the versioned API, interactive OpenAPI docs, and resumable Thread event streams. Channels support Feishu direct messages with individually enabled Project Bots. Optional Channels APIs support Discord, Telegram, and Lark through a separately operated client. [HTTP API](docs/api.md) · [Chat integration APIs](docs/guides/chat-integrations.md)
+- **HTTP API and Channels.** Use the versioned API, interactive OpenAPI docs, and resumable Thread event streams. Channels support Feishu and Telegram direct messages with individually enabled Project Bots. Optional Channels APIs support Discord and Lark through a separately operated client. [HTTP API](docs/api.md) · [Chat integration APIs](docs/guides/chat-integrations.md)
 
 ### Computers, accounts, and administration
 

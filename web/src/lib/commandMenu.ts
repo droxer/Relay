@@ -41,7 +41,7 @@ const NAV_COMMANDS: readonly { route: AppRoute; labelKey: string; hint: string; 
   { route: "skills", labelKey: "nav.skills", hint: "G K", keywords: ["skills", "library", "workforce"] },
   { route: "computers", labelKey: "nav.computers", hint: "G C", keywords: ["computers", "computer", "machines", "infra", "daemon"] },
   { route: "connections", labelKey: "connections.title", hint: "G N", keywords: ["connections", "integrations", "github", "gmail", "resources"] },
-  { route: "channels", labelKey: "nav.channels", hint: "G H", keywords: ["channels", "integrations"] },
+  { route: "channels", labelKey: "nav.channels", hint: "G H", keywords: ["channels", "integrations", "resources", "feishu", "飞书", "飛書", "telegram"] },
   { route: "settings", labelKey: "nav.settings", hint: "G S", keywords: ["settings", "preferences"] },
   { route: "admin", labelKey: "nav.admin", hint: "G D", keywords: ["admin", "dashboard"] },
 ];
@@ -57,7 +57,7 @@ export function buildCommands({
 }): CommandItem[] {
   const navigate = NAV_COMMANDS
     .filter(({ route }) => route !== "admin" || isAdmin)
-    .filter(({ route }) => route !== "channels" || CHANNELS_ENABLED)
+    .filter(({ route }) => route !== "channels" || (isAdmin && CHANNELS_ENABLED))
     .map(({ route, labelKey, hint, keywords }): CommandItem => ({
       id: `go:${route}`,
       group: "navigate",

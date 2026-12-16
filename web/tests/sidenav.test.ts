@@ -106,9 +106,6 @@ describe("sidenav destinations", () => {
      the More button itself is hidden on desktop, so the rail never offered it.
      Every destination needs a rail anchor, and every anchor hidden on phones
      needs its More entry. */
-  /* `channels` is deliberately kept out of the nav — designIssues.test.ts
-     enforces its absence. The feature is off by default (lib/features.ts). */
-  const HIDDEN_ROUTES = new Set(["channels"]);
   /* `settings` is personal, not a work destination: it sits in the footer
      (the gear) rather than the destination list. Checked below instead of in
      the rail-anchor loop. */
@@ -119,10 +116,6 @@ describe("sidenav destinations", () => {
     for (const route of routes) {
       if (FOOTER_ROUTES.has(route)) {
         assert.match(source, new RegExp(`href=\\{hrefForRoute\\("${route}"\\)\\}`), `${route} has no footer link`);
-        continue;
-      }
-      if (HIDDEN_ROUTES.has(route)) {
-        assert.ok(!anchors.has(route), `${route} is meant to stay out of the rail`);
         continue;
       }
       assert.ok(anchors.has(route), `${route} has no sidenav anchor`);

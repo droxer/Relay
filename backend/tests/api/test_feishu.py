@@ -7,7 +7,7 @@ import pytest
 from cryptography.fernet import Fernet
 
 import test_project_manager_api as manager
-from relay.api.chat import feishu
+from relay.api.chat import project_bots as feishu
 from relay.chat import feishu as provider
 from relay.chat.provider_health import probe_chat_integration
 
@@ -43,22 +43,20 @@ def test_feishu_project_conversation(setup_env, monkeypatch):
     challenge = {"type": "url_verification", "token": "verify", "challenge": "proof"}
     assert client.post(url, json=challenge).json() == {"challenge": "proof"}
     assert client.post(url, json={**challenge, "token": "wrong"}).status_code == 401
-    store.add_identity_link(connection, {"externalUserId": "ou_me", "userId": project["ownerUserId"]})
-    store.add_allowed_conversation(connection, {"conversationId": "oc_dm"})
-    store.check_integration(connection, provider_health=(True, "OK"))
-    store.activate_integration(connection)
-    assert client.get(options).json()["selected"] is None
     replies, threads = [], []
 
     async def finish(_):
         command = manager._take_command(app, node)
         threads.append(command["sessionId"])
-        manager._complete(app, node, command, threads[-1], agent_log="Tomorrow")
+        log = '[Codex Exit 0]\nstderr:\nprivate diagnostic\nstdout:\n' + json.dumps({
+            "type": "item.completed", "item": {"type": "agent_message", "text": "Tomorrow"},
+        })
+        manager._complete(app, node, command, threads[-1], agent_log=log)
 
     async def reply(settings, message_id, text):
         replies.append(text)
 
-    monkeypatch.setattr(feishu, "reply", reply)
+    monkeypatch.setattr(provider, "reply", reply)
     monkeypatch.setattr(feishu, "asyncio", SimpleNamespace(sleep=finish))
     event = {
         "header": {
@@ -82,6 +80,28 @@ def test_feishu_project_conversation(setup_env, monkeypatch):
     message["content"] = json.dumps({"text": "/id"})
     assert client.post(url, json=event).status_code == 200
     assert replies.pop() == "open_id = ou_me\nchat_id = oc_dm"
+    message.update(message_id="om_link", content=json.dumps({"text": "/link"}))
+    assert client.post(url, json=event).status_code == 200
+    code = replies.pop()
+    endpoint = f"/api/v1/admin/chat-integrations/{connection}/feishu-links"
+    headers = {"Authorization": "Bearer admin_token"}
+    payload = {"userId": "@alice", "code": code}
+    assert client.post(endpoint, json=payload).status_code == 403
+    assert client.post(endpoint, headers=headers, json={**payload, "code": "bad"}).status_code == 400
+    other_channel = store.create_integration({"provider": "feishu", "config": {"appId": "cli_test"}})
+    assert client.post(endpoint.replace(connection, other_channel["id"]), headers=headers, json=payload).status_code == 400
+    for _ in range(2):
+        linked = client.post(endpoint, headers=headers, json=payload)
+        assert linked.status_code == 200, linked.text
+        result = linked.json()["integration"]
+        assert result["identityLinkCount"] == result["allowedConversationCount"] == 1
+        assert result["identityLinks"][0]["userId"] == project["ownerUserId"]
+        assert result["allowedConversations"][0]["conversationId"] == "oc_dm"
+        assert code not in linked.text
+    store.check_integration(connection, provider_health=(True, "OK"))
+    store.activate_integration(connection)
+    assert client.get(options).json()["selected"] is None
+    message["message_id"] = "om_test"
     message["content"] = json.dumps({"text": "When?"})
     assert client.post(url, json=event).status_code == 200
     assert not replies
@@ -92,11 +112,22 @@ def test_feishu_project_conversation(setup_env, monkeypatch):
         message[field] = value
         assert client.post(url, json=event).status_code == 200
         message[field] = original
+    for key, value in [("app_id", "other"), ("event_type", "im.message.message_read_v1")]:
+        original = event["header"][key]
+        event["header"][key] = value
+        assert client.post(url, json=event).status_code == 200
+        event["header"][key] = original
+    event["event"]["sender"]["sender_id"]["open_id"] = "ou_other"
+    assert client.post(url, json=event).status_code == 200
+    event["event"]["sender"]["sender_id"]["open_id"] = "ou_me"
     assert not replies
     for index in (1, 2):
         message["message_id"] = f"om_{index}"
         assert client.post(url, json=event).status_code == 200
         assert replies[-1] == "Tomorrow"
+    # A provider retry must reuse the existing daemon run.
+    assert client.post(url, json=event).status_code == 200
+    assert replies.pop() == "Tomorrow"
     assert len(threads) == 2 and threads[0] == threads[1]
     other = client.post(
         "/api/v1/projects",

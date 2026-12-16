@@ -78,8 +78,8 @@ backend_process_variables() {
 
 web_variables() {
   jq -nc --arg api "$API_ORIGIN" --arg web "$WEB_ORIGIN" \
-    --arg build "${RELEASE_COMMIT:-}" \
-    '{NEXT_PUBLIC_RELAY_API_ORIGIN: $api, NEXT_PUBLIC_RELAY_SITE_URL: $web}
+    --arg channels "${RELAY_CHANNELS_ENABLED:-0}" --arg build "${RELEASE_COMMIT:-}" \
+    '{NEXT_PUBLIC_RELAY_API_ORIGIN: $api, NEXT_PUBLIC_RELAY_SITE_URL: $web, NEXT_PUBLIC_RELAY_CHANNELS_ENABLED: $channels}
       + (if $build == "" then {} else {RELAY_BUILD_ID: $build} end)'
 }
 
@@ -182,6 +182,13 @@ backend_variables() {
       RELAY_MANAGED_NODE_PROVIDER: "fly-machines"
     }
     + $processes
+    + (if env.RELAY_CHANNELS_ENABLED == "1" then
+         if (.RELAY_CHAT_SECRET_KEY // "") != "" then {RELAY_CHANNELS_ENABLED: "1"}
+         elif (env.RELAY_CHAT_SECRET_KEY // "") != "" then
+           {RELAY_CHANNELS_ENABLED: "1", RELAY_CHAT_SECRET_KEY: env.RELAY_CHAT_SECRET_KEY}
+         else error("Channels require RELAY_CHAT_SECRET_KEY on the backend or in the deploy config") end
+       elif env.RELAY_CHANNELS_ENABLED == "0" then {RELAY_CHANNELS_ENABLED: "0"}
+       else {} end)
     + (env | with_entries(select(
         (.key | test("^RELAY_CONNECTIONS_(GMAIL|GITHUB)_(CLIENT_ID|CLIENT_SECRET|CALLBACK_URL)$"))
         and .value != ""

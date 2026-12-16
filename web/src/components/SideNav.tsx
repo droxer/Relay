@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import {
   ActionSearch,
+  AdminChannel,
   AdminConnect,
   ICON,
   NavAdmin,
@@ -21,6 +22,8 @@ import {
   NavThreads,
   NavWorkflows,
 } from "./icons";
+import { Drawer } from "@/components/ui/Drawer";
+import { CHANNELS_ENABLED } from "../lib/features";
 import { RelayMark } from "./RelayMark";
 import { countBadgeText } from "../lib/countBadge";
 import { commandShortcutLabel } from "../lib/shortcuts";
@@ -50,11 +53,12 @@ const MORE_GROUPS: readonly { labelKey: string; routes: readonly MoreRoute[] }[]
   { labelKey: "nav.workforce", routes: [
     { route: "agents", Icon: NavAgents, labelKey: "nav.agents" },
     { route: "workflows", Icon: NavWorkflows, labelKey: "nav.workflows" },
-    { route: "skills", Icon: NavSkills, labelKey: "nav.skills" },
   ] },
   { labelKey: "nav.infra", routes: [
     { route: "computers", Icon: NavComputer, labelKey: "nav.computers" },
+    { route: "skills", Icon: NavSkills, labelKey: "nav.skills" },
     { route: "connections", Icon: AdminConnect, labelKey: "connections.title" },
+    { route: "channels", Icon: AdminChannel, labelKey: "nav.channels", adminOnly: true },
   ] },
   { labelKey: "nav.manage", routes: [
     { route: "settings", Icon: NavPreferences, labelKey: "nav.settings" },
@@ -100,6 +104,11 @@ export function SideNav({ sidenavExpanded, setSidenavExpanded, width, onResize, 
   const route = threadOpen && workspaceRoute ? "main" : workspaceRoute;
   const [navTooltip, setNavTooltip] = useState<{ text: string; x: number; y: number } | null>(null);
   const tooltipSuppressRef = useRef<HTMLElement | null>(null);
+  const [setupOpen, setSetupOpen] = useState(false);
+  function openChannelSetup() {
+    hideNavTooltip();
+    setSetupOpen(true);
+  }
   const [moreOpen, setMoreOpen] = useState(false);
 
   useEffect(() => {
@@ -282,21 +291,6 @@ export function SideNav({ sidenavExpanded, setSidenavExpanded, width, onResize, 
             <NavWorkflows size={ICON.lg} />
             <span className="sidenav-label sr-only">{t("nav.workflows")}</span>
           </a>
-          <a
-            className={`sidenav-btn sidenav-secondary-item sidenav-overflow-item ${route === "skills" ? "active" : ""}`}
-            data-nav="skills"
-            href={hrefForRoute("skills")}
-            aria-label={t("nav.skills")}
-            aria-current={route === "skills" ? "page" : undefined}
-            onClick={(event) => handleRouteClick(event, "skills")}
-            onMouseEnter={(e) => showNavTooltip(t("nav.skills"), e.currentTarget)}
-            onMouseLeave={hideNavTooltip}
-            onFocus={(e) => showNavTooltip(t("nav.skills"), e.currentTarget)}
-            onBlur={hideNavTooltip}
-          >
-            <NavSkills size={ICON.lg} />
-            <span className="sidenav-label sr-only">{t("nav.skills")}</span>
-          </a>
         </div>
         <div className="sidenav-group sidenav-group--separated" role="group" aria-label={t("nav.infra")}>
           <span className="sidenav-group-label sidenav-overflow-item sr-only" aria-hidden="true">{t("nav.infra")}</span>
@@ -316,6 +310,21 @@ export function SideNav({ sidenavExpanded, setSidenavExpanded, width, onResize, 
             <span className="sidenav-label sr-only">{t("nav.computers")}</span>
           </a>
           <a
+            className={`sidenav-btn sidenav-secondary-item sidenav-overflow-item ${route === "skills" ? "active" : ""}`}
+            data-nav="skills"
+            href={hrefForRoute("skills")}
+            aria-label={t("nav.skills")}
+            aria-current={route === "skills" ? "page" : undefined}
+            onClick={(event) => handleRouteClick(event, "skills")}
+            onMouseEnter={(e) => showNavTooltip(t("nav.skills"), e.currentTarget)}
+            onMouseLeave={hideNavTooltip}
+            onFocus={(e) => showNavTooltip(t("nav.skills"), e.currentTarget)}
+            onBlur={hideNavTooltip}
+          >
+            <NavSkills size={ICON.lg} />
+            <span className="sidenav-label sr-only">{t("nav.skills")}</span>
+          </a>
+          <a
             className={`sidenav-btn sidenav-secondary-item sidenav-overflow-item ${route === "connections" ? "active" : ""}`}
             data-nav="connections"
             href={hrefForRoute("connections")}
@@ -330,6 +339,37 @@ export function SideNav({ sidenavExpanded, setSidenavExpanded, width, onResize, 
             <AdminConnect size={ICON.lg} />
             <span className="sidenav-label sr-only">{t("connections.title")}</span>
           </a>
+          {isAdmin && (CHANNELS_ENABLED ? (
+            <a
+              className={`sidenav-btn sidenav-secondary-item sidenav-overflow-item ${route === "channels" ? "active" : ""}`}
+              data-nav="channels"
+              href={hrefForRoute("channels")}
+              aria-label={t("nav.channels")}
+              aria-current={route === "channels" ? "page" : undefined}
+              onClick={(event) => handleRouteClick(event, "channels")}
+              onMouseEnter={(e) => showNavTooltip(t("nav.channels"), e.currentTarget)}
+              onMouseLeave={hideNavTooltip}
+              onFocus={(e) => showNavTooltip(t("nav.channels"), e.currentTarget)}
+              onBlur={hideNavTooltip}
+            >
+              <AdminChannel size={ICON.lg} />
+              <span className="sidenav-label sr-only">{t("nav.channels")}</span>
+            </a>
+          ) : (
+            <Button type="button" variant="ghost" aria-haspopup="dialog"
+              className="sidenav-btn sidenav-secondary-item sidenav-overflow-item"
+              data-nav="channels"
+              aria-label={t("nav.channels")}
+              onClick={openChannelSetup}
+              onMouseEnter={(e) => showNavTooltip(t("nav.channels"), e.currentTarget)}
+              onMouseLeave={hideNavTooltip}
+              onFocus={(e) => showNavTooltip(t("nav.channels"), e.currentTarget)}
+              onBlur={hideNavTooltip}
+            >
+              <AdminChannel size={ICON.lg} />
+              <span className="sidenav-label sr-only">{t("nav.channels")}</span>
+            </Button>
+          ))}
         </div>
         {/* Mobile-only: the destinations that do not fit the bottom tab bar. */}
         <div className="sidenav-group sidenav-group--separated" role="group" aria-label={t("nav.more_label")}>
@@ -465,7 +505,22 @@ export function SideNav({ sidenavExpanded, setSidenavExpanded, width, onResize, 
           <span className="sr-only">{sidenavExpanded ? t("nav.collapse") : t("nav.expand")}</span>
         </Button>
       </div>
+      {isAdmin && !CHANNELS_ENABLED && setupOpen && (
+        <Drawer open title={t("nav.channels")} kicker={t("nav.infra")} onClose={() => setSetupOpen(false)}>
+          <div className="grid gap-4 text-sm">
+            <p>{t("admin.v2.chat_setup_disabled")}</p>
+            <div className="grid gap-1 break-all">
+              <code>RELAY_CHANNELS_ENABLED=1</code>
+              <code>RELAY_CHAT_SECRET_KEY</code>
+            </div>
+            <p>{t("admin.v2.chat_setup_web")}</p>
+            <code className="break-all">NEXT_PUBLIC_RELAY_CHANNELS_ENABLED=1</code>
+            <p>{t("admin.v2.chat_setup_next")}</p>
+          </div>
+        </Drawer>
+      )}
       <MobileMoreSheet
+        onChannelSetup={CHANNELS_ENABLED ? undefined : openChannelSetup}
         open={moreOpen}
         onOpenChange={onMoreOpenChange}
         groups={visibleMoreGroups(isAdmin)}

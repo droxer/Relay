@@ -614,9 +614,9 @@ export function useRelayMutations({ onTaskSaveError }: {
   });
 
   const setProjectBotMutation = useMutation({
-    mutationFn: ({ id, agent, version, feishuIntegrationId }: {
-      id: string; agent: CreateAgentInput | null; version: number; feishuIntegrationId?: string | null;
-    }) => saveProjectBot(id, agent, version, feishuIntegrationId),
+    mutationFn: ({ id, agent, version, feishuIntegrationId, telegramIntegrationId }: {
+      id: string; agent: CreateAgentInput | null; version: number; feishuIntegrationId?: string | null; telegramIntegrationId?: string | null;
+    }) => saveProjectBot(id, agent, version, feishuIntegrationId, telegramIntegrationId),
     onSuccess: async (result) => {
       await queryClient.cancelQueries({ queryKey: PROJECTS_QUERY_KEY });
       cacheProject(result.project);

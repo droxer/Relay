@@ -42,6 +42,7 @@ export function MobileMoreSheet({
   currentRoute,
   hrefForRoute,
   onNavigate,
+  onChannelSetup,
   onSearch,
   onboarding,
   onOpenOnboarding,
@@ -52,6 +53,7 @@ export function MobileMoreSheet({
   groups: readonly MoreSheetGroup[];
   currentRoute: AppRoute | null;
   hrefForRoute: (route: AppRoute) => string;
+  onChannelSetup?: () => void;
   onNavigate: (event: MouseEvent<HTMLAnchorElement>, route: AppRoute) => void;
   onSearch: () => void;
   onboarding: { done: number; total: number } | null;
@@ -121,6 +123,17 @@ export function MobileMoreSheet({
                   <h3 id={`more-sheet-${labelKey}`} className="more-sheet-heading">{t(labelKey)}</h3>
                   <ul className="more-sheet-group">
                     {routes.map(({ route, Icon, labelKey: rowLabelKey }) => {
+                      if (route === "channels" && onChannelSetup) {
+                        return (
+                          <li key={route}>
+                            <button type="button" className="more-sheet-row" aria-haspopup="dialog"
+                              onClick={() => runThenClose(onChannelSetup)}>
+                              <Icon size={ICON.lg} />
+                              <span className="more-sheet-label">{t(rowLabelKey)}</span>
+                            </button>
+                          </li>
+                        );
+                      }
                       const current = route === currentRoute;
                       return (
                         <li key={route}>

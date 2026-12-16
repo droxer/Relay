@@ -53,11 +53,9 @@ export function ChannelsView({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { confirm } = useDialogs();
-  const [provider, setProvider] = useState<"telegram" | "feishu">("telegram");
-  const [displayName, setDisplayName] = useState("Telegram Bot");
+  const [provider, setProvider] = useState<"telegram" | "feishu">("feishu");
+  const [displayName, setDisplayName] = useState("Feishu Bot");
   const [tenantId, setTenantId] = useState("");
-  // Chat providers post webhooks straight to the backend, so this defaults to
-  // the backend origin rather than the page origin.
   const [publicBaseUrl, setPublicBaseUrl] = useState(() => backendPublicOrigin(""));
   const [credentials, setCredentials] = useState<Record<string, string>>({});
   const [selectedId, setSelectedId] = useUrlSearchState<string | null>(
@@ -73,7 +71,7 @@ export function ChannelsView({
   }>({});
   const createDisplayNameRef = useRef<HTMLInputElement>(null);
   const createPublicBaseUrlRef = useRef<HTMLInputElement>(null);
-  const createCredentialRef = useRef<HTMLInputElement>(null);
+  const createCredentialRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -174,15 +172,10 @@ export function ChannelsView({
       nextFieldErrors.credential = t("admin.v2.chat_error_field_required", { field: t(missing.labelKey) });
     }
     setCreateFieldErrors(nextFieldErrors);
-    const firstInvalid = nextFieldErrors.displayName
-      ? createDisplayNameRef
-      : nextFieldErrors.publicBaseUrl
-        ? createPublicBaseUrlRef
-        : nextFieldErrors.credential
-          ? createCredentialRef
-          : null;
-    if (firstInvalid) {
-      firstInvalid.current?.focus();
+    if (nextFieldErrors.displayName || nextFieldErrors.publicBaseUrl || missing) {
+      if (nextFieldErrors.displayName) createDisplayNameRef.current?.focus();
+      else if (nextFieldErrors.publicBaseUrl) createPublicBaseUrlRef.current?.focus();
+      else if (missing) createCredentialRefs.current[missing.key]?.focus();
       return;
     }
     const config = Object.fromEntries(
@@ -194,10 +187,11 @@ export function ChannelsView({
     const created = await mutate("create", () => createChatIntegration({
       provider,
       displayName: displayName.trim(),
-      tenantId: tenantId.trim() || undefined,
+      tenantId: provider === "feishu" ? tenantId.trim() || undefined : undefined,
       secrets,
       config: {
         commandName: "relay",
+        ...(provider === "telegram" ? { delivery: "relay" } : {}),
         ...(normalizedPublicBaseUrl ? { publicBaseUrl: normalizedPublicBaseUrl } : {}),
         ...config,
       },
@@ -206,12 +200,6 @@ export function ChannelsView({
     setCredentials({});
     setCreateOpen(false);
   }
-
-
-
-
-
-
 
   const createFormProps = {
     provider,
@@ -229,7 +217,8 @@ export function ChannelsView({
     fieldErrors: createFieldErrors,
     displayNameRef: createDisplayNameRef,
     publicBaseUrlRef: createPublicBaseUrlRef,
-    credentialRef: createCredentialRef,
+    credentialRefs: createCredentialRefs,
+    invalidCredential: createFieldErrors.credential ? credentialFields(provider).find(field => !credentials[field.key]?.trim())?.key : undefined,
     onDisplayNameChange: (value: string) => {
       setDisplayName(value);
       clearCreateFieldError("displayName");
@@ -385,6 +374,7 @@ export function ChannelsView({
         </section>
 
         <ChannelDetail
+          key={selected?.id}
           selected={selected}
           busy={busy !== null}
           mutate={mutate}

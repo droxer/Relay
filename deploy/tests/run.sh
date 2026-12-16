@@ -187,7 +187,8 @@ chmod +x "$WORK/bin/curl"
 
 echo "--- first run provisions everything (web UI on Workers)"
 start_mock
-write_config
+write_config 'RELAY_CHANNELS_ENABLED=1
+RELAY_CHAT_SECRET_KEY=mock-key'
 expect_failure "agent-ids does not provision a missing project" 'not found' deploy agent-ids
 STATE=$(state)
 check "agent-ids leaves an unprovisioned account untouched" '.projects | length == 0'
@@ -224,6 +225,7 @@ check "Railway allows graceful API shutdown" "$BACKEND | .variables.RAILWAY_DEPL
 check "backend public URLs, CORS, and cookie domain" "$BACKEND | .variables | .RELAY_PUBLIC_BACKEND_URL == \"https://api.get-relay.cc\" and .RELAY_PUBLIC_WEB_URL == \"https://get-relay.cc\" and .RELAY_CORS_ALLOW_ORIGINS == \"https://get-relay.cc\" and .RELAY_SESSION_COOKIE_DOMAIN == \".get-relay.cc\""
 check "backend edge lock and client IP header" "$BACKEND | .variables | (.RELAY_EDGE_SECRET | length == 64) and .RELAY_CLIENT_IP_HEADER == \"CF-Connecting-IP\" and .RELAY_FORCE_SECURE_COOKIES == \"1\""
 check "backend admin token generated" "$BACKEND | .variables.RELAY_ADMIN_TOKEN | length == 64"
+check "channels enabled with initial key" "$BACKEND | .variables | .RELAY_CHANNELS_ENABLED == \"1\" and .RELAY_CHAT_SECRET_KEY == \"mock-key\""
 check "waitlist on by default" "$BACKEND | .variables.RELAY_WAITLIST_ENABLED == \"1\""
 check "cloud computers run on Fly Machines" "$BACKEND | .variables.RELAY_MANAGED_NODE_PROVIDER == \"fly-machines\""
 check "R2 holds shared skill objects" "$BACKEND | .variables.RELAY_BLOB_STORE == \"r2\""
@@ -250,6 +252,7 @@ check "assets upload with their content types" '[.assets[] | .type] | sort == ["
 check "web host routes to the Worker" '.routes == [.routes[0]] and .routes[0].pattern == "get-relay.cc/*" and .routes[0].script == "relay-web"'
 if grep -q -- '--build-arg NEXT_PUBLIC_RELAY_API_ORIGIN=https://api.get-relay.cc' "$DOCKER_LOG" \
   && grep -q -- '--build-arg NEXT_PUBLIC_RELAY_SITE_URL=https://get-relay.cc' "$DOCKER_LOG" \
+  && grep -q -- '--build-arg NEXT_PUBLIC_RELAY_CHANNELS_ENABLED=1' "$DOCKER_LOG" \
   && grep -q -- '-f web/Dockerfile --target build' "$DOCKER_LOG"; then
   echo "ok    web export builds in Docker from the release source, pointed at the API"
 else
@@ -258,7 +261,11 @@ else
 fi
 
 echo "--- second run changes nothing"
+write_config 'RELAY_CHANNELS_ENABLED=1
+RELAY_CHAT_SECRET_KEY=ignored-replacement'
 deploy up 2>"$WORK/second.log" || { cat "$WORK/second.log"; exit 1; }
+STATE=$(state)
+check "channels keep existing encryption key" "$BACKEND | .variables.RELAY_CHAT_SECRET_KEY == \"mock-key\""
 STATE=$(jq -n --argjson a "$FIRST" --argjson b "$(state)" '{a: $a, b: $b}')
 for op in ProjectCreate ServiceCreate TemplateDeploy ServiceRedeploy VolumeCreate DomainCreate Connect cf.dns.create cf.dns.update \
   cf.settings.ssl cf.settings.always_use_https cf.settings.http3 cf.settings.0rtt cf.settings.early_hints \

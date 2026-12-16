@@ -118,7 +118,7 @@ export function readiness(integration: ChatIntegration): Array<{
   icon: typeof AdminLocked;
 }> {
   return [
-    ...(integration.provider === "telegram"
+    ...(integration.provider === "telegram" || integration.provider === "feishu"
       ? [{
           key: "callback",
           labelKey: "admin.v2.chat_readiness_callback",
@@ -162,7 +162,7 @@ export function ChannelCreateForm({
   fieldErrors,
   displayNameRef,
   publicBaseUrlRef,
-  credentialRef,
+  credentialRefs, invalidCredential,
   onDisplayNameChange,
   onTenantIdChange,
   onPublicBaseUrlChange,
@@ -182,7 +182,8 @@ export function ChannelCreateForm({
   fieldErrors: { displayName?: string; publicBaseUrl?: string; credential?: string };
   displayNameRef: RefObject<HTMLInputElement | null>;
   publicBaseUrlRef: RefObject<HTMLInputElement | null>;
-  credentialRef: RefObject<HTMLInputElement | null>;
+  credentialRefs: RefObject<Record<string, HTMLInputElement | null>>;
+  invalidCredential?: string;
   onDisplayNameChange: (value: string) => void;
   onTenantIdChange: (value: string) => void;
   onPublicBaseUrlChange: (value: string) => void;
@@ -221,12 +222,12 @@ export function ChannelCreateForm({
           autoComplete="organization"
           value={displayName}
           onChange={(event) => onDisplayNameChange(event.target.value)}
-          placeholder="Telegram Bot…"
+          placeholder={`${providerLabel(provider)} Bot…`}
           aria-invalid={Boolean(fieldErrors.displayName) || undefined}
           aria-describedby={fieldErrors.displayName ? `${idPrefix}-display-name-error` : undefined}
         />
       </Field>
-      <Field label={t("admin.v2.chat_tenant")} optional={t("admin.v2.optional")}>
+      {provider === "feishu" && <Field label={t("admin.v2.chat_tenant")} optional={t("admin.v2.optional")}>
         <Input
           name={`${idPrefix}-tenant-id`}
           autoComplete="off"
@@ -235,10 +236,10 @@ export function ChannelCreateForm({
           onChange={(event) => onTenantIdChange(event.target.value)}
           placeholder={`${t("admin.v2.optional")}…`}
         />
-      </Field>
+      </Field>}
       <Field
         label={t("admin.v2.chat_public_url")}
-        hint={t("admin.v2.chat_public_url_help")}
+        hint={t(provider === "telegram" ? "admin.v2.chat_callback_help_telegram" : "admin.v2.chat_public_url_help")}
         error={fieldErrors.publicBaseUrl}
         errorId={`${idPrefix}-public-base-url-error`}
       >
@@ -259,11 +260,11 @@ export function ChannelCreateForm({
         <Field
           key={field.key}
           label={t(field.labelKey)}
-          error={fieldErrors.credential}
+          error={invalidCredential === field.key ? fieldErrors.credential : undefined}
           errorId={`${idPrefix}-${field.key}-error`}
         >
           <Input
-            ref={credentialRef}
+            ref={input => { credentialRefs.current[field.key] = input; }}
             name={`${idPrefix}-${field.key}`}
             autoComplete={field.secret ? "new-password" : "off"}
             spellCheck={false}
@@ -271,12 +272,12 @@ export function ChannelCreateForm({
             onChange={(event) => onCredentialChange(field.key, event.target.value)}
             type={field.secret ? "password" : "text"}
             placeholder={`${t(field.labelKey)}…`}
-            aria-invalid={Boolean(fieldErrors.credential) || undefined}
-            aria-describedby={fieldErrors.credential ? `${idPrefix}-${field.key}-error` : undefined}
+            aria-invalid={invalidCredential === field.key || undefined}
+            aria-describedby={invalidCredential === field.key ? `${idPrefix}-${field.key}-error` : undefined}
           />
         </Field>
       ))}
-      <small>{t(provider === "telegram" ? "admin.v2.chat_telegram_secret_generated" : "admin.v2.chat_callback_help_feishu")}</small>
+      <small>{t(provider === "telegram" ? "admin.v2.chat_telegram_secret_generated" : "admin.v2.feishu_create_help")}</small>
       {onCancel ? (
         <div className="adm-form-actions">
           <Button size="cta" type="button" variant="ghost" onClick={onCancel} disabled={busy}>

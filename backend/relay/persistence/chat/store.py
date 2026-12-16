@@ -2,11 +2,13 @@
 
 from collections.abc import Iterator
 from contextlib import AbstractAsyncContextManager, contextmanager, nullcontext
+import hashlib
+import json
 import os
 import secrets
 from typing import Any
 
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy import inspect, select
 
 from ...core.ids import new_relay_id, now_iso
@@ -165,6 +167,8 @@ class DatabaseChatIntegrationStore:
                 updated["tenantId"] = _string(payload.get("tenantId"))
             if "status" in payload:
                 updated["status"] = _status(payload.get("status"))
+                if integration.get("provider") == "telegram" and updated["status"] == "active":
+                    raise ValueError("Use the activation action to register the Telegram webhook.")
                 if integration.get("provider") == "feishu" and updated["status"] == "active":
                     self._validate_activation_integration(integration)
             if "config" in payload:
@@ -317,6 +321,46 @@ class DatabaseChatIntegrationStore:
         }
         records.write_integration(self.engine, updated)
         return updated
+
+    @staticmethod
+    def _app_identity(settings: dict[str, Any]) -> str:
+        if settings["provider"] == "telegram":
+            return hashlib.sha256(settings["secrets"]["botToken"].encode()).hexdigest()
+        return str(settings["config"].get("appId") or "")
+
+    def channel_link_code(self, data: dict[str, str], settings: dict[str, Any]) -> str:
+        if not self._secret_cipher:
+            raise ValueError("Chat encryption is not configured.")
+        payload = [data["provider"] + "-link", data["integrationId"], self._app_identity(settings), data.get("tenantId"),
+                   data["externalUserId"], data["conversationId"]]
+        return self._secret_cipher.encrypt(json.dumps(payload).encode()).decode()
+
+    def link_channel_account(
+        self, integration_id: str, provider: str, code: str, user_id: str, actor: str | None = None,
+    ) -> dict[str, Any]:
+        if not self._secret_cipher or not code or len(code) > 4096:
+            raise ValueError("Request a fresh /link code from the bot.")
+        try:
+            payload = json.loads(self._secret_cipher.decrypt(code.encode(), ttl=600))
+        except (InvalidToken, ValueError) as error:
+            raise ValueError("Invalid or expired code. Send /link again.") from error
+        with self._mutation(integration_id):
+            channel = records.read_integration(self.engine, integration_id)
+            if (channel["provider"] != provider or channel["status"] == "disabled"
+                    or (provider == "telegram" and channel["config"].get("delivery") != "relay")
+                    or not isinstance(payload, list) or len(payload) != 6
+                    or payload[:3] != [provider + "-link", integration_id, self._app_identity(self.connection_settings(integration_id))]
+                    or channel.get("tenantId") not in (None, payload[3])):
+                raise ValueError("The code does not match this connection.")
+            external, conversation = payload[4:]
+            link = _identity_link(channel, external)
+            if link and link["userId"] != user_id:
+                raise ValueError("This chat account is already linked to another Relay user.")
+            if not link:
+                self.add_identity_link(integration_id, {"userId": user_id, "externalUserId": external}, actor)
+            if not _conversation_allowed(channel, conversation, None):
+                self.add_allowed_conversation(integration_id, {"conversationId": conversation}, actor)
+            return self.get_integration(integration_id)
 
     def add_identity_link(
         self, integration_id: str, payload: dict[str, Any], actor: str | None = None

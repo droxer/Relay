@@ -8,7 +8,7 @@ from starlette.concurrency import run_in_threadpool
 
 from ...persistence.chat.coordination import ChatOperationInProgress
 from ...security.request_auth import require_admin_session
-from ...security.user_handles import user_record
+from ...security.user_handles import resolve_user_id, user_record
 from ..bodies import JsonBodyDep, string_field
 from ..deps import AppContextDep
 
@@ -168,6 +168,45 @@ async def _rotate_telegram_webhook_secret(
     except (KeyError, ValueError) as error:
         raise _chat_error(error) from error
     return {"integration": integration, "provisioning": {"ok": True, "message": message}}
+
+
+@router.post("/admin/chat-integrations/{integration_id}/telegram-webhooks")
+async def register_telegram(integration_id: str, request: Request, ctx: AppContextDep) -> dict[str, Any]:
+    await run_in_threadpool(require_admin_session, request, ctx.auth_store)
+    try:
+        async with ctx.chat_store.provider_operation(integration_id):
+            settings = await run_in_threadpool(ctx.chat_store.connection_settings, integration_id)
+            if settings["provider"] != "telegram" or settings["config"].get("delivery") != "relay":
+                raise ValueError("A native Telegram channel is required.")
+            ok, message = await ctx.chat_probe(settings)
+            if ok:
+                ok, message = await ctx.chat_provision(settings, integration_id)
+            if not ok:
+                raise ValueError(message)
+            integration = await run_in_threadpool(ctx.chat_store.get_integration, integration_id)
+            return {"integration": integration, "provisioning": {"ok": True, "message": message}}
+    except (KeyError, ValueError) as error:
+        raise _chat_error(error) from error
+
+
+@router.post("/admin/chat-integrations/{integration_id}/telegram-links")
+@router.post("/admin/chat-integrations/{integration_id}/feishu-links")
+def link_channel_account(
+    integration_id: str, request: Request, ctx: AppContextDep, *, _request_body: JsonBodyDep,
+) -> dict[str, Any]:
+    account = require_admin_session(request, ctx.auth_store)
+    handle = string_field(_request_body, "userId").removeprefix("@")
+    user_id = resolve_user_id(ctx.auth_store, handle)
+    if not user_record(ctx.auth_store, user_id):
+        raise HTTPException(404, "User not found.")
+    try:
+        provider = "telegram" if request.url.path.endswith("/telegram-links") else "feishu"
+        integration = ctx.chat_store.link_channel_account(
+            integration_id, provider, string_field(_request_body, "code"), user_id, actor=_actor_name(account),
+        )
+    except (KeyError, ValueError) as error:
+        raise _chat_error(error) from error
+    return {"integration": integration}
 
 
 @router.post("/admin/chat-integrations/{integration_id}/identity-links", status_code=201)

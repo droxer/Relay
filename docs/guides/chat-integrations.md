@@ -1,7 +1,7 @@
 # Chat integration backend
 
-Channels are disabled by default. The Python backend receives Feishu direct
-messages. Discord, Telegram and Lark still require a separate gateway.
+Channels are disabled by default. The Python backend receives Feishu and Telegram
+direct messages. Discord and Lark still require a separate gateway.
 
 ## Enable Channels
 
@@ -16,28 +16,50 @@ messages. Discord, Telegram and Lark still require a separate gateway.
 1. Create a custom app on the [Feishu Open Platform](https://open.feishu.cn/).
    Enable the bot and grant it permission to receive private messages and
    send messages as the app. See the [Feishu messaging guide](https://open.feishu.cn/document/uAjLw4CM/ukTMukTMukTM/reference/im-v1).
-2. In Relay, an admin opens **Channels**, creates a **Feishu** connection and
+2. In Relay, an admin opens **Resources → Channels**, creates a **Feishu** connection and
    enters the public HTTPS backend origin, App ID, App Secret and Verification
    Token. If you specify a tenant, use its tenant key.
 3. Copy the displayed callback URL into the Feishu event subscription settings.
    Use HTTP callbacks with the Encrypt Key empty. Relay checks the Verification
    Token over HTTPS and answers the URL challenge. Subscribe to
    `im.message.receive_v1` and publish the app to the intended users.
-4. Send `/id` privately to the app. This setup command works before activation
-   and returns only the sender’s open ID and chat ID. Verify the sender’s identity
-   before linking the open ID to the project owner's Relay user ID. Add the chat
-   ID to **Allowed conversations**. Check the connection and activate it.
+4. Send `/link` privately to the bot. A reply confirms the callback and reply
+   path. Verify the sender's identity before granting access. Within 10 minutes,
+   enter the project owner's Relay handle or user ID and paste the reply into
+   **Link account**. Relay links the sender and allows that private chat
+   together. Select **Check setup**, then **Activate**. The older `/id` command
+   remains available for inspecting the open ID and chat ID.
 5. The owner opens each Project Bot's settings, selects the connection under
    **Feishu** and saves. Each bot starts off. Select **Off** to disconnect it.
    A linked sender acts with the owner's Project Bot permissions, including
    managing Tasks and starting execution.
+
+## Connect Telegram to Project Bots
+
+1. In **Resources → Channels**, create a **Telegram** channel with the bot
+   token and a public HTTPS origin that routes to the Relay backend.
+2. Select **Register webhook**. This replaces the bot's existing webhook.
+   Relay verifies the registered URL and checks the secret on incoming updates.
+3. Send the bot a private `/link` message. Verify the sender, then enter the
+   owner's Relay handle and the reply in **Link account** within 10 minutes.
+   Select **Check setup**, then **Activate**.
+4. In each Project Bot's settings, select this **Telegram** channel and save.
+   Telegram and Feishu are independent and both start off. Only link senders
+   you trust with the owner's Project Bot permissions.
+
+Existing Telegram channels using an external gateway keep their
+`/webhooks/telegram/{integration_id}` callback. To switch to direct delivery,
+create a new channel and register its webhook when ready to switch traffic.
+
+## Messaging a Project Bot
 
 Send a plain text DM when one bot is enabled. With several bots, send
 `@Atlas What is blocking launch?` using the bot's name. An unaddressed message
 lists the choices. Give bots distinct names. Groups and attachments are ignored.
 Relay keeps a separate Project Conversation per bot and sender. Replies are
 best effort. The backend waits up to five minutes and sends up to 5,000
-characters. Longer results and work that finishes after a restart remain in Relay.
+characters to Feishu or 4,096 to Telegram. Longer results and work that
+finishes after a restart remain in Relay.
 
 ## Identity and access
 

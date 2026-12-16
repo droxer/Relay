@@ -9,6 +9,11 @@ from relay.app import create_app
 from relay.core.settings import AppSettings
 
 CHANNEL_REQUESTS = (
+    ("POST", "/admin/chat-integrations/chat_1/telegram-links"),
+    ("POST", "/admin/chat-integrations/chat_1/telegram-webhooks"),
+    ("POST", "/telegram/events/chat_1"),
+    ("GET", "/telegram/projects/project_1"),
+    ("POST", "/admin/chat-integrations/chat_1/feishu-links"),
     ("POST", "/feishu/events/chat_1"),
     ("GET", "/feishu/projects/project_1"),
     ("GET", "/admin/chat-integrations"),
@@ -18,6 +23,12 @@ CHANNEL_REQUESTS = (
     ("POST", "/internal/chat/identity/resolve"),
     ("POST", "/internal/chat/conversation/sessions"),
 )
+
+
+@pytest.fixture(autouse=True)
+def isolated_channel_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    # Unsetting the switch must not reload it from the developer's .env.local.
+    monkeypatch.setattr("relay.core.environment.BACKEND_ROOT", tmp_path)
 
 
 def _client(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> TestClient:

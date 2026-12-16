@@ -108,7 +108,9 @@ describe("reviewed design regressions", () => {
     const workspace = nav.match(/aria-label=\{t\("nav\.workspace"\)\}>([\s\S]*?)<\/div>/)?.[1];
     assert.ok(workspace, "SideNav must keep a Workspace group");
     assert.deepEqual([...workspace.matchAll(/data-nav="([a-z]+)"/g)].map(match => match[1]), ["backlog", "routine", "projects"]);
-    assert.doesNotMatch(nav, /data-nav="channels"|route: "channels"/);
+    const resources = table.split('labelKey: "nav.infra"')[1]!.split('labelKey: "nav.manage"')[0]!;
+    assert.deepEqual([...resources.matchAll(/route: "([a-z]+)"/g)].map(match => match[1]),
+      ["computers", "skills", "connections", "channels"]);
     // Still real links, and still the app's own client-side navigation.
     const sheet = readWeb("src/components/MobileMoreSheet.tsx");
     assert.match(nav, /<MobileMoreSheet[\s\S]*?groups=\{visibleMoreGroups\(isAdmin\)\}[\s\S]*?onNavigate=\{handleRouteClick\}/);

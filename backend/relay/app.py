@@ -32,7 +32,7 @@ from .api.agents import (
     skills as skill_routes,
     teams as team_routes,
 )
-from .api.chat import feishu as feishu_routes
+from .api.chat import project_bots as project_bot_chat_routes
 from .api.chat import gateway as chat_gateway_routes, integrations as chat_integration_routes
 from .api.connections import routes as connection_routes, tools as connection_tools_routes
 from .connections.service import ConnectionService
@@ -494,7 +494,7 @@ API_ROUTERS = (
     chat_integration_routes.router,
     admin_dashboard_routes.router,
     chat_gateway_routes.router,
-    feishu_routes.router,
+    project_bot_chat_routes.router,
     thread_attachment_routes.router,
     thread_message_routes.router,
     task_attachment_routes.router,

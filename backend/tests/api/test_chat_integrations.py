@@ -411,6 +411,8 @@ def test_chat_integration_activation_requires_ui_callback_url(monkeypatch) -> No
             integration_id
         )["secrets"]["webhookSecret"]
         assert generated_secret != "caller-must-not-control-this"
+        bypass = client.patch(f"/api/v1/admin/chat-integrations/{integration_id}", json={"status": "active"})
+        assert bypass.status_code == 400
         forbidden_patch = client.patch(
             f"/api/v1/admin/chat-integrations/{integration_id}",
             json={
@@ -608,3 +610,18 @@ def test_database_chat_integration_store_encrypts_secrets(monkeypatch) -> None:
         with store.engine.begin() as connection:
             encrypted = connection.execute(integration_secrets.select()).mappings().one()["ciphertext"]
         assert "secret-token" not in encrypted
+
+def test_provider_failures_keep_telegram_token_out_of_health_and_activation():
+    def fail(request):
+        raise httpx.ConnectError(f"Connection failed for {request.url}", request=request)
+
+    async def exercise():
+        settings = {"provider": "telegram", "config": {"publicBaseUrl": "https://gateway.example"},
+                    "secrets": {"botToken": "private-value", "webhookSecret": "hook"}}
+        async with httpx.AsyncClient(transport=httpx.MockTransport(fail)) as client:
+            for ok, message in (await probe_chat_integration(settings, client),
+                                await provision_chat_integration(settings, "chat", client)):
+                assert not ok
+                assert "private-value" not in message
+
+    asyncio.run(exercise())

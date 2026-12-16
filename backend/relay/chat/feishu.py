@@ -8,19 +8,8 @@ from typing import Any
 
 import httpx
 
-from ..persistence.chat.store import DatabaseChatIntegrationStore
 
 BASE = "https://open.feishu.cn/open-apis"
-
-
-def choices(store: DatabaseChatIntegrationStore, owner: str) -> list[dict[str, str]]:
-    return [
-        {"id": item["id"], "name": item["displayName"]}
-        for item in store.list_integrations()
-        if item["provider"] == "feishu"
-        and item["status"] == "active"
-        and any(link["userId"] == owner for link in item["identityLinks"])
-    ]
 
 
 def verified(body: dict[str, Any], settings: dict[str, Any]) -> bool:
@@ -77,7 +66,10 @@ async def reply(settings: dict[str, Any], message_id: str, text: str) -> None:
             },
         )
         auth.raise_for_status()
-        token = auth.json()["tenant_access_token"]
+        payload = auth.json()
+        if not isinstance(payload, dict) or payload.get("code") != 0 or not payload.get("tenant_access_token"):
+            raise ValueError("Feishu rejected the app credentials.")
+        token = payload["tenant_access_token"]
         response = await client.post(
             f"{BASE}/im/v1/messages/{message_id}/reply",
             headers={"Authorization": f"Bearer {token}"},
@@ -88,5 +80,6 @@ async def reply(settings: dict[str, Any], message_id: str, text: str) -> None:
             },
         )
         response.raise_for_status()
-        if response.json().get("code") != 0:
+        result = response.json()
+        if not isinstance(result, dict) or result.get("code") != 0:
             raise ValueError("Feishu rejected the reply.")

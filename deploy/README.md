@@ -82,6 +82,14 @@ deploy/deploy.sh restart     # restart the API, worker, and Railway web UI (see 
 deploy/deploy.sh region      # move Postgres and the services to RAILWAY_REGION (see below)
 ```
 
+To enable [Channels](../docs/guides/chat-integrations.md), set
+`RELAY_CHANNELS_ENABLED=1` in your local deploy config. Supply a persistent
+Fernet key as `RELAY_CHAT_SECRET_KEY` if the backend has none. An existing
+backend key takes precedence. For an existing installation, apply the backend
+settings with `deploy.sh config` and release the matching code and rebuilt
+web client with `deploy.sh update`. The web build takes its public flag from
+the same switch. Editing the local file alone changes no running service.
+
 Use `./deploy/deploy.sh config` to apply environment variables on an existing
 installation. Before writing, it checks that every target service exists and
 identifies the Git commit each is serving. It syncs managed backend settings
