@@ -31,6 +31,35 @@ export type ThreadParticipant = {
   profileImageUrl?: string | null;
 };
 
+/** Index account agents plus each project's private bot so thread rows can draw
+    and name a project bot in its own threads without exposing it on the roster. */
+export function threadParticipantsById(
+  logicalAgents: readonly ThreadParticipant[],
+  projects: readonly ProjectRailItem[],
+): Map<string, ThreadParticipant> {
+  const byId = new Map<string, ThreadParticipant>(logicalAgents.map((agent) => [agent.id, agent]));
+  for (const project of projects) {
+    if ("botAgent" in project && project.botAgent && !byId.has(project.botAgent.id)) {
+      byId.set(project.botAgent.id, project.botAgent);
+    }
+  }
+  return byId;
+}
+
+/** Resolve the participants shown on a thread row, falling back to ownerAgentId
+    when a session has not recorded an explicit participant list. */
+export function resolveThreadParticipants(
+  session: { participantAgentIds?: readonly string[]; ownerAgentId?: string },
+  agentsById: ReadonlyMap<string, ThreadParticipant>,
+): ThreadParticipant[] {
+  const ids = session.participantAgentIds?.length
+    ? session.participantAgentIds
+    : session.ownerAgentId ? [session.ownerAgentId] : [];
+  return ids
+    .map((agentId) => agentsById.get(agentId))
+    .filter((agent): agent is ThreadParticipant => Boolean(agent));
+}
+
 type OriginTask = Pick<
   RelayTaskSummary,
   "id" | "number" | "title" | "isRoutine" | "sourceRoutineId" | "linkedSessionIds" | "deletedAt" | "status"

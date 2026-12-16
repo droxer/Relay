@@ -7,10 +7,12 @@ import {
   matchesThreadQuery,
   myThreadSessions,
   pickActiveThreadSession,
+  resolveThreadParticipants,
   runningAgentName,
   sessionAgents,
   threadLabel,
   threadOriginIndex,
+  threadParticipantsById,
   threadRowMeta,
   upsertThreadSession,
 } from "../src/lib/threads.js";
@@ -528,5 +530,50 @@ describe("threadOriginIndex", () => {
     ]);
     assert.equal(index.get("s1"), undefined);
     assert.equal(index.get("chat"), undefined);
+  });
+});
+
+describe("threadParticipantsById and resolveThreadParticipants", () => {
+  const bot = {
+    id: "agt_bot",
+    displayName: "Atlas Bot",
+    profileImageUrl: "/avatars/project-bots/robot-03.svg",
+  };
+  const ada = {
+    id: "agt_ada",
+    displayName: "Ada",
+    profileImageUrl: "/avatars/agents/ada.svg",
+  };
+
+  it("includes a project's private bot so its threads show the bot icon and name", () => {
+    const projects = [
+      { id: "proj_index", name: "Index Only", enabled: true, version: 1, memberCount: 1 },
+      {
+        id: "proj_1",
+        name: "Atlas",
+        enabled: true,
+        version: 1,
+        memberCount: 2,
+        botAgent: bot,
+      },
+    ] as Parameters<typeof threadParticipantsById>[1];
+
+    const byId = threadParticipantsById([ada], projects);
+    assert.deepEqual(
+      resolveThreadParticipants(session({ participantAgentIds: ["agt_bot"] }), byId),
+      [bot],
+    );
+    assert.deepEqual(
+      resolveThreadParticipants(session({ participantAgentIds: ["agt_bot", "agt_ada"] }), byId),
+      [bot, ada],
+    );
+  });
+
+  it("falls back to ownerAgentId when participantAgentIds is empty", () => {
+    const byId = new Map([[bot.id, bot]]);
+    assert.deepEqual(
+      resolveThreadParticipants({ ownerAgentId: "agt_bot", participantAgentIds: [] }, byId),
+      [bot],
+    );
   });
 });
