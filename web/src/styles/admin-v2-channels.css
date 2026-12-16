@@ -65,7 +65,7 @@
   gap: var(--sp-3);
 }
 
-@media (min-width: 821px) {
+@media (width > 820px) {
   .adm-chat-stage .adm-chat-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
