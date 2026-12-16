@@ -61,9 +61,11 @@ a.project-manager-line-name:hover {
 
 .project-manager-line-actions {
   display: inline-flex;
+  flex-wrap: wrap;
   flex: none;
   align-items: center;
   gap: var(--sp-3);
+  max-width: 100%;
 }
 
 /* Discuss and its topic menu read as one split control. */

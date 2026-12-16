@@ -81,7 +81,7 @@ for (const mode of ["plan", "setup"] as const) {
     let project: ProjectRecord = {
       id: "pricing", name: "Pricing launch", goal: "Ship pricing", ownerUserId: "u", computerId: "c", enabled: true,
       members: [{ agentId: "lead", role: "planner", enabled: true, responsibilities: "Plan the release" }],
-      leadAgentId: "lead", version: 1, workspaceLayout: "project", workspaceSubpath: "projects/pricing",
+      botAgentId: "lead", leadAgentId: "lead", version: 1, workspaceLayout: "project", workspaceSubpath: "projects/pricing",
       createdAt: stamp, updatedAt: stamp, ...(mode === "setup" ? { setup: draft } : {}),
     };
     let tasks: RelayTaskSummary[] = [];

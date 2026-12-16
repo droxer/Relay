@@ -43,7 +43,12 @@ beforeEach(async () => {
   parses.length = 0;
   // Reduced motion reveals streamed text at once, so each update is one frame.
   vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
-  await act(async () => { preloadMarkdown(); });
+  await act(async () => {
+    preloadMarkdown();
+    // preloadMarkdown starts the import without returning its promise.
+    // Finish loading before mounting blocks, including under a full-suite load.
+    await import("../src/components/Markdown");
+  });
 });
 
 it("re-parses only the growing tail block while a reply streams", async () => {

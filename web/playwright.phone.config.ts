@@ -26,6 +26,7 @@ export default defineConfig({
   webServer: {
     command: "node e2e/serve.mjs",
     url: `http://127.0.0.1:${port}`,
-    reuseExistingServer: !process.env.CI,
+    // Never run this worktree's checks against another worktree's export.
+    reuseExistingServer: false,
   },
 });

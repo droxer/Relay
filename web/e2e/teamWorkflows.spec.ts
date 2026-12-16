@@ -408,7 +408,7 @@ test("a standalone Task selects, saves, and clears a standalone Workflow without
   });
 
   await page.goto("/tasks/standalone-1");
-  await expect(page.locator(".record-definition").getByText("Standalone release", { exact: true })).toBeVisible();
+  await expect(page.locator(".record-layout-aside").getByRole("combobox", { name: "Assignee: Standalone release. Change assignee", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByRole("radio", { name: "Workflow", exact: true })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("radio", { name: "Team", exact: true })).toHaveCount(0);
@@ -574,7 +574,7 @@ test("a Project Task selects an independent workflow with no Teams", async ({ pa
   await expect.poll(() => patches.at(-1)?.assignedWorkflowId).toBe("wf_release");
   expect(patches.at(-1)?.assignedTeamId).toBeNull();
   await expect(page.getByRole("button", { name: "Save task", exact: true })).toHaveCount(0);
-  await expect(page.locator(".record-definition").getByText("Release", { exact: true })).toBeVisible();
+  await expect(page.locator(".record-layout-aside").getByRole("combobox", { name: "Assignee: Release. Change assignee", exact: true })).toBeVisible();
   expect(workflowReads).toEqual(["/api/v1/workflows?view=choices&projectId=project"]);
 });
 

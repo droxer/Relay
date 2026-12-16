@@ -154,7 +154,7 @@ test("standalone Workflows manage saved Workflows without built-in templates", a
   await expect(page.getByRole("heading", { name: "Renamed delivery", exact: true })).toBeVisible();
 
   // Create a new standalone Workflow without any Team or Project.
-  await page.getByRole("button", { name: "New workflow", exact: true }).click();
+  await page.locator(".teams-roster > .page-header").getByRole("button", { name: "New workflow", exact: true }).click();
   const drawer = page.getByRole("dialog", { name: "New workflow" });
   await drawer.getByRole("textbox", { name: "Workflow name", exact: true }).fill("Release Flow");
   await drawer.getByRole("textbox", { name: "Step name", exact: true }).fill("Verify");

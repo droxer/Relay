@@ -118,7 +118,7 @@ async function fixture(page: Page, language: string, { assignedWorkflowId, quest
   });
 }
 
-test("reads a Task's Workflow definition by ID only on the Definition tab", async ({ page }) => {
+test("resolves a Task's Workflow name without downloading its definition", async ({ page }) => {
   const workflowReads: string[] = [];
   page.on("request", request => {
     const { pathname, searchParams } = new URL(request.url());
@@ -126,17 +126,23 @@ test("reads a Task's Workflow definition by ID only on the Definition tab", asyn
       expect(searchParams.get("view")).toBe("choices");
       expect(searchParams.get("projectId")).toBe("release");
     }
-    if (pathname === "/api/v1/workflows" || pathname.startsWith("/api/v1/workflows/")) workflowReads.push(pathname);
+    if (pathname === "/api/v1/workflows" || pathname.startsWith("/api/v1/workflows/")) {
+      workflowReads.push(`${pathname}?${searchParams}`);
+    }
   });
   await fixture(page, "en", { assignedWorkflowId: "release-plan" });
   await page.goto("/projects/release?task=ship&recordTab=activity");
   await expect(page.getByRole("heading", { name: "Current run" })).toBeVisible();
-  // The underlying Project list resolves assignment labels from its compact
-  // choices. Opening Activity must not load the full definition as well.
-  expect(workflowReads).toEqual(["/api/v1/workflows"]);
+  const assignee = page.locator(".record-layout-aside").getByText("Release workflow definition", { exact: true });
+  await expect(assignee).toBeVisible();
+  // The record's properties stay visible across tabs. A name-only fallback
+  // resolves an assignment absent from the compact Project choices.
+  const expectedReads = ["/api/v1/workflows?view=choices&projectId=release", "/api/v1/workflows/release-plan?view=name"];
+  expect(workflowReads).toEqual(expectedReads);
   await page.getByRole("tab", { name: "Definition" }).click();
-  await expect(page.getByRole("region", { name: "Definition", exact: true }).getByText("Release workflow definition", { exact: true })).toBeVisible();
-  expect(workflowReads).toEqual(["/api/v1/workflows", "/api/v1/workflows/release-plan"]);
+  await expect(page.getByRole("tabpanel", { name: "Definition", exact: true })).toBeVisible();
+  await expect(assignee).toBeVisible();
+  expect(workflowReads).toEqual(expectedReads);
 });
 
 test("sends a written Workflow answer without submitting the Thread composer", async ({ page }) => {
