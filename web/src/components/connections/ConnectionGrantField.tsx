@@ -161,14 +161,8 @@ function ConnectionGrantContent({ targetType = "thread", targetId, disabled, onC
           {connection.status !== "connected" && <p role="alert">{t("connections.status.reconnect_required")}
             {grant && <Button type="button" variant="ghost" disabled={readonly} onClick={() => update(connection.id, null)}>{t("connections.remove")}</Button>}
           </p>}
-          {grant && connection.status === "connected" && (
-            mailName && connection.readMessageBodies !== undefined
-              ? <p className="connections-hint">{t("connections.inbox")} · {grant.actions
-                  .filter(action => connection.actions.includes(action))
-                  .map(action => t(`connections.action.${action.replaceAll(".", "_")}`)).join(" · ")}</p>
-              : <GrantOptions connection={connection} grant={grant} disabled={Boolean(readonly)}
-                  onChange={patch => update(connection.id, patch)} />
-          )}
+          {grant && connection.status === "connected" && <GrantOptions connection={connection} grant={grant}
+            disabled={Boolean(readonly)} onChange={patch => update(connection.id, patch)} />}
         </div>;
       })}
       <a className="connection-grants-footer-link" href="/settings/connections" target="_blank" rel="noopener noreferrer">{t("connections.connect_new_tab")}</a>
