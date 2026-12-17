@@ -86,7 +86,9 @@ finishes after a restart remain in Relay.
 During the five-minute reply window, Relay sends the linked private chat the
 tool name, an input preview and commands for the pending prompt. Review the
 preview and copy the entire `/allow` or `/deny` line back to the bot. Approval
-applies once. If you need more context, review the prompt in Relay first.
+applies once. Lines beginning with `>` are the runtime preview. Use only the
+commands below the preview. Relay makes up to three attempts to send an open
+prompt. If you need more context, review the prompt in Relay first.
 
 For a question, copy the `/answer` line and add one answer per question on
 separate lines in the same message. Use Relay to select multiple options for
@@ -100,9 +102,17 @@ An external client resolves provider identity through
 `POST /api/v1/internal/chat/identity/resolve`. Active identity links associate
 provider, external User, and optional tenant identifiers with a Relay User.
 Authorization is enforced by the backend, including ownership checks on
-conversation/session bindings.
+conversation/session bindings. Include `integrationId` on gateway requests
+when more than one channel can match the same sender and room. Relay rejects
+ambiguous matches and duplicate links within a channel.
+
+Gateway mappings are scoped to the integration, sender, tenant, room and
+thread. After upgrading, reselect the conversation in the external gateway.
+Old mappings lack the integration and sender information required for safe
+reuse. Native Telegram and Feishu conversations retain their existing bindings.
 
 Chat-service calls authenticate with `Authorization: Bearer <RELAY_CHAT_TOKEN>`.
+Disabling Channels also disables this credential on ordinary API routes.
 User-scoped calls carry `X-Relay-User-Id`; this is a non-admin actor restricted
 to that User's accessible records. The runtime integration endpoint,
 `GET /api/v1/internal/chat/integrations/runtime`, returns active provider settings

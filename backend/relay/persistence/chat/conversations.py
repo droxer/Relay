@@ -43,6 +43,10 @@ def bind_conversation(engine: Any, record: dict[str, Any]) -> dict[str, Any]:
                 "providerMessageId": record.get("providerMessageId") or existing.get("providerMessageId"),
                 "updatedAt": record["updatedAt"],
             }
+            # A relinked gateway account must not inherit the last owner's
+            # reply target, timestamps or extensions from the previous binding.
+            if record.get("integrationId") and existing.get("ownerUserId") != record["ownerUserId"]:
+                result = record
             conn.execute(
                 update(conversations)
                 .where(conversations.c.key_hash == conversation_key_hash(key), conversations.c.conversation_key == key)

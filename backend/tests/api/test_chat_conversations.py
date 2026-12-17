@@ -119,12 +119,23 @@ def test_conversation_mapping_rejects_foreign_session(monkeypatch) -> None:
     with TemporaryDirectory() as root:
         client = TestClient(create_app(root))
         _bootstrap_admin(client)
-        _active_integration(client)
+        channel = _active_integration(client)
         bob_session = _create_session(client, user_id("bob"))
+
+        client.app.state.chat_store.set_conversation_session(
+            {**CONVERSATION, "integrationId": channel, "messageId": "private"}, bob_session, user_id("bob"),
+        )
+        lookup = client.post("/api/v1/internal/chat/conversation/session", headers=CHAT_HEADERS, json=CONVERSATION)
+        assert lookup.json() == {"session": None, "mapping": None}
 
         # alice's thread may not bind to bob's session.
         rejected = client.post("/api/v1/internal/chat/conversation/mapping", headers=CHAT_HEADERS, json={**CONVERSATION, "sessionId": bob_session})
         assert rejected.status_code == 403
+
+        alice = _create_session(client, user_id("alice"))
+        rebound = client.post("/api/v1/internal/chat/conversation/mapping", headers=CHAT_HEADERS,
+                              json={**CONVERSATION, "sessionId": alice})
+        assert rebound.json()["mapping"]["providerMessageId"] is None
 
 
 def test_conversation_mapping_rejects_ownerless_legacy_session(monkeypatch) -> None:
@@ -209,3 +220,27 @@ def test_invalid_chat_identity_cannot_turn_into_an_unscoped_list(monkeypatch, tm
     )
     assert response.status_code == 404
     assert queries == [], "an invalid identity must never reach an unfiltered storage query"
+
+
+def test_gateway_mapping_isolated_by_channel_and_sender(monkeypatch, tmp_path):
+    monkeypatch.setenv("RELAY_ADMIN_TOKEN", "admin_token")
+    monkeypatch.setenv("RELAY_CHAT_TOKEN", "chat_secret")
+    client = TestClient(create_app(tmp_path))
+    _bootstrap_admin(client)
+    first = _active_integration(client)
+    store = client.app.state.chat_store
+    other = store.create_integration({"provider": "discord", "secrets": {"botToken": "test"}})["id"]
+    for sender in ("discord_user_1", "second"):
+        store.add_identity_link(other, {"externalUserId": sender, "userId": user_id("alice")})
+    store.add_allowed_conversation(other, CONVERSATION)
+    store.check_integration(other, provider_health=(True, "ok"))
+    store.activate_integration(other)
+    session = _create_session(client, user_id("alice"))
+    path = "/api/v1/internal/chat/conversation/"
+    source = {**CONVERSATION, "integrationId": other}
+    result = client.post(path + "mapping", headers=CHAT_HEADERS, json={**source, "sessionId": session})
+    assert result.status_code == 200
+    for change in ({"integrationId": first}, {"externalUserId": "second"}):
+        lookup = client.post(path + "session", headers=CHAT_HEADERS, json={**source, **change})
+        assert lookup.json() == {"session": None, "mapping": None}
+    assert client.post(path + "session", headers=CHAT_HEADERS, json=source).json()["session"]["id"] == session

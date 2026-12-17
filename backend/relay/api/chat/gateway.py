@@ -4,6 +4,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
+from ...security.user_handles import user_record
 from ..deps import AppContextDep
 from ..actors import require_chat_service_request
 from ..bodies import JsonBodyDep, string_field
@@ -19,7 +20,7 @@ def _resolve_owner(ctx: AppContextDep, body: dict[str, Any]) -> dict[str, Any]:
         identity = ctx.chat_store.resolve_identity(body)
     except ValueError as error:
         raise HTTPException(400, str(error)) from error
-    if not identity or not isinstance(identity.get("userId"), str) or not identity["userId"]:
+    if not identity or not isinstance(identity.get("userId"), str) or not user_record(ctx.auth_store, identity["userId"]):
         raise HTTPException(404, "No active chat identity link is available for this conversation.")
     return identity
 
@@ -52,16 +53,16 @@ def chat_conversation_session(
     require_chat_service_request(request)
     body = _request_body
     identity = _resolve_owner(ctx, body)
-    record = ctx.chat_store.get_conversation_session(body)
-    if not record or not record.get("sessionId"):
-        return {"session": None, "mapping": record}
+    record = ctx.chat_store.get_conversation_session({**body, "integrationId": identity["integrationId"]})
+    if not record or not _owned_by(record, identity["userId"]) or not record.get("sessionId"):
+        return {"session": None, "mapping": None}
     try:
         session = ctx.session_store.get_session(record["sessionId"])
     except KeyError:
-        return {"session": None, "mapping": record}
+        return {"session": None, "mapping": None}
     # Never surface another user's session, or a closed (archived) one.
-    if not _owned_by(session, identity["userId"]) or session.get("archived"):
-        return {"session": None, "mapping": record}
+    if not _owned_by(session, identity["userId"]) or session.get("archived") or session.get("deletionRequestedAt"):
+        return {"session": None, "mapping": None}
     return {"session": session, "mapping": record}
 
 
@@ -97,5 +98,9 @@ def chat_conversation_mapping(
         raise HTTPException(404, "Session not found.") from None
     if not _owned_by(session, identity["userId"]):
         raise HTTPException(403, "Session is owned by another user.")
-    record = ctx.chat_store.set_conversation_session(body, session_id, identity["userId"])
+    if session.get("archived") or session.get("deletionRequestedAt"):
+        raise HTTPException(409, "Session is closed.")
+    record = ctx.chat_store.set_conversation_session(
+        {**body, "integrationId": identity["integrationId"]}, session_id, identity["userId"],
+    )
     return {"mapping": record}

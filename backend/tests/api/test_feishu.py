@@ -53,6 +53,12 @@ def test_feishu_project_conversation(setup_env, monkeypatch):
             prompt = replies.pop()
             assert "@Nova" in prompt and "Which day?" in prompt and "Tomorrow" in prompt
             action = next(line for line in prompt.splitlines() if line.startswith("/answer "))
+            for invalid in (action, action.replace("/answer", "/allow"), action + "\nTomorrow\nExtra"):
+                bad = {**message, "message_id": "om_invalid", "content": json.dumps({"text": invalid})}
+                callback = {**event, "event": {**event["event"], "message": bad}}
+                assert client.post(url, json=callback).status_code == 200
+                assert action in replies.pop()
+                assert app.state.session_store.pending_permissions(threads[-1])
             for index, expected in enumerate(("Answer sent.", "No matching open permission")):
                 answer = {**message, "message_id": f"om_answer_{index}",
                           "content": json.dumps({"text": action + "\nTomorrow"})}
@@ -196,7 +202,7 @@ def test_feishu_project_conversation(setup_env, monkeypatch):
     menu = replies.pop()
     assert "@Atlas" in menu and "@Nova" in menu
     assert len(threads) == 2
-    message.update(message_id="om_4", content=json.dumps({"text": "@Nova What next?"}))
+    message.update(message_id="om_4", content=json.dumps({"text": "@Nova\nWhat next?"}))
     assert client.post(url, json=event).status_code == 200
     assert replies.pop() == "Tomorrow"
     assert len(threads) == 3 and threads[-1] != threads[0]
@@ -217,7 +223,7 @@ def test_feishu_probe_and_reply(monkeypatch):
         "config": {"appId": "cli_test"},
         "secrets": {"appSecret": "secret", "verificationToken": "verify"},
     }
-    sent = []
+    sent, ids = [], []
 
     def handle(request):
         assert request.url.host == "open.feishu.cn"
@@ -228,6 +234,7 @@ def test_feishu_probe_and_reply(monkeypatch):
         assert request.url.path == "/open-apis/im/v1/messages/om_1/reply"
         assert request.headers["Authorization"] == "Bearer access"
         assert body["msg_type"] == "text"
+        ids.append(body["uuid"])
         sent.append(json.loads(body["content"])["text"])
         return httpx.Response(200, json={"code": 0})
 
@@ -235,4 +242,7 @@ def test_feishu_probe_and_reply(monkeypatch):
     monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: client(transport=httpx.MockTransport(handle), **kw))
     assert asyncio.run(probe_chat_integration(settings))[0]
     asyncio.run(provider.reply(settings, "om_1", "明天"))
-    assert sent == ["明天"]
+    asyncio.run(provider.reply(settings, "om_1", "Final answer"))
+    asyncio.run(provider.reply(settings, "om_1", "Final answer"))
+    assert sent == ["明天", "Final answer", "Final answer"]
+    assert ids[0] != ids[1] == ids[2]

@@ -519,6 +519,7 @@ def test_chat_integration_activation_requires_ui_callback_url(monkeypatch) -> No
 
 
 def test_chat_integrations_require_admin(monkeypatch) -> None:
+    monkeypatch.setenv("RELAY_CHAT_TOKEN", "gateway")
     monkeypatch.setenv("RELAY_ADMIN_TOKEN", "admin_token")
     with TemporaryDirectory() as root:
         app = create_app(root)
@@ -538,6 +539,10 @@ def test_chat_integrations_require_admin(monkeypatch) -> None:
 
         account_client = TestClient(app)
         _login(account_client, "alice", "userpass")
+        mixed = admin_client.get("/api/v1/admin/chat-integrations", headers={
+            "Authorization": "Bearer gateway", "X-Relay-User-Id": ALICE,
+        })
+        assert mixed.status_code == 403
         response = account_client.get("/api/v1/admin/chat-integrations")
         assert response.status_code == 403
 

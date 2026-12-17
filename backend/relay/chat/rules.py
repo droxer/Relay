@@ -1,6 +1,7 @@
 """Pure provider configuration and conversation rules shared with persistence."""
 
-from typing import Any, Literal
+import json
+from typing import Any, Literal, cast
 from urllib.parse import urlparse, urlunsplit
 
 ChatProvider = Literal["discord", "telegram", "feishu", "lark"]
@@ -21,15 +22,15 @@ SECRET_FIELDS = {
 
 
 def _provider(value: Any) -> ChatProvider:
-    if value not in CHAT_PROVIDERS:
+    if not isinstance(value, str) or value not in CHAT_PROVIDERS:
         raise ValueError("provider must be discord, telegram, feishu, or lark.")
-    return value
+    return cast(ChatProvider, value)
 
 
 def _status(value: Any) -> ChatIntegrationStatus:
-    if value not in CHAT_STATUSES:
+    if not isinstance(value, str) or value not in CHAT_STATUSES:
         raise ValueError("status must be draft, active, degraded, or disabled.")
-    return value
+    return cast(ChatIntegrationStatus, value)
 
 
 def _string(value: Any) -> str | None:
@@ -93,7 +94,12 @@ def _conversation_key(payload: dict[str, Any]) -> str:
     tenant_id = _string(payload.get("tenantId")) or ""
     conversation_id = _required_string(payload.get("conversationId"), "conversationId")
     thread_id = _string(payload.get("threadId")) or ""
-    return "::".join([provider, tenant_id, conversation_id, thread_id])
+    parts = [provider, tenant_id, conversation_id, thread_id]
+    if integration := _string(payload.get("integrationId")):
+        # Gateway room and thread IDs are not global, even within a provider.
+        sender = _required_string(payload.get("externalUserId"), "externalUserId")
+        return json.dumps([integration, sender, *parts], separators=(",", ":"))
+    return "::".join(parts)
 
 
 def _conversation_allowed(integration: dict[str, Any], conversation_id: str, thread_id: str | None) -> bool:

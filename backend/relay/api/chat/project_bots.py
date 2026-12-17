@@ -83,13 +83,17 @@ def enabled(project: dict[str, Any], data: dict[str, str]) -> bool:
     return bool(
         project.get(data["provider"] + "IntegrationId") == data["integrationId"]
         and project.get("botAgent")
-        and project["botAgent"]["id"] == project.get("managerAgentId")
+        and project["botAgent"]["id"] == project.get("managerAgentId") == project.get("botAgentId")
         and not project_work_error(project)
     )
 
 
 def conversation_key(data: dict[str, str], bot: str) -> dict[str, str]:
-    return {**data, "threadId": f"{data['integrationId']}/{bot}/{data['externalUserId']}"}
+    # Native bindings already include integration and sender in their thread ID.
+    key: dict[str, str] = {
+        field: data[field] for field in ("provider", "tenantId", "conversationId", "messageId") if field in data
+    }
+    return {**key, "threadId": f"{data['integrationId']}/{bot}/{data['externalUserId']}"}
 
 
 def active_conversation(session: dict[str, Any], project: dict[str, Any]) -> bool:
@@ -122,21 +126,55 @@ CLOSED = "No matching open permission request in this chat. Check the Project Co
 
 def permission_message(project: dict[str, Any], prompt: dict[str, Any]) -> str:
     target = f"{project['botAgentId']} {prompt['id']}"
-    title = f"@{project['botName']} requests permission for {prompt['toolName']}"
+    tool = " ".join(prompt["toolName"].splitlines())
+    title = f"@{project['botName']} requests permission for {tool}"
     if questions := prompt.get("questions"):
         lines = [q["text"] + " " + ", ".join(o["label"] for o in q["options"]) for q in questions]
         detail = "\n".join(lines)
         action = f"Append one answer per line after the command.\n/answer {target}"
+        if any(q.get("multiSelect") for q in questions):
+            action = "Use Relay to select multiple options.\n" + action
     else:
         detail = prompt["input"]
         action = f"/allow {target}"
+    # Runtime text can itself contain lines that look like approval commands.
+    detail = "\n".join(f"> {line}" for line in detail.splitlines())
     if len(detail) > 3000:
         detail = detail[:3000] + "… See Relay for more details."
     return f"{title}\n{detail}\n\n{action}\n/deny {target}"
 
 
+def authorized(
+    ctx: AppContext, settings: dict[str, Any], data: dict[str, str], owner: str,
+    project: dict[str, Any] | None = None, thread: str | None = None, prompt_id: str | None = None,
+) -> bool:
+    """Refresh access after background scheduling, lock waits and daemon polling."""
+    identity = ctx.chat_store.resolve_identity(data)
+    if not identity or identity["userId"] != owner or not user_record(ctx.auth_store, owner):
+        return False
+    if ctx.chat_store.connection_settings(data["integrationId"]) != settings:
+        return False
+    if project is None:
+        return True
+    current = ctx.project_store.get_project(project["id"])
+    if not current or current["ownerUserId"] != owner or not enabled(current, data):
+        return False
+    bot = project["botAgentId"]
+    if current["botAgentId"] != bot:
+        return False
+    if thread is None:
+        return True
+    binding = ctx.chat_store.get_conversation_session(conversation_key(data, bot))
+    if not binding or binding["ownerUserId"] != owner or binding["sessionId"] != thread:
+        return False
+    session = ctx.session_store.get_session_header(thread)
+    return active_conversation(session, current) and (
+        prompt_id is None or open_permission_request(session, prompt_id) is not None
+    )
+
+
 def decide(
-    ctx: AppContext, project: dict[str, Any], data: dict[str, str], parts: list[str]
+    ctx: AppContext, project: dict[str, Any], data: dict[str, str], parts: list[str], settings: dict[str, Any]
 ) -> str:
     command, bot, request_id, *response = parts
     owner = project["ownerUserId"]
@@ -145,6 +183,8 @@ def decide(
         return CLOSED
     thread = binding["sessionId"]
     with ctx.session_store.mutation_scope(thread):
+        if not authorized(ctx, settings, data, owner, project, thread):
+            return CLOSED
         session = ctx.session_store.get_session_header(thread)
         prompt = open_permission_request(session, request_id)
         if not active_conversation(session, project) or not prompt or prompt.get("logicalAgentId") != bot:
@@ -174,10 +214,12 @@ def decide(
 
 async def ask(
     ctx: AppContext, project: dict[str, Any], data: dict[str, str], text: str, settings: dict[str, Any]
-) -> str:
+) -> None:
     bot = project["botAgentId"]
     key = conversation_key(data, bot)
     async with ctx.chat_store.provider_operation(data["provider"] + "/" + key["threadId"]):
+        if not await run_in_threadpool(authorized, ctx, settings, data, project["ownerUserId"], project):
+            return
         thread = await run_in_threadpool(conversation, ctx, project, key)
         intent = MessageIntent(
             thread, text, address_agent_ids=(bot,), idempotency_key=data["provider"] + "-" + data["messageId"]
@@ -185,8 +227,17 @@ async def ask(
         result = await CollaborationConductor(ctx).submit(
             intent, {"userId": project["ownerUserId"], "isAdmin": False}, hydrate=False
         )
-    request_id = result["messageRunRequestId"]
-    announced: set[str] = set()
+    answer = await wait_for_reply(ctx, project, data, settings, thread, result["messageRunRequestId"])
+    await checked_reply(ctx, settings, data, project["ownerUserId"], answer, project, thread)
+
+
+async def wait_for_reply(
+    ctx: AppContext, project: dict[str, Any], data: dict[str, str], settings: dict[str, Any],
+    thread: str, request_id: str,
+) -> str:
+    bot = project["botAgentId"]
+    attempts: dict[str, int] = {}
+    max_attempts = 3
     # Stop polling after five minutes. The daemon can still finish in Relay.
     for _ in range(150):
         delivery = await run_in_threadpool(ctx.daemon_store.get_run_request_delivery, request_id)
@@ -211,21 +262,21 @@ async def ask(
         if delivery and delivery.get("currentCommandId"):
             pending = await run_in_threadpool(ctx.session_store.pending_permissions, thread)
             for prompt in pending:
-                if prompt["id"] in announced or prompt.get("logicalAgentId") != bot:
+                if attempts.get(prompt["id"], 0) >= max_attempts or prompt.get("logicalAgentId") != bot:
                     continue
                 request = await run_in_threadpool(ctx.daemon_store.get_run_request, request_id)
                 if request and request["sessionId"] == thread and request.get("currentRunId") == prompt["runId"]:
-                    await checked_reply(
-                        ctx, settings, data, project["ownerUserId"], permission_message(project, prompt), project
+                    sent = await checked_reply(
+                        ctx, settings, data, project["ownerUserId"], permission_message(project, prompt),
+                        project, thread, prompt["id"],
                     )
-                    announced.add(prompt["id"])
+                    attempts[prompt["id"]] = max_attempts if sent else attempts.get(prompt["id"], 0) + 1
         await asyncio.sleep(2)
     return "Still waiting for the Project Bot. Follow the conversation in Relay."
 
 
 async def deliver(ctx: AppContext, settings: dict[str, Any], data: dict[str, str], owner: str) -> None:
-    identity = await run_in_threadpool(ctx.chat_store.resolve_identity, data)
-    if not identity or identity["userId"] != owner or not await run_in_threadpool(user_record, ctx.auth_store, owner):
+    if not await run_in_threadpool(authorized, ctx, settings, data, owner):
         return
     projects = [p for p in await run_in_threadpool(ctx.project_store.list_projects, owner) if enabled(p, data)]
     if not projects:
@@ -233,12 +284,17 @@ async def deliver(ctx: AppContext, settings: dict[str, Any], data: dict[str, str
     text = data["text"].strip()
     matches = projects
     if text.startswith("@"):
-        matches = [p for p in projects if text.startswith("@" + p["botName"] + " ")]
+        matches = []
+        for candidate in projects:
+            address = "@" + candidate["botName"]
+            if text.startswith(address) and text[len(address):len(address) + 1].isspace():
+                matches.append(candidate)
         if len(matches) == 1:
-            text = text[len(matches[0]["botName"]) + 2 :].strip()
+            text = text.removeprefix("@" + matches[0]["botName"]).strip()
     parts = text.split(maxsplit=3)
-    decision = bool(parts) and parts[0] in ("/allow", "/deny", "/answer")
+    decision = bool(parts) and parts[0].lower() in ("/allow", "/deny", "/answer")
     if decision:
+        parts[0] = parts[0].lower()
         matches = [p for p in matches if len(parts) >= 3 and p["botAgentId"] == parts[1]]
     project = None
     if decision and len(matches) != 1:
@@ -251,9 +307,10 @@ async def deliver(ctx: AppContext, settings: dict[str, Any], data: dict[str, str
         project = matches[0]
         try:
             if decision:
-                answer = await run_in_threadpool(decide, ctx, project, data, parts)
+                answer = await run_in_threadpool(decide, ctx, project, data, parts, settings)
             else:
-                answer = await ask(ctx, project, data, text, settings)
+                await ask(ctx, project, data, text, settings)
+                return
         except ChatOperationInProgress, CollaborationError, ManagerError, KeyError:
             answer = "Could not reach the Project Bot. Check Relay and try again."
     await checked_reply(ctx, settings, data, owner, answer, project)
@@ -262,24 +319,20 @@ async def deliver(ctx: AppContext, settings: dict[str, Any], data: dict[str, str
 async def checked_reply(
     ctx: AppContext, settings: dict[str, Any], data: dict[str, str], owner: str,
     answer: str, project: dict[str, Any] | None,
-) -> None:
-    connection = data["integrationId"]
-    if project:
-        current = await run_in_threadpool(ctx.project_store.get_project, project["id"])
-        if not current or not enabled(current, data) or current["botAgentId"] != project["botAgentId"]:
-            return
-    identity = await run_in_threadpool(ctx.chat_store.resolve_identity, data)
-    if identity and identity["userId"] == owner:
-        current_settings = await run_in_threadpool(ctx.chat_store.connection_settings, connection)
-        if current_settings == settings:
-            await send(settings, data, answer)
+    thread: str | None = None, prompt_id: str | None = None,
+) -> bool:
+    if not await run_in_threadpool(authorized, ctx, settings, data, owner, project, thread, prompt_id):
+        return False
+    return await send(settings, data, answer)
 
 
-async def send(settings: dict[str, Any], data: dict[str, str], answer: str) -> None:
+async def send(settings: dict[str, Any], data: dict[str, str], answer: str) -> bool:
     try:
         if data["provider"] == "telegram":
             await telegram.reply(settings, data, answer)
         else:
             await feishu.reply(settings, data["messageId"], answer)
+        return True
     except httpx.HTTPError, KeyError, ValueError:
         logger.warning("Channel reply failed for integration {}", data["integrationId"])
+        return False

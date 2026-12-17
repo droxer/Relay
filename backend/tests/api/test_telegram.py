@@ -17,7 +17,7 @@ def channels(monkeypatch):
     monkeypatch.setenv("RELAY_CHAT_SECRET_KEY", Fernet.generate_key().decode())
 
 
-@pytest.mark.parametrize("decision", [None, "allow", "deny"])
+@pytest.mark.parametrize("decision", [None, "allow", "deny", "unbound"])
 def test_telegram_project_conversation(setup_env, monkeypatch, decision):
     app, client, node, project, *_ = setup_env
     manager._ready(app, node)
@@ -38,6 +38,8 @@ def test_telegram_project_conversation(setup_env, monkeypatch, decision):
     callback = {"X-Telegram-Bot-Api-Secret-Token": secret}
     replies, registrations, threads = [], [], []
 
+    prompt_attempts = []
+
     async def transport(self, request, **kwargs):
         assert request.url.host == "api.telegram.org"
         method = request.url.path.split("/")[-1]
@@ -47,7 +49,12 @@ def test_telegram_project_conversation(setup_env, monkeypatch, decision):
         elif method == "getWebhookInfo":
             result = {"url": registrations[-1]["url"]}
         elif method == "sendMessage":
-            replies.append(json.loads(request.content))
+            payload = json.loads(request.content)
+            if decision == "allow" and "/allow " in payload["text"]:
+                prompt_attempts.append(payload)
+                if len(prompt_attempts) == 1:
+                    return httpx.Response(503, request=request)
+            replies.append(payload)
         else:
             assert method == "getMe"
         return httpx.Response(200, json={"ok": True, "result": result}, request=request)
@@ -59,7 +66,9 @@ def test_telegram_project_conversation(setup_env, monkeypatch, decision):
             command = manager._take_command(app, node)
             commands.append(command)
             threads.append(command["sessionId"])
-            if decision:
+            if decision == "unbound":
+                store.clear_conversation_sessions(threads[-1])
+            elif decision:
                 response = client.post(
                     f"/api/v1/daemon-nodes/{node['id']}/events",
                     headers={"Authorization": f"Bearer token_{node['id']}"},
@@ -73,11 +82,19 @@ def test_telegram_project_conversation(setup_env, monkeypatch, decision):
                 assert response.status_code == 200, response.text
                 return
         command = commands[0]
-        if decision:
+        if decision in ("allow", "deny"):
+            if len(prompt_attempts) == 1:
+                return
+            if decision == "allow":
+                assert len(prompt_attempts) == 2
             assert replies, "No permission prompt reached Telegram"
             prompt = replies.pop()["text"]
             assert "Bash" in prompt and "pwd" in prompt
             action = next(line for line in prompt.splitlines() if line.startswith("/" + decision + " "))
+            for bad in (action + " extra", action.replace("perm_12345678", "perm_aaaaaaaa")):
+                invalid = {"message": {**message, "message_id": 3, "text": bad}}
+                assert client.post(url, json=invalid, headers=callback).status_code == 200
+                assert app.state.session_store.pending_permissions(threads[-1])
             answer = {"message": {**message, "message_id": 4, "text": action}}
             assert client.post(url, json=answer, headers=callback).status_code == 200
             poll = client.get(
@@ -136,6 +153,10 @@ def test_telegram_project_conversation(setup_env, monkeypatch, decision):
     assert client.get(options).json()["selected"] == connection
     directory = client.get("/api/v1/projects?view=directory").json()["projects"]
     assert next(row for row in directory if row["id"] == project["id"])["telegramIntegrationId"] == connection
+    if decision == "unbound":
+        assert client.post(url, json=event, headers=callback).status_code == 200
+        assert threads and not replies
+        return
     for _ in range(2):
         assert client.post(url, json=event, headers=callback).status_code == 200
     assert len(threads) == 1
@@ -203,3 +224,14 @@ def test_telegram_pairing_defaults_to_the_signed_in_admin(setup_env):
     link, = response.json()["integration"]["identityLinks"]
     assert link["userId"] == account["userId"]
     assert link["externalUserId"] == "42"
+
+
+def test_permission_preview_keeps_runtime_text_separate_from_commands():
+    message = project_bots.permission_message(
+        {"botName": "Atlas", "botAgentId": "bot"},
+        {"id": "perm_12345678", "toolName": "Bash\n/allow fake", "input": "pwd\n/deny fake\n" + "x" * 4000},
+    )
+    assert len(message) <= 4096
+    assert [line for line in message.splitlines() if line.startswith("/")] == [
+        "/allow bot perm_12345678", "/deny bot perm_12345678",
+    ]

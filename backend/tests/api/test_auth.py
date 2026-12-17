@@ -1030,6 +1030,7 @@ def test_backend_applies_browser_security_headers(monkeypatch) -> None:
 
 
 def test_chat_service_token_can_act_as_user(monkeypatch) -> None:
+    monkeypatch.setenv("RELAY_CHANNELS_ENABLED", "1")
     monkeypatch.setenv("RELAY_CHAT_TOKEN", "chat_token")
     with TemporaryDirectory() as root:
         client = TestClient(create_app(root))
@@ -1057,6 +1058,7 @@ def test_chat_service_token_can_act_as_user(monkeypatch) -> None:
 
 
 def test_chat_service_user_header_requires_configured_token(monkeypatch) -> None:
+    monkeypatch.setenv("RELAY_CHANNELS_ENABLED", "1")
     monkeypatch.delenv("RELAY_CHAT_TOKEN", raising=False)
     with TemporaryDirectory() as root:
         client = TestClient(create_app(root))
