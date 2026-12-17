@@ -718,11 +718,11 @@
   text-wrap: pretty;
 }
 
-/* ---------- 3. Workflows, Delegation & MCP capabilities -------------- */
+/* ---------- 3. Workflows, Delegation, MCP & Channels ----------------- */
 
 .landing-cap-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--sp-6);
 }
 
@@ -777,6 +777,7 @@
   font-size: var(--ld-fs-meta);
   letter-spacing: var(--type-code-track);
   color: var(--ld-ink);
+  overflow-wrap: break-word;
 }
 
 .landing-cap-scenarios {

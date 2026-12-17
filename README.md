@@ -49,7 +49,7 @@ The backend coordinates work. Relay daemons run agents directly on personal comp
 - **Connections.** When a provider is configured, grant Codex or Claude read access for a specific Thread, Task, or Automation. Choose GitHub repositories for issue reads or a Gmail inbox for message lists and permitted message bodies. Connect multiple accounts and revoke access from Settings. [Connections guide](docs/guides/connections.md)
 - **GitHub issue import.** Preview and select issues to create Relay Tasks with source links and tags. Import from public repositories or use an authorized GitHub Connection for private repositories. [Issue import guide](docs/guides/github-connection.md)
 - **Relay MCP.** Give Agents and compatible clients scoped tools for Project context, Tasks, Automations, and Project Bot operations. [Relay MCP](#relay-mcp)
-- **HTTP API and Channels.** Use the versioned API, interactive OpenAPI docs, and resumable Thread event streams. Channels support Feishu and Telegram direct messages with individually enabled Project Bots. Optional Channels APIs support Discord and Lark through a separately operated client. [HTTP API](docs/api.md) · [Chat integration APIs](docs/guides/chat-integrations.md)
+- **HTTP API and Channels.** Use the versioned API, interactive OpenAPI docs, and resumable Thread event streams. Built-in Channels support Feishu and Telegram direct messages with individually enabled Project Bots. Optional gateway APIs support Discord and Lark through a separately operated client. [Channels](#channels) · [HTTP API](docs/api.md) · [Chat integration guide](docs/guides/chat-integrations.md)
 
 ### Computers, accounts, and administration
 
@@ -76,6 +76,49 @@ Connect with **Streamable HTTP** at `https://api.get-relay.cc/api/v1/mcp` and se
 Direct client tokens can read authorized Projects and may also grant standalone Task and Automation management. Project Bot actions use the bot’s permissions in a Relay-managed run. Relay can configure supported local Agent Runtimes when you enroll a Computer.
 
 [Setup and permissions](docs/guides/project-manager.md#local-agent-runtimes) · [MCP token API](docs/api.md#relay-mcp-bearer-token-api)
+
+## Project Bot
+
+A **Project Bot** is an optional private Logical Agent created on a Project dashboard to coordinate that Project's work. Its profile and history belong only to that Project, and it stays separate from your account Agent list.
+
+- **What it does.** Participates in Project Conversations (from **Discuss** or by `@Name` mention), summarizes recent progress and blockers, manages Project Tasks and Automations, starts or stops Task execution, saves reusable Workflows, and stages batch Task proposals through Relay MCP.
+- **Clear boundaries.** A Project Bot coordinates work and never executes Tasks, Automations, or Workflow steps itself; your other Project Agents do the execution. You still review and apply batch proposals, accept Task reviews, and reconcile runs.
+- **Setup and lifecycle.** Open a Project dashboard and choose **Create Project Bot** to pick a name, Agent Runtime, role, optional model and level, and robot icon. Use **Edit bot** to update its profile without losing its identity or history, or **Delete bot** to remove it while keeping existing Tasks and discussions.
+- **Chat access.** Each Project Bot can enable an active [Feishu or Telegram Channel](#channels) independently so you can message it from private chat.
+
+[Project Bot guide](docs/guides/project-manager.md)
+
+## Channels
+
+Channels let you message your Project Bots from a private chat in **Feishu** or **Telegram** and receive replies without leaving your messaging app.
+
+- **Supported channels.** Built-in Channels support **Feishu** and **Telegram** direct messages (private text chats only; groups and attachments are ignored). Discord and Lark are not built-in channels; they require a separately operated external client using the optional gateway APIs.
+- **Configuration entry.** Open **Resources → Channels** in Relay to add and manage your own Feishu or Telegram channels (each signed-in User manages only their own channels). Then open each **Project Bot**'s settings to select a channel under **Feishu** or **Telegram** (every bot starts off). Self-hosted deployments keep Channels disabled by default until you set `RELAY_CHANNELS_ENABLED=1`, `RELAY_CHAT_SECRET_KEY` (a Fernet key), and build the web app with `NEXT_PUBLIC_RELAY_CHANNELS_ENABLED=1`.
+- **Required permissions.**
+  - **Feishu:** Create a custom app on the [Feishu Open Platform](https://open.feishu.cn/), enable its bot, grant permissions to receive private messages and send messages as the app, subscribe to `im.message.receive_v1` over HTTP callbacks (with Encrypt Key empty), and publish the app to intended users.
+  - **Telegram:** Create a bot with `@BotFather` (`/newbot`) to get a bot token. Use one bot per channel because Telegram allows one webhook per bot.
+  - **Relay permissions:** A linked chat account acts with the owner's Project Bot permissions, including managing Project Tasks and starting execution. Link only your own account or trusted senders.
+
+### Connect a channel
+
+1. Create your Feishu app or Telegram bot and collect its credentials (Feishu: App ID, App Secret, Verification Token; Telegram: bot token).
+2. In Relay, open **Resources → Channels** and create a **Feishu** or **Telegram** channel with your public HTTPS backend origin and credentials. For Feishu, paste Relay's callback URL into the app's event subscription settings; for Telegram, select **Register webhook**.
+3. Send `/link` privately to the bot, paste the reply into **Link account** in Relay within 10 minutes, then select **Check setup** and **Activate**.
+4. Open a Project's **Project Bot** settings, choose the active channel under **Feishu** or **Telegram**, and save.
+
+### Example: from message to reply
+
+Suppose your Project Bot is named `Atlas` and you enabled your Telegram or Feishu channel for it:
+
+1. **Send a private message** to your bot (plain text works when one bot uses the channel; mention the bot by name when several bots share a channel):
+   ```text
+   @Atlas What is blocking launch?
+   ```
+2. **Relay runs the request.** Relay appends your message to a Project Conversation for you and `Atlas` (labeled with the channel in **Discussions**) and starts the run.
+3. **Handle prompts if needed.** If `Atlas` asks for a tool permission or input within the 5-minute reply window, Relay sends a preview with `/allow`, `/deny`, `/answer`, or `/pick` commands so you can reply directly in chat.
+4. **Receive the reply.** Within the 5-minute reply window, `Atlas` posts the summary back to your Feishu or Telegram chat (for example, listing blocked Tasks and suggested next steps). Long replies split into up to three numbered messages, and the full transcript and files stay in Relay.
+
+[Channels setup guide](docs/guides/chat-integrations.md) · [Project Bot guide](docs/guides/project-manager.md) · [HTTP API](docs/api.md)
 
 ## Screenshots
 
