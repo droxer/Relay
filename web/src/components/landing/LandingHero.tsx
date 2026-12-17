@@ -1,12 +1,29 @@
 import type { ReactNode } from "react";
+import type { Language } from "../../lib/appStorage";
 import { LANDING_RUNTIME_ITEMS } from "../../lib/landing";
 import { AgentMark } from "../AgentMark";
 import { ICON } from "../icons";
+
+export function PolicyLinks({ language, labels, preview, className }: {
+  language: Language;
+  labels: { terms: string; privacy: string };
+  preview?: boolean;
+  className?: string;
+}) {
+  const prefix = language === "en" ? "" : `/${language}`;
+  return <>
+    {(["terms", "privacy"] as const).map((page) => (
+      <a key={page} className={className} href={`${prefix}/${page}.html`}
+        data-preview-language={preview ? language : undefined}>{labels[page]}</a>
+    ))}
+  </>;
+}
 
 export function LandingHero({
   headline,
   lede,
   actions,
+  policies,
   install,
   media,
   runtimesLabel,
@@ -16,6 +33,7 @@ export function LandingHero({
   headline: ReactNode;
   lede: ReactNode;
   actions: ReactNode;
+  policies: ReactNode;
   install?: ReactNode;
   media: ReactNode;
   runtimesLabel: ReactNode;
@@ -30,6 +48,7 @@ export function LandingHero({
             <h1 className="landing-headline" id="landing-headline">{headline}</h1>
             <p className="landing-lede">{lede}</p>
             <div className="landing-ctas">{actions}</div>
+            <div className="landing-policy-links">{policies}</div>
           </div>
           <div className="landing-hero-media">{media}</div>
         </div>

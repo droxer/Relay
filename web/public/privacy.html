@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy · Relay</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/policies.css">
+</head>
+<body>
+  <header>
+    <a href="/"><img src="/favicon.svg" width="30" height="30" alt="">Relay</a>
+    <a href="/terms.html">Terms of Service</a>
+  </header>
+  <main>
+    <nav aria-label="Language">
+      <a href="/privacy.html" lang="en" hreflang="en" aria-current="page">English</a>
+      <a href="/zh-CN/privacy.html" lang="zh-CN" hreflang="zh-CN">简体中文</a>
+      <a href="/zh-TW/privacy.html" lang="zh-TW" hreflang="zh-TW">繁體中文</a>
+    </nav>
+    <h1>Privacy Policy</h1>
+    <time datetime="2026-12-17">Updated December 17, 2026</time>
+    <p>This policy describes how the hosted Relay service handles information when you visit, request access, manage work or connect other services. If you use a self-hosted instance, its operator controls storage, access and retention.</p>
+
+    <h2>Accounts and visits</h2>
+    <p>Relay uses your email address, account details, profile image if supplied, and sign-in records to manage access, send invitations, recover accounts and deliver notifications. Session cookies keep you signed in. Browser storage remembers preferences such as language and theme. Request and error logs help diagnose failures and protect the service.</p>
+
+    <h2>Work and computers</h2>
+    <p>Relay stores project settings, messages, attachments, tasks, automation rules, approvals and run history so you can coordinate work and review results. It records computer names, availability, runtime capabilities and usage metrics to route work and show its progress.</p>
+    <p>Agents run on the personal or managed computers you select. Prompts, workspace files, tool results and connected data can reach the agent runtime and its model provider. Outputs can return to Relay as transcripts, logs or artifacts. Consider who controls the computer and which providers will process your data before starting a run.</p>
+
+    <h2>Connected services</h2>
+    <p>When you connect an account, Relay stores the account identifier and encrypted provider credentials. Relay uses those credentials to perform authorized actions and check for events that trigger automations. Checks can continue while you are signed out.</p>
+    <p><strong>GitHub.</strong> Relay reads issues in selected repositories to answer requests or trigger work. If you configure a messaging channel, its provider handles the messages and replies exchanged through that channel.</p>
+    <p><strong>Google and Gmail.</strong> Relay requests your Google account identity, email address and read-only Gmail access. Relay lists Inbox messages with sender, subject, time and unread status. You can turn off message body access when connecting or reconnecting. With body access enabled, authorized agents can read plain text. Relay’s Gmail tools cannot send mail, reply or download attachments.</p>
+    <p>Mail summaries can appear in tasks created by automations. Mail content returned to an agent can reach its runtime and model provider and appear in work history. Relay’s use and transfer of Google API data is subject to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including its Limited Use requirements.</p>
+
+    <h2>Sharing and visibility</h2>
+    <p>People with access to shared work can see information included in that work. Publicly published Skills are visible to others. Hosting, storage and email providers process information needed to operate Relay. External services you select may retain their own records under their privacy policies.</p>
+
+    <h2>Access, retention and deletion</h2>
+    <p>Relay keeps account information to maintain your account and work records so you can reopen work and review earlier runs. Delete unwanted threads and tasks using their menus. Local files, backups, logs and copies held by other services may remain after you delete work in Relay.</p>
+    <p>Open <strong>Resources → Connections → Actions</strong> to manage access or disconnect an account. This stops future calls through that connection. It cannot recall requests already sent or erase information copied into earlier results. You can also <a href="https://myaccount.google.com/connections">revoke access in your Google Account</a>.</p>
+    <p>For help accessing, correcting or deleting personal data, contact the administrator who provided your account or invitation. Include the account address and the records involved. Never post private messages, credentials or account details in a public issue.</p>
+  </main>
+  <footer><a href="/">Relay home</a><a href="/terms.html">Terms of Service</a></footer>
+</body>
+</html>

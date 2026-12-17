@@ -27,7 +27,7 @@ import { RelayMark } from "../RelayMark";
 import { AutomationRunning, ChevronDownIcon, ICON, NavComputer, NavSkills, NavWorkflows, PrefLanguage, ThemeDark, ThemeLight } from "../icons";
 import { PublicLink } from "../waitlist/PublicLink";
 import { GithubLink, GithubMark } from "./GithubMark";
-import { LandingHero } from "./LandingHero";
+import { LandingHero, PolicyLinks } from "./LandingHero";
 import { LandingInstallCommand } from "./LandingInstallCommand";
 
 const HOW_ID = "landing-how";
@@ -200,7 +200,11 @@ export function LandingScreen({
   onThemeChange?: (theme: Theme) => void;
   onLanguageChange?: (language: Language) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const policies = {
+    language: normalizeLanguage(i18n.language),
+    labels: { terms: t("landing.terms"), privacy: t("landing.privacy") },
+  };
   const ctas = landingCtas(useWaitlistEnabled());
   const year = new Date().getFullYear();
 
@@ -246,6 +250,7 @@ export function LandingScreen({
           lede={t("landing.lede")}
           runtimesLabel={t("landing.runtimes_label")}
           runtimesNote={t("landing.runtimes_note")}
+          policies={<PolicyLinks {...policies} />}
           actions={<>
             <CtaLink cta={ctas.primary} tone="primary" />
             {ctas.secondary ? (
@@ -428,6 +433,7 @@ export function LandingScreen({
             <SectionLink id={WORKFLOWS_ID} className="landing-footer-link" label={t("landing.nav_workflows")} />
             <SectionLink id={PRODUCT_ID} className="landing-footer-link" label={t("landing.nav_product")} />
             <SectionLink id={COMPUTERS_ID} className="landing-footer-link" label={t("landing.nav_computers")} />
+            <PolicyLinks {...policies} className="landing-footer-link" />
             <GithubLink className="landing-footer-link landing-nav-github" label={t("landing.github")}>
               <GithubMark size={ICON.sm} />
               <span>droxer/Relay</span>
