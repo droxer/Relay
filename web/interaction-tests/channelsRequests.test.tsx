@@ -182,3 +182,31 @@ it("keeps creation failures inside the drawer and discards secrets and errors on
   expect(token().value).toBe("");
   expect(reopened.queryByRole("alert")).toBeNull();
 });
+
+it("clears search with Escape or the clear button, jumps to sections from readiness, and copies the channel ID", async () => {
+  renderDirectory();
+  expect(await screen.findAllByText("Atlas")).toHaveLength(2);
+  const search = screen.getByRole("searchbox");
+  fireEvent.change(search, { target: { value: "northwind" } });
+  expect(screen.getAllByText("Support")).toHaveLength(1);
+  fireEvent.keyDown(search, { key: "Escape" });
+  expect((search as HTMLInputElement).value).toBe("");
+  expect(screen.getAllByText("Support")).toHaveLength(3);
+
+  fireEvent.change(search, { target: { value: "northwind" } });
+  fireEvent.click(screen.getByRole("button", { name: "admin.v2.chat_reset" }));
+  expect((search as HTMLInputElement).value).toBe("");
+
+  fireEvent.click(screen.getAllByRole("button", { name: /Support/ })[0]);
+  const callbackSection = document.querySelector<HTMLDetailsElement>('[data-channel-step="callback"]')!;
+  expect(callbackSection.open).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: /admin\.v2\.chat_readiness_callback/ }));
+  expect(callbackSection.open).toBe(true);
+  expect(document.activeElement).toBe(callbackSection);
+
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  fireEvent.click(screen.getByRole("button", { name: "admin.copy" }));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith("channel_0"));
+  Reflect.deleteProperty(navigator, "clipboard");
+});
