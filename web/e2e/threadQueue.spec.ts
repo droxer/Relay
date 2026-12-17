@@ -82,6 +82,7 @@ for (const theme of ["light", "dark"] as const) for (const language of ["en", "z
     await serve(b);
     await expect(b.locator(".message-queue")).toContainText("Then check the release notes on mobile");
     await expect(b.locator(".message-queue-recipient")).toContainText("Reviewer");
+    await expect(b.locator(".message-queue-recipient-mark")).toHaveCSS("width", "20px");
     await expect(b.getByRole("button", { name: label(copy.steer_item), exact: true })).toBeVisible();
     await b.getByRole("button", { name: label(copy.remove_item), exact: true }).click();
     await b.screenshot({ path: info.outputPath("queue-undo-phone.png") });

@@ -1067,6 +1067,7 @@ for (const { path, panel } of [
     const css = (await Promise.all([...assets].filter(([path]) => path.endsWith(".css")).map(([, body]) => body))).join("\n");
     for (const signature of [...markdownSignatures, threadComposerSignature]) expect(script).not.toContain(signature);
     expect(css).not.toContain(katexStylesSignature);
+    expect(css).not.toContain(".message-queue-recipient-mark{");
     if (path.startsWith("/settings")) {
       expect(css.includes(adminDashboardStylesSignature)).toBe(false);
       expect(css).not.toContain(".github-import-row{");
