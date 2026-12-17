@@ -13,6 +13,7 @@ from test_github_issue_import import github as github
 
 @pytest.fixture(autouse=True)
 def chat_configuration(monkeypatch):
+    monkeypatch.setenv("RELAY_CHANNELS_ENABLED", "1")
     monkeypatch.setenv("RELAY_CHAT_TOKEN", "chat-service-token")
 
 

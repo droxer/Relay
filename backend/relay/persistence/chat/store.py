@@ -169,7 +169,7 @@ class DatabaseChatIntegrationStore:
                 updated["status"] = _status(payload.get("status"))
                 if integration.get("provider") == "telegram" and updated["status"] == "active":
                     raise ValueError("Use the activation action to register the Telegram webhook.")
-                if integration.get("provider") == "feishu" and updated["status"] == "active":
+                if updated["status"] == "active":
                     self._validate_activation_integration(integration)
             if "config" in payload:
                 updated["config"] = _public_config(payload.get("config"))
@@ -260,7 +260,7 @@ class DatabaseChatIntegrationStore:
             ok = configured and provider_ok
             updated = {
                 **integration,
-                "status": integration.get("status") if ok else "degraded",
+                "status": integration["status"] if ok or integration["status"] == "disabled" else "degraded",
                 "health": {
                     "ok": ok,
                     "message": message if configured else f"Missing {', '.join(missing)}.",
@@ -307,6 +307,8 @@ class DatabaseChatIntegrationStore:
         integration = records.read_integration(self.engine, integration_id)
         existing = list_field(integration, collection)
         if record is not None:
+            if collection == "identityLinks" and _identity_link(integration, record["externalUserId"]):
+                raise ValueError("This chat account is already linked. Remove its existing link first.")
             items = [record, *existing]
         else:
             items = [item for item in existing if item.get("id") != remove_id]
@@ -421,6 +423,7 @@ class DatabaseChatIntegrationStore:
         external = _required_string(payload.get("externalUserId"), "externalUserId")
         conversation = _required_string(payload.get("conversationId"), "conversationId")
         thread = _string(payload.get("threadId"))
+        match = None
         for integration in records.identity_candidates(self.engine, provider, tenant_id):
             if payload.get("integrationId") and integration["id"] != payload["integrationId"]:
                 continue
@@ -428,9 +431,13 @@ class DatabaseChatIntegrationStore:
                 continue
             if not _conversation_allowed(integration, conversation, thread):
                 continue
-            link = _identity_link(integration, external)
-            if link:
-                return {
+            for link in list_field(integration, "identityLinks"):
+                if link.get("externalUserId") != external:
+                    continue
+                if match is not None:
+                    # Fail closed for legacy duplicate links and ambiguous gateway channels.
+                    return None
+                match = {
                     "integrationId": integration["id"],
                     "provider": provider,
                     "tenantId": integration.get("tenantId"),
@@ -438,7 +445,7 @@ class DatabaseChatIntegrationStore:
                     "displayName": link.get("displayName"),
                     "defaultAgentId": link.get("defaultAgentId"),
                 }
-        return None
+        return match
 
     def conversation_providers(self, owners: dict[str, str]) -> dict[str, str]:
         """Project only provider names for older bound Project Conversations."""
@@ -466,6 +473,7 @@ class DatabaseChatIntegrationStore:
             self.engine,
             {
                 "key": _conversation_key(payload),
+                **({"integrationId": payload["integrationId"]} if payload.get("integrationId") else {}),
                 "provider": _provider(payload.get("provider")),
                 "tenantId": _string(payload.get("tenantId")),
                 "conversationId": _required_string(payload.get("conversationId"), "conversationId"),

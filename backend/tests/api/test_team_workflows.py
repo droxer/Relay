@@ -12,6 +12,7 @@ from test_team_computer import _world, _agent, _sync, _admin_id
 
 @contextmanager
 def workflow_world(monkeypatch):
+    monkeypatch.setenv("RELAY_CHANNELS_ENABLED", "1")
     monkeypatch.setenv("RELAY_CHAT_TOKEN", "chat-test")
     with _world(monkeypatch) as (app, client, here, there):
         here = app.state.registry.register({

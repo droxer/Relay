@@ -100,14 +100,17 @@ def request_chat_service_actor(request: Request) -> Actor | None:
 
 
 def require_chat_service_request(request: Request) -> None:
-    expected = app_context(request).settings.chat_token
+    settings = app_context(request).settings
+    if not settings.channels_enabled:
+        raise HTTPException(403, "Channels are disabled.")
+    expected = settings.chat_token
     if not expected:
         raise HTTPException(503, "RELAY_CHAT_TOKEN is not configured.")
     token = bearer_token(request)
     if (
         not token
         or len(token) != len(expected)
-        or not secrets.compare_digest(token, expected)
+        or not secrets.compare_digest(token.encode(), expected.encode())
     ):
         raise HTTPException(401, "Invalid chat service token.")
 

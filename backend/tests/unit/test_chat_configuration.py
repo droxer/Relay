@@ -114,3 +114,29 @@ def test_unused_legacy_secrets_do_not_require_a_key(tmp_path, monkeypatch, opera
     else:
         with pytest.raises(KeyError):
             (store.get_integration if operation == "get" else store.connection_settings)("missing")
+
+
+@pytest.mark.parametrize("provider", ["lark", "discord"])
+def test_status_patch_requires_valid_activation_and_disabled_survives_probe(tmp_path, provider):
+    store = make_chat_store(tmp_path)
+    channel = store.create_integration({"provider": provider})["id"]
+    with pytest.raises(ValueError, match="identity link"):
+        store.update_integration(channel, {"status": "active"})
+    store.update_integration(channel, {"status": "disabled"})
+    assert store.check_integration(channel, provider_health=(False, "failed"))["status"] == "disabled"
+
+
+def test_sender_requires_unambiguous_active_channel(tmp_path, monkeypatch):
+    monkeypatch.setenv("RELAY_CHAT_SECRET_KEY", Fernet.generate_key().decode())
+    store = make_chat_store(tmp_path)
+    data = {"provider": "discord", "externalUserId": "external", "conversationId": "room"}
+    for owner in ("alice", "bob"):
+        channel = store.create_integration({"provider": "discord", "secrets": {"botToken": "test"}})["id"]
+        store.add_identity_link(channel, {**data, "userId": owner})
+        store.add_allowed_conversation(channel, data)
+        store.check_integration(channel, provider_health=(True, "ok"))
+        store.activate_integration(channel)
+        assert store.resolve_identity({**data, "integrationId": channel})["userId"] == owner
+    assert store.resolve_identity(data) is None
+    with pytest.raises(ValueError, match="already linked"):
+        store.add_identity_link(channel, {**data, "userId": "alice"})

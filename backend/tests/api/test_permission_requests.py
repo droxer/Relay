@@ -699,3 +699,18 @@ def test_unnamed_tool_only_allows_a_single_decision(monkeypatch) -> None:
         other = "perm_00000000aaaaaaaa"
         _ask(client, command, id=other, toolName="tool")
         assert _poll(client, session_id, other).json() == {"status": "pending"}
+
+
+def test_chat_service_cannot_use_owner_cookie_for_permission_decisions(monkeypatch, tmp_path):
+    monkeypatch.setenv("RELAY_ADMIN_TOKEN", "admin_token")
+    monkeypatch.setenv("RELAY_CHANNELS_ENABLED", "1")
+    monkeypatch.setenv("RELAY_CHAT_TOKEN", "gateway")
+    app = create_app(tmp_path)
+    client = TestClient(app)
+    _bootstrap(client)
+    thread = _create_session(client)
+    _ask(client, _dispatched_run(app, thread))
+    client.headers.update({"Authorization": "Bearer gateway", "X-Relay-User-Id": "other"})
+    assert _answer(client, thread, decision="allow").status_code == 403
+    assert client.put(f"/api/v1/threads/{thread}/permission-mode", json={"mode": "yolo"}).status_code == 403
+    assert _poll(client, thread).json() == {"status": "pending"}

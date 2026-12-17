@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.routing import APIRoute
 
 from ..security.request_auth import require_admin_session
+from .actors import chat_service_user_header
 from .deps import app_context
 
 API_VERSION = "v1"
@@ -79,6 +80,8 @@ def require_admin(request: Request) -> None:
     route cannot be published without the check.
     """
     require_admin_session(request, app_context(request).auth_store)
+    if chat_service_user_header(request):
+        raise HTTPException(403, "Chat service actors cannot administer Relay.")
 
 
 def api_router_groups() -> ApiRouterGroups:

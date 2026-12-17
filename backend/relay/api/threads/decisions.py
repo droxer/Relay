@@ -23,6 +23,7 @@ from ...sessions.task_scope import (
     thread_task_scope,
 )
 from ..actors import (
+    chat_service_user_header,
     get_task_for_actor,
     require_task_verification_owner,
     get_session_for_actor,
@@ -157,6 +158,13 @@ def decision(
     return result
 
 
+def _permission_owner(request: Request, ctx: AppContextDep) -> str:
+    account = require_user_session(request, ctx.auth_store)
+    if chat_service_user_header(request):
+        raise HTTPException(403, "Permission changes require the owner's own session.")
+    return account.get("userId") or account.get("username") or account["id"]
+
+
 @router.post("/threads/{session_id}/permission-requests/{request_id}")
 def answer_permission_request(
     session_id: str,
@@ -166,8 +174,7 @@ def answer_permission_request(
     *,
     _request_body: JsonBodyDep,
 ) -> dict[str, Any]:
-    account = require_user_session(request, ctx.auth_store)
-    owner = account.get("userId") or account.get("username") or account["id"]
+    owner = _permission_owner(request, ctx)
     try:
         with ctx.session_store.mutation_scope(session_id):
             session = ctx.session_store.get_session_header(session_id)
@@ -201,8 +208,7 @@ def answer_permission_request(
 def set_permission_mode(
     session_id: str, request: Request, ctx: AppContextDep, *, _request_body: JsonBodyDep,
 ) -> dict[str, Any]:
-    account = require_user_session(request, ctx.auth_store)
-    owner = account.get("userId") or account.get("username") or account["id"]
+    owner = _permission_owner(request, ctx)
     try:
         with ctx.session_store.mutation_scope(session_id):
             session = ctx.session_store.get_session_header(session_id)

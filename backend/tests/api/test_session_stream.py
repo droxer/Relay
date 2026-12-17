@@ -401,6 +401,7 @@ def test_session_events_unauthorized_is_forbidden_before_streaming(monkeypatch) 
 
 
 def test_session_events_accept_chat_service_actor(monkeypatch) -> None:
+    monkeypatch.setenv("RELAY_CHANNELS_ENABLED", "1")
     monkeypatch.setenv("RELAY_CHAT_TOKEN", "chat_token")
     with TemporaryDirectory() as root:
         client = TestClient(create_app(root))

@@ -76,7 +76,7 @@ async def reply(settings: dict[str, Any], message_id: str, text: str) -> None:
             json={
                 "msg_type": "text",
                 "content": json.dumps({"text": text}, ensure_ascii=False),
-                "uuid": hashlib.sha256(message_id.encode()).hexdigest()[:32],
+                "uuid": hashlib.sha256(f"{message_id}\0{text}".encode()).hexdigest()[:32],
             },
         )
         response.raise_for_status()

@@ -114,3 +114,12 @@ def test_channels_flag_is_off_unless_explicitly_enabled(
 )
 def test_channel_route_classification(path: str, expected: bool) -> None:
     assert is_channel_route(path) is expected
+
+
+@pytest.mark.parametrize("header", ["X-Relay-User-Id", "X-Relay-Employee-Id"])
+def test_disabled_channels_reject_service_actor(monkeypatch, tmp_path, header):
+    monkeypatch.delenv("RELAY_CHANNELS_ENABLED", raising=False)
+    response = _client(monkeypatch, tmp_path).get(
+        "/api/v1/threads", headers={"Authorization": "Bearer chat_secret", header: "alice"},
+    )
+    assert response.status_code == 403
