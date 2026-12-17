@@ -69,7 +69,7 @@ def test_inactive_corrupt_credentials_do_not_break_other_integrations(tmp_path, 
     monkeypatch.setenv("RELAY_CHAT_SECRET_KEY", Fernet.generate_key().decode())
     store = make_chat_store(tmp_path)
     a, b = [
-        store.create_integration({"provider": "discord", "secrets": {"botToken": name}}) for name in ("valid", "bad")
+        store.create_integration({"provider": "discord", "secrets": {"botToken": name}}, owner_user_id="owner") for name in ("valid", "bad")
     ]
     store.add_identity_link(a["id"], {"externalUserId": "external", "userId": "owner"})
     store.add_allowed_conversation(a["id"], {"conversationId": "conversation"})
@@ -81,7 +81,7 @@ def test_inactive_corrupt_credentials_do_not_break_other_integrations(tmp_path, 
             .where(integration_secrets.c.integration_id == b["id"])
             .values(ciphertext="invalid")
         )
-    assert len(store.list_integrations()) == 2
+    assert len(store.list_integrations("owner")) == 2
     assert store.connection_settings(a["id"])["secrets"] == {"botToken": "valid"}
     assert [record["id"] for record in store.runtime_integrations()] == [a["id"]]
     with pytest.raises(ValueError, match="cannot decrypt"):

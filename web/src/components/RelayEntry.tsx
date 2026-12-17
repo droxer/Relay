@@ -102,7 +102,7 @@ export function RelayEntry({ landingPreview }: { landingPreview: ReactNode }) {
     if (!personalClient) return;
     const destination = parseAppPath(window.location.pathname);
     const { route, sessionId, notFound } = destination;
-    const adminOnly = route === "admin" || route === "channels";
+    const adminOnly = route === "admin";
     if (!notFound && (!adminOnly || admin)
       && !deviceApprovalCode(window.location.pathname, window.location.search)) {
       preloadRouteChunks(destination);

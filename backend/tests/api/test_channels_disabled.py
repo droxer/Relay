@@ -9,16 +9,17 @@ from relay.app import create_app
 from relay.core.settings import AppSettings
 
 CHANNEL_REQUESTS = (
-    ("POST", "/admin/chat-integrations/chat_1/telegram-links"),
-    ("POST", "/admin/chat-integrations/chat_1/telegram-webhooks"),
+    ("POST", "/chat-integrations/chat_1/activations"),
+    ("POST", "/chat-integrations/chat_1/telegram-links"),
+    ("POST", "/chat-integrations/chat_1/telegram-webhooks"),
     ("POST", "/telegram/events/chat_1"),
     ("GET", "/telegram/projects/project_1"),
-    ("POST", "/admin/chat-integrations/chat_1/feishu-links"),
+    ("POST", "/chat-integrations/chat_1/feishu-links"),
     ("POST", "/feishu/events/chat_1"),
     ("GET", "/feishu/projects/project_1"),
-    ("GET", "/admin/chat-integrations"),
-    ("POST", "/admin/chat-integrations"),
-    ("GET", "/admin/chat-integrations/chat_1/audit"),
+    ("GET", "/chat-integrations"),
+    ("POST", "/chat-integrations"),
+    ("GET", "/chat-integrations/chat_1/audit"),
     ("GET", "/internal/chat/integrations/runtime"),
     ("POST", "/internal/chat/identity/resolve"),
     ("POST", "/internal/chat/conversation/sessions"),
@@ -75,7 +76,8 @@ def test_channel_routes_mount_when_enabled(
     monkeypatch.setenv("RELAY_CHANNELS_ENABLED", "1")
     paths = _published_paths(_client(monkeypatch, tmp_path))
 
-    assert f"{API_PREFIX}/admin/chat-integrations" in paths
+    assert not any("/admin/chat-integrations" in path for path in paths)
+    assert f"{API_PREFIX}/chat-integrations" in paths
     assert f"{API_PREFIX}/internal/chat/integrations/runtime" in paths
 
 
@@ -106,8 +108,8 @@ def test_channels_flag_is_off_unless_explicitly_enabled(
     ("path", "expected"),
     [
         ("/internal/chat/identity/resolve", True),
-        ("/admin/chat-integrations", True),
-        ("/admin/chat-integrations/{integration_id}/audit", True),
+        ("/chat-integrations", True),
+        ("/chat-integrations/{integration_id}/audit", True),
         ("/admin/users", False),
         ("/threads/{session_id}/messages", False),
     ],

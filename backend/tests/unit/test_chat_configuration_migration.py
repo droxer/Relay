@@ -59,7 +59,7 @@ def test_configuration_upgrade_and_encrypted_downgrade_preserve_new_writes(migra
         assert store.get_integration("chat-old")["extension"] == {"preserve": True}
         assert store.connection_settings("chat-old")["secrets"] == secrets["chat-old"]
         store.update_integration("chat-old", {"secrets": {"signingSecret": "new-secret"}})
-        created = store.create_integration({"provider": "discord"})
+        created = store.create_integration({"provider": "discord"}, owner_user_id="owner")
         with engine.begin() as conn:
             assert conn.scalar(select(documents.c.document_key).where(documents.c.document_key == "secrets")) is None
         command.downgrade(config(), PREVIOUS)

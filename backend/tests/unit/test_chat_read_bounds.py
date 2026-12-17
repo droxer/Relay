@@ -19,7 +19,8 @@ def test_chat_lists_batch_secret_document_reads(tmp_path, monkeypatch, view):
                 "provider": "discord",
                 "displayName": str(index),
                 "secrets": {"botToken": f"credential-{index}"},
-            }
+            },
+            owner_user_id="owner",
         )
         store.add_identity_link(integration["id"], {"externalUserId": "external", "userId": "owner"})
         store.add_allowed_conversation(integration["id"], {"conversationId": "conversation"})
@@ -39,7 +40,7 @@ def test_chat_lists_batch_secret_document_reads(tmp_path, monkeypatch, view):
     monkeypatch.setattr(store._secret_cipher, "decrypt", record_decrypt)
     event.listen(store.engine, "before_cursor_execute", record_sql)
     try:
-        result = store.list_integrations() if view == "public" else store.runtime_integrations()
+        result = store.list_integrations("owner") if view == "public" else store.runtime_integrations()
     finally:
         event.remove(store.engine, "before_cursor_execute", record_sql)
     assert len(result) == 8

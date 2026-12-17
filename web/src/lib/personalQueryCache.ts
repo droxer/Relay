@@ -27,7 +27,7 @@ export function configurePersonalQueryCache(client: QueryClient): void {
     [["admin", "agents"], 30 * SECOND],
     [["admin", "managed-nodes"], 10 * SECOND],
     [["admin", "settings"], MINUTE],
-    [["admin", "chat-integrations"], 30 * SECOND],
+    [["chat-integrations"], 30 * SECOND],
     [["admin", "waitlist"], 10 * SECOND],
   ];
   for (const [queryKey, staleTime] of policies) {

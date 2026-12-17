@@ -1,28 +1,19 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  addChatAllowedConversation,
-  addChatIdentityLink,
   deleteChatAllowedConversation,
   deleteChatIdentityLink,
   linkChannelAccount,
   registerTelegramWebhook,
-  listControlPanelAgents,
   rotateTelegramWebhookSecret,
   updateChatIntegration,
 } from "../../api";
 import type { ChatIntegration } from "../../types";
-import { ADMIN_AGENTS_KEY, agentsOnNodes } from "../../lib/adminHelpers";
-import { CONTROL_PANEL_NODES_KEY, CONTROL_PANEL_POLL_MS, fetchControlPanelNodes } from "../../lib/controlPanelQueries";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectGroup, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { RosterAgentItem, RosterTriggerValue } from "../roster/RosterOption";
-import { rosterLabel, useRosterTabs, type RosterTab } from "../roster/RosterTabs";
 import {
   ActionApprove,
   ActionCopy,
@@ -92,20 +83,7 @@ export function ChannelDetail({
   const panelRef = useRef<HTMLElement>(null);
   const [editPublicBaseUrl, setEditPublicBaseUrl] = useState("");
   const [editCredentials, setEditCredentials] = useState<Record<string, string>>({});
-  const [agentPickerOpen, setAgentPickerOpen] = useState(false);
   const [linkCode, setLinkCode] = useState("");
-  const [identityForm, setIdentityForm] = useState({
-    externalUserId: "",
-    userId: "",
-    displayName: "",
-    defaultAgentId: "",
-  });
-  const [conversationForm, setConversationForm] = useState({
-    conversationId: "",
-    threadId: "",
-    label: "",
-  });
-
   useKeyChange(selected, (next) => {
     if (!next) return;
     setEditPublicBaseUrl(
@@ -121,75 +99,32 @@ export function ChannelDetail({
     ));
   }, { from: null });
 
-  const nativeTelegram = selected?.provider === "telegram" && selected.config.delivery === "relay";
-  const guided = selected?.provider === "feishu" || nativeTelegram;
+  const telegram = selected?.provider === "telegram";
   const { copy, copiedField } = useCopyFeedback();
   const active = selected?.status === "active";
   const checks = selected ? readiness(selected) : [];
   const ready = checks.every((item) => item.ready);
   const paired = Boolean(selected?.identityLinkCount && selected.allowedConversationCount);
   const callback = selected && typeof selected.config.publicBaseUrl === "string"
-    ? `${selected.config.publicBaseUrl.replace(/\/+$/, "")}/${guided ? `api/v1/${selected.provider}/events` : "webhooks/telegram"}/${selected.id}`
+    ? `${selected.config.publicBaseUrl.replace(/\/+$/, "")}/api/v1/${selected.provider}/events/${selected.id}`
     : "";
   // A credential probe cannot confirm delivery. Only claim verification after
   // successful registration or a fresh /link exchange for this connection.
   const [verified, setVerified] = useState(false);
   useKeyChange(callback, () => setVerified(false));
   useKeyChange(notice, (result) => {
-    if (result && nativeTelegram) setVerified(true);
+    if (result && telegram) setVerified(true);
   });
-  const userId = identityForm.userId.trim();
-  const pickerVisible = Boolean(selected) && agentPickerOpen;
-  const { data: agentRoster } = useQuery({
-    queryKey: ADMIN_AGENTS_KEY,
-    queryFn: ({ signal }) => listControlPanelAgents(undefined, signal),
-    enabled: pickerVisible,
-  });
-  const { data: nodes } = useQuery({
-    queryKey: CONTROL_PANEL_NODES_KEY,
-    queryFn: fetchControlPanelNodes,
-    enabled: pickerVisible && Boolean(userId),
-    staleTime: CONTROL_PANEL_POLL_MS,
-  });
-  const agentRecords = agentRoster?.agents;
-  const identityAgentOptions = useMemo(() => {
-    const agents = (agentRecords ?? []).filter((agent) => !agent.deletedAt);
-    // Without a User filter, every live Agent is a candidate.
-    if (!userId) return agents;
-    const nodeIds = (nodes ?? [])
-      .filter((node) => node.userId === userId)
-      .map((node) => node.id);
-    return agentsOnNodes(nodeIds, agents);
-  }, [agentRecords, nodes, userId]);
-
-  // A channel identity routes to one agent, so this picker offers a single
-  // roster and the shared picker draws no tab strip for it. If a channel ever
-  // routes to a team, add its tab here and the strip appears.
-  const rosterTabs: RosterTab<"agents">[] = [
-    { id: "agents", label: t("admin.v2.chat_agent_placeholder"), count: identityAgentOptions.length },
-  ];
-  const roster = useRosterTabs({
-    tabs: rosterTabs,
-    activeTab: "agents",
-    label: t("admin.v2.chat_agent_placeholder"),
-  });
-
-  const canLink = Boolean(linkCode.trim() && (nativeTelegram || userId));
+  const canLink = Boolean(linkCode.trim());
 
   // Highlight the single next incomplete step so the operator's eye lands on
   // the action that moves the channel toward active.
   const callbackReady = Boolean(callback);
   const nextStep = active
     ? null
-    : !callbackReady || (nativeTelegram && !verified && !paired)
+    : !callbackReady || (telegram && !verified && !paired)
       ? "callback"
-      : guided && !paired
-        ? "pair"
-        : !guided && !selected?.identityLinkCount
-          ? "links"
-          : !guided && !selected?.allowedConversationCount
-            ? "allowlist"
-            : "activation";
+      : !paired ? "pair" : "activation";
 
   function jumpToSection(stepKey: string) {
     const targetName = stepKey === "callback"
@@ -197,8 +132,8 @@ export function ChannelDetail({
       : stepKey === "secrets"
         ? "advanced"
         : stepKey === "links"
-          ? (guided && !paired ? "pair" : "links")
-          : (guided && !paired ? "pair" : "allowlist");
+          ? (!paired ? "pair" : "links")
+          : (!paired ? "pair" : "allowlist");
     const target = panelRef.current?.querySelector<HTMLElement>(`[data-channel-step="${targetName}"]`);
     if (!target) return;
     if (target instanceof HTMLDetailsElement && !target.open) {
@@ -214,38 +149,12 @@ export function ChannelDetail({
     if (provider !== "feishu" && provider !== "telegram") return;
     const code = linkCode.trim();
     const saved = await mutate("link", () => linkChannelAccount(
-      selected.id, provider === "telegram" ? { provider, code } : { provider, code, userId },
+      selected.id, { provider, code },
     ));
     if (saved) {
       setVerified(true);
       setLinkCode("");
-      setIdentityForm({ externalUserId: "", userId: "", displayName: "", defaultAgentId: "" });
     }
-  }
-
-  async function onAddIdentity() {
-    if (!selected) return;
-    if (!identityForm.externalUserId.trim() || !identityForm.userId.trim()) {
-      onError(t("admin.v2.chat_identity_required"));
-      return;
-    }
-    await mutate("identity", () => addChatIdentityLink(selected.id, {
-      externalUserId: identityForm.externalUserId,
-      userId: identityForm.userId,
-      displayName: identityForm.displayName || undefined,
-      defaultAgentId: identityForm.defaultAgentId || undefined,
-    }));
-    setIdentityForm({ externalUserId: "", userId: "", displayName: "", defaultAgentId: "" });
-  }
-
-  async function onAddConversation() {
-    if (!selected) return;
-    await mutate("conversation", () => addChatAllowedConversation(selected.id, {
-      conversationId: conversationForm.conversationId,
-      threadId: conversationForm.threadId || undefined,
-      label: conversationForm.label || undefined,
-    }));
-    setConversationForm({ conversationId: "", threadId: "", label: "" });
   }
 
   async function onDeleteIdentityLink(link: ChatIntegration["identityLinks"][number]) {
@@ -470,7 +379,7 @@ export function ChannelDetail({
             complete={verified || active}
             activeStep={nextStep === "callback"}
             target="callback"
-            collapsed={active || (guided && paired)}
+            collapsed={active || paired}
           >
             {typeof selected.config.publicBaseUrl === "string" ? (
               <div className="adm-chat-callback">
@@ -489,8 +398,8 @@ export function ChannelDetail({
                     <span aria-live="polite">{t(copiedField === callback ? "admin.v2.chat_copied" : "admin.v2.chat_copy_url")}</span>
                   </Button>
                 </div>
-                <small>{t(guided ? `admin.v2.chat_callback_help_${selected.provider}` : "admin.v2.chat_callback_help_gateway")}</small>
-                {nativeTelegram ? (
+                <small>{t(`admin.v2.chat_callback_help_${selected.provider}`)}</small>
+                {telegram ? (
                   <div className="adm-chat-section-actions">
                     <Button
                       type="button"
@@ -512,156 +421,60 @@ export function ChannelDetail({
             ) : null}
           </ChannelSection>
 
-          {guided ? (
-            <ChannelSection
-              title={t("admin.v2.channel_link_title")}
-              step={active ? undefined : "4"}
-              complete={paired}
-              activeStep={nextStep === "pair"}
-              target="pair"
-              collapsed={paired && notice?.action !== "register"}
+          <ChannelSection
+            title={t("admin.v2.channel_link_title")}
+            step={active ? undefined : "4"}
+            complete={paired}
+            activeStep={nextStep === "pair"}
+            target="pair"
+            collapsed={paired && notice?.action !== "register"}
+          >
+            <form
+              className="adm-chat-form compact"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void onLinkAccount();
+              }}
+              noValidate
             >
-              <form
-                className="adm-chat-form compact"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void onLinkAccount();
-                }}
-                noValidate
-              >
-                {notice?.action === "register" ? (
-                  <p role="status" className="adm-view-notice">
-                    <StatusOk size={ICON.sm} aria-hidden="true" />
-                    <span>{notice.message}</span>
-                  </p>
-                ) : null}
-                <small>{t(nativeTelegram ? "admin.v2.telegram_link_help" : "admin.v2.channel_link_help")}</small>
-                {!nativeTelegram ? (
-                  <Field label={t("admin.v2.channel_handle")}>
-                    <Input
-                      name="feishu-user"
-                      autoComplete="off"
-                      spellCheck={false}
-                      value={identityForm.userId}
-                      disabled={busy}
-                      onChange={(event) => setIdentityForm((prev) => ({ ...prev, userId: event.target.value }))}
-                    />
-                  </Field>
-                ) : null}
-                <Field label={t("admin.v2.channel_code")}>
-                  <Input
-                    name={`${selected.provider}-code`}
-                    type="password"
-                    autoComplete="new-password"
-                    value={linkCode}
-                    disabled={busy}
-                    onChange={(event) => setLinkCode(event.target.value)}
-                  />
-                </Field>
-                <div className="adm-chat-section-actions">
-                  <Button
-                    type="submit"
-                    variant="secondary"
-                    disabled={busy || !canLink}
-                    loading={busyAction === "link"}
-                  >
-                    {t("admin.v2.channel_link_title")}
-                  </Button>
-                </div>
-              </form>
-            </ChannelSection>
-          ) : null}
+              {notice?.action === "register" ? (
+                <p role="status" className="adm-view-notice">
+                  <StatusOk size={ICON.sm} aria-hidden="true" />
+                  <span>{notice.message}</span>
+                </p>
+              ) : null}
+              <small>{t(telegram ? "admin.v2.telegram_link_help" : "admin.v2.channel_link_help")}</small>
+              <Field label={t("admin.v2.channel_code")}>
+                <Input
+                  name={`${selected.provider}-code`}
+                  type="password"
+                  autoComplete="new-password"
+                  value={linkCode}
+                  disabled={busy}
+                  onChange={(event) => setLinkCode(event.target.value)}
+                />
+              </Field>
+              <div className="adm-chat-section-actions">
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  disabled={busy || !canLink}
+                  loading={busyAction === "link"}
+                >
+                  {t("admin.v2.channel_link_title")}
+                </Button>
+              </div>
+            </form>
+          </ChannelSection>
 
-          {(!guided || selected.identityLinkCount > 0 || selected.allowedConversationCount > 0) ? (
+          {(selected.identityLinkCount > 0 || selected.allowedConversationCount > 0) ? (
             <div className="adm-chat-split">
               <ChannelSection
                 title={t("admin.v2.chat_links_title")}
-                step={guided || active ? undefined : "4"}
                 complete={selected.identityLinkCount > 0}
-                activeStep={nextStep === "links"}
                 summaryMeta={<span className="tnum">{selected.identityLinkCount}</span>}
                 target="links"
               >
-                {!guided ? (
-                  <form
-                    className="adm-chat-form compact"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      void onAddIdentity();
-                    }}
-                    noValidate
-                  >
-                    <Input
-                      name="chat-external-user-id"
-                      autoComplete="off"
-                      spellCheck={false}
-                      aria-label={t("admin.v2.chat_external_user")}
-                      value={identityForm.externalUserId}
-                      onChange={(event) =>
-                        setIdentityForm((prev) => ({ ...prev, externalUserId: event.target.value }))
-                      }
-                      placeholder={`${t("admin.v2.chat_external_user")}…`}
-                    />
-                    <Input
-                      name="chat-user-id"
-                      autoComplete="off"
-                      spellCheck={false}
-                      aria-label={t("admin.v2.placeholder_user_id")}
-                      value={identityForm.userId}
-                      onChange={(event) =>
-                        setIdentityForm((prev) => ({
-                          ...prev,
-                          userId: event.target.value,
-                          defaultAgentId: "",
-                        }))
-                      }
-                      placeholder={`${t("admin.v2.placeholder_user_id")}…`}
-                    />
-                    <Select
-                      name="chat-default-agent-id"
-                      value={identityForm.defaultAgentId || null}
-                      onValueChange={(value) =>
-                        setIdentityForm((prev) => ({ ...prev, defaultAgentId: value ?? "" }))
-                      }
-                      onOpenChange={(open) => {
-                        setAgentPickerOpen(open);
-                        if (open) roster.resetTab();
-                      }}
-                    >
-                      <SelectTrigger
-                        className="w-full"
-                        aria-label={t("admin.v2.chat_agent_placeholder")}
-                      >
-                        <SelectValue placeholder={t("admin.v2.chat_agent_placeholder")}>
-                          {(value: string | null) => {
-                            if (!value) return t("admin.v2.chat_agent_placeholder");
-                            const agent = identityAgentOptions.find((a) => a.id === value);
-                            return agent ? <RosterTriggerValue agent={agent} /> : value;
-                          }}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent
-                        alignItemWithTrigger={false}
-                        onKeyDownCapture={roster.onKeyDownCapture}
-                        header={roster.header}
-                      >
-                        <SelectGroup aria-label={rosterLabel(rosterTabs, roster.tab)}>
-                          {identityAgentOptions.map((agent) => (
-                            <RosterAgentItem key={agent.id} value={agent.id} agent={agent} />
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                    <Button
-                      type="submit"
-                      variant="secondary"
-                      disabled={busy}
-                      loading={busyAction === "identity"}
-                    >
-                      {t("admin.v2.chat_add_link")}
-                    </Button>
-                  </form>
-                ) : null}
                 {selected.identityLinks.length > 0 ? (
                   <ul className="adm-chat-rows">
                     {selected.identityLinks.map((link) => (
@@ -690,63 +503,10 @@ export function ChannelDetail({
 
               <ChannelSection
                 title={t("admin.v2.chat_allow_title")}
-                step={guided || active ? undefined : "5"}
                 complete={selected.allowedConversationCount > 0}
-                activeStep={nextStep === "allowlist"}
                 summaryMeta={<span className="tnum">{selected.allowedConversationCount}</span>}
                 target="allowlist"
               >
-                {!guided ? (
-                  <form
-                    className="adm-chat-form compact"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      void onAddConversation();
-                    }}
-                    noValidate
-                  >
-                    <Input
-                      name="chat-conversation-id"
-                      autoComplete="off"
-                      spellCheck={false}
-                      aria-label={t("admin.v2.chat_conversation_id")}
-                      value={conversationForm.conversationId}
-                      onChange={(event) =>
-                        setConversationForm((prev) => ({ ...prev, conversationId: event.target.value }))
-                      }
-                      placeholder={`${t("admin.v2.chat_conversation_id")}…`}
-                    />
-                    <Input
-                      name="chat-thread-id"
-                      autoComplete="off"
-                      spellCheck={false}
-                      aria-label={t("admin.v2.chat_thread_optional")}
-                      value={conversationForm.threadId}
-                      onChange={(event) =>
-                        setConversationForm((prev) => ({ ...prev, threadId: event.target.value }))
-                      }
-                      placeholder={`${t("admin.v2.chat_thread_optional")}…`}
-                    />
-                    <Input
-                      name="chat-conversation-label"
-                      autoComplete="off"
-                      aria-label={t("admin.v2.chat_label")}
-                      value={conversationForm.label}
-                      onChange={(event) =>
-                        setConversationForm((prev) => ({ ...prev, label: event.target.value }))
-                      }
-                      placeholder={`${t("admin.v2.chat_label")}…`}
-                    />
-                    <Button
-                      type="submit"
-                      variant="secondary"
-                      disabled={busy}
-                      loading={busyAction === "conversation"}
-                    >
-                      {t("admin.v2.chat_add_allow")}
-                    </Button>
-                  </form>
-                ) : null}
                 {selected.allowedConversations.length > 0 ? (
                   <ul className="adm-chat-rows">
                     {selected.allowedConversations.map((conversation) => (
@@ -778,7 +538,7 @@ export function ChannelDetail({
           <ChannelSection
             target="activation"
             title={t("admin.v2.chat_live_title")}
-            step={active ? undefined : guided ? "5" : "6"}
+            step={active ? undefined : "5"}
             complete={active}
             activeStep={nextStep === "activation"}
           >
@@ -819,15 +579,11 @@ export function ChannelDetail({
                 <StatusOk size={ICON.sm} aria-hidden="true" />
                 <strong role="status">{t("admin.v2.chat_activated", { name: selected.displayName })}</strong>
               </div>
-              {guided ? (
-                <>
-                  <p>{t("admin.v2.channel_next")}</p>
-                  <a className="record-inline-action adm-chat-next-link" href="/projects">
-                    <span>{t("workflow.open_projects")}</span>
-                    <ActionPrompt size={ICON.xs} aria-hidden="true" />
-                  </a>
-                </>
-              ) : null}
+              <p>{t("admin.v2.channel_next")}</p>
+              <a className="record-inline-action adm-chat-next-link" href="/projects">
+                <span>{t("workflow.open_projects")}</span>
+                <ActionPrompt size={ICON.xs} aria-hidden="true" />
+              </a>
             </div>
           ) : null}
         </>

@@ -18,7 +18,7 @@ def test_same_integration_patches_preserve_both_writers(same_store):
     with disposable_postgres_url() as url:
         first = DatabaseChatIntegrationStore(url)
         second = first if same_store else DatabaseChatIntegrationStore(url)
-        integration = first.create_integration({"provider": "discord", "displayName": "original"})
+        integration = first.create_integration({"provider": "discord", "displayName": "original"}, owner_user_id="owner")
         paused, release, attempted, second_read = (Event() for _ in range(4))
         writer = []
 
@@ -67,7 +67,7 @@ def test_chat_reader_progresses_with_a_one_connection_pool(monkeypatch):
 
     with disposable_postgres_url() as url:
         store = DatabaseChatIntegrationStore(url)
-        integration = store.create_integration({"provider": "discord"})
+        integration = store.create_integration({"provider": "discord"}, owner_user_id="owner")
         engine = create_engine(url, pool_size=1, max_overflow=0, pool_timeout=0.5)
         store.engine = engine
         paused, release, attempted, acquired_connection = (Event() for _ in range(4))

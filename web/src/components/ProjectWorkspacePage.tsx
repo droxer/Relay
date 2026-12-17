@@ -303,7 +303,6 @@ export function ProjectWorkspacePage({
             <ProjectBotDrawer
               key={project.id}
               project={project}
-              isAdmin={currentUser.role === "admin"}
               onClose={() => setChoosingBot(false)}
             />
           ) : null}

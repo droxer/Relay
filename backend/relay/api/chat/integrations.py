@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 import secrets
 from typing import Any
 
@@ -7,18 +8,42 @@ from fastapi import APIRouter, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
 from ...persistence.chat.coordination import ChatOperationInProgress
-from ...security.request_auth import require_admin_session
-from ...security.user_handles import resolve_user_id, user_record
+from ...security.request_auth import require_user_session
+from ...security.user_handles import user_record
+from ..actors import chat_service_user_header
 from ..bodies import JsonBodyDep, string_field
-from ..deps import AppContextDep
+from ..deps import AppContext, AppContextDep
 
 router = APIRouter()
 
 
 # ── Chat integrations ───────────────────────────────────────────────────
 
+@dataclass(frozen=True)
+class ChannelAccess:
+    account: dict[str, Any]
+    owner: str
+    channel: dict[str, Any] | None = None
+
+
+def _access(request: Request, ctx: AppContext, integration_id: str | None = None) -> ChannelAccess:
+    account = require_user_session(request, ctx.auth_store)
+    if not account.get("userId") or chat_service_user_header(request):
+        raise HTTPException(403, "A personal Relay account is required.")
+    access = ChannelAccess(account, account["userId"])
+    if integration_id is not None:
+        try:
+            channel = ctx.chat_store.get_integration(integration_id)
+        except KeyError as error:
+            raise _chat_error(error) from error
+        if channel.get("ownerUserId") != access.owner:
+            raise HTTPException(404, "Chat integration record not found.")
+        return ChannelAccess(access.account, access.owner, channel)
+    return access
+
+
 def _actor_name(account: dict[str, Any]) -> str:
-    return str(account.get("username") or account.get("id") or "admin")
+    return str(account.get("username") or account.get("id") or account["userId"])
 
 
 def _chat_error(error: Exception) -> HTTPException:
@@ -31,38 +56,35 @@ def _chat_error(error: Exception) -> HTTPException:
     return HTTPException(500, "Chat integration operation failed.")
 
 
-@router.get("/admin/chat-integrations")
+@router.get("/chat-integrations")
 def list_chat_integrations(request: Request, ctx: AppContextDep) -> dict[str, Any]:
-    require_admin_session(request, ctx.auth_store)
-    return {"integrations": ctx.chat_store.list_integrations()}
+    access = _access(request, ctx)
+    return {"integrations": ctx.chat_store.list_integrations(access.owner)}
 
 
-@router.post("/admin/chat-integrations", status_code=201)
+@router.post("/chat-integrations", status_code=201)
 def create_chat_integration(
     request: Request, ctx: AppContextDep, *, _request_body: JsonBodyDep
 ) -> dict[str, Any]:
-    account = require_admin_session(request, ctx.auth_store)
+    access = _access(request, ctx)
     body = _request_body
     try:
-        integration = ctx.chat_store.create_integration(body, actor=_actor_name(account))
+        integration = ctx.chat_store.create_integration(
+            body, actor=_actor_name(access.account), owner_user_id=access.owner,
+        )
     except (KeyError, ValueError) as error:
         raise _chat_error(error) from error
     return {"integration": integration}
 
 
-@router.get("/admin/chat-integrations/{integration_id}")
+@router.get("/chat-integrations/{integration_id}")
 def get_chat_integration(
     integration_id: str, request: Request, ctx: AppContextDep
 ) -> dict[str, Any]:
-    require_admin_session(request, ctx.auth_store)
-    try:
-        integration = ctx.chat_store.get_integration(integration_id)
-    except (KeyError, ValueError) as error:
-        raise _chat_error(error) from error
-    return {"integration": integration}
+    return {"integration": _access(request, ctx, integration_id).channel}
 
 
-@router.patch("/admin/chat-integrations/{integration_id}")
+@router.patch("/chat-integrations/{integration_id}")
 def update_chat_integration(
     integration_id: str,
     request: Request,
@@ -70,7 +92,7 @@ def update_chat_integration(
     *,
     _request_body: JsonBodyDep,
 ) -> dict[str, Any]:
-    account = require_admin_session(request, ctx.auth_store)
+    account = _access(request, ctx, integration_id).account
     body = _request_body
     try:
         integration = ctx.chat_store.update_integration(integration_id, body, actor=_actor_name(account))
@@ -79,9 +101,9 @@ def update_chat_integration(
     return {"integration": integration}
 
 
-@router.post("/admin/chat-integrations/{integration_id}/activations")
+@router.post("/chat-integrations/{integration_id}/activations")
 async def activate_chat_integration(integration_id: str, request: Request, ctx: AppContextDep) -> dict[str, Any]:
-    account = await run_in_threadpool(require_admin_session, request, ctx.auth_store)
+    account = (await run_in_threadpool(_access, request, ctx, integration_id)).account
     try:
         async with ctx.chat_store.provider_operation(integration_id):
             await run_in_threadpool(ctx.chat_store.validate_activation, integration_id)
@@ -100,9 +122,9 @@ async def activate_chat_integration(integration_id: str, request: Request, ctx: 
     return {"integration": integration, "provisioning": {"ok": True, "message": message}}
 
 
-@router.post("/admin/chat-integrations/{integration_id}/health-checks")
+@router.post("/chat-integrations/{integration_id}/health-checks")
 async def check_chat_integration(integration_id: str, request: Request, ctx: AppContextDep) -> dict[str, Any]:
-    account = await run_in_threadpool(require_admin_session, request, ctx.auth_store)
+    account = (await run_in_threadpool(_access, request, ctx, integration_id)).account
     try:
         async with ctx.chat_store.provider_operation(integration_id):
             settings = await run_in_threadpool(ctx.chat_store.connection_settings, integration_id)
@@ -118,13 +140,13 @@ async def check_chat_integration(integration_id: str, request: Request, ctx: App
     return {"integration": integration}
 
 
-@router.post("/admin/chat-integrations/{integration_id}/webhook-secret-rotations")
+@router.post("/chat-integrations/{integration_id}/webhook-secret-rotations")
 async def rotate_telegram_webhook_secret(
     integration_id: str,
     request: Request,
     ctx: AppContextDep,
 ) -> dict[str, Any]:
-    account = await run_in_threadpool(require_admin_session, request, ctx.auth_store)
+    account = (await run_in_threadpool(_access, request, ctx, integration_id)).account
     try:
         async with ctx.chat_store.provider_operation(integration_id):
             return await _rotate_telegram_webhook_secret(integration_id, request, ctx, account)
@@ -170,9 +192,9 @@ async def _rotate_telegram_webhook_secret(
     return {"integration": integration, "provisioning": {"ok": True, "message": message}}
 
 
-@router.post("/admin/chat-integrations/{integration_id}/telegram-webhooks")
+@router.post("/chat-integrations/{integration_id}/telegram-webhooks")
 async def register_telegram(integration_id: str, request: Request, ctx: AppContextDep) -> dict[str, Any]:
-    await run_in_threadpool(require_admin_session, request, ctx.auth_store)
+    await run_in_threadpool(_access, request, ctx, integration_id)
     try:
         async with ctx.chat_store.provider_operation(integration_id):
             settings = await run_in_threadpool(ctx.chat_store.connection_settings, integration_id)
@@ -189,23 +211,17 @@ async def register_telegram(integration_id: str, request: Request, ctx: AppConte
         raise _chat_error(error) from error
 
 
-@router.post("/admin/chat-integrations/{integration_id}/telegram-links")
-@router.post("/admin/chat-integrations/{integration_id}/feishu-links")
+@router.post("/chat-integrations/{integration_id}/telegram-links")
+@router.post("/chat-integrations/{integration_id}/feishu-links")
 def link_channel_account(
     integration_id: str, request: Request, ctx: AppContextDep, *, _request_body: JsonBodyDep,
 ) -> dict[str, Any]:
-    account = require_admin_session(request, ctx.auth_store)
+    access = _access(request, ctx, integration_id)
+    account = access.account
     provider = "telegram" if request.url.path.endswith("/telegram-links") else "feishu"
-    if provider == "telegram" and "userId" not in _request_body:
-        # A deployment admin token has no personal Relay identity.
-        user_id = account.get("userId")
-        if not user_id:
-            raise HTTPException(400, "Sign in to link your Telegram account or specify a Relay user ID.")
-    else:
-        handle = string_field(_request_body, "userId").removeprefix("@")
-        user_id = resolve_user_id(ctx.auth_store, handle)
-    if not user_record(ctx.auth_store, user_id):
-        raise HTTPException(404, "User not found.")
+    user_id = access.owner
+    if _request_body.get("userId", user_id) != user_id:
+        raise HTTPException(403, "You can only link your own account.")
     try:
         integration = ctx.chat_store.link_channel_account(
             integration_id, provider, string_field(_request_body, "code"), user_id, actor=_actor_name(account),
@@ -215,7 +231,7 @@ def link_channel_account(
     return {"integration": integration}
 
 
-@router.post("/admin/chat-integrations/{integration_id}/identity-links", status_code=201)
+@router.post("/chat-integrations/{integration_id}/identity-links", status_code=201)
 def add_chat_identity_link(
     integration_id: str,
     request: Request,
@@ -223,9 +239,12 @@ def add_chat_identity_link(
     *,
     _request_body: JsonBodyDep,
 ) -> dict[str, Any]:
-    account = require_admin_session(request, ctx.auth_store)
+    access = _access(request, ctx, integration_id)
+    account = access.account
     body = _request_body
     user_id = string_field(body, "userId")
+    if user_id != access.owner:
+        raise HTTPException(403, "You can only link your own account.")
     default_agent_id = string_field(body, "defaultAgentId")
     if not user_record(ctx.auth_store, user_id):
         raise HTTPException(404, "User not found.")
@@ -247,11 +266,11 @@ def add_chat_identity_link(
     return {"integration": integration}
 
 
-@router.delete("/admin/chat-integrations/{integration_id}/identity-links/{link_id}")
+@router.delete("/chat-integrations/{integration_id}/identity-links/{link_id}")
 def delete_chat_identity_link(
     integration_id: str, link_id: str, request: Request, ctx: AppContextDep
 ) -> dict[str, Any]:
-    account = require_admin_session(request, ctx.auth_store)
+    account = _access(request, ctx, integration_id).account
     try:
         integration = ctx.chat_store.delete_identity_link(integration_id, link_id, actor=_actor_name(account))
     except (KeyError, ValueError) as error:
@@ -259,7 +278,7 @@ def delete_chat_identity_link(
     return {"integration": integration}
 
 
-@router.post("/admin/chat-integrations/{integration_id}/allowed-conversations", status_code=201)
+@router.post("/chat-integrations/{integration_id}/allowed-conversations", status_code=201)
 def add_chat_allowed_conversation(
     integration_id: str,
     request: Request,
@@ -267,7 +286,7 @@ def add_chat_allowed_conversation(
     *,
     _request_body: JsonBodyDep,
 ) -> dict[str, Any]:
-    account = require_admin_session(request, ctx.auth_store)
+    account = _access(request, ctx, integration_id).account
     body = _request_body
     try:
         integration = ctx.chat_store.add_allowed_conversation(integration_id, body, actor=_actor_name(account))
@@ -276,14 +295,14 @@ def add_chat_allowed_conversation(
     return {"integration": integration}
 
 
-@router.delete("/admin/chat-integrations/{integration_id}/allowed-conversations/{conversation_record_id}")
+@router.delete("/chat-integrations/{integration_id}/allowed-conversations/{conversation_record_id}")
 def delete_chat_allowed_conversation(
     integration_id: str,
     conversation_record_id: str,
     request: Request,
     ctx: AppContextDep,
 ) -> dict[str, Any]:
-    account = require_admin_session(request, ctx.auth_store)
+    account = _access(request, ctx, integration_id).account
     try:
         integration = ctx.chat_store.delete_allowed_conversation(integration_id, conversation_record_id, actor=_actor_name(account))
     except (KeyError, ValueError) as error:
@@ -291,13 +310,9 @@ def delete_chat_allowed_conversation(
     return {"integration": integration}
 
 
-@router.get("/admin/chat-integrations/{integration_id}/audit")
+@router.get("/chat-integrations/{integration_id}/audit")
 def list_chat_integration_audit(
     integration_id: str, request: Request, ctx: AppContextDep, limit: int = 50
 ) -> dict[str, Any]:
-    require_admin_session(request, ctx.auth_store)
-    try:
-        ctx.chat_store.get_integration(integration_id)
-    except (KeyError, ValueError) as error:
-        raise _chat_error(error) from error
+    _access(request, ctx, integration_id)
     return {"events": ctx.chat_store.audit_events(integration_id, limit=limit)}

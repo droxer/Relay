@@ -592,7 +592,7 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
     setAgentId(effectiveSelectableLogicalAgents.find(isUserAgentRoutable)?.id ?? "");
   }, [effectiveSelectableLogicalAgents]);
   useEffect(() => {
-    if ((route === "admin" || route === "channels") && user.role !== "admin") {
+    if (route === "admin" && user.role !== "admin") {
       navigateToRoute("main");
     }
   }, [navigateToRoute, route, user.role]);

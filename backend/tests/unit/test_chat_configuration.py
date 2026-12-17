@@ -18,7 +18,7 @@ def test_chat_reads_and_writes_use_only_selected_credentials(tmp_path, monkeypat
     monkeypatch.setenv("RELAY_CHAT_SECRET_KEY", Fernet.generate_key().decode())
     store = make_chat_store(tmp_path)
     integrations = [
-        store.create_integration({"provider": "discord", "secrets": {"botToken": f"credential-{i}"}}) for i in range(8)
+        store.create_integration({"provider": "discord", "secrets": {"botToken": f"credential-{i}"}}, owner_user_id="owner") for i in range(8)
     ]
     decrypted = []
     decrypt = store._secret_cipher.decrypt
@@ -31,7 +31,7 @@ def test_chat_reads_and_writes_use_only_selected_credentials(tmp_path, monkeypat
     monkeypatch.setattr(store._secret_cipher, "decrypt", record)
     selected = integrations[0]["id"]
     if operation == "list":
-        assert len(store.list_integrations()) == 8
+        assert len(store.list_integrations("owner")) == 8
     elif operation == "get":
         assert store.get_integration(selected)["secretKeys"] == ["botToken"]
     elif operation == "settings":
@@ -50,8 +50,8 @@ def test_different_integrations_mutate_independently(same_store, with_credential
     with disposable_postgres_url() as url:
         first = DatabaseChatIntegrationStore(url)
         second = first if same_store else DatabaseChatIntegrationStore(url)
-        a = first.create_integration({"provider": "discord"})
-        b = second.create_integration({"provider": "discord"})
+        a = first.create_integration({"provider": "discord"}, owner_user_id="owner")
+        b = second.create_integration({"provider": "discord"}, owner_user_id="owner")
         paused, release, attempted = Event(), Event(), Event()
         writer = []
 
@@ -108,7 +108,7 @@ def test_unused_legacy_secrets_do_not_require_a_key(tmp_path, monkeypatch, opera
             )
         )
     if operation == "list":
-        assert store.list_integrations() == []
+        assert store.list_integrations("owner") == []
     elif operation == "runtime":
         assert store.runtime_integrations() == []
     else:
@@ -119,7 +119,7 @@ def test_unused_legacy_secrets_do_not_require_a_key(tmp_path, monkeypatch, opera
 @pytest.mark.parametrize("provider", ["lark", "discord"])
 def test_status_patch_requires_valid_activation_and_disabled_survives_probe(tmp_path, provider):
     store = make_chat_store(tmp_path)
-    channel = store.create_integration({"provider": provider})["id"]
+    channel = store.create_integration({"provider": provider}, owner_user_id="owner")["id"]
     with pytest.raises(ValueError, match="identity link"):
         store.update_integration(channel, {"status": "active"})
     store.update_integration(channel, {"status": "disabled"})
@@ -131,12 +131,14 @@ def test_sender_requires_unambiguous_active_channel(tmp_path, monkeypatch):
     store = make_chat_store(tmp_path)
     data = {"provider": "discord", "externalUserId": "external", "conversationId": "room"}
     for owner in ("alice", "bob"):
-        channel = store.create_integration({"provider": "discord", "secrets": {"botToken": "test"}})["id"]
+        channel = store.create_integration({"provider": "discord", "secrets": {"botToken": "test"}}, owner_user_id=owner)["id"]
         store.add_identity_link(channel, {**data, "userId": owner})
         store.add_allowed_conversation(channel, data)
         store.check_integration(channel, provider_health=(True, "ok"))
         store.activate_integration(channel)
         assert store.resolve_identity({**data, "integrationId": channel})["userId"] == owner
     assert store.resolve_identity(data) is None
-    with pytest.raises(ValueError, match="already linked"):
+    with pytest.raises(ValueError, match="only link their owner"):
         store.add_identity_link(channel, {**data, "userId": "alice"})
+    with pytest.raises(ValueError, match="already linked"):
+        store.add_identity_link(channel, {**data, "userId": "bob"})

@@ -31,7 +31,8 @@ def test_feishu_project_conversation(setup_env, monkeypatch, numbered):
             "provider": "feishu",
             "config": {"appId": "cli_test"},
             "secrets": {"verificationToken": "verify", "appSecret": "test"},
-        }
+        },
+        owner_user_id=project["ownerUserId"],
     )["id"]
     url = f"/api/v1/feishu/events/{connection}"
     options = f"/api/v1/feishu/projects/{project['id']}"
@@ -132,15 +133,14 @@ def test_feishu_project_conversation(setup_env, monkeypatch, numbered):
     message.update(message_id="om_link", content=json.dumps({"text": "/link"}))
     assert client.post(url, json=event).status_code == 200
     code = replies.pop()
-    endpoint = f"/api/v1/admin/chat-integrations/{connection}/feishu-links"
-    headers = {"Authorization": "Bearer admin_token"}
-    payload = {"userId": "@alice", "code": code}
-    assert client.post(endpoint, json=payload).status_code == 403
-    assert client.post(endpoint, headers=headers, json={**payload, "code": "bad"}).status_code == 400
-    other_channel = store.create_integration({"provider": "feishu", "config": {"appId": "cli_test"}})
-    assert client.post(endpoint.replace(connection, other_channel["id"]), headers=headers, json=payload).status_code == 400
+    endpoint = f"/api/v1/chat-integrations/{connection}/feishu-links"
+    payload = {"code": code}
+    assert client.post(endpoint, json={**payload, "userId": "other"}).status_code == 403
+    assert client.post(endpoint, json={**payload, "code": "bad"}).status_code == 400
+    other_channel = store.create_integration({"provider": "feishu", "config": {"appId": "cli_test"}}, owner_user_id=project["ownerUserId"])
+    assert client.post(endpoint.replace(connection, other_channel["id"]), json=payload).status_code == 400
     for _ in range(2):
-        linked = client.post(endpoint, headers=headers, json=payload)
+        linked = client.post(endpoint, json=payload)
         assert linked.status_code == 200, linked.text
         result = linked.json()["integration"]
         assert result["identityLinkCount"] == result["allowedConversationCount"] == 1

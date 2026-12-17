@@ -31,12 +31,12 @@ it("shows admins setup instructions when Channels is off", async () => {
   expect(navigate).not.toHaveBeenCalled();
 });
 
-it.each([true, false])("limits the Channels entry to admins on desktop and mobile when enabled=%s", async enabled => {
+it.each([true, false])("shows ordinary users the Channels entry only when enabled on desktop and mobile when enabled=%s", async enabled => {
   renderNav(false, enabled);
-  expect(screen.queryByText("nav.channels")).toBeNull();
+  expect(Boolean(screen.queryByRole("link", { name: "nav.channels" }))).toBe(enabled);
   fireEvent.click(screen.getByRole("button", { name: "nav.more_label" }));
   const sheet = await screen.findByRole("navigation", { name: "nav.more_label" });
-  expect(within(sheet).queryByText("nav.channels")).toBeNull();
+  expect(Boolean(within(sheet).queryByRole("link", { name: "nav.channels" }))).toBe(enabled);
 });
 
 it("opens setup from the mobile More sheet", async () => {

@@ -12,7 +12,7 @@ from relay.api.chat import integrations
 
 
 @pytest.mark.parametrize("operation", ["activate", "check", "rotate", "restore", "restore_failed", "missing", "invalid"])
-def test_chat_admin_database_work_runs_off_loop(monkeypatch, operation):
+def test_chat_owner_database_work_runs_off_loop(monkeypatch, operation):
     async def exercise():
         loop_thread = threading.get_ident()
         calls = []
@@ -33,6 +33,7 @@ def test_chat_admin_database_work_runs_off_loop(monkeypatch, operation):
         store = SimpleNamespace(**{
             name: database_call(name, result)
             for name, result in {
+                "get_integration": {"ownerUserId": "owner"},
                 "validate_activation": None,
                 "validate_telegram_webhook_rotation": None,
                 "connection_settings": settings,
@@ -42,7 +43,7 @@ def test_chat_admin_database_work_runs_off_loop(monkeypatch, operation):
             }.items()
         })
         store.provider_operation = lambda integration_id: nullcontext()
-        monkeypatch.setattr(integrations, "require_admin_session", database_call("auth", {"username": "admin"}))
+        monkeypatch.setattr(integrations, "require_user_session", database_call("auth", {"userId": "owner"}))
 
         async def provision(settings, integration_id):
             assert threading.get_ident() == loop_thread
@@ -67,10 +68,10 @@ def test_chat_admin_database_work_runs_off_loop(monkeypatch, operation):
         )
         if operation in {"restore", "restore_failed", "missing", "invalid"}:
             with pytest.raises(HTTPException) as error:
-                await handler("integration", object(), ctx)
+                await handler("integration", SimpleNamespace(headers={}), ctx)
             assert error.value.status_code == (404 if operation == "missing" else 400)
         else:
-            assert "integration" in await handler("integration", object(), ctx)
+            assert "integration" in await handler("integration", SimpleNamespace(headers={}), ctx)
         assert calls[0] == "auth"
         if operation in {"restore", "restore_failed"}:
             assert len(provisions) == 2
