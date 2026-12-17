@@ -1,5 +1,7 @@
 "use client";
 
+import "../styles/project-bot.css";
+
 import { useState, type MouseEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
