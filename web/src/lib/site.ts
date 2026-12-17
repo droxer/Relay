@@ -10,10 +10,11 @@
 import { RELAY_GITHUB_URL } from "./landing.ts";
 
 export const SITE_NAME = "Relay";
+export const SITE_DESCRIPTION = "Run AI agent teams with Codex, Claude Code, and more in the cloud or on your computer. Assign tasks, follow progress, and review results from anywhere.";
 
 /** The social preview image: the paper card rendered by
     script/og-card/render.mjs at the 1200×630 size unfurlers crop to. */
-export const SITE_SHARE_IMAGE = { url: "/og.png", width: 1200, height: 630 } as const;
+export const SITE_SHARE_IMAGE = { url: "/og.png", width: 1200, height: 630, type: "image/png" } as const;
 
 /** Client routes behind sign-in. They serve the same app shell as "/", so a
     crawler would only find a login form there; keep them out of the index. */
@@ -33,6 +34,7 @@ export const PRIVATE_PATHS: readonly string[] = [
   "/agents",
   "/workflows",
   "/teams",
+  "/connections",
   "/settings",
   "/projects",
   "/channels",
@@ -108,7 +110,7 @@ export function softwareJsonLd(site: URL, description: string): Record<string, u
     image: new URL(SITE_SHARE_IMAGE.url, site).href,
     applicationCategory: "DeveloperApplication",
     operatingSystem: "macOS, Linux, Windows",
-    license: "https://opensource.org/license/mit",
+    license: "https://opensource.org/license/apache-2-0",
     isAccessibleForFree: true,
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
     sameAs: [RELAY_GITHUB_URL],

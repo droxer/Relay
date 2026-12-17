@@ -5,8 +5,8 @@ import type { ReactNode } from "react";
 import "../styles.css";
 
 import { InlineScript } from "../components/InlineScript";
-import en from "../i18n/locales/en/translation.json";
-import { SITE_NAME, SITE_SHARE_IMAGE, jsonLdScript, siteUrl, softwareJsonLd } from "../lib/site";
+import en from "../i18n/locales/en/public.json";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_SHARE_IMAGE, jsonLdScript, siteUrl, softwareJsonLd } from "../lib/site";
 import { SIGNED_IN_HINT_KEY } from "../lib/appStorage";
 import { apiOrigin, relayApiEndpoint } from "../lib/apiOrigin";
 import { earlyAuthProbeScript } from "../lib/earlyAuthProbe";
@@ -43,7 +43,8 @@ const appMono = localFont({
 // lib/site.ts.
 const site = siteUrl();
 const pageTitle = en.landing.page_title;
-const pageDescription = en.landing.lede;
+const pageDescription = SITE_DESCRIPTION;
+const shareTitle = `${SITE_NAME} — ${en.landing.headline}`;
 // The card states the landing headline, so its alt text is that headline.
 const shareImage = { ...SITE_SHARE_IMAGE, alt: `${SITE_NAME}: ${en.landing.headline}` };
 
@@ -60,7 +61,7 @@ export const metadata: Metadata = {
     shortcut: "/favicon.svg",
     apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
-  robots: site ? { index: true, follow: true } : { index: false, follow: false },
+  robots: site ? { index: true, follow: true, "max-image-preview": "large" } : { index: false, follow: false },
   ...(site
     ? {
         alternates: { canonical: "/" },
@@ -68,15 +69,14 @@ export const metadata: Metadata = {
           type: "website",
           url: "/",
           siteName: SITE_NAME,
-          title: pageTitle,
+          title: shareTitle,
           description: pageDescription,
           locale: "en_US",
-          alternateLocale: ["zh_CN", "zh_TW"],
           images: [shareImage],
         },
         twitter: {
           card: "summary_large_image",
-          title: pageTitle,
+          title: shareTitle,
           description: pageDescription,
           images: [shareImage],
         },
