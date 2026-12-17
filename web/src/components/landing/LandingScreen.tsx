@@ -1,5 +1,7 @@
 "use client";
 
+import "../../styles/landing-interactions.css";
+
 import { useEffect, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useWaitlistEnabled } from "../../hooks/useAuthStatus";

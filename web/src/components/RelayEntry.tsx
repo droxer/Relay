@@ -14,10 +14,10 @@ import { configurePersonalQueryCache } from "../lib/personalQueryCache";
 import { preloadSessionSnapshot } from "../lib/sessionSnapshotRequest";
 import { AuthChecking } from "./AuthChecking";
 import { preloadMarkdown } from "./LazyMarkdown";
-import { LandingScreen } from "./landing/LandingScreen";
 
 const loadApp = () => import("../App");
 const loadAuthScreens = () => import("./AuthScreens");
+const loadLanding = () => import("./landing/LandingScreen");
 
 type ScreenLoad<Module> = { module: Module } | { error: unknown };
 
@@ -58,6 +58,7 @@ export function RelayEntry({ landingPreview }: { landingPreview: ReactNode }) {
   const location = pathname === null ? null : parseAppPath(pathname);
   const onAuthPage = Boolean(location?.login || location?.publicPage);
   const signedIn = user !== null;
+  const showLanding = !signedIn && landing && (authChecked || !readSignedInHint());
   const admin = user?.role === "admin";
   const accountId = user?.id;
   const authClient = useQueryClient();
@@ -93,6 +94,7 @@ export function RelayEntry({ landingPreview }: { landingPreview: ReactNode }) {
   }, [signedIn]);
 
   const app = useScreen(loadApp, signedIn);
+  const landingScreen = useScreen(loadLanding, showLanding);
   const auth = useScreen(loadAuthScreens,
     location !== null && !signedIn && !landing && (authChecked || onAuthPage));
 
@@ -119,11 +121,10 @@ export function RelayEntry({ landingPreview }: { landingPreview: ReactNode }) {
     if (i18n.language !== language) void i18n.changeLanguage(language).catch(() => undefined);
   }, [app, user]);
 
-  const showLanding = !signedIn && landing && (authChecked || !readSignedInHint());
-  const keepLandingPreview = pathname === null || showLanding && !hasOpened && !publicLanguageReady;
+  const keepLandingPreview = pathname === null || showLanding && (!landingScreen || !hasOpened && !publicLanguageReady);
   let publicScreen;
-  if (showLanding && !keepLandingPreview) {
-    publicScreen = <LandingScreen onThemeChange={changeTheme} onLanguageChange={changeLanguage} />;
+  if (showLanding && landingScreen && !keepLandingPreview) {
+    publicScreen = <landingScreen.LandingScreen onThemeChange={changeTheme} onLanguageChange={changeLanguage} />;
   } else if (!signedIn && authChecked && auth) {
     publicScreen = <auth.AuthScreens publicPage={location?.publicPage} onAuthenticated={setUser} />;
   }
