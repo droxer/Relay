@@ -9,6 +9,7 @@
 | Get started | [Accounts and onboarding](guides/accounts.md), [install the app](guides/pwa.md) |
 | Organize and run work | [Tasks](guides/task-lifecycle.md), [Automations](guides/automations.md), [Teams and Workflows](guides/team-workflows.md) |
 | Configure Agents | [Agent model](guides/agents.md), [published Skills](guides/skills.md), [Project Bot and Relay MCP](guides/project-manager.md) |
+| Project Bot and Channels | [Project Bot overview](../README.md#project-bot), [Channels overview and example](../README.md#channels), [Feishu and Telegram setup](guides/chat-integrations.md) |
 | Connect services | [Connections](guides/connections.md), [GitHub issue import](guides/github-connection.md) |
 
 ## Deploy and operate
@@ -18,7 +19,7 @@
 | Hosted deployment | [Cloudflare and Railway architecture](guides/deployment-cloudflare.md#deployment-architecture), [deployment scripts](../deploy/README.md), [Vercel alternative](guides/deployment.md) |
 | Backend and database | [Operations and upgrades](guides/backend-operations.md), [database migrations](../backend/migrations/README.md), [background jobs](guides/background-jobs.md) |
 | Computers | [Daemon reference](../packages/relay-daemon/README.md), [heartbeat leases and report recovery](guides/node-heartbeats.md) |
-| Chat providers | [Chat integrations](guides/chat-integrations.md) |
+| Channels | [Enable Channels and backend configuration](guides/chat-integrations.md#enable-channels) |
 
 ## Develop and contribute
 

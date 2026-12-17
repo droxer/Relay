@@ -8,7 +8,8 @@
 | --- | --- |
 | 開始使用 | [帳號與首次使用](guides/accounts.md)、[安裝應用程式](guides/pwa.md) |
 | 組織及執行工作 | [任務](guides/task-lifecycle.md)、[自動化](guides/automations.md)、[團隊與工作流程](guides/team-workflows.md) |
-| 設定智慧體 | [智慧體模型](guides/agents.md)、[已發佈技能](guides/skills.md)、[專案負責人與 Relay MCP](guides/project-manager.md) |
+| 設定智慧體 | [智慧體模型](guides/agents.md)、[已發佈技能](guides/skills.md)、[專案機器人與 Relay MCP](guides/project-manager.md) |
+| 專案機器人與頻道 | [專案機器人簡介](../README.zh-TW.md#專案機器人)、[頻道說明與範例](../README.zh-TW.md#頻道)、[飛書與 Telegram 接入指南](guides/chat-integrations.md) |
 | 連接外部服務 | [連線](guides/connections.md)、[匯入 GitHub Issue](guides/github-connection.md) |
 
 ## 部署與維運
@@ -18,7 +19,7 @@
 | 託管部署 | [Cloudflare 與 Railway 部署架構](guides/deployment-cloudflare.md#deployment-architecture)、[部署指令碼](../deploy/README.md)、[Vercel 替代方案](guides/deployment.md) |
 | 後端與資料庫 | [維運與升級](guides/backend-operations.md)、[資料庫遷移](../backend/migrations/README.md)、[背景工作](guides/background-jobs.md) |
 | 電腦 | [常駐程式參考](../packages/relay-daemon/README.md)、[心跳租約與回報復原](guides/node-heartbeats.md) |
-| 聊天服務 | [聊天整合](guides/chat-integrations.md) |
+| 頻道 | [啟用頻道與後端設定](guides/chat-integrations.md#enable-channels) |
 
 ## 開發與貢獻
 

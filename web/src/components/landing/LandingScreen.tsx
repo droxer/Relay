@@ -72,6 +72,18 @@ const CAPABILITY_CARDS = [
       { titleKey: "landing.cap_mcp_s3_title", bodyKey: "landing.cap_mcp_s3_body" },
     ],
   },
+  {
+    id: "channels",
+    labelKey: "landing.cap_channels_label",
+    titleKey: "landing.cap_channels_title",
+    bodyKey: "landing.cap_channels_body",
+    flowKey: "landing.cap_channels_flow",
+    scenarios: [
+      { titleKey: "landing.cap_channels_s1_title", bodyKey: "landing.cap_channels_s1_body" },
+      { titleKey: "landing.cap_channels_s2_title", bodyKey: "landing.cap_channels_s2_body" },
+      { titleKey: "landing.cap_channels_s3_title", bodyKey: "landing.cap_channels_s3_body" },
+    ],
+  },
 ] as const;
 
 /* In-page jumps scroll by hand rather than through the URL hash: the app

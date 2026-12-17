@@ -8,7 +8,8 @@
 | --- | --- |
 | 开始使用 | [账号与首次使用](guides/accounts.md)、[安装应用](guides/pwa.md) |
 | 组织和执行工作 | [任务](guides/task-lifecycle.md)、[自动化](guides/automations.md)、[团队与工作流](guides/team-workflows.md) |
-| 配置智能体 | [智能体模型](guides/agents.md)、[已发布技能](guides/skills.md)、[项目负责人和 Relay MCP](guides/project-manager.md) |
+| 配置智能体 | [智能体模型](guides/agents.md)、[已发布技能](guides/skills.md)、[项目机器人与 Relay MCP](guides/project-manager.md) |
+| 项目机器人与频道 | [项目机器人简介](../README.zh-CN.md#项目机器人)、[频道说明与示例](../README.zh-CN.md#频道)、[飞书与 Telegram 接入指南](guides/chat-integrations.md) |
 | 连接外部服务 | [连接](guides/connections.md)、[导入 GitHub Issue](guides/github-connection.md) |
 
 ## 部署与运维
@@ -18,7 +19,7 @@
 | 托管部署 | [Cloudflare 与 Railway 部署架构](guides/deployment-cloudflare.md#deployment-architecture)、[部署脚本](../deploy/README.md)、[Vercel 替代方案](guides/deployment.md) |
 | 后端和数据库 | [运维与升级](guides/backend-operations.md)、[数据库迁移](../backend/migrations/README.md)、[后台任务](guides/background-jobs.md) |
 | 计算机 | [守护进程参考](../packages/relay-daemon/README.md)、[心跳租约与报告恢复](guides/node-heartbeats.md) |
-| 聊天服务 | [聊天集成](guides/chat-integrations.md) |
+| 频道 | [启用频道与后端配置](guides/chat-integrations.md#enable-channels) |
 
 ## 开发与贡献
 
