@@ -2,6 +2,16 @@ import type { ChatIntegration } from "../../types";
 import { useTranslation } from "react-i18next";
 import { ActionPrompt, ICON } from "../icons";
 
+export function FeishuPermissions() {
+  const { t } = useTranslation();
+  return (
+    <>
+      <p>{t("admin.v2.feishu_receive_messages")} <code translate="no">im:message.p2p_msg:readonly</code></p>
+      <p>{t("admin.v2.feishu_send_messages")} <code translate="no">im:message:send_as_bot</code></p>
+    </>
+  );
+}
+
 export function FeishuGuide({ channel }: { channel?: ChatIntegration }) {
   const { t } = useTranslation();
   const appId = channel?.config.appId;
@@ -31,9 +41,8 @@ export function FeishuGuide({ channel }: { channel?: ChatIntegration }) {
                 <ActionPrompt size={ICON.xs} aria-hidden="true" />
               </a>
             )}
-            <p>{t("admin.v2.feishu_guide_permissions")}</p>
-            <code translate="no">im:message.p2p_msg:readonly</code>
-            <code translate="no">im:message:send_as_bot</code>
+            <p>{t("admin.v2.chat_prepare_feishu")}</p>
+            <FeishuPermissions />
           </li>
           <li>
             <strong>{t("admin.v2.chat_connection_title")}</strong>

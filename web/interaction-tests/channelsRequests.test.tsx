@@ -69,6 +69,10 @@ it.each(["feishu", "telegram"])("guides a %s user through setup, pairing and act
   const manual = screen.getByText("admin.v2.feishu_guide");
   const steps = manual.closest("details")!;
   expect(steps.open).toBe(false);
+  for (const scope of ["im:message.p2p_msg:readonly", "im:message:send_as_bot"]) {
+    const visibleScope = screen.getAllByText(scope).find((node) => !node.closest("details"));
+    expect(visibleScope?.getAttribute("translate")).toBe("no");
+  }
   fireEvent.click(manual);
   expect(steps.open).toBe(true);
   expect(within(steps).getAllByRole("listitem")).toHaveLength(5);
@@ -77,6 +81,7 @@ it.each(["feishu", "telegram"])("guides a %s user through setup, pairing and act
   expect(screen.queryByText("admin.v2.feishu_open_bot")).toBeNull();
   fireEvent.click(screen.getByRole("radio", { name: "Telegram" }));
   expect(screen.queryByText("admin.v2.feishu_guide")).toBeNull();
+  expect(screen.queryByText("im:message:send_as_bot")).toBeNull();
   expect(guideLink("telegram").getAttribute("href")).toBe("https://t.me/BotFather");
   expect(screen.queryByText("admin.v2.chat_credentials_feishu")).toBeNull();
   expect(screen.getByText("admin.v2.chat_public_url_help")).toBeTruthy();

@@ -899,11 +899,11 @@
 }
 
 .adm-chat-feishu-help strong,
-.adm-chat-feishu-help code {
+.adm-chat-guide code {
   display: block;
 }
 
-.adm-chat-feishu-help p {
+.adm-chat-guide p {
   margin: var(--sp-1) 0 0;
 }
 

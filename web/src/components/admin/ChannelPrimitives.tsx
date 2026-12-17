@@ -12,7 +12,7 @@ import {
   ICON,
 } from "../icons";
 import { ProviderGlyph } from "../ProviderGlyph";
-import { FeishuGuide } from "./FeishuGuide";
+import { FeishuGuide, FeishuPermissions } from "./FeishuGuide";
 import { useTranslation } from "react-i18next";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Button } from "@/components/ui/button";
@@ -199,7 +199,10 @@ export function ChannelCreateForm({
               <ActionPrompt size={ICON.xs} aria-hidden="true" />
             </a>
           </li>
-          <li>{t(provider === "feishu" ? "admin.v2.chat_prepare_feishu" : "admin.v2.chat_prepare_telegram")}</li>
+          <li>
+            {t(provider === "feishu" ? "admin.v2.chat_prepare_feishu" : "admin.v2.chat_prepare_telegram")}
+            {provider === "feishu" && <FeishuPermissions />}
+          </li>
           <li>{t(provider === "feishu" ? "admin.v2.chat_credentials_feishu" : "admin.v2.chat_credentials_telegram")}</li>
         </ol>
       </div>
