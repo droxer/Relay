@@ -942,6 +942,10 @@ for (const { viewport, language, colorScheme, heroPath, action, alt } of [
     action: "Sign in", alt: /Relay Home with an Up next queue/ },
   { viewport: { width: 390, height: 800 }, language: "zh-CN", colorScheme: "dark", heroPath: "/landing/home-zh-CN-800w.webp",
     action: "登录", alt: /Relay/ },
+  { viewport: { width: 390, height: 800 }, language: "zh-TW", colorScheme: "dark", heroPath: "/landing/home-zh-TW-800w.webp",
+    action: "登入", alt: /Relay/ },
+  { viewport: { width: 1920, height: 900 }, language: "zh-TW", colorScheme: "light", heroPath: "/landing/home-light-zh-TW.webp",
+    action: "登入", alt: /Relay/ },
 ] as const) {
   test(`the landing hero starts before JavaScript at ${viewport.width}px (${language})`, async ({ page }) => {
     await page.setViewportSize(viewport);
@@ -977,6 +981,19 @@ for (const { viewport, language, colorScheme, heroPath, action, alt } of [
     expect(imageRequests.filter(path => path.startsWith("/landing/home"))).toEqual([heroPath]);
   });
 }
+
+test("landing defaults to device language and theme before hydration", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "languages", { value: ["zh-Hant-HK", "en-US"] });
+  });
+  await page.route("**/api/**", route => route.fulfill({ json: { authenticated: false, waitlistEnabled: false } }));
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("lang", "zh-TW");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator('link[data-relay-hero]')).toHaveAttribute("href", "/landing/home-zh-TW.webp");
+  await expect(page.locator(".landing-hero").getByRole("link", { name: "登入" })).toBeVisible();
+});
 
 test("the static landing preview stays hidden on private URLs and a returning Account's root", async ({ page }) => {
   await page.route("**/_next/static/**/*.js", route => route.abort());

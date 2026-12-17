@@ -27,7 +27,7 @@ export const LANDING_INSTALL_COMMANDS: Readonly<Record<LandingInstallPlatform, {
     script/readme-snapshots (`--theme dark|light`) and saved as 1600px WebP,
     plus an 800px cut for one-density screens and narrow layouts
     (`cwebp -q 80 -m 6 -resize 800 0 <shot>.webp -o <shot>-800w.webp`).
-    Each ships English and zh-CN cuts in both themes. */
+    The landing showcase and tour also ship zh-TW cuts in both themes. */
 export type LandingShot = "home" | "home-mobile" | "threads" | "projects" | "issues" | "routines" | "teams";
 
 export const LANDING_SHOWCASE_SHOT: LandingShot = "home";
@@ -74,7 +74,9 @@ export function landingShotSrc(
   width: number = LANDING_SHOT_SIZE.width,
 ): string {
   const themeSuffix = theme === "light" ? "-light" : "";
-  const languageSuffix = language === "zh-CN" || language === "zh-TW" ? "-zh-CN" : "";
+  const languageSuffix = language === "zh-TW" && (shot === "teams" || shot === "home-mobile")
+    ? "-zh-CN"
+    : language === "zh-CN" || language === "zh-TW" ? `-${language}` : "";
   const widthSuffix = width === LANDING_SHOT_SIZE.width ? "" : `-${width}w`;
   return `/landing/${shot}${themeSuffix}${languageSuffix}${widthSuffix}.webp`;
 }

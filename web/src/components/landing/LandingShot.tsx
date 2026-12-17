@@ -27,7 +27,7 @@ export function LandingShot({ shot, alt, eager = false }: { shot: Shot; alt: str
         <DialogContent className="landing-image-viewer">
           <header className="landing-image-toolbar">
             <DialogTitle className="landing-image-title">{alt}</DialogTitle>
-            <button type="button" className="landing-image-control" onClick={() => setZoomed(!zoomed)}>
+            <button type="button" className="landing-image-control landing-image-zoom" onClick={() => setZoomed(!zoomed)}>
               {t(zoomed ? "landing.image_fit" : "landing.image_original")}
             </button>
             <DialogClose className="landing-image-control">{t("landing.image_close")}</DialogClose>

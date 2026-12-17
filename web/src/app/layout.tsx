@@ -7,7 +7,7 @@ import "../styles.css";
 import { InlineScript } from "../components/InlineScript";
 import en from "../i18n/locales/en/public.json";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_SHARE_IMAGE, jsonLdScript, siteUrl, softwareJsonLd } from "../lib/site";
-import { SIGNED_IN_HINT_KEY } from "../lib/appStorage";
+import { deviceLanguage, SIGNED_IN_HINT_KEY } from "../lib/appStorage";
 import { apiOrigin, relayApiEndpoint } from "../lib/apiOrigin";
 import { earlyAuthProbeScript } from "../lib/earlyAuthProbe";
 import { LANDING_SHOWCASE_SHOT, LANDING_SHOWCASE_SIZES } from "../lib/landing";
@@ -107,7 +107,8 @@ const themeScript = `(function(){try{
     t=localStorage.getItem("relay-web.theme");
     hint=localStorage.getItem(${JSON.stringify(SIGNED_IN_HINT_KEY)});
   }catch(e){}
-  if(l==="en"||l==="zh-CN"||l==="zh-TW")root.setAttribute("lang",l);
+  if(l!=="en"&&l!=="zh-CN"&&l!=="zh-TW")l=(${deviceLanguage.toString()})(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""]);
+  root.setAttribute("lang",l);
   t=t||"system";
   if(t==="contrast"||t==="contrast-dark"){t="system";localStorage.setItem("relay-web.theme","system");}
   var d=matchMedia("(prefers-color-scheme: dark)").matches;
@@ -117,7 +118,7 @@ const themeScript = `(function(){try{
   if((p==="/"||p==="")&&hint!=="1"){
     root.setAttribute("data-relay-public-landing","");
     var ts=r==="light"?"-light":"";
-    var ls=(l==="zh-CN"||l==="zh-TW")?"-zh-CN":"";
+    var ls=(l==="zh-CN"||l==="zh-TW")?"-"+l:"";
     var hb=${JSON.stringify(heroBase)}+ts+ls;
     var k=document.createElement("link");
     k.rel="preload";k.as="image";k.href=hb+".webp";
