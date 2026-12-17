@@ -1,5 +1,8 @@
 "use client";
 
+import "../../styles/features/workflow.css";
+
+
 import { useId, useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ListSkeleton } from "../ListSkeleton";

@@ -1,3 +1,5 @@
+@layer theme, base, components, utilities, relay, relay-overrides;
+
 @import "tailwindcss";
 
 /* =====================================================================
@@ -11,12 +13,13 @@
      stay UNLAYERED so Tailwind registers it. It only defines tokens
      (--primary, --color-*, …) and @apply base, never app component rules.
    - Everything else (palette/roles tokens, the element resets in base.css,
-     and every surface stylesheet) lives in ONE explicit `@layer relay`,
+     and every surface stylesheet) lives in the explicit `@layer relay`,
      declared after Tailwind's `utilities`. So Relay CSS wins over Tailwind
      utilities by DEFINED layer order — not by being unlayered and not by
      @import source order. Source order *within* the layer is preserved, so
      token overrides (login's --action, a11y's --focus-outline) resolve exactly
-     as before; responsive.css / a11y.css stay last to win intra-layer order.
+     as before. Native touch and responsive overrides use the later
+     `relay-overrides` layer, so lazy route loading cannot reverse their priority.
 
    Shared primitives own their paint in utilities; keep native resets and
    surface rules from matching those properties. Increasing a utility's

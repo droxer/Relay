@@ -1,3 +1,4 @@
+import { flushSessionDetails } from "../src/lib/sessionDetailCache";
 import { act, renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -111,7 +112,7 @@ it("reuses browser storage after a reload, scoped to the signed-in account", asy
   };
   const first = mount("alice");
   await act(async () => {});
-  first.view.unmount(); first.client.clear();
+  first.view.unmount(); flushSessionDetails(); first.client.clear();
   const reloaded = mount("alice");
   await act(async () => {});
   expect(getSession).toHaveBeenCalledTimes(1);
@@ -167,6 +168,7 @@ it("evicts persisted details after access is revoked", async () => {
   vi.mocked(getSession).mockReset().mockResolvedValue(record as never);
   const view = renderHook(() => useSessionDetail("older", true, "alice"), { wrapper });
   await act(async () => {});
+  flushSessionDetails();
   expect(readSessionDetails("alice")).toHaveLength(1);
   vi.mocked(getSession).mockRejectedValue(Object.assign(new Error("Forbidden"), { status: 403 }));
   await act(async () => { view.result.current.retry(); });

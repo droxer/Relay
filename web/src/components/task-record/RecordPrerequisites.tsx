@@ -9,7 +9,7 @@ import { Pagination } from "@/components/ui/Pagination";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
-import { useRelayMutations } from "../../hooks/useRelayMutations";
+import { useSetTaskPrerequisitesMutation } from "../../hooks/mutations/useTaskMutations";
 import { listPrerequisiteChoices } from "../../api-client/tasks";
 import { TASKS_QUERY_KEY } from "../../hooks/useRelayData";
 import { pathForAppState } from "../../lib/appRoute";
@@ -95,7 +95,7 @@ export function RecordPrerequisites({
   loadChoices?: boolean;
 }) {
   const { t } = useTranslation();
-  const { setTaskPrerequisitesMutation } = useRelayMutations();
+  const setTaskPrerequisitesMutation = useSetTaskPrerequisitesMutation();
   if (!task.projectId || task.isRoutine) return null;
   const byId = new Map([...tasks, ...(task.prerequisiteSummaries ?? [])].map((item) => [item.id, item] as const));
   const current = task.prerequisiteTaskIds ?? [];

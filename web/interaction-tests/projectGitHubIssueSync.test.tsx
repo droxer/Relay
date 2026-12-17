@@ -7,14 +7,8 @@ import * as connectionsApi from "../src/api-client/connections";
 import { ProjectSettingsPanel } from "../src/components/ProjectSettingsPanel";
 import type { ProjectGitHubIssueSync, ProjectRecord, ServiceConnection } from "../src/types";
 
-vi.mock("../src/hooks/useRelayMutations", () => ({
-  useRelayMutations: () => ({
-    updateProjectMutation: { isPending: false, mutateAsync: vi.fn() },
-    archiveProjectMutation: { isPending: false, mutateAsync: vi.fn() },
-    unarchiveProjectMutation: { isPending: false, mutateAsync: vi.fn() },
-    deleteProjectMutation: { isPending: false, mutateAsync: vi.fn() },
-  }),
-}));
+vi.mock("../src/hooks/mutations/useProjectMutations", () => {
+return {  useUpdateProjectMutation: () => ({ isPending: false, mutateAsync: vi.fn() }), useArchiveProjectMutation: () => ({ isPending: false, mutateAsync: vi.fn() }), useUnarchiveProjectMutation: () => ({ isPending: false, mutateAsync: vi.fn() }), useDeleteProjectMutation: () => ({ isPending: false, mutateAsync: vi.fn() }) , useCreateProjectMutation: () => ({}), useStartProjectSetupMutation: () => ({}), useApplySetupTasksMutation: () => ({}), useSetProjectBotMutation: () => ({})}; });
 vi.mock("../src/hooks/useUnsavedChangesGuard", () => ({ useUnsavedChangesGuard: () => async () => true }));
 vi.mock("../src/components/ui/DialogProvider", () => ({ useDialogs: () => ({ confirm: vi.fn() }) }));
 

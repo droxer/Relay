@@ -1,5 +1,9 @@
 "use client";
 
+import "../styles/features/settings-page.css";
+import "../styles/features/preferences.css";
+
+
 import { SectionShell, SectionRailPanel } from "./SectionShell";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "./PageHeader";

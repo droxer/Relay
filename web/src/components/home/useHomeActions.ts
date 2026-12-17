@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { updateUserPreferences } from "../../api-client/auth";
 import { useDialogs } from "@/components/ui/DialogProvider";
 import { useMutationError } from "../../hooks/useMutationError";
-import { useRelayMutations } from "../../hooks/useRelayMutations";
+import { useStartTaskMutation } from "../../hooks/mutations/useTaskMutations";
 import { HOME_TASKS_QUERY_KEY, SESSIONS_QUERY_KEY } from "../../hooks/useRelayData";
 import { taskStartMutationInput } from "../../lib/taskBoardForm";
 import type { HomeItem } from "../../lib/homeQueue";
@@ -25,7 +25,7 @@ export function useHomeActions(setUser: (user: CurrentUser) => void): HomeAction
   const { announce } = useDialogs();
   const { reportMutationError } = useMutationError();
   const queryClient = useQueryClient();
-  const { startTaskMutation } = useRelayMutations();
+  const startTaskMutation = useStartTaskMutation();
 
   const attempt = useCallback(async (run: () => Promise<unknown>, done: string, failed: string): Promise<boolean> => {
     try {

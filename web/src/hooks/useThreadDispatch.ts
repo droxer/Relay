@@ -3,7 +3,7 @@ import type { TFunction } from "i18next";
 import type { AgentName, AgentTeam, UserAgent, ProjectListItem, RelaySession } from "../types";
 import type { AppRoute } from "../lib/viewTypes";
 import type { ComposerHandle } from "../components/composer/Composer";
-import type { useRelayMutations } from "./useRelayMutations";
+import type { useSubmitThreadMessageMutation, useRunLogicalAgentsMutation, useRequestThreadRecoveryMutation, useRecordDecisionMutation, useCancelRunMutation } from "./mutations/useThreadMutations";
 import type { useTranscriptPin } from "./useTranscriptPin";
 import type { useThreadTargets } from "./useThreadTargets";
 import { parseMentions } from "../lib/mentions";
@@ -25,7 +25,7 @@ import { restoreComposerDraft, threadDraftKey } from "./useComposer";
 import { usePendingThreadMessage, type PendingDirectMessage, type ThreadMessageRetry } from "./usePendingThreadMessage";
 import { sessionComputer } from "../lib/workspaceScope";
 
-type Mutations = ReturnType<typeof useRelayMutations>;
+
 type Transcript = ReturnType<typeof useTranscriptPin>;
 type ThreadTargets = ReturnType<typeof useThreadTargets>;
 
@@ -82,11 +82,11 @@ export interface ThreadDispatchDeps {
   recoveryOperationIdsRef: MutableRefObject<Map<string, string>>;
 
   /* --- mutations -------------------------------------------------------- */
-  submitThreadMessageMutation: Mutations["submitThreadMessageMutation"];
-  runLogicalAgentsMutation: Mutations["runLogicalAgentsMutation"];
-  requestThreadRecoveryMutation: Mutations["requestThreadRecoveryMutation"];
-  recordDecisionMutation: Mutations["recordDecisionMutation"];
-  cancelRunMutation: Mutations["cancelRunMutation"];
+  submitThreadMessageMutation: ReturnType<typeof useSubmitThreadMessageMutation>;
+  runLogicalAgentsMutation: ReturnType<typeof useRunLogicalAgentsMutation>;
+  requestThreadRecoveryMutation: ReturnType<typeof useRequestThreadRecoveryMutation>;
+  recordDecisionMutation: ReturnType<typeof useRecordDecisionMutation>;
+  cancelRunMutation: ReturnType<typeof useCancelRunMutation>;
 
   /* --- navigation (thread selection, composer target and send state are
          written straight to their stores) ------------------------------- */

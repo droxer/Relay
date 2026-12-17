@@ -1,3 +1,4 @@
+import { threadHistoryKey } from "../src/lib/threadDetailQuery";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -45,5 +46,6 @@ it("keeps each Thread's earlier page pending when navigating back during another
   expect(anchorA).toHaveBeenCalledOnce();
   expect(duplicate).not.toHaveBeenCalled();
   expect(readOlderTranscript).toHaveBeenCalledTimes(2);
-  expect(client.getQueryData<RelaySession[]>(SESSIONS_QUERY_KEY)?.[0].eventStart).toBe(0);
+  expect(client.getQueryData(threadHistoryKey("a"))).toEqual({ eventStart: 0, events: [] });
+  expect(client.getQueryData<RelaySession[]>(SESSIONS_QUERY_KEY)?.[0].eventStart).toBe(1);
 });

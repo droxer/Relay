@@ -1,5 +1,9 @@
 "use client";
 
+import "../styles/features/backlog.css";
+import "../styles/features/backlog-list.css";
+
+
 import { SectionShell, SectionRailPanel } from "./SectionShell";
 import { ListSkeleton } from "./ListSkeleton";
 import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";
@@ -9,7 +13,7 @@ import { useAutomationPage } from "../hooks/useAutomationPage";
 import { useClientMounted } from "../hooks/useClientMounted";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useMutationError } from "../hooks/useMutationError";
-import { useRelayMutations } from "../hooks/useRelayMutations";
+import { useStartTaskMutation, useUpdateTaskMutation, useCreateTaskMutation, useDeleteTaskMutation, useDeleteTasksMutation } from "../hooks/mutations/useTaskMutations";
 import { useUrlFilters } from "../hooks/useUrlFilters";
 import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
 import { taskRecordQueryOptions } from "../hooks/useTaskRecord";
@@ -105,13 +109,11 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
   const queryClient = useQueryClient();
   const mounted = useClientMounted();
   const [saveErrorKey, setSaveErrorKey] = useState<string | null>(null);
-  const {
-    startTaskMutation,
-    updateTaskMutation,
-    createTaskMutation,
-    deleteTaskMutation,
-    deleteTasksMutation,
-  } = useRelayMutations({ onTaskSaveError: setSaveErrorKey });
+  const startTaskMutation = useStartTaskMutation();
+  const updateTaskMutation = useUpdateTaskMutation({ onTaskSaveError: setSaveErrorKey });
+  const createTaskMutation = useCreateTaskMutation({ onTaskSaveError: setSaveErrorKey });
+  const deleteTaskMutation = useDeleteTaskMutation();
+  const deleteTasksMutation = useDeleteTasksMutation();
   // The filters live in the query string — same reasoning as the backlog's.
   const [filters, setFilters] = useUrlFilters(initialRoutineFilters, ROUTINE_FILTER_SPEC);
   const [form, setForm] = useState<RoutineTaskFormState | null>(null);

@@ -15,7 +15,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { useRelayMutations } from "../hooks/useRelayMutations";
+import { useStartProjectSetupMutation, useUpdateProjectMutation } from "../hooks/mutations/useProjectMutations";
 import {
   PROJECT_ATTENTION_LIMIT,
   projectAttentionIssues,
@@ -109,7 +109,8 @@ export function ProjectTaskPlanning({ project, empty, onOpenBoard }: {
   onOpenBoard: () => void;
 }) {
   const { t } = useTranslation();
-  const { startProjectSetupMutation, updateProjectMutation } = useRelayMutations();
+  const startProjectSetupMutation = useStartProjectSetupMutation();
+  const updateProjectMutation = useUpdateProjectMutation();
   const [expanded, setExpanded] = useState(false);
   const [goal, setGoal] = useState("");
   const [intent, setIntent] = useState("");

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { RelayApiError } from "../api";
-import { observedSessionEventCount, SESSIONS_QUERY_KEY, sessionTrailsSummary } from "../lib/sessionPollMerge";
+import { observedSessionEventCount, sessionTrailsSummary } from "../lib/sessionPollMerge";
 import type { RelaySession } from "../types";
 import { applySessionEventUnchecked, applySessionEventsUnchecked } from "../lib/sessionEvents";
 import { mergeSessionEventsIntoSessions, SessionEventIdIndex } from "../lib/sessionEventMerge";
@@ -18,6 +18,8 @@ import { fetchSessionSnapshot, reconcileSessionSnapshot } from "../lib/sessionSn
 import { cacheThreadQueue, EMPTY_THREAD_QUEUE } from "../lib/threadQueue";
 import { invalidateThreadTaskState } from "./taskStateQueries";
 
+import { publishThreadDirectory, readThreadDetail, threadDetailKey, THREAD_DETAIL_GC_MS } from "../lib/threadDetailQuery";
+
 const FIRST_RETRY_MS = 1_000;
 const MAX_RETRY_MS = 30_000;
 /** How long a stream must stay up before a later drop starts the backoff
@@ -30,9 +32,8 @@ type RelayEvent = RelaySession["events"][number];
 
 // Live tail of a single session over SSE. Domain events arrive as default
 // `message` frames (the backend tags control frames `heartbeat`/`done`); each
-// is merged into the cached sessions list so the existing activeSession
-// derivation reflects streamed output at push latency, without the list poll
-// having to run faster. The list query remains the fallback/source of truth
+// updates the selected Thread detail at push latency. Only lifecycle facts
+// update the directory projection, so text does not invalidate its observers. The list query remains the fallback/source of truth
 // for everything else; it backs off while this stream reports itself
 // connected (lib/sessionStreamStatus) and returns to its fast cadence the
 // moment the stream errors, closes, or unmounts.
@@ -53,7 +54,9 @@ export function useSessionEvents(sessionId: string | undefined, enabled: boolean
       sequenceCursor.current = { sessionId, nextSequence: undefined };
     }
     const controller = new AbortController();
-    const initialSessions = queryClient.getQueryData<RelaySession[]>(SESSIONS_QUERY_KEY);
+    queryClient.setQueryDefaults(threadDetailKey(sessionId), { gcTime: THREAD_DETAIL_GC_MS, structuralSharing: false });
+    const initial = readThreadDetail(queryClient, sessionId);
+    const initialSessions = initial ? [initial] : undefined;
     const afterSequence = sequenceCursor.current.nextSequence ?? sessionEventSequence(initialSessions, sessionId);
     const source = new EventSource(sessionEventsUrl(
       sessionId,
@@ -65,8 +68,7 @@ export function useSessionEvents(sessionId: string | undefined, enabled: boolean
 
     // Track ids we've already merged so dedup is O(1) per frame rather than a
     // linear scan of the session's growing event list on every streamed delta.
-    const cached = queryClient.getQueryData<RelaySession[]>(SESSIONS_QUERY_KEY)
-      ?.find((session) => session.id === sessionId);
+    const cached = initial;
     const eventIds = new SessionEventIdIndex(cached?.events ?? []);
     const queued = new Set<string>();
     let pending: RelayEvent[] = [];
@@ -81,7 +83,7 @@ export function useSessionEvents(sessionId: string | undefined, enabled: boolean
         if (observedSessionEventCount(snapshot) < eventCount) {
           snapshot = await fetchSessionSnapshot(queryClient, sessionId);
         }
-        if (queryClient.getQueryData<RelaySession[]>(SESSIONS_QUERY_KEY)?.some(row => row.id === sessionId)) {
+        if (readThreadDetail(queryClient, sessionId)) {
           await reconcileSessionSnapshot(queryClient, snapshot);
         }
       } catch {
@@ -93,17 +95,16 @@ export function useSessionEvents(sessionId: string | undefined, enabled: boolean
       if (pending.length === 0) return;
       const events = pending;
       pending = [];
-      const sessions = queryClient.setQueryData<RelaySession[]>(SESSIONS_QUERY_KEY, (sessions) => {
-        const result = mergeSessionEventsIntoSessions(
-          sessions,
-          sessionId,
-          events,
-          applySessionEventUnchecked,
-          applySessionEventsUnchecked,
-          eventIds,
-        );
-        return result.sessions;
+      const merged = queryClient.setQueryData<RelaySession>(threadDetailKey(sessionId), (cached) => {
+        const current = readThreadDetail(queryClient, sessionId) ?? cached;
+        return mergeSessionEventsIntoSessions(current ? [current] : undefined, sessionId, events,
+          applySessionEventUnchecked, applySessionEventsUnchecked, eventIds).sessions?.[0];
       });
+      const sessions = merged ? [merged] : undefined;
+      // Text deltas change only the selected detail; lifecycle facts update the directory.
+      if (merged && events.some(event => event.type !== "agent.output" && event.type !== "agent.output.batch")) {
+        publishThreadDirectory(queryClient, merged);
+      }
       if (events.some(event => event.type === "session.queue")) {
         const session = sessions?.find(item => item.id === sessionId);
         if (session?.messageQueue) cacheThreadQueue(queryClient, sessionId, {

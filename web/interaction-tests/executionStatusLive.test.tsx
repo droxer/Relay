@@ -1,3 +1,5 @@
+import { readThreadDetail } from "../src/lib/threadDetailQuery";
+import { useThreadDetail } from "../src/hooks/useThreadDetail";
 import { act, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
@@ -35,7 +37,9 @@ const queued = {
 function OpenThread() {
   useSessionDetail("live", true);
   useSessionEvents("live", true);
-  const { data } = useQuery<RelaySession[]>({ queryKey: key, queryFn: async () => [queued], enabled: false });
+  const { data: directory } = useQuery<RelaySession[]>({ queryKey: key, queryFn: async () => [queued], enabled: false });
+  const detail = useThreadDetail("live", directory?.[0]);
+  const data = detail ? [detail] : undefined;
   const waiting = data?.[0] && queuedRun(data[0]);
   return <>
     {waiting ? <QueuedRunCard queued={waiting} node={null} /> : <p>reply</p>}
@@ -63,7 +67,7 @@ it.each(["running", "terminal"] as const)("removes the mounted queue card when e
   // and a quiet/fast run must still remove the already-mounted queue card.
   await act(() => vi.advanceTimersByTimeAsync(5_000));
   expect(getSession).toHaveBeenCalledTimes(2);
-  expect(client.getQueryData<RelaySession[]>(key)?.[0].execution?.phase).toBe(phase);
+  expect(readThreadDetail(client, "live").execution?.phase).toBe(phase);
   await act(() => vi.advanceTimersByTimeAsync(1));
   expect(screen.queryByRole("region", { name: "thread.execution_queued" })).toBeNull();
   await act(() => vi.advanceTimersByTimeAsync(15_000));
@@ -189,7 +193,7 @@ it("reconciles pending file batches after the final artifact event without furth
   await act(async () => {});
   await act(() => vi.advanceTimersByTimeAsync(5_000));
   expect(getSession).toHaveBeenCalledTimes(2);
-  expect(client.getQueryData<RelaySession[]>(key)?.[0].artifactIndexStatus?.pending).toBe(0);
+  expect(readThreadDetail(client, "live").artifactIndexStatus?.pending).toBe(0);
   await act(() => vi.advanceTimersByTimeAsync(15_000));
   expect(getSession).toHaveBeenCalledTimes(2);
   view.unmount();

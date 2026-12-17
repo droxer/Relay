@@ -1,5 +1,9 @@
 "use client";
 
+import "../styles/features/teams.css";
+import "../styles/features/workflow.css";
+
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";

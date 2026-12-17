@@ -1,5 +1,8 @@
 "use client";
 
+import "../styles/features/computer.css";
+
+
 import { useMemo, useRef, useState } from "react";
 import { useQueryClient, type QueryStatus } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";

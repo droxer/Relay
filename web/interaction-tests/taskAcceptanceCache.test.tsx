@@ -6,7 +6,8 @@ import * as api from "../src/api";
 import { DialogProvider } from "../src/components/ui/DialogProvider";
 import { PersonalSpaceProvider } from "../src/components/PersonalSpaceProvider";
 import { useInlineTaskEdits } from "../src/hooks/useInlineTaskEdits";
-import { useRelayMutations } from "../src/hooks/useRelayMutations";
+import { useDecideWorkflowMutation } from "../src/hooks/mutations/useThreadMutations";
+import { useUpdateTaskMutation } from "../src/hooks/mutations/useTaskMutations";
 import { TASKS_QUERY_KEY } from "../src/hooks/useRelayData";
 import { TASK_RECORD_QUERY_KEY } from "../src/hooks/useTaskRecord";
 import { taskSummaryFromTask } from "../src/lib/taskSummary";
@@ -19,7 +20,7 @@ function setup() {
   client.setQueryData(TASKS_QUERY_KEY, [taskSummaryFromTask(task)]);
   client.setQueryData([TASK_RECORD_QUERY_KEY, task.id], task);
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}><DialogProvider>{children}</DialogProvider></QueryClientProvider>;
-  return { client, ...renderHook(() => useRelayMutations(), { wrapper }) };
+  return { client, ...renderHook(() => useTestMutations(), { wrapper }) };
 }
 
 it("keeps review visible until acceptance commits, then updates both list and detail", async () => {
@@ -113,3 +114,5 @@ it("accepts inside the account's personal cache instead of the outer auth cache"
   expect(personal.getQueryData<RelayTask>([TASK_RECORD_QUERY_KEY, task.id])?.status).toBe("done");
   expect(outer.getQueryData<RelayTask[]>(TASKS_QUERY_KEY)?.[0].status).toBe("review");
 });
+
+function useTestMutations() { return { decideWorkflowMutation: useDecideWorkflowMutation(), updateTaskMutation: useUpdateTaskMutation() }; }

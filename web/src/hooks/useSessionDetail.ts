@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { RelaySession } from "../types";
-import { mergeSessionSnapshotIntoSessions, observedSessionEventCount, SESSIONS_QUERY_KEY, sessionTrailsSummary, summaryEventCountOf } from "../lib/sessionPollMerge";
+import { observedSessionEventCount, sessionTrailsSummary, summaryEventCountOf } from "../lib/sessionPollMerge";
 import { takePreloadedSessionSnapshot } from "../lib/sessionSnapshotRequest";
 import { isSessionStreamConnected } from "../lib/sessionStreamStatus";
-import { applySessionEventUnchecked, applySessionEventsUnchecked } from "../lib/sessionEvents";
+import { publishThreadDirectory, readThreadDetail, threadDetailKey, removeThreadDetail, THREAD_DETAIL_GC_MS } from "../lib/threadDetailQuery";
 import { RELAY_POLL_INTERVALS_MS } from "../lib/relayPolling";
 import { isTerminalSessionStatus } from "../lib/sessionEventStream";
-import { readSessionDetails, removeSessionDetail, writeSessionDetail } from "../lib/sessionDetailCache";
+import { readSessionDetails, removeSessionDetail, scheduleSessionDetail, flushSessionDetails } from "../lib/sessionDetailCache";
 import { workflowSnapshotDue } from "../lib/workflowRuns";
 import { fetchSessionSnapshot, reconcileSessionSnapshot } from "../lib/sessionSnapshotQuery";
 import { cacheThreadQueue, EMPTY_THREAD_QUEUE } from "../lib/threadQueue";
@@ -44,7 +44,7 @@ export function useSessionDetail(sessionId: string | undefined, enabled: boolean
     const hydrationKey = ["relay", "session-hydration", sessionId] as const;
     type Hydration = { status: RelaySession["status"]; hydratedAt: number };
     let initial = queryClient.getQueryData<Hydration>(hydrationKey);
-    let current = queryClient.getQueryData<RelaySession[]>(SESSIONS_QUERY_KEY)?.find(s => s.id === sessionId);
+    let current = readThreadDetail(queryClient, sessionId);
     const primeQueue = (snapshot: RelaySession) => {
       if (snapshot.transcriptRevision) {
         cacheThreadQueue(queryClient, sessionId, {
@@ -57,10 +57,12 @@ export function useSessionDetail(sessionId: string | undefined, enabled: boolean
       // A fresh list observation takes precedence over an older stored detail.
       if (saved && (!current || (saved.snapshot.updatedAt >= current.updatedAt
         && observedSessionEventCount(saved.snapshot) >= (summaryEventCountOf(current) ?? 0)))) {
-        current = queryClient.setQueryData<RelaySession[]>(SESSIONS_QUERY_KEY, rows =>
-          mergeSessionSnapshotIntoSessions(rows ?? [], current && summaryEventCountOf(current) !== undefined
-            ? { ...saved.snapshot, execution: current.execution } : saved.snapshot, applySessionEventUnchecked, applySessionEventsUnchecked))
-          ?.find(s => s.id === sessionId);
+        const restored = current && summaryEventCountOf(current) !== undefined
+          ? { ...saved.snapshot, execution: current.execution } : saved.snapshot;
+        queryClient.setQueryDefaults(threadDetailKey(sessionId), { gcTime: THREAD_DETAIL_GC_MS, structuralSharing: false });
+        queryClient.setQueryData(threadDetailKey(sessionId), restored);
+        publishThreadDirectory(queryClient, restored);
+        current = readThreadDetail(queryClient, sessionId);
         if (current && observedSessionEventCount(current) >= observedSessionEventCount(saved.snapshot)) {
           initial = { status: current.status, hydratedAt: saved.hydratedAt };
           queryClient.setQueryData(hydrationKey, initial);
@@ -68,7 +70,7 @@ export function useSessionDetail(sessionId: string | undefined, enabled: boolean
       }
     }
     // Metadata alone is insufficient if the list evicted the actual detail.
-    if (!current || sessionTrailsSummary(current)) initial = undefined;
+    if (!queryClient.getQueryData(threadDetailKey(sessionId)) || !current || sessionTrailsSummary(current)) initial = undefined;
     if (current && initial) primeQueue(current);
     let preload = forceRetry.current ? undefined : takePreloadedSessionSnapshot(queryClient, sessionId);
     let hydratedStatus = forceRetry.current ? undefined : initial?.status;
@@ -81,7 +83,7 @@ export function useSessionDetail(sessionId: string | undefined, enabled: boolean
       if (pending || denied || controller.signal.aborted) return;
       const startupRequest = preload;
       preload = undefined;
-      const cached = queryClient.getQueryData<RelaySession[]>(SESSIONS_QUERY_KEY)?.find(s => s.id === sessionId);
+      const cached = readThreadDetail(queryClient, sessionId);
       const trails = sessionTrailsSummary(cached)
         && !isSessionStreamConnected();
       // An older thread may be outside the summary poll's first page. When
@@ -117,7 +119,7 @@ export function useSessionDetail(sessionId: string | undefined, enabled: boolean
         if (controller.signal.aborted) return;
         denied = error instanceof Error && "status" in error && [401, 403, 404].includes(Number(error.status));
         if (denied) {
-          queryClient.removeQueries({ queryKey: hydrationKey, exact: true });
+          removeThreadDetail(queryClient, sessionId);
           if (ownerId) removeSessionDetail(ownerId, sessionId);
           setReadySessionId(undefined);
         }
@@ -130,11 +132,12 @@ export function useSessionDetail(sessionId: string | undefined, enabled: boolean
     };
     const persist = () => {
       if (!ownerId || hydratedStatus === undefined || denied) return;
-      const snapshot = queryClient.getQueryData<RelaySession[]>(SESSIONS_QUERY_KEY)?.find(s => s.id === sessionId);
-      if (snapshot) writeSessionDetail(ownerId, { snapshot, hydratedAt });
+      const snapshot = readThreadDetail(queryClient, sessionId);
+      if (snapshot) scheduleSessionDetail(ownerId, { snapshot, hydratedAt });
     };
     void hydrate().then(persist);
-    window.addEventListener("pagehide", persist);
+    const pagehide = () => { persist(); flushSessionDetails(); };
+    window.addEventListener("pagehide", pagehide);
     // The check is a cache read, but a hidden tab has nothing to reconcile for:
     // skip its ticks and catch up the moment the tab is shown again.
     const tick = () => { if (!document.hidden) void hydrate(); };
@@ -142,7 +145,7 @@ export function useSessionDetail(sessionId: string | undefined, enabled: boolean
     document.addEventListener("visibilitychange", tick);
     return () => {
       persist();
-      window.removeEventListener("pagehide", persist);
+      window.removeEventListener("pagehide", pagehide);
       controller.abort();
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", tick);

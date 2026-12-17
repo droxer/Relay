@@ -3,7 +3,7 @@
 import { useTaskReview } from "../components/task-record/TaskReviewProvider";
 import { useTranslation } from "react-i18next";
 import { useDialogs } from "@/components/ui/DialogProvider";
-import { useRelayMutations } from "./useRelayMutations";
+import { useStartTaskMutation, useUpdateTaskMutation } from "./mutations/useTaskMutations";
 import { taskDropRejection } from "../lib/taskDrag";
 import { taskHoldAction } from "../lib/taskFlow";
 import { taskStartMutationInput } from "../lib/taskBoardForm";
@@ -30,7 +30,8 @@ export function useInlineTaskEdits({ readOnly = false }: { readOnly?: boolean } 
   const { t } = useTranslation();
   const openReview = useTaskReview();
   const { announce, prompt } = useDialogs();
-  const { startTaskMutation, updateTaskMutation } = useRelayMutations();
+  const startTaskMutation = useStartTaskMutation();
+  const updateTaskMutation = useUpdateTaskMutation();
   if (readOnly) return null;
 
   return {

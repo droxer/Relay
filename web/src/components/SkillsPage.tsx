@@ -1,4 +1,7 @@
 "use client";
+
+import "../styles/features/skills.css";
+
 import { SkillLoadError } from "./SkillLoadError";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";

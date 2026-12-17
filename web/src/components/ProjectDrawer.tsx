@@ -4,7 +4,7 @@ import { useId, useMemo, useRef, useState, type FormEvent, type RefObject } from
 import { useTranslation } from "react-i18next";
 import { checkProjectWorkspace } from "../api";
 import { useUserAgents } from "../hooks/useUserAgents";
-import { useRelayMutations } from "../hooks/useRelayMutations";
+import { useCreateProjectMutation, useStartProjectSetupMutation } from "../hooks/mutations/useProjectMutations";
 import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
 import { computerId as stableComputerId } from "../lib/createAgent";
 import { computerLinksFolders, folderFieldUnavailableKey, folderPathLooksValid, projectFolderErrorKey } from "../lib/projectFolder";
@@ -68,7 +68,8 @@ function ProjectDrawerWithAgents(props: ProjectDrawerProps & { userId: string })
 function ProjectDrawerBody({ open, computers, userId, agents, onClose, onSaved, layer }: ProjectDrawerProps & { agents: UserAgent[] }) {
   const { t } = useTranslation();
   const { confirm, announce } = useDialogs();
-  const { createProjectMutation, startProjectSetupMutation } = useRelayMutations();
+  const createProjectMutation = useCreateProjectMutation();
+  const startProjectSetupMutation = useStartProjectSetupMutation();
   const [origin, setOrigin] = useState<"fresh" | "existing">("fresh");
   const formId = useId();
   const originLabelId = useId();

@@ -8,9 +8,8 @@ import { useBacklogTaskForm } from "../src/hooks/useBacklogTaskForm";
 import type { CurrentUser, ProjectListItem, RelayTask } from "../src/types";
 
 const update = vi.fn();
-vi.mock("../src/hooks/useRelayMutations", () => ({ useRelayMutations: () => ({
-  updateTaskMutation: { mutateAsync: update }, createTaskMutation: {}, deleteTaskMutation: {},
-}) }));
+vi.mock("../src/hooks/mutations/useTaskMutations", () => {
+return {  useUpdateTaskMutation: () => ({ mutateAsync: update }), useCreateTaskMutation: () => ({}), useDeleteTaskMutation: () => ({}) , useDeleteTasksMutation: () => ({}), useAssignTaskMutation: () => ({}), useStartTaskMutation: () => ({}), useResumeAutomationMutation: () => ({}), useSetTaskPrerequisitesMutation: () => ({}), TASK_UPDATE_MUTATION_KEY: ["task-update"]}; });
 vi.mock("../src/api", async original => ({ ...await original<typeof import("../src/api")>(),
   listProjects: vi.fn(async () => ({ projects })),
 }));

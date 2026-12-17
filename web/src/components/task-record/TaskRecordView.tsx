@@ -1,5 +1,9 @@
 "use client";
 
+import "../../styles/features/task-record.css";
+import "../../styles/features/record-panels.css";
+
+
 import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useTaskReview } from "./TaskReviewProvider";
@@ -7,7 +11,8 @@ import { DetailSkeleton } from "../DetailSkeleton";
 import { taskRef } from "../../lib/taskRef";
 import { useDialogs } from "@/components/ui/DialogProvider";
 import { Drawer } from "@/components/ui/Drawer";
-import { useRelayMutations } from "../../hooks/useRelayMutations";
+import { useCancelRunMutation } from "../../hooks/mutations/useThreadMutations";
+import { useStartTaskMutation, useDeleteTaskMutation, useResumeAutomationMutation, useUpdateTaskMutation } from "../../hooks/mutations/useTaskMutations";
 import { useTaskExecutionThread, useTaskRecord } from "../../hooks/useTaskRecord";
 import { pathForAppState } from "../../lib/appRoute";
 import { runningRoutineIds, type RoutineListState } from "../../lib/routine";
@@ -71,7 +76,11 @@ export function TaskRecordView({
   const { t, i18n } = useTranslation();
   const { announce, confirm } = useDialogs();
   const openReview = useTaskReview();
-  const { startTaskMutation, cancelRunMutation, deleteTaskMutation, resumeAutomationMutation, updateTaskMutation } = useRelayMutations();
+  const startTaskMutation = useStartTaskMutation();
+  const cancelRunMutation = useCancelRunMutation();
+  const deleteTaskMutation = useDeleteTaskMutation();
+  const resumeAutomationMutation = useResumeAutomationMutation();
+  const updateTaskMutation = useUpdateTaskMutation();
   const [busyAction, setBusyAction] = useState<RecordAction | null>(null);
 
   // The record in the path — the run when there is one, otherwise the

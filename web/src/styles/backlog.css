@@ -62,6 +62,14 @@
   border-color: var(--field-border-hover);
 }
 
+/* The frame holds the input's full touch target. Keep this with the frame
+   so lazy loading cannot put its compact desktop height above the floor. */
+@media (pointer: coarse) {
+  .backlog-filter-search-wrap {
+    height: var(--touch-target);
+  }
+}
+
 /* The wrap draws the one ring: the field inside is bare, so its own ring is
    suppressed to keep the two from doubling up (the .command-menu pattern in
    command.css). The suppression carries :focus-visible to outrank base.css. */

@@ -1,4 +1,5 @@
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useComposer, threadDraftKey } from "../src/hooks/useComposer";
 import type { ComposerHandle } from "../src/components/composer/Composer";
 import { act, renderHook } from "@testing-library/react";
@@ -53,7 +54,7 @@ it("A send does not echo or mark idle B running, and survives returning to A", (
   const b = { ...a, id: "thread-B", taskGoal: "B goal" };
   useThreadSendStore.getState().beginSend(threadSendKey("alice", a.id), { id: "A-msg", text: "only A" });
   const t = ((key: string) => key) as TFunction;
-  const { result, rerender } = renderHook(({ session }) => useThreadTranscript(session, [], t), { initialProps: { session: a } });
+  const { result, rerender } = renderHook(({ session }) => useThreadTranscript(session, [], true, t), { wrapper: ThreadCache, initialProps: { session: a } });
   expect(result.current.pendingUserMessage?.text).toBe("only A");
   rerender({ session: b });
   expect(result.current.pendingUserMessage).toBeNull();
@@ -98,7 +99,7 @@ it("the same text in an earlier turn does not suppress the new pending turn", ()
   const key = threadSendKey("alice", session.id);
   useThreadSendStore.getState().beginSend(key, { id: "new-event", text: "repeat" });
   const t = ((key: string) => key) as TFunction;
-  const { result, rerender } = renderHook(({ session }) => useThreadTranscript(session, [], t), { initialProps: { session } });
+  const { result, rerender } = renderHook(({ session }) => useThreadTranscript(session, [], true, t), { wrapper: ThreadCache, initialProps: { session } });
   expect(result.current.displayMessages.filter(m => m.kind === "user")).toHaveLength(2);
   rerender({ session: { ...session, events: [{ id: "new-event", type: "user.message", text: "repeat", timestamp: session.createdAt }] } as RelaySession });
   expect(result.current.pendingUserMessage).toBeNull();
@@ -385,3 +386,7 @@ it("syncs the created normal thread URL with its computer identity so workspace 
 
   expect(deps.syncThreadUrl).toHaveBeenLastCalledWith(session.id, true, undefined, undefined, "device:alice:ws-1");
 });
+
+function ThreadCache({ children }: { children: ReactNode }) {
+  return <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
+}

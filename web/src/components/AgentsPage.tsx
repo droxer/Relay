@@ -1,5 +1,8 @@
 "use client";
 
+import "../styles/features/agents.css";
+
+
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";

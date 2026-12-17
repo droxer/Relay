@@ -7,10 +7,8 @@ import type { CurrentUser, ProjectRecord, RelayTaskListItem } from "../src/types
 const { create, update, table } = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), table: vi.fn() }));
 vi.mock("../src/hooks/useUserAgents", () => ({ useUserAgents: () => ({ agents: [] }) }));
 vi.mock("../src/hooks/useTeams", () => ({ useTeams: () => ({ teams: [] }) }));
-vi.mock("../src/hooks/useRelayMutations", () => ({ useRelayMutations: () => ({
-  createTaskMutation: { mutateAsync: create }, startTaskMutation: {}, updateTaskMutation: { mutateAsync: update },
-  deleteTaskMutation: {}, deleteTasksMutation: {},
-}) }));
+vi.mock("../src/hooks/mutations/useTaskMutations", () => {
+return {  useCreateTaskMutation: () => ({ mutateAsync: create }), useStartTaskMutation: () => ({}), useUpdateTaskMutation: () => ({ mutateAsync: update }), useDeleteTaskMutation: () => ({}), useDeleteTasksMutation: () => ({}) , useAssignTaskMutation: () => ({}), useResumeAutomationMutation: () => ({}), useSetTaskPrerequisitesMutation: () => ({}), TASK_UPDATE_MUTATION_KEY: ["task-update"]}; });
 vi.mock("../src/components/ui/DialogProvider", () => ({ useDialogs: () => ({ announce: vi.fn(), confirm: vi.fn() }) }));
 vi.mock("../src/hooks/useUnsavedChangesGuard", () => ({ useUnsavedChangesGuard: () => vi.fn(async () => true) }));
 vi.mock("../src/components/ProjectDrawer", () => ({ ProjectDrawer: () => null }));

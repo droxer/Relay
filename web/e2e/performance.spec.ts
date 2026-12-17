@@ -1076,12 +1076,14 @@ for (const { path, panel } of [
       expect(css.includes(adminDashboardStylesSignature)).toBe(false);
       expect(css).not.toContain(".github-import-row{");
       expect(css).not.toContain(".next-steps{");
+      expect(css).not.toContain(".skills-roster-groups{");
+      expect(css).not.toContain(".workflow-graph-controls{");
       const sheets = [...assets].filter(([path]) => path.endsWith(".css"));
       const bytes = (await Promise.all(sheets.map(async ([, body]) => brotliCompressSync(await body, {
         params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 5 },
       }).byteLength))).reduce((total, size) => total + size, 0);
       test.info().annotations.push({ type: "settings-css-brotli-bytes", description: String(bytes) });
-      expect(bytes, "cold Settings stylesheet transfer budget").toBeLessThanOrEqual(90 * 1024);
+      expect(bytes, "cold Settings stylesheet transfer budget").toBeLessThanOrEqual(55 * 1024);
     }
   });
 }

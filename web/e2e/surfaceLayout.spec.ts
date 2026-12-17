@@ -2042,25 +2042,25 @@ test("a task record on a phone docks its actions and opens More as a bottom shee
 });
 
 for (const expanded of [false, true]) {
-  test(`the desktop rail groups Skills with Workforce (${expanded ? "expanded" : "collapsed"})`, async ({ browser }, testInfo) => {
+  test(`the desktop rail groups Skills with Resources (${expanded ? "expanded" : "collapsed"})`, async ({ browser }, testInfo) => {
     const page = await openPage(browser, "/home", false, { "relay-web.sidenavExpanded": String(expanded) });
     const rail = page.locator(".sidenav-panel");
     const workforce = rail.getByRole("group", { name: "Workforce", exact: true });
-    await expect(workforce.getByRole("link")).toHaveCount(3);
+    await expect(workforce.getByRole("link")).toHaveCount(2);
     expect(await workforce.getByRole("link").evaluateAll(links => links.map(link => link.getAttribute("data-nav"))))
-      .toEqual(["agents", "workflows", "skills"]);
-    await expect(rail.getByRole("group", { name: "Resources", exact: true }).getByRole("link"))
-      .toHaveAttribute("href", "/computers");
-    const skills = workforce.getByRole("link", { name: "Skills", exact: true });
+      .toEqual(["agents", "workflows"]);
+    const resources = rail.getByRole("group", { name: "Resources", exact: true });
+    await expect(resources.getByRole("link")).toHaveText(["Computers", "Skills", "Connections"]);
+    const skills = resources.getByRole("link", { name: "Skills", exact: true });
     await expect(skills).toBeVisible();
     await expect(skills).toHaveAttribute("href", "/skills");
     await skills.click();
     await expect(page).toHaveURL(/\/skills$/);
     await expect(page.locator("#skills-panel")).toBeVisible();
     await expect(skills).toHaveAttribute("aria-current", "page");
-    await page.screenshot({ path: testInfo.outputPath("workforce-skills.png") });
+    await page.screenshot({ path: testInfo.outputPath("resources-skills.png") });
     await page.reload();
-    await expect(workforce.getByRole("link", { name: "Skills", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(resources.getByRole("link", { name: "Skills", exact: true })).toHaveAttribute("aria-current", "page");
     await page.context().close();
   });
 }
@@ -2088,11 +2088,11 @@ test("the phone tab bar's More sheet sorts pages into the rail's sections", asyn
   await expect(sheet).toHaveCSS("opacity", "1");
 
   await expect(sheet.locator(".more-sheet-heading")).toHaveText(["Workspace", "Workforce", "Resources", "Manage"]);
-  await expect(sheet.locator(".more-sheet-nav a")).toHaveText(["Automations", "Agents", "Workflows", "Skills", "Computers", "Settings"]);
+  await expect(sheet.locator(".more-sheet-nav a")).toHaveText(["Automations", "Agents", "Workflows", "Computers", "Skills", "Connections", "Settings"]);
   await expect(sheet.getByRole("region", { name: "Workforce", exact: true }).getByRole("link"))
-    .toHaveText(["Agents", "Workflows", "Skills"]);
+    .toHaveText(["Agents", "Workflows"]);
   await expect(sheet.getByRole("region", { name: "Resources", exact: true }).getByRole("link"))
-    .toHaveText(["Computers"]);
+    .toHaveText(["Computers", "Skills", "Connections"]);
   await expect(sheet.locator(".more-sheet-search")).toHaveText("Find pages and actions");
   await expect(sheet.locator("button, a").last()).toHaveText("Sign out");
   for (const row of await sheet.locator(".more-sheet-row").evaluateAll((rows) => rows.map((element) => ({
@@ -2108,7 +2108,7 @@ test("the phone tab bar's More sheet sorts pages into the rail's sections", asyn
   await expect(page).toHaveURL(/\/skills$/);
   await expect(page.locator("#skills-panel")).toBeVisible();
   await page.getByRole("button", { name: "More pages" }).tap();
-  await expect(sheet.getByRole("region", { name: "Workforce", exact: true })
+  await expect(sheet.getByRole("region", { name: "Resources", exact: true })
     .getByRole("link", { name: "Skills", exact: true })).toHaveAttribute("aria-current", "page");
   await sheet.evaluate((element) => { element.scrollTop = element.scrollHeight; });
   const close = sheet.getByRole("button", { name: "Close", exact: true });

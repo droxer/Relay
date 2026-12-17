@@ -1,3 +1,4 @@
+import { readThreadDetail } from "../src/lib/threadDetailQuery";
 import { act, renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -58,7 +59,7 @@ it("refreshes authoritative execution immediately after a terminal event, even a
   expect(getSession).toHaveBeenCalled();
   view.unmount();
   await act(async () => resolve(settled as RelaySession));
-  const session = client.getQueryData<RelaySession[]>(key)![0];
+  const session = readThreadDetail(client, "live")!;
   expect(session.execution?.phase).toBe("terminal");
   expect(isThreadRunInFlight({ session, activeRun: undefined, pendingSend: false, dispatchingRun: false })).toBe(false);
   client.clear();
@@ -72,7 +73,7 @@ it("discovers pending files when an agent completes while the Thread stays live"
   const artifactIndexStatus = { pending: 1, indexed: 0, failed: 0, overflow: 0, pendingRunIds: ["run"] };
   vi.mocked(getSession).mockResolvedValueOnce({ ...initial, events: [event], artifactIndexStatus } as RelaySession);
   await act(async () => sources[0].onmessage({ data: JSON.stringify(event) }));
-  expect(client.getQueryData<RelaySession[]>(key)?.[0].artifactIndexStatus).toEqual(artifactIndexStatus);
+  expect(readThreadDetail(client, "live").artifactIndexStatus).toEqual(artifactIndexStatus);
   view.unmount(); client.clear();
 });
 
@@ -103,7 +104,7 @@ it("retries when an in-flight snapshot predates the terminal event", async () =>
   act(() => sources[0].onmessage({ data: JSON.stringify(event) }));
   await act(async () => { resolve(initial as RelaySession); await earlier; });
   expect(getSession).toHaveBeenCalledTimes(2);
-  expect(client.getQueryData<RelaySession[]>(key)?.[0].execution?.phase).toBe("terminal");
+  expect(readThreadDetail(client, "live").execution?.phase).toBe("terminal");
   view.unmount(); client.clear();
 });
 
@@ -119,7 +120,7 @@ it("merges frames and batches once, tolerates malformed frames, and closes termi
     sources[0].listeners.get("batch")!({ data: JSON.stringify({ events: [event, event, {}] }) });
     sources[0].onmessage({ data: JSON.stringify(event) });
   });
-  expect(client.getQueryData<any[]>(key)?.[0].events).toHaveLength(1);
+  expect(readThreadDetail(client, "live").events).toHaveLength(1);
   act(() => sources[0].listeners.get("done")!({ data: JSON.stringify({ status: "running" }) }));
   expect(sources[0].close).not.toHaveBeenCalled();
   act(() => sources[0].listeners.get("done")!({ data: JSON.stringify({ status: "completed" }) }));
@@ -147,7 +148,7 @@ it("drops an HTTP recovery response after switching sessions", async () => {
   act(() => sources[0].onerror());
   view.rerender({ id: "other" });
   await act(async () => resolve({ ...initial, status: "completed" }));
-  expect(client.getQueryData<any[]>(key)?.[0].status).toBe("running");
+  expect(readThreadDetail(client, "live").status).toBe("running");
   view.unmount(); client.clear();
 });
 
@@ -202,7 +203,19 @@ it("commits buffered messages in arrival order before a closing stream is detach
     }
     sources[0].listeners.get("done")!({ data: JSON.stringify({ status: "completed" }) });
   });
-  expect(client.getQueryData<RelaySession[]>(key)?.[0].events.map(event => event.id)).toEqual(["first", "second"]);
+  expect(readThreadDetail(client, "live").events.map(event => event.id)).toEqual(["first", "second"]);
   view.unmount();
   client.clear();
+});
+
+it("keeps text deltas out of the directory projection", () => {
+  const { client, view } = setup();
+  const directory = client.getQueryData(key);
+  act(() => sources[0].onmessage({ data: JSON.stringify({
+    id: "delta", type: "agent.output", sessionId: "live", runId: "run", agent: "claude",
+    stream: "stdout", text: "new output", timestamp: "2026-12-17T00:00:00Z",
+  }) }));
+  expect(readThreadDetail(client, "live")?.events).toHaveLength(1);
+  expect(client.getQueryData(key)).toBe(directory);
+  view.unmount(); client.clear();
 });

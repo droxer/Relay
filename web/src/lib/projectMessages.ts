@@ -327,6 +327,16 @@ function reconcileCompletedOutput(state: RunProjectionState, agent: AgentName, t
   Object.assign(state, output);
 }
 
+export type TranscriptPrefix = { eventStart: number; events: RelaySession["events"] };
+
+function prefixLength(session: RelaySession, prefix?: TranscriptPrefix): number {
+  return Math.min(prefix?.events.length ?? 0, Math.max(0, (session.eventStart ?? 0) - (prefix?.eventStart ?? 0)));
+}
+
+function transcriptStart(session: RelaySession, prefix?: TranscriptPrefix): number | undefined {
+  return prefixLength(session, prefix) > 0 ? prefix!.eventStart : session.eventStart;
+}
+
 /** Incrementally materialize only the event suffix appended since the last render. */
 export class ProjectMessagesAccumulator {
   private sessionId: string | undefined;
@@ -347,9 +357,9 @@ export class ProjectMessagesAccumulator {
   private prompts = new Map<string, OpenPrompt>();
 
   /** Derive the next projection without changing this committed accumulator. */
-  advance(session: RelaySession | undefined, t: TFunction): { accumulator: ProjectMessagesAccumulator; messages: DerivedMessage[] } {
+  advance(session: RelaySession | undefined, t: TFunction, prefix?: TranscriptPrefix): { accumulator: ProjectMessagesAccumulator; messages: DerivedMessage[] } {
     const next = new ProjectMessagesAccumulator();
-    if (session && this.canAppend(session, t)) {
+    if (session && this.canAppend(session, t, prefix)) {
       next.sessionId = this.sessionId;
       next.taskGoal = this.taskGoal;
       next.createdAt = this.createdAt;
@@ -365,18 +375,21 @@ export class ProjectMessagesAccumulator {
       next.runState = new Map(this.runState);
       next.rewoundRuns = new Set(this.rewoundRuns);
     }
-    return { accumulator: next, messages: next.update(session, t) };
+    return { accumulator: next, messages: next.update(session, t, prefix) };
   }
 
-  private canAppend(session: RelaySession, t: TFunction): boolean {
+  private canAppend(session: RelaySession, t: TFunction, prefix?: TranscriptPrefix): boolean {
+    const older = prefixLength(session, prefix);
+    const previous = this.processedEvents - 1;
+    const boundary = previous < older ? prefix?.events[previous] : session.events[previous - older];
     return this.sessionId === session.id
       && this.taskGoal === session.taskGoal
       && this.createdAt === session.createdAt
-      && this.eventStart === session.eventStart
+      && this.eventStart === transcriptStart(session, prefix)
       && this.transcriptRevision === session.transcriptRevision
       && this.translator === t
-      && this.processedEvents <= session.events.length
-      && (this.processedEvents === 0 || session.events[this.processedEvents - 1]?.id === this.lastEventId);
+      && this.processedEvents <= older + session.events.length
+      && (this.processedEvents === 0 || boundary?.id === this.lastEventId);
   }
 
   // Projection branches share historical runs. Copy only a run being changed.
@@ -386,43 +399,49 @@ export class ProjectMessagesAccumulator {
     return editable;
   }
 
-  update(session: RelaySession | undefined, t: TFunction): DerivedMessage[] {
+  update(session: RelaySession | undefined, t: TFunction, prefix?: TranscriptPrefix): DerivedMessage[] {
     if (!session) {
       this.clear();
       return [];
     }
-    const appendOnly = this.canAppend(session, t);
-    if (!appendOnly) this.initialize(session, t);
+    const appendOnly = this.canAppend(session, t, prefix);
+    if (!appendOnly) this.initialize(session, t, prefix);
 
     let changed = !appendOnly;
-    for (let index = this.processedEvents; index < session.events.length; index += 1) {
-      changed = this.applyEvent(session.events[index], t) || changed;
+    const older = prefixLength(session, prefix);
+    const count = older + session.events.length;
+    // Read the two immutable windows directly. Live deltas never concatenate
+    // or copy the older pages just to project the new suffix.
+    for (let index = this.processedEvents; index < count; index += 1) {
+      const event = index < older ? prefix!.events[index] : session.events[index - older];
+      changed = this.applyEvent(event, t) || changed;
     }
-    this.processedEvents = session.events.length;
-    this.lastEventId = session.events.at(-1)?.id;
+    this.processedEvents = count;
+    this.lastEventId = session.events.at(-1)?.id ?? prefix?.events[older - 1]?.id;
     if (changed) this.snapshot = [...this.out];
     return this.snapshot;
   }
 
-  private initialize(session: RelaySession, t: TFunction): void {
+  private initialize(session: RelaySession, t: TFunction, prefix?: TranscriptPrefix): void {
     this.sessionId = session.id;
     this.taskGoal = session.taskGoal;
     this.createdAt = session.createdAt;
     this.translator = t;
     this.processedEvents = 0;
     this.lastEventId = undefined;
-    this.eventStart = session.eventStart;
+    this.eventStart = transcriptStart(session, prefix);
     this.transcriptRevision = session.transcriptRevision;
     // A partial transcript can start after agent.started. The Thread snapshot
     // still carries the Logical Agent for that run.
-    this.windowRunAgentIds = session.eventStart
+    this.windowRunAgentIds = this.eventStart
       ? new Map(session.agentRuns.map((run) => [run.id, run.logicalAgentId]))
       : undefined;
     this.runState.clear();
     this.rewoundRuns.clear();
     this.prompts.clear();
-    const attachments = session.events.find(event => event.type === "session.created")?.attachments;
-    this.out = !session.eventStart && (session.taskGoal || attachments?.length) ? [{
+    const attachments = prefix?.events.find(event => event.type === "session.created")?.attachments
+      ?? session.events.find(event => event.type === "session.created")?.attachments;
+    this.out = !this.eventStart && (session.taskGoal || attachments?.length) ? [{
       kind: "user",
       id: `${session.id}:goal`,
       timestamp: session.createdAt,

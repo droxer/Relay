@@ -14,10 +14,11 @@ import { useRelayData } from "./hooks/useRelayData";
 import { taskRecordQueryOptions } from "./hooks/useTaskRecord";
 import { useThreadTaskContext } from "./hooks/useThreadTaskContext";
 import { useTaskRoute } from "./hooks/useLocationPathname";
-import { useRelayMutations } from "./hooks/useRelayMutations";
+import { useAnswerPermissionMutation, useThreadPermissionModeMutation, useCancelRunMutation, useRecordDecisionMutation, useRunLogicalAgentsMutation, useSubmitThreadMessageMutation, useRequestThreadRecoveryMutation } from "./hooks/mutations/useThreadMutations";
 import { useMutationError } from "./hooks/useMutationError";
 import { useAppRouter } from "./hooks/useAppRouter";
 import { useSessionEvents } from "./hooks/useSessionEvents";
+import { useThreadDetail } from "./hooks/useThreadDetail";
 import { useSessionDetail } from "./hooks/useSessionDetail";
 import { invalidateThreadTaskState } from "./hooks/taskStateQueries";
 import { refreshSessionAfterWrite } from "./lib/sessionSnapshotQuery";
@@ -103,15 +104,13 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
   const queryClient = useQueryClient();
   const { t, i18n } = useTranslation();
   const { reportMutationError } = useMutationError();
-  const {
-    answerPermissionMutation,
-    threadPermissionModeMutation,
-    cancelRunMutation,
-    recordDecisionMutation,
-    runLogicalAgentsMutation,
-    submitThreadMessageMutation,
-    requestThreadRecoveryMutation,
-  } = useRelayMutations();
+  const answerPermissionMutation = useAnswerPermissionMutation();
+  const threadPermissionModeMutation = useThreadPermissionModeMutation();
+  const cancelRunMutation = useCancelRunMutation();
+  const recordDecisionMutation = useRecordDecisionMutation();
+  const runLogicalAgentsMutation = useRunLogicalAgentsMutation();
+  const submitThreadMessageMutation = useSubmitThreadMessageMutation();
+  const requestThreadRecoveryMutation = useRequestThreadRecoveryMutation();
   const selectedUser = useRelayStore((s) => s.selectedUser);
   const selectedSessionId = useRelayStore((s) => s.selectedSessionId);
   const tokens = useRelayStore((s) => s.tokens);
@@ -282,7 +281,7 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
   const requestedSessionId = openingRoute?.sessionId ?? undefined;
   const openingComputerId = openingRoute?.computerId ?? null;
   const openingProjectId = openingRoute?.projectId ?? null;
-  const activeSession = useMemo(
+  const directorySession = useMemo(
     () => pickActiveThreadSession({
       threads: requestedSessionId ? myThreads : myThreads.filter(session => openingComputerId
         ? !session.projectId && sessionComputer(session, runtimeNodes) === openingComputerId
@@ -295,6 +294,7 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
     }),
     [activeSessionId, composingNew, myThreads, selectedSessionId, requestedSessionId, openingRoute?.route, openingComputerId, openingProjectId, runtimeNodes],
   );
+  const activeSession = useThreadDetail(requestedSessionId, directorySession);
   const threadTasksCurrent = useThreadTaskContext(activeSession, threadTaskContext, tasks);
   const space = useThreadSpace(activeSession?.id);
   const targetComputerId = openingRoute?.computerId ?? projects.find(project => project.id === openingRoute?.projectId)?.computerId;
@@ -517,8 +517,8 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
   const isPhone = useMediaQuery(OVERLAY_TAKEOVER_QUERY);
   const transcriptVisible = threadSurfaceVisible && Boolean(requestedSessionId) && !(isPhone && mobileView === "threads");
 
-  // Full detail plus the live SSE tail of the open thread, merged into the
-  // sessions cache so it updates at push latency — only while it is shown.
+  // Full detail and the live SSE tail have a per-Thread cache entry; the
+  // directory retains only its projection. Hydrate only the visible Thread.
   const threadDetail = useSessionDetail(requestedSessionId, transcriptVisible, user.id);
   useSessionEvents(activeSession?.id, transcriptVisible && threadDetail.ready && shouldTailSessionEvents(activeSession?.status));
 

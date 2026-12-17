@@ -178,6 +178,12 @@
     grid-template-rows: minmax(0, 1fr) auto;
   }
 
+  /* Banners add a third row to the same headerless phone shell. Keep this
+     beside its two-row default so lazy Thread paint cannot reverse it. */
+  .messenger-shell[data-mobile-view="chat"] .chat-panel:has(> .chat-banners:not(:empty)) {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
   /* Same headerless shape for the centred landing (chat.css). */
   .messenger-shell[data-mobile-view="chat"] .chat-panel--landing {
     grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -476,6 +482,10 @@
     color: var(--ink-2);
     font: var(--type-label-strong);
     letter-spacing: var(--type-label-strong-track);
+  }
+
+  .mobile-topbar button[data-help] {
+    min-width: var(--touch-target);
   }
 
   .mobile-topbar button span {

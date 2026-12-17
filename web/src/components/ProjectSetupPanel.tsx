@@ -4,7 +4,7 @@ import { useId, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { getProjectSetup, RelayApiError } from "../api";
-import { useRelayMutations } from "../hooks/useRelayMutations";
+import { useUpdateProjectMutation, useStartProjectSetupMutation, useApplySetupTasksMutation } from "../hooks/mutations/useProjectMutations";
 import { MAX_PROJECT_INSTRUCTIONS } from "../lib/projectPage";
 import { AgentRoleMeta } from "./RoleLevelBadge";
 import {
@@ -85,7 +85,7 @@ function SetupError({ message }: { message: string | null }) {
 }
 
 function useDismiss(project: ProjectRecord) {
-  const { updateProjectMutation } = useRelayMutations();
+  const updateProjectMutation = useUpdateProjectMutation();
   const [error, setError] = useState<string | null>(null);
   async function dismiss(): Promise<boolean> {
     setError(null);
@@ -135,7 +135,7 @@ function SetupDrafting({ project, setup, agents, onOpenThread }: PanelProps) {
 function SetupFailed({ project, setup, agents, onOpenThread, onManual }: PanelProps) {
   const { t } = useTranslation();
   const agentName = useAgentName(agents);
-  const { startProjectSetupMutation } = useRelayMutations();
+  const startProjectSetupMutation = useStartProjectSetupMutation();
   const { dismiss, pending, error } = useDismiss(project);
   const plan = setup.mode === "plan";
   const body = setup.error === "setup_no_proposal"
@@ -178,7 +178,9 @@ function SetupReview({ project, setup, agents, onOpenThread, onTasksCreated, onV
 }) {
   const { t } = useTranslation();
   const agentName = useAgentName(agents);
-  const { updateProjectMutation, applySetupTasksMutation, startProjectSetupMutation } = useRelayMutations();
+  const updateProjectMutation = useUpdateProjectMutation();
+  const applySetupTasksMutation = useApplySetupTasksMutation();
+  const startProjectSetupMutation = useStartProjectSetupMutation();
   // A plan proposes only tasks: the crew and brief stay as they are.
   const plan = setup.mode === "plan";
   const [draft, setDraft] = useState<SetupDraft>(() => setupDraftFromProposal(proposal, project));

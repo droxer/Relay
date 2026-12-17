@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { expect, it, vi } from "vitest";
-import { useRelayMutations } from "../src/hooks/useRelayMutations";
+import { useCancelRunMutation, useSubmitThreadMessageMutation } from "../src/hooks/mutations/useThreadMutations";
+import { useStartTaskMutation } from "../src/hooks/mutations/useTaskMutations";
 import type { RelaySession, RelayTask } from "../src/types";
 
 const { cancelRun, getSession, startTask, submitThreadMessage } = vi.hoisted(() => ({
@@ -28,7 +29,7 @@ const queueKey = ["thread-queue", thread.id];
 function setup() {
   const client = new QueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  const view = renderHook(useRelayMutations, { wrapper });
+  const view = renderHook(useTestMutations, { wrapper });
   return { client, view };
 }
 
@@ -104,3 +105,5 @@ it("reconciles the queue and authoritative execution when Stop only acknowledges
   expect(client.getQueryState(recordKey)?.isInvalidated).toBe(true);
   client.clear();
 });
+
+function useTestMutations() { return { cancelRunMutation: useCancelRunMutation(), submitThreadMessageMutation: useSubmitThreadMessageMutation(), startTaskMutation: useStartTaskMutation() }; }

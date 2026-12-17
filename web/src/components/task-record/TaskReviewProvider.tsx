@@ -1,13 +1,14 @@
 "use client";
 
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { lazy, Suspense, createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useOptionalDialogs } from "@/components/ui/DialogProvider";
 import { navigateToAppPath, pathForAppState } from "../../lib/appRoute";
 import type { TaskReview } from "../../types";
 import { Button } from "../ui/button";
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogPortal, DialogTitle, DialogViewport } from "../ui/dialog";
-import { TaskReviewPanel } from "./TaskReviewPanel";
+import { DetailSkeleton } from "../DetailSkeleton";
+const TaskReviewPanel = lazy(() => import("./TaskReviewPanel").then(module => ({ default: module.TaskReviewPanel })));
 
 export interface TaskReviewTarget {
   taskId: string;
@@ -85,7 +86,7 @@ export function TaskReviewProvider({ children }: { children: ReactNode }) {
                   {t("sheet.close")}
                 </DialogClose>
               </header>
-              <TaskReviewPanel
+              <Suspense fallback={<DetailSkeleton variant="page" label={t("admin.loading")} />}><TaskReviewPanel
                 key={target.taskId}
                 taskId={target.taskId}
                 inDialog
@@ -93,7 +94,7 @@ export function TaskReviewProvider({ children }: { children: ReactNode }) {
                 onAccepted={handleAccepted}
                 onOpenThread={handleOpenThread}
                 onBriefChange={handleBriefChange}
-              />
+              /></Suspense>
             </DialogContent>
           </DialogViewport>
         </DialogPortal> : null}

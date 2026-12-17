@@ -1,11 +1,12 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { RelaySession } from "../types";
-import { SESSIONS_QUERY_KEY } from "../lib/sessionPollMerge";
+import { readThreadDetail, threadHistoryKey, type ThreadHistory } from "../lib/threadDetailQuery";
+import { useThreadHistory } from "./useThreadDetail";
 import { fetchTranscriptPage } from "../lib/sessionSnapshotQuery";
 
 export function useOlderTranscript(sessionId: string | undefined) {
   const client = useQueryClient();
+  const history = useThreadHistory(sessionId);
   const active = useRef(sessionId);
   const requests = useRef(new Set<string>());
   const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(() => new Set());
@@ -17,20 +18,21 @@ export function useOlderTranscript(sessionId: string | undefined) {
 
   const load = useCallback(async (beforeInsert: () => void) => {
     if (!sessionId || requests.current.has(sessionId)) return;
-    const getSession = () => client.getQueryData<RelaySession[]>(SESSIONS_QUERY_KEY)?.find(row => row.id === sessionId);
-    const before = getSession()?.eventStart;
+    const getHistory = () => client.getQueryData<ThreadHistory>(threadHistoryKey(sessionId));
+    const getBefore = () => getHistory()?.eventStart ?? readThreadDetail(client, sessionId)?.eventStart;
+    const before = getBefore();
     if (!before) return;
     requests.current.add(sessionId);
     setPendingIds(new Set(requests.current));
     setFailedId(undefined);
     try {
       const page = await fetchTranscriptPage(client, sessionId, before);
-      if (active.current !== sessionId || getSession()?.eventStart !== before) return;
+      if (active.current !== sessionId || getBefore() !== before) return;
       beforeInsert();
-      client.setQueryData<RelaySession[]>(SESSIONS_QUERY_KEY, rows => rows?.map(row =>
-        row.id === sessionId && row.eventStart === before
-          ? { ...row, eventStart: page.eventStart, events: [...page.events, ...row.events] }
-          : row));
+      client.setQueryData<ThreadHistory>(threadHistoryKey(sessionId), previous => ({
+        eventStart: page.eventStart,
+        events: [...page.events, ...(previous?.events ?? [])],
+      }));
     } catch {
       if (active.current === sessionId) setFailedId(sessionId);
     } finally {
@@ -39,5 +41,5 @@ export function useOlderTranscript(sessionId: string | undefined) {
     }
   }, [client, sessionId]);
 
-  return { load, pending: !!sessionId && pendingIds.has(sessionId), failed: !!sessionId && failedId === sessionId };
+  return { load, eventStart: history?.eventStart, pending: !!sessionId && pendingIds.has(sessionId), failed: !!sessionId && failedId === sessionId };
 }

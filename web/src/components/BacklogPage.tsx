@@ -1,12 +1,16 @@
 "use client";
 
+import "../styles/features/backlog.css";
+import "../styles/features/backlog-list.css";
+
+
 
 import { TASK_FLOW_STAGES, isFlowStage, taskWorkflowStage, type TaskWorkflowStage } from "../lib/taskFlow";
 import { ListSkeleton } from "./ListSkeleton";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useEffectEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { useRelayMutations } from "../hooks/useRelayMutations";
+import { useDeleteTasksMutation } from "../hooks/mutations/useTaskMutations";
 import { useInlineTaskEdits } from "../hooks/useInlineTaskEdits";
 import { issueAssignmentLabels, useIssuesPage } from "../hooks/useIssuesPage";
 import { useBacklogTaskForm } from "../hooks/useBacklogTaskForm";
@@ -103,7 +107,7 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
   const { teams } = useTeams(currentUser.userId);
   const { t } = useTranslation();
   const { announce, confirm } = useDialogs();
-  const { deleteTasksMutation } = useRelayMutations();
+  const deleteTasksMutation = useDeleteTasksMutation();
   const inlineEdits = useInlineTaskEdits({ readOnly });
   /* A phone list is read, not edited in place: rows are stacked and a tap
      opens the record, where every property is a full-size control. Inline
