@@ -140,6 +140,14 @@ describe("landing copy", () => {
       "landing.runtimes_note",
       "landing.language_label",
       "landing.highlights_label",
+      ...["image_expand", "image_original", "image_fit", "image_close", "image_pan", "story_title", "story_lede", "story_choose", "faq_title", "faq_lede"].map((key) => `landing.${key}`),
+      ...["office", "developer"].flatMap((audience) => [
+        ...["label", "title", "outcome"].map((part) => `landing.story_${audience}_${part}`),
+        ...["project", "connections", "workflow", "automation", "mcp", "channel"].flatMap((stage) =>
+          ["title", "body"].map((part) => `landing.story_${audience}_${stage}_${part}`)),
+      ]),
+      ...["who", "why", "chat", "setup", "away", "control", "connections"].flatMap((question) =>
+        ["question", "answer"].map((part) => `landing.faq_${question}_${part}`)),
       "landing.cap_delegation_label",
       "landing.cap_delegation_title",
       "landing.cap_delegation_body",

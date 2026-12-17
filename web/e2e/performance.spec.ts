@@ -1003,6 +1003,8 @@ test("idle landing and sign-in keep the signed-in bundle off the wire", async ({
   expect(landing).not.toContain(appSignature);
   expect(landing).not.toContain(adminDashboardStylesSignature);
   expect(landing).not.toContain(".login-screen{");
+  expect(landing).toContain(".landing-image-viewer{");
+  expect(landing).toContain(".landing-story-content{");
 
   await page.getByRole("link", { name: "Sign in", exact: true }).first().click();
   const login = page.locator('.login-screen[data-mode="login"]');
@@ -1068,6 +1070,8 @@ for (const { path, panel } of [
     for (const signature of [...markdownSignatures, threadComposerSignature]) expect(script).not.toContain(signature);
     expect(css).not.toContain(katexStylesSignature);
     expect(css).not.toContain(".message-queue-recipient-mark{");
+    expect(css).not.toContain(".landing-image-viewer{");
+    expect(css).not.toContain(".landing-story-content{");
     if (path.startsWith("/settings")) {
       expect(css.includes(adminDashboardStylesSignature)).toBe(false);
       expect(css).not.toContain(".github-import-row{");

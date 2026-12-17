@@ -501,7 +501,8 @@
   border-color: var(--line-strong);
 }
 
-.landing-shot > img {
+.landing-shot > img,
+.landing-shot-trigger img {
   display: block;
   width: 100%;
   height: auto;
@@ -781,9 +782,6 @@
 }
 
 .landing-cap-scenarios {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
   padding-top: var(--sp-4);
   border-top: var(--hairline-soft);
 }
@@ -1052,6 +1050,15 @@
   .landing {
     --ld-gutter: var(--sp-5);
     --ld-section-gap: 4rem;
+    --ld-fs-ui: max(1rem, 16px);
+    --ld-fs-subhead: max(1.125rem, 18px);
+  }
+
+  .landing-step-body,
+  .landing-cap-body,
+  .landing-tour-body,
+  .landing-principle-body {
+    line-height: 1.7;
   }
 
   .landing-nav-links {
