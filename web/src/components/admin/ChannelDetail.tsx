@@ -372,7 +372,7 @@ export function ChannelDetail({
                   />
                 ) : (
                   <span className="adm-chat-bound-avatar adm-chat-bound-avatar--fallback">
-                    <ProjectMark size={16} />
+                    <ProjectMark size={ICON.md} />
                   </span>
                 )}
                 <div className="adm-chat-bound-banner-text">
@@ -746,14 +746,6 @@ export function ChannelDetail({
             ) : eligibleProjects.length === 0 && !boundProject ? (
               <div className="adm-chat-bind-empty">
                 <p>{t("admin.v2.chat_no_project_bots")}</p>
-                <a
-                  className="record-inline-action adm-chat-next-link"
-                  href="/projects"
-                  onClick={(event) => openProject(event, "/projects")}
-                >
-                  <span>{t("workflow.open_projects")}</span>
-                  <ActionPrompt size={ICON.xs} aria-hidden="true" />
-                </a>
               </div>
             ) : (
               <div className="adm-chat-bind-controls">

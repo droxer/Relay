@@ -388,8 +388,8 @@
 }
 
 .adm-chat-bound-chip-avatar {
-  width: 18px;
-  height: 18px;
+  width: var(--avatar-xs);
+  height: var(--avatar-xs);
   border-radius: var(--r-1);
   object-fit: cover;
   flex: none;
@@ -397,8 +397,8 @@
 }
 
 .adm-chat-bound-dot {
-  width: 6px;
-  height: 6px;
+  width: var(--dot-sm);
+  height: var(--dot-sm);
   border-radius: var(--r-full);
   background: var(--ok);
   flex: none;
@@ -426,6 +426,7 @@
   font-family: var(--font-mono);
   font-size: 11px;
   line-height: 1.2;
+  letter-spacing: var(--track-0);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1155,8 +1156,8 @@
 }
 
 .adm-chat-bound-avatar {
-  width: 34px;
-  height: 34px;
+  width: var(--avatar-md);
+  height: var(--avatar-md);
   border-radius: var(--r-2);
   border: var(--hairline-soft);
   background: var(--surface-1);
@@ -1221,6 +1222,7 @@
   font-family: var(--font-mono);
   font-size: 12px;
   line-height: 1.3;
+  letter-spacing: var(--track-0);
 }
 
 .adm-chat-bound-summary {
