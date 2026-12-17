@@ -33,7 +33,7 @@ import { ChannelDetail } from "./ChannelDetail";
 import { Alert } from "@/components/ui/alert";
 import { useKeyChange } from "../../hooks/useKeyChange";
 
-const CHAT_INTEGRATIONS_KEY = ["admin", "chat-integrations"] as const;
+const CHAT_INTEGRATIONS_KEY = ["chat-integrations"] as const;
 
 export interface ChannelSummary {
   total: number;

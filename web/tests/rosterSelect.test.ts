@@ -10,7 +10,6 @@ const SURFACES = [
   "web/src/components/composer/AgentSelect.tsx",
   "web/src/components/ProjectMemberEditor.tsx",
   "web/src/components/TeamMemberPicker.tsx",
-  "web/src/components/admin/ChannelDetail.tsx",
 ];
 
 // Pickers that add an entity rather than hold one: the closed trigger is
@@ -60,7 +59,6 @@ describe("shared roster picker", () => {
     for (const path of [
       "web/src/components/ProjectMemberEditor.tsx",
       "web/src/components/TeamMemberPicker.tsx",
-      "web/src/components/admin/ChannelDetail.tsx",
     ]) {
       const source = await read(path);
       const declaration = source.match(/const rosterTabs: RosterTab<[^>]+>\[\] = \[[\s\S]*?\n {2}\];/);

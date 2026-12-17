@@ -58,7 +58,7 @@ const MORE_GROUPS: readonly { labelKey: string; routes: readonly MoreRoute[] }[]
     { route: "computers", Icon: NavComputer, labelKey: "nav.computers" },
     { route: "skills", Icon: NavSkills, labelKey: "nav.skills" },
     { route: "connections", Icon: AdminConnect, labelKey: "connections.title" },
-    { route: "channels", Icon: AdminChannel, labelKey: "nav.channels", adminOnly: true },
+    { route: "channels", Icon: AdminChannel, labelKey: "nav.channels" },
   ] },
   { labelKey: "nav.manage", routes: [
     { route: "settings", Icon: NavPreferences, labelKey: "nav.settings" },
@@ -72,7 +72,11 @@ const MORE_ROUTES: readonly AppRoute[] = MORE_GROUPS.flatMap((group) => group.ro
  *  group that leaves empty. */
 function visibleMoreGroups(isAdmin: boolean): MoreSheetGroup[] {
   return MORE_GROUPS
-    .map(({ labelKey, routes }) => ({ labelKey, routes: routes.filter(({ adminOnly }) => !adminOnly || isAdmin) }))
+    .map(({ labelKey, routes }) => ({
+      labelKey,
+      routes: routes.filter(({ route, adminOnly }) =>
+        isAdmin || (!adminOnly && (route !== "channels" || CHANNELS_ENABLED))),
+    }))
     .filter(({ routes }) => routes.length > 0);
 }
 
@@ -339,7 +343,7 @@ export function SideNav({ sidenavExpanded, setSidenavExpanded, width, onResize, 
             <AdminConnect size={ICON.lg} />
             <span className="sidenav-label sr-only">{t("connections.title")}</span>
           </a>
-          {isAdmin && (CHANNELS_ENABLED ? (
+          {CHANNELS_ENABLED ? (
             <a
               className={`sidenav-btn sidenav-secondary-item sidenav-overflow-item ${route === "channels" ? "active" : ""}`}
               data-nav="channels"
@@ -355,7 +359,7 @@ export function SideNav({ sidenavExpanded, setSidenavExpanded, width, onResize, 
               <AdminChannel size={ICON.lg} />
               <span className="sidenav-label sr-only">{t("nav.channels")}</span>
             </a>
-          ) : (
+          ) : isAdmin && (
             <Button type="button" variant="ghost" aria-haspopup="dialog"
               className="sidenav-btn sidenav-secondary-item sidenav-overflow-item"
               data-nav="channels"
@@ -369,7 +373,7 @@ export function SideNav({ sidenavExpanded, setSidenavExpanded, width, onResize, 
               <AdminChannel size={ICON.lg} />
               <span className="sidenav-label sr-only">{t("nav.channels")}</span>
             </Button>
-          ))}
+          )}
         </div>
         {/* Mobile-only: the destinations that do not fit the bottom tab bar. */}
         <div className="sidenav-group sidenav-group--separated" role="group" aria-label={t("nav.more_label")}>

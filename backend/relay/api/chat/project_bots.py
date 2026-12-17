@@ -29,7 +29,7 @@ router = APIRouter()
 
 def connection(ctx: AppContext, integration_id: str) -> dict[str, Any]:
     try:
-        return ctx.chat_store.connection_settings(integration_id)
+        return ctx.chat_store.callback_settings(integration_id)
     except KeyError, ValueError:
         raise HTTPException(401, "Invalid callback.") from None
 

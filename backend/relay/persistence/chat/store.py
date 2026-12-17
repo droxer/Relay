@@ -93,13 +93,17 @@ class DatabaseChatIntegrationStore:
         with resource_transaction(self.engine, f"chat-integration:{integration_id}"):
             yield
 
-    def list_integrations(self) -> list[dict[str, Any]]:
+    def list_integrations(self, owner_user_id: str) -> list[dict[str, Any]]:
+        if not owner_user_id:
+            raise ValueError("Channel owner is required.")
         self._prepare_credentials()
-        return [self._public(item, keys) for item, keys in records.public_records(self.engine)]
+        owner = tables.integrations.c.payload["ownerUserId"].as_string()
+        rows = records.public_records(self.engine, owner == owner_user_id)
+        return [self._public(item, keys) for item, keys in rows]
 
     def get_integration(self, integration_id: str) -> dict[str, Any]:
         self._prepare_credentials(integration_id)
-        rows = records.public_records(self.engine, integration_id)
+        rows = records.public_records(self.engine, tables.integrations.c.integration_id == integration_id)
         if not rows:
             raise KeyError(integration_id)
         return self._public(*rows[0])
@@ -117,7 +121,11 @@ class DatabaseChatIntegrationStore:
     def _public_integration(self, integration: dict[str, Any]) -> dict[str, Any]:
         return self._public(integration, credentials.secret_keys(self.engine, integration["id"]))
 
-    def create_integration(self, payload: dict[str, Any], actor: str | None = None) -> dict[str, Any]:
+    def create_integration(
+        self, payload: dict[str, Any], actor: str | None = None, *, owner_user_id: str,
+    ) -> dict[str, Any]:
+        if not owner_user_id:
+            raise ValueError("Channel owner is required.")
         payload = dict(payload)
         provider = _provider(payload.get("provider"))
         raw_secrets = payload.get("secrets")
@@ -127,6 +135,7 @@ class DatabaseChatIntegrationStore:
         now = now_iso()
         integration: dict[str, Any] = {
             "id": new_relay_id("chat"),
+            "ownerUserId": owner_user_id,
             "provider": provider,
             "displayName": _string(payload.get("displayName")) or provider.title(),
             "tenantId": _string(payload.get("tenantId")),
@@ -138,6 +147,8 @@ class DatabaseChatIntegrationStore:
             "createdAt": now,
             "updatedAt": now,
         }
+        if provider == "telegram":
+            integration["config"]["delivery"] = "relay"
         with self._mutation(integration["id"], create=True):
             records.write_integration(self.engine, integration, create=True)
             self._write_secret_patch(integration["id"], values)
@@ -173,6 +184,8 @@ class DatabaseChatIntegrationStore:
                     self._validate_activation_integration(integration)
             if "config" in payload:
                 updated["config"] = _public_config(payload.get("config"))
+                if integration["provider"] == "telegram":
+                    updated["config"]["delivery"] = "relay"
             if {"tenantId", "config", "secrets"}.intersection(payload):
                 updated["health"] = {
                     "ok": False,
@@ -281,6 +294,13 @@ class DatabaseChatIntegrationStore:
             "secrets": dict(values),
         }
 
+    def callback_settings(self, integration_id: str) -> dict[str, Any]:
+        self._prepare_credentials(integration_id)
+        integration, ciphertext = records.settings_record(self.engine, integration_id)
+        if not integration.get("ownerUserId"):
+            raise KeyError(integration_id)
+        return self._connection_settings(integration, credentials.decrypt_secret(self._secret_cipher, ciphertext))
+
     def connection_settings(self, integration_id: str) -> dict[str, Any]:
         self._prepare_credentials(integration_id)
         integration, ciphertext = records.settings_record(self.engine, integration_id)
@@ -307,8 +327,11 @@ class DatabaseChatIntegrationStore:
         integration = records.read_integration(self.engine, integration_id)
         existing = list_field(integration, collection)
         if record is not None:
-            if collection == "identityLinks" and _identity_link(integration, record["externalUserId"]):
-                raise ValueError("This chat account is already linked. Remove its existing link first.")
+            if collection == "identityLinks":
+                if integration.get("ownerUserId") != record["userId"]:
+                    raise ValueError("Personal channels can only link their owner.")
+                if _identity_link(integration, record["externalUserId"]):
+                    raise ValueError("This chat account is already linked. Remove its existing link first.")
             items = [record, *existing]
         else:
             items = [item for item in existing if item.get("id") != remove_id]
@@ -424,15 +447,18 @@ class DatabaseChatIntegrationStore:
         conversation = _required_string(payload.get("conversationId"), "conversationId")
         thread = _string(payload.get("threadId"))
         match = None
-        for integration in records.identity_candidates(self.engine, provider, tenant_id):
-            if payload.get("integrationId") and integration["id"] != payload["integrationId"]:
-                continue
+        integration_id = _string(payload.get("integrationId"))
+        if not integration_id:
+            return None
+        for integration in records.identity_candidates(self.engine, provider, tenant_id, integration_id):
             if integration.get("tenantId") and integration.get("tenantId") != tenant_id:
                 continue
             if not _conversation_allowed(integration, conversation, thread):
                 continue
             for link in list_field(integration, "identityLinks"):
                 if link.get("externalUserId") != external:
+                    continue
+                if integration.get("ownerUserId") != link["userId"]:
                     continue
                 if match is not None:
                     # Fail closed for legacy duplicate links and ambiguous gateway channels.

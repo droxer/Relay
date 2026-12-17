@@ -14,17 +14,20 @@ from relay.api.chat import integrations as routes
 from relay.persistence.chat.store import DatabaseChatIntegrationStore
 
 
+OWNER_REQUEST = SimpleNamespace(headers={})
+
+
 @pytest.fixture(params=["sqlite", pytest.param("postgres", marks=pytest.mark.postgres)])
 def chat_replicas(monkeypatch, tmp_path, request):
     monkeypatch.setenv("RELAY_CHAT_SECRET_KEY", Fernet.generate_key().decode())
-    monkeypatch.setattr(routes, "require_admin_session", lambda *args: {"username": "admin"})
+    monkeypatch.setattr(routes, "require_user_session", lambda *args: {"userId": "owner"})
     database = disposable_postgres_url() if request.param == "postgres" else nullcontext(f"sqlite:///{tmp_path}/chat.db")
     with database as url:
         first, second = (DatabaseChatIntegrationStore(url, create_schema=request.param == "sqlite") for _ in range(2))
         integration = first.create_integration({
             "provider": "telegram", "config": {"publicBaseUrl": "https://relay.example"},
             "secrets": {"botToken": "test-token"},
-        })
+        }, owner_user_id="owner")
         first.add_identity_link(integration["id"], {"externalUserId": "external", "userId": "owner"})
         first.add_allowed_conversation(integration["id"], {"conversationId": "conversation"})
         first.check_integration(integration["id"], provider_health=(True, "healthy"))
@@ -54,7 +57,7 @@ def test_provider_operation_refuses_conflicting_replica_work(chat_replicas, oper
             return True, "registered"
 
         a, b = context(first, provision), context(second, provision)
-        rotation = asyncio.create_task(routes.rotate_telegram_webhook_secret(integration_id, object(), a))
+        rotation = asyncio.create_task(routes.rotate_telegram_webhook_secret(integration_id, OWNER_REQUEST, a))
         try:
             await asyncio.wait_for(entered.wait(), 5)
             # The new key must be committed before contacting the provider:
@@ -64,7 +67,7 @@ def test_provider_operation_refuses_conflicting_replica_work(chat_replicas, oper
             with pytest.raises(HTTPException) as error:
                 if operation == "update":
                     await run_in_threadpool(
-                        routes.update_chat_integration, integration_id, object(), b,
+                        routes.update_chat_integration, integration_id, OWNER_REQUEST, b,
                         _request_body={"secrets": {"botToken": "changed-token"}},
                     )
                 else:
@@ -73,7 +76,7 @@ def test_provider_operation_refuses_conflicting_replica_work(chat_replicas, oper
                         "activation": routes.activate_chat_integration,
                         "health": routes.check_chat_integration,
                     }[operation]
-                    await asyncio.wait_for(handler(integration_id, object(), b), 1)
+                    await asyncio.wait_for(handler(integration_id, OWNER_REQUEST, b), 1)
             assert error.value.status_code == 409
             unchanged = await run_in_threadpool(second.connection_settings, integration_id)
             assert unchanged["secrets"]["botToken"] == "test-token"
@@ -83,7 +86,7 @@ def test_provider_operation_refuses_conflicting_replica_work(chat_replicas, oper
             await rotation
         assert len(calls) == 1
         # Finishing releases the guard for the next operation on another replica.
-        assert "integration" in await routes.check_chat_integration(integration_id, object(), b)
+        assert "integration" in await routes.check_chat_integration(integration_id, OWNER_REQUEST, b)
 
     asyncio.run(exercise())
 
@@ -103,7 +106,7 @@ def test_provider_operation_releases_after_interruption(chat_replicas, outcome):
             return True, "unreachable"
 
         a = context(first, interrupted)
-        task = asyncio.create_task(routes.rotate_telegram_webhook_secret(integration_id, object(), a))
+        task = asyncio.create_task(routes.rotate_telegram_webhook_secret(integration_id, OWNER_REQUEST, a))
         await asyncio.wait_for(entered.wait(), 5)
         if outcome == "cancel":
             task.cancel()
@@ -114,7 +117,7 @@ def test_provider_operation_releases_after_interruption(chat_replicas, outcome):
             return True, "registered"
 
         result = await asyncio.wait_for(
-            routes.rotate_telegram_webhook_secret(integration_id, object(), context(second, healthy)), 5
+            routes.rotate_telegram_webhook_secret(integration_id, OWNER_REQUEST, context(second, healthy)), 5
         )
         assert result["provisioning"]["ok"]
 
@@ -126,7 +129,7 @@ def test_provider_wait_allows_unrelated_operations_and_display_edits(chat_replic
     other = first.create_integration({
         "provider": "telegram", "config": {"publicBaseUrl": "https://relay.example"},
         "secrets": {"botToken": "another-test-token"},
-    })
+    }, owner_user_id="owner")
 
     async def exercise():
         entered, release = asyncio.Event(), asyncio.Event()
@@ -138,10 +141,10 @@ def test_provider_wait_allows_unrelated_operations_and_display_edits(chat_replic
             return True, "registered"
 
         a, b = context(first, provision), context(second, provision)
-        task = asyncio.create_task(routes.rotate_telegram_webhook_secret(integration_id, object(), a))
+        task = asyncio.create_task(routes.rotate_telegram_webhook_secret(integration_id, OWNER_REQUEST, a))
         try:
             await asyncio.wait_for(entered.wait(), 5)
-            result = await asyncio.wait_for(routes.rotate_telegram_webhook_secret(other["id"], object(), b), 5)
+            result = await asyncio.wait_for(routes.rotate_telegram_webhook_secret(other["id"], OWNER_REQUEST, b), 5)
             assert result["provisioning"]["ok"]
             edited = await asyncio.wait_for(run_in_threadpool(
                 second.update_integration, integration_id, {"displayName": "renamed"},

@@ -22,8 +22,8 @@ def reject_legacy_records(store, monkeypatch):
 
 def test_audit_appends_and_filtered_tail_do_not_load_history(tmp_path, monkeypatch):
     store = make_chat_store(tmp_path)
-    a = store.create_integration({"provider": "discord"})
-    b = store.create_integration({"provider": "discord"})
+    a = store.create_integration({"provider": "discord"}, owner_user_id="owner")
+    b = store.create_integration({"provider": "discord"}, owner_user_id="owner")
     for index in range(12):
         store.update_integration(a["id"] if index % 2 else b["id"], {"displayName": str(index)})
     expected = store.audit_events(a["id"], limit=2)
@@ -128,7 +128,7 @@ def test_integration_mutation_and_audit_append_roll_back_together(tmp_path, monk
     from relay.persistence.chat import store as integrations
 
     store = make_chat_store(tmp_path)
-    integration = store.create_integration({"provider": "discord", "displayName": "before"})
+    integration = store.create_integration({"provider": "discord", "displayName": "before"}, owner_user_id="owner")
     history = store.audit_events()
     append = integrations.append_audit_event
 

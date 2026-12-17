@@ -13,8 +13,12 @@ direct messages. Discord and Lark still require a separate gateway.
 
 ## Find a channel
 
-Admins can create several Feishu or Telegram channels. Give each channel a
-display name that identifies its purpose. Open **Resources → Channels** to
+Every signed-in user can create and manage their own Feishu or Telegram
+channels. Administrators see only their own channels here too. Connections
+without an owner are inactive. Recreate them under the appropriate account.
+Use a separate bot for each channel because Telegram allows one webhook per bot.
+
+Give each channel a display name that identifies its purpose. Open **Resources → Channels** to
 filter by provider or search by name, channel ID, tenant key or project.
 **Your projects** shows non-archived projects you own that have selected
 the channel. Other owners’ projects stay private.
@@ -33,18 +37,17 @@ provider. A channel can serve several Project Bots.
 1. Create a custom app on the [Feishu Open Platform](https://open.feishu.cn/).
    Enable the bot and grant it permission to receive private messages and
    send messages as the app. See the [Feishu messaging guide](https://open.feishu.cn/document/uAjLw4CM/ukTMukTMukTM/reference/im-v1).
-2. In Relay, an admin opens **Resources → Channels**, creates a **Feishu** connection and
-   enters the public HTTPS backend origin, App ID, App Secret and Verification
+2. In Relay, open **Resources → Channels**, create a **Feishu** connection and
+   enter the public HTTPS backend origin, App ID, App Secret and Verification
    Token. If you specify a tenant, use its tenant key.
 3. Copy the displayed callback URL into the Feishu event subscription settings.
    Use HTTP callbacks with the Encrypt Key empty. Relay checks the Verification
    Token over HTTPS and answers the URL challenge. Subscribe to
    `im.message.receive_v1` and publish the app to the intended users.
 4. Send `/link` privately to the bot. A reply confirms the callback and reply
-   path. Verify the sender's identity before granting access. Within 10 minutes,
-   enter the project owner's Relay handle or user ID and paste the reply into
-   **Link account**. Relay links the sender and allows that private chat
-   together. Select **Check setup**, then **Activate**. The older `/id` command
+   path. Paste your own reply into **Link account** within 10 minutes.
+   Relay links the private chat to your signed-in account.
+   Select **Check setup**, then **Activate**. The `/id` command
    remains available for inspecting the open ID and chat ID.
 5. The owner opens each Project Bot's settings, selects the connection under
    **Feishu** and saves. Each bot starts off. Select **Off** to disconnect it.
@@ -64,10 +67,6 @@ provider. A channel can serve several Project Bots.
 4. In each Project Bot's settings, select this **Telegram** channel and save.
    Telegram and Feishu are independent and both start off. Only link senders
    you trust with the owner's Project Bot permissions.
-
-Existing Telegram channels using an external gateway keep their
-`/webhooks/telegram/{integration_id}` callback. To switch to direct delivery,
-create a new channel and register its webhook when ready to switch traffic.
 
 ## Messaging a Project Bot
 
@@ -119,8 +118,8 @@ An external client resolves provider identity through
 provider, external User, and optional tenant identifiers with a Relay User.
 Authorization is enforced by the backend, including ownership checks on
 conversation/session bindings. Include `integrationId` on gateway requests
-when more than one channel can match the same sender and room. Relay rejects
-ambiguous matches and duplicate links within a channel.
+to identify the channel. Relay rejects requests without it and duplicate
+links within a channel.
 
 Gateway mappings are scoped to the integration, sender, tenant, room and
 thread. After upgrading, reselect the conversation in the external gateway.
@@ -131,7 +130,7 @@ Chat-service calls authenticate with `Authorization: Bearer <RELAY_CHAT_TOKEN>`.
 Disabling Channels also disables this credential on ordinary API routes.
 User-scoped calls carry `X-Relay-User-Id`; this is a non-admin actor restricted
 to that User's accessible records. The runtime integration endpoint,
-`GET /api/v1/internal/chat/integrations/runtime`, returns active provider settings
+`GET /api/v1/internal/chat/integrations/runtime`, returns active Discord and Lark settings
 only to the chat service. Never expose its answer or credentials to a browser.
 
 The [API reference](../api.md) owns current routes and concurrency behavior.

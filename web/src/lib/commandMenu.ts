@@ -57,7 +57,7 @@ export function buildCommands({
 }): CommandItem[] {
   const navigate = NAV_COMMANDS
     .filter(({ route }) => route !== "admin" || isAdmin)
-    .filter(({ route }) => route !== "channels" || (isAdmin && CHANNELS_ENABLED))
+    .filter(({ route }) => route !== "channels" || CHANNELS_ENABLED)
     .map(({ route, labelKey, hint, keywords }): CommandItem => ({
       id: `go:${route}`,
       group: "navigate",

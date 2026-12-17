@@ -1,7 +1,7 @@
 """Queries and writes for individual integration configuration records."""
 
 from typing import Any
-from sqlalchemy import insert, or_, select, update
+from sqlalchemy import ColumnElement, insert, or_, select, update
 
 from ..engine import store_transaction
 from ..tables.chat import integrations, integration_secrets
@@ -35,7 +35,9 @@ def write_integration(engine: Any, payload: dict[str, Any], *, create: bool = Fa
             conn.execute(update(integrations).where(integrations.c.integration_id == payload["id"]).values(**values))
 
 
-def public_records(engine: Any, integration_id: str | None = None) -> list[tuple[dict[str, Any], list[str]]]:
+def public_records(
+    engine: Any, *filters: ColumnElement[bool],
+) -> list[tuple[dict[str, Any], list[str]]]:
     statement = (
         select(integrations.c.payload, integration_secrets.c.secret_keys)
         .select_from(
@@ -45,8 +47,8 @@ def public_records(engine: Any, integration_id: str | None = None) -> list[tuple
         )
         .order_by(integrations.c.sequence)
     )
-    if integration_id is not None:
-        statement = statement.where(integrations.c.integration_id == integration_id)
+    if filters:
+        statement = statement.where(*filters)
     with store_transaction(engine) as conn:
         return [(payload, keys or []) for payload, keys in conn.execute(statement)]
 
@@ -59,17 +61,24 @@ def runtime_records(engine: Any) -> list[tuple[dict[str, Any], str | None]]:
                 integration_secrets, integrations.c.integration_id == integration_secrets.c.integration_id
             )
         )
-        .where(integrations.c.status == "active")
+        .where(
+            integrations.c.status == "active",
+            integrations.c.provider.in_(("discord", "lark")),
+            integrations.c.payload["ownerUserId"].as_string().is_not(None),
+        )
         .order_by(integrations.c.sequence)
     )
     with store_transaction(engine) as conn:
         return list(conn.execute(statement).tuples())
 
 
-def identity_candidates(engine: Any, provider: str, tenant_id: str | None) -> list[dict[str, Any]]:
+def identity_candidates(
+    engine: Any, provider: str, tenant_id: str | None, integration_id: str,
+) -> list[dict[str, Any]]:
     statement = (
         select(integrations.c.payload)
         .where(
+            integrations.c.integration_id == integration_id,
             integrations.c.provider == provider,
             integrations.c.status == "active",
             or_(

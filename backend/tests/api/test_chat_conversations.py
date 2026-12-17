@@ -45,20 +45,24 @@ def _active_integration(client: TestClient) -> str:
         "userId": "alice",
         "displayName": "Alice",
     }).status_code == 201
-    integration_id = client.post("/api/v1/admin/chat-integrations", json={
+    owner = TestClient(client.app)
+    assert owner.post("/api/v1/auth/login", json={
+        "username": "alice", "password": "harbor-quartz-8830",
+    }).status_code == 200
+    integration_id = owner.post("/api/v1/chat-integrations", json={
         "provider": "discord",
         "displayName": "Eng Discord",
         "tenantId": "guild_123",
         "secrets": {"botToken": "discord-secret-token"},
     }).json()["integration"]["id"]
-    client.post(f"/api/v1/admin/chat-integrations/{integration_id}/identity-links", json={
+    owner.post(f"/api/v1/chat-integrations/{integration_id}/identity-links", json={
         "externalUserId": "discord_user_1", "userId": user_id("alice"), "defaultSandboxId": "sbx_alice",
     })
-    client.post(f"/api/v1/admin/chat-integrations/{integration_id}/allowed-conversations", json={
+    owner.post(f"/api/v1/chat-integrations/{integration_id}/allowed-conversations", json={
         "conversationId": "channel_123", "label": "team-agents",
     })
-    assert client.post(f"/api/v1/admin/chat-integrations/{integration_id}/health-checks").status_code == 200
-    assert client.post(f"/api/v1/admin/chat-integrations/{integration_id}/activations").status_code == 200
+    assert owner.post(f"/api/v1/chat-integrations/{integration_id}/health-checks").status_code == 200
+    assert owner.post(f"/api/v1/chat-integrations/{integration_id}/activations").status_code == 200
     return integration_id
 
 
@@ -78,11 +82,11 @@ def test_conversation_mapping_round_trip(monkeypatch) -> None:
     with TemporaryDirectory() as root:
         client = TestClient(create_app(root))
         _bootstrap_admin(client)
-        _active_integration(client)
+        conversation = {**CONVERSATION, "integrationId": _active_integration(client)}
         session_id = _create_session(client, user_id("alice"))
 
         # No binding yet.
-        unbound = client.post("/api/v1/internal/chat/conversation/session", headers=CHAT_HEADERS, json=CONVERSATION)
+        unbound = client.post("/api/v1/internal/chat/conversation/session", headers=CHAT_HEADERS, json=conversation)
         assert unbound.status_code == 200
         assert unbound.json()["session"] is None
 
@@ -95,7 +99,7 @@ def test_conversation_mapping_round_trip(monkeypatch) -> None:
             bind = client.post(
                 "/api/v1/internal/chat/conversation/mapping",
                 headers=CHAT_HEADERS,
-                json={**CONVERSATION, "sessionId": session_id, "messageId": "provider_reply_1"},
+                json={**conversation, "sessionId": session_id, "messageId": "provider_reply_1"},
             )
         assert bind.status_code == 200
         assert bind.json()["mapping"]["sessionId"] == session_id
@@ -103,12 +107,12 @@ def test_conversation_mapping_round_trip(monkeypatch) -> None:
         assert bind.json()["mapping"]["providerMessageId"] == "provider_reply_1"
 
         # Resolving now returns the bound session.
-        resolved = client.post("/api/v1/internal/chat/conversation/session", headers=CHAT_HEADERS, json=CONVERSATION)
+        resolved = client.post("/api/v1/internal/chat/conversation/session", headers=CHAT_HEADERS, json=conversation)
         assert resolved.status_code == 200
         assert resolved.json()["session"]["id"] == session_id
 
         # And it appears in the owner's conversation list.
-        listed = client.post("/api/v1/internal/chat/conversation/sessions", headers=CHAT_HEADERS, json=CONVERSATION)
+        listed = client.post("/api/v1/internal/chat/conversation/sessions", headers=CHAT_HEADERS, json=conversation)
         assert listed.status_code == 200
         assert [s["id"] for s in listed.json()["sessions"]] == [session_id]
 
@@ -119,22 +123,22 @@ def test_conversation_mapping_rejects_foreign_session(monkeypatch) -> None:
     with TemporaryDirectory() as root:
         client = TestClient(create_app(root))
         _bootstrap_admin(client)
-        channel = _active_integration(client)
+        conversation = {**CONVERSATION, "integrationId": _active_integration(client)}
         bob_session = _create_session(client, user_id("bob"))
 
         client.app.state.chat_store.set_conversation_session(
-            {**CONVERSATION, "integrationId": channel, "messageId": "private"}, bob_session, user_id("bob"),
+            {**conversation, "messageId": "private"}, bob_session, user_id("bob"),
         )
-        lookup = client.post("/api/v1/internal/chat/conversation/session", headers=CHAT_HEADERS, json=CONVERSATION)
+        lookup = client.post("/api/v1/internal/chat/conversation/session", headers=CHAT_HEADERS, json=conversation)
         assert lookup.json() == {"session": None, "mapping": None}
 
         # alice's thread may not bind to bob's session.
-        rejected = client.post("/api/v1/internal/chat/conversation/mapping", headers=CHAT_HEADERS, json={**CONVERSATION, "sessionId": bob_session})
+        rejected = client.post("/api/v1/internal/chat/conversation/mapping", headers=CHAT_HEADERS, json={**conversation, "sessionId": bob_session})
         assert rejected.status_code == 403
 
         alice = _create_session(client, user_id("alice"))
         rebound = client.post("/api/v1/internal/chat/conversation/mapping", headers=CHAT_HEADERS,
-                              json={**CONVERSATION, "sessionId": alice})
+                              json={**conversation, "sessionId": alice})
         assert rebound.json()["mapping"]["providerMessageId"] is None
 
 
@@ -145,7 +149,7 @@ def test_conversation_mapping_rejects_ownerless_legacy_session(monkeypatch) -> N
         app = create_app(root)
         client = TestClient(app)
         _bootstrap_admin(client)
-        _active_integration(client)
+        conversation = {**CONVERSATION, "integrationId": _active_integration(client)}
         legacy_session = app.state.session_store.create_session({
             "workspacePath": "/workspace",
             "taskGoal": "legacy task",
@@ -155,7 +159,7 @@ def test_conversation_mapping_rejects_ownerless_legacy_session(monkeypatch) -> N
         rejected = client.post(
             "/api/v1/internal/chat/conversation/mapping",
             headers=CHAT_HEADERS,
-            json={**CONVERSATION, "sessionId": legacy_session},
+            json={**conversation, "sessionId": legacy_session},
         )
 
         assert rejected.status_code == 403
@@ -167,9 +171,9 @@ def test_conversation_mapping_requires_service_token(monkeypatch) -> None:
     with TemporaryDirectory() as root:
         client = TestClient(create_app(root))
         _bootstrap_admin(client)
-        _active_integration(client)
+        conversation = {**CONVERSATION, "integrationId": _active_integration(client)}
 
-        unauth = client.post("/api/v1/internal/chat/conversation/session", json=CONVERSATION)
+        unauth = client.post("/api/v1/internal/chat/conversation/session", json=conversation)
         assert unauth.status_code == 401
 
 
@@ -183,7 +187,7 @@ def test_thread_list_scopes_records_without_reading_history(monkeypatch, view):
         app = create_app(root)
         client = TestClient(app)
         _bootstrap_admin(client)
-        _active_integration(client)
+        conversation = {**CONVERSATION, "integrationId": _active_integration(client)}
         visible = _create_session(client, user_id("alice"))
         archived = _create_session(client, user_id("alice"))
         app.state.session_store.append_event(archived, relay_event("session.archived", archived, {}))
@@ -198,7 +202,7 @@ def test_thread_list_scopes_records_without_reading_history(monkeypatch, view):
 
         monkeypatch.setattr(app.state.session_store, "list_session_record_page", scoped)
         if view == "chat":
-            response = client.post("/api/v1/internal/chat/conversation/sessions", headers=CHAT_HEADERS, json=CONVERSATION)
+            response = client.post("/api/v1/internal/chat/conversation/sessions", headers=CHAT_HEADERS, json=conversation)
         else:
             assert client.post("/api/v1/auth/login", json={"username": "alice", "password": "harbor-quartz-8830"}).status_code == 200
             response = client.get("/api/v1/threads")
@@ -229,7 +233,7 @@ def test_gateway_mapping_isolated_by_channel_and_sender(monkeypatch, tmp_path):
     _bootstrap_admin(client)
     first = _active_integration(client)
     store = client.app.state.chat_store
-    other = store.create_integration({"provider": "discord", "secrets": {"botToken": "test"}})["id"]
+    other = store.create_integration({"provider": "discord", "secrets": {"botToken": "test"}}, owner_user_id=user_id("alice"))["id"]
     for sender in ("discord_user_1", "second"):
         store.add_identity_link(other, {"externalUserId": sender, "userId": user_id("alice")})
     store.add_allowed_conversation(other, CONVERSATION)

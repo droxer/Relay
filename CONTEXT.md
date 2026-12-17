@@ -11,6 +11,11 @@ The person who owns agents, computers, threads, tasks, and projects. Stored in
 _Avoid_: Employee (the pre-rename name; old data and daemons are upgraded by
 `backend/relay/core/legacy_names.py`), Member
 
+**Channel**:
+A User’s Feishu or Telegram connection for messaging Project Bots. Only its
+owner can manage its credentials, pair their account, and select it for their
+Projects. An administrator has the same personal scope as any other User.
+
 **Skill Publication**:
 A user-owned, versioned bundle of agent instructions in the skill catalog.
 `private` visibility permits only its owner to view and use it; `public`

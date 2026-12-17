@@ -112,7 +112,8 @@ route. `/` is replaced with `/home`.
 | `/api/v1/admin` | Administrative users, users, fleet, agents, teams, and integrations |
 | `/api/v1/telegram` | With Channels enabled, `POST /events/{integration_id}` verifies private updates for channels with `config.delivery` set to `relay`. Owners use `GET /projects/{project_id}` to list linked connections and pass `telegramIntegrationId` (or `null` to disconnect) with `agent` and `expectedVersion` to `PUT /api/v1/projects/{project_id}/manager`. |
 | `/api/v1/feishu` | With Channels enabled, `POST /events/{integration_id}` verifies Feishu callbacks. Owners use `GET /projects/{project_id}` to list linked connections and pass `feishuIntegrationId` (or `null` to disconnect) with `agent` and `expectedVersion` to `PUT /api/v1/projects/{project_id}/manager`. |
-| `/api/v1/internal/chat` | Chat-service identity and conversation operations. Mounted, together with `/api/v1/admin/chat-integrations`, only when `RELAY_CHANNELS_ENABLED=1` |
+| `/api/v1/chat-integrations` | With Channels enabled, each signed-in user can list, create and manage only their own Feishu and Telegram connections. This includes administrators. Both `/{id}/feishu-links` and `/{id}/telegram-links` accept `{ code }` and link the session owner. Other users’ IDs return 404. |
+| `/api/v1/internal/chat` | Chat-service identity and conversation operations. Mounted, together with `/api/v1/chat-integrations`, only when `RELAY_CHANNELS_ENABLED=1` |
 | `/api/v1/daemon-node-registrations` | Daemon heartbeat registration |
 | `/api/v1/daemon-node-enrollments` | Managed and local daemon enrollment |
 | `/api/v1/waitlist`, `/api/v1/admin/waitlist` | Public waitlist join and invite redemption, and the admin queue and invitations. Only the public join (`POST /waitlist`) depends on `RELAY_WAITLIST_ENABLED=1` |
@@ -466,11 +467,11 @@ POST   /api/v1/tasks/{id}/runs
 POST   /api/v1/tasks/{id}/pickups
 PUT    /api/v1/admin/daemon-nodes/{id}/assignment
 DELETE /api/v1/admin/daemon-nodes/{id}/assignment
-POST   /api/v1/admin/chat-integrations/{id}/feishu-links    { userId, code }
-POST   /api/v1/admin/chat-integrations/{id}/telegram-links  { code } for the signed-in admin, or { userId, code } for an explicit owner
-POST   /api/v1/admin/chat-integrations/{id}/activations
-POST   /api/v1/admin/chat-integrations/{id}/health-checks
-POST   /api/v1/admin/chat-integrations/{id}/webhook-secret-rotations
+POST   /api/v1/chat-integrations/{id}/feishu-links    { code }
+POST   /api/v1/chat-integrations/{id}/telegram-links  { code }
+POST   /api/v1/chat-integrations/{id}/activations
+POST   /api/v1/chat-integrations/{id}/health-checks
+POST   /api/v1/chat-integrations/{id}/webhook-secret-rotations
 DELETE /api/v1/admin/managed-nodes/{id}/record
 ```
 
@@ -596,7 +597,7 @@ an optional `nextCursor`.
 
 Chat activation, health checks, and webhook-secret rotation are exclusive per
 integration across PostgreSQL backend replicas. A conflicting operation, or a
-`PATCH /api/v1/admin/chat-integrations/{id}` changing `tenantId`, `config`,
+`PATCH /api/v1/chat-integrations/{id}` changing `tenantId`, `config`,
 `secrets`, or `status` during one, returns 409; retry after the active operation
 finishes. Display-only edits and operations on other integrations can proceed.
 Configuration and encrypted credentials are stored per integration. Public

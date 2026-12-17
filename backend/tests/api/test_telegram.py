@@ -27,10 +27,10 @@ def test_telegram_project_conversation(setup_env, monkeypatch, decision):
             "provider": "telegram",
             "config": {"delivery": "relay", "publicBaseUrl": "https://relay.test"},
             "secrets": {"botToken": "test"},
-        }
+        },
+        owner_user_id=project["ownerUserId"],
     )["id"]
-    admin = f"/api/v1/admin/chat-integrations/{connection}"
-    headers = {"Authorization": "Bearer admin_token"}
+    channel = f"/api/v1/chat-integrations/{connection}"
     url = f"/api/v1/telegram/events/{connection}"
     options = f"/api/v1/telegram/projects/{project['id']}"
     bot_url = f"/api/v1/projects/{project['id']}/manager"
@@ -110,8 +110,7 @@ def test_telegram_project_conversation(setup_env, monkeypatch, decision):
 
     monkeypatch.setattr(httpx.AsyncClient, "send", transport)
     monkeypatch.setattr(project_bots, "asyncio", SimpleNamespace(sleep=finish))
-    assert client.post(admin + "/telegram-webhooks").status_code == 403
-    registered = client.post(admin + "/telegram-webhooks", headers=headers)
+    registered = client.post(channel + "/telegram-webhooks")
     assert registered.status_code == 200, registered.text
     assert secret not in registered.text
     assert registrations == [
@@ -134,15 +133,15 @@ def test_telegram_project_conversation(setup_env, monkeypatch, decision):
         assert client.post(url, json={"message": {**message, **patch}}, headers=callback).status_code == 200
     assert not replies
     assert client.post(url, json=event, headers=callback).status_code == 200
-    payload = {"userId": "@alice", "code": replies.pop()["text"]}
+    payload = {"code": replies.pop()["text"]}
     start = {"message": {**message, "text": "/start"}}
     assert client.post(url, json=start, headers=callback).status_code == 200
     assert "/link" in replies.pop()["text"]
-    assert client.post(admin + "/feishu-links", headers=headers, json=payload).status_code == 400
-    linked = client.post(admin + "/telegram-links", headers=headers, json=payload)
+    assert client.post(channel + "/feishu-links", json=payload).status_code == 400
+    linked = client.post(channel + "/telegram-links", json=payload)
     assert linked.status_code == 200, linked.text
     for step in ("health-checks", "activations"):
-        response = client.post(f"{admin}/{step}", headers=headers)
+        response = client.post(f"{channel}/{step}")
         assert response.status_code == 200, response.text
     assert registrations[1] == registrations[0]
     message.update(message_id=2, text="When?")
@@ -208,23 +207,20 @@ def test_legacy_channel_source_requires_an_owner_matched_binding(setup_env):
 def test_telegram_pairing_defaults_to_the_signed_in_admin(setup_env):
     app, client, *_ = setup_env
     store = app.state.context.chat_store
+    account = app.state.auth_store.create_account(
+        "owner", "kestrel-vault-8820", role="admin", email="owner@example.com",
+    )
     connection = store.create_integration({
         "provider": "telegram",
         "config": {"delivery": "relay", "publicBaseUrl": "https://relay.test"},
         "secrets": {"botToken": "test"},
-    })["id"]
+    }, owner_user_id=account["userId"])["id"]
     code = store.channel_link_code({
         "provider": "telegram", "integrationId": connection,
         "externalUserId": "42", "conversationId": "42",
     }, store.connection_settings(connection))
-    endpoint = f"/api/v1/admin/chat-integrations/{connection}/telegram-links"
-    assert client.post(endpoint, json={"code": code}).status_code == 403
-    headers = {"Authorization": "Bearer admin_token"}
-    assert client.post(endpoint, headers=headers, json={"code": code}).status_code == 400
-
-    account = app.state.auth_store.create_account(
-        "owner", "kestrel-vault-8820", role="admin", email="owner@example.com",
-    )
+    endpoint = f"/api/v1/chat-integrations/{connection}/telegram-links"
+    assert client.post(endpoint, json={"code": code}).status_code == 404
     login = client.post("/api/v1/auth/login", json={"username": "owner", "password": "kestrel-vault-8820"})
     assert login.status_code == 200
     assert client.post(endpoint, json={"code": "invalid"}).status_code == 400

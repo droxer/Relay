@@ -42,11 +42,9 @@ interface ProjectChannelState {
 
 export function ProjectBotDrawer({
   project,
-  isAdmin = false,
   onClose,
 }: {
   project: ProjectListItem;
-  isAdmin?: boolean;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -98,11 +96,9 @@ export function ProjectBotDrawer({
       ) : !errorMessage ? (
         <div className="project-bot-channels-empty">
           <p>{t("admin.v2.channel_hint")}</p>
-          {isAdmin ? (
-            <a className="project-bot-channels-link" href="/channels" onClick={openChannelsPage}>
-              {t("nav.channels")}
-            </a>
-          ) : null}
+          <a className="project-bot-channels-link" href="/channels" onClick={openChannelsPage}>
+            {t("nav.channels")}
+          </a>
         </div>
       ) : null}
     </Field>

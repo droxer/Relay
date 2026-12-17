@@ -12,7 +12,7 @@ beforeEach(() => {
   window.history.replaceState({}, "", "/channels");
 });
 
-it("loads the routing roster on demand and reuses it when the picker reopens", async () => {
+it("opens a personal channel without fetching admin users, agents or computers", async () => {
   const integration = {
     id: "channel", displayName: "Telegram account", provider: "telegram", status: "draft",
     config: {}, health: { ok: false, message: "" }, secretKeys: [], secretConfigured: false,
@@ -21,8 +21,7 @@ it("loads the routing roster on demand and reuses it when the picker reopens", a
   const fetchRoute = vi.fn(async (input: RequestInfo | URL) => {
     const path = new URL(String(input), "https://relay.test").pathname;
     if (path.endsWith("/chat-integrations")) return Response.json({ integrations: [integration] });
-    if (path.endsWith("/agents")) return Response.json({ agents: [] });
-    return Response.json({ nodes: [] });
+    return Response.json({ projects: [] });
   });
   vi.stubGlobal("fetch", fetchRoute);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -30,20 +29,14 @@ it("loads the routing roster on demand and reuses it when the picker reopens", a
   render(<QueryClientProvider client={client}><DialogProvider><ChannelsPage /></DialogProvider></QueryClientProvider>);
   const requests = () => fetchRoute.mock.calls.map(([url]) => new URL(String(url), "https://relay.test").pathname);
   fireEvent.click(await screen.findByRole("button", { name: /Telegram account/ }));
-  const picker = await screen.findByRole("combobox", { name: "admin.v2.chat_agent_placeholder" });
-  expect(requests()).toEqual(["/api/v1/admin/chat-integrations", "/api/v1/projects"]);
-
-  fireEvent.keyDown(picker, { key: "ArrowDown" });
-  await waitFor(() => expect(requests()).toContain("/api/v1/admin/agents"));
-  expect(requests()).not.toContain("/api/v1/admin/daemon-nodes");
-  fireEvent.keyDown(picker, { key: "Escape" });
-  fireEvent.change(screen.getByRole("textbox", { name: "admin.v2.placeholder_user_id" }), { target: { value: "owner" } });
-  fireEvent.keyDown(picker, { key: "ArrowDown" });
-  await waitFor(() => expect(requests()).toContain("/api/v1/admin/daemon-nodes"));
-  expect(requests().filter(path => path.endsWith("/agents"))).toHaveLength(1);
+  const code = await screen.findByLabelText("admin.v2.channel_code");
+  const pairing = within(code.closest("form")!);
+  expect(pairing.queryByRole("combobox")).toBeNull();
+  expect(pairing.queryByRole("textbox")).toBeNull();
+  expect(requests()).toEqual(["/api/v1/chat-integrations", "/api/v1/projects"]);
 });
 
-it.each(["feishu", "telegram"])("guides a %s admin through setup, pairing and activation", async (provider) => {
+it.each(["feishu", "telegram"])("guides a %s user through setup, pairing and activation", async (provider) => {
   const telegram = provider === "telegram";
   const requests: string[] = [];
   const integration = {
@@ -104,7 +97,7 @@ it.each(["feishu", "telegram"])("guides a %s admin through setup, pairing and ac
     fireEvent.click(button("chat_register"));
     await screen.findByText("admin.v2.chat_replace");
     fireEvent.click(screen.getAllByRole("button", { name: "admin.v2.chat_register" }).at(-1)!);
-    await waitFor(() => expect(requests).toContain("/api/v1/admin/chat-integrations/chat_1/telegram-webhooks"));
+    await waitFor(() => expect(requests).toContain("/api/v1/chat-integrations/chat_1/telegram-webhooks"));
   } else {
     expect(bodies[0]).toMatchObject({ provider, config: { appId: "cli_app" },
       secrets: { appSecret: "secret", verificationToken: "verify" } });
@@ -115,13 +108,13 @@ it.each(["feishu", "telegram"])("guides a %s admin through setup, pairing and ac
     expect(field("telegram-user")).toBeNull();
     expect(screen.getByText("admin.v2.telegram_link_help")).toBeTruthy();
   } else {
-    fill("feishu-user", "@alice");
+    expect(field("feishu-user")).toBeNull();
   }
   fill(`${provider}-code`, "pairing-code");
   fireEvent.click(button("channel_link_title"));
   await waitFor(() => expect(button("chat_check").disabled).toBe(false));
   expect(await screen.findByText("admin.v2.chat_verified")).toBeTruthy();
-  expect(bodies[1]).toEqual(telegram ? { code: "pairing-code" } : { userId: "@alice", code: "pairing-code" });
+  expect(bodies[1]).toEqual({ code: "pairing-code" });
   expect(button("chat_activate").disabled).toBe(true);
   fireEvent.click(button("chat_check"));
   await waitFor(() => expect(button("chat_activate").disabled).toBe(false));

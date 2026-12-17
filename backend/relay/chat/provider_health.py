@@ -81,9 +81,7 @@ async def provision_chat_integration(
         public_base_url = public_callback_base_url({"config": config})
     except ValueError as error:
         return False, str(error)
-    callback_url = f"{public_base_url}/webhooks/{provider}/{integration_id}"
-    if provider == "telegram" and config.get("delivery") == "relay":
-        callback_url = f"{public_base_url}/api/v1/telegram/events/{integration_id}"
+    callback_url = f"{public_base_url}/api/v1/telegram/events/{integration_id}"
     owns_client = client is None
     client = client or httpx.AsyncClient(timeout=10)
     try:
