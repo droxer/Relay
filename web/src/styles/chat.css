@@ -420,13 +420,16 @@
    node — so the thread shows work changing hands instead of going still. */
 .team-handoff {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) auto;
-  column-gap: var(--sp-3);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: var(--sp-2);
   align-items: center;
   color: var(--ink-3);
 }
 
 .rail-node.rail-node-agent.team-handoff-node {
+  width: var(--avatar-lg);
+  height: var(--avatar-lg);
+  align-self: center;
   border-radius: var(--r-2);
   border-style: dashed;
   border-color: var(--live);
@@ -543,9 +546,13 @@
    agent is working right now); across a handoff the image and the name
    separate one agent from the next. (The generic Relay product mark lives on
    the agent-phase divider.) */
+.msg-agent {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
 .msg-agent .rail-node.rail-node-agent {
-  width: var(--avatar-sm);
-  height: var(--avatar-sm);
+  width: var(--avatar-lg);
+  height: var(--avatar-lg);
   border-radius: var(--r-2);
   background: var(--surface-3);
   /* Nearest edge token: 32% ≈ --line-drag's 30% on a 1px hairline; this is a

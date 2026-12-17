@@ -173,10 +173,10 @@
 }
 
 .message-queue-recipient-mark {
-  width: var(--icon-md);
-  height: var(--icon-md);
+  width: var(--avatar-xs);
+  height: var(--avatar-xs);
   flex: none;
-  border-radius: var(--r-full);
+  border-radius: var(--r-2);
 }
 
 .message-queue-recipient-name {

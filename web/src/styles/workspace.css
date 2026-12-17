@@ -37,6 +37,11 @@
   color: var(--ink-1);
 }
 
+.agent-detail-page .workspace-header-mark {
+  width: var(--avatar-lg);
+  height: var(--avatar-lg);
+}
+
 /* Promote the agent record title to the page-title rung so the agent's name
    clearly leads its profile tabs, properties, and embedded instructions. */
 .agents-detail .page-header-title--record {

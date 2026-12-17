@@ -155,6 +155,11 @@
   align-items: center;
 }
 
+.agents-roster-row-badge .agent-state {
+  width: var(--avatar-lg);
+  height: var(--avatar-lg);
+}
+
 .agents-roster-row-main {
   display: flex;
   flex-direction: column;

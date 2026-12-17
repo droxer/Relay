@@ -11,6 +11,11 @@
   border-bottom: var(--hairline);
 }
 
+.project-manager-line > .agent-state {
+  width: var(--avatar-lg);
+  height: var(--avatar-lg);
+}
+
 .project-manager-line-text {
   display: grid;
   flex: 1;
@@ -85,7 +90,7 @@ a.project-manager-line-name:hover {
   }
 
   .project-manager-line:has(> [data-slot="badge"]) > .project-manager-line-text {
-    flex: 1 0 calc(100% - var(--avatar-md) - var(--sp-4));
+    flex: 1 0 calc(100% - var(--avatar-lg) - var(--sp-3));
   }
 
   .project-manager-line-actions:has(> .project-manager-line-discuss) {

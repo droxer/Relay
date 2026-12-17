@@ -509,9 +509,10 @@
   min-width: 0;
 }
 
+.team-member-row .agent-state,
 .team-work-member .agent-state {
-  width: var(--avatar-md);
-  height: var(--avatar-md);
+  width: var(--avatar-lg);
+  height: var(--avatar-lg);
 }
 
 .team-work-member-identity {
