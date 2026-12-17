@@ -15,7 +15,7 @@ from ...tasks.prerequisites import PrerequisiteError
 from ...persistence.project.store import ProjectVersionConflict
 from ...persistence.sql import names_no_uuid_row
 from ...daemon_registry.records import DeletedDaemonNodeError
-from ...chat.project_bots import choices
+from ...chat.project_bots import choices, find_conflicting_project
 from ..actors import bearer_token, request_actor
 from ..bodies import JsonBodyDep
 from ..deps import AppContextDep
@@ -41,15 +41,19 @@ def _owned(ctx: AppContextDep, request: Request, project_id: str, *, writable: b
 @router.get("/feishu/projects/{project_id}")
 def feishu_choices(project_id: str, request: Request, ctx: AppContextDep) -> dict[str, Any]:
     project = _owned(ctx, request, project_id)
-    return {"connections": choices(ctx.chat_store, project["ownerUserId"], "feishu"),
-            "selected": project.get("feishuIntegrationId")}
+    return {
+        "connections": choices(ctx.chat_store, project["ownerUserId"], "feishu", project_store=ctx.project_store),
+        "selected": project.get("feishuIntegrationId"),
+    }
 
 
 @router.get("/telegram/projects/{project_id}")
 def telegram_choices(project_id: str, request: Request, ctx: AppContextDep) -> dict[str, Any]:
     project = _owned(ctx, request, project_id)
-    return {"connections": choices(ctx.chat_store, project["ownerUserId"], "telegram"),
-            "selected": project.get("telegramIntegrationId")}
+    return {
+        "connections": choices(ctx.chat_store, project["ownerUserId"], "telegram", project_store=ctx.project_store),
+        "selected": project.get("telegramIntegrationId"),
+    }
 
 
 @router.get("/projects/{project_id}/manager")
@@ -91,6 +95,14 @@ def set_manager(project_id: str, request: Request, ctx: AppContextDep, *, _reque
                         selected not in [item["id"] for item in choices(ctx.chat_store, project["ownerUserId"], provider)]
                     ):
                         raise ManagerError(f"{provider}_connection_unavailable", 409)
+                    if selected is not None and find_conflicting_project(
+                        ctx.project_store,
+                        project["ownerUserId"],
+                        provider,
+                        selected,
+                        exclude_project_id=project_id,
+                    ) is not None:
+                        raise ManagerError(f"{provider}_connection_already_bound", 409)
                     patch[field] = selected
         else:
             if project.get("botAgent"):

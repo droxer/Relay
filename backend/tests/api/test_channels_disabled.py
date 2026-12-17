@@ -19,6 +19,7 @@ CHANNEL_REQUESTS = (
     ("GET", "/feishu/projects/project_1"),
     ("GET", "/chat-integrations"),
     ("POST", "/chat-integrations"),
+    ("PUT", "/chat-integrations/chat_1/project-bot"),
     ("GET", "/chat-integrations/chat_1/audit"),
     ("GET", "/internal/chat/integrations/runtime"),
     ("POST", "/internal/chat/identity/resolve"),

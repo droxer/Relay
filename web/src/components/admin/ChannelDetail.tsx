@@ -1,9 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type MouseEvent } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FeishuGuide } from "./FeishuGuide";
 import { useTranslation } from "react-i18next";
 import {
+  bindChannelProjectBot,
   deleteChatAllowedConversation,
   deleteChatIdentityLink,
   linkChannelAccount,
@@ -11,10 +13,20 @@ import {
   rotateTelegramWebhookSecret,
   updateChatIntegration,
 } from "../../api";
-import type { ChatIntegration } from "../../types";
+import { PROJECTS_QUERY_KEY, projectDirectoryOptions } from "../../hooks/projectQueries";
+import { navigateToAppPath } from "../../lib/appRoute";
+import type { ChatIntegration, ProjectListItem } from "../../types";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ProjectMark } from "../ProjectMark";
 import {
   ActionApprove,
   ActionCopy,
@@ -81,12 +93,19 @@ export function ChannelDetail({
   onActivate,
 }: ChannelDetailProps) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const directory = useQuery(projectDirectoryOptions());
   const panelRef = useRef<HTMLElement>(null);
   const [editPublicBaseUrl, setEditPublicBaseUrl] = useState("");
   const [editCredentials, setEditCredentials] = useState<Record<string, string>>({});
   const [linkCode, setLinkCode] = useState("");
+  const [selectedProjectId, setSelectedProjectId] = useState("");
+  const [bindingBusy, setBindingBusy] = useState(false);
+  const [bindingNotice, setBindingNotice] = useState<string | null>(null);
   useKeyChange(selected, (next) => {
     if (!next) return;
+    setSelectedProjectId("");
+    setBindingNotice(null);
     setEditPublicBaseUrl(
       typeof next.config.publicBaseUrl === "string" ? next.config.publicBaseUrl : "",
     );
@@ -101,6 +120,20 @@ export function ChannelDetail({
   }, { from: null });
 
   const telegram = selected?.provider === "telegram";
+  const providerField = telegram ? "telegramIntegrationId" : "feishuIntegrationId";
+  const activeProjects = (directory.data ?? []).filter((project) => !project.archivedAt);
+  const eligibleProjects = activeProjects.filter((project) => Boolean(project.botAgent));
+  const boundProject: ProjectListItem | null = selected
+    ? activeProjects.find((project) => project[providerField] === selected.id) ?? null
+    : null;
+  const canBindProjectBot = Boolean(
+    selected
+    && selected.status === "active"
+    && selected.identityLinkCount > 0
+    && (!telegram || selected.config.delivery === "relay"),
+  );
+  const effectiveProjectChoice = selectedProjectId || boundProject?.id || "";
+  const isActionBusy = busy || bindingBusy;
   const { copy, copiedField } = useCopyFeedback();
   const active = selected?.status === "active";
   const checks = selected ? readiness(selected) : [];
@@ -236,6 +269,64 @@ export function ChannelDetail({
     await provision("rotate-secret", () => rotateTelegramWebhookSecret(selected.id));
   }
 
+  function openProject(event: MouseEvent<HTMLAnchorElement>, path: string) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) {
+      return;
+    }
+    event.preventDefault();
+    void navigateToAppPath(path);
+  }
+
+  async function onBindProjectBot(nextProjectId: string | null) {
+    if (!selected || isActionBusy) return;
+    if (nextProjectId === null) {
+      if (!boundProject) return;
+      const ok = await confirm({
+        title: t("admin.v2.chat_unbind_confirm", { project: boundProject.name }),
+        message: t("admin.v2.chat_unbind_message"),
+        confirmLabel: t("admin.v2.chat_unbind_action"),
+        tone: "danger",
+      });
+      if (!ok) return;
+    } else {
+      const target = eligibleProjects.find((project) => project.id === nextProjectId);
+      if (!target) return;
+      const existingChannel = target[providerField];
+      if (existingChannel && existingChannel !== selected.id) {
+        const ok = await confirm({
+          title: t("admin.v2.chat_replace_binding_confirm", { project: target.name }),
+          message: t("admin.v2.chat_replace_binding_message", { project: target.name }),
+          confirmLabel: t("admin.v2.chat_bind_action"),
+        });
+        if (!ok) return;
+      }
+    }
+    setBindingBusy(true);
+    setBindingNotice(null);
+    try {
+      const result = await bindChannelProjectBot(selected.id, nextProjectId);
+      setSelectedProjectId("");
+      setBindingNotice(
+        result.boundProject
+          ? t("admin.v2.chat_bound_notice", {
+            project: result.boundProject.name,
+            bot: result.boundProject.botName ? `@${result.boundProject.botName}` : t("project.roles.project_manager"),
+          })
+          : t("admin.v2.chat_unbound_notice"),
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: PROJECTS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ["project-manager"] }),
+        queryClient.invalidateQueries({ queryKey: ["channel-project"] }),
+        queryClient.invalidateQueries({ queryKey: ["chat-integrations"] }),
+      ]);
+    } catch (err) {
+      onError(t("admin.v2.action_failed", { message: err instanceof Error ? err.message : String(err) }));
+    } finally {
+      setBindingBusy(false);
+    }
+  }
+
   return (
     <section ref={panelRef} className="adm-chat-panel adm-chat-panel--detail">
       {selected ? (
@@ -269,6 +360,53 @@ export function ChannelDetail({
               live={statusTone(selected.status) === "info"}
             />
           </header>
+
+          {boundProject ? (
+            <div className="adm-chat-bound-banner" role="region" aria-label={t("admin.v2.chat_project_bot_title")}>
+              <div className="adm-chat-bound-banner-info">
+                {boundProject.botAgent?.profileImageUrl ? (
+                  <img
+                    src={boundProject.botAgent.profileImageUrl}
+                    alt=""
+                    className="adm-chat-bound-avatar"
+                  />
+                ) : (
+                  <span className="adm-chat-bound-avatar adm-chat-bound-avatar--fallback">
+                    <ProjectMark size={ICON.md} />
+                  </span>
+                )}
+                <div className="adm-chat-bound-banner-text">
+                  <span className="adm-chat-bound-eyebrow">
+                    <StatusOk size={ICON.xs} aria-hidden="true" />
+                    <span>{t("admin.v2.chat_bound_badge")}</span>
+                  </span>
+                  <div className="adm-chat-bound-identity">
+                    <a
+                      className="adm-chat-bound-project-link"
+                      href={`/projects/${encodeURIComponent(boundProject.id)}`}
+                      onClick={(event) => openProject(event, `/projects/${encodeURIComponent(boundProject.id)}`)}
+                    >
+                      {boundProject.name}
+                    </a>
+                    {boundProject.botName ? (
+                      <span className="adm-chat-bound-bot-pill" translate="no">@{boundProject.botName}</span>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                danger
+                disabled={isActionBusy}
+                loading={bindingBusy}
+                onClick={() => void onBindProjectBot(null)}
+              >
+                {t("admin.v2.chat_unbind_action")}
+              </Button>
+            </div>
+          ) : null}
 
           {error ? (
             <div role="alert" className="adm-chat-error-banner" tabIndex={-1} data-channel-step="error">
@@ -576,14 +714,144 @@ export function ChannelDetail({
             ) : null}
           </ChannelSection>
 
-          {active ? (
+          <ChannelSection
+            target="project-bot"
+            title={t("admin.v2.chat_project_bot_title")}
+            complete={Boolean(boundProject)}
+            summaryMeta={boundProject ? (
+              <span className="adm-chat-bound-summary">
+                {boundProject.name}{boundProject.botName ? ` · @${boundProject.botName}` : ""}
+              </span>
+            ) : (
+              <span>{t("admin.v2.chat_unbound")}</span>
+            )}
+          >
+            {bindingNotice ? (
+              <p role="status" className="adm-view-notice">
+                <StatusOk size={ICON.sm} aria-hidden="true" />
+                <span>{bindingNotice}</span>
+              </p>
+            ) : null}
+
+            {!canBindProjectBot && !boundProject ? (
+              <p className="adm-chat-bind-hint">{t("admin.v2.chat_bind_requires_active")}</p>
+            ) : directory.isError ? (
+              <div role="alert" className="adm-chat-inline-warn">
+                <StatusWarn size={ICON.sm} aria-hidden="true" />
+                <span>{t("admin.v2.chat_projects_error")}</span>
+                <Button type="button" size="xs" variant="outline" onClick={() => void directory.refetch()}>
+                  {t("admin.v2.retry")}
+                </Button>
+              </div>
+            ) : eligibleProjects.length === 0 && !boundProject ? (
+              <div className="adm-chat-bind-empty">
+                <p>{t("admin.v2.chat_no_project_bots")}</p>
+              </div>
+            ) : (
+              <div className="adm-chat-bind-controls">
+                <p className="adm-chat-bind-hint">
+                  {boundProject ? t("admin.v2.chat_bind_switch_hint") : t("admin.v2.chat_bind_hint")}
+                </p>
+                {canBindProjectBot && eligibleProjects.length > 0 ? (
+                  <div className="adm-chat-bind-row">
+                    <Select
+                      value={effectiveProjectChoice}
+                      onValueChange={(next) => setSelectedProjectId(next ?? "")}
+                      disabled={isActionBusy}
+                    >
+                      <SelectTrigger
+                        size="sm"
+                        className="adm-chat-bind-select"
+                        aria-label={t("admin.v2.chat_project_bot_select")}
+                      >
+                        <SelectValue placeholder={t("admin.v2.chat_project_bot_placeholder")}>
+                          {(value: string | null) => {
+                            if (!value) return t("admin.v2.chat_project_bot_placeholder");
+                            const match = eligibleProjects.find((item) => item.id === value);
+                            if (!match) return t("admin.v2.chat_project_bot_placeholder");
+                            return match.botName ? `${match.name} (@${match.botName})` : match.name;
+                          }}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent align="start" alignItemWithTrigger={false}>
+                        {eligibleProjects.map((project) => {
+                          const hasOtherChannel = Boolean(project[providerField] && project[providerField] !== selected.id);
+                          return (
+                            <SelectItem key={project.id} value={project.id}>
+                              <span className="adm-chat-bind-option">
+                                <span className="adm-chat-bind-option-name">
+                                  {project.name}
+                                  {project.botName ? ` (@${project.botName})` : ""}
+                                </span>
+                                {hasOtherChannel ? (
+                                  <span className="adm-chat-bind-option-meta">
+                                    {t("admin.v2.chat_project_has_channel")}
+                                  </span>
+                                ) : null}
+                              </span>
+                            </SelectItem>
+                          );
+                        })}
+                      </SelectContent>
+                    </Select>
+                    <Button
+                      type="button"
+                      variant={boundProject ? "secondary" : "default"}
+                      size="sm"
+                      disabled={
+                        isActionBusy
+                        || !effectiveProjectChoice
+                        || effectiveProjectChoice === boundProject?.id
+                      }
+                      loading={bindingBusy}
+                      onClick={() => void onBindProjectBot(effectiveProjectChoice)}
+                    >
+                      {t(boundProject ? "admin.v2.chat_switch_bind_action" : "admin.v2.chat_bind_action")}
+                    </Button>
+                    {boundProject ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        danger
+                        disabled={isActionBusy}
+                        onClick={() => void onBindProjectBot(null)}
+                      >
+                        {t("admin.v2.chat_unbind_action")}
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : boundProject ? (
+                  <div className="adm-chat-section-actions">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      danger
+                      disabled={isActionBusy}
+                      loading={bindingBusy}
+                      onClick={() => void onBindProjectBot(null)}
+                    >
+                      {t("admin.v2.chat_unbind_action")}
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            )}
+          </ChannelSection>
+
+          {active && !boundProject ? (
             <div className="adm-chat-success" tabIndex={-1} data-channel-step="success">
               <div className="adm-chat-success-head">
                 <StatusOk size={ICON.sm} aria-hidden="true" />
                 <strong role="status">{t("admin.v2.chat_activated", { name: selected.displayName })}</strong>
               </div>
               <p>{t("admin.v2.channel_next")}</p>
-              <a className="record-inline-action adm-chat-next-link" href="/projects">
+              <a
+                className="record-inline-action adm-chat-next-link"
+                href="/projects"
+                onClick={(event) => openProject(event, "/projects")}
+              >
                 <span>{t("workflow.open_projects")}</span>
                 <ActionPrompt size={ICON.xs} aria-hidden="true" />
               </a>

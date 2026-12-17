@@ -7,7 +7,16 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
+from ...chat.project_bots import (
+    CHANNEL_PROVIDERS,
+    bound_project_summary,
+    channel_is_eligible,
+    integration_field,
+)
 from ...persistence.chat.coordination import ChatOperationInProgress
+from ...persistence.project.store import ProjectVersionConflict
+from ...persistence.sql import names_no_uuid_row
+from ...projects.runtime import project_work_error
 from ...security.request_auth import require_user_session
 from ...security.user_handles import user_record
 from ..actors import chat_service_user_header
@@ -308,6 +317,58 @@ def delete_chat_allowed_conversation(
     except (KeyError, ValueError) as error:
         raise _chat_error(error) from error
     return {"integration": integration}
+
+
+@router.put("/chat-integrations/{integration_id}/project-bot")
+def bind_channel_project_bot(
+    integration_id: str,
+    request: Request,
+    ctx: AppContextDep,
+    *,
+    _request_body: JsonBodyDep,
+) -> dict[str, Any]:
+    access = _access(request, ctx, integration_id)
+    channel = access.channel
+    assert channel is not None
+    provider = str(channel.get("provider") or "")
+    if provider not in CHANNEL_PROVIDERS:
+        raise HTTPException(400, "Only Feishu and Telegram channels can bind to a Project Bot.")
+    if "projectId" not in _request_body:
+        raise HTTPException(400, "projectId is required.")
+    raw_project_id = _request_body["projectId"]
+    if raw_project_id is not None and (not isinstance(raw_project_id, str) or not raw_project_id.strip()):
+        raise HTTPException(400, "projectId must be a project ID or null.")
+    project_id = raw_project_id.strip() if isinstance(raw_project_id, str) else None
+    field = integration_field(provider)
+    target: dict[str, Any] | None = None
+    if project_id is not None:
+        if not channel_is_eligible(channel, access.owner):
+            raise HTTPException(409, f"{provider}_connection_unavailable")
+        if names_no_uuid_row(ctx.project_store.engine, project_id):
+            raise HTTPException(404, "project_not_found")
+        target = ctx.project_store.get_project(project_id)
+        if not target or target["ownerUserId"] != access.owner:
+            raise HTTPException(404, "project_not_found")
+        if code := project_work_error(target):
+            raise HTTPException(409, code)
+        if not target.get("botAgent"):
+            raise HTTPException(409, "project_bot_required")
+    try:
+        for existing in ctx.project_store.list_projects(access.owner):
+            if existing.get(field) == integration_id and existing["id"] != project_id:
+                ctx.project_store.update_project(
+                    existing["id"], {field: None}, expected_version=existing["version"],
+                )
+        if target is not None and target.get(field) != integration_id:
+            target = ctx.project_store.update_project(
+                target["id"], {field: integration_id}, expected_version=target["version"],
+            )
+    except ProjectVersionConflict as error:
+        raise HTTPException(409, "project_version_conflict") from error
+    return {
+        "integration": channel,
+        "boundProject": bound_project_summary(target) if target is not None else None,
+    }
 
 
 @router.get("/chat-integrations/{integration_id}/audit")

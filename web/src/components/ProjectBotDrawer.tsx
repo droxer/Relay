@@ -4,6 +4,7 @@ import "../styles/project-bot.css";
 
 import { useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
+import type { ProjectChannelBoundProject, ProjectChannelConnection } from "../api-client/project-manager";
 import { useProjectChannelOptions, type ProjectChannelProvider } from "../hooks/useProjectChannelOptions";
 import { CHANNELS_ENABLED } from "../lib/features";
 import { navigateToAppPath } from "../lib/appRoute";
@@ -27,7 +28,7 @@ interface ProjectChannelState {
   label: string;
   isLoading: boolean;
   errorMessage: string | null;
-  connections: { id: string; name: string }[];
+  connections: ProjectChannelConnection[];
   duplicateNames: Set<string>;
   selected: string;
   effectiveValue: string;
@@ -35,6 +36,10 @@ interface ProjectChannelState {
   changed: boolean;
   value: string | null | undefined;
   setChoice: (value: string) => void;
+}
+
+function formatBoundTarget(bound: ProjectChannelBoundProject): string {
+  return bound.botName ? `${bound.name} (@${bound.botName})` : bound.name;
 }
 
 export function ProjectBotDrawer({
@@ -85,6 +90,7 @@ export function ProjectBotDrawer({
           {channels.map((channel) => (
             <ProjectChannelRow
               key={channel.provider}
+              projectId={initial.id}
               channel={channel}
               busy={mutation.isPending}
             />
@@ -130,17 +136,22 @@ export function ProjectBotDrawer({
 }
 
 function ProjectChannelRow({
+  projectId,
   channel,
   busy,
 }: {
+  projectId: string;
   channel: ProjectChannelState;
   busy: boolean;
 }) {
   const { t } = useTranslation();
   const { provider, label, connections, duplicateNames, selected, effectiveValue, staleSelected, setChoice } = channel;
+  const isBoundElsewhere = (item: ProjectChannelConnection) =>
+    Boolean(item.boundProject && item.boundProject.id !== projectId);
   const singleConnection = connections.length === 1 && !staleSelected ? connections[0] : null;
+  const singleBoundElsewhere = singleConnection ? isBoundElsewhere(singleConnection) : false;
   const hasOptions = connections.length > 0 || Boolean(selected);
-  const connectionLabel = (item: { id: string; name: string }) =>
+  const connectionLabel = (item: ProjectChannelConnection) =>
     duplicateNames.has(item.name) ? `${item.name} · ${item.id}` : item.name;
 
   return (
@@ -161,6 +172,13 @@ function ProjectChannelRow({
 
       {!hasOptions ? (
         <span className="project-bot-channel-unavailable">{t("admin.v2.channel_off")}</span>
+      ) : singleConnection && singleBoundElsewhere && singleConnection.boundProject ? (
+        <span
+          className="project-bot-channel-bound-pill"
+          title={t("admin.v2.channel_bound_to_project", { project: formatBoundTarget(singleConnection.boundProject) })}
+        >
+          {t("admin.v2.channel_bound_to_project", { project: formatBoundTarget(singleConnection.boundProject) })}
+        </span>
       ) : singleConnection ? (
         <Switch
           aria-label={label}
@@ -184,18 +202,29 @@ function ProjectChannelRow({
               }}
             </SelectValue>
           </SelectTrigger>
-          <SelectContent align="end" alignItemWithTrigger={false}>
+          <SelectContent align="end" alignItemWithTrigger={false} className="project-bot-channel-select-content">
             <SelectItem value="">{t("admin.v2.channel_off")}</SelectItem>
             {staleSelected ? (
               <SelectItem value={selected} disabled>
                 {t("admin.v2.channel_inactive")}
               </SelectItem>
             ) : null}
-            {connections.map((item) => (
-              <SelectItem key={item.id} value={item.id}>
-                {connectionLabel(item)}
-              </SelectItem>
-            ))}
+            {connections.map((item) => {
+              const boundElsewhere = isBoundElsewhere(item);
+              const boundLabel = boundElsewhere && item.boundProject
+                ? t("admin.v2.channel_bound_to_project", { project: formatBoundTarget(item.boundProject) })
+                : null;
+              return (
+                <SelectItem key={item.id} value={item.id} disabled={boundElsewhere}>
+                  <span className="project-bot-channel-option">
+                    <span className="project-bot-channel-option-name">{connectionLabel(item)}</span>
+                    {boundLabel ? (
+                      <span className="project-bot-channel-bound-tag">{boundLabel}</span>
+                    ) : null}
+                  </span>
+                </SelectItem>
+              );
+            })}
           </SelectContent>
         </Select>
       )}

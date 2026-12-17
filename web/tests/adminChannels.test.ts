@@ -26,8 +26,16 @@ describe("Admin channel setup navigation", () => {
     assert.match(primitives, /adm-chat-section/);
     assert.match(primitives, /value="feishu"/);
     const detail = await readFile(resolve("web/src/components/admin/ChannelDetail.tsx"), "utf8");
+    const list = await readFile(resolve("web/src/components/admin/ChannelList.tsx"), "utf8");
+    const botDrawer = await readFile(resolve("web/src/components/ProjectBotDrawer.tsx"), "utf8");
     assert.match(detail, /chat-edit-public-base-url/);
     assert.match(detail, /updateChatIntegration/);
+    assert.match(detail, /bindChannelProjectBot/);
+    assert.match(detail, /adm-chat-bound-banner/);
+    assert.match(list, /adm-chat-bound-chip/);
+    assert.match(list, /is-bound/);
+    assert.match(botDrawer, /boundProject/);
+    assert.match(botDrawer, /disabled=\{boundElsewhere\}/);
     assert.match(setupSource, /adm-chat-stage/);
     assert.match(setupSource, /Drawer/);
     assert.match(channelsPage, /ChannelsView/);
