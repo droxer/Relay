@@ -1,4 +1,4 @@
-"""Feishu custom-app callbacks and text replies."""
+"""Feishu custom-app callbacks and rich-text replies."""
 
 import hashlib
 import hmac
@@ -7,6 +7,9 @@ import re
 from typing import Any
 
 import httpx
+
+from .formatting import Message
+from .messages import clip
 
 
 BASE = "https://open.feishu.cn/open-apis"
@@ -54,9 +57,48 @@ def direct_message(body: dict[str, Any], integration_id: str, app_id: str) -> di
         return None
 
 
-async def reply(settings: dict[str, Any], message_id: str, text: str) -> None:
-    if len(text) > 5000:
-        text = text[:4950] + "…\nRead the full answer in Relay."
+def message_payload(value: str | Message) -> tuple[str, str]:
+    message = Message(value) if isinstance(value, str) else value
+    text = clip(message.text, 5000, "…\nRead the full answer in Relay.")
+    if not message.spans and "<" not in text:
+        return "text", json.dumps({"text": text}, ensure_ascii=False)
+
+    rows: list[list[dict[str, Any]]] = [[]]
+
+    def append(chunk: str, styles: tuple[str, ...] = (), href: str = "") -> None:
+        if "pre" in styles or "command" in styles:
+            rows[-1].append({"tag": "code_block", "text": chunk})
+            return
+        for index, line in enumerate(chunk.split("\n")):
+            if index:
+                rows.append([])
+            if not line:
+                continue
+            element: dict[str, Any] = {"tag": "text", "text": line}
+            if href:
+                element.update(tag="a", href=href)
+            if styles:
+                names = {"strikethrough": "lineThrough", "code": "bold"}
+                element["style"] = [names.get(style, style) for style in styles]
+            rows[-1].append(element)
+
+    cursor = 0
+    if text == message.text:
+        for span in message.spans:
+            append(text[cursor:span.start])
+            append(text[span.start:span.end], span.styles, span.href)
+            cursor = span.end
+    append(text[cursor:])
+    content = [row or [{"tag": "text", "text": " "}] for row in rows]
+    post = json.dumps({"en_us": {"content": content}}, ensure_ascii=False)
+    if len(post.encode()) > 29000:
+        post = json.dumps({"en_us": {"content": [[{"tag": "text", "text": text}]]}}, ensure_ascii=False)
+    return "post", post
+
+
+async def reply(settings: dict[str, Any], message_id: str, text: str | Message) -> None:
+    kind, content = message_payload(text)
+    plain = text if isinstance(text, str) else text.text
     async with httpx.AsyncClient(timeout=10) as client:
         auth = await client.post(
             f"{BASE}/auth/v3/tenant_access_token/internal",
@@ -74,9 +116,9 @@ async def reply(settings: dict[str, Any], message_id: str, text: str) -> None:
             f"{BASE}/im/v1/messages/{message_id}/reply",
             headers={"Authorization": f"Bearer {token}"},
             json={
-                "msg_type": "text",
-                "content": json.dumps({"text": text}, ensure_ascii=False),
-                "uuid": hashlib.sha256(f"{message_id}\0{text}".encode()).hexdigest()[:32],
+                "msg_type": kind,
+                "content": content,
+                "uuid": hashlib.sha256(f"{message_id}\0{plain}".encode()).hexdigest()[:32],
             },
         )
         response.raise_for_status()

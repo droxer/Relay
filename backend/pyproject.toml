@@ -20,6 +20,7 @@ dependencies = [
   "PyYAML>=6.0.3",
   "mcp>=1.30,<2",
   "jsonschema>=4.26.0",
+  "markdown-it-py>=4,<5",
 ]
 
 [project.optional-dependencies]

@@ -71,15 +71,23 @@ create a new channel and register its webhook when ready to switch traffic.
 
 ## Messaging a Project Bot
 
+Send `/start` or `/help` for linking instructions or a list of available bots.
 Send a plain text DM when one bot is enabled. With several bots, send
 `@Atlas What is blocking launch?` using the bot's name. An unaddressed message
 lists the choices. Give bots distinct names. Groups and attachments are ignored.
 Relay keeps a separate Project Conversation per bot and sender. In Relay, the Discussions list and conversation header show which
 channel started the conversation. Conversations started in Relay have no
 channel label. Replies are
-best effort. The backend waits up to five minutes and sends up to 5,000
-characters to Feishu or 4,096 to Telegram. Longer results and work that
+best effort. The backend waits up to five minutes and splits long replies into up to
+three numbered messages. Each message fits within 5,000 UTF-16 units on Feishu
+or 4,096 on Telegram. Longer results and work that
 finishes after a restart remain in Relay.
+
+Agent replies use Telegram text entities and Feishu rich-text posts for
+headings, emphasis, web links and code blocks. Lists and tables use plain
+text markers so they stay readable on narrow screens. Feishu displays inline
+code in bold. Relay keeps tool previews and decision commands literal, even
+when they contain Markdown.
 
 ### Answering permission prompts
 
@@ -90,9 +98,17 @@ applies once. Lines beginning with `>` are the runtime preview. Use only the
 commands below the preview. Relay makes up to three attempts to send an open
 prompt. If you need more context, review the prompt in Relay first.
 
-For a question, copy the `/answer` line and add one answer per question on
-separate lines in the same message. Use Relay to select multiple options for
-a question. The commands identify the bot and prompt even when several bots
+For questions, copy the entire command line and put one answer per question
+below it in the same message, in order.
+
+- Use `/answer` to send your own words. Numbers are treated as written answers.
+- Use `/pick` for numbered options. For a question marked **one or more**,
+  enter choices like `1,3` on one line. For a question without options in
+  the same request, write your answer on its own line.
+
+If the preview is shortened, review the full request in Relay before deciding.
+An invalid selection leaves the request open so you can correct it.
+The commands identify the bot and prompt even when several bots
 share a channel. They only work in the linked conversation while the prompt
 is open. After the reply window, follow the Project Conversation in Relay.
 

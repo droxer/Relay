@@ -9,6 +9,8 @@ from loguru import logger
 from starlette.concurrency import run_in_threadpool
 
 from ...chat import feishu, telegram
+from ...chat.formatting import Message, assistant_message
+from ...chat.messages import bot_menu, parse_answers, permission_message, reply_parts
 from ...collaboration.errors import CollaborationError
 from ...collaboration.models import MessageIntent
 from ...collaboration.service import CollaborationConductor
@@ -64,18 +66,26 @@ def accept(
         return {}
     integration_id = data["integrationId"]
     command = data["text"].strip()
-    if command in ("/id", "/link"):
-        channel = ctx.chat_store.get_integration(integration_id)
-        if channel["status"] != "disabled" and channel["tenantId"] in (None, data.get("tenantId")):
-            if command == "/link":
-                answer = ctx.chat_store.channel_link_code(data, settings)
-            elif data["provider"] == "telegram":
-                answer = f"user_id = {data['externalUserId']}\nchat_id = {data['conversationId']}"
-            else:
-                answer = f"open_id = {data['externalUserId']}\nchat_id = {data['conversationId']}"
-            tasks.add_task(send, settings, data, answer)
-    elif identity := ctx.chat_store.resolve_identity(data):
-        tasks.add_task(deliver, ctx, settings, data, identity["userId"])
+    if command not in ("/id", "/link"):
+        if identity := ctx.chat_store.resolve_identity(data):
+            tasks.add_task(deliver, ctx, settings, data, identity["userId"])
+            return {}
+        if command.lower() not in ("/start", "/help"):
+            return {}
+    channel = ctx.chat_store.get_integration(integration_id)
+    if channel["status"] == "disabled" or channel["tenantId"] not in (None, data.get("tenantId")):
+        return {}
+    if command == "/link":
+        answer = ctx.chat_store.channel_link_code(data, settings)
+    elif command == "/id":
+        field = "user_id" if data["provider"] == "telegram" else "open_id"
+        answer = f"{field} = {data['externalUserId']}\nchat_id = {data['conversationId']}"
+    else:
+        answer = (
+            "Send /link to get a private code. Paste it into Link account in Relay within 10 minutes. "
+            "Keep the code private."
+        )
+    tasks.add_task(send, settings, data, answer)
     return {}
 
 
@@ -124,26 +134,6 @@ def conversation(ctx: AppContext, project: dict[str, Any], key: dict[str, str]) 
 CLOSED = "No matching open permission request in this chat. Check the Project Conversation in Relay."
 
 
-def permission_message(project: dict[str, Any], prompt: dict[str, Any]) -> str:
-    target = f"{project['botAgentId']} {prompt['id']}"
-    tool = " ".join(prompt["toolName"].splitlines())
-    title = f"@{project['botName']} requests permission for {tool}"
-    if questions := prompt.get("questions"):
-        lines = [q["text"] + " " + ", ".join(o["label"] for o in q["options"]) for q in questions]
-        detail = "\n".join(lines)
-        action = f"Append one answer per line after the command.\n/answer {target}"
-        if any(q.get("multiSelect") for q in questions):
-            action = "Use Relay to select multiple options.\n" + action
-    else:
-        detail = prompt["input"]
-        action = f"/allow {target}"
-    # Runtime text can itself contain lines that look like approval commands.
-    detail = "\n".join(f"> {line}" for line in detail.splitlines())
-    if len(detail) > 3000:
-        detail = detail[:3000] + "… See Relay for more details."
-    return f"{title}\n{detail}\n\n{action}\n/deny {target}"
-
-
 def authorized(
     ctx: AppContext, settings: dict[str, Any], data: dict[str, str], owner: str,
     project: dict[str, Any] | None = None, thread: str | None = None, prompt_id: str | None = None,
@@ -175,7 +165,7 @@ def authorized(
 
 def decide(
     ctx: AppContext, project: dict[str, Any], data: dict[str, str], parts: list[str], settings: dict[str, Any]
-) -> str:
+) -> str | Message:
     command, bot, request_id, *response = parts
     owner = project["ownerUserId"]
     binding = ctx.chat_store.get_conversation_session(conversation_key(data, bot))
@@ -190,14 +180,17 @@ def decide(
         if not active_conversation(session, project) or not prompt or prompt.get("logicalAgentId") != bot:
             return CLOSED
         answers = None
-        if command == "/answer":
-            questions = prompt.get("questions") or []
-            lines = response[0].splitlines() if response else []
-            if not questions or len(questions) != len(lines):
-                return permission_message(project, prompt)
-            answers = {q["id"]: [line] for q, line in zip(questions, lines, strict=True)}
-        elif response or (command == "/allow" and prompt.get("questions")):
-            return permission_message(project, prompt)
+        if command in ("/answer", "/pick"):
+            if not (questions := prompt.get("questions")):
+                return permission_message(project, prompt, "This request needs an allow or deny command.")
+            try:
+                answers = parse_answers(questions, response[0] if response else "", numbered=command == "/pick")
+            except ValueError as error:
+                return permission_message(project, prompt, str(error))
+        elif response:
+            return permission_message(project, prompt, "Copy only the command line, without extra text.")
+        elif command == "/allow" and prompt.get("questions"):
+            return permission_message(project, prompt, "Answer the questions or deny this request.")
         decision = "deny" if command == "/deny" else "allow"
         try:
             result = SessionController(ctx.session_store).resolve_permission_request(
@@ -207,9 +200,12 @@ def decide(
             return "Invalid answer. Check the Project Conversation in Relay."
         if result is None:
             return CLOSED
+        bot_name = project["botName"]
         if decision == "deny":
-            return "Denied."
-        return "Answer sent." if answers else "Allowed once."
+            return f"Denied. This request from @{bot_name} is closed."
+        if answers:
+            return f"Answer sent. @{bot_name} can continue."
+        return f"Allowed once. @{bot_name} can use {prompt['toolName'].splitlines()[0]} for this request."
 
 
 async def ask(
@@ -228,13 +224,16 @@ async def ask(
             intent, {"userId": project["ownerUserId"], "isAdmin": False}, hydrate=False
         )
     answer = await wait_for_reply(ctx, project, data, settings, thread, result["messageRunRequestId"])
-    await checked_reply(ctx, settings, data, project["ownerUserId"], answer, project, thread)
+    message = Message(answer) if isinstance(answer, str) else answer
+    for part in reply_parts(message, data["provider"]):
+        if not await checked_reply(ctx, settings, data, project["ownerUserId"], part, project, thread):
+            break
 
 
 async def wait_for_reply(
     ctx: AppContext, project: dict[str, Any], data: dict[str, str], settings: dict[str, Any],
     thread: str, request_id: str,
-) -> str:
+) -> str | Message:
     bot = project["botAgentId"]
     attempts: dict[str, int] = {}
     max_attempts = 3
@@ -256,9 +255,13 @@ async def wait_for_reply(
                         if separator or not transcript.startswith("["):
                             answer = extract_last_assistant_text(stdout if separator else transcript)
                             if answer:
-                                return answer
+                                return await run_in_threadpool(assistant_message, answer)
                     break
-            return "No answer available. Check the Project Conversation in Relay."
+            status = {
+                "failed": "The run failed.",
+                "cancelled": "The run was cancelled.",
+            }.get(delivery["status"], "The run finished without a text reply.")
+            return f"@{project['botName']} · {status} Check the Project Conversation in Relay."
         if delivery and delivery.get("currentCommandId"):
             pending = await run_in_threadpool(ctx.session_store.pending_permissions, thread)
             for prompt in pending:
@@ -272,16 +275,19 @@ async def wait_for_reply(
                     )
                     attempts[prompt["id"]] = max_attempts if sent else attempts.get(prompt["id"], 0) + 1
         await asyncio.sleep(2)
-    return "Still waiting for the Project Bot. Follow the conversation in Relay."
+    return f"@{project['botName']} hasn’t replied yet. Follow the Project Conversation in Relay for updates."
 
 
 async def deliver(ctx: AppContext, settings: dict[str, Any], data: dict[str, str], owner: str) -> None:
     if not await run_in_threadpool(authorized, ctx, settings, data, owner):
         return
     projects = [p for p in await run_in_threadpool(ctx.project_store.list_projects, owner) if enabled(p, data)]
+    text = data["text"].strip()
+    if text.lower() in ("/start", "/help"):
+        await checked_reply(ctx, settings, data, owner, bot_menu(projects), None)
+        return
     if not projects:
         return
-    text = data["text"].strip()
     matches = projects
     if text.startswith("@"):
         matches = []
@@ -292,17 +298,18 @@ async def deliver(ctx: AppContext, settings: dict[str, Any], data: dict[str, str
         if len(matches) == 1:
             text = text.removeprefix("@" + matches[0]["botName"]).strip()
     parts = text.split(maxsplit=3)
-    decision = bool(parts) and parts[0].lower() in ("/allow", "/deny", "/answer")
+    decision = bool(parts) and parts[0].lower() in ("/allow", "/deny", "/answer", "/pick")
     if decision:
         parts[0] = parts[0].lower()
         matches = [p for p in matches if len(parts) >= 3 and p["botAgentId"] == parts[1]]
     project = None
-    if decision and len(matches) != 1:
+    answer: str | Message
+    if decision and len(parts) < 3:
+        answer = "Copy the full command line from the permission request, including both IDs."
+    elif decision and len(matches) != 1:
         answer = CLOSED
     elif len(matches) != 1 or not text:
-        answer = "Send @BotName followed by your message. Use unique bot names.\n" + "\n".join(
-            f"@{p['botName']} ({p['name']})" for p in projects
-        )
+        answer = bot_menu(projects)
     else:
         project = matches[0]
         try:
@@ -318,7 +325,7 @@ async def deliver(ctx: AppContext, settings: dict[str, Any], data: dict[str, str
 
 async def checked_reply(
     ctx: AppContext, settings: dict[str, Any], data: dict[str, str], owner: str,
-    answer: str, project: dict[str, Any] | None,
+    answer: str | Message, project: dict[str, Any] | None,
     thread: str | None = None, prompt_id: str | None = None,
 ) -> bool:
     if not await run_in_threadpool(authorized, ctx, settings, data, owner, project, thread, prompt_id):
@@ -326,7 +333,7 @@ async def checked_reply(
     return await send(settings, data, answer)
 
 
-async def send(settings: dict[str, Any], data: dict[str, str], answer: str) -> bool:
+async def send(settings: dict[str, Any], data: dict[str, str], answer: str | Message) -> bool:
     try:
         if data["provider"] == "telegram":
             await telegram.reply(settings, data, answer)

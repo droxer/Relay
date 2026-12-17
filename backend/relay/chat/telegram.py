@@ -5,6 +5,9 @@ from typing import Any
 
 import httpx
 
+from .formatting import Message
+from .messages import clip
+
 
 def verified(settings: dict[str, Any], header: str) -> bool:
     expected = settings["secrets"].get("webhookSecret")
@@ -41,16 +44,38 @@ def direct_message(body: dict[str, Any], integration_id: str) -> dict[str, str] 
         return None
 
 
-async def reply(settings: dict[str, Any], data: dict[str, str], text: str) -> None:
-    if len(text) > 4096:
-        text = text[:4050] + "…\nRead the full answer in Relay."
+def message_payload(value: str | Message) -> dict[str, Any]:
+    message = Message(value) if isinstance(value, str) else value
+    text = clip(message.text, 4096, "…\nRead the full answer in Relay.")
+    payload: dict[str, Any] = {"text": text}
+    if not message.spans or text != message.text:
+        return payload
+    offsets = [0]
+    for char in text:
+        offsets.append(offsets[-1] + (2 if ord(char) > 0xFFFF else 1))
+    entities = []
+    for span in message.spans:
+        end = span.start + len(text[span.start:span.end].rstrip())
+        if end == span.start:
+            continue
+        bounds = {"offset": offsets[span.start], "length": offsets[end] - offsets[span.start]}
+        if span.href:
+            entities.append({"type": "text_link", "url": span.href, **bounds})
+        for style in span.styles:
+            entities.append({"type": "code" if style == "command" else style, **bounds})
+    if entities:
+        payload["entities"] = entities[:100]
+    return payload
+
+
+async def reply(settings: dict[str, Any], data: dict[str, str], text: str | Message) -> None:
     token = settings["secrets"]["botToken"]
     async with httpx.AsyncClient(timeout=10) as client:
         response = await client.post(
             f"https://api.telegram.org/bot{token}/sendMessage",
             json={
                 "chat_id": int(data["conversationId"]),
-                "text": text,
+                **message_payload(text),
                 "reply_parameters": {"message_id": int(data["messageId"]), "allow_sending_without_reply": True},
             },
         )
