@@ -8,6 +8,9 @@ import { AgentRoleMeta } from "./RoleLevelBadge";
 import { PROJECT_LEAD_TOPICS, projectLeadTopicLabel, type ProjectLeadTopic } from "../lib/projectLeadTopics";
 import { projectMemberState } from "../lib/projectPage";
 import type { AgentBadge, ProjectListItem, UserAgent } from "../types";
+import { CHANNELS_ENABLED } from "../lib/features";
+import { useProjectChannelOptions, type ProjectChannelProvider } from "../hooks/useProjectChannelOptions";
+import { ProviderGlyph } from "./ProviderGlyph";
 import { AgentStateBadge } from "./AgentStateBadge";
 import { ChevronDownIcon, ICON, NavThreads } from "./icons";
 import { TonePill } from "./StatusPill";
@@ -20,8 +23,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 /** Project delegate and discussion shortcuts. */
-export function ProjectManagerLine({ project, agents, onManage, onDiscuss, discussing = false }: {
+export function ProjectManagerLine({ project, agents, isOwner = false, onManage, onDiscuss, discussing = false }: {
   project: ProjectListItem;
+  isOwner?: boolean;
   agents: readonly (AgentBadge & Pick<UserAgent, "deletedAt" | "defaultRole" | "roleLevel">)[];
   /** Opens where the role is assigned; absent when the viewer cannot edit. */
   onManage?: () => void;
@@ -86,6 +90,12 @@ export function ProjectManagerLine({ project, agents, onManage, onDiscuss, discu
             </>
           ) : null}
         </span>
+        {CHANNELS_ENABLED && (project.feishuIntegrationId || project.telegramIntegrationId) ? (
+          <span className="project-manager-channels" role="group" aria-label={t("nav.channels")}>
+            {project.feishuIntegrationId && <ChannelBadge project={project} provider="feishu" isOwner={isOwner} />}
+            {project.telegramIntegrationId && <ChannelBadge project={project} provider="telegram" isOwner={isOwner} />}
+          </span>
+        ) : null}
         <span className="project-bot-hint">{t("project_manager.bot_hint")}</span>
       </span>
       {!enabled ? <TonePill tone="neutral" label={t("project.member_disabled")} /> : null}
@@ -102,6 +112,29 @@ export function ProjectManagerLine({ project, agents, onManage, onDiscuss, discu
         </span>
       ) : null}
     </div>
+  );
+}
+
+function ChannelBadge({ project, provider, isOwner }: {
+  project: ProjectListItem;
+  provider: ProjectChannelProvider;
+  isOwner: boolean;
+}) {
+  const { t } = useTranslation();
+  const { data } = useProjectChannelOptions(project, provider, isOwner);
+  const id = project[`${provider}IntegrationId`];
+  const connection = isOwner && data?.selected === id
+    ? data?.connections.find((item) => item.id === id)
+    : undefined;
+  const inactive = isOwner && data?.selected === id && !connection;
+  const label = provider === "feishu" ? "Feishu" : "Telegram";
+  const detail = inactive ? t("admin.v2.channel_inactive") : connection?.name;
+  return (
+    <span className="project-manager-channel" data-inactive={inactive || undefined}>
+      <ProviderGlyph provider={provider} />
+      {label}
+      {detail && detail !== label ? <span title={detail}>{detail}</span> : null}
+    </span>
   );
 }
 

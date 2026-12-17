@@ -3,9 +3,8 @@
 import "../styles/project-bot.css";
 
 import { useState, type MouseEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { channelOptions } from "../api-client/project-manager";
+import { useProjectChannelOptions, type ProjectChannelProvider } from "../hooks/useProjectChannelOptions";
 import { CHANNELS_ENABLED } from "../lib/features";
 import { navigateToAppPath } from "../lib/appRoute";
 import { Field } from "@/components/ui/field";
@@ -22,8 +21,6 @@ import type { CreateAgentInput, ProjectListItem } from "../types";
 import { useDialogs } from "@/components/ui/DialogProvider";
 import { CreateAgentDialog } from "./agents/CreateAgentDialog";
 import { ProviderAvatar } from "./admin/ChannelPrimitives";
-
-type ProjectChannelProvider = "feishu" | "telegram";
 
 interface ProjectChannelState {
   provider: ProjectChannelProvider;
@@ -207,11 +204,7 @@ function ProjectChannelRow({
 }
 
 function useProjectChannel(provider: ProjectChannelProvider, initial: ProjectListItem): ProjectChannelState {
-  const options = useQuery({
-    queryKey: ["channel-project", provider, initial.id, initial.version],
-    queryFn: ({ signal }) => channelOptions(initial.id, provider, signal),
-    enabled: CHANNELS_ENABLED,
-  });
+  const options = useProjectChannelOptions(initial, provider);
   const [choice, setChoice] = useState<string>();
   const selected = options.data?.selected ?? "";
   const effectiveValue = choice ?? selected;

@@ -20,8 +20,9 @@ vi.mock('@/components/ui/dropdown-menu',()=>({
  DropdownMenuContent:({children}:any)=>createElement('div',{role:'menu'},children),
  DropdownMenuItem:({children,onClick}:any)=>createElement('div',{role:'menuitem',onClick},children),
 }));
-const api=vi.hoisted(()=>({get:vi.fn(),proposals:vi.fn(),apply:vi.fn(),dismiss:vi.fn(),open:vi.fn()}));
-vi.mock('../src/api-client/project-manager',()=>({getProjectManager:api.get,listThreadProposals:api.proposals,applyManagerProposal:api.apply,dismissManagerProposal:api.dismiss,openProjectLeadConversation:api.open}));
+vi.mock('../src/lib/features',()=>({CHANNELS_ENABLED:true}));
+const api=vi.hoisted(()=>({channels:vi.fn(),get:vi.fn(),proposals:vi.fn(),apply:vi.fn(),dismiss:vi.fn(),open:vi.fn()}));
+vi.mock('../src/api-client/project-manager',()=>({channelOptions:api.channels,getProjectManager:api.get,listThreadProposals:api.proposals,applyManagerProposal:api.apply,dismissManagerProposal:api.dismiss,openProjectLeadConversation:api.open}));
 const announce=vi.hoisted(()=>vi.fn());
 vi.mock('@/components/ui/DialogProvider',async(original)=>({...await original<typeof import('@/components/ui/DialogProvider')>(),useDialogs:()=>({announce})}));
 const nav=vi.hoisted(()=>vi.fn(async()=>{}));
@@ -36,6 +37,27 @@ beforeEach(()=>{vi.clearAllMocks();api.proposals.mockResolvedValue({proposals:[]
 const ada={id:'a',displayName:'Ada',executorKind:'codex',enabled:true,availability:'ready',placements:[]} as any;
 const managed=(member:Record<string,unknown>={})=>({id:'p',version:1,botAgentId:'a',members:[{agentId:'a',role:'reviewer',responsibilities:'Review',enabled:true,projectManager:true,...member}]}) as any;
 
+it('shows linked channels with owner-visible connection names and inactive bindings',async()=>{
+ api.channels.mockImplementation((_id,provider)=>Promise.resolve(provider==='feishu'
+  ? {selected:'f',connections:[{id:'another',name:'Other'},{id:'f',name:'Design'}]}
+  : {selected:'t',connections:[]}));
+ const project={...managed(),feishuIntegrationId:'f',telegramIntegrationId:'t'};
+ wrap(<ProjectManagerLine project={project} agents={[ada]} isOwner />);
+ const channels=within(screen.getByRole('group',{name:'nav.channels'}));
+ expect(channels.getByText('Feishu')).toBeTruthy();
+ expect(channels.getByText('Telegram')).toBeTruthy();
+ expect(await channels.findByText('Design')).toBeTruthy();
+ expect(channels.queryByText('Other')).toBeNull();
+ expect(await channels.findByText('admin.v2.channel_inactive')).toBeTruthy();
+});
+
+it('shows only the linked provider to non-owners without requesting connection details',()=>{
+ wrap(<ProjectManagerLine project={{...managed(),telegramIntegrationId:'t'}} agents={[ada]} />);
+ expect(screen.getByText('Telegram')).toBeTruthy();
+ expect(screen.queryByText('Feishu')).toBeNull();
+ expect(api.channels).not.toHaveBeenCalled();
+});
+
 it.each([false,true])('keeps the Project Bot visible on the dashboard with tasks=%s',(hasTasks)=>{
  const tasks=hasTasks?[{id:'task',title:'Build login',status:'backlog',priority:'normal',createdAt:'2026-11-06T00:00:00Z',updatedAt:'2026-11-06T00:00:00Z'} as RelayTaskListItem]:[];
  const onManage=vi.fn();
@@ -43,6 +65,7 @@ it.each([false,true])('keeps the Project Bot visible on the dashboard with tasks
   steward={<ProjectManagerLine project={managed()} agents={[ada]} onManage={onManage} />} />);
  const lead=screen.getByRole('group',{name:'project.roles.project_manager'});
  expect(within(lead).getByText('project_manager.bot_hint')).toBeTruthy();
+ expect(within(lead).queryByRole('group',{name:'nav.channels'})).toBeNull();
  expect(lead.querySelector('a')?.textContent).toBe('Ada');
  expect(view.container.querySelector('.project-dashboard')?.firstElementChild).toBe(lead);
  expect(hasTasks?screen.getByRole('group',{name:'backlog.metrics'}):screen.getByText('project.dashboard_empty')).toBeTruthy();

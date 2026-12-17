@@ -108,10 +108,14 @@ it("selects a composer team with Enter after switching rosters", async () => {
   expect(onTeamPicked).toHaveBeenCalledWith(team);
 });
 
+const bot = {
+  id: "bot", displayName: "Atlas", executorKind: "codex", enabled: true, availability: "ready",
+  profileImageUrl: "/avatars/project-bots/robot-01.svg",
+} as UserAgent;
+
 it.each([false, true])("gives the Project Bot its own section in a project chat (bot discussion=%s)", async (projectLead) => {
-  const bot = { id: "bot", displayName: "Atlas", executorKind: "codex", enabled: true, availability: "ready" } as UserAgent;
-  const crew = { ...bot, id: "crew", displayName: "Alice" };
-  const other = { ...bot, id: "other", displayName: "Bob" };
+  const crew = { ...bot, profileImageUrl: null, id: "crew", displayName: "Alice" };
+  const other = { ...crew, id: "other", displayName: "Bob" };
   const onLogicalAgentPicked = vi.fn();
   const onRoomPicked = vi.fn();
   render(<AgentSelect
@@ -126,6 +130,7 @@ it.each([false, true])("gives the Project Bot its own section in a project chat 
   fireEvent.keyDown(trigger, { key: "ArrowDown" });
   const botGroup = await screen.findByRole("group", { name: "project.roles.project_manager" });
   const botOption = within(botGroup).getByRole("option", { name: /Atlas/ });
+  expect(botOption.querySelector("img")?.getAttribute("src")).toBe(bot.profileImageUrl);
   expect(screen.getAllByRole("option", { name: /Atlas/ })).toHaveLength(1);
   const crewGroup = screen.getByRole("group", { name: "composer.project_members_group" });
   expect(within(crewGroup).getAllByRole("option")).toHaveLength(1);
@@ -142,4 +147,16 @@ it.each([false, true])("gives the Project Bot its own section in a project chat 
     expect(onLogicalAgentPicked).toHaveBeenCalledWith(bot);
     expect(onRoomPicked).not.toHaveBeenCalled();
   }
+});
+
+it.each([false, true])("shows the bot avatar only for a selected bot discussion (bot discussion=%s)", (projectLead) => {
+  render(<AgentSelect
+    logicalAgents={[bot]}
+    activeLogicalAgentId={null}
+    onLogicalAgentPicked={vi.fn()}
+    room={{ agentIds: [bot.id], crewAgentIds: [bot.id], botAgentId: bot.id, projectLead }}
+    roomSelected
+  />);
+  const image = screen.getByRole("combobox").querySelector("img");
+  expect(image?.getAttribute("src")).toBe(projectLead ? bot.profileImageUrl : undefined);
 });
