@@ -215,8 +215,8 @@
 }
 
 .workspace-header-mark .profile-image {
-  width: var(--avatar-sm);
-  height: var(--avatar-sm);
+  width: 100%;
+  height: 100%;
   border-radius: inherit;
 }
 

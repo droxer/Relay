@@ -406,10 +406,6 @@
   gap: 0;
 }
 
-/* The identity mark drops to the dense-row avatar rung, and its presence pip
-   with it — --dot-lg on a 20px box is a quarter of the mark. Same
-   half-on/half-off corner straddle as .agent-state::after, re-struck for the
-   smaller dot. Mark-to-name gap follows the mark down a rung. */
 .composer-targets .roster-trigger {
   gap: var(--sp-1-5);
 }
@@ -426,11 +422,6 @@
   width: max-content;
   min-width: min(260px, var(--available-width, 260px));
   max-width: min(360px, var(--available-width, 360px));
-}
-
-.composer-targets .agent-state {
-  width: var(--avatar-xs);
-  height: var(--avatar-xs);
 }
 
 .composer-targets .agent-state::after {
@@ -738,10 +729,10 @@
 }
 
 .mention-option-mark {
-  width: var(--avatar-sm);
-  height: var(--avatar-sm);
+  width: var(--avatar-md);
+  height: var(--avatar-md);
   flex: none;
-  border-radius: var(--r-full);
+  border-radius: var(--r-2);
 }
 
 .mention-option-reason {

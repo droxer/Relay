@@ -626,6 +626,11 @@ button.skills-roster-group-label:hover {
   transition: background var(--t-fast) var(--ease);
 }
 
+.skill-target .agent-state {
+  width: var(--avatar-md);
+  height: var(--avatar-md);
+}
+
 .skill-target:hover {
   background: var(--row-hover);
 }

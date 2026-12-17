@@ -24,8 +24,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--avatar-sm);
-  height: var(--avatar-sm);
+  width: var(--stack-size, var(--avatar-sm));
+  height: var(--stack-size, var(--avatar-sm));
   /* -3px: overlaps the faces so they cluster into one group instead of
      reading as separate chips. */
   margin-left: -3px;
@@ -44,7 +44,7 @@
    not a person. */
 .avatar-stack-more {
   width: auto;
-  min-width: var(--avatar-sm);
+  min-width: var(--stack-size, var(--avatar-sm));
   padding-inline: var(--sp-1);
   color: var(--ink-3);
   font: var(--type-meta);

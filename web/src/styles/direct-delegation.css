@@ -47,6 +47,11 @@
   transition: background var(--t-fast) var(--ease);
 }
 
+.agent-delegation-option .agent-state {
+  width: var(--avatar-md);
+  height: var(--avatar-md);
+}
+
 .agent-delegation-option:hover {
   background: var(--row-hover);
 }
@@ -105,7 +110,7 @@
 .delegation-request,
 .direct-delegation article > :not(.transfer-heading),
 .direct-delegation-body > p {
-  margin-inline-start: calc(var(--avatar-sm) + var(--sp-2));
+  margin-inline-start: calc(var(--avatar-lg) + var(--sp-2));
 }
 
 .direct-delegation p,
@@ -173,7 +178,7 @@
 
 .direct-delegation article button {
   justify-self: start;
-  max-width: calc(100% - var(--avatar-sm) - var(--sp-2));
+  max-width: calc(100% - var(--avatar-lg) - var(--sp-2));
   white-space: normal;
   height: auto;
   min-height: var(--control-h-xs);

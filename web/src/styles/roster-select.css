@@ -150,6 +150,11 @@
   min-width: 0;
 }
 
+.roster-option .agent-state {
+  width: var(--avatar-md);
+  height: var(--avatar-md);
+}
+
 /* Menu rows draw the board's `.agent-state` chip as their mark — one box
    size across entity rows, the unassigned slot, and the nav actions. Action
    rows put the class glyph inside the empty slot, so the slot's ghost dot

@@ -550,8 +550,8 @@
 .workflow-agent-face {
   display: inline-flex;
   flex: none;
-  width: var(--avatar-xs);
-  height: var(--avatar-xs);
+  width: var(--avatar-sm);
+  height: var(--avatar-sm);
   vertical-align: middle;
 }
 

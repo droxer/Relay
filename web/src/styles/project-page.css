@@ -241,7 +241,7 @@
 
 .project-member-row {
   display: grid;
-  grid-template-columns: var(--avatar-md) minmax(0, 1fr) auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: start;
   column-gap: var(--sp-3);
   width: 100%;
@@ -264,8 +264,8 @@ button.project-member-row:hover {
 }
 
 .project-member-row .agent-state {
-  width: var(--avatar-md);
-  height: var(--avatar-md);
+  width: var(--avatar-lg);
+  height: var(--avatar-lg);
 }
 
 .project-member-row-main {
@@ -339,7 +339,7 @@ button.project-member-row:hover .project-member-row-open {
 
 @container project-crew (max-width: 480px) {
   .project-member-row {
-    grid-template-columns: var(--avatar-md) minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
   }
 
   .project-member-row-state {
@@ -1345,6 +1345,11 @@ button.project-member-row:hover .project-member-row-open {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-2) var(--sp-4);
+}
+
+.project-setup-member-head .agent-state {
+  width: var(--avatar-md);
+  height: var(--avatar-md);
 }
 
 .project-setup-member-head .project-member-flag:first-child {

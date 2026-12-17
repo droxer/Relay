@@ -311,6 +311,7 @@
 }
 
 .conversation-agents {
+  --stack-size: var(--avatar-md);
   margin-inline-start: auto;
   --stack-ground: var(--surface-2);
 }
