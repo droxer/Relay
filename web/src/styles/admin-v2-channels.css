@@ -97,10 +97,10 @@
   gap: var(--sp-5);
 }
 
-/* Divided KPI summary strip — one hairline container, 3 equal cells, no icons. */
+/* Divided KPI summary strip — one hairline container, 4 equal cells, no icons. */
 .adm-chat-kpi-strip {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   border: var(--hairline);
   border-radius: var(--r-3);
   background: var(--surface-1);
@@ -318,6 +318,11 @@
   background: var(--row-hover);
 }
 
+.adm-chat-row.is-bound {
+  --tone: var(--ok);
+  box-shadow: inset 3px 0 0 var(--ok);
+}
+
 .adm-chat-name,
 .adm-chat-projects {
   display: grid;
@@ -366,6 +371,77 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.adm-chat-bound-chip {
+  --tone: var(--ok);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  padding: 3px var(--sp-2);
+  border: var(--sp-hairline) solid var(--tone-line);
+  border-radius: var(--r-2);
+  background: var(--tone-tint);
+}
+
+.adm-chat-bound-chip-avatar {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--r-1);
+  object-fit: cover;
+  flex: none;
+  background: var(--surface-1);
+}
+
+.adm-chat-bound-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-full);
+  background: var(--ok);
+  flex: none;
+}
+
+.adm-chat-bound-chip-text {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sp-1-5);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.adm-chat-bound-project {
+  color: var(--ink-1);
+  font: var(--type-meta);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adm-chat-bound-bot {
+  color: var(--ok);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 1;
+}
+
+.adm-chat-bound-extra {
+  color: var(--ink-3);
+  font: var(--type-meta);
+  flex: none;
+}
+
+.adm-chat-unbound-label {
+  color: var(--ink-4);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
 }
 
 .adm-chat-dash {
@@ -1055,6 +1131,168 @@
   width: fit-content;
 }
 
+/* ── Bound Project Bot visual banner & binding controls ─────────────── */
+.adm-chat-bound-banner {
+  --tone: var(--ok);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  margin-top: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border: var(--sp-hairline) solid var(--tone-line);
+  border-radius: var(--r-2);
+  background: var(--tone-tint);
+}
+
+.adm-chat-bound-banner-info {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.adm-chat-bound-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-2);
+  border: var(--hairline-soft);
+  background: var(--surface-1);
+  object-fit: cover;
+  flex: none;
+}
+
+.adm-chat-bound-avatar--fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-2);
+}
+
+.adm-chat-bound-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-0-5);
+  min-width: 0;
+}
+
+.adm-chat-bound-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--ok);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+}
+
+.adm-chat-bound-identity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-1-5);
+  min-width: 0;
+}
+
+.adm-chat-bound-project-link {
+  color: var(--ink-1);
+  font: var(--type-name);
+  letter-spacing: var(--type-name-track);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adm-chat-bound-project-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.adm-chat-bound-bot-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px var(--sp-1-5);
+  border: var(--hairline-soft);
+  border-radius: var(--r-1);
+  background: var(--surface-1);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.adm-chat-bound-summary {
+  color: var(--ok);
+  font-weight: 500;
+}
+
+.adm-chat-bind-controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.adm-chat-bind-hint {
+  margin: 0;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  line-height: var(--leading-normal);
+}
+
+.adm-chat-bind-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.adm-chat-bind-select {
+  min-width: 220px;
+  max-width: 340px;
+  flex: 1 1 220px;
+}
+
+.adm-chat-bind-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.adm-chat-bind-option-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adm-chat-bind-option-meta {
+  color: var(--ink-4);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.adm-chat-bind-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-3);
+  border: var(--well-dashed);
+  border-radius: var(--r-2);
+  background: var(--surface-sheet);
+}
+
+.adm-chat-bind-empty p {
+  margin: 0;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  line-height: var(--leading-normal);
+}
+
 /* ── Identity links & allowed conversations split ───────────────────── */
 .adm-chat-split {
   display: grid;
@@ -1235,6 +1473,18 @@
 @media (max-width: 640px) {
   .adm-chat-meta-sep {
     display: none;
+  }
+
+  .adm-chat-kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .adm-chat-kpi-cell:nth-child(odd) {
+    border-left: none;
+  }
+
+  .adm-chat-kpi-cell:nth-child(n + 3) {
+    border-top: var(--hairline-soft);
   }
 
   .adm-chat-kpi-cell {

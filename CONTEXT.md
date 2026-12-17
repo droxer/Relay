@@ -13,8 +13,10 @@ _Avoid_: Employee (the pre-rename name; old data and daemons are upgraded by
 
 **Channel**:
 A User’s Feishu or Telegram connection for messaging Project Bots. Only its
-owner can manage its credentials, pair their account, and select it for their
-Projects. An administrator has the same personal scope as any other User.
+owner can manage its credentials, pair their account, and bind it to one of
+their Projects. Each active Channel binds to at most one Project Bot at a time,
+and can be bound from either Project Bot settings or the Channel's own
+configuration. An administrator has the same personal scope as any other User.
 
 **Skill Publication**:
 A user-owned, versioned bundle of agent instructions in the skill catalog.

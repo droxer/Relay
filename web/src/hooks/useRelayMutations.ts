@@ -624,6 +624,7 @@ export function useRelayMutations({ onTaskSaveError }: {
       void invalidateProjects();
       void invalidateIssues();
       void invalidateTeamWorkflowChoices();
+      void queryClient.invalidateQueries({ queryKey: ["channel-project"] });
     },
     onError: (error) => {
       if (error instanceof RelayApiError && error.code === "project_bot_name_taken") return;

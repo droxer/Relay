@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { projectDirectoryOptions } from "../../hooks/projectQueries";
-import type { ChatIntegration } from "../../types";
+import type { ChatIntegration, ProjectListItem } from "../../types";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { TonePill } from "../StatusPill";
@@ -26,23 +26,29 @@ export function ChannelList({ integrations, filter, onFilter, onSelect }: {
   const searchRef = useRef<HTMLInputElement>(null);
   const directory = useQuery(projectDirectoryOptions());
   // The directory is owner-scoped. An empty match says nothing about other owners.
-  const projects = new Map<string, string[]>();
+  const boundProjects = new Map<string, ProjectListItem[]>();
   for (const project of directory.data ?? []) {
     if (project.archivedAt) continue;
     for (const id of [project.feishuIntegrationId, project.telegramIntegrationId]) {
       if (!id) continue;
-      const names = projects.get(id) ?? [];
-      names.push(project.name);
-      projects.set(id, names);
+      const list = boundProjects.get(id) ?? [];
+      list.push(project);
+      boundProjects.set(id, list);
     }
   }
   const activeCount = integrations.filter((item) => item.status === "active").length;
+  const boundCount = integrations.filter((item) => (boundProjects.get(item.id)?.length ?? 0) > 0).length;
   const totalLinks = integrations.reduce((sum, item) => sum + item.identityLinkCount, 0);
   const search = filter.search.trim().toLocaleLowerCase();
   const rows = integrations.filter((channel) =>
     (filter.provider === "all" || filter.provider === channel.provider)
-    && [channel.displayName, channel.provider, channel.id, channel.tenantId, ...(projects.get(channel.id) ?? [])]
-      .some((value) => value?.toLocaleLowerCase().includes(search)),
+    && [
+      channel.displayName,
+      channel.provider,
+      channel.id,
+      channel.tenantId,
+      ...(boundProjects.get(channel.id) ?? []).flatMap((project) => [project.name, project.botName]),
+    ].some((value) => value?.toLocaleLowerCase().includes(search)),
   );
   const hasFilters = filter.provider !== "all" || filter.search.trim().length > 0;
 
@@ -57,6 +63,13 @@ export function ChannelList({ integrations, filter, onFilter, onSelect }: {
           <span className="adm-chat-kpi-label">{t("admin.v2.chat_metric_active")}</span>
           <span className="adm-chat-kpi-value tnum">
             {activeCount}
+            <span className="adm-chat-kpi-suffix">/{integrations.length}</span>
+          </span>
+        </div>
+        <div className="adm-chat-kpi-cell">
+          <span className="adm-chat-kpi-label">{t("admin.v2.chat_metric_bound")}</span>
+          <span className="adm-chat-kpi-value tnum">
+            {boundCount}
             <span className="adm-chat-kpi-suffix">/{integrations.length}</span>
           </span>
         </div>
@@ -136,17 +149,22 @@ export function ChannelList({ integrations, filter, onFilter, onSelect }: {
           <div className="adm-chat-directory-head" aria-hidden="true">
             <span />
             <span>{t("admin.v2.chat_metric_channels")}</span>
-            <span>{t("admin.v2.chat_your_projects")}</span>
+            <span>{t("admin.v2.chat_project_bot_col")}</span>
             <span className="adm-chat-col-num">{t("admin.v2.chat_metric_links")}</span>
             <span className="adm-chat-col-status">{t("admin.v2.col_status")}</span>
             <span />
           </div>
           <ul className="adm-chat-directory">
             {rows.map((channel) => {
-              const linkedProjects = projects.get(channel.id);
+              const linked = boundProjects.get(channel.id) ?? [];
+              const primaryBound = linked[0] ?? null;
               return (
                 <li key={channel.id}>
-                  <button type="button" className="adm-chat-row" onClick={() => onSelect(channel.id)}>
+                  <button
+                    type="button"
+                    className={`adm-chat-row${primaryBound ? " is-bound" : ""}`}
+                    onClick={() => onSelect(channel.id)}
+                  >
                     <ProviderAvatar provider={channel.provider} size="lg" />
                     <span className="adm-chat-name">
                       <strong>{channel.displayName}</strong>
@@ -156,10 +174,33 @@ export function ChannelList({ integrations, filter, onFilter, onSelect }: {
                       </span>
                     </span>
                     <span className="adm-chat-projects">
-                      <small className="adm-chat-mobile-label">{t("admin.v2.chat_your_projects")}</small>
-                      <span className={linkedProjects?.length ? "adm-chat-projects-value" : "adm-chat-dash"}>
-                        {linkedProjects?.join(", ") ?? (directory.isPending ? "…" : "—")}
-                      </span>
+                      <small className="adm-chat-mobile-label">{t("admin.v2.chat_project_bot_col")}</small>
+                      {primaryBound ? (
+                        <span className="adm-chat-bound-chip" title={primaryBound.botName ? `${primaryBound.name} · @${primaryBound.botName}` : primaryBound.name}>
+                          {primaryBound.botAgent?.profileImageUrl ? (
+                            <img
+                              src={primaryBound.botAgent.profileImageUrl}
+                              alt=""
+                              className="adm-chat-bound-chip-avatar"
+                            />
+                          ) : (
+                            <span className="adm-chat-bound-dot" aria-hidden="true" />
+                          )}
+                          <span className="adm-chat-bound-chip-text">
+                            <span className="adm-chat-bound-project">{primaryBound.name}</span>
+                            {primaryBound.botName ? (
+                              <span className="adm-chat-bound-bot" translate="no">@{primaryBound.botName}</span>
+                            ) : null}
+                          </span>
+                          {linked.length > 1 ? (
+                            <span className="adm-chat-bound-extra tnum">+{linked.length - 1}</span>
+                          ) : null}
+                        </span>
+                      ) : (
+                        <span className="adm-chat-unbound-label">
+                          {directory.isPending ? "…" : t("admin.v2.chat_unbound")}
+                        </span>
+                      )}
                     </span>
                     <span className="adm-chat-links tnum">
                       <small className="adm-chat-mobile-label">{t("admin.v2.chat_metric_links")} · </small>

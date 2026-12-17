@@ -87,3 +87,16 @@ export function deleteChatAllowedConversation(
     { method: "DELETE" },
   );
 }
+
+export function bindChannelProjectBot(
+  integrationId: string,
+  projectId: string | null,
+): Promise<{
+  integration: ChatIntegration;
+  boundProject: { id: string; name: string; botName?: string } | null;
+}> {
+  return apiJson(
+    `/chat-integrations/${encodeURIComponent(integrationId)}/project-bot`,
+    { method: "PUT", body: { projectId } },
+  );
+}

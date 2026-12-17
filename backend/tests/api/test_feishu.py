@@ -154,7 +154,7 @@ def test_feishu_project_conversation(setup_env, monkeypatch, numbered):
     message["content"] = json.dumps({"text": "When?"})
     assert client.post(url, json=event).status_code == 200
     assert not replies
-    saved = client.put(bot_url, json=body).json()["project"]
+    assert client.put(bot_url, json=body).status_code == 200
     assert client.get(options).json()["selected"] == connection
     directory = client.get("/api/v1/projects?view=directory").json()["projects"]
     assert next(row for row in directory if row["id"] == project["id"])["feishuIntegrationId"] == connection
@@ -194,7 +194,13 @@ def test_feishu_project_conversation(setup_env, monkeypatch, numbered):
             "members": [],
         },
     ).json()["project"]
-    second = client.put(
+    other_options = client.get(f"/api/v1/feishu/projects/{other['id']}").json()
+    assert other_options["selected"] is None
+    assert other_options["connections"][0]["id"] == connection
+    assert other_options["connections"][0]["boundProject"] == {
+        "id": project["id"], "name": project["name"], "botName": "Atlas",
+    }
+    conflict = client.put(
         f"/api/v1/projects/{other['id']}/manager",
         json={
             **body,
@@ -202,25 +208,113 @@ def test_feishu_project_conversation(setup_env, monkeypatch, numbered):
             "agent": {**body["agent"], "displayName": "Nova"},
         },
     )
+    assert conflict.status_code == 409
+    assert conflict.json()["detail"] == "feishu_connection_already_bound"
+    # A project without a Project Bot cannot be bound from the channel side.
+    bind_url = f"/api/v1/chat-integrations/{connection}/project-bot"
+    assert client.put(bind_url, json={"projectId": other["id"]}).status_code == 409
+    second = client.put(
+        f"/api/v1/projects/{other['id']}/manager",
+        json={
+            "expectedVersion": other["version"],
+            "agent": {**body["agent"], "displayName": "Nova"},
+        },
+    )
     assert second.status_code == 200, second.text
-    message["message_id"] = "om_3"
-    assert client.post(url, json=event).status_code == 200
-    menu = replies.pop()
-    assert "@Atlas" in menu and "@Nova" in menu
-    assert len(threads) == 2
+    # Binding from the channel side transfers the channel exclusively to `other`.
+    rebound = client.put(bind_url, json={"projectId": other["id"]})
+    assert rebound.status_code == 200, rebound.text
+    assert rebound.json()["boundProject"] == {"id": other["id"], "name": "Second", "botName": "Nova"}
+    assert client.get(options).json()["selected"] is None
+    assert client.get(f"/api/v1/feishu/projects/{other['id']}").json()["selected"] == connection
     message.update(message_id="om_4", content=json.dumps({"text": "@Nova\nWhat next?"}))
     assert client.post(url, json=event).status_code == 200
     assert replies.pop() == "Tomorrow"
     assert len(threads) == 3 and threads[-1] != threads[0]
     assert app.state.context.session_store.get_session_header(threads[-1])["projectId"] == other["id"]
-    assert (
-        client.put(bot_url, json={**body, "expectedVersion": saved["version"], "feishuIntegrationId": None}).status_code
-        == 200
-    )
+    unbound = client.put(bind_url, json={"projectId": None})
+    assert unbound.status_code == 200, unbound.text
+    assert unbound.json()["boundProject"] is None
+    replies.clear()
     message.update(message_id="om_5", content=json.dumps({"text": "@Atlas Hello"}))
     assert client.post(url, json=event).status_code == 200
-    assert "@Atlas" not in replies.pop()
+    assert not replies
     assert len(threads) == 3
+
+
+def test_multiple_channels_same_provider_and_direct_binding(setup_env):
+    app, client, node, project, *_ = setup_env
+    manager._ready(app, node)
+    store = app.state.context.chat_store
+    owner = project["ownerUserId"]
+
+    def make_active_channel(name: str, app_id: str) -> str:
+        channel_id = store.create_integration(
+            {
+                "provider": "feishu",
+                "displayName": name,
+                "config": {"appId": app_id},
+                "secrets": {"verificationToken": "verify", "appSecret": "test"},
+            },
+            owner_user_id=owner,
+        )["id"]
+        store.add_identity_link(channel_id, {"userId": owner, "externalUserId": f"ou_{app_id}"})
+        store.add_allowed_conversation(channel_id, {"conversationId": f"oc_{app_id}", "label": "DM"})
+        store.check_integration(channel_id, provider_health=(True, "OK"))
+        store.activate_integration(channel_id)
+        return channel_id
+
+    ch1 = make_active_channel("Feishu Alpha", "cli_alpha")
+    ch2 = make_active_channel("Feishu Beta", "cli_beta")
+    draft = store.create_integration(
+        {"provider": "feishu", "displayName": "Feishu Draft", "config": {"appId": "cli_draft"}},
+        owner_user_id=owner,
+    )["id"]
+
+    other = client.post(
+        "/api/v1/projects",
+        json={"name": "Beta Project", "daemonNodeId": node["id"], "members": []},
+    ).json()["project"]
+    bot_profile = {"displayName": "Atlas", "executorKind": "codex", "defaultRole": "planner"}
+    p1 = client.put(
+        f"/api/v1/projects/{project['id']}/manager",
+        json={"agent": bot_profile, "expectedVersion": project["version"], "feishuIntegrationId": ch1},
+    )
+    assert p1.status_code == 200, p1.text
+
+    # Inactive channel cannot bind directly.
+    assert client.put(
+        f"/api/v1/chat-integrations/{draft}/project-bot",
+        json={"projectId": project["id"]},
+    ).status_code == 409
+    assert client.put(
+        f"/api/v1/chat-integrations/{ch1}/project-bot",
+        json={"projectId": "nonexistent"},
+    ).status_code == 404
+
+    # Second project sees both channels, with ch1 marked as bound to project 1 and ch2 available.
+    choices_resp = client.get(f"/api/v1/feishu/projects/{other['id']}").json()["connections"]
+    by_id = {item["id"]: item for item in choices_resp}
+    assert set(by_id) == {ch1, ch2}
+    assert by_id[ch1]["boundProject"] == {"id": project["id"], "name": project["name"], "botName": "Atlas"}
+    assert by_id[ch2]["boundProject"] is None
+
+    # Second project can bind ch2 while ch1 stays bound to project 1.
+    p2 = client.put(
+        f"/api/v1/projects/{other['id']}/manager",
+        json={
+            "agent": {**bot_profile, "displayName": "Nova"},
+            "expectedVersion": other["version"],
+            "feishuIntegrationId": ch2,
+        },
+    )
+    assert p2.status_code == 200, p2.text
+    choices_after = {
+        item["id"]: item
+        for item in client.get(f"/api/v1/feishu/projects/{project['id']}").json()["connections"]
+    }
+    assert choices_after[ch1]["boundProject"]["id"] == project["id"]
+    assert choices_after[ch2]["boundProject"] == {"id": other["id"], "name": "Beta Project", "botName": "Nova"}
 
 
 def test_feishu_probe_and_reply(monkeypatch):

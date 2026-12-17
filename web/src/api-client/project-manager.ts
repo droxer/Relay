@@ -9,8 +9,20 @@ export function getProjectManager(id: string, signal?: AbortSignal): Promise<Pro
 export function listThreadProposals(projectId: string, threadId: string, signal?: AbortSignal): Promise<{ proposals: ManagerProposal[] }> {
   return apiJson(`${path(projectId)}/proposals?${new URLSearchParams({ threadId })}`, { signal });
 }
+export interface ProjectChannelBoundProject {
+  id: string;
+  name: string;
+  botName?: string;
+}
+
+export interface ProjectChannelConnection {
+  id: string;
+  name: string;
+  boundProject?: ProjectChannelBoundProject | null;
+}
+
 export function channelOptions(id: string, provider: "feishu" | "telegram", signal?: AbortSignal): Promise<{
-  selected: string | null; connections: { id: string; name: string }[];
+  selected: string | null; connections: ProjectChannelConnection[];
 }> {
   return apiJson(`/${provider}/projects/${encodeURIComponent(id)}`, { signal });
 }
