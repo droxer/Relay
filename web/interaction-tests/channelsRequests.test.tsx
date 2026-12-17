@@ -21,7 +21,7 @@ it("opens a personal channel without fetching admin users, agents or computers",
   const fetchRoute = vi.fn(async (input: RequestInfo | URL) => {
     const path = new URL(String(input), "https://relay.test").pathname;
     if (path.endsWith("/chat-integrations")) return Response.json({ integrations: [integration] });
-    return Response.json({ nodes: [] });
+    return Response.json({ projects: [] });
   });
   vi.stubGlobal("fetch", fetchRoute);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -29,7 +29,10 @@ it("opens a personal channel without fetching admin users, agents or computers",
   render(<QueryClientProvider client={client}><DialogProvider><ChannelsPage /></DialogProvider></QueryClientProvider>);
   const requests = () => fetchRoute.mock.calls.map(([url]) => new URL(String(url), "https://relay.test").pathname);
   fireEvent.click(await screen.findByRole("button", { name: /Telegram account/ }));
-  expect(screen.queryByRole("combobox", { name: "admin.v2.chat_agent_placeholder" })).toBeNull();
+  const code = await screen.findByLabelText("admin.v2.channel_code");
+  const pairing = within(code.closest("form")!);
+  expect(pairing.queryByRole("combobox")).toBeNull();
+  expect(pairing.queryByRole("textbox")).toBeNull();
   expect(requests()).toEqual(["/api/v1/chat-integrations", "/api/v1/projects"]);
 });
 
