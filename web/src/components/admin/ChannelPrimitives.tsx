@@ -12,6 +12,7 @@ import {
   ICON,
 } from "../icons";
 import { ProviderGlyph } from "../ProviderGlyph";
+import { FeishuGuide } from "./FeishuGuide";
 import { useTranslation } from "react-i18next";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Button } from "@/components/ui/button";
@@ -202,6 +203,7 @@ export function ChannelCreateForm({
           <li>{t(provider === "feishu" ? "admin.v2.chat_credentials_feishu" : "admin.v2.chat_credentials_telegram")}</li>
         </ol>
       </div>
+      {provider === "feishu" && <FeishuGuide />}
       <ChannelSection title={t("admin.v2.chat_connection_title")} step="2">
         <div className="adm-chat-fields">
           <Field

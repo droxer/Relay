@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { FeishuGuide } from "./FeishuGuide";
 import { useTranslation } from "react-i18next";
 import {
   deleteChatAllowedConversation,
@@ -302,6 +303,8 @@ export function ChannelDetail({
               );
             })}
           </div>
+
+          {selected.provider === "feishu" && <FeishuGuide key={selected.id} channel={selected} />}
 
           <ChannelSection
             title={t("admin.v2.chat_advanced")}

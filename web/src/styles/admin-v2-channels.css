@@ -876,6 +876,37 @@
   overflow-wrap: anywhere;
 }
 
+.adm-chat-feishu-help {
+  display: grid;
+  gap: var(--sp-2);
+  grid-template-columns: minmax(0, 1fr);
+  font: var(--type-meta);
+}
+
+.adm-chat-feishu-help > a {
+  justify-self: start;
+}
+
+.adm-chat-feishu-help summary {
+  cursor: pointer;
+  color: var(--ink-1);
+  font-weight: 600;
+}
+
+.adm-chat-feishu-help ol {
+  gap: var(--sp-3);
+  margin-block: var(--sp-3);
+}
+
+.adm-chat-feishu-help strong,
+.adm-chat-feishu-help code {
+  display: block;
+}
+
+.adm-chat-feishu-help p {
+  margin: var(--sp-1) 0 0;
+}
+
 .adm-chat-guide strong {
   color: var(--ink-1);
   font: var(--type-meta);

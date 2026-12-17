@@ -66,7 +66,17 @@ it.each(["feishu", "telegram"])("guides a %s user through setup, pairing and act
   expect(feishu.getAttribute("aria-checked")).toBe("true");
   const guideLink = (provider: string) => screen.getByRole("link", { name: `admin.v2.chat_open_${provider}` });
   expect(guideLink("feishu").getAttribute("href")).toBe("https://open.feishu.cn/app");
+  const manual = screen.getByText("admin.v2.feishu_guide");
+  const steps = manual.closest("details")!;
+  expect(steps.open).toBe(false);
+  fireEvent.click(manual);
+  expect(steps.open).toBe(true);
+  expect(within(steps).getAllByRole("listitem")).toHaveLength(5);
+  expect(within(steps).getByText("admin.v2.feishu_guide_find")).toBeTruthy();
+  expect(within(steps).getByText("admin.v2.feishu_guide_silent")).toBeTruthy();
+  expect(screen.queryByText("admin.v2.feishu_open_bot")).toBeNull();
   fireEvent.click(screen.getByRole("radio", { name: "Telegram" }));
+  expect(screen.queryByText("admin.v2.feishu_guide")).toBeNull();
   expect(guideLink("telegram").getAttribute("href")).toBe("https://t.me/BotFather");
   expect(screen.queryByText("admin.v2.chat_credentials_feishu")).toBeNull();
   expect(screen.getByText("admin.v2.chat_public_url_help")).toBeTruthy();
@@ -93,12 +103,16 @@ it.each(["feishu", "telegram"])("guides a %s user through setup, pairing and act
   expect(writeText).toHaveBeenCalledWith(`https://relay.test/api/v1/${provider}/events/chat_1`);
   Reflect.deleteProperty(navigator, "clipboard");
   if (telegram) {
+    expect(screen.queryByText("admin.v2.feishu_open_bot")).toBeNull();
     expect(bodies[0]).toMatchObject({ provider, config: { delivery: "relay" }, secrets: { botToken: "secret" } });
     fireEvent.click(button("chat_register"));
     await screen.findByText("admin.v2.chat_replace");
     fireEvent.click(screen.getAllByRole("button", { name: "admin.v2.chat_register" }).at(-1)!);
     await waitFor(() => expect(requests).toContain("/api/v1/chat-integrations/chat_1/telegram-webhooks"));
   } else {
+    const openBot = screen.getByRole("link", { name: "admin.v2.feishu_open_bot" });
+    expect(openBot.getAttribute("href")).toBe("https://applink.feishu.cn/client/bot/open?appId=cli_app");
+    expect(screen.getByText("admin.v2.feishu_guide")).toBeTruthy();
     expect(bodies[0]).toMatchObject({ provider, config: { appId: "cli_app" },
       secrets: { appSecret: "secret", verificationToken: "verify" } });
   }
@@ -119,9 +133,11 @@ it.each(["feishu", "telegram"])("guides a %s user through setup, pairing and act
   fireEvent.click(button("chat_check"));
   await waitFor(() => expect(button("chat_activate").disabled).toBe(false));
   fireEvent.click(button("chat_activate"));
-  expect(await screen.findByText("admin.v2.channel_next")).toBeTruthy();
-  expect(document.activeElement?.getAttribute("data-channel-step")).toBe("success");
-  expect(screen.getByRole("link", { name: "workflow.open_projects" }).getAttribute("href")).toBe("/projects");
+  const projects = await screen.findByRole("link", { name: "workflow.open_projects" });
+  expect(projects.getAttribute("href")).toBe("/projects");
+  const success = projects.closest<HTMLElement>('[data-channel-step="success"]')!;
+  expect(document.activeElement).toBe(success);
+  expect(within(success).getByText("admin.v2.channel_next")).toBeTruthy();
 });
 
 function renderDirectory() {
