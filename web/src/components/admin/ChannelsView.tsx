@@ -35,15 +35,22 @@ import { useKeyChange } from "../../hooks/useKeyChange";
 
 const CHAT_INTEGRATIONS_KEY = ["admin", "chat-integrations"] as const;
 
+export interface ChannelSummary {
+  total: number;
+  active: number;
+}
+
 export function ChannelsView({
   createOpen: createOpenProp,
   onCreateOpenChange,
   onHasChannelsChange,
+  onSummaryChange,
   showToolbarCreate = true,
 }: {
   createOpen?: boolean;
   onCreateOpenChange?: (open: boolean) => void;
   onHasChannelsChange?: (hasChannels: boolean) => void;
+  onSummaryChange?: (summary: ChannelSummary) => void;
   /** When false, Create lives only in an external header action (Channels route). */
   showToolbarCreate?: boolean;
 } = {}) {
@@ -112,6 +119,7 @@ export function ChannelsView({
   const integrations = (query.data ?? []).filter((integration) => integration.provider === "telegram" || integration.provider === "feishu");
   const selected = integrations.find(item => item.id === selectedId);
   const hasChannels = integrations.length > 0;
+  const activeCount = integrations.filter((item) => item.status === "active").length;
 
   // Opening a row halfway down a long list should always reveal its heading.
   useEffect(() => {
@@ -131,6 +139,10 @@ export function ChannelsView({
   useEffect(() => {
     onHasChannelsChange?.(hasChannels);
   }, [hasChannels, onHasChannelsChange]);
+
+  useEffect(() => {
+    onSummaryChange?.({ total: integrations.length, active: activeCount });
+  }, [integrations.length, activeCount, onSummaryChange]);
 
   // The create drawer only exists beside a channel list; losing the last
   // channel closes it. Local state follows in this render; a controlling
