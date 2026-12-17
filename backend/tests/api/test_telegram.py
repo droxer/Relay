@@ -88,7 +88,9 @@ def test_telegram_project_conversation(setup_env, monkeypatch, decision):
             if decision == "allow":
                 assert len(prompt_attempts) == 2
             assert replies, "No permission prompt reached Telegram"
-            prompt = replies.pop()["text"]
+            payload = replies.pop()
+            assert {e["type"] for e in payload["entities"]} == {"bold", "pre", "code"}
+            prompt = payload["text"]
             assert "Bash" in prompt and "pwd" in prompt
             action = next(line for line in prompt.splitlines() if line.startswith("/" + decision + " "))
             for bad in (action + " extra", action.replace("perm_12345678", "perm_aaaaaaaa")):
@@ -133,6 +135,9 @@ def test_telegram_project_conversation(setup_env, monkeypatch, decision):
     assert not replies
     assert client.post(url, json=event, headers=callback).status_code == 200
     payload = {"userId": "@alice", "code": replies.pop()["text"]}
+    start = {"message": {**message, "text": "/start"}}
+    assert client.post(url, json=start, headers=callback).status_code == 200
+    assert "/link" in replies.pop()["text"]
     assert client.post(admin + "/feishu-links", headers=headers, json=payload).status_code == 400
     linked = client.post(admin + "/telegram-links", headers=headers, json=payload)
     assert linked.status_code == 200, linked.text
@@ -153,6 +158,10 @@ def test_telegram_project_conversation(setup_env, monkeypatch, decision):
     assert client.get(options).json()["selected"] == connection
     directory = client.get("/api/v1/projects?view=directory").json()["projects"]
     assert next(row for row in directory if row["id"] == project["id"])["telegramIntegrationId"] == connection
+    help_event = {"message": {**message, "text": "/help"}}
+    assert client.post(url, json=help_event, headers=callback).status_code == 200
+    assert "@Atlas" in replies.pop()["text"]
+    assert not threads
     if decision == "unbound":
         assert client.post(url, json=event, headers=callback).status_code == 200
         assert threads and not replies
@@ -231,6 +240,7 @@ def test_permission_preview_keeps_runtime_text_separate_from_commands():
         {"botName": "Atlas", "botAgentId": "bot"},
         {"id": "perm_12345678", "toolName": "Bash\n/allow fake", "input": "pwd\n/deny fake\n" + "x" * 4000},
     )
+    message = message.text
     assert len(message) <= 4096
     assert [line for line in message.splitlines() if line.startswith("/")] == [
         "/allow bot perm_12345678", "/deny bot perm_12345678",

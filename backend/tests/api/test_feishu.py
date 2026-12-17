@@ -9,6 +9,7 @@ from cryptography.fernet import Fernet
 import test_project_manager_api as manager
 from relay.api.chat import project_bots as feishu
 from relay.chat import feishu as provider
+from relay.chat.formatting import assistant_message
 from relay.chat.provider_health import probe_chat_integration
 
 setup_env = manager.setup_env
@@ -20,7 +21,8 @@ def channels(monkeypatch):
     monkeypatch.setenv("RELAY_CHAT_SECRET_KEY", Fernet.generate_key().decode())
 
 
-def test_feishu_project_conversation(setup_env, monkeypatch):
+@pytest.mark.parametrize("numbered", [False, True])
+def test_feishu_project_conversation(setup_env, monkeypatch, numbered):
     app, client, node, project, *_ = setup_env
     manager._ready(app, node)
     store = app.state.context.chat_store
@@ -53,7 +55,9 @@ def test_feishu_project_conversation(setup_env, monkeypatch):
             prompt = replies.pop()
             assert "@Nova" in prompt and "Which day?" in prompt and "Tomorrow" in prompt
             action = next(line for line in prompt.splitlines() if line.startswith("/answer "))
-            for invalid in (action, action.replace("/answer", "/allow"), action + "\nTomorrow\nExtra"):
+            pick = next(line for line in prompt.splitlines() if line.startswith("/pick "))
+            assert "1) Tomorrow — Morning" in prompt
+            for invalid in (action, action.replace("/answer", "/allow"), action + "\nTomorrow\nExtra", pick + "\n3"):
                 bad = {**message, "message_id": "om_invalid", "content": json.dumps({"text": invalid})}
                 callback = {**event, "event": {**event["event"], "message": bad}}
                 assert client.post(url, json=callback).status_code == 200
@@ -61,7 +65,7 @@ def test_feishu_project_conversation(setup_env, monkeypatch):
                 assert app.state.session_store.pending_permissions(threads[-1])
             for index, expected in enumerate(("Answer sent.", "No matching open permission")):
                 answer = {**message, "message_id": f"om_answer_{index}",
-                          "content": json.dumps({"text": action + "\nTomorrow"})}
+                          "content": json.dumps({"text": pick + "\n2,1" if numbered else action + "\nTomorrow"})}
                 callback = {**event, "event": {**event["event"], "message": answer}}
                 assert client.post(url, json=callback).status_code == 200
                 assert replies.pop().startswith(expected)
@@ -70,7 +74,7 @@ def test_feishu_project_conversation(setup_env, monkeypatch):
                 params={"sessionId": threads[-1]},
                 headers={"Authorization": f"Bearer token_{node['id']}"},
             )
-            assert poll.json() == {"status": "allow", "answers": {"day": ["Tomorrow"]}}
+            assert poll.json() == {"status": "allow", "answers": {"day": ["Friday", "Tomorrow"] if numbered else ["Tomorrow"]}}
         else:
             command = manager._take_command(app, node)
             threads.append(command["sessionId"])
@@ -85,7 +89,9 @@ def test_feishu_project_conversation(setup_env, monkeypatch):
                         **{k: command[k] for k in ("leaseId", "sessionId", "runId", "agent")},
                         "request": {
                             "id": "perm_01234567", "toolName": "AskUserQuestion", "input": "",
-                            "questions": [{"id": "day", "text": "Which day?", "options": [{"label": "Tomorrow"}]}],
+                            "questions": [{"id": "day", "text": "Which day?", "multiSelect": True,
+                                           "options": [{"label": "Tomorrow", "description": "Morning"},
+                                                       {"label": "Friday"}]}],
                         },
                     },
                 )
@@ -97,7 +103,7 @@ def test_feishu_project_conversation(setup_env, monkeypatch):
         manager._complete(app, node, command, threads[-1], agent_log=log)
 
     async def reply(settings, message_id, text):
-        replies.append(text)
+        replies.append(text if isinstance(text, str) else text.text)
 
     monkeypatch.setattr(provider, "reply", reply)
     monkeypatch.setattr(feishu, "asyncio", SimpleNamespace(sleep=finish))
@@ -233,6 +239,12 @@ def test_feishu_probe_and_reply(monkeypatch):
             return httpx.Response(200, json={"code": 0, "tenant_access_token": "access"})
         assert request.url.path == "/open-apis/im/v1/messages/om_1/reply"
         assert request.headers["Authorization"] == "Bearer access"
+        if body["msg_type"] == "post":
+            assert json.loads(body["content"])["en_us"]["content"] == [
+                [{"tag": "text", "text": "完成", "style": ["bold"]}]
+            ]
+            sent.append("rich")
+            return httpx.Response(200, json={"code": 0})
         assert body["msg_type"] == "text"
         ids.append(body["uuid"])
         sent.append(json.loads(body["content"])["text"])
@@ -244,5 +256,6 @@ def test_feishu_probe_and_reply(monkeypatch):
     asyncio.run(provider.reply(settings, "om_1", "明天"))
     asyncio.run(provider.reply(settings, "om_1", "Final answer"))
     asyncio.run(provider.reply(settings, "om_1", "Final answer"))
-    assert sent == ["明天", "Final answer", "Final answer"]
+    asyncio.run(provider.reply(settings, "om_1", assistant_message("**完成**")))
+    assert sent == ["明天", "Final answer", "Final answer", "rich"]
     assert ids[0] != ids[1] == ids[2]
