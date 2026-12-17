@@ -5,6 +5,10 @@ import en from "../src/i18n/locales/en/public.json";
 import { LandingScreen } from "../src/components/landing/LandingScreen";
 import { useWaitlistEnabled } from "../src/hooks/useAuthStatus";
 
+// The landing screenshots use an uncontrolled trigger; exercise the real
+// primitive here rather than the global controlled-dialog lifecycle stub.
+vi.unmock("@/components/ui/dialog");
+
 const locale = vi.hoisted(() => ({ language: "en" }));
 vi.mock("../src/hooks/useAuthStatus", () => ({ useWaitlistEnabled: vi.fn() }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({
@@ -86,6 +90,36 @@ it("shows the screenshots cut for the active theme", () => {
   render(<LandingScreen />);
   const hero = screen.getByRole("img", { name: en.landing.hero_alt });
   expect(hero.getAttribute("src")).toBe("/landing/home-light.webp");
+});
+
+it("opens the selected screenshot, lets readers zoom, and closes it", async () => {
+  vi.mocked(useWaitlistEnabled).mockReturnValue(null);
+  render(<LandingScreen />);
+  const alt = en.landing.tour_threads_alt;
+  fireEvent.click(screen.getByRole("button", { name: `${en.landing.image_expand}: ${alt}` }));
+  const viewer = await screen.findByRole("dialog", { name: alt });
+  const image = within(viewer).getByRole("img", { name: alt });
+  expect(image.getAttribute("src")).toBe("/landing/threads.webp");
+  expect(image.classList.contains("is-zoomed")).toBe(true);
+  fireEvent.click(within(viewer).getByRole("button", { name: en.landing.image_fit }));
+  expect(image.classList.contains("is-zoomed")).toBe(false);
+  fireEvent.click(within(viewer).getByRole("button", { name: en.landing.image_original }));
+  expect(image.classList.contains("is-zoomed")).toBe(true);
+  fireEvent.click(within(viewer).getByRole("button", { name: en.landing.image_close }));
+  expect(screen.queryByRole("dialog", { name: alt })).toBeNull();
+});
+
+it("starts with office work and keeps the six capabilities available in both examples", () => {
+  vi.mocked(useWaitlistEnabled).mockReturnValue(null);
+  render(<LandingScreen />);
+  const story = screen.getByRole("region", { name: en.landing.story_title });
+  expect(within(story).getByRole("heading", { name: en.landing.story_office_title })).toBeTruthy();
+  for (const audience of ["office", "developer"] as const) {
+    fireEvent.click(within(story).getByRole("button", { name: en.landing[`story_${audience}_label`] }));
+    for (const stage of ["project", "connections", "workflow", "automation", "mcp", "channel"] as const) {
+      expect(within(story).getByText(en.landing[`story_${audience}_${stage}_title`])).toBeTruthy();
+    }
+  }
 });
 
 it("flips the theme from the bar", () => {

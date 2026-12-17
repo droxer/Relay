@@ -9,25 +9,21 @@ import {
   LANDING_HIGHLIGHTS,
   LANDING_LANGUAGES,
   LANDING_PRINCIPLES,
-  LANDING_SHOT_SIZE,
   LANDING_SHOWCASE_SHOT,
-  LANDING_SHOWCASE_SIZES,
   LANDING_STEPS,
   LANDING_TOUR,
-  LANDING_TOUR_SIZES,
   RELAY_GITHUB_URL,
   landingCtas,
-  landingShotSrc,
-  landingShotSrcSet,
   type LandingCta,
   type LandingHighlight,
-  type LandingShot,
 } from "../../lib/landing";
 import { RelayMark } from "../RelayMark";
 import { AutomationRunning, ChevronDownIcon, ICON, NavComputer, NavSkills, NavWorkflows, PrefLanguage, ThemeDark, ThemeLight } from "../icons";
 import { PublicLink } from "../waitlist/PublicLink";
 import { GithubLink, GithubMark } from "./GithubMark";
 import { LandingHero, PolicyLinks } from "./LandingHero";
+import { LandingShot as Shot } from "./LandingShot";
+import { LandingStories, LandingFaq } from "./LandingStories";
 import { LandingInstallCommand } from "./LandingInstallCommand";
 
 const HOW_ID = "landing-how";
@@ -112,28 +108,6 @@ function CtaLink({ cta, tone }: { cta: LandingCta; tone: "primary" | "secondary"
     <PublicLink href={cta.href} className={`landing-button landing-button-${tone}`}>
       {t(cta.labelKey)}
     </PublicLink>
-  );
-}
-
-/** A real product screenshot in the visitor's language and active theme. */
-function Shot({ shot, alt, eager = false }: { shot: LandingShot; alt: string; eager?: boolean }) {
-  const { i18n } = useTranslation();
-  const theme = useResolvedTheme();
-  return (
-    <figure className="landing-shot">
-      {/* eslint-disable-next-line @next/next/no-img-element -- static export (no next/image optimizer); pre-sized webp screenshots */}
-      <img
-        src={landingShotSrc(shot, i18n.language, theme)}
-        srcSet={landingShotSrcSet(shot, i18n.language, theme)}
-        sizes={shot === LANDING_SHOWCASE_SHOT ? LANDING_SHOWCASE_SIZES : LANDING_TOUR_SIZES}
-        alt={alt}
-        width={LANDING_SHOT_SIZE.width}
-        height={LANDING_SHOT_SIZE.height}
-        loading={eager ? "eager" : "lazy"}
-        fetchPriority={eager ? "high" : undefined}
-        decoding="async"
-      />
-    </figure>
   );
 }
 
@@ -270,7 +244,7 @@ export function LandingScreen({
                 {t(ctas.secondary.labelKey)}
               </PublicLink>
             ) : (
-              <SectionLink id={HOW_ID} className="landing-inline-link" label={t("landing.cta_secondary")} />
+              <SectionLink id="landing-story" className="landing-inline-link" label={t("landing.cta_secondary")} />
             )}
           </>}
           install={<LandingInstallCommand />}
@@ -291,6 +265,8 @@ export function LandingScreen({
             </ul>
           }
         />
+
+        <LandingStories />
 
         {/* 2. How it works: 3 concise steps */}
         <section className="landing-section" id={HOW_ID} tabIndex={-1} aria-labelledby="landing-how-title">
@@ -333,8 +309,8 @@ export function LandingScreen({
 
                   <p className="landing-cap-flow">{t(card.flowKey)}</p>
 
-                  <div className="landing-cap-scenarios">
-                    <p className="landing-cap-scenarios-label">{t("landing.cap_scenarios_label")}</p>
+                  <details className="landing-cap-scenarios">
+                    <summary className="landing-disclosure">{t("landing.cap_scenarios_label")}</summary>
                     <ul className="landing-cap-list">
                       {card.scenarios.map((scenario) => (
                         <li className="landing-cap-scenario" key={scenario.titleKey}>
@@ -343,7 +319,7 @@ export function LandingScreen({
                         </li>
                       ))}
                     </ul>
-                  </div>
+                  </details>
                 </article>
               ))}
             </div>
@@ -408,6 +384,8 @@ export function LandingScreen({
             </div>
           </div>
         </section>
+
+        <LandingFaq />
 
         {/* 5. Closing CTA */}
         <section className="landing-section landing-cta-band" aria-labelledby="landing-closer-title">
