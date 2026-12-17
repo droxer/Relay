@@ -539,6 +539,12 @@ fails if a page throws, renders an error boundary, never reaches its ready
 selector, or requests an API path the fixtures do not answer. It uses the
 Chromium that Playwright installs (`npx playwright install chromium`).
 
+The Traditional Chinese snapshots show their own sample tasks and
+conversations; the English and Simplified Chinese ones keep the English sample
+data. The translations live in `script/readme-snapshots/sample-copy-zh-TW.mjs`
+and are keyed by the English string, so one entry translates every place that
+string appears — a task title, a thread goal, a line of an agent's answer.
+
 For a token-gated bootstrap instead, set `RELAY_ADMIN_TOKEN` and create the
 first admin explicitly:
 

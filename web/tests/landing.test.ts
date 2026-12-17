@@ -40,6 +40,11 @@ describe("landingShotSrc", () => {
     assert.equal(landingShotSrc("threads", "zh-CN"), "/landing/threads-zh-CN.webp");
   });
 
+  it("serves the Traditional Chinese screenshot", () => {
+    assert.equal(landingShotSrc("threads", "zh-TW", "light", 800), "/landing/threads-light-zh-TW-800w.webp");
+    assert.equal(landingShotSrc("teams", "zh-TW"), "/landing/teams-zh-CN.webp");
+  });
+
   it("serves the light cut under the light theme", () => {
     assert.equal(landingShotSrc("threads", "en", "light"), "/landing/threads-light.webp");
     assert.equal(landingShotSrc("teams", "zh-CN", "light"), "/landing/teams-light-zh-CN.webp");
@@ -64,10 +69,10 @@ describe("landingShotSrc", () => {
     );
   });
 
-  it("ships every screenshot the page asks for, in both languages, both themes, and every width", () => {
+  it("ships every screenshot the page asks for, in all languages, both themes, and every width", () => {
     const shots = [LANDING_SHOWCASE_SHOT, ...LANDING_TOUR.map((item) => item.shot)];
     for (const shot of shots) {
-      for (const language of ["en", "zh-CN"]) {
+      for (const language of ["en", "zh-CN", "zh-TW"]) {
         for (const theme of ["dark", "light"] as const) {
           for (const width of LANDING_SHOT_WIDTHS) {
             const file = path.join(webRoot, "public", landingShotSrc(shot, language, theme, width));

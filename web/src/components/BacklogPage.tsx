@@ -2,6 +2,7 @@
 
 import "../styles/features/backlog.css";
 import "../styles/features/backlog-list.css";
+import "../styles/features/project-page.css";
 
 
 

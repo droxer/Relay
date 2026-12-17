@@ -4,7 +4,13 @@
    web/src/types.ts and relay-core, so the pages render exactly as they do
    against a backend. Timestamps are relative to the moment of capture: a
    snapshot always reads "12m ago", never a date that has drifted into the
-   past. */
+   past.
+
+   The data below is English. A capture that asks for Traditional Chinese
+   reads its own words for the sample copy (sample-copy-zh-TW.mjs); every
+   other language keeps the English below exactly as it is. */
+
+import { ZH_TW_SAMPLE_COPY } from "./sample-copy-zh-TW.mjs";
 
 const NOW = Date.now();
 const MINUTE = 60_000;
@@ -13,7 +19,17 @@ const DAY = 24 * HOUR;
 
 const ago = (ms) => new Date(NOW - ms).toISOString();
 const dateOnly = (offsetDays) => new Date(NOW + offsetDays * DAY).toISOString().slice(0, 10);
-const jsonl = (records) => records.map((record) => JSON.stringify(record)).join("\n") + "\n";
+
+/* The conversations are JSONL, so their turns are translated record by
+   record rather than as one opaque string; the registry is how the
+   translator tells a conversation from any other string. */
+const jsonlRecords = new Map();
+
+const jsonl = (records) => {
+  const text = records.map((record) => JSON.stringify(record)).join("\n") + "\n";
+  jsonlRecords.set(text, records);
+  return text;
+};
 
 const USER = "ada";
 const WORKSPACE_ROOT = "/Users/ada/relay-workspace";
@@ -702,8 +718,60 @@ export function currentUser(language, theme = "dark") {
   };
 }
 
-/** The JSON body for one GET, or `undefined` when the path is not enumerated. */
+/* The language the capture asked for. Only zh-TW ships its own sample copy;
+   the English and Simplified Chinese snapshots keep the English data below. */
+const SAMPLE_COPY = { "zh-TW": ZH_TW_SAMPLE_COPY };
+
+const copyFor = (language) => (Object.hasOwn(SAMPLE_COPY, language) ? SAMPLE_COPY[language] : {});
+
+/** One sample string in the capture's language. Multi-line copy (an agent's
+    answer, a report) is translated line by line, so the commands and code
+    blocks inside it stay exactly as they are. */
+function copyString(text, copy) {
+  if (Object.hasOwn(copy, text)) return copy[text];
+  if (!text.includes("\n")) return text;
+  const lines = text.split("\n");
+  const translated = lines.map((line) => (Object.hasOwn(copy, line) ? copy[line] : line));
+  return translated.every((line, index) => line === lines[index]) ? text : translated.join("\n");
+}
+
+/** Every sample string in a body, in the capture's language. Values with no
+    translation — ids, statuses, commands, file paths, names — stay as they
+    are, and a body with nothing to translate is returned untouched. */
+function localize(value, copy) {
+  if (typeof value === "string") {
+    const records = jsonlRecords.get(value);
+    if (records) {
+      const localized = localize(records, copy);
+      return localized === records ? value : jsonl(localized);
+    }
+    return copyString(value, copy);
+  }
+  if (Array.isArray(value)) {
+    const localized = value.map((item) => localize(item, copy));
+    return localized.every((item, index) => item === value[index]) ? value : localized;
+  }
+  if (value && typeof value === "object") {
+    const localized = {};
+    let changed = false;
+    for (const [key, item] of Object.entries(value)) {
+      const next = localize(item, copy);
+      if (next !== item) changed = true;
+      localized[key] = next;
+    }
+    return changed ? localized : value;
+  }
+  return value;
+}
+
+/** The JSON body for one GET, in the capture's language, or `undefined` when
+    the path is not enumerated. */
 export function routeBody(pathname, params, language, theme = "dark") {
+  return localize(routeData(pathname, params, language, theme), copyFor(language));
+}
+
+/** The body before the capture's language is applied. */
+function routeData(pathname, params, language, theme = "dark") {
   const path = pathname.replace(/^\/api\/v1/, "");
   const [, head, id, tail, leaf] = path.split("/");
 
@@ -742,6 +810,7 @@ export function routeBody(pathname, params, language, theme = "dark") {
   if (head === "projects" && tail === "workspace" && leaf === "files") return workspaceFiles({ projectId: id });
   if (head === "projects" && tail === "manager") return projectManager(id);
 
+  if (head === "connection-grants" && id && tail) return { grants: [], readOnly: false, targetType: id, targetId: tail };
   if (path === "/connections") return { connections: [] };
   if (path === "/connection-providers") return { providers: [] };
 

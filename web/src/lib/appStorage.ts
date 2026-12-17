@@ -13,6 +13,16 @@ export function normalizeLanguage(value: unknown): Language {
   return SUPPORTED_LANGUAGES.includes(value as Language) ? value as Language : "en";
 }
 
+/** Pick the first supported browser language, including Chinese regional tags. */
+export function deviceLanguage(languages: readonly string[]): Language {
+  for (const value of languages) {
+    const tag = value.toLowerCase();
+    if (/^zh(?:-|$)/.test(tag)) return /(?:^|-)hant(?:-|$)|(?:^|-)(?:tw|hk|mo)(?:-|$)/.test(tag) ? "zh-TW" : "zh-CN";
+    if (/^en(?:-|$)/.test(tag)) return "en";
+  }
+  return "en";
+}
+
 export type TokenMap = Record<string, string>;
 
 const tokenStorageKey = "relay-web.tokens";
@@ -68,7 +78,10 @@ export function readTheme(): Theme {
 
 export function readLanguage(): Language {
   if (typeof window === "undefined") return "en";
-  return normalizeLanguage(localStorage.getItem(languageStorageKey));
+  let stored: string | null = null;
+  try { stored = localStorage.getItem(languageStorageKey); } catch { /* Storage can be unavailable. */ }
+  if (SUPPORTED_LANGUAGES.includes(stored as Language)) return stored as Language;
+  return deviceLanguage(navigator.languages?.length ? navigator.languages : [navigator.language]);
 }
 
 export function writeTheme(theme: Theme): void {

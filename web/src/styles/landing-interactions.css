@@ -220,13 +220,47 @@
   }
 
   @media (max-width: 820px) {
-    .landing-image-title {
-      flex-basis: 100%;
-    }
-
     .landing-story-content,
     .landing-faq-layout {
       grid-template-columns: minmax(0, 1fr);
+    }
+
+    .landing-image-viewer {
+      inset: 0;
+      border: 0;
+      border-radius: 0;
+    }
+
+    .landing-image-toolbar {
+      justify-content: flex-end;
+      padding-top: max(var(--sp-3), env(safe-area-inset-top));
+      border: 0;
+    }
+
+    .landing-image-title {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .landing-image-zoom,
+    .landing-image-help {
+      display: none;
+    }
+
+    .landing-image-scroll {
+      display: flex;
+      align-items: center;
+      padding: var(--sp-3);
+      padding-bottom: max(var(--sp-3), env(safe-area-inset-bottom));
+    }
+
+    .landing-image-scroll img.is-zoomed {
+      width: 100%;
+      max-width: 100%;
     }
   }
 }
