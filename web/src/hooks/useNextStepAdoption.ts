@@ -4,7 +4,7 @@ import type { NextStepAdoption } from "../components/NextSteps";
 import { adoptedNextStepTask, nextStepTaskInput } from "../lib/nextSteps.ts";
 import type { RelayTaskListItem } from "../types";
 import type { OpenTaskRecord } from "./useTaskThreadLifecycle";
-import { useRelayMutations } from "./useRelayMutations";
+import { useCreateTaskMutation } from "./mutations/useTaskMutations";
 
 /**
  * How a thread's suggested next steps become tasks: in the thread's project
@@ -20,7 +20,7 @@ export function useNextStepAdoption({ projectId, projectName, readOnly, tasks, o
   onOpenTaskRecord: OpenTaskRecord;
 }): NextStepAdoption | undefined {
   const { t } = useTranslation();
-  const { createTaskMutation } = useRelayMutations();
+  const createTaskMutation = useCreateTaskMutation();
   const { mutateAsync } = createTaskMutation;
   return useMemo(() => {
     if (readOnly) return undefined;

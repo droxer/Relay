@@ -1,7 +1,7 @@
 "use client";
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useRelayMutations } from '../hooks/useRelayMutations';
+import { useUpdateTaskMutation } from "../hooks/mutations/useTaskMutations";
 import type { RelayTaskListItem } from '../types';
 import { Button } from '@/components/ui/button';
 import { Pagination } from '@/components/ui/Pagination';
@@ -17,7 +17,7 @@ export function UnplacedComputerWork({ computerId, tasks, page, onPageChange }: 
   onPageChange?: (page: number) => void;
 }) {
   const { t } = useTranslation();
-  const { updateTaskMutation } = useRelayMutations();
+  const updateTaskMutation = useUpdateTaskMutation();
   const [pending, setPending] = useState<string | null>(null);
   if (!tasks.length) return null;
   return <details className="computer-unplaced-work">

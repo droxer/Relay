@@ -1,5 +1,8 @@
 "use client";
 
+import "../../styles/features/connections.css";
+
+
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../PageHeader";
 import { ConnectionsSection } from "./ConnectionsSection";

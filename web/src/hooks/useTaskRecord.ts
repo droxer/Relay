@@ -8,8 +8,9 @@ import { useTaskQueryRevision } from "./useTaskQueryRevision";
 import { taskRecordPollIntervalMs } from "../lib/relayPolling";
 import type { RoutineListState } from "../lib/routine";
 import { SESSIONS_QUERY_KEY } from "../lib/sessionPollMerge";
+import { readThreadDetail, THREAD_DETAIL_KEY } from "../lib/threadDetailQuery";
 import { canCancelThreadRun } from "../lib/threadRunning";
-import type { RelaySession, RelayTaskListItem } from "../types";
+import type { RelayTaskListItem } from "../types";
 
 export const TASK_RECORD_QUERY_KEY = "task-record";
 const validators = new WeakMap<Query, PrivateResponseCache<RelayTaskListItem>>();
@@ -100,14 +101,14 @@ export function useTaskRecord(
 export function useTaskExecutionThread(task: RelayTaskListItem | undefined): string | undefined {
   const client = useQueryClient();
   const subscribe = useCallback((listener: () => void) => client.getQueryCache().subscribe(({ query, type }) => {
-    if ((type === "updated" || type === "removed") && query.queryKey.length === SESSIONS_QUERY_KEY.length
-      && SESSIONS_QUERY_KEY.every((part, i) => query.queryKey[i] === part)) listener();
+    if ((type === "updated" || type === "removed") && (query.queryKey[0] === THREAD_DETAIL_KEY[0]
+      || (query.queryKey.length === SESSIONS_QUERY_KEY.length
+      && SESSIONS_QUERY_KEY.every((part, i) => query.queryKey[i] === part)))) listener();
   }), [client]);
   const snapshot = () => {
     if (!task || task.isRoutine || !["running", "assigned", "queued"].includes(task.status)) return undefined;
-    const sessions = client.getQueryData<RelaySession[]>(SESSIONS_QUERY_KEY);
     const threadId = task.linkedSessionIds?.at(-1);
-    const session = sessions?.find(row => row.id === threadId);
+    const session = threadId ? readThreadDetail(client, threadId) : undefined;
     if (!session) return task.status === "running" ? threadId : undefined;
     const scope = session.collaborationRounds?.find(round => round.roundId === session.activeRoundId)?.workScope;
     if (scope && (scope.kind !== "task" || scope.taskId !== task.id)) return undefined;

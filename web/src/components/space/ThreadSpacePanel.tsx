@@ -1,5 +1,8 @@
 "use client";
 
+import "../../styles/features/thread-space.css";
+
+
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { artifactRenderMode } from "../../lib/artifactPreview";

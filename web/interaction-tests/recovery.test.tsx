@@ -1,8 +1,9 @@
+import { readThreadDetail } from "../src/lib/threadDetailQuery";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { it, expect, vi } from "vitest";
 import type { ReactNode } from "react";
-import { useRelayMutations } from "../src/hooks/useRelayMutations";
+import { useDeleteSessionMutation, useSubmitThreadMessageMutation } from "../src/hooks/mutations/useThreadMutations";
 import { useSessionEvents } from "../src/hooks/useSessionEvents";
 import { useSessionDetail } from "../src/hooks/useSessionDetail";
 import { deleteSession, getSession, RelayApiError, submitThreadMessage } from "../src/api";
@@ -34,7 +35,7 @@ it("refreshes the rejected message's thread when a run starts before the compose
   const conflict = new RelayApiError("Thread already has a run.", 409, "thread_run_active");
   vi.mocked(submitThreadMessage).mockRejectedValueOnce(conflict);
   vi.mocked(getSession).mockResolvedValueOnce(busy);
-  const { result } = renderHook(() => useRelayMutations(), { wrapper });
+  const { result } = renderHook(() => useTestMutations(), { wrapper });
   await act(async () => {
     const input = threadMessageInput({ text: "Keep this message", addressAgentIds: [], userMessageId: "evt_followup" });
     await expect(result.current.submitThreadMessageMutation.mutateAsync({ sessionId: stale.id, input })).rejects.toBe(conflict);
@@ -56,7 +57,7 @@ it("refreshes cached task details after deleting a linked thread", async () => {
   vi.mocked(deleteSession).mockResolvedValue(undefined);
   const view = renderHook(() => ({
     task: useQuery({ queryKey: taskKey, queryFn: fetchTask, staleTime: Infinity }),
-    mutations: useRelayMutations(),
+    mutations: useTestMutations(),
   }), { wrapper });
   expect(view.result.current.task.data?.linkedSessionIds).toEqual(["deleted", "remaining"]);
   await act(async () => {
@@ -72,7 +73,7 @@ it("keeps a thread visible while deletion is pending and preserves streamed outp
   let reject!: (error: Error) => void;
   vi.mocked(deleteSession).mockImplementation(() => new Promise((_, fail) => { reject = fail; }));
   client.setQueryData(key, [session("deleted"), session("live")]);
-  const { result } = renderHook(() => useRelayMutations(), { wrapper });
+  const { result } = renderHook(() => useTestMutations(), { wrapper });
   act(() => result.current.deleteSessionMutation.mutate({ sessionId: "deleted" }));
   await waitFor(() => expect(reject).toBeTypeOf("function"));
   const live = session("live", [{ id: "new-output" }]);
@@ -113,7 +114,7 @@ it("reconciles a selected thread after a summary reports completion", async () =
   vi.mocked(getSession).mockResolvedValue(completed as any);
   client.setQueryData(key, [{ ...session("live"), status: "completed", updatedAt: "new" }]);
   await act(() => vi.advanceTimersByTimeAsync(5_000));
-  expect(client.getQueryData<any[]>(key)?.[0].events).toEqual(completed.events);
+  expect(readThreadDetail(client, "live")?.events).toEqual(completed.events);
   view.unmount(); client.clear(); vi.useRealTimers();
 });
 
@@ -122,7 +123,7 @@ it("shows pending deletion until the backend confirms completion", async () => {
   const pending = { phase: "stopping", canDelete: false, deletionRequested: true } as any;
   vi.mocked(deleteSession).mockResolvedValue(pending);
   client.setQueryData(key, [session("deleting"), session("live")]);
-  const { result } = renderHook(() => useRelayMutations(), { wrapper });
+  const { result } = renderHook(() => useTestMutations(), { wrapper });
   await act(async () => { await result.current.deleteSessionMutation.mutateAsync({ sessionId: "deleting" }); });
   expect(client.getQueryData<any[]>(key)?.find(s => s.id === "deleting")?.execution).toEqual(pending);
   vi.mocked(deleteSession).mockResolvedValue(undefined);
@@ -130,3 +131,5 @@ it("shows pending deletion until the backend confirms completion", async () => {
   expect(client.getQueryData<any[]>(key)?.map(s => s.id)).toEqual(["live"]);
   client.clear();
 });
+
+function useTestMutations() { return { deleteSessionMutation: useDeleteSessionMutation(), submitThreadMessageMutation: useSubmitThreadMessageMutation() }; }

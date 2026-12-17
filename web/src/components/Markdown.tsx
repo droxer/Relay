@@ -1,3 +1,5 @@
+import "../styles/features/markdown.css";
+import "../styles/features/syntax.css";
 import { isValidElement, memo, useContext, useEffect, useMemo, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
 import ReactMarkdown, { defaultUrlTransform, type Components } from "react-markdown";
 import rehypeSlug from "rehype-slug";

@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { expect, it, vi } from "vitest";
 import { useRelayData } from "../src/hooks/useRelayData";
-import { useRelayMutations } from "../src/hooks/useRelayMutations";
+import { useCreateTaskMutation } from "../src/hooks/mutations/useTaskMutations";
 import { createTask, listTasks } from "../src/api";
 import type { RelayTask } from "../src/types";
 
@@ -22,7 +22,7 @@ it.each([false, true])("shows a created project record without refreshing (autom
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   const view = renderHook(() => useRelayData(undefined, true), { wrapper });
-  const mutation = renderHook(() => useRelayMutations(), { wrapper });
+  const mutation = renderHook(() => useTestMutations(), { wrapper });
   await waitFor(() => expect(view.result.current.tasksStatus).toBe("ready"));
   const task = { id: "new", projectId: "p", title: "New record", isRoutine, events: [], activity: [], updatedAt: "2026-11-05" } as unknown as RelayTask;
   vi.mocked(createTask).mockResolvedValue(task);
@@ -35,7 +35,7 @@ it.each([false, true])("keeps the new project record when an older list fetch fi
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   const view = renderHook(() => useRelayData(undefined, true), { wrapper });
-  const mutation = renderHook(() => useRelayMutations(), { wrapper });
+  const mutation = renderHook(() => useTestMutations(), { wrapper });
   await waitFor(() => expect(view.result.current.tasksStatus).toBe("ready"));
   let finishOldFetch!: (result: { tasks: [] }) => void;
   vi.mocked(listTasks).mockImplementationOnce(() => new Promise(resolve => { finishOldFetch = resolve; }));
@@ -50,3 +50,5 @@ it.each([false, true])("keeps the new project record when an older list fetch fi
   expect(view.result.current.tasks.map(t => t.id)).toContain("new");
   view.unmount(); mutation.unmount(); client.clear();
 });
+
+function useTestMutations() { return { createTaskMutation: useCreateTaskMutation() }; }

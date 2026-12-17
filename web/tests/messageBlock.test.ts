@@ -47,6 +47,32 @@ function session(events: RelaySession["events"]): RelaySession {
 }
 
 describe("ProjectMessagesAccumulator", () => {
+  it("projects separate historical and live windows without re-reading historical events on a delta", () => {
+    const events: RelaySession["events"] = Array.from({ length: 100 }, (_, index) => ({
+      id: `history-${index}`, type: "user.message", sessionId: "ses_1", timestamp, text: `turn ${index}`,
+    }));
+    let historicalReads = 0;
+    for (let index = 0; index < events.length; index++) {
+      const value = events[index];
+      Object.defineProperty(events, index, { get: () => { historicalReads++; return value; } });
+    }
+    const prefix = { eventStart: 0, events };
+    const started = { id: "started", type: "agent.started" as const, sessionId: "ses_1", timestamp, runId: "run", agent: "codex" as const };
+    const projector = new ProjectMessagesAccumulator();
+    const before = projector.advance({ ...session([started]), eventStart: 100 }, t, prefix);
+    const reads = historicalReads;
+    const output = { id: "delta", type: "agent.output" as const, sessionId: "ses_1", timestamp,
+      runId: "run", agent: "codex" as const, stream: "stdout" as const, text: "hello", sequence: 0 };
+    const after = before.accumulator.advance({ ...session([started, output]), eventStart: 100 }, t, prefix);
+    assert.equal(historicalReads, reads);
+    assert.equal(after.messages[1], before.messages[1]);
+    const run = after.messages.find(message => message.kind === "agent");
+    assert.equal(run?.kind === "agent" ? run.stdout : "", "hello");
+    assert.deepEqual(after.messages.map(message => message.id), projectMessages({
+      ...session([...events, started, output]), eventStart: 0,
+    }, t).map(message => message.id));
+  });
+
   it("projects the role and level recorded on each turn, including legacy turns", () => {
     const started = {
       type: "agent.started", sessionId: "ses_1", timestamp, agent: "codex", logicalAgentId: "ada",

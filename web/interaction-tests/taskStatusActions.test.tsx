@@ -5,16 +5,9 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { useTaskStatusActions } from "../src/hooks/useTaskStatusActions";
 
 const mutateAsync = vi.hoisted(() => vi.fn());
-vi.mock("../src/hooks/useRelayMutations", async () => {
-  const { useMutation } = await import("@tanstack/react-query");
-  const TASK_UPDATE_MUTATION_KEY = ["task-update"] as const;
-  return {
-    TASK_UPDATE_MUTATION_KEY,
-    useRelayMutations: () => ({
-      updateTaskMutation: useMutation({ mutationKey: TASK_UPDATE_MUTATION_KEY, mutationFn: (input) => mutateAsync(input) }),
-    }),
-  };
-});
+vi.mock("../src/hooks/mutations/useTaskMutations", async () => { const { useMutation } = await import("@tanstack/react-query");
+const TASK_UPDATE_MUTATION_KEY = ["task-update"] as const;
+return { TASK_UPDATE_MUTATION_KEY, useUpdateTaskMutation: () => (useMutation({ mutationKey: TASK_UPDATE_MUTATION_KEY, mutationFn: (input) => mutateAsync(input) })) , useCreateTaskMutation: () => ({}), useDeleteTaskMutation: () => ({}), useDeleteTasksMutation: () => ({}), useAssignTaskMutation: () => ({}), useStartTaskMutation: () => ({}), useResumeAutomationMutation: () => ({}), useSetTaskPrerequisitesMutation: () => ({})}; });
 beforeEach(() => { mutateAsync.mockReset(); });
 
 function open(client = new QueryClient()) {

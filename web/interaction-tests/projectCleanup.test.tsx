@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import { useRelayMutations } from "../src/hooks/useRelayMutations";
+import { useDeleteProjectMutation } from "../src/hooks/mutations/useProjectMutations";
 import { deleteProject } from "../src/api";
 import en from "../src/i18n/locales/en/translation.json";
 
@@ -24,7 +24,7 @@ it.each(["queued", "waiting_for_upgrade"] as const)("clears deleted records and 
   for (const key of [tasks, sessions]) client.setQueryData(key, [{ id: "owned", projectId: "deleted" }, { id: "other", projectId: "kept" }]);
   vi.mocked(deleteProject).mockResolvedValue({ deletedProjectId: "deleted", workspaceCleanup, cleanupCommandId: "cleanup" });
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  const view = renderHook(() => useRelayMutations(), { wrapper });
+  const view = renderHook(() => useTestMutations(), { wrapper });
   await act(async () => { await view.result.current.deleteProjectMutation.mutateAsync({ projectId: "deleted", expectedVersion: 1 }); });
   expect(client.getQueryData(projects)).toEqual([{ id: "kept" }]);
   for (const key of [tasks, sessions]) expect(client.getQueryData(key)).toEqual([{ id: "other", projectId: "kept" }]);
@@ -34,3 +34,5 @@ it.each(["queued", "waiting_for_upgrade"] as const)("clears deleted records and 
   view.unmount();
   client.clear();
 });
+
+function useTestMutations() { return { deleteProjectMutation: useDeleteProjectMutation() }; }

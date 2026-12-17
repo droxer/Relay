@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { TASK_UPDATE_MUTATION_KEY, useRelayMutations, type TaskUpdateVariables } from "./useRelayMutations";
+import { TASK_UPDATE_MUTATION_KEY, type TaskUpdateVariables, useUpdateTaskMutation } from "./mutations/useTaskMutations";
 
 export type TaskStatusAction = "accept" | "unblock";
 
@@ -11,7 +11,7 @@ export type TaskStatusAction = "accept" | "unblock";
  * each resolves false and the control comes back.
  */
 export function useTaskStatusActions(taskId: string | undefined) {
-  const { updateTaskMutation } = useRelayMutations();
+  const updateTaskMutation = useUpdateTaskMutation();
   const { mutateAsync } = updateTaskMutation;
   const cache = useQueryClient().getMutationCache();
   const subscribe = useCallback((listener: () => void) => cache.subscribe(listener), [cache]);

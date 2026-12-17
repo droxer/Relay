@@ -1,5 +1,10 @@
 "use client";
 
+import "../styles/features/admin-v2-nodes.css";
+import "../styles/features/admin-v2-node-agents.css";
+import "../styles/features/admin-v2-provision.css";
+
+
 import "../styles/admin.css";
 
 import { SectionShell, SectionRailPanel } from "./SectionShell";

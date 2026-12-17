@@ -1,3 +1,4 @@
+import { readThreadDetail } from "../src/lib/threadDetailQuery";
 import { act, renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -23,7 +24,7 @@ const completed = (eventStart: number, ...events: RelaySession["events"]) =>
 function setup() {
   const client = new QueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  return { client, wrapper, cached: () => client.getQueryData<RelaySession[]>(key)?.[0] };
+  return { client, wrapper, cached: () => readThreadDetail(client, "live") };
 }
 
 function setHidden(hidden: boolean) {

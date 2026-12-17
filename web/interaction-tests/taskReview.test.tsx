@@ -10,7 +10,8 @@ import { TaskReviewPanel } from "../src/components/task-record/TaskReviewPanel";
 
 const mutateAsync = vi.fn();
 const mutate = vi.fn();
-vi.mock("../src/hooks/useRelayMutations", () => ({ useRelayMutations: () => ({ updateTaskMutation: { mutate, mutateAsync, isPending: false } }) }));
+vi.mock("../src/hooks/mutations/useTaskMutations", () => {
+return {  useUpdateTaskMutation: () => ({ mutate, mutateAsync, isPending: false }) , useCreateTaskMutation: () => ({}), useDeleteTaskMutation: () => ({}), useDeleteTasksMutation: () => ({}), useAssignTaskMutation: () => ({}), useStartTaskMutation: () => ({}), useResumeAutomationMutation: () => ({}), useSetTaskPrerequisitesMutation: () => ({}), TASK_UPDATE_MUTATION_KEY: ["task-update"]}; });
 
 const brief = {
   taskId: "task", revision: "a".repeat(64), status: "review", canAccept: true,

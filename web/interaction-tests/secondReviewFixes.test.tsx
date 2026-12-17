@@ -3,7 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { expect, it, vi } from "vitest";
 import hljs from "highlight.js/lib/core";
-import { useRelayMutations } from "../src/hooks/useRelayMutations";
+import { useRenameSessionMutation, useDeleteSessionMutation } from "../src/hooks/mutations/useThreadMutations";
+import { useUpdateTaskMutation } from "../src/hooks/mutations/useTaskMutations";
 import { RecordRuns } from "../src/components/task-record/RecordRuns";
 import { RecordArtifacts } from "../src/components/task-record/RecordArtifacts";
 import { highlightLiveToHtml, highlightToHtml } from "../src/lib/syntax";
@@ -27,7 +28,7 @@ it("invalidates cached Agent and Team Activities after a Thread rename or delete
   seed();
   vi.mocked(renameSession).mockResolvedValue({ id: "thread", title: "Renamed", events: [] } as Awaited<ReturnType<typeof renameSession>>);
   vi.mocked(deleteSession).mockResolvedValue(undefined);
-  const view = renderHook(() => useRelayMutations(), { wrapper });
+  const view = renderHook(() => useTestMutations(), { wrapper });
   await act(() => view.result.current.renameSessionMutation.mutateAsync({ sessionId: "thread", title: "Renamed" }));
   for (const key of keys) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
   seed();
@@ -44,7 +45,7 @@ it.each(["a", "b"])("keeps a newer successful edit on task %s when an earlier ed
     .mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectFirst = reject; }))
     .mockResolvedValueOnce({ ...task(secondId), priority: "low", updatedAt: "2026-11-11" } as RelayTask);
   vi.spyOn(console, "error").mockImplementation(() => {});
-  const view = renderHook(() => useRelayMutations(), { wrapper });
+  const view = renderHook(() => useTestMutations(), { wrapper });
   let first!: Promise<unknown>;
   await act(async () => { first = view.result.current.updateTaskMutation.mutateAsync({ taskId: "a", input: { priority: "high" } }).catch(() => {}); });
   await act(async () => { await view.result.current.updateTaskMutation.mutateAsync({ taskId: secondId, input: { priority: "low" } }); });
@@ -61,7 +62,7 @@ it("does not seed an incomplete account Task list from a Project Task edit", asy
   const projectKey = ["relay", "tasks", "project"];
   client.setQueryData(projectKey, [task("a")]);
   vi.mocked(updateTask).mockResolvedValue({ ...task("a"), priority: "high", updatedAt: "2026-11-11" } as RelayTask);
-  const view = renderHook(() => useRelayMutations(), { wrapper });
+  const view = renderHook(() => useTestMutations(), { wrapper });
   await act(() => view.result.current.updateTaskMutation.mutateAsync({ taskId: "a", input: { priority: "high" } }));
   expect(client.getQueryData(projectKey)).toMatchObject([{ id: "a", priority: "high" }]);
   expect(client.getQueryData(["relay", "tasks"])).toBeUndefined();
@@ -102,3 +103,5 @@ it("bounds highlighting work for a growing live fence and highlights its final t
   expect(tail).toBe(code + "<script>");
   expect(highlightToHtml(code, "javascript")).toContain("hljs-keyword");
 });
+
+function useTestMutations() { return { renameSessionMutation: useRenameSessionMutation(), deleteSessionMutation: useDeleteSessionMutation(), updateTaskMutation: useUpdateTaskMutation() }; }

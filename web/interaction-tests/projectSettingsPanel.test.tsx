@@ -11,12 +11,8 @@ const { update, archive, unarchive, remove, getProject, getProjectGitHubIssueSyn
 }));
 vi.mock("../src/api", async (original) => ({ ...await original<typeof import("../src/api")>(), getProject, getProjectGitHubIssueSync }));
 vi.mock("../src/api-client/connections", async (original) => ({ ...await original<typeof import("../src/api-client/connections")>(), listConnections }));
-vi.mock("../src/hooks/useRelayMutations", () => ({ useRelayMutations: () => ({
-  updateProjectMutation: { isPending: false, mutateAsync: update },
-  archiveProjectMutation: { isPending: false, mutateAsync: archive },
-  unarchiveProjectMutation: { isPending: false, mutateAsync: unarchive },
-  deleteProjectMutation: { isPending: false, mutateAsync: remove },
-}) }));
+vi.mock("../src/hooks/mutations/useProjectMutations", () => {
+return {  useUpdateProjectMutation: () => ({ isPending: false, mutateAsync: update }), useArchiveProjectMutation: () => ({ isPending: false, mutateAsync: archive }), useUnarchiveProjectMutation: () => ({ isPending: false, mutateAsync: unarchive }), useDeleteProjectMutation: () => ({ isPending: false, mutateAsync: remove }) , useCreateProjectMutation: () => ({}), useStartProjectSetupMutation: () => ({}), useApplySetupTasksMutation: () => ({}), useSetProjectBotMutation: () => ({})}; });
 vi.mock("../src/hooks/useUnsavedChangesGuard", () => ({ useUnsavedChangesGuard: () => confirm }));
 vi.mock("../src/components/ui/DialogProvider", () => ({ useDialogs: () => ({ confirm }) }));
 

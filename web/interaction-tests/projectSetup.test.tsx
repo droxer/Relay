@@ -14,12 +14,8 @@ const { create, startSetup, update, applyTasks, getProjectSetup, checkProjectWor
   create: vi.fn(), startSetup: vi.fn(), update: vi.fn(), applyTasks: vi.fn(), getProjectSetup: vi.fn(), checkProjectWorkspace: vi.fn(),
 }));
 vi.mock("../src/api", async (original) => ({ ...await original<typeof import("../src/api")>(), getProjectSetup, checkProjectWorkspace }));
-vi.mock("../src/hooks/useRelayMutations", () => ({ useRelayMutations: () => ({
-  createProjectMutation: { isPending: false, mutateAsync: create },
-  startProjectSetupMutation: { isPending: false, mutateAsync: startSetup },
-  updateProjectMutation: { isPending: false, mutateAsync: update },
-  applySetupTasksMutation: { isPending: false, mutateAsync: applyTasks },
-}) }));
+vi.mock("../src/hooks/mutations/useProjectMutations", () => {
+return {  useCreateProjectMutation: () => ({ isPending: false, mutateAsync: create }), useStartProjectSetupMutation: () => ({ isPending: false, mutateAsync: startSetup }), useUpdateProjectMutation: () => ({ isPending: false, mutateAsync: update }), useApplySetupTasksMutation: () => ({ isPending: false, mutateAsync: applyTasks }) , useSetProjectBotMutation: () => ({}), useArchiveProjectMutation: () => ({}), useUnarchiveProjectMutation: () => ({}), useDeleteProjectMutation: () => ({})}; });
 const agents = [
   { id: "ada", displayName: "Ada", defaultRole: "planner", roleLevel: "senior", executorKind: "claude", availability: "ready", enabled: true, placements: [{ computerId: "device:alice:mac", desiredState: "active" }] },
   { id: "bo", displayName: "Bo", executorKind: "codex", availability: "ready", enabled: true, placements: [{ computerId: "device:alice:mac", desiredState: "active" }] },

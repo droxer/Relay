@@ -12,7 +12,7 @@ export const SESSIONS_QUERY_KEY = ["relay", "sessions"] as const;
  * data until its detail is fetched again. A fetched snapshot or streamed
  * events clear the gap.
  */
-type PolledSession = RelaySession & { summaryEventCount?: number };
+type PolledSession = RelaySession & { summaryEventCount?: number; detailProjection?: boolean };
 
 function summaryFields(summary: SessionSummary) {
   // Older servers can ignore view=summary. Their full list records must not
@@ -75,6 +75,7 @@ export function mergeSessionSummaries(
       // the exact record. Keep the detail label and still update derived activity.
       ...(keepDetailTitle && existing.title ? { title: existing.title } : {}),
       summaryEventCount: summary.eventCount,
+      detailProjection: undefined,
       workOutcome: summary.workOutcome ?? undefined,
       // A newer summary has no outcome text. Do not pair its new result with
       // an earlier round's reason while the detailed event stream catches up.

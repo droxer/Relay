@@ -1,5 +1,8 @@
 "use client";
 
+import "../styles/features/tasks-workspace.css";
+
+
 import { memo, useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { IssuesPage } from "./IssuesPage";

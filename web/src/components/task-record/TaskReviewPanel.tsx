@@ -1,11 +1,14 @@
 "use client";
 
+import "../../styles/features/task-review.css";
+
+
 import { useEffect, useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { DetailSkeleton } from "../DetailSkeleton";
 import { getTaskReview, RelayApiError } from "../../api";
-import { useRelayMutations } from "../../hooks/useRelayMutations";
+import { useUpdateTaskMutation } from "../../hooks/mutations/useTaskMutations";
 import { artifactRawHref, formatArtifactDate } from "../../lib/artifactPreview";
 import { pathForAppState } from "../../lib/appRoute";
 import type { TaskReview } from "../../types";
@@ -53,7 +56,7 @@ export function TaskReviewPanel({
   inDialog?: boolean;
 }) {
   const { t, i18n } = useTranslation();
-  const { updateTaskMutation } = useRelayMutations();
+  const updateTaskMutation = useUpdateTaskMutation();
   const [decisionError, setDecisionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const viewId = useId();

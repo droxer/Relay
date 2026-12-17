@@ -1,5 +1,9 @@
 "use client";
 
+import "../styles/features/project-page.css";
+import "../styles/features/workspace-dossier.css";
+
+
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";

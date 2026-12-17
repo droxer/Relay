@@ -17,7 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useRelayMutations } from "../hooks/useRelayMutations";
+import { useSetProjectBotMutation } from "../hooks/mutations/useProjectMutations";
 import type { CreateAgentInput, ProjectListItem } from "../types";
 import { useDialogs } from "@/components/ui/DialogProvider";
 import { CreateAgentDialog } from "./agents/CreateAgentDialog";
@@ -52,7 +52,7 @@ export function ProjectBotDrawer({
   const { t } = useTranslation();
   const { confirm } = useDialogs();
   const [initial] = useState(project);
-  const { setProjectBotMutation: mutation } = useRelayMutations();
+  const mutation = useSetProjectBotMutation();
   const feishu = useProjectChannel("feishu", initial);
   const telegram = useProjectChannel("telegram", initial);
   const channels = [feishu, telegram];

@@ -5,13 +5,8 @@ import type { DaemonNodeMonitorRecord, ProjectRecord } from "../src/types";
 
 const { update, create, archive, getProject, confirm } = vi.hoisted(() => ({ update: vi.fn(), create: vi.fn(), archive: vi.fn(), getProject: vi.fn(), confirm: vi.fn() }));
 vi.mock("../src/api", async (original) => ({ ...await original<typeof import("../src/api")>(), getProject }));
-vi.mock("../src/hooks/useRelayMutations", () => ({ useRelayMutations: () => ({
-  updateProjectMutation: { isPending: false, mutateAsync: update },
-  createProjectMutation: { isPending: false, mutateAsync: create },
-  startProjectSetupMutation: { isPending: false, mutateAsync: vi.fn() },
-  deleteProjectMutation: { isPending: false, mutateAsync: vi.fn() },
-  archiveProjectMutation: { isPending: false, mutateAsync: archive },
-}) }));
+vi.mock("../src/hooks/mutations/useProjectMutations", () => {
+return {  useUpdateProjectMutation: () => ({ isPending: false, mutateAsync: update }), useCreateProjectMutation: () => ({ isPending: false, mutateAsync: create }), useStartProjectSetupMutation: () => ({ isPending: false, mutateAsync: vi.fn() }), useDeleteProjectMutation: () => ({ isPending: false, mutateAsync: vi.fn() }), useArchiveProjectMutation: () => ({ isPending: false, mutateAsync: archive }) , useApplySetupTasksMutation: () => ({}), useSetProjectBotMutation: () => ({}), useUnarchiveProjectMutation: () => ({})}; });
 vi.mock("../src/hooks/useUnsavedChangesGuard", () => ({ useUnsavedChangesGuard: () => async () => true }));
 vi.mock("../src/components/ui/DialogProvider", () => ({ useDialogs: () => ({ confirm }) }));
 vi.mock("@/components/ui/Drawer", () => ({ Drawer: ({ children, footer, open }: any) => open ? <>{children}{footer}</> : null }));

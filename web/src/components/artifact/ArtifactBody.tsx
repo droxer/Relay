@@ -1,3 +1,5 @@
+import "../../styles/features/artifact.css";
+import "../../styles/features/file-preview.css";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";

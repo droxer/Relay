@@ -4,7 +4,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { timestampTitle } from "../lib/workspaceFormat";
 import { useProjectSave } from "../hooks/useProjectSave";
-import { useRelayMutations } from "../hooks/useRelayMutations";
+import { useUpdateProjectMutation, useArchiveProjectMutation, useUnarchiveProjectMutation, useDeleteProjectMutation } from "../hooks/mutations/useProjectMutations";
 import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
 import { useUrlSearchState } from "../hooks/useUrlSearchState";
 import { formatRelativeTime } from "../lib/adminHelpers";
@@ -82,7 +82,10 @@ export function ProjectSettingsPanel({
     (value) => (value === DEFAULT_PROJECT_SETTINGS_TAB ? null : value),
     "push",
   );
-  const { updateProjectMutation, archiveProjectMutation, unarchiveProjectMutation, deleteProjectMutation } = useRelayMutations();
+  const updateProjectMutation = useUpdateProjectMutation();
+  const archiveProjectMutation = useArchiveProjectMutation();
+  const unarchiveProjectMutation = useUnarchiveProjectMutation();
+  const deleteProjectMutation = useDeleteProjectMutation();
   const projectSave = useProjectSave(updateProjectMutation.mutateAsync);
   const [base, setBase] = useState(project);
   const [draft, setDraft] = useState<Draft>(() => draftOf(project));

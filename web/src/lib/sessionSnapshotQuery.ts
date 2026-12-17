@@ -4,7 +4,9 @@ export { fetchSessionSnapshot } from "./sessionSnapshotRequest";
 import { readOlderTranscript } from "../api-client/sessions";
 import type { RelaySession } from "../types";
 import { applySessionEventUnchecked, applySessionEventsUnchecked } from "./sessionEvents";
-import { mergeSessionSnapshotIntoSessions, observedSessionEventCount, SESSIONS_QUERY_KEY } from "./sessionPollMerge";
+import { mergeSessionSnapshotIntoSessions, observedSessionEventCount } from "./sessionPollMerge";
+
+import { publishThreadDirectory, readThreadDetail, threadDetailKey, THREAD_DETAIL_GC_MS } from "./threadDetailQuery";
 
 /** A request that predates a write can have the same event count and an
  * older lease phase. Wait for it before reading the committed execution. */
@@ -13,7 +15,7 @@ export async function refreshSessionAfterWrite(client: QueryClient, sessionId: s
     await fetchSessionSnapshot(client, sessionId).catch(() => undefined);
   }
   const snapshot = await fetchSessionSnapshot(client, sessionId);
-  if (client.getQueryData<RelaySession[]>(SESSIONS_QUERY_KEY)?.some(session => session.id === sessionId)) {
+  if (readThreadDetail(client, sessionId)) {
     await reconcileSessionSnapshot(client, snapshot);
   }
 }
@@ -36,7 +38,7 @@ export async function reconcileSessionSnapshot(client: QueryClient, snapshot: Re
   const pages: RelaySession["events"][] = [];
   while (start !== undefined) {
     signal?.throwIfAborted();
-    const existing = client.getQueryData<RelaySession[]>(SESSIONS_QUERY_KEY)?.find(row => row.id === snapshot.id);
+    const existing = readThreadDetail(client, snapshot.id);
     if (!existing && pages.length > 0) return undefined;
     if (!existing?.events.length || observedSessionEventCount(existing) >= start) break;
     const page = await fetchTranscriptPage(client, snapshot.id, start);
@@ -47,7 +49,12 @@ export async function reconcileSessionSnapshot(client: QueryClient, snapshot: Re
   const contiguous = pages.length > 0
     ? { ...snapshot, eventStart: start, events: [...pages.reverse().flat(), ...snapshot.events] }
     : snapshot;
-  return client.setQueryData<RelaySession[]>(SESSIONS_QUERY_KEY, rows =>
-    mergeSessionSnapshotIntoSessions(rows ?? [], contiguous, applySessionEventUnchecked, applySessionEventsUnchecked))
-    ?.find(row => row.id === snapshot.id);
+  const existing = readThreadDetail(client, snapshot.id);
+  const merged = mergeSessionSnapshotIntoSessions(existing ? [existing] : [], contiguous,
+    applySessionEventUnchecked, applySessionEventsUnchecked).find(row => row.id === snapshot.id);
+  if (!merged) return undefined;
+  client.setQueryDefaults(threadDetailKey(snapshot.id), { gcTime: THREAD_DETAIL_GC_MS, structuralSharing: false });
+  client.setQueryData(threadDetailKey(snapshot.id), merged);
+  publishThreadDirectory(client, merged);
+  return merged;
 }

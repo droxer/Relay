@@ -1,5 +1,8 @@
 "use client";
 
+import "../styles/features/teams.css";
+
+
 import type { TeamMemberConfig, TeamMemberConfigPatch } from "../types";
 import { DetailSkeleton } from "./DetailSkeleton";
 
@@ -10,7 +13,7 @@ import { timestampTitle } from "../lib/workspaceFormat";
 import { deleteTeamProfileImage, selectTeamProfilePreset, updateTeamProfileImage } from "../api";
 import { useTeamMemberChoices, useUserAgents } from "../hooks/useUserAgents";
 import { useComputerOptions } from "../hooks/useComputerOptions";
-import { useRelayMutations } from "../hooks/useRelayMutations";
+import { useUpdateTeamMutation, useUpdateTeamMemberConfigMutation, useDeleteTeamMutation } from "../hooks/mutations/useTeamMutations";
 import { teamRecordKey, TEAMS_QUERY_KEY } from "../hooks/useTeams";
 import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
 import { useUrlSearchState } from "../hooks/useUrlSearchState";
@@ -75,7 +78,9 @@ function TeamProfile({
   const { t } = useTranslation();
   const { confirm } = useDialogs();
   const queryClient = useQueryClient();
-  const { updateTeamMutation, updateTeamMemberConfigMutation, deleteTeamMutation } = useRelayMutations();
+  const updateTeamMutation = useUpdateTeamMutation();
+  const updateTeamMemberConfigMutation = useUpdateTeamMemberConfigMutation();
+  const deleteTeamMutation = useDeleteTeamMutation();
   const workflow = isWorkflowTeam(team);
   const [editing, setEditing] = useState(false);
   const roster = useTeamMemberChoices(team, editing && Boolean(userId));

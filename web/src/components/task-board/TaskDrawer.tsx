@@ -1,5 +1,8 @@
 "use client";
 
+import "../../styles/features/task-drawer.css";
+
+
 import { TriggerKindField, EventTriggerFields } from "./AutomationTriggerFields";
 import { AutomationPauseBanner } from "./AutomationPauseBanner";
 import { ScheduleFields } from "./ScheduleFields";

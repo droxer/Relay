@@ -28,7 +28,8 @@ vi.mock("@/components/reui/filters/filters", () => ({
 }));
 vi.mock("../src/hooks/useUserAgents", () => ({ useUserAgents: () => ({ agents: [] }) }));
 vi.mock("../src/hooks/useTeams", () => ({ useTeams: () => ({ teams: [] }) }));
-vi.mock("../src/hooks/useRelayMutations", () => ({ useRelayMutations: () => ({ startTaskMutation: {}, updateTaskMutation: {}, deleteTaskMutation: {}, deleteTasksMutation: {} }) }));
+vi.mock("../src/hooks/mutations/useTaskMutations", () => {
+return {  useStartTaskMutation: () => ({}), useUpdateTaskMutation: () => ({}), useDeleteTaskMutation: () => ({}), useDeleteTasksMutation: () => ({}) , useCreateTaskMutation: () => ({}), useAssignTaskMutation: () => ({}), useResumeAutomationMutation: () => ({}), useSetTaskPrerequisitesMutation: () => ({}), TASK_UPDATE_MUTATION_KEY: ["task-update"]}; });
 vi.mock("@/components/ui/DialogProvider", () => ({ useDialogs: () => ({ announce: vi.fn(), confirm: vi.fn(), prompt: vi.fn() }) }));
 vi.mock("../src/components/ProjectDrawer", () => ({ ProjectDrawer: () => null }));
 vi.mock("../src/components/task-record/TaskRecordView", () => ({ TaskRecordView: ({ taskId, drawer }: any) => drawer?.open

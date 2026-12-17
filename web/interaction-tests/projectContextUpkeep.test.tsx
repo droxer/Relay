@@ -6,9 +6,8 @@ import type { ProjectRecord } from "../src/types";
 
 const { update, getProject } = vi.hoisted(() => ({ update: vi.fn(), getProject: vi.fn() }));
 vi.mock("../src/api", async (original) => ({ ...await original<typeof import("../src/api")>(), getProject }));
-vi.mock("../src/hooks/useRelayMutations", () => ({ useRelayMutations: () => ({
-  updateProjectMutation: { isPending: false, mutateAsync: update },
-}) }));
+vi.mock("../src/hooks/mutations/useProjectMutations", () => {
+return {  useUpdateProjectMutation: () => ({ isPending: false, mutateAsync: update }) , useCreateProjectMutation: () => ({}), useStartProjectSetupMutation: () => ({}), useApplySetupTasksMutation: () => ({}), useSetProjectBotMutation: () => ({}), useArchiveProjectMutation: () => ({}), useUnarchiveProjectMutation: () => ({}), useDeleteProjectMutation: () => ({})}; });
 
 const project = { id: "p", version: 1, name: "Original", computerId: "node:node", members: [], botAgentId: null, enabled: true } as ProjectRecord;
 const suggestion = { id: "r:0", text: "Pricing lives in content/pricing.json.", evidence: "Created it", threadId: "t", runId: "r" };

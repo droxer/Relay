@@ -1,5 +1,18 @@
 "use client";
 
+import "../styles/features/thread.css";
+import "../styles/features/chat.css";
+import "../styles/features/project-manager.css";
+import "../styles/features/run-receipt.css";
+import "../styles/features/collab-style.css";
+import "../styles/features/agent-stream.css";
+import "../styles/features/direct-delegation.css";
+import "../styles/features/recovery.css";
+import "../styles/features/queued-run.css";
+import "../styles/features/awaiting-input.css";
+import "../styles/features/thread-task-status.css";
+
+
 import "../styles/thread-collaboration.css";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type Dispatch, type ReactNode, RefObject, SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
@@ -416,9 +429,9 @@ export function ThreadsView({
   });
   const taskStatusActions = useTaskStatusActions(lifecycle.task?.id);
   const [projectDrawerOpen, setProjectDrawerOpen] = useState(false);
-  const { load: loadEarlier, pending: earlierPending, failed: earlierFailed } =
+  const { load: loadEarlier, eventStart: historyStart, pending: earlierPending, failed: earlierFailed } =
     useOlderTranscript(transcriptVisible ? activeSessionId : undefined);
-  const eventStart = activeSession?.eventStart ?? 0;
+  const eventStart = historyStart ?? activeSession?.eventStart ?? 0;
   const hasEarlierMessages = eventStart > 0;
   const { start: transcriptStart, sentinelRef } = useTranscriptWindow(
     activeSessionId, displayMessages.length, eventStart, Boolean(activeSession?.events.length), readingPosition, transcriptFollowingLatest,

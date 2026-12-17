@@ -142,6 +142,14 @@ tr[data-slot="table-row"]:not([data-selected="true"]):hover {
 
 .backlog-row-lead-main > .tag-list { min-width: min-content; }
 
+/* Keep the clipping frame tall enough for the shared touch chip drawing,
+   regardless of when this route's stylesheet loads. */
+@media (pointer: coarse) {
+  .backlog-row-lead-main > .tag-list {
+    height: var(--chip-h);
+  }
+}
+
 /* A tablet, or a desktop with both rails open, gives the table too little
    width for its fixed tracks: the title track starved to nothing and the tag
    chips spilled over the Status column. The table's own width decides —

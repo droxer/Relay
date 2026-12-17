@@ -8,6 +8,7 @@ import { findActiveRunOwnerForSession, isThreadRunInFlight } from "../lib/thread
 import { useRelayStore } from "../lib/store";
 import { threadSendKey, useThreadSendStore } from "../lib/threadSendStore";
 import { useProjectedMessages } from "./useProjectedMessages";
+import { useThreadHistory } from "./useThreadDetail";
 import { useTranscriptPin } from "./useTranscriptPin";
 
 type TranscriptPin = ReturnType<typeof useTranscriptPin>;
@@ -45,7 +46,8 @@ export function useThreadTranscript(
     [visibleNodes, activeSession?.id],
   );
   const activeRun = activeRunOwner?.run;
-  const messages = useProjectedMessages(transcriptVisible || pendingEcho ? activeSession : undefined, t);
+  const history = useThreadHistory(transcriptVisible ? activeSession?.id : undefined);
+  const messages = useProjectedMessages(transcriptVisible || pendingEcho ? activeSession : undefined, t, history);
   const pendingUserMessage = pendingEcho && !messages.some(
     (message) => message.kind === "user" && (message.id === pendingEcho.id || (operation?.openingTurn && message.id === `${activeSession?.id}:goal` && message.text === pendingEcho.text)),
   ) ? pendingEcho : null;

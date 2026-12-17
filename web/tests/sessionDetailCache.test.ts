@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { readSessionDetails, writeSessionDetail, type CachedSessionDetail } from "../src/lib/sessionDetailCache.js";
 
-it("keeps the newest contiguous snapshots within the serialized storage limit", () => {
+it("bounds both individual snapshots and the complete account cache", () => {
   const values = new Map<string, string>();
   const storage = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
   Object.defineProperty(globalThis, "sessionStorage", {
@@ -23,21 +23,15 @@ it("keeps the newest contiguous snapshots within the serialized storage limit", 
         agentRuns: [], artifacts: [], collaborationRounds: [],
       },
     });
-    writeSessionDetail("account", detail("oldest"));
-    writeSessionDetail("account", detail("large-old", "x".repeat(900_000)));
-    writeSessionDetail("account", detail("previous", "x".repeat(500_000)));
-    writeSessionDetail("account", detail("current", "x".repeat(800_000)));
-    assert.deepEqual(readSessionDetails("account").map(({ snapshot }) => snapshot.id), ["current", "previous"]);
+    for (let index = 0; index < 10; index++) {
+      writeSessionDetail("account", detail(String(index), "x".repeat(180_000)));
+    }
+    assert.deepEqual(readSessionDetails("account").map(({ snapshot }) => snapshot.id), ["9", "8", "7", "6", "5", "4", "3", "2"]);
+    assert.ok(values.get("relay.thread-details.v1:account")!.length < 2_000_000);
     assert.deepEqual(readSessionDetails("other"), []);
-
-    const limit = 2_000_000;
-    const boundary = detail("boundary");
-    boundary.snapshot.taskGoal = "x".repeat(limit - JSON.stringify([boundary]).length);
-    writeSessionDetail("account", boundary);
-    assert.deepEqual(readSessionDetails("account"), [boundary]);
-    boundary.snapshot.taskGoal += "x";
-    writeSessionDetail("account", boundary);
-    assert.deepEqual(readSessionDetails("account"), []);
+    const previous = values.get("relay.thread-details.v1:account");
+    writeSessionDetail("account", detail("oversized", "x".repeat(5_000_000)));
+    assert.equal(values.get("relay.thread-details.v1:account"), previous);
   } finally {
     if (storage) Object.defineProperty(globalThis, "sessionStorage", storage);
     else Reflect.deleteProperty(globalThis, "sessionStorage");

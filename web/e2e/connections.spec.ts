@@ -471,10 +471,11 @@ for (const theme of ["light", "dark"] as const) {
           if (await page.locator(".sidenav-panel").getAttribute("data-expanded") === "false") await expand.click();
           const resources = page.locator(".sidenav-nav").getByRole("group", { name: "Resources" });
           const links = resources.getByRole("link");
-          await expect(links).toHaveCount(2);
+          await expect(links).toHaveCount(3);
           await expect(links.nth(0)).toHaveAttribute("href", "/computers");
-          await expect(links.nth(1)).toHaveAttribute("href", "/connections");
-          await expect(links.nth(1)).toHaveAttribute("aria-current", "page");
+          await expect(links.nth(1)).toHaveAttribute("href", "/skills");
+          await expect(links.nth(2)).toHaveAttribute("href", "/connections");
+          await expect(links.nth(2)).toHaveAttribute("aria-current", "page");
         }
         await panel.locator(".connections-page-body").evaluate(el => { el.scrollTop = 0; });
         await page.evaluate(async () => {

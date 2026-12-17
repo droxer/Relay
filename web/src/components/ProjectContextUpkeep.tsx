@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getProject, RelayApiError } from "../api";
-import { useRelayMutations } from "../hooks/useRelayMutations";
+import { useUpdateProjectMutation } from "../hooks/mutations/useProjectMutations";
 import type { ProjectContextSuggestion, ProjectRecord } from "../types";
 import { Button } from "@/components/ui/button";
 
@@ -23,7 +23,7 @@ export function ProjectContextSuggestions({
   onOpenThread?: (sessionId: string) => void;
 }) {
   const { t } = useTranslation();
-  const { updateProjectMutation } = useRelayMutations();
+  const updateProjectMutation = useUpdateProjectMutation();
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const suggestions = project.contextSuggestions ?? [];

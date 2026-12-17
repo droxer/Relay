@@ -309,19 +309,13 @@ export function useNotifications({ enabled, onOpen }: {
     showDesktopNotices(arrivals, t, (notice) => openRef.current(notice));
   }, [desktopActive, notices, query.data, t]);
 
-  return {
-    notices,
-    unreadCount,
-    get isPending() { return query.isPending; },
-    get isError() { return query.isError; },
-    get isFetching() { return query.isFetching; },
-    observeInbox,
-    retry: () => { void query.refetch(); },
-    markAllRead,
-    clearAll,
-    dismiss,
-    open,
-  };
+  const { refetch, isPending, isError, isFetching } = query;
+  const retry = useCallback(() => { void refetch(); }, [refetch]);
+  return useMemo(() => ({
+    notices, unreadCount, isPending, isError, isFetching,
+    observeInbox, retry, markAllRead, clearAll, dismiss, open,
+  }), [notices, unreadCount, isPending, isError, isFetching,
+    observeInbox, retry, markAllRead, clearAll, dismiss, open]);
 }
 
 /* ── Preferences ────────────────────────────────────────────────────────── */

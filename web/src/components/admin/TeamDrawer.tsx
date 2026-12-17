@@ -9,7 +9,7 @@ import {
   membersOffComputer,
   pruneMembershipToComputer,
 } from "../../lib/teamComputer";
-import { useRelayMutations } from "../../hooks/useRelayMutations";
+import { useCreateTeamMutation } from "../../hooks/mutations/useTeamMutations";
 import { teamMutationInput } from "../../lib/teamForm";
 import { randomPresetAvatar } from "../../lib/presetAvatars";
 import { Button } from "@/components/ui/button";
@@ -35,7 +35,7 @@ export function TeamDrawer({
   const { t } = useTranslation();
   const formId = useId();
   const computerLabelId = useId();
-  const { createTeamMutation } = useRelayMutations();
+  const createTeamMutation = useCreateTeamMutation();
   const [name, setName] = useState("");
   const [memberIds, setMemberIds] = useState<string[]>([]);
   const [acceptanceCriteria, setAcceptanceCriteria] = useState<string[]>([]);

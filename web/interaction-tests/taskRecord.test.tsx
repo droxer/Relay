@@ -31,16 +31,10 @@ vi.mock("../src/api", () => ({
   listControlPanelUsers: vi.fn(async () => ({ users: [] })),
   RelayApiError: class extends Error { constructor(message: string, public status: number) { super(message); } },
 }));
-vi.mock("../src/hooks/useRelayMutations", () => ({
-  useRelayMutations: () => ({
-    startTaskMutation: { mutateAsync: startTask },
-    updateTaskMutation: { mutateAsync: updateTask },
-    cancelRunMutation: { mutateAsync: cancelRun },
-    deleteTaskMutation: { mutateAsync: vi.fn() },
-    resumeAutomationMutation: { mutateAsync: resumeAutomation, isPending: false },
-    setTaskPrerequisitesMutation: { mutate: vi.fn(), isPending: false },
-  }),
-}));
+vi.mock("../src/hooks/mutations/useTaskMutations", () => {
+return {  useStartTaskMutation: () => ({ mutateAsync: startTask }), useUpdateTaskMutation: () => ({ mutateAsync: updateTask }), useDeleteTaskMutation: () => ({ mutateAsync: vi.fn() }), useResumeAutomationMutation: () => ({ mutateAsync: resumeAutomation, isPending: false }), useSetTaskPrerequisitesMutation: () => ({ mutate: vi.fn(), isPending: false }) , useCreateTaskMutation: () => ({}), useDeleteTasksMutation: () => ({}), useAssignTaskMutation: () => ({}), TASK_UPDATE_MUTATION_KEY: ["task-update"]}; });
+vi.mock("../src/hooks/mutations/useThreadMutations", () => {
+return {  useCancelRunMutation: () => ({ mutateAsync: cancelRun }) , useRenameSessionMutation: () => ({}), useDeleteSessionMutation: () => ({}), useDeleteDiscussionsMutation: () => ({}), useRecordDecisionMutation: () => ({}), useDecideWorkflowMutation: () => ({}), useAnswerPermissionMutation: () => ({}), useThreadPermissionModeMutation: () => ({}), useRunLogicalAgentsMutation: () => ({}), useSubmitThreadMessageMutation: () => ({}), useRequestThreadRecoveryMutation: () => ({})}; });
 vi.mock("@/components/ui/DialogProvider", () => ({
   useDialogs: () => ({ announce: vi.fn(), confirm: vi.fn(async () => true) }),
 }));

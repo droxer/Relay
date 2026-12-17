@@ -6,9 +6,8 @@ import { useRelayStore } from "../src/lib/store";
 import type { RelaySession } from "../src/types";
 
 const mocks = vi.hoisted(() => ({ remove: vi.fn(), confirm: vi.fn() }));
-vi.mock("../src/hooks/useRelayMutations", () => ({
-  useRelayMutations: () => ({ deleteSessionMutation: { mutateAsync: mocks.remove } }),
-}));
+vi.mock("../src/hooks/mutations/useThreadMutations", () => {
+return {  useDeleteSessionMutation: () => ({ mutateAsync: mocks.remove }) , useRenameSessionMutation: () => ({}), useDeleteDiscussionsMutation: () => ({}), useCancelRunMutation: () => ({}), useRecordDecisionMutation: () => ({}), useDecideWorkflowMutation: () => ({}), useAnswerPermissionMutation: () => ({}), useThreadPermissionModeMutation: () => ({}), useRunLogicalAgentsMutation: () => ({}), useSubmitThreadMessageMutation: () => ({}), useRequestThreadRecoveryMutation: () => ({})}; });
 vi.mock("../src/components/ui/DialogProvider", () => ({
   useDialogs: () => ({ confirm: mocks.confirm }),
 }));

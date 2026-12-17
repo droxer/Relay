@@ -1,5 +1,8 @@
 "use client";
 
+import "../../styles/features/workflow.css";
+
+
 import { useCallback, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { WorkflowAttemptResult, WorkflowRun } from "relay-core";

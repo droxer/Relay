@@ -52,14 +52,13 @@ export function useStripScroll(ref: RefObject<HTMLElement | null>, activeKey: un
       strip.toggleAttribute("data-more-start", moreStart);
       strip.toggleAttribute("data-more-end", moreEnd);
     };
-    const revealActive = (selectionChanged = false) => {
+    const revealActive = () => {
       const active = strip.querySelector<HTMLElement>(activeSelector);
       if (!active) return;
       const scroller = horizontalScroller(strip);
-      if (!scroller) {
-        if (selectionChanged) active.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-        return;
-      }
+      // Lazy feature paint can arrive after the list mounts. Wait for its
+      // ResizeObserver instead of scrolling an unrelated page ancestor.
+      if (!scroller) return;
       const { left, right, moreStart, moreEnd } = stripEdges(strip, scroller);
       const width = scroller.clientWidth;
       const item = active.getBoundingClientRect();
@@ -73,7 +72,7 @@ export function useStripScroll(ref: RefObject<HTMLElement | null>, activeKey: un
       if (Math.abs(scroller.scrollLeft - offset) > 1) scroller.scrollLeft = offset;
     };
 
-    revealActive(true);
+    revealActive();
     updateEdges();
     strip.addEventListener("scroll", updateEdges, { passive: true });
 

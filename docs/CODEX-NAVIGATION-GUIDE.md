@@ -74,7 +74,7 @@ relational columns, list summaries, and dashboard rows are projections.
 | CLI argv and prompt construction | `packages/relay-core/src/commands.ts`, `prompts.ts` | renderers, handoff tests, daemon execution |
 | Shared TypeScript domain contracts | `packages/relay-core/src/` | Python response shapes and `web/src/types.ts` |
 | Web transport boundary | `web/src/api.ts` | backend route and `web/src/types.ts` |
-| Web server-state cache | `web/src/hooks/useRelayData.ts`, `useRelayMutations.ts` | session SSE/detail hooks and cache merge helpers |
+| Web server-state cache | `web/src/hooks/useRelayData.ts`, `web/src/hooks/mutations/` | session SSE/detail hooks and cache merge helpers |
 | Web session streaming | `web/src/hooks/useSessionEvents.ts` | `lib/sessionEvents.ts`, `sessionEventMerge.ts`, `sessionPollMerge.ts` |
 | Issues, project boards, and routines | `web/src/components/IssuesPage.tsx`, `BacklogPage.tsx`, `RoutinesPage.tsx` | `lib/issueQueues.ts`, `backlog.ts`, `routine.ts`, task API contract |
 | Managed computers | `backend/relay/persistence/daemon/managed_nodes.py`, `backend/relay/core/managed_node_policy.py` | managed-node routes and `packages/relay-supervisor/` |
@@ -111,14 +111,16 @@ records request the snapshot projection, and Activity has its own reader.
 ```text
 useSessionEvents -> GET /threads/{id}/events -> authorization header read
                  -> incremental event pages -> SSE batch/message
-                 -> applySessionEventUnchecked -> TanStack Query cache
+                 -> applySessionEventUnchecked -> per-Thread detail cache
 ```
 
 The thread directory does not implicitly open a remembered thread. Only an
 explicit thread URL hydrates detail or starts its SSE tail. `useSessionDetail`
 reuses hydrated QueryClient entries and a bounded, account-scoped
 `sessionStorage` cache (`lib/sessionDetailCache.ts`) across reloads in the same
-tab; stale details still reconcile through the existing fallback intervals.
+tab. Persistence coalesces in a later task, keeps at most 200 recent events at
+a turn boundary, and rejects an oversized turn before serialization. Stale
+details still reconcile through the existing fallback intervals.
 Once auth confirms the Account, a cold Thread link starts its initial snapshot
 alongside the signed-in bundle using that Account's QueryClient. The initial
 snapshot precedes the SSE subscription, and detail hydration and SSE recovery
@@ -126,7 +128,12 @@ share `lib/sessionSnapshotRequest.ts` for in-flight HTTP deduplication and
 event-prefix revalidation. The browser requests a compact recent window
 held separately from the session advanced by SSE. Earlier windows load as the
 reader scrolls near the oldest visible messages or uses the load button. They
-prepend without replaying their events into current state. Returning to the
+live under `thread-history` and combine with the selected `thread-detail` only
+for transcript projection; they never enter the directory or the streamed event
+array. Inactive detail/history entries expire after two minutes. Directory
+records keep only summary fields, and pure output deltas do not invalidate the
+directory. Older pages prepend without replaying their events into current
+state. Returning to the
 latest output restores the small mounted window while keeping those pages in
 the cache. After a failure the button can retry the same page. The thread list
 retains its parsed head page on `304`, including the cursor used to fetch older pages.
@@ -193,6 +200,14 @@ settled message queues poll every 30 seconds. Empty queues during a run poll
 every five seconds, and pending messages poll every second. Queue writes use the
 acknowledged response to update the cache. Manual refresh refetches active readers only,
 so cache metadata and unmounted detail queries do not become network work.
+
+Mutation observers belong to individual actions under `web/src/hooks/mutations/`.
+Their domain cache helpers are plain functions; callers must not initialize
+unrelated mutations. Shared CSS lives in `styles/app.css`; feature paint loads
+with its owner through `styles/features/`. Shared Drawer defaults remain in
+`app.css`, before mobile overlays; form-specific paint belongs to its owner.
+The explicitly later `relay-overrides` layer keeps native touch and responsive rules
+authoritative across route-loading order.
 
 Never replace a cache entry with an older snapshot after SSE has advanced it.
 Use the merge helpers under `web/src/lib/sessionPollMerge.ts` and keep event

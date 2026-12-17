@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { AutomationPauseBanner } from "../src/components/task-board/AutomationPauseBanner";
 import { canManageAutomation } from "../src/components/task-record/recordActions";
-import { useRelayMutations } from "../src/hooks/useRelayMutations";
+import { useResumeAutomationMutation } from "../src/hooks/mutations/useTaskMutations";
 
 const { resumeAutomation, announce } = vi.hoisted(() => ({
   resumeAutomation: vi.fn(),
@@ -52,7 +52,7 @@ it("resumes through the resume route and says so", async () => {
     linkedSessionIds: [], events: [], activity: [], updatedAt: "2026-10-13T09:00:00Z" });
   const client = new QueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  const view = renderHook(() => useRelayMutations(), { wrapper });
+  const view = renderHook(() => useTestMutations(), { wrapper });
   await act(async () => { await view.result.current.resumeAutomationMutation.mutateAsync({ taskId: "R-7" }); });
   expect(resumeAutomation).toHaveBeenCalledWith("R-7");
   expect(announce).toHaveBeenCalledWith({ message: "automation.resumed_toast", tone: "success" });
@@ -66,3 +66,5 @@ it("lets only the owner or an admin manage an automation", () => {
   expect(canManageAutomation(task, { role: "user", userId: "bob" })).toBe(false);
   expect(canManageAutomation({}, { role: "user" })).toBe(false);
 });
+
+function useTestMutations() { return { resumeAutomationMutation: useResumeAutomationMutation() }; }

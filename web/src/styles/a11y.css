@@ -159,13 +159,6 @@
     min-width: var(--touch-target);
   }
 
-  /* The search box is a fixed-height frame around its input (backlog.css), so
-     the frame has to rise to the floor with it — or the 44px input spills
-     out of a 40px box — and it stays level with the Filters chip beside it. */
-  .backlog-filter-search-wrap {
-    height: var(--touch-target);
-  }
-
   /* The reasoning disclosure is a full-width row, so it reaches the floor by
      growing taller — never by taking inline padding, which would pull the
      header out of the column its own body hangs in. */
@@ -244,13 +237,6 @@
      remain the full-size ways to narrow by tag. */
   .tag-badge--toggle {
     min-height: 0;
-    height: var(--chip-h);
-  }
-
-  /* A list row holds its tags in a one-chip-high box that clips the chips
-     past the first (backlog-list.css). Sized for the 20px drawing, it cut the
-     bottom 4px off every 24px toggle, so the box takes the same floor. */
-  .backlog-row-lead-main > .tag-list {
     height: var(--chip-h);
   }
 

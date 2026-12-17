@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useDialogs } from "@/components/ui/DialogProvider";
-import { useRelayMutations } from "./useRelayMutations";
+import { useUpdateTaskMutation, useCreateTaskMutation, useDeleteTaskMutation } from "./mutations/useTaskMutations";
 import { useUnsavedChangesGuard } from "./useUnsavedChangesGuard";
 import { explicitTaskWorkflowId, RETIRED_WORKFLOW_ID } from "../lib/workflowSelection";
 import { assignmentComputerId } from "../lib/taskAssignment";
@@ -49,7 +49,9 @@ export function useBacklogTaskForm({
   const { t } = useTranslation();
   const { announce, confirm } = useDialogs();
   const [saveErrorKey, setSaveErrorKey] = useState<string | null>(null);
-  const { updateTaskMutation, createTaskMutation, deleteTaskMutation } = useRelayMutations({ onTaskSaveError: setSaveErrorKey });
+  const updateTaskMutation = useUpdateTaskMutation({ onTaskSaveError: setSaveErrorKey });
+  const createTaskMutation = useCreateTaskMutation({ onTaskSaveError: setSaveErrorKey });
+  const deleteTaskMutation = useDeleteTaskMutation();
   const [form, setForm] = useState<BacklogTaskFormState | null>(null);
   const [formBaseline, setFormBaseline] = useState<BacklogTaskFormState | null>(null);
   const [open, setOpen] = useState(false);

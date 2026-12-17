@@ -2,7 +2,7 @@
 
 import type { TFunction } from "i18next";
 import { useDialogs } from "../components/ui/DialogProvider";
-import { useRelayMutations } from "./useRelayMutations";
+import { useRenameSessionMutation, useDeleteSessionMutation, useDeleteDiscussionsMutation } from "./mutations/useThreadMutations";
 import type { RelaySession } from "../types";
 import { removeSessionDetail } from "../lib/sessionDetailCache";
 import { retainThreadDispatchView } from "../lib/threadDispatchView";
@@ -21,7 +21,9 @@ interface ThreadEditingInput {
     failed mutation surfaces through the mutation's own onError toast. */
 export function useThreadEditing({ threads, ownerId, activeSessionId, token, onActiveThreadDeleted, t }: ThreadEditingInput) {
   const { prompt, confirm } = useDialogs();
-  const { renameSessionMutation, deleteSessionMutation, deleteDiscussionsMutation } = useRelayMutations();
+  const renameSessionMutation = useRenameSessionMutation();
+  const deleteSessionMutation = useDeleteSessionMutation();
+  const deleteDiscussionsMutation = useDeleteDiscussionsMutation();
 
   async function renameThread(session: RelaySession) {
     const current = session.title?.trim() || session.taskGoal;

@@ -1,5 +1,8 @@
 "use client";
 
+import "../styles/features/admin-v2-provision.css";
+
+
 import { useTranslation } from "react-i18next";
 import { StateMark } from "./StateMark";
 import {

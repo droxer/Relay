@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { WorkflowAttemptBinding, WorkflowRun } from "relay-core";
-import { useRelayMutations } from "../../hooks/useRelayMutations";
+import { useDecideWorkflowMutation } from "../../hooks/mutations/useThreadMutations";
 import {
   currentWorkflowAssignment,
   workflowBlock,
@@ -262,7 +262,7 @@ export function ThreadWorkflowSlip({ sessionId, run, focusOnMount }: {
   run: WorkflowRun;
   focusOnMount?: boolean;
 }) {
-  const { decideWorkflowMutation } = useRelayMutations();
+  const decideWorkflowMutation = useDecideWorkflowMutation();
   return (
     <WorkflowSlip
       run={run}

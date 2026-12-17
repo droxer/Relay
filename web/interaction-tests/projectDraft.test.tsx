@@ -5,7 +5,8 @@ import { RelayApiError } from "../src/api";
 const { mutateAsync, confirm, getProject } = vi.hoisted(() => ({ mutateAsync: vi.fn(), confirm: vi.fn(), getProject: vi.fn() }));
 vi.mock("../src/api", async (original) => ({ ...await original<typeof import("../src/api")>(), getProject }));
 beforeEach(() => { mutateAsync.mockReset().mockResolvedValue({}); confirm.mockReset().mockResolvedValue(true); getProject.mockReset(); });
-vi.mock("../src/hooks/useRelayMutations", () => ({ useRelayMutations: () => ({ updateProjectMutation: { isPending: false, mutateAsync } }) }));
+vi.mock("../src/hooks/mutations/useProjectMutations", () => {
+return {  useUpdateProjectMutation: () => ({ isPending: false, mutateAsync }) , useCreateProjectMutation: () => ({}), useStartProjectSetupMutation: () => ({}), useApplySetupTasksMutation: () => ({}), useSetProjectBotMutation: () => ({}), useArchiveProjectMutation: () => ({}), useUnarchiveProjectMutation: () => ({}), useDeleteProjectMutation: () => ({})}; });
 vi.mock("../src/hooks/useUnsavedChangesGuard", () => ({ useUnsavedChangesGuard: () => async () => true }));
 vi.mock("../src/components/ui/DialogProvider", () => ({ useDialogs: () => ({ confirm }) }));
 vi.mock("@/components/ui/select", () => ({

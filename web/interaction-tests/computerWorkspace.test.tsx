@@ -7,9 +7,8 @@ import { emptyBacklogForm } from '../src/lib/taskBoardForm';
 import type { CurrentUser, RelayTaskListItem } from '../src/types';
 
 const { create, update } = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn() }));
-vi.mock('../src/hooks/useRelayMutations', () => ({ useRelayMutations: () => ({
-  createTaskMutation: { mutateAsync: create }, updateTaskMutation: { mutateAsync: update }, deleteTaskMutation: {},
-}) }));
+vi.mock("../src/hooks/mutations/useTaskMutations", () => {
+return {  useCreateTaskMutation: () => ({ mutateAsync: create }), useUpdateTaskMutation: () => ({ mutateAsync: update }), useDeleteTaskMutation: () => ({}) , useDeleteTasksMutation: () => ({}), useAssignTaskMutation: () => ({}), useStartTaskMutation: () => ({}), useResumeAutomationMutation: () => ({}), useSetTaskPrerequisitesMutation: () => ({}), TASK_UPDATE_MUTATION_KEY: ["task-update"]}; });
 vi.mock('../src/components/ui/DialogProvider', () => ({ useDialogs: () => ({ announce: vi.fn(), confirm: vi.fn() }) }));
 vi.mock('../src/hooks/useUnsavedChangesGuard', () => ({ useUnsavedChangesGuard: () => vi.fn(async () => true) }));
 const user = { userId: 'u', username: 'u' } as CurrentUser;

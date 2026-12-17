@@ -3,7 +3,7 @@
 import { useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useProjectSave } from "../hooks/useProjectSave";
-import { useRelayMutations } from "../hooks/useRelayMutations";
+import { useUpdateProjectMutation } from "../hooks/mutations/useProjectMutations";
 import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
 import { projectMemberRole } from "../lib/agentRoleLabel";
 import { AgentRoleMeta } from "./RoleLevelBadge";
@@ -76,7 +76,7 @@ export function ProjectMemberEditor(props: ProjectMemberEditorProps) {
 function ProjectMemberEditorBody({ open, member, project, agents, computers, onClose }: ProjectMemberEditorProps) {
   const { t } = useTranslation();
   const { confirm } = useDialogs();
-  const { updateProjectMutation } = useRelayMutations();
+  const updateProjectMutation = useUpdateProjectMutation();
   const [draft, setDraft] = useState<MemberDraft>(() => member
     ? {
         agentId: member.agentId,
