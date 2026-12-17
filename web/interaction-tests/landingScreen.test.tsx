@@ -5,13 +5,15 @@ import en from "../src/i18n/locales/en/public.json";
 import { LandingScreen } from "../src/components/landing/LandingScreen";
 import { useWaitlistEnabled } from "../src/hooks/useAuthStatus";
 
+const locale = vi.hoisted(() => ({ language: "en" }));
 vi.mock("../src/hooks/useAuthStatus", () => ({ useWaitlistEnabled: vi.fn() }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({
   t: (key: string) => key.split(".").reduce<any>((value, part) => value?.[part], en) ?? key,
-  i18n: { language: "en" },
+  i18n: locale,
 }) }));
 
 beforeEach(() => {
+  locale.language = "en";
   vi.mocked(useWaitlistEnabled).mockReset();
   document.documentElement.setAttribute("data-theme", "dark");
 });
@@ -111,4 +113,17 @@ it("shows the add-computer install command in the hero with OS switch and copy",
 
   fireEvent.click(within(heroRegion).getByRole("tab", { name: en.landing.install_windows }));
   expect(within(heroRegion).getByText("irm https://get-relay.cc/install.ps1 | iex")).toBeTruthy();
+});
+
+it.each(["en", "zh-CN", "zh-TW"])("links directly to both public policies in %s", (language) => {
+  locale.language = language;
+  const prefix = language === "en" ? "" : "/" + language;
+  vi.mocked(useWaitlistEnabled).mockReturnValue(null);
+  render(<LandingScreen />);
+  const hero = screen.getByRole("region", { name: en.landing.headline });
+  for (const region of [hero, screen.getByRole("contentinfo")]) {
+    for (const [name, path] of [[en.landing.terms, "/terms.html"], [en.landing.privacy, "/privacy.html"]]) {
+      expect(within(region).getByRole("link", { name }).getAttribute("href")).toBe(prefix + path);
+    }
+  }
 });

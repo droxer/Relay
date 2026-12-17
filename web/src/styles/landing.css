@@ -284,6 +284,24 @@
   min-width: 0;
 }
 
+.landing-policy-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+  font-size: var(--ld-fs-meta);
+  color: var(--ld-muted);
+}
+
+.landing-policy-links a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.landing-policy-links a:hover {
+  color: var(--ld-ink);
+}
+
 .landing-headline {
   margin: 0;
   font-family: var(--font-display);

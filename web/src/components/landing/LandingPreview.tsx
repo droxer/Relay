@@ -5,7 +5,7 @@ import { LANDING_INSTALL_COMMANDS, LANDING_SHOT_SIZE } from "../../lib/landing";
 import { InlineScript } from "../InlineScript";
 import { RelayMark } from "../RelayMark";
 import { ICON } from "../icons";
-import { LandingHero } from "./LandingHero";
+import { LandingHero, PolicyLinks } from "./LandingHero";
 
 function localized(key: "headline" | "lede" | "quickstart_title" | "quickstart_body" | "install_label" | "runtimes_label" | "runtimes_note" | "sign_in") {
   return <>
@@ -43,6 +43,11 @@ export function LandingPreview() {
           lede={localized("lede")}
           runtimesLabel={localized("runtimes_label")}
           runtimesNote={localized("runtimes_note")}
+          policies={<>
+            <PolicyLinks preview language="en" labels={en.landing} />
+            <PolicyLinks preview language="zh-CN" labels={zhCN.landing} />
+            <PolicyLinks preview language="zh-TW" labels={zhTW.landing} />
+          </>}
           actions={<a className="landing-button landing-button-primary" href="/login">{localized("sign_in")}</a>}
           install={
             <div className="landing-quickstart">

@@ -193,3 +193,19 @@ describe("landing theme and responsive parity", () => {
     }
   });
 });
+
+describe("public policy pages", () => {
+  for (const language of SUPPORTED_LANGUAGES) {
+    it(`ships both documents and their language links in ${language}`, () => {
+      const prefix = language === "en" ? "" : language;
+      for (const page of ["terms", "privacy"]) {
+        const html = readFileSync(path.join(webRoot, "public", prefix, page + ".html"), "utf8");
+        assert.ok(html.includes(`<html lang="${language}">`));
+        for (const target of SUPPORTED_LANGUAGES) {
+          const dir = target === "en" ? "" : "/" + target;
+          assert.ok(html.includes(`href="${dir}/${page}.html"`));
+        }
+      }
+    });
+  }
+});
