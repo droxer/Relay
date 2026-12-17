@@ -1,4 +1,6 @@
 "use client";
+import "../styles/features/tasks-workspace.css";
+
 import { useTranslation } from 'react-i18next';
 import { computerWorkHref } from '../lib/workspaceScope';
 import { navigateToAppPath } from '../lib/appRoute';
