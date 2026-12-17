@@ -45,3 +45,5 @@ entries.forEach((png, index) => {
 await writeFile(new URL("favicon.ico", publicDir), Buffer.concat([header, ...entries]));
 await writeFile(new URL("brand/relay-mark.svg", publicDir), favicon);
 await writeFile(new URL("../../assets/brand/relay-mark.svg", publicDir), favicon);
+await sharp(Buffer.from(favicon)).resize(120, 120).png()
+  .toFile(new URL("../../assets/brand/relay-oauth-120.png", publicDir).pathname);

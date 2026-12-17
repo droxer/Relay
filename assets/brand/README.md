@@ -22,6 +22,8 @@ so they remain recognizable independently of the surrounding theme.
   standalone surfaces. Its ink and both chevrons follow the viewer's light or
   dark color scheme.
 - `relay-mark.svg` is the fixed charcoal app-icon badge, generated from the favicon.
+- [`relay-oauth-120.png`](relay-oauth-120.png) is the 120×120 app badge for
+  Google Auth Platform → Branding → App logo and other PNG-only uploads.
 - `relay-logo-concept.png` is an early concept reference. Do not ship or embed
   it when an SVG is available.
 
@@ -39,7 +41,7 @@ the two SVGs here), plus:
   the chevrons inside Android's central 80% safe circle, without an inset tile.
 - `web/public/favicon.ico`, 16/32/48px PNGs rendered from `favicon.svg`.
 
-Regenerate all launcher assets and both `relay-mark.svg` delivery copies with
+Regenerate the OAuth PNG, all launcher assets and both `relay-mark.svg` copies with
 `node web/scripts/generate-pwa-icons.mjs`. Edit `favicon.svg` first; keep the
 runtime tile, paths and colors in `faviconState.ts` in sync.
 
