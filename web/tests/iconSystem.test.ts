@@ -17,9 +17,9 @@ describe("icon system regressions", () => {
   });
 
   it("draws a distinct vector glyph for every supported chat provider", () => {
-    const source = readWeb("src/components/admin/ChannelPrimitives.tsx");
+    const source = readWeb("src/components/ProviderGlyph.tsx");
 
-    for (const provider of ["discord", "telegram", "lark"]) {
+    for (const provider of ["discord", "telegram", "lark", "feishu"]) {
       assert.match(source, new RegExp(`provider === "${provider}"`));
     }
     assert.doesNotMatch(source, /providerLabel\(provider\)\.charAt\(0\)/);

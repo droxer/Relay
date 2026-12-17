@@ -1,5 +1,6 @@
 "use client";
 
+import "../styles/project-manager-channels.css";
 import type { MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { navigateToAppPath } from "../lib/appRoute";
