@@ -1,0 +1,45 @@
+@layer relay {
+  .project-manager-line:has(.project-manager-channels) > .agent-state {
+    align-self: flex-start;
+    margin-top: var(--sp-2);
+  }
+
+  .project-manager-channels {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-1);
+    min-width: 0;
+    margin-top: var(--sp-2);
+  }
+
+  .project-manager-channel {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1);
+    max-width: 100%;
+    padding: var(--sp-0-5) var(--sp-2);
+    border: var(--hairline);
+    border-radius: var(--r-full);
+    background: var(--surface-1);
+    color: var(--ink-2);
+    font: var(--type-meta);
+  }
+
+  .project-manager-channel svg {
+    flex: none;
+    font-size: var(--text-base);
+  }
+
+  .project-manager-channel > span {
+    overflow: hidden;
+    padding-inline-start: var(--sp-2);
+    border-inline-start: var(--hairline);
+    color: var(--ink-3);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .project-manager-channel[data-inactive] > span {
+    color: var(--warn);
+  }
+}

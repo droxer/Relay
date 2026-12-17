@@ -38,7 +38,7 @@ function parseTeamSelectValue(value: string | null): string | null {
 /** The project roster as one identity. It draws the same `.agent-state` box a
  *  team does — one mark size across every row and trigger in the picker —
  *  with its tone carrying whether the room can take a round at all. */
-function RoomMark({ routable, label }: { routable: boolean; label: string }) {
+function RoomMark({ routable, label, bot }: { routable: boolean; label: string; bot?: UserAgent }) {
   return (
     <span
       className={`agent-state ${routable ? "tone-good" : "tone-bad"}`}
@@ -46,7 +46,7 @@ function RoomMark({ routable, label }: { routable: boolean; label: string }) {
       aria-label={label}
       title={label}
     >
-      <ProfileImage src={null} alt="" fallback={<IdentityMark kind="team" />} />
+      <ProfileImage src={bot?.profileImageUrl} alt="" fallback={<IdentityMark kind={bot ? "agent" : "team"} />} />
     </span>
   );
 }
@@ -112,6 +112,9 @@ export function AgentSelect({ logicalAgents, activeLogicalAgentId, onLogicalAgen
     (agent) => room?.agentIds.includes(agent.id) && isUserAgentRoutable(agent),
   );
   const botAgent = logicalAgents.find((agent) => agent.id === room?.botAgentId);
+  const roomMark = (
+    <RoomMark routable={roomRoutable} label={roomLabel} bot={room?.projectLead ? botAgent : undefined} />
+  );
   const agents = logicalAgents.filter((agent) => agent.id !== room?.botAgentId);
   const crewAgents = agents.filter((agent) => room?.crewAgentIds.includes(agent.id));
   const computerAgents = agents.filter((agent) => !room?.crewAgentIds.includes(agent.id));
@@ -179,7 +182,7 @@ export function AgentSelect({ logicalAgents, activeLogicalAgentId, onLogicalAgen
           // glyph identifies nothing on its own: agents and teams may drop to
           // a mark on a phone, the room may not.
           <span className="roster-trigger">
-            <RoomMark routable={roomRoutable} label={roomLabel} />
+            {roomMark}
             <span className="roster-trigger-name roster-trigger-name--room">
               {roomLabel}
             </span>
@@ -229,7 +232,7 @@ export function AgentSelect({ logicalAgents, activeLogicalAgentId, onLogicalAgen
                     availability slot, which is where every other row states
                     why it cannot take work. */}
                 <span className="roster-option">
-                  <RoomMark routable={roomRoutable} label={roomLabel} />
+                  {roomMark}
                   <span className="roster-option-copy">
                     <span>{roomLabel}</span>
                     {room.projectLead

@@ -334,6 +334,7 @@ export function ProjectWorkspacePage({
               <ProjectManagerLine
                 project={project}
                 agents={managerAgents}
+                isOwner={currentUser.userId === project.ownerUserId}
                 onManage={canPlan ? () => setChoosingBot(true) : undefined}
                 onDiscuss={canDiscuss ? leadDiscussion.discuss : undefined}
                 discussing={leadDiscussion.pending}
