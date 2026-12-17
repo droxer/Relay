@@ -4,7 +4,7 @@
   <img src="assets/brand/relay-logo.svg" alt="Relay 標誌" width="380">
 </p>
 
-<p align="center"><strong>Relay——AI 團隊的控制平面</strong></p>
+<p align="center"><strong>Relay — 讓工作繼續。</strong></p>
 
 <p align="center">
   <a href="README.md">English</a> ·
@@ -12,31 +12,45 @@
   <a href="README.zh-TW.md">繁體中文</a>
 </p>
 
-在個人或受管理的電腦上執行 AI 智慧體，透過桌面或手機追蹤工作。你可以開始對話、指派任務，或讓多個智慧體依工作流程協作，並支援智慧體間的直接委派與執行時故障後的自動移交。Relay 支援 Codex、Claude Code、Pi、OpenCode、Google Antigravity CLI 和 [Grok Build](#使用-grok-build)。
+**你離開電腦，AI 接著做。**
 
-後端負責協調工作。Relay 常駐程式可以在個人電腦上直接執行智慧體，也可以在受管理的雲端電腦或 BoxLite 沙箱中執行。[電腦與執行時設定](packages/relay-daemon/README.md)
+用 Relay 把任務交給 AI 團隊，隨時用手機或電腦追蹤進度、審閱成果。智慧體可以在雲端主機或本機協作。每個步驟由誰執行、何時需要你核准，都由你決定。
+
+Relay 支援 Codex、Claude Code、Pi、OpenCode、Google Antigravity CLI 和 [Grok Build](#使用-grok-build)。 [電腦與執行時設定](packages/relay-daemon/README.md)
 
 <p align="center">
   <img src="docs/images/relay-threads-zh-TW.png" alt="Relay 桌面對話：即時檢視智慧體工作與團隊交接" width="960">
 </p>
 
+## 從收到錯誤回報到驗收修正
+
+假設使用者回報，匯出空白報表時應用程式會當機。開啟對應的專案，把以下任務交給智慧體。
+
+> 請先寫一個測試，重現匯出空白報表時的當機問題，再修正錯誤。請附上程式碼變更和修正前後的測試結果。
+
+1. **請另一個智慧體複查。** 讓同一工作區裡的另一個智慧體檢查只有欄位名稱的報表能否正常匯出。
+2. **在手機上驗收。** 開啟任務，比較測試結果並查看程式碼變更。你可以驗收，也可以說明哪裡還需要修改。
+3. **持續檢查。** 設定[自動化](docs/guides/automations.md)，每晚執行迴歸測試。如果團隊每次修正都要經過相同的審查步驟，可以將它們存成[工作流程](docs/guides/team-workflows.md)。
+
+## 選擇智慧體的執行環境
+
+Relay 後端負責安排任務、記錄結果。常駐程式在你選擇的裝置上執行智慧體。執行任務的裝置需要保持連線，你可以關閉瀏覽器，稍後再回來查看。
+
+- **雲端主機。** 如果 Relay 後端也部署在雲端，闔上筆電後，雲端主機仍能繼續執行任務。自行部署 Relay 時，請參閱[雲端主機設定指南](docs/guides/deployment.md#cloud-computers-on-fly-machines)。
+- **本機。** [連接 macOS、Linux 或 Windows 電腦](docs/api.md#personal-computer-installation)，沿用現有的專案資料夾和開發工具。任務執行期間，請讓電腦保持喚醒。
+
+已有 Relay 帳號？請參閱[首次執行指南](docs/guides/accounts.md#first-run)。想自行部署 Relay？請前往[快速開始](#快速開始)。
+
 ## 功能特色
 
-### 首頁、會話與檔案
-
-- **首頁。** 集中查看待回答的問題、待核准的請求和待審閱的結果，以及正在執行或已就緒的工作、即將到期的任務、阻礙事項、專案進度和個人用量。
-- **活動與會話。** 瀏覽各電腦與專案的會話、任務執行和自動化執行。追蹤即時輸出，重開歷史會話或修改標題。可以用 `@` 提及智慧體、附加圖片、將後續訊息加入佇列並編輯，或向支援的執行傳送即時指令。可以將建議的下一步建立為任務。[即時活動](docs/api.md#live-thread-activity) · [訊息佇列](CONTEXT.md#thread-message-queue) · [圖片附件](docs/api.md#thread-image-attachments)
-- **人工介入與復原。** 回答結構化問題並核准工作流程步驟。可以逐一允許或拒絕工具請求，也可以對 Relay 管理的工具請求選擇自動允許。可以停止或重新執行，繼續支援的執行時會話，交接給其他智慧體，或確認失去連線的執行已結束。[任務工具權限](docs/api.md#task-tool-permissions) · [會話工具權限](docs/api.md#thread-tool-permissions) · [執行與復原](docs/api.md#thread-execution-and-deferred-deletion)
-- **工作區與產出。** 瀏覽專案檔案，開啟會話、任務和自動化執行產生的交付成果。可以預覽語法醒目提示的原始碼、Markdown、HTML、PDF、Office 檔案、圖片、音訊、影片、筆記本、表格、JSON、差異、Mermaid 圖、ZIP 內容和字型。後續工作和重試可以繼續使用原工作區，任務審閱會連結到記錄中的產出版本。[工作區與產出](docs/api.md#task-workspace-and-artifact-continuity) · [任務審閱](docs/api.md#task-review)
-
-### 任務、專案與自動化
+### 安排專案任務，自動處理重複工作
 
 - **任務與待分類工作。** 在可篩選的清單或看板中整理獨立任務和專案任務。可以指派智慧體或工作流程，設定優先順序、截止日期和標籤，加入私人附件，並指定專案先決任務。你可以手動啟動任務，也可以讓 Relay 在有空餘容量時派送已就緒的任務。[任務生命週期](docs/guides/task-lifecycle.md) · [任務附件](docs/api.md#task-attachments)
 - **任務審閱與歷史。** 查看任務由誰建立、修改和執行。核對驗收條件、智慧體報告和留存的證據。可以驗收結果、要求修改，或在啟動前設為自動驗收。取消或重新開啟任務時可以繼續查看歷史記錄。[任務審閱](docs/api.md#task-review) · [任務流轉與驗收](docs/api.md#task-flow-and-acceptance)
 - **專案。** 在持久工作區儲存專案簡介、智慧體名單、任務、自動化與討論。可以建立工作區或連結現有目錄，釘選討論，審閱智慧體草擬的初始設定和上下文建議，並可在專案概覽中建立選用的私有專案機器人來回報進度、擬定包含先決任務的計畫或準備批次任務變更供你套用。封存後仍可查看專案歷史。[專案](docs/api.md#projects) · [智慧體草擬專案設定](docs/api.md#project-brief-agent-drafted-setup-and-context-suggestions) · [專案機器人](#專案機器人)
 - **自動化。** 可以手動觸發智慧體或工作流程，依含時區的排程（包括 cron 或單次執行）觸發，也可以透過任務事件、執行事件或經過驗證的 Webhook 觸發。可以組合觸發條件、預覽排程、暫停或恢復自動化，並檢視各次執行與輸出。反覆失敗時，Relay 可以暫停自動化。[自動化指南](docs/guides/automations.md)
 
-### 智慧體、工作流程與技能
+### 組建 AI 團隊，安排分工
 
 - **智慧體。** 接受就緒執行時提供的預設智慧體，或建立自己的智慧體。可以選擇電腦、執行時、模型策略與角色，設定資歷級別和指令，查看可用狀態與活動，並設定允許接收委派工作的同伴智慧體。[智慧體](docs/guides/agents.md) · [委派權限](docs/api.md#agent-delegation-permissions)
 - **直接委派與故障自動移交。** 無需預先建立工作流程，智慧體即可在同一台電腦與同一工作區內將限定範圍的子工作直接委派給其他符合條件的智慧體，待其完成後收回結果並核查驗收。當常駐程式確認執行時失敗後，Relay 可以自動將下一輪移交給其他符合條件的智慧體（優先切換不同執行時），並附帶失敗資訊與先前輸出繼續推進。專案內的委派與移交始終限定在已啟用的專案成員名單內。[委派與移交](docs/guides/automations.md#delivery-and-recovery) · [領域詞彙表](CONTEXT.md#language)
@@ -44,17 +58,24 @@
 - **工作流程執行。** 可以直接啟動專案工作流程，也可以將工作流程指派給任務和自動化。在執行記錄中查看流程圖、核准步驟並重試失敗的步驟。已儲存的舊版團隊與預先定義工作流程指派仍可透過相容流程執行。[工作流程執行](docs/guides/team-workflows.md#execution) · [舊版團隊相容性](docs/guides/team-workflows.md#unified-entry-and-compatibility)
 - **技能。** 瀏覽公開技能、發佈私人或公開技能、上傳技能套件或從 GitHub 匯入。可以預覽技能檔案並匯出 ZIP 套件。版本歷史保留每次發佈的內容，你可以將某個版本設為穩定版，並將穩定版、最新版或指定版本指派給智慧體、專案或其他支援的範圍。[技能指南](docs/guides/skills.md)
 
-### 整合
+### 追蹤進度、處理核准與審閱
+
+- **首頁。** 集中查看待回答的問題、待核准的請求和待審閱的結果，以及正在執行或已就緒的工作、即將到期的任務、阻礙事項、專案進度和個人用量。
+- **活動與會話。** 瀏覽各電腦與專案的會話、任務執行和自動化執行。追蹤即時輸出，重開歷史會話或修改標題。可以用 `@` 提及智慧體、附加圖片、將後續訊息加入佇列並編輯，或向支援的執行傳送即時指令。可以將建議的下一步建立為任務。[即時活動](docs/api.md#live-thread-activity) · [訊息佇列](CONTEXT.md#thread-message-queue) · [圖片附件](docs/api.md#thread-image-attachments)
+- **人工介入與復原。** 回答結構化問題並核准工作流程步驟。可以逐一允許或拒絕工具請求，也可以對 Relay 管理的工具請求選擇自動允許。可以停止或重新執行，繼續支援的執行時會話，交接給其他智慧體，或確認失去連線的執行已結束。[任務工具權限](docs/api.md#task-tool-permissions) · [會話工具權限](docs/api.md#thread-tool-permissions) · [執行與復原](docs/api.md#thread-execution-and-deferred-deletion)
+- **工作區與產出。** 瀏覽專案檔案，開啟會話、任務和自動化執行產生的交付成果。可以預覽語法醒目提示的原始碼、Markdown、HTML、PDF、Office 檔案、圖片、音訊、影片、筆記本、表格、JSON、差異、Mermaid 圖、ZIP 內容和字型。後續工作和重試可以繼續使用原工作區，任務審閱會連結到記錄中的產出版本。[工作區與產出](docs/api.md#task-workspace-and-artifact-continuity) · [任務審閱](docs/api.md#task-review)
+
+### 連接開發工具和通訊軟體
 
 - **連線。** 設定服務提供者後，可以授權 Codex 或 Claude 為特定會話、任務或自動化讀取外部資料。選擇要讀取 Issue 的 GitHub 儲存庫，或選擇 Gmail 收件匣，並指定是否允許讀取郵件本文。可以連線多個帳戶，也可以在設定中撤銷存取權限。[連線指南](docs/guides/connections.md)
 - **GitHub Issue 匯入。** 預覽並選擇 Issue，建立附有來源連結和標籤的 Relay 任務。支援公開儲存庫，也可以透過已授權的 GitHub 連線匯入私人儲存庫的 Issue。[Issue 匯入指南](docs/guides/github-connection.md)
 - **Relay MCP。** 為智慧體和相容用戶端提供有權限範圍的工具，可用於讀取專案上下文、處理任務和自動化，以及執行專案機器人操作。[Relay MCP](#relay-mcp)
 - **HTTP API 與頻道。** 可以使用版本化的 API、互動式 OpenAPI 文件和可恢復的會話事件串流。內建頻道支援透過飛書和 Telegram 私訊與依專案個別啟用的專案機器人互動；選用的閘道 API 支援透過獨立執行的用戶端接入 Discord 和 Lark。[頻道](#頻道) · [HTTP API](docs/api.md) · [頻道設定指南](docs/guides/chat-integrations.md)
 
-### 電腦、帳戶與管理
+### 管理雲端主機、本機和帳戶
 
-- **個人電腦。** 可以透過瀏覽器或手動方式登錄 macOS、Linux 和 Windows 電腦。查看執行時就緒狀態、模型、回報的訂閱用量和執行容量，重新偵測或停用執行時，查看診斷資訊，並透過 `relay update` 更新已安裝的用戶端。[電腦設定](docs/api.md#personal-computer-installation) · [疑難排解](docs/local-development.md#personal-computer-setup-troubleshooting)
 - **受管理的執行環境。** 可以配置受管理的雲端電腦，也可以用 BoxLite 隔離執行環境。常駐程式可以重新連線、續訂命令租約並補送未送達的執行報告。管理員可以查看電腦狀態和配置記錄，恢復失敗的配置作業。[雲端電腦](docs/guides/deployment.md#cloud-computers-on-fly-machines) · [常駐程式交付與復原](docs/guides/node-heartbeats.md)
+- **個人電腦。** 可以透過瀏覽器或手動方式登錄 macOS、Linux 和 Windows 電腦。查看執行時就緒狀態、模型、回報的訂閱用量和執行容量，重新偵測或停用執行時，查看診斷資訊，並透過 `relay update` 更新已安裝的用戶端。[電腦設定](docs/api.md#personal-computer-installation) · [疑難排解](docs/local-development.md#personal-computer-setup-troubleshooting)
 - **帳戶與管理主控台。** 使用使用者名稱或電子郵件登入。管理員可以管理使用者、電子郵件邀請、選用的公開等候名單、密碼重設、組織限額與個別使用者限額，並查看電腦與智慧體清單，以及按日期篩選的活動和令牌用量。[帳戶與入門](docs/guides/accounts.md) · [管理報表](docs/guides/backend-operations.md#grouped-dashboard-token-metrics)
 - **設定與網頁應用程式。** 更新個人資料或密碼，管理及合併標籤，選擇通知類型並開啟桌面通知。支援鍵盤快捷鍵和命令面板、淺色和深色主題或跟隨系統，以及英文、簡體中文和繁體中文。可以在桌面或手機上將 Relay 安裝為網頁應用程式。[個人設定](docs/api.md#personal-account-settings) · [標籤](docs/api.md#personal-tag-catalog) · [通知](docs/api.md#notification-inbox) · [應用程式安裝](docs/guides/pwa.md)
 
@@ -136,7 +157,9 @@
 
 ## 快速開始
 
-你需要 Node.js 22.19+、npm、Python 3.14、uv 和 PostgreSQL。以下步驟在個人電腦上使用已安裝的智慧體執行時。BoxLite 設定與 Web 開發伺服器的用法請參閱[本機開發指南](docs/local-development.md)。
+以下步驟會在本機啟動 Relay 後端。若要設定雲端主機，請參閱[雲端部署指南](docs/guides/deployment.md#cloud-computers-on-fly-machines)。雲端主機需要能透過公開網址存取後端。
+
+你需要 Node.js 22.19+、npm、Python 3.14、uv 和 PostgreSQL。BoxLite 設定與 Web 開發伺服器的用法請參閱[本機開發指南](docs/local-development.md)。
 
 以下命令均在儲存庫根目錄執行。
 
@@ -164,7 +187,7 @@ make backend
 ```
 
 1. 開啟 <http://127.0.0.1:8790>，用 `admin` 或你填寫的電子郵件地址登入。
-2. 在電腦上安裝並設定支援的智慧體執行時。在 Relay 中開啟**電腦 → 連線電腦**，執行適用於該系統的安裝命令，選擇工作區目錄，再到瀏覽器確認。
+2. 選擇執行環境已就緒的雲端主機，或連接本機。若選擇在本機執行，請先安裝並設定支援的智慧體執行環境。在 Relay 中開啟**電腦 → 連線電腦**，執行適用於該系統的安裝命令，選擇工作區目錄，再到瀏覽器確認。
 3. 執行時就緒後，接受建立預設智慧體的提示，或自行建立一個智慧體。開啟**新會話**，選擇智慧體並傳送訊息。[首次執行指南](docs/guides/accounts.md#first-run)
 
 ### 使用 Google Antigravity

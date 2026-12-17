@@ -90,10 +90,9 @@ separate native iOS or Android interface.
 
 ## Brand Commitments
 
-The product name is Relay. The existing brand line is “The control plane for
-your AI workforce”; current product copy also describes putting agents to work
-on your own computers. Keep the principle of amplifying people rather than
-replacing them.
+The product name is Relay. The brand line is “Keep work moving.” Lead with
+what people can delegate and how they review results from anywhere. Present
+cloud and local execution as equal options. Keep people in control of the work.
 
 Use the existing assets in [assets/brand](../assets/brand/), including
 `relay-logo.svg` and `relay-mark.svg`. Follow current product terminology and
