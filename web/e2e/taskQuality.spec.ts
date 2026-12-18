@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { mockApi, task } from "./taskListFixture";
 
@@ -23,7 +24,10 @@ for (const width of [375, 640, 1280]) {
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if (browserName === "chromium" && process.platform === "darwin") {
-      await expect(page).toHaveScreenshot(`tasks-${width}.png`, { maxDiffPixels: 100 });
+      await expect(page).toHaveScreenshot(`tasks-${width}.png`, {
+        maxDiffPixels: 100,
+        stylePath: join(import.meta.dirname, "taskQuality.css"),
+      });
     }
     const next = rows.getByRole("button", { name: "Next page" });
     await next.press("Enter");

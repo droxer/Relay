@@ -1,0 +1,4 @@
+/* Keep task screenshots independent of the build-time Channels flag. */
+[data-nav="channels"] {
+  display: none !important;
+}
