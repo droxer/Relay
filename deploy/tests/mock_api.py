@@ -189,7 +189,13 @@ def railway(op, v):
         add_deployment(svc, commitSha=svc["deployments"][0].get("commitSha"))
         return {"serviceInstanceRedeploy": True}
     if op == "Variables":
-        return {"variables": service(v["s"])["variables"]}
+        variables = dict(service(v["s"])["variables"])
+        if not v.get("raw", True):
+            sources = {s["name"]: s["variables"] for s in project()["services"].values()}
+            for key, value in variables.items():
+                if match := re.fullmatch(r"\$\{\{([^.]+)\.([^}]+)\}\}", value):
+                    variables[key] = sources.get(match[1], {}).get(match[2], "")
+        return {"variables": variables}
     if op == "VariablesUpsert":
         assert v["input"]["skipDeploys"] is True
         service(v["input"]["serviceId"])["variables"].update(v["input"]["variables"])

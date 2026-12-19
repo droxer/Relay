@@ -380,6 +380,20 @@ phase_cloudflare() {
   cf_upsert_phase_rules "$zone" http_request_cache_settings "$(cf_cache_rules)"
 }
 
+# The worker sends Automation reports. A code-only update preserves Railway
+# variables, including missing references on workers provisioned before Channels.
+verify_worker_channels() {
+  local backend worker_settings
+  backend=$(railway_variables "$BACKEND_ID" rendered) || return 1
+  jq -e '(.RELAY_CHANNELS_ENABLED // "0") | ascii_downcase | IN("1","true","yes","on")' <<<"$backend" >/dev/null || return 0
+  worker_settings=$(railway_variables "$WORKER_ID" rendered) || return 1
+  printf '%s\n' "$backend" "$worker_settings" | jq -se '
+    (.[1].RELAY_CHANNELS_ENABLED // "0" | ascii_downcase | IN("1","true","yes","on")) and
+    (.[0].RELAY_CHAT_SECRET_KEY // "" | length > 0) and
+    (.[0].RELAY_CHAT_SECRET_KEY == .[1].RELAY_CHAT_SECRET_KEY)
+  ' >/dev/null || die "Channels require matching RELAY_CHANNELS_ENABLED and RELAY_CHAT_SECRET_KEY on $WORKER_SERVICE. Run deploy.sh config before update."
+}
+
 phase_release() (
   local release_mode=$1
   log "Release: $GITHUB_REPO@$GITHUB_BRANCH"
@@ -427,6 +441,7 @@ phase_release() (
       cf_check_worker_route "$zone" "$(daemon_ingest_worker_route)" "$DAEMON_INGEST_WORKER" >/dev/null
     fi
   fi
+  if [ "$release_mode" = update ]; then verify_worker_channels; fi
   railway_validate_release
   # Disable every target before any build starts.
   while [ "$#" -gt 0 ]; do
