@@ -23,6 +23,7 @@ for (const width of [375, 768, 1440]) {
           const path = new URL(route.request().url()).pathname;
           if (path.endsWith("/auth/me")) return route.fulfill({ json: { authenticated: true, user } });
           if (path.endsWith("/notifications/preferences")) return route.fulfill({ json: { kinds: ["task_completed"], mutedKinds: [] } });
+          if (path.endsWith("/notifications/decision-email")) return route.fulfill({ json: { available: true, enabled: false } });
           if (path.includes("/admin/")) return route.fulfill({ status: 503, json: { detail: "Temporarily unavailable" } });
           return route.fulfill({ json: { tasks: [], sessions: [], agents: [], teams: [], skills: [], projects: [], workflows: [],
             tags: [], connections: [], notifications: [], sandboxes: [], nodes: [], users: [], items: [], homeTaskNeedsYou: 0 } });
