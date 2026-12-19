@@ -1,14 +1,17 @@
 // Run from any directory: node web/scripts/generate-pwa-icons.mjs.
 // One vector source for browser tabs, install icons, and standalone badges.
 import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { badgeSvg, orbitSvg, orbitViewBox } from "../src/lib/orbit.ts";
 import sharp from "sharp";
 
 const publicDir = new URL("../public/", import.meta.url);
 const output = new URL("icons/", publicDir);
-const favicon = await readFile(new URL("favicon.svg", publicDir), "utf8");
-const canvas = favicon.match(/<rect[^>]*fill="(#[0-9a-f]{6})"/)?.[1];
-const mark = favicon.match(/<g\b[\s\S]*?<\/g>/)?.[0];
-if (!canvas || !mark) throw new Error("favicon.svg must define a canvas and chevron group");
+const favicon = badgeSvg();
+await writeFile(new URL("favicon.svg", publicDir), favicon);
+const logo = await readFile(new URL("../../assets/brand/relay-logo.svg", publicDir), "utf8");
+await writeFile(new URL("brand/relay-logo.svg", publicDir), logo);
+const canvas = favicon.match(/<rect[^>]*fill="(#[0-9a-f]{6})"/)[1];
+const mark = favicon.match(/<g\b[\s\S]*?<\/g>/)[0];
 await mkdir(output, { recursive: true });
 
 for (const size of [192, 512]) {
@@ -47,3 +50,7 @@ await writeFile(new URL("brand/relay-mark.svg", publicDir), favicon);
 await writeFile(new URL("../../assets/brand/relay-mark.svg", publicDir), favicon);
 await sharp(Buffer.from(favicon)).resize(120, 120).png()
   .toFile(new URL("../../assets/brand/relay-oauth-120.png", publicDir).pathname);
+
+const mail = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${orbitViewBox}">${orbitSvg()}</svg>`;
+await sharp(Buffer.from(mail)).resize(48, 48).png()
+  .toFile(new URL("../../backend/relay/notifications/orbit.png", publicDir).pathname);

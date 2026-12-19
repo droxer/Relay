@@ -4,11 +4,7 @@ import { describe, it } from "node:test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-// The brand contract (eveland alignment, 2026-10-23): controls, links and focus
-// are ink; hue means something — --live working, --warn waiting, --err failed;
-// the baton orange lives only in the mark's lead chevron (--brand-lead), which
-// draws the handoff with --live; and one motion for every live dot. Property checks, not hex pins, wherever a relationship
-// is what matters.
+import { orbit } from "../src/lib/orbit.js";
 
 const MARKER = path.join("web", "src", "styles", "tokens", "palette.css");
 
@@ -66,7 +62,7 @@ const channelSpread = (hex: string) => {
   return Math.max(r, g, b) - Math.min(r, g, b);
 };
 
-describe("ink controls, one brand orange in the mark", () => {
+describe("ink controls, signature bronze", () => {
   it("keeps action and link inks restrained and distinct from signal blue", () => {
     for (const [label, register] of Object.entries(registers)) {
       for (const name of ["--action", "--action-hover", "--on-action", "--link-ink", "--link-ink-strong"]) {
@@ -77,7 +73,7 @@ describe("ink controls, one brand orange in the mark", () => {
     }
   });
 
-  it("keeps the mark's orange clear of the --live blue", () => {
+  it("keeps the signature bronze clear of the --live blue", () => {
     for (const [label, register] of Object.entries(registers)) {
       const gap = hueGap(tokenIn(register, "--brand-lead"), tokenIn(register, "--live"));
       assert.ok(gap >= 40, `${label} --brand-lead is only ${gap.toFixed(1)}° from --live; the handoff's two halves would merge`);
@@ -128,7 +124,7 @@ describe("ink controls, one brand orange in the mark", () => {
     }
   });
 
-  it("keeps the mark's orange clear of the warning gold and the critical red", () => {
+  it("keeps the signature bronze clear of the warning gold and the critical red", () => {
     // The orange sits between two status hues; a gap under these floors makes
     // a 6px status dot and the logo's lead chevron read as one colour.
     for (const [label, register] of Object.entries(registers)) {
@@ -142,32 +138,10 @@ describe("ink controls, one brand orange in the mark", () => {
 });
 
 describe("the handoff mark", () => {
-  const fills = (svg: string) => [...svg.matchAll(/<path [^>]*fill="(#[0-9a-f]{6})"/g)].map((m) => m[1]);
-  const icons = [
-    { file: ["web", "public", "favicon.svg"], register: "dark" },
-    { file: ["web", "public", "brand", "relay-mark.svg"], register: "dark" },
-  ] as const;
-
-  for (const { file, register } of icons) {
-    it(`${file.at(-1)} draws its register's canvas, monochrome rails, and --brand-lead baton`, () => {
-      const svg = read(...file);
-      const tokens = registers[register];
-      assert.match(svg, new RegExp(`<rect [^>]*fill="${tokenIn(tokens, "--surface-0")}"`));
-      assert.deepEqual(fills(svg), [
-        tokenIn(tokens, "--ink-1"),
-        tokenIn(tokens, "--brand-lead"),
-        tokenIn(tokens, "--ink-1"),
-      ]);
-    });
-  }
-
-  it("adapts favicon.svg and relay-mark.svg to the light register under prefers-color-scheme: light", () => {
-    for (const file of [["web", "public", "favicon.svg"], ["web", "public", "brand", "relay-mark.svg"]] as const) {
-      const style = read(...file).match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "";
-      const light = style.split("prefers-color-scheme: light")[1] ?? "";
-      for (const name of ["--surface-0", "--line-1", "--ink-1", "--brand-lead"]) {
-        assert.ok(light.includes(tokenIn(registers.light, name)), `${file.at(-1)} light scheme is missing ${name}`);
-      }
+  it("keeps the same three open segments on the badge and wordmark", () => {
+    for (const file of ["relay-mark.svg", "relay-logo.svg"]) {
+      const svg = read("web", "public", "brand", file);
+      for (const { d, color } of orbit) assert.ok(svg.includes(`d="${d}" fill="${color}"`));
     }
   });
 
@@ -176,13 +150,10 @@ describe("the handoff mark", () => {
     assert.equal(tokenIn(registers.light, "--brand-lead-on-action"), tokenIn(registers.dark, "--brand-lead"));
   });
 
-  it("colours the wordmark's tracks and baton from both registers", () => {
+  it("switches wordmark lettering with the viewer's theme", () => {
     const svg = read("web", "public", "brand", "relay-logo.svg");
-    for (const register of Object.values(registers)) {
-      for (const name of ["--ink-1", "--brand-lead"]) {
-        assert.ok(svg.includes(tokenIn(register, name)), `relay-logo.svg is missing ${name} ${tokenIn(register, name)}`);
-      }
-    }
+    assert.match(svg, /prefers-color-scheme: dark/);
+    for (const register of Object.values(registers)) assert.ok(svg.includes(tokenIn(register, "--ink-1")));
   });
 
   it("keeps the repository copies byte-identical and XML-valid", () => {
@@ -196,11 +167,10 @@ describe("the handoff mark", () => {
     }
   });
 
-  it("gives RelayMark a brand tone of --ink-1 and --brand-lead, used where Relay introduces itself", () => {
+  it("shows Orbit where Relay introduces itself", () => {
     const mark = read("web", "src", "components", "RelayMark.tsx");
     assert.match(mark, /tone\?: "ink" \| "brand"/);
-    assert.match(mark, /var\(--ink-1\)/);
-    assert.match(mark, /var\(--brand-lead\)/);
+    assert.match(mark, /currentColor/);
     for (const surface of ["SideNav.tsx", "AuthCanvas.tsx", "landing/LandingScreen.tsx"]) {
       assert.match(read("web", "src", "components", surface), /<RelayMark [^>]*tone="brand"/, `${surface} must show the brand mark`);
     }
