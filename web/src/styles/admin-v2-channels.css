@@ -320,7 +320,14 @@
 
 .adm-chat-row.is-bound {
   --tone: var(--ok);
-  box-shadow: inset 3px 0 0 var(--ok);
+  background: var(--tone-tint);
+}
+
+@media (forced-colors: active) {
+  .adm-chat-row.is-bound {
+    outline: var(--stroke-w) solid Highlight;
+    outline-offset: calc(-1 * var(--stroke-w));
+  }
 }
 
 .adm-chat-name,

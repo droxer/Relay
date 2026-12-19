@@ -91,7 +91,7 @@
   bottom: -3px;
   width: var(--dot-lg);
   height: var(--dot-lg);
-  border: 2px solid var(--surface-1);
+  border: 2px solid var(--field-on-overlay);
   border-radius: var(--r-full);
   background: var(--ink-4);
   content: "";

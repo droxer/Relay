@@ -37,8 +37,9 @@ to this document.
   worst plane, so a row reads as name first, details second.
 - **Contrast includes the painted state.** Text clears 4.5:1 on all content
   and navigation planes. Status badges also clear 4.5:1 after their 8% tint
-  and the row's selection wash are composited. Field boundaries clear 3:1
-  after mixing with their background, at rest and on hover. Disabled controls
+  and the row's selection wash are composited. Field boundaries stay light and
+  architectural at rest, firm up on hover, and clear 3:1 in
+  `prefers-contrast: more`. Disabled controls
   retain their separate opacity contract.
 - **Tool-grade corners.** Micro details use 4px (`--r-1`), controls and rows
   6px (`--r-2`), containers 10px (`--r-3`). Ordinary content stays flat.

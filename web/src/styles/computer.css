@@ -20,7 +20,7 @@
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
-  background: var(--surface-0);
+  background: var(--surface-sheet);
 }
 
 /* Inline padding matches .page-header's `px-xl` (--sp-7) so the roster

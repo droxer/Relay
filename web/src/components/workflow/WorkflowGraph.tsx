@@ -160,7 +160,9 @@ export function WorkflowGraph(props: WorkflowGraphProps) {
     if (!panStateRef.current) return;
     panStateRef.current = null;
     setDragging(false);
-    viewportRef.current?.releasePointerCapture?.(event.pointerId);
+    if (viewportRef.current?.hasPointerCapture?.(event.pointerId)) {
+      viewportRef.current.releasePointerCapture(event.pointerId);
+    }
   }, []);
 
   if (!layout.stages.length) return null;
@@ -194,6 +196,7 @@ export function WorkflowGraph(props: WorkflowGraphProps) {
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
+        onLostPointerCapture={handlePointerEnd}
       >
         <div
           className="workflow-graph-stage-box"

@@ -96,6 +96,7 @@ export function ResizeHandle({
       handle.removeEventListener("pointermove", move);
       handle.removeEventListener("pointerup", up);
       handle.removeEventListener("pointercancel", cancel);
+      handle.removeEventListener("lostpointercapture", cancel);
       releaseDragRef.current = null;
       if (finalX !== null) onResize(widthAt(finalX), true);
       onResizeActive(false);
@@ -106,6 +107,7 @@ export function ResizeHandle({
     handle.addEventListener("pointermove", move);
     handle.addEventListener("pointerup", up);
     handle.addEventListener("pointercancel", cancel);
+    handle.addEventListener("lostpointercapture", cancel);
     releaseDragRef.current = () => finish(null);
   }, [ceiling, clamp, measureWidth, onResize, onResizeActive, sign, width]);
 

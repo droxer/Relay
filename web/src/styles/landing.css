@@ -172,11 +172,6 @@
   cursor: pointer;
 }
 
-.landing-language-select:focus-visible {
-  outline: var(--stroke-w) solid var(--link);
-  outline-offset: 2px;
-}
-
 .landing-language-select option {
   background: var(--ld-surface);
   color: var(--ld-ink);

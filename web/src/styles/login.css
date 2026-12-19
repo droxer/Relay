@@ -261,10 +261,8 @@
   border-color: var(--field-border-hover);
 }
 
-/* The ring itself is base.css's focus contract; the edge takes the accent. */
-.login-input:focus-visible {
-  border-color: var(--lg-accent);
-}
+/* The focus ring is base.css's single --focus-outline contract; do not draw a
+   second inner accent border on focus. */
 
 /* Invalid: the --err edge at rest. The dashed danger RING on focus is
    base.css's contract (`[aria-invalid="true"]:focus-visible`), so it is not
