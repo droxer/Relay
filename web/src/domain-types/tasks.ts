@@ -59,7 +59,20 @@ export interface TaskEventsResponse {
  * For a routine this is one promoted occurrence — a routine never runs itself.
  * For a plain task there is exactly one row, the task's own run.
  */
+export interface AutomationReport {
+  id: string;
+  routineId: string;
+  kind: string;
+  state: string;
+  text?: string;
+  reason?: string;
+  threadId?: string;
+  usage?: { total: number } | null;
+  channels: { provider: string; state: string; attempt: number }[];
+}
+
 export interface TaskRun {
+  reports?: AutomationReport[];
   triggerKind?: RoutineOccurrenceTriggerKind | null;
   triggerSummary?: { eventType: string; toStatus?: TaskStatus; eventCount: number } | null;
   /** The task that carried the run: an occurrence, or the task itself. */
@@ -171,6 +184,7 @@ export interface TaskMutationInput {
   status?: TaskStatus;
   dueDate?: string;
   isRoutine?: boolean;
+  routineReporting?: import("relay-core").RoutineReporting;
   routineTriggers?: RoutineTrigger[];
   /** Owners set active or paused; only Relay sets paused_by_relay. */
   routineState?: Exclude<RoutineState, "paused_by_relay">;

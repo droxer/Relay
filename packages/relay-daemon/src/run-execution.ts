@@ -177,6 +177,12 @@ async function executeInWorkspace(
   try {
     // Work tools are restricted to this run's Computer or Project. Authority is checked by
     // the backend against the command identity and the requested resource.
+    if (state.automation_report) {
+      if (!["codex", "claude", "pi"].includes(command.agent) || command.connections?.length) {
+        throw new Error("Unsupported report runtime or connection grants.");
+      }
+      return await runInWorkspace(execution);
+    }
     const projectScope = state.project_manager ?? state.project_reader;
     const invokeManager = createRunMcpProxy({backendUrl,sandboxId,nodeToken:token,
       commandId:command.id,leaseId:command.leaseId,projectId:projectScope?.projectId,fetchFn,
@@ -207,6 +213,7 @@ async function executeInWorkspace(
    */
   async function runWithPermissionPrompts<T>(runState: AgentState, execution: WorkspaceExecution, run: (state: AgentState) => Promise<T>): Promise<T> {
     const definition = getAgent(command.agent);
+    if (runState.automation_report) return await run(runState);
     const support = definition.permissionPrompts;
     if (support.kind !== "adapter") return await run(runState);
     const asksPermission = permissionPromptsApply(command.agent, environment.sandboxMode);

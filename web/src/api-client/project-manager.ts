@@ -26,8 +26,8 @@ export function channelOptions(id: string, provider: "feishu" | "telegram", sign
 }> {
   return apiJson(`/${provider}/projects/${encodeURIComponent(id)}`, { signal });
 }
-export function saveProjectBot(id: string, agent: CreateAgentInput | null, expectedVersion: number, feishuIntegrationId?: string | null, telegramIntegrationId?: string | null): Promise<ProjectManagerResponse> {
-  return apiJson(path(id), { method: "PUT", body: { agent, expectedVersion, feishuIntegrationId, telegramIntegrationId } });
+export function saveProjectBot(id: string, agent: CreateAgentInput | null, expectedVersion: number, feishuIntegrationId?: string | null, telegramIntegrationId?: string | null, automationReportsEnabled?: boolean): Promise<ProjectManagerResponse> {
+  return apiJson(path(id), { method: "PUT", body: { agent, expectedVersion, feishuIntegrationId, telegramIntegrationId, automationReportsEnabled } });
 }
 /** Starts a new Project Conversation with the current bot as its first Agent. */
 export function openProjectLeadConversation(id: string): Promise<{ threadId: string; agentId: string }> {

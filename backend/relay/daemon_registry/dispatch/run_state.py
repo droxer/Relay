@@ -284,6 +284,12 @@ def _project_state(
 ) -> dict[str, Any]:
     """The project brief and, for a setup draft, where to write the proposal."""
     next_state = dict(state)
+    if manifest.get("source") == "automation_report":
+        if not has_capability(sandbox, "automation-report") or assignment["executorKind"] not in ("claude", "pi", "codex"):
+            raise _DeliveryRefused("This runtime cannot generate a tool-free report.")
+        for field in ("project_manager", "project_reader", "resume_session_id", "connection_tools"):
+            next_state.pop(field, None)
+        return {**next_state, "automation_report": True}
     manager = manifest.get("projectManager")
     if manager and assignment.get("agentId") == manager.get("agentId") and has_capability(sandbox, DAEMON_CAPABILITY_PROJECT_MANAGER_MCP):
         next_state["project_manager"] = manager

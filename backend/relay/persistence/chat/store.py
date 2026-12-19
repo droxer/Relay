@@ -111,7 +111,7 @@ class DatabaseChatIntegrationStore:
     @staticmethod
     def _public(integration: dict[str, Any], keys: list[str]) -> dict[str, Any]:
         return {
-            **integration,
+            **{k: v for k, v in integration.items() if k != "reportDestination"},
             "secretConfigured": bool(keys),
             "secretKeys": list(keys),
             "identityLinkCount": len(list_field(integration, "identityLinks")),
@@ -344,6 +344,10 @@ class DatabaseChatIntegrationStore:
             "status": "degraded" if integration.get("status") == "active" else integration.get("status"),
             "updatedAt": now_iso(),
         }
+        if remove_id and collection == "allowedConversations" and not _conversation_allowed(
+            updated, (updated.get("reportDestination") or {}).get("conversationId", ""), None
+        ):
+            updated.pop("reportDestination", None)
         records.write_integration(self.engine, updated)
         return updated
 
@@ -385,7 +389,31 @@ class DatabaseChatIntegrationStore:
                 self.add_identity_link(integration_id, {"userId": user_id, "externalUserId": external}, actor)
             if not _conversation_allowed(channel, conversation, None):
                 self.add_allowed_conversation(integration_id, {"conversationId": conversation}, actor)
+            linked = records.read_integration(self.engine, integration_id)
+            # Only the signed private /link challenge proves this exact pairing.
+            target = {
+                "integrationId": integration_id, "provider": provider, "externalUserId": external,
+                "conversationId": conversation, "linkId": (_identity_link(linked, external) or {})["id"],
+                "appIdentity": payload[2], **({"tenantId": payload[3]} if payload[3] else {}),
+            }
+            records.write_integration(self.engine, {**linked, "reportDestination": target})
             return self.get_integration(integration_id)
+
+    def report_destination(self, integration_id: str, owner: str) -> dict[str, str] | None:
+        linked = records.read_integration(self.engine, integration_id)
+        dest = linked.get("reportDestination")
+        if not dest or linked["status"] != "active" or linked.get("ownerUserId") != owner:
+            return None
+        if (_identity_link(linked, dest["externalUserId"]) or {}).get("id") != dest["linkId"]:
+            return None
+        settings = self.connection_settings(integration_id)
+        if self._app_identity(settings) != dest["appIdentity"]:
+            return None
+        if linked["provider"] == "telegram" and settings["config"].get("delivery") != "relay":
+            return None
+        if (self.resolve_identity(dest) or {}).get("userId") != owner:
+            return None
+        return {key: str(value) for key, value in dest.items() if key != "appIdentity"}
 
     def add_identity_link(
         self, integration_id: str, payload: dict[str, Any], actor: str | None = None

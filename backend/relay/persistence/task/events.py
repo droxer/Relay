@@ -5,14 +5,14 @@ project moves, rounds, dispatch outcomes, and routine occurrences.
 from __future__ import annotations
 
 from typing import Any
+from ...core.automation_report import reporting_brief
 from ...automations.model import is_active
 from ...core.human_waits import ensure_wait_record
-from ...core.ids import new_relay_id
 from ...core.permission_requests import DEFAULT_TASK_PERMISSION_MODE
 from ...tasks.flow import LEGACY_ACCEPTANCE_POLICY, NEW_TASK_ACCEPTANCE_POLICY
 from ...tasks.issue_triage import project_move_error
 from ...core.models import AgentName
-from ...core.ids import new_database_id, now_iso
+from ...core.ids import new_database_id, new_relay_id, now_iso
 from ..events import relay_task_event
 
 
@@ -85,7 +85,7 @@ def task_creation_events(task_id: str, payload: dict[str, Any]) -> list[dict[str
     ):
         if payload.get(field):
             created_payload[field] = payload[field]
-    for field in ("routineTriggers", "routineState", "routinePauseReason", "routineNextRunAt"):
+    for field in ("routineReporting", "routineTriggers", "routineState", "routinePauseReason", "routineNextRunAt"):
         if field in payload:
             created_payload[field] = payload[field]
     for field in ("isRoutine", "routineEnabled", "routineTriggerDepth"):
@@ -201,6 +201,7 @@ def task_update_events(
         "tags",
         "computerId",
         "permissionMode",
+        "routineReporting",
         "routineTriggers",
         "routineState",
         "routinePauseReason",
@@ -283,6 +284,7 @@ def routine_occurrence_events(
             if description
             else trigger["context"]
         )
+    description += reporting_brief(routine)
     events = [
         relay_task_event(
             "task.created",

@@ -114,6 +114,17 @@ WORK_FIELDS = {
 }
 AUTOMATION_FIELDS = {
     **WORK_FIELDS,
+    "routineReporting": {
+        "type": "object", "additionalProperties": False, "required": ["enabled"],
+        "description": "Enable only on owner request. Set enabled and notifyChannels true to notify through this Project Bot and its linked Channels. Otherwise reports stay in Relay.",
+        "properties": {
+            "mode": {"enum": ["always", "relevant", "exceptions"]},
+            "instructions": {"type": "string", "maxLength": 2000},
+            **{key: {"type": "boolean"} for key in (
+                "enabled", "notifyChannels", "notifyOnStart", "notifyOnFailure", "notifyOnAttention", "notifyOnAutoPause",
+            )},
+        },
+    },
     "routineState": {"enum": ["active", "paused"]},
     "routineTriggers": {
         "type": "array", "maxItems": MAX_TRIGGERS,

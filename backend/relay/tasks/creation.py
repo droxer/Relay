@@ -29,6 +29,7 @@ from .requests import (
     TaskRequestError,
     TaskRequestReader,
     acceptance_policy_field,
+    check_reporting,
     collaboration_style_field,
     permission_mode_field,
     tags_field,
@@ -86,6 +87,10 @@ def create_task(ctx: Any, actor: Actor, request: TaskCreateRequest) -> dict[str,
     if identity:
         validate_computer_assignment(ctx, identity, assignment.agent_id, assignment.team_id)
     plan = _plan_creation(ctx, request, assignment)
+    if "routineReporting" in plan.routine:
+        if actor["userId"] != request.owner:
+            raise TaskRequestError(403, "reporting_owner_required")
+        check_reporting(plan.routine["routineReporting"], request.project, ctx.settings.channels_enabled)
     if plan.verification_check and actor["userId"] != request.owner:
         raise TaskRequestError(403, "task_verification_owner_required")
     task = _create_record(ctx, request, assignment, plan, actor_user_id=actor["userId"], permission_mode=permission_mode)

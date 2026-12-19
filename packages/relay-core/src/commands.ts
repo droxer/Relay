@@ -32,7 +32,30 @@ function withResumeNote(prompt: string, state: AgentState): string {
   return (state.resume_mode === "continue" ? CONTINUE_NOTE : RESUME_NOTE) + prompt;
 }
 
+/** A report consumes only the supplied evidence. Never inherit trusted execution,
+ * native conversations, approval brokers, work tools, or managed skills. */
+function reportCommand(agent: "codex" | "claude" | "pi", state: AgentState, workspacePath?: string, stage?: StageAgentInput): string {
+  const args = agentArgv(agent);
+  if (agent === "codex") {
+    args.push(...codexCliConfigOverrides(state.agent_model), "exec", "--json", "--ephemeral", "--skip-git-repo-check",
+      "--sandbox", "read-only", "--ignore-user-config", "--ignore-rules", "-c", "features.shell_tool=false", "-c", "features.multi_agent=false",
+      "-c", "web_search=disabled", "-c", "mcp_servers={}");
+  } else if (agent === "claude") {
+    args.push("-p", "--bare", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--disable-slash-commands",
+      "--verbose", "--output-format", "stream-json");
+  } else {
+    args.push("--no-session", "--no-tools", "--no-extensions", "--no-skills", "--no-context-files", "--no-prompt-templates", "--mode", "json", "-p");
+  }
+  const model = runtimeModel(state.agent_model, agent === "codex" ? openaiModel : agent === "claude" ? anthropicModel : piModel);
+  if (model) args.push("--model", model);
+  const stdinFile = stage?.(state.task_goal);
+  if (!stdinFile) args.push(state.task_goal);
+  else if (agent === "codex") args.push("-");
+  return runAsAgent(shellCommand(args, stdinFile ? { stdinFile } : undefined), workspacePath);
+}
+
 export function buildCodexCommand(state: AgentState, workspacePath?: string, _outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
+  if (state.automation_report) return reportCommand("codex", state, workspacePath, stageInput);
   const resume = resumeId(state);
   const prompt = withResumeNote(nativeSkillPrompt(codexTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state), state);
   const launch = permissionPromptLaunch(state, "codex-app-server");
@@ -101,6 +124,7 @@ function codexBaseArgv({ workspacePath, model: pinned, resume }: { workspacePath
 }
 
 export function buildClaudeCommand(state: AgentState, workspacePath?: string, _outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
+  if (state.automation_report) return reportCommand("claude", state, workspacePath, stageInput);
   return buildClaudeInvocation(withResumeNote(nativeSkillPrompt(claudeTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state), state), state, workspacePath, stageInput);
 }
 function buildClaudeInvocation(
@@ -259,6 +283,7 @@ function connectionLaunch(state: AgentState, launch: PermissionPromptLaunch): Pe
 }
 
 export function buildPiCommand(state: AgentState, workspacePath?: string, outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
+  if (state.automation_report) return reportCommand("pi", state, workspacePath, stageInput);
   const launch = state.connection_tools ? state.permission_prompt : permissionPromptLaunch(state, "pi-extension");
   if (state.connection_tools && launch?.adapter !== "pi-extension") throw new Error("Pi needs the Connections extension.");
   return buildPiInvocation(piTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state.skill_paths, workspacePath, state.agent_model, launch && connectionLaunch(state, launch), outputMode, stageInput);

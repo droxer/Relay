@@ -38,6 +38,7 @@ from .requests import (
     TaskRequestError,
     TaskRequestReader,
     acceptance_policy_field,
+    check_reporting,
     collaboration_style_field,
     permission_mode_field,
     tags_field,
@@ -504,6 +505,12 @@ def _write_update(
             current = request.reload()
             stale = routine
             routine = request.reader.routine(request.body, current=current)
+            if "routineReporting" in routine:
+                if actor["userId"] != current["ownerUserId"]:
+                    raise TaskRequestError(403, "reporting_owner_required")
+                project_id = payload.get("projectId") or current.get("projectId")
+                project = ctx.project_store.get_project(project_id) if project_id else None
+                check_reporting(routine["routineReporting"], project, ctx.settings.channels_enabled)
             ensure_relay_pause_transition_allowed(current, routine, actor)
             payload = {
                 **{key: value for key, value in payload.items() if key not in stale},

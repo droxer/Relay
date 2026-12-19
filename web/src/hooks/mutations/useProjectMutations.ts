@@ -108,9 +108,9 @@ export function useSetProjectBotMutation() {
     reportMutationError(context, error, t(messageKey));
   };
   return useMutation({
-    mutationFn: ({ id, agent, version, feishuIntegrationId, telegramIntegrationId }: {
-      id: string; agent: CreateAgentInput | null; version: number; feishuIntegrationId?: string | null; telegramIntegrationId?: string | null;
-    }) => saveProjectBot(id, agent, version, feishuIntegrationId, telegramIntegrationId),
+    mutationFn: ({ id, agent, version, feishuIntegrationId, telegramIntegrationId, automationReportsEnabled }: {
+      id: string; agent: CreateAgentInput | null; version: number; feishuIntegrationId?: string | null; telegramIntegrationId?: string | null; automationReportsEnabled?: boolean;
+    }) => saveProjectBot(id, agent, version, feishuIntegrationId, telegramIntegrationId, automationReportsEnabled),
     onSuccess: async (result) => {
       await queryClient.cancelQueries({ queryKey: PROJECTS_QUERY_KEY });
       cacheProject(queryClient, result.project);

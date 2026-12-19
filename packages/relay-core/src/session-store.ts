@@ -550,6 +550,7 @@ export interface RelaySession {
 }
 
 export type RelayEvent =
+  | { id: string; type: "automation.report"; sessionId: string; timestamp: string; text: string; occurrenceId: string; reportId: string }
   | { id: string; type: "session.queue"; sessionId: string; timestamp: string; queue: ThreadMessageQueue }
   | {
       id: string;

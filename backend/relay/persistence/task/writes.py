@@ -24,6 +24,7 @@ from sqlalchemy.exc import IntegrityError
 from ..sql import names_no_uuid_row
 from ...core.ids import new_relay_id
 from ...notifications.rules import task_notification_rows
+from ..reporting.outbox import record_transition
 from ..automation.store import insert_outbox_rows, task_outbox_rows
 from ..notification.store import insert_notification_rows
 from .flow import wip_count_query, user_wip_limit
@@ -315,6 +316,7 @@ class TaskWriteRows(TaskStoreState):
                 project_automation_occurrences(conn, task_pk)
             if self.emit_automation_events:
                 insert_outbox_rows(conn, task_outbox_rows(current, task))
+            record_transition(conn, current, task)
             insert_notification_rows(conn, task_notification_rows(current, task, events))
             if (owner := task.get("ownerUserId")) and (
                 task.get("linkedSessionIds") != current.get("linkedSessionIds")

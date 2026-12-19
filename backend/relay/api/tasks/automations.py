@@ -22,6 +22,7 @@ from ..connections.work import validate_work
 from ..contract import API_PREFIX
 from ..deps import AppContextDep, app_context
 from ..actors import get_task_for_actor, request_actor
+from ...persistence.reporting.history import history, retry
 from ..bodies import json_body
 from .payloads import public_task_envelope
 
@@ -146,3 +147,23 @@ async def preview_schedule(request: Request, ctx: AppContextDep) -> dict[str, An
         raise HTTPException(400, str(error)) from error
     fires = next_fires(schedule, datetime.now(UTC), PREVIEW_FIRES)
     return {"summary": summarize(schedule), "next": [fire.isoformat() for fire in fires]}
+
+
+def _report_owner(request: Request, ctx: AppContextDep, task_id: str) -> str:
+    actor = request_actor(request, ctx.auth_store)
+    task = get_task_for_actor(ctx.task_store, task_id, actor)
+    if not task.get("isRoutine") or task.get("ownerUserId") != actor["userId"]:
+        raise HTTPException(403, "Only the Automation owner can manage reports.")
+    return actor["userId"]
+
+
+@router.get("/tasks/{task_id}/automation/reports")
+def list_reports(task_id: str, request: Request, ctx: AppContextDep) -> dict[str, Any]:
+    return {"reports": history(ctx.task_store.engine, _report_owner(request, ctx, task_id), task_id)}
+
+
+@router.post("/tasks/{task_id}/automation/reports/{key}/{provider}/retry", status_code=202)
+def retry_report(task_id: str, key: str, provider: str, request: Request, ctx: AppContextDep) -> dict[str, bool]:
+    if not retry(ctx.task_store.engine, _report_owner(request, ctx, task_id), task_id, key, provider):
+        raise HTTPException(409, "This delivery cannot be retried.")
+    return {"queued": True}

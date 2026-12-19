@@ -8,6 +8,7 @@ from loguru import logger
 from starlette.concurrency import run_in_threadpool
 
 from ...core.task_runs import RUN_TERMINAL_STATUSES
+from ...persistence.reporting.history import history
 from ...security.actor import Actor
 from ...tasks.assignment import logical_agent_for_assignment
 from ...tasks.deletion import task_has_active_linked_session
@@ -255,8 +256,12 @@ def task_runs(
     artifact_sessions = ctx.session_store.list_artifact_sources(
         {key for run in runs for key in run.get("linkedSessionIds") or []}, actor["userId"],
     )
+    rows = {run["id"]: run_row(ctx, run, artifact_sessions=artifact_sessions) for run in runs}
+    if rows and task.get("projectId"):
+        for entry in history(ctx.task_store.engine, actor["userId"], task_id, list(rows)):
+            rows[entry["runId"]].setdefault("reports", []).append(entry)
     return {
         "taskId": task_id,
-        "runs": [run_row(ctx, occurrence, artifact_sessions=artifact_sessions) for occurrence in runs],
+        "runs": list(rows.values()),
         "nextCursor": "|".join(page[-1]) if len(positions) > page_size else None,
     }

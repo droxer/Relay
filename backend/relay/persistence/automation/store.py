@@ -120,6 +120,12 @@ def session_outbox_rows(session_id: str, event: dict[str, Any]) -> list[dict[str
 
 def record_session_outbox(conn: Any, session_id: str, session: dict[str, Any], event: dict[str, Any]) -> None:
     """Capture matching facts inside the completion transaction, before later edits."""
+    # Summarizing a run must never recursively trigger run-event Automations.
+    if event.get("type") == "agent.completed" and any(
+        item.get("source") == "automation_report" and item.get("roundId") == session.get("activeRoundId")
+        for item in reversed(session.get("collaborationRounds") or [])
+    ):
+        return
     rows = session_outbox_rows(session_id, event)
     if not rows:
         return
@@ -182,13 +188,16 @@ class DatabaseAutomationStore:
                 "automation_state",
                 "automation_webhook_secrets",
                 "automation_scan_cursors",
+                "automation_reports",
+                "automation_report_deliveries",
+                "automation_report_incidents",
             } <= set(schema.get_table_names()) or not {
                 "routing_before",
                 "routing_after_created_at",
                 "routing_after_id",
                 "routed_at",
             } <= {column["name"] for column in schema.get_columns("automation_outbox")}:
-                raise RuntimeError("Automation discovery requires migrations through 20261106_0118.")
+                raise RuntimeError("Automation discovery requires migrations through 20261219_0149 for reporting.")
 
     def candidate_ids(self, *, limit: int, now: datetime) -> list[str]:
         return candidate_ids(self.engine, limit=limit, now=now)

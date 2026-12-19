@@ -28,6 +28,7 @@ export interface AgentState {
   input_images?: Array<{ path: string; mediaType: string }>;
   task_attachment_files?: Array<{ filename: string; path: string }>;
   task_goal: string;
+  automation_report?: boolean;
   agent_logs: string[];
   last_exit_code: number;
   /** Per-agent consecutive failure counts; absent entries mean zero. */

@@ -16,6 +16,7 @@ import { TaskAttachmentsField } from "./TaskAttachmentsField";
 import { ConnectionGrantField } from "../connections/ConnectionGrantField";
 import { ConnectionTriggerFields, useWorkAccess } from "./ConnectionTriggerFields";
 import { validConnectionGrants } from "../../api-client/connections";
+import { ReportSettings } from "./ReportSettings";
 import { describeTrigger, triggerError } from "../../lib/automationTrigger";
 import { useSessionCapabilities } from "../../hooks/useSessionCapabilities";
 import { isSubmitChord, submitShortcutLabel } from "../../lib/shortcuts";
@@ -492,6 +493,7 @@ export function TaskDrawer({
           ...clearTaskAssignment(form),
           ...(form.variant === "backlog" && form.id ? { status: projectId || form.status !== "assigned" ? form.status : "backlog" } : {}),
           projectId,
+          ...(form.variant === "routine" ? { routineReporting: undefined } : {}),
           ...(projectId ? { computerId: undefined } : {}),
         });
         setProjectError(false);
@@ -517,7 +519,10 @@ export function TaskDrawer({
   ) : null;
 
   const schedule = form.variant === "routine"
-    ? <RoutineSchedule form={form} onChange={onChange} logicalAgents={logicalAgents} teams={teams} projects={projects} />
+    ? <>
+        <RoutineSchedule form={form} onChange={onChange} logicalAgents={logicalAgents} teams={teams} projects={projects} />
+        {project && <ReportSettings project={project} form={form} onChange={onChange} />}
+      </>
     : null;
 
   return (

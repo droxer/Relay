@@ -39,6 +39,8 @@ def direct_message(body: dict[str, Any], integration_id: str) -> dict[str, str] 
             "conversationId": str(chat["id"]),
             "messageId": str(message["message_id"]),
             "text": message["text"],
+            **({"replyTo": str(message["reply_to_message"]["message_id"])}
+               if isinstance(message.get("reply_to_message"), dict) and message["reply_to_message"].get("message_id") else {}),
         }
     except KeyError, TypeError:
         return None

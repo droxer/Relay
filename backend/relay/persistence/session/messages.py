@@ -24,10 +24,10 @@ class SessionMessageRows(SessionStoreState):
             payload["timestamp"].as_string().label("timestamp"),
             case((user_message, "user"), else_="agent_report").label("kind"),
             case((~user_message, payload["runId"].as_string())).label("runId"),
-            func.substr(case((user_message, payload["text"].as_string()), else_=payload["agentLog"].as_string()),
+            func.substr(case((events.c.type != "agent.completed", payload["text"].as_string()), else_=payload["agentLog"].as_string()),
                         1, max_chars + 1).label("text"),
             literal(False).label("unfinished"),
-        ).where(events.c.session_id == session_pk, events.c.type.in_(("user.message", "agent.completed")))
+        ).where(events.c.session_id == session_pk, events.c.type.in_(("user.message", "agent.completed", "automation.report")))
 
         runs = snapshot["agentRuns"]
         if self.engine.dialect.name == "postgresql":

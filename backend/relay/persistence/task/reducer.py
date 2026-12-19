@@ -304,11 +304,10 @@ TASK_EVENT_HANDLERS: dict[str, TaskEventHandler] = {
 }
 
 
-V2_ROUTINE_FIELDS = ("routineTriggers", "routineState", "routinePauseReason", "routineNextRunAt")
+V2_ROUTINE_FIELDS = ("routineReporting", "routineTriggers", "routineState", "routinePauseReason", "routineNextRunAt")
 
 
 def _apply_task_routine_fields(task: dict[str, Any], event: dict[str, Any]) -> None:
-
     if "isRoutine" in event and event["isRoutine"] is not None:
         task["isRoutine"] = bool(event["isRoutine"])
         if not task["isRoutine"]:
@@ -324,11 +323,12 @@ def _apply_task_routine_fields(task: dict[str, Any], event: dict[str, Any]) -> N
 
 
 def _apply_v2_routine_fields(task: dict[str, Any], event: dict[str, Any]) -> None:
-
     # A v2 write is a decision made with the upgraded fields in view; the
     # retained legacy seed no longer applies.
     for key in LEGACY_FIELDS:
         task.pop(key, None)
+    if "routineReporting" in event:
+        task["routineReporting"] = dict(event["routineReporting"])
     if isinstance(event.get("routineTriggers"), list):
         task["routineTriggers"] = [dict(trigger) for trigger in event["routineTriggers"]]
     if event.get("routineState") in STATES:

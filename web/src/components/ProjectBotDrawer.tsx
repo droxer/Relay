@@ -2,6 +2,8 @@
 
 import "../styles/project-bot.css";
 
+import { useQuery } from "@tanstack/react-query";
+import { apiJson } from "../api-client/client";
 import { useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProjectChannelBoundProject, ProjectChannelConnection } from "../api-client/project-manager";
@@ -56,7 +58,12 @@ export function ProjectBotDrawer({
   const feishu = useProjectChannel("feishu", initial);
   const telegram = useProjectChannel("telegram", initial);
   const channels = [feishu, telegram];
-  const channelChanged = feishu.changed || telegram.changed;
+  const [reporting, setReporting] = useState(initial.automationReportsEnabled ?? true);
+  const { data: reports } = useQuery({
+    queryKey: ["project-report-count", initial.id],
+    queryFn: () => apiJson<{ count: number }>(`/projects/${initial.id}/manager/reports`),
+  });
+  const channelChanged = feishu.changed || telegram.changed || reporting !== (initial.automationReportsEnabled ?? true);
   const isLoading = feishu.isLoading || telegram.isLoading;
   const errorMessage = feishu.errorMessage ?? telegram.errorMessage;
   const hasAnyOptions = channels.some(
@@ -121,15 +128,29 @@ export function ProjectBotDrawer({
       version: initial.version,
       feishuIntegrationId: feishu.value,
       telegramIntegrationId: telegram.value,
+      automationReportsEnabled: reporting,
     });
     if (!agent) onClose();
   }
+
+  const settings = <>
+    {channelField}
+    <div className="routine-toggle">
+      <span className="routine-toggle-text">
+        {t("reports.master")}
+        <a className="adm-form-hint" href={`/projects/${initial.id}?tab=automations`}>
+          {t("reports.manage", { count: reports?.count ?? 0 })}
+        </a>
+      </span>
+      <Switch checked={reporting} onCheckedChange={setReporting} aria-label={t("reports.master")} />
+    </div>
+  </>;
 
   return (
     <CreateAgentDialog
       open
       userId={initial.ownerUserId}
-      projectBot={{ project: initial, save, channelField, channelChanged }}
+      projectBot={{ project: initial, save, channelField: settings, channelChanged }}
       onClose={onClose}
     />
   );

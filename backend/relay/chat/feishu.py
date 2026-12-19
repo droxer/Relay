@@ -52,6 +52,8 @@ def direct_message(body: dict[str, Any], integration_id: str, app_id: str) -> di
             return None
         if not re.fullmatch(r"[a-zA-Z0-9_-]+", data["messageId"]):
             return None
+        if isinstance(message.get("parent_id"), str) and message["parent_id"]:
+            data["replyTo"] = message["parent_id"]
         return data
     except KeyError, ValueError, TypeError:
         return None
@@ -96,22 +98,27 @@ def message_payload(value: str | Message) -> tuple[str, str]:
     return "post", post
 
 
+async def access_token(client: httpx.AsyncClient, settings: dict[str, Any]) -> str:
+    auth = await client.post(
+        f"{BASE}/auth/v3/tenant_access_token/internal",
+        json={
+            "app_id": settings["config"]["appId"],
+            "app_secret": settings["secrets"]["appSecret"],
+        },
+    )
+    auth.raise_for_status()
+    payload = auth.json()
+    if not isinstance(payload, dict) or payload.get("code") != 0 or not payload.get("tenant_access_token"):
+        raise ValueError("Feishu rejected the app credentials.")
+    token = payload["tenant_access_token"]
+    return str(token)
+
+
 async def reply(settings: dict[str, Any], message_id: str, text: str | Message) -> None:
     kind, content = message_payload(text)
     plain = text if isinstance(text, str) else text.text
     async with httpx.AsyncClient(timeout=10) as client:
-        auth = await client.post(
-            f"{BASE}/auth/v3/tenant_access_token/internal",
-            json={
-                "app_id": settings["config"]["appId"],
-                "app_secret": settings["secrets"]["appSecret"],
-            },
-        )
-        auth.raise_for_status()
-        payload = auth.json()
-        if not isinstance(payload, dict) or payload.get("code") != 0 or not payload.get("tenant_access_token"):
-            raise ValueError("Feishu rejected the app credentials.")
-        token = payload["tenant_access_token"]
+        token = await access_token(client, settings)
         response = await client.post(
             f"{BASE}/im/v1/messages/{message_id}/reply",
             headers={"Authorization": f"Bearer {token}"},

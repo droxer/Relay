@@ -192,3 +192,21 @@ test("a run with nothing of Relay's to touch, or one that bypasses permissions, 
   withEnv({ ...LOCAL, RELAY_LOCAL_PERMISSION_POLICY: "trusted" }, () => assert.doesNotMatch(buildClaudeCommand(reporting, "/w"), /--allowedTools/));
   withEnv({}, () => assert.doesNotMatch(buildClaudeCommand(reporting, "/w"), /--allowedTools/));
 });
+
+test("report generation cannot inherit trusted execution, an interactive broker or a resumed conversation", () => {
+  withEnv({ ...LOCAL, RELAY_LOCAL_PERMISSION_POLICY: "trusted" }, () => {
+    const state = { ...prompted, automation_report: true, resume_session_id: "previous-session" };
+    const codex = buildCodexCommand(state);
+    const claude = buildClaudeCommand(state);
+    const pi = buildPiCommand(state);
+    for (const command of [codex, claude, pi]) {
+      assert.doesNotMatch(command, /bypass|previous-session|permission-prompt-server/);
+    }
+    assert.match(codex, /read-only/);
+    assert.match(codex, /features.shell_tool=false/);
+    assert.match(claude, /--strict-mcp-config/);
+    assert.match(claude, /--tools/);
+    assert.match(pi, /--no-tools/);
+    assert.match(pi, /--no-extensions/);
+  });
+});

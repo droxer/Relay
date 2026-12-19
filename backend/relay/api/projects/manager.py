@@ -12,6 +12,9 @@ from ...core.project_roles import command_project_access, project_bot_id
 from ...projects.runtime import project_work_error
 from ...tasks.requests import TaskRequestError
 from ...tasks.prerequisites import PrerequisiteError
+from ...persistence.engine import store_transaction
+from ...persistence.reporting.history import count_enabled
+from ...persistence.reporting.outbox import enqueue, relink_required
 from ...persistence.project.store import ProjectVersionConflict
 from ...persistence.sql import names_no_uuid_row
 from ...daemon_registry.records import DeletedDaemonNodeError
@@ -84,6 +87,12 @@ def set_manager(project_id: str, request: Request, ctx: AppContextDep, *, _reque
             if "agentId" in _request_body:
                 raise ManagerError("project_bot_invalid", 400)
             patch = private_bot_patch(ctx, project, _request_body["agent"])
+            if not patch["botAgent"]:
+                patch["automationReportsEnabled"] = False
+            elif "automationReportsEnabled" in _request_body:
+                if not isinstance(_request_body["automationReportsEnabled"], bool):
+                    raise ManagerError("project_reporting_invalid", 400)
+                patch["automationReportsEnabled"] = _request_body["automationReportsEnabled"]
             for provider in ("feishu", "telegram"):
                 field = provider + "IntegrationId"
                 if not patch["botAgent"]:
@@ -211,3 +220,20 @@ def manager_tool(sandbox_id: str, request: Request, ctx: AppContextDep, *, _requ
         )
     except ManagerError as error:
         raise HTTPException(error.status, error.code) from error
+
+
+@router.get("/projects/{project_id}/manager/reports")
+def report_count(project_id: str, request: Request, ctx: AppContextDep) -> dict[str, Any]:
+    project = _owned(ctx, request, project_id)
+    return {"count": count_enabled(ctx.task_store.engine, project["ownerUserId"], project_id)}
+
+
+@router.post("/projects/{project_id}/manager/reports/test", status_code=202)
+def test_report(project_id: str, request: Request, ctx: AppContextDep) -> dict[str, Any]:
+    project = _owned(ctx, request, project_id, writable=True)
+    if not project.get("botAgent") or not project.get("automationReportsEnabled", True):
+        raise HTTPException(409, "Enable Project Bot reporting first.")
+    task = {"id": project_id, "title": "Automation notifications"}
+    with store_transaction(ctx.task_store.engine) as conn:
+        key = enqueue(conn, project, task, task, "test")
+        return {"id": key, "relink": relink_required(conn, key)}

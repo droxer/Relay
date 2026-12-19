@@ -2,6 +2,7 @@
 
 import { useRef, useState, type MouseEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiJson } from "../../api-client/client";
 import { FeishuGuide } from "./FeishuGuide";
 import { useTranslation } from "react-i18next";
 import {
@@ -133,6 +134,11 @@ export function ChannelDetail({
     && (!telegram || selected.config.delivery === "relay"),
   );
   const effectiveProjectChoice = selectedProjectId || boundProject?.id || "";
+  const reportCount = useQuery({
+    queryKey: ["project-report-count", effectiveProjectChoice],
+    queryFn: () => apiJson<{ count: number }>(`/projects/${effectiveProjectChoice}/manager/reports`),
+    enabled: Boolean(effectiveProjectChoice && effectiveProjectChoice !== boundProject?.id),
+  });
   const isActionBusy = busy || bindingBusy;
   const { copy, copiedField } = useCopyFeedback();
   const active = selected?.status === "active";
@@ -794,6 +800,11 @@ export function ChannelDetail({
                         })}
                       </SelectContent>
                     </Select>
+                    {effectiveProjectChoice !== boundProject?.id && reportCount.data && (
+                      <a className="adm-form-hint" href={`/projects/${effectiveProjectChoice}?tab=automations`}>
+                        {t("reports.manage", { count: reportCount.data.count })}
+                      </a>
+                    )}
                     <Button
                       type="button"
                       variant={boundProject ? "secondary" : "default"}
