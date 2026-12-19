@@ -513,3 +513,110 @@ test("the empty directory offers services and recovers from a failed load", asyn
   await expect(page.getByRole("heading", { name: "No services connected yet" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Connect GitHub" })).toBeVisible();
 });
+
+for (const theme of ["light", "dark"] as const) {
+  for (const [device, viewport] of [
+    ["desktop", { width: 1440, height: 960 }],
+    ["mobile", { width: 390, height: 844 }],
+  ] as const) {
+    test(`Automation setup and edit Connections styles (${theme}, ${device})`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await serve(page, theme, "en", [], true);
+      const automation = {
+        id: "mail-automation", computerId: "device:u1:host", title: "Inbox triage",
+        description: "", status: "backlog", priority: "normal", isRoutine: true, routineState: "paused",
+        routineTriggers: [{ kind: "connection", connectionId: mailbox.id, resource: "inbox", on: "new_mail", sender: "alerts@example.com" }],
+        linkedSessionIds: [], assignedAgentId: "agent", ownerUserId: "u1",
+        createdAt: stamp, updatedAt: stamp, events: [], activity: [],
+      };
+      const grant = { id: "mail-grant", revision: 1, connectionId: mailbox.id, resources: ["inbox"], actions: mailbox.actions };
+      await page.route("**/api/v1/tasks**", async route => {
+        const path = new URL(route.request().url()).pathname;
+        if (path.endsWith("/tasks/mail-automation")) return route.fulfill({ json: automation });
+        if (path.endsWith("/tasks")) return route.fulfill({ json: { tasks: [automation] } });
+        if (path.endsWith("/runs")) return route.fulfill({ json: { runs: [], nextCursor: null } });
+        if (path.endsWith("/events")) return route.fulfill({ json: { events: [] } });
+        return route.fallback();
+      });
+      await page.route("**/api/v1/connection-grants/automation/mail-automation", route => route.fulfill({
+        json: { grants: [grant], targetType: "automation", targetId: automation.id, readOnly: false },
+      }));
+
+      // 1) Automation setup (without visiting /connections first)
+      await page.goto("/computers/device%3Au1%3Ahost/automations");
+      await page.getByRole("button", { name: "New automation", exact: true }).first().click();
+      const createDialog = page.getByRole("dialog", { name: "New automation", exact: true });
+      const createGrants = createDialog.locator(".connection-grants");
+      await expect(createGrants).toBeVisible();
+      const createMetrics = await createDialog.evaluate(el => {
+        const grants = el.querySelector<HTMLElement>(".connection-grants")!;
+        const row = el.querySelector<HTMLElement>(".connection-grants-summary-row")!;
+        const body = el.querySelector<HTMLElement>(".adm-drawer-body")!;
+        const input = el.querySelector<HTMLElement>('[data-slot="input"]')!;
+        return {
+          borderTopWidth: getComputedStyle(grants).borderTopWidth,
+          borderRadius: getComputedStyle(grants).borderRadius,
+          grantsBg: getComputedStyle(grants).backgroundColor,
+          inputBg: getComputedStyle(input).backgroundColor,
+          rowDisplay: getComputedStyle(row).display,
+          overflow: body.scrollWidth - body.clientWidth,
+        };
+      });
+      expect(createMetrics.borderTopWidth).not.toBe("0px");
+      expect(createMetrics.borderRadius).not.toBe("0px");
+      expect(createMetrics.grantsBg).toBe(createMetrics.inputBg);
+      expect(createMetrics.rowDisplay).toBe("flex");
+      expect(createMetrics.overflow).toBeLessThanOrEqual(1);
+
+      // Expand grants in setup
+      await createGrants.locator("summary").click();
+      await expect(createGrants.locator(".connection-grant").first()).toBeVisible();
+      const expandedOverflow = await createDialog.locator(".adm-drawer-body").evaluate(el => el.scrollWidth - el.clientWidth);
+      expect(expandedOverflow).toBeLessThanOrEqual(1);
+
+      // 2) Automation edit with ConnectionTriggerFields + ConnectionGrantField
+      await page.goto("/automations/mail-automation");
+      if (device === "desktop") {
+        await page.getByRole("button", { name: "Edit", exact: true }).click();
+      } else {
+        await page.getByRole("button", { name: "More actions", exact: true }).click();
+        await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+      }
+      const editDialog = page.getByRole("dialog", { name: "Edit automation", exact: true });
+      const eventTrigger = editDialog.getByRole("combobox", { name: "Choose a service event", exact: true });
+      await expect(eventTrigger).toBeVisible();
+      await expect(eventTrigger).toContainText("New email · mail@example.com");
+      const senderInput = editDialog.getByRole("textbox", { name: "Sender address (optional)", exact: true });
+      await expect(senderInput).toHaveValue("alerts@example.com");
+      const editMetrics = await editDialog.evaluate(el => {
+        const trigger = el.querySelector<HTMLElement>('[aria-label="Choose a service event"]')!;
+        const fieldset = trigger.closest("fieldset")!;
+        const senderField = el.querySelector<HTMLElement>('[data-slot="field"]:has(input[value="alerts@example.com"])')!;
+        const body = el.querySelector<HTMLElement>(".adm-drawer-body")!;
+        return {
+          triggerWidth: trigger.getBoundingClientRect().width,
+          fieldsetWidth: fieldset.getBoundingClientRect().width,
+          senderFieldDisplay: getComputedStyle(senderField).display,
+          senderFieldDirection: getComputedStyle(senderField).flexDirection,
+          overflow: body.scrollWidth - body.clientWidth,
+        };
+      });
+      expect(editMetrics.triggerWidth).toBeGreaterThanOrEqual(editMetrics.fieldsetWidth - 2);
+      expect(editMetrics.senderFieldDisplay).toBe("flex");
+      expect(editMetrics.senderFieldDirection).toBe("column");
+      expect(editMetrics.overflow).toBeLessThanOrEqual(1);
+
+      await editDialog.locator(".connection-grants summary").click();
+      await expect(editDialog.locator(".connection-grant-options")).toBeVisible();
+      await page.addScriptTag({ content: axe.source });
+      const violations = await page.evaluate(async () => {
+        const dialog = document.querySelector('[role="dialog"]')!;
+        const report = await (window as Window & { axe: typeof axe }).axe.run(dialog, {
+          runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] },
+        });
+        return report.violations.map(rule => ({ id: rule.id, targets: rule.nodes.map(node => node.target) }));
+      });
+      expect(violations).toEqual([]);
+    });
+  }
+}

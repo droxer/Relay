@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { listDaemonNodes } from "../../api";
@@ -52,23 +53,34 @@ export function ConnectionTriggerFields({ trigger, grants, onChange }: {
   const options = choices(grants);
   const current = options.find(option => keyOf(option) === keyOf(trigger));
   const field = trigger.on === "new_mail" ? "sender" : "label";
+  const optionLabel = (option: Trigger) => {
+    const connectionLabel = records.data?.connections.find(c => c.id === option.connectionId)?.label;
+    return [
+      t(`connections.${option.on}`),
+      connectionLabel,
+      option.on !== "new_mail" ? option.resource : null,
+    ].filter(Boolean).join(" · ");
+  };
   return <fieldset className="adm-form-section">
     <legend className="adm-form-legend">{t("automation.kinds.connection")}</legend>
-    <Select value={current ? keyOf(current) : ""} onValueChange={value => {
+    <Select value={current ? keyOf(current) : null} onValueChange={value => {
+      if (!value) return;
       const next = options.find(option => keyOf(option) === value);
       if (next) onChange(next);
     }}>
-      <SelectTrigger disabled={!options.length} aria-label={t("connections.event")}>
-        <SelectValue placeholder={t("connections.event")} />
+      <SelectTrigger className="w-full" disabled={!options.length} aria-label={t("connections.event")}>
+        <SelectValue placeholder={t("connections.event")}>
+          {current ? optionLabel(current) : undefined}
+        </SelectValue>
       </SelectTrigger>
-      <SelectContent>{options.map(option => <SelectItem key={keyOf(option)} value={keyOf(option)}>
-        {t(`connections.${option.on}`)} · {records.data?.connections.find(c => c.id === option.connectionId)?.label}
-        {option.on !== "new_mail" && ` · ${option.resource}`}
-      </SelectItem>)}</SelectContent>
+      <SelectContent>{options.map(option => {
+        const label = optionLabel(option);
+        return <SelectItem key={keyOf(option)} value={keyOf(option)} label={label}>{label}</SelectItem>;
+      })}</SelectContent>
     </Select>
-    {current && <label>{t(`connections.${field}_filter`)}
+    {current && <Field label={t(`connections.${field}_filter`)}>
       <Input value={trigger[field] ?? ""} maxLength={200}
         onChange={event => onChange({ ...trigger, [field]: event.target.value || undefined })} />
-    </label>}
+    </Field>}
   </fieldset>;
 }
