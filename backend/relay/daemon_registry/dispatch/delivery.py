@@ -318,7 +318,8 @@ class AssignmentDeliveryMixin(RegistryState):
             )
         state = _project_state(state, manifest, assignment, assignments, sandbox, run_id)
         state = _work_item_state(state, assignment)
-        state = _work_protocol_state(state, sandbox, request_state, assignments, index)
+        if not state.get("automation_report"):
+            state = _work_protocol_state(state, sandbox, request_state, assignments, index)
         # Only ask for the verdict where something reads it back: on a daemon
         # without the capability the file would sit in the workspace unread,
         # and the task would wait for a human either way.
@@ -331,7 +332,7 @@ class AssignmentDeliveryMixin(RegistryState):
         # The member that speaks for the round may suggest what its person asks
         # next, in a thread as in a task. An older daemon never reads the file
         # and its prompt never asks for it, so this needs no capability.
-        if self._assignment_reports_round_result(assignments, index):
+        if not state.get("automation_report") and self._assignment_reports_round_result(assignments, index):
             state = {**state, "next_steps_file": NEXT_STEPS_RELATIVE_PATH}
         # The role was recorded on the thread but never reached the agent, so a
         # team of specialists all received the same prompt. Carry it in the run
@@ -370,8 +371,9 @@ class AssignmentDeliveryMixin(RegistryState):
             task_snapshot=workspace_task,
             task_yolo=task_yolo,
         )
-        command = self._with_skill_bundle(command, sandbox, session_snapshot.get("projectId"))
-        if self.connection_grant_resolver:
+        if not state.get("automation_report"):
+            command = self._with_skill_bundle(command, sandbox, session_snapshot.get("projectId"))
+        if self.connection_grant_resolver and not state.get("automation_report"):
             try:
                 connection_grants = self.connection_grant_resolver(session_snapshot, run_request)
             except ValueError as error:

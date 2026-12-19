@@ -101,7 +101,32 @@ def parse_routine_fields(
         and any(trigger["kind"] != "schedule" for trigger in fields.get("routineTriggers", []))
     ):
         raise TaskRequestError(400, "Only schedule triggers are enabled on this server.")
+    if "routineReporting" in body:
+        existing = current or {}
+        if not fields.get("isRoutine", existing.get("isRoutine")) or not existing.get("projectId", body.get("projectId")):
+            raise TaskRequestError(400, "Reporting requires a Project Automation.")
+        value = body["routineReporting"]
+        defaults = {"notifyChannels": False, "notifyOnStart": False, "notifyOnFailure": True, "notifyOnAttention": True,
+                    "notifyOnAutoPause": True, "mode": "relevant", "instructions": ""}
+        if (not isinstance(value, dict) or not isinstance(value.get("enabled"), bool)
+                or set(value) - defaults.keys() - {"enabled"}
+                or any(not isinstance(item, bool) for key, item in value.items() if key.startswith("notify"))
+                or value.get("mode", "relevant") not in ("always", "relevant", "exceptions")
+                or not isinstance(value.get("instructions", ""), str) or len(value.get("instructions", "")) > 2000):
+            raise TaskRequestError(400, "Invalid Automation reporting settings.")
+        fields["routineReporting"] = {**defaults, **(existing.get("routineReporting") or {}), **value}
     return fields
+
+
+def check_reporting(settings: dict[str, Any], project: dict[str, Any] | None, channels_enabled: bool) -> None:
+    if not settings.get("enabled"):
+        return
+    if not project or not project.get("botAgent") or not project.get("botAgentId"):
+        raise TaskRequestError(409, "project_bot_required")
+    if settings.get("notifyChannels") and (not channels_enabled or not (
+        project.get("telegramIntegrationId") or project.get("feishuIntegrationId")
+    )):
+        raise TaskRequestError(409, "project_channel_required")
 
 
 def ensure_issue_in_project(task: dict[str, Any]) -> None:

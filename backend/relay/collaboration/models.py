@@ -57,6 +57,8 @@ class MessageIntent:
     # With `question_id` naming an approval wait: approve the held step.
     # Any other answer to an approval asks for changes (ADR-023).
     approve: bool = False
+    # Internal only. HTTP message requests never set this.
+    automation_report: bool = False
 
 
 @dataclass(frozen=True)

@@ -112,7 +112,7 @@ export function RecordRuns({
     staleTime: RELAY_POLL_INTERVALS_MS.tasks,
     // Settled ledgers still discover newly scheduled occurrences.
     refetchInterval: (query) =>
-      query.state.data?.runs.some((run) => !isTerminal(run))
+      query.state.data?.runs.some((run) => !isTerminal(run) || run.reports?.some(r => ["generating", "pending", "delivering"].includes(r.state)))
         ? RELAY_POLL_INTERVALS_MS.tasks : RELAY_POLL_INTERVALS_MS.runDiscovery,
   });
   const cursor = runsQuery.data?.nextCursor;
@@ -269,6 +269,7 @@ function RunRow({
         </span>
         <span className="record-run-summary">
           <span className="record-run-outcome">{t(`backlog.runs.outcome.${outcome}`)}</span>
+          {run.reports?.[0] && <span className="record-run-reason">{t("reports.report")} · {t("reports." + run.reports[0].state)}</span>}
           {/* Clipped to two lines; the detail beside the ledger quotes it whole. */}
           {meta ? <span className="record-run-reason" title={meta}>{meta}</span> : null}
         </span>

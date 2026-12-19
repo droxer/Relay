@@ -42,6 +42,7 @@ import {
 } from "relay-core";
 
 export const DAEMON_ADVERTISED_CAPABILITIES: readonly DaemonNodeCapability[] = [
+  "automation-report",
   "durable-reports",
   "report-cleanup",
   "native-runtime-startup",

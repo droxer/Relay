@@ -30,6 +30,49 @@ rules, owner/assignee permissions, preview, Run now, Resume, and webhook endpoin
 Webhook tokens go in `X-Relay-Automation-Token`, never in a URL; rotation returns
 a plaintext token once and stores only its hash.
 
+## Notify via Project Bot
+
+In a Project’s **Automations** tab, create or edit an Automation. When the
+Project has a private Project Bot and a bound Feishu or Telegram Channel,
+**Notify via Project Bot** appears beside the schedule. It starts off. The
+names under the switch show which private Channels will receive reports.
+Choose **Notifications** to set the mode, provide reporting instructions,
+select lifecycle alerts or send a test. With a bot alone, choose **Post
+reports in Relay only**. Standalone Automations have neither option.
+
+- **Always** reports every automatically completed run.
+- **Only when relevant** uses the Agent's findings. A stable incident key
+  suppresses repeated alerts for 24 hours unless severity changes or the
+  incident recovers. Missing evidence prompts a review.
+- **Exceptions only** skips successful completions. Failure, human attention,
+  automatic pause and start alerts each have a separate switch. Accepting
+  reviewed work does not generate a second completion notice.
+
+The Project Bot can also configure these preferences in conversation. For
+example, ask it to send a private Channel report for the morning digest only
+when a critical issue changes. Use **Edit bot** to pause reports across the
+Project. Connecting another Channel affects future reports for Automations
+with Channel delivery enabled. Removing a bot suspends reporting until the
+owner explicitly enables it again.
+
+The Runs tab shows delivery per Channel and separate report token usage.
+Reply to a specific private message to discuss that run. Confirm before
+retrying an uncertain delivery since the provider may have received it.
+If a Channel predates verified delivery destinations, send `/link` privately
+and link it again in Channels. Check and activate it before sending a test.
+
+### Operating reports
+
+Apply migration `20261219_0149` and restart the API and background worker.
+Reports share the scheduler enable switch and run in both embedded and
+external worker modes. Enable Channels on both backend and web builds and
+set `RELAY_PUBLIC_WEB_URL` for external deep links. A daemon advertising
+`automation-report` can compose a report with Codex, Claude or Pi using
+bounded Project evidence and a separate restricted invocation. Other
+runtimes or unavailable bots use a basic status message. Each report row
+also serves as its durable outbox entry. Provider sends happen after commit,
+with retries after 1, 5 and 30 minutes for confirmed transient failures.
+
 ## Delivery and recovery
 
 Project Tasks and Automation occurrences retain Direct Delegation and Handoff.

@@ -177,6 +177,7 @@ class _TaskFields(RequestSchema):
     permission_mode: CheckedStr = Field(None, alias="permissionMode")
     collaboration_style: CheckedStr = Field(None, alias="collaborationStyle")
     is_routine: LenientBool = Field(None, alias="isRoutine")
+    routine_reporting: Any = Field(None, alias="routineReporting")
     routine_triggers: LenientList = Field(None, alias="routineTriggers")
     routine_state: TrimmedStr = Field(None, alias="routineState")
     verification_check: Annotated[Any, WithJsonSchema({

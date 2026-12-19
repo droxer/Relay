@@ -45,6 +45,7 @@ export interface WorkspaceBriefTask {
   assignedTeamId?: string;
   dueDate?: string;
   isRoutine: boolean;
+  routineReporting?: import("relay-core").RoutineReporting;
   routineTriggers?: RoutineTrigger[];
   routineState?: RoutineState;
   routinePauseReason?: RoutinePauseReason;

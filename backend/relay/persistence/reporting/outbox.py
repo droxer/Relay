@@ -1,0 +1,123 @@
+"""Capture destinations at the transition, never rediscover recipients on retry."""
+import time
+from typing import Any
+
+from sqlalchemy import delete, insert, select, update
+
+from ...core.ids import new_database_id
+from ..automation.store import occurrence_outcome
+from ..tables.chat import integrations
+from ..tables.projects import projects
+from ..tables.reports import deliveries, incidents, reports
+from ..tables.tasks import tasks
+
+SWITCH = {"started": "notifyOnStart", "failed": "notifyOnFailure", "attention": "notifyOnAttention",
+          "review": "notifyOnAttention", "paused": "notifyOnAutoPause"}
+
+
+def transition(before: dict[str, Any], task: dict[str, Any]) -> str | None:
+    if task.get("isRoutine"):
+        if task.get("routineState") == "paused_by_relay" and before.get("routineState") != "paused_by_relay":
+            return "paused"
+        return None
+    if not task.get("sourceRoutineId"):
+        return None
+    outcome = occurrence_outcome(before, task)
+    if outcome:
+        return None if outcome == "done" and before.get("status") == "review" else outcome
+    status = task.get("status")
+    if status == "waiting_for_human" and (
+        before.get("status") != status or before.get("waitingRequest") != task.get("waitingRequest")
+    ):
+        return "attention"
+    if status != before.get("status"):
+        return {"running": "started", "review": "review"}.get(str(status))
+    return None
+
+
+def record_transition(conn: Any, before: dict[str, Any], task: dict[str, Any]) -> None:
+    if not task.get("projectId"):
+        return
+    if task.get("deletedAt"):
+        if task.get("isRoutine") or task.get("sourceRoutineId"):
+            target = reports.c.routine if task.get("isRoutine") else reports.c.occurrence
+            conn.execute(delete(deliveries).where(deliveries.c.report.in_(select(reports.c.id).where(target == task["id"]))))
+            conn.execute(delete(reports).where(target == task["id"]))
+            conn.execute(delete(incidents).where(incidents.c.routine == task["id"]))
+        return
+    kind = transition(before, task)
+    if not kind:
+        return
+    routine = task if kind == "paused" else conn.scalar(select(tasks.c.snapshot).where(
+        tasks.c.id == task["sourceRoutineId"], tasks.c.deleted_at.is_(None), tasks.c.is_routine.is_(True),
+    ))
+    if not routine or routine.get("projectId") != task["projectId"] or routine.get("ownerUserId") != task.get("ownerUserId"):
+        return
+    prefs = routine.get("routineReporting") or {}
+    if not prefs.get("enabled") or (kind in SWITCH and not prefs.get(SWITCH[kind])):
+        return
+    project = conn.scalar(select(projects.c.snapshot).where(projects.c.id == task["projectId"]))
+    if not project or not active(project, routine):
+        return
+    if kind == "started" and conn.scalar(select(reports.c.id).where(
+        reports.c.occurrence == task["id"], reports.c.kind == kind,
+    ).limit(1)):
+        return
+    enqueue(conn, project, routine, task, kind)
+
+
+def active(project: dict[str, Any], routine: dict[str, Any]) -> bool:
+    return bool(project.get("botAgent") and project.get("botAgentId") and project.get("automationReportsEnabled", True)
+                and project.get("enabled", True) and not project.get("archivedAt")
+                and project.get("ownerUserId") == routine.get("ownerUserId")
+                and project["id"] == routine.get("projectId") and not routine.get("deletedAt"))
+
+
+def enqueue(conn: Any, project: dict[str, Any], routine: dict[str, Any], task: dict[str, Any], kind: str) -> str:
+    now = time.time()
+    key = new_database_id()
+    prefs = routine.get("routineReporting") or {}
+    skipped = kind == "done" and prefs.get("mode") == "exceptions"
+    conn.execute(insert(reports).values(
+        id=key, owner=project["ownerUserId"], project=project["id"], bot=project["botAgentId"],
+        routine=routine["id"], occurrence=task["id"], kind=kind, created=now,
+        state="skipped" if skipped else "pending", due=None if skipped else now,
+        details={"settings": prefs, "question": (task.get("waitingRequest") or {}).get("questionId"),
+                 **({"reason": "Exceptions only"} if skipped else {})},
+    ))
+    if skipped or (kind != "test" and not prefs.get("notifyChannels")):
+        return key
+    for provider in ("feishu", "telegram"):
+        if not (integration := project.get(provider + "IntegrationId")):
+            continue
+        channel = conn.scalar(select(integrations.c.payload).where(integrations.c.integration_id == integration)) or {}
+        target = dict(channel.get("reportDestination") or {})
+        target.pop("appIdentity", None)
+        valid = target and channel.get("status") == "active" and channel.get("ownerUserId") == project["ownerUserId"]
+        conn.execute(insert(deliveries).values(
+            report=key, provider=provider, integration=integration,
+            destination={"binding": project.get(provider + "BindingRevision"), "target": target},
+            state="pending" if valid else "relink", attempt=0, due=now if valid else None,
+        ))
+    return key
+
+
+def relink_required(conn: Any, key: str) -> list[str]:
+    return list(conn.scalars(select(deliveries.c.provider).where(
+        deliveries.c.report == key, deliveries.c.state == "relink",
+    )))
+
+
+def claim(conn: Any, now: float) -> dict[str, Any] | None:
+    row = conn.execute(select(reports).where(reports.c.due <= now)
+                       .order_by(reports.c.due, reports.c.created).limit(1).with_for_update(skip_locked=True)).mappings().first()
+    if row is None:
+        return None
+    lease = new_database_id()
+    if not conn.execute(update(reports).where(reports.c.id == row["id"], reports.c.due <= now)
+                        .values(lease=lease, due=now + 120)).rowcount:
+        return None
+    # A worker that vanished after starting a send may already have delivered it.
+    conn.execute(update(deliveries).where(deliveries.c.report == row["id"], deliveries.c.state == "sending")
+                 .values(state="uncertain", due=None))
+    return {**row, "lease": lease}

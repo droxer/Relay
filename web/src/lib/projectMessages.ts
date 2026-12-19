@@ -659,6 +659,10 @@ export class ProjectMessagesAccumulator {
 
   private applyEvent(event: RelaySession["events"][number], t: TFunction): boolean {
     switch (event.type) {
+      case "automation.report":
+        this.out.push({ kind: "system", id: event.id, timestamp: event.timestamp,
+          tone: "info", label: t("reports.report"), detail: event.text });
+        return true;
       case "system.notice":
         this.out.push({
           kind: "system",

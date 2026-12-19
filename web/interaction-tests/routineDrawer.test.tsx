@@ -11,6 +11,7 @@ const { previewSchedule } = vi.hoisted(() => ({
   previewSchedule: vi.fn(),
 }));
 
+vi.mock("../src/lib/features", () => ({ CHANNELS_ENABLED: true }));
 vi.mock("../src/api", () => ({
   previewSchedule,
   webhookSecretStatus: vi.fn(async () => ({ configured: false, path: "/hook", header: "X-Relay-Secret" })),
@@ -322,4 +323,38 @@ it("opens More options on a saved automation", () => {
   expect(screen.getByText("backlog.permission_mode_hint")).toBeTruthy();
   fireEvent.click(within(permissions).getByRole("radio", { name: "backlog.permission_yolo" }));
   expect(latest().permissionMode).toBe("yolo");
+});
+
+it("opts a Project Automation into relevant reports through its inherited Channels", () => {
+  const previous = projects[0];
+  projects[0] = { ...previous, botAgent: { id: "bot" } as UserAgent, botAgentId: "bot", botName: "Atlas", telegramIntegrationId: "tg" };
+  try {
+    const initial = routine({ projectId: "p" });
+    render(<Form initial={initial} />);
+    expect(screen.getByText("Atlas · Telegram")).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "reports.enable" }).getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(screen.getByRole("switch", { name: "reports.enable" }));
+    const { routineReporting } = routineMutationFields(latest(), initial);
+    fireEvent.click(screen.getByText(/reports.title/));
+    expect(routineReporting).toMatchObject({ enabled: true, notifyChannels: true, mode: "relevant", notifyOnFailure: true, notifyOnStart: false });
+    fireEvent.click(screen.getByLabelText("reports.exceptions"));
+    expect(latest().routineReporting?.mode).toBe("exceptions");
+    expect(routineMutationFields(latest(), latest())).not.toHaveProperty("routineReporting");
+  } finally {
+    projects[0] = previous;
+  }
+});
+
+it("keeps Channel notifications out of setup without both a Project Bot and a Channel", () => {
+  const previous = projects[0];
+  try {
+    for (const patch of [{ telegramIntegrationId: "tg" }, { botAgentId: "bot", botAgent: { id: "bot" } as UserAgent }]) {
+      projects[0] = { ...previous, ...patch };
+      const view = render(<Form initial={routine({ projectId: "p" })} />);
+      expect(screen.queryByRole("switch", { name: "reports.enable" })).toBeNull();
+      view.unmount();
+    }
+  } finally {
+    projects[0] = previous;
+  }
 });

@@ -136,6 +136,7 @@ def task_brief_item(task: dict[str, Any]) -> dict[str, Any]:
         "assignedTeamId": task.get("assignedTeamId"),
         "dueDate": task.get("dueDate"),
         "isRoutine": task.get("isRoutine", False),
+        **({"routineReporting": task["routineReporting"]} if task.get("routineReporting") else {}),
         "routineTriggers": task.get("routineTriggers", []) if task.get("isRoutine") else [],
         "routineState": task.get("routineState") if task.get("isRoutine") else None,
         "routineNextRunAt": task.get("routineNextRunAt"),

@@ -345,6 +345,7 @@ export {
   type TaskPermissionMode,
   type RoutineOccurrenceTriggerKind,
   type RoutinePauseReason,
+  type RoutineReporting,
   type RoutineSchedule,
   type RoutineState,
   type ScheduleRepeat,

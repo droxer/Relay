@@ -72,6 +72,7 @@ class BackgroundServices:
     artifact_deletion: Any = None
     issue_sync: Any = None
     connection_poller: Any = None
+    report_worker: Any = None
 
     @classmethod
     def from_state(cls, state: Any) -> BackgroundServices:
@@ -83,6 +84,7 @@ class BackgroundServices:
             getattr(state, "artifact_deletion", None),
             getattr(state, "issue_sync", None),
             getattr(state, "connection_poller", None),
+            getattr(state, "report_worker", None),
         )
 
 
@@ -139,6 +141,11 @@ def create_worker_app(
     @periodic("relay.execution_recovery", services.execution_lifecycle.interval_seconds)
     async def execution_recovery(timestamp: int) -> None:
         await _finish_thread(services.execution_lifecycle.tick)
+
+    if services.report_worker is not None:
+        @periodic("relay.automation_reports", services.report_worker.interval_seconds)
+        async def automation_reports(timestamp: int) -> None:
+            await services.report_worker.tick()
 
     if services.connection_poller is not None:
         @periodic("relay.connection_polls", services.connection_poller.interval_seconds)

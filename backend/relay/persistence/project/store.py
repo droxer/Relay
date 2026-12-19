@@ -349,6 +349,10 @@ class DatabaseProjectStore(ManagerRows, ProjectToolReads):
 
         def mutate(current: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
             applied = dict(normalized)
+            for provider in ("feishu", "telegram"):
+                field = provider + "IntegrationId"
+                if field in applied and applied[field] != current.get(field):
+                    applied[provider + "BindingRevision"] = current["version"] + 1
             selections = applied.get("predefinedWorkflows", current.get("predefinedWorkflows"))
             if "members" in applied and selections:
                 pruned = prune_removed_members(selections, applied["members"])
@@ -678,6 +682,7 @@ def _normalize_project_patch(patch: dict[str, Any]) -> dict[str, Any]:
         "botAgentId",
         "botName",
         "botAgent",
+        "automationReportsEnabled",
         "feishuIntegrationId",
         "telegramIntegrationId",
         "members",

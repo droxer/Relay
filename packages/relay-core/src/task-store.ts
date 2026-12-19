@@ -192,6 +192,7 @@ export interface RelayTask {
   dueDate?: string;
   isRoutine: boolean;
   /** What starts the automation; empty means Run now only. */
+  routineReporting?: RoutineReporting;
   routineTriggers?: RoutineTrigger[];
   routineState?: RoutineState;
   /** Why Relay paused it; only with `paused_by_relay`. */
@@ -321,6 +322,7 @@ export type RelayTaskEvent =
       assigneeUserId?: string;
       dueDate?: string;
       isRoutine?: boolean;
+      routineReporting?: RoutineReporting;
       routineTriggers?: RoutineTrigger[];
       routineState?: RoutineState;
       routinePauseReason?: RoutinePauseReason | null;
@@ -349,6 +351,7 @@ export type RelayTaskEvent =
       assigneeUserId?: string;
       dueDate?: string;
       isRoutine?: boolean;
+      routineReporting?: RoutineReporting;
       routineTriggers?: RoutineTrigger[];
       routineState?: RoutineState;
       routinePauseReason?: RoutinePauseReason | null;
@@ -619,6 +622,7 @@ function applyRoutineFields(task: RelayTask, event: Partial<Extract<RelayTaskEve
   if (event.isRoutine !== undefined) {
     task.isRoutine = event.isRoutine;
     if (!event.isRoutine) {
+      delete task.routineReporting;
       delete task.routineTriggers;
       delete task.routineState;
       delete task.routinePauseReason;
@@ -627,6 +631,7 @@ function applyRoutineFields(task: RelayTask, event: Partial<Extract<RelayTaskEve
     }
   }
   if (!task.isRoutine) return;
+  if (event.routineReporting !== undefined) task.routineReporting = { ...event.routineReporting };
   if (event.routineTriggers !== undefined) task.routineTriggers = structuredClone(event.routineTriggers);
   if (event.routineState !== undefined) {
     task.routineState = event.routineState;
@@ -714,4 +719,15 @@ function applyFlowStatus(task: RelayTask, event: Extract<RelayTaskEvent, { type:
   if (status === "cancelled") task.cancelledAt ??= event.timestamp;
   else delete task.cancelledAt;
   task.workflowStage = stage;
+}
+
+export interface RoutineReporting {
+  notifyChannels: boolean;
+  enabled: boolean;
+  mode: "always" | "relevant" | "exceptions";
+  instructions: string;
+  notifyOnStart: boolean;
+  notifyOnFailure: boolean;
+  notifyOnAttention: boolean;
+  notifyOnAutoPause: boolean;
 }

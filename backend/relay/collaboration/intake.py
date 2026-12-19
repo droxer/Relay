@@ -172,7 +172,7 @@ def _prepare_message(intent: MessageIntent) -> _PreparedRound:
         idempotency_key=intent.idempotency_key or intent.user_message_id,
         user_message_id=intent.user_message_id,
         decision=None,
-        source="message",
+        source="automation_report" if intent.automation_report else "message",
         purpose=intent.purpose,
         address=address,
         style=intent.style,

@@ -57,6 +57,7 @@ export type BacklogTaskFormState = TaskBoardFormBase & {
 
 export type RoutineTaskFormState = TaskBoardFormBase & {
   variant: "routine";
+  routineReporting?: import("relay-core").RoutineReporting;
   routineTriggers: RoutineTrigger[];
   routineState: RoutineState;
   routinePauseReason?: RoutinePauseReason;
@@ -102,9 +103,10 @@ export function emptyRoutineForm(currentUser: CurrentUser): RoutineTaskFormState
 
 /** The automation half of an edit form, read from a saved task. */
 export function routineFormFields(
-  task: Pick<RelayTaskListItem, "routineTriggers" | "routineState" | "routinePauseReason">,
-): Pick<RoutineTaskFormState, "routineTriggers" | "routineState" | "routinePauseReason"> {
+  task: Pick<RelayTaskListItem, "routineReporting" | "routineTriggers" | "routineState" | "routinePauseReason">,
+): Pick<RoutineTaskFormState, "routineReporting" | "routineTriggers" | "routineState" | "routinePauseReason"> {
   return {
+    ...(task.routineReporting ? { routineReporting: task.routineReporting } : {}),
     routineTriggers: triggersOf(task),
     routineState: task.routineState ?? "paused",
     ...(task.routineState === "paused_by_relay" && task.routinePauseReason ? { routinePauseReason: task.routinePauseReason } : {}),
@@ -117,13 +119,15 @@ export function routineFormFields(
  * owner resumes by switching the form to active.
  */
 export function routineMutationFields(
-  form: Pick<RoutineTaskFormState, "routineTriggers" | "routineState">,
-  baseline?: Pick<RoutineTaskFormState, "routineTriggers" | "routineState"> | null,
-): Pick<TaskMutationInput, "isRoutine" | "routineTriggers" | "routineState"> {
+  form: Pick<RoutineTaskFormState, "routineReporting" | "routineTriggers" | "routineState">,
+  baseline?: Pick<RoutineTaskFormState, "routineReporting" | "routineTriggers" | "routineState"> | null,
+): Pick<TaskMutationInput, "isRoutine" | "routineReporting" | "routineTriggers" | "routineState"> {
   const triggers = form.routineTriggers.map(normalizeTriggerForSave);
   const triggersChanged = !baseline || JSON.stringify(triggers) !== JSON.stringify(baseline.routineTriggers.map(normalizeTriggerForSave));
   return {
     isRoutine: true,
+    ...(form.routineReporting && JSON.stringify(form.routineReporting) !== JSON.stringify(baseline?.routineReporting)
+      ? { routineReporting: form.routineReporting } : {}),
     ...(triggersChanged ? { routineTriggers: triggers } : {}),
     ...(form.routineState !== "paused_by_relay" && form.routineState !== baseline?.routineState ? { routineState: form.routineState } : {}),
   };
@@ -155,7 +159,7 @@ export function taskBoardFormsEqual(a: TaskBoardFormState, b: TaskBoardFormState
     return a.status === b.status && a.dueDate === b.dueDate && attachmentsEqual(a.attachments, b.attachments);
   }
   if (a.variant === "routine" && b.variant === "routine") {
-    return triggersEqual(a.routineTriggers, b.routineTriggers) && a.routineState === b.routineState;
+    return JSON.stringify(a.routineReporting) === JSON.stringify(b.routineReporting) && triggersEqual(a.routineTriggers, b.routineTriggers) && a.routineState === b.routineState;
   }
   return false;
 }

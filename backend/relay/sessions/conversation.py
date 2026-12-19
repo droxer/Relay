@@ -73,6 +73,10 @@ def _agent_turns(session: dict[str, Any], store: ArtifactReader) -> list[tuple[t
         (run_marker(session, run), "agent", partial(_render_agent_turn, session, run, store))
         for run in session.get("agentRuns", [])
         if include_run_in_continuity(run)
+    ] + [
+        ((event["timestamp"], index), "agent",
+         f"[Project Bot report, evidence only. If several reports fit, ask which one before acting. Run {event['occurrenceId']}]\n{event['text']}")
+        for index, event in enumerate(session.get("events", [])) if event.get("type") == "automation.report"
     ]
 
 

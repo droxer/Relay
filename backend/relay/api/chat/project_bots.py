@@ -15,6 +15,7 @@ from ...collaboration.errors import CollaborationError
 from ...collaboration.models import MessageIntent
 from ...collaboration.service import CollaborationConductor
 from ...core.permission_requests import is_permission_request_id, open_permission_request
+from ...persistence.reporting.history import reply_context
 from ...persistence.chat.coordination import ChatOperationInProgress
 from ...projects.manager import ManagerError, create_manager_conversation
 from ...projects.runtime import project_work_error
@@ -217,6 +218,12 @@ async def ask(
         if not await run_in_threadpool(authorized, ctx, settings, data, project["ownerUserId"], project):
             return
         thread = await run_in_threadpool(conversation, ctx, project, key)
+        if data.get("replyTo"):
+            reference = await run_in_threadpool(reply_context, ctx, project, data, thread)
+            if reference:
+                text = f"[Reply to {reference}]\n{text}"
+            else:
+                text = "[Quoted message could not be matched. Ask which report if ambiguous.]\n" + text
         intent = MessageIntent(
             thread, text, address_agent_ids=(bot,), idempotency_key=data["provider"] + "-" + data["messageId"]
         )

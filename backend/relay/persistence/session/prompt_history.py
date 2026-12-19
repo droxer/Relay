@@ -12,7 +12,7 @@ from ..engine import store_transaction
 from ..tables.sessions import events
 
 DISPATCH_EVENT_TYPES = (
-    "session.created", "session.completed", "user.message", "user.live_message",
+    "session.created", "session.completed", "user.message", "user.live_message", "automation.report",
     "agent.completed", "human.decision",
 )
 HANDOFF_EVENT_TYPES = ("session.created", "user.message", "agent.completed", "human.decision")

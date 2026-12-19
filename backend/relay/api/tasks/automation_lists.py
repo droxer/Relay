@@ -16,7 +16,7 @@ from .list_revision import read_task_directory
 _LIST_FIELDS = frozenset({
     "id", "title", "number", "priority", "isRoutine", "status", "projectId", "computerId", "workspaceBinding",
     "ownerUserId", "assigneeUserId", "tags", "assignedAgent", "assignedAgentId", "assignedTeamId", "assignedWorkflowId",
-    "collaborationStyle", "routineState", "routinePauseReason", "routineNextRunAt", "createdAt", "updatedAt", "eventCount",
+    "collaborationStyle", "routineReporting", "routineState", "routinePauseReason", "routineNextRunAt", "createdAt", "updatedAt", "eventCount",
 })
 
 

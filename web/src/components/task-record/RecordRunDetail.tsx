@@ -7,6 +7,7 @@ import { pathForAppState } from "../../lib/appRoute";
 import { runTriggerLabel } from "../../lib/automationTrigger";
 import { formatRunDuration, runDurationMs, runOutcome, type RunOutcome } from "../../lib/taskRuns";
 import type { TaskRun } from "../../types";
+import { ReportHistory } from "./ReportHistory";
 import { StateMark, type StateTone } from "../StateMark";
 import { runDate, runTime } from "./runDates";
 
@@ -109,6 +110,7 @@ export function RecordRunDetail({
       </dl>
       {/* The whole reason, unclipped: the ledger row only has room for its first line. */}
       {run.failureMessage ? <p className="record-run-detail-failure">{run.failureMessage}</p> : null}
+      {run.reports?.map(report => <ReportHistory key={report.id} report={report} onOpenThread={onOpenThread} />)}
     </header>
   );
 }

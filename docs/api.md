@@ -367,6 +367,20 @@ write path sets it when an automation becomes active or its triggers change
 (cleared when it is not active), and the scheduler clock seeds missing values
 and advances it after each fire.
 
+Project Automation creation and PATCH accept optional `routineReporting`
+with required boolean `enabled`. Set `notifyChannels` to true to also
+deliver via the Project Bot's bound private Channels. It defaults to false.
+The mode is `always`, `relevant` (default) or `exceptions`. Instructions
+are limited to 2,000 characters. `notifyOnFailure`, `notifyOnAttention` and
+`notifyOnAutoPause` default on and `notifyOnStart` defaults off. The Project
+manager PUT accepts `automationReportsEnabled` with the private bot profile.
+Owner-only report routes under `/api/v1` include
+
+- `GET /projects/{id}/manager/reports` for the Channel-enabled Automation count
+- `POST /projects/{id}/manager/reports/test` to queue a test
+- `GET /tasks/{id}/automation/reports` for the latest 300 report receipts
+- `POST /tasks/{id}/automation/reports/{reportId}/{provider}/retry` to retry a failed or uncertain send
+
 Relay counts consecutive failed occurrences of an automation, one verdict per
 occurrence (the task's status change, not its agent runs: a round may fail a
 run and still finish). An occurrence that reaches `done` resets the count to

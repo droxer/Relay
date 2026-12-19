@@ -18,6 +18,13 @@ their Projects. Each active Channel binds to at most one Project Bot at a time,
 and can be bound from either Project Bot settings or the Channel's own
 configuration. An administrator has the same personal scope as any other User.
 
+**Automation report**:
+A Project Bot’s account of one Automation run or a request for attention.
+The owner can enable reports in Relay or opt into delivery through the bot’s
+associated private Channels. A report can reference a run without taking its
+execution claim. Reporting and delivery have their own outcomes and never
+trigger another Automation.
+
 **Skill Publication**:
 A user-owned, versioned bundle of agent instructions in the skill catalog.
 `private` visibility permits only its owner to view and use it; `public`

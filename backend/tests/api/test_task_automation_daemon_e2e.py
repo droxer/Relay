@@ -2,7 +2,12 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
 
+import json
+
+import httpx
+from cryptography.fernet import Fernet
 import pytest
+from relay.api.chat.report_worker import ReportWorker
 
 from automation_helpers import DAILY_TRIGGERS
 from daemon_e2e import DaemonE2E, eventually
@@ -79,3 +84,57 @@ def test_task_and_automation_execution_scope_and_occurrence_ledger(task_daemon, 
         definition = h.ctx.task_store.get_task(source["id"])
         assert definition["routineState"] == "active"
         assert not definition.get("executionOwner")
+
+
+@pytest.mark.integration
+def test_project_automation_reports_once_to_linked_chat(tmp_path, monkeypatch):
+    monkeypatch.setenv("RELAY_CHANNELS_ENABLED", "1")
+    monkeypatch.setenv("RELAY_CHAT_SECRET_KEY", Fernet.generate_key().decode())
+    h = DaemonE2E(tmp_path, monkeypatch)
+    sent = []
+
+    async def transport(self, request, **kwargs):
+        assert request.url.host == "api.telegram.org"
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"ok": True, "result": {"message_id": 91}}, request=request)
+
+    try:
+        h.setup()
+        monkeypatch.setattr(httpx.AsyncClient, "send", transport)
+        owner = h.project["ownerUserId"]
+        store = h.ctx.chat_store
+        channel = store.create_integration({
+            "provider": "telegram", "config": {"delivery": "relay", "publicBaseUrl": "https://relay.test"},
+            "secrets": {"botToken": "test"},
+        }, owner_user_id=owner)["id"]
+        target = {"integrationId": channel, "provider": "telegram", "externalUserId": "42", "conversationId": "42"}
+        code = store.channel_link_code(target, store.connection_settings(channel))
+        store.link_channel_account(channel, "telegram", code, owner)
+        store.check_integration(channel, provider_health=(True, "ok"))
+        store.activate_integration(channel)
+        response = h.client.put(f"/api/v1/projects/{h.project['id']}/manager", json={
+            "agent": {"displayName": "Atlas", "executorKind": "codex", "defaultRole": "planner"},
+            "expectedVersion": h.project["version"], "telegramIntegrationId": channel,
+        })
+        assert response.status_code == 200, response.text
+        routine = h.post("/tasks", {
+            "title": "Digest", "assignedAgentId": h.agent["id"], "projectId": h.project["id"],
+            "acceptancePolicy": "automatic", "isRoutine": True, "routineState": "active", "routineTriggers": [],
+            "routineReporting": {"enabled": True, "notifyChannels": True, "mode": "always"},
+        }, 201)
+        run = h.post(f"/tasks/{routine['id']}/runs", {}, 202)
+        h.settled(run["session"]["id"], 1)
+        eventually(lambda: h.ctx.task_store.get_task(run["task"]["id"])["status"] == "done")
+
+        def delivered():
+            asyncio.run(ReportWorker(h.ctx).tick())
+            return sent
+
+        eventually(delivered, timeout=15)
+        asyncio.run(ReportWorker(h.ctx).tick())
+        [message] = sent
+        assert message["chat_id"] == 42
+        assert "Three issues need review" in message["text"], message
+        assert len([item for item in h.traces() if item["kind"] == "launch"]) == 2
+    finally:
+        h.close()

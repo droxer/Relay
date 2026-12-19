@@ -118,6 +118,11 @@ const environment = {
       { type: 'agent_message', text: languageCase.progress },
       { type: 'agent_message', text: languageCase.reply },
     ] : Array.from({ length: 8 }, (_, index) => ({ type: 'agent_message', text: `E2E reply ${index} for ${command.runId}` }));
+    if (command.state?.automation_report) {
+      if (!prompt.includes("Compose a private Automation report") || !script.includes("read-only")
+        || script.includes("dangerously-bypass")) throw new Error("Unsafe or missing report prompt");
+      items.splice(0, items.length, { type: "agent_message", text: JSON.stringify({ notify: true, summary: "Three issues need review" }) });
+    }
     const stdout = [];
     for (const [index, item] of items.entries()) {
       if (options.signal?.aborted) break;
@@ -131,6 +136,11 @@ const environment = {
     if (options.signal?.aborted) {
       trace('runtime-ended', { commandId: command.id, aborted: true });
       return { exit_code: 143, stdout: '', stderr: '', error_message: 'Cancelled in E2E' };
+    }
+    // A restricted report has only stdout. It must not write a work result.
+    if (command.state?.automation_report) {
+      trace('runtime-ended', { commandId: command.id, aborted: false });
+      return { exit_code: 0, stdout: stdout.join(''), stderr: '' };
     }
     const control = join(options.probeWorkspace, '.relay');
     mkdirSync(control, { recursive: true });
