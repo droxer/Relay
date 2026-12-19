@@ -31,6 +31,8 @@ from .reducer import SNAPSHOT_NEUTRAL_SESSION_EVENTS, apply_session_event
 from ...core.ids import new_database_id
 from ..engine import publish_database_notification, store_transaction
 from ..events import relay_event
+from ..notification.store import insert_notification_rows
+from ...notifications.rules import workflow_decision_rows
 from .rows import (
     _canonical_database_session_id,
     compact_session_snapshot,
@@ -169,6 +171,8 @@ class SessionEventRows(SessionStoreState):
         """Write what the event feeds besides the snapshot: outbox, files, runs, usage."""
         if self.emit_automation_events:
             record_session_outbox(conn, session_id, session, event)
+        if str(event.get("type", "")).startswith("workflow."):
+            insert_notification_rows(conn, workflow_decision_rows(session))
         if event.get("type") == "artifact.created":
             self._index_workspace_files(conn, session_pk, session, [event["artifact"]])
         if event.get("type") == "agent.completed":

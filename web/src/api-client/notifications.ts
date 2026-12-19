@@ -3,7 +3,7 @@ import { apiJson, privateConditionalJson, type PrivateResponseCache } from "./cl
 /** The kinds this build knows how to render. A server may send others; the
     inbox reads them through `notificationView`, which skips what it cannot
     name. */
-export const NOTIFICATION_KINDS = ["task_completed", "approval_requested", "permission_requested", "computer_status", "computer_transport", "client_outdated"] as const;
+export const NOTIFICATION_KINDS = ["task_completed", "approval_requested", "question_requested", "permission_requested", "computer_status", "computer_transport", "client_outdated"] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -72,4 +72,12 @@ export function updateNotificationPreferences(mutedKinds: readonly string[]): Pr
     method: "PUT",
     body: { mutedKinds: [...mutedKinds] },
   });
+}
+
+export function getDecisionEmail(signal?: AbortSignal) {
+  return apiJson<{ available: boolean; enabled: boolean }>("/notifications/decision-email", { signal });
+}
+
+export function updateDecisionEmail(enabled: boolean) {
+  return apiJson<{ available: boolean; enabled: boolean }>("/notifications/decision-email", { method: "PUT", body: { enabled } });
 }

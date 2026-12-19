@@ -17,11 +17,18 @@ from .model import connection_grant, is_active
 from .service import AutomationService, lock_automation_state
 
 
+def matches_filter(trigger: dict[str, Any], *, sender: str = "", labels: tuple[str, ...] = ()) -> bool:
+    if trigger["on"] == "new_mail":
+        return not trigger.get("sender") or parseaddr(sender)[1].casefold() == trigger["sender"].casefold()
+    return not trigger.get("label") or trigger["label"] in labels
+
+
 def observe(provider: str, token: str, state: dict[str, Any], now: datetime) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     trigger = state["trigger"]
     since = state.get("since")
     next_state = {"trigger": trigger, "since": now.isoformat()}
     matches: list[dict[str, Any]] = []
+    filtered = 0
     if trigger["on"] == "new_mail":
         if since:
             cutoff = state.get("cutoff", now.isoformat())
@@ -29,12 +36,13 @@ def observe(provider: str, token: str, state: dict[str, Any], now: datetime) -> 
             next_state = ({"trigger": trigger, "since": since, "cursor": cursor, "cutoff": cutoff}
                           if cursor else {"trigger": trigger, "since": cutoff})
             for message in messages:
-                if trigger.get("sender") and parseaddr(message["sender"])[1].casefold() != trigger["sender"].casefold():
-                    continue
                 if datetime.fromisoformat(since) < datetime.fromisoformat(message["receivedAt"]) <= datetime.fromisoformat(cutoff):
+                    if not matches_filter(trigger, sender=message["sender"]):
+                        filtered += 1
+                        continue
                     matches.append({"receivedAt": message["receivedAt"], "sender": message["sender"][:160],
                                     "subject": message["subject"][:160]})
-        return next_state, matches
+        return {**next_state, "filtered": filtered}, matches
 
     issues = providers.recent_issues(token, trigger["resource"])
     previous = state.get("states", {})
@@ -45,17 +53,20 @@ def observe(provider: str, token: str, state: dict[str, Any], now: datetime) -> 
         number = str(int(issue["number"]))
         status = issue["state"]
         states[number] = status
-        if not since or (trigger.get("label") and not any(
-            label.get("name") == trigger["label"] for label in issue.get("labels", []) if isinstance(label, dict)
-        )):
+        if not since:
             continue
         if trigger["on"] == "new_issue":
             if number in previous or datetime.fromisoformat(issue["created_at"]) <= datetime.fromisoformat(since):
                 continue
         elif number not in previous or previous[number] == status:
             continue
+        labels = tuple(label["name"] for label in issue.get("labels", [])
+                       if isinstance(label, dict) and isinstance(label.get("name"), str))
+        if not matches_filter(trigger, labels=labels):
+            filtered += 1
+            continue
         matches.append({"number": int(number), "state": status, "repository": trigger["resource"]})
-    return {**next_state, "states": states}, matches
+    return {**next_state, "states": states, "filtered": filtered}, matches
 
 
 class ConnectionPoller:
@@ -106,11 +117,13 @@ class ConnectionPoller:
                 connections._unavailable(owner, record, token)
             connections.store.record_use(owner, row["id"], error.code)
             if error.status >= 500 or error.status == 429:
+                with store_transaction(self.engine) as conn:
+                    finish_poll(conn, row, row["lease"], {**state, "lastErrorAt": now.isoformat()})
                 return
             with store_transaction(self.engine) as conn:
                 lock_automation_state(conn)
                 current = service.task_store.get_task_record(target, for_update=True)
-                if is_active(current) and finish_poll(conn, row, now.timestamp() + 60, {"trigger": trigger}):
+                if is_active(current) and finish_poll(conn, row, now.timestamp() + 60, {**state, "lastErrorAt": now.isoformat()}):
                     service.firing.pause(target, "connection_unavailable", "Reconnect a required service before resuming.")
             return
         with store_transaction(self.engine) as conn:
@@ -119,7 +132,9 @@ class ConnectionPoller:
             if not is_active(current) or trigger not in current.get("routineTriggers", []):
                 return
             delay = 15 if checkpoint.get("cursor") else 60
-            if not finish_poll(conn, row, now.timestamp() + delay, checkpoint):
+            if not finish_poll(conn, row, now.timestamp() + delay, {
+                **checkpoint, "checkedAt": now.isoformat(), "matched": len(matches),
+            }):
                 return
             connections.store.record_use(owner, row["id"], "ok")
             for summary in matches:

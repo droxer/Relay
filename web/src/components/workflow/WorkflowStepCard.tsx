@@ -33,6 +33,7 @@ type Props = {
   executionMode?: WorkflowStepDraft["executionMode"];
   outputsRequired?: boolean;
   showOutputs?: boolean;
+  allowsVerification?: boolean;
   onIndependentReviewChange?: (enabled: boolean) => void;
   expanded: boolean;
   onToggle: () => void;
@@ -46,7 +47,7 @@ type Props = {
  *  (and the phone's action sheet), never drag, so touch and keyboard both work. */
 export function WorkflowStepCard({
   step, index, count, agents, errors = {}, disabled, parallelGroup, executionMode,
-  outputsRequired, showOutputs, onIndependentReviewChange, expanded, onToggle, onChange, onMove, onRemove,
+  outputsRequired, showOutputs, allowsVerification, onIndependentReviewChange, expanded, onToggle, onChange, onMove, onRemove,
 }: Props) {
   const { t } = useTranslation();
   const uid = useId();
@@ -220,6 +221,27 @@ export function WorkflowStepCard({
               </label>
             ) : null}
           </div>
+          {(allowsVerification || step.verificationCheck) && <fieldset className="grid gap-2">
+            <legend>{t("workflow.verification_group")}</legend>
+            <label className="workflow-step-flag">
+              <Checkbox checked={Boolean(step.verificationCheck)} disabled={disabled}
+                onCheckedChange={checked => onChange({ verificationCheck: checked ? { commit: "", path: "" } : undefined })} />
+              <span>{t("workflow.verification_enable")}</span>
+            </label>
+            {step.verificationCheck && <>
+              <p>{t("workflow.verification_help")}</p>
+              <Field label={t("workflow.verification_commit")} error={errorText("verificationCheck")} errorId={id("check-error")}>
+                <Input value={step.verificationCheck.commit} maxLength={64} disabled={disabled}
+                  aria-invalid={Boolean(errors.verificationCheck) || undefined}
+                  aria-describedby={errors.verificationCheck ? id("check-error") : undefined}
+                  onChange={event => onChange({ verificationCheck: { ...step.verificationCheck!, commit: event.target.value } })} />
+              </Field>
+              <Field label={t("workflow.verification_path")}>
+                <Input value={step.verificationCheck.path} maxLength={240} disabled={disabled}
+                  onChange={event => onChange({ verificationCheck: { ...step.verificationCheck!, path: event.target.value } })} />
+              </Field>
+            </>}
+          </fieldset>}
         </> : null}
       </div>
     </li>

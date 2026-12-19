@@ -173,6 +173,8 @@ type ThreadsViewProps = {
   onSelectThread: (sessionId: string) => void;
   onSelectProject: (projectId: string | null) => void;
   onNewThread: (projectId?: string | null) => void;
+  replacementComputers?: { id: string; label: string }[];
+  onDraftReplacement?: (nodeId: string) => void;
   onRenameThread: (session: RelaySession) => void;
   onCloseThread: (sessionId: string, title?: string) => void;
   onDeleteDiscussions: (ids: readonly string[]) => Promise<readonly string[]>;
@@ -302,6 +304,8 @@ export function ThreadsView({
   onSelectThread,
   onSelectProject,
   onNewThread,
+  replacementComputers,
+  onDraftReplacement,
   onRenameThread,
   onCloseThread,
   onDeleteDiscussions,
@@ -844,7 +848,8 @@ export function ThreadsView({
         />
 
         <div className="chat-banners">
-          {activeSession ? <ExecutionRecoveryPanel session={activeSession} onRetry={onRetryExecutionRecovery} onReportGone={onReportExecutionGone} /> : null}
+          {activeSession ? <ExecutionRecoveryPanel session={activeSession} onRetry={onRetryExecutionRecovery} onReportGone={onReportExecutionGone}
+            replacementComputers={replacementComputers} onDraftReplacement={onDraftReplacement} /> : null}
           {workflowRun ? (
             <WorkflowProgress
               key={workflowRun.workflowRunId}

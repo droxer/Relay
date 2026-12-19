@@ -92,13 +92,13 @@ function permissionRequested(data: Data): Body | null {
   };
 }
 
-function approvalRequested(data: Data): Body | null {
+function decisionRequested(data: Data, question = false): Body | null {
   const sessionId = text(data.sessionId);
   if (!sessionId) return null;
   const title = text(data.title);
   return {
     tone: "info",
-    title: { key: "notifications.approval_requested", params: {} },
+    title: { key: question ? "notifications.question_requested" : "notifications.approval_requested", params: {} },
     detail: title ? { key: "notifications.thread_detail", params: { title } } : { key: "notifications.thread_detail_untitled", params: {} },
     target: { kind: "thread", sessionId, projectId: text(data.projectId) },
   };
@@ -151,7 +151,8 @@ function computerTransport(data: Data): Body | null {
 
 const READERS: Record<NotificationKind, (data: Data) => Body | null> = {
   task_completed: taskCompleted,
-  approval_requested: approvalRequested,
+  approval_requested: decisionRequested,
+  question_requested: data => decisionRequested(data, true),
   permission_requested: permissionRequested,
   computer_status: computerStatus,
   computer_transport: computerTransport,

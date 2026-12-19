@@ -29,6 +29,7 @@ export type WorkflowStepDraft = {
   expectedOutputs?: string;
   parallelWithPrevious?: boolean;
   executionMode?: WorkflowStep["executionMode"];
+  verificationCheck?: WorkflowStep["verificationCheck"];
 };
 
 type WorkflowExecutionStep = Pick<WorkflowStep, "id" | "parallelWithPrevious" | "executionMode">;
@@ -59,8 +60,8 @@ export type WorkflowTeamDraft = {
   steps: WorkflowStepDraft[];
 };
 
-export type WorkflowStepField = "name" | "agentId" | "instructions" | "acceptanceCriteria" | "expectedOutputs";
-export type WorkflowFieldError = "required" | "too_long" | "too_many" | "not_member";
+export type WorkflowStepField = "name" | "agentId" | "instructions" | "acceptanceCriteria" | "expectedOutputs" | "verificationCheck";
+export type WorkflowFieldError = "required" | "too_long" | "too_many" | "not_member" | "verification_invalid" | "verification_final_step";
 export type WorkflowDraftErrors = {
   name?: "required" | "too_long";
   steps?: "required" | "too_many";
@@ -113,6 +114,7 @@ export function draftFromTeam(team: Pick<AgentTeam, "name" | "workflowSteps">): 
       ...(step.repeatOnChanges ? { repeatOnChanges: step.repeatOnChanges } : {}),
       ...(step.parallelWithPrevious ? { parallelWithPrevious: true } : {}),
       ...(step.executionMode ? { executionMode: step.executionMode } : {}),
+      ...(step.verificationCheck ? { verificationCheck: step.verificationCheck } : {}),
       ...(step.expectedOutputs ? { expectedOutputs: step.expectedOutputs.join("\n") } : {}),
     })),
   };
@@ -304,6 +306,15 @@ export function validateWorkflowDraft(draft: WorkflowTeamDraft, allowedAgentIds:
     if ((legacyParallel && index < 3) && !outputs.length) field.expectedOutputs = "required";
     else if (outputs.length > WORKFLOW_LIMITS.lines) field.expectedOutputs = "too_many";
     else if (outputs.some(entry => entry.length > WORKFLOW_LIMITS.line)) field.expectedOutputs = "too_long";
+    if (step.verificationCheck) {
+      const { commit, path } = step.verificationCheck;
+      if (index !== draft.steps.length - 1 || legacyParallel || step.executionMode || step.repeatOnChanges) {
+        field.verificationCheck = "verification_final_step";
+      } else if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(commit.trim()) || path.trim().length > 240
+        || !path.trim().split("/").every(part => /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(part))) {
+        field.verificationCheck = "verification_invalid";
+      }
+    }
     if (Object.keys(field).length) errors.fields[step.id] = field;
     if (step.repeatOnChanges) {
       const { fromStepId, maxIterations } = step.repeatOnChanges;
@@ -357,7 +368,7 @@ export function workflowDraftUpdate(draft: WorkflowTeamDraft, saved: WorkflowTea
   const previous = workflowDraftFields(saved);
   const next = workflowDraftFields(draft);
   const originals = new Map(previous.workflowSteps.map(step => [step.id, step]));
-  const byId = Object.fromEntries(next.workflowSteps.flatMap(({ id, repeatOnChanges, parallelWithPrevious, executionMode, expectedOutputs, ...fields }) => {
+  const byId = Object.fromEntries(next.workflowSteps.flatMap(({ id, repeatOnChanges, parallelWithPrevious, executionMode, expectedOutputs, verificationCheck, ...fields }) => {
     const original = originals.get(id);
     const patch = Object.fromEntries(Object.entries(fields).filter(([key, value]) => {
       const before = original?.[key as keyof typeof fields];
@@ -369,11 +380,14 @@ export function workflowDraftUpdate(draft: WorkflowTeamDraft, saved: WorkflowTea
     const parallelChanged = Boolean(parallelWithPrevious) !== Boolean(original?.parallelWithPrevious);
     const modeChanged = executionMode !== original?.executionMode;
     const outputsChanged = JSON.stringify(expectedOutputs) !== JSON.stringify(original?.expectedOutputs);
-    return Object.keys(patch).length || repeatChanged || parallelChanged || modeChanged || outputsChanged
+    const verificationChanged = verificationCheck?.commit !== original?.verificationCheck?.commit
+      || verificationCheck?.path !== original?.verificationCheck?.path;
+    return Object.keys(patch).length || repeatChanged || parallelChanged || modeChanged || outputsChanged || verificationChanged
       ? [[id, { ...patch, ...(repeatChanged ? { repeatOnChanges: repeatOnChanges ?? null } : {}),
         ...(parallelChanged ? { parallelWithPrevious: parallelWithPrevious ?? false } : {}),
         ...(modeChanged ? { executionMode: executionMode ?? null } : {}),
-        ...(outputsChanged ? { expectedOutputs: expectedOutputs ?? null } : {}) }]]
+        ...(outputsChanged ? { expectedOutputs: expectedOutputs ?? null } : {}),
+        ...(verificationChanged ? { verificationCheck: verificationCheck ?? null } : {}) }]]
       : [];
   }));
   const order = next.workflowSteps.map(step => step.id);
@@ -452,6 +466,7 @@ function workflowDraftFields(draft: WorkflowTeamDraft): Pick<WorkflowMutationInp
       ...(step.repeatOnChanges ? { repeatOnChanges: step.repeatOnChanges } : {}),
       ...(step.parallelWithPrevious ? { parallelWithPrevious: true } : {}),
       ...(step.executionMode ? { executionMode: step.executionMode } : {}),
+      ...(step.verificationCheck ? { verificationCheck: { commit: step.verificationCheck.commit.trim(), path: step.verificationCheck.path.trim() } } : {}),
       ...(lines(step.expectedOutputs ?? "").length ? { expectedOutputs: lines(step.expectedOutputs ?? "") } : {}),
     })),
   };

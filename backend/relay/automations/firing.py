@@ -23,6 +23,7 @@ from .schedule import resolve_timezone, summarize
 from ..connections.service import ConnectionService
 from ..core.connections import ConnectionError
 from ..core.task_runs import AUTOMATION_IN_FLIGHT_STATUSES
+from ..persistence.connection.polls import record_poll_run
 
 PENDING_TTL = timedelta(hours=24)
 RATE_WINDOW = timedelta(hours=1)
@@ -175,6 +176,9 @@ class AutomationFiring:
         if not occurrence:
             logger.info("Automation could not start", routine_id=routine_id)
             return False
+        connection = next((event for event in events if event["eventType"] == "connection"), None)
+        if connection:
+            record_poll_run(self.automation_store.engine, connection["grantId"], connection["trigger"], occurrence["id"])
         self.automation_store.save_state(routine_id, {
             **state, "pending": False, "pending_events": [], "pending_dropped": 0, "pending_since": None,
             "fired_window_start": window_start, "fired_count": count if scheduled_only else count + 1,

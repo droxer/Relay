@@ -83,6 +83,7 @@ class AppContext:
     chat_provision: ChatProvision
     github_connection: GitHubConnectionService | None = None
     connections: ConnectionService | None = None
+    decision_email_available: bool = False
 
 
     @property

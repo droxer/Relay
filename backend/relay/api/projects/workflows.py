@@ -52,7 +52,11 @@ def list_workflows(
     if view == 'choices':
         choices = [
             {**{key: definition[key] for key in ('id', 'name', 'projectId', 'computerId', 'enabled', 'kind') if key in definition},
-             'stepAgentIds': workflow_step_agent_ids(definition)}
+             'stepAgentIds': workflow_step_agent_ids(definition),
+             **({'requiresParallelComputer': True} if any(step.get('parallelWithPrevious') or step.get('executionMode')
+                 for step in definition.get('workflowSteps', [])) else {}),
+             **({'requiresVerificationComputer': True} if any(step.get('verificationCheck')
+                 for step in definition.get('workflowSteps', [])) else {})}
             for definition in definitions
         ]
         legacy = [choice for choice in choices if choice.get('kind') == 'predefined']

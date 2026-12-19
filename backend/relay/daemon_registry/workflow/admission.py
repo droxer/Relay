@@ -5,7 +5,7 @@ from collections.abc import Callable
 from contextlib import ExitStack
 from typing import Any
 
-from ...core.daemon_capabilities import has_capability
+from ...core.daemon_capabilities import DAEMON_CAPABILITY_TASK_VERIFICATION, has_capability
 from ...core.daemon_records import ComputerRunCapacityError
 from ...core.ids import new_database_id
 from ...core.task_attachments import TASK_ATTACHMENTS_STATE_KEY
@@ -152,7 +152,12 @@ class WorkflowAdmissionMixin(RegistryState):
         if self.logical_assignment_validator is None:
             raise ValueError("workflow_live_validator_required")
         self.logical_assignment_validator(step)
-        return assert_workflow_node_compatible(self._delivery_sandbox(step["daemonNodeId"]), session)
+        sandbox = assert_workflow_node_compatible(self._delivery_sandbox(step["daemonNodeId"]), session)
+        if any(assignment.get("verificationCheck") for assignment in run["assignments"]) and (
+            sandbox.get("sandboxMode") != "boxlite" or not has_capability(sandbox, DAEMON_CAPABILITY_TASK_VERIFICATION)
+        ):
+            raise ValueError("workflow_verification_computer_required")
+        return sandbox
 
     def _admit_parallel_workflow(
         self, session: dict[str, Any], parent: dict[str, Any],

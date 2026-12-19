@@ -4,10 +4,13 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from .task_verification import CHECK_FIELD, check_definition
+
 WORKFLOW_FIELDS = frozenset({"projectId", "workflowSteps"})
 STEP_FIELDS = frozenset({
     "id", "name", "agentId", "instructions", "expectedOutputs",
     "acceptanceCriteria", "kind", "requiresApproval", "repeatOnChanges", "parallelWithPrevious", "executionMode",
+    CHECK_FIELD,
 })
 MAX_WORKFLOW_ITERATIONS = 10
 MAX_WORKFLOW_OUTPUTS = 32
@@ -59,6 +62,10 @@ def normalize_workflow_steps(steps: Any, members: list[str]) -> list[dict[str, A
         normalized.append(step)
         earlier.add(step["id"])
     parallel = [index for index, step in enumerate(normalized) if step.get("parallelWithPrevious")]
+    for index, step in enumerate(normalized):
+        if step.get(CHECK_FIELD) and (index != len(normalized) - 1 or parallel or step.get("executionMode")
+                                      or step.get("repeatOnChanges") or step.get("kind") == "deployment"):
+            raise ValueError("workflow_verification_requires_final_step")
     has_modes = any("executionMode" in step for step in normalized)
     if parallel and (
         parallel != [1] or len(normalized) != 4 or has_loop or has_modes
@@ -122,6 +129,9 @@ def _step(value: Any, members: list[str]) -> dict[str, Any]:
         raise ValueError("workflow_parallel_steps_invalid")
     if "executionMode" in value and value["executionMode"] not in ("parallel", "review"):
         raise ValueError("workflow_parallel_steps_invalid")
+    check = check_definition(value.get(CHECK_FIELD))
+    if CHECK_FIELD in value and check is None:
+        raise ValueError("workflow_verification_invalid")
     return {
         "id": step_id, "name": _text(value.get("name"), "name", 200),
         "agentId": agent_id, "instructions": _text(value.get("instructions"), "instructions", 8000),
@@ -133,6 +143,7 @@ def _step(value: Any, members: list[str]) -> dict[str, Any]:
         **({"parallelWithPrevious": True} if parallel else {}),
         **({"executionMode": value["executionMode"]} if "executionMode" in value else {}),
         "requiresApproval": approval,
+        **({CHECK_FIELD: check} if check else {}),
     }
 
 

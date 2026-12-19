@@ -10,6 +10,9 @@ import { taskBlocker } from "../lib/taskExceptions";
 import { formatRelativeTime } from "../lib/adminHelpers";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useDialogs } from "@/components/ui/DialogProvider";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+type ReplacementComputer = { id: string; label: string };
 
 /** Navigation out of the panel is a link, drawn with the shared link-button
  *  grammar: `data-slot="link-button"` is what a11y.css grows to the touch
@@ -43,16 +46,48 @@ function RecoveryDestination({ guide }: { guide: RecoveryGuide }) {
   return <RecoveryLink href={href} onNavigate={() => { void navigateToAppPath(href); }}>{t(`recovery.${guide.destination}`)}</RecoveryLink>;
 }
 
-export function ExecutionRecoveryPanel({ session, onRetry, onReportGone }: {
+export function ExecutionRecoveryPanel({ session, onRetry, onReportGone, replacementComputers, onDraftReplacement }: {
   session: RelaySession;
   onRetry?: () => Promise<void>;
   /** Assert the agent is gone, releasing an execution whose exit evidence is
    *  never going to arrive. Irreversible, so it confirms first. */
   onReportGone?: () => Promise<void>;
+  replacementComputers?: readonly ReplacementComputer[];
+  onDraftReplacement?: (computerId: string) => void;
 }) {
   const guide = executionRecoveryGuide(session.execution);
   // Remount feedback when switching threads or when reconciliation changes the reason.
-  return guide ? <ExecutionRecoveryContent key={`${session.id}:${guide.key}`} session={session} guide={guide} onRetry={onRetry} onReportGone={onReportGone} /> : null;
+  return guide ? <>
+    <ExecutionRecoveryContent key={`${session.id}:${guide.key}`} session={session} guide={guide} onRetry={onRetry} onReportGone={onReportGone} />
+    {guide.reportGone && !session.execution?.computerOnline && !session.execution?.deletionRequested && onDraftReplacement &&
+      <ReplacementDraft key={session.id} session={session} computers={replacementComputers ?? []} onDraft={onDraftReplacement} />}
+  </> : null;
+}
+
+function ReplacementDraft({ session, computers, onDraft }: {
+  session: RelaySession; computers: readonly ReplacementComputer[]; onDraft: (id: string) => void;
+}) {
+  const { t } = useTranslation();
+  const [selected, setSelected] = useState<string | null>(null);
+  const computer = computers.find(item => item.id === selected);
+  return <details className="recovery-panel">
+    <summary className="cursor-pointer font-medium">{t("recovery.replacement_title")}</summary>
+    <div className="grid gap-2">
+      <p>{t("recovery.replacement_body")}</p>
+      {session.taskGoal && <blockquote className="awaiting-input-quote">{session.taskGoal}</blockquote>}
+      {!computers.length ? <p>{t("recovery.replacement_none")}</p> : <>
+        <Select value={computer?.id ?? null} onValueChange={setSelected}>
+          <SelectTrigger aria-label={t("recovery.replacement_computer")}>
+            <SelectValue placeholder={t("recovery.replacement_computer")}>{computer?.label}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>{computers.map(item => <SelectItem key={item.id} value={item.id} label={item.label}>{item.label}</SelectItem>)}</SelectContent>
+        </Select>
+        <Button type="button" variant="outline" disabled={!computer} onClick={() => computer && onDraft(computer.id)}>
+          {t("recovery.replacement_draft")}
+        </Button>
+      </>}
+    </div>
+  </details>;
 }
 
 function ExecutionRecoveryContent({ session, guide, onRetry, onReportGone }: {

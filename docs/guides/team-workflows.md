@@ -98,6 +98,20 @@ findings in the Thread. You can update the work and retry the review or cancel
 the run. Approval gates within the loop require a fresh decision on each
 iteration. Run details show which iteration produced each result.
 
+## Require a Git check
+
+Open the final sequential step and select **Require a pinned Git check**.
+Supply the full commit ID containing your trusted check script and the script's
+repository-relative path. An earlier step can prepare the Git repository and
+commit the candidate. The final step reviews that commit and leaves `HEAD`
+in place. Keep the check outside the review loop.
+
+Relay runs the pinned script against the candidate in a disposable BoxLite
+guest with networking disabled. The Computer must advertise `task-verification`.
+A missing, failed, or invalid result blocks the step. Run details retain the
+candidate commit and bounded check output. Retry the final step after preparing
+the intended candidate. A saved Workflow Run keeps its original check.
+
 ## Execution
 
 A run freezes its definition, explicit participants, Project, and optional Team

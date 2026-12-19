@@ -105,3 +105,23 @@ def put_notification_preferences(
         raise HTTPException(400, f"Unknown notification kind(s): {', '.join(unknown)}.")
     kinds = [kind for kind in NOTIFICATION_KINDS if kind in muted]
     return {"mutedKinds": _store(request).set_muted_kinds(user_id, kinds), "kinds": list(NOTIFICATION_KINDS)}
+
+
+@router.get("/notifications/decision-email")
+def get_decision_email(request: Request, ctx: AppContextDep) -> dict[str, bool]:
+    account = require_user_session(request, ctx.auth_store)
+    return {"available": bool(account.get("email")) and ctx.decision_email_available,
+            "enabled": ctx.notification_store.decision_email_enabled(recipient_id(account))}
+
+
+@router.put("/notifications/decision-email")
+def put_decision_email(request: Request, ctx: AppContextDep, *, _request_body: JsonBodyDep) -> dict[str, bool]:
+    account = require_user_session(request, ctx.auth_store)
+    enabled = _request_body.get("enabled")
+    if not isinstance(enabled, bool):
+        raise HTTPException(400, "enabled must be a boolean.")
+    available = bool(account.get("email")) and ctx.decision_email_available
+    if enabled and not available:
+        raise HTTPException(409, "Decision email is unavailable for this account.")
+    ctx.notification_store.set_decision_email(recipient_id(account), enabled)
+    return {"available": available, "enabled": enabled}

@@ -73,6 +73,12 @@ compares the 50 most recently updated records. Changes outside that window or
 between polls can be missed. The normal pending-event, rate-limit and pause
 rules apply. No separate provider webhook registration is needed.
 
+Edit a saved Connection Automation to see whether polling has established its
+baseline, the time and counts from its last successful check, any recent poll
+failure, and whether a matching event is pending. The latest linked run can
+also represent coalesced events. **Test the filter with a sample** checks an exact
+sender or label without contacting the provider or creating an occurrence.
+
 Open **Resources → Connections → Actions → Manage access** to see work titles,
 granted resources and actions, and the last recorded call for each Grant.
 Removing access pauses an active Automation that requires it for its trigger.

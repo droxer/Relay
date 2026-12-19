@@ -4,14 +4,14 @@ const now = new Date().toISOString();
 const executionFor = (reason: string) => ({ phase: "recovery_required", blockingReason: reason, canDelete: false, executionConfirmed: false, deletionRequested: false, lastConfirmedAt: null, nextRecoveryAt: null });
 const sessionFor = (reason: string) => ({ id: "recovery-thread", title: "Recovery thread", taskGoal: "Recover execution", workspacePath: "/workspace", computerId: "computer-1", ownerUserId: "review-user", participants: ["human"], status: "failed", phase: "created", createdAt: now, updatedAt: now, agentRuns: [], artifacts: [], decisions: [], collaborationRounds: [], events: [], eventCount: 0, artifactCount: 0, runCount: 0, execution: executionFor(reason) });
 
-async function serveRecoveryThread(page: Page, reason: string, phase = "recovery_required", detail: { computerOnline?: boolean; deletionRequested?: boolean } = {}): Promise<string[]> {
+async function serveRecoveryThread(page: Page, reason: string, phase = "recovery_required", detail: { computerOnline?: boolean; deletionRequested?: boolean } = {}, nodes: object[] = []): Promise<string[]> {
   const session = sessionFor(reason);
   session.execution.phase = phase;
   Object.assign(session.execution, detail);
   const writes: string[] = [];
   await page.route("**/api/**", async route => {
     const path = new URL(route.request().url()).pathname;
-    let body: unknown = { sessions: [session], agents: [], teams: [], tasks: [], nodes: [], projects: [], sandboxes: [] };
+    let body: unknown = { sessions: [session], agents: [], teams: [], tasks: [], nodes, projects: [], sandboxes: [] };
     if (path.endsWith("/auth/me")) body = { authenticated: true, user: { id: "review-user", userId: "review-user", username: "review", role: "user", theme: "light", language: "en" } };
     if (path.endsWith("/threads/recovery-thread")) body = session;
     if (route.request().method() === "POST") {
@@ -22,6 +22,22 @@ async function serveRecoveryThread(page: Page, reason: string, phase = "recovery
   });
   return writes;
 }
+
+test("a lost Computer can open a linked draft without starting a run", async ({ page }) => {
+  const replacement = {
+    id: "replacement-node", userId: "review-user", workspaceId: "replacement-workspace", displayName: "Replacement Computer",
+    online: true, stale: false, status: "ready", nodeLocation: "user-device", sandboxMode: "none", agents: { codex: "ready" },
+    activeRuns: [], disabledAgents: [],
+  };
+  const writes = await serveRecoveryThread(page, "execution_lost", "recovery_required", { computerOnline: false }, [replacement]);
+  await page.goto("/threads/recovery-thread");
+  await page.getByText("Draft work on another Computer", { exact: true }).click();
+  await page.getByRole("combobox", { name: "Choose a replacement Computer" }).click();
+  await page.getByRole("option", { name: "Replacement Computer" }).click();
+  await page.getByRole("button", { name: "Open replacement draft" }).click();
+  await expect(page.locator(".composer-input-wrap textarea")).toHaveValue(/\/threads\/recovery-thread[\s\S]+Recover execution/);
+  expect(writes).toEqual([]);
+});
 
 /* A finger, not a mouse: the panel's way out has to be as big as every other
    control a11y.css grows on a coarse pointer — height AND width, which a bare

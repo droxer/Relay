@@ -15,13 +15,15 @@ from ..core.computer_identity import computer_id
 
 TASK_COMPLETED = "task_completed"
 APPROVAL_REQUESTED = "approval_requested"
+QUESTION_REQUESTED = "question_requested"
 COMPUTER_STATUS = "computer_status"
 COMPUTER_TRANSPORT = "computer_transport"
 CLIENT_OUTDATED = "client_outdated"
 PERMISSION_REQUESTED = "permission_requested"
 NOTIFICATION_KINDS: tuple[str, ...] = (
-    TASK_COMPLETED, APPROVAL_REQUESTED, PERMISSION_REQUESTED, COMPUTER_STATUS, CLIENT_OUTDATED, COMPUTER_TRANSPORT,
+    TASK_COMPLETED, APPROVAL_REQUESTED, QUESTION_REQUESTED, PERMISSION_REQUESTED, COMPUTER_STATUS, CLIENT_OUTDATED, COMPUTER_TRANSPORT,
 )
+DECISION_KINDS = (APPROVAL_REQUESTED, QUESTION_REQUESTED, PERMISSION_REQUESTED, TASK_COMPLETED)
 
 
 def task_recipients(task: dict[str, Any]) -> list[str]:
@@ -69,43 +71,44 @@ def task_notification_rows(
 ) -> list[dict[str, Any]]:
     """Notices for this write; whoever changed the status themself gets none."""
     completion = task_completion(before, after)
-    approval = _new_approval_wait(before, after)
-    if not completion and not approval:
+    wait = _new_decision_wait(before, after)
+    if not completion and not wait:
         return []
     data = {
         "taskId": after["id"],
         "title": after.get("title") or "",
         "status": completion or "waiting_for_human",
         **(
-            {"questionId": approval["questionId"], "sessionId": after["waitingSessionId"]}
-            if approval else {}
+            {"questionId": wait["questionId"], "sessionId": after["waitingSessionId"]}
+            if wait else {}
         ),
         **({"number": after["number"]} if after.get("number") is not None else {}),
         **({"projectId": after["projectId"]} if after.get("projectId") else {}),
         **({"sourceRoutineId": after["sourceRoutineId"]} if after.get("sourceRoutineId") else {}),
     }
     actors = status_actors(events)
+    kind = TASK_COMPLETED if wait is None else APPROVAL_REQUESTED if wait["kind"] == "approval" else QUESTION_REQUESTED
     return [
         {
             "user_id": user_id,
-            "kind": APPROVAL_REQUESTED if approval else TASK_COMPLETED,
+            "kind": kind,
             "data": data,
-            **({"dedupeKey": approval["questionId"]} if approval else {}),
+            **({"dedupeKey": wait["questionId"]} if wait else {}),
         }
         for user_id in task_recipients(after) if user_id not in actors
     ]
 
 
-def _new_approval_wait(
+def _new_decision_wait(
     before: dict[str, Any] | None, after: dict[str, Any],
 ) -> dict[str, Any] | None:
-    """A newly opened approval, identified by the question an answer names."""
+    """A newly opened decision, identified by the question an answer names."""
     if before is None or after.get("deletedAt") or after.get("isRoutine"):
         return None
     wait = after.get("waitingRequest") or {}
     if (
         after.get("status") != "waiting_for_human"
-        or wait.get("kind") != "approval"
+        or wait.get("kind") not in ("approval", "question")
         or not wait.get("questionId")
         or not after.get("waitingSessionId")
     ):
@@ -116,6 +119,32 @@ def _new_approval_wait(
     ):
         return None
     return wait
+
+
+def workflow_decision_rows(session: dict[str, Any]) -> list[dict[str, Any]]:
+    runs = session.get("workflowRuns") or []
+    owner = session.get("ownerUserId")
+    if not runs or not owner or session.get("archived") or session.get("deletionRequestedAt"):
+        return []
+    run = runs[-1]
+    if run.get("status") in ("completed", "cancelled"):
+        return []
+    assigned = run["assignments"]
+    steps = run.get("parallelSteps") or {assigned[run["currentIndex"]]["workflowStepId"]: run["status"]}
+    rows = []
+    for step in assigned:
+        state = steps.get(step["workflowStepId"])
+        if state == "awaiting_approval":
+            kind = APPROVAL_REQUESTED
+        elif state == "awaiting_input" and not run.get("taskId"):
+            kind = QUESTION_REQUESTED
+        else:
+            continue
+        rows.append({"user_id": owner, "kind": kind, "dedupeKey": step["assignmentId"], "data": {
+            "sessionId": session["id"], "title": session.get("title"), "projectId": session.get("projectId"),
+            "workflowRunId": run["workflowRunId"], "assignmentId": step["assignmentId"], "workflowState": state,
+        }})
+    return rows
 
 
 def computer_name(node: dict[str, Any]) -> str:

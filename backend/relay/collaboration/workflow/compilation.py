@@ -106,6 +106,7 @@ def compile_workflow(
             "awaitApproval": step["requiresApproval"],
             "acceptanceCriteria": list(step["acceptanceCriteria"]),
             "expectedOutputs": expected_outputs,
+            **({"verificationCheck": deepcopy(step["verificationCheck"])} if step.get("verificationCheck") else {}),
             "dependsOnWorkItemIds": list(predecessor_ids),
             **({"workflowReadOnly": True} if read_only else {}),
             **({"workflowStageId": stage_id} if stage_id else {}),

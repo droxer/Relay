@@ -25,6 +25,10 @@ def populate_workflow_command(
         "assignment_brief": workflow_step_brief(run, index),
         "workflow_expected_outputs": step["expectedOutputs"],
     }
+    if check := step.get("verificationCheck"):
+        command["verificationCheck"] = check
+        state["assignment_brief"] += ("\n\nThis step checks the committed Git candidate from the preceding work. "
+                                      "Review it without changing HEAD or modifying the delivery.")
     if "parallelSteps" not in run:
         if (loop := run.get("loop")) and index == loop["reviewIndex"]:
             state["workflow_expected_outputs"] = list(dict.fromkeys([*step["expectedOutputs"], REVIEW_VERDICT]))

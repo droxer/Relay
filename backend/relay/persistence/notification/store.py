@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable
-from datetime import datetime, UTC
+from datetime import datetime, timedelta, UTC
 from hashlib import sha256
 from itertools import batched
 from json import dumps
@@ -30,6 +30,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from ..engine import create_all_tables, shared_engine, store_transaction
 from ...core.ids import new_database_id
+from ...notifications.rules import DECISION_KINDS, TASK_COMPLETED
 from ..tables.notifications import notifications, notification_watch_state, notification_preferences
 
 # The inbox shows recent notices; older ones are pruned by the watcher.
@@ -260,6 +261,47 @@ class DatabaseNotificationStore:
                 set_={"muted_kinds": statement.excluded.muted_kinds, "updated_at": statement.excluded.updated_at},
             ))
         return kinds
+
+    def decision_email_enabled(self, user_id: str) -> bool:
+        with store_transaction(self.engine) as conn:
+            return conn.scalar(select(notification_preferences.c.decision_email_since)
+                               .where(notification_preferences.c.user_id == user_id)) is not None
+
+    def set_decision_email(self, user_id: str, enabled: bool) -> None:
+        now = datetime.now(UTC)
+        since = now if enabled else None
+        prefs = notification_preferences.c
+        with store_transaction(self.engine) as conn:
+            dialect_insert = postgresql_insert if conn.dialect.name == "postgresql" else sqlite_insert
+            statement = dialect_insert(notification_preferences).values(
+                user_id=user_id, muted_kinds=[], decision_email_since=since, updated_at=now,
+            )
+            conn.execute(statement.on_conflict_do_update(
+                index_elements=[prefs.user_id],
+                set_={"decision_email_since": func.coalesce(prefs.decision_email_since, since) if enabled else None,
+                      "updated_at": now},
+            ))
+
+    def claim_decision_email(self) -> dict[str, Any] | None:
+        """Consume one unread decision notice before calling the mail provider."""
+        now = datetime.now(UTC)
+        notice, prefs = notifications.c, notification_preferences.c
+        with store_transaction(self.engine) as conn:
+            row = conn.execute(select(notifications, prefs.muted_kinds)
+                .join(notification_preferences, notice.user_id == prefs.user_id)
+                .where(notice.created_at >= prefs.decision_email_since,
+                       notice.created_at >= now - timedelta(hours=24),
+                       notice.decision_email_claimed_at.is_(None), notice.read_at.is_(None), notice.cleared_at.is_(None),
+                       notice.kind.in_(DECISION_KINDS),
+                       or_(notice.kind != TASK_COMPLETED, notice.data["status"].as_string() == "review"))
+                .order_by(notice.created_at, notice.id).limit(1).with_for_update(of=notifications, skip_locked=True)
+            ).mappings().first()
+            if row is None:
+                return None
+            claimed = conn.execute(update(notifications).where(
+                notice.id == row["id"], notice.decision_email_claimed_at.is_(None),
+            ).values(decision_email_claimed_at=now))
+            return dict(row) if claimed.rowcount else None
 
     def watch_states(self, prefix: str) -> dict[str, str]:
         with store_transaction(self.engine) as conn:

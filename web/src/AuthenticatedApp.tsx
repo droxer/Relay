@@ -73,8 +73,9 @@ import { useOnboarding } from "./hooks/useOnboarding";
 import { SETUP_STEPS, homeSetupProgressOf } from "./lib/onboarding";
 import type { ComposerDispatchOptions, ComposerHandle } from "./components/composer/Composer";
 import { latestThreadArtifacts, visibleThreadArtifacts } from "./lib/threadArtifacts";
-import { resolveNewThreadComputer, threadOwnAgentId } from "./lib/threadRuntime";
-import { navigateToAppPath } from "./lib/appRoute";
+import { resolveNewThreadComputer, selectableThreadComputers, threadOwnAgentId } from "./lib/threadRuntime";
+import { hrefForRoute, navigateToAppPath } from "./lib/appRoute";
+import { restoreComposerDraft, threadDraftKey } from "./hooks/useComposer";
 import { taskCreateIntent } from "./lib/taskCreateIntent";
 import { parseProjectPageTab, queryCollectionStatus, showThreadChrome } from "./lib/projectPage";
 import { projectIndexOptions, projectRecordOptions, useProjectDirectoryEntry } from "./hooks/projectQueries";
@@ -617,6 +618,20 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
     navigateToProject,
   });
 
+  const recoverySourceComputer = activeSession ? sessionComputer(activeSession, runtimeNodes) : null;
+  const replacementComputers = useMemo(() => recoverySourceComputer ? selectableThreadComputers(runtimeNodes, selectedUser)
+    .filter(node => stableComputerId(node) !== recoverySourceComputer)
+    .map(node => ({ id: node.id, label: computerName(node) })) : [], [recoverySourceComputer, runtimeNodes, selectedUser]);
+  const draftReplacement = useStableEvent((nodeId: string) => {
+    if (!activeSession || !replacementComputers.some(node => node.id === nodeId)) return;
+    const source = new URL(hrefForRoute("main", activeSession.id), window.location.origin).href;
+    const goal = activeSession.taskGoal?.trim().slice(0, 4000);
+    const draft = `${t("recovery.replacement_message", { source })}${goal ? `\n\n${goal.split("\n").map(line => `> ${line}`).join("\n")}` : ""}`;
+    restoreComposerDraft(threadDraftKey(user, null), draft);
+    startNewThread(null);
+    setNewThreadNodeId(nodeId);
+  });
+
   // The rail chip and the palette's "Get started" both land here: a fresh
   // thread is the empty transcript the wizard lives in, and a dismissed
   // wizard is brought back first.
@@ -915,6 +930,8 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
             onSelectThread={openThread}
             onSelectProject={selectProject}
             onNewThread={startNewThread}
+            replacementComputers={replacementComputers}
+            onDraftReplacement={draftReplacement}
             onRenameThread={(session) => void renameThread(session)}
             onCloseThread={(id, title) => void deleteThread(id, title)}
             onDeleteDiscussions={deleteDiscussions}

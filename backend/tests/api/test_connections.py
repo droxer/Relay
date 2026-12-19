@@ -364,11 +364,20 @@ def test_issue_trigger_baseline_change_and_delivery(context, monkeypatch):
         {"connectionId": connection["id"], "resources": ["octo/hello"], "actions": ["github.list_issues"]}]})
     assert response.status_code == 201, response.text
     target = response.json()["id"]
+    status_url = f"/api/v1/tasks/{target}/automation/connection-status"
+    assert not client.get(status_url).json()["baselineReady"]
     service = automation_service(app.state.automation_store, app.state.context)
     poller = ConnectionPoller(service)
     issues = [{"number": 2, "state": "open"}]
     monkeypatch.setattr(providers, "recent_issues", lambda *_: issues)
     poller.tick()
+    assert not app.state.automation_store.get_state(target)["pending"]
+    baseline = client.get(status_url).json()
+    assert baseline["baselineReady"] and baseline["checkedAt"] and baseline["matched"] == 0
+    preview = "/api/v1/automations/connection-filter-preview"
+    assert client.post(preview, json={"event": "new_mail", "filter": "me@example.org",
+                                     "sample": "Me <ME@example.org>"}).json() == {"matches": True}
+    assert client.post(preview, json={"event": "new_issue", "filter": "bug", "sample": "Bug"}).json() == {"matches": False}
     assert not app.state.automation_store.get_state(target)["pending"]
     issues[0]["state"] = "closed"
     now = datetime.now(UTC)
@@ -376,9 +385,12 @@ def test_issue_trigger_baseline_change_and_delivery(context, monkeypatch):
     poller._poll(row, now)
     poller._poll(row, now)
     assert len(app.state.automation_store.get_state(target)["pending_events"]) == 1
+    assert client.get(status_url).json()["pending"]
     assert service.tick(now) == 1
     task = app.state.task_store.get_task(target)
     assert len(task["occurrenceIds"]) == 1
+    status = client.get(status_url).json()
+    assert not status["pending"] and status["lastRunId"] == task["occurrenceIds"][0]
     assert 'closed' in app.state.task_store.get_task(task["occurrenceIds"][0])["description"]
     usage = client.get(f"/api/v1/connections/{connection['id']}/usage").json()["usage"]
     assert any(item["title"] == "Watch Issues" and item["lastResult"] == "ok" for item in usage)
@@ -415,7 +427,7 @@ def test_inbox_poll_retains_cutoff_across_pages(monkeypatch):
     assert pending["cursor"] == "next" and len(matches) == 1
     finished, matches = observe("gmail", "token", pending, next_poll)
     assert not matches
-    assert finished == {"trigger": state["trigger"], "since": first.isoformat()}
+    assert finished == {"trigger": state["trigger"], "since": first.isoformat(), "filtered": 0}
 
 
 def test_github_trigger_ignores_pull_requests_and_unmatched_labels(monkeypatch):

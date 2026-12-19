@@ -10,20 +10,23 @@ import json
 from datetime import datetime, UTC
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 
 from ...automations.model import TriggerError, has_webhook, is_active
+from ...automations.connection_events import matches_filter
 from ...automations.service import automation_service
 from ...automations.schedule import ScheduleError, next_fires, normalize_schedule, summarize
 from ...security.edge import client_ip
 from ...core.connections import ConnectionError
+from ...persistence.connection.polls import poll_status
+from ...security.request_auth import require_user_session
 from ..connections.work import validate_work
 from ..contract import API_PREFIX
 from ..deps import AppContextDep, app_context
 from ..actors import get_task_for_actor, request_actor
 from ...persistence.reporting.history import history, retry
-from ..bodies import json_body
+from ..bodies import JsonBodyDep, json_body
 from .payloads import public_task_envelope
 
 router = APIRouter()
@@ -167,3 +170,35 @@ def retry_report(task_id: str, key: str, provider: str, request: Request, ctx: A
     if not retry(ctx.task_store.engine, _report_owner(request, ctx, task_id), task_id, key, provider):
         raise HTTPException(409, "This delivery cannot be retried.")
     return {"queued": True}
+
+
+@router.get("/tasks/{task_id}/automation/connection-status")
+def connection_status(task_id: str, request: Request, response: Response, ctx: AppContextDep) -> dict[str, Any]:
+    account = require_user_session(request, ctx.auth_store)
+    owner = account.get("userId") or account["id"]
+    task = get_task_for_actor(ctx.task_store, task_id, {"userId": owner, "isAdmin": False}, record_view=True)
+    if not task.get("isRoutine") or task.get("ownerUserId") != owner:
+        raise HTTPException(404, "Automation not found.")
+    trigger = next((item for item in task.get("routineTriggers", []) if item["kind"] == "connection"), None)
+    if not trigger:
+        raise HTTPException(404, "Connection trigger not found.")
+    pending = ctx.automation_store.get_state(task_id)["pending_events"]
+    response.headers["Cache-Control"] = "private, no-store"
+    return {
+        **poll_status(ctx.task_store.engine, owner, task_id, trigger),
+        "active": is_active(task),
+        "projectId": task.get("projectId"),
+        "computerId": task.get("computerId") or (task.get("workspaceBinding") or {}).get("computerId"),
+        "pending": any(event.get("eventType") == "connection" and event.get("trigger") == trigger for event in pending),
+    }
+
+
+@router.post("/automations/connection-filter-preview")
+def preview_connection_filter(request: Request, ctx: AppContextDep, *, body: JsonBodyDep) -> dict[str, bool]:
+    require_user_session(request, ctx.auth_store)
+    event, value, sample = body.get("event"), body.get("filter"), body.get("sample")
+    if (event not in ("new_mail", "new_issue", "issue_state") or not isinstance(value, str)
+            or not isinstance(sample, str) or len(value) > 200 or len(sample) > 200):
+        raise HTTPException(400, "Invalid connection filter sample.")
+    field = "sender" if event == "new_mail" else "label"
+    return {"matches": matches_filter({"on": event, field: value}, sender=sample, labels=(sample,))}

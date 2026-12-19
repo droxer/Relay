@@ -8,6 +8,23 @@ from ..engine import store_transaction
 from ..tables.connections import grants
 
 
+def poll_status(engine: Any, owner: str, target: str, trigger: dict[str, Any]) -> dict[str, Any]:
+    with store_transaction(engine) as conn:
+        states = conn.scalars(select(grants.c.poll_state).where(
+            grants.c.owner_user_id == owner, grants.c.target_type == "automation", grants.c.target_id == target,
+            grants.c.poll_due.is_not(None),
+        ))
+        state: dict[str, Any] = next((value for value in states if value and value.get("trigger") == trigger), {})
+    return {
+        "baselineReady": bool(state.get("since")),
+        "checkedAt": state.get("checkedAt"),
+        "lastErrorAt": state.get("lastErrorAt"),
+        "matched": state.get("matched"),
+        "filtered": state.get("filtered"),
+        "lastRunId": state.get("lastRunId"),
+    }
+
+
 def configure_poll(engine: Any, owner: str, target: str, grant_id: str | None, trigger: dict[str, Any] | None) -> None:
     with store_transaction(engine) as conn:
         scope = (grants.c.owner_user_id == owner, grants.c.target_type == "automation", grants.c.target_id == target)
@@ -32,8 +49,22 @@ def claim_poll(engine: Any, now: float) -> dict[str, Any] | None:
 
 
 def finish_poll(conn: Any, row: dict[str, Any], due: float | None, state: dict[str, Any] | None) -> bool:
-    return bool(conn.execute(update(grants).where(grants.c.id == row["id"], grants.c.poll_due == row["lease"])
+    claim = (grants.c.id == row["id"], grants.c.poll_due == row["lease"])
+    current = conn.scalar(select(grants.c.poll_state).where(*claim).with_for_update())
+    if current is None:
+        return False
+    if state is not None and current.get("lastRunId"):
+        state = {**state, "lastRunId": current["lastRunId"]}
+    return bool(conn.execute(update(grants).where(*claim)
         .values(poll_due=due, poll_state=state)).rowcount)
+
+
+def record_poll_run(engine: Any, grant_id: str, trigger: dict[str, Any], run_id: str) -> None:
+    with store_transaction(engine) as conn:
+        scope = grants.c.id == grant_id
+        state = conn.scalar(select(grants.c.poll_state).where(scope).with_for_update())
+        if state and state.get("trigger") == trigger:
+            conn.execute(update(grants).where(scope).values(poll_state={**state, "lastRunId": run_id}))
 
 
 def reset_poll(conn: Any, target: str) -> None:

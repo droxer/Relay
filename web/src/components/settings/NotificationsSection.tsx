@@ -2,10 +2,13 @@
 
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DetailSkeleton } from "../DetailSkeleton";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { NOTIFICATION_KINDS, type NotificationKind } from "../../api";
+import { getDecisionEmail, updateDecisionEmail } from "../../api-client/notifications";
+import { useAuthSession } from "../../hooks/useAuthSession";
 import {
   desktopPermission,
   useDesktopNotificationsSetting,
@@ -142,6 +145,26 @@ function DesktopToggle() {
   );
 }
 
+function DecisionEmailToggle() {
+  const { t } = useTranslation();
+  const { user } = useAuthSession();
+  const client = useQueryClient();
+  const key = ["relay", "decision-email", user?.id];
+  const preference = useQuery({ queryKey: key, enabled: Boolean(user?.id), queryFn: ({ signal }) => getDecisionEmail(signal) });
+  const save = useMutation({ mutationFn: updateDecisionEmail, onSuccess: data => client.setQueryData(key, data) });
+  if (!preference.data) {
+    return preference.isError ? <Button type="button" variant="outline" loading={preference.isFetching}
+      onClick={() => void preference.refetch()}>{t("notifications.retry")}</Button> : null;
+  }
+  const { available, enabled } = preference.data;
+  return <div className="pref-option-list">
+    <ToggleRow label={t("notifications.decision_email")}
+      description={t(available ? "notifications.decision_email_sub" : "notifications.decision_email_unavailable")}
+      checked={enabled} disabled={save.isPending || (!available && !enabled)} onCheckedChange={value => save.mutate(value)} />
+    {save.isError && <p role="alert">{t("notifications.prefs_failed")}</p>}
+  </div>;
+}
+
 /** Settings → Notifications: which kinds reach the inbox, and whether this
     browser also shows them as desktop notifications. */
 export function NotificationsSection() {
@@ -155,6 +178,10 @@ export function NotificationsSection() {
       <fieldset className="pref-fieldset">
         <legend className="pref-group-label">{t("notifications.desktop_group")}</legend>
         <DesktopToggle />
+      </fieldset>
+      <fieldset className="pref-fieldset">
+        <legend className="pref-group-label">{t("notifications.decision_email_group")}</legend>
+        <DecisionEmailToggle />
       </fieldset>
     </div>
   );

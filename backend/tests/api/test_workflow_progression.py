@@ -119,6 +119,35 @@ def test_four_steps_repeated_agent_outputs_gate_and_replay(monkeypatch):
         assert take(registry, node) == []
 
 
+def test_final_required_check_blocks_until_the_pinned_candidate_passes(monkeypatch):
+    with workflow_world(monkeypatch) as (app, client, node, _, _, payload):
+        registry = app.state.registry
+        node = registry.register({**node, "sandboxId": node["id"], "token": "token_node_here",
+                                  "protocolVersion": 1, "supportedAgents": ["codex", "claude"], "sandboxMode": "boxlite",
+                                  "capabilities": [*node["capabilities"], "task-verification"]})
+        _, last = payload["workflowSteps"]
+        check = {"commit": "a" * 40, "path": "ci/check.sh"}
+        last.update(verificationCheck=check, requiresApproval=False)
+        session = start(client, payload)
+        sid = session["id"]
+        initial, = take(registry, node)
+        assert "verificationCheck" not in initial
+        finish(registry, node, initial, {"Design": "completed"})
+        final, = take(registry, node)
+        assert final["verificationCheck"] == check
+        finish(registry, node, final, {"URL": "completed"})
+        blocked = app.state.session_store.get_session(sid)
+        assert blocked["workflowRuns"][-1]["attemptResults"][-1]["reason"] == "workflow_verification_failed"
+        response = client.post(f"/api/v1/threads/{sid}/workflow-decisions", json=decision(blocked, "retry"))
+        assert response.status_code == 200, response.text
+        retry, = take(registry, node)
+        result = {"check": check, "status": "passed", "candidateCommit": "b" * 40, "output": "all tests passed"}
+        finish(registry, node, retry, {"URL": "completed"}, verificationResult=result)
+        completed = app.state.session_store.get_session(sid)
+        assert completed["status"] == "completed"
+        assert completed["workflowRuns"][-1]["attemptResults"][-1]["verificationResult"] == result
+
+
 @pytest.mark.parametrize(("failure", "reason"), [
     ("missing", "workflow_result_missing"),
     ("outer_done_only", "workflow_result_invalid"),

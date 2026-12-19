@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any
 
 from ...core.team_workflows import MAX_WORKFLOW_OUTPUTS, REVIEW_FEEDBACK, REVIEW_VERDICT
+from ...core.task_verification import recorded_check_result
 from ..policy import is_question, round_result_options_and_effects
 from ..work import validate_work_result
 
@@ -96,8 +97,13 @@ def workflow_step_result(
         return _blocked("workflow_outputs_too_large")
     if any(name not in outputs for name in assignment.get("expectedOutputs", [])):
         return _blocked("workflow_outputs_required")
-    return {"status": "succeeded", "outputs": dict(outputs),
-            "evidence": result["evidence"], "note": result["note"]}
+    if check := assignment.get("verificationCheck"):
+        verification = recorded_check_result(event.get("verificationResult"), check)
+        if verification["status"] != "passed":
+            return {**_blocked("workflow_verification_failed"), "verificationResult": verification}
+        return {"status": "succeeded", "outputs": dict(outputs), "verificationResult": verification,
+                "evidence": result["evidence"], "note": result["note"]}
+    return {"status": "succeeded", "outputs": dict(outputs), "evidence": result["evidence"], "note": result["note"]}
 
 
 def _question(report: Any, event: dict[str, Any]) -> dict[str, Any] | None:
