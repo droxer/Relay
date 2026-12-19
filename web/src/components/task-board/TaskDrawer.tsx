@@ -281,10 +281,13 @@ export function TaskDrawer({
     setAttachmentsUploading(false);
     setMoreOpen(Boolean(form.id));
   });
-  const settingsSummary = creatingTask ? "" : [
-    t((form.acceptancePolicy ?? NEW_TASK_ACCEPTANCE_POLICY) === "human" ? "backlog.acceptance_human" : "backlog.acceptance_automatic"),
+  const automation = form.variant === "routine";
+  const acceptancePolicy = form.acceptancePolicy ?? NEW_TASK_ACCEPTANCE_POLICY;
+  const permissionLabel = t(form.permissionMode === "yolo" ? "backlog.permission_yolo" : "backlog.permission_ask");
+  const settingsSummary = creatingTask ? permissionLabel : [
+    t(`backlog.acceptance_${acceptancePolicy}`),
     t(`backlog.priorities.${form.priority}`),
-    t((form.permissionMode ?? "ask") === "ask" ? "backlog.permission_ask" : "backlog.permission_yolo"),
+    permissionLabel,
     ...(form.tags.length ? [t("backlog.more_options_tags", { count: form.tags.length })] : []),
   ].join(" · ");
   // The submit button names the action it performs, not a generic "Confirm".
@@ -661,7 +664,7 @@ export function TaskDrawer({
           ) : null}
           <div className="task-drawer-form-grid">
             <Field
-              label={t("backlog.acceptance_policy")}
+              label={t(automation ? "routine.acceptance_policy" : "backlog.acceptance_policy")}
               labelId={acceptanceLabelId}
               hint={form.startedAt ? t("backlog.acceptance_locked") : undefined}
               wrapper="div"
@@ -669,12 +672,12 @@ export function TaskDrawer({
               <ChoiceGroup<"human" | "automatic">
                 name={`${fieldPrefix}-acceptance`}
                 aria-labelledby={acceptanceLabelId}
-                value={form.acceptancePolicy ?? NEW_TASK_ACCEPTANCE_POLICY}
+                value={acceptancePolicy}
                 disabled={Boolean(form.startedAt)}
                 onValueChange={(acceptancePolicy) => onChange({ ...form, acceptancePolicy })}
                 options={[
-                  { value: "human", label: t("backlog.acceptance_human") },
                   { value: "automatic", label: t("backlog.acceptance_automatic") },
+                  { value: "human", label: t("backlog.acceptance_human") },
                 ]}
               />
             </Field>

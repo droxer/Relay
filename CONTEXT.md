@@ -497,8 +497,10 @@ Wait
 A Task setting that controls tool Permission Prompts for its Agent runs.
 `ask` uses the normal prompt flow. `yolo` automatically allows tool requests
 and records each decision in the Thread. Questions still go to a person.
-Each dispatched Agent run takes the current setting. An Automation supplies
-the setting to each new occurrence when it is created.
+Tasks created by their owner default to `yolo` in Project and standalone
+workspaces. Project setup drafts use `yolo`. Each dispatched Agent run takes
+the current setting. An Automation supplies the setting to each new occurrence
+when it is created.
 
 **Thread Permission Mode**:
 The Thread owner's choice of `ask` or `yolo` for tool Permission Prompts,

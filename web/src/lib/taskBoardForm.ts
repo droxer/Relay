@@ -11,17 +11,11 @@ import { tagsEqual } from "./taskTags.ts";
 
 export type AcceptancePolicy = "human" | "automatic";
 
-/**
- * Mirrors backend/relay/tasks/flow.py: a new task waits for a person's
- * acceptance, while a task stored before the policy existed carries none and
- * always closed on its own — so reading a stored task falls back to that.
- */
-export const NEW_TASK_ACCEPTANCE_POLICY: AcceptancePolicy = "human";
-const LEGACY_ACCEPTANCE_POLICY: AcceptancePolicy = "automatic";
+export const NEW_TASK_ACCEPTANCE_POLICY: AcceptancePolicy = "automatic";
 
 /** The policy the backend applies to a stored task. */
 export function taskAcceptancePolicy(task: Pick<RelayTaskListItem, "acceptancePolicy">): AcceptancePolicy {
-  return task.acceptancePolicy ?? LEGACY_ACCEPTANCE_POLICY;
+  return task.acceptancePolicy ?? NEW_TASK_ACCEPTANCE_POLICY;
 }
 
 export type TaskBoardFormBase = {
@@ -71,6 +65,7 @@ export function emptyBacklogForm(currentUser: CurrentUser): BacklogTaskFormState
     title: "",
     description: "",
     acceptancePolicy: NEW_TASK_ACCEPTANCE_POLICY,
+    permissionMode: "yolo",
     priority: "normal",
     tags: [],
     attachments: [],
@@ -119,13 +114,14 @@ export function routineFormFields(
  * owner resumes by switching the form to active.
  */
 export function routineMutationFields(
-  form: Pick<RoutineTaskFormState, "routineReporting" | "routineTriggers" | "routineState">,
-  baseline?: Pick<RoutineTaskFormState, "routineReporting" | "routineTriggers" | "routineState"> | null,
-): Pick<TaskMutationInput, "isRoutine" | "routineReporting" | "routineTriggers" | "routineState"> {
+  form: Pick<RoutineTaskFormState, "acceptancePolicy" | "routineReporting" | "routineTriggers" | "routineState">,
+  baseline?: Pick<RoutineTaskFormState, "acceptancePolicy" | "routineReporting" | "routineTriggers" | "routineState"> | null,
+): Pick<TaskMutationInput, "isRoutine" | "acceptancePolicy" | "routineReporting" | "routineTriggers" | "routineState"> {
   const triggers = form.routineTriggers.map(normalizeTriggerForSave);
   const triggersChanged = !baseline || JSON.stringify(triggers) !== JSON.stringify(baseline.routineTriggers.map(normalizeTriggerForSave));
   return {
     isRoutine: true,
+    ...(form.acceptancePolicy !== baseline?.acceptancePolicy ? { acceptancePolicy: form.acceptancePolicy } : {}),
     ...(form.routineReporting && JSON.stringify(form.routineReporting) !== JSON.stringify(baseline?.routineReporting)
       ? { routineReporting: form.routineReporting } : {}),
     ...(triggersChanged ? { routineTriggers: triggers } : {}),

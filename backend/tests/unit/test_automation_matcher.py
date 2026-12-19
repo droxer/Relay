@@ -723,7 +723,7 @@ def _failed_run(controller, session_id, run_id="r1"):
 
 def test_a_repaired_failed_run_does_not_count_when_the_round_ends_done(world):
     tasks, _, _, _ = world
-    routine = _automation(tasks, routineTriggers=[])
+    routine = _automation(tasks, routineTriggers=[], acceptancePolicy="human")
     _end(world, _fired_occurrence(world, routine), "blocked")
     occurrence = _fired_occurrence(world, routine)
     controller, session_id = _controller(world, occurrence)
@@ -734,7 +734,7 @@ def test_a_repaired_failed_run_does_not_count_when_the_round_ends_done(world):
     assert _failures(world, routine) == 1
     controller.complete_session(session_id, "Repaired.", task_status="done")
     run(world)
-    # Occurrences wait for acceptance; review is no verdict yet.
+    # This occurrence requires acceptance before it resets the failure count.
     assert tasks.get_task(occurrence["id"])["status"] == "review"
     assert _failures(world, routine) == 1
     tasks.update_task(occurrence["id"], {"status": "done"})

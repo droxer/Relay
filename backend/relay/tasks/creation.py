@@ -10,7 +10,6 @@ from loguru import logger
 from ..core.validation import task_priority, task_status
 from ..core.task_verification import CHECK_FIELD, check_definition
 from ..sessions.controller import SessionController
-from .flow import NEW_TASK_ACCEPTANCE_POLICY
 from .issue_triage import ISSUE_NEEDS_PROJECT, issue_needs_project
 from .assignment import (
     validate_task_owner_assignment,
@@ -55,6 +54,8 @@ class TaskCreateRequest:
     external_source: dict[str, Any] | None = None
     # Derived from the authorized run, independently of the assignment.
     created_by_agent_id: str | None = None
+    # Set by the credential handler even when the grant has no Agent identity.
+    delegated: bool = False
 
 
 @dataclass(frozen=True)
@@ -76,7 +77,8 @@ class _Plan:
 
 def create_task(ctx: Any, actor: Actor, request: TaskCreateRequest) -> dict[str, Any]:
     permission_mode = permission_mode_field(request.body)
-    if permission_mode == "yolo" and actor["userId"] != request.owner:
+    direct_owner = actor["userId"] == request.owner and not request.delegated
+    if permission_mode == "yolo" and not direct_owner:
         raise TaskRequestError(403, "task_permission_mode_owner_required")
     identity = request.reader.string(request.body, "computerId")
     if identity:
@@ -93,6 +95,8 @@ def create_task(ctx: Any, actor: Actor, request: TaskCreateRequest) -> dict[str,
         check_reporting(plan.routine["routineReporting"], request.project, ctx.settings.channels_enabled)
     if plan.verification_check and actor["userId"] != request.owner:
         raise TaskRequestError(403, "task_verification_owner_required")
+    if permission_mode is None and direct_owner and not plan.routine.get("isRoutine"):
+        permission_mode = "yolo"
     task = _create_record(ctx, request, assignment, plan, actor_user_id=actor["userId"], permission_mode=permission_mode)
     if plan.creates_thread:
         task = _open_task_thread(ctx, task, request)
@@ -209,7 +213,7 @@ def _create_record(
             **({"computerId": request.reader.string(body, "computerId")} if body.get("computerId") else {}),
             "dueDate": request.reader.date(body, "dueDate"),
             "status": "backlog",
-            "acceptancePolicy": plan.acceptance_policy or NEW_TASK_ACCEPTANCE_POLICY,
+            **({"acceptancePolicy": plan.acceptance_policy} if plan.acceptance_policy else {}),
             **({CHECK_FIELD: plan.verification_check} if plan.verification_check else {}),
             **({"permissionMode": permission_mode} if permission_mode else {}),
             **(

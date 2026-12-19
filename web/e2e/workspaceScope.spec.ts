@@ -81,11 +81,16 @@ test("first run survives a reload and leads to a completed Task", async ({ page,
   await drawer.getByRole("textbox", { name: /^Goal/ }).fill("First run check task");
   await drawer.getByRole("combobox", { name: "Assign to", exact: true }).click();
   await page.getByRole("option").filter({ hasText: agent.displayName }).click();
+  const moreOptions = drawer.locator("summary").filter({ hasText: "More options" });
+  await expect(moreOptions).toContainText("Full access");
+  await moreOptions.click();
+  await drawer.getByRole("radiogroup", { name: "Task acceptance" })
+    .getByRole("radio", { name: "Require review", exact: true }).click();
   const created = page.waitForResponse(response =>
     response.url().endsWith("/api/v1/tasks") && response.request().method() === "POST");
   await drawer.getByRole("button", { name: "Create task", exact: true }).click();
   const task = await (await created).json();
-  expect(task).toMatchObject({ assignedAgentId: agent.id, computerId: identity });
+  expect(task).toMatchObject({ assignedAgentId: agent.id, computerId: identity, acceptancePolicy: "human" });
   await page.goto(`${path}/tasks/${task.id}`);
   expect(task.status).toBe("backlog");
   await page.getByRole("dialog").getByRole("button", { name: "Status: Backlog. Change status", exact: true }).click();
@@ -126,7 +131,7 @@ test("Task tool permissions reach a running Codex turn and can be changed in the
   const { agent, identity, path } = await setup(page, context);
   const api = context.request;
   const task = await post(api, "/tasks", {
-    title: "Permission probe", computerId: identity, assignedAgentId: agent.id, createSession: true,
+    title: "Permission probe", computerId: identity, assignedAgentId: agent.id, createSession: true, permissionMode: "ask",
   });
   const [sessionId] = task.linkedSessionIds;
   try {

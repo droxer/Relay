@@ -20,12 +20,13 @@ export function useTaskRecordFacts({ task, variant, locale, team, workflowLabel 
 }): RecordFact[] {
   const { t } = useTranslation();
   const workflowName = useWorkflowName(team);
+  const acceptanceScope = variant === "routine" ? "routine" : "backlog";
 
   const rows: RecordFact[] = [
     {
       key: "acceptance",
-      label: t("backlog.acceptance_policy"),
-      value: t(taskAcceptancePolicy(task) === "automatic" ? "backlog.acceptance_automatic" : "backlog.acceptance_human"),
+      label: t(`${acceptanceScope}.acceptance_policy`),
+      value: t(`backlog.acceptance_${taskAcceptancePolicy(task)}`),
     },
     {
       key: "permissions",

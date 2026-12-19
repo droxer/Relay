@@ -1089,12 +1089,12 @@
     "block_reason": "任务被什么阻塞？",
     "block_reason_hint": "说明继续工作前需要解决的问题。",
     "permission_mode": "工具权限",
-    "permission_ask": "默认权限",
+    "permission_ask": "先询问",
     "permission_yolo": "完全访问",
     "permission_mode_hint": "开启“完全访问”后，运行期间将无需确认并自动执行所有工具操作。",
     "acceptance_policy": "任务验收",
-    "acceptance_human": "评审后验收",
-    "acceptance_automatic": "自动验收",
+    "acceptance_human": "需要人工审核",
+    "acceptance_automatic": "自动完成",
     "work_age": "已开始 {{count}} 天",
     "wip_limit": "每位用户的进行中任务上限",
     "unblock": "解除阻塞",
@@ -1510,6 +1510,7 @@
     "place_work_here": "分配至此电脑"
   },
   "routine": {
+    "acceptance_policy": "运行完成方式",
     "loading": "正在加载自动化…",
     "load_failed": "无法加载自动化。",
     "computer_required": "请选择电脑，或分配已有运行电脑的智能体或工作流。",

@@ -25,19 +25,23 @@ def task_daemon(tmp_path, monkeypatch):
 
 @pytest.mark.integration
 @pytest.mark.parametrize("scope", ["standalone", "project"])
-@pytest.mark.parametrize("entry", ["task", "manual", "schedule", "webhook"])
-def test_task_and_automation_execution_scope_and_occurrence_ledger(task_daemon, scope, entry):
+@pytest.mark.parametrize(("entry", "acceptance_policy"), [
+    ("task", None), ("task", "human"), ("manual", None), ("schedule", None), ("webhook", None), ("manual", "human"),
+])
+def test_task_and_automation_execution_scope_and_occurrence_ledger(task_daemon, scope, entry, acceptance_policy):
     h = task_daemon
     scheduler = h.scheduler()
     automation = entry != "task"
     source = h.post("/tasks", {
         "title": f"{scope} {entry}", "assignedAgentId": h.agent["id"],
-        "acceptancePolicy": "automatic",
+        **({"acceptancePolicy": acceptance_policy} if acceptance_policy else {}),
         **({"projectId": h.project["id"]} if scope == "project" else {"computerId": h.agent["computerId"]}),
         **({"isRoutine": True, "routineState": "active",
             "routineTriggers": [{"kind": "webhook"}] if entry == "webhook" else DAILY_TRIGGERS}
            if automation else {}),
     }, 201)
+    assert source["acceptancePolicy"] == (acceptance_policy or "automatic")
+    assert source["permissionMode"] == ("ask" if automation else "yolo")
     if entry in ("schedule", "webhook"):
         if entry == "webhook":
             secret = h.post(f"/tasks/{source['id']}/automation/webhook-secret", {}, 201)["secret"]
@@ -54,12 +58,14 @@ def test_task_and_automation_execution_scope_and_occurrence_ledger(task_daemon, 
         assert response["dispatch"]["state"] == "started", response
         task, sid = response["task"], response["session"]["id"]
     completed = h.settled(sid, 1)
-    finished = eventually(lambda: (item if (item := h.ctx.task_store.get_task(task["id"]))["status"] == "done" else None))
+    expected_status = "review" if acceptance_policy == "human" else "done"
+    finished = eventually(lambda: (item if (item := h.ctx.task_store.get_task(task["id"]))["status"] == expected_status else None))
     assert finished["linkedSessionIds"] == [sid]
     assert completed.get("projectId") == (h.project["id"] if scope == "project" else None)
     assert not completed.get("teamId")
     launch, = [item for item in h.traces() if item["kind"] == "launch"]
     command = h.ctx.daemon_store.get_command(launch["commandId"])["command"]
+    assert command.get("_permissionMode") == (None if automation else "yolo")
     assert command["workspaceScope"]["taskId"] == task["id"]
     if scope == "project":
         assert command["workspaceLayout"] == "project"
@@ -75,7 +81,8 @@ def test_task_and_automation_execution_scope_and_occurrence_ledger(task_daemon, 
     assert response.status_code == 200, response.text
     row, = response.json()["runs"]
     assert row["taskId"] == task["id"]
-    assert row["status"] == "done" and row["endedAt"]
+    assert row["status"] == expected_status
+    assert bool(row["endedAt"]) == (expected_status == "done")
     assert row["sessionIds"] == [sid]
     if automation:
         assert task["id"] != source["id"]

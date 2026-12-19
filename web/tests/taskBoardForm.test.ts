@@ -41,6 +41,7 @@ describe("taskBoardForm", () => {
     assert.deepEqual(body.routineTriggers, form.routineTriggers);
     assert.equal(body.routineState, "active");
     assert.equal(body.isRoutine, true);
+    assert.equal(body.acceptancePolicy, "automatic");
     for (const legacy of ["routineType", "routineCadence", "routineNextRunDate", "routineEnabled", "routineTrigger", "routineDisabledReason"]) {
       assert.equal(legacy in body, false, legacy);
     }
@@ -52,12 +53,14 @@ describe("taskBoardForm", () => {
     assert.deepEqual(body.routineTriggers, []);
   });
 
-  it("sends changed status or triggers in an Automation edit", () => {
+  it("sends changed settings in an Automation edit", () => {
     const stored = { ...emptyRoutineForm(user), routineState: "active" as const };
     assert.deepEqual(routineMutationFields(stored, stored), { isRoutine: true });
     assert.deepEqual(routineMutationFields({ ...stored, routineState: "paused" }, stored), { isRoutine: true, routineState: "paused" });
     assert.deepEqual(routineMutationFields({ ...stored, routineTriggers: [{ kind: "webhook" }] }, stored),
       { isRoutine: true, routineTriggers: [{ kind: "webhook" }] });
+    assert.deepEqual(routineMutationFields({ ...stored, acceptancePolicy: "human" }, stored),
+      { isRoutine: true, acceptancePolicy: "human" });
   });
 
   it("reads the automation fields of a saved task", () => {

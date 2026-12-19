@@ -142,4 +142,4 @@ def test_admitted_project_run_can_record_completion_after_closure(project_contex
     assert completed.status_code == 200, completed.text
     session = app.state.session_store.get_session(command["sessionId"])
     assert any(item["type"] == "agent.completed" for item in session["events"])
-    assert app.state.task_store.get_task(task["id"])["status"] == "review"
+    assert app.state.task_store.get_task(task["id"])["status"] == "done"

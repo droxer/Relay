@@ -19,9 +19,10 @@ def client(tmp_path, monkeypatch):
     return client
 
 
-def test_new_tasks_default_to_human_acceptance_and_cannot_fabricate_execution(client):
+def test_new_tasks_default_to_automatic_acceptance_and_cannot_fabricate_execution(client):
     task = client.post("/api/v1/tasks", json={"title": "Deliver"}).json()
-    assert task["acceptancePolicy"] == "human"
+    assert task["acceptancePolicy"] == "automatic"
+    assert task["permissionMode"] == "yolo"
     for state in ["running", "review", "waiting_for_human"]:
         response = client.patch(f"/api/v1/tasks/{task['id']}", json={"status": state})
         assert response.status_code == 409
@@ -60,9 +61,10 @@ def test_acceptance_policy_validation(client):
         == 400
     )
     task = client.post(
-        "/api/v1/tasks", json={"title": "Automated", "acceptancePolicy": "automatic"}
+        "/api/v1/tasks", json={"title": "Deliver", "acceptancePolicy": "human", "permissionMode": "ask"}
     ).json()
-    assert task["acceptancePolicy"] == "automatic"
+    assert task["acceptancePolicy"] == "human"
+    assert task["permissionMode"] == "ask"
 
 
 def test_policy_locks_after_work_starts_and_rework_preserves_age(client):
@@ -70,7 +72,7 @@ def test_policy_locks_after_work_starts_and_rework_preserves_age(client):
     store = client.app.state.task_store
     started = store.update_task(task["id"], {"status": "running"})
     url = f"/api/v1/tasks/{task['id']}"
-    assert client.patch(url, json={"acceptancePolicy": "automatic"}).status_code == 409
+    assert client.patch(url, json={"acceptancePolicy": "human"}).status_code == 409
     assert client.patch(url, json={"status": "backlog"}).status_code == 409
     blocked = client.patch(
         url, json={"status": "blocked", "blockerReason": "Missing credentials"}

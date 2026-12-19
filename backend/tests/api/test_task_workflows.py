@@ -98,7 +98,7 @@ def test_task_workflow_gate_retry_and_completion_keep_one_execution(monkeypatch)
             return read_session(session_id)
 
         monkeypatch.setattr(app.state.session_store, "get_session", guard_history)
-        task, workflow = task_workflow(client, project, payload)
+        task, workflow = task_workflow(client, project, payload, acceptancePolicy="human")
         session = start_task(client, task)
         sid = session["id"]
         registry = app.state.registry
@@ -156,7 +156,7 @@ def _run_to_review(app, client, node, sid):
 
 def test_a_task_started_again_continues_in_its_own_workflow_thread(monkeypatch):
     with workflow_world(monkeypatch) as (app, client, node, _, project, payload):
-        task, _ = task_workflow(client, project, payload)
+        task, _ = task_workflow(client, project, payload, acceptancePolicy="human")
         sid = start_task(client, task)["id"]
         _run_to_review(app, client, node, sid)
         assert app.state.session_store.get_session(sid)["status"] == "completed"

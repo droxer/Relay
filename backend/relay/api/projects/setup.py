@@ -138,6 +138,8 @@ def _prepare_project_setup(
             "ownerUserId": project["ownerUserId"],
             "createdByUserId": actor["userId"],
             "assigneeUserId": project["ownerUserId"],
+            "acceptancePolicy": "human",
+            "permissionMode": "yolo",
             # The private draft tracks the planning run. The bot never owns a board assignment.
             **({"assignedAgentId": agent_id, "assignedAgent": candidate["executorKind"]}
                if agent_id != latest.get("botAgentId") else {}),
