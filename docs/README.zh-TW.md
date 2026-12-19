@@ -33,7 +33,7 @@
 
 ## 產品方向與決策
 
-- [產品方向](product.md)和[目標架構](system-architecture.md)說明未來規劃。
+- [產品方向](product.md)說明未來規劃。[系統架構](system-architecture.md)說明目前的執行與協作邊界，以及已確認的後續設計。
 - [架構決策](adr/README.md)保留長期有效的理由及各項決策的狀態。
 - [進行中的提案](proposals/README.md)列出仍有待辦事項的設計。
 

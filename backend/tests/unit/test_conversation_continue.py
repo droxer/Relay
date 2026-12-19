@@ -142,11 +142,13 @@ def test_continuable_run_is_the_agents_newest_settled_run():
     {"agent": "codex"},
 ])
 def test_continuable_run_refuses_a_conversation_it_cannot_safely_resume(change):
-    assert continuable_run({"agentRuns": [_run(**change)]}, ASSIGNMENT) is None
+    session = {"agentRuns": [_run(id="older"), _run(**change)]}
+    assert continuable_run(session, ASSIGNMENT) is None
+    assert resumable_runtime_session(session, ASSIGNMENT) is None
 
 
-def test_a_rerun_never_resumes_another_runtimes_conversation():
-    assert resumable_runtime_session({"agentRuns": [_run(agent="codex")]}, ASSIGNMENT) is None
+def test_a_rerun_resumes_the_compatible_settled_session():
+    assert resumable_runtime_session({"agentRuns": [_run(status="failed")]}, ASSIGNMENT) == SESSION_ID
 
 
 class _NoArtifacts:

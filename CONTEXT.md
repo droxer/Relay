@@ -229,8 +229,9 @@ _Avoid_: Collaboration style (a compatibility name for a Predefined Workflow),
 Workflow Team (a legacy representation combining roster and process)
 
 **Workflow Run**:
-One execution of a Workflow, recorded in a Thread. A Custom Workflow Run uses
-its Project Thread, with an optional Team. Its definition and participants are
+One execution of a Workflow, recorded in a Thread. Project execution uses a
+Project Thread with an optional Team. Standalone execution uses its Task's
+Thread on the Workflow's Computer. Its definition and participants are
 frozen when the run starts, so later edits or deletion of the Workflow do not
 change its steps, acceptance criteria, or approval gates. Live Project access
 and, when selected, Team membership still govern each step's admission.

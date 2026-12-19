@@ -12,7 +12,7 @@ from task_setup import mark_task_ready
 from test_scheduled_workflows import occurrence_of, tick, workflow_session
 from test_task_workflows import start_task, take as take_task_commands
 from test_team_workflows import workflow_world
-from test_workflow_progression import decision, finish, start, take
+from test_workflow_progression import decision, finish, refuse_capacity, start, take
 
 
 def configure(app, node, payload):
@@ -55,6 +55,37 @@ def test_parallel_attempts_join_once_and_finish_after_review(monkeypatch):
         assert current["status"] == "completed"
         assert materialize_events(current["events"])["workflowRuns"] == current["workflowRuns"]
         assert take(registry, node) == []
+
+
+def test_parallel_capacity_refusal_retries_only_the_refused_delivery(monkeypatch):
+    with workflow_world(monkeypatch) as (app, client, node, _, _, payload):
+        node = configure(app, node, payload)
+        session = start(client, payload)
+        registry = app.state.registry
+        first, second = take(registry, node)
+        before = app.state.session_store.get_session(session["id"])["workflowRuns"][-1]
+
+        event = refuse_capacity(registry, node, first, "runtime-capacity")
+        assert app.state.session_store.get_session(session["id"])["workflowRuns"][-1] == before
+        registry.reap_stale_runs()
+        retry, = take(registry, node)
+        assert retry["id"] != first["id"]
+        assert retry["runId"] != first["runId"]
+        assert retry["assignmentId"] == first["assignmentId"]
+        assert retry["workflowIsolation"] == first["workflowIsolation"]
+        registry.handle_event(node["id"], event, "token_node_here")
+
+        finish(registry, node, second, {"Design": "sibling result"})
+        assert take(registry, node) == []
+        finish(registry, node, retry, {"Design": "retried delivery result"})
+        successor, = take(registry, node)
+        assert "sibling result" in successor["state"]["assignment_brief"]
+        assert "retried delivery result" in successor["state"]["assignment_brief"]
+        current = app.state.session_store.get_session(session["id"])
+        assert [result["status"] for result in current["workflowRuns"][-1]["attemptResults"]] == [
+            "succeeded", "succeeded",
+        ]
+        assert materialize_events(current["events"])["workflowRuns"] == current["workflowRuns"]
 
 
 def test_later_parallel_groups_respect_capacity_and_capture_separate_inputs(monkeypatch):

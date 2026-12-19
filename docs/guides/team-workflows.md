@@ -110,7 +110,10 @@ and Automation occurrences use the same admission and execution path.
 
 Daemons execute every step. Revision-bound decisions, deterministic request
 replay, retries, cancellation, Task generations, and exit/reconciliation
-reservations retain the existing runtime behavior. Standalone runs create no
+reservations retain the existing runtime behavior. When the Daemon confirms
+it refused a start because capacity was full, Relay queues a new command for
+the same step attempt and keeps its approval and any successful sibling results.
+Standalone runs create no
 synthetic Team and need no lead. New ledgers expose `workflowSnapshot`; the
 historical `teamSnapshot` field remains a wire alias for older clients.
 

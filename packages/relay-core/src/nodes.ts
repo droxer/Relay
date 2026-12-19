@@ -157,7 +157,9 @@ export async function runAgentNode(
       if (failure) result = { ...result, exit_code: 1, error_message: result.error_message ?? failure };
     }
     const runtimeSessionId = sessionStream.finish() ?? extractRuntimeSessionId(result.stdout, agent);
-    const missingConversation = !runtimeSessionId && (resumeUnavailable
+    // Only a recognized startup refusal permits retrying the prompt. A turn
+    // that accepted input can have side effects even without a captured ID.
+    const missingConversation = !inputAccepted && !runtimeSessionId && (resumeUnavailable
       || runtimeResumeUnavailable(agent, result.stderr) || runtimeResumeUnavailable(agent, result.error_message ?? ""));
     return { result, runtimeSessionId, inputAccepted, missingConversation, tokenUsage: usage.finish(), flushPendingOutput };
   };

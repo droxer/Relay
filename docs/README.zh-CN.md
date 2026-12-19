@@ -33,7 +33,7 @@
 
 ## 产品方向与决策
 
-- [产品方向](product.md)和[目标架构](system-architecture.md)说明未来规划。
+- [产品方向](product.md)说明未来规划。[系统架构](system-architecture.md)说明当前的运行与协作边界，以及已经确定的后续设计。
 - [架构决策](adr/README.md)保留长期有效的理由及各项决策的状态。
 - [进行中的提案](proposals/README.md)列出仍有待办工作的设计。
 

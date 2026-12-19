@@ -177,7 +177,8 @@ Goal: maximize user productivity and value creation, not replace users.
 
 This document defines Relay's product direction: target users, market thesis, positioning, scenarios, capability system, business model, roadmap, and product risks. It should stay focused on product planning and product strategy.
 
-For target architecture, see [system-architecture.md](system-architecture.md).
+See [System architecture](system-architecture.md) for the current system boundaries
+and approved design requirements.
 For current implementation ownership, see [code navigation](CODEX-NAVIGATION-GUIDE.md).
 
 ---

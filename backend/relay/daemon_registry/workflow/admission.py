@@ -164,11 +164,12 @@ class WorkflowAdmissionMixin(RegistryState):
             if run["parallelSteps"][step["workflowStepId"]] != "ready":
                 continue
             attempt_id = workflow_step_request_id(step["assignmentId"])
-            if self.daemon_store.get_run_request(attempt_id):
+            child = self.daemon_store.get_run_request(attempt_id)
+            if child and (child["status"] != "prepared" or child.get("currentCommandId")):
                 continue
             try:
                 with store_transaction(self.daemon_store.engine) as connection, connection.begin_nested():
-                    self._dispatch_parallel_attempt(session, parent, run, index, attempt_id, validate)
+                    self._dispatch_parallel_attempt(session, parent, run, index, attempt_id, child, validate)
             except ComputerRunCapacityError:
                 continue
             except ValueError as error:
@@ -186,7 +187,8 @@ class WorkflowAdmissionMixin(RegistryState):
 
     def _dispatch_parallel_attempt(
         self, session: dict[str, Any], parent: dict[str, Any], run: dict[str, Any],
-        index: int, attempt_id: str, validate: Callable[[dict[str, Any]], None] | None,
+        index: int, attempt_id: str, child: dict[str, Any] | None,
+        validate: Callable[[dict[str, Any]], None] | None,
     ) -> None:
         step = run["assignments"][index]
         node_id = step["daemonNodeId"]
@@ -198,17 +200,24 @@ class WorkflowAdmissionMixin(RegistryState):
                                 executor_kind=step["executorKind"]):
             raise ComputerRunCapacityError("workflow_computer_unavailable")
         binding = workflow_binding(run, index)
-        child = self.daemon_store.create_run_request({
-            "id": attempt_id, "parentRequestId": parent["id"], "sessionId": session["id"], "nodeId": node_id,
-            "taskGoal": parent["taskGoal"], "assignments": [step], "status": "running",
-            "state": {"_relay_workflow_admission": binding, **{
-                key: value for key, value in parent["state"].items() if key == TASK_ATTACHMENTS_STATE_KEY
-            }},
-        })
+        first_delivery = child is None
+        if child is None:
+            child = self.daemon_store.create_run_request({
+                "id": attempt_id, "parentRequestId": parent["id"], "sessionId": session["id"], "nodeId": node_id,
+                "taskGoal": parent["taskGoal"], "assignments": [step], "status": "running",
+                "state": {"_relay_workflow_admission": binding, **{
+                    key: value for key, value in parent["state"].items() if key == TASK_ATTACHMENTS_STATE_KEY
+                }},
+            })
+        else:
+            child = self.daemon_store.update_run_request(attempt_id, {
+                "status": "running", "state": {**child["state"], "_relay_workflow_admission": binding},
+            })
         try:
             command = self._prepare_run_start_command(
                 {**child, **({"taskId": parent["taskId"]} if parent.get("taskId") else {})},
-                step, sandbox, assignments=[step], index=0, node_id=node_id, run_id=attempt_id,
+                step, sandbox, assignments=[step], index=0, node_id=node_id,
+                run_id=attempt_id if first_delivery else new_database_id(),
             )
         except _DeliveryRefused as error:
             raise ValueError(error.message) from error
@@ -218,7 +227,8 @@ class WorkflowAdmissionMixin(RegistryState):
         if not linked or linked["status"] != "queued":
             raise ComputerRunCapacityError("workflow_computer_unavailable")
 
-        binding.pop("revision")
-        self.store.append_event(session["id"], relay_event("workflow.step_delivery", session["id"], {
-            **binding, "expectedRevision": run["revision"], "delivery": "queued",
-        }), hydrate_events=False)
+        if first_delivery:
+            binding.pop("revision")
+            self.store.append_event(session["id"], relay_event("workflow.step_delivery", session["id"], {
+                **binding, "expectedRevision": run["revision"], "delivery": "queued",
+            }), hydrate_events=False)

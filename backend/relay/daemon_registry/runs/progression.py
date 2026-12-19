@@ -37,6 +37,7 @@ from ...core.next_steps import sanitize_next_steps
 from ..records import (
     NEXT_STEPS_STATE_KEY,
     TERMINAL_CLAIM_ID_STATE_KEY,
+    capacity_refused_start,
 )
 from ..state import RegistryState
 from ..workflow.guard import assert_workflow_runtime_supported
@@ -123,6 +124,13 @@ class RunProgressionMixin(RegistryState):
             hydrate_events=False,
         )
 
+    def _rewind_refused_start(self, event: dict[str, Any]) -> None:
+        self._close_terminal_session_agent({**event, "type": "run.cancelled"})
+        session_id = event["sessionId"]
+        self.store.append_event(session_id, relay_event("agent.stream.rewound", session_id, {
+            "runId": event["runId"], "reason": "admission_deferred",
+        }), hydrate_events=False)
+
     def _advance_run_request(
         self, run_request: dict[str, Any], event: dict[str, Any]
     ) -> None:
@@ -162,16 +170,10 @@ class RunProgressionMixin(RegistryState):
             return
         assert_workflow_runtime_supported(run_request)
         turn = decide_turn_finalization(run_request, event, already_recorded=already_recorded)
-        if (
-            turn.event["type"] == "run.failed"
-            and event.get("admissionRejected") in ("computer-capacity", "runtime-capacity")
-        ):
+        if capacity_refused_start(turn.event):
             # The authenticated daemon attests it never admitted this command.
             # Keep the assignment and Task owner; retry with a fresh command id.
-            self._close_terminal_session_agent({**event, "type": "run.cancelled"})
-            controller.record_agent_stream_rewound(
-                session_id, event["runId"], reason="admission_deferred"
-            )
+            self._rewind_refused_start(event)
             state = turn.state
             self.daemon_store.update_run_request_if_claimed(
                 run_request["id"], TERMINAL_CLAIM_ID_STATE_KEY, terminal_claim_id,

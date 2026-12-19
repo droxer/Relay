@@ -373,7 +373,8 @@ class RunReaperMixin(RegistryState):
             return
         if (request.get("state") or {}).get("_relay_workflow_admission"):
             # Only the frozen ledger can authorize recovery of a successor.
-            self._resume_workflow_admission(request["sessionId"], recovery_request_id=request["id"])
+            if not request.get("parentRequestId"):
+                self._resume_workflow_admission(request["sessionId"], recovery_request_id=request["id"])
             return
         if prepared_round_is_durable(request, session):
             self.activate_run_request(request["id"])

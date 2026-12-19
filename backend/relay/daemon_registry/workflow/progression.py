@@ -9,7 +9,7 @@ from ...collaboration.workflow.parallel import parallel_attempt_index
 from ...persistence.engine import store_transaction
 from ...persistence.events import relay_event
 from ...persistence.resource_lock import resource_transaction
-from ..records import TERMINAL_CLAIM_ID_STATE_KEY
+from ..records import TERMINAL_CLAIM_ID_STATE_KEY, capacity_refused_start
 from ..runs.run_cursor import CLEARED_RUN_CURSOR
 from ..state import RegistryState
 from .requests import (
@@ -42,6 +42,9 @@ class WorkflowProgressionMixin(RegistryState):
                 raise ValueError("workflow_request_mismatch")
             if request["state"].get("_relay_stop_command_id"):
                 event = {**event, "type": "run.cancelled"}
+            if capacity_refused_start(event):
+                self._defer_workflow_delivery(request, event, claim, run)
+                return
             # A preflight/runtime failure can report exit before run.executing.
             # Matched terminal evidence still needs a recorded attempt to close.
             if not any(item["id"] == event["runId"] for item in session.get("agentRuns", [])):
@@ -95,6 +98,9 @@ class WorkflowProgressionMixin(RegistryState):
         binding.pop("revision")
         if request["state"].get("_relay_stop_command_id"):
             event = {**event, "type": "run.cancelled"}
+        if capacity_refused_start(event):
+            self._defer_workflow_delivery(request, event, claim, run)
+            return
         if not any(item["id"] == event["runId"] for item in session.get("agentRuns", [])):
             command = self.daemon_store.get_command(event["commandId"])
             if not command:
@@ -120,6 +126,18 @@ class WorkflowProgressionMixin(RegistryState):
         self.daemon_store.mark_cancel_commands_completed(request["nodeId"], event["commandId"])
         if run["status"] != "completed":
             self._resume_workflow_admission(sid)
+
+    def _defer_workflow_delivery(
+        self, request: dict[str, Any], event: dict[str, Any], claim: str, run: dict[str, Any],
+    ) -> None:
+        """Release a refused delivery and leave the approved attempt ready."""
+        self._rewind_refused_start(event)
+        state = workflow_request_state(run, request)
+        state["_relay_workflow_admission"] = request["state"]["_relay_workflow_admission"]
+        self.daemon_store.update_run_request_if_claimed(
+            request["id"], TERMINAL_CLAIM_ID_STATE_KEY, claim,
+            {"status": "prepared", "state": state, **CLEARED_RUN_CURSOR},
+        )
 
     def _settle_parallel_workflow_parent(self, parent: dict[str, Any], status: str) -> None:
         if any(item.get("parentRequestId") == parent["id"] for item in
