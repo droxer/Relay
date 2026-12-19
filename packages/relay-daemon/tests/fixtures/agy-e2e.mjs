@@ -60,7 +60,15 @@ for await (const line of createInterface({ input: process.stdin })) {
       if (!modelPinned || params.sessionId !== sessionId || params.prompt[0].type !== "text") throw new Error("Invalid ACP session prompt");
       const prompt = params.prompt[0].text;
       const task = prompt.split("[User]\n").at(-1);
-      if (task.includes("RELAY_AGY_STARTUP_STALL")) break;
+      if (task.includes("RELAY_AGY_STARTUP_STALL")) {
+        console.error("Waiting for first update");
+        break;
+      }
+      if (task.includes("RELAY_AGY_DELAY_FIRST_UPDATE")) {
+        await new Promise(resolve => setTimeout(resolve, 16_000));
+        finish(id, resumed ? "resumed" : "fresh");
+        break;
+      }
       if (steering) {
         if (!["RELAY_AGY_STEER", "RELAY_AGY_UNCERTAIN_STEER"].includes(task) || params.sessionId !== steering.sessionId) {
           throw new Error("Expected the steer in the active ACP session");

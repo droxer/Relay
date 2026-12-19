@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -6,11 +8,11 @@ import { test } from "node:test";
 import { shellQuote } from "relay-core";
 import { localProcessExecStream } from "../src/local-runtime.js";
 import { stageAntigravityAcp } from "../src/permission-adapters/antigravity-guest.js";
-import { NATIVE_RUNTIME_STARTUP_TIMEOUT_MS } from "../src/permission-adapters/protocol.js";
 
-test("the staged Antigravity launcher survives a failed resume and is removed after the fresh attempt", {
+test("staged Antigravity launcher handles resume fallback, startup deadlines and cleanup", {
   skip: process.platform === "win32",
-}, async () => {
+  concurrency: true,
+}, async (t) => {
   const root = mkdtempSync(join(tmpdir(), "relay-agy-guest-test-"));
   const previous = process.env;
   process.env = { ...previous, RELAY_RUN_AS_CURRENT_USER: "1", RELAY_AGENT_HOME: root, PATH: `${root}:${previous.PATH}` };
@@ -30,12 +32,44 @@ test("the staged Antigravity launcher survives a failed resume and is removed af
       assert.equal(fresh.exit_code, 0, fresh.stderr);
       assert.match(fresh.stdout, /"session_id":/);
       assert.match(fresh.stdout, /RELAY_AGY_/);
-      const stalled = await localProcessExecStream(launch.command, [...args.slice(0, -1), "RELAY_AGY_STARTUP_STALL"], {
-        cwd: root, signal: AbortSignal.timeout(NATIVE_RUNTIME_STARTUP_TIMEOUT_MS + 8_000),
-      });
-      assert.equal(stalled.exit_code, 1);
-      assert.match(stalled.stderr, /Antigravity ACP did not start in time/);
-      assert.doesNotMatch(stalled.stdout, /relay\.runtime\.started/);
+      rmSync(join(root, ".discard-conversation"));
+      const promptArgs = args.slice(0, -1);
+      const stallArgs = [...promptArgs, "RELAY_AGY_STARTUP_STALL"];
+      await Promise.all([
+        ...["fresh", "resumed"].map(mode => t.test(`${mode} prompt tolerates 16 seconds of silence`, async () => {
+          const resume = mode === "resumed" ? ["--resume", "previous"] : [];
+          const delayed = await localProcessExecStream(launch.command, [
+            ...promptArgs, "RELAY_AGY_DELAY_FIRST_UPDATE", ...resume,
+          ], { cwd: root, signal: AbortSignal.timeout(25_000) });
+          assert.equal(delayed.exit_code, 0, delayed.stderr);
+          assert.equal(delayed.stdout.match(/relay\.runtime\.started/g)?.length, 1);
+          assert.ok(delayed.stdout.includes(`"text":"${mode}"`));
+        })),
+        t.test("silent prompt times out after 45 seconds", async () => {
+          const start = performance.now();
+          const stalled = await localProcessExecStream(launch.command, stallArgs, {
+            cwd: root, signal: AbortSignal.timeout(53_000),
+          });
+          assert.equal(stalled.exit_code, 1);
+          assert.match(stalled.stderr, /Antigravity ACP did not start in time/);
+          assert.ok(performance.now() - start >= 45_000);
+          assert.doesNotMatch(stalled.stdout, /relay\.runtime\.started/);
+        }),
+        t.test("SIGTERM cancels a silent prompt before the deadline", async () => {
+          const child = spawn(launch.command, stallArgs, { cwd: root, timeout: 8_000, killSignal: "SIGKILL" });
+          let stdout = "";
+          let stderr = "";
+          child.stdout.on("data", chunk => { stdout += chunk; });
+          child.stderr.on("data", chunk => {
+            stderr += chunk;
+            if (!child.killed && stderr.includes("Waiting for first update")) child.kill("SIGTERM");
+          });
+          const [code] = await once(child, "close");
+          assert.equal(code, 130, stderr);
+          assert.match(stderr, /Antigravity ACP: SIGTERM/);
+          assert.doesNotMatch(stdout, /relay\.runtime\.started|did not start in time/);
+        }),
+      ]);
     } finally {
       await dispose();
     }
