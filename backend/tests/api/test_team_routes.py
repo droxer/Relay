@@ -1505,7 +1505,7 @@ def test_team_reviewer_reviews_the_leads_work_and_carries_its_role(monkeypatch) 
 
         # The reviewer role contributes to the same adaptive round; the role
         # does not force a separate task mode or terminal status.
-        assert client.get(f"/api/v1/tasks/{task['id']}").json()["status"] == "review"
+        assert client.get(f"/api/v1/tasks/{task['id']}").json()["status"] == "done"
         session = client.get(f"/api/v1/threads/{lead_command['sessionId']}").json()
         assert [run["role"] for run in session["agentRuns"]] == [
             "implementer",
@@ -2987,7 +2987,7 @@ def test_recovery_dispatches_current_user_turn(
     "verdict,expected",
     [
         (None, "waiting_for_human"),
-        ("done", "review"),
+        ("done", "done"),
         ("continue", "assigned"),
         ("blocked", "waiting_for_human"),
     ],
@@ -3291,7 +3291,7 @@ def test_an_answer_cannot_be_a_discussion(recovery_team_thread):
 
 @pytest.mark.parametrize(
     "verdict,expected",
-    [("done", "review"), ("continue", "assigned"), ("blocked", "waiting_for_human")],
+    [("done", "done"), ("continue", "assigned"), ("blocked", "waiting_for_human")],
 )
 @pytest.mark.parametrize("automation", [False, True], ids=["task", "automation"])
 def test_replying_to_a_waiting_task_resumes_it(
@@ -3440,7 +3440,7 @@ def test_a_finished_step_never_parks_the_task(recovery_team_thread):
         for event in store.get_task(task["id"])["events"][before:]
         if event["type"] == "task.status"
     ]
-    assert statuses[-1] == "review"
+    assert statuses[-1] == "done"
     assert "waiting_for_human" not in statuses
 
 

@@ -395,8 +395,11 @@ def test_drafting_has_a_task_before_the_thread_starts(setup_env):
     task = tasks[0]
     assert task["projectId"] == project["id"]
     assert task["assignedAgentId"] == planner["id"]
+    assert task["permissionMode"] == "yolo"
     assert started["threadId"] in task["linkedSessionIds"]
     command = _take_command(app, node)
+    saved_command = app.state.daemon_store.get_command(command["id"])["command"]
+    assert saved_command["_permissionMode"] == "yolo"
     request = app.state.registry.daemon_store.active_run_request_for_session_any_node(started["threadId"])
     assert request["taskId"] == task["id"]
     manifest = request["state"]["_relay_collaboration_manifest"]

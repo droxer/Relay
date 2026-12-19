@@ -6,14 +6,12 @@ import os
 from typing import Any
 
 from ..core.task_capacity import WIP_EXEMPT_STATUSES, WIP_STARTED_STATUSES
+from ..core.task_verification import CHECK_FIELD
 
 UNKNOWN_REASON = "Execution needs attention."
 WIP_WAIT_MESSAGE = "Work-in-progress capacity is full. This task will start automatically when a slot opens."
 FLOW_STAGES = ("backlog", "assigned", "queued", "running", "review", "done", "cancelled")
-# A new task waits for a person's acceptance unless it asks otherwise. A task
-# created before the policy existed recorded none and always closed on its
-# own, so replay keeps that: the two defaults differ on purpose.
-NEW_TASK_ACCEPTANCE_POLICY = "human"
+# Used for new Tasks and for replaying records without a saved policy.
 LEGACY_ACCEPTANCE_POLICY = "automatic"
 
 
@@ -118,6 +116,12 @@ def apply_flow_status(task: dict[str, Any], event: dict[str, Any]) -> None:
     task["workflowStage"] = stage
 
 
+def task_acceptance_policy(task: dict[str, Any]) -> str:
+    if task.get(CHECK_FIELD):
+        return "human"
+    return task.get("acceptancePolicy", LEGACY_ACCEPTANCE_POLICY)
+
+
 def acceptance_status(
     task: dict[str, Any], status: str, *, accepted_by_human: bool = False
 ) -> str:
@@ -129,7 +133,7 @@ def acceptance_status(
     if (
         status == "done"
         and not accepted_by_human
-        and task.get("acceptancePolicy", LEGACY_ACCEPTANCE_POLICY) == "human"
+        and task_acceptance_policy(task) == "human"
     ):
         return "review"
     return status

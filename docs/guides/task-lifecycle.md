@@ -24,12 +24,11 @@ waiting, in review, or done. A drag to In progress invokes `POST /tasks/{id}/run
 PATCH cannot fabricate execution. Active task execution prevents manual stage
 changes; stopping a run remains an explicit thread operation.
 
-New creation events explicitly record `acceptancePolicy=human`. Successful agent
-work goes to Review, and a person accepts it with `PATCH {"status":"done"}`.
-`acceptancePolicy=automatic` is an explicit alternative that accepts the runtime's
-completion verdict. Policy can be changed before work starts; routine templates
-can change policy for future occurrences. Existing creation events without a
-policy retain automatic acceptance to avoid changing historical intent.
+New Tasks and Automations default to automatic completion. Choose **Require
+review** to send successful work to Review for a person to accept. Project
+setup proposals and Tasks with a required Git check require owner review.
+A Task's policy can change before work starts. An Automation's policy can change
+for future runs. Existing records keep their saved policy.
 
 Blocking requires `blockerReason` (1–2000 characters). Status events record the
 actor, and projections retain the reason, responsible actor, blocking timestamp,

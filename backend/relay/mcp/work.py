@@ -320,6 +320,7 @@ def _write_work(
                     owner=actor["userId"], assignee=actor["userId"], project=project,
                     project_session_fields=lambda selected: {},
                     created_by_agent_id=grant.get("agentId"),
+                    delegated=True,
                 ))
             else:
                 assert task is not None

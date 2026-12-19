@@ -1431,7 +1431,10 @@ requires capacity again.
 New tasks enter Backlog. `POST /tasks` accepts an omitted status or `backlog`;
 other initial statuses return 400. Move a task to Ready after creation with
 `PATCH /tasks/{id}`. `acceptancePolicy` is
-`human` (default) or `automatic`; it is immutable once work starts. Successful
+`human` or `automatic`. New Tasks and Automations default to `automatic`. Tasks
+with a required Git check require owner review. An Automation run inherits its
+definition's policy when created.
+A Task's policy is immutable once work starts. Successful
 human-policy work enters Review, and `PATCH /tasks/{id}` with `status=done`
 accepts it. Manual transitions to queued, running, or human waiting return 409; use the
 execution endpoint or thread controls. Blocking requires `blockerReason`;
@@ -1485,10 +1488,13 @@ When the Computer lacks this capability, Task start reports
 ### Task tool permissions
 
 `POST /tasks` and `PATCH /tasks/{id}` accept `permissionMode` with the value
-`ask` (default) or `yolo`. Task records created before this field existed may
-omit it. Only the Task owner can opt into YOLO. Each dispatched Agent run
-takes the current mode. New Automation occurrences inherit it from the
-definition when they are created.
+`ask` or `yolo` (Full access). Tasks created by their owner default to Full
+access in both Project and standalone workspaces. Project setup drafts also
+use Full access. Tasks created through delegated MCP credentials default to
+`ask`. An Automation's definition defaults to `ask`, and its runs
+inherit the saved setting. Each dispatched Agent run takes the current mode.
+Only the Task owner can select Full access. Older records without a saved
+mode use `ask`.
 
 YOLO answers Relay tool Permission Prompts with `allow` and records
 `permissionMode: "yolo"` on the Thread's `agent.permission_resolved` event.

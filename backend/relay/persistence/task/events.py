@@ -9,7 +9,7 @@ from ...core.automation_report import reporting_brief
 from ...automations.model import is_active
 from ...core.human_waits import ensure_wait_record
 from ...core.permission_requests import DEFAULT_TASK_PERMISSION_MODE
-from ...tasks.flow import LEGACY_ACCEPTANCE_POLICY, NEW_TASK_ACCEPTANCE_POLICY
+from ...tasks.flow import LEGACY_ACCEPTANCE_POLICY, task_acceptance_policy
 from ...tasks.issue_triage import project_move_error
 from ...core.models import AgentName
 from ...core.ids import new_database_id, new_relay_id, now_iso
@@ -57,7 +57,7 @@ def task_creation_events(task_id: str, payload: dict[str, Any]) -> list[dict[str
         "title": payload["title"],
         "description": payload.get("description", ""),
         "priority": payload.get("priority", "normal"),
-        "acceptancePolicy": payload.get("acceptancePolicy", NEW_TASK_ACCEPTANCE_POLICY),
+        "acceptancePolicy": task_acceptance_policy(payload),
         "permissionMode": payload.get("permissionMode", DEFAULT_TASK_PERMISSION_MODE),
     }
     if payload.get("tags"):

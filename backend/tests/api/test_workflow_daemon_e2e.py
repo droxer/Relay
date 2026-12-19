@@ -188,7 +188,7 @@ def test_daemon_workflow_failure_retry_gate_restart_and_frozen_definition(workfl
     assert not h.ctx.daemon_store.list_active_runs(h.node_id)
     if task:
         finished = h.ctx.task_store.get_task(task["id"])
-        assert finished["status"] == "review"
+        assert finished["status"] == "done"
         assert finished["executionOwner"] == owner
         assert finished["linkedSessionIds"] == [sid]
     if routine:
@@ -200,6 +200,7 @@ def test_daemon_workflow_failure_retry_gate_restart_and_frozen_definition(workfl
         rows = response.json()["runs"]
         assert len(rows) == 1
         assert rows[0]["taskId"] == task["id"]
+        assert rows[0]["status"] == "done"
         assert rows[0]["latestSessionId"] == sid
         assert rows[0]["triggerKind"] == ("schedule" if entry.endswith("_schedule") else "manual")
 

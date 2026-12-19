@@ -1631,7 +1631,7 @@ def test_scheduler_continues_in_the_same_thread_without_a_new_user_message(
             _report_round(registry, second, "done")
 
             finished = task_store.get_task(task["id"])
-            assert finished["status"] == "review"
+            assert finished["status"] == "done"
             assert finished["roundCount"] == 1
 
     asyncio.run(run_flow())

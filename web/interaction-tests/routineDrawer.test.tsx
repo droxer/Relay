@@ -202,6 +202,27 @@ it("shows no lock hint before the task has started", () => {
   expect(screen.queryByText("backlog.acceptance_locked")).toBeNull();
 });
 
+it("shows Full access before saving a new Task and updates the summary when Ask first is selected", async () => {
+  const initial = emptyBacklogForm(user);
+  expect(initial.acceptancePolicy).toBe("automatic");
+  expect(initial.permissionMode).toBe("yolo");
+  render(<Form initial={{ ...initial, title: "Ship", projectId: "p" }} />);
+  const summary = screen.getByText("backlog.more_options").closest("summary")!;
+  const details = summary.closest("details")!;
+  expect(details.open).toBe(false);
+  expect(within(summary).getByText("backlog.permission_yolo")).toBeTruthy();
+  fireEvent.click(summary);
+  await waitFor(() => expect(details.open).toBe(true));
+  const completion = screen.getByRole("radiogroup", { name: "backlog.acceptance_policy" });
+  fireEvent.click(within(completion).getByRole("radio", { name: "backlog.acceptance_human" }));
+  expect(latest().acceptancePolicy).toBe("human");
+  const permission = screen.getByRole("radiogroup", { name: "backlog.permission_mode" });
+  fireEvent.click(within(permission).getByRole("radio", { name: "backlog.permission_ask" }));
+  expect(latest().permissionMode).toBe("ask");
+  fireEvent.click(summary);
+  await waitFor(() => expect(within(summary).getByText("backlog.permission_ask")).toBeTruthy());
+});
+
 it("shows a saved task's project as a labelled read-only field", () => {
   render(<Form projectChoice="locked" initial={{ ...emptyRoutineForm(user), id: "task_1", title: "Audit", projectId: "p" }} />);
   const field = screen.getByText("Launch").closest("[data-slot='field']") as HTMLElement;
@@ -306,11 +327,12 @@ it("asks when it runs before the settings that carry a default", () => {
   // The trigger section precedes More options, which holds the defaults
   // folded away on a new automation, their values named in the summary.
   expect(details.open).toBe(false);
+  expect(details.querySelector("summary")?.textContent).toContain("backlog.acceptance_automatic");
   expect(details.querySelector("summary")?.textContent).toContain("backlog.priorities.normal");
   expect(details.querySelector("summary")?.textContent).toContain("backlog.permission_ask");
   expect(schedule().compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(within(details).getByText("backlog.priority")).toBeTruthy();
-  expect(within(details).getByText("backlog.acceptance_policy")).toBeTruthy();
+  expect(within(details).getByText("routine.acceptance_policy")).toBeTruthy();
   expect(within(schedule()).queryByText("backlog.priority")).toBeNull();
 });
 
@@ -318,6 +340,9 @@ it("opens More options on a saved automation", () => {
   render(<Form initial={{ ...emptyRoutineForm(user), id: "task_1", title: "Digest", projectId: "p" }} />);
   const details = screen.getByText("backlog.more_options").closest("details")!;
   expect(details.open).toBe(true);
+  const completion = within(details).getByRole("radiogroup", { name: "routine.acceptance_policy" });
+  fireEvent.click(within(completion).getByRole("radio", { name: "backlog.acceptance_human" }));
+  expect(latest().acceptancePolicy).toBe("human");
   const permissions = screen.getByRole("radiogroup", { name: "backlog.permission_mode" });
   expect(within(permissions).getByRole("radio", { name: "backlog.permission_ask" })).toBeTruthy();
   expect(screen.getByText("backlog.permission_mode_hint")).toBeTruthy();

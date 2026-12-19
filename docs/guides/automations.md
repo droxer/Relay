@@ -7,6 +7,13 @@ API fields retain `routine*` names.
 
 ## Configure and operate
 
+- New Automations complete successful runs automatically. Choose **More
+  options → Run completion → Require review** to accept runs yourself. Changes
+  to this setting apply to future runs. Existing Automations keep their saved
+  setting.
+- Workflow approval gates and missing required evidence still pause the run
+  for attention. Open the Runs tab for run history or configure reporting
+  separately to receive notifications.
 - Choose up to five triggers, combined with OR: schedule, Task event, run event,
   or webhook. At most one webhook is allowed. With no triggers, the automation
   shows **Manual runs only**.

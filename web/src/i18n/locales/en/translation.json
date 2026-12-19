@@ -1116,12 +1116,12 @@
     "block_reason": "What is blocking this task?",
     "block_reason_hint": "Describe what needs to happen before work can continue.",
     "permission_mode": "Tool permissions",
-    "permission_ask": "Default permissions",
+    "permission_ask": "Ask first",
     "permission_yolo": "Full access",
     "permission_mode_hint": "Full access runs commands and edits files without asking.",
     "acceptance_policy": "Task acceptance",
-    "acceptance_human": "Review before accepting",
-    "acceptance_automatic": "Accept automatically",
+    "acceptance_human": "Require review",
+    "acceptance_automatic": "Complete automatically",
     "work_age_one": "Age: {{count}} day",
     "work_age_other": "Age: {{count}} days",
     "wip_limit": "Work-in-progress limit per user",
@@ -1545,6 +1545,7 @@
     "place_work_here": "Assign to this computer"
   },
   "routine": {
+    "acceptance_policy": "Run completion",
     "loading": "Loading automations…",
     "load_failed": "Could not load automations.",
     "computer_required": "Choose a computer or assign an agent or workflow that has one.",

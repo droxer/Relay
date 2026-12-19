@@ -198,6 +198,8 @@ def test_local_agents_manage_standalone_work_but_cannot_write_projects(managed_e
     with TestClient(app) as client:
         created = call(client, token, f"relay_create_{kind}", fields=fields)[kind]
         assert not created.get("projectId")
+        assert "createdByAgentId" not in created
+        assert app.state.task_store.get_task(created["id"])["permissionMode"] == "ask"
         key = f"{kind}Id"
         changed = call(client, token, f"relay_update_{kind}", **{key: created["id"]}, fields={"title": "Updated"})
         assert changed[kind]["title"] == "Updated"
@@ -365,6 +367,7 @@ def test_owner_grant_without_project_filter_supports_standalone_work(managed_env
     with TestClient(app) as client:
         task = call(client, issued.json()["token"], "relay_create_task", fields={"title": "Owner grant"})
         assert task["task"]["ownerUserId"] == issued.json()["ownerUserId"]
+        assert app.state.task_store.get_task(task["task"]["id"])["permissionMode"] == "ask"
 
 
 @pytest.mark.parametrize("automation", [False, True])

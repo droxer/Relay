@@ -37,7 +37,7 @@ import { Pagination } from "@/components/ui/Pagination";
 import { Button } from "@/components/ui/button";
 import { useListSort } from "../hooks/useListSort";
 import { SortMenu } from "@/components/ui/SortMenu";
-import { NEW_TASK_ACCEPTANCE_POLICY, emptyRoutineForm, routineFormFields, routineMutationFields, taskAssignmentMutationFields, taskAssignmentUnchanged, taskBoardFormsEqual, taskAcceptancePolicy, taskStartMutationInput, type RoutineTaskFormState } from "../lib/taskBoardForm";
+import { emptyRoutineForm, routineFormFields, routineMutationFields, taskAssignmentMutationFields, taskAssignmentUnchanged, taskBoardFormsEqual, taskAcceptancePolicy, taskStartMutationInput, type RoutineTaskFormState } from "../lib/taskBoardForm";
 import { explicitTaskWorkflowId, RETIRED_WORKFLOW_ID } from "../lib/workflowSelection";
 import { ProjectDrawer } from "./ProjectDrawer";
 import { TaskDrawer } from "./task-board/TaskDrawer";
@@ -295,7 +295,6 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
     try {
       const payload: import("../types").TaskMutationInput & { title: string } = {
         title: form.title.trim(),
-        acceptancePolicy: form.acceptancePolicy ?? NEW_TASK_ACCEPTANCE_POLICY,
         ...(form.permissionMode !== formBaseline?.permissionMode ? { permissionMode: form.permissionMode } : {}),
         ...(!form.id || form.description !== formBaseline?.description ? { description: form.description } : {}),
         ...(form.connectionGrants !== undefined ? { connectionGrants: form.connectionGrants, ...(form.id ? { expectedGrantIds: form.expectedGrantIds } : {}) } : {}),

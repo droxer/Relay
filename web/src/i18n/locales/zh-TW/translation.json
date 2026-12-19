@@ -1089,12 +1089,12 @@
     "block_reason": "任務被什麼阻塞？",
     "block_reason_hint": "說明繼續工作前需要解決的問題。",
     "permission_mode": "工具權限",
-    "permission_ask": "預設權限",
+    "permission_ask": "先詢問",
     "permission_yolo": "完全存取",
     "permission_mode_hint": "開啟「完全存取」後，執行期間將無需確認並自動執行所有工具操作。",
     "acceptance_policy": "任務驗收",
-    "acceptance_human": "評審後驗收",
-    "acceptance_automatic": "自動驗收",
+    "acceptance_human": "需要人工審核",
+    "acceptance_automatic": "自動完成",
     "work_age": "已開始 {{count}} 天",
     "wip_limit": "每位使用者的進行中任務上限",
     "unblock": "解除阻塞",
@@ -1510,6 +1510,7 @@
     "place_work_here": "指派到這台電腦"
   },
   "routine": {
+    "acceptance_policy": "執行完成方式",
     "loading": "正在載入自動化…",
     "load_failed": "無法載入自動化。",
     "computer_required": "請選擇電腦，或指派已有執行電腦的智慧體或工作流程。",

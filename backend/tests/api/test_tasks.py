@@ -1040,7 +1040,7 @@ def test_task_start_runs_multi_agent_adaptive_pipeline(
         _complete_lead_synthesis(client, first, task_id=created.json()["id"])
         task = client.get(f"/api/v1/tasks/{created.json()['id']}")
         assert task.status_code == 200
-        assert task.json()["status"] == "review"
+        assert task.json()["status"] == "done"
         assert task.json()["linkedSessionIds"] == [session_id]
         assert all(
             item["message"] != "Discussion started." for item in task.json()["activity"]
@@ -1191,7 +1191,7 @@ def test_unassigned_project_task_runs_the_project_roster(
         _complete_lead_synthesis(client, first, task_id=created.json()["id"])
         finished = client.get(f"/api/v1/tasks/{created.json()['id']}")
         assert finished.status_code == 200
-        assert finished.json()["status"] == "review"
+        assert finished.json()["status"] == "done"
 
         # Dropping the reviewer from the roster leaves the lead to run alone.
         app.state.project_store.update_project(
@@ -1293,7 +1293,7 @@ def test_agent_selected_review_work_uses_normal_task_completion(monkeypatch) -> 
 
         task = client.get(f"/api/v1/tasks/{created.json()['id']}")
         assert task.status_code == 200
-        assert task.json()["status"] == "review"
+        assert task.json()["status"] == "done"
 
 
 def test_agentless_routine_cannot_start_as_team_discussion(monkeypatch) -> None:

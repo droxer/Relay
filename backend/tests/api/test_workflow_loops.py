@@ -158,4 +158,4 @@ def test_standalone_task_loop_requests_fresh_approval(monkeypatch):
         reviewed, = take(registry, node)
         finish(registry, node, reviewed, {"reviewVerdict": "pass"})
         assert app.state.session_store.get_session(sid)["workflowRuns"][0]["status"] == "completed"
-        assert app.state.task_store.get_task(task_id)["status"] == "review"
+        assert app.state.task_store.get_task(task_id)["status"] == "done"

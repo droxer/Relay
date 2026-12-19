@@ -8044,7 +8044,7 @@ def test_wip_admission_allows_delivery_when_another_task_enters_review(monkeypat
         with TemporaryDirectory() as root:
             sessions, tasks, registry = _round_result_registry(root, max_concurrent_runs=2)
             backend = ServerDaemonNodeBackend(registry)
-            first = tasks.create_task({'title': 'First'})
+            first = tasks.create_task({'title': 'First', 'acceptancePolicy': 'human'})
             second = tasks.create_task({'title': 'Second'})
             command = await _run_task_round(registry, backend, first['id'])
             with pytest.raises(ValueError, match='task_wip_limit'):
