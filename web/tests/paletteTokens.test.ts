@@ -1,3 +1,4 @@
+import { faviconSvg } from "../src/lib/faviconState.js";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { describe, it } from "node:test";
@@ -1007,31 +1008,13 @@ describe("signature and tint hygiene", () => {
     }
   });
 
-  it("keeps faviconState.ts hex tables in sync with dark and light palette.css registers", () => {
-    const faviconSrc = readWebSource("lib/faviconState.ts");
-    const pairs: ReadonlyArray<[string, string, string]> = [
-      ["FAVICON_INK", "dark", darkRegister],
-      ["FAVICON_INK_LIGHT", "light", lightRegister],
-    ];
-    const tokenMap: ReadonlyArray<[string, string]> = [
-      ["canvas", "--surface-0"],
-      ["outline", "--line-1"],
-      ["action", "--brand-lead"],
-      ["live", "--live"],
-      ["unlit", "--ink-1"],
-    ];
-    for (const [constName, label, register] of pairs) {
-      const block = faviconSrc.match(new RegExp(`export const ${constName} = \\{([\\s\\S]*?)\\} as const;`))?.[1];
-      if (!block) assert.fail(`${constName} must be declared in lib/faviconState.ts`);
-      for (const [key, cssToken] of tokenMap) {
-        const match: RegExpMatchArray | null = block.match(new RegExp(`${key}:\\s*"(#[0-9a-fA-F]{6})"`));
-        const actualHex: string | undefined = match?.[1]?.toLowerCase();
-        assert.equal(
-          actualHex,
-          tokenIn(register, cssToken).toLowerCase(),
-          `${constName}.${key} (${actualHex}) drifted from ${label} ${cssToken}`,
-        );
-      }
+  it("keeps every Orbit badge on the panel color of each theme", () => {
+    for (const state of ["idle", "running", "waiting"] as const) {
+      const svg = faviconSvg(state);
+      const light = svg.match(/<rect [^>]*fill="(#[0-9a-f]{6})"/)?.[1];
+      const dark = svg.match(/prefers-color-scheme: dark\)\{rect\{fill:(#[0-9a-f]{6})/)?.[1];
+      assert.equal(light, tokenIn(lightRegister, "--surface-1"));
+      assert.equal(dark, tokenIn(darkRegister, "--surface-1"));
     }
   });
 });
