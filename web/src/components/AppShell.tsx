@@ -4,6 +4,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { memo, useCallback, useMemo, useState } from "react";
 import { MobileTopbarSlotContext, PHONE_QUERY } from "./MobileTopbarSlot";
 import { useMediaQuery } from "../hooks/useMediaQuery";
+import { useVisualViewportHeight } from "../hooks/useVisualViewportHeight";
 import { useTranslation } from "react-i18next";
 import {
   ICON,
@@ -209,6 +210,7 @@ export function AppShell({
   const surfaceRoute = threadOpen && !notFound ? "main" : route;
   const topbar = mobileTopbarMode({ route: surfaceRoute, notFound, taskThread: taskThread && !threadOpen, taskWorkspace, mobileView });
   const isMobileChat = topbar.chat;
+  const visualViewportHeight = useVisualViewportHeight(isPhone);
   const directoryLabel = t(topbar.directoryKey);
   const mobileTitle = topbar.titleKey === null ? activeThreadLabel : t(topbar.titleKey);
   const [actionsSlot, setActionsSlot] = useState<HTMLDivElement | null>(null);
@@ -238,6 +240,7 @@ export function AppShell({
         "--sidenav-w-open": `${sidenavWidth}px`,
         "--space-w": `${threadSpaceWidth}px`,
         "--thread-w": `${threadListWidth}px`,
+        ...(visualViewportHeight !== null ? { "--vvh": `${visualViewportHeight}px` } : {}),
       } as CSSProperties}
     >
       <a className="skip-link" href={skipLinkHref}>{t("skip_to_content")}</a>

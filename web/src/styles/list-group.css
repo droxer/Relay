@@ -146,6 +146,13 @@
   min-width: 720px;
 }
 
+@media (max-width: 719px) {
+  .adm-grouped-list table[data-slot="table"] {
+    table-layout: auto;
+    min-width: 0;
+  }
+}
+
 /* A fixed track cannot grow, so a long email or use case ellipsizes inside
    its own column instead of painting over the next one. The trailing
    actions cell is exempt: clipping it would clip its buttons' focus rings. */

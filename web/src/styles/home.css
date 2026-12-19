@@ -9,7 +9,7 @@
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
-  background: var(--surface-0);
+  background: var(--surface-sheet);
 }
 
 .home-page [data-stage="done"] { --home-stage: var(--ok-mark); }

@@ -17,48 +17,21 @@
   text-wrap: balance;
 }
 
-/* Visually hidden but available to assistive tech. One shared clip pattern —
-   surface rules (sidenav labels, group labels, brand copy) layer their extra
-   typography/opacity on top and their expanded/mobile overrides outrank this
-   by specificity. */
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
-}
-
-
-/* Reduced motion — system-wide safety net. Individual surfaces
-   (empty-state, login) already neutralize their entrances, but several
-   keyframe animations (modal/drawer rise, sidenav + tooltip reveals, the
-   agent-stream caret blink) are guarded HERE and nowhere else. This global
-   reset collapses every animation and transition to an imperceptible duration
-   so nothing pulses or slides for motion-sensitive users, without dropping the
-   end state. Loads from a11y.css (last in source order) so it wins.
-
-   Because it wins with !important, a local `@media (prefers-reduced-motion)`
-   block that only restates `animation: none` / `transition: none` is dead
-   weight — and one that tries to RESTORE a transition cannot work at all. The
-   handful of local blocks that remain are there for the other half of the job:
-   settling an end state this reset does not reach (an entrance animation's
-   final opacity/transform, a pulse ring that would otherwise sit at full
-   opacity). Add a local block only for that. */
+/* Reduced motion — system-wide safety net. Loads from a11y.css in
+   @layer relay-overrides (after utilities and relay), so it wins over
+   ordinary keyframe and transition rules without needing !important —
+   preserving end states while allowing intentional non-spatial reduced-motion
+   overrides where needed. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    animation-delay: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-    transition-delay: 0.01ms !important;
-    scroll-behavior: auto !important;
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    animation-delay: 0.01ms;
+    transition-duration: 0.01ms;
+    transition-delay: 0.01ms;
+    scroll-behavior: auto;
   }
 }
 
@@ -148,7 +121,9 @@
   .overlay-close,
   .record-band-copy,
   .adm-chat-rows button,
-  .adm-node-card-icon-btn {
+  .adm-node-card-icon-btn,
+  .awaiting-input-superseded-dismiss,
+  .awaiting-input-choice-prefill {
     width: var(--touch-target);
     height: var(--touch-target);
   }

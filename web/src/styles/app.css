@@ -38,4 +38,4 @@
 @import "./atelier.css" layer(relay);
 
 @import "./responsive.css" layer(relay-overrides);
-@import "./a11y.css" layer(relay);
+@import "./a11y.css" layer(relay-overrides);

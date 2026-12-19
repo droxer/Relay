@@ -119,10 +119,10 @@ export function BacklogFiltersBar({
       { value: "next_week", label: t("backlog.next_week") },
       { value: "unscheduled", label: t("backlog.unscheduled") },
     ] },
-    { id: "agent", label: t("backlog.agent"), kind: "select", icon: <NavAgents size={ICON.sm} />,
-      options: agents.map((agent) => ({ value: agent.id, label: agent.displayName, icon: <RosterAgentMark agent={agent} /> })) },
-    { id: "team", label: t("backlog.team_filter"), kind: "select", icon: <NavTeams size={ICON.sm} />,
-      options: teams.map((team) => ({ value: team.id, label: team.name, icon: <RosterTeamMark team={team} /> })) },
+    ...(agents.length > 0 || filters.agent ? [{ id: "agent", label: t("backlog.agent"), kind: "select" as const, icon: <NavAgents size={ICON.sm} />,
+      options: agents.map((agent) => ({ value: agent.id, label: agent.displayName, icon: <RosterAgentMark agent={agent} /> })) }] : []),
+    ...(teams.length > 0 || filters.team ? [{ id: "team", label: t("backlog.team_filter"), kind: "select" as const, icon: <NavTeams size={ICON.sm} />,
+      options: teams.map((team) => ({ value: team.id, label: team.name, icon: <RosterTeamMark team={team} /> })) }] : []),
     { id: "assignment", label: t("backlog.assignment_filter"), kind: "select", icon: <FilterAssignment size={ICON.sm} />, options: [
       { value: "assigned", label: t("backlog.with_assignment") },
       { value: "unassigned", label: t("backlog.without_assignment") },
@@ -132,7 +132,7 @@ export function BacklogFiltersBar({
       { value: "direct", label: t("backlog.source_direct"), icon: <NavBacklog size={ICON.sm} /> },
       { value: "routine", label: t("backlog.source_routine"), icon: <NavRoutine size={ICON.sm} /> },
     ] }] : []),
-  ], [agents, teams, tags, filters.tag, t, extraFilterField, showSource, includeStatus]);
+  ], [agents, teams, tags, filters.tag, filters.agent, filters.team, t, extraFilterField, showSource, includeStatus]);
   const selections = {
     ...(extraField ? { [extraField.field.id]: extraField.value } : {}),
     ...selectionsFromState(filters, keys),

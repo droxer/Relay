@@ -107,7 +107,7 @@
   --control-border-hover: color-mix(in srgb, var(--ink-1) 28%, transparent);
 
   /* Text-field boundary (input, textarea, select trigger). Kept light and
-     architectural at rest (--field-border-strength: 18% dark, 16% light);
+     architectural at rest (--field-border-strength: 18% dark, 22% light);
      hover firms it by 12 points toward ink, focus draws the 2px --signature
      ring, and prefers-contrast: more raises the resting edge back to 3:1. */
   --field-border: color-mix(in srgb, var(--ink-1) var(--field-border-strength), transparent);

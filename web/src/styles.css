@@ -41,4 +41,4 @@
 
 @import "./styles/auth-gate.css" layer(relay);
 @import "./styles/landing.css" layer(relay);
-@import "./styles/a11y.css" layer(relay);
+@import "./styles/a11y.css" layer(relay-overrides);

@@ -209,6 +209,22 @@
   justify-content: center;
 }
 
+/* Coarse-pointer tablets (e.g. iPad landscape >820px) keep the expanded rail
+   visible; let footer icons expand to the 44px touch target floor instead of
+   crushing them into 28x44px slivers. */
+@media (pointer: coarse) {
+  .sidenav-panel[data-expanded="true"] .sidenav-bottom {
+    flex-wrap: wrap;
+  }
+
+  .sidenav-panel[data-expanded="true"] .sidenav-bottom .sidenav-btn {
+    flex: 0 0 var(--touch-target);
+    min-width: var(--touch-target);
+    max-width: none;
+    height: var(--touch-target);
+  }
+}
+
 /* The toggle acts on the rail's own edge, so it sits at that edge. The admin
    console, when present, leads that trailing pair: the account controls read
    left to right, then the org's control panel and the rail edge sit apart at
@@ -402,6 +418,16 @@
    3-class specificity so it outranks every `.sidenav-btn` display rule above
    (including `.sidenav-panel[data-expanded="true"] .sidenav-btn`); the mobile
    bottom-tab media query in responsive.css re-shows it at equal specificity. */
+/* During first-run onboarding, quiet secondary infra destinations to --ink-4
+   (still AA-readable) so the core loop (Home, Threads, Tasks, Agents, Computers)
+   leads visually until initial setup finishes. */
+.sidenav-panel[data-onboarding="true"] .sidenav-btn[data-nav="workflows"]:not(.active),
+.sidenav-panel[data-onboarding="true"] .sidenav-btn[data-nav="skills"]:not(.active),
+.sidenav-panel[data-onboarding="true"] .sidenav-btn[data-nav="connections"]:not(.active),
+.sidenav-panel[data-onboarding="true"] .sidenav-btn[data-nav="channels"]:not(.active) {
+  color: var(--ink-4);
+}
+
 .sidenav-panel .sidenav-btn.sidenav-more-btn {
   display: none;
 }

@@ -814,7 +814,7 @@
 /* Light register — Framed Sheet: clean neutral frame (#f8f9fa), crisp white
    sheets (#ffffff), whisper-light architectural hairlines, and near-black ink actions. */
 html[data-theme="light"] {
-  --field-border-strength: 16%;
+  --field-border-strength: 22%;
   /* Clean airy neutral frame separates chrome from crisp white work sheets without any warm cast. */
   --surface-0: #f8f9fa;
   --surface-1: #ffffff;

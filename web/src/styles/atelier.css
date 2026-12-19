@@ -187,11 +187,7 @@ html[data-theme="dark"] .page-header {
   border-radius: 0;
 }
 
-html[data-theme="light"] .home-page .page-header,
-html[data-theme="light"] .backlog-page .page-header,
-html[data-theme="light"] .routine-page .page-header,
-html[data-theme="light"] .computer-page .page-header,
-html[data-theme="light"] .connections-page .page-header {
+html[data-theme="light"] .page-header {
   --surface-header-bg: var(--surface-1);
 }
 
@@ -293,19 +289,10 @@ html[data-theme="light"] .connections-page .page-header {
     border-radius: 0;
   }
 
-  .mobile-topbar {
-    border-bottom: var(--hairline);
-    background: var(--surface-header-bg);
-  }
-
   .mobile-topbar button.active {
     background: var(--action-soft);
     color: var(--ink-1);
     border-color: var(--line-1);
     box-shadow: none;
   }
-}
-
-html[data-theme="dark"] .mobile-topbar {
-  background: var(--surface-0);
 }

@@ -44,8 +44,8 @@
   grid-template-columns:
     var(--shell-nav-track) var(--shell-rail-track) var(--shell-chat-track) var(--shell-space-track);
   height: 100vh;
-  height: 100dvh;
-  min-height: 100dvh;
+  height: var(--vvh, 100dvh);
+  min-height: var(--vvh, 100dvh);
   overflow: hidden;
   background: var(--surface-rail);
   padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
