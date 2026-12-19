@@ -21,13 +21,23 @@ for (const size of [192, 512]) {
 
 // OS launchers apply their own masks: supply a fully opaque square without
 // an inset rounded tile. Android guarantees only the central 80% safe circle.
-const square = (scale) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">`
-  + `<rect width="64" height="64" fill="${canvas}"/>`
+const square = (scale, background = canvas) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">`
+  + `<rect width="64" height="64" fill="${background}"/>`
   + `<g transform="translate(32 32) scale(${scale}) translate(-32 -32)">${mark}</g></svg>`);
 await sharp(square(1)).resize(180, 180).removeAlpha().png()
   .toFile(new URL("apple-touch-icon.png", publicDir).pathname);
 await sharp(square(0.84)).resize(512, 512).removeAlpha().png()
   .toFile(new URL("icon-maskable-512.png", output).pathname);
+
+// Keep the badge inset so channel avatars can be cropped to a circle.
+const pngDir = new URL("../../assets/brand/png/", publicDir);
+await mkdir(pngDir, { recursive: true });
+for (const size of [32, 48, 64, 96, 120, 128, 192, 256, 512, 1024]) {
+  await sharp(square(1, "none")).resize(size, size).png()
+    .toFile(new URL(`relay-mark-${size}.png`, pngDir).pathname);
+  await sharp(square(1)).resize(size, size).removeAlpha().png()
+    .toFile(new URL(`relay-mark-white-${size}.png`, pngDir).pathname);
+}
 
 // PNG-backed ICO entries cover browsers and clients that request /favicon.ico.
 const sizes = [16, 32, 48];
