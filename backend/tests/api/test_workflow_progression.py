@@ -38,6 +38,49 @@ def take(registry, node):
     return registry.take_commands(node["id"], "token_node_here")
 
 
+def refuse_capacity(registry, node, command, reason):
+    event = {
+        "type": "run.failed", "commandId": command["id"], "sessionId": command["sessionId"],
+        "runId": command["runId"], "agent": command["agent"], "leaseId": command.get("leaseId"),
+        "exitCode": 1, "error": "Capacity unavailable", "admissionRejected": reason,
+    }
+    registry.handle_event(node["id"], event, "token_node_here")
+    return event
+
+
+@pytest.mark.parametrize("reason", ["computer-capacity", "runtime-capacity"])
+def test_capacity_refusal_requeues_approved_step_without_new_attempt(monkeypatch, reason):
+    with workflow_world(monkeypatch) as (app, client, node, _, _, payload):
+        payload["workflowSteps"][0]["requiresApproval"] = True
+        session = start(client, payload)
+        sid = session["id"]
+        response = client.post(f"/api/v1/threads/{sid}/workflow-decisions", json=decision(session, "approve"))
+        assert response.status_code == 200, response.text
+        approved = response.json()["workflowRuns"][-1]
+        registry = app.state.registry
+        command, = take(registry, node)
+
+        event = refuse_capacity(registry, node, command, reason)
+        waiting = app.state.session_store.get_session(sid)
+        assert waiting["workflowRuns"][-1] == approved
+        refused_run, = waiting["agentRuns"]
+        assert refused_run["id"] == command["runId"]
+        assert refused_run["status"] == "cancelled"
+        assert refused_run["rewindReason"] == "admission_deferred"
+        assert take(registry, node) == []
+
+        registry.reap_stale_runs()
+        retry, = take(registry, node)
+        assert retry["id"] != command["id"]
+        assert retry["runId"] != command["runId"]
+        assert retry["assignmentId"] == command["assignmentId"]
+        registry.handle_event(node["id"], event, "token_node_here")
+        finish(registry, node, retry, {"Design": "completed after capacity opened"})
+        run = app.state.session_store.get_session(sid)["workflowRuns"][-1]
+        assert run["gateDecisions"] == approved["gateDecisions"]
+        assert [result["status"] for result in run["attemptResults"]] == ["succeeded"]
+
+
 def test_four_steps_repeated_agent_outputs_gate_and_replay(monkeypatch):
     with workflow_world(monkeypatch) as (app, client, node, _, _, payload):
         design, deploy = payload["workflowSteps"]

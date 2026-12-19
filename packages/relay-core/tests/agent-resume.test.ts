@@ -104,6 +104,22 @@ test("a transient resume failure publishes the diagnostic and keeps the requeste
   assert.deepEqual(output, [failure]);
 });
 
+test("a missing-session diagnostic after input was accepted does not replay the prompt", async () => {
+  let executions = 0;
+  const patch = await runAgentNode("codex", continuing, {
+    execStream: async (_cmd, _args, options) => {
+      executions++;
+      const stdout = '{"type":"turn.started"}\n';
+      options?.stdoutRenderer?.(stdout);
+      return { exit_code: 1, stdout, stderr: `No saved session found with ID ${SESSION}` };
+    },
+  });
+  assert.equal(executions, 1);
+  assert.equal(patch.last_exit_code, 1);
+  assert.equal(patch.runtime_session_id, SESSION);
+  assert.equal(patch.runtime_input_unconfirmed, undefined);
+});
+
 test("a thread id before a turn starts does not confirm the input", async () => {
   for (const started of [false, true]) {
     const frames = [

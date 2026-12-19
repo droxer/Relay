@@ -13,6 +13,11 @@ by logical Agent, stable Computer identity, and Computer-affine team dispatch
 are also implemented. Artifact transfer, placement reconciliation, broader
 named-agent clients, and compatibility retirement remain rollout work.
 
+The [system architecture](../system-architecture.md#2-placement-workspaces-and-execution-recovery)
+describes the current runtime and workspace boundaries.
+[ADR-028](../adr/028-runtime-and-collaboration-boundaries.md) records the
+execution and collaboration decisions that guide further work.
+
 ## Summary
 
 Users should work with named agents. They should not need to understand

@@ -330,8 +330,8 @@ Use the owning test area:
 - `docs/api.md`: public HTTP and browser URL contract.
 - `docs/local-development.md`: developer environment and service startup.
 - `docs/adr/`: accepted durable decisions.
-- `docs/system-architecture.md`: target architecture; verify implemented claims
-  against code before relying on them.
+- `docs/system-architecture.md`: current architecture and approved design
+  requirements. Verify implementation details against code.
 - `docs/guides/`: current operational and feature contracts.
 - `docs/proposals/`: unfinished designs; each status distinguishes shipped
   foundations from remaining work.

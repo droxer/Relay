@@ -31,7 +31,7 @@
 
 ## Product direction and decisions
 
-- [Product direction](product.md) and [target architecture](system-architecture.md) describe the roadmap.
+- [Product direction](product.md) describes the roadmap. [System architecture](system-architecture.md) describes the current runtime and collaboration boundaries and the approved work remaining.
 - [Architecture decisions](adr/README.md) preserve durable rationale and each decision's status.
 - [Active proposals](proposals/README.md) list the designs with work remaining.
 

@@ -45,6 +45,12 @@ from ..core.daemon_capabilities import (
 ARTIFACT_SNAPSHOT_STATE_KEY = "_relay_artifact_snapshot"
 
 
+def capacity_refused_start(event: dict[str, Any]) -> bool:
+    return event.get("type") == "run.failed" and event.get("admissionRejected") in (
+        "computer-capacity", "runtime-capacity",
+    )
+
+
 # Person-only round sources: an answer, a rerun/handoff, or an approval.
 HUMAN_ROUND_SOURCES = frozenset({"message", "recovery", "approval"})
 
@@ -446,7 +452,7 @@ def resumable_runtime_session(
     Only the same logical agent (or, for legacy runs, the same executor) may
     resume it; a different agent never inherits another's conversation.
     """
-    run = _latest_run_of_agent(session, assignment)
+    run = continuable_run(session, assignment)
     return run.get("runtimeSessionId") if run else None
 
 

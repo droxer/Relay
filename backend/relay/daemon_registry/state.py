@@ -62,6 +62,9 @@ class RegistryState:
         def _close_terminal_session_agent(self, event: dict[str, Any]) -> None:
             ...
 
+        def _rewind_refused_start(self, event: dict[str, Any]) -> None:
+            ...
+
         def admit_workflow_first_step(self, session_id: str, *, validate: Callable[[dict[str, Any]], None] | None = None) -> dict[str, Any]:
             ...
 

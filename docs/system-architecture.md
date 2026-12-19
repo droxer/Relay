@@ -1,110 +1,155 @@
-# Relay Architecture Design V2.0
+# Relay system architecture
 
 <p align="center">
   <img src="../assets/brand/relay-logo.svg" alt="Relay logo" width="360">
 </p>
 
-Enterprise AI Workforce Platform / Agent Runtime / Sandbox / Memory / Governance
+Relay coordinates work across Agents running on user and Cloud Computers. The
+FastAPI control plane and PostgreSQL hold durable work state. The Daemon on a
+Computer runs Agent Runtimes, manages their processes and workspaces, and
+reports execution evidence. Relay advances the work from that evidence, the
+saved collaboration policy, and any required user decisions.
 
-This document defines Relay's target architecture, strategic technology choices, and architectural decision direction. It explains what the system should become and why.
+Sections 1–4 describe the implementation baseline. Section 5 records approved
+design requirements with implementation work remaining. See the
+[code navigation guide](CODEX-NAVIGATION-GUIDE.md) for source ownership,
+the [API reference](api.md) for public contracts, and
+[ADR-028](adr/028-runtime-and-collaboration-boundaries.md) for the decision.
 
-For current implementation boundaries and source ownership, see the
-[code navigation guide](CODEX-NAVIGATION-GUIDE.md). The [API reference](api.md)
-describes implemented HTTP contracts; [unfinished designs](proposals/README.md)
-track remaining proposals.
+## 1. Control plane and execution plane
 
-This is a target architecture, not a list of deployed services. Section 4
-separately describes the implemented MCP boundary; its source map is in the
-[Codex Navigation Guide](CODEX-NAVIGATION-GUIDE.md).
+| Component | Responsibility |
+| --- | --- |
+| Web and Channels | Submit work and display Thread history, execution status, and decisions. The web calls the versioned API and tails Thread events over SSE. |
+| FastAPI backend | Owns work authorization, routing, collaboration policy, Workflow progression, and command admission. It queues work for Daemons. |
+| PostgreSQL | Stores authoritative Thread and Task events, other durable domain records, and the command and lease state. Snapshots and list summaries are projections. |
+| Daemon | Polls for commands, enforces local capacity and workspace setup, supervises Agent Runtime processes, and reports output and exit evidence. |
+| Agent Runtime | Runs an implementation such as Codex, Claude, Pi, OpenCode, Google Antigravity, or Grok Build on the selected Computer. Runtime-specific commands, native sessions, and output formats are handled by the TypeScript execution packages. |
 
-## 0. Executive Summary
+The backend serves its versioned JSON API under `/api/v1`. Administration
+uses `/api/v1/admin`, and the chat gateway uses `/api/v1/internal/chat`.
+The public API calls the work record a Thread. The backend's internal model
+uses Session. See [ADR-012](adr/012-canonical-web-and-api-urls.md).
 
-Relay should not be designed as "a chatbot plus several tool calls." It should be designed as infrastructure for an enterprise hybrid workforce platform. It needs durable identity, resumable tasks, auditable execution, sandbox isolation, enterprise permissions, organizational memory, and multi-agent collaboration.
+```mermaid
+sequenceDiagram
+    actor User
+    participant Backend as Relay backend
+    participant DB as PostgreSQL
+    participant Daemon as Daemon on the selected Computer
+    participant Runtime as Agent Runtime
 
-Based on comparison with and reflection on the technology choices of general-purpose autonomous agents such as Manus, Relay's architecture philosophy is clearer: we are not giving an LLM an all-powerful "mechanical hand" that pursues maximum low-level VM freedom. We are giving the LLM an "enterprise badge" that prioritizes compliance, permission checks, long-running process control, and human-in-the-loop governance.
+    User->>Backend: Send a message or start assigned work
+    Backend->>DB: Record authorized work and stage the start command
+    Daemon->>Backend: Poll for work
+    Backend->>DB: Claim a published command with a lease
+    Backend-->>Daemon: Assignment, command, and lease
+    Daemon->>Runtime: Execute in the bound workspace
+    Runtime-->>Daemon: Output and outcome
+    Daemon->>Backend: Report output and exit evidence
+    Backend->>DB: Record outcome and apply collaboration policy
+    Backend-->>User: Stream Thread events and any decision request
+```
 
-The recommended architecture uses four architectural planes: Control Plane, Execution Plane, Memory Plane, and Governance Plane. These planes are implemented through six runtime layers: Channel, Control Plane, Agent Runtime, Execution Plane, Tool Layer, and Knowledge/Memory Layer.
+Tasks and Automation occurrences can enter through the scheduler. A Workflow
+can also start at an approval gate. In that case, the backend records the
+Workflow Run and its waiting state before publishing any start command.
 
-| Decision Area | Recommendation |
-| :-: | :-: |
-| Overall Architecture | Control Plane + Execution Plane + Memory Plane + Governance Plane |
-| MVP Stack | Web/API control plane + PostgreSQL + Redis + Temporal + Relay Runtime + BoxLite / Kubernetes Sandbox + MCP Gateway |
-| Sandbox Strategy | Cloud Workstations for long-running development; BoxLite for frequent lightweight short tasks and serverless agents; Kubernetes Jobs as the baseline for regular tasks; gVisor or managed cloud sandboxes such as E2B for high-risk tasks. |
-| Data Strategy | PostgreSQL as the source of truth; start with pgvector; split to Qdrant, OpenSearch, or ClickHouse as scale requires. |
-| Permission Strategy | Four-layer validation: User Permission + Agent Permission + Task Permission + Tool Policy. |
-| Core Moat | Organizational memory, long-running task state machines through Temporal, tool-call audit, Memory Writeback, and enterprise governance. |
+## 2. Placement, workspaces, and execution recovery
 
-## 1. Architecture Design Principles
+**Logical Agent**, **Agent Runtime**, **Placement**, and **Thread Runtime**
+have separate lifecycles. A Logical Agent is the durable identity users assign
+to work. Its active Placement binds it to a compatible Agent Runtime on a
+stable Computer. A Thread saves that Computer as its Thread Runtime. Each
+dispatch resolves the current eligible Daemon Node for that Computer and
+records the Agent, Placement, and actual delivery target. Capacity is checked
+for both the Computer and the selected Agent Runtime.
+See the [domain glossary](../CONTEXT.md) and [Agent guide](guides/agents.md).
 
-- **Center user amplification, not agent theatrics**: every technical capability must serve the goal of helping users create value faster.
-- **Separate the control plane and execution plane completely**: business management logic and untrusted task execution must be separated. The control plane remains stable, auditable, and low risk; the execution plane can be created, destroyed, and isolated elastically.
-- **Check permissions before execution**: every tool call, file access, and system operation must pass identity, permission, task-scope, and policy checks before execution. An agent must not gain unlimited execution capability simply because it inherits a user identity.
-- **Prefer process governance over emergent autonomy**: unlike Manus-style approaches where a model observes screens and DOM directly, Relay should rely heavily on the MCP Gateway and structured API calls. Agents should not operate through opaque black boxes.
-- **Make tasks resumable, not single-turn conversations**: introduce Temporal workflows for long-running tasks.
-- **Layer memory and write it back**: personal memory, task memory, and project memory must be stored in layers and written back after task completion to build an enterprise experience graph.
+A standalone conversation gets a Thread Workspace. An independent Task keeps
+its Task Workspace across rounds. Runs of a standalone Automation share their
+Task Workspace and each run has its own Artifacts Directory. Project work
+uses the Project workspace. Independent Tasks that target the same Project directory can run
+concurrently within User, Computer, and Agent Runtime limits. Express required
+ordering as Task prerequisites.
+See [ADR-017](adr/017-computer-bound-project-workspaces.md),
+[ADR-018](adr/018-durable-task-workspace-bindings.md), and
+[ADR-024](adr/024-task-prerequisites-and-project-plans.md).
 
-## 2. Core System Architecture
+The current Daemon Node can be replaced on the same Computer. Work awaiting
+delivery waits for that Computer to become dispatchable. After delivery, loss
+of contact alone leaves execution unconfirmed. The reservation is released
+after reported exit, established non-execution, or recorded human
+reconciliation. If a Daemon confirms it refused a start because the Computer
+or Agent Runtime was at capacity, Relay queues the same assignment for a new
+command. A Workflow step retains its attempt and any recorded approval.
+If Relay has exit evidence but failed to save the outcome,
+recovery can retry finalization of that result. These paths preserve the
+distinction between command delivery, a live process, and accepted work.
+See [ADR-010](adr/010-leased-agent-node-delivery.md) and the
+[heartbeat and recovery guide](guides/node-heartbeats.md).
 
-Relay should be read in two views:
+If a Computer is permanently lost, Relay retains the original Thread binding
+and the history and results it already recorded. Starting a Thread on another
+Computer creates new work. Recovering files held only on the original Computer,
+including uncommitted changes, or restoring a provider-native session depends
+on a separate recovery source.
 
-- **Architectural planes** define trust boundaries and ownership.
-- **Runtime layers** define deployable responsibilities.
+For normal follow-up and explicit continuation, Relay can resume a supported
+native session if the Logical Agent's latest run in the Thread has settled
+and the Agent Runtime and Placement are compatible. If the runtime reports
+a recognized session lookup failure before accepting input, Relay can start
+a fresh session automatically. Once the runtime signals that it accepted
+input, a failed invocation is reported to Relay for recovery.
+The backend assembles context from Relay records for fresh execution. Handoff
+passes the work and relevant context to the receiving Agent. Native subagents
+operate inside the invoking Agent's assignment. See
+[ADR-014](adr/014-agent-team-round-contracts.md) and
+[ADR-015](adr/015-adaptive-agent-execution.md).
 
-### 2.0 Public HTTP boundary
+Deployment uses native Daemons on user Computers and Fly Machines for
+production Cloud Computers. The managed Cloud Computer's machine provides the
+execution boundary. BoxLite is the local development path for managed
+Computers and supplies the isolated execution required by current parallel
+Workflow steps. A native Daemon on a user's Computer inherits that OS
+account's filesystem access. See the [deployment guide](guides/deployment.md).
 
-The implemented control plane exposes JSON resources beneath `/api/v1`, with
-administration beneath `/api/v1/admin` and chat-service calls beneath
-`/api/v1/internal/chat`. The web channel uses clean History API paths and calls
-the same versioned resources as the daemon, supervisor, and chat gateway.
-Internal `Session` models remain unchanged while the public browser and API term
-is **thread**. See [HTTP API and Web URL Contract](api.md) and
-[ADR-012](adr/012-canonical-web-and-api-urls.md).
+## 3. Collaboration and Workflows
 
-### 2.1 Architectural Planes
+Relay has two ways to coordinate new work. Both use the leased Daemon command
+path and both record what happened in the Thread.
 
-| Plane | Owns | Must Not Own |
-| :-: | :- | :- |
-| Control Plane | tenants, users, tasks, sessions, approvals, workflow state, policy decisions | untrusted code execution |
-| Execution Plane | sandboxed commands, agent CLIs, file processing, isolated tool adapters | durable authority, approvals, long-lived secrets, organization memory |
-| Memory Plane | retrieval, memory objects, writeback, indexing, source links | raw unreviewed authority over enterprise truth |
-| Governance Plane | identity, permissions, audit, policy, retention, approval rules | opaque agent behavior outside policy |
+| Mode | Who chooses the next work | Who checks the result |
+| --- | --- | --- |
+| Logical Agent with Direct Delegation | The assigned Agent can request a bounded contribution from another eligible Logical Agent owned by the same User. Relay checks the allowed targets, Computer, and any Project roster before dispatch. | The requesting Agent yields, receives the contribution, checks it, and completes the original work. Handoff transfers responsibility for the next turn to the receiving Agent. |
+| Custom Workflow | The Workflow Run advances through its frozen steps, explicit Agents, acceptance criteria, and any approvals. A step can request user input. | Relay applies the configured result checks. Review steps can request bounded rework. The Thread owner answers questions, decides gates, and handles blocked runs. |
 
-### 2.2 Runtime Layers
+Custom Workflow steps keep their assigned Logical Agent and cannot start Relay
+Direct Delegation. Workflow definitions can belong to a User and Computer, a
+Project, or a Team. Project-owned Workflows can run independently. Selecting a
+Team adds its membership requirements, and Team-owned Workflows require their
+owning Team. Saved Predefined Workflows retain their original role-based
+execution. See the [Workflow guide](guides/team-workflows.md) and
+[ADR-025](adr/025-independent-project-workflows.md),
+[ADR-026](adr/026-team-and-project-workflow-ownership.md), and
+[ADR-027](adr/027-standalone-task-workflows.md).
 
-| Layer | Responsibility | Recommended Technology | Design Notes |
-| :-: | :-: | :-: | :-: |
-| Channel Layer | IM, web, email, and API entry points | Next.js, Bot Framework, Feishu / Slack / Teams SDKs | A task should be traceable across channels; IM should support approval cards. |
-| Control Plane | Tenants, users, Agent ID, permissions, tasks, approvals | API service, PostgreSQL, Redis | PostgreSQL is the source of truth; high-risk actions must enter the Approval Service. |
-| Agent Runtime | Task planning, state machine, tool policy, context assembly | LangGraph + custom Runtime + Temporal | Temporal handles reliable long-running processes; Relay Runtime handles business state and governance. |
-| Execution Plane (Sandbox) | Isolated execution for untrusted code, file handling, CLI runs | BoxLite, Kubernetes, Cloud Workstations, gVisor | Choose isolation level by task risk and lifecycle; support fast cold starts and lightweight isolation. |
-| Tool Layer | Internal system connections and tool exposure | MCP Gateway, CLI Adapter, Secret Broker | Tools must be registered, versioned, authorized, audited, and rate limited. |
-| Knowledge and Memory Layer | Organizational knowledge, RAG, team experience capture | PostgreSQL, pgvector, Qdrant, OpenSearch | This layer must go beyond RAG and include Memory Writeback. |
+A frozen Workflow Run preserves the definition and participants used for that
+run. At each step admission, Relay checks live access, Agent eligibility,
+Placement, capabilities, and capacity. Owner decisions bind to the current
+Workflow Run, step, attempt, and revision. A Task's execution reservation
+spans gates and retries, while each dispatched attempt has its own execution
+and command identity. Process exit, step results, and acceptance are
+recorded separately. See [ADR-020](adr/020-work-outcomes.md).
 
-## 3. Execution Plane and Sandbox Strategy
+Parallel groups and independent reviews require a Computer advertising
+parallel Workflow support in BoxLite. Each parallel step receives its own
+copy of the captured Workspace. The next stage waits for all required results.
+Sequential steps can update the shared Workspace. Later steps consume named
+outputs and evidence, and a retry can preserve successful sibling results.
+See the [parallel Workflow guide](guides/team-workflows.md#run-steps-in-parallel).
 
-In V2, Relay incorporates lessons from general-purpose agents such as Manus, which uses AWS Firecracker and E2B-style sandboxing, while accounting for enterprise private deployment and infrastructure reuse. BoxLite is now a core candidate, and the sandbox tiering strategy has been refined.
-
-### 3.1 Sandbox Technology Comparison: Relay vs. General-Purpose Agents
-
-| Dimension | Manus Sandbox Choice (Firecracker Path) | Relay Optimized Sandbox Choice (BoxLite + Progressive Kubernetes Path) |
-| :-: | :-: | :-: |
-| Core Underlying Technology | AWS Firecracker MicroVMs, with cluster scheduling provided by E2B | Tiered isolation: BoxLite for frequent short tasks -> gVisor / Kubernetes Jobs -> Cloud Workstations |
-| Isolation Level | Full VM-level isolation with an independent Linux kernel and strong escape resistance | Lightweight Rust-based container isolation and user-space kernel approach, balancing security and IT friendliness |
-| Startup Speed | Extremely fast, around 125-150 ms, dependent on warmed memory snapshots | BoxLite can significantly reduce short-task startup latency and replace second-level Kubernetes scheduling for that class of work |
-| Environment Richness | A "real computer" with browser, complete OS, and preinstalled tools | An on-demand assembled environment, more lightweight and bounded through the CLI Adapter |
-| Operations and Deployment Cost | Self-built scheduling networks are extremely complex and operationally demanding | BoxLite is compatible with OCI images, reuses existing Kubernetes and CI/CD, and is suitable for private deployment |
-
-### 3.2 Updated Sandbox Tiering Recommendation
-
-| Risk Level | Task Type | Execution Environment | Design Rationale |
-| :-: | :-: | :-: | :-: |
-| L0 Low Risk | Pure text summarization, RAG queries, no code execution | No sandbox or restricted worker | No outbound network or controlled egress. |
-| L1 Frequent Lightweight Tasks | Short code snippets, data conversion, quick API wrapping | BoxLite | Replace Kubernetes Jobs for frequent lightweight tasks; use low-latency startup and strong isolation for disposable execution. |
-| L2 Medium Risk / Long-running | Batch file processing, complex scripts, dependency installation | Kubernetes Job + gVisor | Use gVisor to add defense in depth for multi-tenant SaaS. |
-| L3 High Risk | Unknown code execution, customer-uploaded code | Managed cloud sandbox such as E2B / Kata | For SaaS, buy E2B where appropriate; for private deployment, accept the heavier cost of Kata when needed. |
-| L4 Long-lived Workspace | Continuous development with Claude Code and similar tools | Cloud Workstations | Provide persistent, enterprise-controlled development environments. |
-
-## 4. Tool Layer: MCP Gateway and CLI Adapter
+## 4. Tool access from Agent Runtimes
 
 ### 4.1 Implemented MCP boundaries
 
@@ -119,9 +164,8 @@ authority in the Python control plane while Agent Runtimes execute on Computers.
 See [How Agent Runtimes use Connections](guides/connection-runtime-integration.md) for the dispatch sequence and adapter matrix.
 
 These endpoints have separate catalogs, credentials and authorization rules.
-A Relay MCP token does not grant access to a Connection or its provider secrets.
-The general enterprise MCP Gateway remains a target, rather than an additional
-deployed service implied by these interfaces.
+A Relay MCP token grants access only to the Relay MCP surface. Service
+Connections require their own work Grants.
 
 ### 4.2 Relay MCP ownership and request flow
 
@@ -190,7 +234,7 @@ and normal domain validation. See the [tool catalog and capability rules](guides
 
 The database stores only token digests (`persistence/account/mcp_tokens.py`,
 `persistence/tables/mcp.py`; migration `20261106_0115`). The daemon credential
-authorizes token issuance, not Project tool calls. Managed processes receive
+authorizes token issuance. A separate run token authorizes Project tool calls. Managed processes receive
 `RELAY_MCP_RUN_CONTEXT` transport metadata while the daemon retains the token.
 Project runs without an explicit Project grant have no work tools. Project
 runs stay within their workspace even when Project access is denied. Admitted
@@ -211,31 +255,20 @@ See the [API contract](api.md#relay-mcp-bearer-token-api),
 [runtime installation and token lifecycle](guides/project-manager.md#local-agent-runtimes),
 and [Service Connections](guides/connections.md) for their separate Grant model.
 
-### 4.4 Target enterprise gateway
+## 5. Approved design requirements
 
-Relay's broader Tool Layer should support both MCP and CLI access to enterprise
-systems, extending the implemented boundaries above with centrally governed
-tool registration and policy:
+- **Shared execution lifecycle.** Continue using the same durable command
+  delivery for collaboration rounds and Workflow steps. Align any divergent
+  admission, lease, cancellation, exit, and reservation rules below their
+  separate progression policies. Preserve separate identities for Task
+  reservations, the round or Workflow revision, and command deliveries.
+- **Production parallel execution.** A production Cloud Computer needs
+  equivalent snapshot isolation and output rules before it can advertise
+  parallel Workflow support. The current capability requires BoxLite.
 
-- **Tool Registry**: every tool must be discoverable, authorizable, and auditable.
-- **MCP Gateway**: proxy internal systems through centralized authentication, rate limiting, and tenant isolation.
-- **Secret Broker**: issue short-lived tokens per task; never inject long-lived secrets into agent context.
-
-## 5. Updated MVP Delivery Plan: Phase 1
-
-For the MVP, Relay should hold strict boundaries and focus on closed-loop value instead of prematurely building complex low-level VM infrastructure.
-
-- **Core orchestration**: Temporal manages long-running workflow state machines, while LangGraph handles model-side logic.
-- **Sandbox delivery**: prioritize BoxLite with existing Kubernetes infrastructure for low-cost, fast-start lightweight task validation, and prove OCI image invocation end to end.
-- **Enterprise integration**: focus on the MCP Gateway and validate safe internal-system calls through controlled APIs, without relying on agents scraping screens or viewports.
-- **Signature capabilities**: human-in-the-loop approval and Memory Writeback must work in the MVP to demonstrate the enterprise value of process governance and organizational memory.
-
-## 6. Conclusion and Architecture Decision Updates
-
-- **[New ADR-008](adr/008-boxlite-lightweight-execution.md)**: For lightweight and low-to-medium-risk agent task execution, prioritize evaluating BoxLite as a replacement for native Kubernetes Pods to achieve faster startup and a better serverless-agent experience while remaining compatible with existing enterprise OCI infrastructure.
-- **[Strengthened ADR-007](adr/007-governed-enterprise-authority.md)**: Maintain the design philosophy of "issuing an enterprise badge, not building a mechanical hand." All tasks involving writes to external systems or sensitive internal reads must enforce multi-layer permission checks and route through the Approval Service.
-- **[New ADR-009](adr/009-control-plane-outside-sandbox.md)**: Keep the durable Relay daemon and control-plane authority outside the sandbox. A sandbox may run only a minimal guest worker for approved command execution, stream forwarding, exit-status reporting, and local file operations.
-- **[New ADR-010](adr/010-leased-agent-node-delivery.md)**: Use explicit, bounded command leases and at-least-once delivery between the control plane and daemon nodes. Only daemon-reported active commands renew ownership; cancellation remains retryable until the run is terminal.
-- **[ADR-012](adr/012-canonical-web-and-api-urls.md)**: Use clean browser paths and a canonical `/api/v1` JSON boundary without pre-release compatibility aliases.
-- **[ADR-013](adr/013-thread-scoped-workspaces.md)**: Give each thread an isolated directory beneath the user-selected local or supervisor-provisioned cloud workspace root.
-- **[ADR-020](adr/020-work-outcomes.md)**: Keep execution completion separate from work outcomes, apply work-report gates to single-agent action runs on capable daemons, and distinguish reported completion from explicit human acceptance.
+FastAPI, PostgreSQL, and the existing Daemon command protocol are the
+orchestration baseline. Revisit an additional orchestration engine or a new
+deployment dependency when a concrete requirement calls for it. See
+[Daemon reliability and scaling](proposals/daemon-runtime-scaling.md) and the
+[Agent-First Runtime proposal](proposals/agent-first-runtime-design.md) for
+related rollout work.
