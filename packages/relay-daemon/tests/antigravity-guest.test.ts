@@ -45,14 +45,15 @@ test("staged Antigravity launcher handles resume fallback, startup deadlines and
           assert.equal(delayed.stdout.match(/relay\.runtime\.started/g)?.length, 1);
           assert.ok(delayed.stdout.includes(`"text":"${mode}"`));
         })),
-        t.test("silent prompt times out after 45 seconds", async () => {
+        t.test("silent prompt times out after 30 seconds", async () => {
+          const deadlineMs = 30_000;
           const start = performance.now();
           const stalled = await localProcessExecStream(launch.command, stallArgs, {
-            cwd: root, signal: AbortSignal.timeout(53_000),
+            cwd: root, signal: AbortSignal.timeout(deadlineMs + 8_000),
           });
           assert.equal(stalled.exit_code, 1);
           assert.match(stalled.stderr, /Antigravity ACP did not start in time/);
-          assert.ok(performance.now() - start >= 45_000);
+          assert.ok(performance.now() - start >= deadlineMs);
           assert.doesNotMatch(stalled.stdout, /relay\.runtime\.started/);
         }),
         t.test("SIGTERM cancels a silent prompt before the deadline", async () => {

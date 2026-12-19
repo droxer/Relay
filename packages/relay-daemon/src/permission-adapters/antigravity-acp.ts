@@ -6,7 +6,7 @@ import { answerPermissionRequest, isPromptUpdate, RunJsonWriter, SessionUpdateTr
 import { askBroker, LiveMessageDeliveryUnknown, listenForLiveMessages, runtimeEnv, connectionServers } from "./protocol.js";
 
 // Startup includes session setup and the first Gemini prompt update.
-const ANTIGRAVITY_STARTUP_TIMEOUT_MS = 45_000;
+const ANTIGRAVITY_STARTUP_TIMEOUT_MS = 30_000;
 
 // Give the ACP peer less time to acknowledge than the broker's 30-second deadline.
 const STEER_REPLY_TIMEOUT_MS = 25_000;
