@@ -1,4 +1,5 @@
 import asyncio
+from dataclasses import replace
 import json
 
 from cryptography.fernet import Fernet
@@ -109,6 +110,33 @@ def test_generate_without_management_tools(setup_env):
     drain(ctx)
     [entry] = client.get(f"/api/v1/tasks/{key}/automation/reports").json()["reports"]
     assert "Three issues found" in entry["text"], entry
+
+
+@pytest.mark.parametrize("missing", ["flag", "key"])
+def test_worker_without_channels_preserves_owner_retry(setup_env, monkeypatch, missing):
+    ctx, key, _ = setup(setup_env, telegram=True)
+    calls = []
+
+    async def send(*args):
+        calls.append(args)
+        return "delivered", "123"
+
+    monkeypatch.setattr("relay.api.chat.report_worker.send", send)
+    finish(ctx, key)
+    if missing == "flag":
+        drain(replace(ctx, settings=replace(ctx.settings, channels_enabled=False)))
+    else:
+        with monkeypatch.context() as worker:
+            worker.setattr(ctx.chat_store, "_secret_cipher", None)
+            drain(ctx)
+    assert not calls
+    client = setup_env[1]
+    url = f"/api/v1/tasks/{key}/automation/reports"
+    [row] = client.get(url).json()["reports"]
+    assert row["channels"][0]["state"] == "failed"
+    assert client.post(f"{url}/{row['id']}/telegram/retry").status_code == 202
+    drain(ctx)
+    assert len(calls) == 1
 
 
 def test_channel_delivery_retry_and_reply(setup_env, monkeypatch):

@@ -89,6 +89,9 @@ backend key takes precedence. For an existing installation, apply the backend
 settings with `deploy.sh config` and release the matching code and rebuilt
 web client with `deploy.sh update`. The web build takes its public flag from
 the same switch. Editing the local file alone changes no running service.
+When the API enables Channels, `update` checks that the worker also enables
+them and uses the same chat encryption key. Run `deploy.sh config` to restore
+the worker references if that check fails.
 
 Use `./deploy/deploy.sh config` to apply environment variables on an existing
 installation. Before writing, it checks that every target service exists and

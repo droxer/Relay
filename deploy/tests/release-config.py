@@ -44,6 +44,26 @@ if message=$(validate_config 2>&1); then exit 1; fi
 grep -q RELAY_CONNECTIONS_GMAIL_CLIENT_SECRET <<<"$message"
 ''')
 
+    def test_update_checks_worker_channel_settings(self):
+        self.run_shell('''
+BACKEND_ID=api WORKER_ID=worker WORKER_SERVICE=relay-worker
+api='{"RELAY_CHANNELS_ENABLED":"1","RELAY_CHAT_SECRET_KEY":"sample-key"}'
+railway_variables() {
+  [ "$2" = rendered ] || return 1
+  if [ "$1" = api ]; then echo "$api"; else echo "$worker"; fi
+}
+for worker in '{}' '{"RELAY_CHANNELS_ENABLED":"1","RELAY_CHAT_SECRET_KEY":"wrong-key"}'; do
+  if message=$(verify_worker_channels 2>&1); then exit 1; fi
+  grep -q 'deploy.sh config' <<<"$message"
+  if grep -q 'sample-key' <<<"$message"; then exit 1; fi
+done
+worker=$api
+verify_worker_channels
+api='{}'
+worker='{}'
+verify_worker_channels
+''')
+
     def test_failed_service_lookup_is_not_an_absent_service(self):
         self.run_shell('''
 PROJECT_ID=project

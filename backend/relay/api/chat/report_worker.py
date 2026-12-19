@@ -192,11 +192,20 @@ class ReportWorker:
             records = owned(ctx, job)
             provider = item["provider"]
             try:
-                if records and ctx.settings.channels_enabled and (
+                if records and (
                     job["kind"] == "test" or (records[1].get("routineReporting") or {}).get("notifyChannels")
                 ):
                     project = records[0]
-                    settings = ctx.chat_store.connection_settings(item["integration"])
+                    if not ctx.settings.channels_enabled:
+                        logger.warning("Channel delivery disabled on Automation report worker for {}", provider)
+                        mark(conn, item, state="failed", due=None)
+                        return None
+                    try:
+                        settings = ctx.chat_store.connection_settings(item["integration"])
+                    except ValueError:
+                        logger.warning("Cannot read Channel credentials on Automation report worker for {}", provider)
+                        mark(conn, item, state="failed", due=None)
+                        return None
                     if (project.get(provider + "BindingRevision") == item["destination"]["binding"]
                             and target == ctx.chat_store.report_destination(item["integration"], job["owner"])
                             and authorized(ctx, settings, target, job["owner"], project)):
