@@ -138,6 +138,13 @@ def _muted(text: str) -> str:
     return f'<p style="color:{BRAND_MUTED}">{escape(text)}</p>'
 
 
+def decision_email(*, to: str, url: str) -> EmailMessage:
+    subject = "Relay needs your input"
+    body = "Open Relay to review the request and see whether it still needs a decision."
+    return EmailMessage(to=to, subject=subject, text=f"{body}\n\n{url}",
+                        html=_frame(f"<p>{escape(body)}</p>{_action_link(url, 'Open in Relay')}"))
+
+
 def invite_email(
     *, to: str, name: str | None, invite_url: str, expires_on: str, locale: str | None
 ) -> EmailMessage:

@@ -14,6 +14,13 @@ export const connectionResources = (id: string, cursor = "") => apiJson<{ resour
 export const getConnectionGrants = (kind: ConnectionTarget, id: string) => apiJson<{
   grants: ConnectionGrant[]; targetType: ConnectionTarget; targetId: string; readOnly: boolean;
 }>(`/connection-grants/${kind}/${encodeURIComponent(id)}`);
+export const getConnectionTriggerStatus = (id: string, signal?: AbortSignal) => apiJson<{
+  baselineReady: boolean; active: boolean; pending: boolean;
+  checkedAt: string | null; lastErrorAt: string | null; matched: number | null; filtered: number | null;
+  lastRunId: string | null; projectId: string | null; computerId: string | null;
+}>(`/tasks/${encodeURIComponent(id)}/automation/connection-status`, { signal });
+export const previewConnectionFilter = (event: string, filter: string, sample: string) =>
+  apiJson<{ matches: boolean }>("/automations/connection-filter-preview", { method: "POST", body: { event, filter, sample } });
 export const revokeThreadGrant = (threadId: string, grantId: string) =>
   apiJson(`/connection-grants/thread/${encodeURIComponent(threadId)}/${encodeURIComponent(grantId)}`, { method: "DELETE" });
 export const saveConnectionGrants = (kind: ConnectionTarget, id: string, grants: ConnectionGrant[], baseline: ConnectionGrant[], expectedTargetId?: string) =>

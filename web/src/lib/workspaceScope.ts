@@ -28,7 +28,7 @@ export function computerWorkHref(identity: string, route: AppRoute = 'main', tas
   return pathForAppState({ route, computerId: identity, mobileView: route === 'main' ? 'threads' : 'chat', sessionId: null, taskId, runId });
 }
 
-export function taskWorkspaceHref(task: RelayTaskListItem, identity: string | null, runId?: string | null): string {
+export function taskWorkspaceHref(task: Pick<RelayTaskListItem, "id" | "projectId" | "isRoutine" | "sourceRoutineId">, identity: string | null, runId?: string | null): string {
   const automationId = task.sourceRoutineId ?? (task.isRoutine ? task.id : null);
   const occurrenceId = task.sourceRoutineId ? task.id : runId;
   if (task.projectId) {

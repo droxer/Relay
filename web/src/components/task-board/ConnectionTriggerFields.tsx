@@ -1,11 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { listDaemonNodes } from "../../api";
-import { getConnectionGrants, listConnections, type ConnectionGrant } from "../../api-client/connections";
+import { getConnectionGrants, getConnectionTriggerStatus, listConnections, previewConnectionFilter, type ConnectionGrant } from "../../api-client/connections";
 import { computerId } from "../../lib/createAgent";
+import { taskWorkspaceHref } from "../../lib/workspaceScope";
 import { NODES_QUERY_KEY } from "../../hooks/useRelayData";
 import type { TaskBoardFormState } from "../../lib/taskBoardForm";
 import type { RoutineTrigger, UserAgent } from "../../types";
@@ -45,8 +48,8 @@ export function useWorkAccess(form: TaskBoardFormState, identity: string | undef
   return { grants, warning };
 }
 
-export function ConnectionTriggerFields({ trigger, grants, onChange }: {
-  trigger: Trigger; grants: ConnectionGrant[]; onChange: (next: Trigger) => void;
+export function ConnectionTriggerFields({ trigger, grants, automationId, onChange }: {
+  trigger: Trigger; grants: ConnectionGrant[]; automationId?: string; onChange: (next: Trigger) => void;
 }) {
   const { t } = useTranslation();
   const records = useQuery({ queryKey: ["connections", "list"], queryFn: listConnections });
@@ -82,5 +85,52 @@ export function ConnectionTriggerFields({ trigger, grants, onChange }: {
       <Input value={trigger[field] ?? ""} maxLength={200}
         onChange={event => onChange({ ...trigger, [field]: event.target.value || undefined })} />
     </Field>}
+    {current && <ConnectionFilterPreview key={JSON.stringify(trigger)} trigger={trigger} />}
+    {automationId && <ConnectionTriggerStatus automationId={automationId} />}
   </fieldset>;
+}
+
+function ConnectionTriggerStatus({ automationId }: { automationId: string }) {
+  const { t, i18n } = useTranslation();
+  const status = useQuery({
+    queryKey: ["connections", "trigger-status", automationId],
+    queryFn: ({ signal }) => getConnectionTriggerStatus(automationId, signal),
+    refetchInterval: 30_000,
+    retry: false,
+  });
+  if (status.isPending) return null;
+  const data = status.data;
+  if (!data) return <p role="status">{t("connections.trigger_status_unavailable")}</p>;
+  const date = (value: string) => new Date(value).toLocaleString(i18n.resolvedLanguage);
+  return <div className="grid gap-1">
+    <strong>{t("connections.saved_trigger_status")}</strong>
+    <p>{t(!data.active ? "connections.trigger_paused" : data.baselineReady
+      ? "connections.trigger_watching" : "connections.trigger_baseline")}</p>
+    {data.checkedAt && <p>{t("connections.trigger_checked", { time: date(data.checkedAt) })}</p>}
+    {data.lastErrorAt && <p>{t("connections.trigger_poll_error", { time: date(data.lastErrorAt) })}</p>}
+    {data.matched !== null && <p>{t("connections.trigger_counts", { matched: data.matched, filtered: data.filtered ?? 0 })}</p>}
+    {data.pending && <p>{t("connections.trigger_pending")}</p>}
+    {data.lastRunId && <a className="underline" href={taskWorkspaceHref({ id: automationId, isRoutine: true, projectId: data.projectId ?? undefined }, data.computerId, data.lastRunId)}>
+      {t("connections.trigger_latest_run")}
+    </a>}
+  </div>;
+}
+
+function ConnectionFilterPreview({ trigger }: { trigger: Trigger }) {
+  const { t } = useTranslation();
+  const [sample, setSample] = useState("");
+  const mail = trigger.on === "new_mail";
+  const preview = useMutation({ mutationFn: (value: string) => previewConnectionFilter(
+    trigger.on, (mail ? trigger.sender : trigger.label) ?? "", value,
+  ) });
+  return <details>
+    <summary>{t("connections.trigger_preview")}</summary>
+    <label>{t(mail ? "connections.trigger_sample_sender" : "connections.trigger_sample_label")}
+      <Input value={sample} maxLength={200} onChange={event => { setSample(event.target.value); preview.reset(); }} />
+    </label>
+    <Button type="button" variant="outline" disabled={!sample.trim() || preview.isPending}
+      onClick={() => preview.mutate(sample)}>{t("connections.trigger_test")}</Button>
+    <p role="status">{preview.isSuccess ? t(preview.data.matches ? "connections.trigger_matches" : "connections.trigger_no_match") : ""}</p>
+    {preview.isError && <p role="alert">{t("connections.trigger_preview_failed")}</p>}
+  </details>;
 }

@@ -679,7 +679,7 @@ class AssignmentDeliveryMixin(RegistryState):
         if artifact_snapshot is not None:
             state[ARTIFACT_SNAPSHOT_STATE_KEY] = artifact_snapshot
         state.update(command.get("_carriedState") or {})
-        if check := command.get(CHECK_FIELD):
+        if "_verificationCheckRevision" in command and (check := command.get(CHECK_FIELD)):
             state[CHECK_STATE_KEY] = {"check": check, "revision": command["_verificationCheckRevision"]}
         return {
             "status": "running",

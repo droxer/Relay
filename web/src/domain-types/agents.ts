@@ -307,22 +307,27 @@ export type TeamWorkflowPreview = WorkflowPreview & { teamId: string };
 export type ProjectWorkflowChoice = Pick<Workflow, "id" | "name" | "enabled"> & {
   projectId: string;
   stepAgentIds: string[];
+  requiresParallelComputer?: boolean;
+  requiresVerificationComputer?: boolean;
 };
 
 export type StandaloneWorkflowChoice = Pick<Workflow, "id" | "name" | "enabled" | "kind"> & {
   projectId: null;
   computerId: string;
   stepAgentIds: string[];
+  requiresParallelComputer?: boolean;
+  requiresVerificationComputer?: boolean;
 };
 
 export type WorkflowMutationInput = Pick<Workflow, "name" | "projectId" | "workflowSteps" | "ownerTeamId" | "computerId"> & { enabled?: boolean };
 
-export type WorkflowStepFields = Partial<Omit<WorkflowStep, "id" | "kind" | "expectedOutputs" | "repeatOnChanges" | "executionMode" | "parallelWithPrevious">> & {
+export type WorkflowStepFields = Partial<Omit<WorkflowStep, "id" | "kind" | "expectedOutputs" | "repeatOnChanges" | "executionMode" | "parallelWithPrevious" | "verificationCheck">> & {
   kind?: WorkflowStep["kind"] | null;
   expectedOutputs?: string[] | null;
   repeatOnChanges?: WorkflowStep["repeatOnChanges"] | null;
   executionMode?: WorkflowStep["executionMode"] | null;
   parallelWithPrevious?: boolean | null;
+  verificationCheck?: WorkflowStep["verificationCheck"] | null;
 };
 export type WorkflowStepChanges = { byId?: Record<string, WorkflowStepFields>; order?: string[] };
 export type WorkflowDraftUpdate = { name?: string; workflowStepChanges?: WorkflowStepChanges };

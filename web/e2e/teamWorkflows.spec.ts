@@ -474,6 +474,23 @@ test("a Project creates an independent workflow with no Team required", async ({
   expect(workflowWrites.at(-1)?.teamId).toBeUndefined();
 });
 
+test("a Workflow saves a pinned final check and shows Computer compatibility", async ({ page }) => {
+  const { workflowWrites } = await fixture(page);
+  await page.goto("/projects/project?tab=members");
+  await page.getByRole("button", { name: "New workflow", exact: true }).click();
+  const drawer = page.getByRole("dialog", { name: "New workflow" });
+  await drawer.getByRole("textbox", { name: "Workflow name", exact: true }).fill("Verify the release");
+  await drawer.getByRole("textbox", { name: "Step name", exact: true }).fill("Review");
+  await drawer.getByRole("textbox", { name: "Instructions", exact: true }).fill("Review the candidate commit.");
+  await drawer.getByRole("checkbox", { name: "Require a pinned Git check" }).check();
+  await expect(drawer.getByText(/Computer lacks the BoxLite support/)).toBeVisible();
+  const commit = "a".repeat(40);
+  await drawer.getByLabel("Commit containing the check script").fill(commit);
+  await drawer.getByLabel("Repository-relative script path").fill("ci/check.sh");
+  await drawer.getByRole("button", { name: "Save workflow", exact: true }).click();
+  await expect.poll(() => workflowWrites.at(-1)?.workflowSteps[0].verificationCheck).toEqual({ commit, path: "ci/check.sh" });
+});
+
 test("a Project Task selects and clears its Project Workflow", async ({ page }) => {
   const { patches } = await fixture(page, false, "light", 1, false, false, true, false);
   await page.goto("/projects/project?task=task&recordTab=definition");

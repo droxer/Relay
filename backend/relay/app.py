@@ -118,7 +118,8 @@ from .realtime.event_notifier import (
 )
 from .accounts.password_reset import PasswordResetService, password_reset_config_from_env
 from .security.password_resets import password_reset_store_for
-from .notifications.mailer import mailer_from_env
+from .notifications.decision_email import DecisionEmailWorker
+from .notifications.mailer import NullMailer, mailer_from_env
 from .accounts.waitlist import WaitlistService
 from .tasks.flow import wip_limit
 from .execution.lifecycle import ExecutionLifecycleService
@@ -259,6 +260,10 @@ def create_app(
         registry, stores.auth, stores.notifications, interval_seconds=watch_interval_from_env(),
         bundled_client_version=bundled_client_version,
     )
+    mail_origin = deploy_config.trusted_web_origin()
+    decision_email = DecisionEmailWorker(
+        stores.notifications, stores.auth, stores.sessions, stores.tasks, mailer, mail_origin,
+    ) if mail_origin and not isinstance(mailer, NullMailer) else None
     artifact_indexer = (
         ArtifactIndexWorker(
             stores.sessions,
@@ -274,7 +279,7 @@ def create_app(
         if stores.blob is not None else None
     )
     loops = (
-        (execution_lifecycle, computer_notifications, artifact_indexer, artifact_deletion, scheduler)
+        (execution_lifecycle, computer_notifications, decision_email, artifact_indexer, artifact_deletion, scheduler)
         if mode == "embedded" else ()
     )
     services = [service for service in (notification_bridge, *loops) if service and not ingest_only]
@@ -323,6 +328,7 @@ def create_app(
         connections=connections,
         artifact_indexer=artifact_indexer,
         artifact_deletion=artifact_deletion,
+        decision_email=decision_email,
     )
     app.state.issue_sync = IssueSyncWorker(
         app.state.context, request_reader(), partial(project_session_fields, app.state.context),
@@ -413,6 +419,7 @@ def _publish_state(
     connections: ConnectionService,
     artifact_indexer: ArtifactIndexWorker | None = None,
     artifact_deletion: ArtifactDeletionWorker | None = None,
+    decision_email: DecisionEmailWorker | None = None,
 ) -> None:
     """Build the one ``AppContext`` request handlers read (see api/deps.py).
 
@@ -456,6 +463,7 @@ def _publish_state(
         chat_provision=provision_chat_integration,
         github_connection=github_connection_service_from_env(),
         connections=connections,
+        decision_email_available=decision_email is not None,
     )
     state = app.state
     state.context = context
@@ -465,6 +473,7 @@ def _publish_state(
     state.computer_notifications = computer_notifications
     state.artifact_indexer = artifact_indexer
     state.artifact_deletion = artifact_deletion
+    state.decision_email = decision_email
 
 # Order matters: within each router group, a route registered earlier wins a
 # path both could match. A domain split across modules lists its routers in

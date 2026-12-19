@@ -95,6 +95,11 @@ Computer creates new work. Recovering files held only on the original Computer,
 including uncommitted changes, or restoring a provider-native session depends
 on a separate recovery source.
 
+The recovery panel can open a draft on another ready Computer with the source
+Thread link and recorded goal. Review the original Thread's saved evidence and
+restore any needed files before sending the draft. The selected Computer starts
+a new standalone Thread with its own Agent and access choices.
+
 For normal follow-up and explicit continuation, Relay can resume a supported
 native session if the Logical Agent's latest run in the Thread has settled
 and the Agent Runtime and Placement are compatible. If the runtime reports

@@ -231,6 +231,7 @@ export const WORKFLOW_RESULT_REASONS = [
   "workflow_review_feedback_required",
   "workflow_review_changes_requested",
   "workflow_loop_limit_reached",
+  "workflow_verification_failed",
 ] as const;
 
 export type WorkflowBlock =

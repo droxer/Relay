@@ -98,10 +98,12 @@ def test_approval_notifies_owner_and_assignee_once_per_question() -> None:
     })) == 2
     for patch in (
         {"deletedAt": SEEN}, {"isRoutine": True}, {"waitingSessionId": None},
-        {"waitingRequest": {"kind": "question", "questionId": "q-2"}},
+        {"waitingRequest": {"kind": "unsupported", "questionId": "q-2"}},
         {"waitingRequest": {"kind": "approval"}},
     ):
         assert task_notification_rows(before, {**after, **patch}) == []
+    questions = task_notification_rows(before, {**after, "waitingRequest": {"kind": "question", "questionId": "q-2"}})
+    assert [row["kind"] for row in questions] == ["question_requested", "question_requested"]
 
 
 def test_replaying_an_approval_notice_preserves_read_state_and_scopes_deduplication(tmp_path: Path) -> None:

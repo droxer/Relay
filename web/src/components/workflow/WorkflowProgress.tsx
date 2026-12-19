@@ -105,6 +105,11 @@ function AttemptResult({
       </p>
       {result.status === "question" && result.question ? <p className="workflow-timeline-reason">{result.question}</p> : null}
       {result.status === "blocked" ? <p className="workflow-timeline-reason">{t(`workflow.reason.${reason}`)}</p> : null}
+      {result.verificationResult && <div className="workflow-timeline-reason">
+        <p>{t(`workflow.verification_${result.verificationResult.status}`)}</p>
+        {result.verificationResult.candidateCommit && <code className="break-all">{result.verificationResult.candidateCommit}</code>}
+        {result.verificationResult.output && <pre className="whitespace-pre-wrap break-words">{result.verificationResult.output}</pre>}
+      </div>}
       {inputs?.length ? <p className="workflow-timeline-meta">{t("workflow.parallel_input_versions", { steps: inputs.join(t("workflow.list_separator")) })}</p> : null}
       {result.note ? <p className="workflow-timeline-reason">{result.note}</p> : null}
       {result.evidence?.length ? <ul className="workflow-timeline-evidence">{result.evidence.map((item, index) => <li key={index}>{item}</li>)}</ul> : null}

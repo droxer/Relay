@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 from relay.app import create_app
+from relay.notifications.decision_email import DecisionEmailWorker
+from relay.notifications.mailer import DeliveryResult
 from relay.persistence.engine import store_transaction
 from relay.persistence.notification import store as notification_rows
 from relay.persistence.tables.notifications import notification_preferences
@@ -71,6 +74,39 @@ def test_a_finished_task_reaches_its_owners_inbox_only(admin: TestClient, ada: T
     assert notice["data"]["status"] == "review"
     assert notice["readAt"] is None
     assert admin.get(f"{API}/notifications").json() == {"notifications": [], "unreadCount": 0}
+
+
+def test_decision_email_only_sends_new_open_decisions_once(ada: TestClient) -> None:
+    ctx = ada.app.state.context
+    endpoint = f"{API}/notifications/decision-email"
+    assert ada.get(endpoint).json() == {"available": False, "enabled": False}
+    assert ada.put(endpoint, json={"enabled": True}).status_code == 409
+    old = _finish_task(ada, ADA)
+    ada.app.state.context = replace(ctx, decision_email_available=True)
+    assert ada.put(endpoint, json={"enabled": True}).json() == {"available": True, "enabled": True}
+    closed = _finish_task(ada, ADA)
+    ctx.task_store.update_task(closed, {"status": "done"})
+    waiting = _finish_task(ada, ADA)
+    sent = []
+
+    class Mailbox:
+        def send(self, message):
+            sent.append(message)
+            return DeliveryResult("sent")
+
+    worker = DecisionEmailWorker(ctx.notification_store, ctx.auth_store, ctx.session_store,
+                                 ctx.task_store, Mailbox(), "https://relay.example")
+    worker.tick()
+    worker.tick()
+    [message] = sent
+    assert message.to == "ada@example.com"
+    assert f"https://relay.example/tasks/{waiting}" in message.text
+    assert old not in message.text and closed not in message.text
+    assert "Write the report" not in message.text
+    assert ada.put(endpoint, json={"enabled": False}).json()["enabled"] is False
+    _finish_task(ada, ADA)
+    worker.tick()
+    assert len(sent) == 1
 
 
 def test_count_projection_skips_inbox_rows_and_respects_preferences(
@@ -201,7 +237,8 @@ def test_muted_kinds_hide_notices_until_unmuted(ada: TestClient) -> None:
     ada.put(f"{API}/notifications/preferences", json={"mutedKinds": []})
     assert ada.get(f"{API}/notifications").json()["unreadCount"] == 1
     assert set(ada.get(f"{API}/notifications/preferences").json()["kinds"]) == {
-        "task_completed", "approval_requested", "permission_requested", "computer_status", "client_outdated", "computer_transport",
+        "task_completed", "approval_requested", "question_requested", "permission_requested", "computer_status",
+        "client_outdated", "computer_transport",
     }
 
 

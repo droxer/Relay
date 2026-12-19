@@ -69,6 +69,15 @@ The implementation lives in `web/src/lib/onboarding.ts`,
 
 ## Reference
 
+**Settings → Notifications** can opt in to decision email when the Account has
+an email address and the deployment has transactional mail and a trusted web
+origin. Relay sends a sign-in link to pending questions, permissions, approval
+gates, and Task reviews. Email excludes work content, skips muted or settled
+notices at delivery, and only considers notices created after opt-in and within
+the past 24 hours. It attempts each notice once. Apply migration `20261219_0150`
+and configure mail and the trusted origin on both API and separate worker
+deployments. The inbox remains the record of outstanding decisions.
+
 The [API reference](../api.md) owns request/response details. Account, invitation,
 and reset behavior is covered by `backend/tests/api/` and `backend/tests/unit/`;
 web onboarding behavior is covered by `web/tests/`.

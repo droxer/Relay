@@ -458,6 +458,14 @@ secret and returns it once with status 201. Only an owner
 can manage it. The database stores only its SHA-256 hash. Rotating invalidates
 the previous token; leaving the webhook kind deletes the stored hash.
 
+Owners can read `GET /api/v1/tasks/{id}/automation/connection-status` for a saved
+Connection trigger. It returns baseline readiness, last successful check and
+error times, match and filter counts, pending status, and the last occurrence
+associated with that trigger. The response contains no provider event payloads.
+`POST /api/v1/automations/connection-filter-preview` accepts `event`, `filter`,
+and `sample` and returns `matches` using the scheduler's exact matching rules.
+It needs a signed-in session and makes no provider call or Automation write.
+
 Matches arriving while an occurrence is queued or running coalesce into one
 next occurrence. Context retains up to 20 events, records overflow counts,
 and clips each webhook payload to 8 KB. Pending events expire after 24 hours.
@@ -2061,6 +2069,12 @@ muted kinds. With the inbox closed, the web client polls that count and loads
 the notice list on opening. Desktop notifications keep the list poll active
 when enabled and granted by the browser. The list stays `no-store` and
 supports `If-None-Match` for revalidation with an in-memory copy.
+
+`GET /api/v1/notifications/decision-email` returns `available` and `enabled` for
+the signed-in Account. `PUT` on the same path accepts `{"enabled": true}` or
+`{"enabled": false}`. Enabling requires an Account email address, a configured
+mailer, and a trusted web origin. Emails link to the relevant Relay screen and
+carry no Task or Thread content.
 
 ### Personal tag catalog
 

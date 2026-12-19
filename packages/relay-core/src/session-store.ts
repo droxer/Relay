@@ -1,5 +1,5 @@
 import type { AgentName } from "./state.js";
-import type { PermissionAnswers, PermissionQuestionItem } from "./daemon-node-protocol.js";
+import type { PermissionAnswers, PermissionQuestionItem, TaskVerificationCheck, TaskVerificationResult } from "./daemon-node-protocol.js";
 import { sanitizeNextSteps } from "./next-steps.js";
 import { mergeTokenUsage, type TokenUsage } from "./token-usage.js";
 import type { CodexCollaborationEvent } from "./codex-collaboration.js";
@@ -361,6 +361,7 @@ export interface WorkflowStepDefinition {
   parallelWithPrevious?: boolean;
   /** Join the previous stage, or form an independent review stage. */
   executionMode?: "parallel" | "review";
+  verificationCheck?: TaskVerificationCheck;
 }
 
 /** One frozen attempt of a step. `workItemId` is stable per step;
@@ -409,6 +410,7 @@ export interface WorkflowAttemptResult {
   optionEffects?: string[];
   evidence?: string[];
   note?: string;
+  verificationResult?: TaskVerificationResult;
   /** Follow-up requests this attempt suggested; retained after advancement. */
   nextSteps?: string[];
 }

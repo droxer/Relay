@@ -22,6 +22,7 @@ import { useSessionCapabilities } from "../../hooks/useSessionCapabilities";
 import { isSubmitChord, submitShortcutLabel } from "../../lib/shortcuts";
 import { DatePicker } from "@/components/ui/date-picker";
 import { ProjectWorkflowSelect } from "../workflow/ProjectWorkflowSelect";
+import { WorkflowComputerCompatibility } from "../workflow/WorkflowComputerCompatibility";
 import { useProjectWorkflowChoices, useStandaloneWorkflowChoices } from "../../hooks/useProjectWorkflows";
 import { useQuery } from "@tanstack/react-query";
 import { projectDirectoryOptions } from "../../hooks/projectQueries";
@@ -359,8 +360,8 @@ export function TaskDrawer({
   });
   const selectedAgent = agentOptions.find((agent) => agent.id === form.assignedAgentId);
   const selectedTeam = teamOptions.find((team) => team.id === form.assignedTeamId);
-  const participants = activeWorkflowQuery.data?.workflows.find(workflow => workflow.id === form.assignedWorkflowId)
-    ?.stepAgentIds ?? selectedTeam?.memberAgentIds;
+  const selectedWorkflow = activeWorkflowQuery.data?.workflows.find(workflow => workflow.id === form.assignedWorkflowId);
+  const participants = selectedWorkflow?.stepAgentIds ?? selectedTeam?.memberAgentIds;
   const access = useWorkAccess(form, project?.computerId ?? form.computerId ?? selectedAgent?.computerId ?? selectedTeam?.computerId,
     selectedAgent ? [selectedAgent] : logicalAgents.filter(agent => participants?.includes(agent.id)));
   /* Both Project and standalone work run with one Agent or one Workflow.
@@ -639,8 +640,11 @@ export function TaskDrawer({
             onChange={workflowId => onChange({ ...form, assignedWorkflowId: workflowId ?? "", collaborationStyle: null })} />
         </Field> : null}
         {access.warning && <p role="alert" className="text-destructive">{t(access.warning)}</p>}
+        {(selectedWorkflow?.requiresParallelComputer || selectedWorkflow?.requiresVerificationComputer) && <WorkflowComputerCompatibility
+          identity={project?.computerId ?? form.computerId} parallel={selectedWorkflow.requiresParallelComputer}
+          verification={selectedWorkflow.requiresVerificationComputer} />}
         {form.variant === "routine" && form.routineTriggers.length === 1 && form.routineTriggers[0].kind === "connection" &&
-          <ConnectionTriggerFields trigger={form.routineTriggers[0]} grants={access.grants}
+          <ConnectionTriggerFields trigger={form.routineTriggers[0]} grants={access.grants} automationId={form.id}
             onChange={trigger => onChange({ ...form, routineTriggers: [trigger] })} />}
         <ConnectionGrantField key={form.id ?? "new"} targetType={form.variant === "routine" ? "automation" : "task"}
           targetId={form.id} value={form.connectionGrants} disabled={saving || Boolean(form.sourceRoutineId)}

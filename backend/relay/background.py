@@ -27,7 +27,7 @@ from .persistence.engine import postgres_conninfo
 CONTROL_QUEUE = "relay_control"
 CONTROL_TASKS = frozenset({
     "relay.connection_polls", "relay.github_issue_sync", "relay.scheduler", "relay.computer_notifications", "relay.execution_recovery",
-    "relay.artifact_index", "relay.artifact_deletion", "relay.recover_stalled_jobs", "relay.prune_jobs",
+    "relay.artifact_index", "relay.artifact_deletion", "relay.decision_email", "relay.recover_stalled_jobs", "relay.prune_jobs",
 })
 
 
@@ -73,6 +73,7 @@ class BackgroundServices:
     issue_sync: Any = None
     connection_poller: Any = None
     report_worker: Any = None
+    decision_email: Any = None
 
     @classmethod
     def from_state(cls, state: Any) -> BackgroundServices:
@@ -85,6 +86,7 @@ class BackgroundServices:
             getattr(state, "issue_sync", None),
             getattr(state, "connection_poller", None),
             getattr(state, "report_worker", None),
+            getattr(state, "decision_email", None),
         )
 
 
@@ -137,6 +139,11 @@ def create_worker_app(
     @periodic("relay.computer_notifications", services.computer_notifications.interval_seconds)
     async def computer_notifications(timestamp: int) -> None:
         await _finish_thread(services.computer_notifications.tick)
+
+    if services.decision_email is not None:
+        @periodic("relay.decision_email", services.decision_email.interval_seconds)
+        async def decision_email(timestamp: int) -> None:
+            await _finish_thread(services.decision_email.tick)
 
     @periodic("relay.execution_recovery", services.execution_lifecycle.interval_seconds)
     async def execution_recovery(timestamp: int) -> None:

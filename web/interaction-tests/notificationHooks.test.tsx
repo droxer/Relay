@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useNotifications, useNotificationPreferences } from "../src/hooks/useNotifications";
+import { getDecisionEmail, updateDecisionEmail } from "../src/api-client/notifications";
 import { markNotificationsRead, clearNotifications, getUnreadNotificationCount, listNotifications, getNotificationPreferences, updateNotificationPreferences } from "../src/api";
 import { configurePersonalQueryCache } from "../src/lib/personalQueryCache";
 import { NotificationsSection } from "../src/components/settings/NotificationsSection";
@@ -11,6 +12,9 @@ import { writeDesktopNotifications } from "../src/lib/appStorage";
 const auth = vi.hoisted(() => ({ user: { id: "account-a" } as { id: string } | null }));
 vi.mock("../src/hooks/useAuthSession", () => ({ useAuthSession: () => auth }));
 vi.mock("../src/hooks/useMutationError", () => ({ useMutationError: () => ({ reportMutationError: vi.fn() }) }));
+vi.mock("../src/api-client/notifications", () => ({
+  getDecisionEmail: vi.fn(), updateDecisionEmail: vi.fn(),
+}));
 vi.mock("../src/api", () => ({
   NOTIFICATION_KINDS: ["task_completed", "computer_status", "client_outdated"],
   listNotifications: vi.fn(), getUnreadNotificationCount: vi.fn(), getNotificationPreferences: vi.fn(),
@@ -33,6 +37,8 @@ function useOpenInbox() {
 beforeEach(() => {
   auth.user = { id: "account-a" };
   writeDesktopNotifications(false);
+  vi.mocked(getDecisionEmail).mockReset().mockResolvedValue({ available: true, enabled: false });
+  vi.mocked(updateDecisionEmail).mockReset();
   vi.mocked(getUnreadNotificationCount).mockReset().mockResolvedValue({ unreadCount: 1 });
   vi.mocked(listNotifications).mockReset().mockResolvedValue({ notifications: [{
     id: "private-notice", kind: "task_completed", data: { taskId: "private-task", title: "Private task", status: "done" },
@@ -242,6 +248,20 @@ it("keeps a previous account's pending save response out of the current account'
   await act(async () => { finish({ mutedKinds: ["task_completed", "computer_status"], kinds: ["task_completed", "computer_status"] }); });
   expect(view.result.current.preferences?.mutedKinds).toEqual([]);
   view.unmount(); client.clear();
+});
+
+it("enables decision email without changing inbox preferences", async () => {
+  const { client, wrapper } = setup();
+  vi.mocked(updateDecisionEmail).mockResolvedValue({ available: true, enabled: true });
+  const view = render(<NotificationsSection />, { wrapper });
+  const toggle = await screen.findByRole("switch", { name: "notifications.decision_email" });
+  expect(toggle.getAttribute("aria-checked")).toBe("false");
+  fireEvent.click(toggle);
+  await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
+  expect(vi.mocked(updateDecisionEmail).mock.calls[0][0]).toBe(true);
+  expect(updateNotificationPreferences).not.toHaveBeenCalled();
+  view.unmount();
+  client.clear();
 });
 
 it("lets a person retry failed notification preferences without reloading", async () => {

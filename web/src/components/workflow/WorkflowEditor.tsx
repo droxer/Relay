@@ -47,6 +47,7 @@ import { ActionAdd, AdminDelete, ICON } from "../icons";
 import { WorkflowGraph } from "./WorkflowGraph";
 import { WorkflowStepCard } from "./WorkflowStepCard";
 import { WorkflowLoopFields } from "./WorkflowLoopFields";
+import { WorkflowComputerCompatibility } from "./WorkflowComputerCompatibility";
 
 export type WorkflowAgent = Pick<UserAgent, "id" | "displayName" | "profileImageUrl" | "executorKind" | "enabled" | "availability" | "deletedAt"> & {
   placements?: ReadonlyArray<{ computerId?: string; desiredState: string }>;
@@ -177,6 +178,7 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
   const stepsId = useId();
   const legacyParallel = draft.steps.some(step => step.parallelWithPrevious);
   const parallel = legacyParallel || draft.steps.some(step => step.executionMode);
+  const verification = draft.steps.some(step => step.verificationCheck);
   const hasRepeat = draft.steps.some(step => step.repeatOnChanges);
   const groups = workflowStepGroups(draft.steps);
   const stages = useMemo(() => workflowStepStages(draft.steps), [draft.steps]);
@@ -469,6 +471,8 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
               </span>
             </h3>
           </div>
+          {open && (parallel || verification) && <WorkflowComputerCompatibility
+            identity={project?.computerId ?? team?.computerId ?? selectedComputerId} parallel={parallel} verification={verification} />}
           {stepAgents.length === 0 && (!isStandalone || selectedComputerId) ? <p className="project-empty-hint">{t(isStandalone ? "workflows.no_computer_agents" : "workflow.no_project_agents")}</p> : null}
 
           <div ref={stagesRef} className="workflow-stage-list">
@@ -525,6 +529,7 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
                           executionMode={mode}
                           outputsRequired={outputsRequired}
                           showOutputs={showOutputs}
+                          allowsVerification={index === draft.steps.length - 1 && !mode && !step.repeatOnChanges && !legacyParallel}
                           onIndependentReviewChange={canToggleReview ? enabled => update({
                             ...draft,
                             steps: replaceWorkflowStep(editableWorkflowSteps(draft.steps), step.id, {
