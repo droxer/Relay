@@ -10,16 +10,16 @@ Relay uses **Lunar and Bronze** (dark) paired with **Framed Sheet** (light),
 selected on 2026-11-25: true neutral charcoal dark surfaces (`#141517` canvas,
 `#1c1d20` panels) and cool-neutral stone-framed light surfaces (`#f8f9fa` frame,
 `#ffffff` inset work sheets), with burnished bronze (`#d4a077` dark / `#7a4e2d`
-light) drawn as the brand mark's lead relay track and `--signature` focus and
-selection marker. The executable source of truth is `web/src/styles/tokens/`;
+light) drawn as the `--signature` focus and selection marker. The logo uses
+the [Orbit mark](#orbit-mark).
+The executable source of truth is `web/src/styles/tokens/`;
 this is the canonical specification. [DESIGN.md](../DESIGN.md) is an entry point
 to this document.
 
 - **Materials stay quiet; status stays distinct.** True neutral charcoal and
   warm stone surfaces keep chrome calm. Signal blue (`--live`) means live
   execution; green, gold and crimson retain success, attention and failure
-  meanings. Burnished bronze (`--brand-lead`) is the interlocking relay-track
-  mark's lead track and, as `--signature`, the line that marks focus and
+  meanings. Burnished bronze (`--brand-lead`), as `--signature`, marks focus and
   selection: the focus ring, and the workflow selection ring. Selected rows and
   cards carry no bronze line — they are the `--action-soft` wash, and where the
   surface offers a checkbox the checked box is the mark. It is never a fill, a
@@ -158,6 +158,14 @@ the dark and light sheets, toggle the task checkboxes, and switch type scale, de
 sample language. The page reads production CSS and shows computed size, line height,
 weight, tracking and spacing. Check the signed-in app separately for layout changes.
 
+## Orbit mark
+
+Three curved segments in coral, orange and apricot surround an open center.
+The seams stay transparent in both themes and in the single-color UI variant.
+The lettering follows the viewer’s color scheme. SVG badges switch between
+white and charcoal, while raster icons use white. See [brand assets](../assets/brand/README.md)
+for export and tab-state details.
+
 ## Token architecture
 
 Use semantic roles in components. Pair each `--type-*` font with its
@@ -272,7 +280,7 @@ Dark register / light register, matching `palette.css`:
 | `--on-action` | `#141517` | `#ffffff` | primary action label |
 | `--link-ink` | `#f5f6f8` | `#111214` | links |
 | `--link-ink-strong` | `#ffffff` | `#000000` | link hover |
-| `--brand-lead` | `#d4a077` | `#7a4e2d` | brand mark lead; `--signature` (focus ring, workflow selection ring) |
+| `--brand-lead` | `#d4a077` | `#7a4e2d` | `--signature` (focus ring, workflow selection ring) |
 | `--ok` | `#78de96` | `#126b36` | success |
 | `--warn` | `#e8d264` | `#756704` | attention |
 | `--warn-badge` | `#e8d264` | `#645703` | attention text over 8% warning tint |
@@ -342,7 +350,7 @@ Ink chooses, hue reports, and the two never trade places:
 |---|---|---|
 | the primary action fill (default `Button`, one per view) | focus ring (`--focus-outline`) | composer running indicator |
 | selection wash (`--action-soft`) | workflow selection ring | task + backlog running rows |
-| checked checkbox / radio / switch, current pager page | center baton of the brand mark | agent stream activity, busy header |
+| checked checkbox / radio / switch, current pager page | workflow selection ring | agent stream activity, busy header |
 | | | thread pulse, streaming rail node, active run tab mark |
 | | | status pill on a running agent/node (TonePill `live`), the running status icon, running row accents |
 
@@ -372,8 +380,7 @@ be static where it labels a running thing (the running status icon, a
 running row's accent, a "Busy" badge, the running composer's hairline, the
 dashboard's running count), but a blue DOT always moves: every live dot
 wears `live-ring`. Passive presence (online dot, idle node, login readiness)
-stays neutral — a `--t-pulse-calm` loop never takes `--live`. The brand mark
-is the one blue that labels nothing running; see the carve-outs below.
+stays neutral — a `--t-pulse-calm` loop never takes `--live`. The tab icon uses blue only during a run.
 
 **Every live dot moves the same way.** The `live-ring` keyframe
 (`tokens/base.css`) is Relay's signature beat: a hairline `--live` ring leaves
@@ -391,13 +398,7 @@ deliberate — a reader who takes the rule literally will file them as bugs:
 
 - **Link ink is wayfinding, not decoration**: anchors in prose (`--link`) are
   ink, told apart by their underline — never a fill, a status, or a hue.
-- **The brand mark and `--signature` are the one bronze.** `favicon.svg` (a fixed lunar charcoal tile with a subtle `--line-1` hairline; the signed-in app lights the upper track and baton in `--brand-lead` when waiting for a person, or the baton and lower track in `--live` while an agent runs), `relay-mark.svg` (the same
-  badge, shared with the PWA and opaque Apple/Android launcher variants), the
-  wordmark `relay-logo.svg` (follows the viewer's scheme), and `RelayMark`'s
-  `tone="brand"` (side nav, sign-in, landing, empty transcript) draw the three-bar
-  Swiss Baton Cascade — monochrome `--ink-1` tracks bridged by a staggered
-  `--brand-lead` burnished-bronze baton. Inside the app, `--signature` lends
-  `--brand-lead` to two thin-line jobs: the focus ring (`--focus-outline`) and
+- **Orbit has its own colors.** The UI uses signature bronze for the focus ring (`--focus-outline`) and
   the workflow selection ring (`workflow.css`). It is never a selected-row bar —
   the accent bar (`--accent-bar`) is achromatic `--ink-1`, not bronze, and
   `.rail-row` paints no bar at all. It is never a fill, a link, or a status
@@ -708,24 +709,10 @@ through to `--font-cjk`, which follows `<html lang>`.
 
 ## Marginalia
 
-Relay keeps one small decorative gesture: the **double-chevron mark** bled off
-the lower-left corner of the login cover — hairline-weight linework at 4% ink,
-fixed position — shipped as the inline `Chevrons` SVG in
-`web/src/components/AuthCanvas.tsx` with the `.login-bleed` rule in
-`login.css`. The rules:
-
-- **The handoff wash only.** The mark's chevrons take `--brand-lead` and
-  `--live` at a 10% wash — the brand mark, faded — and nothing else: never a
-  status tone, never a fill — strokes alone.
-- **Never animate it.** It is set dressing in an operator tool;
-  `prefers-reduced-motion` is trivially satisfied because there is no motion.
-- **Absolutely positioned**, so it never perturbs the layout it decorates.
-- One mark per surface. A second one on the same screen is clutter, not
-  charm. The landing page carries its own (`landing.css`), on its own
-  surface.
+The landing and login pages show the Orbit mark without a watermark.
 
 Empty states carry no decorative layer — no dashed construction plate, no crop
-ticks, no corner doodles, no bled watermark glyph, no orbit ring. A zero-data
+ticks, no corner doodles, no bled watermark glyph, no decorative ring. A zero-data
 surface is a moment where the product has nothing to show; dressing it up
 reads as apology. They are composed from type, spacing, and one optional mark
 tile (`.relay-empty-avatar` in `empty-state.css`), shared by the centered
@@ -771,7 +758,7 @@ tile (`.relay-empty-avatar` in `empty-state.css`), shared by the centered
 
 ### Don't
 - Don't use a status colour as an action, or give a control, link, or status
-  a hue to look branded — `--brand-lead` belongs to the mark alone.
+  a hue to look branded.
 - Don't put a second filled primary button in a view, or make a selected row
   a solid fill, or give it a leading bar — selection is the soft
   `--action-soft` wash alone, and the checked box is the row's mark where the
@@ -1020,7 +1007,7 @@ explains it is in parentheses.
    `--action-soft` alone — never a solid fill, never a leading bar. `--live`
    only beside `--t-pulse`.
    `--link` only for prose anchors (underlined) and the focus ring.
-   `--brand-lead` only in the brand mark and its watermarks. (Accent scope rule)
+   Keep Orbit colors within the mark. (Accent scope rule)
 4. **Status.** Status tones as text, dots, and borders; fills only in the
    documented exceptions. `--info` for neutral notices. (Colors)
 5. **Type.** Text set with a `--type-*` role and its paired `-track`, or a

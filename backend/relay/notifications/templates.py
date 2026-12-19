@@ -4,16 +4,15 @@ Plain text is the real message; the HTML is the same words with a link, kept
 minimal so it renders the same in every client. Anything a person typed (their
 name) is escaped before it reaches the HTML part.
 
-The HTML wears Relay's mark: a text wordmark whose two chevrons are the brand
-handoff (bronze leading, live blue trailing) and the one link
-drawn as the action button. Mail clients ignore CSS variables and many drop
-SVG, so the light register's palette values are inlined here;
-tests/unit/test_email_brand_parity.py keeps them equal to palette.css.
+The Orbit PNG travels with the message. The text wordmark remains visible
+when clients suppress inline images.
 """
 
 from __future__ import annotations
 
+from base64 import b64encode
 from html import escape
+from pathlib import Path
 
 from .mailer import EmailMessage
 
@@ -81,13 +80,9 @@ _COPY = {
 }
 
 
-# The light register of web/src/styles/tokens/palette.css (--action,
-# --on-action, --brand-lead, --live, --ink-1, --ink-3): mail is read on white.
-# The button uses the ink plate, and the leading chevron uses bronze.
+_ORBIT = b64encode(Path(__file__).with_name("orbit.png").read_bytes()).decode("ascii")
 BRAND_ACTION = "#17181a"
 BRAND_ON_ACTION = "#ffffff"
-BRAND_LEAD = "#7a4e2d"
-BRAND_LIVE = "#1d56c9"
 BRAND_INK = "#111214"
 BRAND_MUTED = "#51555d"
 
@@ -98,31 +93,16 @@ def _copy(locale: str | None) -> dict[str, str]:
     return _COPY.get(locale or "en", _COPY["en"])
 
 
-def _handoff_bar() -> str:
-    """The mark's two chevrons as a stripe: a person hands to an agent.
-
-    A two-cell table rather than a gradient, which Outlook and Gmail drop.
-    """
-    cell = "height:3px;line-height:3px;font-size:0;background:{}"
-    return (
-        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
-        'style="border-collapse:collapse;margin:0 0 24px"><tr>'
-        f'<td style="{cell.format(BRAND_LEAD)}">&nbsp;</td>'
-        f'<td style="{cell.format(BRAND_LIVE)}">&nbsp;</td>'
-        "</tr></table>"
-    )
-
-
 def _frame(body_html: str) -> str:
-    """Wrap a message body in the handoff bar, the wordmark, and the brand ink."""
+    """Wrap a message body in the Orbit wordmark."""
     mark = (
         f'<p style="margin:0 0 24px;font-weight:700;font-size:18px;color:{BRAND_INK}">'
-        f'<span style="color:{BRAND_LEAD}">&rsaquo;</span>'
-        f'<span style="color:{BRAND_LIVE}">&rsaquo;</span> Relay</p>'
+        f'<img src="data:image/png;base64,{_ORBIT}" width="24" height="24" alt="" '
+        'style="vertical-align:middle;margin-right:6px">Relay</p>'
     )
     return (
         f'<div style="font-family:{_FONT};font-size:15px;line-height:1.5;color:{BRAND_INK}">'
-        f"{_handoff_bar()}{mark}{body_html}</div>"
+        f"{mark}{body_html}</div>"
     )
 
 

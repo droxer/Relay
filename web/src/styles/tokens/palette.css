@@ -108,15 +108,15 @@
   --action-soft: color-mix(in srgb, #f5f6f8 8%, transparent);
   --on-action: #141517;
 
-  /* The brand mark's lead baton track — burnished bronze (Lunar and Bronze).
-     The logo, favicon, and email handoff bar draw with it, and roles.css lends
+  /* UI signature — burnished bronze (Lunar and Bronze).
+     The shared roles stylesheet lends
      it to --signature: focus rings, workflow selection and inline mentions.
      It is never a status colour or link. */
   --brand-lead: #d4a077;
   /* Burnished bronze for an inverted --action plate (chalk in dark, near-black
-     in light): mirrors the opposite register's --brand-lead so RelayMark keeps
-     AA contrast on .landing-tile-wordmark in both themes. */
+     in light): mirrors the opposite register's --brand-lead. */
   --brand-lead-on-action: #7a4e2d;
+
 
   /* Status ink retains green, gold and crimson meanings. Every tone clears
      the small-text contrast floor on all content and navigation planes. */
@@ -137,9 +137,7 @@
      surfaces stay neutral. The live ink stays legible on every content and navigation plane.
      Deliberately no --live-wash companion: a wash is a fill, and this colour
      is never a fill. Tint a ring (see live-ring) or an ink, nothing else.
-     One static exception: the logo. The app icons and RelayMark's `brand`
-     tone draw the handoff — a --brand-lead track and a --live trailing track
-     — so the two accents read as one story in the mark itself. */
+     The running favicon lights two Orbit segments in blue. */
   --live: #8abbf8; /* signal blue — never purple, which reads as generic AI styling */
 
   /* Status MARKS — the same four meanings painted as an AREA: chart bars,
@@ -201,7 +199,7 @@
      who takes the rule literally will file it as a bug:
 
        App icons — favicon.svg and both relay-mark.svg carry brand strokes,
-       because a neutral chevron on a neutral square is invisible at 16px.
+       with three open seams that preserve the Orbit silhouette.
 
      That is not a status, so it does not compete with --live for meaning. Any
      THIRD source of colour is a bug — identity marks used to be one, deriving

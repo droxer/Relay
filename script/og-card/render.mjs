@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /* Render the 1200×630 social card (web/public/og.png) that link unfurlers
-   show for the public site — the Framed Sheet paper card, the Swiss Baton
-   Cascade mark, the landing headline, and the handoff line drawn under it.
+   show for the public site — the Framed Sheet paper card, the Orbit mark, the landing headline, and the handoff line drawn under it.
 
    Colours are read from web/src/styles/tokens/palette.css's light register and
    the headline from the English locale, so the card cannot drift from either.
@@ -14,6 +13,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { orbitSvg, orbitViewBox } from "../../web/src/lib/orbit.ts";
 import { chromium } from "playwright-core";
 
 const WIDTH = 1200;
@@ -34,7 +34,7 @@ const ink = token("--ink-1");
 const muted = token("--ink-4");
 const line = token("--line-1");
 const paper = token("--surface-0");
-const lead = token("--brand-lead");
+
 const switzerFont = readFileSync(path.join(root, "web", "src", "app", "fonts", "Switzer-Variable-Latin.woff2")).toString("base64");
 
 const copy = JSON.parse(readFileSync(path.join(root, "web", "src", "i18n", "locales", "en", "translation.json"), "utf8"));
@@ -57,11 +57,7 @@ const html = `<!doctype html><html><head><meta charset="utf-8"><style>
   .line { position: absolute; right: 88px; top: 150px; width: 460px; }
 </style></head><body>
   <div class="brand">
-    <svg width="36" height="36" viewBox="0 0 64 64" aria-hidden="true" shape-rendering="geometricPrecision">
-      <path d="M14 12 H48 L43 22 H9 Z" fill="${ink}"/>
-      <path d="M21 27 H55 L50 37 H16 Z" fill="${lead}"/>
-      <path d="M14 42 H48 L43 52 H9 Z" fill="${ink}"/>
-    </svg>
+    <svg width="36" height="36" viewBox="${orbitViewBox}" aria-hidden="true">${orbitSvg()}</svg>
     Relay
   </div>
   <svg class="line" viewBox="0 0 400 40" aria-hidden="true">
