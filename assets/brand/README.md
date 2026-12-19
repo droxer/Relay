@@ -10,6 +10,28 @@ The Orbit mark has three curved segments in coral, orange and apricot.
 [orbit.ts](../../web/src/lib/orbit.ts) defines the shared artwork and SVG badge.
 Transparent seams keep the segments separate on both light and dark surfaces.
 
+## PNGs for channels and integrations
+
+Start with the [512 px white avatar](png/relay-mark-white-512.png) for bots
+and channels or the [512 px transparent mark](png/relay-mark-512.png) for
+an integration that supplies its own background. Both leave room for circular
+crops. The white version has square corners and no alpha channel.
+
+| Pixels | Transparent background | White background |
+| --- | --- | --- |
+| 32 × 32 | [Transparent](png/relay-mark-32.png) | [White](png/relay-mark-white-32.png) |
+| 48 × 48 | [Transparent](png/relay-mark-48.png) | [White](png/relay-mark-white-48.png) |
+| 64 × 64 | [Transparent](png/relay-mark-64.png) | [White](png/relay-mark-white-64.png) |
+| 96 × 96 | [Transparent](png/relay-mark-96.png) | [White](png/relay-mark-white-96.png) |
+| 120 × 120 | [Transparent](png/relay-mark-120.png) | [White](png/relay-mark-white-120.png) |
+| 128 × 128 | [Transparent](png/relay-mark-128.png) | [White](png/relay-mark-white-128.png) |
+| 192 × 192 | [Transparent](png/relay-mark-192.png) | [White](png/relay-mark-white-192.png) |
+| 256 × 256 | [Transparent](png/relay-mark-256.png) | [White](png/relay-mark-white-256.png) |
+| 512 × 512 | [Transparent](png/relay-mark-512.png) | [White](png/relay-mark-white-512.png) |
+| 1024 × 1024 | [Transparent](png/relay-mark-1024.png) | [White](png/relay-mark-white-1024.png) |
+
+Regenerate these files with `node web/scripts/generate-pwa-icons.mjs`.
+
 ## Files
 
 - `relay-logo.svg` is the primary wordmark for documentation and other
