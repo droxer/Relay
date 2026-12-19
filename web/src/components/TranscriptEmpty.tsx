@@ -27,7 +27,7 @@ export function TranscriptEmpty({ selectedUser, greetingName }: TranscriptEmptyP
   return (
     <section className="transcript-empty" aria-labelledby="transcript-empty-headline">
       <span className="transcript-empty-mark" aria-hidden="true">
-        <RelayMark size={ICON.xl} tone="brand" />
+        <RelayMark size={ICON.hero} tone="brand" />
       </span>
       <hgroup className="transcript-empty-heading">
         <h2 id="transcript-empty-headline" className="transcript-empty-title">{headline}</h2>

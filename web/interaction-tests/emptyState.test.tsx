@@ -3,6 +3,7 @@ import { expect, it, vi } from "vitest";
 import { RelayEmptyState } from "../src/components/RelayEmptyState";
 import { TranscriptEmpty } from "../src/components/TranscriptEmpty";
 import { BoardEmpty } from "../src/components/BoardEmpty";
+import { ICON } from "../src/components/icons";
 
 it("names each region with its own heading and hides decorative marks", () => {
   const { container } = render(<><RelayEmptyState feature="agents" title="Meet your agents" /><RelayEmptyState feature="teams" title="Build a team" headingLevel={3} /></>);
@@ -30,9 +31,12 @@ it("offers filter recovery without offering creation on a filtered board", () =>
 });
 
 it("greets by name over the composer and offers nothing else to click", () => {
-  render(<TranscriptEmpty selectedUser="user-1" greetingName="Fei" />);
+  const { container } = render(<TranscriptEmpty selectedUser="user-1" greetingName="Fei" />);
   expect(screen.getByRole("heading", { name: /transcript\.welcome_greeting_/ })).toBeTruthy();
   expect(screen.queryByRole("button")).toBeNull();
+  const mark = container.querySelector(".transcript-empty-mark svg");
+  expect(mark?.getAttribute("width")).toBe(String(ICON.hero));
+  expect(mark?.getAttribute("height")).toBe(String(ICON.hero));
 });
 
 it("asks for a computer and an agent until a user is selected", () => {
