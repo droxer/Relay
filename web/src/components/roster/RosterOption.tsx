@@ -9,7 +9,8 @@ import { teamAvailability } from "../../lib/taskAssignment";
 import { AgentStateBadge } from "../AgentStateBadge";
 import { IdentityMark } from "../IdentityMark";
 import { ProfileImage } from "../ProfileImagePicker";
-import { agentRoleLabel, type AgentRoleIdentity } from "../../lib/agentRoleLabel";
+import { agentRoleLabel, agentRoleName, type AgentRoleIdentity } from "../../lib/agentRoleLabel";
+import { agentModel } from "../../lib/agentModels";
 import { AgentRoleMeta } from "../RoleLevelBadge";
 
 /* The rows every roster picker draws: one identity line per agent or team,
@@ -23,6 +24,7 @@ import { AgentRoleMeta } from "../RoleLevelBadge";
 // references an agent/team no longer present in the fetched roster (deleted or
 // scoped out) instead of leaking a raw `agent:<id>` value.
 export type AgentView = Pick<UserAgent, "displayName" | "profileImageUrl" | "executorKind" | "enabled" | "availability">
+  & { modelPolicy?: Record<string, unknown> }
   & AgentRoleIdentity;
 export type TeamView = Pick<AgentTeam, "name" | "profileImageUrl" | "members" | "lead" | "enabled" | "workflowSteps" | "workflowStepCount">;
 
@@ -71,8 +73,26 @@ export function RosterTeamMark({ team }: { team: TeamView }) {
   );
 }
 
+function RosterAgentDescriptor({ agent, showModel }: { agent: AgentView; showModel?: boolean }) {
+  const { t } = useTranslation();
+  const hasRole = Boolean(agentRoleName(agent, t) || agent.roleLevel);
+  if (!showModel) return <AgentRoleMeta identity={agent} />;
+  const model = agentModel(agent);
+  const modelLabel = model || t("agents_page.model_default");
+  return (
+    <span className="roster-option-meta">
+      <AgentRoleMeta identity={agent} />
+      {hasRole ? <span className="agent-meta-separator" aria-hidden="true">·</span> : null}
+      <span className="agent-meta-model" translate={model ? "no" : undefined}>
+        <span className="sr-only">{t("agents_page.model_label")}: </span>
+        {modelLabel}
+      </span>
+    </span>
+  );
+}
+
 /** One roster row: mark, name, and the one-line descriptor under it. */
-export function RosterOption({ agent, team }: { agent?: AgentView; team?: TeamView }) {
+export function RosterOption({ agent, team, showModel = false }: { agent?: AgentView; team?: TeamView; showModel?: boolean }) {
   const { t } = useTranslation();
   if (agent) {
     return (
@@ -80,7 +100,7 @@ export function RosterOption({ agent, team }: { agent?: AgentView; team?: TeamVi
         <RosterAgentMark agent={agent} />
         <span className="roster-option-copy">
           <span translate="no">{agent.displayName}</span>
-          <AgentRoleMeta identity={agent} />
+          <RosterAgentDescriptor agent={agent} showModel={showModel} />
         </span>
       </span>
     );
@@ -112,12 +132,14 @@ export function RosterOption({ agent, team }: { agent?: AgentView; team?: TeamVi
  *  target cannot take the thread — supplies its own children. */
 type RosterItemProps = Omit<ComponentProps<typeof SelectItem>, "value" | "label">;
 
-export function RosterAgentItem({ value, agent, children, ...itemProps }: { value: string; agent: AgentView } & RosterItemProps) {
+export function RosterAgentItem({ value, agent, showModel = false, children, ...itemProps }: { value: string; agent: AgentView; showModel?: boolean } & RosterItemProps) {
   const { t } = useTranslation();
   const role = agentRoleLabel(agent, t);
+  const modelLabel = showModel ? agentModel(agent) || t("agents_page.model_default") : null;
+  const label = [agent.displayName, role, modelLabel].filter(Boolean).join(" · ");
   return (
-    <SelectItem value={value} label={role ? `${agent.displayName} · ${role}` : agent.displayName} {...itemProps}>
-      {children ?? <RosterOption agent={agent} />}
+    <SelectItem value={value} label={label} {...itemProps}>
+      {children ?? <RosterOption agent={agent} showModel={showModel} />}
     </SelectItem>
   );
 }
@@ -136,7 +158,7 @@ export function RosterTeamItem({ value, team, children, ...itemProps }: { value:
  *  `hideBusyPulse` silences the busy corner pip for a surface that already
  *  announces the same activity next to the trigger (the composer's running
  *  rail), so the two pulses don't repeat each other. */
-export function RosterTriggerValue({ agent, team, hideBusyPulse = false }: { agent?: AgentView; team?: TeamView; hideBusyPulse?: boolean }) {
+export function RosterTriggerValue({ agent, team, hideBusyPulse = false, showModel = false }: { agent?: AgentView; team?: TeamView; hideBusyPulse?: boolean; showModel?: boolean }) {
   const { t } = useTranslation();
   if (team) {
     return (
@@ -148,12 +170,14 @@ export function RosterTriggerValue({ agent, team, hideBusyPulse = false }: { age
   }
   if (agent) {
     const role = agentRoleLabel(agent, t);
+    const modelLabel = showModel ? agentModel(agent) || t("agents_page.model_default") : null;
+    const title = [agent.displayName, role, modelLabel].filter(Boolean).join(" · ");
     return (
       <span className={cn("roster-trigger", hideBusyPulse && "roster-trigger--no-busy-pulse")}>
         <RosterAgentMark agent={agent} />
-        <span className="agent-identity-copy" title={role ? `${agent.displayName} · ${role}` : agent.displayName}>
+        <span className="agent-identity-copy" title={title}>
           <span className="roster-trigger-name" translate="no" data-agent-name>{agent.displayName}</span>
-          <AgentRoleMeta identity={agent} />
+          <RosterAgentDescriptor agent={agent} showModel={showModel} />
         </span>
       </span>
     );

@@ -3,7 +3,10 @@ import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { asRecord, MethodNotFound, withAcpChild } from "./acp-connection.js";
 import { answerPermissionRequest, isPromptUpdate, RunJsonWriter, SessionUpdateTranslator } from "./acp-session-updates.js";
-import { askBroker, LiveMessageDeliveryUnknown, listenForLiveMessages, NATIVE_RUNTIME_STARTUP_TIMEOUT_MS, runtimeEnv, connectionServers } from "./protocol.js";
+import { askBroker, LiveMessageDeliveryUnknown, listenForLiveMessages, runtimeEnv, connectionServers } from "./protocol.js";
+
+// Startup includes session setup and the first Gemini prompt update.
+const ANTIGRAVITY_STARTUP_TIMEOUT_MS = 30_000;
 
 // Give the ACP peer less time to acknowledge than the broker's 30-second deadline.
 const STEER_REPLY_TIMEOUT_MS = 25_000;
@@ -41,7 +44,7 @@ async function main(): Promise<void> {
   process.once("SIGTERM", () => stop.abort(new Error("SIGTERM")));
   process.once("SIGINT", () => stop.abort(new Error("SIGINT")));
   const startup = new AbortController();
-  const timer = setTimeout(() => startup.abort(new Error("Antigravity ACP did not start in time.")), NATIVE_RUNTIME_STARTUP_TIMEOUT_MS);
+  const timer = setTimeout(() => startup.abort(new Error("Antigravity ACP did not start in time.")), ANTIGRAVITY_STARTUP_TIMEOUT_MS);
   const asks = new AbortController();
   const writer = new RunJsonWriter(process.stdout);
   const translator = new SessionUpdateTranslator(writer);

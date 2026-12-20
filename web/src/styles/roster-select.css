@@ -205,6 +205,13 @@
   letter-spacing: var(--type-meta-track);
 }
 
+.roster-option-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  min-width: 0;
+}
+
 /* A filter chip is a compact control, so the badge it carries steps down to
    the inline size; the filter menu rows keep the roster's full chip. */
 [data-slot="filter-chip"] .agent-state {

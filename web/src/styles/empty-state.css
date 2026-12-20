@@ -132,8 +132,8 @@
 .transcript-empty-mark {
   display: grid;
   place-items: center;
-  width: var(--avatar-xl);
-  height: var(--avatar-xl);
+  width: var(--avatar-2xl);
+  height: var(--avatar-2xl);
   border: var(--hairline);
   border-radius: var(--r-3);
 }

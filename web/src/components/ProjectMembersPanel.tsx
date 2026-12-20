@@ -2,7 +2,8 @@
 
 import { useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { projectMemberRole } from "../lib/agentRoleLabel";
+import { agentModel } from "../lib/agentModels";
+import { projectMemberRole, agentRoleName } from "../lib/agentRoleLabel";
 import { MAX_PROJECT_MEMBERS, orderedProjectMembers, projectMemberState } from "../lib/projectPage";
 import type { UserAgent, ProjectMember, ProjectListItem, ProjectMemberSummary } from "../types";
 import { AgentStateBadge } from "./AgentStateBadge";
@@ -87,6 +88,9 @@ function ProjectMemberRow({
   const { available, enabled, availability } = projectMemberState(member, agent);
   const name = agent?.displayName || t("project.member_unavailable");
   const roleIdentity = projectMemberRole(agent, member);
+  const hasRole = Boolean(agentRoleName(roleIdentity, t) || roleIdentity?.roleLevel);
+  const model = agent ? agentModel(agent) : undefined;
+  const modelLabel = agent ? model || t("agents_page.model_default") : null;
   const state = !available
     ? <TonePill tone="warn" label={t("project.member_missing")} />
     : !member.enabled ? <TonePill tone="neutral" label={t("project.member_disabled")} /> : null;
@@ -104,7 +108,18 @@ function ProjectMemberRow({
           <strong>{name}</strong>
           {bot ? <Badge variant="info">{t("project.roles.project_manager")}</Badge> : null}
         </span>
-        <AgentRoleMeta identity={roleIdentity} className="project-member-row-meta" />
+        {hasRole || modelLabel ? (
+          <span className="project-member-row-meta">
+            <AgentRoleMeta identity={roleIdentity} className="" />
+            {hasRole && modelLabel ? <span className="agent-meta-separator" aria-hidden="true">·</span> : null}
+            {modelLabel ? (
+              <span className="agent-meta-model" translate={model ? "no" : undefined}>
+                <span className="sr-only">{t("agents_page.model_label")}: </span>
+                {modelLabel}
+              </span>
+            ) : null}
+          </span>
+        ) : null}
         {"responsibilities" in member && member.instructions ? (
           <span className="project-member-row-duty">{member.instructions}</span>
         ) : null}
