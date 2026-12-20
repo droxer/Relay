@@ -5,6 +5,7 @@ const failurePatterns = {
     /\b(?:no active subscription|requires (?:an active|a paid) subscription|subscription_(?:required|expired|inactive|not_found))\b/i,
   ],
   usage_limit: [
+    /\bindividual quota reached\b/i,
     /\busage[ _]limit[ _](?:reached|exceeded)\b/i,
     /\b(?:hit|reached|exceeded) (?:your |the )?usage limit\b/i,
     /\b(?:insufficient_quota|quota[ _](?:exceeded|exhausted)|billing_hard_limit_reached)\b/i,

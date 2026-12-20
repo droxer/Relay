@@ -1,12 +1,14 @@
 import { readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import { asRecord, MethodNotFound, withAcpChild } from "./acp-connection.js";
+import { asRecord, contentText, MethodNotFound, withAcpChild } from "./acp-connection.js";
 import { answerPermissionRequest, isPromptUpdate, RunJsonWriter, SessionUpdateTranslator } from "./acp-session-updates.js";
 import { askBroker, LiveMessageDeliveryUnknown, listenForLiveMessages, runtimeEnv, connectionServers } from "./protocol.js";
 
 // Startup includes session setup and the first Gemini prompt update.
 const ANTIGRAVITY_STARTUP_TIMEOUT_MS = 30_000;
+const MAX_DIAGNOSTIC_CHARS = 512;
+const QUOTA_REFUSAL = /^(?:⚠️?\s*)?Individual quota reached\.(?:\s+Please upgrade your subscription to increase your limits\.)?(?:\s+Resets in [\d.hms ]+\.?)?$/i;
 
 // Give the ACP peer less time to acknowledge than the broker's 30-second deadline.
 const STEER_REPLY_TIMEOUT_MS = 25_000;
@@ -49,6 +51,10 @@ async function main(): Promise<void> {
   const writer = new RunJsonWriter(process.stdout);
   const translator = new SessionUpdateTranslator(writer);
   let sessionId: string | undefined;
+  // agy can report a quota refusal as a normal, streamed end_turn reply.
+  // Keep only a short final message, excluding tool output and earlier replies.
+  let reply = "";
+  let messageId: unknown;
   let promptSent = false;
   let started = false;
   const markStarted = (): void => {
@@ -70,6 +76,17 @@ async function main(): Promise<void> {
         if (message.method !== "session/update" || !sessionId || message.params?.sessionId !== sessionId) return;
         const update = asRecord(message.params.update);
         if (isPromptUpdate(update)) markStarted();
+        if (promptSent && update.sessionUpdate === "agent_message_chunk") {
+          if (update.messageId !== messageId) {
+            messageId = update.messageId;
+            reply = "";
+          }
+          if (reply.length <= MAX_DIAGNOSTIC_CHARS) {
+            reply += contentText(update.content).slice(0, MAX_DIAGNOSTIC_CHARS + 1 - reply.length);
+          }
+        } else if (update.sessionUpdate === "tool_call" || update.sessionUpdate === "tool_call_update") {
+          reply = "";
+        }
         translator.apply(update);
       },
       async onRequest(message) {
@@ -146,6 +163,9 @@ async function main(): Promise<void> {
         input: usage.inputTokens, output: usage.outputTokens,
         cacheRead: usage.cachedReadTokens, cacheWrite: usage.cachedWriteTokens,
       });
+      if (reply.length <= MAX_DIAGNOSTIC_CHARS && QUOTA_REFUSAL.test(reply.trim())) {
+        throw new Error(reply.trim());
+      }
       if (result.stopReason !== "end_turn") throw new Error(`Antigravity stopped the turn (${String(result.stopReason ?? "unknown")}).`);
     });
   } catch (error) {

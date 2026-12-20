@@ -34,6 +34,10 @@ test("staged Antigravity launcher handles resume fallback, startup deadlines and
       assert.match(fresh.stdout, /RELAY_AGY_/);
       rmSync(join(root, ".discard-conversation"));
       const promptArgs = args.slice(0, -1);
+      const limited = await localProcessExecStream(launch.command, [...promptArgs, "RELAY_AGY_QUOTA"], { cwd: root });
+      assert.equal(limited.exit_code, 1);
+      assert.match(limited.stderr, /Individual quota reached.*Resets in 3h2m41s/);
+      assert.match(limited.stdout, /"type":"error"/);
       const stallArgs = [...promptArgs, "RELAY_AGY_STARTUP_STALL"];
       await Promise.all([
         ...["fresh", "resumed"].map(mode => t.test(`${mode} prompt tolerates 16 seconds of silence`, async () => {
