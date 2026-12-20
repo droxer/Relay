@@ -174,7 +174,24 @@ test("a Task delegate returns evidence to the requester in the running Thread", 
 test("a Task runtime failure identifies both agents without a return obligation", async ({ page }) => {
   await fixture(page, "recovery");
   await page.goto("/threads/handoff");
-  await expect(page.getByRole("separator", { name: "@Ada failed · @Rex takes over" })).toBeVisible();
+  const separator = page.getByRole("separator", { name: "@Ada failed · @Rex takes over" });
+  const handoff = page.locator(".transcript-handoff");
+  const rexTurn = page.locator(".msg-agent").filter({ hasText: "Rex" });
+  await expect(separator).toBeVisible();
+  await expect(handoff).toBeVisible();
+  await expect(rexTurn).toBeVisible();
+  const ordered = await page.evaluate(() => {
+    const sep = document.querySelector(".transcript-phase");
+    const card = document.querySelector(".transcript-handoff");
+    const turns = [...document.querySelectorAll(".msg-agent")];
+    const target = turns.find((el) => el.textContent?.includes("Rex"));
+    if (!sep || !card || !target) return false;
+    return Boolean(
+      (sep.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING)
+      && (card.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING),
+    );
+  });
+  expect(ordered).toBe(true);
   await expect(page.locator(".direct-delegation")).toHaveCount(0);
 });
 
