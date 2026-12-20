@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useProjectSave } from "../hooks/useProjectSave";
 import { useUpdateProjectMutation } from "../hooks/mutations/useProjectMutations";
 import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
+import { agentModel } from "../lib/agentModels";
 import { projectMemberRole } from "../lib/agentRoleLabel";
 import { AgentRoleMeta } from "./RoleLevelBadge";
 import { computerId as stableComputerId } from "../lib/createAgent";
@@ -214,7 +215,7 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
                   <SelectValue placeholder={t("project.member_choose_agent")}>
                     {(value: string | null) => {
                       const picked = agents.find((candidate) => candidate.id === value);
-                      return picked ? <RosterTriggerValue agent={picked} /> : t("project.member_choose_agent");
+                      return picked ? <RosterTriggerValue agent={picked} showModel /> : t("project.member_choose_agent");
                     }}
                   </SelectValue>
                 </SelectTrigger>
@@ -225,7 +226,7 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
                 >
                   <SelectGroup aria-label={rosterLabel(rosterTabs, roster.tab)}>
                     {candidates.map((agent) => (
-                      <RosterAgentItem key={agent.id} value={agent.id} agent={agent} />
+                      <RosterAgentItem key={agent.id} value={agent.id} agent={agent} showModel />
                     ))}
                   </SelectGroup>
                 </SelectContent>
@@ -241,6 +242,13 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
             {roleIdentity?.defaultRole ? (
               <Field label={t("project.role")} wrapper="div">
                 <AgentRoleMeta identity={roleIdentity} className="" compact={false} />
+              </Field>
+            ) : null}
+            {selectedAgent ? (
+              <Field label={t("agents_page.model_label")} wrapper="div">
+                <span className="project-member-row-meta" translate={agentModel(selectedAgent) ? "no" : undefined}>
+                  {agentModel(selectedAgent) || t("agents_page.model_default")}
+                </span>
               </Field>
             ) : null}
             <Field label={t("project.instructions")}>
