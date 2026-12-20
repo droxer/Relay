@@ -157,7 +157,8 @@ def test_output_delivery_failure_does_not_repeat_agent_work(env):
     assert app.state.session_store.get_session(first["sessionId"])["status"] == "failed"
 
 
-def test_task_keeps_its_execution_owner_through_handoff(env):
+@pytest.mark.parametrize("failure", ["run.failed", "run.completed"])
+def test_task_keeps_its_execution_owner_through_handoff(env, failure):
     app, client = env
     first_agent, replacement = setup_agents(env, "task-workspaces", "round-result")
     created = client.post("/api/v1/tasks", json={
@@ -172,7 +173,7 @@ def test_task_keeps_its_execution_owner_through_handoff(env):
     [first] = app.state.registry.take_commands("node_a", "node_token")
     before = app.state.task_store.get_task(task_id)
 
-    finish(app, first, "run.failed")
+    finish(app, first, failure, exit_code=1, agentLog="Error: You've hit your usage limit.")
 
     [successor] = app.state.registry.take_commands("node_a", "node_token")
     after = app.state.task_store.get_task(task_id)

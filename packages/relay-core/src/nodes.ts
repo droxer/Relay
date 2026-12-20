@@ -9,7 +9,8 @@ import {
 } from "./runtime-session.js";
 import { getAgent } from "./agents.js";
 import { JsonLineRenderer, StderrLineRenderer } from "./renderers.js";
-import { parseJsonObject } from "./shell.js";
+import { classifyRuntimeCheckFailure } from "./runtime-check-failure.js";
+import { asRecord, parseJsonObject } from "./shell.js";
 import {
   agentCredentialEnv,
   agentWorkspacePath,
@@ -69,6 +70,7 @@ export async function runAgentNode(
     const usage = new TokenUsageAccumulator(agent);
     let sawStdout = false;
     let failure: string | undefined;
+    let pendingLimit: string | undefined;
     let resumeUnavailable = false;
     let inputAccepted = false;
     const metadata = new JsonLineRenderer(line => {
@@ -82,6 +84,13 @@ export async function runAgentNode(
         inputAccepted ||= runtimeAcceptedInput(agent, event);
         const terminalFailure = terminalFailureMessage(agent, event);
         failure ??= terminalFailure;
+        // The CLI may retry a rejected request within this same turn.
+        if ((agent === "codex" && event.type === "turn.completed")
+          || (agent === "claude" && event.type === "result" && event.is_error !== true)) {
+          pendingLimit = undefined;
+        } else {
+          pendingLimit ??= quotaDiagnostic(agent, event);
+        }
         const diagnostic = terminalFailure ?? (event.type === "error" ? event.message : undefined);
         if (typeof diagnostic === "string" && runState.resume_session_id) {
           resumeUnavailable ||= runtimeResumeUnavailable(agent, diagnostic);
@@ -153,7 +162,7 @@ export async function runAgentNode(
     }
     metadata.feed("\n");
     if (result.exit_code === 0 && !options.signal?.aborted) {
-      failure ??= renderer.runFailure?.();
+      failure ??= renderer.runFailure?.() ?? pendingLimit;
       if (failure) result = { ...result, exit_code: 1, error_message: result.error_message ?? failure };
     }
     const runtimeSessionId = sessionStream.finish() ?? extractRuntimeSessionId(result.stdout, agent);
@@ -196,6 +205,23 @@ function runtimeAcceptedInput(agent: AgentName, event: Record<string, unknown>):
       || (event.type === "result" && event.is_error !== true);
   }
   return (agent === "antigravity" || agent === "grok") && event.type === "relay.runtime.started";
+}
+
+function quotaDiagnostic(agent: AgentName, event: Record<string, unknown>): string | undefined {
+  if (agent === "claude") {
+    if ((event.type === "rate_limit_event" && asRecord(event.rate_limit_info).status === "rejected")
+      || (event.type === "assistant" && event.error === "rate_limit")) {
+      return "Claude rejected the request due to a rate limit.";
+    }
+  }
+  if (event.type !== "error" || (agent !== "codex" && agent !== "claude" && agent !== "grok")) return undefined;
+  const error = asRecord(event.error);
+  for (const detail of [event.message, error.message, error.code, error.type, event.code, event.error]) {
+    if (typeof detail !== "string") continue;
+    const reason = classifyRuntimeCheckFailure(detail);
+    if (reason === "usage_limit" || reason === "rate_limited") return detail;
+  }
+  return undefined;
 }
 
 function terminalFailureMessage(agent: AgentName, event: Record<string, unknown>): string | undefined {

@@ -61,3 +61,28 @@ test("Pi and Claude usage survives transcript retention and counts a Claude resu
     assert.equal(patch.token_usage?.total, 537, agent);
   }
 });
+
+test("unrecovered quota diagnostics fail a zero-exit run without scanning conversation text", async () => {
+  const codex = { type: "error", message: "You've hit your usage limit." };
+  const claude = { type: "rate_limit_event", rate_limit_info: { status: "rejected" } };
+  for (const [agent, frames, expected] of [
+    ["codex", [codex], 1],
+    ["codex", [{ type: "error", error: { code: "insufficient_quota" } }], 1],
+    ["codex", [{ type: "error", message: "You exceeded your current quota." }], 1],
+    ["codex", [{ type: "error", message: "Quota limit reached" }], 1],
+    ["codex", [codex, { type: "turn.completed" }], 0],
+    ["codex", [{ type: "error", message: "Reconnecting..." }], 0],
+    ["claude", [claude], 1],
+    ["claude", [{ type: "assistant", error: "rate_limit" }], 1],
+    ["claude", [claude, { type: "result", is_error: false }], 0],
+    ["claude", [{ type: "rate_limit_event", rate_limit_info: { status: "allowed_warning" } }], 0],
+    ["claude", [{ type: "result", result: "Fixed quota exceeded errors" }], 0],
+  ] as const) {
+    const stdout = frames.map(frame => JSON.stringify(frame)).join("\n");
+    const patch = await runAgentNode(agent, initialAgentState("finish the task"), {
+      execStream: async () => ({ exit_code: 0, stdout, stderr: "" }),
+    });
+    assert.equal(patch.last_exit_code, expected, stdout);
+    if (expected) assert.match(patch.agent_logs?.[0] ?? "", /Error: .*limit|Error: .*quota/i);
+  }
+});
