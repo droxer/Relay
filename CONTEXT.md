@@ -167,7 +167,10 @@ subagent (an Agent Runtime's own internal child, not a Logical Agent)
 **Handoff**:
 Transfers the next turn to another Logical Agent in the same Thread and
 workspace. An individual action round can hand off once after the daemon
-confirms a runtime failure. Automatic handoff uses the failing Agent's allowed
+confirms a runtime failure. This includes a quota rejection that the Agent
+Runtime could not recover from, even if the CLI exits successfully. A usage
+warning alone does not trigger a Handoff.
+Automatic handoff uses the failing Agent's allowed
 targets and prefers a different Agent Runtime when one is eligible. The
 receiving Agent continues the original work with the failure and prior output
 in its handoff context.
