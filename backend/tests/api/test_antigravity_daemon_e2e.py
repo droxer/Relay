@@ -177,6 +177,12 @@ def test_antigravity_thread(tmp_path, monkeypatch, live):
             assert failed["exitCode"] == 1
             assert "Provider refused the run" in failed["agentLog"]
 
+            _, quoted = _turn(harness, thread, "RELAY_AGY_QUOTA_QUOTE", 7)
+            assert "Example: ⚠ Individual quota reached" in _reply(quoted)
+            _, limited = _turn(harness, thread, "RELAY_AGY_QUOTA", 8, status="failed")
+            assert limited["exitCode"] == 1
+            assert "Resets in 3h2m41s" in limited["agentLog"]
+
             new_thread = harness.post("/threads", {
                 "taskGoal": "Verify uncertain Antigravity delivery",
                 "daemonNodeId": harness.node_id,
