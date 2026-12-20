@@ -1909,6 +1909,13 @@ its arguments (`& ([scriptblock]::Create((irm '…/install.ps1'))) '--sandbox-id
 because PowerShell would otherwise read `--sandbox-id` as a parameter name. It
 needs no elevation and prompts for the node token with `Read-Host -AsSecureString`.
 
+Public `GET /computer/update?installed=<version>` compares the installed client
+with the served bundle using SemVer precedence. The JSON response contains
+`clientVersion` and `updateDigest`, which is the archive SHA-256 for a newer
+release and `null` otherwise. Invalid installed versions return 400. Missing or
+unversioned releases return 503. Both installer scripts accept `?expected=<digest>`
+and return 409 if the release changed after the check.
+
 Public non-JSON download routes at the backend origin:
 
 - `GET /install.sh`: shell installer pinned to the current client archive

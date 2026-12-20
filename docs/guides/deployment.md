@@ -407,7 +407,10 @@ calls the backend origin directly with `credentials: "include"`.
    `relay restart`, `relay status`, and `relay logs [--follow]`. `stop` keeps the
    service off across logins until `relay start` (or re-running the installer);
    with several connected computers, `--computer <node-id>` narrows any command.
-   `relay update` upgrades in place: it fetches `<backend>/install.sh` (or
+   `relay update` checks each selected Computer’s installed version against its
+   backend’s downloadable client. Equal or newer local versions skip the restart,
+   even with `--force`. If the version check fails, the service stays untouched.
+   For an upgrade, the CLI fetches `<backend>/install.sh` (or
    `install.ps1`) and re-runs it with the backend, workspace, permission policy and
    complete saved runtime profile, including any runtime env file reference, so
    the same computer keeps its saved token and agent settings. It pauses new

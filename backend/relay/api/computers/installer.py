@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from loguru import logger
 
 from ...core.deploy_config import public_web_url
@@ -63,12 +63,14 @@ def computer_windows_install_command(request: Request, node: dict[str, Any]) -> 
     return f"& ([scriptblock]::Create((irm {powershell_literal(_windows_installer_url(request))}))) {args}"
 
 
-def _bundle(request: Request) -> tuple[Path, str]:
+def _bundle(request: Request, expected: str | None = None) -> tuple[Path, str]:
     path = bundle_path(app_context(request).settings.computer_bundle)
     if not path.is_file():
         raise HTTPException(503, "Computer installer is not built. Run npm run build:computer before deploying.")
     with path.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    if expected is not None and expected != digest:
+        raise HTTPException(409, "Release changed. Retry the update.", headers=_NO_STORE)
     return path, digest
 
 
@@ -150,11 +152,29 @@ def _render(template: str, origin: str, digest: str, quote: Any) -> str:
 _NO_STORE = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
 
 
+@router.get("/computer/update", include_in_schema=False)
+def check_update(request: Request, installed: str) -> JSONResponse:
+    local = client_version_key(installed)
+    if local is None:
+        raise HTTPException(400, "Invalid installed client version.", headers=_NO_STORE)
+    path = bundle_path(app_context(request).settings.computer_bundle)
+    version = bundle_client_version(path)
+    release = client_version_key(version)
+    if release is None:
+        raise HTTPException(503, "Computer release version unavailable.", headers=_NO_STORE)
+    digest = None
+    if local < release:
+        _, digest = _bundle(request)
+        if bundle_client_version(path) != version:
+            raise HTTPException(409, "Release changed. Retry the update.", headers=_NO_STORE)
+    return JSONResponse({"clientVersion": version, "updateDigest": digest}, headers=_NO_STORE)
+
+
 # `/computer/install.sh` is where commands copied before the root path point.
 @router.get("/install.sh", include_in_schema=False)
 @router.get("/computer/install.sh", include_in_schema=False)
-def installer(request: Request) -> Response:
-    _, digest = _bundle(request)
+def installer(request: Request, expected: str | None = None) -> Response:
+    _, digest = _bundle(request, expected)
     source = _render("install.sh", backend_base_url(request), digest, shlex.quote)
     return Response(source, media_type="text/x-shellscript", headers=_NO_STORE)
 
@@ -162,8 +182,8 @@ def installer(request: Request) -> Response:
 # text/plain with a charset, so `irm` hands PowerShell a string rather than bytes.
 @router.get("/install.ps1", include_in_schema=False)
 @router.get("/computer/install.ps1", include_in_schema=False)
-def windows_installer(request: Request) -> Response:
-    _, digest = _bundle(request)
+def windows_installer(request: Request, expected: str | None = None) -> Response:
+    _, digest = _bundle(request, expected)
     source = _render("install.ps1", backend_base_url(request), digest, powershell_literal)
     return Response(source, media_type="text/plain; charset=utf-8", headers=_NO_STORE)
 

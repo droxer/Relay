@@ -40,6 +40,7 @@ PUBLIC_ROUTES = frozenset(
         ("POST", f"{API_PREFIX}/waitlist/invites/accept"),
         # Computer setup: the installer and bundle are public downloads; the
         # device flow starts anonymously and redeems with its device code.
+        ("GET", "/computer/update"),
         ("GET", "/install.sh"),
         ("GET", "/computer/install.sh"),
         ("GET", "/install.ps1"),
