@@ -604,6 +604,22 @@ export function ThreadsView({
     }
   }
   const handoffStatus = deriveHandoffStatus(activeSession);
+  const handoffAssignmentId = activeSession?.collaborationRounds?.find(
+    (item) => item.roundId === activeSession.activeRoundId,
+  )?.handoffContext?.assignmentId;
+  const handoffTargetIndex = handoffStatus && handoffAssignmentId
+    ? displayMessages.findIndex(
+      (msg) => msg.kind === "agent" && runsById.get(msg.runId)?.assignmentId === handoffAssignmentId,
+    )
+    : -1;
+  const handoffStatusNode = handoffStatus ? (
+    <HandoffStatus
+      handoff={handoffStatus}
+      image={handoffStatus.targetId ? logicalAgentImages[handoffStatus.targetId] : undefined}
+      sourceName={handoffStatus.sourceId ? logicalAgentNames[handoffStatus.sourceId] : undefined}
+      sourceImage={handoffStatus.sourceId ? logicalAgentImages[handoffStatus.sourceId] : undefined}
+    />
+  ) : null;
   const renderDelegation = (delegation: (typeof delegations)[number]) => (
     <DirectDelegationCard key={delegation.id} delegation={delegation} names={logicalAgentNames} images={logicalAgentImages}
       onFollowUp={!recordReadOnly && mentionableAgentIds.has(delegation.targetAgentId)
@@ -929,6 +945,7 @@ export function ThreadsView({
                       ) : showTurnSeparator ? (
                         <hr className="transcript-turn-separator" aria-hidden="true" />
                       ) : null}
+                      {i === handoffTargetIndex ? handoffStatusNode : null}
                       <MessageBlock
                         message={msg}
                         showCompletionReceipt={Boolean(lifecycle.task || activeSession?.taskActivity?.origin)}
@@ -992,12 +1009,7 @@ export function ThreadsView({
                 ) : showRunStarting
                   ? <RunStartingCue node={activeRuntimeNode} sendingMessage={Boolean(pendingUserMessage)} />
                   : null}
-                <HandoffStatus
-                  handoff={handoffStatus}
-                  image={handoffStatus?.targetId ? logicalAgentImages[handoffStatus.targetId] : undefined}
-                  sourceName={handoffStatus?.sourceId ? logicalAgentNames[handoffStatus.sourceId] : undefined}
-                  sourceImage={handoffStatus?.sourceId ? logicalAgentImages[handoffStatus.sourceId] : undefined}
-                />
+                {handoffTargetIndex < 0 ? handoffStatusNode : null}
                 {activeThreadProject && activeSession && placedProposals.trailing.length > 0 ? (
                   <ManagerProposalList
                     projectId={activeThreadProject.id}

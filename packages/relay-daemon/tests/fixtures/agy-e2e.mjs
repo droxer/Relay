@@ -100,6 +100,11 @@ for await (const line of createInterface({ input: process.stdin })) {
           throw new Error("Expected the attached PNG in the ACP prompt");
         }
       }
+      if (task.includes("RELAY_AGY_QUOTA")) {
+        const warning = "⚠ Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 3h2m41s.";
+        finish(id, task.includes("RELAY_AGY_QUOTA_QUOTE") ? "Example: " + warning : warning);
+        break;
+      }
       if (task.includes("RELAY_AGY_FAILURE")) {
         fail(id, "Provider refused the run");
         break;

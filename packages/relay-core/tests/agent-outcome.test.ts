@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BoundedAgentTranscript, initialAgentState, runAgentNode } from "../src/index.js";
+import { BoundedAgentTranscript, classifyRuntimeCheckFailure, initialAgentState, runAgentNode } from "../src/index.js";
+
+test("Antigravity's individual quota diagnostic is a usage limit", () => {
+  assert.equal(classifyRuntimeCheckFailure("⚠ Individual quota reached. Please upgrade your subscription to increase your limits."), "usage_limit");
+});
 
 const errorFrames = {
   claude: { type: "result", is_error: true, result: "Claude fixture failure" },
