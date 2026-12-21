@@ -16,8 +16,12 @@ const exec = promisify(execFile);
 const installer = resolve('packages/relay-daemon/dist/install.js');
 const control = resolve('packages/relay-daemon/dist/control.js');
 
-async function fixture(t: TestContext) {
+async function fixture(t: TestContext, installed = '1.0.0') {
+  const digest = 'a'.repeat(64);
   const home = mkdtempSync(join(tmpdir(), 'relay-update-install-'));
+  const oldRelease = join(home, 'old');
+  mkdirSync(join(oldRelease, 'dist'), { recursive: true });
+  writeFileSync(join(oldRelease, 'package.json'), JSON.stringify({ version: installed }));
   const mac = process.platform === 'darwin';
   const services = join(home, mac ? 'Library/LaunchAgents' : '.config/systemd/user');
   const bin = join(home, 'bin');
@@ -37,7 +41,7 @@ case "$*" in
   *is-enabled*) printf 'enabled\\n'; exit 0 ;;
   bootstrap*|*restart*)
     service=$(find "$TEST_SERVICES" -name '*node-a.*')
-    grep -q '/old/cli.js' "$service" && exit 0
+    grep -q '/old/dist/cli.js' "$service" && exit 0
     [ "$TEST_START_RESULT" != 'fail' ] || exit 5
     attempt=$(sed -nE 's/.*--update-attempt[^a-f0-9-]+([a-f0-9-]{36}).*/\\1/p' "$service")
     if [ -n "$attempt" ] && [ "$TEST_START_RESULT" = 'register' ]; then
@@ -53,7 +57,11 @@ exit 0
   const server = createServer((req, res) => {
     const path = req.url!;
     requests.push(path);
-    if (path === '/install.sh') {
+    if (path === `/computer/update?installed=${installed}`) {
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
+        clientVersion: '1.0.1', updateDigest: installed === '1.0.1' ? null : digest,
+      }));
+    } else if (path === `/install.sh?expected=${digest}`) {
       res.end('#!/bin/sh\nexec "$TEST_NODE" "$TEST_INSTALLER" "$@"\n');
     } else if (path.endsWith('/auth-check')) {
       const sandboxId = path.split('/').at(-2);
@@ -77,7 +85,7 @@ exit 0
     const profileContent = JSON.stringify({ version: 1, environment: { PATH: '/previous/path' } });
     writeFileSync(profile, profileContent, { mode: 0o600 });
     const options = ['--backend-url', backend, '--workspace', workspace, '--sandbox-id', id, '--user-id', user, '--runtime-profile', profile];
-    const definition = serviceDefinition(process.platform, id, [process.execPath, '/old/cli.js', ...options], join(state, 'logs'), bin);
+    const definition = serviceDefinition(process.platform, id, [process.execPath, join(oldRelease, 'dist/cli.js'), ...options], join(state, 'logs'), bin);
     const file = join(services, definition.name + (mac ? '.plist' : '.service'));
     writeFileSync(file, definition.content, { mode: 0o600 });
     utimesSync(file, mtime, mtime);
@@ -111,6 +119,16 @@ for (const legacy of [false, true]) {
     assert.doesNotMatch(readFileSync(setup.calls, 'utf8'), /node-b/);
   });
 }
+
+test('a current release checks its version without downloading or restarting', { skip }, async t => {
+  const setup = await fixture(t, '1.0.1');
+  const selected = setup.seed('node-a', 'alice', 1000);
+  const result = await setup.update();
+  assert.match(result.stdout, /up to date/);
+  assert.deepEqual(setup.requests, ['/computer/update?installed=1.0.1']);
+  assert.equal(readFileSync(setup.calls, 'utf8'), '');
+  assert.equal(readFileSync(selected.file, 'utf8'), selected.content);
+});
 
 test('a failed replacement restores the previous service and launcher', { skip }, async t => {
   const setup = await fixture(t);

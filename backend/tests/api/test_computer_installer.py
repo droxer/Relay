@@ -452,6 +452,26 @@ def _bundle_with(tmp_path, manifest):
     return path
 
 
+def test_update_only_offers_a_newer_release(monkeypatch, tmp_path):
+    bundle = _bundle_with(tmp_path, {"clientVersion": "1.2.10"})
+    monkeypatch.setenv("RELAY_COMPUTER_BUNDLE", str(bundle))
+    client = TestClient(create_app(str(tmp_path / "state")))
+    digest = hashlib.sha256(bundle.read_bytes()).hexdigest()
+    for installed in ("1.2.9", "1.2.10-rc.1", "1.2.10", "1.2.10+local", "1.3.0"):
+        response = client.get("/computer/update", params={"installed": installed})
+        assert response.headers["cache-control"] == "no-store"
+        assert response.json() == {
+            "clientVersion": "1.2.10",
+            "updateDigest": digest if installed in ("1.2.9", "1.2.10-rc.1") else None,
+        }
+    assert client.get("/computer/update?installed=invalid").status_code == 400
+    for script in ("/install.sh", "/install.ps1"):
+        assert client.get(script, params={"expected": digest}).status_code == 200
+        assert client.get(script, params={"expected": "0" * 64}).status_code == 409
+    _bundle_with(tmp_path, {})
+    assert client.get("/computer/update?installed=1.0.0").status_code == 503
+
+
 def test_a_bundle_lacking_a_required_capability_is_named(tmp_path):
     from relay.api.computers.installer import bundle_missing_capabilities
     from relay.core.daemon_capabilities import DAEMON_NODE_CAPABILITIES

@@ -8,7 +8,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pendingRunCount, updateCommand } from './update.js';
+import { checkUpdate, pendingRunCount, updateCommand } from './update.js';
 import { requestUpdatePause } from './update-pause.js';
 import { err, out, terminalStyle, type TerminalStyle } from './terminal-style.js';
 import { WINDOWS_SERVICE_SUFFIX, decodeServiceFile, windowsTaskArguments, startWindowsTask, stopWindowsTask, windowsLogTail, windowsServiceDirectory, windowsTaskState } from './windows-service.js';
@@ -36,6 +36,7 @@ export interface ControlDeps {
   platform: string;
   home: string;
   uid: number;
+  fetch?: typeof fetch;
   run(command: string, args: string[], options?: { inherit?: boolean }): CommandResult;
   /** Pause between service-state polls; defaults to a blocking wait. */
   sleep?(ms: number): void;
@@ -63,8 +64,8 @@ Commands:
   version   Show the installed ${product} client version.
   mcp       Serve Relay MCP over stdio: --config <private-config.json>.
   logs      Show recent ${product} output. Add --follow to keep streaming.
-  update    Install the latest ${product} release from your backend and restart.
-            Also picks up agent CLIs installed since setup.
+  update    Update and restart only if your backend has a newer ${product} release.
+            An upgrade also picks up agent CLIs installed since setup.
 
 Options:
   --computer <id>   Act on one connected computer when several are installed.
@@ -292,20 +293,32 @@ function applyCommand(deps: ControlDeps, command: string, service: InstalledServ
   return { ok, message: ok ? `${product} ${verb}.` : `${product} could not be ${verb}. Run "${cli} logs" for details.` };
 }
 
-/** Re-runs the installer for each computer; refuses while one has runs in flight unless forced. */
-function update(deps: ControlDeps, services: InstalledService[], force: boolean): boolean {
+async function update(deps: ControlDeps, services: InstalledService[], force: boolean): Promise<number> {
   const { product } = deps.brand ?? RELAY_BRAND;
-  const busy = services.map(service => [service.id, pendingRunCount(deps.home, service.id)] as const).filter(([, count]) => count > 0);
+  const upgrades = [];
+  for (const service of services) {
+    const definition = readFileSync(service.file);
+    const argv = serviceArguments(deps.platform, decodeServiceFile(definition));
+    const { installed, clientVersion, updateDigest } = await checkUpdate(argv, deps.fetch);
+    if (updateDigest === null) {
+      deps.log(`${service.id}: ${product} is up to date (installed ${installed}, server ${clientVersion}).`);
+      continue;
+    }
+    upgrades.push({ service, definition, ...updateCommand(deps.platform, argv, updateDigest, service.id) });
+  }
+  const busy = upgrades.map(({ service }) => [service.id, pendingRunCount(deps.home, service.id)] as const).filter(([, count]) => count > 0);
   if (busy.length && !force) {
     throw new Error(`${product} has runs in progress (${busy.map(([id, count]) => `${id}: ${count}`).join(', ')}). Updating restarts it and interrupts them; wait for them to finish or add --force.`);
   }
   let ok = true;
-  for (const service of services) {
-    // Validate saved settings before asking the daemon to pause.
-    const { command, args } = updateCommand(deps.platform, serviceArguments(deps.platform, decodeServiceFile(readFileSync(service.file))), service.id);
+  for (const { service, definition, command, args } of upgrades) {
     deps.log((deps.style ?? PLAIN).step(services.length > 1 ? `${service.id}: updating ${product}…` : `Updating ${product}…`));
     const pause = requestUpdatePause(join(deps.home, '.relay', 'daemon-nodes', service.id));
     try {
+      // Another updater may have finished between the version check and this pause.
+      if (!readFileSync(service.file).equals(definition)) {
+        throw new Error(`Service ${service.id} changed during the version check. Retry the update.`);
+      }
       const state = force ? undefined : serviceState(deps, service);
       if (state && !['stopped', 'failed'].includes(state.detail)) {
         let acknowledged = false;
@@ -323,7 +336,7 @@ function update(deps: ControlDeps, services: InstalledService[], force: boolean)
       ok &&= updated;
     } finally { pause.release(); }
   }
-  return ok;
+  return ok ? 0 : 1;
 }
 
 /** Section headings in bold and each command or option name highlighted. */
@@ -409,7 +422,7 @@ export function runControl(args: string[], deps: ControlDeps): number | Promise<
     if (services.length > 1) throw new Error(`Several computers are installed; choose one with --computer <id>: ${services.map(service => service.id).join(', ')}`);
     return logs(deps, services[0]!, options.follow) ? 0 : 1;
   }
-  if (options.command === 'update') return update(deps, services, options.force ?? false) ? 0 : 1;
+  if (options.command === 'update') return update(deps, services, options.force ?? false);
   let ok = true;
   for (const service of services) {
     const result = applyCommand(deps, options.command, service);
