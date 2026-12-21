@@ -315,6 +315,7 @@ const ThinkingSegment = memo(function ThinkingSegment({ text, live }: { text: st
   const [open, setOpen] = useState(false);
   const sections = useMemo(() => reasoningOutline(text), [text]);
   const expanded = useMemo(() => open ? reasoningSummary(sections, { live }) : null, [open, sections, live]);
+  const statusLabel = t(live ? "agent_stream.thinking" : "agent_stream.original_reasoning");
 
   if (sections.length === 0) return null;
 
@@ -323,12 +324,12 @@ const ThinkingSegment = memo(function ThinkingSegment({ text, live }: { text: st
       <button
         type="button"
         className="agent-thinking-header"
-        aria-label={t("agent_stream.original_reasoning")}
+        aria-label={statusLabel}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
         <DisclosureChevron size={ICON.xs} className="agent-thinking-chevron" aria-hidden="true" />
-        <span className="agent-thinking-headline">{expanded?.label || t("agent_stream.original_reasoning")}</span>
+        <span className="agent-thinking-headline">{expanded?.label || statusLabel}</span>
         {expanded && expanded.steps > 1 ? (
           <span className="agent-thinking-steps">{t("agent_stream.reasoning_steps", { count: expanded.steps })}</span>
         ) : null}

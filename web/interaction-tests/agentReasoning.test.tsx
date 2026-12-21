@@ -63,7 +63,8 @@ it("keeps original reasoning folded and shows the reply when the turn settles", 
 it("shows the Runtime's progress while live reasoning waits for the reader to open it", async () => {
   const { container } = renderStream(true);
 
-  const header = screen.getByRole("button", { name: "agent_stream.original_reasoning", expanded: false });
+  const header = screen.getByRole("button", { name: "agent_stream.thinking", expanded: false });
+  expect(within(header).getByText("agent_stream.thinking")).toBeTruthy();
   expect(screen.getByText("我会先检查安装环境。")).toBeTruthy();
   expect(container.querySelector(".agent-thinking-body")).toBeNull();
 
@@ -75,6 +76,33 @@ it("shows the Runtime's progress while live reasoning waits for the reader to op
   await userEvent.click(header);
 
   expect(container.querySelector(".agent-thinking-body")).toBeNull();
+});
+
+it("switches the collapsed label from thinking to settled once the turn ends", () => {
+  const { rerender } = render(
+    <AgentStream
+      agent="codex"
+      stdout={LIVE_REASONING}
+      stderr=""
+      streaming
+      collaborations={[]}
+    />,
+  );
+
+  expect(screen.getByRole("button", { name: "agent_stream.thinking", expanded: false })).toBeTruthy();
+
+  rerender(
+    <AgentStream
+      agent="codex"
+      stdout={LIVE_REASONING}
+      stderr=""
+      streaming={false}
+      collaborations={[]}
+    />,
+  );
+
+  expect(screen.getByRole("button", { name: "agent_stream.original_reasoning", expanded: false })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "agent_stream.thinking" })).toBeNull();
 });
 
 it("keeps earlier reasoning folded while the reply streams and on settle", () => {
@@ -90,6 +118,7 @@ it("keeps earlier reasoning folded while the reply streams and on settle", () =>
 
   const thinking = container.querySelector(".agent-thinking");
   expect(thinking?.classList.contains("is-live")).toBe(false);
+  expect(screen.getByRole("button", { name: "agent_stream.original_reasoning", expanded: false })).toBeTruthy();
   expect(container.querySelector(".agent-thinking-body")).toBeNull();
 
   rerender(
@@ -102,5 +131,6 @@ it("keeps earlier reasoning folded while the reply streams and on settle", () =>
     />,
   );
 
+  expect(screen.getByRole("button", { name: "agent_stream.original_reasoning", expanded: false })).toBeTruthy();
   expect(container.querySelector(".agent-thinking-body")).toBeNull();
 });

@@ -952,7 +952,8 @@ and command lines fold into one activity group.
 - How many blocks a CLI emits is its own chunking, not the agent's train of
   thought, so adjacent reasoning merges into one disclosure. Only reasoning
   separated by real work — a tool call, a command, prose — starts a new one.
-- The collapsed header reads **Original reasoning**, including during a live run.
+- The collapsed header reads **Thinking** while a trailing reasoning block is
+  live and **Thought** once it settles (in Chinese: **思考中** / **思考过程**).
   The Agent Runtime's progress messages and reply appear directly in the
   transcript. After the reader expands the original reasoning, the header names
   the first settled step or the current live step and shows the step count.
