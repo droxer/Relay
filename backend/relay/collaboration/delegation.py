@@ -54,6 +54,8 @@ def compile_delegation(
     brief = request["objective"] + (
         "\n\nContext: " + request["context"] if request.get("context") else ""
     ) + "\n\nReturn your changes, evidence and blockers to the requesting agent. Do not delegate further."
+    if target.get("brief"):
+        brief = f"{target['brief']}\n\n{brief}"
     child = {
         **deepcopy(target), "assignmentId": child_id, "brief": brief,
         "workObjective": brief, "required": False,

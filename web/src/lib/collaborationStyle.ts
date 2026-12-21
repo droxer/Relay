@@ -1,4 +1,5 @@
 import type { AgentRun, CollaborationRoundManifest, CollaborationStyle, RelaySession } from "relay-core";
+import { SDLC_STAGES } from "../domain-types/agents.ts";
 import { predefinedStyle } from "./workflowSelection.ts";
 
 // Mirrors backend/relay/collaboration/styles.py and templates.py. Keep role
@@ -6,26 +7,10 @@ import { predefinedStyle } from "./workflowSelection.ts";
 // previewSlots against what backend dispatch fills.
 const DEFAULT_COLLABORATION_STYLE: CollaborationStyle = "build_review";
 // Mirrors backend/relay/collaboration/styles.py.
-const BUILDER_ROLES = new Set(["implementer", "frontend_engineer", "backend_engineer", "fullstack_engineer", "fixer"]);
-const STAGE: Record<string, number> = {
-  researcher: 0,
-  product_manager: 0,
-  data: 0,
-  planner: 1,
-  designer: 2,
-  implementer: 3,
-  frontend_engineer: 3,
-  backend_engineer: 3,
-  fullstack_engineer: 3,
-  fixer: 3,
-  tester: 4,
-  security: 4,
-  performance: 4,
-  writer: 4,
-  devops: 4,
-  operations: 4,
-  reviewer: 5,
-};
+const BUILDER_ROLES = new Set<string>(SDLC_STAGES.find(stage => stage.id === "implementation")!.roles);
+const STAGE = new Map<string, number>(SDLC_STAGES.flatMap(({ roles }, index) =>
+  roles.map(role => [role, index] as const),
+));
 const SPECIALIST_ROLES = new Set([
   "researcher",
   "product_manager",
@@ -37,7 +22,7 @@ const SPECIALIST_ROLES = new Set([
   "devops",
   "operations",
 ]);
-const stageOf = (role: string | undefined) => STAGE[role ?? ""] ?? STAGE.implementer;
+const stageOf = (role: string | undefined) => STAGE.get(role ?? "") ?? STAGE.get("implementer")!;
 export interface SlotMember { id: string; role?: string; onRequest?: boolean }
 type Slot = { slot: "builder" | "reviewer" | "member" | "lead"; memberId: string };
 

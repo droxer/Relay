@@ -262,3 +262,60 @@ def test_delegation_candidate_reads_are_batched(env, monkeypatch, restricted):
     choices = delegation_candidates(ctx, {"agentId": source["id"], "daemonNodeId": "node_a"})
     assert [item["agentId"] for item in choices] == ids
     assert len(reads) <= 3, reads
+
+
+def test_standalone_task_can_delegate_to_a_named_specialist(env):
+    app, client = env
+    _register_node(app, ["task-workspaces", "work-results", "round-result", "direct-delegation"])
+    a = _create_agent(client, displayName="Builder", defaultRole="backend_engineer")
+    b = _create_agent(client, displayName="Ben", defaultRole="tester", roleLevel="senior")
+    _login_alice(client)
+    task = client.post("/api/v1/tasks", json={
+        "title": "Build", "computerId": a["computerId"], "assignedAgentId": a["id"],
+    }).json()
+    assert client.post(f"/api/v1/tasks/{task['id']}/runs", json={}).status_code == 202
+    [first] = app.state.registry.take_commands("node_a", "node_token")
+    assert first["state"]["agent_sdlc_stage"] == "implementation"
+    assert first["state"]["delegation_candidates"] == [{
+        "agentId": b["id"], "name": "Ben", "role": "tester", "roleLevel": "senior", "executorKind": "codex",
+        "sdlcStage": "verification",
+    }]
+    assert first["state"]["agent_role"] == "backend_engineer"
+    complete(app, first, {"status": "continue", "delegation": {
+        "agentId": b["id"], "objective": "Check login", "acceptanceCriteria": ["Pass"], "expectedOutputs": ["Log"],
+    }})
+    [child] = app.state.registry.take_commands("node_a", "node_token")
+    assert child["state"]["agent_role"] == "tester"
+    assert child["state"]["agent_sdlc_stage"] == "verification"
+    assert child["state"]["agent_role_level"] == "senior"
+    complete(app, child, {"status": "done", "evidence": ["Pass"]})
+    [resume] = app.state.registry.take_commands("node_a", "node_token")
+    assert resume["logicalAgentId"] == a["id"]
+
+
+def test_explicit_delegate_dispatches_selected_agent_then_returns(env):
+    app, client, a, b = setup_agents(env)
+    assert client.post("/api/v1/agent-runs", json={
+        "taskGoal": "Build", "assignments": [{"agentId": a["id"]}],
+    }).status_code == 202
+    [first] = app.state.registry.take_commands("node_a", "node_token")
+    complete(app, first, {"status": "done", "evidence": ["Built"]})
+    app.state.agent_store.update_agent(b["id"], {"defaultRole": "reviewer"})
+    url = f"/api/v1/threads/{first['sessionId']}/messages"
+    body = {"addressAgentIds": [a["id"]], "delegateAgentId": b["id"], "text": "Check login",
+            "idempotencyKey": "explicit-check"}
+    response = client.post(url, json=body)
+    assert response.status_code == 202, response.text
+    assert client.post(url, json=body).status_code == 202
+    [child] = app.state.registry.take_commands("node_a", "node_token")
+    assert child["logicalAgentId"] == b["id"]
+    assert child["phase"] == "review"
+    assert child["state"]["agent_role"] == "reviewer"
+    complete(app, child, {"status": "done", "evidence": ["Checks passed"]})
+    [resume] = app.state.registry.take_commands("node_a", "node_token")
+    assert resume["logicalAgentId"] == a["id"]
+    assert "Checks passed" in str(resume["state"])
+    complete(app, resume, {"status": "done", "evidence": ["Verified"]})
+    client.patch(f"/api/v1/agents/{a['id']}", json={"delegationAgentIds": []})
+    assert client.post(url, json={**body, "idempotencyKey": "forbidden"}).status_code in (400, 409)
+    assert not app.state.registry.take_commands("node_a", "node_token")

@@ -102,23 +102,35 @@ the change through an explicit assignment edit or an owner-applied Project Task
 proposal. This applies equally to Project and standalone work.
 _Avoid_: Executor, CLI
 
+<a id="agent-role"></a>
+
 **Agent Role**:
-The part a Logical Agent plays in a shared round. Stored and sent by id
-(`researcher`, `product_manager`, `data`, `planner`, `designer`, `implementer`,
-`frontend_engineer`, `backend_engineer`, `fullstack_engineer`, `fixer`, `tester`,
-`security`, `performance`, `writer`, `devops`, `operations`,
-`reviewer` — the order a Pipeline round takes them, and the order every picker
-offers), shown to people and agents by title: Research Analyst, Product
-Manager, Data Analyst, Architect, Interaction Designer, Software Engineer,
-Frontend Engineer, Backend Engineer, Full-Stack Engineer, Bug Fixer, QA Engineer,
-Security Engineer, Performance Engineer, Technical Writer,
-DevOps Engineer, Operations, Code Reviewer. Research, product management, data,
-design, security, performance, writing, DevOps, and Operations are specialists.
-The three engineering roles share the Software Engineer's Pipeline stage and
-can fill the Build and Review builder slot with their own charters.
-Operations handles launch communications, user adoption, and feedback. DevOps
-handles infrastructure and deployment. Build and review reserves the reviewer
-slot for other roles. Each role carries a charter
+The responsibility a Logical Agent takes for its part of a round. Relay groups
+roles by software development lifecycle (SDLC) stage. Each stage describes
+the primary deliverable. A role can contribute earlier or return for repairs.
+
+| Stage | Roles and stored IDs | Handoff |
+| --- | --- | --- |
+| Discovery and requirements | Research Analyst (`researcher`), Product Manager (`product_manager`), Data Analyst (`data`) | Evidence, scope and acceptance criteria |
+| Architecture | Architect (`planner`) | Interfaces, risks and verification plan |
+| Interaction design | Interaction Designer (`designer`) | User flows, states and accessibility needs |
+| Implementation and maintenance | Software Engineer (`implementer`), Frontend Engineer (`frontend_engineer`), Backend Engineer (`backend_engineer`), Full-Stack Engineer (`fullstack_engineer`), Bug Fixer (`fixer`) | Changes, tests and regression evidence |
+| Testing and verification | QA Engineer (`tester`), Security Engineer (`security`), Performance Engineer (`performance`) | Reproducible checks, findings and benchmarks |
+| Code review | Code Reviewer (`reviewer`) | Blocking findings and evidence for rechecking fixes |
+| Documentation | Technical Writer (`writer`) | Verified usage, migration guidance and limitations |
+| Deployment | DevOps Engineer (`devops`) | Readiness, monitoring and rollback plan |
+| Operations and feedback | Operations (`operations`) | Adoption, support feedback and follow-up work |
+
+Pipeline and Lead delegation sort participating specialists in this order,
+preserving input order within a stage. Custom Workflows keep their configured
+steps. A stage grants no new permission to deploy or publish. The Bug Fixer
+handles maintenance throughout the lifecycle. Failures go back for repair
+and retesting, and rollout feedback informs new requirements.
+
+Execute and review gives preference to the implementation roles for the
+builder slot. It excludes Research, Product Management, Data, Design, Security,
+Performance, Writing, DevOps and Operations from the reviewer slot.
+Each role carries a charter
 (`backend/relay/core/role_charters.py`) saying what it delivers and what it
 leaves to the others. An optional **Role Level** (`roleLevel`: `junior` or
 `senior`) qualifies an Agent Role's seniority on a Logical Agent or Team
@@ -161,6 +173,10 @@ Project Agent roster, checked again before dispatch. Task and Automation
 Handoffs also stay within that roster and retain the original work scope.
 All eligible Agents are available by default, including Agents created later.
 The User may restrict the requesting Agent's targets or disable delegation.
+For an individual action, the requester sees each candidate's role, SDLC
+stage, optional level and runtime. Choosing Delegate on a mention supplies the objective
+directly. The selected Agent works first and the requester verifies its result.
+Both turns use their own role and applicable Project instructions.
 _Avoid_: Handoff (which transfers the next turn without a return obligation),
 subagent (an Agent Runtime's own internal child, not a Logical Agent)
 
@@ -171,7 +187,10 @@ confirms a runtime failure. This includes a quota rejection that the Agent
 Runtime could not recover from, even if the CLI exits successfully. A usage
 warning alone does not trigger a Handoff.
 Automatic handoff uses the failing Agent's allowed
-targets and prefers a different Agent Runtime when one is eligible. The
+targets. It prefers a different Agent Runtime for the same role or a
+compatible implementation role. A specialist needs a replacement in the
+same role, even when another specialist shares its stage. With no suitable
+target the run fails and the User can choose a manual Handoff. Manual Handoffs use the selected eligible Agent. The
 receiving Agent continues the original work with the failure and prior output
 in its handoff context.
 

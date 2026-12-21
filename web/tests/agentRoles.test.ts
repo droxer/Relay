@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it } from "node:test";
 
-import { AGENT_ROLE_LEVEL_OPTIONS, AGENT_ROLE_OPTIONS } from "../src/domain-types/agents.js";
+import { AGENT_ROLE_LEVEL_OPTIONS, AGENT_ROLE_OPTIONS, SDLC_STAGES } from "../src/domain-types/agents.js";
 import { PROJECT_ROLE_LEVEL_OPTIONS, PROJECT_ROLE_OPTIONS } from "../src/domain-types/projects.js";
 import { previewSlots, turnSlot } from "../src/lib/collaborationStyle.js";
 
@@ -11,6 +11,7 @@ const LOCALES = ["en", "zh-CN", "zh-TW"];
 
 interface Strings {
   collab_style: Record<string, string>;
+  sdlc: Record<string, string>;
   role_hints: Record<string, string>;
   role_levels: Record<string, string>;
   role_level_hints: Record<string, string>;
@@ -49,6 +50,13 @@ describe("agent role vocabulary", () => {
     assert.equal(turnSlot({ role: "operations" }, "pipeline"), "operations");
   });
 
+  it("previews review before release and operations for an unordered roster", () => {
+    const roles = ["operations", "devops", "reviewer", "writer", "tester", "implementer"];
+    const preview = previewSlots(roles.map(role => ({ id: role, role })), undefined, "pipeline");
+    assert.deepEqual(preview.slots.map(slot => slot.memberId),
+      ["implementer", "tester", "reviewer", "writer", "devops", "operations"]);
+  });
+
   it("offers roles in the order a Pipeline round takes them", () => {
     const order = previewSlots(
       AGENT_ROLE_OPTIONS.map((role) => ({ id: role, role })),
@@ -67,6 +75,7 @@ describe("agent role vocabulary", () => {
   it("names every role and level wherever people choose one", () => {
     for (const locale of LOCALES) {
       const copy = strings(locale);
+      for (const { id } of SDLC_STAGES) assert.ok(copy.sdlc[id], `${locale} sdlc.${id}`);
       for (const role of AGENT_ROLE_OPTIONS) {
         assert.equal(typeof copy.project.roles[role], "string", `${locale} project.roles.${role}`);
         assert.equal(typeof copy.team_work[`role_${role}`], "string", `${locale} team_work.role_${role}`);

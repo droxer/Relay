@@ -28,6 +28,8 @@ vi.mock("@/components/ui/select", () => {
       const { value } = useContext(SelectContext);
       return <span>{typeof children === "function" ? children(value) : String(value)}</span>;
     },
+    SelectGroup: ({ children }: { children: ReactNode }) => <div role="group">{children}</div>,
+    SelectLabel: ({ children }: { children: ReactNode }) => <span>{children}</span>,
     SelectContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,
     SelectItem: ({ value, children, "aria-label": label }: { value: unknown; children: ReactNode; "aria-label"?: string }) => {
       const choice = useContext(SelectContext);
@@ -50,6 +52,8 @@ it("saves the agent's own role with the rest of the profile form", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: "agents_page.edit_profile" }));
   expect(screen.getByRole("combobox", { name: "admin.v2.agent_role_label" })).toBeTruthy();
+  expect(screen.getByText("sdlc.verification")).toBeTruthy();
+  expect(screen.getByText("sdlc.deployment")).toBeTruthy();
   fireEvent.click(screen.getByRole("option", { name: "admin.v2.agent_role.reviewer" }));
   // Picking a role is a draft like every other field; nothing saves until Save.
   expect(updateOwnUserAgent).not.toHaveBeenCalled();

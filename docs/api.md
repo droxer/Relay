@@ -133,7 +133,9 @@ self, and cross-Computer targets answer 400. The setting is event-sourced in
 the Agent snapshot and returned with Agent records.
 
 On a Computer advertising `direct-delegation` and `work-results`, an individual
-action round exposes eligible targets to its runtime. An Agent requests work
+action round exposes eligible targets with their role, SDLC stage
+(`sdlcStage`), optional level and runtime. The receiving Agent gets its
+own `agent_sdlc_stage` in the run state. This includes standalone and Project Tasks. An Agent requests work
 through the existing daemon result envelope, using outer `status: "continue"`
 and `work: {status: "continue", delegation: {agentId, objective, context?,
 acceptanceCriteria, expectedOutputs}}`. The conductor validates this untrusted
@@ -142,6 +144,14 @@ on the Project Agent roster. A `collaboration.round.started` manifest with
 `source: "direct_delegation"` records the requester, delegate, objective,
 deliverables, criteria, and the delegate/return assignment ids in `delegation`.
 The existing thread event stream carries the manifest and attributed runs.
+
+For an explicit Delegate action, send `POST /api/v1/threads/{id}/messages`
+with `intent` set to `accomplish`, one requester in `addressAgentIds`,
+the selected `delegateAgentId` and the objective in `text` (up to 4,000
+characters). The message cannot also include attachments, a leading mention,
+a Workflow, or an approval. The same eligibility checks apply. The message
+round records the delegation and starts with the delegate. The requester
+then verifies the result. Changing the target changes the retry identity.
 
 `GET /api/v1/tasks` returns up to 25 Task records per page, newest update first.
 Pass `limit` (1–50) to change the page size and `cursor=nextCursor` for the

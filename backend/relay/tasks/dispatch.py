@@ -186,6 +186,11 @@ class TaskDispatcher:
         if node is None:
             return self._node_unavailable_result()
 
+        self.run_assignments = compile_assignment_work_graph(
+            self.run_assignments,
+            purpose="accomplish",
+            team_snapshot=self.team_snapshot,
+        )
         claim_result = self._claim_task()
         if claim_result:
             return claim_result
@@ -397,11 +402,6 @@ class TaskDispatcher:
         # compile_assignment_work_graph preserves the snapshot key on each
         # assignment, so the manifest in _run_request reuses this capture.
         self.team_snapshot = assignment_team_snapshot(self.run_assignments)
-        self.run_assignments = compile_assignment_work_graph(
-            self.run_assignments,
-            purpose="accomplish",
-            team_snapshot=self.team_snapshot,
-        )
         if (
             self.task.get("assignedAgentId") or self.task.get("assignedTeamId") or self.task.get("assignedWorkflowId")
         ) and self.task.get("status") == "backlog":

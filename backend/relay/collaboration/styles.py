@@ -8,31 +8,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from ..core.models import ENGINEER_SPECIALTY_ROLES
+from ..core.models import SDLC_ROLES
 from ..core.workflow_selection import selected_workflow_id, predefined_style
 
 # Solo is an internal one-member fallback.
 COLLABORATION_STYLES: tuple[str, ...] = ("build_review", "pipeline", "lead_led")
 DEFAULT_COLLABORATION_STYLE = "build_review"
 LEAD_LED = "lead_led"
-BUILDER_ROLES = frozenset({"implementer", *ENGINEER_SPECIALTY_ROLES, "fixer"})
-# Research answers questions before planning commits to them, then design,
-# then the builders, then verification and delivery work, and review last.
-# Lead planning, the lead-led member order and Pipeline all sort by this.
-ROLE_STAGE: dict[str, int] = {
-    "researcher": 0,
-    "product_manager": 0,
-    "data": 0,
-    "planner": 1,
-    "designer": 2,
-    **dict.fromkeys(BUILDER_ROLES, 3),
-    "tester": 4,
-    "security": 4,
-    "performance": 4,
-    "writer": 4,
-    "devops": 4,
-    "operations": 4,
-    "reviewer": 5,
+BUILDER_ROLES = frozenset(SDLC_ROLES["implementation"])
+ROLE_STAGE = {
+    role: index for index, roles in enumerate(SDLC_ROLES.values()) for role in roles
 }
 # Specialists hand their work to the builders; Build and review never casts
 # one as the reviewer, and a team of them is better served by Pipeline.

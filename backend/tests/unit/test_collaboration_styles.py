@@ -115,10 +115,10 @@ def test_pipeline_researches_before_planning_and_designs_before_building() -> No
         _agent("dev", "implementer"), _agent("plan", "planner"), _agent("doc", "writer"),
         _agent("ux", "designer"), _agent("rev", "reviewer"), _agent("res", "researcher"),
         _agent("pm", "product_manager"), _agent("sec", "security"), _agent("perf", "performance"),
-        _agent("ops", "operations"),
+        _agent("ops", "operations"), _agent("deploy", "devops"),
     ]
     assert [agent["id"] for agent in pipeline_order(agents)] == [
-        "res", "pm", "plan", "ux", "dev", "doc", "sec", "perf", "ops", "rev",
+        "res", "pm", "plan", "ux", "dev", "sec", "perf", "rev", "doc", "deploy", "ops",
     ]
 
 

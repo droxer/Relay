@@ -66,6 +66,7 @@ def _transfer(
         "taskId": task_id, "roundId": round_id, "kind": kind,
         "from": source, "to": target, "stage": _stage(receiver, resume, status, kind == "delegate"),
         "runId": (receiver or {}).get("id"),
+        **{key: receiver[key] for key in ("role", "roleLevel") if receiver and receiver.get(key)},
         "description": (description or "")[:500],
         "note": (report.get("note") or "")[:500],
         "evidence": [item[:300] for item in (report.get("evidence") or [])[:3]],

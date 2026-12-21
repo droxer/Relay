@@ -24,7 +24,7 @@ def normalize_agent_role_map(value: Any) -> dict[str, str]:
 def effective_role_for_assignment(
     node: dict[str, Any], assignment: dict[str, Any]
 ) -> str | None:
-    explicit_role = assignment.get("role")
+    explicit_role = assignment.get("role") or assignment.get("agentDefaultRole")
     if explicit_role in AGENT_ROLES:
         return explicit_role
     agent = assignment.get("executorKind") or assignment.get("agent")

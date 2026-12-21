@@ -247,3 +247,23 @@ def test_interrupted_handoff_finalization_replays_once(env, monkeypatch):
     session = session_store.get_session(first["sessionId"])
     assert sum(event["type"] == "agent.completed" for event in session["events"]) == 1
     assert sum(round_["source"] == "runtime_failure_handoff" for round_ in session["collaborationRounds"]) == 1
+
+
+def test_runtime_handoff_avoids_an_unrelated_specialist(env):
+    app, client = env
+    _register_node(app, ["handoff-validation", "relay-thread-records"])
+    source = _create_agent(client, displayName="API", defaultRole="backend_engineer")
+    writer = _create_agent(client, displayName="Docs", defaultRole="writer")
+    other = _create_agent(client, displayName="Backup", defaultRole="backend_engineer")
+    _login_alice(client)
+    client.patch(f"/api/v1/agents/{source['id']}", json={"delegationAgentIds": [writer["id"], other["id"]]})
+    assert client.post("/api/v1/agent-runs", json={
+        "taskGoal": "Finish API", "assignments": [{"agentId": source["id"], "brief": "Keep v1 compatible."}],
+    }).status_code == 202
+    [command] = app.state.registry.take_commands("node_a", "node_token")
+    finish(app, command, "run.failed")
+    [next_command] = app.state.registry.take_commands("node_a", "node_token")
+    assert next_command["logicalAgentId"] == other["id"]
+    assert next_command["state"]["agent_role"] == "backend_engineer"
+    assert next_command["state"]["agent_sdlc_stage"] == "implementation"
+    assert "Keep v1 compatible." in next_command["state"]["assignment_brief"]

@@ -3,7 +3,7 @@ from copy import deepcopy
 import pytest
 
 from relay.collaboration.work import validate_work_result
-from relay.collaboration.policy import next_work_transition, decide_failure
+from relay.collaboration.policy import next_work_transition, decide_failure, select_handoff_target
 from relay.collaboration.delegation import compile_delegation
 from store_fixtures import make_agent_store
 
@@ -92,3 +92,19 @@ def test_compilation_refuses_unauthorized_or_cross_computer_target(target):
 def test_direct_delegation_does_not_replace_team_or_discussion_contracts(patch):
     with pytest.raises(ValueError, match="individual action"):
         compile_delegation([{"assignmentId": "a1", "agentId": "a", **patch}], 0, proposal(), [])
+
+
+def test_handoff_ranks_specialties_and_refuses_unrelated_work():
+    source = {"role": "backend_engineer", "executorKind": "codex"}
+    same = {**source, "agentId": "same"}
+    writer = {"role": "writer", "executorKind": "claude"}
+    generalist = {"role": "fullstack_engineer", "executorKind": "claude"}
+    exact = {"role": "backend_engineer", "executorKind": "claude"}
+    assert select_handoff_target(source, [writer]) is None
+    for specialist in ("tester", "reviewer", "security", "devops", "operations"):
+        assert select_handoff_target({**source, "role": specialist}, [generalist]) is None
+    assert select_handoff_target({**source, "role": "tester"}, [{**same, "role": "security"}]) is None
+    assert select_handoff_target(source, [writer, same]) == same
+    assert select_handoff_target(source, [same, generalist]) == generalist
+    assert select_handoff_target(source, [generalist, exact]) == exact
+    assert select_handoff_target({"role": "writer", "executorKind": "claude"}, [generalist, writer]) == writer

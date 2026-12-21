@@ -3321,6 +3321,17 @@
     "sort_option_descending": "{{column}} ↓",
     "pagination_range_compact": "Page {{page}} of {{pageCount}} · {{total}}"
   },
+  "sdlc": {
+    "requirements": "Discovery & requirements",
+    "architecture": "Architecture",
+    "design": "Interaction design",
+    "implementation": "Implementation & maintenance",
+    "verification": "Testing & verification",
+    "review": "Code review",
+    "documentation": "Documentation",
+    "deployment": "Deployment",
+    "operations": "Operations & feedback"
+  },
   "role_hints": {
     "researcher": "Finds the facts and options before anyone plans.",
     "product_manager": "Defines user value, scope, priority, and acceptance criteria.",
@@ -4572,6 +4583,7 @@
     "evidence_note": "The record is the agent's own notes. It is not acceptance."
   },
   "transfer": {
+    "owner": "Responsible agent · @{{owner}}",
     "completed": "@{{to}} finished this turn",
     "title": "Agent activity",
     "delegate": "@{{from}} delegated to @{{to}}",
@@ -4592,10 +4604,9 @@
     "action_direct": "Message",
     "action_delegate": "Delegate",
     "action_handoff": "Hand off",
-    "hint_delegate": "Ask {{requester}} to delegate to {{target}} and check the result.",
+    "hint_delegate": "{{target}} works first, then {{requester}} verifies the result.",
     "hint_handoff": "{{target}} takes the next turn. No return is required.",
     "text_only": "Remove attachments to delegate or hand off.",
-    "request": "Please use Direct Delegation to ask {{target}} [{{targetId}}] to do the following, then verify the result and reply. If delegation is unavailable, explain why.",
     "evidence": "View evidence ({{count}})",
     "follow_up": "Ask @{{target}}",
     "can_delegate_to": "Can delegate to",

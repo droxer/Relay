@@ -163,6 +163,12 @@ def _preview_cases() -> list[dict[str, Any]]:
     for role in ("frontend_engineer", "backend_engineer", "fullstack_engineer"):
         members = [{"id": "lead", "role": "reviewer"}, {"id": "engineer", "role": role}]
         cases.extend({"style": style, "leadId": "lead", "members": members} for style in COLLABORATION_STYLES)
+    release = ["operations", "devops", "writer", "reviewer", "security", "tester", "backend_engineer"]
+    for style in ("pipeline", "lead_led"):
+        cases.append({
+            "style": style, "leadId": "operations",
+            "members": [{"id": role, "role": role} for role in release],
+        })
     return cases
 
 

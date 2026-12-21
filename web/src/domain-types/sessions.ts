@@ -94,6 +94,7 @@ export interface AgentRunInput {
 }
 
 export interface ThreadMessageInput {
+  delegateAgentId?: string;
   attachmentIds?: string[];
   workflowId?: string;
   style?: CollaborationStyle;

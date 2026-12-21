@@ -166,6 +166,7 @@ async def submit_thread_message(
         text=text,
         attachment_ids=images,
         purpose=purpose,  # type: ignore[arg-type]
+        delegate_agent_id=body.delegate_agent_id,
         address_agent_ids=body.supplied_address_agent_ids(),
         address_team_id=body.address_team_id or None,
         idempotency_key=body.idempotency_key or None,
@@ -184,6 +185,11 @@ async def submit_thread_message(
         if replay is None:
             mention_owner_id = session["ownerUserId"] if actor["isAdmin"] else actor["userId"]
             mentioned = await run_in_threadpool(_message_mentions, ctx, session, mention_owner_id, text)
+            if intent.delegate_agent_id is not None and (
+                mentioned or len(intent.address_agent_ids) != 1 or intent.purpose != "accomplish"
+                or images or intent.question_id or intent.approve or style or not intent.delegate_agent_id.strip()
+            ):
+                raise HTTPException(400, "Delegation requires one requester, one target and a text objective.")
             resolved = replace(intent, address_agent_ids=mentioned or intent.address_agent_ids)
             if resolved.address_team_id and resolved.address_agent_ids:
                 raise HTTPException(400, {

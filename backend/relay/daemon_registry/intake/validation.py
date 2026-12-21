@@ -211,21 +211,25 @@ class RunTargetValidationMixin(NodeBackendState):
             resolved_assignments.append(resolved)
         return {**request, "assignments": resolved_assignments}
 
-    def _project_task_delegation_request(self, request: dict[str, Any]) -> dict[str, Any]:
-        """Manual and scheduled Project work share the individual delegation contract."""
+    def _task_delegation_request(self, request: dict[str, Any]) -> dict[str, Any]:
+        """Manual and scheduled tasks share the individual delegation contract."""
         collaboration = request.get("collaboration") or {}
         manifest = collaboration.get("manifest") or {}
         assignments = request["assignments"]
         if (
-            not request.get("taskId") or not request.get("projectId")
+            not request.get("taskId")
             or len(assignments) != 1 or manifest.get("teamSnapshot") or manifest.get("workflow")
             or manifest.get("style") or manifest.get("projectSetup") or "delegationCandidates" in manifest
             or assignments[0].get("mode", "action") != "action"
             or not assignments[0].get("agentId")
         ):
             return request
-        project = self.project_store.get_project(request["projectId"]) if self.project_store else None
-        if not project:
+        project = None
+        if project_id := request.get("projectId"):
+            project = self.project_store.get_project(project_id) if self.project_store else None
+            if not project:
+                return request
+        elif manifest.get("projectSnapshot") or assignments[0].get("projectSnapshot"):
             return request
         candidates = delegation_candidates(self, assignments[0], project=project)
         return {**request, "collaboration": {**collaboration, "manifest": {
@@ -279,6 +283,8 @@ class RunTargetValidationMixin(NodeBackendState):
             node = self.registry.get(node_id)
             assert node is not None
             snapshot = assignment.get("teamSnapshot") or assignment.get("projectSnapshot") or {}
+            if assignment.get("delegatedByAgentId") and not has_capability(node, DAEMON_CAPABILITY_WORK_RESULTS):
+                raise ValueError("Delegation requires a daemon with work-results support.")
             if snapshot.get("workContractVersion") == 1 and not has_capability(node, DAEMON_CAPABILITY_WORK_RESULTS):
                 scope = "team" if assignment.get("teamSnapshot") else "Project Workflow"
                 raise ValueError(f"This {scope} requires a daemon with work-results support. Upgrade the daemon before dispatch.")

@@ -157,7 +157,7 @@ it("keeps task transfers visible without a Workflow and excludes other work in t
     description: "Check the patch", note: "Patch reviewed", evidence: ["12 tests passed"], result: "done",
   } as const;
   thread.taskTransfers = [
-    { ...transfer, evidence: [...transfer.evidence] },
+    { ...transfer, role: "tester", evidence: [...transfer.evidence] },
     { ...transfer, roundId: "other", taskId: "other", description: "Another task", evidence: [] },
     { ...transfer, roundId: "h", kind: "recovery", stage: "queued", description: "Resume the patch", evidence: [], result: null, note: "" },
   ];
@@ -172,6 +172,8 @@ it("keeps task transfers visible without a Workflow and excludes other work in t
   expect(within(section).getByText("transfer.reassigned")).toBeTruthy();
   expect(within(section).getByText("12 tests passed")).toBeTruthy();
   const receipt = within(section).getByText("transfer.delegate").closest("details")!;
+  expect(within(receipt).getByText("transfer.owner")).toBeTruthy();
+  expect(within(receipt).getByText("admin.v2.agent_role.tester")).toBeTruthy();
   fireEvent.click(within(receipt).getByRole("link", { name: "backlog.open_thread" }));
   expect(open).toHaveBeenCalledWith("ordinary");
 });

@@ -488,7 +488,7 @@ def compile_proposed_plan(
             assignmentId=str(uuid5(NAMESPACE_URL, f"{round_id}:plan:{index}")),
             # The lead supplies the task boundary; the standing role charter
             # still governs how the specialist carries it out.
-            brief=f"{objective.strip()}\n\n{role_charter(template.get('role'))}",
+            brief=f"{objective.strip()}\n\n{role_charter(template.get('role'), template.get('roleLevel'))}",
             acceptanceCriteria=list(
                 dict.fromkeys([*template.get("acceptanceCriteria", []), *criteria])
             ),
@@ -499,7 +499,7 @@ def compile_proposed_plan(
         selected.add(agent_id)
     if required - selected:
         raise IncompleteTeamPlan(required - selected)
-    # Verification/review may not precede writes, even if proposed out of order.
+    # Preserve lifecycle order even when the lead lists release work before review.
     compiled[1:] = sorted(compiled[1:], key=lambda item: role_stage(item.get("role")))
     final = next(
         (deepcopy(item) for item in reversed(assignments) if item.get("synthesizer")),

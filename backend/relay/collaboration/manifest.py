@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..core.role_charters import role_charter
 from ..core.ids import new_relay_id
 from ..core.project_roles import round_manager_context
 from ..core.team_workflows import is_workflow_team
@@ -246,6 +247,8 @@ def _work_objective(
     brief = assignment.get("brief")
     if isinstance(brief, str) and brief.strip():
         objective = brief.strip()
+    elif assignment.get("role") and assignment.get("mode", "action") == "action":
+        objective = role_charter(assignment["role"], assignment.get("roleLevel"))
     else:
         objective = {
             "discussion": "Contribute to the team's discussion.",

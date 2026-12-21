@@ -65,6 +65,7 @@ export interface AgentState {
   runtime_input_unconfirmed?: true;
   /** The job this run is doing within its team, e.g. "reviewer". */
   agent_role?: string;
+  agent_sdlc_stage?: string;
   /** Optional seniority level for the role, e.g. "junior" or "senior". */
   agent_role_level?: string;
   /** Concrete scope owned by this member within the shared team goal. */
@@ -96,7 +97,7 @@ export interface AgentState {
    * read it back; absent means nothing will consume what the agent writes.
    */
   work_result_required?: boolean;
-  delegation_candidates?: Array<{ agentId: string; name: string }>;
+  delegation_candidates?: Array<{ agentId: string; name: string; role?: string; roleLevel?: string; sdlcStage?: string; executorKind?: AgentName }>;
   delegation_return?: string;
   work_messages?: Array<Record<string, unknown>>;
   work_question?: string;
@@ -104,7 +105,7 @@ export interface AgentState {
   work_acceptance_criteria?: string[];
   work_expected_outputs?: string[];
   work_predecessor_results?: Record<string, unknown>;
-  team_plan_candidates?: Array<{ agentId: string; role?: string; responsibility?: string; required: boolean }>;
+  team_plan_candidates?: Array<{ agentId: string; role?: string; sdlcStage?: string; responsibility?: string; required: boolean }>;
   /** Present on a project setup round: what the owner asked for, the agents
    *  the proposal may staff, and where to write the proposal. */
   project_setup?: ProjectSetupBrief;

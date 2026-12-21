@@ -273,7 +273,14 @@ def resolve_agent_assignments(
         placements_by_assignment.append(choices)
         selected_node_ids = set(choices)
         default_role = agent.get("defaultRole")
+        role = assignment.get("role") or default_role
         role_level = assignment.get("roleLevel") or agent.get("roleLevel")
+        profile_review = (
+            not assignment.get("role") and role == "reviewer"
+            and assignment.get("mode", "action") == "action"
+            and not assignment.get("coordinator") and not assignment.get("teamSnapshot")
+            and not assignment.get("workflowStepId")
+        )
         resolved.append(
             {
                 **assignment,
@@ -283,6 +290,8 @@ def resolve_agent_assignments(
                 "executorKind": agent["executorKind"],
                 "agentVersion": agent["version"],
                 **({"agentDefaultRole": default_role} if default_role else {}),
+                **({"role": role} if role else {}),
+                **({"phase": "review"} if profile_review else {}),
                 **({"roleLevel": role_level} if role_level else {}),
                 **(
                     {"agentInstructions": agent["instructions"]}

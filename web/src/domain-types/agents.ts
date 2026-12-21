@@ -32,29 +32,20 @@ export type AgentPlacementRoute = Pick<AgentPlacement,
   "id" | "daemonNodeId" | "runtimeNodeId" | "computerId" | "nodeDisplayName"
   | "desiredState" | "priority" | "nodeOwnership" | "nodeSandboxMode">;
 
-/** The roles an agent may hold, in the order a Pipeline round takes them —
-    the order every role picker offers. Mirrors AGENT_ROLES in
-    relay/core/models.py; the AgentRole type that relay-core already owns
-    keeps this list honest. */
-export const AGENT_ROLE_OPTIONS: readonly AgentRole[] = [
-  "researcher",
-  "product_manager",
-  "data",
-  "planner",
-  "designer",
-  "implementer",
-  "frontend_engineer",
-  "backend_engineer",
-  "fullstack_engineer",
-  "fixer",
-  "tester",
-  "security",
-  "performance",
-  "writer",
-  "devops",
-  "operations",
-  "reviewer",
-];
+/** Mirrors SDLC_ROLES in backend/relay/core/models.py. */
+export const SDLC_STAGES = [
+  { id: "requirements", roles: ["researcher", "product_manager", "data"] },
+  { id: "architecture", roles: ["planner"] },
+  { id: "design", roles: ["designer"] },
+  { id: "implementation", roles: ["implementer", "frontend_engineer", "backend_engineer", "fullstack_engineer", "fixer"] },
+  { id: "verification", roles: ["tester", "security", "performance"] },
+  { id: "review", roles: ["reviewer"] },
+  { id: "documentation", roles: ["writer"] },
+  { id: "deployment", roles: ["devops"] },
+  { id: "operations", roles: ["operations"] },
+] as const satisfies readonly { id: string; roles: readonly AgentRole[] }[];
+
+export const AGENT_ROLE_OPTIONS: readonly AgentRole[] = SDLC_STAGES.flatMap(({ roles }) => [...roles]);
 
 export const AGENT_ROLE_LEVEL_OPTIONS: readonly AgentRoleLevel[] = [
   "junior",

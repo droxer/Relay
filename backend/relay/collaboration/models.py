@@ -59,6 +59,7 @@ class MessageIntent:
     approve: bool = False
     # Internal only. HTTP message requests never set this.
     automation_report: bool = False
+    delegate_agent_id: str | None = None
 
 
 @dataclass(frozen=True)

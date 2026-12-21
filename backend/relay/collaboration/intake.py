@@ -36,6 +36,7 @@ class _PreparedRound:
     source: str
     purpose: str
     address: dict[str, Any]
+    delegate_agent_id: str | None = None
     style: str | None = None
     project_setup: dict[str, Any] | None = None
     task_id: str | None = None
@@ -78,6 +79,8 @@ def _scoped_idempotency_key(
 def _request_fingerprint(intent: _PreparedRound) -> str:
     payload = asdict(intent)
     payload.pop("idempotency_key", None)
+    if payload.get("delegate_agent_id") is None:
+        payload.pop("delegate_agent_id", None)
     if payload.get("connection_grants") is None:
         payload.pop("connection_grants", None)
     if not payload.get("attachment_ids"):
@@ -160,6 +163,7 @@ def _prepare_message(intent: MessageIntent) -> _PreparedRound:
         else {"kind": "room"}
     )
     return _PreparedRound(
+        delegate_agent_id=intent.delegate_agent_id,
         task_goal=intent.text or ("Describe the attached images." if intent.attachment_ids else ""),
         attachment_ids=intent.attachment_ids,
         session_id=intent.thread_id,

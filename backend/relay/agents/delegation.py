@@ -5,6 +5,7 @@ from typing import Any
 
 from ..core.agent_delegation import delegation_agent_ids
 from ..core.daemon_capabilities import DAEMON_CAPABILITY_DIRECT_DELEGATION, has_capability
+from ..core.role_charters import role_charter
 from ..core.project_roles import project_member_ids
 from .routing import resolve_agent_assignments
 
@@ -65,6 +66,7 @@ def delegation_candidates(
         ctx.agent_store.list_agents(supervisor_user_id=agent["supervisorUserId"])
         if target_ids is None else ctx.agent_store.get_agents_by_ids(target_ids)
     )
+    profiles = {member["agentId"]: member for member in (project or {}).get("members", [])}
     eligible = []
     for target in targets:
         if project and (target["id"] == project.get("botAgentId") or target["id"] not in members):
@@ -89,5 +91,8 @@ def delegation_candidates(
         # Retain the Project identity so delivery can recheck live membership.
         if project:
             target = {**target, "projectSnapshot": assignment.get("projectSnapshot") or {"projectId": project["id"]}}
-        candidates.append(target)
+        brief = role_charter(target.get("role"), target.get("roleLevel"))
+        if instructions := profiles.get(agent_id, {}).get("instructions"):
+            brief += f" Project instructions: {instructions}"
+        candidates.append({**target, "brief": brief})
     return candidates

@@ -11,6 +11,7 @@ import {
   useComposerConnections,
 } from "./ComposerAddMenu";
 import { defaultWorkflowId, RETIRED_WORKFLOW_ID } from "../../lib/workflowSelection";
+import { agentRoleLabel } from "../../lib/agentRoleLabel";
 import { sendShortcutLabel } from "../../lib/sendShortcut";
 import {
   ActionSend,
@@ -213,6 +214,7 @@ const ComposerView = forwardRef<ComposerHandle, {
   if (action && (action.sessionId !== sessionId || action.targetId !== singleTarget || action.requesterId !== requesterId)) {
     setAction(null);
   }
+  const targetRole = singleTarget && agentRoleLabel(logicalAgents.find(agent => agent.id === singleTarget), t);
   const canDelegate = requester && singleTarget && mentionCandidates.some(c => c.id === requester.id && c.eligible)
     && (requester.delegationAgentIds == null || requester.delegationAgentIds.includes(singleTarget));
   const highlightRef = useRef<HTMLDivElement | null>(null);
@@ -514,7 +516,7 @@ const ComposerView = forwardRef<ComposerHandle, {
                 </button>
               ))}
               {action ? <span role="status">{t(imageInput.images.length ? "delegation.text_only" : `delegation.hint_${action.kind}`,
-                { requester: requester?.displayName, target: targetName })}</span> : null}
+                { requester: requester?.displayName, target: targetRole ? `${targetName} (${targetRole})` : targetName })}</span> : null}
             </div>
           ) : null}
           <MentionPopup matches={mentions.matches} onPick={mentions.pick}>

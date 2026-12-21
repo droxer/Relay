@@ -24,11 +24,13 @@ from ...collaboration.policy import (
     ROUND_RESULT_STATE_KEY,
     advance_after_success,
     allows_runtime_failure_handoff,
+    select_handoff_target,
     decide_failure,
     next_work_transition,
     refused_plan_state,
 )
 from ...core.ids import now_iso
+from ...core.role_charters import role_charter
 from ...projects.context import (
     context_suggestions_from_run,
     merge_context_suggestions,
@@ -87,11 +89,7 @@ class RunTransitionMixin(RegistryState):
             candidates = [target for target in candidates if target["executorKind"] in IMAGE_ATTACHMENT_AGENTS]
         if not has_capability(sandbox, DAEMON_CAPABILITY_AGENT_MODEL):
             candidates = [target for target in candidates if not target.get("agentModel")]
-        return min(
-            candidates,
-            key=lambda target: target["executorKind"] == assignment["executorKind"],
-            default=None,
-        )
+        return select_handoff_target(assignment, candidates)
 
     def _handoff_after_runtime_failure(
         self, run_request: dict[str, Any], terminal_claim_id: str, state: dict[str, Any],
@@ -102,9 +100,14 @@ class RunTransitionMixin(RegistryState):
         parent = state.get(COLLABORATION_MANIFEST_STATE_KEY) or {}
         project = parent.get("projectSnapshot") or source.get("projectSnapshot")
         round_id = f"round_handoff_{run_request['currentRunId']}"
+        # A standalone assignment can carry a narrower brief than the thread goal.
+        # Project instructions belong to the original member and must stay there.
+        objective = source.get("workObjective")
+        if not project and objective and objective != role_charter(source.get("role"), source.get("roleLevel")):
+            target = {**target, "brief": f"{target['brief']}\n\n{objective}"}
         target = {
             **target,
-            **{key: source[key] for key in ("workObjective", "acceptanceCriteria", "expectedOutputs") if key in source},
+            **{key: source[key] for key in ("acceptanceCriteria", "expectedOutputs") if key in source},
             "assignmentId": f"{round_id}_1",
         }
         assignments = compile_assignment_work_graph([target], purpose="accomplish", team_snapshot=None)

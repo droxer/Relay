@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from .models import COLLABORATION_MANIFEST_STATE_KEY, RUNTIME_FAILURE_HANDOFF
-from .styles import collaboration_snapshot
+from .styles import BUILDER_ROLES, collaboration_snapshot
 from .work import (
     IncompleteTeamPlan,
     MAX_REPAIRS,
@@ -96,6 +96,29 @@ class FailureDecision:
     kind: Literal["repair", "continue", "fail"]
     next_index: int | None
     state: dict[str, Any]
+
+
+def select_handoff_target(
+    source: dict[str, Any], candidates: list[dict[str, Any]],
+) -> dict[str, Any] | None:
+    """Replace a failed runtime without changing the work to a different SDLC stage."""
+    role = source.get("role") or source.get("agentDefaultRole")
+    generalists = {"implementer", "fullstack_engineer"}
+    compatible = {role}
+    if role in generalists or role == "fixer":
+        compatible.update(BUILDER_ROLES)
+    elif role in BUILDER_ROLES:
+        compatible.update(generalists)
+    if role:
+        candidates = [item for item in candidates if item.get("role") in compatible]
+
+    def rank(item: dict[str, Any]) -> tuple[bool, bool]:
+        return (
+            item["executorKind"] == source["executorKind"],
+            bool(role) and item.get("role") != role,
+        )
+
+    return min(candidates, key=rank, default=None)
 
 
 def allows_runtime_failure_handoff(run_request: dict[str, Any], session: dict[str, Any]) -> bool:

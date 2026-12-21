@@ -172,7 +172,7 @@ def test_lead_plan_delivers_specialist_charter_with_planned_objective(role):
     items = team_member_assignments(
         [
             {"id": "lead", "executorKind": "codex", "defaultRole": "planner"},
-            {"id": "specialist", "executorKind": "codex", "defaultRole": role},
+            {"id": "specialist", "executorKind": "codex", "defaultRole": role, "roleLevel": "senior"},
         ],
         team={"id": "team", "leadAgentId": "lead", "memberAgentIds": ["lead", "specialist"]},
     )
@@ -195,6 +195,7 @@ def test_lead_plan_delivers_specialist_charter_with_planned_objective(role):
 
     assert objective in delivered["brief"]
     assert ROLE_CHARTERS[role] in delivered["brief"]
+    assert "Senior level" in delivered["brief"]
     assert delivered["workObjective"] == delivered["brief"]
     assert original == before
 

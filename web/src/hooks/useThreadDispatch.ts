@@ -168,7 +168,8 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
       }
       const requester = composerLogicalAgents.find(agent => agent.id === requesterId);
       if (!objective || !requester || (requester.delegationAgentIds != null && !requester.delegationAgentIds.includes(targetId))) return false;
-      raw = [t("delegation.request", { target: target.text, targetId }), objective].join("\n");
+      raw = objective;
+      intent = "accomplish";
     }
     // A team picked while staging a new thread turns the message into a team
     // thread: no single-agent routing, the backend expands the roster.
@@ -225,7 +226,9 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
     }
     // Echo the turn immediately. For a continued session we mint the message id
     // here and hand it to the backend so the persisted event reconciles by id.
+    const delegateAgentId = mentionAction?.kind === "delegate" ? mentionAction.targetId : undefined;
     const messageOperationKey = threadMessageOperationKey({
+      delegateAgentId,
       sessionId: sessionId ?? JSON.stringify([sendKey, pendingTeam?.id, requestedStyle, activeProject?.id, selectedThreadNodeId, connectionGrants ?? []]),
       attachmentIds,
       text: goal,
@@ -248,7 +251,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
           workflowId: !mentionAction && roundTeam.teamId && requestedStyle ? `preset:${requestedStyle}` : undefined,
           questionId,
           approve,
-        }), attachmentIds } }
+        }), ...(delegateAgentId ? { delegateAgentId } : {}), attachmentIds } }
       : { kind: "create", id: userMessageId, text: raw, input: {
           taskGoal: goal,
           attachmentIds,

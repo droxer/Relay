@@ -52,6 +52,24 @@ Predefined Workflows are retired. Saved Tasks and Automations still dispatch in
 role order, and existing runs can finish. Create a Custom Workflow when
 assigning new work, or set one as the default in the Team's Workflow library.
 
+### How roles affect the order
+
+For a saved Pipeline or Lead delegation round, Relay orders participating
+specialists by [SDLC stage](../../CONTEXT.md#agent-role). Requirements,
+architecture and design precede implementation. Testing and code review
+come before documentation, deployment and operations. Relay skips stages
+without participants. A lead still coordinates and summarizes the work.
+
+In a Custom Workflow, your step order and approval settings take precedence.
+For a release that requires sign-off, put an approval on the deployment
+step. Assigning the DevOps role alone grants no deployment permission.
+
+For individual work, use Delegate to request a different specialty while
+keeping the original Agent responsible for verification. Use Hand off to
+give another Agent the next turn. Automatic recovery from runtime failure
+requires an eligible Agent in the same role or a compatible implementation
+role. If no suitable Agent is available, choose a recipient manually.
+
 ## Run steps in parallel
 
 In the Workflow editor, open a step and choose **In parallel with previous step**

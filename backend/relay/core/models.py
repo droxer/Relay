@@ -21,25 +21,20 @@ SandboxStatus = Literal["provisioning", "ready", "running", "stopped", "failed"]
 
 AGENT_NAMES: tuple[str, ...] = get_args(AgentName)
 ENGINEER_SPECIALTY_ROLES = ("frontend_engineer", "backend_engineer", "fullstack_engineer")
-# Offered in stage order (`ROLE_STAGE` in collaboration/styles.py), the order a
-# Pipeline round takes them in.
-AGENT_ROLES: tuple[str, ...] = (
-    "researcher",
-    "product_manager",
-    "data",
-    "planner",
-    "designer",
-    "implementer",
-    *ENGINEER_SPECIALTY_ROLES,
-    "fixer",
-    "tester",
-    "security",
-    "performance",
-    "writer",
-    "devops",
-    "operations",
-    "reviewer",
-)
+# The order for new role-ordered rounds. A Custom Workflow supplies its own steps.
+SDLC_ROLES: dict[str, tuple[str, ...]] = {
+    "requirements": ("researcher", "product_manager", "data"),
+    "architecture": ("planner",),
+    "design": ("designer",),
+    "implementation": ("implementer", *ENGINEER_SPECIALTY_ROLES, "fixer"),
+    "verification": ("tester", "security", "performance"),
+    "review": ("reviewer",),
+    "documentation": ("writer",),
+    "deployment": ("devops",),
+    "operations": ("operations",),
+}
+ROLE_SDLC_STAGE = {role: stage for stage, roles in SDLC_ROLES.items() for role in roles}
+AGENT_ROLES = tuple(ROLE_SDLC_STAGE)
 AGENT_ROLE_LEVELS: tuple[str, ...] = ("junior", "senior")
 AgentRoleLevel = Literal["junior", "senior"]
 # Version 2 adds ordered run.output.batch delivery. Keep version 1 accepted so
