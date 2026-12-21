@@ -2243,7 +2243,9 @@ def test_routine_delete_cascades_all_occurrence_threads(monkeypatch, active) -> 
                 return {"canDelete": session_id != blocked_id or checks[session_id] < 3}
 
             monkeypatch.setattr(client.app.state.execution_lifecycle, "status", execution_status)
-        response = client.delete(f"/api/v1/tasks/{routine['id']}")
+        with monkeypatch.context() as guard:
+            guard.setattr(sessions, "get_session", lambda *_: pytest.fail("Deletion loaded a Thread transcript"))
+            response = client.delete(f"/api/v1/tasks/{routine['id']}")
         assert response.status_code == (409 if active else 200)
         for session_id in linked:
             assert client.get(f"/api/v1/threads/{session_id}").status_code == (200 if active else 404)

@@ -158,7 +158,7 @@ def test_output_delivery_failure_does_not_repeat_agent_work(env):
 
 
 @pytest.mark.parametrize("failure", ["run.failed", "run.completed"])
-def test_task_keeps_its_execution_owner_through_handoff(env, failure):
+def test_task_keeps_its_execution_owner_through_handoff(env, failure, monkeypatch):
     app, client = env
     first_agent, replacement = setup_agents(env, "task-workspaces", "round-result")
     created = client.post("/api/v1/tasks", json={
@@ -173,7 +173,9 @@ def test_task_keeps_its_execution_owner_through_handoff(env, failure):
     [first] = app.state.registry.take_commands("node_a", "node_token")
     before = app.state.task_store.get_task(task_id)
 
-    finish(app, first, failure, exit_code=1, agentLog="Error: You've hit your usage limit.")
+    with monkeypatch.context() as guard:
+        guard.setattr(app.state.task_store, "get_task", lambda *_: pytest.fail("Handoff loaded Task history"))
+        finish(app, first, failure, exit_code=1, agentLog="Error: You've hit your usage limit.")
 
     [successor] = app.state.registry.take_commands("node_a", "node_token")
     after = app.state.task_store.get_task(task_id)
@@ -195,7 +197,9 @@ def test_task_keeps_its_execution_owner_through_handoff(env, failure):
         "kind": "task", "taskId": task_id,
     }
     assert "Include the final checklist." in successor["state"]["prior_conversation"]
-    finish(app, successor, "run.completed", exit_code=0, roundResult={"status": "done"})
+    with monkeypatch.context() as guard:
+        guard.setattr(app.state.task_store, "get_task", lambda *_: pytest.fail("Completion loaded Task history"))
+        finish(app, successor, "run.completed", exit_code=0, roundResult={"status": "done"})
     assert app.state.task_store.get_task(task_id)["status"] == "done"
     history = client.get(f"/api/v1/tasks/{task_id}/workflow-history").json()["threads"]
     assert history[0]["taskTransfers"][0]["stage"] == "completed"

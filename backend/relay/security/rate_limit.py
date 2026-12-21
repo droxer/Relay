@@ -3,11 +3,13 @@ from __future__ import annotations
 import math
 import os
 import time
+from collections import OrderedDict
 from dataclasses import dataclass
 from threading import Lock
 
 
 _PRUNE_THRESHOLD = 10_000
+_PRUNE_BATCH = 64
 
 
 @dataclass
@@ -37,20 +39,24 @@ class AuthRateLimiter:
             if window_seconds is not None
             else _positive_int("RELAY_AUTH_RATE_LIMIT_WINDOW_SECONDS", 60),
         )
-        self._windows: dict[str, _Window] = {}
+        self._windows: OrderedDict[str, _Window] = OrderedDict()
         self._lock = Lock()
 
     def consume(self, key: str) -> int | None:
         """Record an attempt, returning Retry-After seconds when blocked."""
-        now = time.monotonic()
         with self._lock:
+            # Fixed-length windows expire in insertion order. Read the clock
+            # under the same lock so concurrent arrivals preserve that order.
+            now = time.monotonic()
             if len(self._windows) >= _PRUNE_THRESHOLD:
-                # Public endpoints key on client IPs, so expired windows must
-                # not accumulate for every address that ever called.
-                self._windows = {k: w for k, w in self._windows.items() if w.reset_at > now}
+                for _ in range(min(_PRUNE_BATCH, len(self._windows))):
+                    if next(iter(self._windows.values())).reset_at > now:
+                        break
+                    self._windows.popitem(last=False)
             window = self._windows.get(key)
             if window is None or window.reset_at <= now:
                 self._windows[key] = _Window(1, now + self.window_seconds)
+                self._windows.move_to_end(key)
                 return None
             if window.attempts >= self.attempts:
                 return max(1, math.ceil(window.reset_at - now))
@@ -59,8 +65,8 @@ class AuthRateLimiter:
 
     def retry_after(self, key: str) -> int | None:
         """Retry-After seconds when ``key`` is blocked, without recording an attempt."""
-        now = time.monotonic()
         with self._lock:
+            now = time.monotonic()
             window = self._windows.get(key)
             if window is None or window.reset_at <= now or window.attempts < self.attempts:
                 return None

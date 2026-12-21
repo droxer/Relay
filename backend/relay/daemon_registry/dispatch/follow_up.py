@@ -30,11 +30,11 @@ class FollowUpRetryMixin(RegistryState):
         """
         if self.daemon_store.active_run_request_for_session_any_node(session_id):
             return
-        if self.store.get_session(session_id).get("status") != "running":
+        if self.store.get_session_header(session_id).get("status") != "running":
             return
         # Not a cancel: that is a human decision and must name its actor.
         SessionController(self.store).fail_session(
-            session_id, "This round stopped because its task moved to another run."
+            session_id, "This round stopped because its task moved to another run.", hydrate=False,
         )
 
     def _follow_up_run_request(

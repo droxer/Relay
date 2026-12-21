@@ -133,7 +133,7 @@ class RunTargetValidationMixin(NodeBackendState):
 
         if not request.get("taskId") or not self.registry.task_store:
             return request
-        task = self.registry.task_store.get_task(request["taskId"])
+        task = self.registry.task_store.get_task_record(request["taskId"])
         actor = request.get("actorUserId")
         if (
             actor

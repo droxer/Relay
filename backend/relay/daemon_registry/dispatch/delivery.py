@@ -144,7 +144,7 @@ class AssignmentDeliveryMixin(RegistryState):
         task_id = run_request.get("taskId")
         if not (task_id and self.task_store):
             return None
-        task_owner = self.task_store.get_task(task_id).get("executionOwner")
+        task_owner = self.task_store.get_task_record(task_id).get("executionOwner")
         if not task_owner or task_owner == request_execution_owner(run_request):
             return None
         # Do not fail the session: it may already belong to a newer
@@ -296,6 +296,7 @@ class AssignmentDeliveryMixin(RegistryState):
             )
         ):
             context = None
+        workspace_task = self._workspace_task(run_request, session_snapshot)
         handoff_validation = None
         if context:
             state, handoff_validation = _handoff_context_state(
@@ -308,7 +309,8 @@ class AssignmentDeliveryMixin(RegistryState):
             )
         else:
             state = self._conversation_prelude_state(
-                state, run_request, assignment, session_snapshot, workspace_layout, sandbox
+                state, run_request, assignment, session_snapshot, workspace_layout, sandbox,
+                task=workspace_task if run_request.get("taskId") else None,
             )
         request_state = run_request["state"] or {}
         state = _agent_identity_state(state, assignment, sandbox, session_snapshot)
@@ -343,7 +345,6 @@ class AssignmentDeliveryMixin(RegistryState):
         role_level = assignment.get("roleLevel")
         if role_level in AGENT_ROLE_LEVELS:
             state = {**state, "agent_role_level": role_level}
-        workspace_task = self._workspace_task(run_request, session_snapshot)
         task_yolo = False
         thread_owner = session_snapshot.get("ownerUserId")
         if thread_owner and run_request.get("taskId"):
@@ -403,7 +404,7 @@ class AssignmentDeliveryMixin(RegistryState):
         if not self.task_store:
             return None
         if run_request.get("taskId"):
-            return self.task_store.get_task(run_request["taskId"])
+            return self.task_store.get_task_record(run_request["taskId"])
         if session.get("workspaceLayout") != "task":
             return None
         return next((
@@ -427,7 +428,7 @@ class AssignmentDeliveryMixin(RegistryState):
         task_id = run_request.get("taskId")
         if task is None and task_id and self.task_store and workspace_layout == "task":
             try:
-                task = self.task_store.get_task(task_id)
+                task = self.task_store.get_task_record(task_id)
             except (KeyError, FileNotFoundError):
                 # Without the task an occurrence cannot be told from a backlog
                 # task, so its run falls back to the shared `artifacts/`.
@@ -448,14 +449,12 @@ class AssignmentDeliveryMixin(RegistryState):
         session_snapshot: dict[str, Any],
         workspace_layout: str,
         sandbox: dict[str, Any],
+        *,
+        task: dict[str, Any] | None,
     ) -> dict[str, Any]:
         """Progress file, agent bridge, conversation, and handoff note for a run without handoff context."""
         # Chat can grow into substantial work too. Provide a stable path on
         # every run; the prompt asks agents to consult it when earlier progress matters.
-        task = None
-        task_id = run_request.get("taskId")
-        if task_id and self.task_store:
-            task = self.task_store.get_task(task_id)
         progress_file = handoff_file(
             run_request["sessionId"], workspace_layout,
             records_dir=thread_records_dir(sandbox),

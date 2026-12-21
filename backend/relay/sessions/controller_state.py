@@ -92,7 +92,7 @@ class SessionControllerState:
             task_ids = []
         for task_id in task_ids:
             next_status = acceptance_status(
-                self.task_store.get_task(task_id), status,
+                self.task_store.get_task_record(task_id), status,
                 accepted_by_human=accepted_by_human,
             )
             payload: dict[str, Any] = {"status": next_status, "reason": message}

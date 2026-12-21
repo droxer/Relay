@@ -352,3 +352,66 @@ def test_snapshot_cleanup_runs_with_indexing_disabled(monkeypatch, tmp_path, mod
 
     asyncio.run(run())
     assert not blobs.blobs
+
+
+@pytest.mark.parametrize("failure", ["start", "stop"])
+def test_service_failure_still_unwinds_started_services(monkeypatch, tmp_path, failure):
+    from relay.app import create_app
+
+    app = create_app(tmp_path, background_mode="embedded")
+    first = app.state.execution_lifecycle
+    second = app.state.computer_notifications
+    closed = Mock()
+    monkeypatch.setattr(app.state.control_plane_notifier, "close", closed)
+    monkeypatch.setattr(first, "start", Mock())
+    monkeypatch.setattr(first, "stop", AsyncMock())
+    monkeypatch.setattr(second, "start", Mock(side_effect=RuntimeError("start") if failure == "start" else None))
+    monkeypatch.setattr(second, "stop", AsyncMock(side_effect=RuntimeError("stop")))
+
+    async def run():
+        async with app.router.lifespan_context(app):
+            assert failure == "stop"
+
+    with pytest.raises(RuntimeError, match=failure):
+        asyncio.run(run())
+    first.stop.assert_awaited_once()
+    assert second.stop.await_count == (failure == "stop")
+    closed.assert_called_once()
+
+
+def test_connection_poller_stops_before_claiming_another_five_minute_lease(monkeypatch):
+    from relay.automations.connection_events import ConnectionPoller
+
+    poller = ConnectionPoller(SimpleNamespace(task_store=SimpleNamespace(engine=object())))
+    claim = Mock(return_value={"target_id": "first"})
+    monkeypatch.setattr("relay.automations.connection_events.claim_poll", claim)
+    monkeypatch.setattr(poller, "_poll", lambda *_: poller._stop.set())
+    poller.tick()
+    assert claim.call_count == 1
+
+
+@pytest.mark.parametrize("kind", ["connection", "email", "report"])
+def test_repeated_start_preserves_one_worker_and_stop_releases_it(kind):
+    from relay.api.chat.report_worker import ReportWorker
+    from relay.automations.connection_events import ConnectionPoller
+    from relay.notifications.decision_email import DecisionEmailWorker
+
+    ctx = SimpleNamespace(task_store=SimpleNamespace(engine=Mock()))
+    if kind == "connection":
+        worker = ConnectionPoller(ctx)
+    elif kind == "email":
+        worker = DecisionEmailWorker(Mock(), Mock(), Mock(), Mock(), Mock(), "")
+    else:
+        worker = ReportWorker(ctx)
+    attr = "loop" if kind == "report" else "_task"
+
+    async def run():
+        worker.start()
+        first = getattr(worker, attr)
+        worker.start()
+        assert getattr(worker, attr) is first
+        await worker.stop()
+        assert first.done()
+        assert getattr(worker, attr) is None
+
+    asyncio.run(run())

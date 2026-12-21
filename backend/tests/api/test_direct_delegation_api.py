@@ -234,3 +234,31 @@ def test_staged_delegate_refused_after_owner_revokes_grant(env, monkeypatch):
     assert "Delegation permission is no longer available" in str(resumed["state"]["work_predecessor_results"])
     complete(app, resumed, {"status": "done", "evidence": ["Verified the work"]})
     assert app.state.session_store.get_session(first["sessionId"])["status"] == "completed"
+
+
+@pytest.mark.parametrize("restricted", [False, True])
+def test_delegation_candidate_reads_are_batched(env, monkeypatch, restricted):
+    from relay.agents.delegation import delegation_candidates
+
+    app, client = env
+    _register_node(app, ["direct-delegation"])
+    source = _create_agent(client, displayName="Source")
+    ids = [_create_agent(client, displayName=f"Delegate {i}")["id"] for i in range(6)]
+    ctx = app.state.context
+    if restricted:
+        ids = ids[::-2]
+        ctx.agent_store.update_agent(source["id"], {"delegationAgentIds": ids})
+
+    reads = []
+    def count(original):
+        def read(*args, **kwargs):
+            reads.append(original.__name__)
+            return original(*args, **kwargs)
+        return read
+
+    for name in ("get_agent", "get_agents_by_ids", "list_agents"):
+        monkeypatch.setattr(ctx.agent_store, name, count(getattr(ctx.agent_store, name)))
+    monkeypatch.setattr(ctx.agent_placement_store, "list_placements", count(ctx.agent_placement_store.list_placements))
+    choices = delegation_candidates(ctx, {"agentId": source["id"], "daemonNodeId": "node_a"})
+    assert [item["agentId"] for item in choices] == ids
+    assert len(reads) <= 3, reads

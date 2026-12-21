@@ -179,8 +179,7 @@ class SessionArtifactRows(SessionStoreState):
     def write_artifact(
         self, session_id: str, payload: dict[str, Any]
     ) -> dict[str, Any]:
-        if not self.get_session(session_id):
-            raise KeyError(session_id)
+        session_id = _canonical_database_session_id(session_id)
         artifact, extension, body = self._new_artifact_record(session_id, payload)
         with store_transaction(self.engine) as conn:
             session_pk = self._session_pk(conn, session_id)

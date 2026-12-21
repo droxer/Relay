@@ -42,7 +42,7 @@ def task_has_active_linked_session(
 ) -> bool:
     for session_id in task.get("linkedSessionIds", []):
         try:
-            session = session_store.get_session(session_id)
+            session = session_store.get_session_header(session_id)
         except (KeyError, FileNotFoundError):
             continue
         if execution_lifecycle is not None:
@@ -95,7 +95,7 @@ def _delete_task(
     if task.get("isRoutine"):
         for occurrence_id in task.get("occurrenceIds", []):
             try:
-                related.append(ctx.task_store.get_task(occurrence_id))
+                related.append(ctx.task_store.get_task_record(occurrence_id))
             except (KeyError, FileNotFoundError):
                 continue
         for record in related:
@@ -119,7 +119,7 @@ def _delete_task(
             # have appended an occurrence since the initial read.
             for occurrence_id in deleted.get("occurrenceIds", []):
                 try:
-                    related.append(ctx.task_store.get_task(occurrence_id))
+                    related.append(ctx.task_store.get_task_record(occurrence_id))
                 except (KeyError, FileNotFoundError):
                     continue
             for record in related[1:]:
@@ -146,7 +146,7 @@ def _delete_task_threads(
     controller = SessionController(ctx.session_store, task_store=ctx.task_store)
     for session_id in session_ids:
         try:
-            session = ctx.session_store.get_session(session_id)
+            session = ctx.session_store.get_session_header(session_id)
         except (KeyError, FileNotFoundError):
             continue
         if execution_lifecycle and not execution_lifecycle.status(session)["canDelete"]:

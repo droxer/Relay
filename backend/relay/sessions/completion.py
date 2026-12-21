@@ -90,7 +90,7 @@ class SessionCompletionMixin(SessionControllerState):
             # fails. Repair that write, fenced by this execution's original
             # owner, without duplicating the session event or task transition.
             if self.task_store and self.task_id:
-                task = self.task_store.get_task(self.task_id)
+                task = self.task_store.get_task_record(self.task_id)
                 expected = acceptance_status(
                     task, task_status, accepted_by_human=accepted_by_human
                 )
@@ -139,7 +139,7 @@ class SessionCompletionMixin(SessionControllerState):
                 session = self.store.get_session(session_id)
             outcome = session.get("finalOutcome") or outcome
             if self.task_store and self.task_id:
-                task = self.task_store.get_task(self.task_id)
+                task = self.task_store.get_task_record(self.task_id)
                 # A failed agent run may already have blocked the task with the
                 # same words; the closeout still records that the round failed.
                 attention = task.get("attention") or {}

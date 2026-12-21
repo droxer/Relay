@@ -132,7 +132,7 @@ class RunAdmissionMixin(RegistryState):
                 and has_capability(self.sandboxes.get(sandbox_id), DAEMON_CAPABILITY_WORK_RESULTS)
             )}
         if task_id and self.task_store:
-            task = self.task_store.get_task(task_id)
+            task = self.task_store.get_task_record(task_id)
             manifest = state.get(COLLABORATION_MANIFEST_STATE_KEY) or {}
             state = {
                 **state,
