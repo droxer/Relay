@@ -15,7 +15,7 @@ from ...collaboration.models import (
     project_id_for_task_handoff,
 )
 from ...core.ids import new_database_id, new_relay_id, now_iso
-from ...core.models import AGENT_NAMES, AGENT_ROLE_LEVELS
+from ...core.models import AGENT_NAMES, AGENT_ROLE_LEVELS, ROLE_SDLC_STAGE
 from ...core.runtime_status import executor_not_ready_message
 from ...core.next_steps import NEXT_STEPS_RELATIVE_PATH
 from ...core.project_roles import project_member_ids
@@ -342,6 +342,8 @@ class AssignmentDeliveryMixin(RegistryState):
         role = effective_role_for_assignment(sandbox, assignment)
         if role:
             state = {**state, "agent_role": role}
+            if stage := ROLE_SDLC_STAGE.get(role):
+                state["agent_sdlc_stage"] = stage
         role_level = assignment.get("roleLevel")
         if role_level in AGENT_ROLE_LEVELS:
             state = {**state, "agent_role_level": role_level}

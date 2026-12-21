@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { agentRoleLabel } from "../lib/agentRoleLabel";
 import { DetailSkeleton } from "./DetailSkeleton";
 import { listControlPanelAgents } from "../api";
 import { userAgentRosterOptions } from "../hooks/useUserAgents";
@@ -83,8 +84,8 @@ export function AgentDelegationSettings({ agent, editable, admin = false, onChan
       {roster.error ? <Alert variant="boxed">{t("delegation.load_failed")}</Alert> : null}
       {!roster.isLoading && !roster.error && !candidates.length && !missing.length ? <p>{t("delegation.no_targets")}</p> : null}
       {[
-        ...candidates.map((target) => ({ id: target.id, name: target.displayName, mark: <RosterAgentMark agent={target} /> })),
-        ...missing.map((id) => ({ id, name: t("delegation.unavailable_target"), mark: <UnavailableAgentMark /> })),
+        ...candidates.map((target) => ({ id: target.id, name: target.displayName, role: agentRoleLabel(target, t), mark: <RosterAgentMark agent={target} /> })),
+        ...missing.map((id) => ({ id, name: t("delegation.unavailable_target"), role: undefined, mark: <UnavailableAgentMark /> })),
       ].map((target, index) => {
         const nameId = `${targetNamePrefix}-${index}`;
         return (
@@ -94,6 +95,7 @@ export function AgentDelegationSettings({ agent, editable, admin = false, onChan
               onCheckedChange={(checked) => void save(checked ? [...custom, target.id] : custom.filter((id) => id !== target.id))} />
             {target.mark}
             <span id={nameId}>{target.name}</span>
+            {target.role ? <small>{target.role}</small> : null}
           </label>
         );
       })}

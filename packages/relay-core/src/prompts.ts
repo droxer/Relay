@@ -41,6 +41,18 @@ const ROLE_TITLES: Record<string, string> = {
   operations: "Operations",
 };
 
+const STAGE_OUTPUTS: Record<string, string> = {
+  requirements: "State the user need, evidence, acceptance criteria and open questions.",
+  architecture: "Specify interfaces, dependencies, risks and how to verify the design.",
+  design: "Describe the user flow, accessibility needs and failure states for implementation.",
+  implementation: "Identify changed behavior, tests run and remaining risks. For maintenance, include the regression check.",
+  verification: "Relate checks to acceptance criteria. Return reproducible failures to the implementer for repair and retesting.",
+  review: "Report blocking findings and their evidence before release. Flag any changes that need another check.",
+  documentation: "Document verified behavior, migration steps and known limitations.",
+  deployment: "Check release readiness, monitoring and rollback. Deploy only with authorization.",
+  operations: "Track rollout health, adoption and feedback. Route defects to maintenance and unmet needs to requirements.",
+};
+
 const ROLE_LEVEL_TITLES: Record<string, string> = {
   junior: "Junior",
   senior: "Senior",
@@ -124,11 +136,16 @@ function promptPreludes(state: AgentState): string[] {
     );
   }
   if (state.agent_role) {
+    const stage = state.agent_sdlc_stage;
+    const leadsRound = state.work_kind === "coordination" || state.work_kind === "synthesis";
     preludes.push(
       [
         "[Role]",
         `You are the ${roleTitle(state.agent_role, state.agent_role_level)} on this task.`,
-        "Other agents on the thread hold the other roles; do your own and rely on theirs.",
+        ...(stage && STAGE_OUTPUTS[stage] && !leadsRound
+          ? [`SDLC stage: ${stage}. ${STAGE_OUTPUTS[stage]}`]
+          : []),
+        "Follow the assigned scope and workflow. Pass on evidence and unresolved issues.",
       ].join("\n"),
     );
   }
@@ -226,10 +243,13 @@ function promptPreludes(state: AgentState): string[] {
     ].join("\n"));
     if (state.delegation_return) preludes.push(state.delegation_return);
     if (state.delegation_candidates?.length) {
+      const candidates = state.delegation_candidates.map(agent =>
+        agent.role ? { ...agent, roleTitle: roleTitle(agent.role, agent.roleLevel) } : agent,
+      );
       preludes.push([
         "[Direct delegation]",
-        `Allowed agents on this Computer: ${JSON.stringify(state.delegation_candidates)}`,
-        "When a specialist can help, yield by writing work.status: 'continue' and work.delegation: {agentId, objective, context, acceptanceCriteria: ['observable criterion'], expectedOutputs: ['deliverable']} in the round-result JSON. Set the outer status to 'continue' too, then end your turn. Do not start another agent process yourself.",
+        `Allowed agents on this Computer: ${JSON.stringify(candidates)}`,
+        "Choose a specialist whose role and SDLC stage fit the requested deliverable. When a specialist can help, yield by writing work.status: 'continue' and work.delegation: {agentId, objective, context, acceptanceCriteria: ['observable criterion'], expectedOutputs: ['deliverable']} in the round-result JSON. Set the outer status to 'continue' too, then end your turn. Do not start another agent process yourself.",
         "Relay runs the delegate in this workspace and returns control to you with its report. You remain responsible for inspecting its changes and verifying the original request. One delegation runs at a time, at most two per round; delegates cannot delegate further. Only listed targets are permitted. Delegation grants no additional tool or external-action permissions.",
       ].join("\n"));
     }

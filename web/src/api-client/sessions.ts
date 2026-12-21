@@ -10,7 +10,7 @@ import { apiJson, fetchWithSession, RelayApiError, RelayApiShapeError, readApiRe
 import type { PermissionAnswerInput } from "../lib/permissionRequests.ts";
 import type { HandoffRecord } from "../lib/handoffRecord.ts";
 import type { ThreadKindFilter } from "../lib/threadKindFilter.ts";
-import type { ThreadPermissionMode, WorkflowAttemptBinding } from "relay-core";
+import type { AgentRole, AgentRoleLevel, ThreadPermissionMode, WorkflowAttemptBinding } from "relay-core";
 import { sessionGuard, sessionSummariesGuard } from "./responseShape.ts";
 
 /** One page of the thread list, newest first. Without a page this is the
@@ -51,6 +51,8 @@ export async function listSessionSummaries(
 export type SessionSnapshotCache = { snapshot?: RelaySession; etag?: string; eventsRevision?: string };
 
 export type TaskTransfer = {
+  role?: AgentRole;
+  roleLevel?: AgentRoleLevel;
   runId?: string | null;
   taskId: string;
   roundId: string;
@@ -206,6 +208,7 @@ export function submitThreadMessage(
     retryMessageDelivery: Boolean(input.idempotencyKey || input.userMessageId),
     body: {
       text: input.text,
+      ...(input.delegateAgentId ? { delegateAgentId: input.delegateAgentId } : {}),
       ...(input.attachmentIds?.length ? { attachmentIds: input.attachmentIds } : {}),
       intent: input.intent,
       ...(input.workflowId && input.intent === "accomplish" && !input.addressAgentIds?.length ? { workflowId: input.workflowId } : {}),

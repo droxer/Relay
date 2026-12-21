@@ -67,6 +67,9 @@ def test_project_work_delegates_and_returns_only_among_members(project_context, 
     finish(app, node, first, delegation(worker))
     [child] = app.state.registry.take_commands(node["id"], f"token_{node['id']}")
     assert child["logicalAgentId"] == worker["id"]
+    assert child["state"]["agent_role"] == "implementer"
+    assert child["state"]["agent_sdlc_stage"] == "implementation"
+    assert "Project instructions: Deliver" in child["state"]["assignment_brief"]
     assert child["sessionId"] == first["sessionId"]
     path = f"/api/v1/threads/{first['sessionId']}?view=workflow"
     assert client.get(path).json()["taskTransfers"][0]["stage"] == "queued"
@@ -76,6 +79,7 @@ def test_project_work_delegates_and_returns_only_among_members(project_context, 
     }, f"token_{node['id']}")
     [transfer] = client.get(path).json()["taskTransfers"]
     assert transfer["kind"] == "delegate"
+    assert transfer["role"] == "implementer"
     assert (transfer["from"], transfer["to"], transfer["stage"]) == (lead["id"], worker["id"], "assigned")
     finish(app, node, child, {"status": "done", "evidence": ["Tests pass"]})
     [resumed] = app.state.registry.take_commands(node["id"], f"token_{node['id']}")
@@ -173,6 +177,7 @@ def test_project_task_handoff_keeps_task_scope_and_member_boundary(project_conte
         assert replay.json()["participantAgentIds"] == [lead["id"], worker["id"]]
         [command] = app.state.registry.take_commands(node["id"], f"token_{node['id']}")
         assert command["logicalAgentId"] == worker["id"]
+        assert "Project instructions: Deliver" in command["state"]["assignment_brief"]
         assert command["sessionId"] == first["sessionId"]
         source, current = app.state.session_store.get_session(first["sessionId"])["collaborationRounds"][-2:]
         assert current["workScope"] == source["workScope"]
@@ -266,3 +271,23 @@ def test_project_handoff_rechecks_membership_before_command_publication(
     assert command["workspaceScope"] == first["workspaceScope"]
     owner = app.state.task_store.get_task(task_id)["executionOwner"]
     assert owner["revision"] == task["executionOwner"]["revision"] + 1
+
+
+def test_project_explicit_delegate_preserves_task_and_role(project_context):
+    app, client, node, project, lead, worker = project_context
+    task, first = start_work(project_context, "manual")
+    finish(app, node, first, {"status": "blocked", "note": "Need help", "evidence": []})
+    url = f"/api/v1/threads/{first['sessionId']}/messages"
+    response = client.post(url, json={
+        "text": "Check the patch", "addressAgentIds": [lead["id"]], "delegateAgentId": worker["id"],
+    })
+    assert response.status_code == 202, response.text
+    [child] = app.state.registry.take_commands(node["id"], f"token_{node['id']}")
+    assert child["logicalAgentId"] == worker["id"]
+    assert "Project instructions: Deliver" in child["state"]["assignment_brief"]
+    manifest = response.json()["collaborationRounds"][-1]
+    assert manifest["workScope"] == {"kind": "task", "taskId": task["id"]}
+    finish(app, node, child, {"status": "done", "evidence": ["Reviewed"]})
+    [resume] = app.state.registry.take_commands(node["id"], f"token_{node['id']}")
+    assert resume["logicalAgentId"] == lead["id"]
+    assert "Reviewed" in str(resume["state"]["work_predecessor_results"])

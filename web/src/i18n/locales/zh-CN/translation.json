@@ -3246,6 +3246,17 @@
     "sort_option_descending": "{{column}} ↓",
     "pagination_range_compact": "第 {{page}}/{{pageCount}} 页 · 共 {{total}} 项"
   },
+  "sdlc": {
+    "requirements": "调研与需求",
+    "architecture": "架构设计",
+    "design": "交互设计",
+    "implementation": "开发与维护",
+    "verification": "测试与验证",
+    "review": "代码审查",
+    "documentation": "文档",
+    "deployment": "部署",
+    "operations": "运营与反馈"
+  },
   "role_hints": {
     "researcher": "在规划之前查清事实，给出可选方案。",
     "product_manager": "明确用户需求、产品边界、优先级与验收标准。",
@@ -4484,6 +4495,7 @@
     "evidence_note": "记录是智能体自己的记录，不代表验收通过。"
   },
   "transfer": {
+    "owner": "负责智能体 · @{{owner}}",
     "completed": "@{{to}} 已结束本轮执行",
     "title": "智能体协作",
     "delegate": "@{{from}} 委派给 @{{to}}",
@@ -4504,10 +4516,9 @@
     "action_direct": "直接对话",
     "action_delegate": "委派",
     "action_handoff": "交接",
-    "hint_delegate": "请 {{requester}} 委派给 {{target}}，收回结果后核验。",
+    "hint_delegate": "{{target}} 先执行，再由 {{requester}} 核验结果。",
     "hint_handoff": "下一轮由 {{target}} 接手，无需交回。",
     "text_only": "请移除附件后再委派或交接。",
-    "request": "请使用直接委派功能将以下工作交给 {{target}} [{{targetId}}]，收到结果后核验并回复。如无法委派，请说明原因。",
     "evidence": "查看验证证据（{{count}}）",
     "follow_up": "追问 @{{target}}",
     "can_delegate_to": "可以委派给",

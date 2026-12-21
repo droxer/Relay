@@ -5,6 +5,7 @@ import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { WorkflowRun } from "relay-core";
 import { getTaskWorkflowHistory, getThreadWorkflow, RelayApiError, type ThreadWorkflow } from "../../api";
+import { agentRoleLabel } from "../../lib/agentRoleLabel";
 import { pathForAppState } from "../../lib/appRoute";
 import { RELAY_POLL_INTERVALS_MS } from "../../lib/relayPolling";
 import { completedWorkflowSteps, taskWorkflowSessionQueryKey } from "../../lib/workflowRuns";
@@ -95,6 +96,7 @@ export function TaskWorkflowTimeline({ taskId, currentUserId, sessionIds, agentN
         {transfers.map(({ item, sessionId }) => {
           const from = agentName(item.from);
           const to = agentName(item.to);
+          const role = item.role && agentRoleLabel({ defaultRole: item.role, roleLevel: item.roleLevel }, t);
           const owner = item.kind === "delegate" ? from : to;
           return (
             <details key={JSON.stringify([sessionId, item.roundId, item.runId])} className="direct-delegation">
@@ -102,6 +104,8 @@ export function TaskWorkflowTimeline({ taskId, currentUserId, sessionIds, agentN
                 {t(`transfer.${item.kind}`, { from, to })}
                 <span className="direct-delegation-status">{t(`transfer.${item.stage}`, { from, to, owner })}</span>
               </summary>
+              <p>{t("transfer.owner", { owner })}</p>
+              {role ? <p>{to} · <span>{role}</span></p> : null}
               {item.description ? <p>{item.description}</p> : null}
               {item.result ? <h3>{t("delegation.returned_report", { target: to })} · {t(`delegation.work_status.${item.result}`)}</h3> : null}
               {item.note ? <p>{item.note}</p> : null}

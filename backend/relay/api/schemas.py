@@ -262,6 +262,7 @@ class ThreadMessageBody(RequestSchema):
     # Answering an approval wait (ADR-023): true approves the held step; any
     # other answer asks for changes.
     approve: Annotated[Any, WithJsonSchema({"type": "boolean"})] = None
+    delegate_agent_id: CheckedStr = Field(None, alias="delegateAgentId")
     address_agent_ids: CheckedStrList = Field(None, alias="addressAgentIds")
     # The singular field the chat gateway still sends.
     address_agent_id: TrimmedStr = Field(None, alias="addressAgentId")

@@ -60,10 +60,11 @@ def test_one_role_vocabulary_feeds_every_seam() -> None:
     assert set(AGENT_ROLES) == set(styles.ROLE_STAGE)
 
 
-def test_pipeline_puts_review_last_and_an_unknown_role_with_the_implementers() -> None:
+def test_pipeline_reviews_before_release_and_places_unknown_roles_with_implementers() -> None:
     from relay.collaboration.styles import ROLE_STAGE, role_stage
 
-    assert ROLE_STAGE["reviewer"] == max(ROLE_STAGE.values())
+    assert role_stage("tester") < role_stage("reviewer") < role_stage("writer")
+    assert role_stage("writer") < role_stage("devops") < role_stage("operations")
     assert role_stage(None) == ROLE_STAGE["implementer"]
     assert role_stage("unknown") == ROLE_STAGE["implementer"]
 

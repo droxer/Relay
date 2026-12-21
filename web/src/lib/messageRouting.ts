@@ -61,8 +61,9 @@ export function resolveThreadMessageAddress({ text, candidates, defaultAgentId, 
 }
 
 /** Stable retry identity for one semantic continued-thread request. */
-export function threadMessageOperationKey({ attachmentIds, sessionId, text, intent, addressAgentIds, addressTeamId = null, style, questionId = null, approve = false }: {
+export function threadMessageOperationKey({ delegateAgentId, attachmentIds, sessionId, text, intent, addressAgentIds, addressTeamId = null, style, questionId = null, approve = false }: {
   sessionId: string;
+  delegateAgentId?: string;
   attachmentIds?: string[];
   text: string;
   intent: ThreadMessageInput["intent"];
@@ -78,6 +79,7 @@ export function threadMessageOperationKey({ attachmentIds, sessionId, text, inte
   return JSON.stringify([
     sessionId,
     text,
+    ...(delegateAgentId ? [{ delegateAgentId }] : []),
     ...(attachmentIds?.length ? [{ attachmentIds }] : []),
     intent,
     [...new Set(addressAgentIds)].sort(),

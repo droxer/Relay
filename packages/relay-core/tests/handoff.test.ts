@@ -298,8 +298,17 @@ describe("prompts", () => {
       );
       assert.match(
         command,
-        /Other agents on the thread hold the other roles/,
+        /Follow the assigned scope and workflow/,
       );
+    }
+  });
+  it("gives release work a bounded handoff without authorizing deployment", () => {
+    const release = state({ task_goal: "Prepare release", agent_role: "devops", agent_sdlc_stage: "deployment" });
+    assert.doesNotMatch(claudeTaskPrompt({ ...release, work_kind: "coordination" }), /SDLC stage: deployment/);
+    for (const prompt of [claudeTaskPrompt(release), codexTaskPrompt(release)]) {
+      assert.match(prompt, /SDLC stage: deployment/);
+      assert.match(prompt, /monitoring and rollback/);
+      assert.match(prompt, /Deploy only with authorization/);
     }
   });
   it("falls back to the role id for a role without a title", () => {
@@ -547,11 +556,12 @@ describe("prompts", () => {
     const delegated = state({
       task_goal: "Build sign-in", work_result_required: true,
       round_result_file: ".relay/round-result.json",
-      delegation_candidates: [{ agentId: "ben", name: "Ben" }],
+      delegation_candidates: [{ agentId: "ben", name: "Ben", role: "tester", roleLevel: "senior" }],
     });
     for (const prompt of [claudeTaskPrompt(delegated), codexTaskPrompt(delegated)]) {
       assert.match(prompt, /\[Direct delegation\]/);
       assert.match(prompt, /"agentId":"ben"/);
+      assert.match(prompt, /"roleTitle":"Senior QA Engineer"/);
       assert.match(prompt, /work\.delegation/);
       assert.match(prompt, /Do not start another agent process yourself/);
       assert.match(prompt, /delegates cannot delegate further/);

@@ -12,7 +12,8 @@ from ..sessions.handoff_context import capture_handoff_context
 from ..security.actor import Actor
 from .errors import CollaborationError
 from .intake import _PreparedRound
-from .manifest import create_round_manifest
+from .delegation import compile_delegation
+from .manifest import compile_assignment_work_graph, create_round_manifest
 from .models import (
     COLLABORATION_FINGERPRINT_STATE_KEY,
     COLLABORATION_MANIFEST_STATE_KEY,
@@ -40,6 +41,37 @@ class RoundRequestMixin(ConductorState):
         """The run request handed to the backend, carrying the round manifest."""
         collaboration_id = new_relay_id("col")
         round_id = new_relay_id("round")
+        task_id, scope_fields = self._round_work_scope(
+            intent, session, is_recovery, answered_task
+        )
+        if task_id and project_snapshot and intent.project_setup is None:
+            project = self.ctx.project_store.get_project(project_snapshot["projectId"])
+            if any(item["agentId"] == project.get("botAgentId") for item in resolved):
+                raise CollaborationError("project_bot_cannot_take_tasks", status=400)
+            if any(item["agentId"] not in project_member_ids(project) for item in resolved):
+                raise CollaborationError("project_agent_not_member", status=400)
+        candidates = []
+        if (
+            len(resolved) == 1 and not team_snapshot and intent.mode == "action" and not is_recovery
+            and intent.project_setup is None and not (project_snapshot or {}).get("collaborationStyle")
+        ):
+            project = self.ctx.project_store.get_project(project_snapshot["projectId"]) if project_snapshot else None
+            if project_snapshot and not project:
+                raise CollaborationError("project_unavailable")
+            candidates = delegation_candidates(self.ctx, resolved[0], project=project)
+        if intent.delegate_agent_id:
+            if not candidates:
+                raise CollaborationError("delegation_unavailable", "This round cannot delegate to the selected agent.")
+            planned, receipt = compile_delegation(resolved, 0, {
+                "agentId": intent.delegate_agent_id, "objective": intent.task_goal,
+                "acceptanceCriteria": ["Address the requested objective and report any blockers."],
+                "expectedOutputs": ["Return the result with evidence for the requester to verify."],
+            }, candidates)
+            # The person supplied the brief, so there is no initial requester turn.
+            resolved = compile_assignment_work_graph(planned[1:], purpose="accomplish", team_snapshot=None)
+            scope_fields = {**scope_fields, "delegation": receipt}
+        elif candidates:
+            scope_fields = {**scope_fields, "delegationCandidates": candidates}
         manifest = create_round_manifest(
             source=intent.source,
             purpose=intent.purpose,
@@ -53,21 +85,7 @@ class RoundRequestMixin(ConductorState):
         if intent.project_setup is not None:
             # A setup draft keeps its own workflow, without the manager tools.
             manifest = {**{k: v for k, v in manifest.items() if k != "projectManager"}, "projectSetup": intent.project_setup}
-        task_id, scope_fields = self._round_work_scope(
-            intent, session, is_recovery, answered_task
-        )
-        manifest = {**manifest, **scope_fields}
-        if task_id and project_snapshot and intent.project_setup is None:
-            project = self.ctx.project_store.get_project(project_snapshot["projectId"])
-            if any(item["agentId"] == project.get("botAgentId") for item in resolved):
-                raise CollaborationError("project_bot_cannot_take_tasks", status=400)
-            if any(item["agentId"] not in project_member_ids(project) for item in resolved):
-                raise CollaborationError("project_agent_not_member", status=400)
-        if len(resolved) == 1 and not team_snapshot and intent.mode == "action" and not is_recovery and intent.project_setup is None:
-            project = self.ctx.project_store.get_project(project_snapshot["projectId"]) if project_snapshot else None
-            candidates = delegation_candidates(self.ctx, resolved[0], project=project)
-            if candidates:
-                manifest = {**manifest, "delegationCandidates": candidates}
+        manifest.update(scope_fields)
         handoff_context = self._handoff_context(
             intent, session, fingerprint, resolved[0], task_id, round_id
         )

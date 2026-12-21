@@ -3246,6 +3246,17 @@
     "sort_option_descending": "{{column}} ↓",
     "pagination_range_compact": "第 {{page}}/{{pageCount}} 頁 · 共 {{total}} 項"
   },
+  "sdlc": {
+    "requirements": "研究與需求",
+    "architecture": "架構設計",
+    "design": "互動設計",
+    "implementation": "開發與維護",
+    "verification": "測試與驗證",
+    "review": "程式碼審查",
+    "documentation": "文件",
+    "deployment": "部署",
+    "operations": "營運與回饋"
+  },
   "role_hints": {
     "researcher": "在規劃之前查清事實，提出可選方案。",
     "product_manager": "明確使用者需求、產品邊界、優先順序與驗收標準。",
@@ -4484,6 +4495,7 @@
     "evidence_note": "記錄是智慧體自己的記錄，不代表驗收通過。"
   },
   "transfer": {
+    "owner": "負責代理程式 · @{{owner}}",
     "completed": "@{{to}} 已結束本輪執行",
     "title": "智慧體協作",
     "delegate": "@{{from}} 委派給 @{{to}}",
@@ -4504,10 +4516,9 @@
     "action_direct": "直接對話",
     "action_delegate": "委派",
     "action_handoff": "交接",
-    "hint_delegate": "請 {{requester}} 委派給 {{target}}，收回結果後核驗。",
+    "hint_delegate": "{{target}} 先執行，再由 {{requester}} 核驗結果。",
     "hint_handoff": "下一輪由 {{target}} 接手，無需交回。",
     "text_only": "請移除附件後再委派或交接。",
-    "request": "請使用直接委派功能將以下工作交給 {{target}} [{{targetId}}]，收到結果後核驗並回覆。如無法委派，請說明原因。",
     "evidence": "查看驗證證據（{{count}}）",
     "follow_up": "追問 @{{target}}",
     "can_delegate_to": "可以委派給",

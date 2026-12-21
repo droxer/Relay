@@ -40,7 +40,7 @@ it.each(["delegate", "handoff"] as const)("routes a %s to the intended participa
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
       sessionId: session.id,
       input: expect.objectContaining(kind === "delegate"
-        ? { text: "delegation.request\ncheck the patch", addressAgentIds: ["agent-1"] }
+        ? { text: "check the patch", delegateAgentId: "agent-2", addressAgentIds: ["agent-1"] }
         : { kind, note: "check the patch", targetAgentId: "agent-2", idempotencyKey: expect.any(String) }),
     }));
     accept(session);

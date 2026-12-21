@@ -22,6 +22,7 @@ from ...collaboration.policy import (
 from ...projects.context import (
     project_context_brief,
 )
+from ...core.models import ROLE_SDLC_STAGE
 from ...core.project_roles import project_reader_context
 from ...core.daemon_capabilities import (
     DAEMON_CAPABILITY_AGENT_MODEL,
@@ -347,11 +348,17 @@ def _work_item_state(state: dict[str, Any], assignment: dict[str, Any]) -> dict[
     return next_state
 
 
+def _lifecycle_fields(assignment: dict[str, Any]) -> dict[str, str]:
+    stage = ROLE_SDLC_STAGE.get(assignment.get("role") or "")
+    return {"sdlcStage": stage} if stage else {}
+
+
 def _team_plan_candidates(assignments: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [
         {
             "agentId": item.get("agentId"),
             "role": item.get("role"),
+            **_lifecycle_fields(item),
             "responsibility": item.get("brief"),
             "required": item.get("required", True),
         }
@@ -392,7 +399,11 @@ def _work_protocol_state(
         bool(item.get("delegatedByAgentId")) for item in assignments
     ) < MAX_DELEGATIONS:
         next_state["delegation_candidates"] = [
-            {"agentId": item["agentId"], "name": item.get("agentDisplayName", item["agentId"])}
+            {
+                "agentId": item["agentId"], "name": item.get("agentDisplayName", item["agentId"]),
+                **_lifecycle_fields(item),
+                **{key: item[key] for key in ("role", "roleLevel", "executorKind") if item.get(key)},
+            }
             for item in manifest.get("delegationCandidates") or []
         ]
     if assignment.get("delegationReturnId"):
