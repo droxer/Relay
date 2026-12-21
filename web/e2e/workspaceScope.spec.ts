@@ -280,10 +280,12 @@ test("Computer Tasks and Automations keep their files and Project work stays in 
   await expect(page.getByRole("link", { name: "Project Task", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Computer Task", exact: true })).toHaveCount(0);
   // A mismatched workspace link is corrected from the stored record.
-  await page.goto(`/projects/${p.id}?task=${records[0].id}`);
-  await expect(page).toHaveURL(url => url.pathname === `${path}/tasks/${records[0].id}`);
-  await page.goto(`/tasks/${records[0].id}?tab=artifacts`);
+  await page.goto(`/projects/${p.id}?task=${records[0].id}&recordTab=artifacts`);
   await expect(page).toHaveURL(url => url.pathname === `${path}/tasks/${records[0].id}` && url.searchParams.get("tab") === "artifacts");
+  await expect(page.getByRole("dialog").getByRole("tab", { name: "Files", exact: true })).toHaveAttribute("aria-selected", "true");
+  // Global Tasks keeps both Computer-bound and Project records on /tasks/<id>.
+  await page.goto(`/tasks/${records[0].id}?tab=artifacts`);
+  await expect(page).toHaveURL(url => url.pathname === `/tasks/${records[0].id}` && url.searchParams.get("tab") === "artifacts");
   await expect(page.getByRole("dialog").getByRole("tab", { name: "Files", exact: true })).toHaveAttribute("aria-selected", "true");
   await page.goto(`/tasks/${records[2].id}?tab=workspace`);
   await expect(page).toHaveURL(url => url.pathname === `/tasks/${records[2].id}` && url.searchParams.get("tab") === "artifacts");
