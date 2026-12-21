@@ -106,7 +106,7 @@ class SessionDecisionMixin(SessionControllerState):
         if always and decision != "allow":
             raise ValueError("only allow can be always.")
         with self.store.mutation_scope(session_id):
-            request = open_permission_request(self.store.get_session(session_id), request_id)
+            request = open_permission_request(self.store.get_session_header(session_id), request_id)
             if not request:
                 return None
             if always and not may_grant_always(request):
@@ -139,10 +139,15 @@ class SessionDecisionMixin(SessionControllerState):
                         **_decided_by(actor_user_id),
                     },
                 ),
+                hydrate=False,
             )
-            return self._allow_granted_prompts(session_id, session) if always else session
+            if always:
+                self._allow_granted_prompts(session_id, session)
+            # Only the final response needs the transcript, even when the
+            # grant resolves several pending requests in the same mutation.
+            return self.store.get_session(session_id)
 
-    def _allow_granted_prompts(self, session_id: str, session: dict[str, Any]) -> dict[str, Any]:
+    def _allow_granted_prompts(self, session_id: str, session: dict[str, Any]) -> None:
         """A new grant also answers the prompts already waiting that it covers
         — a run may have asked twice before its person replied."""
         for request in list(session.get("permissionRequests") or []):
@@ -154,8 +159,8 @@ class SessionDecisionMixin(SessionControllerState):
                         session_id,
                         {"requestId": request["id"], "decision": "allow", "grant": True},
                     ),
+                    hydrate=False,
                 )
-        return session
 
     def record_decision(
         self,

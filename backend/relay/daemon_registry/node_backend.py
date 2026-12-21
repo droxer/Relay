@@ -282,7 +282,7 @@ class ServerDaemonNodeBackend(
             request = self._with_task_attachments(request, sandbox, prepared_request)
             if request.get("_workspaceBinding") and self.registry.task_store:
 
-                task = self.registry.task_store.get_task(request["taskId"])
+                task = self.registry.task_store.get_task_record(request["taskId"])
                 if (
                     task.get("workspaceBinding")
                     and task["workspaceBinding"] != request["_workspaceBinding"]

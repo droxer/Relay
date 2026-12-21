@@ -36,7 +36,7 @@ def issue_access(node_id: str, command_id: str, request: Request, ctx: AppContex
     if not isinstance(lease_id, str):
         raise HTTPException(400, "connection_lease_required")
     command = _active_command(ctx, node_id, command_id, lease_id)
-    session = ctx.session_store.get_session(command["sessionId"])
+    session = ctx.session_store.get_session_header(command["sessionId"])
     owner = session.get("ownerUserId")
     if not owner or not command.get("connections"):
         raise HTTPException(409, "connection_run_unavailable")

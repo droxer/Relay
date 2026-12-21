@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager, nullcontext
+from contextlib import AsyncExitStack, asynccontextmanager, nullcontext
 from functools import partial
 from pathlib import Path
 from dataclasses import fields
@@ -290,19 +290,21 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if not ingest_only:
             computer_installer_routes.warn_if_bundle_stale(settings.computer_bundle)
-        for service in services:
-            service.start()
-        try:
-            queue_wakeups = thread_queue.wakeups() if mode == "embedded" and thread_queue else nullcontext()
-            async with queue_wakeups, mcp_http.run() if mcp_http is not None else nullcontext():
-                yield
-        finally:
-            logger.info("Relay backend graceful shutdown started", pid=os.getpid(),
-                        reason="lifespan_shutdown; platform cause unknown")
-            for service in reversed(services):
-                await service.stop()
-            notifier.close()
-            logger.info("Relay backend graceful shutdown completed", pid=os.getpid())
+        async with AsyncExitStack() as cleanup:
+            # Register each stop immediately. A later startup or shutdown
+            # failure must still unwind earlier workers before the notifier.
+            cleanup.callback(notifier.close)
+            try:
+                for service in services:
+                    service.start()
+                    cleanup.push_async_callback(service.stop)
+                queue_wakeups = thread_queue.wakeups() if mode == "embedded" and thread_queue else nullcontext()
+                async with queue_wakeups, mcp_http.run() if mcp_http is not None else nullcontext():
+                    yield
+            finally:
+                logger.info("Relay backend graceful shutdown started", pid=os.getpid(),
+                            reason="lifespan_shutdown; platform cause unknown")
+        logger.info("Relay backend graceful shutdown completed", pid=os.getpid())
 
     app = FastAPI(
         title="Relay backend",

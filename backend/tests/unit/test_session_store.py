@@ -1035,3 +1035,14 @@ def test_session_version_reads_the_event_count_without_the_log() -> None:
         assert store.session_version(sid) == store.read_event_page(sid)["version"]
         with pytest.raises(KeyError):
             store.session_version("00000000-0000-0000-0000-000000000000")
+
+
+def test_artifact_write_checks_thread_identity_without_replaying_output(tmp_path, monkeypatch):
+    store = DatabaseSessionStore(f"sqlite:///{tmp_path}/relay.db", create_schema=True)
+    session = store.create_session({"workspacePath": "/workspace", "taskGoal": "review", "participants": ["human"]})
+    monkeypatch.setattr(store, "get_session", lambda *_: pytest.fail("Artifact write replayed the Thread"))
+    payload = {"kind": "review", "title": "Notes", "body": "Looks good.", "extension": "md"}
+    assert store.write_artifact(session["id"], payload)["title"] == "Notes"
+    for missing in ("invalid", str(uuid4())):
+        with pytest.raises(KeyError):
+            store.write_artifact(missing, payload)

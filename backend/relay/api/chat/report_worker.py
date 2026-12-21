@@ -64,6 +64,8 @@ class ReportWorker:
         self.loop: asyncio.Task[None] | None = None
 
     def start(self) -> None:
+        if self.loop and not self.loop.done():
+            return
         self.loop = asyncio.create_task(self.run(), name="automation-reports")
 
     async def stop(self) -> None:
@@ -71,6 +73,7 @@ class ReportWorker:
             self.loop.cancel()
             with suppress(asyncio.CancelledError):
                 await self.loop
+            self.loop = None
 
     async def run(self) -> None:
         while True:

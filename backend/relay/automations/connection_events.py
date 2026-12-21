@@ -80,9 +80,11 @@ class ConnectionPoller:
 
     def tick(self) -> None:
         for _ in range(4):
+            if self._stop.is_set():
+                return
             now = datetime.now(UTC)
             row = claim_poll(self.engine, now.timestamp())
-            if not row or self._stop.is_set():
+            if not row:
                 return
             try:
                 self._poll(row, now)
@@ -142,6 +144,8 @@ class ConnectionPoller:
                     "trigger": trigger, "grantId": row["id"], "summary": summary}, now)
 
     def start(self) -> None:
+        if self._task and not self._task.done():
+            return
         self._stop.clear()
         self._task = asyncio.create_task(self._run(), name="relay-connection-polls")
 
@@ -160,3 +164,4 @@ class ConnectionPoller:
         self._stop.set()
         if self._task:
             await self._task
+            self._task = None

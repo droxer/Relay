@@ -79,6 +79,8 @@ class DecisionEmailWorker:
                     logger.warning("Decision email was not delivered", notice_id=notice["id"], status=result.status)
 
     def start(self) -> None:
+        if self._task and not self._task.done():
+            return
         self._stop.clear()
         self._task = asyncio.create_task(self._run(), name="relay-decision-email")
 
@@ -97,3 +99,4 @@ class DecisionEmailWorker:
         self._stop.set()
         if self._task:
             await self._task
+            self._task = None

@@ -260,7 +260,7 @@ class RunCompletionMixin(RegistryState):
             self._record_round_result(run_request, {"status": "blocked", "note": outcome} if blockers and not asked else round_result, task_status)
         if task_status == "done" and self.task_store and run_request.get("taskId"):
             task_status = acceptance_status(
-                self.task_store.get_task(run_request["taskId"]), task_status
+                self.task_store.get_task_record(run_request["taskId"]), task_status
             )
         work_outcome = {
             "waiting_for_human": "blocked",
@@ -463,7 +463,7 @@ class RunCompletionMixin(RegistryState):
                 execution_owner=request_execution_owner(run_request),
             )
             return
-        task = self.task_store.get_task(task_id)
+        task = self.task_store.get_task_record(task_id)
         rounds_used = task.get("roundCount")
         # The budget bounds *unattended* continuation. A round a person started
         # by answering is attended: it opens a fresh budget, so "keep going"

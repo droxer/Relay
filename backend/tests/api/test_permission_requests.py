@@ -634,7 +634,20 @@ def test_always_allow_also_answers_the_same_tools_prompts_already_waiting(monkey
         _ask(client, command, id=waiting)
         _ask(client, command, id=other, toolName="Write")
 
-        assert _answer(client, session_id, decision="allow", always=True).status_code == 200
+        store = app.state.session_store
+        reads = []
+        original = store.get_session
+
+        def read(thread_id):
+            reads.append(thread_id)
+            return original(thread_id)
+
+        with monkeypatch.context() as guard:
+            guard.setattr(store, "get_session", read)
+            response = _answer(client, session_id, decision="allow", always=True)
+        assert response.status_code == 200
+        assert reads == [session_id]
+        assert len([event for event in response.json()["events"] if event["type"] == "agent.permission_resolved"]) == 2
         assert _poll(client, session_id, waiting).json() == {"status": "allow"}
         assert _poll(client, session_id, other).json() == {"status": "pending"}
         assert [item["id"] for item in _thread(client, session_id)["permissionRequests"]] == [other]

@@ -223,7 +223,7 @@ def setup_in_progress(setup: dict[str, Any] | None, session_store: Any) -> bool:
         # Still dispatching: a second start now would race the first.
         return _recent(setup.get("startedAt"))
     try:
-        session = session_store.get_session(setup["threadId"])
+        session = session_store.get_session_header(setup["threadId"])
     except KeyError:
         return False
     return session.get("status") not in _TERMINAL_SESSION_STATUSES

@@ -116,7 +116,7 @@ class RunTransitionMixin(RegistryState):
                     run_request, event, terminal_claim_id, session, controller,
                 )
                 return True
-            task = self.task_store.get_task(task_id) if task_id and self.task_store else None
+            task = self.task_store.get_task_record(task_id) if task_id and self.task_store else None
             try:
                 context = capture_handoff_context(
                     session, assignments[0],
