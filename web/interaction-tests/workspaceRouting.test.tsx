@@ -107,39 +107,62 @@ it.each([null, undefined])('keeps a Computer Thread open when the summary Projec
 });
 
 it.each([
-  ['/tasks/t?tab=artifacts&priority=high', { ...task, projectId: undefined, computerId: 'c' }, '/computers/c/tasks/t?tab=artifacts&priority=high'],
-])('preserves the selected record tab while moving %s to its owning workspace', (url, record, expected) => {
+  ['/computers/b/tasks/t?tab=artifacts&priority=high', { ...task, projectId: undefined, computerId: 'a' }, '/computers/a/tasks/t?tab=artifacts&priority=high'],
+  ['/computers/c/tasks/t?tab=artifacts&priority=high', task, '/projects/p?priority=high&task=t&recordTab=artifacts'],
+  ['/tasks/t?tab=artifacts&q=nightly', { ...task, projectId: undefined, computerId: 'c', isRoutine: true }, '/automations/t?tab=artifacts&q=nightly'],
+])('preserves the selected record tab while moving %s to its canonical address', (url, record, expected) => {
   window.history.replaceState({}, '', url);
   renderHook(() => useWorkspaceRoute({ ...inputs, tasks: [record as RelayTaskListItem], location: parseAppPath(window.location.pathname) }));
   expect(navigate).toHaveBeenCalledWith(expected, { replace: true });
 });
 
-// A Project record opened from the global Tasks/Automations pages stays there.
+// Records opened from the global Tasks/Automations pages stay there, whether
+// owned by a Project, bound to a Computer, or unplaced.
 it.each([
   ['/tasks/t?tab=workspace', task],
   ['/automations/t?tab=artifacts', { ...task, isRoutine: true }],
-])('keeps the Project record at %s on its global page', (url, record) => {
+  ['/tasks/t?tab=artifacts&priority=high', { ...task, projectId: undefined, computerId: 'c' }],
+  ['/automations/t?tab=artifacts', { ...task, projectId: undefined, computerId: 'c', isRoutine: true }],
+  ['/automations/a/runs/t?tab=artifacts', { ...task, projectId: undefined, computerId: 'c', sourceRoutineId: 'a' }],
+])('keeps the record at %s on its global page', (url, record) => {
   window.history.replaceState({}, '', url);
   const { result } = renderHook(() => useWorkspaceRoute({ ...inputs, tasks: [record as RelayTaskListItem], location: parseAppPath(window.location.pathname) }));
   expect(result.current).toBe(false);
   expect(navigate).not.toHaveBeenCalled();
 });
 
-it('keeps a Project Automation run opened from the global Tasks list on that page', () => {
+it.each([
+  { label: 'Project', projectId: 'p', computerId: undefined },
+  { label: 'Computer', projectId: undefined, computerId: 'c' },
+])('keeps a $label Automation run opened from the global Tasks list on that page', ({ projectId, computerId }) => {
   window.history.replaceState({}, '', '/tasks/r?tab=artifacts');
-  const occurrence = { ...task, id: 'r', sourceRoutineId: 'a' };
+  const occurrence = { ...task, id: 'r', projectId, computerId, sourceRoutineId: 'a' };
   const { result } = renderHook(() => useWorkspaceRoute({ ...inputs, tasks: [occurrence], location: parseAppPath('/tasks/r') }));
   expect(result.current).toBe(false);
   expect(navigate).not.toHaveBeenCalled();
 });
 
 it.each([
-  ['/automations/r', '/automations/a/runs/r'],
-])('corrects the Project run at %s without leaving the global pages', (url, destination) => {
+  ['/automations/r', { ...task, id: 'r', sourceRoutineId: 'a' }, '/automations/a/runs/r'],
+  ['/automations/r', { ...task, id: 'r', projectId: undefined, computerId: 'c', sourceRoutineId: 'a' }, '/automations/a/runs/r'],
+  ['/tasks/a', { ...task, id: 'a', projectId: undefined, computerId: 'c', isRoutine: true }, '/automations/a'],
+])('corrects the record at %s without leaving the global pages', (url, record, destination) => {
   window.history.replaceState({}, '', url);
-  const occurrence = { ...task, id: 'r', sourceRoutineId: 'a' };
-  renderHook(() => useWorkspaceRoute({ ...inputs, tasks: [occurrence], location: parseAppPath(window.location.pathname) }));
+  renderHook(() => useWorkspaceRoute({ ...inputs, tasks: [record as RelayTaskListItem], location: parseAppPath(window.location.pathname) }));
   expect(navigate).toHaveBeenCalledWith(destination, { replace: true });
+});
+
+it('keeps global record routes mounted while data loads and suspends bare thread links', () => {
+  for (const path of ['/tasks/t', '/automations/a', '/automations/a/runs/r']) {
+    window.history.replaceState({}, '', path);
+    const { result } = renderHook(() => useWorkspaceRoute({ ...inputs, ready: false, location: parseAppPath(path) }));
+    expect(result.current).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
+  }
+  window.history.replaceState({}, '', '/threads/s');
+  const pendingThread = renderHook(() => useWorkspaceRoute({ ...inputs, ready: false, location: parseAppPath('/threads/s') }));
+  expect(pendingThread.result.current).toBe(true);
+  expect(navigate).not.toHaveBeenCalled();
 });
 
 // Global collection destinations must stay accessible from the main navigation.
