@@ -426,9 +426,9 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
         </div>
 
         {!workflow && stepAgents.length > 0 ? (
-          <div className="workflow-starter-bar" role="group" aria-label={t("workflow.starter_label")}>
-            <span className="workflow-starter-label">{t("workflow.starter_label")}</span>
-            <div className="workflow-starter-chips">
+          <div className="workflow-starter-bar inline-cluster flex-wrap min-w-0" role="group" aria-label={t("workflow.starter_label")}>
+            <span className="meta-text">{t("workflow.starter_label")}</span>
+            <div className="workflow-starter-chips flex flex-wrap gap-(--sp-1-5) min-w-0">
               {STARTERS.map(kind => (
                 <button
                   key={kind}
@@ -462,9 +462,9 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
           </div>
         ) : null}
 
-        <section className="workflow-editor-steps" aria-labelledby={`${stepsId}-title`}>
-          <div className="workflow-editor-steps-head">
-            <h3 id={`${stepsId}-title`} className="workflow-editor-steps-title">
+        <section className="workflow-editor-steps grid gap-(--sp-3) min-w-0" aria-labelledby={`${stepsId}-title`}>
+          <div className="workflow-editor-steps-head inline-cluster justify-between">
+            <h3 id={`${stepsId}-title`} className="workflow-editor-steps-title strong-caption">
               {t("workflow.steps")}
               <span className="workflow-editor-stage-meta tnum">
                 {t("workflow.graph_stage_summary", { stages: stages.length, steps: draft.steps.length })}
@@ -475,7 +475,7 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
             identity={project?.computerId ?? team?.computerId ?? selectedComputerId} parallel={parallel} verification={verification} />}
           {stepAgents.length === 0 && (!isStandalone || selectedComputerId) ? <p className="project-empty-hint">{t(isStandalone ? "workflows.no_computer_agents" : "workflow.no_project_agents")}</p> : null}
 
-          <div ref={stagesRef} className="workflow-stage-list">
+          <div ref={stagesRef} className="workflow-stage-list grid gap-(--sp-3) min-w-0">
             {stages.map((stage, stageIndex) => {
               const isParallelStage = stage.length > 1;
               const isReviewStage = stage.length === 1 && workflowStepMode(stage[0], stepIndexById.get(stage[0].id) ?? 0, legacyParallel) === "review";
@@ -483,10 +483,10 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
               return (
                 <div
                   key={stage[0]?.id ?? stageIndex}
-                  className="workflow-stage-group"
+                  className="workflow-stage-group grid gap-(--sp-2) min-w-0"
                   data-parallel={isParallelStage ? "true" : undefined}
                 >
-                  <div className="workflow-stage-head">
+                  <div className="workflow-stage-head inline-cluster justify-between min-w-0">
                     <span className="workflow-stage-label">
                       {t("workflow.stage_label", { index: stageIndex + 1 })}
                       {isParallelStage ? (
@@ -562,7 +562,7 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
           </Button>
 
           {shown.parallel ? (
-            <p className="text-destructive workflow-editor-note" role="alert">
+            <p className="text-destructive workflow-editor-note detail-hint" role="alert">
               {t("workflow.parallel_invalid")}
             </p>
           ) : null}
@@ -581,12 +581,12 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
           onChange={steps => update({ ...draft, steps })}
         />
 
-        {workflow ? <p className="workflow-editor-note">{t("workflow.snapshot_note")}</p> : null}
+        {workflow ? <p className="workflow-editor-note detail-hint">{t("workflow.snapshot_note")}</p> : null}
 
         {workflow ? (
           <div className="adm-drawer-section">
-            {defaultInUse ? <p className="workflow-editor-note">{t("workflow.default_in_use")}</p> : null}
-            <div className="adm-drawer-section-actions">
+            {defaultInUse ? <p className="workflow-editor-note detail-hint">{t("workflow.default_in_use")}</p> : null}
+            <div className="adm-drawer-section-actions flex flex-wrap gap-(--sp-3)">
               <Button type="button" variant="destructive" onClick={() => void remove()} disabled={busy || defaultInUse}>
                 <AdminDelete size={ICON.sm} aria-hidden="true" />
                 {t("workflow.delete")}

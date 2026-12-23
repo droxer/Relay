@@ -26,7 +26,6 @@
     opacity var(--t-fast) var(--ease);
 }
 
-
 /* ── Resize separator ────────────────────────────────────────────────
    Same geometry and affordance as .sidenav-resize, anchored to the
    drawer's left (inline-start) edge, where a drag widens the panel.
@@ -104,13 +103,6 @@
   margin-right: calc(-1 * var(--sp-2));
 }
 
-.adm-drawer-head-text {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  min-width: 0;
-}
-
 /* No bottom margin: .adm-drawer-head-text already sets the gap. A margin here
    made kicker→title 8px against a 4px title→subtitle. */
 .adm-drawer-kicker {
@@ -166,23 +158,6 @@
      button row. */
   scroll-padding-bottom: calc(var(--sp-4) * 2 + var(--touch-target));
   container: drawer-body / inline-size;
-}
-
-/* Opt-in column layout: the form grows to fill the panel so its footer can be
-   anchored to the bottom edge even when the form is short. The `flex: 1` on
-   the child is what makes that true — without it the form sizes to its
-   content and .adm-form-actions' `margin-top: auto` has nothing to push
-   against, leaving the action bar floating mid-panel above dead space. */
-.adm-drawer-body--column {
-  display: flex;
-  flex-direction: column;
-}
-
-/* `1 0 auto`, not `1`: grow to fill a short panel, but never shrink below
-   content height — the body is the scroll container, and a shrinkable basis-0
-   child would collapse instead of scrolling. */
-.adm-drawer-body--column > * {
-  flex: 1 0 auto;
 }
 
 /* The close affordance is the shared .overlay-close (overlay.css) — one
@@ -264,17 +239,6 @@
   line-height: var(--leading-normal);
 }
 
-.adm-form-hint--notice {
-  padding: var(--sp-3) var(--sp-4);
-  border-radius: var(--r-2);
-  background: var(--surface-1);
-  border: var(--hairline-soft);
-  font: var(--type-body);
-  letter-spacing: var(--type-body-track);
-  color: var(--ink-3);
-  line-height: var(--leading-normal);
-}
-
 /* Pinned footer: the action bar stays flush to the drawer's bottom edge while
    the fields scroll behind it, so the primary action is always reachable.
    `margin-top: auto` anchors it to the bottom when the form is short (the form
@@ -335,17 +299,4 @@
   padding-top: var(--sp-4);
   margin-top: var(--sp-2);
   border-top: var(--hairline-soft);
-}
-
-.adm-drawer-section-title {
-  font: var(--type-micro);
-  letter-spacing: var(--type-micro-track);
-  margin: 0;
-  color: var(--ink-3);
-}
-
-.adm-drawer-section-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-3);
 }

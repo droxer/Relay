@@ -141,11 +141,11 @@ function ResetPasswordForm({
   }
 
   return (
-    <form className="login-form" aria-labelledby="reset-title" noValidate onSubmit={(event) => void handleSubmit(event)}>
+    <form className="login-form flex flex-col gap-(--sp-4)" aria-labelledby="reset-title" noValidate onSubmit={(event) => void handleSubmit(event)}>
       <p className="login-note">{t("password_reset.choose_for", { username })}</p>
       {/* Lets a password manager file the new password under the right account. */}
       <input type="text" name="username" value={username} autoComplete="username" readOnly hidden />
-      <Field className="login-field" label={t("password_reset.new_password")} error={problems.password} errorId="reset-password-error">
+      <Field className="login-field flex flex-col gap-(--sp-2)" label={t("password_reset.new_password")} error={problems.password} errorId="reset-password-error">
         <Input
           className="login-input"
           name="new-password"
@@ -158,7 +158,7 @@ function ResetPasswordForm({
           aria-describedby={problems.password ? "reset-password-error" : undefined}
         />
       </Field>
-      <Field className="login-field" label={t("password_reset.confirm_password")} error={problems.confirm} errorId="reset-confirm-error">
+      <Field className="login-field flex flex-col gap-(--sp-2)" label={t("password_reset.confirm_password")} error={problems.confirm} errorId="reset-confirm-error">
         <Input
           className="login-input"
           name="confirm-password"

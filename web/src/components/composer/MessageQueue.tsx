@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { stripLeadingQueueMentions, type QueueRecipient, type QueuedMessage } from "../../lib/threadQueue";
 import { Button } from "@/components/ui/button";
 import { IdentityMark } from "../IdentityMark";
-import { ProfileImage } from "../ProfileImagePicker";
+import { ProfileImage } from "../ProfileImage";
 import { ActionFollowUp, ActionRemove, ICON } from "../icons";
 
 /** Pills before the rest fold into a "+N" chip, so the message text keeps the row. */
@@ -92,7 +92,7 @@ export function MessageQueue({ messages, running, pending, paused, waiting, send
                               className="message-queue-recipient-mark"
                             />
                           ) : null}
-                          <span className="message-queue-recipient-name" translate={recipient ? "no" : undefined}>
+                          <span className="message-queue-recipient-name min-w-0 overflow-hidden text-ellipsis" translate={recipient ? "no" : undefined}>
                             {recipient?.kind === "agent" ? <span className="message-queue-recipient-sigil" aria-hidden="true">@</span> : null}
                             {recipient?.name ?? t("queue.recipient_unavailable")}
                           </span>
@@ -100,7 +100,7 @@ export function MessageQueue({ messages, running, pending, paused, waiting, send
                       );
                     }) : (
                       <span className="message-queue-recipient" data-room>
-                        <span className="message-queue-recipient-name">{t("queue.room_recipient")}</span>
+                        <span className="message-queue-recipient-name min-w-0 overflow-hidden text-ellipsis">{t("queue.room_recipient")}</span>
                       </span>
                     )}
                     {overflow.length ? <span className="message-queue-recipient" data-overflow title={overflow.join(t("queue.recipient_separator"))}>
@@ -110,7 +110,7 @@ export function MessageQueue({ messages, running, pending, paused, waiting, send
                   {summaryText ? <span className="message-queue-summary" dir="auto">{summaryText}</span> : null}
                 </button>
               </div>
-              <div className="message-queue-actions">
+              <div className="message-queue-actions flex items-center gap-(--sp-1)">
                 <Button type="button" size="xs" variant="ghost"
                   tooltip={running ? t("queue.steer_hint") : undefined}
                   aria-label={t(running ? "queue.steer_item" : "queue.send_item", { number: index + 1 })}

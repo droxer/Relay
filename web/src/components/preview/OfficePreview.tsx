@@ -92,7 +92,7 @@ function PresentationSlides({ presentation }: { presentation: ParsedPresentation
     return <p className="artifact-viewer-status">{t("workspace.empty_file")}</p>;
   }
   return (
-    <div className="file-preview-slides">
+    <div className="file-preview-slides flex flex-col gap-(--sp-3)">
       <div className="file-preview-meta-bar tnum">
         <span>{t("preview.slides_summary", { count: presentation.slides.length })}</span>
       </div>

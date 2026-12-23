@@ -1,17 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { ComputerDeviceSetup } from "../computer/ComputerDeviceSetup";
 import { ConnectComputerDrawer } from "../computer/ConnectComputerDrawer";
-import { CreateAgentDialog } from "../agents/CreateAgentDialog";
 import { ActionPrompt, ICON, NavAgents, NavComputer, NavThreads, StatusOk, XIcon } from "../icons";
 import { agentLabel } from "../../lib/plan";
 import type { OnboardingProgress, OnboardingStep, OnboardingTarget } from "../../lib/onboarding";
 import type { AppRoute } from "../../lib/viewTypes";
 import type { OnboardingCard } from "../../types";
+
+const CreateAgentDialog = lazy(() => import("../agents/CreateAgentDialog")
+  .then(module => ({ default: module.CreateAgentDialog })));
 
 /* One body per wizard step. Each wraps a flow the app already has — the
    device setup command, the agent dialog, the composer — rather than a copy
@@ -44,7 +46,7 @@ export function IntroStep({ onStart, onDismiss }: { onStart: () => void; onDismi
           </li>
         ))}
       </ul>
-      <div className="onboarding-actions">
+      <div className="onboarding-actions flex flex-wrap gap-(--sp-2)">
         <Button type="button" onClick={onStart}>{t("onboarding.intro.start")}</Button>
         <Button type="button" variant="ghost" onClick={onDismiss}>{t("onboarding.intro.skip")}</Button>
       </div>
@@ -96,7 +98,7 @@ export function ComputerStep({
     return (
       <>
         <ConnectedComputer progress={progress} />
-        <div className="onboarding-actions">
+        <div className="onboarding-actions flex flex-wrap gap-(--sp-2)">
           <Button type="button" onClick={() => onView("agent")}>{t("onboarding.next")}</Button>
         </div>
       </>
@@ -109,7 +111,7 @@ export function ComputerStep({
     return (
       <>
         <Alert>{t("onboarding.computer.no_runtime", { name: progress.computer?.name ?? "" })}</Alert>
-        <div className="onboarding-actions">
+        <div className="onboarding-actions flex flex-wrap gap-(--sp-2)">
           <Button type="button" variant="outline" onClick={onOpenComputers}>
             {t("onboarding.computer.open_settings")}
           </Button>
@@ -124,7 +126,7 @@ export function ComputerStep({
         <span className="onboarding-waiting-dot" aria-hidden="true" />
         {t("onboarding.computer.waiting")}
       </p>
-      <div className="onboarding-actions">
+      <div className="onboarding-actions flex flex-wrap gap-(--sp-2)">
         <Button type="button" variant="ghost" onClick={() => onView("agent")}>{t("onboarding.skip_step")}</Button>
       </div>
       <ConnectComputerDrawer
@@ -152,7 +154,7 @@ export function AgentStep({
   return (
     <>
       {progress.done.computer ? <ConnectedComputer progress={progress} /> : <Prerequisite step="computer" onView={onView} />}
-      <div className="onboarding-actions">
+      <div className="onboarding-actions flex flex-wrap gap-(--sp-2)">
         {progress.done.agent ? (
           <Button type="button" onClick={() => onView("thread")}>{t("onboarding.next")}</Button>
         ) : (
@@ -162,15 +164,19 @@ export function AgentStep({
           <Button type="button" variant="ghost" onClick={() => onView("thread")}>{t("onboarding.skip_step")}</Button>
         ) : null}
       </div>
-      <CreateAgentDialog
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
-        userId={userId}
-        onCreated={() => {
-          setCreateOpen(false);
-          onChanged();
-        }}
-      />
+      {createOpen ? (
+        <Suspense fallback={null}>
+          <CreateAgentDialog
+            open
+            onClose={() => setCreateOpen(false)}
+            userId={userId}
+            onCreated={() => {
+              setCreateOpen(false);
+              onChanged();
+            }}
+          />
+        </Suspense>
+      ) : null}
     </>
   );
 }
@@ -222,7 +228,7 @@ export function ExploreStep({
   const { t } = useTranslation();
   return (
     <>
-      <ul className="onboarding-cards">
+      <ul className="onboarding-cards grid gap-(--sp-2) m-0 p-0 list-none">
         {progress.openCards.map((card) => (
           <li key={card} className="onboarding-card">
             <div className="onboarding-card-copy">
@@ -246,7 +252,7 @@ export function ExploreStep({
           </li>
         ))}
       </ul>
-      <div className="onboarding-actions">
+      <div className="onboarding-actions flex flex-wrap gap-(--sp-2)">
         <Button type="button" onClick={onDone}>{t("onboarding.explore.done")}</Button>
       </div>
     </>

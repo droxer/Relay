@@ -1,0 +1,290 @@
+/* Quick start: one-line computer enrollment section */
+
+.landing-quickstart {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  align-items: center;
+  gap: var(--sp-6);
+  margin-top: var(--sp-7);
+  padding-top: var(--sp-6);
+  border-top: var(--hairline-soft);
+}
+
+.landing-quickstart-title,
+.landing-step-title,
+.landing-cap-title,
+.landing-tour-title,
+.landing-oss-title {
+  margin: 0;
+  font-size: var(--ld-fs-subhead);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+  letter-spacing: var(--track-title);
+  color: var(--ld-ink);
+}
+
+.landing-quickstart-body {
+  margin: 0;
+  max-width: 44ch;
+  font-size: var(--ld-fs-ui);
+  line-height: var(--leading-reading);
+  color: var(--ld-body);
+  text-wrap: pretty;
+}
+
+.landing-install {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  border: var(--hairline);
+  border-radius: var(--ld-r-control);
+  background: var(--ld-surface);
+  overflow: hidden;
+  transition: border-color var(--t-fast) var(--ease);
+}
+
+.landing-install:hover {
+  border-color: var(--line-strong);
+}
+
+.landing-install-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-1-5) var(--sp-3);
+  border-bottom: var(--hairline-soft);
+}
+
+.landing-install-label {
+  font-size: var(--ld-fs-meta);
+  font-weight: 500;
+  color: var(--ld-muted);
+}
+
+.landing-install-tab {
+  min-height: var(--control-h-2xs);
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--ld-r-micro);
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: var(--ld-fs-meta);
+  font-weight: 500;
+  color: var(--ld-muted);
+  cursor: pointer;
+  transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+
+.landing-install-tab:hover {
+  color: var(--ld-ink);
+}
+
+.landing-install-tab[aria-selected="true"] {
+  background: var(--control-fill-active);
+  color: var(--ld-ink);
+}
+
+.landing-install-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);
+}
+
+.landing-install-prompt {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: var(--ld-fs-meta);
+  letter-spacing: var(--type-code-track);
+  color: var(--ld-muted);
+  user-select: none;
+}
+
+.landing-install-code {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: var(--ld-fs-meta);
+  line-height: var(--leading-description);
+  letter-spacing: var(--type-code-track);
+  color: var(--ld-ink);
+  white-space: nowrap;
+  user-select: all;
+  scrollbar-width: none;
+}
+
+.landing-install-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  flex-shrink: 0;
+  min-width: var(--control-h-xs);
+  min-height: var(--control-h-xs);
+  padding: 0 var(--sp-1-5);
+  border: 0;
+  border-radius: var(--ld-r-micro);
+  background: transparent;
+  color: var(--ld-muted);
+  font-family: var(--font-sans);
+  font-size: var(--ld-fs-meta);
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+
+.landing-install-copy:hover {
+  background: var(--control-fill-hover);
+  color: var(--ld-ink);
+}
+
+.landing-install-copy-text:empty {
+  display: none;
+}
+
+.landing-shot {
+  margin: 0;
+  overflow: hidden;
+  border: var(--hairline-soft);
+  border-radius: var(--ld-r-panel);
+  background: var(--ld-surface);
+  transition: border-color var(--t-fast) var(--ease);
+}
+
+.landing-hero-media .landing-shot {
+  border: 0;
+  box-shadow: var(--shadow-2);
+}
+
+.landing-tour-card:hover .landing-shot {
+  border-color: var(--line-strong);
+}
+
+.landing-shot > img,
+.landing-shot-trigger img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Supported Agent Runtimes showcase */
+
+.landing-runtimes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  margin-top: var(--sp-7);
+  padding-top: var(--sp-6);
+  border-top: var(--hairline-soft);
+}
+
+.landing-runtimes-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-1) var(--sp-4);
+}
+
+.landing-runtimes-label {
+  margin: 0;
+  font-size: var(--ld-fs-ui);
+  font-weight: 600;
+  letter-spacing: var(--track-title);
+  color: var(--ld-ink);
+}
+
+.landing-runtimes-note {
+  margin: 0;
+  font-size: var(--ld-fs-meta);
+  color: var(--ld-muted);
+}
+
+.landing-runtimes-list {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.landing-runtime-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  min-height: var(--control-h);
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--hairline-soft);
+  border-radius: var(--ld-r-control);
+  background: var(--ld-surface);
+  color: var(--ld-ink);
+  transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+
+.landing-runtime-item:hover {
+  border-color: var(--line-strong);
+}
+
+.landing-runtime-mark {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--ld-ink);
+}
+
+.landing-runtime-glyph {
+  display: block;
+}
+
+.landing-runtime-name {
+  min-width: 0;
+  font-size: var(--ld-fs-ui);
+  font-weight: 500;
+  line-height: var(--leading-tight);
+  color: var(--ld-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Hero product highlights strip */
+
+.landing-highlights {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-6);
+  margin: var(--sp-6) 0 0;
+  padding: var(--sp-6) 0 0;
+  border-top: var(--hairline-soft);
+  list-style: none;
+}
+
+.landing-highlight-icon {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--ld-muted);
+}
+
+.landing-highlight-title {
+  margin: 0;
+  font-size: var(--ld-fs-ui);
+  font-weight: 600;
+  line-height: var(--leading-subheading);
+  letter-spacing: var(--track-title);
+  color: var(--ld-ink);
+}
+
+.landing-highlight-body {
+  margin: 0;
+  font-size: var(--ld-fs-meta);
+  line-height: var(--leading-reading);
+  color: var(--ld-body);
+  text-wrap: pretty;
+}

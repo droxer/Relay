@@ -1,0 +1,70 @@
+/* One shell for all three tab panels, so a tab switch changes the content
+   and nothing about the frame. It also owns the container context the
+   profile grid queries — the pane's width depends on whether the roster is
+   showing, which makes viewport width the wrong signal. */
+.workspace-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  container-name: record;
+}
+
+.workspace-activities {
+  min-height: 0;
+}
+
+.workspace-activity-sections {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.workspace-activity-section {
+  border-bottom: var(--hairline);
+}
+
+.workspace-activity-section:last-child {
+  border-bottom: 0;
+}
+
+.workspace-activity-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--control-h);
+  border-bottom: var(--hairline-soft);
+  padding: 0 var(--sp-4);
+}
+
+/* Section heads read as group labels, not content titles — the same micro
+   caps register as the metric eyebrows and dossier section titles. */
+.workspace-activity-head h2 {
+  margin: 0;
+  color: var(--ink-3);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+}
+
+.workspace-activity-pick {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.workspace-activity-pick.is-static {
+  cursor: default;
+}
+
+.workspace-activity-pick.is-static:hover {
+  background: transparent;
+}
+
+/* Task rows carry more than a title and a meta string: a leading state mark,
+ *  a two-line main (title over the status · assignee · due · updated meta),
+ *  and a trailing priority badge. */
+.workspace-task-card {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}

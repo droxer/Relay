@@ -1,5 +1,8 @@
 "use client";
 
+import Image from "next/image";
+import styles from "./ChannelDetail.module.css";
+import { SummaryStrip } from "./SummaryStrip";
 import { useRef, useState, type MouseEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiJson } from "../../api-client/client";
@@ -33,7 +36,7 @@ import {
   ActionCopy,
   ActionPrompt,
   AdminDelete,
-  ICON,
+  AVATAR, ICON,
   StatusError,
   StatusOk,
   StatusWarn,
@@ -371,17 +374,18 @@ export function ChannelDetail({
             <div className="adm-chat-bound-banner" role="region" aria-label={t("admin.v2.chat_project_bot_title")}>
               <div className="adm-chat-bound-banner-info">
                 {boundProject.botAgent?.profileImageUrl ? (
-                  <img
+                  <Image
+                    unoptimized width={AVATAR.md} height={AVATAR.md}
                     src={boundProject.botAgent.profileImageUrl}
                     alt=""
                     className="adm-chat-bound-avatar"
                   />
                 ) : (
-                  <span className="adm-chat-bound-avatar adm-chat-bound-avatar--fallback">
+                  <span className="adm-chat-bound-avatar adm-chat-bound-avatar--fallback inline-flex items-center justify-center text-(--ink-2)">
                     <ProjectMark size={ICON.md} />
                   </span>
                 )}
-                <div className="adm-chat-bound-banner-text">
+                <div className="adm-chat-bound-banner-text label-stack">
                   <span className="adm-chat-bound-eyebrow">
                     <StatusOk size={ICON.xs} aria-hidden="true" />
                     <span>{t("admin.v2.chat_bound_badge")}</span>
@@ -421,24 +425,25 @@ export function ChannelDetail({
             </div>
           ) : null}
 
-          <div className="adm-chat-readiness" role="list" aria-label={t("admin.v2.chat_readiness_label")}>
+          <SummaryStrip role="list" aria-label={t("admin.v2.chat_readiness_label")}>
             {checks.map((item) => {
               const Icon = item.icon;
               const isCallback = item.key === "callback";
               const confirmed = item.ready && (!isCallback || verified);
               const state = !item.ready ? "chat_pending" : isCallback && verified ? "chat_verified" : "chat_configured";
               return (
-                <div key={item.key} role="listitem" className="adm-chat-ready-cell">
+                <div key={item.key} role="listitem">
                   <button
                     type="button"
-                    className={`adm-chat-ready${confirmed ? " ready" : item.ready ? " configured" : ""}`}
+                    className={styles.ready}
+                    data-state={confirmed ? "ready" : item.ready ? "configured" : "pending"}
                     onClick={() => jumpToSection(item.key)}
                   >
-                    <span className="adm-chat-ready-head">
+                    <span className={styles.readyHead}>
                       <Icon size={ICON.sm} aria-hidden="true" />
-                      <span className="adm-chat-ready-label">{t(item.labelKey)}</span>
+                      <span className="truncate">{t(item.labelKey)}</span>
                     </span>
-                    <small className="adm-chat-ready-state">
+                    <small className={styles.readyState}>
                       {confirmed ? <StatusOk size={ICON.xs} aria-hidden="true" /> : null}
                       <span>{t(`admin.v2.${state}`)}</span>
                     </small>
@@ -446,7 +451,7 @@ export function ChannelDetail({
                 </div>
               );
             })}
-          </div>
+          </SummaryStrip>
 
           {selected.provider === "feishu" && <FeishuGuide key={selected.id} channel={selected} />}
 
@@ -529,7 +534,7 @@ export function ChannelDetail({
             collapsed={active || paired}
           >
             {typeof selected.config.publicBaseUrl === "string" ? (
-              <div className="adm-chat-callback">
+              <div className="adm-chat-callback flex flex-col gap-(--sp-2)">
                 <div className="adm-chat-copy">
                   <code translate="no">{callback}</code>
                   <Button
@@ -626,8 +631,8 @@ export function ChannelDetail({
                   <ul className="adm-chat-rows">
                     {selected.identityLinks.map((link) => (
                       <li key={link.id}>
-                        <span>
-                          <strong translate="no">@{link.userId}</strong>
+                        <span className="label-stack">
+                          <strong className="primary-name truncate" translate="no">@{link.userId}</strong>
                           <small className="code" translate="no">{link.externalUserId}</small>
                         </span>
                         <Button
@@ -658,8 +663,8 @@ export function ChannelDetail({
                   <ul className="adm-chat-rows">
                     {selected.allowedConversations.map((conversation) => (
                       <li key={conversation.id}>
-                        <span>
-                          <strong>{conversation.label}</strong>
+                        <span className="label-stack">
+                          <strong className="primary-name truncate">{conversation.label}</strong>
                           <small className="code" translate="no">{conversation.conversationId}</small>
                         </span>
                         <Button
@@ -689,7 +694,7 @@ export function ChannelDetail({
             complete={active}
             activeStep={nextStep === "activation"}
           >
-            <div className="adm-chat-actions">
+            <div className="adm-chat-actions flex flex-wrap gap-(--sp-2)">
               <Button
                 type="button"
                 variant="secondary"
@@ -754,12 +759,12 @@ export function ChannelDetail({
                 <p>{t("admin.v2.chat_no_project_bots")}</p>
               </div>
             ) : (
-              <div className="adm-chat-bind-controls">
+              <div className="adm-chat-bind-controls flex flex-col gap-(--sp-3)">
                 <p className="adm-chat-bind-hint">
                   {boundProject ? t("admin.v2.chat_bind_switch_hint") : t("admin.v2.chat_bind_hint")}
                 </p>
                 {canBindProjectBot && eligibleProjects.length > 0 ? (
-                  <div className="adm-chat-bind-row">
+                  <div className="adm-chat-bind-row inline-cluster flex-wrap">
                     <Select
                       value={effectiveProjectChoice}
                       onValueChange={(next) => setSelectedProjectId(next ?? "")}
@@ -784,13 +789,13 @@ export function ChannelDetail({
                           const hasOtherChannel = Boolean(project[providerField] && project[providerField] !== selected.id);
                           return (
                             <SelectItem key={project.id} value={project.id}>
-                              <span className="adm-chat-bind-option">
-                                <span className="adm-chat-bind-option-name">
+                              <span className="adm-chat-bind-option label-stack">
+                                <span className="adm-chat-bind-option-name truncate">
                                   {project.name}
                                   {project.botName ? ` (@${project.botName})` : ""}
                                 </span>
                                 {hasOtherChannel ? (
-                                  <span className="adm-chat-bind-option-meta">
+                                  <span className="adm-chat-bind-option-meta muted-meta">
                                     {t("admin.v2.chat_project_has_channel")}
                                   </span>
                                 ) : null}

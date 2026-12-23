@@ -237,7 +237,7 @@ export function ThreadSpacePanel({
             </h2>
             {/* Refresh rides the header on the Project tab rather than a bar of
                 its own above the list: one chrome row, not two. */}
-            <div className="thread-space-header-actions">
+            <div className="thread-space-header-actions inline-flex items-center gap-(--sp-2)">
               {fileRunId ? <Button type="button" variant="ghost" size="dense" onClick={() => {
                 setTab("thread");
                 onClearFileRun?.();
@@ -257,7 +257,7 @@ export function ThreadSpacePanel({
               >
                 {name === "project" ? t("space.tab_project") : t("space.tab_thread")}
                 {name === "thread" && items.length ? (
-                  <span className="thread-space-tab-count tnum">{items.length}</span>
+                  <span className="thread-space-tab-count tnum meta-text">{items.length}</span>
                 ) : null}
               </TabsTrigger>
             ))}
@@ -311,7 +311,7 @@ export function ThreadSpacePanel({
               <span className="thread-space-empty-mark" aria-hidden="true">
                 <ThreadSpaceToggle size={ICON.lg} />
               </span>
-              <p className="thread-space-empty-title">{t("space.empty_title")}</p>
+              <p className="thread-space-empty-title section-title">{t("space.empty_title")}</p>
               <p className="thread-space-empty-body">
                 {projectId ? t("space.empty_body_project") : t("space.empty_body")}
               </p>

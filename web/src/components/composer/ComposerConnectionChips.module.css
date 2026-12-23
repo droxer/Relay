@@ -1,0 +1,94 @@
+@layer relay {
+  /* Active connection pills inside the composer card. */
+  .connections {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1-5);
+    padding: var(--sp-1) var(--composer-inline) var(--sp-1-5);
+  }
+
+  .connectionsList {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-1-5);
+  }
+
+  .connectionChip {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    min-height: var(--control-h-xs);
+    border-radius: var(--r-2);
+    background: var(--control-fill);
+    box-shadow: inset 0 0 0 var(--sp-hairline) var(--line-1);
+    color: var(--ink-1);
+    overflow: hidden;
+  }
+
+  .connectionChipMain {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1-5);
+    min-width: 0;
+    padding: var(--sp-0-5) var(--sp-2);
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: var(--type-meta);
+    cursor: pointer;
+    transition: background var(--t-fast) var(--ease);
+  }
+
+  .connectionChipMain:not(:disabled):hover {
+    background: var(--row-hover);
+  }
+
+  .connectionChipMain:disabled {
+    cursor: default;
+  }
+
+  .connectionChipMark {
+    flex: none;
+  }
+
+  .connectionChipName {
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .connectionChipScope {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--ink-3);
+  }
+
+  .connectionChipRemove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--control-h-xs);
+    height: var(--control-h-xs);
+    flex: none;
+    border: 0;
+    border-left: var(--hairline);
+    background: transparent;
+    color: var(--ink-3);
+    cursor: pointer;
+    transition:
+      background var(--t-fast) var(--ease),
+      color var(--t-fast) var(--ease);
+  }
+
+  .connectionChipRemove:not(:disabled):hover {
+    background: var(--row-hover);
+    color: var(--ink-1);
+  }
+
+  .connectionNotice {
+    margin: 0;
+    color: var(--warn);
+    font: var(--type-meta);
+  }
+}

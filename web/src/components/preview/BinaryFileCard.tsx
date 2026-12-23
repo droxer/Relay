@@ -38,7 +38,7 @@ export function BinaryFileCard({
 
   return (
     <div className="file-preview-binary-card">
-      <div className="file-preview-binary-summary">
+      <div className="file-preview-binary-summary flex flex-wrap items-center gap-(--sp-3)">
         <span className="file-preview-binary-icon" aria-hidden="true">
           <WorkspaceFileIcon name={name} contentType={contentType} size={ICON.xl} />
         </span>

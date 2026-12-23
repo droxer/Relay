@@ -1,3 +1,4 @@
+import graphStyles from "../src/components/workflow/WorkflowGraph.module.css";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WorkflowRun } from "relay-core";
@@ -127,12 +128,12 @@ describe("WorkflowGraph", () => {
     const fit = screen.getByRole("button", { name: "workflow.graph_fit" });
 
     fireEvent.click(zoomIn);
-    expect(container.querySelector(".workflow-graph-canvas")?.getAttribute("style")).toContain("scale(1.15)");
+    expect(container.querySelector(`.${graphStyles.canvas}`)?.getAttribute("style")).toContain("scale(1.15)");
 
     fireEvent.click(zoomOut);
-    expect(container.querySelector(".workflow-graph-canvas")?.getAttribute("style")).not.toContain("scale(");
+    expect(container.querySelector(`.${graphStyles.canvas}`)?.getAttribute("style")).not.toContain("scale(");
 
     fireEvent.click(fit);
-    expect(container.querySelector(".workflow-graph-canvas")).toBeTruthy();
+    expect(container.querySelector(`.${graphStyles.canvas}`)).toBeTruthy();
   });
 });

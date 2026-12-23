@@ -1,5 +1,6 @@
 "use client";
 
+import "../styles/features/workspace-profile.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { UserAgent } from "../types";
@@ -12,7 +13,7 @@ import { AgentProfilePanel } from "./AgentProfilePanel";
 import { AgentSkillsPanel } from "./AgentSkillsPanel";
 import { IdentityMark } from "./IdentityMark";
 import { PageHeader } from "./PageHeader";
-import { ProfileImage } from "./ProfileImagePicker";
+import { ProfileImage } from "./ProfileImage";
 import { StatusPill, TonePill } from "./StatusPill";
 import { describeAgentRosterStatus } from "../lib/agentStatus";
 import { describeAgentPlacements } from "../lib/agentPlacements";
@@ -92,7 +93,7 @@ export function AgentDetailPage({
       key: "runtime",
       label: t("admin.v2.agent_runtime"),
       value: (
-        <span className="record-band-inline" translate="no">
+        <span className="record-band-inline inline-flex items-center gap-(--sp-2) min-w-0" translate="no">
           <AgentMark agent={agent.executorKind} size={ICON.sm} />
           {agentLabel(agent.executorKind)}
         </span>
@@ -135,8 +136,8 @@ export function AgentDetailPage({
       key: "id",
       label: t("agents_page.agent_id"),
       value: (
-        <span className="record-band-id-row">
-          <span className="record-band-id-text">{truncateId(agent.id, 6, 4)}</span>
+        <span className="record-band-id-row inline-flex items-center gap-(--sp-2) min-w-0">
+          <span className="record-band-id-text min-w-0 truncate">{truncateId(agent.id, 6, 4)}</span>
           <button
             type="button"
             className="record-band-copy"
@@ -195,7 +196,7 @@ export function AgentDetailPage({
                   className={`workspace-page-tab${pageTab === tab ? " is-active" : ""}`}
                 >
                   {t(`agents_page.tab_${tab}`)}
-                  {count !== undefined ? <span className="workspace-page-tab-count tnum">{count}</span> : null}
+                  {count !== undefined ? <span className="workspace-page-tab-count tnum meta-text">{count}</span> : null}
                 </TabsTrigger>
               );
             })}

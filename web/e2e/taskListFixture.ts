@@ -10,10 +10,10 @@ export function task(number: number, title: string, priority: string) {
     updatedAt: stamp, eventCount: 1, activityCount: 0 };
 }
 
-export async function mockApi(page: Page, extra: Record<string, unknown> = {}) {
+export async function mockApi(page: Page, extra: Record<string, unknown> = {}, preferences: { theme?: string; onboarding?: { dismissedAt: string } } = {}) {
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
-    const body = path.endsWith("/auth/me") ? { authenticated: true, user } : {
+    const body = path.endsWith("/auth/me") ? { authenticated: true, user: { ...user, ...preferences } } : {
       tasks: [task(1, "Urgent fix", "high"), task(2, "Tidy docs", "low")],
       sessions: [], agents: [], teams: [], nodes: [{ id: "filters", userId: "u", online: true, stale: false, status: "ready", activeRuns: [], agents: {} }], projects: [], sandboxes: [], ...extra,
     };

@@ -101,7 +101,7 @@ export function TaskSelectionBar({
   return (
     <div className="task-selection-bar" role="region" aria-label={t("backlog.selection")}>
       <p className="task-selection-count" aria-live="polite">{selectedLabel ?? t("backlog.selected", { count })}</p>
-      <div className="task-selection-actions">
+      <div className="task-selection-actions inline-cluster flex-wrap">
         {recovery}
         {actions}
         {actions ? <span className="task-selection-divider" aria-hidden="true" /> : null}

@@ -71,8 +71,8 @@ function SetupShell({ title, body, children, footer, drafting = false }: {
   return (
     <section className={`project-settings-section project-setup-panel${drafting ? " project-setup-drafting" : ""}`} aria-label={t("project.setup_panel_label")}>
       <header className="project-settings-head">
-        <h2 className="workspace-dossier-section-title">{drafting ? <Spinner aria-hidden="true" /> : null}{title}</h2>
-        {body ? <p className="project-settings-hint">{body}</p> : null}
+        <h2 className={`workspace-dossier-section-title section-caption${drafting ? " inline-cluster" : ""}`}>{drafting ? <Spinner aria-hidden="true" /> : null}{title}</h2>
+        {body ? <p className="project-settings-hint body-hint">{body}</p> : null}
       </header>
       {children}
       <footer className="project-settings-foot">{footer}</footer>
@@ -122,7 +122,7 @@ function SetupDrafting({ project, setup, agents, onOpenThread }: PanelProps) {
       footer={(
         <>
           <SetupError message={error} />
-          <div className="project-settings-actions">
+          <div className="project-settings-actions flex justify-end gap-(--sp-2)">
             <ThreadButton setup={setup} onOpenThread={onOpenThread} />
             <Button type="button" variant="ghost" onClick={() => void dismiss()} disabled={pending}>{t("project.setup_dismiss")}</Button>
           </div>
@@ -156,7 +156,7 @@ function SetupFailed({ project, setup, agents, onOpenThread, onManual }: PanelPr
       footer={(
         <>
           <SetupError message={error} />
-          <div className="project-settings-actions">
+          <div className="project-settings-actions flex justify-end gap-(--sp-2)">
             <Button type="button" variant="ghost" disabled={busy} onClick={() => void dismiss().then((done) => { if (done && !plan) onManual(); })}>
               {t(plan ? "project.setup_dismiss" : "project.setup_manual")}
             </Button>
@@ -289,7 +289,7 @@ function SetupReview({ project, setup, agents, onOpenThread, onTasksCreated, onV
       footer={(
         <>
           <SetupError message={error ?? dismissError} />
-          <div className="project-settings-actions">
+          <div className="project-settings-actions flex justify-end gap-(--sp-2)">
             <Button type="button" variant="ghost" disabled={busy} onClick={() => void dismiss()}>{t("project.setup_dismiss")}</Button>
             <ThreadButton setup={setup} onOpenThread={onOpenThread} />
             <Button
@@ -322,16 +322,16 @@ function SetupReview({ project, setup, agents, onOpenThread, onTasksCreated, onV
           <summary>{t("project.setup_edit_brief")}
             {draft.description || draft.context ? <span className="project-setup-preview">{draft.description || draft.context}</span> : null}
           </summary>
-          <div className="project-setup-group">
+          <div className="project-setup-group grid gap-(--sp-2) min-w-0">
             <ProjectDescriptionField value={draft.description} onChange={(description) => setDraft((current) => ({ ...current, description }))} />
             <ProjectContextField value={draft.context} onChange={(context) => setDraft((current) => ({ ...current, context }))} />
           </div>
         </details>
 
-        <div className="project-setup-group">
+        <div className="project-setup-group grid gap-(--sp-2) min-w-0">
           <h3 className="project-setup-subhead">{t("project.setup_crew")}</h3>
-          {draft.members.length === 0 ? <p className="project-settings-hint">{t("project.setup_crew_empty")}</p> : (
-            <ul className="project-setup-list">
+          {draft.members.length === 0 ? <p className="project-settings-hint body-hint">{t("project.setup_crew_empty")}</p> : (
+            <ul className="project-setup-list grid gap-(--sp-2) m-0 p-0 list-none">
               {draft.members.map((member) => (
                 <SetupMemberRow
                   key={member.agentId}
@@ -347,8 +347,8 @@ function SetupReview({ project, setup, agents, onOpenThread, onTasksCreated, onV
         </>)}
 
         {draft.tasks.length ? (
-          <div className="project-setup-group">
-            <div className="project-plan-actions project-setup-task-heading">
+          <div className="project-setup-group grid gap-(--sp-2) min-w-0">
+            <div className="project-plan-actions inline-cluster flex-wrap project-setup-task-heading">
               <h3 className="project-setup-subhead">{t("project.setup_selected_tasks", { selected: keptTasks.length, total: draft.tasks.length })}</h3>
               <Button type="button" variant="ghost" size="dense" onClick={() => setDraft((current) => ({
                 ...current,
@@ -357,7 +357,7 @@ function SetupReview({ project, setup, agents, onOpenThread, onTasksCreated, onV
                 {t(keptTasks.length === draft.tasks.length ? "project.setup_select_none" : "project.setup_select_all")}
               </Button>
             </div>
-            <ol className="project-setup-list">
+            <ol className="project-setup-list grid gap-(--sp-2) m-0 p-0 list-none">
               {draft.tasks.map((task) => (
                 <SetupTaskRow
                   key={task.key}
@@ -371,7 +371,7 @@ function SetupReview({ project, setup, agents, onOpenThread, onTasksCreated, onV
                 />
               ))}
             </ol>
-            <p className="project-settings-hint">{t("project.setup_tasks_backlog_hint")}</p>
+            <p className="project-settings-hint body-hint">{t("project.setup_tasks_backlog_hint")}</p>
           </div>
         ) : null}
 
@@ -388,7 +388,7 @@ function SetupReview({ project, setup, agents, onOpenThread, onTasksCreated, onV
             {t("project.setup_revise")}
           </Button>
         </div> : null}
-        {showRevision ? <div className="project-setup-group" id={revisionId}>
+        {showRevision ? <div className="project-setup-group grid gap-(--sp-2) min-w-0" id={revisionId}>
           <Field label={t("project.setup_revise_label")} error={revisionError ?? undefined} errorId="project-setup-revise-error">
             <Textarea
               name="setup-revision"
@@ -401,7 +401,7 @@ function SetupReview({ project, setup, agents, onOpenThread, onTasksCreated, onV
               aria-describedby={revisionError ? "project-setup-revise-error" : undefined}
             />
           </Field>
-          <div className="project-plan-actions">
+          <div className="project-plan-actions inline-cluster flex-wrap">
             <Button type="button" variant="outline" disabled={busy} loading={startProjectSetupMutation.isPending} onClick={() => void revise()}>
               {t("project.setup_send_revision")}
             </Button>
@@ -424,7 +424,7 @@ function SetupTaskRow({ task, tasks, assignee, onInclude }: {
   const existing = task.afterTaskIds?.length ?? 0;
   return (
     <li className="project-setup-item" data-excluded={task.include ? undefined : ""}>
-      <label className="project-member-flag">
+      <label className="project-member-flag option-flag">
         <Checkbox checked={task.include} onCheckedChange={(value) => onInclude(value === true)} />
         <span>{task.title}</span>
       </label>
@@ -436,7 +436,7 @@ function SetupTaskRow({ task, tasks, assignee, onInclude }: {
         </div>
       ) : null}
       {task.description ? (
-        <button type="button" className="project-settings-hint project-setup-task-description" aria-expanded={expanded}
+        <button type="button" className="project-settings-hint body-hint project-setup-task-description" aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}>
           {task.description}
         </button>
@@ -454,12 +454,11 @@ function SetupMemberRow({ member, name, agent, onChange }: {
 }) {
   const { t } = useTranslation();
   const blocked = Boolean(member.issue);
-  const inactive = blocked || !member.include;
   const issueId = `setup-member-issue-${member.agentId}`;
   return (
     <li className="project-setup-item" data-excluded={member.include ? undefined : ""}>
       <div className="project-setup-member-head">
-        <label className="project-member-flag">
+        <label className="project-member-flag option-flag">
           <Checkbox
             checked={member.include}
             disabled={blocked}
@@ -469,10 +468,10 @@ function SetupMemberRow({ member, name, agent, onChange }: {
           {agent ? <RosterAgentMark agent={agent} /> : null}
           <strong translate="no">{name}</strong>
         </label>
-        <AgentRoleMeta identity={agent} className="project-settings-hint" />
+        <AgentRoleMeta identity={agent} className="project-settings-hint body-hint" />
       </div>
       {blocked ? (
-        <p id={issueId} className="project-settings-hint text-destructive">{t(`project.setup_issue.${member.issue}`)}</p>
+        <p id={issueId} className="project-settings-hint body-hint text-destructive">{t(`project.setup_issue.${member.issue}`)}</p>
       ) : (
         <details className="project-setup-disclosure">
           <summary>{t("project.instructions")}

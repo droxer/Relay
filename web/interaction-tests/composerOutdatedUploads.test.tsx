@@ -67,7 +67,10 @@ it("keeps upload enabled when a compatible Computer has a newer client available
 });
 
 it("blocks an image draft after switching to an outdated Computer and enables it after updating", async () => {
-  vi.stubGlobal("URL", { createObjectURL: () => "blob:preview", revokeObjectURL: vi.fn() });
+  vi.stubGlobal("URL", class extends URL {
+    static createObjectURL = () => "blob:preview";
+    static revokeObjectURL = vi.fn();
+  });
   vi.mocked(uploadThreadImage).mockResolvedValue({ id: "image-1", mediaType: "image/png", bytes: 3, sha256: "a".repeat(64) });
   const props = { initializingThread: true, selectedRuntimeNode: node(false), activeRuntimeNode: node(true) };
   const { container, rerender } = setup(props);
@@ -84,7 +87,10 @@ it("blocks an image draft after switching to an outdated Computer and enables it
 
 it("removes an attached image and releases its preview URL", async () => {
   const revoke = vi.fn();
-  vi.stubGlobal("URL", { createObjectURL: () => "blob:preview", revokeObjectURL: revoke });
+  vi.stubGlobal("URL", class extends URL {
+    static createObjectURL = () => "blob:preview";
+    static revokeObjectURL = revoke;
+  });
   vi.mocked(uploadThreadImage).mockResolvedValue({ id: "image-1", mediaType: "image/png", bytes: 3, sha256: "a".repeat(64) });
   const { container } = setup();
   openAddMenu();

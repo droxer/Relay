@@ -1,3 +1,5 @@
+import "../styles/features/direct-delegation.css";
+
 import { useTranslation } from "react-i18next";
 import { Button } from "./ui/button";
 import { ChevronDownIcon, ICON } from "./icons";

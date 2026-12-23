@@ -140,6 +140,20 @@ describe("setupAwaitingApply", () => {
     setup: { state: "proposed", intent: "x", agentId: "a", threadId: "t1", startedAt: "", proposal },
   } as unknown as ProjectRecord;
 
+  it("omits private record and member details without changing the original", () => {
+    const full = {
+      ...project, context: "notes", contextRevision: 2, goal: "Launch", workspaceHostPath: "/local",
+      members: [{ agentId: "a", enabled: true, role: "planner", responsibilities: "plan", instructions: "draft" }],
+    } as ProjectRecord;
+    const entry = projectDirectoryEntry(full);
+    for (const key of ["context", "contextRevision", "description", "goal", "workspaceHostPath"]) {
+      assert.ok(!(key in entry), key);
+      assert.ok(key in full, key);
+    }
+    assert.deepEqual(entry.members, [{ agentId: "a", enabled: true, role: "planner" }]);
+    assert.equal(full.members[0].instructions, "draft");
+  });
+
   it("points the setup thread at an unapplied proposal", () => {
     assert.equal(setupAwaitingApply(proposed, "t1"), proposed.setup);
     const summary = projectDirectoryEntry(proposed);

@@ -1,0 +1,22 @@
+/* The drawer and record provide their own thumbnail dimensions. */
+.attachment-frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: var(--hairline-soft);
+  border-radius: var(--r-1);
+  background: var(--surface-0);
+  color: var(--ink-3);
+  flex-shrink: 0;
+}
+
+.attachment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-1);
+  flex-shrink: 0;
+}

@@ -42,7 +42,7 @@ export function SettingsView() {
     : null;
 
   return (
-    <div className="adm-view adm-settings">
+    <div className="adm-view flex flex-col gap-(--sp-6) adm-settings">
       {loadError ? (
         <Alert>
           {loadError}
@@ -150,9 +150,9 @@ function AdminTokenCard({
 
   return (
     <div className="adm-settings-item">
-      <div className="adm-settings-head">
+      <div className="adm-settings-head flex flex-col gap-(--sp-1)">
         <h2 className="adm-settings-title">{t("admin.v2.settings_admin_token_title")}</h2>
-        <p className="adm-settings-sub">{t("admin.v2.settings_admin_token_sub")}</p>
+        <p className="adm-settings-sub body-hint">{t("admin.v2.settings_admin_token_sub")}</p>
       </div>
       {error ? (
         <Alert>
@@ -172,10 +172,10 @@ function AdminTokenCard({
                 copied={copiedField === "admin-token"}
                 onCopy={() => void copy("admin-token", issuedToken)}
               />
-              <p className="adm-settings-sub">{t("admin.v2.settings_admin_token_shown_once")}</p>
+              <p className="adm-settings-sub body-hint">{t("admin.v2.settings_admin_token_shown_once")}</p>
             </>
           ) : (
-            <p className="adm-settings-sub">
+            <p className="adm-settings-sub body-hint">
               {configured
                 ? t("admin.v2.settings_admin_token_set")
                 : t("admin.v2.settings_admin_token_unset")}
@@ -273,9 +273,9 @@ function NumberSettingCard({
 
   return (
     <form className="adm-settings-item" onSubmit={(event) => void handleSubmit(event)}>
-      <div className="adm-settings-head">
+      <div className="adm-settings-head flex flex-col gap-(--sp-1)">
         <h2 className="adm-settings-title">{title}</h2>
-        <p className="adm-settings-sub">{subtitle}</p>
+        <p className="adm-settings-sub body-hint">{subtitle}</p>
       </div>
 
       {/* The row's title already names the setting, so the field label is

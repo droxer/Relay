@@ -1,0 +1,268 @@
+/* Admin console — content frame, member fieldset, and the USERS view
+   (list rows, cards, metrics) plus the fleet filter chips and the shared
+   control row both views sit under.
+
+   Split out of a 2145-line admin-v2-views.css, which carried five unrelated
+   views. The split is at the section rules that were already drawn in that
+   file's comments; no rule moved between sections. */
+
+/* ── Content ──────────────────────────────────────────────────────── */
+/* Route tabs use the record-tab underline grammar (workspace.css), rather
+   than the compact filter chips. Keep their labels on the header/list gutter. */
+.adm-users-tabs {
+  flex: none;
+  min-width: 0;
+  padding-inline: var(--page-gutter);
+  border-bottom: var(--hairline);
+}
+
+.adm-users-tabs .sec-nav {
+  /* Leave room inside the scroller for the shared outward focus ring, then
+     cancel it on every side so labels keep the gutter and the active
+     underline still sits on the hairline below. */
+  padding: var(--sp-1-5);
+  margin: calc(-1 * var(--sp-1-5));
+  overflow-x: auto;
+  scroll-padding-inline: var(--sp-1-5);
+  scrollbar-width: none;
+}
+
+.adm-users-tabs .sec-nav-list {
+  gap: var(--sp-5);
+  padding: 0;
+}
+
+.adm-users-tabs .sec-nav-btn {
+  height: auto;
+  min-height: var(--control-h-lg);
+  padding: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  font: var(--type-label-strong);
+  letter-spacing: var(--type-label-strong-track);
+  transition:
+    color var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease);
+}
+
+.adm-users-tabs .sec-nav-btn:hover,
+.adm-users-tabs .sec-nav-btn[data-active="true"] {
+  color: var(--ink-1);
+  background: transparent;
+}
+
+.adm-users-tabs .sec-nav-btn[data-active="true"] {
+  border-bottom-color: var(--ink-1);
+}
+
+@media (max-width: 820px) {
+  .adm-users-tabs {
+    padding-inline: var(--sp-4);
+  }
+}
+
+@media (pointer: coarse) {
+  .adm-users-tabs .sec-nav-btn {
+    min-height: var(--touch-target);
+  }
+}
+
+.adm-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.adm-content-main {
+  overflow-y: auto;
+  /* Block inset steps with the gutter so an admin view is inset by the same
+     amount on all four sides. */
+  padding: var(--sp-7) var(--page-gutter);
+  min-width: 0;
+}
+
+.adm-content-main:has(> .adm-view-stage > .adm-dash) {
+  padding: 0;
+}
+
+.adm-users-empty.relay-empty--fill {
+  min-height: min(420px, 50vh);
+}
+
+.adm-fleet-empty.relay-empty--fill {
+  min-height: min(280px, 40vh);
+}
+
+/* ── Users view ───────────────────────────────────────────────── */
+
+/* Column tracks for the user table. Lengths, not scale steps — the design
+   grid bans arbitrary bracket values in component classes. The table uses
+   fixed layout (list-group.css), so the narrow tracks are WIDTHS — sized for
+   the longest header, zh-CN included — and the identity and computers
+   columns share the rest. */
+.adm-emp-col-identity { width: 36%; }
+/* Label + the reserved sort caret + cell padding for "Local limit" and stacked custom task capacity. */
+.adm-emp-col-metric { width: 10rem; }
+.adm-emp-col-actions { width: 3.5rem; }
+/* A one-shot 'recently updated' marker, not live work — ink, drawn once on
+   the --t-draw cadence (--live blue + the pulse cadences are reserved for
+   live work). Rows are <tr> now, and a <tr> is not a reliable positioning
+   context, so the marker is a pseudo on the leading cell. */
+tr.is-pulse > td:first-child {
+  position: relative;
+}
+
+tr.is-pulse > td:first-child::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--ink-3);
+  animation: adm-pulse-fade var(--t-draw) var(--ease) forwards;
+}
+
+@keyframes adm-pulse-fade {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.adm-emp-row-identity {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.adm-emp-name {
+  font: var(--type-name);
+  letter-spacing: var(--type-name-track);
+  margin: 0;
+  color: var(--ink-1);
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.adm-emp-meta {
+  margin: var(--sp-1) 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1-5);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  color: var(--ink-3);
+}
+
+/* Same separator as the card's handle · department line. */
+.adm-emp-meta > * + *::before {
+  content: "·";
+  margin-inline-end: var(--sp-1-5);
+  color: var(--ink-4);
+}
+
+.adm-emp-meta > * {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.adm-emp-no-nodes {
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
+  color: var(--ink-3);
+}
+
+/* Chip geometry is the neutral Badge variant's. The `cursor: pointer` and
+   hover this rule used to carry are GONE rather than migrated: the only class
+   that ever used them — .adm-computer-chip below — explicitly cancelled both,
+   so the chip advertised a click nothing handled (it renders a <span>) and
+   then took the affordance back one rule later. */
+/* Height (--chip-h) and inline pad are the Badge's; the fill is the one chip
+   plane, --control-fill. */
+.adm-node-chip {
+  background: var(--control-fill);
+  color: var(--ink-1);
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
+  transition: border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+
+/* Official vendor glyph — identity, alongside the user's agent name. */
+.adm-node-chip-mark {
+  flex: 0 0 auto;
+  opacity: var(--opacity-mark);
+}
+
+/* Computer chip on the user card/row — a readout, not a control: the
+   machine's actions live on its own node card. It no longer has to say so by
+   cancelling a pointer and a hover, because the base chip stopped claiming
+   them. Anatomy mirrors the node card: presence dot, ownership mark, name. */
+.adm-computer-chip {
+  gap: var(--sp-2);
+  max-width: 100%;
+}
+
+/* A long computer name ellipsizes inside its chip; the chip's own clip cut
+   it mid-letter when a narrow column was the limit. */
+
+.adm-computer-chip .adm-node-chip-mark {
+  opacity: 1;
+  color: var(--ink-3);
+}
+
+.adm-computer-chip[data-ownership="managed"] .adm-node-chip-mark {
+  color: var(--ink-2);
+}
+
+/* A dark machine recedes, matching the node card's offline treatment. */
+.adm-computer-chip[data-online="false"] {
+  color: var(--ink-3);
+}
+
+.adm-computer-chip[data-online="false"] .adm-node-chip-mark {
+  color: var(--ink-4);
+}
+
+.adm-emp-metric {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--sp-0-5);
+  min-width: 3.5rem;
+}
+
+.adm-emp-metric-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}
+
+.adm-emp-ratio {
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
+  color: var(--ink-1);
+}
+
+.adm-emp-ratio.is-over {
+  color: var(--err);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+}
+
+.adm-emp-metric-sub {
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+/* `.tone-*` sets only the `--tone` variable (base.css). Do not add a broad
+   `.tone-* { color }` rule: a component that wants the tone as ink writes
+   `color: var(--tone, <its own neutral>)` on its own selector, as
+   `.adm-assign-node-status` (admin-v2-drawers.css) does. */

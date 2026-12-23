@@ -43,15 +43,15 @@ export function HomeQueue({ items, readyFocus, contextLinks, actions, agentName,
     <section className="home-card home-queue" aria-labelledby="home-queue-title">
       <header className="home-card-header">
         <div className="home-card-heading">
-          <h2 id="home-queue-title" className="home-card-title">{t("home.up_next")}</h2>
-          {live.length > 0 ? <span className="home-section-count tnum">{live.length}</span> : null}
+          <h2 id="home-queue-title" className="home-card-title section-title">{t("home.up_next")}</h2>
+          {live.length > 0 ? <span className="home-section-count meta-text tnum">{live.length}</span> : null}
         </div>
         <HomeLink className="home-link" href={needsMeHref} onOpen={onOpenNeedsMe}>{t("home.all_needs_me")}</HomeLink>
       </header>
       {focus ? (
         <div className="home-focus">
           <h3 className="sr-only">{t("home.plan.start_here")}</h3>
-          <ul className="home-items">
+          <ul className="home-items m-0 p-0 list-none">
             <HomeQueueItem
               item={focus} primary actions={actions} agentName={agentName} projectName={projectName}
               since={sinceLabel(focus.since)} href={hrefFor(focus)} onOpen={() => onOpen(focus)}
@@ -75,7 +75,7 @@ export function HomeQueue({ items, readyFocus, contextLinks, actions, agentName,
           bands.map(({ tier, members }) => (
             <div key={tier} className="home-band" data-tier={tier} role="group" aria-labelledby={`home-band-${tier}`}>
               <h3 id={`home-band-${tier}`} className="home-band-title">{t(`home.tier.${tier}`)}</h3>
-              <ul className="home-items">
+              <ul className="home-items m-0 p-0 list-none">
                 {members.map((item) => (
                   <HomeQueueItem
                     key={item.key}

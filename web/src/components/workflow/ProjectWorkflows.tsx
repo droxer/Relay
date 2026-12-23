@@ -1,5 +1,7 @@
 "use client";
 
+import "../../styles/features/collab-style.css";
+
 import "../../styles/features/workflow.css";
 
 
@@ -48,12 +50,12 @@ export function ProjectWorkflows({ project, agents, userId, readOnly, onOpenThre
   return <section className="project-general-section workflow-project-library" aria-labelledby="project-workflows-title">
     {/* The tab's lede already says what a workflow is; the head only counts. */}
     <div className="workflow-library-head">
-      <h2 id="project-workflows-title" className="workspace-dossier-section-title">{t("workflow.section_title")} <span className="tnum">{workflows.length}</span></h2>
+      <h2 id="project-workflows-title" className="workspace-dossier-section-title section-caption">{t("workflow.section_title")} <span className="tnum">{workflows.length}</span></h2>
       {canManage ? <Button type="button" variant="default" size="dense" disabled={!canCreate} onClick={() => setEditing({ workflow: null })}>
         <ActionAdd size={ICON.sm} aria-hidden="true" />{t("workflow.create")}
       </Button> : null}
     </div>
-    {canManage && !canCreate ? <p className="workflow-editor-note">{t("workflow.project_agents_needed")} <a className="record-inline-action" href={`/projects/${encodeURIComponent(project.id)}?tab=members`}>{t("workflow.manage_agents")}</a></p> : null}
+    {canManage && !canCreate ? <p className="workflow-editor-note detail-hint">{t("workflow.project_agents_needed")} <a className="record-inline-action" href={`/projects/${encodeURIComponent(project.id)}?tab=members`}>{t("workflow.manage_agents")}</a></p> : null}
     {query.isPending ? <ListSkeleton compact rows={3} label={t("workflow.loading")} />
       : query.isError ? <div className="workflow-teams-state" role="alert"><p>{t("workflow.load_failed")}</p><Button type="button" variant="outline" size="dense" onClick={() => void query.refetch()}>{t("workspace.retry")}</Button></div>
       : workflows.length === 0 ? <div className="workflow-project-empty"><h3>{t("workflow.project_empty_title")}</h3><p>{t("workflow.project_empty_body")}</p></div>
@@ -64,17 +66,17 @@ export function ProjectWorkflows({ project, agents, userId, readOnly, onOpenThre
           return <li key={workflow.id} className="workflow-team-row workflow-project-row" data-enabled={workflow.enabled}>
             <div className="workflow-project-row-head">
               <div className="workflow-library-main">
-                <div className="workflow-team-row-name"><h3 className="workflow-library-name">{workflow.name}</h3>
+                <div className="workflow-team-row-name"><h3 className="workflow-library-name primary-label wrap-anywhere">{workflow.name}</h3>
                   {!workflow.enabled ? <span className="workflow-preview-kind">{t("teams.disabled")}</span> : null}
                 </div>
-                <p className="workflow-library-meta">{workflowProcessMeta(t, workflow.workflowSteps)}</p>
+                <p className="workflow-library-meta meta-text">{workflowProcessMeta(t, workflow.workflowSteps)}</p>
               </div>
               {canManage ? <div className="workflow-team-actions">
                 <Button type="button" variant="ghost" size="dense" onClick={() => setEditing({ workflow })}>{t("workflow.edit_steps")}</Button>
                 <Button type="button" variant="outline" size="dense" disabled={!workflow.enabled || botStep} onClick={() => setStarting(workflow)}><ActionStart size={ICON.sm} aria-hidden="true" />{t("workflow.start")}</Button>
               </div> : null}
             </div>
-            {botStep ? <p className="workflow-editor-note">{t("workflow.bot_step")}</p> : null}
+            {botStep ? <p className="workflow-editor-note detail-hint">{t("workflow.bot_step")}</p> : null}
             <WorkflowGraph
               mode="definition"
               title={workflow.name}
@@ -85,7 +87,7 @@ export function ProjectWorkflows({ project, agents, userId, readOnly, onOpenThre
               compact
               hideHeader
             />
-            {availableTeams.length ? <p className="workflow-library-meta">{t("workflow.optional_teams", { names: availableTeams.map(team => team.name).join(", ") })}</p> : null}
+            {availableTeams.length ? <p className="workflow-library-meta meta-text">{t("workflow.optional_teams", { names: availableTeams.map(team => team.name).join(", ") })}</p> : null}
           </li>;
         })}
       </ul>}
@@ -192,7 +194,7 @@ function WorkflowRunStarter({
           />
         </Field>
         <ConnectionGrantField value={grants} disabled={pending} onChange={setGrants} />
-        {firstGated ? <p className="workflow-editor-note">{t("workflow.first_gate_note")}</p> : null}
+        {firstGated ? <p className="workflow-editor-note detail-hint">{t("workflow.first_gate_note")}</p> : null}
       </form>
     </Drawer>
   );

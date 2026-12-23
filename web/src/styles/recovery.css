@@ -30,7 +30,6 @@
 .recovery-panel p { margin: 0; }
 .recovery-context { font: var(--type-body);
  letter-spacing: var(--type-body-track);}
-.recovery-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
 .recovery-actions:empty { display: none; }
 /* Actions are shared controls (Button / link-button); the panel only lays
    them out. The empty live region below must keep its box — a display:none
@@ -68,10 +67,5 @@
   padding-block-start: var(--sp-3);
   border-top: var(--hairline-soft);
   font: var(--type-body);
-}
-.blocker-resolve-label {
-  color: var(--ink-3);
-  font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
 }
 .blocker-resolve strong { color: var(--ink-1); font: var(--type-label); }

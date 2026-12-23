@@ -72,7 +72,7 @@ export function WorkflowStepCard({
 
   return (
     <li className="workflow-step-card" data-step-index={index} aria-labelledby={id("title")}>
-      <div className="workflow-step-head">
+      <div className="workflow-step-head inline-cluster min-w-0">
         <button type="button" className="workflow-step-toggle" onClick={onToggle}
           aria-expanded={expanded} aria-controls={id("detail")} aria-labelledby={`${id("order")} ${id("title")}`}
           aria-describedby={id("summary")}>
@@ -202,7 +202,7 @@ export function WorkflowStepCard({
           </div>
 
           <div className="workflow-step-policy">
-            <label className="workflow-step-flag">
+            <label className="workflow-step-flag option-flag">
               <Checkbox
                 checked={step.requiresApproval}
                 disabled={disabled}
@@ -211,7 +211,7 @@ export function WorkflowStepCard({
               <span>{t("workflow.requires_approval")}</span>
             </label>
             {onIndependentReviewChange ? (
-              <label className="workflow-step-flag">
+              <label className="workflow-step-flag option-flag">
                 <Checkbox
                   checked={isReview}
                   disabled={disabled}
@@ -223,7 +223,7 @@ export function WorkflowStepCard({
           </div>
           {(allowsVerification || step.verificationCheck) && <fieldset className="grid gap-2">
             <legend>{t("workflow.verification_group")}</legend>
-            <label className="workflow-step-flag">
+            <label className="workflow-step-flag option-flag">
               <Checkbox checked={Boolean(step.verificationCheck)} disabled={disabled}
                 onCheckedChange={checked => onChange({ verificationCheck: checked ? { commit: "", path: "" } : undefined })} />
               <span>{t("workflow.verification_enable")}</span>

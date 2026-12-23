@@ -155,15 +155,15 @@
   margin-bottom: 0;
 }
 
-/* Through the sheet: a11y.css's coarse-pointer floor (`a[href]`, 0-1-1,
-   min-height 44px) otherwise outranks a bare class and shrinks every row. */
+/* The coarse-pointer rule in relay-overrides also reads this target. */
 .more-sheet .more-sheet-row {
+  --touch-target: var(--sp-8);
   position: relative;
   display: flex;
   align-items: center;
   gap: var(--sp-3);
   width: 100%;
-  min-height: 48px;
+  min-height: var(--touch-target);
   padding: 0 var(--sp-4);
   border: 0;
   background: transparent;
@@ -198,14 +198,6 @@
 
 .more-sheet-row[aria-current="page"] > svg:first-child {
   color: var(--ink-1);
-}
-
-.more-sheet-label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .more-sheet-check {

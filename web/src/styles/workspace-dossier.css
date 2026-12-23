@@ -1,229 +1,4 @@
-/* Agent workspace — the profile DOSSIER (the workspace variant), the loading
-   skeleton and error state, this surface's responsive rules, and the agent
-   skills list. Split out of a 1712-line workspace.css. */
-
-/* ---- profile dossier (workspace variant) ---------------------------- */
-
-/* The profile's durable inner character. Its slightly editorial treatment
-   keeps identity separate from runtime configuration. */
-.agent-personality-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-5);
-  padding: var(--sp-6);
-  overflow: hidden;
-  border: var(--hairline);
-  border-radius: var(--r-3);
-  background: transparent;
-  transition:
-    border-color var(--t-fast) var(--ease),
-    background-color var(--t-fast) var(--ease);
-}
-
-.agent-personality-card.is-editing {
-  border-color: var(--line-1);
-  background: var(--surface-1);
-}
-
-/* In the admin drawer the card is one block among many and earns its box.
-   On the record surface it IS the document column — the only thing in it —
-   so the box is chrome around nothing, drawn against two flush neighbours.
-   Editing still gets the plate, because there the border marks a live field. */
-.workspace-dossier-doc .agent-personality-card:not(.is-editing) {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-}
-
-.agent-personality-card-head {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--sp-4);
-}
-
-.agent-personality-title-block {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: var(--sp-1-5);
-}
-
-.agent-personality-title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-2);
-}
-
-.agent-personality-source {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--sp-0-5) var(--sp-2);
-  border-radius: var(--r-2);
-  background: var(--surface-2);
-  color: var(--ink-3);
-  font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
-}
-
-/* Section title inside a tab panel. --type-title is the PAGE title role
-   (700, tight-tracked) — used here it printed louder than the agent's own
-   name in the header (--type-title-content, 20px sans 600) one band above.
-   Takes the same role as .workspace-pane-head h2 so all three tabs of the
-   record agree. */
-.agent-personality-title-row h2 {
-  margin: 0;
-  color: var(--ink-1);
-  font: var(--type-name);
-  letter-spacing: var(--type-name-track);
-}
-
-.agent-personality-help {
-  max-width: var(--measure);
-  color: var(--ink-3);
-  font: var(--type-body);
-  letter-spacing: var(--type-body-track);
-  text-wrap: pretty;
-}
-
-.agent-personality-edit-action {
-  position: relative;
-  z-index: 1;
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-.agent-personality-document {
-  position: relative;
-  z-index: 1;
-  padding: var(--sp-5) 0 0;
-  border-top: var(--hairline-soft);
-}
-
-/* Subordinate embedded charter prose to the agent record header (22px) so
-   user-authored headings never out-shout the agent's own name. */
-.agent-personality-document .doc-prose {
-  max-width: var(--measure);
-  font-size: var(--fs-2);
-  line-height: var(--leading-loose);
-}
-
-.agent-personality-document .doc-prose h1,
-.agent-personality-document .doc-prose h2 {
-  margin: var(--sp-5) 0 var(--sp-2);
-  padding-bottom: 0;
-  border-bottom: 0;
-  font-size: var(--fs-document-subheading);
-  font-weight: 600;
-}
-
-.agent-personality-document .doc-prose h3 {
-  margin: var(--sp-5) 0 var(--sp-2);
-  font-size: var(--fs-title);
-  font-weight: 600;
-}
-
-.agent-personality-document .doc-prose h4,
-.agent-personality-document .doc-prose h5,
-.agent-personality-document .doc-prose h6 {
-  margin: var(--sp-4) 0 var(--sp-1-5);
-  font-size: var(--fs-2);
-  font-weight: 600;
-}
-
-.agent-personality-document .doc-prose > :first-child {
-  margin-top: 0;
-}
-
-.agent-personality-empty {
-  position: relative;
-  z-index: 1;
-  padding-top: var(--sp-5);
-  border-top: var(--hairline-soft);
-}
-
-/* One line, and it is a sentence rather than a heading: the bold tier used to
-   belong to a restatement of the "Default" pill above it, which no longer
-   renders. */
-.agent-personality-empty-lede {
-  display: block;
-  max-width: var(--measure);
-  margin: 0;
-  color: var(--ink-3);
-  font: var(--type-body);
-  letter-spacing: var(--type-body-track);
-  text-wrap: pretty;
-}
-
-.agent-personality-editor {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
-  padding-top: var(--sp-5);
-  border-top: var(--hairline-soft);
-}
-
-.agent-personality-textarea {
-  min-height: 320px;
-  resize: vertical;
-  border-color: var(--line-1);
-  border-radius: var(--r-2);
-  background: var(--surface-0);
-  font-size: var(--fs-2);
-  line-height: var(--leading-prose);
-  tab-size: 2;
-}
-
-/* Name and role side by side; the model takes the full row, since its
-   hint and long ids would wrap in half the width. */
-.agent-profile-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--sp-4);
-}
-
-.agent-profile-fields-wide {
-  grid-column: 1 / -1;
-}
-
-.agent-personality-editor-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3);
-}
-
-.agent-personality-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-}
-
-@media (max-width: 820px) {
-  .agent-personality-card {
-    padding: var(--sp-4);
-  }
-
-  .agent-personality-card-head {
-    flex-wrap: wrap;
-    gap: var(--sp-3);
-  }
-
-  .agent-personality-edit-action {
-    align-self: flex-start;
-  }
-
-  .agent-profile-fields {
-    grid-template-columns: 1fr;
-  }
-}
-
+/* Shared workspace sections, loading states and responsive panes. */
 .workspace-dossier-section-head {
   display: flex;
   align-items: baseline;
@@ -233,19 +8,6 @@
 
 .workspace-dossier-section-head .workspace-dossier-section-title {
   margin: 0;
-}
-
-.workspace-dossier-section-count {
-  color: var(--ink-4);
-  font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
-}
-
-.workspace-dossier-section-title {
-  margin: 0 0 var(--sp-3);
-  color: var(--ink-3);
-  font: var(--type-micro);
-  letter-spacing: var(--type-micro-track);
 }
 
 /* ---- loading skeleton + error -------------------------------------- */
@@ -263,22 +25,6 @@
   .workspace-skeleton {
     outline: var(--stroke-w) solid GrayText;
   }
-}
-
-.workspace-skeleton-pane {
-  padding: var(--sp-4);
-  gap: var(--sp-3);
-  display: flex;
-  flex-direction: column;
-}
-
-.workspace-skeleton-line {
-  width: 80%;
-  height: 14px;
-}
-
-.workspace-skeleton-line.short {
-  width: 44%;
 }
 
 .workspace-error {
@@ -303,8 +49,7 @@
 
 @media (pointer: coarse) {
   .workspace-pick,
-  .workspace-file-up,
-  .workspace-page .workspace-page-tab {
+  .workspace-file-up {
     min-height: var(--control-h);
   }
 }
@@ -312,32 +57,6 @@
 @media (max-width: 1100px) {
   .workspace-inspect {
     overflow-y: auto;
-  }
-
-  .workspace-panes {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .workspace-pane {
-    border-right: 0;
-    border-bottom: var(--hairline);
-    min-height: 240px;
-  }
-
-  .workspace-pane-preview {
-    border-bottom: 0;
-    min-height: 320px;
-  }
-
-  .workspace-pane-preview .workspace-pane-head {
-    position: sticky;
-    top: 0;
-    z-index: 3;
-  }
-
-  .workspace-pane-body {
-    overflow-y: visible;
   }
 }
 
@@ -388,10 +107,6 @@
   .workspace-page .workspace-page-tab-count {
     display: none;
   }
-
-  .workspace-profile {
-    padding: var(--sp-4);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -399,118 +114,4 @@
     opacity: 1;
     transform: none;
   }
-}
-
-/* ---- agent skills ---------------------------------------------------
-   The agent's inventory, printed as a record list: one bordered container per
-   group, one row per skill. Same list chrome as the skills library's bundle
-   list (skills.css), so a skill reads the same object on the agent record as
-   it does in its own catalog. */
-
-.agent-skills-empty {
-  padding: var(--sp-5);
-  border: var(--hairline-soft);
-  border-radius: var(--r-3);
-  background: var(--surface-1);
-}
-
-.agent-skills-empty .adm-cred-empty {
-  margin: 0;
-}
-
-.agent-skill-group + .agent-skill-group {
-  margin-top: var(--sp-6);
-}
-
-.agent-skill-list {
-  margin: var(--sp-3) 0 0;
-  padding: 0;
-  list-style: none;
-  border: var(--hairline);
-  border-radius: var(--r-3);
-  background: var(--surface-1);
-  overflow: hidden;
-}
-
-/* Two columns: the skill and its supporting lines on the left, the row's one
-   action held at the right edge, vertically centred against the whole stack. */
-.agent-skill {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--sp-1) var(--sp-4);
-  padding: var(--sp-3) var(--sp-4);
-  border-bottom: var(--hairline-soft);
-}
-
-.agent-skill:last-child {
-  border-bottom: 0;
-}
-
-/* A row that can be read gets the affordance — without it, a previewable
-   skill and a node-reported one are the same static line of text. */
-.agent-skill:has(.agent-skill-preview):hover {
-  background: var(--surface-2);
-}
-
-.agent-skill:hover .agent-skill-preview {
-  color: var(--link-hover);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
-.agent-skill-head {
-  grid-column: 1;
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  min-width: 0;
-}
-
-.agent-skill-action {
-  grid-column: 2;
-  grid-row: 1 / -1;
-  align-self: center;
-}
-
-.agent-skill-name {
-  color: var(--ink-1);
-  font-size: var(--fs-2);
-  letter-spacing: var(--type-code-track);
-  overflow-wrap: anywhere;
-}
-
-/* The name doubles as the way into the bundle: a text affordance, not button
-   chrome — the row is a record line, not a toolbar. */
-.agent-skill-preview {
-  padding: 0;
-  border: 0;
-  background: none;
-  text-align: start;
-  cursor: pointer;
-  transition: color var(--t-fast) var(--ease);
-}
-
-.agent-skill-description,
-.agent-skill-unavailable {
-  grid-column: 1;
-  font: var(--type-body);
-  letter-spacing: var(--type-body-track);
-}
-
-.agent-skill-description {
-  color: var(--ink-3);
-}
-
-/* The badge beside the name already carries the alarm; the reason is
-   supporting text, so a second red line would just shout twice. */
-.agent-skill-unavailable {
-  color: var(--ink-3);
-}
-
-.agent-skill-footnote {
-  margin: var(--sp-6) 0 0;
-  color: var(--ink-3);
-  font: var(--type-body);
-  letter-spacing: var(--type-body-track);
-  line-height: var(--leading-normal);
 }

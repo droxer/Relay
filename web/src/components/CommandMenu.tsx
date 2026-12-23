@@ -150,7 +150,7 @@ export function CommandMenu({
                           if (event.pointerType === "touch") event.preventBaseUIHandler();
                         }}
                       >
-                        <span className="command-item-label">{command.label}</span>
+                        <span className="command-item-label flex-1 min-w-0 truncate">{command.label}</span>
                         {command.hint ? (
                           <kbd className="command-kbd" aria-hidden="true">{command.hint}</kbd>
                         ) : null}
@@ -161,9 +161,9 @@ export function CommandMenu({
               </CommandList>
             </Command>
             <div className="command-footer" aria-hidden="true">
-              <span className="command-footer-hint"><kbd className="command-kbd">↑↓</kbd> {t("command.hint_navigate")}</span>
-              <span className="command-footer-hint"><kbd className="command-kbd">↵</kbd> {t("command.hint_run")}</span>
-              <span className="command-footer-hint"><kbd className="command-kbd">esc</kbd> {t("command.hint_close")}</span>
+              <span className="command-footer-hint inline-flex items-center gap-(--sp-1-5)"><kbd className="command-kbd">↑↓</kbd> {t("command.hint_navigate")}</span>
+              <span className="command-footer-hint inline-flex items-center gap-(--sp-1-5)"><kbd className="command-kbd">↵</kbd> {t("command.hint_run")}</span>
+              <span className="command-footer-hint inline-flex items-center gap-(--sp-1-5)"><kbd className="command-kbd">esc</kbd> {t("command.hint_close")}</span>
             </div>
           </DialogContent>
         </DialogViewport>

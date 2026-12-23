@@ -126,12 +126,12 @@ export function UserTable({
         cell: ({ row }) => {
           const member = row.original;
           return (
-            <div className="adm-emp-row-id">
+            <div className="adm-emp-row-id flex items-center gap-(--sp-3) min-w-0">
               <span className="adm-node-avatar adm-emp-avatar" aria-hidden="true" translate="no">
                 {identityMonogram(member.displayName)}
               </span>
               <div className="adm-emp-row-identity">
-                <div className="adm-emp-id-line">
+                <div className="adm-emp-id-line flex flex-wrap items-center gap-y-(--sp-1) gap-x-(--sp-2) min-w-0">
                   <p className="adm-emp-name" translate="no">{member.displayName}</p>
                   <UserCells.Read>{(s) => <UserStatusMark member={member} t={s.t} />}</UserCells.Read>
                 </div>
@@ -148,7 +148,7 @@ export function UserTable({
       {
         id: "computers",
         header: () => <UserCells.Read>{(s) => sortHead("computers", s.t("admin.v2.col_computers"), "start", "desc")}</UserCells.Read>,
-        cell: ({ row }) => <UserCells.Read>{(s) => <div className="adm-emp-nodes"><UserComputers nodes={row.original.nodes} t={s.t} /></div>}</UserCells.Read>,
+        cell: ({ row }) => <UserCells.Read>{(s) => <div className="adm-emp-nodes flex flex-wrap gap-(--sp-1-5)"><UserComputers nodes={row.original.nodes} t={s.t} /></div>}</UserCells.Read>,
       },
       {
         id: "localLimit",

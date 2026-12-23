@@ -221,7 +221,7 @@ export function AwaitingInputPrompt({ waiting, agentName, nextAgentName, superse
           ) : null}
         </div>
       ) : null}
-      <div className="composer-slip-head">
+      <div className="composer-slip-head inline-cluster min-w-0">
         <h2 id={headingId} className="composer-slip-title">{title}</h2>
         {task && taskHref ? (
           <a
@@ -288,7 +288,7 @@ export function AwaitingInputPrompt({ waiting, agentName, nextAgentName, superse
               >
                 <kbd className="awaiting-input-choice-key" aria-hidden="true">{index + 1}</kbd>
                 <span className="awaiting-input-choice-label">{choice.label}</span>
-                {choice.effect ? <span id={`${headingId}-effect-${index}`} className="awaiting-input-choice-effect" aria-hidden="true">{choice.effect}</span> : null}
+                {choice.effect ? <span id={`${headingId}-effect-${index}`} className="awaiting-input-choice-effect meta-text whitespace-nowrap" aria-hidden="true">{choice.effect}</span> : null}
                 <ActionSend className="awaiting-input-choice-send" size={ICON.sm} aria-hidden="true" />
               </button>
               {asked && onPrefill ? (

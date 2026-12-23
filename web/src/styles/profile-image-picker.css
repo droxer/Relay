@@ -1,0 +1,191 @@
+.profile-image-picker {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  align-self: center;
+  width: 64px;
+  min-width: 64px;
+}
+
+.profile-image-picker-trigger {
+  position: relative;
+  display: grid;
+  width: var(--avatar-2xl);
+  height: var(--avatar-2xl);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-3);
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+}
+
+
+/* Saving. The trigger IS the picture, so dimming the image is the only way
+   to quiet it; the remove control is an icon and takes the quiet ink. */
+.profile-image-picker-trigger:disabled {
+  cursor: progress;
+  opacity: var(--opacity-disabled);
+}
+
+.profile-image-picker-remove:disabled {
+  color: var(--ink-4);
+  cursor: progress;
+}
+
+/* Hairline ring only — flat elevation, no tinted ring, no drop shadow. */
+.profile-image-picker-visual {
+  width: var(--avatar-2xl);
+  height: var(--avatar-2xl);
+  border-radius: var(--r-3);
+  box-shadow: var(--ring-hairline);
+}
+
+.profile-image-picker-visual > svg {
+  width: var(--icon-xl);
+  height: var(--icon-xl);
+}
+
+/* The default mark is a profile image, not a stray icon: it fills the tile
+   like it does at every other size. Caught by the --icon-xl rule above, its
+   12% padding (resolved against the 64px tile) left an ~8px glyph adrift in
+   an empty square. */
+.profile-image-picker-visual > .identity-mark {
+  width: 100%;
+  height: 100%;
+}
+
+.profile-image-picker-action {
+  position: absolute;
+  /* Corner badge: -5px lets the disc straddle the tile's bottom-right
+     edge instead of floating inside it — the overhang is what reads as
+     "attached to this image". */
+  right: -5px;
+  bottom: -5px;
+  display: grid;
+  place-items: center;
+  width: var(--control-h-2xs);
+  height: var(--control-h-2xs);
+  /* The cut-out ring that separates the disc from the tile: a quarter of
+     the 12px icon rung. */
+  border: calc(var(--icon-xs) / 4) solid var(--surface-0);
+  border-radius: var(--r-full);
+  /* Neutral at rest, accent under the pointer — the same grammar as the
+     remove badge below, which rests in ink and takes its tone on hover. A
+     accent disc on every avatar was a second primary on the agent page,
+     beside the rail's create action, for what is a secondary edit. */
+  background: var(--surface-2);
+  color: var(--ink-2);
+  transition:
+    transform var(--t-fast) var(--ease),
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+
+.profile-image-picker-trigger:hover .profile-image-picker-action,
+.profile-image-picker-trigger:focus-visible .profile-image-picker-action {
+  background: var(--action);
+  color: var(--on-action);
+  transform: translateY(-1px);
+}
+
+.profile-image-picker-remove {
+  position: absolute;
+  /* Same corner-badge grammar as the action disc, nudged 2px further out
+     (-7px) so the smaller 24px button clears the tile's corner radius. */
+  top: -7px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  width: var(--control-h-2xs);
+  height: var(--control-h-2xs);
+  padding: 0;
+  border: var(--hairline);
+  border-radius: var(--r-full);
+  background: var(--surface-0);
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+
+.profile-image-picker-remove:hover:not(:disabled) {
+  --tone: var(--err);
+  border-color: var(--tone-line);
+  color: var(--err);
+}
+
+/* A destructive control at rest made every read-only glance at an agent or
+   team look like an edit form. Where the pointer can hover, it waits for the
+   picker to be hovered or to hold focus; touch keeps it, having no hover to
+   wait for. The change badge stays — it is how the image says it is
+   editable at all. Opacity, not display, so it stays in the tab order and
+   :focus-within can reveal it. */
+@media (hover: hover) and (pointer: fine) {
+  .profile-image-picker-remove {
+    opacity: 0;
+    transition: opacity var(--t-fast) var(--ease);
+  }
+
+  .profile-image-picker:hover .profile-image-picker-remove,
+  .profile-image-picker:focus-within .profile-image-picker-remove {
+    opacity: 1;
+  }
+}
+
+.profile-image-picker-error {
+  position: absolute;
+  top: calc(100% + var(--sp-3));
+  left: 0;
+  z-index: 2;
+  width: max-content;
+  max-width: min(260px, 70vw);
+  --tone: var(--err);
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--sp-hairline) solid var(--tone-line);
+  border-radius: var(--r-2);
+  background: var(--surface-0);
+  color: var(--err);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+  box-shadow: var(--shadow-2);
+}
+
+/* Coarse pointers: grow the remove button to the touch-target hit area
+   without moving the 24px visual — the disc is redrawn as a centered
+   ::before so the picker layout and offsets stay untouched. */
+@media (pointer: coarse) {
+  .profile-image-picker-remove {
+    /* -17px keeps the grown 44px hit area centered where the 24px visual
+       sits: the base -7px minus the 10px of radius added per side. */
+    top: -17px;
+    right: -17px;
+    width: var(--touch-target);
+    height: var(--touch-target);
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .profile-image-picker-remove::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: var(--control-h-2xs);
+    height: var(--control-h-2xs);
+    transform: translate(-50%, -50%);
+    border: var(--hairline);
+    border-radius: var(--r-full);
+    background: var(--surface-0);
+    transition: border-color var(--t-fast) var(--ease);
+  }
+
+  .profile-image-picker-remove:hover::before {
+    --tone: var(--err);
+    border-color: var(--tone-line);
+  }
+
+  .profile-image-picker-remove > svg {
+    position: relative;
+  }
+}

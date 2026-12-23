@@ -291,11 +291,11 @@ export function AgentProfilePanel({
           {/* The role reads here; while editing, the profile form below
               owns it with the name, model, and instructions. */}
           {editingProfile ? null : (
-            <div className="workspace-dossier-field">
-              <span className="workspace-dossier-field-label" id="agent-default-role-label">
+            <div className="workspace-dossier-field flex min-w-0 flex-col gap-(--sp-2)">
+              <span className="workspace-dossier-field-label muted-micro" id="agent-default-role-label">
                 {t("admin.v2.agent_role_label")}
               </span>
-              <span className="workspace-dossier-field-value" aria-labelledby="agent-default-role-label">
+              <span className="workspace-dossier-field-value primary-body-sm" aria-labelledby="agent-default-role-label">
                 <AgentRoleMeta identity={agent} className="" compact={false} empty={t("admin.v2.agent_role_none")} />
               </span>
             </div>
@@ -348,7 +348,7 @@ export function AgentProfilePanel({
         <div className="workspace-dossier-admin">
           {canManage ? (
             <>
-              <div className="adm-drawer-section-actions">
+              <div className="adm-drawer-section-actions flex flex-wrap gap-(--sp-3)">
                 <Button
                   type="button"
                   variant="outline"
@@ -361,7 +361,7 @@ export function AgentProfilePanel({
               </div>
 
               <div className="adm-drawer-section">
-                <p className="workspace-dossier-section-title">{t("admin.v2.agent_placements_title")}</p>
+                <p className="workspace-dossier-section-title section-caption">{t("admin.v2.agent_placements_title")}</p>
                 {placementDescriptions.length === 0 ? (
                   <p className="adm-cred-empty">{t("admin.v2.no_runtime_placement")}</p>
                 ) : (
@@ -379,7 +379,7 @@ export function AgentProfilePanel({
           ) : null}
 
           <div className="adm-drawer-section">
-            <p className="workspace-dossier-section-title">{t("admin.v2.danger_zone")}</p>
+            <p className="workspace-dossier-section-title section-caption">{t("admin.v2.danger_zone")}</p>
             <Button
               type="button"
               variant="destructive"

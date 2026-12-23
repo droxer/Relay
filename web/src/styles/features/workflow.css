@@ -1,1 +1,6 @@
 @import "../workflow.css" layer(relay);
+@import "../workflow-editor.css" layer(relay);
+@import "../workflow-library.css" layer(relay);
+@import "../workflow-progress.css" layer(relay);
+@import "../workflow-task.css" layer(relay);
+@import "../workflow-detail.css" layer(relay);

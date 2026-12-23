@@ -1,1 +1,4 @@
 @import "../project-page.css" layer(relay);
+@import "../project-workspace.css" layer(relay);
+@import "../project-setup.css" layer(relay);
+@import "../dashboard-summary.css" layer(relay);

@@ -121,14 +121,6 @@
   color: var(--ink-1);
 }
 
-.command-item-label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .command-kbd {
   display: inline-flex;
   align-items: center;
@@ -163,12 +155,6 @@
   color: var(--ink-4);
   font: var(--type-meta);
   letter-spacing: var(--type-meta-track);
-}
-
-.command-footer-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1-5);
 }
 
 /* ── Shortcuts overlay (`?`) ────────────────────────────────────────── */
@@ -206,12 +192,6 @@
   min-width: 0;
 }
 
-.shortcuts-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .shortcuts-row {
   display: flex;
   align-items: center;
@@ -222,13 +202,6 @@
   color: var(--ink-2);
   font: var(--type-body);
   letter-spacing: var(--type-body-track);
-}
-
-.shortcuts-row-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 @media (max-width: 640px) {

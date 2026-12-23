@@ -2,7 +2,7 @@ import type { LogicalAgentAvailability, RelayTaskListItem } from "../types";
 import { cn } from "@/lib/utils";
 import { AgentStateBadge } from "./AgentStateBadge";
 import { IdentityMark } from "./IdentityMark";
-import { ProfileImage } from "./ProfileImagePicker";
+import { ProfileImage } from "./ProfileImage";
 import { taskAssigneeLabel } from "../lib/taskAssignment";
 import { useTranslation } from "react-i18next";
 import { ICON, NavWorkflows } from "./icons";

@@ -1,8 +1,10 @@
 "use client";
 
+import "../../styles/features/workspace-dossier.css";
+
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { compactDate, compactDueDate, taskAssigneeName } from "../../lib/workspaceFormat";
+import { compactDate, formatDueDate, taskAssigneeName } from "../../lib/workspaceFormat";
 import type { WorkspaceActivityResponse, WorkspaceBriefSession, WorkspaceBriefTask } from "../../types";
 import { PriorityBadge } from "../PriorityBadge";
 import { TaskStatusIcon } from "../TaskStatusIcon";
@@ -60,7 +62,7 @@ export function WorkspaceEmpty({
 export function ActivitiesSkeleton() {
   const { t } = useTranslation();
   return (
-    <div className="workspace-inspect workspace-activities">
+    <div className="workspace-inspect workspace-activities flex-1 min-h-0 flex flex-col">
       <DetailSkeleton variant="section" label={t("workspace.loading")} />
     </div>
   );
@@ -79,7 +81,7 @@ export function WorkspaceError({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="workspace-inspect">
+    <div className="workspace-inspect flex-1 min-h-0 flex flex-col">
       <div className="workspace-error" role="alert">
         {eyebrow ? <span className="workspace-eyebrow">{eyebrow}</span> : null}
         <p>{message}</p>
@@ -96,7 +98,7 @@ function ActivitySection({ title, count, children }: { title: string; count: num
     <section className="workspace-activity-section">
       <header className="workspace-activity-head">
         <h2>{title}</h2>
-        <span className="tnum">{count}</span>
+        <span className="tnum meta-text">{count}</span>
       </header>
       {children}
     </section>
@@ -157,13 +159,13 @@ function ActivityTaskCard({
     /* "Assignee <name>" when assigned; the bare "unassigned" label otherwise —
      *  "Assignee unassigned" restates the field name for an empty value. */
     assigneeName ? t("workspace.task_assignee", { name: assigneeName }) : t("backlog.unassigned"),
-    task.dueDate ? t("workspace.task_due", { date: compactDueDate(task.dueDate, i18n.language) }) : "",
+    task.dueDate ? t("workspace.task_due", { date: formatDueDate(task.dueDate, i18n.language, "never") }) : "",
     compactDate(task.updatedAt, i18n.language),
   ].filter(Boolean).join(" · ");
   const body = (
     <>
       <TaskStatusIcon status={task.status ?? "backlog"} />
-      <span className="workspace-task-card-main">
+      <span className="workspace-task-card-main flex flex-col gap-(--sp-1) min-w-0">
         <span className="workspace-pick-title">{taskTitle(task)}</span>
         <span className="workspace-pick-meta tnum">{meta}</span>
       </span>
@@ -211,7 +213,7 @@ export function WorkspaceActivities({
   const hasActivity = activeRuns.length > 0 || sessions.length > 0 || tasks.length > 0;
 
   return (
-    <div className="workspace-inspect workspace-activities">
+    <div className="workspace-inspect workspace-activities flex-1 min-h-0 flex flex-col">
       {/* No metric strip. It used to print active-runs / tasks / threads in the
           loudest numerals on the page, directly above three section headers
           carrying those same three counts; counts now live only in the section

@@ -1,3 +1,7 @@
+import "../styles/features/workspace-dossier.css";
+import "../styles/features/run-receipt.css";
+import "../styles/features/agent-stream.css";
+
 import {
   ActionCopy,
   CheckIcon,
@@ -28,7 +32,7 @@ import { AgentRoleMeta } from "./RoleLevelBadge";
 import { extractLeadingMentionTokens } from "../lib/mentions";
 import { formatDelegationRequestDisplay } from "../lib/directDelegations";
 import { IdentityMark } from "./IdentityMark";
-import { ProfileImage } from "./ProfileImagePicker";
+import { ProfileImage } from "./ProfileImage";
 import { runReceipt } from "../lib/runReceipt";
 import { RunReceipt } from "./RunReceipt";
 import { parsePlanSteps, type PlanStep } from "../lib/plan";
@@ -127,7 +131,7 @@ function PlanSummary({ steps, agentDisplayNames }: { steps: PlanStep[]; agentDis
   return (
     <ol className="artifact-plan-summary">
       {steps.map((step, index) => (
-        <li key={`${step.agent}-${index}`} className="artifact-plan-item">
+        <li key={`${step.agent}-${index}`} className="artifact-plan-item inline-flex items-center gap-(--sp-1)">
           {index > 0 ? <span className="artifact-plan-arrow" aria-hidden="true">→</span> : null}
           <span className="artifact-plan-step">
             <AgentMark agent={step.agent} size={ICON.sm} />
@@ -336,7 +340,8 @@ export const MessageBlock = memo(function MessageBlock({
             />
             {message.attachments?.length ? <div className="message-images">{message.attachments.map((image, index) => (
               <a key={image.id} href={relayApiEndpoint(`/thread-attachments/${encodeURIComponent(image.id)}`)} target="_blank" rel="noreferrer">
-                <img src={relayApiEndpoint(`/thread-attachments/${encodeURIComponent(image.id)}`)} loading="lazy"
+                {/* eslint-disable-next-line @next/next/no-img-element -- Thread attachments have no dimensions. Preserve their natural aspect ratio on static exports. */}
+                <img decoding="async" src={relayApiEndpoint(`/thread-attachments/${encodeURIComponent(image.id)}`)} loading="lazy"
                   alt={t("composer.image_number", { defaultValue: "Attached image {{number}}", number: index + 1 })} />
               </a>
             ))}</div> : null}
@@ -381,9 +386,9 @@ export const MessageBlock = memo(function MessageBlock({
           />
         </span>
         <header className="msg-speaker">
-          <span className="msg-speaker-name" translate={logicalName ? "no" : undefined}>{agentName}</span>
+          <span className="msg-speaker-name min-w-0 overflow-hidden text-ellipsis" translate={logicalName ? "no" : undefined}>{agentName}</span>
           <AgentRoleMeta identity={roleIdentity} />
-          {slotLabel ? <span className="msg-speaker-slot">{t(slotLabel)}</span> : null}
+          {slotLabel ? <span className="msg-speaker-slot meta-text flex-none">{t(slotLabel)}</span> : null}
         </header>
         <MsgTime value={message.timestamp} />
         <div className="turn-body">

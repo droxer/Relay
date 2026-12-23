@@ -1,0 +1,239 @@
+@import "./login-form-header.css";
+
+/* ---------- Form ------------------------------------------------------ */
+
+/* Field primitive renders the label text as a plain <span> inside the
+   <label> wrapper. It takes the app's 12px label role — the mono-caps skin
+   was a second label voice the in-app drawers never spoke. */
+.login-field > span:first-child {
+  /* Block, not the primitive's inline-flex: a label long enough to wrap
+     (the use-case question) must flow its "(optional)" marker inline after
+     the last word instead of parking it in a second flex column, and its
+     lines need real leading rather than the primitive's leading-none. */
+  display: block;
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+  line-height: var(--leading-normal);
+  color: var(--lg-muted);
+}
+
+.login-input {
+  width: 100%;
+  height: var(--control-h);
+  /* The text-field edge at the 3:1 boundary floor, as on every in-app
+     field (`border-field` on the Input primitive). */
+  border: var(--sp-hairline) solid var(--field-border);
+  border-radius: var(--r-2);
+  /* Crisp surface fill so the field reads as a clean input on the white panel
+     rather than a heavy grey box. */
+  background: var(--surface-1);
+  color: var(--lg-ink);
+  /* The one field text size (14px), in the sans every in-app field uses. */
+  font-family: var(--font-sans);
+  font-size: var(--fs-2);
+  caret-color: var(--lg-accent);
+  touch-action: manipulation;
+  transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+
+.login-input:hover {
+  border-color: var(--field-border-hover);
+}
+
+/* The focus ring is base.css's single --focus-outline contract; do not draw a
+   second inner accent border on focus. */
+
+/* Invalid: the --err edge at rest. The dashed danger RING on focus is
+   base.css's contract (`[aria-invalid="true"]:focus-visible`), so it is not
+   restated here. */
+.login-input[aria-invalid="true"] {
+  border-color: var(--lg-err);
+}
+
+/* A read-only field (the invited address) is a fact, not a well to type
+   into: no fill and muted ink, so it does not read as editable. */
+.login-input[readonly] {
+  background: transparent;
+  color: var(--lg-muted);
+  cursor: default;
+}
+
+.login-input[readonly]:hover {
+  border-color: var(--field-border);
+}
+
+.login-input:-webkit-autofill {
+  -webkit-text-fill-color: var(--lg-ink);
+  -webkit-box-shadow: 0 0 0 1000px var(--surface-1) inset;
+  transition: background-color 9999s ease-out;
+}
+
+/* The form-level error: the same boxed alert the in-app drawers print
+   (ui/alert.tsx `boxed`) — --err ink, its --tone-line edge, the 8% tone tint
+   — plus a leading status glyph. */
+.login-error {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  --tone: var(--lg-err);
+  border: var(--sp-hairline) solid var(--tone-line);
+  border-radius: var(--r-2);
+  background: var(--tone-tint);
+  color: var(--lg-err);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-track);
+}
+
+.login-error::before {
+  content: "!";
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  border: var(--sp-hairline) solid currentColor;
+  border-radius: var(--r-full);
+  font-size: var(--fs-1);
+  line-height: var(--leading-none);
+  translate: 0 2px;
+}
+
+/* .login-submit is the shared Button (variant="default" size="lg" w-full — the public CTA rung, see landing.css .landing-button)
+   with nothing repainted: fill, hover, disabled, and focus ring all come from
+   the primitive, so sign-in leads with the same --action plate as the app. */
+
+/* ---------- Request access & invite ---------------------------------- */
+
+/* The quieter half of the gate: a sentence above a form, a confirmation that
+   replaces one, the explanation for a dead invite. Supporting text, so it
+   takes the supporting-text role in the muted ink. */
+.login-note,
+.login-alt {
+  margin: 0;
+  font: var(--type-body);
+  letter-spacing: var(--type-body-track);
+  color: var(--lg-muted);
+}
+
+/* "Don't have an account? Request access" — one line under the gate's one
+   action, never a second button competing with it. */
+/* The facts a request is about (the computer the terminal named, its
+   directory, the account it joins): a quiet ledger, not a form. Label over
+   value, rows split by hairlines, the path in mono and free to wrap anywhere
+   so a deep directory never pushes the gate wider. */
+.login-facts {
+  margin: 0;
+  border: var(--sp-hairline) solid var(--lg-hairline-soft);
+  border-radius: var(--r-2);
+}
+
+.login-facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-3) var(--sp-4);
+}
+
+.login-facts > div + div {
+  border-top: var(--sp-hairline) solid var(--lg-hairline-soft);
+}
+
+.login-facts dt {
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  color: var(--lg-muted);
+}
+
+.login-facts dd {
+  margin: 0;
+  font: var(--type-body);
+  letter-spacing: var(--type-body-track);
+  color: var(--lg-ink);
+  overflow-wrap: anywhere;
+}
+
+.login-facts code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-code);
+  /* Mono keeps its fixed advance; it must not inherit the dd's tracking. */
+  letter-spacing: 0;
+}
+
+/* "Forgot password?" — tucked under the password field it belongs to, on the
+   trailing edge, so it reads as an aside to that field rather than a second
+   action beside Sign in. */
+.login-forgot {
+  margin: calc(var(--sp-2) * -1) 0 0;
+  text-align: end;
+  font: var(--type-body);
+  letter-spacing: var(--type-body-track);
+}
+
+/* Ink, not the link orange: the screen spends no accent, and the underline is
+   what says link. */
+.login-link {
+  color: var(--lg-ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-color: var(--lg-hairline);
+}
+
+.login-link:hover {
+  text-decoration-color: currentColor;
+}
+
+.login-optional-details { border-block: var(--hairline-soft); }
+
+.login-optional-details > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--touch-target);
+  padding-inline: var(--sp-1);
+  font: var(--type-label);
+  cursor: pointer;
+  list-style: none;
+}
+
+.login-optional-details > summary::-webkit-details-marker { display: none; }
+.login-optional-details > summary:hover { background: var(--row-hover); }
+.login-optional-details > summary > svg { flex-shrink: 0; }
+.login-optional-details[open] > summary > svg { transform: rotate(90deg); }
+.login-optional { color: var(--lg-muted); }
+
+.login-optional-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding-block: var(--sp-2) var(--sp-4);
+}
+
+/* The textarea shares the field skin but sizes to its content. */
+.login-textarea {
+  height: auto;
+  min-height: calc(var(--control-h) * 2);
+  padding: var(--sp-2) var(--sp-3);
+  resize: vertical;
+}
+
+/* Hints read from the --lg-* ramp; field errors keep the Field primitive's
+   own --err voice, the same as in-app. */
+.login-field > p {
+  color: var(--lg-muted);
+}
+
+/* The honeypot: out of sight and out of the layout for people, still in the
+   markup for anything that fills forms by reading it. */
+.login-honeypot {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  padding: 0;
+  margin: calc(-1 * var(--stroke-w));
+}

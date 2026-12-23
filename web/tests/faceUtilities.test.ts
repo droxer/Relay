@@ -1,3 +1,4 @@
+import { readStyleSource } from "./readStyleSource.js";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { describe, it } from "node:test";
@@ -23,7 +24,7 @@ function findRepoRoot(): string {
 
 const repoRoot = findRepoRoot();
 const webSrc = path.join(repoRoot, "web", "src");
-const readWebSource = (rel: string) => readFileSync(path.join(webSrc, rel), "utf8");
+const readWebSource = (rel: string) => readStyleSource(path.join(webSrc, rel));
 
 function walk(dir: string, ext: readonly string[]): string[] {
   return readdirSync(dir).flatMap((entry) => {

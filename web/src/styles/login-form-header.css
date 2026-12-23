@@ -1,0 +1,190 @@
+/* =====================================================================
+   Login screen
+
+   A split canvas: the left half is the COVER (what Relay does for you —
+   mark, headline, one lede, three things you can do; no controls) and the
+   right half is the GATE (one column, one action). The two halves separate by fill step
+   and a single hairline, not by shadow; the sign-in composition stays flat.
+
+   The screen follows the saved theme like the landing page does: the
+   theme script in app/layout.tsx sets html[data-theme] (saved, or the
+   system's) before first paint. The local --lg-* names alias the theme
+   register in tokens/palette.css, so both registers repaint the screen
+   without a block of their own. Its primary CTA is the post-auth product's
+   neutral fill (ink plate, canvas ink on top). Spacing, type scale, and
+   radii are theme-independent tokens and are used directly.
+   ===================================================================== */
+
+.login-screen {
+  /* Theme ramp — aliases of the active register in palette.css. */
+  --lg-canvas: var(--surface-0);
+  /* Same tiers as landing.css's --ld-* ramp: the two signed-out screens are
+     one product surface, so their planes and hairlines must agree. */
+  --lg-elevated: var(--surface-2);
+  --lg-ink: var(--ink-1);
+  --lg-muted: var(--ink-3);
+  --lg-hairline: var(--line-1);
+  --lg-hairline-soft: var(--line-2);
+  /* Errors take the product's critical red, like every in-app form: a person
+     who mistypes a password must see the same error the app would show. */
+  --lg-err: var(--err);
+  /* The screen's accent is the product's: the submit is the default Button
+     (the --action fill), and the caret and the focused field edge take the
+     same orange, so the first screen a person sees speaks the brand. */
+  --lg-accent: var(--action);
+  /* The cover's text measure, shared by the cover and the foot so both
+     centre on the same left margin inside the cover column. */
+  --lg-cover-measure: 38rem;
+
+  /* On desktop the brand bar anchors the top of the cover column, the footer
+     anchors the bottom, and the story centres cleanly between them. The form
+     spans the full height on the right. */
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "brand panel"
+    ".     panel"
+    "cover panel"
+    ".     panel"
+    "foot  panel";
+  min-height: 100vh;
+  min-height: 100svh;
+  background: var(--lg-canvas);
+  color: var(--lg-ink);
+  font-family: var(--font-sans);
+}
+
+/* ---------- The cover ------------------------------------------------ */
+
+.login-cover-head,
+.login-cover,
+.login-foot {
+  width: 100%;
+  max-width: var(--lg-cover-measure);
+  margin-inline: auto;
+  padding-inline: var(--sp-7);
+}
+
+.login-cover {
+  grid-area: cover;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  padding-block: var(--sp-6);
+}
+
+/* Brand left, repository right — the landing nav's two ends. */
+.login-cover-head {
+  grid-area: brand;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding-block: var(--sp-7) var(--sp-4);
+}
+
+/* The repository door: muted until hovered, so it never competes with the
+   gate's one action. Same mark-plus-label as the landing nav. */
+.login-github {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  color: var(--lg-muted);
+  text-decoration: none;
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
+  transition: color var(--t-fast) var(--ease);
+}
+
+.login-github:hover {
+  color: var(--lg-ink);
+}
+
+/* The brand is the link home to the landing page — a name, not an
+   underlined text link. */
+.login-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--lg-ink);
+  text-decoration: none;
+}
+
+.login-wordmark {
+  /* The wordmark is a name, not a display tier — the --type-name role. */
+  font: var(--type-name);
+  letter-spacing: var(--type-name-track);
+}
+
+/* The one place a headline owns the viewport — the --fs-hero clamp, which
+   tracks the viewport between the 24px tier and 40px and never joins the
+   type ladder. The display family sets solid (--track-display is 0 by
+   design); the --lg-* ramp is a colour alias, not a type fork. */
+.login-headline,
+.login-panel-title {
+  margin: 0;
+  font: var(--type-display);
+  letter-spacing: var(--type-display-track);
+  color: var(--lg-ink);
+  /* text-wrap: balance comes from the shared heading rule in a11y.css. */
+}
+
+.login-lede {
+  margin: 0;
+  /* Measured against the tier bodies under it (44ch): a narrower lede left
+     the headline's rule running far past the prose it introduces. */
+  max-width: 46ch;
+  /* The cover's prose is short enough that the last line can strand a single
+     word; pretty rebreaks it. Headings get balance from a11y.css. */
+  text-wrap: pretty;
+  font: var(--type-body);
+  letter-spacing: var(--type-body-track);
+  line-height: var(--leading-loose);
+  color: var(--lg-muted);
+}
+
+/* Three things you can do, one line each. Not a bulleted list skin: the
+   marker IS the product mark at 14px, so the cover is signed by one shape at
+   two sizes. One line per point is the whole constraint — a claim that needs
+   a second line is a claim this screen should not be making. */
+.login-points {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: var(--sp-4) 0 0;
+  list-style: none;
+}
+
+.login-point {
+  /* Plain lines, not boxed chips with a marker each: three short sentences
+     read as a list on their own. */
+  max-width: 54ch;
+  text-wrap: pretty;
+  font: var(--type-body);
+  letter-spacing: var(--type-body-track);
+  line-height: var(--leading-normal);
+  color: var(--lg-muted);
+}
+
+/* ---------- The gate ------------------------------------------------- */
+
+.login-panel {
+  grid-area: panel;
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: var(--sp-8) var(--sp-7);
+  /* Framed sheet separation: crisp panel surface on the canvas ground, no
+     heavy box or shadow. */
+  background: var(--surface-1);
+  border-left: var(--hairline-soft);
+}
+
+.login-panel-inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  width: min(100%, 360px);
+}

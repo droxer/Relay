@@ -3,7 +3,7 @@
 import "../styles/features/settings-page.css";
 import "../styles/features/preferences.css";
 
-
+import { lazy, Suspense } from "react";
 import { SectionShell, SectionRailPanel } from "./SectionShell";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "./PageHeader";
@@ -12,7 +12,6 @@ import { settingsSections } from "../lib/settingsSections";
 import { hrefForSettingsSection } from "../lib/appRoute";
 import { AppearanceSection, LanguageSection } from "./settings/PreferenceSections";
 import type { CurrentUser } from "../types";
-import { TagsSection } from "./settings/TagsSection";
 import { AccountSection } from "./settings/AccountSection";
 import { NotificationsSection } from "./settings/NotificationsSection";
 import {
@@ -23,6 +22,8 @@ import {
 } from "./icons";
 import type { Language, Theme } from "../lib/appStorage";
 import type { SettingsSection } from "../lib/viewTypes";
+
+const TagsSection = lazy(() => import("./settings/TagsSection").then(m => ({ default: m.TagsSection })));
 
 type SettingsPageProps = {
   user: CurrentUser;
@@ -98,7 +99,9 @@ export function SettingsPage({
           ) : section === "notifications" ? (
             <NotificationsSection />
           ) : section === "tags" ? (
-            <TagsSection />
+            <Suspense fallback={null}>
+              <TagsSection />
+            </Suspense>
           ) : (
             <div className="account-sections">
               <AppearanceSection theme={theme} onThemeChange={onThemeChange} />

@@ -102,8 +102,8 @@ export const TeamMemberPicker = forwardRef<HTMLFieldSetElement, {
                   imageUrl={agent.profileImageUrl}
                   name={agent.displayName}
                 />
-                <span className="team-member-row-main">
-                  <span className="team-member-row-name" translate="no">{agent.displayName}</span>
+                <span className="team-member-row-main grid gap-(--sp-0-5) min-w-0">
+                  <span className="team-member-row-name primary-name truncate" translate="no">{agent.displayName}</span>
                   <AgentRoleMeta identity={roleIdentity} />
                 </span>
                 {lead ? (

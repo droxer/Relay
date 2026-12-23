@@ -129,6 +129,18 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
+      - name: Check CSS, generated module declarations and design budgets
+        id: css-check
+        run: npm run check:css -w web
+      - name: Write CSS review report
+        if: ${{ !cancelled() && steps.css-check.outcome != 'skipped' }}
+        run: npm run audit:css -w web > "$RUNNER_TEMP/css-audit.txt"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.css-check.outcome != 'skipped' }}
+        with:
+          name: css-audit-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/css-audit.txt
+          retention-days: 7
       - run: npm run build -w web
       - uses: actions/upload-artifact@v4
         id: export
@@ -165,6 +177,15 @@ jobs:
         run: |
           npx playwright install chromium webkit
           npx playwright test -c playwright.quality.config.ts --project=chromium --project=mobile-webkit --workers=2 --update-snapshots=none
+      - name: Compare Thread, Task, Settings, Project, workflow and composer screenshots
+        working-directory: web
+        run: npm run test:visual
+      - name: Check list widths and reduced motion in WebKit and Chromium
+        working-directory: web
+        run: npx playwright test -c playwright.phone.config.ts --grep @layout --workers=2
+      - name: Check design consistency on desktop and touch in both themes
+        working-directory: web
+        run: npm run test:design
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -203,6 +224,13 @@ jobs:
         run: |
           npx playwright install --with-deps firefox
           npx playwright test -c playwright.quality.config.ts --project=firefox --workers=2
+      - name: Check the Channels stylesheet budget with Channels enabled
+        working-directory: web
+        env:
+          NEXT_PUBLIC_RELAY_CHANNELS_ENABLED: "1"
+        run: |
+          npm run build
+          npx playwright test -c playwright.recovery.config.ts routes.spec.ts --grep 'Channel summaries fit' --workers=2
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

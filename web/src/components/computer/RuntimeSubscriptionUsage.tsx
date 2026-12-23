@@ -22,8 +22,8 @@ export function RuntimeSubscriptionUsage({ usage, t }: { usage?: Usage; t: TFunc
   return (
     <div className="computer-usage">
       <div className="computer-usage-heading">
-        <span className="computer-usage-title">{t("computer.usage_title")}</span>
-        <time className="computer-usage-checked" dateTime={usage.checkedAt} title={timestampTitle(usage.checkedAt, locale)}>
+        <span className="computer-usage-title micro-label">{t("computer.usage_title")}</span>
+        <time className="computer-usage-checked muted-meta" dateTime={usage.checkedAt} title={timestampTitle(usage.checkedAt, locale)}>
           {t("computer.usage_checked", { time: compactDate(usage.checkedAt, locale) })}
         </time>
       </div>
@@ -50,7 +50,7 @@ export function RuntimeSubscriptionUsage({ usage, t }: { usage?: Usage; t: TFunc
                 data-tone={meterTone}
               />
               {resetsAt ? (
-                <time className="computer-usage-reset" dateTime={resetsAt} title={timestampTitle(resetsAt, locale)}>
+                <time className="computer-usage-reset muted-meta" dateTime={resetsAt} title={timestampTitle(resetsAt, locale)}>
                   {t("computer.usage_reset", { time: compactDate(resetsAt, locale) })}
                 </time>
               ) : null}

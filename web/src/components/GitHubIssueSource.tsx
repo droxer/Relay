@@ -1,3 +1,4 @@
+import "../styles/features/github-issue.css";
 import { useTranslation } from "react-i18next";
 import type { RelayTaskListItem } from "../types";
 import { safeGitHubUrl } from "../lib/githubImport";

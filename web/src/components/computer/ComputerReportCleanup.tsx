@@ -74,7 +74,7 @@ export function ComputerReportCleanup({ nodeId, name, pending, quarantined, avai
   const disabled = !available || !supported || !!phase;
   const status = phase === "reading" || phase === "clearing" ? t(`computer.report_cleanup_${phase}`) : feedback;
   return (
-    <section className="computer-card-section">
+    <section className="computer-card-section flex min-w-0 flex-col gap-(--sp-2)">
       <div className="computer-card-section-head">
         <h3 className="computer-card-section-title">{t("computer.report_cleanup_heading")}</h3>
         <span className="computer-card-connection-count tnum">
@@ -94,9 +94,9 @@ export function ComputerReportCleanup({ nodeId, name, pending, quarantined, avai
         </div>
       ) : null}
       {!supported || (!available && counts.pending > 0) ? (
-        <p className="computer-card-idle">{t(supported ? "computer.report_cleanup_offline" : "computer.report_cleanup_upgrade")}</p>
+        <p className="computer-card-idle body-hint">{t(supported ? "computer.report_cleanup_offline" : "computer.report_cleanup_upgrade")}</p>
       ) : null}
-      <span className={status ? "computer-card-idle" : "sr-only"} role="status">{status}</span>
+      <span className={status ? "computer-card-idle body-hint" : "sr-only"} role="status">{status}</span>
     </section>
   );
 }

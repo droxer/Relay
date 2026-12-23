@@ -110,7 +110,7 @@ export function MobileMoreSheet({
                     {/* The count sits in the icon column, so the label is the
                         bare eyebrow — the chip copy would say it twice. */}
                     <span className="more-sheet-count tnum" aria-hidden="true">{onboarding.done}/{onboarding.total}</span>
-                    <span className="more-sheet-label" aria-hidden="true">{t("onboarding.eyebrow")}</span>
+                    <span className="more-sheet-label flex-1 min-w-0 truncate" aria-hidden="true">{t("onboarding.eyebrow")}</span>
                     <span className="sr-only">{t("onboarding.chip", onboarding)}</span>
                   </button>
                 </li>
@@ -129,7 +129,7 @@ export function MobileMoreSheet({
                             <button type="button" className="more-sheet-row" aria-haspopup="dialog"
                               onClick={() => runThenClose(onChannelSetup)}>
                               <Icon size={ICON.lg} />
-                              <span className="more-sheet-label">{t(rowLabelKey)}</span>
+                              <span className="more-sheet-label flex-1 min-w-0 truncate">{t(rowLabelKey)}</span>
                             </button>
                           </li>
                         );
@@ -147,7 +147,7 @@ export function MobileMoreSheet({
                             }}
                           >
                             <Icon size={ICON.lg} />
-                            <span className="more-sheet-label">{t(rowLabelKey)}</span>
+                            <span className="more-sheet-label flex-1 min-w-0 truncate">{t(rowLabelKey)}</span>
                             {current ? <CheckIcon size={ICON.sm} className="more-sheet-check" /> : null}
                           </a>
                         </li>
@@ -162,7 +162,7 @@ export function MobileMoreSheet({
               <li>
                 <button type="button" className="more-sheet-row more-sheet-row--danger" onClick={() => runThenClose(onLogout)}>
                   <NavLogout size={ICON.lg} />
-                  <span className="more-sheet-label">{t("nav.logout")}</span>
+                  <span className="more-sheet-label flex-1 min-w-0 truncate">{t("nav.logout")}</span>
                 </button>
               </li>
             </ul>

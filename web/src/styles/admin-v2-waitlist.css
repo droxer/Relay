@@ -38,14 +38,6 @@
   width: 32%;
 }
 
-.adm-waitlist-detail {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-2);
-  min-width: 0;
-}
-
 .adm-waitlist-when {
   font: var(--type-meta);
   letter-spacing: var(--type-meta-track);
@@ -55,12 +47,6 @@
 
 .adm-waitlist-detail > .adm-waitlist-delivery-error {
   flex-basis: 100%;
-}
-
-.adm-waitlist-records {
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .adm-waitlist-record {

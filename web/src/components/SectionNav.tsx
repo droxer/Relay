@@ -83,7 +83,7 @@ export function SectionNav<Id extends string>({
 
   return (
     <nav ref={navRef} className={tabs ? "sec-nav sec-nav--tabs" : "sec-nav"} aria-label={label}>
-      <ul className="sec-nav-list">
+      <ul className="sec-nav-list flex flex-col gap-(--sp-1) m-0 p-0 list-none">
         {items.map((item) => {
           const active = value === item.id;
           const Icon = item.Icon;

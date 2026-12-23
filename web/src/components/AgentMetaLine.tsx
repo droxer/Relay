@@ -42,7 +42,7 @@ export function AgentMetaLine({
     >
       <span className="agent-meta-runtime">
         <span className="sr-only">{t("agents_page.runtime")}: </span>
-        <span className="agent-meta-runtime-label" translate="no">{runtime}</span>
+        <span className="agent-meta-runtime-label truncate" translate="no">{runtime}</span>
       </span>
       {modelLabel ? (
         <>
@@ -65,7 +65,7 @@ export function AgentMetaLine({
                     {index > 0 ? (
                       <span className="agent-meta-computer-separator" aria-hidden="true">,</span>
                     ) : null}
-                    <span translate="no">{description.nodeName}</span>
+                    <span className="min-w-0 truncate" translate="no">{description.nodeName}</span>
                   </span>
                 );
               })}

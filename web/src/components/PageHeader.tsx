@@ -61,7 +61,7 @@ export function PageHeader({
       )}
     >
       <div className={cn("page-header-lead", stacked && "page-header-lead--stacked")}>
-        {kicker ? <span className="page-header-kicker">{kicker}</span> : null}
+        {kicker ? <span className="page-header-kicker micro-label">{kicker}</span> : null}
         {barTitle}
         {/* With the name in the top bar the row would only repeat it; it
             stays in the DOM, visually hidden, as the pane's heading. */}

@@ -7,7 +7,7 @@ import { deriveTeamHandoff } from "../lib/teamHandoff";
 import { labelForAgentRun } from "../lib/agentDisplayNames";
 import { ActionRoute, ICON } from "./icons";
 import { IdentityMark } from "./IdentityMark";
-import { ProfileImage } from "./ProfileImagePicker";
+import { ProfileImage } from "./ProfileImage";
 
 // Seconds before the elapsed counter shows: a gap shorter than this reads as
 // one motion, and a ticking "1s" would be noise.
@@ -79,7 +79,7 @@ export function TeamHandoffCue({ session, logicalAgentNames, logicalAgentImages,
       </span>
       <span className="team-handoff-label">
         <ActionRoute size={ICON.xs} className="transcript-phase-icon" aria-hidden="true" />
-        <span className="team-handoff-text">{label}</span>
+        <span className="team-handoff-text truncate">{label}</span>
         <span className="team-handoff-dots" aria-hidden="true"><i /><i /><i /></span>
       </span>
       {elapsed >= ELAPSED_AFTER_SECONDS ? (

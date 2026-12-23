@@ -26,7 +26,7 @@ export function ForgotPasswordScreen() {
 
   return (
     <AuthCanvas mode="forgot-password">
-      <div className="login-panel-head">
+      <div className="login-panel-head flex flex-col gap-(--sp-3)">
         <h1 className="login-panel-title" id="forgot-title">
           {sent ? t("password_reset.sent_title") : t("password_reset.request_title")}
         </h1>
@@ -72,8 +72,8 @@ function ForgotPasswordForm({ onSent }: { onSent: () => void }) {
   }
 
   return (
-    <form className="login-form" aria-labelledby="forgot-title" noValidate onSubmit={(event) => void handleSubmit(event)}>
-      <Field className="login-field" label={t("password_reset.identifier")} error={problem ?? undefined} errorId="forgot-identifier-error">
+    <form className="login-form flex flex-col gap-(--sp-4)" aria-labelledby="forgot-title" noValidate onSubmit={(event) => void handleSubmit(event)}>
+      <Field className="login-field flex flex-col gap-(--sp-2)" label={t("password_reset.identifier")} error={problem ?? undefined} errorId="forgot-identifier-error">
         <Input
           className="login-input"
           name="identifier"

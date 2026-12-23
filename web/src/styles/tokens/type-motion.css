@@ -1,0 +1,165 @@
+:root {
+  /* Type sizes — rem so browser font-size preference scales the UI
+     (root pinned to 87.5% in base.css; 1rem = 14px at the default). */
+  /* Density changes spacing. Lists, tables and controls keep a 14/22 line box. */
+  --fs-1: 0.8571rem; /* 12px — caption: badges, legal microcopy, compact metadata */
+  --fs-2: 1rem;      /* 14px — reading text: lists, tables, forms, navigation */
+  /* Code is NOT a rung of the sans ladder: the mono face is sized to its own
+     metrics (wider advances, taller x-height), so it holds 13px while the
+     reading rungs around it move. Every surface that shows code — fenced and
+     inline markdown code, diffs, plain artifacts, the file viewer — reads this
+     token, so they cannot drift apart again. */
+  --fs-code: 0.9286rem; /* 13px — code, commands, logs, diffs, file contents */
+  /* Standalone documents have a larger reading scale than chat turns. */
+  --fs-document: var(--fs-title); /* 16px */
+  --fs-document-subheading: 1.2857rem; /* 18px */
+  /* Scale with font preferences while retaining the iOS focus-zoom floor. */
+  --fs-input-touch: max(16px, var(--fs-title));
+  /* Both transcript voices and the draft share 15/24 across viewports.
+     Touch inputs retain their own minimum and Han text has looser leading. */
+  --fs-transcript: 1.0714rem;
+  --leading-transcript: 1.6;
+  /* Code set inside the transcript. A monospace face reads a size up from
+     the sans at the same px, so code sits on the 13px mono size everywhere —
+     transcript chips and command lines as well as the file viewer, diffs and
+     document previews. The token stays so the transcript can step apart again
+     without touching the other code surfaces. A MONO size, not a sans rung:
+     the sans ladder deliberately has no 13px. */
+  --fs-code-transcript: var(--fs-code);      /* 13px */
+  --fs-title: 1.1429rem;   /* 16px — section, pane, drawer, and dialog titles */
+  --fs-5: 1.5714rem; /* 22px — page titles, KPI numerals (24px shouted in Space Grotesk 600) */
+  --fs-6: 2rem;      /* 28px — display: section-opener display */
+  /* Hero display — the one place a headline owns the viewport (login, empty
+     section openers). A clamp, not a rung: it tracks the viewport between the
+     22px KPI tier and 36px and never joins the ladder. */
+  --fs-hero: clamp(1.5714rem, 4vw, 2.5714rem);
+
+  /* Leading — the source system's published line heights: 1.16 hero, 1.17 display,
+     1.28 heading-lg, 1.25 heading-sm, 1.44 subtitle, 1.50 body, 1.43 body-sm.
+     --leading-none: single-line numerals and marks that must not reserve
+     line box height (KPI values, monograms, dots-with-labels). */
+  --leading-none: 1;
+  --leading-display: 1.17;
+  --leading-tight: 1.25;
+  /* The subtitle/heading leading, named so Tailwind call sites can reference
+     it (`leading-(--leading-heading)`) instead of spelling a literal. */
+  --leading-snug: 1.43;
+  /* 1.44 and 1.43 were two names for one line box; heading is snug. */
+  --leading-heading: var(--leading-snug);
+  /* The caps/meta line box (--type-micro, --type-meta). It existed only as a
+     literal inside roles.css, which is why the scale above looked complete
+     while 11 of 12 roles bypassed it. */
+  --leading-caps: 1.5;
+  /* 22px on the 14px reading rung (14/22). */
+  --leading-normal: 1.5714;
+  /* Fixed line boxes for the title, page and code tiers: 16/24, 22/30 and
+     13/20 (2026-11-22). */
+  --leading-title: 1.5;
+  --leading-page: 1.3636;
+  --leading-code: 1.5385;
+  --leading-loose: 1.65;
+  /* Long-form prose in document previews (.doc-prose). One step above loose
+     because a document is long mixed-script paragraphs that are read, not
+     scanned. The thread transcript does not use it: it reads at
+     --leading-transcript (loose), the denser chat rhythm. */
+  --leading-prose: 1.75;
+
+  /* Tracking — READING roles set solid. The source system tightened its body
+     roles by -0.01em, a setting drawn for its own face; the platform UI faces
+     already carry per-size tracking of their own (San Francisco tightens and
+     loosens itself by optical size), so a second tightening on body text only
+     crowds it. The tokens stay explicit because the paired-track contract in
+     roles.css is what keeps a role's tracking decided in one place.
+
+     The DISPLAY tier is the one exception. Reference systems tighten hard at
+     display sizes (eveland.ai runs -0.03 to -0.075em there), well past what
+     the platform faces apply on their own, and the extra snap is what keeps a
+     22px page title, a KPI numeral or the landing headline from reading
+     loose. Reading tiers stay at 0.
+
+     The 16px title tier (rail, section, drawer and record titles) take
+     a smaller step of their own. At -0.05em a 17px "Automations" lost
+     0.85px between every pair of letters and read pinched, not tight —
+     eveland's own tracking scales down with size for the same reason. */
+  --track-display: -0.03em; /* display tracking, 22px and up */
+  --track-title: -0.02em; /* the 16px title tier */
+  --track-body: 0;
+  --track-body-sm: 0;
+  --track-0: 0;
+  /* Caps tracking — for the few genuinely UPPERCASE marks (login field
+     monograms, preference glyph labels). At 500 the weight alone does not
+     hold capitals apart, so the track does. Group labels (--type-micro) are
+     sentence case since 2026-10-09 and set solid. */
+  --track-caps: 0.03em;
+
+  /* Families — two vendored faces, each injected by app/layout.tsx as a
+     --font-app-* variable and subset to Latin:
+     - Switzer (--font-app-sans, variable 300-700) carries every interface role:
+       titles, navigation, buttons, conversation text. --font-display is the
+       same stack, kept as a token so display roles stay addressable.
+     - JetBrains Mono (--font-app-mono, variable 400-600) is code, terminal
+       output, commands and logs.
+     System UI faces precede Arial/Helvetica Neue so non-subset glyphs fall back
+     to SF Pro / Roboto on mobile. Han falls through --font-cjk, which follows
+     <html lang>: Simplified Chinese faces by default, Traditional faces under
+     zh-TW / zh-Hant / zh-HK. */
+  --font-cjk: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC";
+  --font-sans: var(--font-app-sans), "Switzer", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, var(--font-cjk), "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-display: var(--font-sans);
+  --font-mono: var(--font-app-mono), "JetBrains Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", var(--font-cjk), monospace;
+
+  /* OpenType — the base feature recipe every face starts from. It is shared by
+     Switzer, Space Mono and the platform fallbacks, and each face
+     assigns its stylistic sets and character variants differently (on San
+     Francisco ss01/ss02 redraw the 6, 9 and 4), so none is switched on: the
+     recipe is the default kerning only. It
+     stays a token because `font-feature-settings` REPLACES rather than
+     adds — rules that want tabular figures lead with this and append "tnum". */
+  --font-features: "kern" 1;
+
+  /* Motion — one ease, two speeds, no overshoot. The source system publishes no
+     timings and recommends 150–250ms ease-out for surface transitions and
+     300ms for accordion expand/collapse.
+     --t-fast: state change under the pointer (hover, press, menu open).
+     --t-slow: entrances that cross real distance (sheets, first paint).
+     --ease-sheet / --t-sheet: mobile bottom-sheet presentation curve. */
+  --ease: cubic-bezier(0, 0, 0.2, 1); /* ease-out */
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1); /* iOS/native sheet deceleration */
+  --t-fast: 150ms;
+  --t-slow: 250ms;
+  --t-sheet: 300ms;
+
+  /* Ambient loops — "something is running". Two cadences only, so the same
+     liveness reads at the same tempo on every surface.
+     --t-pulse: active work (streaming agent, running task, busy header).
+     --t-pulse-calm: passive presence (online dot, idle node) — slow enough
+     to sit in peripheral vision without pulling focus.
+     Both breathe at about a resting breath, not a heartbeat (2026-10-22, the
+     calm pass): work in flight should read as steady, never urgent.
+     --ease-breathe: the symmetric in-out a breath follows; the ease-out of
+     --ease suits arrivals, not loops that come back. */
+  --t-pulse: 2.4s;
+  --t-pulse-calm: 3.6s;
+  --ease-breathe: cubic-bezier(0.45, 0, 0.55, 1);
+
+  /* --t-tick: the mechanical loop — a spinner rotating, a caret blinking. Not
+     a pulse (those breathe to say "an agent is working"); this is a metronome
+     that says "this element is still alive". */
+  --t-tick: 1s;
+
+  /* Draw — content that renders itself over real time rather than changing
+     state: a chart stroke arriving, a skeleton shimmer sweeping. Too long to
+     be --t-slow (a 250ms chart draw reads as a flicker), too purposeful to be
+     an ambient pulse. */
+  --t-draw: 1.1s;
+
+  /* Stagger — the base step for a reveal ladder (list rows, activity
+     sections, empty-state lines). Ladders multiply it (`calc(var(--t-stagger)
+     * 3)`); dense ladders use 1×, sparse ones 2×. */
+  --t-stagger: 40ms;
+
+  /* Rise distance — the single travel for fade-and-rise entrances.
+     --rise-sm for rows inside a scroller, --rise for panes and views. */
+  --rise-sm: 4px;
+  --rise: 8px;
+}

@@ -1,6 +1,10 @@
 "use client";
 
 import "../../../styles/admin.css";
+// The reading samples use feature markup without mounting their route.
+import "../../../styles/features/agent-stream.css";
+import "../../../styles/features/workspace-files.css";
+import "../../../styles/features/thread-space.css";
 import { useState, type ReactNode } from "react";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -87,6 +91,29 @@ const BUTTON_VARIANTS = ["default", "outline", "secondary", "ghost", "destructiv
 const BUTTON_SIZES = ["xs", "dense", "sm", "default", "lg", "cta"] as const;
 const ICON_SIZES = ["icon-xs", "icon-dense", "icon-sm", "icon", "icon-lg"] as const;
 
+function LayoutPreview() {
+  const [compact, setCompact] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [narrow, setNarrow] = useState(false);
+  return <Section title="Responsive controls">
+    <Button variant="outline" aria-pressed={compact} onClick={() => setCompact(!compact)}>Compact rows</Button>
+    <Button variant="outline" aria-pressed={narrow} onClick={() => setNarrow(!narrow)}>Narrow preview</Button>
+    <Button variant="outline" aria-pressed={busy} onClick={() => setBusy(!busy)}>Preview loading</Button>
+    <div className="w-full min-w-0" data-testid="layout-preview" data-density={compact ? "compact" : "comfortable"}>
+      <div className={narrow ? "max-w-64" : "w-full"}>
+        <div className="inline-cluster border-y py-(--sp-row)">
+          <div className="label-stack flex-1">
+            <span className="ink-strong truncate">Prepare the release notes for the next workspace update</span>
+            <span className="meta-text" role="status">{busy ? "Saving changes" : "Ready to save"}</span>
+          </div>
+          <Button size={compact ? "sm" : "default"} loading={busy} disabled={busy}
+            onClick={() => setBusy(true)}>Save</Button>
+        </div>
+      </div>
+    </div>
+  </Section>;
+}
+
 export function DesignSystemSpecimen() {
   const [day, setDay] = useState("2026-10-31");
   const [quantity, setQuantity] = useState("3");
@@ -110,6 +137,8 @@ export function DesignSystemSpecimen() {
       <Button onClick={() => void dialogs.prompt({ title: "Example prompt", defaultValue: "Draft" })}>Open prompt</Button>
       <Button onClick={() => toast.add({ title: "Saved", description: "Changes saved", timeout: 0 })}>Show toast</Button>
     </div>
+
+    <LayoutPreview />
 
     {/* Kept as one row so the existing spec's "Small button" / "Page select" /
         "Disabled action" / "Example switch" locators keep resolving. */}

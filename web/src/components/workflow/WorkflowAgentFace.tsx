@@ -1,7 +1,7 @@
 "use client";
 
 import { IdentityMark } from "../IdentityMark";
-import { ProfileImage } from "../ProfileImagePicker";
+import { ProfileImage } from "../ProfileImage";
 
 /** The Agent who owns a workflow step, drawn as its profile image — the
  *  default Agent mark when it has none. Decorative: the owner's name is always

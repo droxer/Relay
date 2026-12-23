@@ -1,3 +1,5 @@
+import "../styles/features/recovery.css";
+
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { RelaySession, RelayTaskListItem } from "../types";
@@ -105,7 +107,7 @@ function ExecutionRecoveryContent({ session, guide, onRetry, onReportGone }: {
     {computer ? <p className="recovery-context">{t("recovery.host", { computer })}</p> : null}
     {execution.lastConfirmedAt && Number.isFinite(Date.parse(execution.lastConfirmedAt)) ? <p className="recovery-context">{t("recovery.last_confirmed", { time: new Date(execution.lastConfirmedAt).toLocaleString() })}</p> : null}
     {execution.deletionRequested ? <p>{t("recovery.deletion_pending")}</p> : null}
-    <div className="recovery-actions">
+    <div className="recovery-actions flex flex-wrap items-center gap-(--sp-3)">
       {guide.retrySave && onRetry ? <Button type="button" variant="outline" size="dense" disabled={feedback === "pending"} onClick={async () => {
         setFeedback("pending");
         try { await onRetry(); setFeedback("requested"); }
@@ -163,7 +165,7 @@ export function TaskRecoveryPanel({ task, excludeSessionId, onOpenThread }: {
     {waiting?.text ? <blockquote className="awaiting-input-quote">{waiting.text}</blockquote> : null}
     {waiting?.notes.length ? <AwaitingInputNotes notes={waiting.notes} /> : null}
     <p>{t(waitingForCapacity ? "backlog.computer_capacity_wait" : `recovery.${guide.key}.body`)}</p>
-    <div className="recovery-actions">
+    <div className="recovery-actions flex flex-wrap items-center gap-(--sp-3)">
       <RecoveryDestination guide={guide} />
       {sessionId ? (
         <RecoveryLink
@@ -209,12 +211,12 @@ function TaskBlockerPanel({ task, guide, sessionId, onOpenThread }: {
       {blocker.reason ?? t("recovery.unknown.title")}
     </p>
     <div className="blocker-resolve">
-      <span className="blocker-resolve-label">{t("blocker.resolve")}</span>
+      <span className="meta-text">{t("blocker.resolve")}</span>
       {showGuideTitle ? <strong>{t(`recovery.${guide.key}.title`)}</strong> : null}
       <p>{t(`recovery.${guide.key}.body`)}</p>
       <p className="recovery-context">{t("recovery.unblock_help")}</p>
     </div>
-    <div className="recovery-actions">
+    <div className="recovery-actions flex flex-wrap items-center gap-(--sp-3)">
       <RecoveryDestination guide={guide} />
       {sessionId ? (
         <RecoveryLink href={hrefForRoute("main", sessionId)} onNavigate={onOpenThread ? () => onOpenThread(sessionId) : undefined}>

@@ -20,7 +20,7 @@ export function ProjectSetupCue({ project, threadId, onOpenProject }: {
   const title = t(plan ? "project.setup_cue_plan_title" : "project.setup_cue_title");
   return (
     <div className="handoff-panel project-setup-cue" role="status" aria-live="polite">
-      <div className="handoff-panel-title">
+      <div className="handoff-panel-title sub-label">
         {title}{proposedTaskCount ? ` · ${t("project.setup_tasks_proposed", { count: proposedTaskCount })}` : ""}
       </div>
       <p className="project-setup-cue-body">{t(plan ? "project.setup_cue_plan_body" : "project.setup_cue_body", { project: project.name })}</p>

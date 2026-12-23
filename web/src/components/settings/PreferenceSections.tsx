@@ -56,7 +56,7 @@ function ThemeOption({ value, selected }: { value: Theme; selected: boolean }) {
     >
       <ThemeSwatch tone={value} />
       <span className="pref-option-copy">
-        <span className="pref-option-label">{t(`pref.theme.${value}`)}</span>
+        <span className="pref-option-label primary-label">{t(`pref.theme.${value}`)}</span>
       </span>
       {selected ? <PrefSelectedCheck /> : null}
     </RadioGroupChoice>
@@ -108,7 +108,7 @@ function LanguageOption({
     >
       <LanguageBadge code={code} />
       <span className="pref-option-copy">
-        <span className="pref-option-label">{native}</span>
+        <span className="pref-option-label primary-label">{native}</span>
         {showSub ? <span className="pref-option-sub">{label}</span> : null}
       </span>
       {selected ? <PrefSelectedCheck /> : null}

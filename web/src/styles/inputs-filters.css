@@ -1,0 +1,224 @@
+/* ============================ search / inputs ============================ */
+
+/* Search fields keep a visible focus cue without the spaced, heavy ring
+   used by other controls. Set it on both the wrapper and input so standalone
+   fields and bare rail searches share the same treatment. */
+[data-slot="search"],
+[data-slot="search"] input {
+  --focus-outline: var(--stroke-w) solid var(--link);
+  --focus-offset: 0px;
+}
+
+/* Shared search field — thread connect, admin roster filters, etc. */
+.relay-search,
+.adm-search {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--control-h);
+  padding: 0 var(--sp-2) 0 var(--sp-4);
+  /* A text field, so the text-field edge (--field-border, the 3:1 boundary
+     floor) the Input primitive's `border-field` also draws. */
+  border: var(--sp-hairline) solid var(--field-border);
+  border-radius: var(--r-2);
+  background: var(--surface-sheet);
+  color: var(--ink-1);
+  max-width: 480px;
+  transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+
+.relay-search svg,
+.adm-search svg {
+  color: var(--ink-3);
+  flex-shrink: 0;
+}
+
+.relay-search input,
+.adm-search-input {
+  /* The whole box is the target: the field fills its height, so a click
+     anywhere in the bordered row lands in the input, not on padding. */
+  align-self: stretch;
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  outline: 0;
+  border-radius: var(--r-1);
+  background: transparent;
+  color: var(--ink-1);
+  font-family: var(--font-sans);
+  /* The one field text size, shared with the Input primitive (text-sm). */
+  font-size: var(--fs-2);
+}
+
+.relay-search input::placeholder,
+.adm-search-input::placeholder {
+  color: var(--ink-4);
+}
+
+/* The wrapper owns the ring (focus-within), drawn with the contract's own
+   values; the bare input inside sets `outline: 0` above, and inputs.css sits
+   after base.css in @layer relay, so only one ring is ever drawn. */
+.relay-search:focus-within,
+.adm-search:focus-within {
+  border-color: var(--ink-4);
+  background: var(--surface-sheet);
+  outline: var(--focus-outline);
+  outline-offset: var(--focus-offset);
+}
+
+/* List filter band — the header strip a list rail wears under its PageHeader
+   (agent roster, thread rail). Distinct from .relay-search on purpose: that
+   is a standalone FIELD (filled, bordered, inset), while this is a BAND that
+   spans the rail and is separated by the same hairline as the header above
+   it. The input inside is bare, so the band — not a pill floating in it —
+   is what the eye reads as the filter row. */
+.list-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1-5) var(--sp-2);
+  border-bottom: var(--hairline);
+  padding: var(--sp-1-5) var(--sp-3);
+}
+
+/* A rail band that also carries filter chips (FiltersBar variant="rail"):
+   search keeps the first line, chips wrap onto a line of their own. */
+.list-filter-bar[data-chips="true"] {
+  flex-wrap: wrap;
+}
+
+.list-filter-chips {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.list-filter-search {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+  color: var(--ink-3);
+}
+
+.list-filter-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: var(--sp-0-5) 0;
+  color: var(--ink-1);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-track);
+  /* The band is a control row, not reading text: its height must not follow
+     the rail's density scope or CJK's taller prose leading. */
+  line-height: var(--leading-tight);
+}
+
+.list-filter-search input::placeholder {
+  color: var(--ink-4);
+}
+
+/* A quick-filter select sharing the band with the search (the thread rail's
+   project filter). The search keeps a usable floor and the select its natural
+   width; when the resizable rail is too narrow for both, the select drops to
+   a line of its own instead of crushing the search to nothing. A long project
+   name truncates rather than taking the row. */
+.list-filter-bar:has(.list-filter-select) {
+  flex-wrap: wrap;
+}
+
+.list-filter-bar:has(.list-filter-select) .list-filter-search {
+  flex: 1 1 9rem;
+}
+
+.list-filter-select {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(100%, 14rem);
+  height: var(--control-h-xs);
+  gap: var(--sp-1);
+  padding-inline: var(--sp-2);
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink-3);
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+
+/* A toolbar choice, not a framed field. The chevron carries the affordance;
+   an applied project uses stronger ink without adding another filled chip. */
+.list-filter-select--active {
+  color: var(--ink-1);
+}
+
+.list-filter-select:not(:disabled):hover,
+.list-filter-select[data-popup-open] {
+  border-color: transparent;
+  background: var(--control-fill);
+  color: var(--ink-1);
+}
+
+/* The primitive lays its value out as flex, which defeats line-clamp: a long
+   project name was cut mid-letter instead of ending in an ellipsis. */
+.list-filter-select [data-slot="select-value"] {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The thread rail's All / Tasks / Chats switch: a segmented view control on a
+   line of its own, so the search keeps its width at any rail size. Segments
+   share the row equally; the active one takes the same wash as a selected rail
+   row. Colour comes only from tokens, so both themes follow. */
+.list-filter-bar:has(.thread-kind-filter) {
+  flex-wrap: wrap;
+}
+
+.thread-kind-filter {
+  display: flex;
+  flex: 1 1 100%;
+  gap: var(--sp-0-5);
+  padding: var(--sp-0-5);
+  border-radius: var(--r-2);
+  background: var(--control-fill);
+}
+
+.thread-kind-filter-item {
+  flex: 1 1 auto;
+  white-space: normal;
+  min-width: 0;
+  min-height: var(--control-h-2xs);
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-1);
+  background: transparent;
+  color: var(--ink-3);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+  line-height: var(--leading-tight);
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+
+.thread-kind-filter-item:hover {
+  color: var(--ink-1);
+}
+
+.thread-kind-filter-item[data-pressed] {
+  background: var(--surface-0);
+  color: var(--ink-1);
+  box-shadow: 0 0 0 var(--sp-hairline) var(--line-1);
+}
+
+/* Touch: a finger needs the full 44px target. */
+@media (pointer: coarse) {
+  .thread-kind-filter-item {
+    min-height: var(--touch-target);
+  }
+}

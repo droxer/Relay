@@ -1,0 +1,180 @@
+/* ── Daily token usage chart ────────────────────────────────────────── */
+
+.home-chart-card {
+  border-top: var(--hairline-soft);
+}
+
+.home-chart-card .home-card-header,
+.home-chart-card .home-chart-body,
+.home-chart-card .home-chart-footer {
+  padding-inline: var(--sp-2);
+}
+
+.home-chart-card .home-card-header {
+  border-bottom: 0;
+}
+
+.home-chart-body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  padding: var(--sp-4) var(--sp-5);
+}
+
+.home-chart-frame {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--sp-3);
+  align-items: stretch;
+  min-width: 0;
+}
+
+.home-chart-yaxis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 164px;
+  text-align: right;
+}
+
+.home-chart-tick,
+.home-chart-axis {
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  line-height: var(--leading-none);
+}
+
+.home-chart-plot {
+  position: relative;
+  height: 164px;
+}
+
+.home-chart-grid {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.home-chart-gridline {
+  display: block;
+  border-top: var(--hairline-soft);
+}
+
+.home-chart-baseline {
+  display: block;
+  border-top: var(--hairline);
+}
+
+.home-chart-bars {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  height: 100%;
+  align-items: flex-end;
+  gap: var(--sp-1);
+}
+
+.home-page .home-chart-col {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-1);
+  background: transparent;
+  cursor: pointer;
+}
+
+.home-chart-bar {
+  display: block;
+  width: min(64%, 34px);
+  min-width: 4px;
+  border-radius: var(--r-1) var(--r-1) 0 0;
+  background: var(--home-data-hue);
+  transition: opacity var(--t-fast) var(--ease);
+}
+
+.home-chart-bar[data-dim="true"] {
+  opacity: 0.42;
+}
+
+.home-chart-xaxis {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: var(--sp-1);
+}
+
+.home-chart-axis {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.home-chart-axis[data-edge="start"] {
+  text-align: left;
+}
+
+.home-chart-axis[data-edge="end"] {
+  text-align: right;
+}
+
+.home-chart-axis:not([data-wide="true"]) {
+  visibility: hidden;
+}
+
+.home-chart-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-4);
+  padding: var(--sp-3) var(--sp-5);
+  border-top: var(--hairline-soft);
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.home-chart-empty-note {
+  margin: var(--sp-3) 0 0;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.home-chart-skeleton {
+  height: 186px;
+  margin: var(--sp-4) var(--sp-5);
+  border-radius: var(--r-2);
+  background: var(--skeleton-fill);
+  --blink-from: 0.45;
+  animation: blink var(--t-pulse) var(--ease-breathe) infinite;
+  animation-delay: calc(var(--t-stagger) * 2);
+}
+
+@media (forced-colors: active) {
+  .home-stat-skeleton,
+  .home-stat-meta-skeleton,
+  .home-chart-skeleton {
+    outline: var(--stroke-w) solid GrayText;
+  }
+
+  .home-stats-period[aria-pressed="true"] {
+    border-color: Highlight;
+  }
+
+  .home-chart-bar {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}

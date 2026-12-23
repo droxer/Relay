@@ -19,7 +19,7 @@ function AccountIdentity({ user }: { user: CurrentUser }) {
   return (
     <div className="account-identity">
       <UserAvatar displayName={name} running={false} size={IDENTITY_AVATAR_SIZE} />
-      <div className="account-identity-copy">
+      <div className="account-identity-copy flex flex-col gap-(--sp-1) min-w-0">
         <p className="account-identity-name">{name}</p>
         <p className="account-identity-meta">
           <span>@{user.username}</span>
@@ -104,7 +104,7 @@ export function AccountSection({ user, onUserChange }: {
   }
 
   return (
-    <div className="account-settings">
+    <div className="account-settings flex flex-col gap-(--sp-6)">
       <AccountIdentity user={user} />
 
       <form className="account-group" onSubmit={(event) => void saveProfile(event)} aria-labelledby="account-profile-title" aria-busy={profileBusy}>

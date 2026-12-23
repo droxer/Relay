@@ -35,7 +35,7 @@ export function AutomationOpening({ opening, time }: AutomationOpeningProps) {
         <NavRoutine size={ICON.sm} />
       </span>
       <header className="msg-speaker automation-opening-head">
-        <h3 className="msg-speaker-name automation-opening-title">{opening.title}</h3>
+        <h3 className="msg-speaker-name automation-opening-title min-w-0 overflow-hidden text-ellipsis">{opening.title}</h3>
         <span className="automation-opening-meta">
           <span className="automation-opening-kicker">{t("automation.opening.kicker")}</span>
           <span aria-hidden="true">·</span>
@@ -52,7 +52,7 @@ export function AutomationOpening({ opening, time }: AutomationOpeningProps) {
           ) : null}
           {hasEvents ? (
             <section className="automation-opening-events" aria-label={t("automation.opening.events")}>
-              <h4 className="automation-opening-events-head">{t("automation.opening.events")}</h4>
+              <h4 className="automation-opening-events-head meta-text m-0">{t("automation.opening.events")}</h4>
               <ul>
                 {events.map((event, index) => (
                   <li key={index} className="automation-opening-event" data-kind={event.kind}>
@@ -61,7 +61,7 @@ export function AutomationOpening({ opening, time }: AutomationOpeningProps) {
                 ))}
               </ul>
               {dropped > 0 ? (
-                <p className="automation-opening-more">{t("automation.opening.not_listed", { count: dropped })}</p>
+                <p className="automation-opening-more meta-text m-0">{t("automation.opening.not_listed", { count: dropped })}</p>
               ) : null}
             </section>
           ) : null}
@@ -78,7 +78,7 @@ function OpeningEventLine({ event }: { event: OpeningEvent }) {
       return (
         <>
           <span className="automation-opening-subject">{event.title}</span>
-          <span className="automation-opening-detail">
+          <span className="automation-opening-detail meta-text m-0">
             {statusLabel(event.from, t)}
             <span className="automation-opening-arrow" aria-hidden="true">→</span>
             {statusLabel(event.to, t)}
@@ -89,14 +89,14 @@ function OpeningEventLine({ event }: { event: OpeningEvent }) {
       return (
         <>
           <span className="automation-opening-subject">{event.title}</span>
-          <span className="automation-opening-detail">{t("automation.ledger.task_created")}</span>
+          <span className="automation-opening-detail meta-text m-0">{t("automation.ledger.task_created")}</span>
         </>
       );
     case "run":
       return (
         <>
           <span className="automation-opening-subject">{event.title ?? t("automation.opening.thread")}</span>
-          <span className="automation-opening-detail" data-outcome={event.outcome}>
+          <span className="automation-opening-detail meta-text m-0" data-outcome={event.outcome}>
             {t(`automation.ledger.run_${event.outcome}`)}
           </span>
           {event.error ? <pre className="automation-opening-error"><code>{event.error}</code></pre> : null}

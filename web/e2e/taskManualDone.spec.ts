@@ -205,5 +205,10 @@ test("Task Review displays the independently checked commit and accepts the disp
   await expect(review.getByText(candidateCommit, { exact: true })).toBeVisible();
   await expect(review.getByText("export is correct", { exact: true })).toBeVisible();
   await review.getByRole("button", { name: "Accept", exact: true }).click();
+  // A passed check does not replace the missing agent reports.
+  const confirm = review.getByRole("button", { name: "Accept anyway", exact: true });
+  await expect(confirm).toBeVisible();
+  expect(patches).toEqual([]);
+  await confirm.click();
   await expect.poll(() => patches).toEqual([{ status: "done", reviewRevision: revision }]);
 });

@@ -50,7 +50,7 @@ export function AuthCanvas({ mode, cover, children }: { mode: AuthCanvasMode; co
       </section>
 
       <section className="login-cover">
-        <div className="login-intro">
+        <div className="login-intro flex flex-col gap-(--sp-3)">
           <h2 className="login-headline">
             {cover?.headline ?? t("login.cover_headline")}
           </h2>

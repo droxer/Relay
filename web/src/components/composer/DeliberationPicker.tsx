@@ -140,8 +140,8 @@ export function DeliberationPicker({ agents, value, onChange, pending, disabled,
           <p className="deliberation-hint">{t("deliberation.hint")}</p>
 
           <div className="deliberation-section" role="group" aria-label={t("deliberation.participants")}>
-            <div className="deliberation-section-head">
-              <span className="deliberation-section-label">{t("deliberation.participants")}</span>
+            <div className="deliberation-section-head inline-cluster justify-between">
+              <span className="deliberation-section-label sub-label">{t("deliberation.participants")}</span>
               <span className="deliberation-summary">{t("deliberation.selected_count", { count: value.agentIds.length })}</span>
             </div>
 
@@ -174,7 +174,7 @@ export function DeliberationPicker({ agents, value, onChange, pending, disabled,
                       />
                       <RosterAgentMark agent={agent} />
                       <span className="deliberation-member-copy">
-                        <span className="deliberation-member-name-row">
+                        <span className="deliberation-member-name-row flex items-center gap-(--sp-1-5) min-w-0">
                           <span id={nameId} className="deliberation-member-name" translate="no">
                             {agent.displayName}
                           </span>
@@ -211,7 +211,7 @@ export function DeliberationPicker({ agents, value, onChange, pending, disabled,
                   aria-labelledby={arbiterLabelId}
                 >
                   {selectedArbiter ? (
-                    <span className="deliberation-arbiter-value">
+                    <span className="deliberation-arbiter-value inline-flex items-center gap-(--sp-2) min-w-0">
                       <RosterAgentMark agent={selectedArbiter} />
                       <span className="deliberation-member-name" translate="no">{selectedArbiter.displayName}</span>
                     </span>

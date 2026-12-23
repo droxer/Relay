@@ -1,0 +1,211 @@
+/* ============================ chat panel ============================ */
+
+.chat-panel {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: var(--header-h) minmax(0, 1fr) auto;
+  background: transparent;
+}
+
+/* The panel is min-width:0; its ROWS need the same. Each row is a grid item in
+   its own right and so defaults to min-width:auto, which makes its min-content
+   width a floor the column cannot go under — a long thread title plus a status
+   pill plus participants, and the header stops fitting. The shell clips rather
+   than scrolls (.messenger-shell is overflow:hidden), so that overflow reaches
+   the user as text cut off mid-word at the window edge, with no scrollbar and
+   nothing that reads as a layout error. */
+.chat-panel > * {
+  min-width: 0;
+}
+
+/* Top-of-thread banners (execution recovery, workflow progress) share one grid
+   row so both can coexist without displacing the scrollable transcript. */
+
+.chat-banners:empty {
+  display: none;
+}
+
+.chat-panel:has(> .chat-banners:not(:empty)) {
+  grid-template-rows: var(--header-h) auto minmax(0, 1fr) auto;
+}
+
+.chat-header {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 0 var(--page-gutter);
+  border-bottom: var(--hairline);
+  background: var(--surface-0);
+}
+
+.chat-title {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.mobile-back-button {
+  display: none;
+}
+
+/* Square — an avatar is a circle or a square tile, never a 36×32 oblong. */
+.chat-title .user-avatar {
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+  font-size: var(--fs-2);
+}
+
+.chat-title-text {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+
+.chat-source {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--ink-2);
+  font: var(--type-meta);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.chat-source svg {
+  color: var(--ink-3);
+}
+
+.chat-title h2 {
+  min-width: 0;
+  margin: 0;
+  flex: 1 1 auto;
+  color: var(--ink-1);
+  font: 500 var(--fs-title)/var(--leading-normal) var(--font-sans);
+  letter-spacing: var(--type-title-content-track);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The thread's status while it runs. A short fixed phrase, so it never
+   shrinks: the title beside it is the long, variable string, and it is the
+   one that should give up width. */
+.chat-title-status {
+  flex: none;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  white-space: nowrap;
+}
+
+.chat-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex: none;
+}
+
+/* Capped like its neighbour on the rail (--thread-runtime-select, 34vw): the
+   targets rail wraps, so an uncapped trigger let one long agent or team name
+   push the computer readout onto a second line and shove the input card down.
+   The agent is the primary choice, so it gets the wider share. */
+.chat-agent-select {
+  min-width: 0;
+  /* Capped against the rail's compact type (see the density block in
+     composer-input.css): the same name fits in fewer pixels at --type-label,
+     so the cap comes in with it rather than leaving a 280px plate half-empty.
+     56vw keeps role + level readable on narrow phones without mid-word wraps. */
+  max-width: min(232px, 56vw);
+}
+
+.chat-agent-select[data-availability="unavailable"] {
+  /* A reason the draft cannot run must remain readable on a phone. */
+  max-width: 100%;
+  --tone: var(--err);
+  border-color: var(--tone-line);
+  /* Status is dot/border/text, never a fill — so the fill stays exactly what
+     every other trigger on this rail uses. It used to swap to --surface-2
+     here, which made the empty state read as a different material than the
+     control it replaces. The trigger is also disabled in this state, so
+     base.css's opacity already carries "you cannot act on this"; the tone
+     carries why. */
+  color: var(--err);
+}
+
+.chat-agent-select-content {
+  min-width: min(280px, var(--available-width, 280px));
+}
+
+.chat-agent-select-unavailable {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  /* The label can wrap within the available footer space. */
+  min-width: 0;
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+}
+
+.chat-agent-select-unavailable-text {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Availability inside the picker list is a read-only fact on an
+   already-bordered row: plain muted text + pip, not a bordered uppercase
+   capsule. The pill outline added nothing the row's own chrome didn't. */
+.chat-agent-option-availability {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin-left: auto;
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  color: var(--ink-3);
+}
+
+/* Disabled is opacity, the system convention (base.css) — there is no
+   disabled hex, and a dedicated ink tier would be one in disguise. The
+   interaction itself is still enforced by Base UI. */
+.chat-agent-option[data-disabled] {
+  opacity: var(--opacity-disabled);
+}
+
+.chat-agent-option-availability[data-availability="pending"] {
+  color: var(--warn);
+}
+
+.chat-agent-option-availability[data-availability="offline"],
+.chat-agent-option-availability[data-availability="inactive"] {
+  color: var(--err);
+}
+
+/* Named pill, not a bare glyph: the panel it opens holds both the project's
+   files and the thread's own output, so the control says which place it is. */
+.chat-artifacts-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--ink-2);
+  font: var(--type-label-strong);
+  letter-spacing: var(--type-label-strong-track);
+}
+
+.chat-artifacts-button[aria-expanded="true"] {
+  color: var(--ink-1);
+}
+
+.chat-artifacts-label {
+  white-space: nowrap;
+}
+
+/* Inline count chip on the pill. Neutral, because it reports how much is in
+   there — a filled ink badge read as an unseen-notification signal. The
+   recipe is the shared count chip in list-group.css (.list-group-count). */

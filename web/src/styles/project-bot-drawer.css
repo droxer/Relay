@@ -58,33 +58,8 @@
   gap: var(--sp-0-5);
 }
 
-.project-bot-channel-name {
-  color: var(--ink-1);
-  font: var(--type-name);
-  letter-spacing: var(--type-name-track);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.project-bot-channel-meta {
-  color: var(--ink-3);
-  font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .project-bot-channel-meta--warn {
   color: var(--warn);
-}
-
-.project-bot-channel-unavailable {
-  color: var(--ink-4);
-  font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
-  white-space: nowrap;
 }
 
 .project-bot-channel-select {
@@ -97,33 +72,11 @@
   max-width: 320px;
 }
 
-.project-bot-channel-option {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.project-bot-channel-option-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.project-bot-channel-bound-tag {
-  color: var(--ink-4);
-  font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .project-bot-channel-bound-pill {
   display: inline-flex;
   align-items: center;
   max-width: 200px;
-  padding: 2px var(--sp-2);
+  padding: var(--sp-0-5) var(--sp-2);
   border: var(--hairline-soft);
   border-radius: var(--r-full);
   background: var(--control-fill);

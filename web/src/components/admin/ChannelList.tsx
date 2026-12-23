@@ -1,5 +1,10 @@
 "use client";
 
+import Image from "next/image";
+import bindingStyles from "./ChannelBindingChip.module.css";
+import toolbarStyles from "./ChannelToolbar.module.css";
+import styles from "./ChannelList.module.css";
+import { SummaryStrip } from "./SummaryStrip";
 import { useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -8,7 +13,7 @@ import type { ChatIntegration, ProjectListItem } from "../../types";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { TonePill } from "../StatusPill";
-import { ActionRemove, ActionSearch, ICON, RowOpen, StatusWarn } from "../icons";
+import { ActionRemove, ActionSearch, AVATAR, ICON, RowOpen, StatusWarn } from "../icons";
 import { ProviderAvatar, providerLabel, statusTone } from "./ChannelPrimitives";
 
 export interface ChannelFilter {
@@ -53,34 +58,34 @@ export function ChannelList({ integrations, filter, onFilter, onSelect }: {
   const hasFilters = filter.provider !== "all" || filter.search.trim().length > 0;
 
   return (
-    <section aria-label={t("admin.v2.chat_existing_title")} className="adm-chat-list-view">
-      <div className="adm-chat-kpi-strip" role="region" aria-label={t("admin.v2.chat_metrics_label")}>
-        <div className="adm-chat-kpi-cell">
-          <span className="adm-chat-kpi-label">{t("admin.v2.chat_metric_channels")}</span>
-          <span className="adm-chat-kpi-value tnum">{integrations.length}</span>
+    <section aria-label={t("admin.v2.chat_existing_title")} className="flex flex-col gap-(--sp-5)">
+      <SummaryStrip role="region" aria-label={t("admin.v2.chat_metrics_label")}>
+        <div className={styles.kpiCell}>
+          <span className={styles.kpiLabel}>{t("admin.v2.chat_metric_channels")}</span>
+          <span className={`${styles.kpiValue} tnum`}>{integrations.length}</span>
         </div>
-        <div className="adm-chat-kpi-cell">
-          <span className="adm-chat-kpi-label">{t("admin.v2.chat_metric_active")}</span>
-          <span className="adm-chat-kpi-value tnum">
+        <div className={styles.kpiCell}>
+          <span className={styles.kpiLabel}>{t("admin.v2.chat_metric_active")}</span>
+          <span className={`${styles.kpiValue} tnum`}>
             {activeCount}
-            <span className="adm-chat-kpi-suffix">/{integrations.length}</span>
+            <span className={styles.kpiSuffix}>/{integrations.length}</span>
           </span>
         </div>
-        <div className="adm-chat-kpi-cell">
-          <span className="adm-chat-kpi-label">{t("admin.v2.chat_metric_bound")}</span>
-          <span className="adm-chat-kpi-value tnum">
+        <div className={styles.kpiCell}>
+          <span className={styles.kpiLabel}>{t("admin.v2.chat_metric_bound")}</span>
+          <span className={`${styles.kpiValue} tnum`}>
             {boundCount}
-            <span className="adm-chat-kpi-suffix">/{integrations.length}</span>
+            <span className={styles.kpiSuffix}>/{integrations.length}</span>
           </span>
         </div>
-        <div className="adm-chat-kpi-cell">
-          <span className="adm-chat-kpi-label">{t("admin.v2.chat_metric_links")}</span>
-          <span className="adm-chat-kpi-value tnum">{totalLinks}</span>
+        <div className={styles.kpiCell}>
+          <span className={styles.kpiLabel}>{t("admin.v2.chat_metric_links")}</span>
+          <span className={`${styles.kpiValue} tnum`}>{totalLinks}</span>
         </div>
-      </div>
+      </SummaryStrip>
 
-      <div className="adm-chat-toolbar">
-        <div role="group" aria-label={t("admin.v2.chat_provider")} className="adm-chat-tabs">
+      <div className={toolbarStyles.toolbar}>
+        <div role="group" aria-label={t("admin.v2.chat_provider")} className={toolbarStyles.tabs}>
           {(["all", "feishu", "telegram"] as const).map((provider) => {
             const selected = filter.provider === provider;
             const count = provider === "all"
@@ -90,23 +95,24 @@ export function ChannelList({ integrations, filter, onFilter, onSelect }: {
               <button
                 key={provider}
                 type="button"
-                className={`adm-chat-tab${selected ? " is-active" : ""}`}
+                className={toolbarStyles.tab}
+                data-active={selected ? "" : undefined}
                 aria-pressed={selected}
                 onClick={() => onFilter({ ...filter, provider })}
               >
                 <span>{provider === "all" ? t("admin.v2.chat_all") : providerLabel(provider)}</span>
-                <span className="adm-chat-tab-count tnum">{count}</span>
+                <span className={`${toolbarStyles.tabCount} tnum`}>{count}</span>
               </button>
             );
           })}
         </div>
 
-        <div className="adm-chat-search">
-          <ActionSearch size={ICON.sm} className="adm-chat-search-icon" aria-hidden="true" />
+        <div className={toolbarStyles.search}>
+          <ActionSearch size={ICON.sm} className={toolbarStyles.searchIcon} aria-hidden="true" />
           <Input
             ref={searchRef}
             type="search"
-            className="adm-chat-search-input"
+            className={toolbarStyles.searchInput}
             aria-label={t("admin.v2.chat_search")}
             placeholder={t("admin.v2.chat_search")}
             value={filter.search}
@@ -121,7 +127,7 @@ export function ChannelList({ integrations, filter, onFilter, onSelect }: {
           {filter.search ? (
             <button
               type="button"
-              className="adm-chat-search-clear"
+              className={toolbarStyles.searchClear}
               aria-label={t("admin.v2.chat_reset")}
               onClick={() => {
                 onFilter({ ...filter, search: "" });
@@ -145,16 +151,16 @@ export function ChannelList({ integrations, filter, onFilter, onSelect }: {
       ) : null}
 
       {rows.length > 0 ? (
-        <div className="adm-chat-table-wrap">
-          <div className="adm-chat-directory-head" aria-hidden="true">
+        <div className={styles.tableWrap}>
+          <div className={styles.directoryHead} aria-hidden="true">
             <span />
             <span>{t("admin.v2.chat_metric_channels")}</span>
             <span>{t("admin.v2.chat_project_bot_col")}</span>
-            <span className="adm-chat-col-num">{t("admin.v2.chat_metric_links")}</span>
-            <span className="adm-chat-col-status">{t("admin.v2.col_status")}</span>
+            <span className={styles.colNum}>{t("admin.v2.chat_metric_links")}</span>
+            <span className={styles.colStatus}>{t("admin.v2.col_status")}</span>
             <span />
           </div>
-          <ul className="adm-chat-directory">
+          <ul className={styles.directory}>
             {rows.map((channel) => {
               const linked = boundProjects.get(channel.id) ?? [];
               const primaryBound = linked[0] ?? null;
@@ -162,52 +168,54 @@ export function ChannelList({ integrations, filter, onFilter, onSelect }: {
                 <li key={channel.id}>
                   <button
                     type="button"
-                    className={`adm-chat-row${primaryBound ? " is-bound" : ""}`}
+                    className={styles.row}
+                    data-bound={primaryBound ? "" : undefined}
                     onClick={() => onSelect(channel.id)}
                   >
                     <ProviderAvatar provider={channel.provider} size="lg" />
-                    <span className="adm-chat-name">
+                    <span className={styles.name}>
                       <strong>{channel.displayName}</strong>
-                      <span className="adm-chat-name-meta">
+                      <span className={styles.nameMeta}>
                         <small>{providerLabel(channel.provider)}{channel.tenantId ? ` · ${channel.tenantId}` : ""}</small>
                         <code translate="no">{channel.id}</code>
                       </span>
                     </span>
-                    <span className="adm-chat-projects">
-                      <small className="adm-chat-mobile-label">{t("admin.v2.chat_project_bot_col")}</small>
+                    <span className={styles.projects}>
+                      <small className={styles.mobileLabel}>{t("admin.v2.chat_project_bot_col")}</small>
                       {primaryBound ? (
-                        <span className="adm-chat-bound-chip" title={primaryBound.botName ? `${primaryBound.name} · @${primaryBound.botName}` : primaryBound.name}>
+                        <span className={bindingStyles.boundChip} title={primaryBound.botName ? `${primaryBound.name} · @${primaryBound.botName}` : primaryBound.name}>
                           {primaryBound.botAgent?.profileImageUrl ? (
-                            <img
+                            <Image
+                              unoptimized width={AVATAR.xs} height={AVATAR.xs}
                               src={primaryBound.botAgent.profileImageUrl}
                               alt=""
-                              className="adm-chat-bound-chip-avatar"
+                              className={bindingStyles.boundChipAvatar}
                             />
                           ) : (
-                            <span className="adm-chat-bound-dot" aria-hidden="true" />
+                            <span className={bindingStyles.boundDot} aria-hidden="true" />
                           )}
-                          <span className="adm-chat-bound-chip-text">
-                            <span className="adm-chat-bound-project">{primaryBound.name}</span>
+                          <span className={bindingStyles.boundChipText}>
+                            <span className={bindingStyles.boundProject}>{primaryBound.name}</span>
                             {primaryBound.botName ? (
-                              <span className="adm-chat-bound-bot" translate="no">@{primaryBound.botName}</span>
+                              <span className={bindingStyles.boundBot} translate="no">@{primaryBound.botName}</span>
                             ) : null}
                           </span>
                           {linked.length > 1 ? (
-                            <span className="adm-chat-bound-extra tnum">+{linked.length - 1}</span>
+                            <span className={`${bindingStyles.boundExtra} tnum`}>+{linked.length - 1}</span>
                           ) : null}
                         </span>
                       ) : (
-                        <span className="adm-chat-unbound-label">
+                        <span className="muted-meta">
                           {directory.isPending ? "…" : t("admin.v2.chat_unbound")}
                         </span>
                       )}
                     </span>
-                    <span className="adm-chat-links tnum">
-                      <small className="adm-chat-mobile-label">{t("admin.v2.chat_metric_links")} · </small>
+                    <span className={`${styles.links} tnum`}>
+                      <small className={styles.mobileLabel}>{t("admin.v2.chat_metric_links")} · </small>
                       {channel.identityLinkCount}
                     </span>
                     <TonePill tone={statusTone(channel.status)} label={t(`admin.v2.chat_status_${channel.status}`)} />
-                    <RowOpen size={ICON.md} className="adm-chat-row-chevron" aria-hidden="true" />
+                    <RowOpen size={ICON.md} className={styles.rowChevron} aria-hidden="true" />
                   </button>
                 </li>
               );
@@ -215,7 +223,7 @@ export function ChannelList({ integrations, filter, onFilter, onSelect }: {
           </ul>
         </div>
       ) : (
-        <div className="adm-chat-empty-filter">
+        <div className={styles.emptyFilter}>
           <p role="status">{t("admin.v2.chat_no_results")}</p>
           {hasFilters ? (
             <Button variant="outline" size="sm" onClick={() => onFilter({ provider: "all", search: "" })}>

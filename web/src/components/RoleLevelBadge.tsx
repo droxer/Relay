@@ -42,7 +42,7 @@ export function RoleLevelBadge({
  *  ellipsis on the role name so narrow controls stay readable. */
 export function AgentRoleMeta({
   identity,
-  className = "agent-role-label",
+  className = "agent-role-label meta-text",
   compact = true,
   empty,
 }: {
@@ -59,7 +59,7 @@ export function AgentRoleMeta({
   return (
     <span className={cn("agent-role-meta", className)} title={fullLabel}>
       {level ? <RoleLevelBadge level={level} compact={compact} /> : null}
-      {roleName ? <span className="agent-role-meta-name">{roleName}</span> : null}
+      {roleName ? <span className="agent-role-meta-name min-w-0 truncate">{roleName}</span> : null}
     </span>
   );
 }

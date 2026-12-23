@@ -1,0 +1,63 @@
+@layer relay {
+  .ready {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--sp-1);
+    padding: var(--sp-3);
+    border: none;
+    background: transparent;
+    color: var(--ink-2);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color var(--t-fast) var(--ease);
+  }
+
+  .ready:hover {
+    background: var(--row-hover);
+  }
+
+  .readyHead {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1-5);
+    color: var(--ink-2);
+    font: var(--type-meta);
+    font-weight: 500;
+    min-width: 0;
+  }
+
+  .readyHead svg {
+    flex: none;
+    color: var(--ink-3);
+  }
+
+  .ready[data-state="ready"] .readyHead svg {
+    color: var(--ok);
+  }
+
+  .readyState {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1);
+    color: var(--ink-4);
+    font: var(--type-meta);
+    letter-spacing: var(--type-meta-track);
+  }
+
+  .ready[data-state="configured"] .readyState {
+    color: var(--ink-2);
+  }
+
+  .ready[data-state="ready"] .readyState {
+    color: var(--ok);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ready {
+      transition: none;
+    }
+  }
+}

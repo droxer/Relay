@@ -19,7 +19,7 @@
   flex-direction: column;
   width: min(100% - var(--slip-inset) * 2, var(--thread-measure) - var(--slip-inset) * 2);
   min-width: 0;
-  margin: 0 auto -1px;
+  margin: 0 auto calc(-1 * var(--stroke-w));
   border: var(--hairline);
   border-bottom: 0;
   border-radius: var(--r-3) var(--r-3) 0 0;
@@ -35,8 +35,8 @@
   gap: var(--sp-1-5);
   width: min(100% - var(--slip-inset) * 2, var(--thread-measure) - var(--slip-inset) * 2);
   max-height: min(38dvh, 22rem);
-  margin: 0 auto -1px;
-  padding: var(--sp-2) var(--sp-3) calc(var(--sp-2) + 1px);
+  margin: 0 auto calc(-1 * var(--stroke-w));
+  padding: var(--sp-2) var(--sp-3) calc(var(--sp-2) + var(--stroke-w));
   overflow-y: auto;
   overscroll-behavior: contain;
   border: var(--hairline);
@@ -45,7 +45,7 @@
   background: var(--surface-list);
   color: var(--ink-2);
   /* Rises out from behind the card on the shared `rise`: the one motion, and
-     it says where the slip belongs. Reduced motion is handled in a11y.css. */
+     it says where the slip belongs. Reduced motion is handled in reduced-motion.css. */
   animation: rise var(--t-slow) var(--ease) both;
 }
 
@@ -67,13 +67,6 @@
 
 .composer-dock > * + * {
   border-top: var(--hairline-soft);
-}
-
-.composer-slip-head {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  min-width: 0;
 }
 
 /* Quiet attention dot shared by every HITL slip header: --warn for waiting on
@@ -163,7 +156,7 @@ a.composer-slip-meta:hover {
   }
 }
 
-/* The touch floor (a11y.css) makes a summary or link 44px tall; centre its
+/* The touch floor (reduced-motion.css) makes a summary or link 44px tall; centre its
    one line in that height instead of leaving a blank band under it (or, for
    the trailing link, riding above the title it sits beside). Padding, not
    flex, so a summary keeps its disclosure marker. */

@@ -1,0 +1,240 @@
+/* ============================ responsive ============================ */
+
+/* ── Shell columns ───────────────────────────────────────────────────
+   The shell grid shrinks its rails toward their floors on its own (see
+   shell.css); these two tiers handle what shrinking cannot. Past a point the
+   floors themselves stop fitting, and the answer is one panel fewer rather
+   than an overflowing grid or a chat column below its own floor.
+
+     > 1200px   sidenav + thread rail + chat + space panel   (1128px of floor)
+     > 900px    sidenav + chat + space panel                 ( 888px of floor)
+     > 820px    sidenav + thread rail + chat                 ( 814px of floor)
+     <= 820px   one pane at a time (the phone tier, below)
+
+   The third row's floor is 814, not the 840 this list used to claim: below
+   875px --chat-w-min is 48vw rather than 420px, so at 821px the transcript
+   floor is 394 and the three columns need 180 + 240 + 394. The old figure
+   exceeded its own tier, which read as an arrangement that does not fit — the
+   arithmetic was right and only the annotation was wrong, but a ladder whose
+   numbers refute it is worse than no ladder. shellColumns.test.ts computes
+   every row of this table from the tokens rather than trusting it.
+
+   Each tier is stated once. The four-column one is SHELL_FOUR_COLUMN_QUERY in
+   lib/breakpoints.ts and the overlay one is SPACE_OVERLAY_QUERY, because JS
+   reads both; the test asserts this file uses exactly those strings.
+
+   Nothing is lost at either step: the panel the tier drops is the one the
+   user can still reach — the thread rail through its toggle, the space panel
+   as an overlay. */
+
+@media (max-width: 1200px) {
+  .messenger-shell[data-space="open"][data-threadlist="open"] {
+    --shell-rail-track: minmax(0px, 0px);
+  }
+
+  /* Below 1200px the fourth column cannot open, so hide its toggle rather
+     than showing a no-op control. */
+  .chat-threadlist-button {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  /* The panel leaves the grid and overlays the conversation, which gives the
+     thread rail its track back — the shell is simply in its default
+     arrangement with a sheet on top. Same treatment the phone tier gives it;
+     it just starts earlier now, because 900px is where the split stopped
+     being a split. */
+  .messenger-shell[data-space="open"] {
+    --shell-rail-track: minmax(var(--thread-w-min), min(var(--thread-w), var(--thread-w-cap)));
+    --shell-space-track: minmax(0px, 0px);
+  }
+
+  .thread-space-panel {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-drawer);
+    width: auto;
+    /* One column: the resize handle that owns the `auto` track is gone here,
+       so the content would auto-place into that track and size to its
+       content — a full-screen sheet showing a 170px strip of files. */
+    grid-template-columns: minmax(0, 1fr);
+    /* The sheet covers the whole viewport, so it owns the notch and the home
+       indicator the shell's padding would otherwise have kept clear. */
+    padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+    border-left: 0;
+    background: var(--surface-sheet);
+  }
+
+  .thread-space-resize {
+    display: none;
+  }
+}
+
+@media (max-width: 820px) {
+  /* The desktop gutter is --sp-7 (32px). On phones, align every route to one
+     16px (--sp-4) edge so content keeps maximum readable width and matches
+     the transcript, composer, and mobile topbar gutters. */
+  :root {
+    --page-gutter: var(--sp-4);
+    /* Gentle fluid scale for page titles & KPI numerals on small phones
+       (20px at 320px -> 22px at 688px+) so headers avoid awkward wraps. */
+    --fs-5: clamp(1.4286rem, 3.2vw, 1.5714rem);
+  }
+
+  .messenger-shell,
+  .messenger-shell[data-sidenav="open"],
+  .messenger-shell[data-route],
+  .messenger-shell[data-route][data-sidenav] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    min-height: 100dvh;
+    padding: 0;
+  }
+
+  /* One pane at a time: the shell stays single-column whatever the panel
+     states say. The panel itself already overlays from the 900px tier up. */
+  .messenger-shell[data-space="open"],
+  .messenger-shell[data-space="open"][data-sidenav="open"],
+  .messenger-shell[data-space="open"][data-threadlist="open"],
+  .messenger-shell[data-space="open"][data-threadlist="open"][data-sidenav="open"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .thread-panel-resize,
+  .list-rail-resize {
+    display: none;
+  }
+
+  .sidenav-resize {
+    display: none;
+  }
+
+  /* One top bar on every route (AppShell): [back] · title · tools. The back
+     control only exists on a nested screen, so the grid takes its leading
+     track only then. */
+  /* Toasts must leave the phone's persistent navigation reachable. Modal
+     feedback can use the viewport edge because its tab bar is inert. */
+  body:has(.messenger-shell:not([data-mobile-chat])):not(:has([data-slot="dialog-content"])) [data-slot="toast-viewport"] {
+    bottom: calc(var(--tabbar-h) + var(--safe-bottom) + var(--sp-4));
+  }
+
+  .mobile-topbar {
+    display: grid;
+    grid-row: 1;
+    grid-column: 1 / -1;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--sp-1);
+    min-width: 0;
+    padding: max(var(--safe-top), var(--sp-1)) max(var(--safe-right), var(--sp-2)) var(--sp-1) max(var(--safe-left), var(--sp-4));
+    border-bottom: var(--hairline);
+    background: var(--surface-0);
+    z-index: var(--z-drawer);
+    /* Keep the persistent header on its own compositing layer: mobile Safari
+       can soften its text and glyphs while the adjacent pane scrolls. */
+    transform: translateZ(0);
+    backface-visibility: hidden;
+  }
+
+  /* The leading slot holds a back control on a nested screen and nothing
+     otherwise; empty, it collapses and the title takes the inset. */
+  /* Each part has its own column, so the layout never depends on which
+     parts are present: auto-placement put the tools under the title the
+     moment the leading slot dropped out. */
+  .mobile-topbar-lead {
+    grid-column: 1;
+    display: flex;
+    align-items: center;
+  }
+
+  .mobile-topbar-heading {
+    grid-column: 2;
+  }
+
+  .mobile-topbar-tools {
+    grid-column: 3;
+  }
+
+  .mobile-topbar-lead:empty {
+    display: none;
+  }
+
+  .mobile-topbar:has(> .mobile-topbar-lead:not(:empty)) {
+    padding-left: max(var(--safe-left), var(--sp-1));
+  }
+
+  /* Open conversation: the top bar replaces the in-panel .chat-header, which
+     reclaims ~64px of transcript. */
+  .messenger-shell[data-mobile-view="chat"] .chat-header {
+    display: none;
+  }
+
+  /* The mobile topbar replaces the in-panel chat header, so .chat-header is
+     hidden above. Its grid track must go too — otherwise the transcript
+     auto-places into the leftover fixed header row (clipped to --header-h)
+     and the composer lands in the 1fr track and stretches full-height. */
+  .messenger-shell[data-mobile-view="chat"] .chat-panel {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  /* Banners add a third row to the same headerless phone shell. Keep this
+     beside its two-row default so lazy Thread paint cannot reverse it. */
+  .messenger-shell[data-mobile-view="chat"] .chat-panel:has(> .chat-banners:not(:empty)) {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  /* Same headerless shape for the centred landing (chat.css). */
+  .messenger-shell[data-mobile-view="chat"] .chat-panel--landing {
+    grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+
+  .chat-panel--landing .composer-textarea {
+    min-height: 96px;
+  }
+
+  .mobile-topbar-back {
+    width: var(--touch-target);
+    height: var(--touch-target);
+    padding: 0;
+    justify-self: start;
+  }
+
+  .mobile-topbar-heading {
+    grid-row: 1;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    min-height: var(--touch-target);
+  }
+
+  /* One line, always. A thread name runs to a full sentence, and a two-line
+     clamp let it wrap the bar to double height over the transcript; the bar
+     ellipses it instead, and the full name rides the heading's title. */
+  .mobile-topbar-title {
+    display: block;
+    margin: 0;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--ink-1);
+    font: var(--type-title);
+    letter-spacing: var(--type-title-track);
+  }
+
+  .mobile-topbar-title-slot {
+    display: contents;
+  }
+
+  .mobile-topbar-heading:has(> .mobile-topbar-title-slot:not(:empty)) > .mobile-topbar-title {
+    display: none;
+  }
+
+  .mobile-topbar-tools {
+    display: inline-flex;
+    align-items: center;
+    gap: 0;
+    justify-self: end;
+  }
+}

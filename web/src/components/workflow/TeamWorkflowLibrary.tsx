@@ -1,5 +1,7 @@
 "use client";
 
+import "../../styles/features/collab-style.css";
+
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ListSkeleton } from "../ListSkeleton";
@@ -54,9 +56,9 @@ export function TeamWorkflowLibrary({ team, agents, userId }: { team: AgentTeam;
   }
   const badge = (label: string) => <span className="workflow-preview-kind">{label}</span>;
 
-  return <section className="collab-style-section workflow-library" aria-labelledby="team-workflows">
+  return <section className="collab-style-section grid gap-(--sp-3) min-w-0 workflow-library" aria-labelledby="team-workflows">
     <div className="workflow-library-head">
-      <h2 id="team-workflows" className="workspace-dossier-section-title">{t("workflow.section_title")} <span className="tnum">{custom.length}</span></h2>
+      <h2 id="team-workflows" className="workspace-dossier-section-title section-caption">{t("workflow.section_title")} <span className="tnum">{custom.length}</span></h2>
       {/* One cluster on the trailing edge, like the Members head's Edit
           button: neither control floats between the title and the edge. */}
       {canManage ? <div className="workflow-library-actions">
@@ -69,8 +71,8 @@ export function TeamWorkflowLibrary({ team, agents, userId }: { team: AgentTeam;
         <Button type="button" variant="default" size="sm" onClick={() => setEditing({ workflow: null })}><ActionAdd size={ICON.sm} aria-hidden="true" />{t("workflow.create")}</Button>
       </div> : null}
     </div>
-    <p className="workflow-editor-note">{t("workflow.team_reference_hint")}</p>
-    {defaultWorkflowId(team) === RETIRED_WORKFLOW_ID ? <p className="workflow-editor-note">{t("workflow.workflow_retired")}</p> : null}
+    <p className="workflow-editor-note detail-hint">{t("workflow.team_reference_hint")}</p>
+    {defaultWorkflowId(team) === RETIRED_WORKFLOW_ID ? <p className="workflow-editor-note detail-hint">{t("workflow.workflow_retired")}</p> : null}
     {failure ? <p role="alert" className="workflow-teams-state text-destructive">{failure}</p> : null}
     {loading ? <ListSkeleton compact rows={3} label={t("workflow.loading")} /> : null}
     {loadFailed ? <div className="workflow-teams-state" role="alert"><p>{t("workflow.load_failed")}</p><Button type="button" variant="outline" size="dense" onClick={() => void catalog.refetch()}>{t("workspace.retry")}</Button></div> : null}
@@ -83,8 +85,8 @@ export function TeamWorkflowLibrary({ team, agents, userId }: { team: AgentTeam;
         return <li key={workflow.id} className="workflow-team-row workflow-project-row" data-kind="steps" data-enabled={workflow.enabled}>
           <div className="workflow-project-row-head">
             <div className="workflow-library-main">
-              <span className="workflow-team-row-name"><span className="workflow-library-name">{workflow.name}</span>{badge(t(workflow.ownerTeamId ? "workflow.team_owned" : "workflow.project_owned"))}{isDefault ? badge(t(workflow.ownerTeamId ? "workflow.default_badge" : "workflow.project_default")) : null}{!workflow.enabled ? badge(t("teams.disabled")) : null}</span>
-              <span className="workflow-library-meta">{workflowProcessMeta(t, workflow.workflowSteps)}{!projectOwned ? ` · ${team.name}` : null}</span>
+              <span className="workflow-team-row-name"><span className="workflow-library-name primary-label wrap-anywhere">{workflow.name}</span>{badge(t(workflow.ownerTeamId ? "workflow.team_owned" : "workflow.project_owned"))}{isDefault ? badge(t(workflow.ownerTeamId ? "workflow.default_badge" : "workflow.project_default")) : null}{!workflow.enabled ? badge(t("teams.disabled")) : null}</span>
+              <span className="workflow-library-meta meta-text">{workflowProcessMeta(t, workflow.workflowSteps)}{!projectOwned ? ` · ${team.name}` : null}</span>
               {projectOwned ? <span className="workflow-project-origin">
                 <NavProjects size={ICON.sm} aria-hidden="true" />
                 <span>{t("workflow.project_origin")} <a className="record-inline-action" href={projectUrl} title={t("workflow.open_project")}>{projectName ?? t("workflow.project_unavailable")}</a></span>
@@ -110,6 +112,6 @@ export function TeamWorkflowLibrary({ team, agents, userId }: { team: AgentTeam;
       })}
     </ul>
     <WorkflowEditorForPreview open={editing !== null} workflow={editing?.workflow ?? null} team={team} teams={[team]} agents={agents} onClose={() => setEditing(null)} />
-    {canManage && !available.length && !loading && !loadFailed ? <p className="workflow-editor-note">{t("workflow.assign_hint")} <a className="record-inline-action" href="/projects">{t("workflow.open_projects")}</a></p> : null}
+    {canManage && !available.length && !loading && !loadFailed ? <p className="workflow-editor-note detail-hint">{t("workflow.assign_hint")} <a className="record-inline-action" href="/projects">{t("workflow.open_projects")}</a></p> : null}
   </section>;
 }

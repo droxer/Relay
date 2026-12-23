@@ -9,7 +9,7 @@ import { ICON } from "../icons";
 export function AudioPreview({ src, name, contentType }: { src: string; name: string; contentType?: string }) {
   return (
     <div className="file-preview-media-card">
-      <div className="file-preview-media-head">
+      <div className="file-preview-media-head inline-cluster">
         <WorkspaceFileIcon name={name} contentType={contentType} size={ICON.xl} />
         <span className="file-preview-media-name">{name}</span>
       </div>

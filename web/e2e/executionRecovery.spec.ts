@@ -47,7 +47,9 @@ test("recovery actions stay full-size controls under a finger", async ({ browser
   const page = await context.newPage();
   await serveRecoveryThread(page, "termination_unconfirmed");
   await page.goto("/threads/recovery-thread");
-  const link = page.getByRole("region", { name: "Next steps" }).getByRole("link", { name: "View computers" });
+  const panel = page.getByRole("region", { name: "Next steps" });
+  await expect(panel).toHaveCSS("display", "grid");
+  const link = panel.getByRole("link", { name: "View computers" });
   await expect(link).toBeVisible();
   const [box, target] = await Promise.all([
     link.boundingBox(),
@@ -138,6 +140,7 @@ for (const computerOnline of [true, false]) {
     await page.goto("/threads/recovery-thread");
     const queued = page.getByRole("region", { name: "Queued", exact: true });
     await expect(queued).toBeVisible();
+    await expect(queued).toHaveCSS("display", "grid");
     await expect(queued.getByRole("listitem")).toHaveText(["Sent", "Queued", "Running"]);
     await expect(queued).toContainText(computerOnline ? "Waiting for the run to start" : "is offline");
     await expect(queued.getByRole("link", { name: "View computers" })).toHaveCount(computerOnline ? 0 : 1);

@@ -33,17 +33,17 @@ export function DetailSkeleton({
       >
         <span className="sr-only">{label}</span>
         <div className="detail-skeleton-transcript" aria-hidden="true">
-          <div className="detail-skeleton-turn detail-skeleton-turn--user">
+          <div className="detail-skeleton-turn flex flex-col gap-(--sp-3) detail-skeleton-turn--user">
             <span className="list-skeleton-bar detail-skeleton-turn-line" />
             <span className="list-skeleton-bar detail-skeleton-turn-line detail-skeleton-turn-line--short" />
           </div>
-          <div className="detail-skeleton-turn detail-skeleton-turn--agent">
+          <div className="detail-skeleton-turn flex flex-col gap-(--sp-3) detail-skeleton-turn--agent">
             <span className="list-skeleton-bar detail-skeleton-heading" />
             <span className="list-skeleton-bar detail-skeleton-line" />
             <span className="list-skeleton-bar detail-skeleton-line" />
             <span className="list-skeleton-bar detail-skeleton-line" />
           </div>
-          <div className="detail-skeleton-turn detail-skeleton-turn--agent">
+          <div className="detail-skeleton-turn flex flex-col gap-(--sp-3) detail-skeleton-turn--agent">
             <span className="list-skeleton-bar detail-skeleton-line" />
             <span className="list-skeleton-bar detail-skeleton-line" />
           </div>
@@ -77,7 +77,7 @@ export function DetailSkeleton({
         ) : null}
         <div className="detail-skeleton-body">
           {Array.from({ length: sectionCount }, (_, section) => (
-            <div className="detail-skeleton-section" key={section}>
+            <div className="detail-skeleton-section flex flex-col gap-(--sp-4)" key={section}>
               {variant !== "file" ? <span className="list-skeleton-bar detail-skeleton-heading" /> : null}
               {Array.from({ length: lineCount }, (_, line) => (
                 <span className="list-skeleton-bar detail-skeleton-line" key={line} />

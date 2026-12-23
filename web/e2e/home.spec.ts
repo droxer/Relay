@@ -540,6 +540,16 @@ test("a new account can reach setup without a composer taking up the narrow view
   const topEdges = await steps.evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().top));
   expect(new Set(topEdges).size).toBe(1);
   await expect(composer).toBeHidden();
+  await setup.getByRole("button", { name: "Create an agent" }).click();
+  const agentStep = page.getByRole("region", { name: "Create your first agent" });
+  const create = agentStep.getByRole("button", { name: "Create agent" });
+  await create.click();
+  const dialog = page.getByRole("dialog", { name: "Create agent" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(create).toBeFocused();
+  await agentStep.getByRole("button", { name: "Connect a computer" }).click();
   await setup.getByRole("button", { name: "Hide this guide" }).click();
   await expect(setup).toBeHidden();
   await expect(composer).toBeVisible();

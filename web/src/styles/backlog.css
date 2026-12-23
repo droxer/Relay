@@ -1,138 +1,4 @@
-/* =====================================================================
-   Backlog — agent dispatch board
-
-   Operational kanban for task routing: sans-tabular numerals, status-colored
-   lane rails, hairline lane grid, hover-reveal card actions.
-   Tokens follow docs/design-system.md — hairline depth, 10px cards,
-   6px inputs, ink actions only, action-soft active affordances.
-   ===================================================================== */
-
-.backlog-page {
-  --backlog-lane-w: 256px;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  background: var(--surface-0);
-}
-
-/* ── Filter bar ────────────────────────────────────────────────────── */
-
-.backlog-filter-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-2) var(--sp-3);
-  padding: var(--sp-2) var(--page-gutter);
-  border-bottom: var(--hairline-soft);
-  background: var(--surface-sheet);
-}
-
-.backlog-filter-primary {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  margin-left: auto;
-}
-
-/* The search is a compact field at the toolbar's trailing end, not a band of
-   its own: ⌘K finds anything, so this box only narrows the list in view. */
-.backlog-filter-search-wrap {
-  flex: none;
-  /* A field width, not grid geometry: room for a short query beside the
-     toolbar's filter controls. */
-  width: 240px;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  /* The toolbar's one rung: the Add filter button and the group menu beside
-     it are --control-h-sm, so the search box is too. */
-  height: var(--control-h-sm);
-  padding: 0 var(--sp-2);
-  border: var(--sp-hairline) solid var(--field-border);
-  border-radius: var(--r-2);
-  background: var(--surface-1);
-  color: var(--ink-3);
-  transition: border-color var(--t-fast) var(--ease);
-}
-
-.backlog-filter-search-wrap:hover {
-  border-color: var(--field-border-hover);
-}
-
-/* The frame holds the input's full touch target. Keep this with the frame
-   so lazy loading cannot put its compact desktop height above the floor. */
-@media (pointer: coarse) {
-  .backlog-filter-search-wrap {
-    height: var(--touch-target);
-  }
-}
-
-/* The wrap draws the one ring: the field inside is bare, so its own ring is
-   suppressed to keep the two from doubling up (the .command-menu pattern in
-   command.css). The suppression carries :focus-visible to outrank base.css. */
-.backlog-filter-search-wrap:focus-within {
-  outline: var(--focus-outline);
-  outline-offset: var(--focus-offset);
-}
-
-.backlog-filter-search:focus-visible {
-  outline: none;
-}
-
-.backlog-filter-search {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  align-self: stretch;
-  background: transparent;
-  padding: 0;
-  color: var(--ink-1);
-  font: var(--type-body);
-  letter-spacing: var(--type-body-track);
-}
-
-.backlog-filter-search::placeholder {
-  color: var(--ink-4);
-}
-
-/* link-inline — a wayfinding anchor beside the filter button, so it takes the
-   link hue; the underline stays, it is link grammar. */
-.backlog-filter-clear {
-  min-height: var(--control-h-sm);
-  border: 0;
-  background: transparent;
-  padding: var(--sp-2) var(--sp-1);
-  color: var(--link);
-  font: var(--type-label);
-  letter-spacing: var(--type-label-track);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-  transition: color var(--t-fast) var(--ease);
-}
-
-.backlog-filter-clear:hover {
-  color: var(--link-hover);
-}
-
-.backlog-filter-clear:focus-visible {
-  border-radius: var(--r-2);
-}
-
-/* The toolbar's leading group: ReUI Filters ("Add filter" + one chip per
-   filter), then Clear. Chips wrap rather than scroll — a filter hidden past
-   the edge is a filter the reader forgets is applied. */
-.backlog-filter-chips {
-  display: flex;
-  flex: 1 1 auto;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-2);
-  min-width: 0;
-}
+@import "./backlog-toolbar.css";
 
 /* ── Pipeline board ──────────────────────────────────────────────────── */
 
@@ -262,19 +128,9 @@
    at the lane's leading edge, the way a group band reads in the list. The
    label is sentence case — capitals made five column names shout louder than
    the cards under them. */
-.backlog-lane-label {
-  color: var(--ink-1);
-  font: var(--type-label);
-  letter-spacing: var(--type-label-track);
-}
 
 /* The label role beside the lane name, a quieter ink — one role, not a
    hand-assembled family/size/weight triple. */
-.backlog-lane-count {
-  font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
-  color: var(--ink-4);
-}
 
 .backlog-task-list {
   min-height: 0;
@@ -449,10 +305,4 @@
   position: absolute;
   top: 0;
   right: 0;
-}
-
-.backlog-blocker {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  color: var(--err);
 }

@@ -323,7 +323,7 @@ export function ChannelSection({
           {complete ? <ActionApprove size={ICON.xs} /> : step}
         </span>
       ) : null}
-      <h3>{title}</h3>
+      <h3 className="primary-name m-0">{title}</h3>
       {summaryMeta ? <span className="adm-chat-section-meta">{summaryMeta}</span> : null}
     </>
   );
@@ -335,7 +335,7 @@ export function ChannelSection({
   if (collapsed !== undefined) {
     return (
       <details {...props} open={!collapsed}>
-        <summary className="adm-chat-section-head adm-chat-section-summary">
+        <summary className="adm-chat-section-head inline-cluster adm-chat-section-summary">
           {heading}
           <DisclosureChevron size={ICON.sm} className="adm-chat-section-chevron" aria-hidden="true" />
         </summary>
@@ -345,7 +345,7 @@ export function ChannelSection({
   }
   return (
     <section {...props}>
-      <header className="adm-chat-section-head">{heading}</header>
+      <header className="adm-chat-section-head inline-cluster">{heading}</header>
       <div className="adm-chat-section-body">{children}</div>
     </section>
   );

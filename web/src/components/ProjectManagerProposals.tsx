@@ -1,12 +1,13 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getProjectManager, listThreadProposals } from "../api-client/project-manager";
 import type { AppliedManagerProposal, ManagerProposal } from "../domain-types/project-manager";
 import type { RelaySession, RelayTaskListItem } from "../types";
 import { HOME_TASKS_QUERY_KEY, ISSUES_PAGE_KEY, SESSIONS_QUERY_KEY, TASKS_QUERY_KEY, THREAD_TASKS_QUERY_KEY } from "../hooks/useRelayData";
 import { TASK_RECORD_QUERY_KEY } from "../hooks/useTaskRecord";
-import { ManagerProposalCard } from "./ManagerProposalCard";
+
+const ManagerProposalCard = lazy(() => import("./ManagerProposalCard").then(m => ({ default: m.ManagerProposalCard })));
 
 /** How often a live run's staged proposals are checked for. */
 const LIVE_PROPOSAL_POLL_MS = 5_000;
@@ -90,10 +91,10 @@ export function ManagerProposalList({ projectId, proposals, readOnly, agents, te
   teams?: Array<{ id: string; displayName: string }>;
   onChanged: (applied?: AppliedManagerProposal) => void;
 }) {
-  return <>{proposals.map(proposal => <ManagerProposalCard
+  return <Suspense fallback={null}>{proposals.map(proposal => <ManagerProposalCard
     key={`${proposal.id}:${proposal.revision}`} projectId={projectId} proposal={proposal} disabled={readOnly}
     agents={agents} teams={teams} onChanged={onChanged}
-  />)}</>;
+  />)}</Suspense>;
 }
 
 export function ProjectManagerProposals({ projectId, threadId, readOnly, running }: {

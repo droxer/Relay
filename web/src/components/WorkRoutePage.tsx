@@ -4,7 +4,6 @@ import { lazy, memo, useCallback } from "react";
 import type { QueryStatus } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { ComputerWorkspaceNav } from "./ComputerWorkspaceNav";
 
 import { RelayEmptyState } from "./RelayEmptyState";
 import type { CurrentUser, DaemonNodeMonitorRecord, ProjectListItem, RelaySession, RelayTaskSummary, TasksResponse, UserAgent } from "../types";
@@ -19,6 +18,7 @@ const HomePage = lazy(() => import("./home/HomePage").then((m) => ({ default: m.
 const AdminPage = lazy(() => import("./AdminPage").then((m) => ({ default: m.AdminPage })));
 const ChannelsPage = lazy(() => import("./ChannelsPage").then((m) => ({ default: m.ChannelsPage })));
 const BacklogPage = lazy(() => loadComputerBacklog().then((module) => ({ default: module.BacklogPage })));
+const ComputerWorkspaceNav = lazy(() => import("./ComputerWorkspaceNav").then(m => ({ default: m.ComputerWorkspaceNav })));
 const TasksWorkspace = lazy(() => import("./TasksWorkspace").then((m) => ({ default: m.TasksWorkspace })));
 const RoutinesPage = lazy(() => import("./RoutinesPage").then((m) => ({ default: m.RoutinesPage })));
 const AgentsPage = lazy(() => import("./AgentsPage").then((m) => ({ default: m.AgentsPage })));

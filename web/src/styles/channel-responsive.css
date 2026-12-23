@@ -1,0 +1,49 @@
+/* ── Tablet & phone responsive rules ────────────────────────────────── */
+@media (max-width: 820px) {
+  .channels-page-body {
+    padding: var(--sp-4);
+  }
+
+  .adm-chat-panel {
+    padding: var(--sp-4);
+  }
+
+  .adm-chat-stage {
+    padding: var(--sp-4);
+  }
+
+.adm-chat-split {
+    grid-template-columns: 1fr;
+    gap: var(--sp-5);
+  }
+
+  .adm-chat-copy {
+    flex-direction: column;
+  }
+
+  .adm-chat-copy code {
+    flex: 0 0 auto;
+    padding: var(--sp-3);
+  }
+
+  .adm-chat-copy-btn {
+    border-left: none;
+    border-top: var(--sp-hairline) solid var(--control-border);
+    justify-content: center;
+    min-height: var(--control-h-lg);
+  }
+}
+
+@media (max-width: 640px) {
+  .adm-chat-meta-sep {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adm-chat-section-chevron,
+  .adm-chat-providers label,
+  .adm-chat-id-copy {
+    transition: none;
+  }
+}

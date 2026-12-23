@@ -274,7 +274,7 @@ export function RoutineTable({
                   s.handlersFor(task).onOpen();
                 }}
               >{task.title}</a>
-              {projectName ? <span className="task-project-label">{projectName}</span> : null}
+              {projectName ? <span className="task-project-label meta-text">{projectName}</span> : null}
               <TaskTagList tags={task.tags} max={2} />
             </div>
           );

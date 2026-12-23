@@ -1,5 +1,7 @@
 "use client";
 
+import "../../styles/features/collab-style.css";
+
 import { useTranslation } from "react-i18next";
 import type { AgentTeam, CollaborationStyle } from "../../types";
 import { approvalSlotIndex, previewGaps, previewSlots, type SlotMember } from "../../lib/collaborationStyle";
@@ -28,7 +30,7 @@ export function TeamWorkflowPreview({ team, workflowId, members, leadId, approva
   const style = predefinedStyle(workflowId);
   const custom = style ? undefined : teamWorkflowPreviews(team).find(item => item.id === workflowId);
   return <div className="workflow-preview" data-kind={style ? "predefined" : "steps"} data-style={style}>
-    <div className="workflow-preview-head">
+    <div className="workflow-preview-head flex flex-wrap items-center gap-y-(--sp-1) gap-x-(--sp-2) min-w-0">
       <span className="workflow-preview-name">
         {style ? <PredefinedWorkflowIcon style={style} /> : null}
         {workflowName(workflowId)}
@@ -82,7 +84,7 @@ function RoleSlots({ members, leadId, style, nameOf, imageOf, approval }: {
   ]);
   const builder = preview.slots.find((slot) => slot.slot === "builder");
   const reviewer = preview.slots.find((slot) => slot.slot === "reviewer");
-  return <div className="collab-style-preview" data-style={preview.style} aria-live="polite">
+  return <div className="collab-style-preview grid gap-(--sp-2) min-w-0" data-style={preview.style} aria-live="polite">
     {/* Each step carries the arrow to the next, so a wrapped line ends on
         "→" and continues, never starting with a stranded arrow. */}
     <ol className="collab-style-sequence">
@@ -92,8 +94,8 @@ function RoleSlots({ members, leadId, style, nameOf, imageOf, approval }: {
             ? <WorkflowAgentFace imageUrl={imageOf?.(step.memberId)} />
             : <span className="collab-style-step-avatar" aria-hidden="true">{initialOf(step.name)}</span>}
           <span className="collab-style-step-text">
-            <span className="collab-style-step-role">{step.role}<span className="sr-only">: </span></span>
-            <span className="collab-style-step-name">{step.name}</span>
+            <span className="collab-style-step-role micro-label">{step.role}<span className="sr-only">: </span></span>
+            <span className="collab-style-step-name primary-label wrap-anywhere">{step.name}</span>
           </span>
         </span>
         {index < steps.length - 1 ? <DisclosureChevron aria-hidden="true" className="collab-style-arrow" /> : null}

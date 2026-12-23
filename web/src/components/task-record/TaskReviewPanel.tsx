@@ -181,14 +181,14 @@ export function TaskReviewPanel({
   const evidenceBody = brief ? (
     <div className="task-review-body">
       <div className="task-review-verdict">
-        <span className="task-review-status-pair">
-          <span className="task-review-status-label">{t("task_review.agent_status_label")}</span>
+        <span className="task-review-status-pair inline-flex items-center gap-(--sp-1)">
+          <span className="meta-text">{t("task_review.agent_status_label")}</span>
           <span className={`task-review-badge ${reportStatusTone(agentReportStatus)}`}>
             {t(`task_review.agent_status_${agentReportStatus}`, { defaultValue: agentReportStatus })}
           </span>
         </span>
-        <span className="task-review-status-pair">
-          <span className="task-review-status-label">{t("task_review.owner_acceptance_label")}</span>
+        <span className="task-review-status-pair inline-flex items-center gap-(--sp-1)">
+          <span className="meta-text">{t("task_review.owner_acceptance_label")}</span>
           <span className={`task-review-badge ${acceptanceTone(acceptanceState)}`}>
             {t(`task_review.acceptance_${acceptanceState}`, { defaultValue: acceptanceState })}
           </span>
@@ -199,15 +199,15 @@ export function TaskReviewPanel({
         {hasAttention ? (
           <span className="task-review-badge tone-warn">{t("task_review.attention_needed")}</span>
         ) : null}
-        <span className="task-review-stat tnum">{t("task_review.report_count", { count: brief.reports.length })}</span>
-        <span className="task-review-stat tnum">{t("task_review.artifact_count", { count: brief.artifacts.length })}</span>
+        <span className="meta-text tnum">{t("task_review.report_count", { count: brief.reports.length })}</span>
+        <span className="meta-text tnum">{t("task_review.artifact_count", { count: brief.artifacts.length })}</span>
         {historyCount > 0 ? (
-          <span className="task-review-stat tnum">{t("task_review.history_count", { count: historyCount })}</span>
+          <span className="meta-text tnum">{t("task_review.history_count", { count: historyCount })}</span>
         ) : null}
       </div>
 
       {acceptanceState === "accepted" && brief.acceptance?.acceptedAt ? (
-        <p className="task-review-caption tnum">
+        <p className="task-review-caption muted-meta tnum">
           {t("task_review.accepted_at", {
             time: formatArtifactDate(brief.acceptance.acceptedAt, i18n.language),
           })}
@@ -296,7 +296,7 @@ export function TaskReviewPanel({
                   {t(`task_review.unresolved_${item.kind}`, { defaultValue: item.kind })}
                 </span>
                 {item.agentName ? <span className="task-review-sep">·</span> : null}
-                {item.agentName ? <span className="task-review-caption">{item.agentName}</span> : null}
+                {item.agentName ? <span className="task-review-caption muted-meta">{item.agentName}</span> : null}
                 <span className="task-review-text">{item.text || t("task_review.summary_missing")}</span>
               </li>
             ))}
@@ -313,12 +313,12 @@ export function TaskReviewPanel({
                 <span className={`task-review-badge task-review-badge--sm ${decision.source === "human_decision" ? "tone-good" : "tone-neutral"}`}>
                   {t(`task_review.decision_source_${decision.source}`, { defaultValue: decision.source })}
                 </span>
-                <span className="task-review-caption">
+                <span className="task-review-caption muted-meta">
                   {t(`task_review.decision_kind_${decision.kind}`, { defaultValue: decision.kind })}
                 </span>
-                {decision.agentName ? <span className="task-review-caption">{decision.agentName}</span> : null}
+                {decision.agentName ? <span className="task-review-caption muted-meta">{decision.agentName}</span> : null}
                 {decision.createdAt ? (
-                  <span className="task-review-caption tnum">
+                  <span className="task-review-caption muted-meta tnum">
                     <time dateTime={decision.createdAt}>{formatArtifactDate(decision.createdAt, i18n.language)}</time>
                   </span>
                 ) : null}
@@ -354,7 +354,7 @@ export function TaskReviewPanel({
               ) : null}
             </p>
             {report.completedAt ? (
-              <p className="task-review-caption tnum">
+              <p className="task-review-caption muted-meta tnum">
                 <time dateTime={report.completedAt}>{formatArtifactDate(report.completedAt, i18n.language)}</time>
               </p>
             ) : null}
@@ -395,14 +395,14 @@ export function TaskReviewPanel({
           ? "task_review.verification_missing" : `task_review.verification_${brief.verification}`)}
       </p>
       {brief.verificationCheck ? (
-        <p className="task-review-caption">
+        <p className="task-review-caption muted-meta">
           <code className="code">{brief.verificationCheck.path}</code>
           {" · "}
           <code className="code">{brief.verificationCheck.commit}</code>
         </p>
       ) : null}
       {brief.verificationResult?.candidateCommit ? (
-        <p className="task-review-caption">
+        <p className="task-review-caption muted-meta">
           {t("task_review.verification_candidate")}{" "}
           <code className="code">{brief.verificationResult.candidateCommit}</code>
         </p>
@@ -430,7 +430,7 @@ export function TaskReviewPanel({
                   </span>
                 </p>
                 {report.completedAt ? (
-                  <p className="task-review-caption tnum">
+                  <p className="task-review-caption muted-meta tnum">
                     <time dateTime={report.completedAt}>{formatArtifactDate(report.completedAt, i18n.language)}</time>
                   </p>
                 ) : null}
@@ -452,11 +452,11 @@ export function TaskReviewPanel({
                     {t("task_review.previous_round_badge")}
                   </span>
                   <code className="code">{round.roundId}</code>
-                  <span className="task-review-stat tnum">{t("task_review.report_count", { count: round.reportCount })}</span>
-                  <span className="task-review-stat tnum">{t("task_review.artifact_count", { count: round.artifactCount })}</span>
+                  <span className="meta-text tnum">{t("task_review.report_count", { count: round.reportCount })}</span>
+                  <span className="meta-text tnum">{t("task_review.artifact_count", { count: round.artifactCount })}</span>
                 </p>
                 {round.completedAt ? (
-                  <p className="task-review-caption tnum">
+                  <p className="task-review-caption muted-meta tnum">
                     <time dateTime={round.completedAt}>{formatArtifactDate(round.completedAt, i18n.language)}</time>
                   </p>
                 ) : null}
@@ -486,8 +486,8 @@ export function TaskReviewPanel({
             {t("backlog.open_thread")}
           </a>
         ) : null}
-        <p className="task-review-caption">{t("task_review.snapshot_notice")}</p>
-        {brief.roundId ? <p className="task-review-caption code">{t("task_review.round", { id: brief.roundId })}</p> : null}
+        <p className="task-review-caption muted-meta">{t("task_review.snapshot_notice")}</p>
+        {brief.roundId ? <p className="task-review-caption muted-meta code">{t("task_review.round", { id: brief.roundId })}</p> : null}
       </div>
     </div>
   ) : null;

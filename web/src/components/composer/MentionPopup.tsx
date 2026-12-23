@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import type { MentionCandidate } from "../../lib/mentions";
 import { AgentRoleMeta } from "../RoleLevelBadge";
 import { IdentityMark } from "../IdentityMark";
-import { ProfileImage } from "../ProfileImagePicker";
+import { ProfileImage } from "../ProfileImage";
 import {
   Command,
   CommandItem,

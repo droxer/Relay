@@ -1,5 +1,6 @@
 "use client";
 
+import "../styles/features/github-issue.css";
 import { useId, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -165,24 +166,24 @@ export function ProjectGitHubIssueSyncSection({
     <section className="project-settings-section" aria-labelledby={headingId}>
       <header className="project-settings-head">
         <div className="project-github-sync-head-row">
-          <h2 id={headingId} className="workspace-dossier-section-title">
+          <h2 id={headingId} className="workspace-dossier-section-title section-caption">
             {t("project.github_sync.title")}
           </h2>
           {!syncQuery.isPending && !syncQuery.isError ? (
             <Badge variant={badgeVariant}>{badgeLabel}</Badge>
           ) : null}
         </div>
-        <p className="project-settings-hint">{t("project.github_sync.description")}</p>
-        {archived ? <p className="project-settings-hint">{t("project.github_sync.archived_hint")}</p> : null}
+        <p className="project-settings-hint body-hint">{t("project.github_sync.description")}</p>
+        {archived ? <p className="project-settings-hint body-hint">{t("project.github_sync.archived_hint")}</p> : null}
       </header>
 
       {syncQuery.isPending ? (
         <div className="project-settings-fields">
-          <p role="status" className="project-settings-hint">{t("project.github_sync.loading")}</p>
+          <p role="status" className="project-settings-hint body-hint">{t("project.github_sync.loading")}</p>
         </div>
       ) : syncQuery.isError ? (
         <div className="project-settings-fields">
-          <div role="alert" className="project-github-sync-load-error">
+          <div role="alert" className="project-github-sync-load-error flex flex-wrap items-center justify-between gap-(--sp-3)">
             <p className="text-destructive">{t("project.github_sync.load_failed")}</p>
             <Button type="button" variant="outline" onClick={() => void syncQuery.refetch()}>
               {t("project.github_sync.retry")}
@@ -194,11 +195,11 @@ export function ProjectGitHubIssueSyncSection({
           <div className="project-settings-fields">
             <dl className="project-github-sync-summary">
               <div className="project-github-sync-row">
-                <dt>{t("project.github_sync.repository")}</dt>
+                <dt className="secondary-label">{t("project.github_sync.repository")}</dt>
                 <dd className="code" translate="no">{sync.repository}</dd>
               </div>
               <div className="project-github-sync-row">
-                <dt>{t("project.github_sync.connection")}</dt>
+                <dt className="secondary-label">{t("project.github_sync.connection")}</dt>
                 <dd>
                   <span translate="no">{boundConnection?.label ?? sync.connectionId}</span>
                   {boundConnectionUnavailable ? (
@@ -207,7 +208,7 @@ export function ProjectGitHubIssueSyncSection({
                 </dd>
               </div>
               <div className="project-github-sync-row">
-                <dt>{t("project.github_sync.last_sync")}</dt>
+                <dt className="secondary-label">{t("project.github_sync.last_sync")}</dt>
                 <dd>
                   {sync.lastSyncAt ? (
                     <time dateTime={sync.lastSyncAt} title={timestampTitle(sync.lastSyncAt, i18n.language)}>
@@ -219,15 +220,15 @@ export function ProjectGitHubIssueSyncSection({
                 </dd>
               </div>
               <div className="project-github-sync-row">
-                <dt>{t("project.github_sync.progress")}</dt>
+                <dt className="secondary-label">{t("project.github_sync.progress")}</dt>
                 <dd>{t("project.github_sync.counts", { linked: sync.linked ?? 0 })}</dd>
               </div>
               {Boolean(sync.scannedPages) && <div className="project-github-sync-row">
-                <dt>{t("project.github_sync.scanning")}</dt>
+                <dt className="secondary-label">{t("project.github_sync.scanning")}</dt>
                 <dd>{t("project.github_sync.pages", { pages: sync.scannedPages })}</dd>
               </div>}
             </dl>
-            <p className="project-settings-hint">{t("project.github_sync.switch_hint")}</p>
+            <p className="project-settings-hint body-hint">{t("project.github_sync.switch_hint")}</p>
             <a className="github-import-manage-link" href="/connections">
               {t("github_import.manage_connections")}
             </a>
@@ -250,7 +251,7 @@ export function ProjectGitHubIssueSyncSection({
 
           <footer className="project-settings-foot">
             <span />
-            <div className="project-settings-actions">
+            <div className="project-settings-actions flex justify-end gap-(--sp-2)">
               {sync.status === "paused" ? (
                 <Button
                   type="button"
@@ -307,10 +308,10 @@ export function ProjectGitHubIssueSyncSection({
                 </SelectContent>
               </Select>
               {connectionsQuery.isPending ? (
-                <p role="status" className="project-settings-hint">{t("connections.loading")}</p>
+                <p role="status" className="project-settings-hint body-hint">{t("connections.loading")}</p>
               ) : null}
               {connectionsQuery.isError ? (
-                <div role="alert" className="project-github-sync-load-error">
+                <div role="alert" className="project-github-sync-load-error flex flex-wrap items-center justify-between gap-(--sp-3)">
                   <p className="text-destructive">{t("connections.load_failed")}</p>
                   <Button type="button" variant="ghost" disabled={busy} onClick={() => void connectionsQuery.refetch()}>
                     {t("github_connection.retry")}
@@ -318,7 +319,7 @@ export function ProjectGitHubIssueSyncSection({
                 </div>
               ) : null}
               {!connectionsQuery.isPending && !connectionsQuery.isError && connectedGitHubConnections.length === 0 ? (
-                <p className="project-settings-hint">{t("project.github_sync.no_connections")}</p>
+                <p className="project-settings-hint body-hint">{t("project.github_sync.no_connections")}</p>
               ) : null}
               {chosenConnectionUnavailable ? (
                 <p role="alert" className="project-github-sync-alert text-destructive">
@@ -357,7 +358,7 @@ export function ProjectGitHubIssueSyncSection({
 
           <footer className="project-settings-foot">
             <span />
-            <div className="project-settings-actions">
+            <div className="project-settings-actions flex justify-end gap-(--sp-2)">
               <Button
                 type="submit"
                 disabled={!canEnable}

@@ -1,1 +1,4 @@
 @import "./admin-v2-channels.css" layer(relay);
+@import "./channel-setup.css" layer(relay);
+@import "./channel-bindings.css" layer(relay);
+@import "./channel-responsive.css" layer(relay);

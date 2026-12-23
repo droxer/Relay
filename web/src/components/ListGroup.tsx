@@ -49,8 +49,8 @@ export function ListGroup({
     <section className={cn("list-group", tone && `tone-${tone}`)} aria-label={label} {...section}>
       <header className="list-group-band">
         <StateMark shape={shape} tone={tone} />
-        <span className="list-group-name">{label}</span>
-        <span className="list-group-count tnum">{count}</span>
+        <span className="list-group-name primary-label">{label}</span>
+        <span className="list-group-count tnum secondary-label">{count}</span>
         {onAdd && addLabel ? (
           <Button
             variant="ghost"

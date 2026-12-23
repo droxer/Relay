@@ -263,3 +263,12 @@ for (const [surface, path, width] of [["detail", `/tasks/${task.id}`, 390], ["li
     await expect(page.getByRole("button", { name: /^Status: Completed\./ })).toBeVisible();
   });
 }
+
+test("a blocked task loads recovery styles without visiting a Thread", { tag: "@layout" }, async ({ page }) => {
+  await serve(page, "light", "blocked");
+  await page.goto(`/tasks/${task.id}?tab=activity`);
+  const panel = page.locator("#task-record-panel .blocker-panel");
+  await expect(panel).toContainText("Waiting for the production credentials");
+  await expect(panel).toHaveCSS("display", "grid");
+  await expect(panel).toHaveCSS("border-top-style", "solid");
+});

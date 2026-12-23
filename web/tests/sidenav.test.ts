@@ -1,5 +1,5 @@
+import { readStyleSource } from "./readStyleSource.js";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it } from "node:test";
 
@@ -89,7 +89,7 @@ describe("maxSidenavWidth", () => {
 });
 
 describe("sidenav destinations", () => {
-  const readWeb = (path: string) => readFileSync(resolve("web", path), "utf8");
+  const readWeb = (path: string) => readStyleSource(resolve("web", path));
   const source = readWeb("src/components/SideNav.tsx");
   const routes = [...readWeb("src/lib/viewTypes.ts")
     .match(/export type AppRoute =([^;]+);/)![1]!
@@ -131,7 +131,7 @@ describe("sidenav destinations", () => {
 });
 
 describe("sidenav footer", () => {
-  const readWeb = (path: string) => readFileSync(resolve("web", path), "utf8");
+  const readWeb = (path: string) => readStyleSource(resolve("web", path));
   const rule = (css: string, selector: string) => {
     const at = css.indexOf(`${selector} {`);
     assert.ok(at >= 0, `missing rule ${selector}`);

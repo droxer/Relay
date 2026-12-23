@@ -376,7 +376,7 @@ export function NodesView({ nodes, users, layout, onLayoutChange, onRevealCreden
   );
 
   return (
-    <div className="adm-view">
+    <div className="adm-view flex flex-col gap-(--sp-6)">
       <div className="adm-view-controls" data-layout={layout}>
         <SearchInput
           className="relay-search adm-search"

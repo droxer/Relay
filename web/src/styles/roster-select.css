@@ -53,12 +53,6 @@
   box-shadow: inset 0 0 0 var(--sp-hairline) var(--line-1);
 }
 
-.roster-tab-count {
-  color: var(--ink-3);
-  font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
-}
-
 .roster-tab[aria-selected="true"] .roster-tab-count {
   color: var(--ink-2);
 }
@@ -80,12 +74,6 @@
   text-align: start;
 }
 
-.agent-role-label {
-  color: var(--ink-3);
-  font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
-}
-
 .agent-role-meta {
   display: inline-flex;
   align-items: center;
@@ -95,17 +83,10 @@
   vertical-align: middle;
 }
 
-.agent-role-meta-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .role-level-badge {
   flex: none;
   font-weight: 600;
-  letter-spacing: 0.01em;
+  letter-spacing: var(--track-roster);
 }
 
 .role-level-badge--compact {
@@ -203,13 +184,6 @@
   color: var(--ink-3);
   font: var(--type-meta);
   letter-spacing: var(--type-meta-track);
-}
-
-.roster-option-meta {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-1-5);
-  min-width: 0;
 }
 
 /* A filter chip is a compact control, so the badge it carries steps down to

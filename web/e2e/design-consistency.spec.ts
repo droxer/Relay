@@ -24,6 +24,24 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("button", { name: `${theme === "light" ? "Light" : "Dark"} theme` }).click();
     });
 
+    test("responsive controls keep keyboard focus and readable labels", async ({ page }) => {
+      const preview = page.getByTestId("layout-preview");
+      const row = preview.locator(".inline-cluster");
+      const height = await row.evaluate(el => el.clientHeight);
+      await page.getByRole("button", { name: "Compact rows" }).click();
+      expect(await row.evaluate(el => el.clientHeight)).toBeLessThan(height);
+      await page.getByRole("button", { name: "Narrow preview" }).click();
+      expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      const save = preview.getByRole("button");
+      await page.getByRole("button", { name: "Preview loading" }).focus();
+      await page.keyboard.press("Tab");
+      await expect(save).toBeFocused();
+      await expect(save).toHaveCSS("outline-style", "solid");
+      await page.keyboard.press("Enter");
+      await expect(preview.getByRole("status")).toHaveText("Saving changes");
+      await expect(save).toBeDisabled();
+    });
+
     test("workspace typography follows viewport, pointer and language", async ({ page }) => {
       const fine = await page.evaluate(() => matchMedia("(pointer: fine)").matches);
       const answer = page.getByTestId("transcript-sample").locator("p").first();
@@ -451,7 +469,9 @@ for (const theme of ["light", "dark"] as const) {
       // Tailwind prepends zero-size transparent ring slots; only the visible
       // shadow must equal the shared floating edge and soft-shadow recipe.
       expect(shadow.replaceAll("rgba(0, 0, 0, 0) 0px 0px 0px 0px, ", "")).toBe(ring);
-      await expect(toast).toHaveCSS("transition-duration", "0.25s, 0.25s, 0.15s");
+      const slow = await tokenStyle(toast, "transition-duration", "var(--t-slow)");
+      await expect(toast).toHaveCSS("transition-property", "transform, opacity");
+      await expect(toast).toHaveCSS("transition-duration", [slow, slow].join(", "));
       await page.emulateMedia({ reducedMotion: "reduce" });
       expect(await toast.evaluate(el => parseFloat(getComputedStyle(el).transitionDuration))).toBeLessThan(0.001);
     });

@@ -1,0 +1,119 @@
+/* ---------- standalone workflow detail ---------- */
+/* The workflow details canvas: one hairline-divided summary strip followed
+   directly by a connected vertical blueprint rail. Human approval gates read
+   at a glance via a warm gold node, leading edge, and shield badge. */
+
+.workflow-detail-page .page-header {
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: var(--sp-3);
+}
+
+.workflow-detail-page .page-header-lead {
+  flex: 1 1 16rem;
+}
+
+.workflow-detail-page .page-header-title--record {
+  font: var(--type-page);
+  letter-spacing: var(--type-page-track);
+}
+
+.workflow-detail-title-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Status pill stays beside the title on desktop; on narrow screens where
+   MobileTopbarTitle hides the title row, this sibling surfaces it cleanly. */
+.workflow-detail-mobile-status {
+  display: none;
+}
+
+@media (max-width: 820px) {
+  .workflow-detail-mobile-status {
+    display: inline-flex;
+  }
+
+  .workflow-detail-page .page-header-actions {
+    width: 100%;
+  }
+
+  .workflow-detail-page .workflow-team-actions {
+    width: 100%;
+    justify-content: flex-start;
+    align-items: center;
+    gap: var(--sp-1-5);
+    margin-inline-start: 0;
+  }
+}
+
+.workflow-detail-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--sp-6) var(--page-gutter) var(--sp-8);
+}
+
+.workflow-detail-stack {
+  display: grid;
+  gap: var(--sp-6);
+  max-width: 60rem;
+  min-width: 0;
+}
+
+.workflow-detail-page[data-enabled="false"] .workflow-detail-pipeline,
+.workflow-detail-page[data-enabled="false"] .workflow-detail-preset {
+  opacity: var(--opacity-disabled);
+}
+
+/* One flat hairline-divided summary strip (no icon-in-circle tiles, no shadows). */
+.workflow-detail-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  border: var(--hairline);
+  border-radius: var(--r-3);
+  background: var(--surface-1);
+  overflow: hidden;
+}
+
+.workflow-detail-stat {
+  display: grid;
+  align-content: start;
+  gap: var(--sp-1-5);
+  min-width: 0;
+  padding: var(--sp-4) var(--sp-5);
+}
+
+.workflow-detail-stat + .workflow-detail-stat {
+  border-inline-start: var(--hairline);
+}
+
+.workflow-detail-stat-value {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  margin: 0;
+  color: var(--ink-1);
+  font: var(--type-label-strong);
+  letter-spacing: var(--type-label-strong-track);
+}
+
+.workflow-detail-stat-icon {
+  flex: none;
+  color: var(--ink-3);
+}
+
+.workflow-detail-stat-num--gated {
+  color: var(--warn-badge);
+}
+
+.workflow-detail-stat-num--zero {
+  color: var(--ink-3);
+}
+
+.workflow-detail-gate-icon {
+  flex: none;
+  color: var(--warn-badge);
+}

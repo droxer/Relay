@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+import "../../styles/features/attachment-preview.css";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TaskAttachment } from "relay-core";
@@ -243,7 +245,7 @@ export function TaskAttachmentsField({
       hint={<span id={hintId}>{t("backlog.attachments_hint", { max: MAX_TASK_ATTACHMENTS })}</span>}
       wrapper="div"
     >
-      <div className="task-attachments-field">
+      <div className="task-attachments-field flex flex-col gap-(--sp-2) min-w-0">
         <div className="task-attachments-toolbar">
           <input
             ref={inputRef}
@@ -271,7 +273,7 @@ export function TaskAttachmentsField({
             <StreamAttachment size={ICON.sm} aria-hidden="true" />
             <span>{t("backlog.attachments_add")}</span>
           </Button>
-          <span className="task-attachments-count" aria-live="polite">
+          <span className="task-attachments-count meta-text tabular-nums" aria-live="polite">
             {t("backlog.attachments_count", { count: activeCount, max: MAX_TASK_ATTACHMENTS })}
           </span>
         </div>
@@ -291,22 +293,22 @@ export function TaskAttachmentsField({
                 : undefined;
               return (
                 <li key={attachment.id} className="task-attachment-row">
-                  <div className="task-attachment-thumb" aria-hidden="true">
+                  <div className="task-attachment-thumb attachment-frame" aria-hidden="true">
                     {thumbSrc ? (
-                      <img src={thumbSrc} alt="" loading="lazy" />
+                      <Image unoptimized fill className="object-cover" src={thumbSrc} alt="" loading="lazy" />
                     ) : (
                       attachmentIcon(attachment.filename, attachment.mediaType)
                     )}
                   </div>
-                  <div className="task-attachment-meta">
-                    <span className="task-attachment-name" title={attachment.filename}>
+                  <div className="task-attachment-meta label-stack">
+                    <span className="task-attachment-name attachment-name truncate primary-body-sm" title={attachment.filename}>
                       {attachment.filename}
                     </span>
-                    <span className="task-attachment-sub">
+                    <span className="task-attachment-sub meta-text wrap-anywhere">
                       {attachmentExtensionLabel(attachment.filename, attachment.mediaType)} · {formatAttachmentSize(attachment.bytes)}
                     </span>
                   </div>
-                  <div className="task-attachment-actions">
+                  <div className="task-attachment-actions attachment-actions">
                     <Button
                       type="button"
                       variant="ghost"
@@ -327,28 +329,28 @@ export function TaskAttachmentsField({
                 key={draft.key}
                 className={`task-attachment-row task-attachment-row--${draft.status}`}
               >
-                <div className="task-attachment-thumb" aria-hidden="true">
+                <div className="task-attachment-thumb attachment-frame" aria-hidden="true">
                   {draft.previewUrl ? (
-                    <img src={draft.previewUrl} alt="" />
+                    <Image unoptimized fill className="object-cover" src={draft.previewUrl} alt="" />
                   ) : (
                     attachmentIcon(draft.file.name, draft.file.type)
                   )}
                 </div>
-                <div className="task-attachment-meta">
-                  <span className="task-attachment-name" title={draft.file.name}>
+                <div className="task-attachment-meta label-stack">
+                  <span className="task-attachment-name attachment-name truncate primary-body-sm" title={draft.file.name}>
                     {draft.file.name}
                   </span>
                   {draft.status === "uploading" ? (
-                    <span className="task-attachment-sub task-attachment-status" role="status">
+                    <span className="task-attachment-sub task-attachment-status meta-text wrap-anywhere" role="status">
                       {t("backlog.attachment_uploading")} · {formatAttachmentSize(draft.file.size)}
                     </span>
                   ) : (
-                    <span className="task-attachment-sub task-attachment-error" role="alert">
+                    <span className="task-attachment-sub task-attachment-error meta-text wrap-anywhere" role="alert">
                       {draft.error}
                     </span>
                   )}
                 </div>
-                <div className="task-attachment-actions">
+                <div className="task-attachment-actions attachment-actions">
                   {draft.status === "failed" ? (
                     <Button
                       type="button"

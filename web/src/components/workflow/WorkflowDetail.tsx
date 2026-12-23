@@ -170,42 +170,42 @@ export function WorkflowDetail({
             {/* One hairline-divided summary strip: computer, kind, steps/agents, approval gates. */}
             <dl className="workflow-detail-summary" aria-label={workflow.name}>
               <div className="workflow-detail-stat">
-                <dt className="workflow-detail-stat-label">{t("workflows.computer")}</dt>
+                <dt className="workflow-detail-stat-label micro-label">{t("workflows.computer")}</dt>
                 <dd className="workflow-detail-stat-value">
                   <NavComputer size={ICON.sm} className="workflow-detail-stat-icon" aria-hidden="true" />
-                  <span className="workflow-detail-stat-text">{computerLabel || "—"}</span>
+                  <span className="min-w-0 truncate">{computerLabel || "—"}</span>
                 </dd>
               </div>
               <div className="workflow-detail-stat">
-                <dt className="workflow-detail-stat-label">{t("workflow.assigned_workflow")}</dt>
+                <dt className="workflow-detail-stat-label micro-label">{t("workflow.assigned_workflow")}</dt>
                 <dd className="workflow-detail-stat-value">
                   {detail?.kind === "predefined" && detail.predefined ? (
                     <PredefinedWorkflowIcon style={detail.predefined.template} className="workflow-detail-stat-icon" />
                   ) : (
                     <NavWorkflows size={ICON.sm} className="workflow-detail-stat-icon" aria-hidden="true" />
                   )}
-                  <span className="workflow-detail-stat-text">
+                  <span className="min-w-0 truncate">
                     {isPredefined ? t("workflow.predefined") : t("workflow.custom")}
                   </span>
                 </dd>
               </div>
               <div className="workflow-detail-stat">
-                <dt className="workflow-detail-stat-label">
+                <dt className="workflow-detail-stat-label micro-label">
                   {isPredefined ? t("workflow.preset_participants") : t("workflow.steps")}
                 </dt>
                 <dd className="workflow-detail-stat-value">
-                  <span className="workflow-detail-stat-num tnum">
+                  <span className="workflow-detail-stat-num metric-number tnum">
                     {isPredefined ? participantIds.length : steps.length}
                   </span>
                 </dd>
               </div>
               <div className="workflow-detail-stat" data-gated={gateCount > 0 ? "true" : "false"}>
-                <dt className="workflow-detail-stat-label">{t("workflow.gate_badge")}</dt>
+                <dt className="workflow-detail-stat-label micro-label">{t("workflow.gate_badge")}</dt>
                 <dd className="workflow-detail-stat-value">
                   {gateCount > 0 ? (
                     <ComposerPermissionShield size={ICON.sm} className="workflow-detail-gate-icon" aria-hidden="true" />
                   ) : null}
-                  <span className={gateCount > 0 ? "workflow-detail-stat-num workflow-detail-stat-num--gated tnum" : "workflow-detail-stat-num workflow-detail-stat-num--zero tnum"}>
+                  <span className={gateCount > 0 ? "workflow-detail-stat-num metric-number workflow-detail-stat-num--gated tnum" : "workflow-detail-stat-num metric-number workflow-detail-stat-num--zero tnum"}>
                     {gateCount}
                   </span>
                 </dd>
@@ -255,7 +255,7 @@ export function WorkflowDetail({
                   <div className="workflow-detail-field-head">
                     <NavTeams size={ICON.xs} aria-hidden="true" />
                     <span>{t("workflow.preset_participants")}</span>
-                    <span className="workflow-detail-section-count tnum">
+                    <span className="meta-text tnum">
                       {detail.predefined.memberAgentIds.length}
                     </span>
                   </div>
@@ -283,11 +283,11 @@ export function WorkflowDetail({
                     <div className="workflow-detail-field-head">
                       <ArtifactPlan size={ICON.xs} aria-hidden="true" />
                       <span>{t("workflow.step_criteria")}</span>
-                      <span className="workflow-detail-section-count tnum">
+                      <span className="meta-text tnum">
                         {detail.predefined.acceptanceCriteria.length}
                       </span>
                     </div>
-                    <ul className="workflow-detail-checklist">
+                    <ul className="workflow-detail-checklist grid gap-(--sp-2) m-0 p-0 list-none">
                       {detail.predefined.acceptanceCriteria.map((criterion, idx) => (
                         <li key={idx} className="workflow-detail-check-item">
                           <ActionApprove size={ICON.xs} className="workflow-detail-check-icon" aria-hidden="true" />
@@ -300,10 +300,10 @@ export function WorkflowDetail({
               </section>
             ) : detail ? (
               <section className="workflow-detail-pipeline" aria-label={t("workflow.steps")}>
-                <div className="workflow-detail-section-head">
+                <div className="workflow-detail-section-head flex flex-wrap items-center justify-between gap-y-(--sp-2) gap-x-(--sp-3)">
                   <h3 className="workflow-detail-section-title">
                     {t("workflow.steps")}
-                    <span className="workflow-detail-section-count tnum">{detail.workflowSteps.length}</span>
+                    <span className="meta-text tnum">{detail.workflowSteps.length}</span>
                   </h3>
                 </div>
                 <WorkflowGraph
@@ -346,7 +346,7 @@ export function WorkflowDetail({
                           </div>
                           <span className="workflow-detail-owner">
                             <WorkflowAgentFace imageUrl={agentImage(step.agentId)} />
-                            <span className="workflow-detail-owner-name">{agentName(step.agentId)}</span>
+                            <span className="min-w-0 truncate">{agentName(step.agentId)}</span>
                           </span>
                         </div>
 
@@ -365,11 +365,11 @@ export function WorkflowDetail({
                             <div className="workflow-detail-field-head">
                               <ArtifactPlan size={ICON.xs} aria-hidden="true" />
                               <span>{t("workflow.step_criteria")}</span>
-                              <span className="workflow-detail-section-count tnum">
+                              <span className="meta-text tnum">
                                 {step.acceptanceCriteria.length}
                               </span>
                             </div>
-                            <ul className="workflow-detail-checklist">
+                            <ul className="workflow-detail-checklist grid gap-(--sp-2) m-0 p-0 list-none">
                               {step.acceptanceCriteria.map((criterion, idx) => (
                                 <li key={idx} className="workflow-detail-check-item">
                                   <ActionApprove size={ICON.xs} className="workflow-detail-check-icon" aria-hidden="true" />

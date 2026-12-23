@@ -1,6 +1,6 @@
 "use client";
 
-import "../styles/dashboard.css";
+import styles from "./ProjectDashboard.module.css";
 
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
@@ -25,7 +25,7 @@ import { taskRef } from "../lib/taskRef";
 import type { ProjectDashboardSummary, ProjectRecord, RelayTaskListItem } from "../types";
 import { ICON, NavProjects, StatusOk } from "./icons";
 import { ProjectGoalField } from "./ProjectFormFields";
-import { formatDueDate } from "./task-board/BacklogChrome";
+import { formatDueDate } from "../lib/workspaceFormat";
 import { WorkspaceEmpty } from "./workspace/WorkspacePrimitives";
 
 interface ProjectDashboardProps {
@@ -61,7 +61,7 @@ export function ProjectDashboard({ steward, review, proposals, planning, confirm
     queryFn: skipToken,
   });
   const capacity = policy && usage ? (
-    <div className="project-dashboard-capacity">
+    <div className={styles.capacity}>
       <p>{t("project.dashboard_user_wip", { count: usage.occupied, limit: policy.wipLimit })}</p>
       <Button type="button" variant="ghost" size="dense" onClick={onOpenBoard}>
         {t("project.dashboard_view_project_tasks")}
@@ -73,7 +73,7 @@ export function ProjectDashboard({ steward, review, proposals, planning, confirm
   const plan = planning?.(empty);
   const emptyState = empty ? (
     plan ?? (review ? null : (
-      <div className="project-dashboard-empty">
+      <div className={styles.empty}>
         <WorkspaceEmpty
           title={t("project.dashboard_empty")}
           hint={t("project.dashboard_empty_hint")}
@@ -87,7 +87,7 @@ export function ProjectDashboard({ steward, review, proposals, planning, confirm
   ) : null;
 
   return (
-    <div className="project-dashboard">
+    <div className={styles.dashboard}>
       {confirmation}
       {review}
       {attention.length ? (
@@ -150,14 +150,14 @@ export function ProjectTaskPlanning({ project, empty, onOpenBoard }: {
   }
 
   return (
-    <Card render={<section />} className="project-dashboard-card">
+    <Card render={<section />} className={styles.card}>
       <CardHeader>
         <CardTitle render={<h2 />}>{t(empty ? "project.dashboard_empty" : "project.plan_next_tasks")}</CardTitle>
-        {empty && savedGoal ? <CardDescription className="project-plan-goal">{savedGoal}</CardDescription> : null}
+        {empty && savedGoal ? <CardDescription className={styles.planGoal}>{savedGoal}</CardDescription> : null}
       </CardHeader>
-      <form className="project-setup-group" onSubmit={(event) => void start(event)}>
+      <form className="project-setup-group grid gap-(--sp-2) min-w-0" onSubmit={(event) => void start(event)}>
         {project.botAgentId && (needsGoal || !empty) ? (
-          <fieldset className="project-setup-group" disabled={busy}>
+          <fieldset className="project-setup-group grid gap-(--sp-2) min-w-0" disabled={busy}>
             {needsGoal ? <ProjectGoalField value={goal} onChange={setGoal} /> : (
               <Field label={t("project.plan_focus")}>
                 <Textarea rows={2} maxLength={4000} value={intent} onChange={(event) => setIntent(event.target.value)}
@@ -167,7 +167,7 @@ export function ProjectTaskPlanning({ project, empty, onOpenBoard }: {
           </fieldset>
         ) : null}
         {error ? <p role="alert" className="text-destructive project-setup-error">{error}</p> : null}
-        <div className="project-plan-actions">
+        <div className="project-plan-actions inline-cluster flex-wrap">
           {project.botAgentId ? (
             <Button type="submit" size="dense" loading={busy}
               disabled={busy || (needsGoal ? !goal.trim() : !hasContext && !intent.trim())}>
@@ -193,13 +193,13 @@ export function ProjectTasksCreated({ titles, onOpenBoard, onDismiss }: {
   const { t } = useTranslation();
   const more = titles.length - 3;
   return (
-    <div className="project-tasks-created">
+    <div className={styles.tasksCreated} data-slot="tasks-created">
       <StatusOk size={ICON.sm} aria-hidden="true" />
-      <div className="project-tasks-created-copy" role="status">
+      <div className={styles.tasksCreatedCopy} role="status">
         <strong>{t("project.tasks_created", { count: titles.length })}</strong>
         <p>{titles.slice(0, 3).join(" · ")}{more > 0 ? ` · ${t("project.tasks_created_more", { count: more })}` : ""}</p>
       </div>
-      <div className="project-plan-actions">
+      <div className="project-plan-actions inline-cluster flex-wrap">
         <Button type="button" variant="outline" size="dense" onClick={onOpenBoard}>{t("project.view_tasks")}</Button>
         <Button type="button" variant="ghost" size="dense" onClick={onDismiss}>{t("project.setup_dismiss")}</Button>
       </div>
@@ -217,14 +217,14 @@ function ProgressRail({ metrics }: { metrics: ProjectDashboardSummary["metrics"]
     { key: "overdue", value: metrics.overdue, warning: metrics.overdue > 0 },
   ];
   return (
-    <div className="project-progress" role="group" aria-label={t("backlog.metrics")}>
-      <div className="project-progress-completion">
+    <div className={styles.progress} role="group" aria-label={t("backlog.metrics")}>
+      <div className={styles.progressCompletion}>
         <span>{t("project.dashboard_completed_share", { percent: completedPercent })}</span>
         <span className="adm-dash-bar" aria-hidden="true">
           <span className="adm-dash-bar-seg tone-good" style={{ flexBasis: `${completedPercent}%` }} />
         </span>
       </div>
-      <dl className="project-progress-counts">
+      <dl className={styles.progressCounts}>
         {counts.map(({ key, value, warning }) => (
           <div key={key} data-warning={warning || undefined}>
             <dt>{t(`backlog.metric_${key}`)}</dt>
@@ -247,35 +247,35 @@ function AttentionCard({
   onOpenRecord: (taskId: string) => void;
   onOpenBoard: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const shown = issues.slice(0, PROJECT_ATTENTION_LIMIT);
   const hidden = total - shown.length;
   return (
-    <Card render={<section />} className="project-dashboard-card">
+    <Card render={<section />} className={styles.card}>
       <CardHeader>
         <CardTitle render={<h2 />}>{t("project.dashboard_attention")}</CardTitle>
       </CardHeader>
-      <ul className="project-dashboard-attention">
+      <ul className={styles.attention}>
         {shown.map(({ task, reason, overdue }) => (
           <li key={task.id}>
             <button
               type="button"
-              className="project-dashboard-attention-row tone-bad"
+              className={`${styles.attentionRow} tone-bad`}
               onClick={() => onOpenRecord(task.id)}
             >
-              <span className="project-dashboard-attention-dot" aria-hidden="true" />
-              <span className="project-dashboard-attention-title" title={task.title}>
-                <span className="code project-dashboard-attention-ref" translate="no">{taskRef(task)}</span>
+              <span className={styles.attentionDot} aria-hidden="true" />
+              <span className={styles.attentionTitle} title={task.title}>
+                <span className={`code ${styles.attentionRef}`} translate="no">{taskRef(task)}</span>
                 {task.title}
               </span>
-              <span className="project-dashboard-attention-reason">
+              <span className={styles.attentionReason}>
                 {[
                   reason === "blocked" ? t("backlog.statuses.blocked") : null,
-                  overdue && task.dueDate ? `${t("backlog.metric_overdue")} ${formatDueDate(task.dueDate)}` : null,
+                  overdue && task.dueDate ? `${t("backlog.metric_overdue")} ${formatDueDate(task.dueDate, i18n.language)}` : null,
                 ].filter(Boolean).join(" · ")}
               </span>
               {reason === "blocked" && task.blockerReason ? (
-                <span className="project-dashboard-attention-detail">{task.blockerReason}</span>
+                <span className={styles.attentionDetail}>{task.blockerReason}</span>
               ) : null}
             </button>
           </li>

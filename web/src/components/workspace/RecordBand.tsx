@@ -44,7 +44,7 @@ export function RecordBand({
     <dl className={variant === "band" ? "record-band" : `record-band record-band--${variant}`} aria-label={label}>
       {facts.map((fact) => (
         <div className="record-band-cell" key={fact.key}>
-          <dt className="record-band-label">{fact.label}</dt>
+          <dt className="record-band-label muted-micro">{fact.label}</dt>
           <dd
             className={`record-band-value${fact.technical ? " code" : ""}`}
             title={fact.title}

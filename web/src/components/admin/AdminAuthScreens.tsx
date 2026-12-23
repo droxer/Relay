@@ -61,7 +61,7 @@ export function AdminLoginScreen({ onLogin, needsBootstrap, onSwitchToBootstrap 
 
   return (
     <AuthShell>
-      <header className="adm-auth-head">
+      <header className="adm-auth-head flex flex-col gap-(--sp-2)">
         <h1 className="adm-auth-title">{t("admin.login")}</h1>
         <p className="adm-auth-sub">
           {needsBootstrap ? t("admin.no_admins") : t("admin.login_sub")}
@@ -141,7 +141,7 @@ export function FirstAdminSetupScreen({ onBootstrapped, onSwitchToLogin }: First
 
   return (
     <AuthShell>
-      <header className="adm-auth-head">
+      <header className="adm-auth-head flex flex-col gap-(--sp-2)">
         <h1 className="adm-auth-title">{t("admin.bootstrap")}</h1>
         <p className="adm-auth-sub">{t("admin.bootstrap_sub")}</p>
       </header>

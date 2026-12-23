@@ -8,7 +8,7 @@ import type { AgentTeam, UserAgent, LogicalAgentAvailability } from "../../types
 import { teamAvailability } from "../../lib/taskAssignment";
 import { AgentStateBadge } from "../AgentStateBadge";
 import { IdentityMark } from "../IdentityMark";
-import { ProfileImage } from "../ProfileImagePicker";
+import { ProfileImage } from "../ProfileImage";
 import { agentRoleLabel, agentRoleName, type AgentRoleIdentity } from "../../lib/agentRoleLabel";
 import { agentModel } from "../../lib/agentModels";
 import { AgentRoleMeta } from "../RoleLevelBadge";
@@ -80,7 +80,7 @@ function RosterAgentDescriptor({ agent, showModel }: { agent: AgentView; showMod
   const model = agentModel(agent);
   const modelLabel = model || t("agents_page.model_default");
   return (
-    <span className="roster-option-meta">
+    <span className="roster-option-meta flex items-center gap-(--sp-1-5) min-w-0">
       <AgentRoleMeta identity={agent} />
       {hasRole ? <span className="agent-meta-separator" aria-hidden="true">·</span> : null}
       <span className="agent-meta-model" translate={model ? "no" : undefined}>

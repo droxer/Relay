@@ -1,0 +1,139 @@
+/* Tags — the one tag mark (TagBadge in TaskTags.tsx), the lists of them on
+   rows, cards and the record, and the drawer's token field (TaskTagsField).
+
+   A tag badge is "#name" inside a fine keyline. Status badges are a toned
+   word on a toned fill (done, blocked, needs project); a tag is a label that
+   means nothing to Relay, so its name stays ink and its colour lives only
+   in the leading "#" (--tag-1…8, see palette.css) — enough to scan a list by
+   tag, never enough to read as a status. The keyline is neutral: toned at
+   42% it repeated the hue around the whole chip, and with purple off the
+   wheel several tones sit within ΔE 0.05 of a status ink (blush ≈ error,
+   sand ≈ warn, sky ≈ live), so a toned frame read as a status. */
+
+/* ── The mark: tone → colour, the one place the tag palette is read ─── */
+
+/* A "#" in the mono face, so every tag's glyph is one width and the names
+   line up in the filter menu. Drawn as generated content so the tag's text —
+   what is selected, copied, and read aloud — stays its name alone. Medium
+   weight a step under the name's size: at 600 and full size the mono "#"
+   out-inked the word it labels, and a sigil should sit beside its name, not
+   over it. */
+.tag-mark {
+  flex: none;
+  color: var(--tag-tone, var(--ink-4));
+  font-family: var(--font-mono);
+  font-size: var(--size-tag-label);
+  font-weight: 400;
+  /* Mono opts out of the inherited body tracking (typographyTokens test). */
+  letter-spacing: 0;
+  line-height: var(--leading-none);
+}
+
+.tag-mark::before {
+  content: "#";
+}
+
+.tag-badge[data-tone="1"],
+.tag-mark[data-tone="1"] { --tag-tone: var(--tag-1); }
+.tag-badge[data-tone="2"],
+.tag-mark[data-tone="2"] { --tag-tone: var(--tag-2); }
+.tag-badge[data-tone="3"],
+.tag-mark[data-tone="3"] { --tag-tone: var(--tag-3); }
+.tag-badge[data-tone="4"],
+.tag-mark[data-tone="4"] { --tag-tone: var(--tag-4); }
+.tag-badge[data-tone="5"],
+.tag-mark[data-tone="5"] { --tag-tone: var(--tag-5); }
+.tag-badge[data-tone="6"],
+.tag-mark[data-tone="6"] { --tag-tone: var(--tag-6); }
+.tag-badge[data-tone="7"],
+.tag-mark[data-tone="7"] { --tag-tone: var(--tag-7); }
+.tag-badge[data-tone="8"],
+.tag-mark[data-tone="8"] { --tag-tone: var(--tag-8); }
+
+/* ── The badge ──────────────────────────────────────────────────────── */
+
+/* 20px tall, on the micro radius the palette reserves for tags (--r-1), so a
+   row of tags beside a status badge (24px, --r-2, toned) reads as a
+   different kind of thing at a glance. The transparent face leaves the row's
+   surface visible; a faint keyline carries the same tone as the "#". */
+.tag-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-0-5);
+  height: var(--avatar-xs);
+  max-width: 18ch;
+  padding: 0 var(--sp-1-5);
+  border: 0;
+  border-radius: var(--r-1);
+  background: color-mix(in srgb, var(--ink-1) 5%, transparent);
+  color: var(--ink-2);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  white-space: nowrap;
+}
+
+/* ── A tag that filters its list (TagToggle, under TagFilterContext) ── */
+
+/* Hover adds the quiet neutral row wash; the active filter uses the shared
+   selection wash and firm neutral edge so the tag's hue stays strictly on the
+   leading "#" and never mimics a coloured status badge. */
+.tag-badge--toggle {
+  cursor: pointer;
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+
+.tag-badge--toggle:hover {
+  background: var(--row-hover);
+  color: var(--ink-1);
+}
+
+.tag-badge--toggle[aria-pressed="true"] {
+  background: var(--action-soft);
+  box-shadow: inset 0 0 0 var(--stroke-w) var(--line-strong);
+  color: var(--ink-1);
+}
+
+/* "+N" — a count, not another tag: no fill and no mark, so a row folded to
+   one tag plus "+N" reads as one chip and a number rather than two chips of
+   equal weight. It takes the chip fill only on hover or focus, the cue that
+   its tooltip names the hidden tags. */
+.tag-badge--more {
+  box-shadow: none;
+  padding-inline: var(--sp-1);
+  background: transparent;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  cursor: default;
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+
+.tag-badge--more:hover,
+.tag-badge--more:focus-visible {
+  background: var(--control-fill);
+  color: var(--ink-2);
+}
+
+/* ── Lists of badges ────────────────────────────────────────────────── */
+
+.tag-list {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tag-list > li {
+  display: inline-flex;
+  min-width: 0;
+}
+
+.backlog-card-body > .tag-list {
+  flex: none;
+  max-width: 100%;
+  margin-block-start: var(--sp-2);
+}

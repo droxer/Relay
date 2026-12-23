@@ -294,7 +294,7 @@ const ActivityGroup = memo(function ActivityGroup({
         onClick={() => setOverride(!open)}
       >
         <DisclosureChevron size={ICON.xs} className="agent-activity-chevron" aria-hidden="true" />
-        <span className="agent-activity-summary">{summary}</span>
+        <span className="agent-activity-summary truncate">{summary}</span>
       </button>
       {open ? (
         <div className="agent-activity-body" ref={bodyRef}>
@@ -329,7 +329,7 @@ const ThinkingSegment = memo(function ThinkingSegment({ text, live }: { text: st
         onClick={() => setOpen(!open)}
       >
         <DisclosureChevron size={ICON.xs} className="agent-thinking-chevron" aria-hidden="true" />
-        <span className="agent-thinking-headline">{expanded?.label || statusLabel}</span>
+        <span className="agent-thinking-headline truncate">{expanded?.label || statusLabel}</span>
         {expanded && expanded.steps > 1 ? (
           <span className="agent-thinking-steps">{t("agent_stream.reasoning_steps", { count: expanded.steps })}</span>
         ) : null}

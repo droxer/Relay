@@ -154,7 +154,8 @@ test("changes scope in place, keeps text and images, and sends a Project Chat", 
   expect(runs).toHaveLength(1);
   expect(runs[0]).toMatchObject({ projectId: "launch", taskGoal: "Review the launch", attachmentIds: ["draft-image"] });
   expect(runs[0].daemonNodeId).toBeUndefined();
-  expect(runs[0].assignments).toBeUndefined();
+  // Ordinary Project Threads address the selected Agent on the Project Computer.
+  expect(runs[0].assignments).toEqual([{ agentId: "ada" }]);
   await expect(project).toHaveCount(0);
   await page.goBack();
   await expect(page).toHaveURL(/\/threads$/);

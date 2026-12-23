@@ -86,7 +86,7 @@ function SubSkillCard({
       >
         <div className="skills-sub-card-head">
           <h4 className="skills-sub-card-title">{skill.displayName}</h4>
-          <div className="skills-sub-card-badges">
+          <div className="skills-sub-card-badges inline-flex items-center gap-(--sp-1) flex-none">
             {granted ? (
               <Badge variant="success" size="compact" className="skills-sub-card-grant-badge">
                 <ActionApprove size={ICON.xs} aria-hidden="true" />
@@ -99,7 +99,7 @@ function SubSkillCard({
           </div>
         </div>
 
-        <div className="skills-sub-card-id-row">
+        <div className="skills-sub-card-id-row inline-cluster min-w-0">
           <span className="skills-sub-card-slug" translate="no" title={identifier}>
             {identifier}
           </span>
@@ -126,7 +126,7 @@ function SubSkillCard({
           <time dateTime={skill.updatedAt}>{compactDate(skill.updatedAt, language)}</time>
         </span>
 
-        <div className="skills-sub-card-actions">
+        <div className="skills-sub-card-actions inline-flex items-center gap-(--sp-1) flex-none">
           <Button
             type="button"
             variant="ghost"
@@ -211,7 +211,7 @@ function SkillGroupCard({
       >
         <span className="skills-group-card-title-wrap">
           <GroupKindIcon kind={group.kind} />
-          <span className="skills-group-card-identity">
+          <span className="skills-group-card-identity label-stack">
             <span
               className="skills-group-card-name"
               translate={group.label ? "no" : undefined}
@@ -271,7 +271,7 @@ function SkillGroupCard({
         className="skills-group-card-foot"
         onClick={() => onOpenGroup(group.key)}
       >
-        <span className="skills-group-card-meta tnum">
+        <span className="skills-group-card-meta truncate min-w-0 tnum">
           {rollupParts.join(" · ")}
           {group.latestUpdatedAt ? ` · ${compactDate(group.latestUpdatedAt, language)}` : ""}
         </span>
@@ -390,7 +390,7 @@ export function SkillsCardExplorer({
           onChange={(event) => onQueryChange(event.target.value)}
         />
 
-        <div className="skills-cards-filters" role="group" aria-label={t("skills.filter_label")}>
+        <div className="skills-cards-filters inline-cluster flex-wrap min-w-0" role="group" aria-label={t("skills.filter_label")}>
           <div className="skills-filter-group" role="group" aria-label={t("skills.visibility_label")}>
             {(["all", "public", "private"] as const).map((option) => (
               <button
@@ -456,7 +456,7 @@ export function SkillsCardExplorer({
         </div>
       </div>}
 
-      <div className="skills-cards-scroll">
+      <div className="skills-cards-scroll flex-1 min-h-0 overflow-y-auto">
         <div className="skills-cards-canvas">
           {isLoading ? (
             <ListSkeleton label={t("skills.loading")} />
@@ -491,12 +491,12 @@ export function SkillsCardExplorer({
                     {activeGroup.label ?? ungroupedLabel}
                   </span>
                   {activeGroup.repoOwner ? (
-                    <span className="skills-cards-crumb-origin" translate="no">
+                    <span className="skills-cards-crumb-origin muted-meta" translate="no">
                       {activeGroup.repoOwner}
                     </span>
                   ) : null}
                 </span>
-                <span className="skills-cards-crumb-count tnum">
+                <span className="skills-cards-crumb-count muted-meta tnum">
                   {t("skills.count", {
                     count: visibleGroups.find((g) => g.key === activeGroup.key)?.skills.length ?? 0,
                   })}
@@ -556,8 +556,8 @@ export function SkillsCardExplorer({
             />
           ) : showGroupOverview ? (
             <>
-              <div className="skills-cards-summary-bar">
-                <span className="skills-cards-summary-text tnum">
+              <div className="skills-cards-summary-bar flex items-center justify-between gap-(--sp-3)">
+                <span className="skills-cards-summary-text meta-text tnum">
                   {t("skills.groups_summary", {
                     groups: visibleGroups.length,
                     skills: visibleSkillCount,
@@ -580,17 +580,17 @@ export function SkillsCardExplorer({
               </div>
             </>
           ) : (
-            <div className="skills-card-sections">
+            <div className="skills-card-sections flex flex-col gap-(--sp-6)">
               {visibleGroups.map((group) => {
                 const label = group.label ?? ungroupedLabel;
                 return (
-                  <section key={group.key} className="skills-card-section" aria-label={label}>
+                  <section key={group.key} className="skills-card-section flex flex-col gap-(--sp-3)" aria-label={label}>
                     <header className="skills-card-section-head">
                       <span className="skills-card-section-title">
                         <GroupKindIcon kind={group.kind} />
                         <span translate={group.label ? "no" : undefined}>{label}</span>
                         {group.repoOwner ? (
-                          <span className="skills-card-section-origin" translate="no">
+                          <span className="skills-card-section-origin muted-meta" translate="no">
                             {group.repoOwner}
                           </span>
                         ) : null}

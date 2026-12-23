@@ -53,7 +53,7 @@ export function WaitlistScreen() {
 
   return (
     <AuthCanvas mode="waitlist" cover={cover}>
-      <div className="login-panel-head">
+      <div className="login-panel-head flex flex-col gap-(--sp-3)">
         <h1 className="login-panel-title" id="waitlist-title">
           {submitted ? t("waitlist.confirm_title") : t("waitlist.title")}
         </h1>
@@ -144,8 +144,8 @@ function WaitlistForm({ onSubmitted }: { onSubmitted: () => void }) {
   }
 
   return (
-    <form className="login-form" aria-labelledby="waitlist-title" noValidate onSubmit={(event) => void handleSubmit(event)}>
-      <Field className="login-field" label={t("waitlist.email")} error={problemText("email")} errorId="waitlist-email-error">
+    <form className="login-form flex flex-col gap-(--sp-4)" aria-labelledby="waitlist-title" noValidate onSubmit={(event) => void handleSubmit(event)}>
+      <Field className="login-field flex flex-col gap-(--sp-2)" label={t("waitlist.email")} error={problemText("email")} errorId="waitlist-email-error">
         <Input
           className="login-input"
           name="email"
@@ -168,7 +168,7 @@ function WaitlistForm({ onSubmitted }: { onSubmitted: () => void }) {
           {OPTIONAL_FIELDS.map(({ field, label, autoComplete }) => (
             <Field
               key={field}
-              className="login-field"
+              className="login-field flex flex-col gap-(--sp-2)"
               label={t(label)}
               error={problemText(field)}
               errorId={`waitlist-${field}-error`}
@@ -185,7 +185,7 @@ function WaitlistForm({ onSubmitted }: { onSubmitted: () => void }) {
             </Field>
           ))}
           <Field
-            className="login-field"
+            className="login-field flex flex-col gap-(--sp-2)"
             label={t("waitlist.use_case")}
             error={problemText("useCase")}
             errorId="waitlist-useCase-error"

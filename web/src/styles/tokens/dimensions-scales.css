@@ -1,0 +1,280 @@
+:root {
+  /* Tool-grade corners: micro 4px, controls 6px, containers 10px.
+     Keep three roles so dense controls and their containers stay distinct.
+     Full radii remain reserved for circles and capsules. */
+  --r-1: 4px;   /* micro: inline code, kbd, tags, swatches, nav items */
+  --r-2: 6px;   /* controls: buttons, inputs, chips, badges, tabs, segments */
+  --r-3: 10px;  /* containers: cards, drawers, modals, panels, popovers */
+  --r-sheet: 18px; /* mobile bottom sheets: concentric with inner items (calc(--r-sheet - --sp-2) = 10px) */
+  --r-full: 9999px; /* true circles and capsules only: dots, pips, avatars, bars */
+  --r-pill: 9999px; /* marketing CTAs only (eveland's capsule button); never an app control */
+
+  /* Opacity — the STATE scale. Three strengths, and the rule that governs all
+     of them is on the last one.
+
+     --opacity-disabled  a control that cannot be used right now. WCAG exempts
+                         disabled controls from 1.4.3, but the 0.45–0.55 range
+                         this replaced landed disabled light-register text at
+                         1.9–2.7:1 on the canvas; 0.6 keeps it at ~2.5–4.7:1
+                         depending on the ink tier — visibly inactive, not
+                         ghosted.
+     --opacity-dormant   content ABOUT something unreachable, which is not the
+                         same as a control you cannot press: a dark computer's
+                         agent rows are a record of what is installed, not an
+                         offer of capacity. Sits just under disabled so the
+                         two read as different facts.
+     --opacity-ghost     the placeholder left behind by something the user is
+                         currently holding — a dragged card's origin slot, an
+                         unfilled agent slot.
+
+     The old comment on --opacity-disabled claimed "no call site picks its
+     own", and that was already false when it was written: nine rules read the
+     token while three others spelled the same disabled state 0.6, 0.65 and
+     0.72, and the identical "this machine is dark" recede was 0.55 in
+     admin-v2-nodes.css and 0.6 in computer.css.
+
+     OPACITY MAY NOT DIM TEXT. Compositing an ink token toward its plane
+     discards the contrast the ink ramp proves for it, and the ramp's own
+     floor is the reason: --ink-4 exists because it is the dimmest tier that
+     still passes AA, so reaching past it with opacity is reaching past the
+     floor by construction. Seven rules did exactly that and every one failed
+     — the diff line-number column at 2.90:1 dark / 2.24:1 light, the code
+     gutter at 3.78 / 2.67, the empty-state marginalia at 3.60 / 2.98. They
+     now step the ink instead. A quieter piece of text is an --ink-* tier;
+     opacity is for the STATE of a whole element, and paletteTokens.test.ts
+     fails on any rule that sets both `color` and an opacity below 1. */
+  --opacity-disabled: 0.6;
+  --opacity-dormant: 0.55;
+  --opacity-ghost: 0.45;
+  /* A vendor/brand glyph sits one notch under the label it accompanies: it is
+     identity, not emphasis. Opacity rather than an ink tier because these are
+     brand SVGs with their own fills, not currentColor glyphs — the one case
+     where dimming is the only mechanism available. Was 0.8 / 0.85 / 0.8 at
+     three call sites doing the identical job. */
+  --opacity-mark: 0.8;
+  /* A drawer that another drawer has opened on top of. Paired with a 0.98
+     scale — barely dimmed on purpose, because it is still the surface the
+     user will come back to. */
+  --opacity-underlay: 0.92;
+  /* Touch-press dimming for controls without a plate (bottom tab bar, filled
+     buttons on coarse pointers, more-sheet search). */
+  --opacity-pressed: 0.6;
+
+  /* Spacing — 4px base, plus a micro tier below it. --sp-0-5/--sp-1-5 are
+     the *only* sanctioned sub-4px gaps: they bind glyph-tight pairs (dot ↔
+     label, icon ↔ text, stacked meta lines) where a full 4px step reads as
+     a separation rather than a pairing. Anything larger uses the 4px scale.
+     The scale stops at 48px. The source system's 64px/80px section rungs were
+     declared here with ZERO consumers — Relay is an app shell, not a marketing
+     page, and its largest real separation is --sp-7 between board sections and
+     --sp-8 at a scroll region's tail. Re-add them only together with a call
+     site in the same change.
+
+     That rule survived the breathing-room pass: the app got airier by moving
+     its separations UP the existing scale, not by inventing a rung above it.
+     A section stack that read at --sp-5 now reads at --sp-7, the shared page
+     gutter at --sp-7, and the scroll tail stays --sp-8. 64px was considered
+     and rejected — the only candidates were gaps inside a SCROLLING list,
+     where a rung that large spends a third of the viewport on emptiness the
+     reader scrolls past. Breathing room is the frame and the boundaries
+     between sections; it is not a bigger number everywhere.
+
+     --sp-hairline (0.5px) is NOT a gap — it is the width of the hairline
+     visual construct expressed as spacing: padding that lets a hairline
+     border show past a fill, or the hairline channel between segments that
+     reads as a drawn divider. Never use it to separate content. */
+  --sp-hairline: 0.5px;
+  /* --stroke-w (1px) is the hairline's one sanctioned sibling: a full-pixel
+     edge for strokes a 0.5px line cannot carry — tone rings on state badges,
+     dashes (a 0.5px dash rasterises as a dotted smear), rotated or
+     illustrative marks, and the few frames that say why beside them.
+     Structural dividers and card frames stay on --hairline. */
+  --stroke-w: 1px;
+  --sp-0-5: 2px;
+  --sp-1-5: 6px;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-7: 32px;
+  --sp-8: 48px;
+  /* Row rhythm. The root value is the COMFORTABLE tier and the compact scope
+     steps it down one rung — 16 → 12, mirroring how that scope steps type.
+     Before the breathing-room pass this was 12 at root and 8 in compact, and
+     the three roster rails (agents / teams / threads) each restated it back to
+     12 because 8 left a two-line row's name and meta touching their own edges.
+     Now that compact IS 12, those restatements are gone: one rung, decided in
+     one place, instead of the same override written three times. */
+  --sp-row: var(--sp-4);
+
+  /* Control heights — the source system renders form inputs and primary pills at
+     44px so they share a silhouette and clear the WCAG AAA touch floor. The
+     tiers below it are Relay's dense in-row chrome, which the source
+     system has no equivalent for.
+
+     These three tokens existed and the product ran on NINE heights — 24, 25,
+     26, 28, 32, 34, 36, 38, 48 — every one a raw px literal, so no deviation
+     was greppable. The cost was not abstract: `.view-toggle-btn` was 28px on
+     the backlog and 34px on the routine route (one class, two heights), the
+     backlog's own row-action cluster mixed 28 and 36, and the profile-image
+     picker put a 24px button next to a 25px one.
+
+     The fourth rung below is not a new idea, it is the tier those 24/25/26px
+     controls were already reaching for and spelling three ways.
+
+     Pick by what the control sits IN:
+
+       --control-h-2xs  an inline glyph button sharing a line of text — a
+                        remove ×, a copy button, a disclosure caret. Sized to
+                        the text line, not to the pointer; every one of these
+                        needs an entry in the coarse-pointer block in
+                        a11y.css, which raises it to --touch-target.
+       --control-h-xs   dense in-row chrome: the icon buttons in a row's
+                        action cluster, small toggles, segmented buttons.
+       --control-h-sm   a standalone compact control — filter chips, page
+                        tabs, menu rows. Not inside a row; it IS the row.
+       --control-h      form inputs and primary pills. Uses a compact desktop silhouette; a11y.css expands
+                        the hit area to 44px on coarse pointers.
+       --control-h-lg   one step ABOVE the pill tier, for a hero or dual-CTA
+                        pair where the button carries marketing weight. The
+                        only rung that exists to be loud rather than to fit.
+
+     A control that wants a height not on this ladder is telling you it has
+     been mis-classified; re-read the five jobs above before adding a sixth. */
+  --control-h-lg: 40px;
+  --control-h: 36px;
+  --control-h-sm: 32px;
+  --control-h-xs: 28px;
+  --control-h-2xs: 24px;
+  --chip-h-compact: 20px; /* dense, noninteractive status labels */
+
+  /* Card heights — a record card is a frame of a known size.
+
+     These surfaces are grids of peers that the reader scans: a backlog lane,
+     a routine grid, the control-panel fleet. A card whose height is set by
+     its own text turns that grid into a ragged wall, and the same record
+     changes shape the moment someone types a description into it. So the
+     height comes from the layout and the text clamps inside it; whatever
+     does not fit is detail the record's drawer already carries in full.
+
+       --card-h-tile    a backlog task tile: title, one facts line. The
+                        smallest record frame — everything else the task
+                        carries lives in the record drawer.
+       --card-h-kpi     dashboard KPI tile: eyebrow, numeral, one hint.
+       --card-h-panel   dashboard instrument panel (fleet health, top
+                        users) — the list inside scrolls, the panel does
+                        not grow as data arrives.
+
+     A card that wants a height off this ladder is telling you it is not a
+     card — it is a panel or a row; check which before adding a rung. */
+  --card-h-tile: 128px;
+  --card-h-kpi: 132px;
+  --card-h-panel: 288px;
+
+  /* Glyph sizes, for CSS-drawn marks. The mirror of the ICON scale in
+     components/icons.tsx — a lucide glyph takes its size as a React prop, a
+     vendor mark rendered by a stylesheet takes it from here, and the two must
+     name the same ladder or the same picture renders at two sizes depending
+     on which layer drew it. Rungs and their jobs are documented at ICON;
+     dimensionScales.test.ts pins the two scales together. */
+  --icon-xs: 12px;
+  --icon-sm: 14px;
+  --icon-md: 16px;
+  --icon-lg: 18px;
+  --icon-xl: 24px;
+  --icon-hero: 40px;
+
+  /* Avatar / identity-mark boxes — the square that holds a glyph, initials,
+     or a photograph, and carries a presence pip in its corner. A different
+     question from --dot-* below (the pip itself) and from the ICON scale in
+     components/icons.tsx (the glyph inside), and it went the same way both of
+     those did: thirteen sizes between 20 and 80px, with `.agent-state` alone
+     rendering at 22px on the board and 34px on a project member tile.
+
+       --avatar-xs  inline in a dense row (assignee stack, transcript rail)
+       --avatar-sm  inline with a line of text
+       --avatar-md  a list row's identity slot
+       --avatar-lg  a card header
+       --avatar-xl  an empty state or a page hero
+       --avatar-2xl a picker target or a hero provider plate
+
+     The glyph inside an avatar is sized by its box, not from this scale. */
+  --avatar-xs: 20px;
+  --avatar-sm: 24px;
+  --avatar-md: 32px;
+  --avatar-lg: 40px;
+  --avatar-xl: 56px;
+  --avatar-2xl: 64px;
+
+  /* Status dot — the most repeated atom in the product, and for a long time
+     the least governed one. It shipped at 6, 7, 8, 9 and 10px across 24
+     declarations, every one a raw literal, and the disagreements were
+     visible: thread.css drew a 6px folder dot directly above a 7px thread
+     dot in the SAME rail, backlog.css ran an 8px .state-mark beside a 9px
+     .agent-state pip, and the admin console used 6 and 8 on one screen.
+
+     Two sheets had already written down a tier without knowing the other
+     had: admin-v2-views.css declared "two deliberate tiers — presence is the
+     loud cue, every status/agent dot is the quiet tier", and backlog.css
+     sized .state-mark "to the 8px dot cell the list rows already reserve".
+     Those are the same taxonomy seen from two directions, so the scale below
+     is theirs, made explicit and given the third rung both implied.
+
+     Pick by CONTEXT, not by how loud you want it:
+
+       --dot-sm   inside a chip, pill, badge, or other bounded container.
+                  The container already draws the eye; the dot is a hint
+                  within it, not a signal across the page.
+       --dot      a row's status pip — the dot cell a list row, rail row, or
+                  tree row reserves. Has to carry state across the width of
+                  the row it labels, so it runs one step above the in-chip
+                  tier.
+       --dot-lg   a presence pip overlaid on an avatar or glyph. Reads
+                  smaller than its box because it is ringed by 2px of the
+                  surface colour to punch itself out of the artwork
+                  underneath; the ring costs 4px of the 10, leaving 6px of
+                  visible colour — the --dot-sm tier, which is the point.
+
+     A dot larger than --dot-lg is not a dot. Marks, avatars, and vendor
+     glyphs size themselves. */
+  --dot-sm: 6px;
+  --dot: 8px;
+  --dot-lg: 10px;
+
+  /* Measure — the reading-column cap for prose, descriptions, and empty-state
+     copy. In ch, not px, so the column tracks the font rather than the layout:
+     a line stays ~the same number of words at any root size.
+
+       --measure-tight  captions, empty-state lines, one-line hints
+       --measure        the default — descriptions, summaries, side copy
+       --measure-wide   long-form document body (agent-authored prose)
+       --measure-transcript  prose lines inside a thread turn
+
+     Anything under --measure-tight is a layout width, not a measure; give it a
+     px value and a reason. */
+  --measure-tight: 34ch;
+  --measure: 48ch;
+  --measure-wide: 72ch;
+  /* The transcript column (--thread-measure) is sized for code fences and
+     tables. Prose blocks cap here (~650px), balancing comfortable line length
+     against wide blocks so paragraphs and code fences do not feel visually
+     disconnected. */
+  --measure-transcript: 74ch;
+
+  /* Document inset — the gutter around a whole rendered FILE (Markdown prose,
+     highlighted source, an HTML frame), as opposed to the --page-gutter that
+     insets page chrome.
+
+     One pair of tokens because a file opens on three surfaces — the project
+     workspace pane, the thread space panel, the artifact drawer — and used to
+     arrive with a different gutter on each: 32px on the page, 16px for the
+     source reading of the same file, and none at all through the artifact
+     path, so toggling Preview/Source visibly shifted the text sideways. Every
+     rendered body now reads `--doc-inset-*` (artifact.css), and a surface too
+     narrow for the page value steps the pair down in one place instead of
+     restating which children get padding. */
+  --doc-inset-block: var(--sp-6);
+  --doc-inset-inline: var(--sp-7);
+}

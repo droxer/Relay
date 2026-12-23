@@ -119,10 +119,10 @@ export function IssuesTable({
             <TableRow className="issues-band hover:bg-transparent" data-status={groupBy === "status" ? group.key : undefined}
               data-intake={groupBy === "project" && group.key === NO_GROUP ? "true" : undefined}>
               <TableCell colSpan={columnCount}>
-                <span className="issues-band-inner">
+                <span className="issues-band-inner inline-cluster min-w-0">
                   {groupBy === "status" ? <TaskStatusIcon status={group.key as TaskStatus} /> : null}
-                  <span className="list-group-name">{bandLabel(group)}</span>
-                  <span className="list-group-count tnum">{groupTotals.get(group.key) ?? group.tasks.length}</span>
+                  <span className="list-group-name primary-label">{bandLabel(group)}</span>
+                  <span className="list-group-count tnum secondary-label">{groupTotals.get(group.key) ?? group.tasks.length}</span>
                   {groupBy === "project" && group.key === NO_GROUP ? (
                     <span className="issues-band-hint">{t("issues.intake_hint")}</span>
                   ) : null}
@@ -172,7 +172,7 @@ export function IssuesTable({
                 </TableCell>
                 {showStatus ? (
                   <TableCell className="issue-col-status">
-                    <div className="task-status-cell">
+                    <div className="task-status-cell flex items-center gap-(--sp-1)">
                       <InlineStatus
                         task={task}
                         labeled

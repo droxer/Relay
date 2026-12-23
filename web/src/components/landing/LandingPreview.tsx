@@ -51,7 +51,7 @@ export function LandingPreview() {
           actions={<a className="landing-button landing-button-primary" href="/login">{localized("sign_in")}</a>}
           install={
             <div className="landing-quickstart">
-              <div className="landing-quickstart-copy">
+              <div className="landing-quickstart-copy flex flex-col gap-(--sp-1-5) min-w-0">
                 <h2 className="landing-quickstart-title">{localized("quickstart_title")}</h2>
                 <p className="landing-quickstart-body">{localized("quickstart_body")}</p>
               </div>

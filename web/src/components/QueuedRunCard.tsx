@@ -1,3 +1,5 @@
+import "../styles/features/queued-run.css";
+
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DaemonNodeMonitorRecord } from "../types";
@@ -42,16 +44,16 @@ export function QueuedRunCard({ queued, node, onCancel }: {
 
   return (
     <section className="queued-run" data-cause={queued.cause} aria-label={t("thread.execution_queued")}>
-      <header className="queued-run-head">
+      <header className="queued-run-head inline-cluster">
         <StateMark tone={offline ? "warn" : "neutral"} shape="dashed" />
         <strong className="queued-run-label">{t("thread.execution_queued")}</strong>
         {/* Visual only: a counter inside a live region would be announced
             every second. The status sentence below carries the meaning. */}
-        {waited ? <span className="queued-run-wait tnum" aria-hidden="true">{waited}</span> : null}
+        {waited ? <span className="queued-run-wait tnum ms-auto meta-text" aria-hidden="true">{waited}</span> : null}
       </header>
       <ol className="queued-run-steps" aria-label={t("thread.queue_steps_label")}>
         {STEPS.map((step) => (
-          <li key={step} className="queued-run-step" data-step={step} aria-current={step === "queued" ? "step" : undefined}>
+          <li key={step} className="queued-run-step inline-flex items-center gap-(--sp-1-5)" data-step={step} aria-current={step === "queued" ? "step" : undefined}>
             <span className="queued-run-dot" aria-hidden="true" />
             {t(`thread.queue_step_${step}`)}
           </li>
@@ -60,7 +62,7 @@ export function QueuedRunCard({ queued, node, onCancel }: {
       <p className="queued-run-cause" role="status">
         {t(offline ? "thread.queue_cause_offline" : "thread.queue_cause_dispatch", { computer })}
       </p>
-      <div className="queued-run-actions">
+      <div className="queued-run-actions flex flex-wrap items-center gap-(--sp-3)">
         {onCancel ? (
           <Button type="button" variant="outline" size="dense" onClick={onCancel}>
             {t("thread.queue_cancel")}

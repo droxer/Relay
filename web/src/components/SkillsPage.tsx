@@ -1,5 +1,6 @@
 "use client";
 
+import "../styles/features/view-toggle.css";
 import "../styles/features/skills.css";
 
 import { SkillLoadError } from "./SkillLoadError";
@@ -425,7 +426,7 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
   }
 
   const headerActions = (
-    <div className="skills-header-actions">
+    <div className="skills-header-actions inline-flex items-center gap-(--sp-2)">
       <ContextHelp topic="skills" />
       {skills.length > 0 && <div className="view-toggle" role="group" aria-label={t("skills.view_label")}>
         <Button
@@ -479,8 +480,8 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
         <span>{grantStatusText(skill)}</span>
       </p>
       <section className="skill-access-section">
-        <div className="skill-access-head">
-          <div className="skill-access-title-row">
+        <div className="skill-access-head flex flex-wrap items-center justify-between gap-y-(--sp-2) gap-x-(--sp-3)">
+          <div className="skill-access-title-row inline-flex items-center gap-(--sp-2) min-w-0">
             <h3>{t("skills.my_agents_access")}</h3>
             <Badge
               variant={isSkillGrantedToViewer(skill) ? "success" : "neutral"}
@@ -538,7 +539,7 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
           </div>
         ) : null}
         {enabledOwnAgents.length ? (
-          <div className="skill-quick-agents" role="group" aria-label={t("skills.my_agents_access")}>
+          <div className="skill-quick-agents inline-cluster flex-wrap" role="group" aria-label={t("skills.my_agents_access")}>
             {enabledOwnAgents.slice(0, 12).map((agent) => {
               const state = skillAccess?.agentStateById.get(agent.id);
               const isGranted = state ? state.isAutoGranted : skill.grantedAgentIds.includes(agent.id);
@@ -568,11 +569,11 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
                   onClick={() => void toggleSingleAgentAccess(agent.id)}
                 >
                   <RosterAgentMark agent={agent} />
-                  <span className="skill-quick-agent-name" translate="no">{agent.displayName}</span>
+                  <span className="skill-quick-agent-name min-w-0 truncate" translate="no">{agent.displayName}</span>
                   {isGranted ? (
                     <ActionApprove size={ICON.xs} className="skill-quick-agent-check" aria-hidden="true" />
                   ) : hasManualOverride ? (
-                    <span className="skill-quick-agent-manual">{t("skills.manual_only_badge")}</span>
+                    <span className="skill-quick-agent-manual meta-text flex-none">{t("skills.manual_only_badge")}</span>
                   ) : null}
                 </button>
               );
@@ -594,7 +595,7 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
       </section>
       <section>
         <h3>{t("skills.bundle")}</h3>
-        <ul className="skill-file-list">
+        <ul className="skill-file-list m-0 p-0 list-none">
           {skill.files.map((file) => (
             <li key={file.path}>
               <button
@@ -612,7 +613,7 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
       <section>
         <h3>{t("skills.revision_history")}</h3>
         {owned ? <p className="skill-muted">{t("skills.stable_delivery_note")}</p> : null}
-        <ol className="skill-revisions">
+        <ol className="skill-revisions m-0 p-0 list-none">
           {[...skill.revisions, ...(olderRevisions.data?.pages.flatMap(page => page.revisions) ?? [])].map((revision) => (
             <li key={revision.id}>
               <strong>v{revision.revision}</strong>
@@ -620,7 +621,7 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
               {/* The shared instant format ("Sep 23, 01:30 AM"), not a raw
                   numeric date: every other timestamp in the app reads
                   this way, and a bundle can take several revisions a day. */}
-              <time className="tnum" dateTime={revision.createdAt}>
+              <time className="tnum meta-text" dateTime={revision.createdAt}>
                 {compactDate(revision.createdAt, i18n.language)}
               </time>
               {revision.id === skill.stableRevisionId ? (
@@ -897,9 +898,9 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
               const listId = `${drawerId}-group-${group.key}`;
               const groupLabel = (
                 <>
-                  <span className="skills-roster-group-name" translate={group.label ? "no" : undefined} title={label}>{label}</span>
+                  <span className="skills-roster-group-name truncate min-w-0" translate={group.label ? "no" : undefined} title={label}>{label}</span>
                   {group.qualifier ? (
-                    <span className="skills-roster-group-repo" translate="no" title={group.qualifier}>{group.qualifier}</span>
+                    <span className="skills-roster-group-repo truncate min-w-0" translate="no" title={group.qualifier}>{group.qualifier}</span>
                   ) : null}
                   <span className="skills-roster-group-count tnum">{group.skills.length}</span>
                 </>
@@ -942,7 +943,7 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
                           aria-current={selectedId === item.id ? "page" : undefined}
                           onClick={() => onSelectSkill(item.id)}
                         >
-                          <span className="skills-roster-row-name">{item.displayName}</span>
+                          <span className="skills-roster-row-name primary-label truncate">{item.displayName}</span>
                           <span className="skills-roster-row-meta">
                             <span>{t(`skills.visibility.${item.visibility}`)}</span>
                             <span aria-hidden="true"> · </span>
@@ -1049,7 +1050,7 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
           subtitle={t("skills.publish_subtitle")}
           width="form"
           closeLabel={t("skills.close")}
-          bodyClassName="skill-drawer"
+          bodyClassName="skill-drawer adm-form"
           footer={
             repositoryResult ? (
               <Button size="cta" onClick={resetCreate} disabled={busy}>{t("skills.close")}</Button>
@@ -1077,13 +1078,13 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
             {repositoryResult ? (
               <div className="skill-import-results">
                 <p role="status">{t("skills.imported_count", { count: repositoryResult.skills.length })}</p>
-                <ul className="skill-file-list">
+                <ul className="skill-file-list m-0 p-0 list-none">
                   {repositoryResult.skills.map((item) => <li key={item.id}>{item.displayName}</li>)}
                 </ul>
                 {repositoryResult.failed.length ? (
                   <>
                     <h3>{t("skills.import_failed_count", { count: repositoryResult.failed.length })}</h3>
-                    <ul className="skill-file-list">
+                    <ul className="skill-file-list m-0 p-0 list-none">
                       {repositoryResult.failed.map((item) => (
                         <li key={item.subpath}>
                           <code>{item.subpath || "/"}</code>

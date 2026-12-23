@@ -1,0 +1,173 @@
+@import "./teams-profile-roster.css";
+
+/* Team membership editor (TeamMemberPicker): the crew as one short list —
+   only the agents on the team, the lead marked on its own row — and one
+   dashed "Add member" row that opens the roster for everyone else. */
+.team-member-picker {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.team-member-picker-legend {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+  padding: 0;
+  color: var(--ink-2);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+}
+
+.team-member-picker-legend .tnum {
+  color: var(--ink-3);
+}
+
+.team-member-rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: var(--hairline);
+  border-radius: var(--r-2);
+  background: var(--surface-0);
+}
+
+.team-member-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);
+}
+
+.team-member-row + .team-member-row {
+  border-top: var(--hairline-soft);
+}
+
+/* "Make lead" is a secondary action on every non-lead row: quiet until the
+   row is hovered or the control is focused, so the list reads as names. */
+.team-member-row-lead {
+  color: var(--ink-3);
+  opacity: 0;
+  transition: opacity var(--t-fast) var(--ease);
+}
+
+.team-member-row:hover .team-member-row-lead,
+.team-member-row-lead:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .team-member-row-lead { opacity: 1; }
+}
+
+.team-member-row-remove {
+  display: grid;
+  place-items: center;
+  width: var(--control-h-2xs);
+  height: var(--control-h-2xs);
+  padding: 0;
+  border-radius: var(--r-1);
+  color: var(--ink-3);
+}
+
+.team-member-row-remove:hover {
+  color: var(--ink-1);
+  background: var(--surface-2);
+}
+
+.team-member-add {
+  width: 100%;
+  border-style: dashed;
+  background: transparent;
+  color: var(--ink-2);
+}
+
+.team-member-add:hover {
+  border-color: var(--line-strong);
+  color: var(--ink-1);
+}
+
+.team-member-add-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: inherit;
+}
+
+.team-profile-inline-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding-top: var(--sp-4);
+  border-top: var(--hairline-soft);
+}
+
+.team-profile-inline-actions-spacer {
+  flex: 1;
+}
+
+/* Delete in the edit row: a quiet ghost in error ink, the far side of the
+   spacer from Save. */
+.team-profile-delete {
+  color: var(--err);
+}
+
+@media (max-width: 1100px) {
+  .teams-roster {
+    flex-shrink: 0;
+    max-height: 46vh;
+  }
+
+  .teams-detail {
+    min-height: 60vh;
+    overflow: visible;
+  }
+
+  /* The page scrolls here, not the record: grow to fill the pane but never
+     shrink under the content. The desktop `min-height: 0` let the record
+     (overflow: hidden) shrink to the pane and clip the members' last cards
+     with no scroll that could reach them. */
+  .teams-detail > .workspace-page {
+    flex: 1 0 auto;
+  }
+}
+
+@media (max-width: 820px) {
+  .teams-page[data-view="list"] .teams-detail {
+    display: none;
+  }
+
+  .teams-page[data-view="detail"] .teams-roster {
+    display: none;
+  }
+
+  .teams-page[data-view="detail"] .teams-detail {
+    min-height: 0;
+  }
+
+  /* No row padding here: the row's button already carries the inset (it is
+     the focus target), and padding both stacked them into a 93px row — half
+     again the agent roster's next door. The 44px touch floor comes from the
+     button itself. */
+
+  .team-profile-inline-actions {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+
+  .team-profile-inline-actions > button {
+    width: 100%;
+  }
+
+  .team-profile-inline-actions-spacer {
+    display: none;
+  }
+
+}

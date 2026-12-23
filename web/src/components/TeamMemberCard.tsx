@@ -70,9 +70,9 @@ function TeamMemberCardHead({ member, config, lead, nameId, side }: {
         imageUrl={member.profileImageUrl}
         name={member.displayName}
       />
-      <span className="team-work-member-identity">
-        <span className="team-work-member-name">
-          <strong id={nameId}>{member.displayName}</strong>
+      <span className="team-work-member-identity grid gap-(--sp-1) min-w-0">
+        <span className="team-work-member-name inline-cluster flex-wrap min-w-0">
+          <strong className="primary-name min-w-0 truncate" id={nameId}>{member.displayName}</strong>
           {lead ? <LeadBadge /> : null}
           <AgentRoleMeta identity={roleIdentity} className="team-work-member-role" />
           {member.enabled === false ? <TonePill tone="neutral" label={t("teams.disabled")} /> : null}
@@ -143,8 +143,8 @@ function TeamMemberContractFields({ config, lead, idBase, disabled, onChange }: 
         />
       </Field>
       {lead ? null : (
-        <div className="team-work-flags">
-          <label className="team-work-flag">
+        <div className="team-work-flags flex flex-wrap gap-y-(--sp-2) gap-x-(--sp-5)">
+          <label className="team-work-flag option-flag">
             <Checkbox
               checked={onRequest}
               disabled={disabled}
@@ -157,7 +157,7 @@ function TeamMemberContractFields({ config, lead, idBase, disabled, onChange }: 
             />
             <span>{t("team_work.on_request")}</span>
           </label>
-          <label className="team-work-flag">
+          <label className="team-work-flag option-flag">
             <Checkbox
               checked={isRequired(config)}
               disabled={onRequest || disabled}
@@ -186,7 +186,7 @@ function TeamMemberSummary({ config, lead }: {
         ? t("team_work.required")
         : t("team_work.optional");
   return (
-    <div className="team-work-member-body">
+    <div className="team-work-member-body grid gap-(--sp-3) min-w-0">
       {config.responsibility?.trim() ? (
         <p className="team-work-member-responsibility">{config.responsibility}</p>
       ) : (
@@ -194,11 +194,11 @@ function TeamMemberSummary({ config, lead }: {
       )}
       {outputs.length ? (
         <div className="team-work-member-outputs">
-          <span>{t("team_work.outputs")}</span>
+          <span className="muted-micro">{t("team_work.outputs")}</span>
           <ul>{outputs.map((output, index) => <li key={index}>{output}</li>)}</ul>
         </div>
       ) : null}
-      {participation ? <p className="team-work-member-participation">{participation}</p> : null}
+      {participation ? <p className="team-work-member-participation secondary-label m-0">{participation}</p> : null}
     </div>
   );
 }
@@ -271,7 +271,7 @@ export function TeamMemberCard({ member, config, lead, canEdit, saving, onEditin
             disabled={saving}
             onChange={setDraft}
           />
-          <div className="team-work-member-actions">
+          <div className="team-work-member-actions flex justify-end gap-(--sp-2)">
             <Button type="button" variant="ghost" disabled={saving} onClick={() => setEditing(null)}>
               {t("dialog.cancel")}
             </Button>

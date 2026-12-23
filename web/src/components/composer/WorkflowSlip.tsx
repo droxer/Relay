@@ -162,7 +162,7 @@ export function WorkflowSlip({
 
   return (
     <section className="composer-slip workflow-slip" aria-labelledby={headingId} data-state={detail.rawStatus}>
-      <div className="composer-slip-head">
+      <div className="composer-slip-head inline-cluster min-w-0">
         <h2 id={headingId} ref={headingRef} tabIndex={-1} className="composer-slip-title">
           {asked ? t("workflow.question_title", position)
             : gate ? t("workflow.gate_title", position) : t("workflow.blocked_title", position)}
@@ -242,7 +242,7 @@ export function WorkflowSlip({
               onClick={() => void act(choice.kind, choice.answer)}
             >
               <span className="awaiting-input-choice-label">{choice.label}</span>
-              <span className="awaiting-input-choice-effect">{choice.effect}</span>
+              <span className="awaiting-input-choice-effect meta-text whitespace-nowrap">{choice.effect}</span>
               <ActionSend className="awaiting-input-choice-send" size={ICON.sm} aria-hidden="true" />
             </button>
           </li>
@@ -250,7 +250,7 @@ export function WorkflowSlip({
       </ul> : null}
       {/* On a Thread, the slip docks inside the message form. */}
       {asked ? (
-        <div className="workflow-slip-answer">
+        <div className="workflow-slip-answer inline-cluster">
           <Textarea
             value={draft}
             onChange={(event) => setDraft(event.target.value)}

@@ -205,7 +205,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
                 data-tone={isDangerConfirm ? "danger" : undefined}
                 initialFocus={initialFocusRef}
               >
-                <div className="dialog-title-row">
+                <div className="dialog-title-row flex items-start gap-(--sp-3)">
                   {isDangerConfirm ? (
                     <StatusWarn size={ICON.lg} className="dialog-danger-icon" aria-hidden="true" />
                   ) : null}

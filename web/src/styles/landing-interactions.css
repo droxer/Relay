@@ -186,7 +186,7 @@
     margin: var(--sp-3) 0 0;
     max-width: 65ch;
     font-size: var(--ld-fs-ui);
-    line-height: 1.7;
+    line-height: var(--leading-long-form);
     color: var(--ld-body);
   }
 
@@ -195,7 +195,7 @@
     margin: 0;
     max-width: 65ch;
     font-size: var(--ld-fs-ui);
-    line-height: 1.7;
+    line-height: var(--leading-long-form);
     color: var(--ld-body);
     text-wrap: pretty;
   }

@@ -1,5 +1,8 @@
 "use client";
 
+import nodeStyles from "./WorkflowGraphNode.module.css";
+import styles from "./WorkflowGraph.module.css";
+import controls from "./WorkflowGraphControls.module.css";
 import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { WorkflowRun } from "relay-core";
@@ -44,26 +47,26 @@ const STEP_STATE_KEY: Record<WorkflowStepState, string> = {
 function StepStateGlyph({ state, index }: { state?: WorkflowStepState; index: number }) {
   if (!state) {
     return (
-      <span className="workflow-graph-step-num tnum" aria-hidden="true">
+      <span className={`${nodeStyles.stepNum} tnum`} aria-hidden="true">
         {index + 1}
       </span>
     );
   }
   switch (state) {
     case "done":
-      return <StatusOk size={ICON.sm} className="workflow-graph-icon" data-state="done" aria-hidden="true" />;
+      return <StatusOk size={ICON.sm} className={nodeStyles.icon} data-state="done" aria-hidden="true" />;
     case "current":
-      return <span className="workflow-graph-dot workflow-graph-dot--live" data-state="current" aria-hidden="true" />;
+      return <span className={`${nodeStyles.dot} ${nodeStyles.dotLive}`} data-state="current" aria-hidden="true" />;
     case "waiting":
-      return <StatusWarn size={ICON.sm} className="workflow-graph-icon" data-state="waiting" aria-hidden="true" />;
+      return <StatusWarn size={ICON.sm} className={nodeStyles.icon} data-state="waiting" aria-hidden="true" />;
     case "blocked":
-      return <StatusError size={ICON.sm} className="workflow-graph-icon" data-state="blocked" aria-hidden="true" />;
+      return <StatusError size={ICON.sm} className={nodeStyles.icon} data-state="blocked" aria-hidden="true" />;
     case "cancelled":
-      return <StatusCancelled size={ICON.sm} className="workflow-graph-icon" data-state="cancelled" aria-hidden="true" />;
+      return <StatusCancelled size={ICON.sm} className={nodeStyles.icon} data-state="cancelled" aria-hidden="true" />;
     case "queued":
-      return <span className="workflow-graph-dot workflow-graph-dot--queued" data-state="queued" aria-hidden="true" />;
+      return <span className={`${nodeStyles.dot} ${nodeStyles.dotQueued}`} data-state="queued" aria-hidden="true" />;
     default:
-      return <span className="workflow-graph-dot workflow-graph-dot--pending" data-state="pending" aria-hidden="true" />;
+      return <span className={`${nodeStyles.dot} ${nodeStyles.dotPending}`} data-state="pending" aria-hidden="true" />;
   }
 }
 
@@ -217,7 +220,7 @@ export function WorkflowGraph(props: WorkflowGraphProps) {
 
   return (
     <div
-      className="workflow-graph"
+      className={styles.graph}
       data-compact={compact ? "true" : undefined}
       data-no-header={hideHeader ? "true" : undefined}
       data-mode={props.mode}
@@ -225,15 +228,16 @@ export function WorkflowGraph(props: WorkflowGraphProps) {
       aria-label={t("workflow.graph_label")}
     >
       {!hideHeader ? (
-        <div className="workflow-graph-header">
-          <span className="workflow-graph-title">{title}</span>
-          {subtitle ? <span className="workflow-graph-subtitle">{subtitle}</span> : null}
+        <div className={styles.header}>
+          <span className={styles.title}>{title}</span>
+          {subtitle ? <span className={styles.subtitle}>{subtitle}</span> : null}
         </div>
       ) : null}
 
       <div
         ref={viewportRef}
-        className="workflow-graph-viewport"
+        className={styles.viewport}
+        data-workflow-graph-viewport=""
         data-dragging={dragging ? "true" : undefined}
         tabIndex={0}
         onPointerDown={handlePointerDown}
@@ -243,11 +247,11 @@ export function WorkflowGraph(props: WorkflowGraphProps) {
         onLostPointerCapture={handlePointerEnd}
       >
         <div
-          className="workflow-graph-stage-box"
+          className={styles.stageBox}
           style={{ width: `${scaledWidth}px`, height: `${scaledHeight}px` }}
         >
           <div
-            className="workflow-graph-canvas"
+            className={styles.canvas}
             style={{
               width: `${layout.width}px`,
               height: `${layout.height}px`,
@@ -255,19 +259,19 @@ export function WorkflowGraph(props: WorkflowGraphProps) {
             } as CSSProperties}
           >
             <svg
-              className="workflow-graph-edges"
+              className={styles.edges}
               width={layout.width}
               height={layout.height}
               viewBox={`0 0 ${layout.width} ${layout.height}`}
               aria-hidden="true"
             >
               {layout.edges.map(edge => (
-                <g key={edge.id} className="workflow-graph-edge-group" data-kind={edge.kind} data-completed={edge.completed ? "true" : undefined}>
-                  <path d={edge.path} className="workflow-graph-edge" />
+                <g key={edge.id} className={styles.edgeGroup} data-kind={edge.kind} data-completed={edge.completed ? "true" : undefined}>
+                  <path d={edge.path} className={styles.edge} />
                   {edge.kind === "loop" ? (
                     <path
                       d={`M ${edge.to.x - 4} ${edge.to.y + 6} L ${edge.to.x} ${edge.to.y + 1} L ${edge.to.x + 4} ${edge.to.y + 6}`}
-                      className="workflow-graph-edge-arrow"
+                      className={styles.edgeArrow}
                     />
                   ) : null}
                 </g>
@@ -279,7 +283,7 @@ export function WorkflowGraph(props: WorkflowGraphProps) {
                       cx={stage.leftPort.x}
                       cy={stage.leftPort.y}
                       r={3.5}
-                      className="workflow-graph-port"
+                      className={styles.port}
                     />
                   ) : null}
                   {stage.rightPort ? (
@@ -287,7 +291,7 @@ export function WorkflowGraph(props: WorkflowGraphProps) {
                       cx={stage.rightPort.x}
                       cy={stage.rightPort.y}
                       r={3.5}
-                      className="workflow-graph-port"
+                      className={styles.port}
                       data-completed={stage.steps.every(step => step.state === "done") ? "true" : undefined}
                     />
                   ) : null}
@@ -298,7 +302,7 @@ export function WorkflowGraph(props: WorkflowGraphProps) {
             {layout.edges.filter(edge => edge.kind === "loop" && edge.loopLabel && edge.labelPoint).map(edge => (
               <span
                 key={`label-${edge.id}`}
-                className="workflow-graph-loop-badge tnum"
+                className={`${styles.loopBadge} tnum`}
                 style={{ left: `${edge.labelPoint!.x}px`, top: `${edge.labelPoint!.y}px` }}
               >
                 {edge.loopLabel}
@@ -322,10 +326,10 @@ export function WorkflowGraph(props: WorkflowGraphProps) {
         </div>
       </div>
 
-      <div className="workflow-graph-controls" role="group" aria-label={t("workflow.graph_controls")}>
+      <div className={controls.controls} role="group" aria-label={t("workflow.graph_controls")}>
         <button
           type="button"
-          className="workflow-graph-control-btn"
+          className={controls.controlBtn}
           onClick={handleFit}
           aria-label={t("workflow.graph_fit")}
           title={t("workflow.graph_fit")}
@@ -334,10 +338,10 @@ export function WorkflowGraph(props: WorkflowGraphProps) {
             <path d="M2.5 5.5V3.5C2.5 2.95 2.95 2.5 3.5 2.5H5.5M10.5 2.5H12.5C13.05 2.5 13.5 2.95 13.5 3.5V5.5M13.5 10.5V12.5C13.5 13.05 13.05 13.5 12.5 13.5H10.5M5.5 13.5H3.5C2.95 13.5 2.5 13.05 2.5 12.5V10.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
           </svg>
         </button>
-        <div className="workflow-graph-zoom-group">
+        <div className={controls.zoomGroup}>
           <button
             type="button"
-            className="workflow-graph-control-btn"
+            className={controls.controlBtn}
             onClick={() => setZoom(current => clampZoom(current - ZOOM_STEP))}
             disabled={zoom <= ZOOM_MIN}
             aria-label={t("workflow.graph_zoom_out")}
@@ -349,7 +353,7 @@ export function WorkflowGraph(props: WorkflowGraphProps) {
           </button>
           <button
             type="button"
-            className="workflow-graph-control-btn"
+            className={controls.controlBtn}
             onClick={() => setZoom(current => clampZoom(current + ZOOM_STEP))}
             disabled={zoom >= ZOOM_MAX}
             aria-label={t("workflow.graph_zoom_in")}
@@ -402,24 +406,24 @@ function WorkflowGraphStage({
 
     const nodeContent = (
       <>
-        <span className="workflow-graph-node-lead">
+        <span className={nodeStyles.nodeLead}>
           <StepStateGlyph state={step.state} index={step.index} />
-          <span className="workflow-graph-node-text">
-            <span className="workflow-graph-node-name">{step.name}</span>
-            <span className="workflow-graph-node-meta">
+          <span className={nodeStyles.nodeText}>
+            <span className={nodeStyles.nodeName}>{step.name}</span>
+            <span className={nodeStyles.nodeMeta}>
               <WorkflowAgentFace imageUrl={agentImage?.(step.agentId)} />
-              <span className="workflow-graph-node-owner">{owner}</span>
+              <span className="min-w-0 truncate">{owner}</span>
             </span>
           </span>
         </span>
-        <span className="workflow-graph-node-trail">
+        <span className={nodeStyles.nodeTrail}>
           {step.requiresApproval ? (
-            <ComposerPermissionShield size={ICON.xs} className="workflow-graph-gate-icon" aria-hidden="true" />
+            <ComposerPermissionShield size={ICON.xs} className={nodeStyles.gateIcon} aria-hidden="true" />
           ) : null}
           {step.durationLabel ? (
-            <span className="workflow-graph-duration tnum">{step.durationLabel}</span>
+            <span className={`${nodeStyles.duration} tnum`}>{step.durationLabel}</span>
           ) : step.isReview ? (
-            <span className="workflow-graph-badge">{t("workflow.graph_review_badge")}</span>
+            <span className={nodeStyles.badge}>{t("workflow.graph_review_badge")}</span>
           ) : null}
         </span>
       </>
@@ -429,7 +433,7 @@ function WorkflowGraphStage({
       return (
         <button
           type="button"
-          className="workflow-graph-node"
+          className={styles.node}
           style={boxStyle}
           data-state={step.state}
           data-gate={step.requiresApproval ? "true" : undefined}
@@ -446,7 +450,7 @@ function WorkflowGraphStage({
 
     return (
       <div
-        className="workflow-graph-node"
+        className={styles.node}
         style={boxStyle}
         data-state={step.state}
         data-gate={step.requiresApproval ? "true" : undefined}
@@ -462,17 +466,17 @@ function WorkflowGraphStage({
 
   return (
     <div
-      className="workflow-graph-group"
+      className={styles.group}
       style={boxStyle}
       data-collapsed={stage.collapsed ? "true" : undefined}
       data-state={groupState}
     >
-      <div className="workflow-graph-group-tab">
-        <span className="workflow-graph-group-label">{groupLabel}</span>
+      <div className={styles.groupTab}>
+        <span className={styles.groupLabel}>{groupLabel}</span>
         {!stage.collapsed ? (
           <button
             type="button"
-            className="workflow-graph-group-toggle"
+            className={styles.groupToggle}
             onClick={onToggleCollapse}
             aria-expanded="true"
           >
@@ -481,12 +485,12 @@ function WorkflowGraphStage({
         ) : null}
       </div>
 
-      <div className="workflow-graph-group-body">
+      <div className={styles.groupBody}>
         {stage.collapsed ? (
-          <div className="workflow-graph-group-summary">
-            <div className="workflow-graph-group-summary-row">
+          <div className={styles.groupSummary}>
+            <div className="inline-cluster">
               <StepStateGlyph state={groupState} index={stage.steps[0].index} />
-              <span className="workflow-graph-group-summary-text tnum">
+              <span className="primary-label tnum">
                 {isRun
                   ? t("workflow.graph_group_completed", { done: stage.doneCount, total: stage.steps.length })
                   : t("workflow.graph_group_steps", { count: stage.steps.length })}
@@ -494,7 +498,7 @@ function WorkflowGraphStage({
             </div>
             <button
               type="button"
-              className="workflow-graph-group-expand"
+              className={styles.groupExpand}
               onClick={onToggleCollapse}
               aria-expanded="false"
             >
@@ -502,7 +506,7 @@ function WorkflowGraphStage({
             </button>
           </div>
         ) : (
-          <div className="workflow-graph-group-list">
+          <div className={styles.groupList}>
             {stage.steps.map(step => {
               const selected = selectedStepId === step.id;
               const owner = agentName(step.agentId);
@@ -511,16 +515,16 @@ function WorkflowGraphStage({
               const ariaLabel = [step.name, stateLabel, owner, extra].filter(Boolean).join(" · ");
               const rowContent = (
                 <>
-                  <span className="workflow-graph-node-lead">
+                  <span className={nodeStyles.nodeLead}>
                     <StepStateGlyph state={step.state} index={step.index} />
-                    <span className="workflow-graph-node-name">{step.name}</span>
+                    <span className={nodeStyles.nodeName}>{step.name}</span>
                   </span>
-                  <span className="workflow-graph-node-trail">
+                  <span className={nodeStyles.nodeTrail}>
                     {step.requiresApproval ? (
-                      <ComposerPermissionShield size={ICON.xs} className="workflow-graph-gate-icon" aria-hidden="true" />
+                      <ComposerPermissionShield size={ICON.xs} className={nodeStyles.gateIcon} aria-hidden="true" />
                     ) : null}
                     {step.durationLabel ? (
-                      <span className="workflow-graph-duration tnum">{step.durationLabel}</span>
+                      <span className={`${nodeStyles.duration} tnum`}>{step.durationLabel}</span>
                     ) : (
                       <WorkflowAgentFace imageUrl={agentImage?.(step.agentId)} />
                     )}
@@ -532,7 +536,7 @@ function WorkflowGraphStage({
                   <button
                     key={step.id}
                     type="button"
-                    className="workflow-graph-row"
+                    className={styles.row}
                     data-state={step.state}
                     data-gate={step.requiresApproval ? "true" : undefined}
                     data-selected={selected ? "true" : undefined}
@@ -548,7 +552,7 @@ function WorkflowGraphStage({
               return (
                 <div
                   key={step.id}
-                  className="workflow-graph-row"
+                  className={styles.row}
                   data-state={step.state}
                   data-gate={step.requiresApproval ? "true" : undefined}
                   title={ariaLabel}

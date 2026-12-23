@@ -1,0 +1,306 @@
+.computer-card-details-summary:hover {
+  background: var(--row-hover);
+  color: var(--ink-1);
+}
+
+.computer-card-details[open] .computer-card-details-summary > svg {
+  transform: rotate(180deg);
+}
+
+.computer-card-details-body {
+  display: grid;
+  gap: var(--sp-4);
+  padding-block: var(--sp-2) var(--sp-1);
+}
+
+.computer-card-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.computer-card-section-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--ink-3);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+}
+
+.computer-card-section-title {
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  color: var(--ink-3);
+}
+
+.computer-card-count {
+  color: var(--ink-2);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+}
+
+/* ---- running work ---------------------------------------------------- */
+
+.computer-run-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0 calc(var(--sp-2) * -1);
+  padding: 0;
+  list-style: none;
+}
+
+.computer-run-open {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  /* Geometry beats the Button base utilities (h-(--control-h)). */
+  height: auto;
+  padding: var(--sp-1-5) var(--sp-2);
+  border: var(--sp-hairline) solid transparent;
+  border-radius: var(--r-2);
+  background: transparent;
+  color: var(--ink-2);
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
+  text-align: left;
+}
+
+button.computer-run-open {
+  cursor: pointer;
+}
+
+button.computer-run-open:hover {
+  background: var(--row-hover);
+}
+
+.computer-run-mark {
+  --mark-accent: var(--live);
+}
+
+/* The goal is what the reader came for; the runtime is its attribution. */
+
+.computer-run-goal {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-1);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-track);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- runtimes -------------------------------------------------------- */
+
+.computer-runtime-list[data-compact="true"] .computer-runtime-name {
+  color: var(--ink-3);
+}
+
+.computer-runtime-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-4);
+  padding: var(--sp-3) 0;
+  border-block-start: var(--hairline-soft);
+}
+
+.computer-runtime-name {
+  color: var(--ink-1);
+  font: var(--type-meta);
+}
+
+[data-runtime-controls] .computer-card-section-title {
+  color: var(--ink-1);
+  font: var(--type-body);
+  font-weight: 600;
+  letter-spacing: var(--type-body-track);
+}
+
+[data-runtime-controls] .computer-runtime-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  min-height: var(--touch-target);
+}
+
+[data-runtime-controls] .computer-runtime-name {
+  font: var(--type-body);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.computer-runtime-health,
+.computer-runtime-control,
+.computer-runtime-feedback {
+  color: var(--ink-2);
+  font: var(--type-meta);
+}
+
+.computer-runtime-health > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.computer-runtime-control {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  /* Keep the switch's expanded 44px touch-target pseudo-element inside the row. */
+  padding-inline-end: var(--sp-2);
+}
+
+.computer-runtime-feedback {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.computer-runtime-feedback[role="alert"] {
+  color: var(--err);
+}
+
+/* Subscription usage sits inside a quiet recessed well so each runtime's
+   quota windows group tightly under their own row rather than floating loose
+   across the divider. Heading and values use the micro/meta ladder strictly:
+   500 for structural labels & figures, 400 in --ink-4 for timestamps and
+   unavailable footnotes. */
+.computer-usage,
+.computer-usage-unavailable {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.computer-usage {
+  margin-block: var(--sp-2) 0;
+  padding: var(--sp-2) var(--sp-3) var(--sp-3);
+  border: var(--hairline-soft);
+  border-radius: var(--r-2);
+  background: color-mix(in srgb, var(--surface-0) 60%, var(--surface-1));
+}
+
+.computer-usage-heading,
+.computer-usage-value {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-1) var(--sp-3);
+}
+
+.computer-usage-heading {
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin-block-end: var(--sp-2);
+  padding-block-end: var(--sp-1-5);
+  border-block-end: var(--hairline-soft);
+}
+
+.computer-usage-value {
+  align-items: baseline;
+  align-self: end;
+}
+
+.computer-usage-label {
+  min-width: 0;
+  color: var(--ink-2);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  overflow-wrap: anywhere;
+}
+
+.computer-usage-percent {
+  color: var(--ink-1);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+  white-space: nowrap;
+}
+
+.computer-usage-percent[data-tone="idle"] {
+  color: var(--ink-3);
+}
+
+.computer-usage-percent[data-tone="near"] {
+  color: var(--warn);
+}
+
+.computer-usage-percent[data-tone="full"] {
+  color: var(--err);
+}
+
+.computer-usage-windows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  row-gap: var(--sp-3);
+  column-gap: var(--sp-5);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.computer-usage-window {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: var(--sp-1-5);
+  min-width: 0;
+}
+
+.computer-usage-meter {
+  --usage-fill: var(--brand-lead);
+  --usage-track: color-mix(in srgb, var(--ink-1) 11%, transparent);
+  display: block;
+  appearance: none;
+  inline-size: 100%;
+  block-size: var(--sp-1-5);
+  margin: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--usage-track);
+}
+
+.computer-usage-meter[data-tone="near"] { --usage-fill: var(--warn); }
+.computer-usage-meter[data-tone="full"] { --usage-fill: var(--err); }
+
+.computer-usage-meter::-webkit-meter-bar {
+  height: 100%;
+  border: 0;
+  border-radius: inherit;
+  background: var(--usage-track);
+}
+
+.computer-usage-meter::-webkit-meter-optimum-value {
+  border-radius: inherit;
+  background: var(--usage-fill);
+}
+
+.computer-usage-meter::-moz-meter-bar {
+  border-radius: inherit;
+  background: var(--usage-fill);
+}
+
+.computer-usage-unavailable {
+  margin: var(--sp-0-5) 0 0;
+  color: var(--ink-4);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+@media (max-width: 640px) {
+  [data-runtime-controls] .computer-runtime-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .computer-runtime-health {
+    grid-area: 2 / 1;
+  }
+
+  .computer-runtime-control {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+}

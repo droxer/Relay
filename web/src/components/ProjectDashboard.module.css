@@ -1,0 +1,305 @@
+@layer relay {
+  /* Dashboard: attention, project lead, progress, and planning. */
+  .dashboard {
+    display: grid;
+    align-content: start;
+    gap: var(--sp-6);
+    min-width: 0;
+    padding: var(--sp-5) var(--page-gutter) var(--sp-7);
+  }
+
+  /* The setup review leads the page at its full width; on Settings-style
+     reading measure it left a ragged column beside nothing. */
+  .dashboard > :global(.project-setup-panel) {
+    max-width: none;
+    margin: 0;
+  }
+
+  /* The person's cross-project load: one quiet line, link on the right. */
+  .capacity {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2) var(--sp-3);
+    color: var(--ink-2);
+    font: var(--type-body);
+    letter-spacing: var(--type-body-track);
+  }
+
+  .capacity p {
+    margin: 0;
+  }
+
+  .capacity button {
+    color: var(--ink-1);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .progress {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-2) var(--sp-6);
+    min-width: 0;
+    padding-block: var(--sp-3);
+    border-block: var(--hairline-soft);
+    color: var(--ink-3);
+    font: var(--type-meta);
+    letter-spacing: var(--type-meta-track);
+  }
+
+  .progressCompletion {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    flex: 1 1 11rem;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  .progressCompletion :global(.adm-dash-bar) {
+    max-width: 10rem;
+  }
+
+  .progressCounts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-1) var(--sp-4);
+    margin: 0;
+  }
+
+  .progressCounts div {
+    display: flex;
+    align-items: baseline;
+    gap: var(--sp-1);
+  }
+
+  .progressCounts dd {
+    margin: 0;
+    color: var(--ink-1);
+    font-weight: 600;
+  }
+
+  .progressCounts [data-warning] dd {
+    color: var(--err);
+  }
+
+  /* The proposals wear the Settings card grammar, filling their column. */
+  .panel {
+    max-width: none;
+    min-width: 0;
+  }
+
+  /* Titled at the card-title role, so the column reads level with "Needs
+     attention" beside it rather than as a settings eyebrow. */
+  .panel :global(.workspace-dossier-section-title) {
+    color: var(--ink-1);
+    font: var(--type-heading);
+    letter-spacing: var(--type-heading-track);
+    text-transform: none;
+  }
+
+  .count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    padding-inline: var(--sp-1);
+    border-radius: var(--r-full);
+    background: var(--control-fill);
+    color: var(--ink-2);
+    font: var(--type-meta);
+    letter-spacing: var(--type-meta-track);
+  }
+
+  .suggestions {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .suggestion {
+    display: grid;
+    gap: var(--sp-2);
+    min-width: 0;
+    padding: var(--sp-4) var(--sp-5);
+    overflow-wrap: anywhere;
+  }
+
+  .suggestion + .suggestion {
+    border-top: var(--hairline);
+  }
+
+  /* Why the agent suggested it, then the way to the run that did. */
+  .suggestionMeta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--sp-1) var(--sp-3);
+  }
+
+  .suggestionSource {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink-2);
+    font: inherit;
+    letter-spacing: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+
+  .suggestionSource:hover {
+    color: var(--ink-1);
+  }
+
+  .suggestionActions {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  /* No issues yet: one centered note and the way to the board, instead of a
+     rail of zeros. */
+  .empty {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    padding-block-end: var(--sp-6);
+  }
+
+  .card {
+    min-width: 0;
+  }
+
+  .planGoal {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+
+  .tasksCreated {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-3);
+    padding: var(--sp-3) var(--sp-4);
+    border: var(--hairline);
+    border-radius: var(--r-2);
+    background: var(--surface-1);
+  }
+
+  .tasksCreated > svg {
+    color: var(--ok);
+  }
+
+  .tasksCreatedCopy {
+    flex: 1 1 13rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .tasksCreatedCopy p {
+    margin: var(--sp-1) 0 0;
+    color: var(--ink-2);
+    font: var(--type-body-sm);
+  }
+
+  .attention {
+    display: grid;
+    margin: 0 calc(-1 * var(--sp-2));
+    padding: 0;
+    list-style: none;
+  }
+
+  /* Title over reason: the card is the narrower one, so the title gets the
+     whole line instead of sharing it with the date. */
+  .attentionRow {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "dot title" ". reason" ". detail";
+    align-items: center;
+    column-gap: var(--sp-2);
+    row-gap: var(--sp-0-5);
+    width: 100%;
+    padding: var(--sp-2) var(--sp-2);
+    border: 0;
+    border-radius: var(--r-2);
+    background: transparent;
+    color: var(--ink-1);
+    font: var(--type-body);
+    letter-spacing: var(--type-body-track);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .attentionRow:hover {
+    background: var(--row-hover);
+  }
+
+  /* Bad is a hollow ring, the same shape the stage and node dots use for it. */
+  .attentionDot {
+    grid-area: dot;
+    width: var(--dot-sm);
+    height: var(--dot-sm);
+    border-radius: var(--r-full);
+    box-shadow: inset 0 0 0 var(--stroke-w) var(--tone);
+  }
+
+  .attentionTitle {
+    grid-area: title;
+    display: -webkit-box;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  /* The row is the button, so the ref rides inside it as a label, not a link. */
+  .attentionRef {
+    margin-inline-end: var(--sp-2);
+    color: var(--ink-3);
+  }
+
+  .attentionReason {
+    grid-area: reason;
+    overflow: hidden;
+    font: var(--type-body);
+    letter-spacing: var(--type-body-track);
+    color: var(--ink-3);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .attentionDetail {
+    grid-area: detail;
+    display: -webkit-box;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    font: var(--type-body-sm);
+    color: var(--ink-3);
+  }
+
+  @media (max-width: 900px) {
+    .dashboard {
+      gap: var(--sp-5);
+      padding: var(--sp-4) var(--sp-4) var(--sp-6);
+    }
+
+    /* Phone: the decision buttons share the row at touch height. */
+    .suggestionActions > :global(.project-settings-actions) {
+      flex: 1 1 auto;
+    }
+
+    .suggestionActions [data-slot="button"] {
+      flex: 1 1 0;
+      min-height: var(--touch-target);
+    }
+  }
+}

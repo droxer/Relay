@@ -47,22 +47,12 @@
 
 /* Small caps, the same tier the column header beneath it uses: the band is a
    label for a group, not a title for a page. */
-.list-group-name {
-  font: var(--type-label);
-  letter-spacing: var(--type-label-track);
-  color: var(--ink-1);
-}
 
 /* The group's WHOLE size, not the page under it — a band that counted only
    what is on screen would report a different number as the reader pages.
    Plain quiet figures beside the name, the same as the thread and agent
    rails' group counts: a boxed chip made the count the loudest thing in a
    band whose job is the name. */
-.list-group-count {
-  color: var(--ink-3);
-  font: var(--type-label);
-  letter-spacing: var(--type-label-track);
-}
 
 /* The count chip inside the thread header's Files pill: the micro role (no
    weight stacked on a raw rung), one plane — the --control-fill ink wash,
@@ -96,7 +86,6 @@
 }
 
 .list-group-add:hover { color: var(--ink-1); }
-
 
 /* The band already carries the group's own bottom edge; the pager sits under
    the rows it pages, inside the band it belongs to. */

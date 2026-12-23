@@ -32,7 +32,7 @@ import { TaskStatusIcon } from "../TaskStatusIcon";
 import { TASK_PRIORITIES, dueTone } from "../../lib/backlog";
 import { TASK_FLOW_STAGES, taskHoldAction, taskWorkflowStage } from "../../lib/taskFlow";
 import { taskDropRejection } from "../../lib/taskDrag";
-import { formatDueDate } from "./BacklogChrome";
+import { formatDueDate } from "../../lib/workspaceFormat";
 import { TaskAssignee } from "../TaskAssignee";
 import { AssignmentSelect } from "../assignment/AssignmentField";
 import {
@@ -330,7 +330,7 @@ export function InlineDue({
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
   const tone = dueTone(task);
-  const formatted = task.dueDate ? formatDueDate(task.dueDate) : null;
+  const formatted = task.dueDate ? formatDueDate(task.dueDate, i18n.language) : null;
 
   // Past due is said with a shape and a word, not with red alone.
   const overdueMark = tone === "bad" ? (

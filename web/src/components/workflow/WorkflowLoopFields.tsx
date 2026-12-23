@@ -57,7 +57,7 @@ export function WorkflowLoopFields({ steps, disabled, blockedByParallel, invalid
 
   return (
     <section className="workflow-loop-card" aria-label={t("workflow.loop_toggle")}>
-      <label className="workflow-step-flag workflow-loop-toggle">
+      <label className="workflow-step-flag workflow-loop-toggle option-flag">
         <Checkbox
           checked={Boolean(repeat)}
           disabled={disabled || (blockedByParallel && !repeat)}
@@ -65,12 +65,12 @@ export function WorkflowLoopFields({ steps, disabled, blockedByParallel, invalid
         />
         <span>{t("workflow.loop_toggle")}</span>
       </label>
-      <p className="workflow-editor-note">
+      <p className="workflow-editor-note detail-hint">
         {t(blockedByParallel && !repeat ? "workflow.loop_disabled_by_parallel" : "workflow.loop_hint")}
       </p>
       {repeat && reviewer ? (
         <div className="workflow-loop-fields">
-          <div className="workflow-loop-range">
+          <div className="workflow-loop-range grid gap-(--sp-3) min-w-0">
             <Field label={t("workflow.loop_review")} wrapper="div" error={invalidReview ? error : undefined} errorId={errorId}>
               <Select value={reviewer.id} disabled={disabled} onValueChange={chooseReviewer}>
                 <SelectTrigger className="w-full" aria-label={t("workflow.loop_review")} aria-invalid={invalidReview || undefined}

@@ -42,7 +42,13 @@ it("retries the same screen in place before falling back to a full reload", asyn
 
 it("reloads once onto the new build when a deploy removed the screen's chunk", async () => {
   const { ScreenErrorBoundary } = await import("../src/components/ScreenErrorBoundary");
-  const { CHUNK_RELOAD_KEY } = await import("../src/lib/chunkReload");
+  const chunkReload = await import("../src/lib/chunkReload");
+  const { CHUNK_RELOAD_KEY, reloadForChunkError } = chunkReload;
+  // jsdom cannot navigate. Keep the real storage and cooldown logic.
+  const reload = vi.fn();
+  const guard = vi.spyOn(chunkReload, "reloadForChunkError").mockImplementation(error =>
+    reloadForChunkError(error, { storage: window.sessionStorage, now: Date.now(), reload }),
+  );
   window.sessionStorage.removeItem(CHUNK_RELOAD_KEY);
   const report = vi.spyOn(console, "error").mockImplementation(() => {});
   function MissingChunk(): never {
@@ -50,9 +56,19 @@ it("reloads once onto the new build when a deploy removed the screen's chunk", a
     error.name = "ChunkLoadError";
     throw error;
   }
-  render(<ScreenErrorBoundary resetKey="a"><MissingChunk /></ScreenErrorBoundary>);
+  try {
+    const view = render(<ScreenErrorBoundary resetKey="a"><MissingChunk /></ScreenErrorBoundary>);
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(window.sessionStorage.getItem(CHUNK_RELOAD_KEY)).toMatch(/^\d+$/);
+    expect(report).not.toHaveBeenCalledWith("[relay] screen failed to render", expect.anything(), expect.anything());
 
-  expect(window.sessionStorage.getItem(CHUNK_RELOAD_KEY)).toMatch(/^\d+$/);
-  expect(report).not.toHaveBeenCalledWith("[relay] screen failed to render", expect.anything(), expect.anything());
-  window.sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+    view.unmount();
+    render(<ScreenErrorBoundary resetKey="a"><MissingChunk /></ScreenErrorBoundary>);
+    expect(guard).toHaveBeenCalledTimes(2);
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("alert")).toBeTruthy();
+  } finally {
+    guard.mockRestore();
+    window.sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+  }
 });

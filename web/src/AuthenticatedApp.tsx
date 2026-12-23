@@ -67,7 +67,6 @@ import { computerId as stableComputerId, computerName } from "./lib/createAgent"
 import { sessionComputer } from "./lib/workspaceScope";
 import { useWorkspaceRoute } from "./hooks/useWorkspaceRoute";
 import { loadThreadsView } from "./lib/routeChunks";
-import { OnboardingPanel } from "./components/onboarding/OnboardingPanel";
 import { DefaultAgentsPrompt } from "./components/computer/DefaultAgentsPrompt";
 import { useOnboarding } from "./hooks/useOnboarding";
 import { SETUP_STEPS, homeSetupProgressOf } from "./lib/onboarding";
@@ -89,6 +88,7 @@ import type { NotificationBellBinding } from "./components/notifications/Notific
 import type { MobileView } from "./lib/viewTypes";
 
 type UserPreferences = ReturnType<typeof useUserPreferences>;
+const OnboardingPanel = lazy(() => import("./components/onboarding/OnboardingPanel").then(module => ({ default: module.OnboardingPanel })));
 const ThreadsView = lazy(() => loadThreadsView().then((module) => ({ default: module.ThreadsView })));
 
 interface AuthenticatedAppProps {
@@ -640,21 +640,23 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
     startNewThread();
   });
   const onboardingPanel = onboarding.progress.visible && route === "main" && !requestedSessionId && user.userId ? (
-    <OnboardingPanel
-      controls={onboarding}
-      userId={user.userId}
-      onUseStarter={(text, target) => {
-        if (target) {
-          setNewThreadNodeId(target.nodeId);
-          pickAgent(target.agent);
-        }
-        composerRef.current?.setText(text);
-        composerRef.current?.focus();
-      }}
-      onOpenRoute={navigateToRoute}
-      onOpenComputers={() => navigateToRoute("computers")}
-      onChanged={() => void refresh()}
-    />
+    <Suspense fallback={null}>
+      <OnboardingPanel
+        controls={onboarding}
+        userId={user.userId}
+        onUseStarter={(text, target) => {
+          if (target) {
+            setNewThreadNodeId(target.nodeId);
+            pickAgent(target.agent);
+          }
+          composerRef.current?.setText(text);
+          composerRef.current?.focus();
+        }}
+        onOpenRoute={navigateToRoute}
+        onOpenComputers={() => navigateToRoute("computers")}
+        onChanged={() => void refresh()}
+      />
+    </Suspense>
   ) : null;
 
   const { renameThread, deleteThread, deleteDiscussions } = useThreadEditing({

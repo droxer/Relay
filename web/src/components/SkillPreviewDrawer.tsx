@@ -198,7 +198,7 @@ export function SkillPreviewDrawer({
                   <WorkspaceFileIcon name={path} size={ICON.sm} /> {path}
                 </span>
               )}
-              {file ? <span className="skill-preview-bytes">{bytes(file.bytes)}</span> : null}
+              {file ? <span className="skill-preview-bytes meta-text flex-none">{bytes(file.bytes)}</span> : null}
             </div>
             {fileQuery.isLoading ? (
               <DetailSkeleton variant="file" label={t("skills.preview_loading")} />

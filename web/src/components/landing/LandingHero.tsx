@@ -47,7 +47,7 @@ export function LandingHero({
           <div className="landing-hero-copy">
             <h1 className="landing-headline" id="landing-headline">{headline}</h1>
             <p className="landing-lede">{lede}</p>
-            <div className="landing-ctas">{actions}</div>
+            <div className="landing-ctas flex flex-wrap items-center gap-(--sp-4)">{actions}</div>
             <div className="landing-policy-links">{policies}</div>
           </div>
           <div className="landing-hero-media">{media}</div>

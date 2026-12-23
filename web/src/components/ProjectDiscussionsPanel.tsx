@@ -1,5 +1,7 @@
 "use client";
 
+import "../styles/features/project-discussions.css";
+
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
@@ -188,7 +190,7 @@ export function ProjectDiscussionsPanel({
       {phone && phoneActions && !selecting ? (
         <MobileTopbarActions>{phoneActions}</MobileTopbarActions>
       ) : null}
-      {(!empty || filtered || selecting) && <div className="project-discussions-toolbar">
+      {(!empty || filtered || selecting) && <div className="project-discussions-toolbar inline-cluster flex-wrap">
         <SearchInput
           className="list-filter-search"
           iconSize={ICON.sm}

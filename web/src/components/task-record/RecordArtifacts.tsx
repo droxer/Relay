@@ -82,7 +82,7 @@ export function RecordArtifacts({ taskId, artifactsDir, revision }: {
         ) : !artifacts ? (
           <ListSkeleton compact rows={4} label={t("backlog.artifacts_loading")} />
         ) : (
-          <p className="record-panel-note">{t("backlog.artifacts_empty")}</p>
+          <p className="record-panel-note body-hint">{t("backlog.artifacts_empty")}</p>
         )}
       </section>
     );
@@ -92,7 +92,7 @@ export function RecordArtifacts({ taskId, artifactsDir, revision }: {
     <section className={`record-artifacts${reading ? " is-reading" : ""}`} aria-label={t("backlog.artifacts")}>
       <div className="record-artifacts-list">
         <div className="record-artifacts-head">
-          <span className="record-artifacts-count tnum">{t("backlog.files_count", { count: artifacts.length })}</span>
+          <span className="meta-text tnum">{t("backlog.files_count", { count: artifacts.length })}</span>
           <Button variant="ghost" size="dense" type="button" aria-pressed={allVersions} onClick={() => setAllVersions(!allVersions)}>
             {t(allVersions ? "backlog.artifacts_latest" : "backlog.artifacts_versions")}
           </Button>
@@ -121,7 +121,7 @@ export function RecordArtifacts({ taskId, artifactsDir, revision }: {
                   <span className="record-artifact-icon" aria-hidden="true">
                     <ArtifactKindIcon kind={artifact.kind} size={ICON.md} name={fileName} contentType={artifact.contentType} />
                   </span>
-                  <span className="record-artifact-copy">
+                  <span className="record-artifact-copy label-stack">
                     <span className="record-artifact-name">{artifact.title}</span>
                     <span className="record-artifact-meta tnum">
                       {artifactShowsKind(artifact.kind) ? (
@@ -129,7 +129,7 @@ export function RecordArtifacts({ taskId, artifactsDir, revision }: {
                           {t(`artifact.kind.${artifact.kind}`, { defaultValue: artifact.kind })}
                         </span>
                       ) : null}
-                      <span className="record-artifact-meta-text">{meta}</span>
+                      <span className="min-w-0 truncate">{meta}</span>
                     </span>
                   </span>
                 </button>

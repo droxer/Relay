@@ -90,12 +90,6 @@
   gap: var(--sp-1);
 }
 
-.pref-option-label {
-  font: var(--type-label);
-  letter-spacing: var(--type-label-track);
-  color: var(--ink-1);
-}
-
 .pref-option-sub {
   font: var(--type-body);
   letter-spacing: var(--type-body-track);

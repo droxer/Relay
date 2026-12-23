@@ -64,7 +64,7 @@ function RequestDetails({ entry, t }: { entry: WaitlistEntry; t: TFunction }) {
 function StatusDetail({ entry, t }: { entry: WaitlistEntry; t: TFunction }) {
   const invite = inviteState(entry);
   return (
-    <div className="adm-waitlist-detail">
+    <div className="adm-waitlist-detail inline-cluster flex-wrap min-w-0">
       {invite === "expired" ? (
         <TonePill tone="bad" label={t("admin.waitlist.invite_expired")} />
       ) : invite === "live" && entry.inviteExpiresAt ? (
@@ -110,7 +110,7 @@ export function WaitlistGroupRecords({
   const { t } = useTranslation();
   if (compact) {
     return (
-      <ul className="adm-waitlist-records" role="list" aria-label={label}>
+      <ul className="adm-waitlist-records m-0 p-0 list-none" role="list" aria-label={label}>
         {entries.map((entry) => (
           <li key={entry.id} data-waitlist-entry={entry.id} className="adm-waitlist-record">
             <div className="adm-waitlist-record-head">

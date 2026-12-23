@@ -534,7 +534,7 @@ const ComposerView = forwardRef<ComposerHandle, {
           <MentionPopup matches={mentions.matches} onPick={mentions.pick}>
           {/* The mirror sits under the textarea inside a positioned wrapper so
               the pills track the text through resize and scroll. */}
-          <div className="composer-textarea-wrap" data-mention-ink={parsed.mentions.length > 0 && !composing ? true : undefined}>
+          <div className="composer-textarea-wrap relative grid min-w-0" data-mention-ink={parsed.mentions.length > 0 && !composing ? true : undefined}>
             <MentionHighlight ref={highlightRef} text={composerText} mentions={parsed.mentions} />
             {/* The shared Textarea, with the composer's own geometry on top:
                 this field is one of two grid-stacked layers (the other is the

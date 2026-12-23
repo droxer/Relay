@@ -121,7 +121,7 @@ export function TaskTagsField({
         />
       </div>
       {offered.length && !full ? (
-        <div className="tag-offers" role="group" aria-labelledby={listId}>
+        <div className="tag-offers grid gap-(--sp-1) min-w-0" role="group" aria-labelledby={listId}>
           <span id={listId} className="tag-offers-label">{t("tags.suggested")}</span>
           <ul className="tag-offers-list">
             {offered.map((tag) => (
@@ -135,7 +135,7 @@ export function TaskTagsField({
                   onClick={() => { commit(tag); inputRef.current?.focus(); }}
                 >
                   <TagMark tag={tag} />
-                  <span className="tag-badge-text">{tag}</span>
+                  <span className="tag-badge-text min-w-0 overflow-hidden text-ellipsis">{tag}</span>
                 </button>
               </li>
             ))}

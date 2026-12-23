@@ -97,6 +97,7 @@ for (const variant of [{mobile:false,zh:false},{mobile:true,zh:false},{mobile:tr
     await page.goto('/threads/manager-thread');expect(sent).toBe(0);
     const title=page.getByRole('textbox',{name:zh?'目标':'Goal',exact:true}).first();
     await expect(title).toHaveValue('Design login');await page.reload();await expect(title).toHaveValue('Design login');
+    await expect(page.locator(".manager-actions").first()).toHaveCSS("display", "flex");
     await title.fill('Design sign in');
     await page.getByRole('textbox',{name:zh?'描述和验收标准':'Description and acceptance criteria'}).last().fill('Reject invalid credentials');
     const assignee=page.getByRole('combobox',{name:zh?'指派智能体':'Assigned agent'}).last();
@@ -184,6 +185,7 @@ for (const width of [390, 1440]) {
     const name = page.getByRole("textbox", { name: /Bot name/ });
     const save = page.getByRole("button", { name: "Save", exact: true });
     await name.fill("Atlas");
+    await expect(page.locator(".routine-toggle")).toHaveCSS("display", "flex");
     const icons = page.getByRole("radio", { name: /Robot avatar/ });
     await expect(icons).toHaveCount(6);
     await icons.nth(2).click();
@@ -210,7 +212,7 @@ for (const width of [390, 1440]) {
     await page.getByRole("button", { name: "Delete bot" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete bot" }).click();
     await expect(create).toBeVisible();
-    expect(writes[2]).toEqual({ expectedVersion: 3, agent: null });
+    expect(writes[2]).toEqual({ expectedVersion: 3, agent: null, automationReportsEnabled: true });
     expect(badgeRequests).toEqual([]);
   });
 }

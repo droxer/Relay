@@ -190,12 +190,14 @@ export const ICON = {
  * 32, 36, 40 and 56px, so the two questions are separated here and answered
  * once each.
  *
+ *   xs  20  dense row image
  *   sm  24  inline with a line of text
  *   md  32  a list row's identity slot
  *   lg  40  a card header
  *   xl  56  an empty state or a page hero
  */
 export const AVATAR = {
+  xs: 20,
   sm: 24,
   md: 32,
   lg: 40,

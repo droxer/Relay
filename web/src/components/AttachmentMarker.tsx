@@ -34,7 +34,7 @@ export function AttachmentMarker({
           <ArtifactKindIcon kind={first.kind} name={artifactFileName(first)} contentType={first.contentType} size={ICON.sm} />
         </span>
       )}
-      <span className="attachment-marker-label">{label}</span>
+      <span className="attachment-marker-label min-w-0 truncate">{label}</span>
     </Button>
   );
 }

@@ -33,13 +33,6 @@
 .issues-band[data-status="done"] { --row-accent: var(--ok); }
 .issues-band .state-mark:not([data-shape="live"]) { --mark-accent: var(--row-accent); }
 
-.issues-band-inner {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  min-width: 0;
-}
-
 /* The intake band says why it matters without a second row of chrome. */
 .issues-band-hint {
   color: var(--ink-3);

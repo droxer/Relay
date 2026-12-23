@@ -8,8 +8,8 @@
   --queue-inset: var(--composer-radius, var(--sp-5));
   width: min(100% - var(--queue-inset) * 2, var(--thread-measure) - var(--queue-inset) * 2);
   min-width: 0;
-  margin: 0 auto -1px;
-  padding: var(--sp-1) var(--sp-2) calc(var(--sp-1) + 1px);
+  margin: 0 auto calc(-1 * var(--stroke-w));
+  padding: var(--sp-1) var(--sp-2) calc(var(--sp-1) + var(--stroke-w));
   border: var(--hairline);
   border-bottom: 0;
   border-radius: var(--r-3) var(--r-3) 0 0;
@@ -71,12 +71,6 @@
 }
 
 .message-queue-text:hover { color: var(--ink-1); }
-
-.message-queue-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-1);
-}
 
 @media (hover: hover) and (pointer: fine) {
   .message-queue-actions { opacity: 0; transition: opacity var(--t-fast) var(--ease); }
@@ -179,11 +173,6 @@
   border-radius: var(--r-2);
 }
 
-.message-queue-recipient-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .message-queue-preview { grid-column: 2 / -1; min-width: 0; padding-block: var(--sp-2); }
 .message-queue-preview p {
   margin: 0 0 var(--sp-2);

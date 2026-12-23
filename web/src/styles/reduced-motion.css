@@ -1,0 +1,14 @@
+/* Keep the final frame of entrances and exits. The dedicated layer
+   also covers higher-specificity mobile animations and stagger delays. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    animation-delay: 0.01ms;
+    transition-duration: 0.01ms;
+    transition-delay: 0.01ms;
+    scroll-behavior: auto;
+  }
+}

@@ -1,0 +1,100 @@
+@media (max-width: 820px) {
+  /* Record routes keep their in-page lead because it contains the segmented
+     tabs. The mobile topbar names the route, while this header switches the
+     record's content. (The control panel is not one of these: its sections
+     live in their own nav strip, so its content header would only restate the
+     section name the topbar already carries.) */
+  .messenger-shell[data-route="backlog"] #task-record-panel .page-header,
+  .messenger-shell[data-route="agents"] .page-header,
+  .messenger-shell[data-route="workflows"] .page-header,
+  .messenger-shell[data-route="projects"] .page-header {
+    min-height: 0;
+    justify-content: space-between;
+    align-items: flex-start;
+    border-bottom-color: var(--line-2);
+  }
+
+  .messenger-shell[data-route="backlog"] #task-record-panel .page-header-lead,
+  .messenger-shell[data-route="agents"] .page-header-lead,
+  .messenger-shell[data-route="workflows"] .page-header-lead,
+  .messenger-shell[data-route="projects"] .page-header-lead {
+    position: static;
+    width: auto;
+    height: auto;
+    padding: 0;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    border: 0;
+  }
+
+  /* Project directory: a readable two-line label and a full-row touch target.
+     The row is a Button primitive, so a11y.css's coarse-pointer floor
+     (`[data-slot="button"]`, same specificity, loaded after this file)
+     used to win and cut a one-line row to 72px; the attribute here
+     outranks it. */
+  .project-folder-select[data-slot="button"] {
+    height: auto;
+    min-height: 76px;
+    padding: var(--sp-3) var(--sp-4);
+  }
+
+  .project-folder-select > .project-folder-name {
+    grid-column: 2 / -1;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: var(--fs-title);
+    /* 16/24 — the title pairing; the 14/22 reading leading would set this
+       16px name on a 25px line and push a two-line clamp past 48px. */
+    line-height: var(--leading-title);
+  }
+
+  .project-folder-meta,
+  .project-folder-count {
+    font-size: var(--fs-2);
+    line-height: var(--leading-snug);
+  }
+
+  .project-folder-count {
+    grid-row: 2;
+    overflow-wrap: anywhere;
+    color: var(--ink-3);
+  }
+
+  .mobile-topbar button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--sp-2);
+    min-width: 0;
+    min-height: var(--touch-target);
+    padding: 0 var(--sp-3);
+    border-radius: var(--r-2);
+    color: var(--ink-2);
+    font: var(--type-label-strong);
+    letter-spacing: var(--type-label-strong-track);
+  }
+
+  .mobile-topbar button[data-help] {
+    min-width: var(--touch-target);
+  }
+
+  .mobile-topbar button span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The active topbar button is styled once, in atelier.css, on --action-soft
+     — the token palette.css designates for "active nav". An identical
+     `.mobile-topbar button.active` rule lived here too: same selector, same
+     specificity, same media query, so it won on source order alone (this file
+     imports after atelier) and silently replaced the accent tint with
+     --surface-2, while atelier's border-color/box-shadow still applied. One
+     owner per state — the duplicate is gone. */
+}

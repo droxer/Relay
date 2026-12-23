@@ -52,9 +52,9 @@ for (const mobile of [false, true]) {
     await expect(drawer.getByRole("tab", { name: "Files", exact: true })).toBeVisible();
     await drawer.getByRole("button", { name: "Close drawer", exact: true }).click();
     await expect(page).toHaveURL(url => url.pathname === tasksPath && url.searchParams.get("priority") === "high");
-    // A legacy record/tab link still resolves to this Computer's Files tab.
+    // The legacy tab name is canonicalized without changing the global scope.
     await page.goto("/tasks/ship?tab=workspace");
-    await expect(page).toHaveURL(url => url.pathname === `${tasksPath}/ship`);
+    await expect(page).toHaveURL("/tasks/ship?tab=artifacts");
     await expect(drawer.getByRole("tab", { name: "Files", exact: true })).toHaveAttribute("aria-selected", "true");
     await drawer.getByRole("button", { name: /release-notes.md/ }).click();
     await expect(drawer.getByRole("heading", { name: "Release notes", exact: true })).toBeVisible();

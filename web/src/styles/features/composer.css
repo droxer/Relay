@@ -1,1 +1,3 @@
 @import "../composer.css" layer(relay);
+@import "../composer-input.css" layer(relay);
+@import "../composer-mentions.css" layer(relay);

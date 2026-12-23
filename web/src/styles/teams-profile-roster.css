@@ -1,0 +1,194 @@
+/* The header inset is --page-gutter, shared with the agent roster and every
+   other page header; the local --sp-4 override made this the one rail whose
+   title started at a different x than its neighbours. */
+
+.teams-detail {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.teams-detail .relay-empty--fill {
+  flex: 1;
+}
+
+/* The record surface fills the pane. Without this it sized to its own content
+   — a short roster left the panel ending a third of the way down with the
+   rest of the detail pane blank, which read as an unfinished page rather than
+   as a page with room to spare. */
+.teams-detail > .workspace-page {
+  flex: 1;
+  min-height: 0;
+}
+
+.teams-page-body {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: 0;
+}
+
+/* Same rhythm as .agents-roster-list and .conversation-list: rounded rows
+   separated by a 2px gutter, inset from the panel edge. The roster used to be
+   a <Table> with a sticky "Name / Status" column header — the only one of the
+   app's four list rails that had one. Two columns do not need naming when the
+   name is the row and the status is a pill at its right edge, and the ruled
+   full-bleed stripes it brought read as a different kind of object than the
+   thread and agent rows beside it. */
+.teams-list {
+  /* Row rhythm comes from the compact scope itself — see the note on
+     .conversation-list in thread.css. */
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3) var(--sp-7);
+  list-style: none;
+}
+
+/* A team row is the same object as a thread row and an agent row — a
+   selectable list item — so it wears the same `.rail-row` shell (shell.css):
+   no border,
+   --r-2, a hover wash, and selection as wash + 2px leading accent. */
+
+/* Selection comes from `.rail-row` (tokens/base.css). */
+
+.teams-list-row-select {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  /* One cell gap across the rails — the same --sp-2 the agent row uses. */
+  gap: var(--sp-2);
+  width: 100%;
+  min-width: 0;
+  /* Geometry beats the Button base utilities (h-(--control-h)). */
+  height: auto;
+  border: 0;
+  background: transparent;
+  /* Row inset on the button, not the row — it is the focus target, so this is
+     where base.css draws the ring. See the note on .agents-roster-row-select. */
+  padding: var(--sp-row) var(--sp-3);
+  border-radius: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+/* The team's mark trails the row, where an assignee's face sits in a
+   Linear-style list — identity, not the row's lead. */
+.teams-list-mark {
+  display: inline-grid;
+  place-items: center;
+  width: var(--avatar-sm);
+  height: var(--avatar-sm);
+  border-radius: var(--r-1);
+  background: var(--surface-2);
+  color: var(--ink-1);
+  box-shadow: inset 0 0 0 var(--sp-hairline) var(--line-2);
+  transition:
+    background var(--t-fast) var(--ease),
+    box-shadow var(--t-fast) var(--ease);
+}
+
+.teams-list-row[data-selected="true"] .teams-list-mark {
+  /* Selection roles, not hand-mixes: --action-soft is the one selection wash,
+     --tone-line the one accent-edge strength (35% reads on a 1px hairline). */
+  --tone: var(--action);
+  background: var(--action-soft);
+  box-shadow: inset 0 0 0 var(--sp-hairline) var(--tone-line);
+}
+
+/* No focus ring here either — see the note on .agents-roster-row. The row's
+   focus target is the <button> inside it, and tokens/base.css is the one
+   place the ring is drawn. */
+
+.teams-list-identity {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  /* The 4px name ↔ meta rhythm the agent roster and thread rail share; 2px
+     sat below the supporting-text rhythm used everywhere else. */
+  gap: var(--sp-1);
+}
+
+/* Row's primary action — mirrors .backlog-row-title. Geometry/background here
+   (unlayered) beat the Button base utilities; focus ring comes from Button. */
+.teams-list-title {
+  justify-content: flex-start;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-1);
+  /* Same medium-weight list-rail identity as the thread rail. */
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The wash and the selection accent live on .teams-list-row above, the same
+   place the thread and agent rails put them; the button only has to not paint
+   its own ghost hover over them. No underline on hover either — neither
+   sibling rail underlines a row title, and a row is not a link. */
+.teams-list-row-select:hover {
+  background: transparent;
+}
+
+/* The row's meta line, in the same voice as .conversation-subline and
+   .agents-roster-row-meta — label role at the compact metadata rung. It read
+   as body copy here while the two rails beside it read as labels. */
+.teams-list-titleline {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+/* Team rows carry no pip, so the meta line starts flush under the name. */
+.teams-list-sub {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--sp-1-5);
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.teams-list-status {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}
+
+/* Inset fields on the surface-1 profile panel — surface-0 reads as sunken. */
+.team-profile-inline-form [data-slot="input"],
+.team-profile-inline-form [data-slot="select-trigger"] {
+  background: var(--surface-0);
+}
+
+.team-profile-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.team-profile-section-head h2 {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+
+.team-profile-section-head h2 .tnum {
+  color: var(--ink-3);
+  letter-spacing: var(--track-0);
+}

@@ -287,6 +287,8 @@ for (const theme of ["light", "dark"] as const) {
     const panel = page.getByRole("region", { name: "Next steps" });
     await expect(panel).toContainText("Your input is needed");
     await expect(panel.locator("blockquote")).toHaveText(QUESTION);
+    await expect(panel).toHaveCSS("display", "grid");
+    await expect(panel.locator("blockquote")).toHaveCSS("white-space", "pre-wrap");
     const reply = panel.getByRole("link", { name: "Reply in thread" });
     // The one filled control in the panel: answering is the way forward.
     const fill = await reply.evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -304,6 +306,7 @@ test("a finished turn prefills its suggested next step for confirmation", async 
   await page.goto(`/threads/${session.id}`);
   await expect(page.getByRole("region", { name: "Reviewer needs your answer" })).toHaveCount(0);
   const offers = page.getByRole("region", { name: "Suggested next steps" });
+  await expect(offers).toHaveCSS("display", "grid");
   await expect(offers.locator(".next-steps-item")).toHaveText(steps);
   await offers.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
   await offers.getByRole("button", { name: steps[1], exact: true }).hover();

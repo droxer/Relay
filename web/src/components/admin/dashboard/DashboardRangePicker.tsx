@@ -33,11 +33,11 @@ export function DashboardRangePicker({ preset, range, onPreset, onApply }: {
   );
 
   return (
-    <form className="adm-dash-range" onSubmit={(event) => {
+    <form className="adm-dash-range flex flex-col gap-(--sp-3)" onSubmit={(event) => {
       event.preventDefault();
       if (preset === "custom" && valid) onApply(draft);
     }}>
-      <div className="adm-dash-range-controls">
+      <div className="adm-dash-range-controls flex flex-wrap items-center gap-(--sp-3)">
         <Select items={items} value={preset} onValueChange={(next) => {
           if (!next) return;
           setDraft(range === "all" ? dashboardPresetRange("7d") : range);
@@ -51,11 +51,11 @@ export function DashboardRangePicker({ preset, range, onPreset, onApply }: {
             {items.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
           </SelectContent>
         </Select>
-        <output className={range === "all" ? "sr-only" : "adm-dash-range-summary tnum"} aria-live="polite">
+        <output className={range === "all" ? "sr-only" : "meta-text tnum"} aria-live="polite">
           {summary}
         </output>
       </div>
-      {preset === "custom" ? <div className="adm-dash-range-custom">
+      {preset === "custom" ? <div className="adm-dash-range-custom flex flex-wrap items-center gap-(--sp-3)">
         <Field className="adm-dash-range-field" label={t("admin.v2.dash_range_start")}>
           <Input type="date" required value={draft.start} max={draft.end || undefined}
             aria-invalid={!valid || undefined} aria-describedby={!valid ? errorId : undefined}

@@ -19,7 +19,7 @@ import { parseTaskAssignmentValue, type TaskAssignmentSelection } from "../../li
 import { navigateToAppPath } from "../../lib/appRoute";
 import { AvatarStack } from "../AvatarStack";
 import { IdentityMark } from "../IdentityMark";
-import { ProfileImage } from "../ProfileImagePicker";
+import { ProfileImage } from "../ProfileImage";
 import { ICON, NavAgents, NavTeams, NavWorkflows } from "../icons";
 import {
   availabilityTone,
@@ -71,7 +71,7 @@ function AssignmentSummary({
           <NavAgents size={ICON.xl} />
         </span>
         <span className="task-assignment-summary-copy">
-          <span className="task-assignment-summary-title">{t("backlog.assign_later")}</span>
+          <span className="task-assignment-summary-title primary-name truncate">{t("backlog.assign_later")}</span>
           <span className="task-assignment-summary-meta">{emptyHint}</span>
         </span>
       </span>
@@ -107,8 +107,8 @@ function AssignmentSummary({
         )}
       </span>
       <span className="task-assignment-summary-body">
-        <span className="task-assignment-summary-head">
-          <span className="task-assignment-summary-title">{name}</span>
+        <span className="task-assignment-summary-head inline-cluster min-w-0">
+          <span className="task-assignment-summary-title primary-name truncate">{name}</span>
         </span>
         {agent ? (
           <AgentRoleMeta identity={agent} className="task-assignment-summary-meta" />

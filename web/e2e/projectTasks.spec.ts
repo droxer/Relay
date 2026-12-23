@@ -1,3 +1,6 @@
+import axe from "axe-core";
+import { compareAppearance } from "./visual";
+import { measureCss } from "./cssBudget";
 import { expect, test } from "@playwright/test";
 import type { ProjectRecord, ProjectSetup, RelayTaskSummary } from "../src/types";
 
@@ -174,7 +177,7 @@ for (const mode of ["plan", "setup"] as const) {
     } else {
       expect(patches).toHaveLength(0);
     }
-    const banner = page.locator(".project-tasks-created");
+    const banner = page.locator('[data-slot="tasks-created"]');
     await expect(banner.getByText("Created 2 tasks in Backlog")).toBeVisible();
     await expect(banner.getByText("Design pricing · Build pricing")).toBeVisible();
     const toast = page.locator("[data-slot=toast]").filter({ hasText: "Created 2 tasks in Backlog" });
@@ -187,8 +190,13 @@ for (const mode of ["plan", "setup"] as const) {
   });
 }
 
-for (const mobile of [false, true]) {
-  test(`project tabs and issues board (${mobile ? "mobile" : "desktop"})`, async ({ page }) => {
+const projectViews = [
+  [false, "light"], [false, "dark"], [true, "light"], [true, "dark"],
+] as const;
+
+for (const [mobile, theme] of projectViews) {
+  const view = `${mobile ? "mobile" : "desktop"}-${theme}`;
+  test(`project tabs and issues board (${view})`, { tag: "@visual" }, async ({ page }) => {
     await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
     const stamp = "2026-09-01T00:00:00Z";
     const project = { id: "launch", name: "Autumn launch", description: "Ship the autumn release: landing page, pricing, and notes.",
@@ -222,7 +230,7 @@ for (const mobile of [false, true]) {
         projectReads.push(preview ? "selected-directory" : "record");
         body = { project: preview ? directory : project };
       }
-      if (path.endsWith("/auth/me")) body = { authenticated: true, user: { id: "u", userId: "u", username: "Designer", role: "user", theme: "light", language: "en" } };
+      if (path.endsWith("/auth/me")) body = { authenticated: true, user: { id: "u", userId: "u", username: "Designer", role: "user", theme, language: "en" } };
       if (path.endsWith("/tasks") && route.request().method() === "GET") {
         const scope = searchParams.get("scope");
         taskScopes.push(scope);
@@ -248,7 +256,9 @@ for (const mobile of [false, true]) {
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
     });
 
+    const checkCss = await measureCss(page, "project");
     await page.goto("/projects/launch");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await expect(page.getByRole("tab", { name: "Dashboard", exact: true })).toHaveAttribute("aria-selected", "true");
     const progress = page.getByRole("group", { name: "Task summary", exact: true });
     await expect(progress).toBeVisible();
@@ -263,7 +273,18 @@ for (const mobile of [false, true]) {
     expect(teamReads).toEqual([]);
     await expect(page.locator('[data-nav="projects"]')).toHaveAttribute("aria-current", "page");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await page.screenshot({ path: `test-results/project-dashboard-${mobile ? "mobile" : "desktop"}.png`, fullPage: true });
+    await checkCss();
+    await page.addScriptTag({ content: axe.source });
+    const violations = await page.evaluate(async () => {
+      const report = await (window as Window & { axe: typeof axe }).axe.run(document, {
+        runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] },
+      });
+      return report.violations.flatMap(rule => rule.nodes.map(node =>
+        [rule.id, node.target.join(" "), node.failureSummary].join(" ")));
+    });
+    expect(violations).toEqual([]);
+    await compareAppearance(progress, `summary-${view}`);
+    await page.screenshot({ path: `test-results/project-dashboard-${view}.png`, fullPage: true });
 
     // Collaboration carries the crew and Workflows; Settings carries the edit form.
     await page.getByRole("tab", { name: "Collaboration", exact: true }).click();
@@ -271,7 +292,8 @@ for (const mobile of [false, true]) {
     await expect(page.getByRole("heading", { name: /Project agents/ })).toBeVisible();
     await expect.poll(() => teamReads).toEqual(["/api/v1/teams"]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await page.screenshot({ path: `test-results/project-members-${mobile ? "mobile" : "desktop"}.png`, fullPage: true });
+    await compareAppearance(page.locator(".project-crew"), `crew-${view}`);
+    await page.screenshot({ path: `test-results/project-members-${view}.png`, fullPage: true });
 
     await page.getByRole("tab", { name: "Settings", exact: true }).click();
     await expect(page).toHaveURL(/\/projects\/launch\?tab=settings$/);
@@ -284,6 +306,7 @@ for (const mobile of [false, true]) {
     await page.getByRole("tab", { name: "Danger zone", exact: true }).click();
     const danger = page.getByRole("region", { name: "Danger zone", exact: true });
     await expect(danger.getByRole("heading", { name: "Danger zone", exact: true })).toBeVisible();
+    await compareAppearance(danger, `danger-${view}`);
     // On a short window the panel scrolls rather than the shell clipping
     // the bottom: a wheel scroll (not scrollIntoView, which also moves
     // overflow:hidden boxes) must bring the last control into reach.
@@ -301,7 +324,7 @@ for (const mobile of [false, true]) {
     })).toBe(true);
     await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await page.screenshot({ path: `test-results/project-settings-${mobile ? "mobile" : "desktop"}.png`, fullPage: true });
+    await page.screenshot({ path: `test-results/project-settings-${view}.png`, fullPage: true });
 
     // The Issues tab is the board itself, fixed to this project.
     await page.getByRole("tab", { name: "Tasks", exact: true }).click();
@@ -337,7 +360,7 @@ for (const mobile of [false, true]) {
     await expect(board.locator(".backlog-stats")).toHaveCount(0);
     await expect(board.locator(".backlog-project-status")).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await page.screenshot({ path: `test-results/project-tasks-board-${mobile ? "mobile" : "desktop"}.png`, fullPage: true });
+    await page.screenshot({ path: `test-results/project-tasks-board-${view}.png`, fullPage: true });
     await page.getByRole("button", { name: "List", exact: true }).click();
 
     // A new task is created into this project without choosing one.
@@ -358,7 +381,7 @@ for (const mobile of [false, true]) {
     await expect(page).toHaveURL(/\/projects\/launch\?task=task_0abcdef&recordTab=artifacts$/);
     // The modal drawer hides the page beneath it; the board's tab stays chosen.
     await expect(page.getByRole("tab", { name: "Tasks", exact: true, includeHidden: true })).toHaveAttribute("aria-selected", "true");
-    await page.screenshot({ path: `test-results/project-task-record-${mobile ? "mobile" : "desktop"}.png` });
+    await page.screenshot({ path: `test-results/project-task-record-${view}.png` });
 
     // A deep link to a record's tab lands on the same drawer; the retired
     // "workspace" id resolves to the Files tab.
@@ -368,8 +391,8 @@ for (const mobile of [false, true]) {
   });
 }
 
-for (const [mobile, theme] of [[false, "light"], [true, "dark"]] as const) {
-  test(`agent proposals live on the Dashboard (${mobile ? "mobile" : "desktop"}, ${theme})`, async ({ page }) => {
+for (const [mobile, theme] of projectViews) {
+  test(`agent proposals live on the Dashboard (${mobile ? "mobile" : "desktop"}, ${theme})`, { tag: "@visual" }, async ({ page }) => {
     await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
     const stamp = "2026-09-01T00:00:00Z";
     let project: Record<string, unknown> = {
@@ -404,12 +427,14 @@ for (const [mobile, theme] of [[false, "light"], [true, "dark"]] as const) {
     });
 
     await page.goto("/projects/launch");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     const suggestions = page.getByRole("region", { name: /Suggested by your agents/ });
     await expect(suggestions).toBeVisible();
     // The lead agent manages the project; the dashboard offers no separate ask panel.
     await expect(page.getByRole("heading", { name: "Ask an agent", exact: true })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Needs attention", exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await compareAppearance(suggestions, `suggestions-${mobile ? "mobile" : "desktop"}-${theme}`);
     await page.screenshot({ path: `test-results/project-dashboard-proposals-${mobile ? "mobile" : "desktop"}-${theme}.png`, fullPage: true });
 
     // Adopting commits at once: the line joins the context in the same

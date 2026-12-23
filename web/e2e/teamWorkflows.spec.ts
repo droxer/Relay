@@ -1,3 +1,4 @@
+import { compareAppearance } from "./visual";
 import { expect, test, type Page } from "@playwright/test";
 
 async function fixture(
@@ -646,7 +647,7 @@ for (const [language, leadLabel, participantsLabel] of [
 }
 
 for (const [theme, width] of [["light", 320], ["dark", 390], ["dark", 820], ["light", 1440]] as const) {
-  test(`parallel Workflow editor fits a ${width}px ${theme} viewport`, async ({ page }) => {
+  test(`parallel Workflow editor fits a ${width}px ${theme} viewport`, { tag: "@visual" }, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     const { workflowWrites } = await fixture(page, false, theme, 0, false, false, false, false, true);
     await page.goto("/workflows");
@@ -669,6 +670,7 @@ for (const [theme, width] of [["light", 320], ["dark", 390], ["dark", 820], ["li
     }
     await expect(branchStage.getByText("Parallel · 3 steps", { exact: true })).toBeVisible();
     await expect(branchStage.getByRole("listitem")).toHaveCount(3);
+    await compareAppearance(branchStage, `parallel-stage-${theme}-${width}`);
     await expect(save).toBeInViewport();
     expect(await drawer.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
     await save.click();

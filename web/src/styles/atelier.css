@@ -50,12 +50,6 @@
   background: var(--surface-header-bg);
 }
 
-.page-header-kicker {
-  color: var(--ink-3);
-  font: var(--type-micro);
-  letter-spacing: var(--type-micro-track);
-}
-
 body {
   background: var(--surface-0);
 }
@@ -160,13 +154,6 @@ html[data-theme="dark"] .page-header {
   border-radius: 0;
 }
 
-.messenger-shell[data-space="open"]:where(:not([data-threadlist="open"])) .thread-panel {
-  margin: 0;
-  height: 100%;
-  border: 0;
-  border-radius: 0;
-}
-
 .messenger-shell[data-space="open"]:where(:not([data-threadlist="open"])) .chat-panel {
   border-left: var(--hairline);
   border-radius: var(--r-3) 0 0 var(--r-3);
@@ -174,6 +161,7 @@ html[data-theme="dark"] .page-header {
 
 /* Nested panes inside a Framed Sheet stay flush so a selected record or
    embedded project tab never draws a second frame inside the sheet. */
+.messenger-shell[data-space="open"]:where(:not([data-threadlist="open"])) .thread-panel,
 .agents-page .workspace-page,
 .teams-page .workspace-page,
 .skills-page .workspace-page,

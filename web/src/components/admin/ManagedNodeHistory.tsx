@@ -79,7 +79,7 @@ export function ManagedNodeHistory({
   return (
     <section className="adm-node-history" aria-labelledby="managed-node-history-title">
       <header className="adm-node-history-head">
-        <div className="adm-node-history-title-row">
+        <div className="adm-node-history-title-row inline-cluster">
           <h2 id="managed-node-history-title">{t("admin.v2.history_title")}</h2>
           <span
             className="adm-node-history-count tnum"
@@ -101,7 +101,7 @@ export function ManagedNodeHistory({
               <strong>{node.displayName}</strong>
               <span className="code">{node.id}</span>
             </span>
-            <span className="adm-node-history-meta">
+            <span className="adm-node-history-meta min-w-0 truncate">
               {node.userId ? `@${handleForUserId(users, node.userId)} · ` : ""}{node.provider} · {node.profile}
             </span>
             <time dateTime={node.updatedAt} title={timestampTitle(node.updatedAt, i18n.language)}>

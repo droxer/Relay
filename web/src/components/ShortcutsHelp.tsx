@@ -47,7 +47,7 @@ const NAVIGATE_ROWS: ShortcutRow[] = [
 function ShortcutRowView({ keys, label }: { keys: string; label: string }) {
   return (
     <li className="shortcuts-row">
-      <span className="shortcuts-row-label">{label}</span>
+      <span className="shortcuts-row-label min-w-0 truncate">{label}</span>
       <kbd className="command-kbd">{keys}</kbd>
     </li>
   );
@@ -103,7 +103,7 @@ export function ShortcutsHelp({
             <div className="shortcuts-columns">
               <section className="shortcuts-group" aria-label={t("shortcuts.group_global")}>
                 <h3 className="command-group-label">{t("shortcuts.group_global")}</h3>
-                <ul className="shortcuts-list">
+                <ul className="shortcuts-list m-0 p-0 list-none">
                   {GLOBAL_ROWS.map((row) => (
                     <ShortcutRowView
                       key={row.labelKey}
@@ -115,7 +115,7 @@ export function ShortcutsHelp({
               </section>
               <section className="shortcuts-group" aria-label={t("shortcuts.group_navigate")}>
                 <h3 className="command-group-label">{t("shortcuts.group_navigate")}</h3>
-                <ul className="shortcuts-list">
+                <ul className="shortcuts-list m-0 p-0 list-none">
                   {NAVIGATE_ROWS.filter((row) => !row.adminOnly || isAdmin).map((row) => (
                     <ShortcutRowView key={row.labelKey} keys={row.keys} label={t(row.labelKey)} />
                   ))}
@@ -123,7 +123,7 @@ export function ShortcutsHelp({
               </section>
               <section className="shortcuts-group" aria-label={t("shortcuts.group_composer")}>
                 <h3 className="command-group-label">{t("shortcuts.group_composer")}</h3>
-                <ul className="shortcuts-list">
+                <ul className="shortcuts-list m-0 p-0 list-none">
                   <ShortcutRowView keys={sendShortcutLabel()} label={t("shortcuts.send_message")} />
                 </ul>
               </section>

@@ -84,7 +84,7 @@ export function ConnectionsSection() {
         {t("connections.action.gmail_get_message")}
       </label>
       <p>{t("connections.mail_shared_with_agent")}</p>
-      <div className="connection-actions">
+      <div className="connection-actions flex flex-wrap gap-(--sp-2)">
         <Button type="button" disabled={authorize.isPending} onClick={() => authorize.mutate(consent)}>
           {t("connections.continue_to_provider", { provider: mailProviderName(provider) })}
         </Button>
@@ -95,7 +95,7 @@ export function ConnectionsSection() {
     </div>
   );
   if (connections.isPending || providers.isPending) return <ListSkeleton compact rows={3} label={t("connections.loading")} />;
-  if (connections.error || providers.error) return <div className="connections-load-error" role="alert">{t("connections.load_failed")} <Button variant="outline" onClick={() => {
+  if (connections.error || providers.error) return <div className="connections-load-error flex flex-wrap items-center gap-(--sp-3)" role="alert">{t("connections.load_failed")} <Button variant="outline" onClick={() => {
     void connections.refetch(); void providers.refetch();
   }}>{t("connections.retry")}</Button></div>;
   const records = connections.data?.connections ?? [];
@@ -122,14 +122,14 @@ export function ConnectionsSection() {
         <div className="connection-overview">
           <ConnectionProviderMark provider={connection.provider} size={ICON.xl} className="connection-provider-mark" />
           <div className="connection-identity">
-            <span className="pref-option-label">{connection.label}</span>
+            <span className="pref-option-label primary-label">{connection.label}</span>
             {(connection.identity !== connection.label) &&
               <span className="pref-option-sub">{connection.identity}</span>}
             <div className="connection-status-line"><span>{providers.data?.providers.find(p => p.id === connection.provider)?.name ?? connection.provider}</span>
               <Badge variant={connection.status === "connected" ? "success" : "warning"}>{t(`connections.status.${connection.status}`)}</Badge></div>
           </div>
         </div>
-        <div className="connection-actions connection-saved-actions">
+        <div className="connection-actions flex flex-wrap gap-(--sp-2) connection-saved-actions">
           {connection.status !== "connected" && <Button type="button" variant="outline" className="connection-reconnect" disabled={busy}
             onClick={() => requestAuthorization(connection.provider, connection.id)}>{t("connections.reconnect")}</Button>}
           <DropdownMenu>
@@ -182,7 +182,7 @@ export function ConnectionsSection() {
             </>}
           </li>)}</ul>
           {!removing && revoke.error && <p role="alert">{t("connections.revoke_failed")}</p>}
-          <div className="connection-actions">
+          <div className="connection-actions flex flex-wrap gap-(--sp-2)">
             {removing && <Button type="button" variant="destructive" disabled={disconnect.isPending} onClick={() => disconnect.mutate(connection.id)}>{t("connections.confirm_disconnect")}</Button>}
             <Button type="button" variant="outline" disabled={disconnect.isPending} onClick={() => { setRemoving(null); setInspecting(null); }}>{t(removing ? "connections.cancel" : "connections.close_usage")}</Button>
           </div>
@@ -194,7 +194,7 @@ export function ConnectionsSection() {
       {providers.data?.providers.map(provider => <div className="connection-row connection-service-row" key={provider.id}>
         <div className="connection-overview">
           <ConnectionProviderMark provider={provider.id} size={ICON.xl} className="connection-provider-mark" />
-          <div className="connection-identity"><span className="pref-option-label">{provider.name}</span>
+          <div className="connection-identity"><span className="pref-option-label primary-label">{provider.name}</span>
             <span className="pref-option-sub">{t(`connections.provider_hint.${provider.id}`)}</span>
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { readStyleSource } from "./readStyleSource.js";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -221,8 +222,8 @@ describe("composer agent selection", () => {
   });
 
   it("keeps Agent and Project room identities visible on phones", async () => {
-    const composer = await readFile(resolve("web/src/styles/composer.css"), "utf8");
-    const responsive = await readFile(resolve("web/src/styles/responsive.css"), "utf8");
+    const composer = readStyleSource(resolve("web/src/styles/composer.css"));
+    const responsive = readStyleSource(resolve("web/src/styles/responsive.css"));
     assert.doesNotMatch(responsive, /chat-agent-select/);
     const phone = composer.slice(composer.indexOf("@media (max-width: 640px)"));
     assert.match(phone, /\.composer-context-label \{\s*display: none;/);
@@ -235,7 +236,7 @@ describe("composer agent selection", () => {
   it("keeps every settled target fact on one readout shape", async () => {
     const composer = await readFile(resolve("web/src/components/composer/Composer.tsx"), "utf8");
     const runtime = await readFile(resolve("web/src/components/composer/ThreadRuntimeSelect.tsx"), "utf8");
-    const css = await readFile(resolve("web/src/styles/composer.css"), "utf8");
+    const css = readStyleSource(resolve("web/src/styles/composer.css"));
     // The pinned computer and the project workspace are the same kind of
     // statement, so they draw the same line — the project no longer wears a
     // bordered, filled pill that reads as a control it is not.

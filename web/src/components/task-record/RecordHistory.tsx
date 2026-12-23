@@ -87,7 +87,7 @@ export function RecordHistory({
       <h3 className="record-panel-title">
         {t("backlog.history_title")}
         {entries.length > 0 ? (
-          <span className="record-panel-count tnum">{entries.length}</span>
+          <span className="meta-text tnum">{entries.length}</span>
         ) : null}
       </h3>
       {eventsQuery.isError ? (
@@ -95,7 +95,7 @@ export function RecordHistory({
       ) : !page ? (
         <ListSkeleton compact rows={4} label={t("backlog.history_loading")} />
       ) : entries.length === 0 ? (
-        <p className="record-panel-note">{t(live ? "backlog.history_empty_live" : "backlog.history_empty")}</p>
+        <p className="record-panel-note body-hint">{t(live ? "backlog.history_empty_live" : "backlog.history_empty")}</p>
       ) : (
         <div className="record-timeline-days">
           {historyDays(entries).map((day) => {
@@ -108,7 +108,7 @@ export function RecordHistory({
                 <h4 id={headingId} className="record-timeline-day-label">
                   {historyDayLabel(day.timestamp, i18n.language, t)}
                 </h4>
-                <ol className="record-timeline-list">
+                <ol className="record-timeline-list grid m-0 p-0 list-none">
                   {day.entries.map((entry) => (
                     <HistoryLine
                       key={entry.id}
@@ -159,17 +159,17 @@ function HistoryLine({ entry, sessionId, names, currentUserId, onOpenThread }: {
       <span className="record-timeline-marker" aria-hidden="true">
         {status ? <TaskStatusIcon status={status} className="record-timeline-icon" /> : <span className="record-timeline-dot" />}
       </span>
-      <div className="record-timeline-body">
+      <div className="record-timeline-body grid gap-(--sp-0-5) min-w-0">
         <p className="record-timeline-head">
           <span className="record-timeline-label">{historyEntryLabel(entry, t, names, currentUserId)}</span>
           {actor === "relay" ? null : (
-            <span className="record-timeline-actor">{t(`thread.lifecycle.by_${actor}`)}</span>
+            <span className="meta-text">{t(`thread.lifecycle.by_${actor}`)}</span>
           )}
-          <time className="record-timeline-time tnum" dateTime={entry.timestamp}>
+          <time className="meta-text record-timeline-time tnum" dateTime={entry.timestamp}>
             {historyClock(entry.timestamp, i18n.language)}
           </time>
         </p>
-        {detail ? <p className="record-timeline-detail">{detail}</p> : null}
+        {detail ? <p className="record-timeline-detail detail-hint">{detail}</p> : null}
         {sessionId ? (
           <a
             className="record-inline-action record-timeline-thread"

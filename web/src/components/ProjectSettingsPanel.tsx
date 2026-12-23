@@ -1,5 +1,7 @@
 "use client";
 
+import "../styles/features/project-settings.css";
+
 import { useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { timestampTitle } from "../lib/workspaceFormat";
@@ -217,7 +219,7 @@ export function ProjectSettingsPanel({
           noValidate
         >
         <header className="project-settings-head">
-          <h2 id="project-settings-details" className="workspace-dossier-section-title">
+          <h2 id="project-settings-details" className="workspace-dossier-section-title section-caption">
             {t("project.settings_details")}
           </h2>
           {/* Fixed at creation: one quiet line of reference, never inputs. */}
@@ -241,7 +243,7 @@ export function ProjectSettingsPanel({
               </div>
             ) : null}
           </dl>
-          {archived ? <p className="project-settings-hint">{t("project.settings_archived")}</p> : null}
+          {archived ? <p className="project-settings-hint body-hint">{t("project.settings_archived")}</p> : null}
         </header>
         <fieldset className="project-settings-fields" disabled={archived || busy}>
           <ProjectNameField
@@ -280,7 +282,7 @@ export function ProjectSettingsPanel({
               </time>
             </div>
           ) : <span />}
-          <div className="project-settings-actions">
+          <div className="project-settings-actions flex justify-end gap-(--sp-2)">
             <Button type="button" variant="ghost" disabled={!dirty || busy} onClick={async () => {
               if (await confirmDiscard()) adopt(project);
             }}>
@@ -301,7 +303,7 @@ export function ProjectSettingsPanel({
       <TabsContent value="danger" className="project-settings-panel">
         <section className="project-settings-section project-settings-section--danger" aria-labelledby="project-settings-danger">
         <header className="project-settings-head">
-          <h2 id="project-settings-danger" className="workspace-dossier-section-title">
+          <h2 id="project-settings-danger" className="workspace-dossier-section-title section-caption">
             {t("admin.v2.danger_zone")}
           </h2>
         </header>
@@ -310,9 +312,9 @@ export function ProjectSettingsPanel({
               in the row that took it there. */}
           {archived ? (
             <div className="project-settings-danger-row">
-              <div className="project-settings-danger-copy">
+              <div className="project-settings-danger-copy grid gap-(--sp-1) min-w-0">
                 <strong>{t("project.unarchive")}</strong>
-                <p>{t("project.unarchive_hint")}</p>
+                <p className="body-hint">{t("project.unarchive_hint")}</p>
               </div>
               <Button
                 type="button"
@@ -327,10 +329,10 @@ export function ProjectSettingsPanel({
             </div>
           ) : (
             <div className="project-settings-danger-row">
-              <div className="project-settings-danger-copy">
+              <div className="project-settings-danger-copy grid gap-(--sp-1) min-w-0">
                 <strong>{t("project.archive")}</strong>
-                <p>{t("project.archive_confirm_message")}</p>
-                {dirty ? <p id="project-archive-unsaved" role="status">{t("project.archive_unsaved")}</p> : null}
+                <p className="body-hint">{t("project.archive_confirm_message")}</p>
+                {dirty ? <p className="body-hint" id="project-archive-unsaved" role="status">{t("project.archive_unsaved")}</p> : null}
               </div>
               <Button
                 type="button"
@@ -346,9 +348,9 @@ export function ProjectSettingsPanel({
             </div>
           )}
           <div className="project-settings-danger-row">
-            <div className="project-settings-danger-copy">
+            <div className="project-settings-danger-copy grid gap-(--sp-1) min-w-0">
               <strong>{t("project.delete")}</strong>
-              <p>{t("project.delete_hint")}</p>
+              <p className="body-hint">{t("project.delete_hint")}</p>
             </div>
             <Button
               type="button"

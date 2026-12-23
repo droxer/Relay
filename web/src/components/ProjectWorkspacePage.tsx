@@ -4,7 +4,7 @@ import "../styles/features/project-page.css";
 import "../styles/features/workspace-dossier.css";
 
 
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { listTasks, type TaskListCache } from "../api";
@@ -39,26 +39,30 @@ import { PageHeader } from "./PageHeader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ProjectMark } from "./ProjectMark";
 import { ProjectMemberEditor } from "./ProjectMemberEditor";
-import { ProjectMembersPanel } from "./ProjectMembersPanel";
-import { ProjectWorkflows } from "./workflow/ProjectWorkflows";
 import { DetailSkeleton } from "./DetailSkeleton";
-import { ProjectSettingsPanel, type ProjectComputerSummary } from "./ProjectSettingsPanel";
+import type { ProjectComputerSummary } from "./ProjectSettingsPanel";
 import { ProjectSetupPanel } from "./ProjectSetupPanel";
 import { setupNeedsAttention } from "../lib/projectSetup";
-import { ProjectWorkspaceFiles } from "./ProjectWorkspaceFiles";
 import { RecordBand, type RecordFact } from "./workspace/RecordBand";
 import { TonePill } from "./StatusPill";
 import { Button } from "@/components/ui/button";
-import { RoutinesPage } from "./RoutinesPage";
-import { BacklogPage } from "./BacklogPage";
 import { ProjectDashboard, ProjectTaskPlanning, ProjectTasksCreated } from "./ProjectDashboard";
 import { ProjectContextSuggestions } from "./ProjectContextUpkeep";
-import { ProjectBotDrawer } from "./ProjectBotDrawer";
 import { ProjectManagerLine } from "./ProjectManagerLine";
-import { ProjectDiscussionsPanel } from "./ProjectDiscussionsPanel";
 import { canonicalBrowserUrl, navigateToAppPath } from "../lib/appRoute";
 import { isProjectDirectoryEntry } from "../lib/projectDirectory";
 import { RELAY_POLL_INTERVALS_MS } from "../lib/relayPolling";
+
+// The dashboard opens first. Inactive tab panels stay unmounted, so their
+// components and styles load on first use, including direct tab links.
+const ProjectBotDrawer = lazy(() => import("./ProjectBotDrawer").then(m => ({ default: m.ProjectBotDrawer })));
+const ProjectMembersPanel = lazy(() => import("./ProjectMembersPanel").then(m => ({ default: m.ProjectMembersPanel })));
+const ProjectWorkflows = lazy(() => import("./workflow/ProjectWorkflows").then(m => ({ default: m.ProjectWorkflows })));
+const BacklogPage = lazy(() => import("./BacklogPage").then(m => ({ default: m.BacklogPage })));
+const ProjectDiscussionsPanel = lazy(() => import("./ProjectDiscussionsPanel").then(m => ({ default: m.ProjectDiscussionsPanel })));
+const RoutinesPage = lazy(() => import("./RoutinesPage").then(m => ({ default: m.RoutinesPage })));
+const ProjectWorkspaceFiles = lazy(() => import("./ProjectWorkspaceFiles").then(m => ({ default: m.ProjectWorkspaceFiles })));
+const ProjectSettingsPanel = lazy(() => import("./ProjectSettingsPanel").then(m => ({ default: m.ProjectSettingsPanel })));
 
 const PROJECT_TAB_LABEL: Record<ProjectPageTab, string> = {
   dashboard: "project.dashboard_tab",
@@ -252,6 +256,7 @@ export function ProjectWorkspacePage({
   const leadAgent = lead === undefined ? agents.find(agent => agent.id === project.botAgentId) : lead ?? undefined;
   const canDiscussWithLead = canDiscuss && leadMember && projectMemberState(leadMember, leadAgent).enabled;
   const subtitleKey = PROJECT_TAB_SUBTITLE[pageTab];
+  const loadingTab = <DetailSkeleton variant="section" label={t("project.loading")} />;
 
   return (
     <Tabs
@@ -304,11 +309,13 @@ export function ProjectWorkspacePage({
       <div className="workspace-body">
         <TabsContent value="dashboard">
           {canPlan && choosingBot ? (
-            <ProjectBotDrawer
-              key={project.id}
-              project={project}
-              onClose={() => setChoosingBot(false)}
-            />
+            <Suspense fallback={loadingTab}>
+              <ProjectBotDrawer
+                key={project.id}
+                project={project}
+                onClose={() => setChoosingBot(false)}
+              />
+            </Suspense>
           ) : null}
           <ProjectDashboard
             confirmation={createdTasks?.projectId === project.id ? (
@@ -354,82 +361,94 @@ export function ProjectWorkspacePage({
           />
         </TabsContent>
         <TabsContent value="members">
-          <ProjectMembersPanel
-            project={projectRecord ?? project}
-            agents={agents}
-            detailStatus={projectRecord ? undefined : detailStatus}
-            onAddMember={membersReadOnly || !projectRecord ? undefined : () => setMemberEditor({ member: null })}
-            onEditMember={membersReadOnly || !projectRecord ? undefined : (member) => setMemberEditor({ member })}
-          >
-            <ProjectWorkflows
+          <Suspense fallback={loadingTab}>
+            <ProjectMembersPanel
               project={projectRecord ?? project}
               agents={agents}
-              userId={currentUser.userId}
-              readOnly={membersReadOnly}
-              onOpenThread={onOpenThread}
-            />
-          </ProjectMembersPanel>
+              detailStatus={projectRecord ? undefined : detailStatus}
+              onAddMember={membersReadOnly || !projectRecord ? undefined : () => setMemberEditor({ member: null })}
+              onEditMember={membersReadOnly || !projectRecord ? undefined : (member) => setMemberEditor({ member })}
+            >
+              <ProjectWorkflows
+                project={projectRecord ?? project}
+                agents={agents}
+                userId={currentUser.userId}
+                readOnly={membersReadOnly}
+                onOpenThread={onOpenThread}
+              />
+            </ProjectMembersPanel>
+          </Suspense>
         </TabsContent>
         <TabsContent value="tasks" className="project-tasks-panel">
-          {/* The backlog board itself, fixed to this project. */}
-          <BacklogPage
-            key={project.id}
-            readOnly={membersReadOnly}
-            projectId={project.id}
-            projects={[project]}
-            tasks={pageOwnsTasks ? undefined : boardTasks}
-            nodes={computers}
-            currentUser={currentUser}
-            recordTaskId={recordTaskId}
-            onOpenRecord={openTaskRecord}
-            onOpenThread={(sessionId) => onOpenThread(sessionId)}
-          />
+          <Suspense fallback={loadingTab}>
+            {/* The backlog board itself, fixed to this project. */}
+            <BacklogPage
+              key={project.id}
+              readOnly={membersReadOnly}
+              projectId={project.id}
+              projects={[project]}
+              tasks={pageOwnsTasks ? undefined : boardTasks}
+              nodes={computers}
+              currentUser={currentUser}
+              recordTaskId={recordTaskId}
+              onOpenRecord={openTaskRecord}
+              onOpenThread={(sessionId) => onOpenThread(sessionId)}
+            />
+          </Suspense>
         </TabsContent>
         <TabsContent value="discussions" className="project-discussions-panel">
-          <ProjectDiscussionsPanel
-            key={project.id}
-            projectId={project.id}
-            archived={Boolean(project.archivedAt)}
-            agents={agents}
-            lead={lead}
-            computers={computers}
-            onOpenThread={onOpenThread}
-            onNewThread={canPlan ? () => onNewThread(project.id) : undefined}
-            onRenameThread={onRenameThread}
-            onCloseThread={onCloseThread}
-            onDeleteDiscussions={onDeleteDiscussions}
-            onDiscussWithLead={canDiscussWithLead ? leadDiscussion.discuss : undefined}
-            discussing={leadDiscussion.pending}
-          />
+          <Suspense fallback={loadingTab}>
+            <ProjectDiscussionsPanel
+              key={project.id}
+              projectId={project.id}
+              archived={Boolean(project.archivedAt)}
+              agents={agents}
+              lead={lead}
+              computers={computers}
+              onOpenThread={onOpenThread}
+              onNewThread={canPlan ? () => onNewThread(project.id) : undefined}
+              onRenameThread={onRenameThread}
+              onCloseThread={onCloseThread}
+              onDeleteDiscussions={onDeleteDiscussions}
+              onDiscussWithLead={canDiscussWithLead ? leadDiscussion.discuss : undefined}
+              discussing={leadDiscussion.pending}
+            />
+          </Suspense>
         </TabsContent>
         <TabsContent value="automations" className="project-tasks-panel">
-          <RoutinesPage
-            key={project.id}
-            projectId={project.id}
-            readOnly={membersReadOnly}
-            projects={[project]}
-            tasks={pageOwnsTasks ? undefined : projectTasks}
-            nodes={computers}
-            currentUser={currentUser}
-            recordTaskId={automationId}
-            recordRunId={automationRunId}
-            onOpenRecord={openAutomationRecord}
-            onOpenThread={onOpenThread}
-          />
-        </TabsContent>
-        <TabsContent value="workspace" className="workspace-inspect">
-          <ProjectWorkspaceFiles projectId={project.id} computers={computers} />
-        </TabsContent>
-        <TabsContent value="settings">
-          {projectRecord ? (
-            <ProjectSettingsPanel
+          <Suspense fallback={loadingTab}>
+            <RoutinesPage
               key={project.id}
-              project={projectRecord}
-              computer={computerSummary}
-              onDeleted={onDeleted}
+              projectId={project.id}
+              readOnly={membersReadOnly}
+              projects={[project]}
+              tasks={pageOwnsTasks ? undefined : projectTasks}
+              nodes={computers}
+              currentUser={currentUser}
+              recordTaskId={automationId}
+              recordRunId={automationRunId}
+              onOpenRecord={openAutomationRecord}
               onOpenThread={onOpenThread}
             />
-          ) : detailStatus}
+          </Suspense>
+        </TabsContent>
+        <TabsContent value="workspace" className="workspace-inspect flex-1 min-h-0 flex flex-col">
+          <Suspense fallback={loadingTab}>
+            <ProjectWorkspaceFiles projectId={project.id} computers={computers} />
+          </Suspense>
+        </TabsContent>
+        <TabsContent value="settings">
+          <Suspense fallback={loadingTab}>
+            {projectRecord ? (
+              <ProjectSettingsPanel
+                key={project.id}
+                project={projectRecord}
+                computer={computerSummary}
+                onDeleted={onDeleted}
+                onOpenThread={onOpenThread}
+              />
+            ) : detailStatus}
+          </Suspense>
         </TabsContent>
       </div>
 

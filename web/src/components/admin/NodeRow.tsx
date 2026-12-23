@@ -41,7 +41,7 @@ export function NodeIdentityCell({
   const ownership = nodeOwnershipProfile(node);
 
   return (
-    <span className="adm-node-row-id">
+    <span className="adm-node-row-id flex items-center gap-(--sp-3) min-w-0">
       <span
         className="adm-node-row-mark group-data-[online=false]:text-(--ink-4)"
         data-ownership={ownership}
@@ -51,19 +51,19 @@ export function NodeIdentityCell({
       >
         <NodeOwnershipIcon ownership={ownership} size={ICON.md} aria-hidden="true" />
       </span>
-      <span className="adm-node-row-identity">
+      <span className="adm-node-row-identity flex flex-col gap-(--sp-1) min-w-0">
         {/* The name owns the first line. Sharing it with the presence, OS and
             update badges, which do not shrink, squeezed the name to "Ada's
             MacBo…" — or to nothing at all — in a narrow column. */}
         <span className="adm-node-card-name" translate="no" title={nodeName}>
           {nodeName}
         </span>
-        <span className="adm-node-row-state">
+        <span className="adm-node-row-state flex flex-wrap items-center gap-y-(--sp-1) gap-x-(--sp-2) min-w-0">
           <NodePresence node={node} t={t} withLabel />
           <HostOsBadge node={node} />
           <DaemonVersion node={node} t={t} />
           {failedRuntimeCount(node) > 0 ? (
-            <span className="adm-node-card-count is-failed tnum">
+            <span className="adm-node-card-count micro-label flex-none is-failed tnum">
               {t("computer.runtimes_failed_count", { count: failedRuntimeCount(node) })}
             </span>
           ) : null}

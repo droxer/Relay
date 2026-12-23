@@ -80,7 +80,7 @@ export function ThreadMeta({
   if (!task && !showStatusBadge && !hasDetails) return null;
 
   return (
-    <div className="thread-meta" aria-label={t("thread.band_label")}>
+    <div className="thread-meta flex items-center gap-(--sp-3) min-w-0" aria-label={t("thread.band_label")}>
       {task ? <TaskChip task={task}>{taskStatus}</TaskChip> : showStatusBadge ? <ThreadStatusBadge session={session} reading={reading} /> : null}
       {hasDetails ? (
         <MobileTopbarActions active={mobileActive}>

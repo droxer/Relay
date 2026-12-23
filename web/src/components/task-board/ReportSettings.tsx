@@ -31,7 +31,7 @@ export function ReportSettings({ project, form, onChange }: {
   const muted = project.automationReportsEnabled === false;
   return <section className="grid gap-2" aria-label={t("reports.title")}>
     {connected && <div className="routine-toggle">
-      <span className="routine-toggle-text">
+      <span className="routine-toggle-text label-stack">
         {t("reports.enable")}
         <span className="adm-form-hint">{project.botName} · {channels.join(" + ")}</span>
       </span>

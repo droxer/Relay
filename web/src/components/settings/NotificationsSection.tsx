@@ -40,7 +40,7 @@ function ToggleRow({
   return (
     <div className="notif-pref-row">
       <span className="pref-option-copy">
-        <span id={labelId} className="pref-option-label">{label}</span>
+        <span id={labelId} className="pref-option-label primary-label">{label}</span>
         <span id={descriptionId} className="pref-option-sub">{description}</span>
       </span>
       <Switch
@@ -63,7 +63,7 @@ function KindToggles() {
     }
     return (
       <div>
-        <p className="notif-pref-status" role={isError ? "alert" : "status"}>
+        <p className="notif-pref-status meta-text m-0" role={isError ? "alert" : "status"}>
           {isError ? t("notifications.prefs_load_failed") : null}
         </p>
         {isError ? (
@@ -170,7 +170,7 @@ function DecisionEmailToggle() {
 export function NotificationsSection() {
   const { t } = useTranslation();
   return (
-    <div className="notif-prefs">
+    <div className="notif-prefs flex flex-col gap-(--sp-6)">
       <fieldset className="pref-fieldset">
         <legend className="pref-group-label">{t("notifications.kinds_group")}</legend>
         <KindToggles />

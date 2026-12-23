@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import { ProfileImage, ProfileImagePicker } from "../src/components/ProfileImagePicker";
+import { ProfileImage } from "../src/components/ProfileImage";
+import { ProfileImagePicker } from "../src/components/ProfileImagePicker";
 
 it("shows the identity fallback when an image fails and retries a new image", () => {
   const { rerender } = render(<ProfileImage src="/missing.png" alt="Agent" fallback={<span>Identity</span>} />);

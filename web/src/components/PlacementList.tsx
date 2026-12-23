@@ -43,12 +43,12 @@ export function PlacementList({
         return (
           <li key={placement.id} className={`adm-placement-item${canManage ? "" : " adm-placement-item--compact"}`}>
             <StateMark tone={tone} />
-            <span className="adm-placement-body">
+            <span className="adm-placement-body label-stack">
               <AgentPlacementBadge
                 description={description}
                 showSandbox={canManage}
               />
-              <span className="adm-placement-status-row">
+              <span className="adm-placement-status-row inline-cluster">
                 <span className={`adm-placement-status tone-${tone}`}>
                   {t(`admin.v2.placement_status.${placement.status}`, { defaultValue: placement.status })}
                 </span>

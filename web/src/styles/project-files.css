@@ -1,0 +1,44 @@
+/* Keep project file navigation and reading within the workspace's available
+   height. A selected file replaces the list on narrow surfaces; closing it
+   restores the list, using the same URL selection as the desktop split. */
+.project-workspace-page .workspace-inspect {
+  overflow: hidden;
+}
+
+.project-workspace-page .workspace-panes {
+  display: grid;
+}
+
+.project-workspace-page .workspace-pane {
+  min-height: 0;
+  border-bottom: 0;
+}
+
+.project-workspace-page .workspace-pane-body {
+  overflow-y: auto;
+}
+
+@container record (max-width: 768px) {
+  .project-workspace-page .workspace-panes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .project-workspace-page .workspace-panes:not(.is-browse-only) .workspace-pane-browse {
+    display: none;
+  }
+}
+
+@container record (max-width: 640px) {
+  .project-workspace-page .workspace-preview-body {
+    --doc-inset-block: var(--sp-4);
+    --doc-inset-inline: var(--sp-4);
+  }
+}
+
+/* A narrow preview can wrap its actions to a second row on a landscape
+   phone. Preserve the touch targets and give the padding back to the file. */
+@media (max-height: 500px) {
+  .project-workspace-page .workspace-pane-preview .workspace-pane-head {
+    padding-block: 0;
+  }
+}

@@ -22,7 +22,7 @@ export function UserLimits({ member, t }: { member: UserNodeSummary; t: TFunctio
   const limit = member.effectiveMaxLocalComputers;
   return (
     <dl className="adm-emp-limit-rows">
-      <div className="adm-emp-limit" data-over={over ? "true" : undefined}>
+      <div className="adm-emp-limit flex items-center justify-between gap-(--sp-3) min-w-0" data-over={over ? "true" : undefined}>
         <dt className="adm-emp-limit-label">{t("admin.v2.emp_card_computers")}</dt>
         <dd className="adm-emp-limit-value">
           {member.maxLocalComputers != null ? <CustomMark t={t} /> : null}
@@ -43,7 +43,7 @@ export function UserLimits({ member, t }: { member: UserNodeSummary; t: TFunctio
         </dd>
       </div>
       {member.maxConcurrentTasks != null ? (
-        <div className="adm-emp-limit">
+        <div className="adm-emp-limit flex items-center justify-between gap-(--sp-3) min-w-0">
           <dt className="adm-emp-limit-label">{t("admin.v2.emp_card_tasks")}</dt>
           <dd className="adm-emp-limit-value">
             <CustomMark t={t} />
@@ -57,7 +57,7 @@ export function UserLimits({ member, t }: { member: UserNodeSummary; t: TFunctio
 
 function CustomMark({ t }: { t: TFunction }) {
   return (
-    <span className="adm-emp-limit-custom" title={t("admin.v2.emp_card_custom_hint")}>
+    <span className="adm-emp-limit-custom meta-text" title={t("admin.v2.emp_card_custom_hint")}>
       {t("admin.v2.emp_card_custom")}
     </span>
   );

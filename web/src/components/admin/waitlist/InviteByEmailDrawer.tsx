@@ -116,7 +116,7 @@ export function InviteByEmailDrawer({ open, onClose, canEmail, onInvited }: Invi
       }
     >
       <form id={formId} className="adm-form adm-provision-form" onSubmit={(event) => void handleSubmit(event)} noValidate>
-        <section className="adm-provision-section">
+        <section className="adm-provision-section flex flex-col gap-(--sp-5)">
           <Field
             label={t("admin.email")}
             wrapper="div"

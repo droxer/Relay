@@ -51,13 +51,6 @@ th[data-slot="table-head"] {
   justify-content: flex-start;
 }
 
-.list-sort-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* A sorted column is the loudest label in the header row — it is the one fact
    the reader needs to recover after coming back to a linked view. */
 .list-sort-button:hover,
@@ -132,12 +125,6 @@ th[data-slot="table-head"] {
   letter-spacing: var(--type-meta-track);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
-}
-
-.list-pager-controls {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-1);
 }
 
 .list-pager-page,

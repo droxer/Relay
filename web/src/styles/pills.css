@@ -33,5 +33,4 @@
 
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* Reduced motion is handled by the global reset in a11y.css (loads last
-   in source order), so no local override is needed here. */
+/* Reduced motion is handled by the global reset in reduced-motion.css, so no local override is needed here. */

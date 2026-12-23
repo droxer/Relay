@@ -24,7 +24,7 @@ export function WaitlistVignette() {
   return (
     <figure className="login-vignette">
       <figcaption className="login-vignette-head">{t("waitlist.vignette_label")}</figcaption>
-      <ul className="login-vignette-rows">
+      <ul className="login-vignette-rows m-0 p-0 list-none">
         {ROWS.map(({ status, key }) => (
           <li className="login-vignette-row" data-status={status} key={key}>
             <TaskStatusIcon status={status} className="login-vignette-icon" />

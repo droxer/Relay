@@ -1,9 +1,9 @@
+import { readStyleSource } from "./readStyleSource.js";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { describe, it } from "node:test";
 
-const read = (path: string) => readFile(resolve(path), "utf8");
+const read = (path: string) => readStyleSource(resolve(path));
 
 describe("My Computer route shell", () => {
   it("owns a scroll body, because the app shell clips its children", async () => {

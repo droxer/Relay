@@ -21,12 +21,6 @@
   border-color: color-mix(in srgb, var(--warn) 55%, var(--line-1));
 }
 
-.queued-run-head {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-}
-
 .queued-run-label {
   color: var(--ink-1);
   font: var(--type-label);
@@ -34,12 +28,6 @@
 
 /* How long it has waited counts up at the trailing edge, where a ledger
    puts its durations. */
-.queued-run-wait {
-  margin-inline-start: auto;
-  color: var(--ink-3);
-  font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
-}
 
 /* Sent → In queue → Running: where this run stands, read left to right. */
 .queued-run-steps {
@@ -53,12 +41,6 @@
   color: var(--ink-4);
   font: var(--type-meta);
   letter-spacing: var(--type-meta-track);
-}
-
-.queued-run-step {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1-5);
 }
 
 /* A hairline between steps, not an arrow glyph: the order is the reading
@@ -95,13 +77,6 @@
 
 .queued-run-cause {
   margin: 0;
-}
-
-.queued-run-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-3);
 }
 
 .queued-run-actions:empty { display: none; }

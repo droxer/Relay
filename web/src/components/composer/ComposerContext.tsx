@@ -33,9 +33,9 @@ export function ComposerContextLine({ label, mark, name, online = true, title, s
       data-online={online ? "true" : "false"}
       title={title}
     >
-      <span className="composer-context-label">{label}</span>
+      <span className="composer-context-label muted-meta whitespace-nowrap">{label}</span>
       {mark}
-      <span className="composer-context-name" translate="no">{name}</span>
+      <span className="composer-context-name truncate" translate="no">{name}</span>
       {srDetail ? <span className="sr-only">{srDetail}</span> : null}
     </span>
   );

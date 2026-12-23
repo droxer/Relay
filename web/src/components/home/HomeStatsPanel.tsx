@@ -133,7 +133,7 @@ export function HomeStatsPanel({
       <summary className="home-stats-summary">
         <span className="home-stats-heading">
           <span className="home-section-title">{t("home.stats.title")}</span>
-          <span className="home-section-count tnum">{windowLabel ?? t(`home.stats.period_${stats?.period ?? period}`)}</span>
+          <span className="home-section-count meta-text tnum">{windowLabel ?? t(`home.stats.period_${stats?.period ?? period}`)}</span>
         </span>
         <ChevronDownIcon className="home-stats-chevron" size={ICON.sm} aria-hidden="true" />
         {stats ? (
@@ -186,9 +186,9 @@ export function HomeStatsPanel({
               {metrics.map(({ label, value, meta, link, title }) => {
                 const content = (
                   <>
-                    <span className="home-stat-label">{label}</span>
+                    <span className="home-stat-label secondary-label">{label}</span>
                     {renderValue(value)}
-                    <span className="home-stat-meta">
+                    <span className="home-stat-meta meta-text wrap-anywhere">
                       {meta ?? (isLoading ? <span className="home-stat-meta-skeleton" aria-hidden="true" /> : null)}
                     </span>
                   </>

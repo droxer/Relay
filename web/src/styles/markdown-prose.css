@@ -1,0 +1,320 @@
+/* ========================== markdown ==========================
+   Shared rendering for every Markdown surface: the transcript turn
+   (.agent-prose) and the thread space / workspace document preview
+   (.doc-prose). Element rules live on .md-body so a fix to tables, fences,
+   footnotes, or math lands on both surfaces at once; the two companion
+   classes carry nothing but typographic scale and measure.
+
+   Structural wrappers (.md-table, .md-fence) are emitted unconditionally by
+   components/Markdown.tsx — the streaming caret at the end of
+   agent-stream.css matches through them, so their shape is load-bearing. */
+
+.md-body {
+  /* Long unbroken tokens (URLs, hashes, file paths) must wrap inside the
+     message column instead of forcing a horizontal overflow. */
+  overflow-wrap: anywhere;
+}
+
+/* The words of a message before the markdown pipeline has loaded
+   (LazyMarkdown). Line breaks as the agent wrote them, the paragraph type it
+   will keep, and no margins of its own — it is replaced in place. */
+.md-plain {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* Documents keep 16px gaps. Give successive transcript paragraphs
+   extra space without affecting nested lists or the final paragraph. */
+.agent-prose > p:has(+ p) {
+  margin-bottom: var(--transcript-gap, var(--sp-5));
+}
+
+.md-body p {
+  margin: 0 0 var(--sp-4);
+}
+
+.md-body p:last-child {
+  margin-bottom: 0;
+}
+
+/* Inline code sits inside prose lines, so its padding must not inflate the
+   line box: 4px of vertical padding at a 24px line height makes every line
+   carrying a code span taller than its neighbours and the rhythm goes
+   ragged. 2px keeps the chip readable without bending the leading. */
+/* Inlines the .code utility's body on purpose: react-markdown emits this
+   <code> element itself, so there is no markup to hang the class on. These
+   two element selectors are the ONLY sanctioned copies — every component that
+   controls its own markup wears `.code` instead (14 rules used to reproduce
+   this block, which is why a one-line change to the utility had to be made in
+   24 places). */
+.md-body code {
+  padding: var(--sp-0-5) var(--sp-1-5);
+  border: var(--hairline-soft);
+  border-radius: var(--r-1);
+  background: var(--surface-2);
+  color: var(--ink-1);
+  font-family: var(--font-mono);
+  font-feature-settings: var(--font-features), "tnum" 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--type-code-track);
+  font-size: var(--fs-code);
+  /* 400 is the .code utility's weight (tokens/base.css), copied verbatim
+     with the rest of its body — see the note above. */
+  font-weight: 400;
+  /* A chip that wraps at a narrow width (`rowcount == 1` on a phone) gets its
+     padding and corners on each line, instead of two half-chips. */
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.agent-prose :not(pre) > code {
+  padding-inline: var(--sp-1);
+  background: var(--control-fill);
+  border: 0;
+}
+
+/* Transcript code — inline chips and fences — steps down with the transcript
+   body (see --fs-code-transcript). `.agent-code code` below inherits from its
+   fence, so the fence rule is what sizes block code. */
+.agent-prose code,
+.agent-prose .agent-code {
+  font-size: var(--fs-code-transcript);
+}
+
+.md-body strong {
+  font-weight: 600;
+}
+
+.md-body em {
+  font-style: italic;
+}
+
+/* Section headings sit clearly below the between-turn gap (--sp-7, 32px) so an
+   in-message heading never reads as a new speaker turn, while still rising
+   well above the paragraph gap (--sp-4, 16px). */
+.md-body h1,
+.md-body h2 {
+  margin: var(--sp-6) 0 var(--sp-3);
+}
+
+.md-body h3,
+.md-body h4,
+.md-body h5,
+.md-body h6 {
+  margin: var(--sp-5) 0 var(--sp-1-5);
+}
+
+.md-body h1,
+.md-body h2,
+.md-body h3,
+.md-body h4,
+.md-body h5,
+.md-body h6 {
+  color: var(--ink-1);
+  font-family: var(--font-sans);
+  font-weight: 600;
+  line-height: var(--leading-snug);
+  letter-spacing: var(--track-0);
+}
+
+.md-body h1:first-child,
+.md-body h2:first-child,
+.md-body h3:first-child,
+.md-body h4:first-child,
+.md-body h5:first-child,
+.md-body h6:first-child {
+  margin-top: 0;
+}
+
+/* Six content levels on the existing token ladder: 18/16/14/14/14/14 at 600.
+   h1 steps to --fs-document-subheading (18px) with a full hairline rule; h2
+   carries a soft bottom rule at 16px so major sections scan cleanly; h3/h4
+   stay at full --ink-1 so subheadings never look dimmer than inline bold;
+   h5/h6 step back gently to --ink-2. */
+.md-body h1 {
+  padding-bottom: var(--sp-2);
+  border-bottom: var(--hairline);
+  font-size: var(--fs-document-subheading);
+}
+.md-body h2 {
+  padding-bottom: var(--sp-1-5);
+  border-bottom: var(--hairline-soft);
+  font-size: var(--fs-title);
+}
+.md-body h3 { font-size: var(--fs-transcript); }
+.md-body h4 { font-size: var(--fs-transcript); color: var(--ink-1); }
+.md-body h5 { font-size: var(--fs-transcript); color: var(--ink-2); }
+.md-body h6 { font-size: var(--fs-transcript); color: var(--ink-2); }
+
+/* Transcript prose measure. The transcript column is wide enough for a code
+   fence or table, which at the old 14px transcript size ran a paragraph past 110
+   characters — the eye loses the next line's start. Text blocks cap at
+   --measure-transcript; fences, tables, math, and diagrams keep the column.
+   A max, so on a phone or a narrow pane the column still governs. */
+.agent-prose > :is(p, ul, ol, blockquote, h1, h2, h3, h4, h5, h6, dl, .md-plain) {
+  max-width: var(--measure-transcript);
+}
+
+.md-body ul,
+.md-body ol {
+  margin: 0 0 var(--sp-4);
+  padding-left: var(--list-indent);
+}
+
+.md-body ul { list-style: disc; }
+.md-body ol { list-style: decimal; }
+
+/* Nested levels step down the marker so depth reads without indentation
+   alone doing all the work. */
+.md-body ul ul { list-style: circle; }
+.md-body ul ul ul { list-style: square; }
+
+/* A list item routinely wraps to two or three lines here (agent prose is not
+   short), so items need a gap that survives wrapping — 4px puts the last line
+   of one item as close to the next bullet as to its own first line. */
+.md-body li {
+  margin-bottom: var(--sp-2);
+  line-height: var(--leading-transcript);
+}
+
+.md-body li::marker {
+  color: var(--ink-3);
+}
+
+.md-body li:last-child {
+  margin-bottom: 0;
+}
+
+.md-body li > p {
+  margin: 0 0 var(--sp-1);
+}
+
+.md-body li > p:last-child {
+  margin-bottom: 0;
+}
+
+.md-body li > ul,
+.md-body li > ol {
+  /* Nested lists sit inside an item, so the block's sp-4 bottom gap would
+     double the inter-item spacing here. */
+  margin: var(--sp-1) 0;
+}
+
+/* GFM task lists — the checkbox is the marker; drop the disc so items don't
+   read double-bulleted. */
+.md-body ul.contains-task-list {
+  padding-left: var(--sp-2);
+  list-style: none;
+}
+
+.md-body li.task-list-item {
+  list-style: none;
+}
+
+.md-body li.task-list-item input[type="checkbox"] {
+  margin: 0 var(--sp-2) 0 0;
+  vertical-align: -1.5px;
+  accent-color: var(--action);
+}
+
+.md-body img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: auto 16 / 9;
+  margin: var(--sp-4) 0;
+  border-radius: var(--r-2);
+  background: var(--surface-2);
+}
+
+.md-body blockquote {
+  margin: 0 0 var(--sp-4);
+  padding: var(--sp-2) var(--sp-4);
+  /* --ink-4, not --line-1: the hairline token sits at ~1.2:1 against the
+     preview surface in light theme — invisible, so a quoted block read as an
+     unstyled paragraph. --ink-4 is muted but keeps the bar above 3:1 in both
+     themes; the faint tint separates the quoted block from running prose. */
+  border-left: var(--accent-bar-block-w) solid var(--ink-4);
+  border-radius: 0 var(--r-2) var(--r-2) 0;
+  background: color-mix(in srgb, var(--ink-1) 3%, transparent);
+  color: var(--ink-2);
+  font-style: italic;
+}
+
+.md-body blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+/* Han glyphs have no cursive forms — `italic` is synthesized oblique, which
+   reads as a rendering bug rather than a quote. The bar and the muted ink
+   already carry the quotation signal. */
+html:lang(zh-CN) .md-body blockquote,
+html:lang(zh-TW) .md-body blockquote {
+  font-style: normal;
+}
+
+.md-body hr {
+  margin: var(--sp-6) 0;
+  border: 0;
+  border-top: var(--hairline);
+}
+
+.md-body a,
+.md-body button.md-file-link {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.md-body .md-file-reference {
+  color: var(--ink-2);
+}
+
+.md-body .md-file-icon {
+  display: inline-block;
+  margin-inline-end: var(--sp-1);
+  vertical-align: -2px;
+}
+
+.md-body .md-file-pending {
+  color: var(--ink-2);
+  font: var(--type-body-sm);
+}
+
+.md-body button.md-file-thumbnail {
+  display: inline-block;
+}
+
+.md-body .md-artifact-image {
+  max-inline-size: min(100%, 26rem);
+  max-block-size: 16rem;
+  margin: 0 0 var(--sp-2);
+  object-fit: contain;
+}
+
+.md-body button.md-file-link {
+  max-inline-size: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+/* Unindexed file references keep their text and target visible. */
+.md-body .md-link-inert,
+.md-body .md-image-inert {
+  color: var(--ink-2);
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  cursor: help;
+}
+
+.md-body a:hover,
+.md-body button.md-file-link:hover {
+  color: var(--link-hover);
+  text-decoration-thickness: 2px;
+}

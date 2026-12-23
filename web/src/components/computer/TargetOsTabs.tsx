@@ -41,7 +41,7 @@ export function TargetOsTabs({ children }: TargetOsTabsProps) {
   const { t } = useTranslation();
   const [os, setOs] = useState<TargetOs>(detectTargetOs);
   return (
-    <Tabs value={os} onValueChange={(next) => setOs(next as TargetOs)} className="computer-os">
+    <Tabs value={os} onValueChange={(next) => setOs(next as TargetOs)} className="computer-os flex flex-col gap-(--sp-4)">
       <TabsList className="computer-os-tabs" aria-label={t("computer.os_tabs_label")}>
         {TARGET_OSES.map((option) => (
           <TabsTrigger key={option} value={option} className="computer-os-tab">
@@ -50,8 +50,8 @@ export function TargetOsTabs({ children }: TargetOsTabsProps) {
         ))}
       </TabsList>
       {TARGET_OSES.map((option) => (
-        <TabsContent key={option} value={option} className="computer-os-panel">
-          <p className="computer-os-support">{t(`computer.platform_${option}`)}</p>
+        <TabsContent key={option} value={option} className="computer-os-panel flex flex-col gap-(--sp-4)">
+          <p className="computer-os-support body-hint">{t(`computer.platform_${option}`)}</p>
           {children(option)}
         </TabsContent>
       ))}

@@ -40,7 +40,7 @@ export function LandingInstallCommand() {
 
   return (
     <div className="landing-quickstart" id="landing-quickstart" aria-labelledby="landing-quickstart-title">
-      <div className="landing-quickstart-copy">
+      <div className="landing-quickstart-copy flex flex-col gap-(--sp-1-5) min-w-0">
         <h2 className="landing-quickstart-title" id="landing-quickstart-title">
           {t("landing.quickstart_title")}
         </h2>
@@ -52,7 +52,7 @@ export function LandingInstallCommand() {
           <span className="landing-install-label" id="landing-install-label">
             {t("landing.install_label")}
           </span>
-          <div className="landing-install-tabs" role="tablist" aria-label={t("landing.install_label")}>
+          <div className="landing-install-tabs inline-flex items-center gap-(--sp-1)" role="tablist" aria-label={t("landing.install_label")}>
             {PLATFORMS.map((item) => (
               <button
                 key={item.id}

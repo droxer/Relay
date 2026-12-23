@@ -1,3 +1,6 @@
+import chipStyles from "./ComposerConnectionChips.module.css";
+import scopeStyles from "./ComposerConnectionScope.module.css";
+import styles from "./ComposerAddMenu.module.css";
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { QueryClient, QueryClientContext, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -316,7 +319,7 @@ export function ComposerAddMenu({
       type="button"
       variant="ghost"
       size="icon"
-      className="composer-add-trigger"
+      className={styles.trigger}
       disabled={disabled}
       aria-label={triggerLabel}
       title={connections.menuOpen ? undefined : triggerLabel}
@@ -343,7 +346,7 @@ export function ComposerAddMenu({
       <Popover open={connections.menuOpen} onOpenChange={handleOpenChange}>
         <PopoverTrigger render={triggerButton} />
         <PopoverContent
-          className="composer-add-popover"
+          className={styles.popover}
           side="top"
           align="start"
           sideOffset={10}
@@ -372,25 +375,25 @@ export function ComposerAddMenu({
               }}
             />
           ) : (
-            <div className="composer-add-root">
-              <div className="composer-add-section">
-                <div className="composer-add-section-label">{t("composer.add_menu.add")}</div>
+            <div className={styles.root}>
+              <div className={styles.section}>
+                <div className={styles.sectionLabel}>{t("composer.add_menu.add")}</div>
                 {uploadUnavailableReason ? (
                   <>
                     <Tooltip content={uploadUnavailableReason}>
                       <span
-                        className="composer-add-tooltip-wrap"
+                        className={styles.tooltipWrap}
                         role="group"
                         tabIndex={0}
                         aria-label={attachLabel}
                         aria-describedby={reasonId}
                       >
-                        <button type="button" className="composer-add-row" disabled>
-                          <span className="composer-add-icon">
+                        <button type="button" className={styles.row} disabled>
+                          <span className={styles.icon}>
                             <StreamAttachment size={ICON.md} aria-hidden="true" />
                           </span>
-                          <span className="composer-add-copy">
-                            <span className="composer-add-name">{attachLabel}</span>
+                          <span className={styles.copy}>
+                            <span className={styles.name}>{attachLabel}</span>
                           </span>
                         </button>
                       </span>
@@ -400,38 +403,38 @@ export function ComposerAddMenu({
                 ) : (
                   <button
                     type="button"
-                    className="composer-add-row"
+                    className={styles.row}
                     disabled={imageBlocked}
                     onClick={() => {
                       connections.setMenuOpen(false);
                       fileInput.current?.click();
                     }}
                   >
-                    <span className="composer-add-icon">
+                    <span className={styles.icon}>
                       <StreamAttachment size={ICON.md} aria-hidden="true" />
                     </span>
-                    <span className="composer-add-copy">
-                      <span className="composer-add-name">{attachLabel}</span>
+                    <span className={styles.copy}>
+                      <span className={styles.name}>{attachLabel}</span>
                     </span>
                   </button>
                 )}
               </div>
 
               {!connections.notConfigured || connections.grants.length > 0 ? (
-                <div className="composer-add-section composer-add-section--connections">
-                  <div className="composer-add-section-head">
-                    <span className="composer-add-section-label">{t("connections.title")}</span>
+                <div className={`${styles.section} ${styles.sectionConnections}`}>
+                  <div className={styles.sectionHead}>
+                    <span className={styles.sectionLabel}>{t("connections.title")}</span>
                     {connections.inherited ? (
-                      <span className="composer-add-section-note">{t("composer.connections_read_only")}</span>
+                      <span className={styles.sectionNote}>{t("composer.connections_read_only")}</span>
                     ) : null}
                   </div>
 
                   {connections.connectionsPending || connections.grantsPending ? (
-                    <p className="composer-add-status" role="status">{t("connections.loading")}</p>
+                    <p className={styles.status} role="status">{t("connections.loading")}</p>
                   ) : null}
 
                   {connections.connectionsFailed || connections.grantsFailed ? (
-                    <div className="composer-add-status composer-add-status--error" role="alert">
+                    <div className={`${styles.status} ${styles.statusError}`} role="alert">
                       <span>{t("connections.load_failed")}</span>
                       <Button type="button" variant="ghost" size="xs" onClick={() => void connections.refetchConnections()}>
                         {t("connections.retry")}
@@ -440,7 +443,7 @@ export function ComposerAddMenu({
                   ) : null}
 
                   {missingGrants.map((grant) => (
-                    <div key={grant.connectionId} className="composer-add-missing" role="alert">
+                    <div key={grant.connectionId} className={styles.missing} role="alert">
                       <span>{t("connections.missing")}</span>
                       {!connections.readOnly ? (
                         <Button
@@ -456,12 +459,12 @@ export function ComposerAddMenu({
                     </div>
                   ))}
 
-                  {connections.saveError && <p className="composer-add-note composer-add-note--warn" role="alert">{connections.saveError}</p>}
+                  {connections.saveError && <p className={`${scopeStyles.note} ${scopeStyles.noteWarn}`} role="alert">{connections.saveError}</p>}
                   {!connections.connectionsPending && !connections.connectionsFailed && connections.records.length > 0 ? (
                     <>
                       {showSearch ? (
                         <SearchInput
-                          className="composer-add-search"
+                          className={styles.search}
                           iconSize={ICON.sm}
                           label={t("composer.add_menu.search_connections")}
                           placeholder={t("composer.add_menu.search_connections")}
@@ -470,7 +473,7 @@ export function ComposerAddMenu({
                         />
                       ) : null}
                       {filteredRecords.length > 0 ? (
-                        <div className="composer-add-list" role="list">
+                        <div className={styles.list} role="list">
                           {filteredRecords.map((connection) => {
                             const grant = connections.grants.find((item) => item.connectionId === connection.id);
                             const subtitle = connectionRowSubtitle(connection, grant, t);
@@ -481,7 +484,7 @@ export function ComposerAddMenu({
                               <div key={connection.id} role="listitem">
                                 <button
                                   type="button"
-                                  className="composer-add-row"
+                                  className={styles.row}
                                   data-selected={grant ? "" : undefined}
                                   disabled={rowDisabled}
                                   onClick={() => {
@@ -492,23 +495,23 @@ export function ComposerAddMenu({
                                     } else connections.setEditingConnectionId(connection.id);
                                   }}
                                 >
-                                  <span className="composer-add-icon">
-                                    <ConnectionProviderMark provider={connection.provider} size={ICON.lg} className="composer-add-mark" />
+                                  <span className={styles.icon}>
+                                    <ConnectionProviderMark provider={connection.provider} size={ICON.lg} className={styles.mark} />
                                   </span>
-                                  <span className="composer-add-copy">
-                                    <span className="composer-add-name">{connectionDisplayName(connection)}</span>
+                                  <span className={styles.copy}>
+                                    <span className={styles.name}>{connectionDisplayName(connection)}</span>
                                     {subtitle.text ? (
                                       <span
-                                        className="composer-add-desc"
+                                        className={styles.desc}
                                         data-tone={subtitle.tone}
                                       >
                                         {subtitle.text}
                                       </span>
                                     ) : null}
                                   </span>
-                                  <span className="composer-add-trail" aria-hidden="true">
-                                    {grant ? <CheckIcon size={ICON.sm} className="composer-add-check" /> : null}
-                                    {!rowDisabled && !addMailbox ? <DisclosureChevron size={ICON.sm} className="composer-add-chevron" /> : null}
+                                  <span className={styles.trail} aria-hidden="true">
+                                    {grant ? <CheckIcon size={ICON.sm} className={styles.check} /> : null}
+                                    {!rowDisabled && !addMailbox ? <DisclosureChevron size={ICON.sm} className={styles.chevron} /> : null}
                                   </span>
                                 </button>
                               </div>
@@ -516,7 +519,7 @@ export function ComposerAddMenu({
                           })}
                         </div>
                       ) : (
-                        <p className="composer-add-status" role="status">
+                        <p className={styles.status} role="status">
                           {t("composer.add_menu.no_matching_connections")}
                         </p>
                       )}
@@ -528,29 +531,29 @@ export function ComposerAddMenu({
                       href="/connections"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="composer-add-row composer-add-link-row"
+                      className={styles.row}
                       onClick={() => connections.setMenuOpen(false)}
                     >
-                      <span className="composer-add-icon">
+                      <span className={styles.icon}>
                         <AdminConnect size={ICON.md} aria-hidden="true" />
                       </span>
-                      <span className="composer-add-copy">
-                        <span className="composer-add-name">{t("composer.add_menu.connect_service")}</span>
-                        <span className="composer-add-desc">{t("composer.add_menu.connect_service_hint")}</span>
+                      <span className={styles.copy}>
+                        <span className={styles.name}>{t("composer.add_menu.connect_service")}</span>
+                        <span className={styles.desc}>{t("composer.add_menu.connect_service_hint")}</span>
                       </span>
-                      <span className="composer-add-trail" aria-hidden="true">
-                        <ActionPrompt size={ICON.xs} className="composer-add-chevron" />
+                      <span className={styles.trail} aria-hidden="true">
+                        <ActionPrompt size={ICON.xs} className={styles.chevron} />
                       </span>
                     </a>
                   ) : null}
 
                   {connections.records.length > 0 ? (
-                    <div className="composer-add-foot">
+                    <div className={styles.foot}>
                       <a
                         href="/connections"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="composer-add-manage"
+                        className={styles.manage}
                         onClick={() => connections.setMenuOpen(false)}
                       >
                         <span>{t("account.manage_connections")}</span>
@@ -633,8 +636,8 @@ function ConnectionScopeView({
     && selectedActions.length > 0;
 
   return (
-    <div className="composer-add-scope">
-      <div className="composer-add-scope-head">
+    <div className={scopeStyles.scope}>
+      <div className={scopeStyles.scopeHead}>
         <Button
           type="button"
           variant="ghost"
@@ -644,30 +647,30 @@ function ConnectionScopeView({
         >
           <NavBack size={ICON.sm} aria-hidden="true" />
         </Button>
-        <ConnectionProviderMark provider={connection.provider} size={ICON.lg} className="composer-add-mark" />
-        <div className="composer-add-scope-title">
-          <span className="composer-add-name">{connectionDisplayName(connection)}</span>
-          <span className="composer-add-desc">{connection.identity}</span>
+        <ConnectionProviderMark provider={connection.provider} size={ICON.lg} className={styles.mark} />
+        <div className={scopeStyles.scopeTitle}>
+          <span className={scopeStyles.scopeName}>{connectionDisplayName(connection)}</span>
+          <span className={styles.desc}>{connection.identity}</span>
         </div>
       </div>
 
-      {inherited ? <p className="composer-add-note">{t("connections.inherited")}</p> : null}
-      {running && !readOnly ? <p className="composer-add-note">{t("composer.connections_apply_next_run")}</p> : null}
+      {inherited ? <p className={scopeStyles.note}>{t("connections.inherited")}</p> : null}
+      {running && !readOnly ? <p className={scopeStyles.note}>{t("composer.connections_apply_next_run")}</p> : null}
       {connection.status !== "connected" ? (
-        <p className="composer-add-note composer-add-note--warn" role="alert">
+        <p className={`${scopeStyles.note} ${scopeStyles.noteWarn}`} role="alert">
           {t("connections.status.reconnect_required")}
         </p>
       ) : null}
 
       {connection.status === "connected" ? (
-        <div className="composer-add-scope-body">
-          {isMail ? <p className="composer-add-note">{t("connections.mail_shared_with_agent")}</p> : null}
+        <div className={scopeStyles.scopeBody}>
+          {isMail ? <p className={scopeStyles.note}>{t("connections.mail_shared_with_agent")}</p> : null}
 
-          <fieldset className="composer-add-fieldset" disabled={readOnly || saving}>
+          <fieldset className={scopeStyles.fieldset} disabled={readOnly || saving}>
             <legend>{t("connections.resources")}</legend>
-            {resources.isPending ? <p className="composer-add-note" role="status">{t("connections.loading")}</p> : null}
+            {resources.isPending ? <p className={scopeStyles.note} role="status">{t("connections.loading")}</p> : null}
             {resources.error ? (
-              <p className="composer-add-note composer-add-note--warn" role="alert">
+              <p className={`${scopeStyles.note} ${scopeStyles.noteWarn}`} role="alert">
                 {t("connections.resources_failed")}{" "}
                 <Button type="button" variant="outline" size="xs" onClick={() => void resources.refetch()}>
                   {t("connections.retry")}
@@ -675,16 +678,16 @@ function ConnectionScopeView({
               </p>
             ) : null}
             {!resources.isPending && !resources.error && !items.length ? (
-              <p className="composer-add-note">{t("connections.no_resources")}</p>
+              <p className={scopeStyles.note}>{t("connections.no_resources")}</p>
             ) : null}
             {selectedResources.filter((id) => !items.some((item) => item.id === id)).map((id) => (
-              <label className="composer-add-choice" key={id}>
+              <label className={scopeStyles.choice} key={id}>
                 <Checkbox checked disabled={readOnly || saving} onCheckedChange={() => toggleResource(id)} />
                 <span>{resourceName(id, id)}</span>
               </label>
             ))}
             {items.map((item) => (
-              <label className="composer-add-choice" key={item.id}>
+              <label className={scopeStyles.choice} key={item.id}>
                 <Checkbox
                   checked={selectedResources.includes(item.id)}
                   disabled={readOnly || saving}
@@ -706,10 +709,10 @@ function ConnectionScopeView({
             ) : null}
           </fieldset>
 
-          <fieldset className="composer-add-fieldset" disabled={readOnly || saving}>
+          <fieldset className={scopeStyles.fieldset} disabled={readOnly || saving}>
             <legend>{t("connections.actions")}</legend>
             {connection.actions.map((action) => (
-              <label className="composer-add-choice" key={action}>
+              <label className={scopeStyles.choice} key={action}>
                 <Checkbox
                   checked={selectedActions.includes(action)}
                   disabled={readOnly || saving || (isMail && action === bodyAction && !selectedActions.includes(listAction))}
@@ -721,17 +724,17 @@ function ConnectionScopeView({
           </fieldset>
 
           {!readOnly && (!selectedResources.length || !selectedActions.length) ? (
-            <p className="composer-add-note composer-add-note--warn" role="status">
+            <p className={`${scopeStyles.note} ${scopeStyles.noteWarn}`} role="status">
               {t("connections.selection_required")}
             </p>
           ) : null}
         </div>
       ) : null}
 
-      {saveError ? <p className="composer-add-note composer-add-note--warn" role="alert">{saveError}</p> : null}
+      {saveError ? <p className={`${scopeStyles.note} ${scopeStyles.noteWarn}`} role="alert">{saveError}</p> : null}
 
       {!readOnly ? (
-        <div className="composer-add-scope-actions">
+        <div className={scopeStyles.scopeActions}>
           {existingGrant ? (
             <Button
               type="button"
@@ -777,33 +780,33 @@ export function ComposerConnectionChips({
   if (!connections.grants.length && !connections.saveError && !compatibilityWarning) return null;
 
   return (
-    <div className="composer-connections">
+    <div className={chipStyles.connections}>
       {connections.grants.length > 0 ? (
-        <div className="composer-connections-list" role="list" aria-label={t("connections.title")}>
+        <div className={chipStyles.connectionsList} role="list" aria-label={t("connections.title")}>
           {connections.grants.map((grant) => {
             const record = connections.records.find((item) => item.id === grant.connectionId);
             const name = record ? connectionDisplayName(record) : t("connections.title");
             const scope = grantScopeSummary(record, grant, t);
             return (
-              <div key={grant.connectionId} className="composer-connection-chip" role="listitem">
+              <div key={grant.connectionId} className={chipStyles.connectionChip} role="listitem">
                 <button
                   type="button"
-                  className="composer-connection-chip-main"
+                  className={chipStyles.connectionChipMain}
                   disabled={!record}
                   onClick={() => { if (record) connections.openForConnection(record.id); }}
                 >
                   {record ? (
-                    <ConnectionProviderMark provider={record.provider} size={ICON.sm} className="composer-connection-chip-mark" />
+                    <ConnectionProviderMark provider={record.provider} size={ICON.sm} className={chipStyles.connectionChipMark} />
                   ) : (
                     <AdminConnect size={ICON.xs} aria-hidden="true" />
                   )}
-                  <span className="composer-connection-chip-name">{name}</span>
-                  <span className="composer-connection-chip-scope">{scope}</span>
+                  <span className={chipStyles.connectionChipName}>{name}</span>
+                  <span className={chipStyles.connectionChipScope}>{scope}</span>
                 </button>
                 {!connections.readOnly ? (
                   <button
                     type="button"
-                    className="composer-connection-chip-remove"
+                    className={chipStyles.connectionChipRemove}
                     disabled={connections.saving}
                     aria-label={t("composer.remove_connection", { name })}
                     onClick={() => void connections.removeGrant(grant.connectionId)}
@@ -817,10 +820,10 @@ export function ComposerConnectionChips({
         </div>
       ) : null}
       {compatibilityWarning ? (
-        <p className="composer-connection-notice" role="alert">{compatibilityWarning}</p>
+        <p className={chipStyles.connectionNotice} role="alert">{compatibilityWarning}</p>
       ) : null}
       {connections.saveError && !connections.menuOpen ? (
-        <p className="composer-connection-notice" role="alert">{connections.saveError}</p>
+        <p className={chipStyles.connectionNotice} role="alert">{connections.saveError}</p>
       ) : null}
     </div>
   );

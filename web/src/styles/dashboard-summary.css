@@ -1,0 +1,57 @@
+/* The footer can gain a line instead of clipping at larger text sizes. */
+.adm-dash-health-footer {
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-3);
+}
+
+.adm-dash-health-footer > :first-child {
+  min-width: 0;
+}
+
+.adm-dash-health-footer > :last-child {
+  margin-inline-start: auto;
+}
+
+/* ── Fleet health ─────────────────────────────────────────────────────
+   Five states have to be told apart in a 10px bar, and the neutral
+   brightness ramp alone cannot do it — ready (--ok) against unknown
+   (--ink-4) is one step apart, and failed and stale resolve to the same
+   --err. So each state is double-encoded, exactly as StatusPill encodes
+   "bad" by shape as well as brightness:
+
+     running  --live      the live blue, the only hue allowed here
+     failed   --err       loudest ink, solid
+     stale    --warn      distinguished from failed by hatch texture
+     ready    --ok        calm mid tier
+     unknown  --ink-4     dimmest
+
+   Data-viz exception to "status tone is text/dot only, never fills" — a
+   deliberate Relay addition (docs/design-system.md, "Known gaps"): the
+   source system has no data-viz vocabulary for status proportions, and a
+   bar segment IS the datum. Canvas chrome elsewhere keeps status to text
+   and dots. */
+.adm-dash-bar {
+  display: flex;
+  width: 100%;
+  /* Chart geometry (a bar, not a dot — it must not read the dot scale). */
+  height: 8px;
+  border-radius: var(--r-full);
+  background: var(--line-2);
+  overflow: hidden;
+}
+
+.adm-dash-bar-seg {
+  display: block;
+  height: 100%;
+  border-right: var(--sp-hairline) solid var(--surface-1);
+}
+
+.adm-dash-bar-seg:last-child { border-right: none; }
+
+/* One rule, not four: the segment fill IS the tone. These used to be four
+   hand-written tone -> hue mappings (and a fifth spelling, `tone-muted`,
+   for the neutral the driver already had), which is how `--live` and
+   `--ink-4` ended up defined here instead of in the driver. Warn keeps its
+   own rule because it is double-encoded by TEXTURE as well as hue — five
+   states have to separate in an 8px bar. */
+.adm-dash-bar-seg { background: var(--tone-mark, var(--ink-4)); }

@@ -1,3 +1,4 @@
+import dashboardStyles from "../src/components/ProjectDashboard.module.css";
 import {cloneElement,createElement} from 'react';
 import {act,fireEvent,render,renderHook,screen,waitFor,within} from '@testing-library/react';
 import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
@@ -67,7 +68,7 @@ it.each([false,true])('keeps the Project Bot visible on the dashboard with tasks
  expect(within(lead).getByText('project_manager.bot_hint')).toBeTruthy();
  expect(within(lead).queryByRole('group',{name:'nav.channels'})).toBeNull();
  expect(lead.querySelector('a')?.textContent).toBe('Ada');
- expect(view.container.querySelector('.project-dashboard')?.firstElementChild).toBe(lead);
+ expect(view.container.querySelector(`.${dashboardStyles.dashboard}`)?.firstElementChild).toBe(lead);
  expect(hasTasks?screen.getByRole('group',{name:'backlog.metrics'}):screen.getByText('project.dashboard_empty')).toBeTruthy();
  fireEvent.click(screen.getByRole('button',{name:'project_manager.assign_role'}));
  expect(onManage).toHaveBeenCalledOnce();

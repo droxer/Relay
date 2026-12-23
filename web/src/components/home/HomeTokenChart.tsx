@@ -62,7 +62,7 @@ export function HomeTokenChart({ tokens, isLoading }: HomeTokenChartProps) {
     <section className="home-chart-card" aria-labelledby="home-token-chart-title">
       <header className="home-card-header">
         <div className="home-card-heading">
-          <h2 id="home-token-chart-title" className="home-card-title">{t("home.stats.chart_title")}</h2>
+          <h2 id="home-token-chart-title" className="home-card-title section-title">{t("home.stats.chart_title")}</h2>
         </div>
         {headerNote ? <span className="home-card-note tnum">{headerNote}</span> : null}
       </header>
@@ -86,7 +86,7 @@ export function HomeTokenChart({ tokens, isLoading }: HomeTokenChartProps) {
                 ))}
               </div>
 
-              <div className="home-chart-main">
+              <div className="home-chart-main flex min-w-0 flex-col gap-(--sp-2)">
                 <div className="home-chart-plot">
                   <div className="home-chart-grid" aria-hidden="true">
                     {ticksDesc.map((tick) => (

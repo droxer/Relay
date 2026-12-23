@@ -100,7 +100,7 @@ export function UpcomingPanel({ rows, today, hrefFor, onOpen }: {
       <CardHeader id="home-upcoming-title" title={t("home.plan.upcoming")} count={t("home.plan.seven_days")} />
       <div className="home-card-body">
         {visible.length ? (
-          <ul className="home-plan-list">
+          <ul className="home-plan-list m-0 p-0 list-none">
             {visible.map((row, index) => {
               const firstOfDay = index === 0 || visible[index - 1].day !== row.day;
               return (
@@ -142,7 +142,7 @@ export function BlockersPanel({ rows, onOpenTask, taskHref }: {
   return (
     <section className="home-card home-blockers-card" aria-labelledby="home-blockers-title">
       <CardHeader id="home-blockers-title" title={t("home.plan.shared_blockers")} count={rows.length} />
-      <ul className="home-list home-blockers">
+      <ul className="home-list m-0 p-0 list-none home-blockers">
         {visible.map((row) => (
           <li key={row.id} className="home-blocker-row">
             {row.summary?.canOpen

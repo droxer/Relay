@@ -34,7 +34,7 @@
   position: absolute;
   right: 0;
   transform: translateY(50%);
-  line-height: 1;
+  line-height: var(--leading-none);
   white-space: nowrap;
 }
 
@@ -132,7 +132,8 @@
   gap: var(--sp-4);
 }
 
-.adm-chart-tip-row > span:first-child {
+.adm-chart-tip-row > span:first-child,
+.adm-chart-legend > span {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-1-5);
@@ -162,12 +163,6 @@
   color: var(--ink-3);
   font: var(--type-meta);
   letter-spacing: var(--type-meta-track);
-}
-
-.adm-chart-legend > span {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1-5);
 }
 
 .adm-chart-legend strong {

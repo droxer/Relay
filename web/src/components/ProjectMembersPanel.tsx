@@ -1,5 +1,7 @@
 "use client";
 
+import "../styles/features/project-members.css";
+
 import { useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { agentModel } from "../lib/agentModels";
@@ -45,7 +47,7 @@ export function ProjectMembersPanel({
       <div className="project-collab">
         <section className="project-general-section project-crew" aria-labelledby="project-members-title">
           <div className="project-general-section-head">
-            <h2 id="project-members-title" className="workspace-dossier-section-title">
+            <h2 id="project-members-title" className="workspace-dossier-section-title section-caption">
               {t("project.members")}
               <span className="tnum">{members.length}</span>
             </h2>
@@ -103,9 +105,9 @@ function ProjectMemberRow({
         imageUrl={agent?.profileImageUrl}
         name={name}
       />
-      <span className="project-member-row-main">
-        <span className="project-member-row-name">
-          <strong>{name}</strong>
+      <span className="project-member-row-main grid gap-(--sp-0-5) min-w-0">
+        <span className="project-member-row-name inline-cluster min-w-0">
+          <strong className="primary-name min-w-0 truncate">{name}</strong>
           {bot ? <Badge variant="info">{t("project.roles.project_manager")}</Badge> : null}
         </span>
         {hasRole || modelLabel ? (

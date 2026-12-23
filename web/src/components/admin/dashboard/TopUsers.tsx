@@ -50,8 +50,8 @@ export function TopUsers({ ranked, error, className }: TopUsersProps) {
               <UserAvatar displayName={row.displayName} running={false} size={AVATAR.md} />
               {/* Name over a share bar scaled to the leader, so the gap between
                   ranks reads at a glance; the count stays the exact figure. */}
-              <span className="adm-dash-top-who">
-                <span className="adm-dash-top-name">{row.displayName}</span>
+              <span className="adm-dash-top-who flex flex-col gap-(--sp-1) min-w-0">
+                <span className="adm-dash-top-name primary-name truncate">{row.displayName}</span>
                 <span className="adm-dash-top-share" aria-hidden="true">
                   <span style={{ width: `${(row.sessionCount / leader) * 100}%` }} />
                 </span>

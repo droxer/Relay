@@ -78,7 +78,7 @@ function HoldupDisclosure({ task, className, labeled, compact, label, text, kind
           <>
             <TaskStatusIcon status={task.status} />
             {labeled ? <span className="task-holdup-label">{label}</span> : null}
-            <span className={cn("task-holdup-text", missing && "task-holdup-text--none")}>{text}</span>
+            <span className={cn("task-holdup-text min-w-0 truncate", missing && "task-holdup-text--none")}>{text}</span>
           </>
         )}
       </PopoverTrigger>

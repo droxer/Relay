@@ -4,7 +4,7 @@
 import "./styles/app.css";
 import "./i18n/app";
 
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { DialogProvider } from "./components/ui/DialogProvider";
@@ -12,7 +12,6 @@ import { TooltipProvider } from "./components/ui/tooltip";
 import { PersonalSpaceProvider } from "./components/PersonalSpaceProvider";
 import { BuildUpdateNotice } from "./components/BuildUpdateNotice";
 import { AuthChecking } from "./components/AuthChecking";
-import { DeviceApproval } from "./components/computer/DeviceApproval";
 import { AuthenticatedApp } from "./AuthenticatedApp";
 import { applyTheme, normalizeLanguage, readTokens } from "./lib/appStorage";
 import { deviceApprovalCode } from "./lib/appRoute";
@@ -22,6 +21,9 @@ import { useLocationPathname } from "./hooks/useLocationPathname";
 import { useLocationSearch } from "./hooks/useLocationSearch";
 import { useUserPreferences } from "./hooks/useUserPreferences";
 import type { CurrentUser } from "./types";
+
+const DeviceApproval = lazy(() => import("./components/computer/DeviceApproval")
+  .then(module => ({ default: module.DeviceApproval })));
 
 /**
  * Dialogs, toasts, and tooltips ride the app chunk, not the page's own code,
@@ -116,7 +118,11 @@ function SignedInScreen({ user, setUser, personalClient, onInitialScreenReady }:
   if (!preferencesReady) return onInitialScreenReady ? null : <AuthChecking />;
 
   const deviceCode = deviceApprovalCode(pathname ?? "", search ?? "");
-  if (deviceCode) return <DeviceApproval code={deviceCode} user={user} />;
+  if (deviceCode) return (
+    <Suspense fallback={<AuthChecking />}>
+      <DeviceApproval code={deviceCode} user={user} />
+    </Suspense>
+  );
   return <PersonalSpaceProvider client={personalClient}>
     <AuthenticatedApp user={user} setUser={setUser} preferences={preferences} />
   </PersonalSpaceProvider>;

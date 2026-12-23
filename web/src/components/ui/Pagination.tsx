@@ -57,7 +57,7 @@ export function Pagination<T>({
           ? t("list.pagination_range_compact", { page: page.page, pageCount: page.pageCount, total: page.total })
           : t("list.pagination_range", { from: page.from, to: page.to, total: page.total })}
       </p>
-      <div className="list-pager-controls">
+      <div className="list-pager-controls flex items-center gap-(--sp-1)">
         <Button
           type="button"
           variant="ghost"

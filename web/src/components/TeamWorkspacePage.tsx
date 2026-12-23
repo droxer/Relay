@@ -1,5 +1,6 @@
 "use client";
 
+import "../styles/features/workspace-profile.css";
 import "../styles/features/teams.css";
 
 
@@ -33,7 +34,8 @@ import { IdentityMark } from "./IdentityMark";
 import { TeamMemberPicker, type TeamMembership } from "./TeamMemberPicker";
 import { agentsForTeamComputer, membersOffComputer, teamComputerId } from "../lib/teamComputer";
 import { TeamMemberCard } from "./TeamMemberCard";
-import { ProfileImage, ProfileImagePicker } from "./ProfileImagePicker";
+import { ProfileImage } from "./ProfileImage";
+import { ProfileImagePicker } from "./ProfileImagePicker";
 import { ActivitiesSkeleton, WorkspaceActivities, WorkspaceError } from "./workspace/WorkspacePrimitives";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { RecordFact } from "./workspace/RecordBand";
@@ -277,8 +279,8 @@ function TeamProfile({
               presets={{ kind: "teams", onSelect: selectImagePreset }}
             />
           </div>
-          <div className="agent-dossier-identity-copy">
-            <p className="agent-dossier-role">{team.name}</p>
+          <div className="agent-dossier-identity-copy flex flex-col gap-(--sp-1) min-w-0">
+            <p className="primary-name m-0">{team.name}</p>
             <p className="agent-dossier-meta">
               {t("teams.members")}: <span className="tnum">{team.members.length}</span>
               {team.members.length > 0 ? ` · ${team.members.map((m) => m.displayName).join(", ")}` : ""}
@@ -286,16 +288,16 @@ function TeamProfile({
           </div>
         </div>
         <div className="workspace-dossier-doc">
-          <form className="team-profile-inline-form" onSubmit={(event) => void save(event)}>
+          <form className="team-profile-inline-form adm-form" onSubmit={(event) => void save(event)}>
             <section aria-labelledby="team-profile-members">
               <div className="team-profile-section-head">
-                <h2 id="team-profile-members" className="workspace-dossier-section-title">
+                <h2 id="team-profile-members" className="workspace-dossier-section-title section-caption">
                   {t("teams.members")}
                   {/* Count rides the label it counts. Parked on the far right
                       beside the pencil it was a numeral with no subject. */}
                   <span className="tnum">{editing ? memberIds.length : team.members.length}</span>
                 </h2>
-                <span className="team-profile-section-head-side">
+                <span className="team-profile-section-head-side inline-cluster meta-text">
                   {!editing && cardEditingId === null ? (
                     <Button type="button" variant="outline" size="dense" onClick={() => void startEditing()} disabled={busy}>
                       <ActionEdit size={ICON.sm} aria-hidden="true" />
@@ -359,8 +361,8 @@ function TeamProfile({
 
             {editing ? (
               <>
-                {!style ? <section className="collab-style-section" aria-labelledby="team-profile-style">
-                  <h2 id="team-profile-style" className="workspace-dossier-section-title">{t("workflow.default_workflow")}</h2>
+                {!style ? <section className="collab-style-section grid gap-(--sp-3) min-w-0" aria-labelledby="team-profile-style">
+                  <h2 id="team-profile-style" className="workspace-dossier-section-title section-caption">{t("workflow.default_workflow")}</h2>
                   <TeamWorkflowPreview team={team} workflowId={workflowId} members={memberIds.map((id) => ({
                     id, role: memberConfigs[id]?.role ?? agents.find((a) => a.id === id)?.defaultRole,
                     onRequest: memberConfigs[id]?.participation === "on_request",
@@ -391,10 +393,10 @@ function TeamProfile({
                   </Button>
                 </div>
               </>
-            ) : !style ? <section className="collab-style-section" aria-labelledby="team-profile-style">
+            ) : !style ? <section className="collab-style-section grid gap-(--sp-3) min-w-0" aria-labelledby="team-profile-style">
               {/* Same section grammar as Members: the style is part of the
                   team's document, not a loose form field under it. */}
-              <h2 id="team-profile-style" className="workspace-dossier-section-title">{t("workflow.default_workflow")}</h2>
+              <h2 id="team-profile-style" className="workspace-dossier-section-title section-caption">{t("workflow.default_workflow")}</h2>
               <TeamWorkflowPreview team={team} workflowId={defaultWorkflowId(team)} members={team.members.map((member) => ({
                 id: member.id, role: team.memberConfigs?.[member.id]?.role ?? member.defaultRole,
                 onRequest: team.memberConfigs?.[member.id]?.participation === "on_request",
@@ -466,7 +468,7 @@ export function TeamWorkspacePage({
       key: "computer",
       label: t("teams.computer"),
       value: computerLabel ? (
-        <span className="record-band-inline" title={computerLabel}>
+        <span className="record-band-inline inline-flex items-center gap-(--sp-2) min-w-0" title={computerLabel}>
           <span className="truncate" translate="no">{computerLabel}</span>
         </span>
       ) : <span className="record-band-value--empty">—</span>,
@@ -485,8 +487,8 @@ export function TeamWorkspacePage({
       key: "id",
       label: t("workspace.band_team_id"),
       value: (
-        <span className="record-band-id-row">
-          <span className="record-band-id-text">{truncateId(team.id)}</span>
+        <span className="record-band-id-row inline-flex items-center gap-(--sp-2) min-w-0">
+          <span className="record-band-id-text min-w-0 truncate">{truncateId(team.id)}</span>
           <button
             type="button"
             className="record-band-copy"
@@ -544,7 +546,7 @@ export function TeamWorkspacePage({
               >
                 {tab === "profile" ? t("workspace.tab_profile") : t("workspace.tab_activities")}
                 {tab === "activities" && threadCount > 0 ? (
-                  <span className="workspace-page-tab-count tnum">{threadCount}{briefQuery.hasOlder ? "+" : ""}</span>
+                  <span className="workspace-page-tab-count tnum meta-text">{threadCount}{briefQuery.hasOlder ? "+" : ""}</span>
                 ) : null}
               </TabsTrigger>
             ))}

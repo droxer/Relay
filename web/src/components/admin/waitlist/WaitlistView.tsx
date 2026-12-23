@@ -58,7 +58,7 @@ export function WaitlistView({ waitlistOpen, invites, onInvited, onDismissInvite
   const failed = queue.error;
 
   return (
-    <div className="adm-view">
+    <div className="adm-view flex flex-col gap-(--sp-6)">
       {invites ? <InviteReveal invites={invites} onDismiss={onDismissInvites} /> : null}
 
       <div className="adm-view-controls">

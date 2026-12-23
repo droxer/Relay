@@ -1,3 +1,4 @@
+import { readStyleSource } from "./readStyleSource.js";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -200,7 +201,7 @@ describe("open source links", () => {
 });
 
 describe("landing theme and responsive parity", () => {
-  const css = readFileSync(path.join(webRoot, "src", "styles", "landing.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const css = ["landing.css", "landing-sections.css"].map(file => readStyleSource(path.join(webRoot, "src", "styles", file))).join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
 
   it("uses semantic surface and ink tokens so both themes stay legible", () => {
     assert.match(css, /\.landing\s*\{[^}]*--ld-canvas:\s*var\(--surface-0\)/s);

@@ -1,0 +1,152 @@
+/* Task board — the task DRAWER: its form stack and the assignment summary. Split out of a 1886-line backlog.css, at the
+   section rules that file's own comments already drew. */
+
+/* ── Task board drawer forms (adm-drawer + adm-form) ──────────────── */
+
+/* Two-up only when the PANEL can hold it. The drawer body is the query
+   container (.adm-drawer-body); a viewport media query cannot see how wide
+   this particular drawer is. */
+/* Rows at the form stack's 24px field gap, so a field inside the grid sits
+   as far from the next as one outside it; columns at 16px. */
+.task-drawer-form-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--sp-5) var(--sp-4);
+}
+
+@container drawer-body (min-width: 480px) {
+  .task-drawer-form-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Assignment is the decision that determines whether a task can run. Give it
+   the full drawer width and show the operational consequence immediately,
+   instead of hiding agent/team readiness in a narrow select. */
+.task-assignment-field {
+  grid-column: 1 / -1;
+}
+
+.task-assignment-field > label {
+  color: var(--ink-2);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+}
+
+/* Agent | Workflow — the segmented switch over a Project's assignment picker
+   is a compact ChoiceGroup (components/ui/choice-group.tsx, skin in
+   inputs.css), so the field never shows two pickers that undo each other. */
+
+.task-assignment-summary {
+  position: relative;
+  display: grid;
+  /* The mark column is the mark — it was 42px against a 40px --avatar-lg
+     glyph, which left 2px of slop between the mark and the copy beside it. */
+  grid-template-columns: var(--avatar-lg) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--sp-3);
+  /* Height floor so the card does not jump when the assignment changes and
+     the roster row appears: the mark, its padding, and one more line of copy.
+     Was a bare 76px. */
+  min-height: calc(var(--avatar-lg) + 3 * var(--sp-3));
+  overflow: hidden;
+  padding: var(--sp-3);
+  border: var(--hairline-soft);
+  border-radius: var(--r-3);
+  background: var(--field-on-overlay);
+  transition: border-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+
+.task-assignment-summary.is-empty {
+  align-items: center;
+  /* The empty state is centred and single-line, so it reserves the mark and
+     its padding only — no third line. Was a bare 66px. */
+  min-height: calc(var(--avatar-lg) + 2 * var(--sp-3));
+  border-style: dashed;
+  /* An empty well recedes to the page plane rather than a hand-mixed 78%
+     card surface. */
+  background: var(--surface-0);
+}
+
+.task-assignment-summary-mark {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--avatar-lg);
+  height: var(--avatar-lg);
+  border-radius: var(--r-2);
+  background: transparent;
+  color: var(--ink-1);
+}
+
+/* Readiness pip — identity stays shape (the glyph), status is the corner
+   hue, matching the .agent-state indicator used on the boards. */
+.task-assignment-summary-mark::after {
+  position: absolute;
+  /* -3px: same corner-straddle overlap as .agent-state::after — attached, not
+     floating. */
+  right: -3px;
+  bottom: -3px;
+  width: var(--dot-lg);
+  height: var(--dot-lg);
+  border: 2px solid var(--field-on-overlay);
+  border-radius: var(--r-full);
+  background: var(--ink-4);
+  content: "";
+}
+
+.task-assignment-summary[data-tone="good"] .task-assignment-summary-mark::after { background: var(--ok); }
+/* Busy agents emit data-tone="info" (AssignmentField availabilityTone); without
+   this rule the pip fell back to the neutral --ink-4 default. Order matches
+   .agent-state.tone-* above. */
+.task-assignment-summary[data-tone="info"] .task-assignment-summary-mark::after { background: var(--info); }
+.task-assignment-summary[data-tone="warn"] .task-assignment-summary-mark::after { background: var(--warn); }
+.task-assignment-summary[data-tone="bad"] .task-assignment-summary-mark::after {
+  background: transparent;
+  box-shadow: inset 0 0 0 var(--stroke-w) var(--err);
+}
+
+.task-assignment-summary.is-empty .task-assignment-summary-mark {
+  border-style: dashed;
+  color: var(--ink-4);
+  box-shadow: none;
+}
+
+.task-assignment-summary.is-empty .task-assignment-summary-mark::after {
+  content: none;
+}
+
+.task-assignment-summary-copy,
+.task-assignment-summary-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sp-0-5);
+  min-width: 0;
+}
+
+/* Meta and hint share the body-sm type and the muted ink; the hint then takes
+   the warn tone below. A group rule plus a narrower override — not a
+   duplicate selector. */
+.task-assignment-summary-meta,
+.task-assignment-summary-hint {
+  color: var(--ink-3);
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
+}
+
+.task-assignment-summary-hint {
+  margin-top: var(--sp-0-5);
+  color: var(--warn);
+}
+
+/* The team's faces, drawn with the shared stack (avatar-stack.css) — the same
+   shape the thread header uses for its participants, because it is the same
+   fact. Only the drawer's own context lives here. */
+.task-assignment-roster {
+  margin-top: var(--sp-1);
+}
+
+/* Drawer input elevation moved to .adm-drawer in admin-v2-drawers.css so every
+   drawer shares the raised-field mapping. */

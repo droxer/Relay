@@ -226,7 +226,7 @@ export function ThreadListPanel({
     // sit one rung down (16 → 15px) against their 12px meta — the same
     // treatment the agent roster and teams table get.
     <aside id="thread-panel" className="thread-panel" aria-label={t(directoryMode === "projects" ? "project.projects" : "nav.threads")} tabIndex={-1} data-density="compact">
-      <div className="thread-panel-inner">
+      <div className="thread-panel-inner flex flex-col min-w-0 min-h-0">
         {workspaceNavigation}
       {/* Same frame as every other list rail: PageHeader over a
           .list-filter-bar band, each carrying its own hairline. */}

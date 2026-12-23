@@ -1,0 +1,288 @@
+/* Project setup: the same flat dossier grammar as the profile page — hairlines
+   and type roles, no card chrome. The flex column, gap, and panel fill come
+   from the shared .adm-form (admin-v2-drawers.css); this class carries only
+   the ink the drawer form doesn't set. */
+.project-setup-form {
+  color: var(--ink-1);
+}
+
+/* Two-up only when the DRAWER can hold it. The old `minmax(220px, .8fr)` plus
+   a 640px viewport query sized this for a page: inside a 460px `form` panel
+   the computer column took its 220px floor and squeezed the name field to
+   ~160px, and the single-column fallback keyed off the viewport so it never
+   fired on desktop where the squeeze actually happened. A container query
+   asks the panel instead. */
+/* Rows at the drawer form's 24px field gap — in a `form` drawer this stacks
+   to one column, where 16px rows sat tighter than the fields around them. */
+.project-setup-basics-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--sp-6) var(--sp-4);
+}
+
+@container drawer-body (min-width: 480px) {
+  .project-setup-basics-grid {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  }
+}
+
+.project-name-input { min-height: var(--control-h); }
+.project-computer-select { min-height: var(--control-h); }
+.project-empty-hint {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-4);
+  border: var(--well-dashed);
+  border-radius: var(--r-3);
+  color: var(--ink-3);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-track);
+  line-height: var(--leading-normal);
+}
+
+.conversation-row {
+  /* Shell (position, flex, radius, no-overflow note, hover) is `.rail-row`
+     in shell.css; only the row's own sizing and ink live here. */
+  align-items: stretch;
+  contain-intrinsic-size: auto 57px;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-1);
+}
+
+.conversation-row:first-child {
+  border-start-start-radius: calc(var(--r-3) - var(--sp-hairline));
+  border-start-end-radius: calc(var(--r-3) - var(--sp-hairline));
+}
+
+.conversation-row:last-child {
+  border-end-start-radius: calc(var(--r-3) - var(--sp-hairline));
+  border-end-end-radius: calc(var(--r-3) - var(--sp-hairline));
+}
+
+.conversation-row + .conversation-row {
+  border-top: var(--hairline-soft);
+}
+
+/* Full-width inner button — carries the grid layout and all interactive content */
+.conversation-row-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  /* Tighter vertical padding inside the hairline-divided group keeps title
+     and meta cohesive within each row while letting the divider separate
+     neighboring items. */
+  min-height: calc(var(--sp-2) * 2 + var(--sp-5));
+  /* Geometry beats the Button base utilities: h-(--control-h) would pin the
+     row at 40px and clip the meta line (the same override
+     .agents-roster-row-select and .teams-list-row-select already carry). */
+  height: auto;
+  padding: var(--sp-2) var(--sp-3);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Second row under the title: muted status/project meta on the left,
+   participant avatars anchored to the right so variable avatar stack widths
+   never shift the title column. */
+
+.conversation-agents {
+  --stack-size: var(--avatar-md);
+  margin-inline-start: auto;
+  --stack-ground: var(--surface-2);
+}
+
+/* Selection (wash + leading accent bar) comes from `.rail-row` in
+   tokens/base.css — one definition shared with the agents and teams rails. */
+
+/* <RelayEmptyState> in a 360px rail: the component's --sp-8/--sp-7 padding
+   is sized for a full pane and would leave the title two words wide here. */
+.conversation-empty {
+  padding: var(--sp-6) var(--sp-4);
+}
+
+.conversation-copy {
+  min-width: 0;
+  display: grid;
+  /* The 4px name ↔ meta rhythm the agent roster established — 2px sat below
+     the supporting-text rhythm used everywhere else. */
+  gap: var(--sp-1);
+}
+
+/* The full row's second line: status words, then the project or origin
+   name. Plain muted text, no glyphs or chips, and no hue — the tone is drawn
+   once, by the pip leading the title above it. */
+.conversation-subline {
+  display: flex;
+  /* Hangs under the title text, not under the pip leading it: the pip's
+     width plus the title line's gap. */
+  padding-inline-start: calc(var(--dot) + var(--sp-2));
+  align-items: center;
+  gap: var(--sp-1-5);
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  white-space: nowrap;
+}
+
+/* Generated middot between the meta segments, the same separator the team
+   profile's member meta line uses. */
+.conversation-subline > * + *::before {
+  content: "·";
+  margin-right: var(--sp-1-5);
+  color: var(--ink-4);
+}
+
+/* Status holds its width; the project / origin name is what gives on a
+   narrow rail. */
+.conversation-status {
+  flex: none;
+  font-weight: 600;
+}
+
+/* Live states read in their own colour so a rail of muted meta lines still
+   shows which threads are working or waiting. */
+.conversation-status[data-tone="run"] {
+  color: var(--live);
+}
+
+.conversation-status[data-tone="queued"],
+.conversation-status[data-tone="attn"] {
+  color: var(--warn);
+}
+
+.conversation-status[data-tone="err"] {
+  color: var(--err);
+}
+
+.conversation-kind {
+  flex: none;
+  color: var(--ink-3);
+}
+
+.conversation-project,
+.conversation-origin {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Compact monospace tag for task and automation refs so #365 / ↻ #45
+   read apart from the title at a glance. */
+.conversation-ref {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: var(--sp-0-5) var(--sp-1-5);
+  border: var(--hairline-soft);
+  border-radius: var(--r-1);
+  background: var(--surface-2);
+  color: var(--ink-3);
+  font: var(--type-meta);
+  font-family: var(--font-mono);
+  letter-spacing: var(--type-meta-track);
+  line-height: var(--leading-none);
+}
+
+/* An automation run's ref leads with the Automations glyph and a slightly
+   firmer hairline so scheduled work reads apart from hand-filed tasks. */
+.conversation-ref[data-kind="routine"] {
+  border-color: var(--line-1);
+  color: var(--ink-2);
+}
+
+.conversation-ref[data-kind="routine"] svg {
+  flex: none;
+}
+
+.conversation-topline {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.conversation-identity {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.conversation-name {
+  min-width: 0;
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.conversation-name strong {
+  min-width: 0;
+  color: var(--ink-1);
+  /* List-rail identity at the label role's medium weight: a rail of bold
+     titles reads shouty, and ink (ink-1 over ink-3 meta) already separates
+     title from meta. */
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Badges a thread whose computer is unreachable. Sits inside the name line
+   so it survives the hover swap that hides the timestamp. */
+.conversation-offline {
+  flex-shrink: 0;
+}
+
+/* Task and automation rows retain a lifecycle pip. Standalone conversations
+   use their own labelled activity badge. */
+
+/* The rail pip stays still in its own 8px box without the outer halo, which
+   would clip inside the overflow-hidden subline. */
+.conversation-row .state-mark[data-shape="live"]::after {
+  content: none;
+}
+
+.conversation-row-actions {
+  position: absolute;
+  /* Full rows: anchored to the title line, exactly where the timestamp they
+     replace sat — the hover swap reads as one element changing, not as
+     chrome arriving from elsewhere. */
+  top: var(--sp-2);
+  right: var(--sp-2);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-0-5);
+}
+
+/* Conversations use a chat silhouette and a text badge; task threads keep
+   their workflow rings. Fixed chrome leaves long titles room to ellipsize. */
+.thread-status-badge {
+  flex: none;
+  max-width: 12rem;
+}
+
+.conversation-identity > .thread-status-badge {
+  max-width: 8rem;
+}
+
+/* The mark alone: a square on the compact badge's own height, keeping the
+   tint that says the row needs someone or is running. */
+.thread-status-badge[data-icon-only="true"] {
+  justify-content: center;
+  min-width: var(--chip-h-compact);
+  padding-inline: 0;
+}
