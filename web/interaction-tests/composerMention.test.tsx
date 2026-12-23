@@ -141,8 +141,8 @@ it("opens again for a fresh @ typed where a dismissed one was", async () => {
 
 it.each([
   { addressTeamId: "crew" },
-  {},
-])("keeps the selected team or Project room when queueing: %j", async (expected) => {
+  { addressAgentIds: ["a1"] },
+])("keeps the selected team or Agent when queueing: %j", async (expected) => {
   const onQueue = vi.fn(async () => true);
   const team = "addressTeamId" in expected;
   const user = userEvent.setup();
@@ -267,4 +267,19 @@ it("does not offer delegation to a restricted target", () => {
   const { field } = setup({ sessionId: "s", requesterId: "a1", logicalAgents: AGENTS.map(agent => ({ ...agent, delegationAgentIds: [] })) });
   fireEvent.change(field, { target: { value: "@Alan check" } });
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "delegation.action_delegate" }).disabled).toBe(true);
+});
+
+
+it("does not offer the whole Project roster as an Agent target, including a restored room pick", async () => {
+  setup({ projectName: "Project", projectRoomSelected: true,
+    projectRoom: { agentIds: ["a1", "a2"], crewAgentIds: ["a1", "a2"] } });
+  expect(screen.queryByText("composer.target_room")).toBeNull();
+  expect(screen.queryByText("composer.project_room")).toBeNull();
+  const trigger = screen.getByRole("combobox", { name: "thread.talk_to_project" });
+  act(() => trigger.focus());
+  fireEvent.keyDown(trigger, { key: "ArrowDown" });
+  await screen.findByRole("option", { name: /Ada/ });
+  expect(screen.queryByRole("option", { name: /composer.project_room/ })).toBeNull();
+  expect(screen.getByRole("option", { name: /Ada/ })).toBeTruthy();
+  expect(screen.getByRole("option", { name: /Alan/ })).toBeTruthy();
 });
