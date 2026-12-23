@@ -147,5 +147,5 @@ needs no roster or placement change.
   *contributes* work (for example dropping files into the workspace before the
   builder runs) needs a daemon workspace-write capability and is left to a
   later decision.
-- When templates ship, `CONTEXT.md` gains entries for the style template and
+- When templates ship, `GLOSSARY.md` gains entries for the style template and
   the approval Wait.

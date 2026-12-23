@@ -16,7 +16,7 @@ web
 The current application serves people who own and coordinate agents, computers,
 threads, tasks, and projects. Administrators manage users and shared computing
 resources. These roles are established by the implemented workflows in
-[README.md](../README.md) and the [domain glossary](../CONTEXT.md).
+[README.md](../README.md) and the [domain glossary](../GLOSSARY.md).
 
 The preserved strategic plan also identifies sales, customer success, product,
 engineering, consulting, training, and management audiences. Their commercial
@@ -75,7 +75,7 @@ separate native iOS or Android interface.
   computer is ready to accept work.
 - Preserve permission prompts, structured questions, review actions, stop and
   recovery paths, and the history that explains what happened.
-- Use [CONTEXT.md](../CONTEXT.md) for domain terminology. A User, Account,
+- Use [GLOSSARY.md](../GLOSSARY.md) for domain terminology. A User, Account,
   Computer, Daemon Node, Logical Agent, Agent Runtime, and Placement have
   distinct meanings.
 - Features and availability depend on deployment configuration. Channels is
@@ -103,7 +103,7 @@ identity or replace the existing interface system.
 
 - [README.md](../README.md): current product tour, feature descriptions, setup,
   and operating requirements.
-- [CONTEXT.md](../CONTEXT.md): canonical domain language and ownership rules.
+- [GLOSSARY.md](../GLOSSARY.md): canonical domain language and ownership rules.
 - [System architecture](system-architecture.md), [API contract](api.md), and
   the executable application: implementation and capability evidence.
 - [Product screenshots](images/): demonstrations generated from screenshot

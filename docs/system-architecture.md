@@ -64,7 +64,7 @@ stable Computer. A Thread saves that Computer as its Thread Runtime. Each
 dispatch resolves the current eligible Daemon Node for that Computer and
 records the Agent, Placement, and actual delivery target. Capacity is checked
 for both the Computer and the selected Agent Runtime.
-See the [domain glossary](../CONTEXT.md) and [Agent guide](guides/agents.md).
+See the [domain glossary](../GLOSSARY.md) and [Agent guide](guides/agents.md).
 
 A standalone conversation gets a Thread Workspace. An independent Task keeps
 its Task Workspace across rounds. Runs of a standalone Automation share their

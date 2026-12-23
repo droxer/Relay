@@ -21,7 +21,7 @@ unloaded.
   `package-lock.json` in the same change. This includes fixes, refactors,
   shared runtime changes in `packages/relay-core/` and installer bundle changes,
   even when capabilities and protocol versions stay unchanged.
-- Use [CONTEXT.md](CONTEXT.md) for product vocabulary in code, UI, tests,
+- Use [GLOSSARY.md](GLOSSARY.md) for product vocabulary in code, UI, tests,
   issues and docs. Avoid listed synonyms. Check new terms against the glossary
   and update it in the same change when the domain model changes.
 - Use CodeGraph first for structural questions and literal search for strings.

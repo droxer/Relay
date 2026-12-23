@@ -26,7 +26,7 @@
 - [本地开发](local-development.md)涵盖环境搭建、故障排查和测试。
 - [API 参考](api.md)涵盖浏览器路由和 HTTP 契约。
 - [代码导航](CODEX-NAVIGATION-GUIDE.md)列出实现和测试入口。
-- [领域术语](../CONTEXT.md)与[智能体指引](../AGENTS.md)说明共享用语和仓库规则。
+- [领域术语](../GLOSSARY.md)与[智能体指引](../AGENTS.md)说明共享用语和仓库规则。
 - [设计系统](design-system.md)、[字体](guides/typography.md)、[产品标签](guides/product-copy.md)与[品牌资源](../assets/brand/README.md)涵盖界面设计。
 
 详细指南以英文为准。
