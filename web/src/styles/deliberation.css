@@ -1,0 +1,584 @@
+/* ==================== independent discussion & adjudication ====================
+   Composer configuration bar, structured participant/arbiter replies, and the
+   settled result card for Independent discussion (CONTEXT.md). Shared across
+   light and dark registers using only palette/role tokens. */
+
+.deliberation-bar {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.deliberation-bar.is-disabled {
+  opacity: var(--opacity-disabled);
+}
+
+.deliberation-bar.is-open {
+  border-bottom: var(--hairline-soft);
+}
+
+.deliberation-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1-5) var(--sp-2);
+  min-width: 0;
+  min-height: var(--control-h-xs);
+  padding: var(--sp-1-5) var(--composer-inline) var(--sp-1);
+}
+
+.deliberation-bar.is-open .deliberation-head {
+  padding-block: var(--sp-2);
+}
+
+.deliberation-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  min-height: var(--control-h-2xs);
+  color: var(--ink-3);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+  cursor: pointer;
+  transition: color var(--t-fast) var(--ease);
+}
+
+.deliberation-toggle:hover,
+.deliberation-bar.is-open .deliberation-toggle {
+  color: var(--ink-1);
+}
+
+.deliberation-bar.is-disabled .deliberation-toggle {
+  cursor: default;
+}
+
+.deliberation-head-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  min-width: 0;
+  margin-inline-start: auto;
+}
+
+.deliberation-summary {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deliberation-collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex: none;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.deliberation-collapse-chevron {
+  transition: transform var(--t-fast) var(--ease);
+}
+
+.deliberation-collapse-chevron[data-open] {
+  transform: rotate(90deg);
+}
+
+.deliberation-body {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: var(--sp-3) var(--composer-inline);
+  border-top: var(--hairline-soft);
+  background: var(--surface-list);
+}
+
+.deliberation-hint {
+  max-width: var(--measure-wide);
+  margin: 0;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  text-wrap: pretty;
+}
+
+.deliberation-section {
+  display: grid;
+  gap: var(--sp-1-5);
+  min-width: 0;
+}
+
+.deliberation-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.deliberation-section-label {
+  color: var(--ink-2);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+}
+
+.deliberation-members {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 192px), 1fr));
+  gap: var(--sp-1-5);
+  min-width: 0;
+}
+
+.deliberation-member {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  min-height: var(--control-h-lg);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-2);
+  background: var(--surface-sheet);
+  box-shadow: var(--ring-hairline);
+  cursor: pointer;
+  transition:
+    background var(--t-fast) var(--ease),
+    box-shadow var(--t-fast) var(--ease);
+}
+
+.deliberation-member:hover {
+  background: var(--row-hover);
+  box-shadow: var(--ring-hairline-strong);
+}
+
+.deliberation-member[data-selected] {
+  background: var(--action-soft);
+  box-shadow: inset 0 0 0 var(--sp-hairline) var(--line-strong);
+}
+
+.deliberation-member[data-disabled] {
+  cursor: not-allowed;
+  opacity: var(--opacity-disabled);
+}
+
+.deliberation-member[data-disabled]:hover {
+  background: var(--surface-sheet);
+  box-shadow: var(--ring-hairline);
+}
+
+.deliberation-member .agent-state {
+  flex: none;
+  width: var(--avatar-sm);
+  height: var(--avatar-sm);
+}
+
+.deliberation-member-copy {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 1px;
+}
+
+.deliberation-member-name-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  min-width: 0;
+}
+
+.deliberation-member-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-1);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deliberation-member-meta {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deliberation-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 168px);
+  align-items: end;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.deliberation-select-trigger {
+  width: 100%;
+  min-width: 0;
+  height: var(--control-h-lg);
+  background: var(--surface-sheet);
+}
+
+.deliberation-select-trigger[data-size="default"] {
+  height: var(--control-h-lg);
+}
+
+.deliberation-arbiter-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.deliberation-arbiter-value .agent-state {
+  flex: none;
+  width: var(--avatar-xs);
+  height: var(--avatar-xs);
+}
+
+.deliberation-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  margin: 0;
+  color: var(--warn-badge);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.deliberation-notice--quiet {
+  color: var(--ink-3);
+}
+
+/* =========================== individual agent reply =========================== */
+
+.deliberation-reply {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-3);
+  border: var(--hairline-soft);
+  border-radius: var(--r-2);
+  background: var(--surface-list);
+}
+
+.deliberation-reply--arbiter {
+  border-color: var(--line-1);
+  background: var(--surface-1);
+}
+
+.deliberation-reply-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1-5);
+  min-width: 0;
+}
+
+.deliberation-fields {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+  margin: 0;
+}
+
+.deliberation-field {
+  display: grid;
+  gap: var(--sp-0-5);
+  min-width: 0;
+}
+
+.deliberation-field--inset {
+  padding-inline-start: var(--sp-3);
+  border-inline-start: var(--accent-bar-w) solid var(--line-1);
+}
+
+.deliberation-field--minority {
+  padding-inline-start: var(--sp-3);
+  border-inline-start: var(--accent-bar-w) solid var(--line-strong);
+}
+
+.deliberation-field dt {
+  color: var(--ink-3);
+  font: var(--type-meta);
+  font-weight: 500;
+  letter-spacing: var(--type-meta-track);
+}
+
+.deliberation-field dd {
+  margin: 0;
+  color: var(--ink-1);
+  font: var(--type-transcript);
+  letter-spacing: var(--type-transcript-track);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.deliberation-field--inset dd {
+  color: var(--ink-2);
+}
+
+/* ============================ settled result card ============================ */
+
+.deliberation-result {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+  margin-block: var(--sp-3);
+  padding: var(--sp-4);
+  border: var(--hairline);
+  border-radius: var(--r-3);
+  background: var(--surface-1);
+}
+
+.deliberation-result-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1-5) var(--sp-2);
+  min-width: 0;
+}
+
+.deliberation-result-title {
+  margin: 0;
+  color: var(--ink-1);
+  font: var(--type-label-strong);
+  letter-spacing: var(--type-label-track);
+}
+
+.deliberation-result-round {
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  font-variant-numeric: tabular-nums;
+}
+
+.deliberation-result-advice {
+  margin-inline-start: auto;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.deliberation-roster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1-5) var(--sp-2);
+  min-width: 0;
+  padding-bottom: var(--sp-3);
+  border-bottom: var(--hairline-soft);
+}
+
+.deliberation-roster-label {
+  flex: none;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.deliberation-roster-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1-5);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deliberation-participant {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  max-width: 100%;
+  min-width: 0;
+  min-height: var(--control-h-2xs);
+  padding: var(--sp-0-5) var(--sp-2) var(--sp-0-5) var(--sp-1);
+  border-radius: var(--r-2);
+  background: var(--control-fill);
+  box-shadow: var(--ring-hairline);
+}
+
+.deliberation-participant[data-arbiter] {
+  background: var(--action-soft);
+  box-shadow: inset 0 0 0 var(--sp-hairline) var(--line-strong);
+}
+
+.deliberation-participant-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--avatar-xs);
+  height: var(--avatar-xs);
+  border-radius: var(--r-1);
+  overflow: hidden;
+  color: var(--ink-2);
+}
+
+.deliberation-participant-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-1);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deliberation-result-raw {
+  margin: 0;
+  color: var(--ink-1);
+  font: var(--type-transcript);
+  letter-spacing: var(--type-transcript-track);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.deliberation-result-blocked {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-2);
+  background: var(--control-fill);
+  color: var(--warn-badge);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+}
+
+.deliberation-result-note {
+  margin: 0;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.deliberation-exports {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding-top: var(--sp-3);
+  border-top: var(--hairline-soft);
+}
+
+.deliberation-export-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1-5) var(--sp-2);
+  min-width: 0;
+}
+
+.deliberation-export-label {
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  font-variant-numeric: tabular-nums;
+}
+
+.deliberation-export-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1-5);
+  min-width: 0;
+}
+
+.deliberation-export-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: var(--control-h-xs);
+  padding-inline: var(--sp-2);
+  border: var(--hairline);
+  border-radius: var(--r-2);
+  background: var(--surface-sheet);
+  color: var(--ink-2);
+  font: var(--type-meta);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--type-meta-track);
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+
+.deliberation-export-link:hover {
+  border-color: var(--line-strong);
+  background: var(--row-hover);
+  color: var(--ink-1);
+}
+
+.deliberation-earlier {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.deliberation-earlier > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  width: fit-content;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  cursor: pointer;
+  list-style: none;
+  transition: color var(--t-fast) var(--ease);
+}
+
+.deliberation-earlier > summary::-webkit-details-marker {
+  display: none;
+}
+
+.deliberation-earlier > summary:hover {
+  color: var(--ink-1);
+}
+
+.deliberation-earlier > summary > svg {
+  transition: transform var(--t-fast) var(--ease);
+}
+
+.deliberation-earlier[open] > summary > svg {
+  transform: rotate(90deg);
+}
+
+.deliberation-earlier-list {
+  display: grid;
+  gap: var(--sp-2);
+  padding-top: var(--sp-1);
+}
+
+@media (max-width: 640px) {
+  .deliberation-head-meta {
+    margin-inline-start: 0;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .deliberation-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .deliberation-result {
+    padding: var(--sp-3);
+  }
+
+  .deliberation-result-advice {
+    margin-inline-start: 0;
+  }
+}

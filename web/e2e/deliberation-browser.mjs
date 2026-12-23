@@ -27,14 +27,20 @@ try {
   for (const name of ["E2E Agent", "Second Agent"]) {
     await page.getByRole("checkbox", { name, exact: true }).check();
   }
-  await page.getByRole("combobox", { name: "Arbiter" }).selectOption({ label: "Second Agent" });
-  await page.getByRole("combobox", { name: "Round limit" }).selectOption("2");
+  await page.getByRole("combobox", { name: "Arbiter" }).click();
+  await page.getByRole("option", { name: "Second Agent" }).click();
+  await page.getByRole("combobox", { name: "Round limit" }).click();
+  await page.getByRole("option", { name: "Up to 2 rounds" }).click();
   await page.locator("textarea[name=message]").fill(status);
   const sent = page.waitForResponse(response => response.url().includes("/messages?") && response.request().method() === "POST");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   expect((await sent).status()).toBe(202);
   const result = page.getByRole("region", { name: "Discussion result" });
   await expect(result).toContainText("more reliable");
+  const participants = result.getByRole("list", { name: "Participants" });
+  await expect(participants).toContainText("E2E Agent");
+  await expect(participants.locator("[data-arbiter]")).toContainText("Second Agent");
+  await expect(participants.locator("[data-arbiter]")).toContainText("Arbiter");
   await expect(page.locator(".msg-agent dt").filter({hasText:"Evidence"}).first()).toBeVisible();
   await expect(page.locator(".msg-agent").filter({hasText:"private-proof"}).first()).toBeVisible();
   if (status === "unresolved") await expect(result).toContainText("The owner must decide");

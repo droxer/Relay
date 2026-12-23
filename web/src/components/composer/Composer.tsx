@@ -512,7 +512,8 @@ const ComposerView = forwardRef<ComposerHandle, {
           <ComposerImagePreviews input={imageInput} />
           {(sessionId || reserveThreadControls) && !taskId ? (
             <DeliberationPicker agents={logicalAgents} value={discussion} onChange={setDiscussion}
-              pending={!sessionId} disabled={running || readOnly || sendPending} />
+              pending={!sessionId} disabled={running || readOnly || sendPending}
+              hasImages={imageInput.images.length > 0} hasMentionAction={Boolean(action)} />
           ) : null}
           {singleTarget && requesterId && sessionId && (!running || action) ? (
             <div className="mention-actions" role="group" aria-label={t("delegation.mode")}>
