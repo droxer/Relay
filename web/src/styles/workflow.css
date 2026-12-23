@@ -2099,8 +2099,6 @@ button.workflow-graph-row:hover {
 }
 
 .workflow-timeline-step:focus-visible {
-  outline: var(--focus-outline);
-  outline-offset: var(--focus-offset);
   border-radius: var(--r-2);
 }
 
@@ -2129,11 +2127,6 @@ button.workflow-graph-row:hover {
 
 .workflow-dependency-link:hover {
   color: var(--ink-1);
-}
-
-.workflow-dependency-link:focus-visible {
-  outline: var(--focus-outline);
-  outline-offset: var(--focus-offset);
 }
 
 .workflow-attention-list {
