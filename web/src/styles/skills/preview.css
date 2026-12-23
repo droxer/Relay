@@ -1,0 +1,200 @@
+/* ---- skill preview ---------------------------------------------------
+   Reading view for a granted bundle: one framed viewer whose title bar is the
+   file picker, so adding files never crowds the reading pane. The text is
+   verbatim source — mono face, its own tracking, its own horizontal scroll.
+   Wrapping an instruction file would misrepresent what the agent reads. */
+
+/* Fills the drawer rather than capping at a viewport fraction: the frame then
+   ends where the panel does in every state — long file, short file, or the
+   binary notice — instead of floating a different height each time. */
+.skill-preview-viewer {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: var(--hairline);
+  border-radius: var(--r-3);
+  background: var(--surface-1);
+  overflow: hidden;
+}
+
+.skill-preview-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: var(--hairline-soft);
+  background: var(--surface-2);
+}
+
+.skill-preview-file-trigger {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  min-height: var(--control-h-sm);
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-1-5) var(--sp-2);
+  text-align: start;
+}
+
+.skill-preview-path {
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-2);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.skill-preview-picker {
+  padding: var(--sp-2);
+}
+
+.skill-preview-picker-search {
+  flex: none;
+}
+
+.skill-preview-picker-list {
+  min-height: 0;
+  max-height: min(42dvh, 22rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.skill-preview-picker-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-height: var(--control-h);
+  padding: var(--sp-2);
+  border-radius: var(--r-2);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.skill-preview-picker-option[data-highlighted] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.skill-preview-picker-option > svg {
+  flex: none;
+}
+
+@media (pointer: coarse) {
+  .skill-preview-file-trigger,
+  .skill-preview-picker-option {
+    min-height: var(--touch-target);
+  }
+}
+
+.skill-preview-bytes {
+  flex: none;
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  color: var(--ink-3);
+}
+
+/* The pane, not the page, scrolls: a long SKILL.md must not push the drawer's
+   own meta lines out of reach. */
+.skill-preview-content {
+  flex: 1;
+  margin: 0;
+  padding: var(--sp-4);
+  min-height: 0;
+  overflow: auto;
+  color: var(--ink-2);
+  font: var(--type-code);
+  letter-spacing: var(--type-code-track);
+  line-height: var(--leading-normal);
+  white-space: pre;
+  tab-size: 2;
+}
+
+.skill-preview-content:focus-visible {
+  outline-offset: calc(-1 * var(--sp-0-5));
+}
+
+@media (max-height: 500px) {
+  .adm-drawer-body.skill-preview {
+    padding-block: var(--sp-3) max(var(--safe-bottom), var(--sp-3));
+  }
+}
+
+/* Loading / error / binary all stand in for the text, inside the same frame
+   so the viewer keeps its shape while the file resolves. */
+.skill-preview-state {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  margin: 0;
+  padding: var(--sp-6) var(--sp-4);
+  color: var(--ink-3);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-track);
+  text-align: center;
+}
+
+/* A publish or GitHub import is one request that can run for minutes and
+   reports nothing until it answers, so its bar is indeterminate: a segment
+   sweeping a track, on the workspace loading bar's recipe. Chrome feedback,
+   not agent work — grey ink, never --live. */
+.skill-import-progress {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.skill-import-progress-bar {
+  height: 4px;
+  border-radius: var(--r-full);
+  overflow: hidden;
+  background: var(--line-2);
+}
+
+.skill-import-progress-bar::after {
+  content: "";
+  display: block;
+  width: 30%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink-3);
+  animation: skill-import-sweep var(--t-draw) var(--ease) infinite;
+}
+
+@keyframes skill-import-sweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(340%); }
+}
+
+.skill-import-progress-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  font: var(--type-body-sm);
+  color: var(--ink-3);
+}
+
+.skill-import-progress-meta p {
+  margin: 0;
+  min-width: 0;
+}
+
+.skill-import-progress-clock {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The global reduced-motion reset only shortens the sweep, which would park
+   the segment off the track's end and leave it reading empty. Hold a still,
+   dimmed fill instead so the bar still says "working". */
+@media (prefers-reduced-motion: reduce) {
+  .skill-import-progress-bar::after {
+    animation: none;
+    width: 100%;
+    opacity: 0.4;
+  }
+}

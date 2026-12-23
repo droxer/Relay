@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { describe, it } from "node:test";
+import { readStylesheet } from "./readStylesheet.ts";
 
 function luminance(hex: string): number {
   const channels = [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16) / 255);
@@ -79,7 +80,7 @@ describe("UI primitive contracts", () => {
     assert.match(styles, /font-size:\s*var\(--fs-input-touch\)/);
     const palette = await readFile(resolve("web/src/styles/tokens/palette.css"), "utf8");
     assert.match(palette, /--fs-input-touch:\s*max\(16px, var\(--fs-title\)\)/);
-    const composer = await readFile(resolve("web/src/styles/composer.css"), "utf8");
+    const composer = readStylesheet("web/src/styles/composer.css");
     assert.match(composer, /\.composer-textarea,\s*\.composer-highlight\s*\{\s*font-size:\s*var\(--fs-input-touch\)/);
   });
 

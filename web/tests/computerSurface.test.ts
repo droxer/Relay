@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { describe, it } from "node:test";
+import { readStylesheet } from "./readStylesheet.ts";
 
 const read = (path: string) => readFile(resolve(path), "utf8");
 
@@ -12,7 +13,7 @@ describe("My Computer route shell", () => {
     // its last card could not be reached by any scroll gesture.
     const [page, styles] = await Promise.all([
       read("web/src/components/ComputerPage.tsx"),
-      read("web/src/styles/computer.css"),
+      readStylesheet("web/src/styles/computer.css"),
     ]);
     assert.match(page, /className="computer-page-body"/);
     assert.match(styles, /\.computer-page-body\s*\{[^}]*overflow-y:\s*auto;/s);
@@ -24,7 +25,7 @@ describe("My Computer route shell", () => {
     // The cards sat flush against the sidenav hairline, outdented from the
     // title above them, because .adm-fleet-grid carries no padding and nothing
     // else supplied one. PageHeader's inline padding is `px-xl` (--sp-7).
-    const styles = await read("web/src/styles/computer.css");
+    const styles = readStylesheet("web/src/styles/computer.css");
     assert.match(styles, /\.computer-page-body\s*\{[^}]*padding:[^;]*var\(--sp-7\)/s);
   });
 
@@ -32,7 +33,7 @@ describe("My Computer route shell", () => {
     // Every work route needs `grid-row: 2` under the mobile topbar, and a
     // route-grid entry so the thread pane collapses beside the page. The
     // roster is an Infra page of its own (/computers), as is the library.
-    const responsive = await read("web/src/styles/responsive.css");
+    const responsive = readStylesheet("web/src/styles/responsive.css");
     const block = [...responsive.matchAll(/([^{}]*)\{\s*grid-row: 2;/g)]
       .find((match) => /\.computer-page/.test(match[1]))?.[1] ?? "";
     assert.match(block, /\.computer-page/);
@@ -53,7 +54,7 @@ describe("My Computer route shell", () => {
     // empty grey strip, which took "Connect this computer" with it. The empty
     // state has its own button, so the loss only appeared once you owned a
     // computer — exactly when you were adding a second one.
-    const styles = await read("web/src/styles/computer.css");
+    const styles = readStylesheet("web/src/styles/computer.css");
     const mobile = styles.slice(styles.indexOf("@media (max-width: 820px)"));
     assert.doesNotMatch(
       mobile,
@@ -117,7 +118,7 @@ describe("My Computer record card", () => {
     // made every visit start with a disclosure gesture.
     const [card, styles] = await Promise.all([
       read("web/src/components/computer/ComputerCard.tsx"),
-      read("web/src/styles/computer.css"),
+      readStylesheet("web/src/styles/computer.css"),
     ]);
     assert.match(card, /<details className="computer-card-details" open>/);
     // Open by default, the summary sits directly above the runtime section's
@@ -250,7 +251,7 @@ describe("My Computer record card", () => {
     // live mark or the elapsed counter.
     const [card, styles] = await Promise.all([
       read("web/src/components/computer/ComputerCard.tsx"),
-      read("web/src/styles/computer.css"),
+      readStylesheet("web/src/styles/computer.css"),
     ]);
     const liveRules = [...styles.matchAll(/([.\w-]+)\s*\{[^}]*var\(--live\)[^}]*\}/g)].map((m) => m[1]);
     assert.deepEqual(

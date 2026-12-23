@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { readStylesheet } from "./readStylesheet.ts";
 
 import { SHELL_FOUR_COLUMN_QUERY, SPACE_OVERLAY_QUERY } from "../src/lib/breakpoints.js";
 import { SIDENAV_VIEWPORT_SHARE, SIDENAV_WIDTH_MIN } from "../src/lib/sidenav.js";
@@ -36,7 +37,7 @@ function findRepoRoot(): string {
 }
 
 const stylesDir = path.join(findRepoRoot(), STYLES_DIR);
-const readStyle = (rel: string) => readFileSync(path.join(stylesDir, rel), "utf8");
+const readStyle = (rel: string) => readStylesheet(path.join(stylesDir, rel));
 
 const palette = readStyle("tokens/palette.css");
 const shell = readStyle("shell.css");
@@ -298,7 +299,7 @@ describe("transcript measure", () => {
 describe("transcript line boxes", () => {
   it("drafts in the composer at the transcript line box", () => {
     assert.match(
-      readFileSync("web/src/styles/composer.css", "utf8"),
+      readStylesheet("web/src/styles/composer.css"),
       /font: var\(--type-transcript\)/,
     );
   });

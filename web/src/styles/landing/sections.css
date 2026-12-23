@@ -1,0 +1,369 @@
+/* ---------- Shared section rhythm ------------------------------------ */
+
+.landing-section {
+  padding-top: var(--ld-section-gap);
+  scroll-margin-top: var(--sp-8);
+}
+
+.landing-section-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-6);
+}
+
+.landing-section-head > .landing-inline-link {
+  align-self: flex-start;
+}
+
+.landing-section-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--ld-fs-section);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: var(--track-display);
+  color: var(--ld-ink);
+  text-wrap: balance;
+}
+
+.landing-section-lede {
+  margin: 0;
+  max-width: 56ch;
+  font-size: var(--ld-fs-body);
+  color: var(--ld-body);
+  text-wrap: pretty;
+}
+
+/* ---------- 2. How it works: 3 concise steps ------------------------- */
+
+.landing-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-6);
+  margin: var(--sp-6) 0 0;
+  padding: var(--sp-6) 0 0;
+  border-top: var(--hairline-soft);
+  list-style: none;
+}
+
+.landing-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.landing-step-index {
+  font-family: var(--font-mono);
+  font-size: var(--ld-fs-meta);
+  letter-spacing: var(--type-code-track);
+  color: var(--ld-muted);
+}
+
+.landing-step-title {
+  margin: 0;
+  font-size: var(--ld-fs-subhead);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: var(--track-title);
+  color: var(--ld-ink);
+}
+
+.landing-step-body {
+  margin: 0;
+  font-size: var(--ld-fs-ui);
+  line-height: 1.55;
+  color: var(--ld-body);
+  text-wrap: pretty;
+}
+
+/* ---------- 3. Workflows, Delegation, MCP & Channels ----------------- */
+
+.landing-cap-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-6);
+}
+
+.landing-cap-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  min-width: 0;
+  padding: var(--sp-6);
+  border: var(--hairline-soft);
+  border-radius: var(--ld-r-panel);
+  background: var(--ld-surface);
+}
+
+.landing-cap-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.landing-cap-label {
+  font-family: var(--font-mono);
+  font-size: var(--ld-fs-meta);
+  letter-spacing: var(--type-code-track);
+  color: var(--ld-muted);
+}
+
+.landing-cap-title {
+  margin: 0;
+  font-size: var(--ld-fs-subhead);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: var(--track-title);
+  color: var(--ld-ink);
+}
+
+.landing-cap-body {
+  margin: 0;
+  font-size: var(--ld-fs-ui);
+  line-height: 1.55;
+  color: var(--ld-body);
+  text-wrap: pretty;
+}
+
+.landing-cap-flow {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--hairline-soft);
+  border-radius: var(--ld-r-control);
+  background: var(--ld-canvas);
+  font-family: var(--font-mono);
+  font-size: var(--ld-fs-meta);
+  letter-spacing: var(--type-code-track);
+  color: var(--ld-ink);
+  overflow-wrap: break-word;
+}
+
+.landing-cap-scenarios {
+  padding-top: var(--sp-4);
+  border-top: var(--hairline-soft);
+}
+
+.landing-cap-scenarios-label {
+  margin: 0;
+  font-size: var(--ld-fs-meta);
+  font-weight: 600;
+  color: var(--ld-muted);
+}
+
+.landing-cap-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.landing-cap-scenario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-0-5);
+}
+
+.landing-cap-scenario-title {
+  font-size: var(--ld-fs-ui);
+  font-weight: 600;
+  color: var(--ld-ink);
+}
+
+.landing-cap-scenario-body {
+  font-size: var(--ld-fs-ui);
+  line-height: 1.5;
+  color: var(--ld-body);
+  text-wrap: pretty;
+}
+
+/* ---------- 4. Product tour: 2x2 grid -------------------------------- */
+
+.landing-tour-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-7) var(--sp-6);
+}
+
+.landing-tour-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.landing-tour-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1-5);
+}
+
+.landing-tour-title {
+  margin: 0;
+  font-size: var(--ld-fs-subhead);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: var(--track-title);
+  color: var(--ld-ink);
+}
+
+.landing-tour-body {
+  margin: 0;
+  font-size: var(--ld-fs-ui);
+  line-height: 1.55;
+  color: var(--ld-body);
+  text-wrap: pretty;
+}
+
+/* ---------- 4. Principles & Open Source ------------------------------ */
+
+.landing-about-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: var(--sp-8);
+  align-items: start;
+}
+
+.landing-principles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  min-width: 0;
+}
+
+.landing-principles-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-6);
+  margin: 0;
+}
+
+.landing-principle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1-5);
+  min-width: 0;
+}
+
+.landing-principle-title {
+  font-size: var(--ld-fs-body);
+  font-weight: 600;
+  color: var(--ld-ink);
+}
+
+.landing-principle-body {
+  margin: 0;
+  font-size: var(--ld-fs-ui);
+  line-height: 1.55;
+  color: var(--ld-body);
+  text-wrap: pretty;
+}
+
+.landing-oss-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+  padding: var(--sp-6);
+  border: var(--hairline-soft);
+  border-radius: var(--ld-r-panel);
+  background: var(--ld-surface);
+}
+
+.landing-oss-title {
+  margin: 0;
+  font-size: var(--ld-fs-subhead);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: var(--track-title);
+  color: var(--ld-ink);
+}
+
+.landing-oss-body {
+  margin: 0;
+  font-size: var(--ld-fs-ui);
+  line-height: 1.55;
+  color: var(--ld-body);
+  text-wrap: pretty;
+}
+
+/* ---------- 5. Closing CTA ------------------------------------------- */
+
+.landing-cta-band {
+  padding-bottom: var(--ld-section-gap);
+}
+
+.landing-cta-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-6);
+  padding-top: var(--sp-7);
+  border-top: var(--hairline-soft);
+}
+
+.landing-cta-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  max-width: 48ch;
+}
+
+.landing-cta-body {
+  margin: 0;
+  font-size: var(--ld-fs-body);
+  color: var(--ld-body);
+}
+
+/* ---------- Footer --------------------------------------------------- */
+
+.landing-footer {
+  border-top: var(--hairline-soft);
+  padding: var(--sp-6) 0;
+}
+
+.landing-footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4) var(--sp-6);
+}
+
+.landing-footer-brand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) var(--sp-4);
+}
+
+.landing-footer-tagline,
+.landing-footer-legal {
+  font-size: var(--ld-fs-meta);
+  color: var(--ld-muted);
+}
+
+.landing-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4);
+}
+
+.landing-footer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  font-size: var(--ld-fs-ui);
+  color: var(--ld-muted);
+  text-decoration: none;
+  transition: color var(--t-fast) var(--ease);
+}
+
+.landing-footer-link:hover {
+  color: var(--ld-ink);
+}

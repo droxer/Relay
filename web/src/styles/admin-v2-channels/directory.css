@@ -1,0 +1,504 @@
+/* Channels view — directory, first-run onboarding stage, and channel detail.
+   Aligns with Relay's Lunar & Bronze (dark) + Framed Sheet (light) spec:
+   --header-h inline PageHeader, --page-gutter body inset, flat hairline
+   surfaces, oklab --tone-tint/--tone-line washes, and Switzer/JetBrains Mono
+   type tokens. */
+
+/* ── Route shell & scroll body ──────────────────────────────────────── */
+.channels-page {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface-0);
+}
+
+.channels-page-body {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--sp-6) var(--page-gutter) var(--sp-8);
+}
+
+/* ── Root container ─────────────────────────────────────────────────── */
+.adm-chat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  width: 100%;
+}
+
+/* ── Status notices & inline errors ─────────────────────────────────── */
+.adm-view-notice {
+  --tone: var(--ok);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: var(--sp-3) var(--sp-4);
+  border: var(--sp-hairline) solid var(--tone-line);
+  border-radius: var(--r-2);
+  background: var(--tone-tint);
+  color: var(--ok);
+  font: var(--type-body);
+}
+
+.adm-view-notice svg,
+.adm-chat-error-banner svg,
+.adm-chat-inline-warn svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.adm-chat-error-banner {
+  --tone: var(--err);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  margin: var(--sp-4) 0 0;
+  padding: var(--sp-3) var(--sp-4);
+  border: var(--sp-hairline) solid var(--tone-line);
+  border-radius: var(--r-2);
+  background: var(--tone-tint);
+  color: var(--err);
+  font: var(--type-body);
+  line-height: var(--leading-normal);
+  overflow-wrap: anywhere;
+}
+
+.adm-chat-inline-warn {
+  --tone: var(--warn-badge);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--sp-hairline) solid var(--tone-line);
+  border-radius: var(--r-2);
+  background: var(--tone-tint);
+  color: var(--ink-1);
+  font: var(--type-meta);
+}
+
+.adm-chat-inline-warn svg {
+  margin-top: 0;
+  color: var(--warn-badge);
+}
+
+.adm-chat-inline-warn button {
+  margin-left: auto;
+}
+
+/* ── Directory view (list) ──────────────────────────────────────────── */
+.adm-chat-list-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+}
+
+/* Divided KPI summary strip — one hairline container, 4 equal cells, no icons. */
+.adm-chat-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: var(--hairline);
+  border-radius: var(--r-3);
+  background: var(--surface-1);
+  overflow: hidden;
+}
+
+.adm-chat-kpi-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-4) var(--sp-5);
+  min-width: 0;
+}
+
+.adm-chat-kpi-cell + .adm-chat-kpi-cell {
+  border-left: var(--hairline-soft);
+}
+
+.adm-chat-kpi-label {
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.adm-chat-kpi-value {
+  color: var(--ink-1);
+  font: var(--type-heading);
+  letter-spacing: var(--type-heading-track);
+}
+
+.adm-chat-kpi-suffix {
+  margin-left: var(--sp-0-5);
+  color: var(--ink-4);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+/* Framed-sheet underline tabs + search bar. */
+.adm-chat-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--sp-3) var(--sp-5);
+  border-bottom: var(--hairline-soft);
+}
+
+.adm-chat-tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin-bottom: calc(-1 * var(--sp-hairline));
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.adm-chat-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.adm-chat-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  height: var(--control-h);
+  padding: 0 var(--sp-3);
+  border: none;
+  background: transparent;
+  color: var(--ink-3);
+  font: var(--type-name);
+  letter-spacing: var(--type-name-track);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--t-fast) var(--ease);
+}
+
+.adm-chat-tab::after {
+  content: "";
+  position: absolute;
+  left: var(--sp-2);
+  right: var(--sp-2);
+  bottom: 0;
+  height: 2px;
+  border-radius: var(--r-full);
+  background: transparent;
+  transition: background-color var(--t-fast) var(--ease);
+}
+
+.adm-chat-tab:hover {
+  color: var(--ink-1);
+}
+
+.adm-chat-tab.is-active {
+  color: var(--ink-1);
+}
+
+.adm-chat-tab.is-active::after {
+  background: var(--ink-1);
+}
+
+.adm-chat-tab-count {
+  color: var(--ink-4);
+  font: var(--type-meta);
+  letter-spacing: 0;
+}
+
+.adm-chat-tab.is-active .adm-chat-tab-count {
+  color: var(--ink-3);
+}
+
+.adm-chat-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: min(100%, 300px);
+  margin-bottom: var(--sp-2);
+}
+
+.adm-chat-search-icon {
+  position: absolute;
+  left: var(--sp-3);
+  color: var(--ink-4);
+  pointer-events: none;
+}
+
+.adm-chat-search-input {
+  width: 100%;
+  padding-left: calc(var(--sp-3) + var(--icon-sm) + var(--sp-2));
+  padding-right: var(--sp-7);
+}
+
+.adm-chat-search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.adm-chat-search-clear {
+  position: absolute;
+  right: var(--sp-1-5);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-h-2xs);
+  height: var(--control-h-2xs);
+  border: none;
+  border-radius: var(--r-1);
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+
+.adm-chat-search-clear:hover {
+  background: var(--control-fill-hover);
+  color: var(--ink-1);
+}
+
+/* Directory table-list. */
+.adm-chat-table-wrap {
+  border: var(--hairline);
+  border-radius: var(--r-3);
+  background: var(--surface-1);
+  overflow: hidden;
+}
+
+.adm-chat-directory-head {
+  display: grid;
+  grid-template-columns: var(--avatar-lg) minmax(0, 1.5fr) minmax(0, 1fr) 72px 104px 20px;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-2) var(--sp-4);
+  border-bottom: var(--hairline-soft);
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.adm-chat-col-num,
+.adm-chat-col-status {
+  text-align: right;
+}
+
+.adm-chat-directory {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.adm-chat-directory:empty {
+  display: none;
+}
+
+.adm-chat-directory li + li {
+  border-top: var(--hairline-soft);
+}
+
+.adm-chat-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: var(--avatar-lg) minmax(0, 1.5fr) minmax(0, 1fr) 72px 104px 20px;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-4);
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  font: var(--type-body);
+  transition: background-color var(--t-fast) var(--ease);
+}
+
+.adm-chat-row:hover {
+  background: var(--row-hover);
+}
+
+.adm-chat-row.is-bound {
+  --tone: var(--ok);
+  background: var(--tone-tint);
+}
+
+@media (forced-colors: active) {
+  .adm-chat-row.is-bound {
+    outline: var(--stroke-w) solid Highlight;
+    outline-offset: calc(-1 * var(--stroke-w));
+  }
+}
+
+.adm-chat-name,
+.adm-chat-projects {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-0-5);
+}
+
+.adm-chat-name strong {
+  color: var(--ink-1);
+  font: var(--type-name);
+  letter-spacing: var(--type-name-track);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adm-chat-name-meta {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.adm-chat-row small,
+.adm-chat-name code {
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.adm-chat-name code {
+  font-family: var(--font-mono);
+  letter-spacing: var(--track-0);
+  color: var(--ink-4);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 180px;
+}
+
+.adm-chat-projects-value {
+  color: var(--ink-2);
+  font: var(--type-body);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adm-chat-bound-chip {
+  --tone: var(--ok);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  padding: 3px var(--sp-2);
+  border: var(--sp-hairline) solid var(--tone-line);
+  border-radius: var(--r-2);
+  background: var(--tone-tint);
+}
+
+.adm-chat-bound-chip-avatar {
+  width: var(--avatar-xs);
+  height: var(--avatar-xs);
+  border-radius: var(--r-1);
+  object-fit: cover;
+  flex: none;
+  background: var(--surface-1);
+}
+
+.adm-chat-bound-dot {
+  width: var(--dot-sm);
+  height: var(--dot-sm);
+  border-radius: var(--r-full);
+  background: var(--ok);
+  flex: none;
+}
+
+.adm-chat-bound-chip-text {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sp-1-5);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.adm-chat-bound-project {
+  color: var(--ink-1);
+  font: var(--type-meta);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adm-chat-bound-bot {
+  color: var(--ok);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.2;
+  letter-spacing: var(--track-0);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 1;
+}
+
+.adm-chat-bound-extra {
+  color: var(--ink-3);
+  font: var(--type-meta);
+  flex: none;
+}
+
+.adm-chat-unbound-label {
+  color: var(--ink-4);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.adm-chat-dash {
+  color: var(--ink-4);
+}
+
+.adm-chat-mobile-label {
+  display: none;
+}
+
+.adm-chat-links {
+  color: var(--ink-2);
+  font: var(--type-body);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.adm-chat-row [data-slot="badge"] {
+  justify-self: end;
+}
+
+.adm-chat-row-chevron {
+  justify-self: end;
+  color: var(--ink-4);
+  transition: transform var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+
+.adm-chat-row:hover .adm-chat-row-chevron,
+.adm-chat-row:focus-visible .adm-chat-row-chevron {
+  color: var(--ink-2);
+  transform: translateX(2px);
+}
+
+/* Empty filtered directory state — dashed hairline slot. */
+.adm-chat-empty-filter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+  padding: var(--sp-7) var(--sp-5);
+  border: var(--well-dashed);
+  border-radius: var(--r-3);
+  background: var(--surface-1);
+  text-align: center;
+}
+
+.adm-chat-empty-filter p {
+  margin: 0;
+  color: var(--ink-3);
+  font: var(--type-body);
+}

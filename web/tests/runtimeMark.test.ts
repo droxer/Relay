@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { describe, it } from "node:test";
+import { readStylesheet } from "./readStylesheet.ts";
 
 import { runtimePip } from "../src/lib/runtimePresence.js";
 
@@ -94,7 +95,7 @@ describe("runtime mark surfaces", () => {
   });
 
   it("keeps computer.css out of the admin sheet's dot", async () => {
-    const css = await read("src/styles/computer.css");
+    const css = readStylesheet("web/src/styles/computer.css");
     assert.doesNotMatch(css, /\.adm-agent-dot/);
   });
 });

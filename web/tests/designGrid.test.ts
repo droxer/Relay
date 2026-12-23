@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { describe, it } from "node:test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { readStylesheet } from "./readStylesheet.ts";
 
 // Guards the contracts that stylelint cannot see. color-no-hex already stops a
 // raw colour reaching a component; nothing stopped a raw *metric* — an off-grid
@@ -23,7 +24,7 @@ function findRepoRoot(): string {
 
 const repoRoot = findRepoRoot();
 const stylesDir = path.join(repoRoot, STYLES_DIR);
-const readStyle = (rel: string) => readFileSync(path.join(stylesDir, rel), "utf8");
+const readStyle = (rel: string) => readStylesheet(path.join(stylesDir, rel));
 
 /** The `relay` layer's cascade order: the global sheet's imports (src/styles.css,
     what the landing page paints with), then the app sheet's (styles/app.css,
@@ -43,7 +44,7 @@ function sheetOrder(): string[] {
 function surfaceSheets(): { name: string; source: string }[] {
   return readdirSync(stylesDir)
     .filter((f) => f.endsWith(".css"))
-    .map((name) => ({ name, source: readFileSync(path.join(stylesDir, name), "utf8") }));
+    .map((name) => ({ name, source: readStyle(name) }));
 }
 
 /** Drop /* … *\/ and // … so prose about a removed value isn't read as code. */

@@ -166,6 +166,18 @@ The lettering follows the viewer’s color scheme. SVG badges switch between
 white and charcoal, while raster icons use white. See [brand assets](../assets/brand/README.md)
 for export and tab-state details.
 
+## Organizing feature styles
+
+Keep the route's existing CSS entry point and cascade layer when splitting a
+large sheet. For example, `web/src/styles/workflow.css` imports the editor,
+thread progress, record, library and graph styles from `workflow/` in cascade
+order. Use plain relative imports inside the entry point so the feature owns
+its layer and each part stays with the route that loads it.
+
+The web test suite flags sheets over 500 lines for review and fails above
+800 lines. The shared color palette is exempt. When moving rules, check the
+compiled CSS and run the layout tests across themes and viewport widths.
+
 ## Token architecture
 
 Use semantic roles in components. Pair each `--type-*` font with its
