@@ -196,7 +196,7 @@ const ComposerView = forwardRef<ComposerHandle, {
     .filter((name): name is string => Boolean(name));
   // A mention names one member, so it narrows a project round away from the
   // roster exactly the way picking that member in the footer would.
-  const roomSelected = projectRoomSelected && !addressedLogicalAgentId;
+  const roomSelected = Boolean(projectRoom?.projectLead && projectRoomSelected && !addressedLogicalAgentId);
   // Who this message reaches, resolved the way the footer picker names it,
   // so the field's placeholder and accessible name never disagree with it.
   const addressedName = addressedLogicalAgentId

@@ -12,7 +12,7 @@ from ...collaboration.models import COLLABORATION_MANIFEST_STATE_KEY
 from ...collaboration.delegation import DELEGATION_REFUSAL, MAX_DELEGATIONS
 from ...collaboration.work import (
     PLAN_OMISSIONS, WORK_PROTOCOL, WORK_RESULTS, work_repair_notes,
-    QUESTION_RESUME, QUESTION_NOTE, predecessor_context,
+    QUESTION_RESUME, QUESTION_NOTE, QUESTION_LOG, QUESTION_REFUSAL, predecessor_context,
 )
 from ...collaboration.policy import (
     REPAIR_NOTE_STATE_KEY,
@@ -367,7 +367,9 @@ def _team_plan_candidates(assignments: list[dict[str, Any]]) -> list[dict[str, A
     ]
 
 
-def _work_messages(request_state: dict[str, Any], work_item_id: str) -> list[dict[str, Any]]:
+def _work_messages(
+    request_state: dict[str, Any], work_item_ids: set[str]
+) -> list[dict[str, Any]]:
     """The latest peer messages addressed to this work item or to everyone."""
     return [
         {
@@ -378,8 +380,44 @@ def _work_messages(request_state: dict[str, Any], work_item_id: str) -> list[dic
         }
         for key, result in (request_state.get(WORK_RESULTS) or {}).items()
         for message in result.get("messages", [])
-        if message.get("toWorkItemId") == work_item_id or not message.get("toWorkItemId")
+        if message.get("toWorkItemId") in work_item_ids or not message.get("toWorkItemId")
     ][-_WORK_MESSAGES_LIMIT:]
+
+
+def _consultation_return_note(
+    request_state: dict[str, Any], assignment: dict[str, Any]
+) -> str | None:
+    if assignment.get("consultationReturnId"):
+        qid = assignment.get("consultationQuestionId")
+        entry = next(
+            (
+                item for item in (request_state.get(QUESTION_LOG) or [])
+                if isinstance(item, dict) and item.get("questionId") == qid
+            ),
+            None,
+        )
+        if not entry:
+            return (
+                f"The consultation turn [questionId: {qid}] has ended. "
+                "Inspect its attributed report before continuing."
+            )
+        status = entry.get("status")
+        if status == "answered":
+            return (
+                f"Consultation [questionId: {qid}] answered by {entry.get('answeredByAgentId') or entry.get('toAgentId')}: "
+                f"{entry.get('answer') or ''}"
+            )
+        return (
+            f"Consultation [questionId: {qid}] ended with status '{status}'"
+            + (f": {entry['reason']}" if entry.get("reason") else ".")
+            + " Continue the original request yourself, or report your blocker to the human."
+        )
+    if request_state.get(QUESTION_REFUSAL):
+        return (
+            f"Consultation refused: {request_state[QUESTION_REFUSAL]}. "
+            "No member was consulted. Continue the original request yourself, or report your blocker to the human. Do not consult again this round."
+        )
+    return None
 
 
 def _work_protocol_state(
@@ -395,8 +433,9 @@ def _work_protocol_state(
     manifest = request_state.get(COLLABORATION_MANIFEST_STATE_KEY) or {}
     next_state.pop("delegation_candidates", None)
     next_state.pop("delegation_return", None)
+    next_state.pop("consultation_return", None)
     if request_state.get(WORK_PROTOCOL) and not request_state.get(DELEGATION_REFUSAL) and not assignment.get("delegatedByAgentId") and sum(
-        bool(item.get("delegatedByAgentId")) for item in assignments
+        bool(item.get("delegatedByAgentId")) and not item.get("consultation") for item in assignments
     ) < MAX_DELEGATIONS:
         next_state["delegation_candidates"] = [
             {
@@ -413,6 +452,8 @@ def _work_protocol_state(
             f"Delegation refused: {request_state[DELEGATION_REFUSAL]}. "
             "No delegate was dispatched. Continue the original request yourself, or report your blocker to the human. Do not delegate again this round."
         )
+    if consultation_return := _consultation_return_note(request_state, assignment):
+        next_state["consultation_return"] = consultation_return
     if request_state.get(WORK_PROTOCOL):
         if not has_capability(sandbox, DAEMON_CAPABILITY_WORK_RESULTS):
             raise _DeliveryRefused("This work round requires a daemon with work-results support.")
@@ -437,7 +478,10 @@ def _work_protocol_state(
                     "Resubmit the complete work.plan including every required contributor. "
                     "No member has been dispatched. This is the only plan correction."
                 )
-        next_state["work_messages"] = _work_messages(request_state, next_state["work_item_id"])
+        message_targets = {next_state["work_item_id"]}
+        if assignment.get("consultationReturnWorkItemId"):
+            message_targets.add(assignment["consultationReturnWorkItemId"])
+        next_state["work_messages"] = _work_messages(request_state, message_targets)
         if request_state.get(QUESTION_NOTE):
             next_state["work_question"] = request_state[QUESTION_NOTE]
         next_state = {**next_state, **work_repair_notes(assignments, index, request_state)}

@@ -20,7 +20,9 @@ export interface ProjectManagerResponse {
   proposals: ManagerProposal[];
   teams?: Array<{id: string; displayName: string}>;
 }
+export type ManagerDependencies = Pick<ManagerOperation, "after" | "afterTaskIds">;
 export interface ApplyManagerInput {
+  dependencies?: Record<string, ManagerDependencies>;
   idempotencyKey: string; expectedRevision: number; operationIds: string[]; fields: Record<string, ManagerFields>;
 }
 export interface AppliedManagerProposal { proposal: ManagerProposal; tasks: RelayTask[] }

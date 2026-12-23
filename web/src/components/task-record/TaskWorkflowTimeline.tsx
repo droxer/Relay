@@ -97,16 +97,27 @@ export function TaskWorkflowTimeline({ taskId, currentUserId, sessionIds, agentN
           const from = agentName(item.from);
           const to = agentName(item.to);
           const role = item.role && agentRoleLabel({ defaultRole: item.role, roleLevel: item.roleLevel }, t);
-          const owner = item.kind === "delegate" ? from : to;
+          const owner = item.kind === "delegate" || item.kind === "consult" ? from : to;
+          const statusLabel = item.kind === "consult" && item.answerStatus
+            ? t(`transfer.answer_status.${item.answerStatus}`)
+            : t(`transfer.${item.stage}`, { from, to, owner });
           return (
-            <details key={JSON.stringify([sessionId, item.roundId, item.runId])} className="direct-delegation">
+            <details key={JSON.stringify([sessionId, item.roundId, item.runId, item.questionId ?? null])}
+              className="direct-delegation" data-transfer-kind={item.kind} data-answer-status={item.answerStatus}>
               <summary>
                 {t(`transfer.${item.kind}`, { from, to })}
-                <span className="direct-delegation-status">{t(`transfer.${item.stage}`, { from, to, owner })}</span>
+                <span className="direct-delegation-status">{statusLabel}</span>
               </summary>
               <p>{t("transfer.owner", { owner })}</p>
+              {item.questionId ? (
+                <p>
+                  <span>{t("transfer.question_id", { questionId: item.questionId })}</span>
+                  {item.answerStatus ? <> · <span>{t(`transfer.answer_status.${item.answerStatus}`)}</span></> : null}
+                </p>
+              ) : null}
               {role ? <p>{to} · <span>{role}</span></p> : null}
               {item.description ? <p>{item.description}</p> : null}
+              {item.answer ? <p>{item.answer}</p> : null}
               {item.result ? <h3>{t("delegation.returned_report", { target: to })} · {t(`delegation.work_status.${item.result}`)}</h3> : null}
               {item.note ? <p>{item.note}</p> : null}
               {item.evidence.length ? <ul>{item.evidence.map((text, index) => <li key={index}>{text}</li>)}</ul> : null}

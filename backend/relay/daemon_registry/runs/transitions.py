@@ -14,9 +14,17 @@ from ...collaboration.models import (
     RUNTIME_FAILURE_HANDOFF,
 )
 from ...collaboration.work import (
+    MAX_CONSULTATIONS,
     PLAN_OMISSIONS,
+    QUESTION_COUNT,
+    QUESTION_ID,
+    QUESTION_NOTE,
+    QUESTION_REFUSAL,
     WORK_PLAN_ERROR,
     compile_proposed_plan,
+    consultation_prompt,
+    question_id_for,
+    record_question_entry,
 )
 from ...collaboration.policy import (
     REPAIR_COUNT_STATE_KEY,
@@ -36,7 +44,7 @@ from ...projects.context import (
     merge_context_suggestions,
 )
 from ...collaboration.manifest import compile_assignment_work_graph, create_round_manifest
-from ...collaboration.delegation import DELEGATION_REFUSAL, compile_delegation
+from ...collaboration.delegation import DELEGATION_REFUSAL, compile_consultation, compile_delegation
 from ...core.daemon_capabilities import (
     DAEMON_CAPABILITY_AGENT_MODEL,
     DAEMON_CAPABILITY_HANDOFF_VALIDATION,
@@ -178,6 +186,9 @@ class RunTransitionMixin(RegistryState):
         assignments = run_request["assignments"]
         if work_result and work_result.get("delegation") and not assignment.get("delegatedByAgentId"):
             return self._adopt_direct_delegation(run_request, controller, work_result["delegation"], next_state)
+        direct_question = _direct_consultation_question(assignment, work_result)
+        if direct_question is not None:
+            return self._adopt_direct_consultation(run_request, controller, direct_question, next_state)
         transition = next_work_transition(run_request, assignment, work_result, next_state)
         next_state = transition.state
         if transition.plan is not None:
@@ -223,6 +234,99 @@ class RunTransitionMixin(RegistryState):
         controller.record_collaboration_round_started(run_request["sessionId"], manifest)
         next_state = {key: value for key, value in state.items() if key != ROUND_RESULT_STATE_KEY}
         return planned, index + 1, {**next_state, COLLABORATION_MANIFEST_STATE_KEY: manifest}
+
+    def _adopt_direct_consultation(
+        self, run_request: dict[str, Any], controller: Any, message: dict[str, Any], state: dict[str, Any],
+    ) -> tuple[list[dict[str, Any]], int, dict[str, Any]]:
+        assignments = run_request["assignments"]
+        index = run_request.get("currentIndex", 0)
+        assignment = assignments[index]
+        parent = state.get(COLLABORATION_MANIFEST_STATE_KEY) or {}
+        requester_work_item = assignment.get("workItemId") or assignment["assignmentId"]
+        target_agent_id = message.get("toAgentId") or ""
+        question_count = int(state.get(QUESTION_COUNT) or 0)
+        question_id = message.get("questionId") or question_id_for(
+            assignment["assignmentId"], question_count + 1, target_agent_id, message["text"]
+        )
+        base_entry = {
+            "questionId": question_id,
+            "fromWorkItemId": requester_work_item,
+            "fromAgentId": assignment.get("agentId"),
+            "toWorkItemId": None,
+            "toAgentId": target_agent_id or None,
+            "question": message["text"][:500],
+        }
+        if question_count >= MAX_CONSULTATIONS:
+            refused = record_question_entry(
+                state, {**base_entry, "status": "refused", "reason": "consultation_limit_exceeded"}
+            )
+            return assignments, len(assignments), {
+                **refused,
+                WORK_PLAN_ERROR: (
+                    f"Consultation limit reached ({MAX_CONSULTATIONS} of {MAX_CONSULTATIONS}). "
+                    "Resolve the question directly or request human input."
+                ),
+            }
+        if state.get(QUESTION_REFUSAL):
+            refused = record_question_entry(
+                state, {**base_entry, "status": "refused", "reason": "consultation_already_refused"}
+            )
+            return assignments, len(assignments), {**refused, WORK_PLAN_ERROR: state[QUESTION_REFUSAL]}
+        try:
+            planned, receipt = compile_consultation(
+                assignments,
+                index,
+                message,
+                parent.get("delegationCandidates") or [],
+                question_id=question_id,
+                question_count=question_count,
+                max_consultations=MAX_CONSULTATIONS,
+            )
+            if not self.logical_assignment_validator:
+                raise ValueError("Consultation requires logical agent validation.")
+            self.logical_assignment_validator(planned[index + 1])
+        except ValueError as error:
+            refused = record_question_entry(
+                state, {**base_entry, "status": "refused", "reason": str(error)[:500]}
+            )
+            retry = {key: value for key, value in refused.items() if key != ROUND_RESULT_STATE_KEY}
+            return assignments, index, {**retry, QUESTION_REFUSAL: str(error)}
+        planned = compile_assignment_work_graph(planned, purpose="accomplish", team_snapshot=None)
+        manifest = {
+            **create_round_manifest(
+                source="direct_consultation",
+                purpose="accomplish",
+                address=parent.get("address") or {"kind": "room"},
+                assignments=planned,
+                team_snapshot=None,
+                project_snapshot=parent.get("projectSnapshot"),
+                collaboration_id=parent.get("collaborationId"),
+                round_id=f"round_{receipt['id']}",
+            ),
+            "parentRoundId": parent.get("roundId"),
+            "workScope": parent.get("workScope", {"kind": "thread"}),
+            "humanStarted": is_human_started_round(parent),
+            "consultation": receipt,
+            "delegationCandidates": parent.get("delegationCandidates") or [],
+        }
+        controller.record_collaboration_round_started(run_request["sessionId"], manifest)
+        next_state = {key: value for key, value in state.items() if key != ROUND_RESULT_STATE_KEY}
+        next_state = record_question_entry(
+            next_state,
+            {
+                **base_entry,
+                "toWorkItemId": receipt["childAssignmentId"],
+                "toAgentId": receipt["targetAgentId"],
+                "status": "open",
+            },
+        )
+        return planned, index + 1, {
+            **next_state,
+            COLLABORATION_MANIFEST_STATE_KEY: manifest,
+            QUESTION_COUNT: question_count + 1,
+            QUESTION_ID: question_id,
+            QUESTION_NOTE: consultation_prompt(requester_work_item, question_id, message["text"]),
+        }
 
     @staticmethod
     def _adopt_lead_plan(
@@ -433,3 +537,26 @@ class RunTransitionMixin(RegistryState):
             updated, "The round completed with one or more participant failures."
         )
         return True
+
+
+def _direct_consultation_question(
+    assignment: dict[str, Any], work_result: Any
+) -> dict[str, Any] | None:
+    if (
+        not isinstance(work_result, dict)
+        or work_result.get("status") not in ("continue", "blocked")
+        or assignment.get("delegatedByAgentId")
+        or assignment.get("mode", "action") != "action"
+        or assignment.get("teamSnapshot")
+        or (assignment.get("projectSnapshot") or {}).get("collaborationStyle")
+    ):
+        return None
+    for message in work_result.get("messages") or []:
+        if (
+            isinstance(message, dict)
+            and message.get("kind") == "question"
+            and message.get("toAgentId")
+            and not message.get("toWorkItemId")
+        ):
+            return message
+    return None

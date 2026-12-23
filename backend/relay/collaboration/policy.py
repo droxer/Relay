@@ -9,6 +9,7 @@ from .work import (
     IncompleteTeamPlan,
     MAX_REPAIRS,
     PLAN_OMISSIONS,
+    QUESTION_ID,
     QUESTION_NOTE,
     QUESTION_RESUME,
     QUESTION_TARGET,
@@ -17,10 +18,12 @@ from .work import (
     WORK_REPAIR_NOTE,
     WORK_REPAIR_TARGET,
     WORK_RESULTS,
+    consultation_answer_matches,
     is_answer_turn,
     question_transition,
     repair_transition,
     repairs_used,
+    resolve_question_entry,
 )
 
 # Coordinator runtime-failure repairs per round. A sub-budget of the round's
@@ -155,6 +158,15 @@ def decide_failure(
     state = dict(next_state)
     if assignments[index].get("delegatedByAgentId"):
         state.pop(ROUND_RESULT_STATE_KEY, None)
+        if assignments[index].get("consultation"):
+            state = resolve_question_entry(
+                state,
+                assignments[index].get("consultationQuestionId"),
+                status="failed",
+                reason=outcome,
+            )
+            state.pop(QUESTION_ID, None)
+            state.pop(QUESTION_NOTE, None)
         results = dict(state.get(WORK_RESULTS) or {})
         results[assignments[index]["assignmentId"]] = {
             "status": "blocked", "evidence": [], "note": outcome,
@@ -183,6 +195,7 @@ def decide_failure(
             QUESTION_RESUME,
             QUESTION_TARGET,
             QUESTION_NOTE,
+            QUESTION_ID,
         ):
             state.pop(key, None)
         state[WORK_REPAIR_TARGET] = assignments[0]["assignmentId"]
@@ -247,13 +260,47 @@ def next_work_transition(
     state = without_report_reminder(state)
     if assignment.get("delegatedByAgentId"):
         state.pop(ROUND_RESULT_STATE_KEY, None)
+        if assignment.get("consultation"):
+            qid = assignment.get("consultationQuestionId") or state.get(QUESTION_ID)
+            requester = assignment.get("consultationRequesterWorkItemId")
+            reported = work_result or {"status": "missing", "evidence": []}
+            matched_answer = next(
+                (
+                    message
+                    for message in reported.get("messages", [])
+                    if consultation_answer_matches(
+                        message, requester=requester, open_question_id=qid
+                    )
+                ),
+                None,
+            )
+            if reported.get("status") == "done" and matched_answer is not None:
+                state = resolve_question_entry(
+                    state,
+                    qid,
+                    status="answered",
+                    answer=matched_answer.get("text"),
+                    answered_by_agent_id=assignment.get("agentId"),
+                )
+            else:
+                state = resolve_question_entry(
+                    state,
+                    qid,
+                    status="missing_answer",
+                    reason=(reported.get("note") or MISSING_ANSWER_ERROR),
+                )
+            state.pop(QUESTION_ID, None)
+            state.pop(QUESTION_NOTE, None)
         return WorkTransition(index + 1, state)
     reported = work_result or {"status": "missing", "evidence": []}
     question = question_transition(assignments, index, state, reported)
     if question:
         return WorkTransition(*question)
     if QUESTION_RESUME in state:
-        return WorkTransition(None, {**state, WORK_PLAN_ERROR: MISSING_ANSWER_ERROR})
+        failed_state = resolve_question_entry(
+            state, state.get(QUESTION_ID), status="missing_answer", reason=MISSING_ANSWER_ERROR,
+        )
+        return WorkTransition(None, {**failed_state, WORK_PLAN_ERROR: MISSING_ANSWER_ERROR})
     repair = repair_transition(assignments, index, state, max_repairs=max_repairs)
     if repair:
         return WorkTransition(*repair)

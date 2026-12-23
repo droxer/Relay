@@ -4697,6 +4697,15 @@
     "completed": "@{{to}} finished this turn",
     "title": "Agent activity",
     "delegate": "@{{from}} delegated to @{{to}}",
+    "consult": "@{{from}} consulted @{{to}}",
+    "question_id": "Question ID · {{questionId}}",
+    "answer_status": {
+      "open": "Awaiting answer",
+      "answered": "Answered",
+      "missing_answer": "No correlated answer",
+      "failed": "Consultation failed",
+      "cancelled": "Consultation cancelled"
+    },
     "return": "@{{from}} returned work to @{{to}}",
     "handoff": "@{{from}} handed off to @{{to}}",
     "recovery": "@{{from}} failed · @{{to}} takes over",

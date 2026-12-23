@@ -18,7 +18,6 @@ import { isUserAgentRoutable, preferredRoutableAgent } from "../lib/agentDisplay
 import { useHandoffStore } from "../lib/handoffStore";
 import { useComposerTargetStore } from "../lib/composerTargetStore";
 import { useRelayStore } from "../lib/store";
-import { projectRoomAgentIds } from "../lib/taskAssignment";
 import { retainThreadDispatchView } from "../lib/threadDispatchView";
 import { threadSendKey, useThreadSendStore } from "../lib/threadSendStore";
 import { restoreComposerDraft, threadDraftKey } from "./useComposer";
@@ -192,11 +191,8 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
       : null;
     const goal = raw || "Describe the attached images.";
     let newThreadAgentIds: string[] | undefined;
-    // The backend resolves the Lead role or the room when no Agent is named.
-    const projectDefaultRecipient = projectRoomTarget && (
-      (sessionId && projectLeadDiscussion)
-      || (activeProject && projectRoomAgentIds(activeProject, activeSession).length > 0)
-    );
+    // Only the Project Bot discussion has an implicit project recipient.
+    const projectDefaultRecipient = projectRoomTarget && sessionId && projectLeadDiscussion;
     // A mention overrides the footer selection. Team messages intentionally
     // default to the room; every single-agent message requires one valid
     // footer selection and never fails open to the room.

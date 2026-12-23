@@ -56,10 +56,13 @@ export type TaskTransfer = {
   runId?: string | null;
   taskId: string;
   roundId: string;
-  kind: "delegate" | "handoff" | "recovery";
+  kind: "delegate" | "consult" | "handoff" | "recovery";
   from: string;
   to: string;
   stage: "queued" | "completed" | "assigned" | "returned" | "reassigned" | "reported_done" | "needs_attention" | "cancelled" | "failed";
+  questionId?: string;
+  answerStatus?: "open" | "answered" | "missing_answer" | "failed" | "cancelled";
+  answer?: string;
   description: string;
   note: string;
   evidence: string[];

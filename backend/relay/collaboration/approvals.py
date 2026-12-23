@@ -13,7 +13,7 @@ from __future__ import annotations
 from typing import Any
 
 from .policy import PARTICIPANT_FAILURES_STATE_KEY
-from .work import QUESTION_COUNT, RUNTIME_REPAIRS, WORK_REPAIRS, WORK_RESULTS
+from .work import QUESTION_COUNT, QUESTION_LOG, RUNTIME_REPAIRS, WORK_REPAIRS, WORK_RESULTS
 
 # The index of the held turn the person approved; that turn then runs.
 APPROVED_INDEX_STATE_KEY = "_relay_approved_index"
@@ -30,6 +30,7 @@ RESUMED_STATE_KEYS = (
     WORK_REPAIRS,
     RUNTIME_REPAIRS,
     QUESTION_COUNT,
+    QUESTION_LOG,
     PARTICIPANT_FAILURES_STATE_KEY,
 )
 

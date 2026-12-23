@@ -18,7 +18,12 @@ from datetime import datetime, UTC
 from typing import Any
 from loguru import logger
 from ...collaboration.work import (
-    record_work_result, is_answer_turn,
+    QUESTION_ID,
+    QUESTION_LOG,
+    QUESTION_RESUME,
+    is_answer_turn,
+    record_work_result,
+    resolve_question_entry,
 )
 from ...collaboration.policy import (
     ROUND_RESULT_REJECTED_STATE_KEY,
@@ -464,13 +469,31 @@ class RunProgressionMixin(RegistryState):
         if decision.succeeded and not turn.already_recorded:
             self._record_context_suggestions(run_request, event, turn.assignment)
         if decision.uses_work_protocol:
+            prior_state = run_request.get("state") or {}
+            current_index = run_request.get("currentIndex", 0)
+            intra_answer = is_answer_turn(prior_state, current_index)
+            direct_answer = bool(
+                turn.assignment.get("consultation") and turn.assignment.get("delegatedByAgentId")
+            )
+            requester = None
+            if direct_answer:
+                requester = turn.assignment.get("consultationRequesterWorkItemId")
+            elif intra_answer:
+                resume_idx = prior_state.get(QUESTION_RESUME)
+                if isinstance(resume_idx, int) and 0 <= resume_idx < len(run_request["assignments"]):
+                    target = run_request["assignments"][resume_idx]
+                    requester = target.get("workItemId") or target["assignmentId"]
+            question_id = (
+                turn.assignment.get("consultationQuestionId")
+                or (prior_state.get(QUESTION_ID) if intra_answer else None)
+            )
             next_state = record_work_result(
                 next_state,
                 turn.assignment,
                 effective.work_result,
-                answering=is_answer_turn(
-                    run_request.get("state") or {}, run_request.get("currentIndex", 0)
-                ),
+                answering=intra_answer or direct_answer,
+                requester=requester,
+                question_id=question_id,
             )
         return next_state
 
@@ -517,9 +540,28 @@ class RunProgressionMixin(RegistryState):
         next_state: dict[str, Any],
     ) -> None:
         if decision.uses_work_protocol:
+            prior_state = run_request.get("state") or {}
+            open_qid = assignment.get("consultationQuestionId") or prior_state.get(QUESTION_ID)
             assignments, next_index, next_state = self._apply_work_transition(
                 run_request, controller, assignment, decision.work_result, next_state
             )
+            if (
+                open_qid
+                and (assignment.get("consultation") or is_answer_turn(prior_state, run_request.get("currentIndex", 0)))
+                and any(
+                    isinstance(entry, dict)
+                    and entry.get("questionId") == open_qid
+                    and entry.get("status") == "answered"
+                    and not entry.get("answerRunId")
+                    for entry in (next_state.get(QUESTION_LOG) or [])
+                )
+            ):
+                next_state = resolve_question_entry(
+                    next_state,
+                    open_qid,
+                    status="answered",
+                    answer_run_id=run_request.get("currentRunId"),
+                )
         else:
             assignments = run_request["assignments"]
             reminder = report_reminder_transition(
