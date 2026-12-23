@@ -14,7 +14,7 @@ from ..core.timestamps import parse_iso
 from ..persistence.project.issue_sync import IssueSyncStore
 from ..persistence.task.rules import TaskAlreadyImportedError
 from ..security.actor import Actor
-from ..tasks.github.importer import ImportDestination, ImportRequest, create_issue_task, imported_tasks, issue_ref
+from ..tasks.github.imports import ImportDestination, ImportRequest, create_issue_task, imported_tasks, issue_ref
 from ..tasks.github.issues import GitHubError, GitHubIssueClient, Repository, parse_repository
 from ..tasks.requests import TaskRequestReader
 from .access import ProjectAccessError, project_for_owner
