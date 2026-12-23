@@ -10,7 +10,7 @@ from fastapi import HTTPException, Request, Response
 from starlette.responses import JSONResponse
 
 from ..conditional_get import etag_matches, request_validator, weak_etag
-from ...persistence.protocols import SessionStore
+from ...persistence.session.protocol import SessionStore
 
 _WINDOW_LIMIT = 160
 _WINDOW_BYTES = 384 * 1024

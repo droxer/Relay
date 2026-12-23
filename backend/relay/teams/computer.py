@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from ..core.computer_identity import computer_id
-from ..persistence.team.store import TeamValidationError
+from .snapshots import TeamValidationError
 from ..agents.location import agent_computer_ids
 
 

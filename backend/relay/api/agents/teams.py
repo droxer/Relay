@@ -5,7 +5,8 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException, Request, Response
 
 from ...collaboration.styles import validate_collaboration_style
-from ...persistence.team.store import TeamValidationError, validate_team_payload
+from ...teams.snapshots import TeamValidationError
+from ...persistence.team.store import validate_team_payload
 from ...security.request_auth import require_admin_session, require_user_session
 from ...security.user_handles import user_record
 from ...core.team_workflows import is_workflow_team

@@ -3,7 +3,7 @@ from contextlib import contextmanager
 from typing import Any
 
 from ..core.run_request_ids import idempotent_run_request_id
-from ..persistence.protocols import TaskStore
+from ..persistence.task.protocol import TaskStore
 from .claims import dispatch_claim_active
 
 

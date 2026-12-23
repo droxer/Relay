@@ -12,7 +12,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..persistence.protocols import SessionStore, TaskStore
+from ..persistence.session.protocol import SessionStore
+from ..persistence.task.protocol import TaskStore
 from .agent_runs import SessionAgentRunMixin
 from .assignment import SessionAssignmentMixin
 from .completion import SessionCompletionMixin

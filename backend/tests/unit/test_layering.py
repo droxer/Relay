@@ -70,6 +70,9 @@ MODULE_LAYERS = {
 }
 POLICY_MODULES = frozenset(
     {
+        "relay.agents.snapshots",
+        "relay.agents.placement_rules",
+        "relay.teams.snapshots",
         "relay.chat.rules",
         "relay.automations.context",
         "relay.automations.model",

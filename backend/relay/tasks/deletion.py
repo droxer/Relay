@@ -4,7 +4,8 @@ from contextlib import nullcontext
 from typing import Any, Literal, Protocol, TypedDict
 
 from ..persistence.chat.store import DatabaseChatIntegrationStore
-from ..persistence.protocols import SessionStore, TaskStore
+from ..persistence.session.protocol import SessionStore
+from ..persistence.task.protocol import TaskStore
 from ..persistence.resource_lock import resource_transaction
 from .claims import TaskExecutionActiveError, dispatch_claim_active
 from ..sessions.controller import SessionController

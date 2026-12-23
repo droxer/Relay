@@ -16,7 +16,7 @@ from ..core.connections import (
 )
 from ..core.ids import new_database_id, now_iso
 from ..persistence.connection.store import DatabaseConnectionStore
-from ..persistence.protocols import TaskStore
+from ..persistence.task.protocol import TaskStore
 from ..security.rate_limit import AuthRateLimiter
 from . import mail, mail_oauth, providers
 

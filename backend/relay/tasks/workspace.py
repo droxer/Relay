@@ -27,6 +27,7 @@ __all__ = [
     "recorded_task_session_id",
     "recorded_task_workspace",
     "resolve_task_workspace",
+    "resolve_task_run_workspace",
     "task_artifacts_dir",
     "task_workspace_nodes",
     "task_workspace_subpath",
@@ -188,6 +189,20 @@ def resolve_task_workspace(
     project_snapshot: dict[str, Any] | None = None,
     session_store: Any | None = None,
 ) -> tuple[str, str | None]:
+    layout, subpath, _ = resolve_task_run_workspace(
+        task, node=node, project_snapshot=project_snapshot, session_store=session_store,
+    )
+    return layout, subpath
+
+
+def resolve_task_run_workspace(
+    task: dict[str, Any],
+    *,
+    node: dict[str, Any] | None,
+    project_snapshot: dict[str, Any] | None = None,
+    session_store: Any | None = None,
+) -> tuple[str, str | None, str | None]:
+    """Resolve the workspace and its Thread from the same binding read."""
     binding = recorded_task_workspace(task, session_store, [node] if node else [])
     capabilities = (node or {}).get("capabilities") or []
     if binding:
@@ -224,4 +239,4 @@ def resolve_task_workspace(
         raise ValueError(
             "workspace_unavailable: the recorded workspace path is missing."
         )
-    return layout, subpath
+    return layout, subpath, binding.get("sessionId") if binding else None

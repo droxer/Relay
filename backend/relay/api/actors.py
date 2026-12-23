@@ -8,7 +8,9 @@ from typing import Any
 from fastapi import HTTPException, Request
 from ..daemon_registry.registry import DaemonNodeRegistry
 from ..daemon_registry.credentials import sandbox_ui_token_matches
-from ..persistence.protocols import AuthStore, SessionStore, TaskStore
+from ..persistence.protocols import AuthStore
+from ..persistence.session.protocol import SessionStore
+from ..persistence.task.protocol import TaskStore
 from ..security.actor import Actor
 from ..security.request_auth import require_user_session
 from .bodies import string_field

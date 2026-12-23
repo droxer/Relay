@@ -24,7 +24,7 @@ from sqlalchemy import (
 from ...core.ids import new_relay_id
 from ...tasks.issue_triage import issue_needs_project
 from ...tasks.prerequisites import SATISFIED_STATUS
-from ..protocols import TaskDispatchAssignment
+from .protocol import TaskDispatchAssignment
 from ...core.models import AgentName
 from ..db_time import parse_db_time
 from ...core.ids import now_iso

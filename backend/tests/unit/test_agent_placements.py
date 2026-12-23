@@ -4,11 +4,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
+from relay.agents.placement_rules import new_placement, placement_status
 from relay.persistence.agent.placements import (
     DatabaseAgentPlacementStore,
-    _new_placement,
     _placement_row,
-    placement_status,
     reconcile_single_active_placement,
 )
 from store_fixtures import make_agent_placement_store
@@ -290,7 +289,7 @@ def test_database_reconcile_collapses_pre_invariant_multi_placements(
         },
     )
     placements.create_placement(agent, "node_low", {"priority": 200})
-    extra = _new_placement(agent, "node_top", {"priority": 50})
+    extra = new_placement(agent, "node_top", {"priority": 50})
     with placements.engine.begin() as conn:
         conn.execute(
             placements.placements.insert().values(

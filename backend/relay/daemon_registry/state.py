@@ -20,7 +20,8 @@ from threading import Lock
 from contextlib import AbstractContextManager
 from typing import TYPE_CHECKING, Any
 
-from ..persistence.protocols import SessionStore, TaskStore
+from ..persistence.session.protocol import SessionStore
+from ..persistence.task.protocol import TaskStore
 from .locks import GlobalDispatchLock
 
 if TYPE_CHECKING:

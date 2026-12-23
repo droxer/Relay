@@ -4,8 +4,18 @@ from __future__ import annotations
 
 from typing import Any
 
-from .flow import WIP_WAIT_MESSAGE, is_wip
 from .claims import dispatch_claim_active
+from .flow import WIP_WAIT_MESSAGE, is_wip
+
+PERMANENT_DISPATCH_CODES = frozenset(
+    {
+        "agent_disabled",
+        "agent_forbidden",
+        "agent_not_found",
+        "agent_policy_unsupported",
+        "executor_mismatch",
+    }
+)
 
 
 def safe_dispatch_error_message(error: Exception, *, max_length: int = 300) -> str:
