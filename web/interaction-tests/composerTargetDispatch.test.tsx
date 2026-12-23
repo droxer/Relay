@@ -47,3 +47,45 @@ it.each(["delegate", "handoff"] as const)("routes a %s to the intended participa
     expect(await sending).toBe(true);
   });
 });
+
+it("sends a Project Thread with a restored room pick to the selected Agent", async () => {
+  const { deps, dispatch, accept, session } = setup(true);
+  deps.activeProject = { id: "project", members: [{ agentId: "agent-1", enabled: true }] } as never;
+  useRelayStore.getState().openSession(session.id);
+  useComposerTargetStore.setState({ projectRoomTarget: true });
+  const { result } = renderHook(() => useThreadDispatch(deps));
+  await act(async () => {
+    const sending = result.current.sendMessage();
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ input: expect.objectContaining({ addressAgentIds: ["agent-1"] }) }));
+    accept(session);
+    expect(await sending).toBe(true);
+  });
+});
+
+
+it("blocks a restored Project room pick when no selected Agent is eligible", async () => {
+  const { deps, dispatch, session } = setup(true);
+  deps.activeProject = { id: "project", members: [{ agentId: "agent-1", enabled: true }] } as never;
+  deps.threadMentionCandidates = [{ id: "agent-1", displayName: "Ada", eligible: false }];
+  useRelayStore.getState().openSession(session.id);
+  useComposerTargetStore.setState({ projectRoomTarget: true });
+  const { result } = renderHook(() => useThreadDispatch(deps));
+  await act(async () => { expect(await result.current.sendMessage()).toBe(false); });
+  expect(dispatch).not.toHaveBeenCalled();
+});
+
+it("preserves implicit Project Bot addressing in its discussion", async () => {
+  const { deps, dispatch, accept, session } = setup(true);
+  deps.activeProject = { id: "project" } as never;
+  deps.projectLeadDiscussion = true;
+  useRelayStore.getState().openSession(session.id);
+  useComposerTargetStore.setState({ projectRoomTarget: true });
+  const { result } = renderHook(() => useThreadDispatch(deps));
+  await act(async () => {
+    const sending = result.current.sendMessage();
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(dispatch.mock.calls[0]![0].input.addressAgentIds).toBeUndefined();
+    accept(session);
+    expect(await sending).toBe(true);
+  });
+});

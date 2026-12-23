@@ -70,8 +70,7 @@ export function AgentSelect({ logicalAgents, activeLogicalAgentId, onLogicalAgen
    *  room and its own members. The caller passes only teams whose whole
    *  roster lives on the thread's computer. */
   teamOptionsEnabled?: boolean;
-  /** The project room's whole roster, offered as one target above its members.
-   *  Absent outside a project thread. */
+  /** Project roster grouping, with a Project Bot target in its discussion. */
   room?: ProjectRoomOption | null;
   roomSelected?: boolean;
   onRoomPicked?: () => void;
@@ -97,10 +96,9 @@ export function AgentSelect({ logicalAgents, activeLogicalAgentId, onLogicalAgen
   // the backend refuses that entry (`team_workflow_execution_unavailable`).
   const teams = useMemo(() => allTeams.filter((team) => !isWorkflowTeam(team)), [allTeams]);
   const activeTeam = teams.find((team) => team.id === activeTeamId && !team.deletedAt) ?? null;
-  // The roster is the target only while no single member is picked, so the
-  // trigger never claims the whole room while a mention narrows the round —
-  // nor an empty room, whose sends fall back to the picked agent.
-  const activeRoom = room && roomSelected && !activeTeam && (room.projectLead || room.agentIds.length > 0) ? room : null;
+  // Only a Project Bot discussion offers an implicit project target.
+  // Older saved room picks in other Threads display the selected Agent.
+  const activeRoom = room?.projectLead && roomSelected && !activeTeam && (room.projectLead || room.agentIds.length > 0) ? room : null;
   const roomLabel = room?.projectLead ? room.botName || t("project.roles.project_manager") : t("composer.project_room");
   const leadName = room?.projectLead
     ? logicalAgents.find((agent) => agent.id === room.agentIds[0])?.displayName
@@ -218,7 +216,7 @@ export function AgentSelect({ logicalAgents, activeLogicalAgentId, onLogicalAgen
           // Keep the Project Bot separate from the crew and computer agents.
           // In a bot discussion the room target already addresses the bot.
           <>
-            <SelectGroup>
+            {room.projectLead ? <SelectGroup>
               <SelectLabel>{t(room.projectLead ? "project.roles.project_manager" : "composer.project_group")}</SelectLabel>
               <SelectItem
                 value={ROOM_VALUE}
@@ -241,7 +239,7 @@ export function AgentSelect({ logicalAgents, activeLogicalAgentId, onLogicalAgen
                   </span>
                 </span>
               </SelectItem>
-            </SelectGroup>
+            </SelectGroup> : null}
             {botAgent && !room.projectLead ? (
               <SelectGroup>
                 <SelectLabel>{t("project.roles.project_manager")}</SelectLabel>
