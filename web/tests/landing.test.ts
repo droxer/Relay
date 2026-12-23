@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { readStylesheet } from "./readStylesheet.ts";
 
 import { SUPPORTED_LANGUAGES } from "../src/lib/appStorage.js";
 import {
@@ -200,7 +201,7 @@ describe("open source links", () => {
 });
 
 describe("landing theme and responsive parity", () => {
-  const css = readFileSync(path.join(webRoot, "src", "styles", "landing.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const css = readStylesheet(path.join(webRoot, "src", "styles", "landing.css")).replace(/\/\*[\s\S]*?\*\//g, "");
 
   it("uses semantic surface and ink tokens so both themes stay legible", () => {
     assert.match(css, /\.landing\s*\{[^}]*--ld-canvas:\s*var\(--surface-0\)/s);

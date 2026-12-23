@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { describe, it } from "node:test";
+import { readStylesheet } from "./readStylesheet.ts";
 import { identityMonogram } from "../src/lib/identity.js";
 
 describe("Profile images", () => {
@@ -43,7 +44,7 @@ describe("Profile images", () => {
     const messageBlock = await readFile(resolve("web/src/components/MessageBlock.tsx"), "utf8");
     const agentSelect = await readFile(resolve("web/src/components/composer/AgentSelect.tsx"), "utf8");
     const transcriptEmpty = await readFile(resolve("web/src/components/TranscriptEmpty.tsx"), "utf8");
-    const chatCss = await readFile(resolve("web/src/styles/chat.css"), "utf8");
+    const chatCss = readStylesheet("web/src/styles/chat.css");
 
     // A turn's face is resolved by the logical agent id that ran it — keyed
     // exactly like its label — so two agents sharing an executor kind never

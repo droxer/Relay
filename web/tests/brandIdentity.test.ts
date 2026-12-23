@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { readStylesheet } from "./readStylesheet.ts";
 
 import { orbit } from "../src/lib/orbit.js";
 
@@ -21,7 +22,7 @@ function findRepoRoot(): string {
 
 const repoRoot = findRepoRoot();
 const read = (...parts: string[]) => readFileSync(path.join(repoRoot, ...parts), "utf8");
-const readStyle = (rel: string) => read("web", "src", "styles", rel);
+const readStyle = (rel: string) => readStylesheet(path.join(repoRoot, "web", "src", "styles", rel));
 
 const palette = readStyle("tokens/palette.css");
 const lightMarker = 'html[data-theme="light"]';

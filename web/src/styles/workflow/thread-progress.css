@@ -1,0 +1,389 @@
+/* ---------- thread progress ---------- */
+
+/* Workflow threads keep progress pinned above the transcript inside .chat-banners. */
+.chat-banners > .workflow-progress {
+  align-self: center;
+  width: min(100% - var(--page-gutter) * 2, var(--thread-measure) - var(--page-gutter) * 2);
+  margin: var(--sp-2) 0 var(--sp-1);
+}
+
+/* A phone keeps the progress a band: the details button rides beside the
+   summary, and the step line gives way while the composer's slip already
+   names that step. */
+@media (max-width: 640px) {
+  .chat-banners > .workflow-progress {
+    flex-wrap: nowrap;
+  }
+
+  .chat-banners > .workflow-progress > .workflow-run-summary {
+    flex: 1 1 0;
+  }
+
+  .chat-banners > .workflow-progress > :not(.workflow-run-summary) {
+    flex: none;
+  }
+
+  .chat-banners > .workflow-progress .workflow-run-step {
+    flex-wrap: nowrap;
+  }
+
+  .chat-banners > .workflow-progress .workflow-run-step > :first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .chat-panel:has(.workflow-slip) > .chat-banners > .workflow-progress .workflow-run-step {
+    display: none;
+  }
+}
+
+.workflow-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-4);
+  min-width: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--hairline);
+  border-radius: var(--r-3);
+  background: var(--surface-1);
+}
+
+.workflow-progress > .workflow-run-summary {
+  flex: 1 1 17rem;
+}
+
+/* The segmented meter and the row chevron belong to the phone band, where
+   the band itself is the control (mobile-native.css). */
+.workflow-progress-meter,
+.workflow-progress-open > svg,
+.record-workflow-chevron {
+  display: none;
+}
+
+.workflow-run-summary {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+  color: var(--ink-2);
+  /* A status band's caption line, not a sentence to read: it stays on the
+     caption rung so the phone band holds its 100px budget. */
+  font: var(--type-meta);
+  overflow-wrap: anywhere;
+}
+
+.workflow-run-overview,
+.workflow-run-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-3);
+  min-width: 0;
+}
+
+.workflow-run-name {
+  color: var(--ink-1);
+  font: var(--type-label-strong);
+}
+
+.workflow-run-count,
+.workflow-run-agent {
+  color: var(--ink-3);
+}
+
+.workflow-run-metrics {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+  min-width: 0;
+}
+
+/* The owner's profile image leads their name wherever a step names one. */
+.workflow-agent-face {
+  display: inline-flex;
+  flex: none;
+  width: var(--avatar-sm);
+  height: var(--avatar-sm);
+  vertical-align: middle;
+}
+
+.workflow-agent-face > .profile-image {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-2);
+}
+
+.workflow-run-agent,
+.workflow-timeline-owner {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+}
+
+.workflow-progress-status {
+  color: var(--tone, var(--ink-2));
+  font: var(--type-label-strong);
+}
+
+.workflow-run-summary:is([data-state="awaiting_approval"], [data-state="awaiting_input"]) .workflow-progress-status { --tone: var(--warn); }
+.workflow-run-summary[data-state="ready"] .workflow-progress-status { --tone: var(--live); }
+.workflow-run-summary[data-state="blocked"] .workflow-progress-status { --tone: var(--err); }
+.workflow-run-summary[data-state="completed"] .workflow-progress-status { --tone: var(--ok); }
+
+.dialog-modal.workflow-run-dialog {
+  width: min(100%, 58rem);
+  max-height: min(100%, 50rem);
+  gap: 0;
+  overflow: clip;
+  padding: 0;
+}
+
+.workflow-run-dialog-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: var(--hairline);
+}
+
+.workflow-run-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.workflow-run-scroll:focus-visible {
+  outline-offset: -3px;
+}
+
+.workflow-run-dialog-summary {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+}
+
+@media (max-width: 640px) {
+  .dialog-viewport.workflow-run-viewport {
+    padding: 0;
+  }
+
+  .dialog-modal.workflow-run-dialog {
+    height: 100%;
+    max-height: 100%;
+    border-radius: 0;
+  }
+
+  .workflow-run-dialog-header {
+    padding-top: max(var(--sp-3), var(--safe-top));
+  }
+
+  .workflow-run-scroll {
+    padding-bottom: var(--safe-bottom);
+  }
+}
+
+/* The ledger: each step's mark sits on one hairline rail, so the run reads
+   as a single path; everything a step recorded hangs in the column after
+   the mark, so owner, attempts, outputs and decisions share one left edge. */
+.workflow-timeline {
+  --mark: var(--avatar-xs);
+  --mark-gap: var(--sp-2);
+  display: grid;
+  gap: var(--sp-4);
+  margin: 0;
+  padding: var(--sp-3) var(--sp-3) var(--sp-3);
+  border-top: var(--hairline);
+  list-style: none;
+}
+
+.workflow-timeline-step {
+  /* The current step's band insets: zero on every other step. */
+  --band: 0px;
+  --band-edge: 0px;
+  position: relative;
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.workflow-timeline-step > :not(.workflow-timeline-head) {
+  margin-inline-start: calc(var(--mark) + var(--mark-gap));
+}
+
+/* The rail: from under this mark to the next one, across the row gap. A
+   border, not a fill, so forced colours keep it. */
+.workflow-timeline-step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  inset-block: calc(var(--band) + var(--mark) + var(--sp-1)) calc(var(--sp-1) - var(--sp-4) + var(--band));
+  inset-inline-start: calc(var(--band) - var(--band-edge) + var(--mark) / 2 - var(--sp-hairline) / 2);
+  border-inline-start: var(--hairline);
+}
+
+/* The step the run is on, or stopped at, is where the eye lands: a quiet
+   band whose leading edge carries the step's tone, bled into the row gap so
+   its text keeps the ledger's left edge. Live blue stays an edge and a ring,
+   never a fill (palette.css). */
+.workflow-timeline-step[aria-current="step"] {
+  --band: var(--sp-2);
+  --band-edge: var(--sp-0-5);
+  margin: calc(-1 * var(--band));
+  padding: var(--band);
+  padding-inline-start: calc(var(--band) - var(--band-edge));
+  border-inline-start: var(--band-edge) solid var(--tone);
+  border-start-end-radius: var(--r-2);
+  border-end-end-radius: var(--r-2);
+  background: var(--action-soft);
+}
+
+.workflow-timeline-step[aria-current="step"] .workflow-timeline-state {
+  font: var(--type-label-strong);
+  letter-spacing: var(--type-label-strong-track);
+}
+
+/* Index · name · state: the state keeps its column however long the name. */
+.workflow-timeline-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--mark-gap);
+  min-width: 0;
+}
+
+.workflow-timeline-head > .workflow-step-index {
+  margin-top: calc((1lh - var(--mark)) / 2);
+}
+
+/* One tone per state; the mark and the word beside it both read it, and the
+   word still says the state. */
+.workflow-timeline-step[data-state="done"] { --tone: var(--ok); }
+.workflow-timeline-step[data-state="current"] { --tone: var(--live); }
+.workflow-timeline-step[data-state="waiting"] { --tone: var(--warn); }
+.workflow-timeline-step[data-state="blocked"] { --tone: var(--err); }
+
+.workflow-timeline-step[aria-current="step"] .workflow-step-index {
+  position: relative;
+  border-color: var(--tone);
+  color: var(--tone);
+}
+
+/* A stopped step's mark fills with its tone's tint; a running one keeps a
+   ring and wears the shared live-ring (tokens/base.css), the beat every
+   live dot in Relay shares. Waiting marks step to --warn-badge over the 8%
+   tint so the numeral clears 4.5:1 in light mode. */
+.workflow-timeline-step:is([data-state="waiting"], [data-state="blocked"]) .workflow-step-index {
+  background: var(--tone-tint);
+}
+
+.workflow-timeline-step[data-state="waiting"] .workflow-step-index {
+  --tone: var(--warn-badge);
+}
+
+.workflow-timeline-step[data-state="current"] .workflow-step-index::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-full);
+  border: 1.5px solid var(--tone);
+  /* Calm, still halo matching every other live dot. */
+  opacity: var(--opacity-ghost);
+  transform: scale(1.6);
+  pointer-events: none;
+}
+
+.workflow-timeline-step[data-state="done"] .workflow-step-index {
+  border-color: transparent;
+  background: var(--tone-tint);
+  color: var(--tone);
+}
+
+.workflow-timeline-step:is([data-state="pending"], [data-state="cancelled"]) .workflow-timeline-name { color: var(--ink-3); }
+
+.workflow-timeline-name {
+  min-width: 0;
+  color: var(--ink-1);
+  font: var(--type-label-strong);
+  letter-spacing: var(--type-label-strong-track);
+  overflow-wrap: anywhere;
+}
+
+.workflow-timeline-state {
+  white-space: nowrap;
+  color: var(--tone, var(--ink-3));
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+}
+
+.workflow-timeline-meta,
+.workflow-timeline-reason,
+.workflow-timeline-decision,
+.workflow-timeline-evidence {
+  margin: 0;
+  color: var(--ink-3);
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
+  overflow-wrap: anywhere;
+}
+
+.workflow-timeline-reason {
+  color: var(--err);
+}
+
+/* One attempt: its line, then what it recorded, set off from the step's
+   owner line above by a little air rather than another rule. */
+.workflow-timeline-attempt {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+  margin-top: var(--sp-1);
+}
+
+.workflow-timeline-evidence {
+  display: grid;
+  gap: var(--sp-0-5);
+  padding-inline-start: var(--sp-4);
+  color: var(--ink-2);
+  list-style: disc;
+}
+
+.workflow-timeline-evidence::marker,
+.workflow-timeline-evidence > li::marker {
+  color: var(--ink-4);
+}
+
+.workflow-timeline-outputs {
+  display: grid;
+  gap: var(--sp-2);
+  margin: var(--sp-1) 0 0;
+}
+
+.workflow-timeline-output {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.workflow-timeline-output dt {
+  color: var(--ink-2);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+  overflow-wrap: anywhere;
+}
+
+.workflow-timeline-output dd {
+  margin: 0;
+  padding: var(--sp-1-5) var(--sp-2);
+  border: var(--hairline-soft);
+  border-radius: var(--r-2);
+  background: var(--surface-0);
+  color: var(--ink-1);
+  font: var(--type-code);
+  letter-spacing: var(--type-code-track);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

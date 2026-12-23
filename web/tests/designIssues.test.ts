@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { resolve } from "node:path";
+import { readStylesheet } from "./readStylesheet.ts";
 
 import { activityChartMetrics } from "../src/lib/activityChart.ts";
 
-const readWeb = (path: string) => readFileSync(resolve("web", path), "utf8");
+const readWeb = (path: string) => path.endsWith(".css") ? readStylesheet(resolve("web", path)) : readFileSync(resolve("web", path), "utf8");
 
 describe("reviewed design regressions", () => {
   it("keeps record detail tabs visible on mobile routes", () => {

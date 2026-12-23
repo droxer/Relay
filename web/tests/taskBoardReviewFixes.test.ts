@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import { readStylesheet } from "./readStylesheet.ts";
 
 function source(path: string): string {
   return readFileSync(`web/src/${path}`, "utf8");
@@ -14,7 +15,7 @@ const routineRecords = source("components/task-board/RoutineRecords.tsx");
 const taskDrawer = source("components/task-board/TaskDrawer.tsx");
 const taskDrawerStyles = source("styles/task-drawer.css");
 const listSortStyles = source("styles/list-sort.css");
-const recordStyles = source("styles/task-record.css");
+const recordStyles = readStylesheet("web/src/styles/task-record.css");
 
 describe("task board review regressions", () => {
   it("hydrates persisted views after the deterministic first render", () => {

@@ -1,0 +1,395 @@
+/* ============================ chat panel ============================ */
+
+.chat-panel {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: var(--header-h) minmax(0, 1fr) auto;
+  background: transparent;
+}
+
+/* The panel is min-width:0; its ROWS need the same. Each row is a grid item in
+   its own right and so defaults to min-width:auto, which makes its min-content
+   width a floor the column cannot go under — a long thread title plus a status
+   pill plus participants, and the header stops fitting. The shell clips rather
+   than scrolls (.messenger-shell is overflow:hidden), so that overflow reaches
+   the user as text cut off mid-word at the window edge, with no scrollbar and
+   nothing that reads as a layout error. */
+.chat-panel > * {
+  min-width: 0;
+}
+
+/* Top-of-thread banners (execution recovery, workflow progress) share one grid
+   row so both can coexist without displacing the scrollable transcript. */
+.chat-banners {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.chat-banners:empty {
+  display: none;
+}
+
+.chat-panel:has(> .chat-banners:not(:empty)) {
+  grid-template-rows: var(--header-h) auto minmax(0, 1fr) auto;
+}
+
+
+.chat-header {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 0 var(--page-gutter);
+  border-bottom: var(--hairline);
+  background: var(--surface-0);
+}
+
+.chat-title {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.mobile-back-button {
+  display: none;
+}
+
+/* Square — an avatar is a circle or a square tile, never a 36×32 oblong. */
+.chat-title .user-avatar {
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+  font-size: var(--fs-2);
+}
+
+.chat-title-text {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+
+.chat-title h2 {
+  min-width: 0;
+  margin: 0;
+  flex: 1 1 auto;
+  color: var(--ink-1);
+  font: 500 var(--fs-title)/var(--leading-normal) var(--font-sans);
+  letter-spacing: var(--type-title-content-track);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The thread's status while it runs. A short fixed phrase, so it never
+   shrinks: the title beside it is the long, variable string, and it is the
+   one that should give up width. */
+.chat-title-status {
+  flex: none;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  white-space: nowrap;
+}
+
+.chat-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex: none;
+}
+
+/* Capped like its neighbour on the rail (--thread-runtime-select, 34vw): the
+   targets rail wraps, so an uncapped trigger let one long agent or team name
+   push the computer readout onto a second line and shove the input card down.
+   The agent is the primary choice, so it gets the wider share. */
+.chat-agent-select {
+  min-width: 0;
+  /* Capped against the rail's compact type (see the density block in
+     composer.css): the same name fits in fewer pixels at --type-label,
+     so the cap comes in with it rather than leaving a 280px plate half-empty.
+     56vw keeps role + level readable on narrow phones without mid-word wraps. */
+  max-width: min(232px, 56vw);
+}
+
+.chat-agent-select[data-availability="unavailable"] {
+  /* A reason the draft cannot run must remain readable on a phone. */
+  max-width: 100%;
+  --tone: var(--err);
+  border-color: var(--tone-line);
+  /* Status is dot/border/text, never a fill — so the fill stays exactly what
+     every other trigger on this rail uses. It used to swap to --surface-2
+     here, which made the empty state read as a different material than the
+     control it replaces. The trigger is also disabled in this state, so
+     base.css's opacity already carries "you cannot act on this"; the tone
+     carries why. */
+  color: var(--err);
+}
+
+.chat-agent-select-content {
+  min-width: min(280px, var(--available-width, 280px));
+}
+
+.chat-agent-select-unavailable {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  /* The label can wrap within the available footer space. */
+  min-width: 0;
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+}
+
+.chat-agent-select-unavailable-text {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Availability inside the picker list is a read-only fact on an
+   already-bordered row: plain muted text + pip, not a bordered uppercase
+   capsule. The pill outline added nothing the row's own chrome didn't. */
+.chat-agent-option-availability {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin-left: auto;
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  color: var(--ink-3);
+}
+
+/* Disabled is opacity, the system convention (base.css) — there is no
+   disabled hex, and a dedicated ink tier would be one in disguise. The
+   interaction itself is still enforced by Base UI. */
+.chat-agent-option[data-disabled] {
+  opacity: var(--opacity-disabled);
+}
+
+.chat-agent-option-availability[data-availability="pending"] {
+  color: var(--warn);
+}
+
+.chat-agent-option-availability[data-availability="offline"],
+.chat-agent-option-availability[data-availability="inactive"] {
+  color: var(--err);
+}
+
+/* Named pill, not a bare glyph: the panel it opens holds both the project's
+   files and the thread's own output, so the control says which place it is. */
+.chat-artifacts-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--ink-2);
+  font: var(--type-label-strong);
+  letter-spacing: var(--type-label-strong-track);
+}
+
+.chat-artifacts-button[aria-expanded="true"] {
+  color: var(--ink-1);
+}
+
+.chat-artifacts-label {
+  white-space: nowrap;
+}
+
+/* Inline count chip on the pill. Neutral, because it reports how much is in
+   there — a filled ink badge read as an unseen-notification signal. The
+   recipe is the shared count chip in list-group.css (.list-group-count). */
+
+/* Flat landing: the canvas stays plain — the empty state composes itself
+   with type and spacing, not an ambient wash. */
+.transcript {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* The transcript anchors itself (useTranscriptPin): WebKit's native anchor
+     lets placeholder turns jump the view, and two anchors would correct twice. */
+  overflow-anchor: none;
+  background: transparent;
+}
+
+.transcript-inner {
+  width: min(100%, var(--thread-measure));
+  min-height: 100%;
+  margin: 0 auto;
+  padding: var(--sp-7) var(--page-gutter) var(--sp-8);
+  display: flex;
+  flex-direction: column;
+  /* Has to stay clearly larger than the biggest gap *inside* a turn — a
+     Markdown heading opens on --sp-6 (markdown.css) — or a new speaker reads
+     as one more section of the previous answer. */
+  gap: var(--sp-7);
+}
+
+/* Marks the oldest mounted turn; nearing the top of the scroller mounts the
+   previous page (useTranscriptWindow). It takes no room of its own: the
+   negative margin cancels the column gap it would otherwise add above the
+   first turn. */
+.transcript-older-sentinel {
+  flex: none;
+  block-size: 1px;
+  margin-block-end: calc(-1 * var(--sp-7));
+}
+
+.transcript-history {
+  align-self: center;
+  text-align: center;
+}
+
+/* Floating jump-to-latest control anchored inside the transcript scroller.
+   Zero layout height so it never alters scrollHeight or pushes content. */
+.transcript-jump-anchor {
+  position: sticky;
+  bottom: var(--sp-3);
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  height: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.transcript-jump-bottom {
+  pointer-events: auto;
+  transform: translateY(-100%);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  height: var(--control-h-xs);
+  padding: 0 var(--sp-3);
+  border: var(--hairline);
+  border-radius: var(--r-full);
+  background: var(--surface-3);
+  box-shadow: var(--shadow-2);
+  color: var(--ink-2);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+  cursor: pointer;
+  transition:
+    border-color var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease),
+    background var(--t-fast) var(--ease);
+}
+
+.transcript-jump-bottom:hover {
+  border-color: var(--line-strong);
+  color: var(--ink-1);
+}
+
+.transcript-jump-live {
+  width: var(--dot-sm);
+  height: var(--dot-sm);
+  border-radius: var(--r-full);
+  background: var(--live);
+}
+
+/* The new-thread landing centres the composer itself: equal flexible rows
+   above and below hold it in the middle of the panel, and the greeting rides
+   the bottom of the row above it. Sending the first message drops the class
+   and the composer docks at the bottom as usual. */
+.chat-panel--landing {
+  /* Narrower than the thread's reading column: a single field this wide
+     reads as a form, not a prompt. */
+  --landing-measure: 720px;
+  grid-template-rows: var(--header-h) minmax(0, 1fr) auto minmax(0, 1fr);
+}
+
+.chat-panel--landing .transcript-inner {
+  justify-content: flex-end;
+  padding-bottom: var(--sp-7);
+}
+
+/* The field as the page's one object: the canvas surface a step lifted and
+   a hairline that firms under the pointer — a single layer, where the docked
+   card's raised fill would read as a slab at this size. */
+.chat-panel--landing .composer-input-wrap {
+  width: min(100%, var(--landing-measure));
+  border-color: var(--line-strong);
+  background: var(--surface-1);
+}
+
+.chat-panel--landing .composer-input-wrap:hover {
+  border-color: var(--line-drag);
+}
+
+/* Centre the card, not the card plus the "Runs on" row under it: the row
+   leaves the flow and hangs below the card, and the composer pads its foot
+   to match its head, so the auto row is symmetric around the card. */
+.chat-panel--landing .composer {
+  padding-bottom: var(--sp-3);
+}
+
+.chat-panel--landing .composer-meta {
+  position: absolute;
+  top: calc(100% - var(--sp-3));
+  inset-inline: var(--composer-pad-x);
+  width: auto;
+  max-width: var(--landing-measure);
+  margin-inline: auto;
+}
+
+/* The composer is the page here, so it opens a little roomier than its
+   docked size: a few lines tall, and the draft one rung up. The highlight
+   mirror takes the same size or the mention pills slide off their names. */
+.chat-panel--landing .composer-textarea {
+  min-height: 104px;
+  max-height: 280px;
+}
+
+.chat-panel--landing .composer-textarea,
+.chat-panel--landing .composer-highlight {
+  font-size: var(--fs-title);
+}
+
+.transcript-turn {
+  display: contents;
+}
+
+/* Session phase marker — a quiet caption centred between two hairlines at
+   agent handoffs, the divider Claude and Codex draw between phases of a run.
+   The rules are short and faint, so the phase still reads as a caption between
+   turns rather than a row competing with the messages it separates. */
+.transcript-phase {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-1) 0;
+  color: var(--ink-3);
+}
+
+.transcript-phase::before,
+.transcript-phase::after {
+  content: "";
+  flex: 1;
+  height: var(--sp-hairline);
+  background: var(--line-1);
+}
+
+.transcript-phase-node {
+  display: none;
+}
+
+.transcript-phase-label {
+  flex: none;
+  max-width: 70%;
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transcript-phase-icon {
+  display: inline-block;
+  vertical-align: middle;
+  width: 12px;
+  height: 12px;
+  margin-right: var(--sp-2);
+  color: var(--ink-4);
+}

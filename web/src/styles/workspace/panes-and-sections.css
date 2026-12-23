@@ -1,0 +1,201 @@
+/* ---- two-pane grid: browse · preview desk ------------------------- */
+
+.workspace-panes {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.6fr);
+  /* Without an explicit row the panes size to their content, so a short file
+     list left the divider — and the pane's own scroll region — floating
+     partway down an empty canvas. */
+  grid-template-rows: minmax(0, 1fr);
+}
+
+/* The preview renders only for a selected file; without one the browser
+   spans the full width instead of framing an empty desk. */
+.workspace-panes.is-browse-only {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.workspace-panes.is-browse-only .workspace-pane-browse {
+  border-right: 0;
+}
+
+.workspace-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: var(--hairline);
+}
+
+.workspace-pane-preview {
+  container: workspace-preview / inline-size;
+  position: relative;
+  border-right: 0;
+  background: var(--surface-0);
+}
+
+.workspace-pane-preview::before {
+  content: none;
+}
+
+.workspace-pane-preview > * {
+  position: relative;
+  z-index: 1;
+}
+
+.workspace-pane-head {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: var(--sp-3);
+  min-height: var(--control-h);
+  border-bottom: var(--hairline-soft);
+  padding: 0 var(--sp-4);
+  background: var(--surface-0);
+}
+
+.workspace-pane-head h2 {
+  margin: 0;
+  min-width: 0;
+  color: var(--ink-1);
+  font: var(--type-name);
+  letter-spacing: var(--type-name-track);
+  overflow-wrap: anywhere;
+}
+
+.workspace-pane-head > span {
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.workspace-pane-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.workspace-preview-close {
+  width: var(--control-h-xs);
+  height: var(--control-h-xs);
+  color: var(--ink-3);
+}
+
+.workspace-preview-close:hover {
+  color: var(--ink-1);
+}
+
+@container workspace-preview (max-width: 640px) {
+  .workspace-pane-head {
+    flex-wrap: wrap;
+    gap: var(--sp-1);
+    padding-block: var(--sp-2);
+  }
+
+  .workspace-pane-head h2 {
+    flex: 1 0 100%;
+  }
+
+  .workspace-pane-head-actions {
+    width: 100%;
+    gap: var(--sp-1);
+    flex-wrap: wrap;
+  }
+
+  .workspace-preview-close {
+    margin-inline-start: auto;
+  }
+
+  .workspace-pane-head-actions .code-view-toggle {
+    padding-inline: var(--sp-2);
+  }
+}
+
+@media (pointer: coarse) {
+  .workspace-pane-head-actions button {
+    min-height: var(--touch-target);
+  }
+}
+
+.workspace-pane-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* ---- page-level sections -------------------------------------------- */
+
+.workspace-activities {
+  min-height: 0;
+}
+
+.workspace-activity-sections {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.workspace-activity-section {
+  border-bottom: var(--hairline);
+}
+
+.workspace-activity-section:last-child {
+  border-bottom: 0;
+}
+
+.workspace-activity-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--control-h);
+  border-bottom: var(--hairline-soft);
+  padding: 0 var(--sp-4);
+}
+
+/* Section heads read as group labels, not content titles — the same micro
+   caps register as the metric eyebrows and dossier section titles. */
+.workspace-activity-head h2 {
+  margin: 0;
+  color: var(--ink-3);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+}
+
+.workspace-activity-head > span {
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.workspace-activity-pick {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.workspace-activity-pick.is-static {
+  cursor: default;
+}
+
+.workspace-activity-pick.is-static:hover {
+  background: transparent;
+}
+
+/* Task rows carry more than a title and a meta string: a leading state mark,
+ *  a two-line main (title over the status · assignee · due · updated meta),
+ *  and a trailing priority badge. */
+.workspace-task-card {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.workspace-task-card-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}

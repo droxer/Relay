@@ -1,0 +1,212 @@
+/* ============================ mentions ============================ */
+/* `@` addressing: a popup over the input and a chip row above it. Both sit
+   inside .composer-input so they inherit the card's inline padding and move
+   with it; the popup is absolutely placed so opening it never reflows the
+   transcript. */
+
+.mention-popup {
+  position: absolute;
+  bottom: calc(100% + var(--sp-2));
+  /* Aligned to the draft, not to the card. The comment above says both layers
+     "sit inside .composer-input so they inherit the card's inline padding" —
+     but .composer-input is not positioned, so this anchors to
+     .composer-input-wrap and `left: 0` put the list flush against the card's
+     outer edge, --composer-inline (24px) to the left of the `@` it is
+     completing. Stating the inset here restores the alignment the comment
+     describes; the max-width keeps the list off the opposite edge, since its
+     min-width still resolves against the full card. */
+  left: var(--composer-inline);
+  z-index: var(--z-float);
+  display: flex;
+  max-height: 240px;
+  min-width: min(280px, 100%);
+  max-width: calc(100% - 2 * var(--composer-inline));
+  flex-direction: column;
+  gap: var(--sp-0-5);
+  overflow-y: auto;
+  padding: var(--sp-1-5);
+  border: var(--hairline);
+  border-radius: var(--r-3);
+  background: var(--surface-3);
+  box-shadow: var(--shadow-2);
+  --rise-from: var(--rise-sm);
+  animation: rise var(--t-fast) var(--ease);
+}
+
+.mention-option {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1-5) var(--sp-2);
+  border: 0;
+  border-radius: var(--r-2);
+  background: transparent;
+  color: var(--ink-1);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+
+.mention-option .roster-trigger-name {
+  font-weight: 600;
+}
+
+/* `data-highlighted`, not `data-active`: base-ui's Combobox marks the roving
+   highlight with the former, so the old selector matched nothing and arrowing
+   through the list — or accepting with Enter or Tab — moved a highlight the
+   author could not see. The soft bronze wash matches the `@Agent` pill the
+   selection will insert, keeping the picker in IM grammar. */
+.mention-option[data-highlighted] {
+  background: var(--mention-fill);
+}
+
+/* `[data-disabled]`, not `:disabled`: the row is a div with an option role,
+   which the pseudo-class can never match. An agent that cannot take the turn
+   therefore looked exactly like one that could, right down to the pointer
+   cursor, and clicking it did nothing at all. */
+.mention-option[data-disabled] {
+  color: var(--ink-4);
+  cursor: not-allowed;
+}
+
+.mention-option[data-disabled] .mention-option-mark {
+  opacity: var(--opacity-disabled);
+}
+
+.mention-option-mark {
+  width: var(--avatar-md);
+  height: var(--avatar-md);
+  flex: none;
+  border-radius: var(--r-2);
+}
+
+.mention-option-reason {
+  display: inline-flex;
+  align-items: center;
+  height: var(--chip-h-compact);
+  margin-left: auto;
+  padding-inline: var(--sp-1-5);
+  border-radius: var(--r-1);
+  box-shadow: inset 0 0 0 var(--sp-hairline) var(--line-1);
+  color: var(--ink-4);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  white-space: nowrap;
+}
+
+.mention-option[data-highlighted]:not([data-disabled])::after {
+  content: "↵";
+  margin-left: auto;
+  color: var(--mention-ink);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+@media (pointer: coarse) {
+  .mention-option[data-highlighted]:not([data-disabled])::after {
+    content: none;
+  }
+}
+
+/* When the draft carries a parsed `@mention` and no IME composition is active,
+   let the mirror layer paint the colored/weighted glyphs so `@Agent` reads
+   as pure colored bold text (no box) while keeping caret and wrapping exact. */
+.composer-textarea-wrap[data-mention-ink] .composer-textarea {
+  color: transparent;
+  caret-color: var(--ink-1);
+}
+
+.composer-textarea-wrap[data-mention-ink] .composer-textarea::selection {
+  background: color-mix(in srgb, var(--signature) 26%, transparent);
+  color: transparent;
+}
+
+.composer-textarea-wrap[data-mention-ink] .composer-highlight {
+  color: var(--ink-1);
+}
+
+/* The `@Name` token inside the draft: pure typographic emphasis (color +
+   metric-safe stroke thickening, no box or fill) matching `.msg-mention`. */
+.composer-mention-token {
+  background: transparent;
+}
+
+.composer-textarea-wrap[data-mention-ink] .composer-mention-token[data-eligible] {
+  color: var(--mention-ink);
+  text-shadow: 0.3px 0 0 currentColor, -0.3px 0 0 currentColor;
+}
+
+/* Blocked mention: the send is disabled while this is in the draft, so keep a
+   clear warning color and underline without adding a boxed plate. */
+.composer-textarea-wrap[data-mention-ink] .composer-mention-token:not([data-eligible]) {
+  color: var(--warn-badge);
+  box-shadow: inset 0 -1.5px 0 var(--warn);
+}
+
+/* Quiet inline reason shown inside the card when an unresolved or unavailable
+   `@mention` disables Send — so the author never has to hunt a disabled
+   button's tooltip to learn why the draft cannot go out. */
+.composer-mention-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  margin: 0;
+  padding: var(--sp-1) var(--composer-inline) var(--sp-2);
+  color: var(--warn-badge);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.composer-mention-notice-dot {
+  width: var(--dot-sm);
+  height: var(--dot-sm);
+  flex: none;
+  border-radius: var(--r-full);
+  background: var(--warn);
+}
+
+/* Multi-agent `@` addressing count beside the footer picker, so addressing
+   two or more agents in the draft reconciles with what the footer names. */
+.composer-mention-extra {
+  display: inline-flex;
+  align-items: center;
+  height: var(--chip-h-compact);
+  padding-inline: var(--sp-1-5);
+  border-radius: var(--r-1);
+  background: var(--control-fill);
+  box-shadow: inset 0 0 0 var(--sp-hairline) var(--line-1);
+  color: var(--ink-2);
+  font: var(--type-meta);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--type-meta-track);
+  white-space: nowrap;
+}
+
+.composer-images, .message-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  padding-block: var(--sp-2);
+}
+.composer-image {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  align-items: flex-start;
+}
+.composer-image img {
+  width: 5rem;
+  height: 5rem;
+  object-fit: cover;
+  border: var(--stroke-w) solid var(--line-1);
+  border-radius: var(--r-2);
+}
+.composer-images { padding: var(--sp-3) var(--composer-inline) 0; }
+.composer-image-status { margin: 0; padding: var(--sp-2) var(--composer-inline); font-size: var(--text-sm); }
+.message-images a { display: block; max-width: 100%; }
+.message-images img { display: block; max-width: min(100%, 24rem); max-height: 20rem; object-fit: contain; border-radius: var(--r-2); }

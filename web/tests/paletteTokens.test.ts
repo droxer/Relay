@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { describe, it } from "node:test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { readStylesheet } from "./readStylesheet.ts";
 
 const STYLES_DIR = path.join("web", "src", "styles");
 const MARKER = path.join(STYLES_DIR, "tokens", "palette.css");
@@ -22,7 +23,7 @@ function findRepoRoot(): string {
 }
 
 const repoRoot = findRepoRoot();
-const readStyle = (rel: string) => readFileSync(path.join(repoRoot, STYLES_DIR, rel), "utf8");
+const readStyle = (rel: string) => readStylesheet(path.join(repoRoot, STYLES_DIR, rel));
 const readWebSource = (rel: string) => readFileSync(path.join(repoRoot, "web", "src", rel), "utf8");
 
 const stripStyleComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");

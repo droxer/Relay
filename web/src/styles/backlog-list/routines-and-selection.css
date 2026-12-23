@@ -1,0 +1,287 @@
+/* ── Routine page variant ──────────────────────────────────────────── */
+
+.routine-page {
+  /* Flat canvas — no top wash; the list reads as a single plane. */
+  background: var(--surface-sheet);
+}
+
+/* The rail already dims an empty section; on this rail its "0" goes too, so
+   the only numbers left in the column are the ones worth reading. The active
+   section keeps its count, whatever it is. */
+.routine-page .sec-nav-btn[data-empty="true"]:not([data-active="true"]) .sec-nav-count {
+  visibility: hidden;
+}
+
+/* Row actions are two icon buttons — assign, start. The column only needs
+   their width, and the buttons surface with the row the pointer or focus is
+   on, the same on-demand rule the selection checkbox follows. A pending start
+   stays visible so its spinner is never hidden. Touch has no hover, so coarse
+   pointers always see them. */
+.routine-table .task-col-actions { width: 80px; }
+
+@media (hover: hover) {
+  .routine-table .backlog-action-group {
+    opacity: 0;
+    transition: opacity var(--t-fast) var(--ease);
+  }
+
+  .routine-table tr:hover .backlog-action-group,
+  .routine-table tr:focus-within .backlog-action-group,
+  .routine-table .backlog-action-group:has([aria-busy="true"]) {
+    opacity: 1;
+  }
+}
+
+/* The enabled switch is its own full-width row beneath the field grid — a
+   horizontal label+control pair, not a grid cell. */
+.routine-toggle {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: var(--control-h);
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--hairline);
+  border-radius: var(--radius-control);
+  background: var(--surface-1);
+  color: var(--ink-1);
+}
+
+.routine-toggle-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-0-5);
+  min-width: 0;
+}
+
+/* ── Inline creation ───────────────────────────────────────────────────
+   Linear's lane-footer create: a ghost "+" affordance that becomes a bare
+   title field. The field borrows the card shell (surface-1, hairline, r-2)
+   so the task being typed already reads as the card it will become. */
+
+.backlog-lane-add {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  /* Ghost affordance, not a control: it must sit below the --control-h tier
+     the shadcn Button default brings, or the lane footers become the tallest
+     rows on the board. */
+  height: auto;
+  min-height: var(--control-h-xs);
+  padding: var(--sp-1-5) var(--sp-2);
+  border: var(--sp-hairline) solid transparent;
+  border-radius: var(--radius-control);
+  color: var(--ink-4);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+  cursor: pointer;
+}
+
+.backlog-lane-add:hover {
+  background: var(--surface-hover);
+  color: var(--ink-2);
+}
+
+/* ── Batch selection ───────────────────────────────────────────────── */
+
+/* The checkbox always holds its column so nothing shifts when a selection
+   starts, and it stays visible — a hidden control is an undiscoverable one. */
+
+/* Selection is the --action-soft wash alone — the grammar .rail-row carries on
+   the thread / agent / team rails (tokens/base.css): calm and achromatic,
+   "without a coloured left stripe competing with content". It used to be
+   --row-hover — byte-identical to the hover rule — so a selected row was
+   indistinguishable from a hovered one, and hovering an unselected row made it
+   look selected; the wash then took a 2px --ink-1 bar inset on the leading
+   cell beside it. On a task table that leading cell IS the checkbox column, so
+   the bar drew a near-black rule down the very edge of the list, chained
+   unbroken across every selected row and sitting against the black checkboxes
+   next to it — it read as a stray border, not as selection. The checked box is
+   the row's mark now, and the wash is what separates selection from hover.
+   Attribute selector, not .backlog-row: routine rows carry data-selected too. */
+tr[data-selected="true"] {
+  background: var(--surface-selected);
+  --agent-pip-surface: color-mix(in srgb, var(--action) var(--selection-wash-strength, 8%), var(--surface-sheet));
+}
+
+/* Keep the card's plane under the wash so the tile and its avatar cutout
+   stay above the lane. Selection is the wash alone, the same grammar the list
+   rows above carry: the inset --ink-1 bar this rule used to add followed the
+   card's 10px radius and painted as a near-black arc hugging its leading
+   corners. A board card needs no stripe to read as selected — its checked box
+   in the head is the mark, and hover only strengthens the border
+   (backlog.css) rather than filling the plane, so the wash still separates a
+   selected tile from a hovered one. */
+.backlog-task[data-selected="true"] {
+  --selected-card-surface: color-mix(in srgb, var(--action) var(--selection-wash-strength, 8%), var(--surface-1));
+  --agent-pip-surface: var(--selected-card-surface);
+  background: var(--selected-card-surface);
+}
+
+/* Floating, not docked into the page header: the header keeps its create and
+   refresh actions reachable while a selection is live, and the record list
+   does not reflow the moment the first checkbox is ticked. */
+.task-selection-bar {
+  position: fixed;
+  left: 50%;
+  bottom: max(var(--safe-bottom), var(--sp-5));
+  z-index: var(--z-float);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  /* Fixed, so 100% is the viewport without its scrollbar; 100vw is not. */
+  max-width: calc(100% - var(--sp-8));
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
+  border: var(--hairline);
+  border-radius: var(--r-3);
+  background: var(--surface-3);
+  box-shadow: var(--shadow-2);
+}
+
+.task-selection-count {
+  margin: 0;
+  color: var(--ink-1);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  white-space: nowrap;
+}
+
+.batch-failures {
+  max-block-size: min(45vh, 22rem);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.task-selection-bar:has(.batch-retry),
+.task-selection-actions:has(.batch-retry) {
+  flex-wrap: wrap;
+  width: max-content;
+  max-width: calc(100vw - var(--sp-8));
+}
+
+.task-selection-actions:has(.batch-retry) { max-width: 100%; }
+.task-selection-actions .batch-retry {
+  max-width: min(20rem, 100%);
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-block: var(--sp-2);
+}
+
+.task-selection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.task-selection-divider {
+  width: var(--sp-hairline);
+  height: 18px;
+  margin-inline: var(--sp-1);
+  background: var(--line-1);
+}
+
+.task-batch-option-count {
+  color: var(--ink-3);
+  font: var(--type-meta);
+}
+
+.task-batch-menu-hint {
+  padding: var(--sp-1) var(--sp-2);
+  color: var(--ink-3);
+  font: var(--type-meta);
+}
+
+.task-batch-tags-popover {
+  display: grid;
+  gap: var(--sp-3);
+  width: min(20rem, calc(100vw - var(--sp-8)));
+  padding: var(--sp-3);
+}
+
+.task-batch-tags-form {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.task-batch-tags-section {
+  display: grid;
+  gap: var(--sp-1-5);
+}
+
+.task-batch-tags-label {
+  color: var(--ink-3);
+  font: var(--type-meta);
+}
+
+.task-batch-tags-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1-5);
+}
+
+.task-batch-tag-count {
+  color: var(--ink-3);
+  font: var(--type-meta);
+}
+
+.task-batch-tag-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.task-batch-tag-action:hover:not(:disabled) {
+  color: var(--ink-1);
+}
+
+.task-batch-tag-action:disabled {
+  cursor: not-allowed;
+  opacity: var(--opacity-disabled);
+}
+
+/* ── Selection checkboxes appear on demand ─────────────────────────────
+   Every row and card used to carry a visible checkbox, which put a column of
+   empty boxes beside every list. A checkbox now shows on its own row's hover,
+   whenever it (or anything in its row) holds keyboard focus, and on every row
+   at once as soon as one record is selected — so a batch, once started, is
+   visible in full. Opacity rather than display keeps the box in the tab order
+   and keeps the column from reflowing. Touch has no hover, so coarse pointers
+   always see them. */
+@media (hover: hover) {
+  .backlog-select-box:not([data-checked]) {
+    opacity: 0;
+    transition: opacity var(--t-fast) var(--ease);
+  }
+
+  tr:hover .backlog-select-box,
+  .backlog-task:hover .backlog-select-box,
+  .backlog-select-box:focus-visible,
+  :is(table, .backlog-board):has([data-selected="true"]) .backlog-select-box {
+    opacity: 1;
+  }
+
+  /* The select-all box in a header follows the same rule: it is offered once
+     the pointer is in the header or a selection exists. */
+  thead [data-slot="checkbox"]:not([data-checked]):not([data-indeterminate]) {
+    opacity: 0;
+    transition: opacity var(--t-fast) var(--ease);
+  }
+
+  thead:hover [data-slot="checkbox"],
+  thead [data-slot="checkbox"]:focus-visible,
+  table:has([data-selected="true"]) thead [data-slot="checkbox"] {
+    opacity: 1;
+  }
+}
