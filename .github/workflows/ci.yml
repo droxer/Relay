@@ -197,7 +197,7 @@ jobs:
       - name: Check browser performance, routes, attachments and layout
         working-directory: web
         run: |
-          npx playwright install --only-shell chromium
+          npx playwright install --with-deps --only-shell chromium
           npx playwright test -c playwright.recovery.config.ts performance.spec.ts home.spec.ts routes.spec.ts taskAttachments.spec.ts surfaceLayout.spec.ts usability.spec.ts --workers=2
       - name: Check task recovery in Firefox
         working-directory: web
