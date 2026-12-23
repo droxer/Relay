@@ -2,6 +2,8 @@
 
 from typing import Any
 
+from ...collaboration.conversation.turns import next_speaker
+from ...core.thread_queue import queue_can_continue
 from ...collaboration.deliberation import HISTORY
 from ...collaboration.models import COLLABORATION_MANIFEST_STATE_KEY
 from ...core.discussion import discussion_stage
@@ -33,7 +35,11 @@ def admit_openings(
         openings = [a for a in current["assignments"] if discussion_stage(a) == "opening"]
         children = [store.get_run_request(a["assignmentId"]) for a in openings]
         active = sum(1 for c in children if c and c["status"] != "completed")
-        if active or not all(children):
+        chat = state[COLLABORATION_MANIFEST_STATE_KEY]["deliberation"].get("conversational")
+        interrupted = chat and any(children) and queue_can_continue(session)
+        if interrupted and active:
+            return current
+        if not interrupted and (active or not all(children)):
             for step, child in zip(openings, children, strict=True):
                 if active >= capacity:
                     break
@@ -60,13 +66,18 @@ def admit_openings(
         positions = []
         index = len(openings)
         for child in children:
-            assert child
+            if child is None:
+                continue
             if verdict := child["state"].get(ROUND_RESULT_STATE_KEY):
                 state[ROUND_RESULT_STATE_KEY] = verdict
                 index = len(current["assignments"])
                 break
             positions.extend(child["state"][HISTORY]["positions"])
         state[HISTORY] = {"positions": positions}
+        if chat and ROUND_RESULT_STATE_KEY not in state:
+            index, state[HISTORY], outcome = next_speaker(current, state[HISTORY], interrupted=interrupted)
+            if outcome:
+                state[ROUND_RESULT_STATE_KEY] = outcome
         joined = store.update_run_request_if_status(parent["id"], "prepared", advanced_run_cursor(index, state))
     if joined:
         registry._follow_up_run_request(joined)

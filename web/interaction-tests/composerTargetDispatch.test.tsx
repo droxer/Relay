@@ -90,21 +90,21 @@ it("preserves implicit Project Bot addressing in its discussion", async () => {
   });
 });
 
-it("addresses the whole Team and checks the selected discussion roster", async () => {
-  const { deps, dispatch, accept, session } = setup(true);
+it.each([true, false])("routes multi-mentions as ordinary chat, existing=%s", async existing => {
+  const { deps, dispatch, accept, session } = setup(existing);
   const members = ["agent-1", "agent-2"];
   deps.composerLogicalAgents = members.map(id => ({ ...deps.composerLogicalAgents[0]!, id }));
-  deps.composerTeams = [{ id: "crew", enabled: true, memberAgentIds: members }] as never;
-  useRelayStore.getState().openSession(session.id);
+  deps.threadMentionCandidates = members.map(id => ({ id, displayName: id, eligible: true }));
+  deps.composerRef.current!.getText = () => "@agent-1 @agent-2 Discuss";
+  if (existing) useRelayStore.getState().openSession(session.id);
+  else useRelayStore.getState().setComposingNew(true);
   const { result } = renderHook(() => useThreadDispatch(deps));
   await act(async () => {
-    const sending = result.current.sendMessage(undefined, "discuss", {
-      discussionAgentIds: members, discussionTeamId: "crew",
-      deliberation: { mode: "open", arbiterAgentId: "agent-1", maxRounds: 2 },
-    });
-    const input = dispatch.mock.calls[0]![0].input;
-    expect(input).toMatchObject({ addressTeamId: "crew", deliberation: { teamAgentIds: members } });
-    expect(input.addressAgentIds).toBeUndefined();
+    const sending = result.current.sendMessage();
+    const input = existing ? dispatch.mock.calls[0]![0].input : dispatch.mock.calls[0]![0];
+    expect(input).toMatchObject(existing ? { intent: "discuss", addressAgentIds: members }
+      : { mode: "ask", assignments: members.map(agentId => ({ agentId })) });
+    expect(input).not.toHaveProperty("deliberation");
     accept(session);
     expect(await sending).toBe(true);
   });

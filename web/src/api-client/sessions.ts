@@ -184,6 +184,7 @@ export function runLogicalAgents(input: AgentRunInput): Promise<RelaySession> {
     retryMessageDelivery: Boolean(input.idempotencyKey && input.userMessageId && !input.sessionId && !input.decision),
     body: {
       taskGoal: input.taskGoal,
+      ...(input.mode ? { mode: input.mode } : {}),
       ...(input.connectionGrants !== undefined ? { connectionGrants: input.connectionGrants } : {}),
       ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
       ...(input.attachmentIds?.length ? { attachmentIds: input.attachmentIds } : {}),

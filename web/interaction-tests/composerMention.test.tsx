@@ -50,48 +50,13 @@ function setup(overrides: Partial<React.ComponentProps<typeof Composer>> = {}) {
   };
 }
 
-it("gates the send button and shortcut on participants and arbiter", async () => {
-  const user = userEvent.setup();
+it("sends multiple mentions from the ordinary composer without a separate picker", async () => {
   const onSend = vi.fn(async () => true);
   const { field } = setup({ sessionId: "thread", onSend });
-  fireEvent.change(field, { target: { value: "Topic" } });
-  const send = screen.getByRole<HTMLButtonElement>("button", { name: "composer.send" });
-  const checkBlocked = () => {
-    expect(send.disabled).toBe(true);
-    fireEvent.keyDown(field, { key: "Enter", metaKey: true });
-    expect(onSend).not.toHaveBeenCalled();
-  };
-  await user.click(screen.getByRole("checkbox", { name: "deliberation.enable" }));
-  await user.click(screen.getByRole("checkbox", { name: "Ada" }));
-  checkBlocked();
-  await user.click(screen.getByRole("checkbox", { name: "Alan" }));
-  const arbiter = screen.getByRole("combobox", { name: "deliberation.moderator" });
-  expect(arbiter.textContent).toContain("Ada");
-  await user.click(arbiter);
-  await user.click(await screen.findByRole("option", { name: /Alan/ }));
-  expect(send.disabled).toBe(false);
-  await user.click(field);
-  await user.keyboard("{Control>}{Enter}{/Control}");
-  expect(onSend).toHaveBeenCalledExactlyOnceWith(undefined, "discuss", expect.objectContaining({
-    discussionAgentIds: ["a1", "a2"], deliberation: { mode: "open", arbiterAgentId: "a2", maxRounds: 2 },
-  }));
-});
-
-it("sends literal answers independently of an incomplete discussion and restores ordinary send", async () => {
-  const ref = createRef<ComposerHandle>();
-  const onSend = vi.fn<React.ComponentProps<typeof Composer>["onSend"]>(async () => true);
-  const { field } = setup({ sessionId: "thread", ref, onSend });
-  fireEvent.change(field, { target: { value: "Topic" } });
-  const toggle = screen.getByRole("checkbox", { name: "deliberation.enable" });
-  await userEvent.click(toggle);
-  await act(async () => { await ref.current!.send("Topic"); });
-  expect(onSend).toHaveBeenCalledExactlyOnceWith(undefined, undefined, expect.objectContaining({ literal: true }));
-  expect(onSend.mock.calls[0][2]).not.toHaveProperty("deliberation");
-  await userEvent.click(toggle);
-  fireEvent.change(field, { target: { value: "Ordinary" } });
+  expect(screen.queryByRole("checkbox", { name: "deliberation.enable" })).toBeNull();
+  fireEvent.change(field, { target: { value: "@Ada @Alan Topic" } });
   await userEvent.click(screen.getByRole("button", { name: "composer.send" }));
-  expect(onSend).toHaveBeenCalledTimes(2);
-  expect(onSend.mock.calls[1][2]).not.toHaveProperty("discussionAgentIds");
+  expect(onSend).toHaveBeenCalledOnce();
 });
 
 it("requires an active Workflow to start a Thread with a retired Team default", async () => {
@@ -276,6 +241,22 @@ it("shows the extra recipient count beside the footer picker when multiple agent
   expect(screen.queryByText("+1")).toBeNull();
 });
 
+it("continues an idle group unless the user addresses someone explicitly", async () => {
+  const onSend = vi.fn(async () => false);
+  const { field } = setup({
+    sessionId: "thread", onSend,
+    groupChat: { roundId: "round", assignments: [{ agentId: "a1" }, { agentId: "a2" }] },
+  });
+  fireEvent.change(field, { target: { value: "Any other ideas?" } });
+  expect(screen.getByText("+1")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "composer.send" }));
+  expect(onSend).toHaveBeenCalledWith(undefined, undefined, { replyToRoundId: "round" });
+  fireEvent.change(field, { target: { value: "@Alan any concerns?" } });
+  expect(screen.queryByText("+1")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "composer.send" }));
+  expect(onSend).toHaveBeenLastCalledWith(undefined, undefined, {});
+});
+
 it("enables typographic mention ink for parsed mentions and pauses it during IME composition", () => {
   const { field } = setup();
   const wrap = field.closest(".composer-textarea-wrap");
@@ -326,25 +307,4 @@ it("does not offer the whole Project roster as an Agent target, including a rest
   expect(screen.queryByRole("option", { name: /composer.project_room/ })).toBeNull();
   expect(screen.getByRole("option", { name: /Ada/ })).toBeTruthy();
   expect(screen.getByRole("option", { name: /Alan/ })).toBeTruthy();
-});
-
-it("uses the selected Team and its lead, excluding on-request members", async () => {
-  const user = userEvent.setup();
-  const onSend = vi.fn(async () => true);
-  const team = {
-    id: "team", enabled: true, name: "Crew", members: AGENTS, leadAgentId: "a2", memberAgentIds: ["a1", "a2", "a3"],
-    memberConfigs: { a3: { participation: "on_request" } },
-  } as unknown as AgentTeam;
-  const { field, rerender } = setup({ sessionId: "thread", activeTeamId: team.id, teams: [team], onSend });
-  await user.click(screen.getByRole("checkbox", { name: "deliberation.enable" }));
-  fireEvent.change(field, { target: { value: "Topic" } });
-  const send = screen.getByRole<HTMLButtonElement>("button", { name: "composer.send" });
-  rerender({ teams: [{ ...team, memberAgentIds: ["a1"] }] });
-  expect(send.disabled).toBe(true);
-  rerender({ teams: [team] });
-  await user.click(send);
-  expect(onSend).toHaveBeenCalledWith(undefined, "discuss", expect.objectContaining({
-    discussionTeamId: "team", discussionAgentIds: ["a1", "a2"],
-    deliberation: { mode: "open", arbiterAgentId: "a2", maxRounds: 2 },
-  }));
 });

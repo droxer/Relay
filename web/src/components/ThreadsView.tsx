@@ -375,10 +375,12 @@ export function ThreadsView({
     run.id, turnSlot(run, styleForRun(run, activeSession?.collaborationRounds)),
   ])), [activeSession?.agentRuns, activeSession?.collaborationRounds]);
   const runsById = useMemo(() => new Map((activeSession?.agentRuns ?? []).map((run) => [run.id, run])), [activeSession?.agentRuns]);
+  const latestRound = activeSession?.collaborationRounds?.at(-1);
+  const conversation = latestRound?.deliberation?.conversational ? latestRound : undefined;
   const discussionAssignments = useMemo(() => new Map((activeSession?.collaborationRounds ?? [])
     .filter(round => round.deliberation)
     .flatMap(round => round.assignments.map(item => [item.assignmentId,
-      round.deliberation?.mode !== "open" ? "independent" : discussionStage(item),
+      round.deliberation?.conversational ? "chat" : round.deliberation?.mode !== "open" ? "independent" : discussionStage(item),
     ] as const))),
   [activeSession?.collaborationRounds]);
   const fallbackRuns = useMemo(() => new Set((activeSession?.collaborationRounds ?? [])
@@ -1143,7 +1145,8 @@ export function ThreadsView({
           messageRetry={messageRetry}
           queueMessageRetry={threadQueue.messageRetry}
           onCancelRun={onCancelRun}
-          onQueue={queueEnabled && !activeSession?.collaborationRounds?.at(-1)?.deliberation ? threadQueue.enqueue : undefined}
+          groupChat={conversation}
+          onQueue={queueEnabled && (!latestRound?.deliberation || conversation) ? threadQueue.enqueue : undefined}
           queuePending={threadQueue.pending}
           queue={queueEnabled ? (
             <MessageQueue

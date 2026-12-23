@@ -118,7 +118,21 @@ const environment = {
       { type: 'agent_message', text: languageCase.progress },
       { type: 'agent_message', text: languageCase.reply },
     ] : Array.from({ length: 8 }, (_, index) => ({ type: 'agent_message', text: `E2E reply ${index} for ${command.runId}` }));
-    if (command.state?.automation_report && command.state.task_goal.startsWith("Discussion ")) {
+    if (command.state?.automation_report && command.state.task_goal.startsWith("Group chat.")) {
+      if (!script.includes("read-only") || !script.includes("features.shell_tool=false")
+        || script.includes("dangerously-bypass")) throw new Error("Unsafe chat command");
+      const data = JSON.parse(command.state.task_goal.split("\n").at(-1));
+      const initial = !data.messages.length;
+      if (initial) {
+        trace("chat-start", { sessionId: command.sessionId });
+        await sleep(1200);
+        trace("chat-end", { sessionId: command.sessionId });
+      }
+      const text = data.topic === "Focus on mobile" ? "Mobile first"
+        : initial ? (data.speaker === "E2E Agent" ? "@Second Agent Could we cache this?" : "Initial view")
+        : data.messages.length === 2 ? "@E2E Agent How long?" : "Ten minutes";
+      items.splice(0, items.length, { type: "agent_message", text });
+    } else if (command.state?.automation_report && command.state.task_goal.startsWith("Discussion ")) {
       if (!script.includes("read-only") || !script.includes("features.shell_tool=false")
         || script.includes("dangerously-bypass")) throw new Error("Unsafe discussion command");
       const data = JSON.parse(command.state.task_goal.split("\n").at(-1));

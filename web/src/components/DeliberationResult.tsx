@@ -75,6 +75,7 @@ function resolveParticipants(
 ): ParticipantEntry[] {
   if (!plan?.deliberation) return [];
   const arbiterId = plan.deliberation.arbiterAgentId;
+  if (!arbiterId) return [];
   const ids: string[] = [];
   const seen = new Set<string>();
   const push = (agentId: string | undefined) => {
@@ -106,19 +107,22 @@ export function DiscussionProgress({ session }: { session: RelaySession }) {
   const plan = session.collaborationRounds?.at(-1);
   if (!plan || plan.roundId !== session.activeRoundId || plan.deliberation?.mode !== "open") return null;
   const runs = new Map(session.agentRuns.filter(run => !run.rewound).map(run => [run.assignmentId, run.status]));
-  const index = plan.assignments.findIndex(item => runs.get(item.assignmentId) !== "completed");
+  const chat = plan.deliberation.conversational;
+  const index = chat ? Math.max(0, plan.assignments.findIndex(item => runs.get(item.assignmentId) === "running"))
+    : plan.assignments.findIndex(item => runs.get(item.assignmentId) !== "completed");
   const current = plan.assignments[index];
   if (!current) return null;
   const paused = session.discussionPaused;
   const active = plan.assignments.filter(item => runs.get(item.assignmentId) === "running");
-  const speaker = (active.length ? active : [current]).map(item => plan.participantNames?.[item.agentId]).filter(Boolean).join(", ");
+  const speaker = (active.length || chat ? active : [current]).map(item => plan.participantNames?.[item.agentId]).filter(Boolean).join(", ");
   const stage = discussionStage(current);
   return (
     <div className="deliberation-head">
       <span className="deliberation-summary" role="status">
         {speaker && <span translate="no">{speaker} · </span>}
-        {t(`deliberation.${stage}`)} · {plan.assignments.filter(item => runs.get(item.assignmentId) === "completed").length + 1}/{plan.assignments.length}
-        {paused && ` · ${t(active.length ? "deliberation.pausing" : "deliberation.paused")}`}
+        {chat ? (!paused || active.length ? t("deliberation.chatting") : null)
+          : <>{t(`deliberation.${stage}`)} · {plan.assignments.filter(item => runs.get(item.assignmentId) === "completed").length + 1}/{plan.assignments.length}</>}
+        {paused && `${chat && !active.length ? "" : " · "}${t(active.length ? "deliberation.pausing" : "deliberation.paused")}`}
       </span>
       {!current.synthesizer || runs.get(current.assignmentId) !== "running" ? (
         <Button type="button" size="xs" variant="outline" disabled={pending} onClick={async () => {
@@ -153,7 +157,7 @@ export function DeliberationResult({
     for (const run of session?.agentRuns ?? []) {
       if (!run.rewound && run.assignmentId) starts.set(run.assignmentId, (starts.get(run.assignmentId) ?? 0) + 1);
     }
-    return (session?.collaborationRounds ?? []).filter((plan) => plan.deliberation).map((plan, index) => ({
+    return (session?.collaborationRounds ?? []).filter((plan) => plan.deliberation && !plan.deliberation.conversational).map((plan, index) => ({
       id: plan.roundId,
       number: index + 1,
       count: starts.get(plan.assignments?.[0]?.assignmentId) ?? 0,
@@ -163,7 +167,7 @@ export function DeliberationResult({
 
   if (!session) return null;
   const last = session.collaborationRounds?.at(-1);
-  const summary = last?.deliberation ? session.finalOutcome : undefined;
+  const summary = last?.deliberation && !last.deliberation.conversational ? session.finalOutcome : undefined;
   if (!summary && !discussions.length) return null;
 
   const parsed = summary ? parseOutcomeSummary(summary) : null;

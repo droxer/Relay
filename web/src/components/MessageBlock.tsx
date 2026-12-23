@@ -222,7 +222,7 @@ function ArtifactChip({ artifact, sessionId, onOpenArtifact }: { artifact: Relay
 
 type MessageBlockProps = {
   /** Task and automation threads keep a receipt for ordinary successful turns. */
-  discussion?: "opening" | "reply" | "summary" | "independent";
+  discussion?: "chat" | "opening" | "reply" | "summary" | "independent";
   showCompletionReceipt?: boolean;
   waitingForAnswer?: boolean;
   slotLabel?: string;
@@ -370,7 +370,7 @@ export const MessageBlock = memo(function MessageBlock({
       defaultRole: message.role ?? runIdentity?.role,
       roleLevel: message.roleLevel ?? runIdentity?.roleLevel,
     };
-    const submission = discussion && !message.streaming && !message.stderr && message.outcome === "completed"
+    const submission = discussion && discussion !== "chat" && !message.streaming && !message.stderr && message.outcome === "completed"
       ? discussionReply(message.agent, message.stdout, t, discussion) : null;
     const receipt = message.outcome === "completed" && !showCompletionReceipt && !waitingForAnswer
       ? null

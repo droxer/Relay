@@ -1,9 +1,9 @@
 import "../../styles/features/message-images.css";
-import { validDiscussion } from "../../lib/discussion";
 import "../../styles/features/composer.css";
 import "../../styles/features/composer-slip.css";
 import { forwardRef, memo, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { OPEN_LIMIT, RUNTIMES } from "../../lib/discussion";
 import type { AgentTeam, CollaborationStyle, ConnectionGrant, DaemonNodeMonitorRecord, UserAgent, ThreadMessageInput } from "../../types";
 import { ComposerImagePreviews, useComposerImages } from "./ComposerImages";
 import {
@@ -38,7 +38,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { resolveThreadMessageAddress } from "../../lib/messageRouting";
 import type { QueueAddress } from "../../lib/threadQueue";
 import type { ThreadPermissionMode } from "relay-core";
-import { DeliberationPicker, type DeliberationSelection } from "./DeliberationPicker";
 import { ComposerPermissionMode } from "./ComposerPermissionMode";
 
 
@@ -73,7 +72,7 @@ export type ComposerSendOptions = {
  *  `questionId`: the wait this message answers (see `AwaitingInput`).
  *  `approve`: the answer approves that wait's held step. */
 export type MentionAction = { kind: "delegate" | "handoff"; targetId: string; requesterId: string; sessionId: string };
-export type ComposerDispatchOptions = { deliberation?: ThreadMessageInput["deliberation"]; discussionAgentIds?: string[]; discussionTeamId?: string; mentionAction?: MentionAction; userMessageId?: string; attachmentIds?: string[]; connectionGrants?: ConnectionGrant[]; literal?: boolean; questionId?: string; approve?: boolean };
+export type ComposerDispatchOptions = { replyToRoundId?: string; mentionAction?: MentionAction; userMessageId?: string; attachmentIds?: string[]; connectionGrants?: ConnectionGrant[]; literal?: boolean; questionId?: string; approve?: boolean };
 
 // Message composer: textarea, agent control, and the send/cancel
 // control. Draft state stays inside this component so every
@@ -123,6 +122,7 @@ const ComposerView = forwardRef<ComposerHandle, {
   activeRuntimeNode: DaemonNodeMonitorRecord | null;
   onRuntimeNodeChange: (nodeId: string) => void;
   running: boolean;
+  groupChat?: { roundId: string; assignments: { agentId: string }[] };
   permissionMode?: ThreadPermissionMode;
   reserveThreadControls?: boolean;
   permissionModePending?: boolean;
@@ -150,7 +150,7 @@ const ComposerView = forwardRef<ComposerHandle, {
   initializingThread, contextPending = false, projectName, draftProject, projectRoom = null,
   projectRoomSelected = false, onProjectRoomPicked, readOnly = false,
   runtimeNodes, runtimeNodeId, selectedRuntimeNode, activeRuntimeNode, onRuntimeNodeChange,
-  running, permissionMode, reserveThreadControls, permissionModePending, onPermissionModeChange,
+  running, groupChat, permissionMode, reserveThreadControls, permissionModePending, onPermissionModeChange,
   mentionCandidates = [], onSend, messageRetry, queueMessageRetry, onCancelRun, onQueue, queuePending = false,
   prompt, queue, placeholder,
 }, ref) {
@@ -190,10 +190,16 @@ const ComposerView = forwardRef<ComposerHandle, {
   // gives one answer to "who runs this?" instead of two. Staging a new team
   // thread is the exception — creation runs the whole roster, so it keeps
   // naming the team. A started thread sends the mention, so it names the agent.
-  const addressedLogicalAgentId = activeTeamId && initializingThread
+  const [changedTarget, setChangedTarget] = useState<string>();
+  const replyGroup = groupChat && !initializingThread && !parsed.mentions.length
+    && (running || changedTarget !== groupChat.roundId) ? groupChat : undefined;
+  const recipientsInDraft = running && groupChat
+    ? Array.from(new Set([...groupChat.assignments.map(item => item.agentId), ...parsed.addressAgentIds]))
+    : replyGroup?.assignments.map(item => item.agentId) ?? parsed.addressAgentIds;
+  const addressedLogicalAgentId = activeTeamId && initializingThread && parsed.addressAgentIds.length < 2
     ? null
-    : parsed.addressAgentIds[0] ?? null;
-  const extraAddressedIds = addressedLogicalAgentId ? parsed.addressAgentIds.slice(1) : [];
+    : recipientsInDraft[0] ?? null;
+  const extraAddressedIds = addressedLogicalAgentId ? recipientsInDraft.slice(1) : [];
   const extraAddressedNames = extraAddressedIds
     .map((id) => logicalAgents.find((agent) => agent.id === id)?.displayName)
     .filter((name): name is string => Boolean(name));
@@ -211,11 +217,9 @@ const ComposerView = forwardRef<ComposerHandle, {
     ?? (roomSelected && projectRoom?.projectLead ? projectRoom.botName || t("project.roles.project_manager")
       : roomSelected && projectRoom?.agentIds.length ? t("composer.target_room") : activeAgentDisplayName);
   const requester = logicalAgents.find(agent => agent.id === requesterId);
-  const singleTarget = sessionId && requesterId && !initializingThread && !readOnly
+  const singleTarget = !running && sessionId && requesterId && !initializingThread && !readOnly
     && parsed.mentions.length === 1 && !parsed.blocked && addressedLogicalAgentId !== requesterId
     ? addressedLogicalAgentId : null;
-  const [discussion, setDiscussion] = useState<DeliberationSelection | null>(null);
-  useEffect(() => { setDiscussion(null); }, [sessionId]);
   const [action, setAction] = useState<MentionAction | null>(null);
   if (action && (action.sessionId !== sessionId || action.targetId !== singleTarget || action.requesterId !== requesterId)) {
     setAction(null);
@@ -239,6 +243,7 @@ const ComposerView = forwardRef<ComposerHandle, {
       setComposerText(replaceAddressRun(composerText, parsed.mentions, agent.displayName));
       textareaRef.current?.focus();
     }
+    setChangedTarget(groupChat?.roundId);
     onLogicalAgentPicked(agent);
   };
   // Picking a team addresses the whole roster, so a leftover mention naming one
@@ -250,12 +255,14 @@ const ComposerView = forwardRef<ComposerHandle, {
     setComposerText(`${composerText.slice(0, start)}${composerText.slice(end).trimStart()}`);
   };
   const pickTeam = (team: AgentTeam) => {
+    setChangedTarget(groupChat?.roundId);
     dropMentions();
     onTeamPicked?.(team);
   };
   // Same reason as a team: a leftover mention would quietly narrow a round the
   // author just aimed at the whole project roster.
   const pickRoom = () => {
+    setChangedTarget(groupChat?.roundId);
     dropMentions();
     onProjectRoomPicked?.();
   };
@@ -287,7 +294,7 @@ const ComposerView = forwardRef<ComposerHandle, {
   // already drifted: the button also refused a staged thread with no computer
   // picked, but `triggerSend` did not, so the keyboard shortcut dispatched a round with no
   // runtime — the very bypass the mention comment below was added to close.
-  const recipients = addressedLogicalAgentId ? parsed.addressAgentIds
+  const recipients = addressedLogicalAgentId ? recipientsInDraft
     : roomSelected && projectRoom ? projectRoom.agentIds : targetTeam?.memberAgentIds ?? [activeLogicalAgentId];
   const runtimes = logicalAgents.filter(agent => recipients?.includes(agent.id)).map(agent => agent.executorKind);
   const needsAdapter = runtimes.some(runtime => !["codex", "claude"].includes(runtime));
@@ -307,14 +314,14 @@ const ComposerView = forwardRef<ComposerHandle, {
     || (!composerText.trim() && !imageInput.images.length)
     || (initializingThread && !projectName && !runtimeNodeId)
     || (initializingThread && defaultWorkflowId(targetTeam) === RETIRED_WORKFLOW_ID);
-  const cannotSend = cannotSendAsWritten || (discussion
-    ? !validDiscussion(discussion, logicalAgents, targetTeam) || imageInput.images.length > 0 || !!action
-    : parsed.blocked) || Boolean(action && (
+  const groupIssue = recipientsInDraft.length > 1 && (imageInput.images.length || connections.grants.length
+    || recipientsInDraft.length > OPEN_LIMIT || runtimes.some(runtime => !RUNTIMES.includes(runtime)));
+  const cannotSend = cannotSendAsWritten || !!groupIssue || parsed.blocked || Boolean(action && (
     imageInput.images.length || (action.kind === "delegate" && (!canDelegate || !composerText.slice(parsed.mentions[0]?.end).trim()))
   ));
   // A draft written mid-run waits in the queue. Text only: an image is an
   // upload bound to this box, so a draft carrying one waits here instead.
-  const canQueue = !discussion && !action && !hasUnconfirmedSend && running && !!onQueue && !readOnly && !!composerText.trim() && !imageInput.images.length && !imageInput.busy;
+  const canQueue = !groupIssue && !action && !hasUnconfirmedSend && running && !!onQueue && !readOnly && !!composerText.trim() && !imageInput.images.length && !imageInput.busy;
   const triggerSend = async (intent?: ThreadMessageInput["intent"], literal = false, approve = false, userMessageId?: string): Promise<boolean> => {
     if (sendingKeys.current.has(sendScope) || queuePending || !mounted.current) return false;
     const enqueue = !literal && canQueue ? onQueue : undefined;
@@ -330,12 +337,12 @@ const ComposerView = forwardRef<ComposerHandle, {
         const address = resolveThreadMessageAddress({
           text: composerText,
           candidates: mentionCandidates,
-          defaultAgentId: roomSelected || targetTeam ? undefined : activeLogicalAgentId,
+          defaultAgentId: groupChat || roomSelected || targetTeam ? undefined : activeLogicalAgentId,
         });
         if (address.blocked) return false;
         const queuedAddress: QueueAddress = address.addressAgentIds.length
           ? { addressAgentIds: address.addressAgentIds }
-          : targetTeam ? { addressTeamId: targetTeam.id } : {};
+          : targetTeam && !groupChat ? { addressTeamId: targetTeam.id } : {};
         if (await enqueue(composerText, queuedAddress) === false) return false;
         if (mounted.current && currentDraft.current.key === draftKey && currentDraft.current.text === composerText) {
           setComposerText("");
@@ -343,16 +350,8 @@ const ComposerView = forwardRef<ComposerHandle, {
         return true;
       }
 
-      const sent = await onSend(undefined, !literal && discussion ? "discuss" : intent, {
-        ...(!literal && discussion ? {
-          discussionAgentIds: discussion.agentIds,
-          discussionTeamId: discussion.teamId,
-          deliberation: {
-            mode: discussion.mode,
-            arbiterAgentId: discussion.arbiterAgentId,
-            maxRounds: discussion.maxRounds,
-          },
-        } : {}),
+      const sent = await onSend(undefined, intent, {
+        ...(!literal && replyGroup ? { replyToRoundId: replyGroup.roundId } : {}),
         ...(!literal && !userMessageId && action ? { mentionAction: action } : {}),
         ...(userMessageId ? { userMessageId } : {}),
         ...(literal ? { literal: true } : {}),
@@ -363,7 +362,6 @@ const ComposerView = forwardRef<ComposerHandle, {
       if (sent === false) return false;
       if (!mounted.current) return true;
       if (currentDraft.current.key === draftKey) {
-        if (discussion && !literal) setDiscussion(null);
         if (action && !literal && !userMessageId && currentDraft.current.text === composerText) {
           setComposerText("");
         }
@@ -521,11 +519,7 @@ const ComposerView = forwardRef<ComposerHandle, {
       <div className="composer-input-wrap" data-running={running || undefined}>
         <div className="composer-input">
           <ComposerImagePreviews input={imageInput} />
-          {(sessionId || reserveThreadControls) && !taskId ? (
-            <DeliberationPicker team={targetTeam} agents={logicalAgents} value={discussion} onChange={setDiscussion}
-              pending={!sessionId} disabled={running || readOnly || sendPending}
-              hasImages={imageInput.images.length > 0} hasMentionAction={Boolean(action)} />
-          ) : null}
+          {groupIssue ? <p role="status" className="deliberation-summary">{t("deliberation.requirements")}</p> : null}
           {singleTarget && requesterId && sessionId && (!running || action) ? (
             <div className="mention-actions" role="group" aria-label={t("delegation.mode")}>
               {(["direct", "delegate", "handoff"] as const).map(kind => (
@@ -577,6 +571,7 @@ const ComposerView = forwardRef<ComposerHandle, {
               name="message"
               placeholder={placeholder ?? (!selectedUser ? t("composer.placeholder_no_user")
                 : !targetName ? t("composer.choose_agent")
+                  : groupChat && running ? t("deliberation.interject")
                   : running && onQueue ? t("composer.placeholder_queue")
                     : t("composer.placeholder_named", { target: targetName }))}
               value={composerText}
@@ -682,8 +677,8 @@ const ComposerView = forwardRef<ComposerHandle, {
                 Stop, which keeps its place so focus survives the run. */}
             {canQueue ? (
               <Button variant="outline" type="submit" size="xs" className="composer-queue-button" disabled={sendPending}
-                tooltip={t("composer.queue_shortcut", { shortcut: sendShortcutLabel() })}>
-                {t("composer.queue")}
+                tooltip={groupChat ? undefined : t("composer.queue_shortcut", { shortcut: sendShortcutLabel() })}>
+                {t(groupChat ? "composer.send" : "composer.queue")}
               </Button>
             ) : null}
             {/* One mounted element for send↔stop so keyboard focus survives

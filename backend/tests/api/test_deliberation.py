@@ -370,3 +370,68 @@ def test_paused_parallel_discussion_waits_to_fill_next_slot(setup_env):
     setup._complete(app, node, last, thread, agent_log="invalid opening")
     assert app.state.session_store.get_session_header(thread)["workOutcome"] == "blocked"
     assert not registry.take_commands(node["id"], f"token_{node['id']}")
+
+
+@pytest.mark.parametrize("new", [False, True])
+def test_plain_mentions_start_autonomous_chat(setup_env, new):
+    app, client, node, _, first, second = setup_env
+    app.state.registry.register({
+        "sandboxId": node["id"], "userId": node["userId"], "token": f"token_{node['id']}", "protocolVersion": 1,
+        "supportedAgents": ["codex", "claude"], "capabilities": ["workspace-scope", "thread-workspaces",
+            "project-workspaces", "automation-report"],
+        "status": "ready", "workspacePath": "/workspace/relay", "workspaceId": node["workspaceId"],
+    })
+    topic = "@Planner @Builder What should we build?"
+    if new:
+        response = client.post("/api/v1/agent-runs", json={
+            "taskGoal": topic, "mode": "ask", "daemonNodeId": node["id"],
+            "assignments": [{"agentId": first["id"]}, {"agentId": second["id"]}],
+        })
+    else:
+        thread = client.post("/api/v1/threads", json={"taskGoal": "choose"}).json()["id"]
+        response = client.post(f"/api/v1/threads/{thread}/messages", json={"text": topic})
+    assert response.status_code == 202, response.text
+    thread = response.json()["id"]
+    for index, (agent, reply) in enumerate([
+        (first, "@Builder Could we cache this?"), (second, "Initial thoughts"),
+        (second, "@Planner How long should we cache it?"), (first, "Ten minutes."),
+    ]):
+        cmd = setup._take_command(app, node)
+        assert cmd["logicalAgentId"] == agent["id"]
+        assert cmd["state"]["automation_report"]
+        data = json.loads(cmd["state"]["task_goal"].splitlines()[-1])
+        assert len(data["messages"]) == (0 if index < 2 else index)
+        setup._complete(app, node, cmd, thread, agent_log=json.dumps({"type": "result", "result": reply}))
+    assert not app.state.registry.take_commands(node["id"], f"token_{node['id']}")
+    assert app.state.session_store.get_session_header(thread)["status"] == "completed"
+
+
+def test_owner_can_invite_a_peer_during_chat(setup_env):
+    import asyncio
+
+    from relay.collaboration.thread_queue.dispatcher import ThreadQueueDispatcher
+
+    app, client, node, _, first, second = setup_env
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={"username": "admin", "password": "kestrel-vault-7719"})
+    third = setup._agent(client, app, node, "Reviewer", "codex")
+    setup._login_alice(client)
+    app.state.registry.register({
+        "sandboxId": node["id"], "userId": node["userId"], "token": f"token_{node['id']}", "protocolVersion": 1,
+        "supportedAgents": ["codex", "claude"], "capabilities": ["workspace-scope", "thread-workspaces",
+            "project-workspaces", "automation-report"],
+        "status": "ready", "workspacePath": "/workspace/relay", "workspaceId": node["workspaceId"],
+    })
+    thread = client.post("/api/v1/threads", json={"taskGoal": "choose"}).json()["id"]
+    base = f"/api/v1/threads/{thread}"
+    assert client.post(base + "/messages", json={"text": "@Planner @Builder Ideas?"}).is_success
+    queued = client.post(base + "/queue", json={"action": "enqueue", "id": "invite", "text": "@Reviewer Join us"})
+    assert queued.json()["messages"][0]["addressAgentIds"] == [first["id"], second["id"], third["id"]]
+    setup._complete(app, node, setup._take_command(app, node), thread, agent_log=json.dumps({"type": "result", "result": "@Builder Any thoughts?"}))
+    asyncio.run(ThreadQueueDispatcher(app.state.context).dispatch(thread))
+    cmd = setup._take_command(app, node)
+    data = json.loads(cmd["state"]["task_goal"].splitlines()[-1])
+    assert data["topic"] == "@Reviewer Join us"
+    assert set(data["participants"]) == {"Planner", "Builder", "Reviewer"}
+    assert "Any thoughts?" in str(data["thread"])
+    assert cmd["state"]["automation_report"]

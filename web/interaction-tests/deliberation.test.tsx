@@ -1,81 +1,6 @@
-import { useState } from "react";
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
-import { DeliberationPicker } from "../src/components/composer/DeliberationPicker";
 import { threadMessageOperationKey } from "../src/lib/messageRouting";
-import type { UserAgent } from "../src/types";
-
-it("selects participants, restricts the arbiter to members, and changes the limit", async () => {
-  const user = userEvent.setup();
-  function Harness() {
-    const [value, setValue] = useState<Parameters<typeof DeliberationPicker>[0]["value"]>(null);
-    return (
-      <>
-        <DeliberationPicker
-          agents={[
-            { id: "a", displayName: "Alice", executorKind: "codex", availability: "ready", enabled: true },
-            { id: "b", displayName: "Bob", executorKind: "claude", availability: "ready", enabled: true },
-            { id: "c", displayName: "Unsupported", executorKind: "opencode", availability: "ready", enabled: true },
-          ] as UserAgent[]}
-          value={value}
-          onChange={setValue}
-          disabled={false}
-        />
-        <output>{JSON.stringify(value)}</output>
-      </>
-    );
-  }
-  render(<Harness />);
-  await user.click(screen.getByRole("checkbox", { name: "deliberation.enable" }));
-  await user.click(screen.getByRole("button", { name: "deliberation.independent" }));
-  expect(screen.queryByText("Unsupported")).toBeNull();
-  await user.click(screen.getByRole("checkbox", { name: "Alice" }));
-  await user.click(screen.getByRole("checkbox", { name: "Bob" }));
-
-  await user.click(screen.getByRole("combobox", { name: "deliberation.arbiter" }));
-  await user.click(await screen.findByRole("option", { name: /Bob/ }));
-
-  await user.click(screen.getByRole("combobox", { name: "deliberation.rounds" }));
-  const roundOptions = await screen.findAllByRole("option", { name: "deliberation.round_limit_option" });
-  await user.click(roundOptions[4]);
-
-  expect(screen.getByText(/"arbiterAgentId":"b","maxRounds":5/)).toBeTruthy();
-
-  await user.click(screen.getByRole("button", { name: "deliberation.collapse" }));
-  expect(screen.queryByRole("group", { name: "deliberation.participants" })).toBeNull();
-  expect(screen.getByText("deliberation.summary_meta")).toBeTruthy();
-
-  await user.click(screen.getByRole("button", { name: "deliberation.expand" }));
-  await user.click(screen.getByRole("checkbox", { name: "Bob" }));
-  expect(screen.getByRole("combobox", { name: "deliberation.arbiter" }).textContent).toContain("Alice");
-});
-
-it("explains when fewer than two eligible agents exist or images are attached", async () => {
-  const user = userEvent.setup();
-  const { rerender } = render(
-    <DeliberationPicker
-      agents={[{ id: "c", displayName: "Only", executorKind: "opencode", availability: "ready", enabled: true }] as UserAgent[]}
-      value={null}
-      onChange={() => {}}
-      disabled={false}
-    />,
-  );
-  rerender(
-    <DeliberationPicker
-      agents={[{ id: "c", displayName: "Only", executorKind: "opencode", availability: "ready", enabled: true }] as UserAgent[]}
-      value={{ agentIds: [], arbiterAgentId: "", maxRounds: 2 }}
-      onChange={() => {}}
-      disabled={false}
-      hasImages
-      hasMentionAction
-    />,
-  );
-  expect(screen.getByText("deliberation.no_eligible")).toBeTruthy();
-  expect(screen.getByText("deliberation.text_only_notice")).toBeTruthy();
-  expect(screen.getByText("deliberation.action_conflict_notice")).toBeTruthy();
-  expect(user).toBeTruthy();
-});
 
 it("separates retries for ordinary messages, arbiters and round limits", () => {
   const input = { sessionId: "thread", text: "topic", intent: "discuss" as const, addressAgentIds: ["a", "b"] };
@@ -217,26 +142,6 @@ it("keeps older downloads available without exposing the active ballot", async (
     "/api/v1/threads/thread/deliberations/recent/export",
     "/api/v1/threads/thread/deliberations/old/export?ballot=1",
   ]);
-});
-
-it("caps open discussion at six without silently dropping members when switching modes", async () => {
-  const user = userEvent.setup();
-  const agents = Array.from({ length: 7 }, (_, index) => ({
-    id: String(index), displayName: `Agent ${index}`, executorKind: "codex", enabled: true,
-  })) as UserAgent[];
-  function Harness() {
-    const [value, setValue] = useState<Parameters<typeof DeliberationPicker>[0]["value"]>({
-      mode: "open", agentIds: agents.slice(0, 6).map(a => a.id), arbiterAgentId: "0", maxRounds: 2,
-    });
-    return <DeliberationPicker agents={agents} value={value} onChange={setValue} disabled={false} />;
-  }
-  render(<Harness />);
-  const seventh = () => screen.getByRole<HTMLInputElement>("checkbox", { name: "Agent 6" });
-  expect(seventh().hasAttribute("data-disabled")).toBe(true);
-  expect(screen.queryByRole("combobox", { name: "deliberation.rounds" })).toBeNull();
-  await user.click(screen.getByRole("button", { name: "deliberation.independent" }));
-  await user.click(seventh());
-  expect(screen.getByRole<HTMLButtonElement>("button", { name: "deliberation.open" }).disabled).toBe(true);
 });
 
 it("keeps pause events scoped to their discussion across live updates", async () => {

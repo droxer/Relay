@@ -35,6 +35,8 @@ from ...collaboration.policy import (
 from ...core.ids import new_relay_id
 from ...core.task_verification import CHECK_REVISION_FIELD, CHECK_STATE_KEY, RESULT_FIELD, recorded_check_result
 from ...persistence.events import relay_event
+from ...collaboration.conversation.turns import advance
+from ...core.thread_queue import queue_can_continue
 from ...collaboration.deliberation import HISTORY, advance_discussion
 from ...collaboration.models import COLLABORATION_MANIFEST_STATE_KEY
 from ...sessions.bridge import extract_last_assistant_text
@@ -355,8 +357,15 @@ class RunProgressionMixin(RegistryState):
         event = turn.event
         log = event.get("agentLog") or self.output_for_run(event["sessionId"], event["runId"]) or ""
         success = event["type"] == "run.completed" and event.get("exitCode") == 0
-        reply = (extract_last_assistant_text(log) or log) if success and not event.get("outputTruncated") else ""
-        index, history, verdict = advance_discussion(request, config, reply)
+        reply = ""
+        if success and not event.get("outputTruncated"):
+            # Only the legacy ballot parser accepts a bare JSON log.
+            reply = extract_last_assistant_text(log) or ("" if config.get("conversational") else log)
+        if config.get("conversational"):
+            session = self.store.get_session_header(request["sessionId"])
+            index, history, verdict = advance(request, reply, interrupted=queue_can_continue(session))
+        else:
+            index, history, verdict = advance_discussion(request, config, reply)
         if not turn.already_recorded:
             controller.record_agent_completed(
                 request["sessionId"], turn.state,

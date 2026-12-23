@@ -14,7 +14,7 @@ def test_group_discussion_daemon(tmp_path, monkeypatch):
     browser = os.environ.get("RELAY_DELIBERATION_BROWSER") == "1"
     if browser:
         monkeypatch.setenv("RELAY_WEB_UI_DIST_DIR", str(ROOT / "web/out"))
-    h = DaemonE2E(tmp_path, monkeypatch, daemon_options={"maxConcurrentRuns": 2, "runtimeLimits": {"codex": 2}})
+    h = DaemonE2E(tmp_path, monkeypatch, scheduler=True, daemon_options={"maxConcurrentRuns": 2, "runtimeLimits": {"codex": 2}})
     try:
         h.setup(create_project=False)
         h.post("/auth/logout", {}, 200)
@@ -26,10 +26,14 @@ def test_group_discussion_daemon(tmp_path, monkeypatch):
         }, 201)["agent"]
         h.post("/auth/logout", {}, 200)
         h.post("/auth/login", {"username": "alice", "password": "userpass"}, 200)
-        for status in ("open", "consensus", "decided", "unresolved"):
+        for status in ("chat", "interrupt", "open", "consensus", "decided", "unresolved"):
             thread = h.post("/threads", {"taskGoal": "New conversation", "daemonNodeId": h.node_id,
                             "assignments": [{"agent": "codex", "agentId": h.agent["id"]}]}, 201)["id"]
-            if browser:
+            if status in ("chat", "interrupt") and not browser:
+                if status == "interrupt":
+                    continue
+                h.post(f"/threads/{thread}/messages", {"text": "@E2E Agent @Second Agent chat"}, 202)
+            elif status in ("chat", "interrupt"):
                 subprocess.run(["node", str(ROOT / "web/e2e/deliberation-browser.mjs"), h.url, thread, status],
                                cwd=ROOT, check=True, timeout=60)
             else:
@@ -38,6 +42,13 @@ def test_group_discussion_daemon(tmp_path, monkeypatch):
                     "deliberation": {"arbiterAgentId": other["id"], "maxRounds": 2,
                                      **({"mode": "open"} if status == "open" else {})},
                 }, 202)
+            if status in ("chat", "interrupt"):
+                session = h.settled(thread, 4)
+                markers = [event["kind"] for event in h.traces() if event.get("sessionId") == thread
+                           and event["kind"] in ("chat-start", "chat-end")]
+                assert markers[:4] == ["chat-start", "chat-start", "chat-end", "chat-end"]
+                assert len(session["collaborationRounds"]) == (2 if status == "interrupt" else 1)
+                continue
             session = h.settled(thread, {"open": 5, "unresolved": 6}.get(status, 3))
             if status == "open":
                 markers = [event["kind"] for event in h.traces() if event["kind"] in ("opening-start", "opening-end")]

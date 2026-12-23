@@ -75,6 +75,11 @@ class RoundRequestMixin(ConductorState):
             scope_fields = {**scope_fields, "delegationCandidates": candidates}
         address = dict(intent.address)
         config = address.pop("deliberation", None)
+        conversational = (not config and intent.purpose == "discuss" and not is_recovery
+                          and len(address.get("agentIds", [])) > 1 and not intent.attachment_ids
+                          and not intent.connection_grants and not task_id)
+        if conversational:
+            config = {"mode": "open", "conversational": True}
         if config:
             # A Team's lead may appear only as its default synthesizer.
             # Give every distinct participant a voice before assigning the moderator.
@@ -85,18 +90,19 @@ class RoundRequestMixin(ConductorState):
             expected = config.pop("teamAgentIds", None)
             if expected is not None and (len(expected) != len(members) or set(expected) != members.keys()):
                 raise CollaborationError("discussion_team_changed", status=409)
-            arbiter = members.get(config["arbiterAgentId"])
+            arbiter = None if conversational else members.get(config["arbiterAgentId"])
             limit = OPEN_LIMIT if config.get("mode") == "open" else INDEPENDENT_LIMIT
-            if not arbiter or not 2 <= len(members) <= limit or task_id or any(
+            if (not conversational and not arbiter) or not 2 <= len(members) <= limit or task_id or any(
                 item["executorKind"] not in RUNTIMES for item in members.values()
             ):
                 raise CollaborationError("invalid_discussion_roster", status=400)
             turns = [{**item, "mode": "ask", "phase": "discussion"} for item in members.values()]
-            if config.get("mode") == "open":
+            if not conversational and config.get("mode") == "open":
                 turns += [{**item, "assignmentId": new_database_id(), "discussionReply": True,
                            "workObjective": "Respond to the other participants' positions and evidence."}
                           for item in turns]
-            turns.append({**arbiter, "assignmentId": new_database_id(), "mode": "ask",
+            if arbiter:
+                turns.append({**arbiter, "assignmentId": new_database_id(), "mode": "ask",
                           "phase": "discussion", "synthesizer": True,
                           "workObjective": "Summarize all positions and adjudicate without execution."})
             resolved = compile_assignment_work_graph(turns, purpose="discuss", team_snapshot=team_snapshot)
