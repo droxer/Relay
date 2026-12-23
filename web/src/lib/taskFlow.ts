@@ -80,6 +80,7 @@ export function taskFlowErrorKey(code?: string): string | undefined {
     task_already_started: "backlog.project_change_locked",
     routine_project_immutable: "backlog.project_change_locked",
     task_prerequisite_scope: "backlog.project_change_dependencies",
+    github_issue_read_only: "backlog.error_github_read_only",
   };
   return code ? keys[code.split(":")[0]] : undefined;
 }

@@ -15,6 +15,7 @@ import {
 import { useDialogs } from "../../components/ui/DialogProvider";
 import { taskFlowErrorKey } from "../../lib/taskFlow";
 import { batchOutcome, type BatchOutcome } from "../../lib/taskSelection";
+import type { BatchTaskUpdate } from "../../lib/batchTaskActions";
 import type { CreateTaskInput, RelayTaskSummary, TaskMutationInput, TaskRunAssignment } from "../../types";
 import { invalidateTaskState } from "../taskStateQueries";
 import { useMutationError } from "../useMutationError";
@@ -134,6 +135,33 @@ export function useUpdateTaskMutation({ onTaskSaveError }: { onTaskSaveError?: (
       const key = error instanceof RelayApiError ? taskFlowErrorKey(error.code) : undefined;
       if (!batchMove) taskSaveError("Failed to update task", error, key);
       invalidateTaskState(queryClient, [taskId]);
+    },
+  });
+}
+
+export function useBatchUpdateTasksMutation() {
+  const queryClient = useQueryClient();
+  const { t } = useTranslation();
+  const { reportMutationError } = useMutationError();
+  return useMutation({
+    mutationFn: async ({ updates }: { updates: readonly BatchTaskUpdate[] }): Promise<BatchOutcome> => {
+      const results = await Promise.allSettled(
+        updates.map(({ taskId, input }) => updateTask(taskId, input)),
+      );
+      return batchOutcome(updates.map((item) => item.taskId), results);
+    },
+    onSuccess: ({ succeeded, failed }) => {
+      if (failed.length > 0) {
+        const first = failed[0].error;
+        const key = first instanceof RelayApiError ? taskFlowErrorKey(first.code) : undefined;
+        const summary = t("issues.update_failed", { updated: succeeded.length, failed: failed.length });
+        reportMutationError("Failed to update tasks", first, [summary, t(key ?? "errors.save_task")].join(" "));
+      }
+      invalidateTaskState(queryClient, succeeded);
+    },
+    onError: (error: unknown) => {
+      reportMutationError("Failed to update tasks", error, t("errors.save_task"));
+      void invalidateTasks(queryClient);
     },
   });
 }
