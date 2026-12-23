@@ -7,7 +7,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 from relay.app import create_app
-from relay.tasks import github_issues
+from relay.tasks.github import issues as github_issues
 
 from test_project_routes import _agent, _bootstrap, _login_alice, _register_computer
 from user_ids import user_id

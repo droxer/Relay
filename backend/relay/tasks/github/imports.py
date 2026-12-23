@@ -6,11 +6,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from ..core.task_tags import MAX_TAGS, normalize_tag
-from ..security.actor import Actor
-from .creation import TaskCreateRequest, create_task
-from .github_issues import Repository
-from .requests import TaskRequestReader
+from ...core.task_tags import MAX_TAGS, normalize_tag
+from ...security.actor import Actor
+from ..creation import TaskCreateRequest, create_task
+from .issues import Repository
+from ..requests import TaskRequestReader
 
 PROVIDER = "github"
 
