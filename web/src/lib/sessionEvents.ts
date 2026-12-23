@@ -93,6 +93,8 @@ function applySessionEventProjection(session: RelaySession, event: RelayEvent): 
   if (isWorkflowEvent(event)) return applyWorkflowEvent(next, event);
 
   switch (event.type) {
+    case "discussion.pause":
+      return event.roundId === next.activeRoundId ? { ...next, discussionPaused: event.paused } : next;
     case "session.queue": return { ...next, messageQueue: event.queue };
     case "collaboration.round.started": {
       const existingRounds = next.collaborationRounds ?? [];
@@ -107,6 +109,7 @@ function applySessionEventProjection(session: RelaySession, event: RelayEvent): 
         collaborationRevision: collaborationRounds.length,
         activeCollaborationId: event.manifest.collaborationId,
         activeRoundId: event.manifest.roundId,
+        discussionPaused: undefined,
       };
     }
     case "session.status":

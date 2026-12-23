@@ -397,7 +397,7 @@ class ServerDaemonNodeBackend(
             return None
         if expected_command_id and request and request.get("currentCommandId") != expected_command_id:
             return None
-        if request and request["state"].get("_relay_parallel_workflow"):
+        if request and (request["state"].get("_relay_parallel_workflow") or request["state"].get("_relay_parallel_discussion")):
             session = self.registry.store.get_session_header(session_id)
             return self.registry.cancel_parallel_workflow(
                 request, session, actor_user_id or session["ownerUserId"], reason,

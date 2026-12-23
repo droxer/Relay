@@ -656,6 +656,30 @@ or `review`; omitting `addressAgentId` addresses the current room. Recovery
 placement, and immutable round assignments; clients do not send those transport
 details.
 
+For a text-only discussion, send `intent: "discuss"`, the participant
+`addressAgentIds` (or a Team via `addressTeamId`), and `deliberation`.
+When addressing a Team, include its selected participant IDs in
+`deliberation.teamAgentIds` to reject a changed roster with 409.
+Open discussion uses `{"mode":"open","arbiterAgentId":"…","maxRounds":2}`.
+The moderator must be one of 2–6 eligible Codex, Claude or Pi Agents.
+The conductor schedules independent openings concurrently within Computer
+and runtime limits. After all openings finish, each participant replies in
+roster order and the moderator summarizes. Only validated positions and
+evidence are shared between participants. Each turn receives the same bounded
+excerpt of prior Thread messages and completed discussion summaries.
+To repeat a discussion, send a new discussion message. Ordinary rerun and
+resume requests for a discussion return 409. The two stages form one export with `opening` and `reply`
+submissions and one decision. Omitting `mode` or using `"independent"` keeps
+the independent ballot protocol (2–12 participants, 1–5 ballots).
+
+The owner can send `PUT /threads/{id}/deliberations/{roundId}/pause` with
+`{"paused":true}` to hold the next turn, or `{"paused":false}` to resume.
+Active turns finish. The Thread remains running and projects
+`discussionPaused` from `discussion.pause`. A stale or inactive round
+returns 409. The usual Thread cancellation also stops a paused discussion.
+Download the settled discussion at
+`GET /threads/{id}/deliberations/{roundId}/export`.
+
 Recovery returns the complete Thread by default. Pass `?view=compact` for the
 current Thread state, execution phase, and recent transcript window. To page
 earlier events, pass `before=<eventStart>` on the Thread transcript request.

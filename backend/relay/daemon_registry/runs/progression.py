@@ -369,9 +369,14 @@ class RunProgressionMixin(RegistryState):
         if verdict:
             state[ROUND_RESULT_STATE_KEY] = verdict
         updated = self.daemon_store.update_run_request_if_claimed(
-            request["id"], TERMINAL_CLAIM_ID_STATE_KEY, claim, advanced_run_cursor(index, state),
+            request["id"], TERMINAL_CLAIM_ID_STATE_KEY, claim, {
+                **advanced_run_cursor(index, state),
+                **({"status": "completed"} if request.get("parentRequestId") else {}),
+            },
         )
-        if updated:
+        if updated and request.get("parentRequestId"):
+            self.activate_run_request(request["parentRequestId"])
+        elif updated:
             self._follow_up_run_request(updated)
 
     def _finalize_completed_turn(

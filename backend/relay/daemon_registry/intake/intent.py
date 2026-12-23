@@ -7,6 +7,7 @@ import builtins
 from typing import Any
 
 
+from ...sessions.discussion_context import discussion_context
 from ...collaboration.models import (
     COLLABORATION_FINGERPRINT_STATE_KEY,
     COLLABORATION_MANIFEST_STATE_KEY,
@@ -248,6 +249,9 @@ class RunIntentMixin(NodeBackendState):
             collaboration.get("manifest"), dict
         ):
             state[COLLABORATION_MANIFEST_STATE_KEY] = collaboration["manifest"]
+            if collaboration["manifest"].get("deliberation") and request.get("sessionId"):
+                store = self.registry.store
+                state["_relay_discussion_context"] = discussion_context(store.get_session_for_handoff(session_id), store)
         fingerprint = request.get("idempotencyFingerprint")
         if isinstance(fingerprint, str) and fingerprint:
             state[COLLABORATION_FINGERPRINT_STATE_KEY] = fingerprint

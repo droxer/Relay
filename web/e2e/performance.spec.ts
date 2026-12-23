@@ -516,7 +516,7 @@ test(`a mobile deep link keeps the composer docked while summary and detail arri
     await expect(composer).toBeVisible();
     const top = await composer.evaluate((element) => element.getBoundingClientRect().top);
     await expect(page.locator(".chat-panel--landing")).toHaveCount(0);
-    const discussion = composer.getByRole("checkbox", { name: "Independent discussion and adjudication" });
+    const discussion = composer.getByRole("checkbox", { name: "Group discussion" });
     await expect(discussion).toBeHidden();
     await expect(permissions).toBeHidden();
     const loading = page.getByRole("log").getByRole("status").filter({ hasText: "Loading conversation…" });

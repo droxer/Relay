@@ -146,6 +146,12 @@ def _apply_collaboration_round_started(
         session["activeCollaborationId"] = manifest["collaborationId"]
     if isinstance(round_id, str):
         session["activeRoundId"] = round_id
+        session.pop("discussionPaused", None)
+
+
+def _apply_discussion_pause(session: dict[str, Any], event: dict[str, Any]) -> None:
+    if session.get("activeRoundId") == event["roundId"]:
+        session["discussionPaused"] = event["paused"]
 
 
 def _apply_agent_started(session: dict[str, Any], event: dict[str, Any]) -> None:
@@ -387,6 +393,7 @@ SESSION_EVENT_HANDLERS: dict[str, SessionEventHandler] = {
     "workflow.interrupted": apply_workflow_interrupted,
     "workflow.admission_blocked": apply_workflow_admission_blocked,
     "workflow.gate_decided": apply_workflow_gate_decided,
+    "discussion.pause": _apply_discussion_pause,
     "session.queue": _apply_queue,
     "session.status": _apply_session_status,
     "collaboration.round.started": _apply_collaboration_round_started,

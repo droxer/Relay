@@ -206,6 +206,9 @@ class CollaborationConductor(
         session = self._session_for_actor(
             intent.session_id, actor, handoff=(intent.decision or {}).get("kind") == "handoff",
         )
+        if ((intent.decision or {}).get("kind") == "rerun"
+                and ((session or {}).get("collaborationRounds") or [{}])[-1].get("deliberation")):
+            raise CollaborationError("discussion_retry_requires_new_message", status=409)
         # Guard before approval/recovery and before retargeting can erase Team scope.
         team_ids = {intent.requested_team_id, intent.address_team_id, (session or {}).get("teamId")}
         task_id = intent.task_id or (session or {}).get("taskId")

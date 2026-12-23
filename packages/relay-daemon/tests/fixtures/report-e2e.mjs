@@ -122,11 +122,19 @@ const environment = {
       if (!script.includes("read-only") || !script.includes("features.shell_tool=false")
         || script.includes("dangerously-bypass")) throw new Error("Unsafe discussion command");
       const data = JSON.parse(command.state.task_goal.split("\n").at(-1));
-      if (data.positions ? data.positions.length !== 2 : prompt.includes("private-proof")) {
+      const open = data.topic === "open";
+      const summary = command.state.task_goal.includes("Adjudicate all submissions");
+      if (open && !data.positions) {
+        trace("opening-start");
+        await sleep(1200);
+        trace("opening-end");
+      }
+      const expectedCounts = open && summary ? [4] : open ? [2, 3] : [2];
+      if (data.positions ? !expectedCounts.includes(data.positions.length) : prompt.includes("private-proof")) {
         throw new Error("Discussion evidence delivered to wrong turn");
       }
-      const reply = data.positions
-        ? { status: data.topic, disagreement: data.topic === "consensus" ? "none" : "B costs less",
+      const reply = summary
+        ? { status: open ? "decided" : data.topic, disagreement: data.topic === "consensus" ? "none" : "B costs less",
             recommendation: "A", rationale: "more reliable" }
         : { position: data.topic === "consensus" || data.role === "implementer" ? "A" : "B", evidence: "private-proof" };
       items.splice(0, items.length, { type: "agent_message", text: JSON.stringify(reply) });

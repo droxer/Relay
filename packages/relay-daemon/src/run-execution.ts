@@ -110,9 +110,10 @@ async function executeInWorkspace(
   // Project runs share files concurrently. Keep their private outcomes separate
   // so starting or finishing one run never consumes another run's verdict.
   const controlId = createHash("sha256").update(command.runId).digest("hex");
-  const roundResultPath = command.workspaceLayout === "project"
+  const privateControls = command.workspaceLayout === "project" || (command.discussionOpening && state.automation_report);
+  const roundResultPath = privateControls
     ? join(".relay", `round-result-${controlId}.json`) : ROUND_RESULT_RELATIVE_PATH;
-  const nextStepsPath = command.workspaceLayout === "project"
+  const nextStepsPath = privateControls
     ? join(".relay", `next-steps-${controlId}.json`) : NEXT_STEPS_RELATIVE_PATH;
   if (state.round_result_file) state.round_result_file = roundResultPath;
   if (state.next_steps_file) state.next_steps_file = nextStepsPath;
@@ -726,7 +727,7 @@ async function executeInWorkspace(
     // Output delivery can fail after the agent process has successfully written
     // its deliverables. Preserve those files on the terminal failure event so
     // the backend can still index them for the thread Space.
-    const generatedFiles = !command.workflowIsolation && next.last_exit_code === 0
+    const generatedFiles = !command.discussionOpening && !command.workflowIsolation && next.last_exit_code === 0
       ? await diffGeneratedFiles(threadWorkspace.hostPath, workspaceSnapshot, scanOptions)
       : [];
     if (outputPostFailure) {

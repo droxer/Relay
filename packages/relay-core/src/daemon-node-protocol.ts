@@ -427,6 +427,7 @@ export type TaskVerificationResult = { check: TaskVerificationCheck; output: str
 
 export interface DaemonNodeRunCommand {
   /** Run in a private BoxLite workspace copied from a Workflow Run snapshot. */
+  discussionOpening?: boolean;
   workflowIsolation?: {
     workflowRunId: string;
     snapshot: "investigation" | "review";

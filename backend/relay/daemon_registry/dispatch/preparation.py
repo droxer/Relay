@@ -182,6 +182,8 @@ class RunPreparationMixin(RegistryState):
         )
         if not state.get("automation_report"):
             command = self._with_skill_bundle(command, sandbox, session_snapshot.get("projectId"))
+        elif run_request.get("parentRequestId") and manifest.get("deliberation"):
+            command["discussionOpening"] = True
         if self.connection_grant_resolver and not state.get("automation_report"):
             try:
                 connection_grants = self.connection_grant_resolver(session_snapshot, run_request)

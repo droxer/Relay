@@ -89,3 +89,23 @@ it("preserves implicit Project Bot addressing in its discussion", async () => {
     expect(await sending).toBe(true);
   });
 });
+
+it("addresses the whole Team and checks the selected discussion roster", async () => {
+  const { deps, dispatch, accept, session } = setup(true);
+  const members = ["agent-1", "agent-2"];
+  deps.composerLogicalAgents = members.map(id => ({ ...deps.composerLogicalAgents[0]!, id }));
+  deps.composerTeams = [{ id: "crew", enabled: true, memberAgentIds: members }] as never;
+  useRelayStore.getState().openSession(session.id);
+  const { result } = renderHook(() => useThreadDispatch(deps));
+  await act(async () => {
+    const sending = result.current.sendMessage(undefined, "discuss", {
+      discussionAgentIds: members, discussionTeamId: "crew",
+      deliberation: { mode: "open", arbiterAgentId: "agent-1", maxRounds: 2 },
+    });
+    const input = dispatch.mock.calls[0]![0].input;
+    expect(input).toMatchObject({ addressTeamId: "crew", deliberation: { teamAgentIds: members } });
+    expect(input.addressAgentIds).toBeUndefined();
+    accept(session);
+    expect(await sending).toBe(true);
+  });
+});
