@@ -67,7 +67,7 @@ import { TaskActionBar, taskNeedsAction } from "./TaskActionBar";
 import { TaskReviewPanel } from "./task-record/TaskReviewPanel";
 import { MessageBlock, isGroupedContinuation, type DerivedMessage } from "./MessageBlock";
 import { DirectDelegationCard } from "./DirectDelegationCard";
-import { directDelegations } from "../lib/directDelegations";
+import { directDelegations, placeDelegations } from "../lib/directDelegations";
 import { handoffSource, hasTurnSeparator, phaseDividerLabel } from "../lib/projectMessages";
 import { parseAutomationOpening } from "../lib/automationOpening";
 import { threadOriginIndex } from "../lib/threads";
@@ -75,7 +75,7 @@ import { threadPanelLayout } from "../lib/threadPanel";
 import { resolveProjectOverviewState, type ProjectCollectionStatus } from "../lib/projectPage";
 import { HandoffStatus } from "./HandoffStatus";
 import { recordOwnerAgentId } from "../lib/handoffRecord";
-import { deriveHandoffStatus } from "../lib/handoffStatus";
+import { deriveHandoffStatus, placeHandoffStatus } from "../lib/handoffStatus";
 import { TeamHandoffCue } from "./TeamHandoffCue";
 import { ThreadWorkflowSlip, workflowNeedsOwner } from "./composer/WorkflowSlip";
 import { WorkflowProgress } from "./workflow/WorkflowProgress";
@@ -622,14 +622,13 @@ export function ThreadsView({
     }
   }
   const handoffStatus = deriveHandoffStatus(activeSession);
-  const handoffAssignmentId = activeSession?.collaborationRounds?.find(
-    (item) => item.roundId === activeSession.activeRoundId,
-  )?.handoffContext?.assignmentId;
-  const handoffTargetIndex = handoffStatus && handoffAssignmentId
-    ? displayMessages.findIndex(
-      (msg) => msg.kind === "agent" && runsById.get(msg.runId)?.assignmentId === handoffAssignmentId,
-    )
-    : -1;
+  const handoffPlacement = handoffStatus
+    ? placeHandoffStatus(activeSession, displayMessages, runsById)
+    : null;
+  const placedDelegations = useMemo(
+    () => placeDelegations(delegations, displayMessages, activeSession),
+    [delegations, displayMessages, activeSession],
+  );
   const handoffStatusNode = handoffStatus ? (
     <HandoffStatus
       handoff={handoffStatus}
@@ -964,7 +963,8 @@ export function ThreadsView({
                       ) : showTurnSeparator ? (
                         <hr className="transcript-turn-separator" aria-hidden="true" />
                       ) : null}
-                      {i === handoffTargetIndex ? handoffStatusNode : null}
+                      {handoffPlacement?.position === "before" && i === handoffPlacement.index ? handoffStatusNode : null}
+                      {placedDelegations.beforeByMessageId.get(msg.id)?.map(renderDelegation)}
                       <MessageBlock
                         message={msg}
                         discussion={msg.kind === "agent" && discussionAssignments.has(runsById.get(msg.runId)?.assignmentId ?? "")}
@@ -995,9 +995,8 @@ export function ThreadsView({
                         nextStepAdoption={nextStepAdoption}
                         pickupFrom={source ? labelForAgentRun(source, logicalAgentNames, agentDisplayNames) : undefined}
                       />
-                      {msg.kind === "agent" && !msg.continued
-                        ? delegations.filter(item => item.requesterRunId === msg.runId).map(renderDelegation)
-                        : null}
+                      {placedDelegations.afterByMessageId.get(msg.id)?.map(renderDelegation)}
+                      {handoffPlacement?.position === "after" && i === handoffPlacement.index ? handoffStatusNode : null}
                       {activeThreadProject && placedProposals.byMessageId.get(msg.id)?.length ? (
                         <ManagerProposalList
                           projectId={activeThreadProject.id}
@@ -1011,9 +1010,7 @@ export function ThreadsView({
                     </div>
                   );
                 })}
-                {delegations.filter(item => !displayMessages.some(msg =>
-                  msg.kind === "agent" && !msg.continued && msg.runId === item.requesterRunId,
-                )).map(renderDelegation)}
+                {placedDelegations.trailing.map(renderDelegation)}
                 <TeamHandoffCue
                   session={activeSession}
                   logicalAgentNames={logicalAgentNames}
@@ -1029,7 +1026,7 @@ export function ThreadsView({
                 ) : showRunStarting
                   ? <RunStartingCue node={activeRuntimeNode} sendingMessage={Boolean(pendingUserMessage)} />
                   : null}
-                {handoffTargetIndex < 0 ? handoffStatusNode : null}
+                {handoffPlacement?.position === "trailing" ? handoffStatusNode : null}
                 {activeThreadProject && activeSession && placedProposals.trailing.length > 0 ? (
                   <ManagerProposalList
                     projectId={activeThreadProject.id}
