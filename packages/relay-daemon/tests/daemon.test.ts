@@ -43,7 +43,7 @@ after(() => {
   rmSync(testDaemonStateDir, { recursive: true, force: true });
 });
 import { ExecutionJournal } from "../src/execution-journal.js";
-import { ExecutionDeadlineError } from "../src/execution-deadline.js";
+import { ExecutionDeadlineError, withExecutionDeadline } from "../src/execution-deadline.js";
 import { TerminalOutbox } from "../src/terminal-outbox.js";
 import { AgentNotInstalledError, AgentUnresponsiveError } from "../src/agent-preflight.js";
 import { askBroker } from "../src/permission-adapters/protocol.js";
@@ -3469,13 +3469,16 @@ test("a short shutdown grace forces a supervised process to exit before reportin
   }
 });
 
-test("relay daemon bounds cancellation event retry during shutdown", async () => {
+test("relay daemon bounds cancellation event retry during shutdown", { timeout: 10_000 }, async (t) => {
   const stop = new AbortController();
+  t.after(() => stop.abort());
+  const executing = Promise.withResolvers<void>();
   let closeCount = 0;
   let commandServed = false;
   let cancellationAttempts = 0;
   const command = runCommand("cmd_cancel_retry");
   const daemon = runRelayDaemon({
+    stateDir: mkdtempSync(join(testDaemonStateDir, "cancel-retry-")),
     backendUrl: "http://relay.test",
     sandboxId: "sbx_test",
     userId: "alice",
@@ -3489,7 +3492,7 @@ test("relay daemon bounds cancellation event retry during shutdown", async () =>
       ...fakeEnvironment({
         exec: async (_cmd, args, options) => {
           if (isInventoryProbe(args)) return { exit_code: 0, stdout: "", stderr: "" };
-          stop.abort();
+          executing.resolve();
           while (!options?.signal?.aborted) {
             await new Promise((resolve) => setTimeout(resolve, 1));
           }
@@ -3523,10 +3526,10 @@ test("relay daemon bounds cancellation event retry during shutdown", async () =>
     },
   });
 
-  await Promise.race([
-    daemon,
-    new Promise((_, reject) => setTimeout(() => reject(new Error("daemon did not stop")), 1_500)),
-  ]);
+  // Startup and command delivery can be slow on a busy runner. Only time shutdown.
+  await Promise.race([daemon, executing.promise]);
+  stop.abort();
+  await withExecutionDeadline(daemon, 1_500, "Daemon shutdown");
 
   assert.ok(cancellationAttempts >= 1);
   assert.equal(closeCount, 1);
