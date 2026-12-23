@@ -1,3 +1,6 @@
+import "../../styles/features/awaiting-input.css";
+import "../../styles/features/composer-slip.css";
+
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { WorkflowAttemptBinding, WorkflowRun } from "relay-core";

@@ -1,5 +1,7 @@
 "use client";
 
+import "../../styles/features/admin-v2-node-agents.css";
+
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {

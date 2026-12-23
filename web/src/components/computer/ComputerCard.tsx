@@ -1,5 +1,8 @@
 "use client";
 
+import "../../styles/features/admin-v2-node-agents.css";
+import "../../styles/features/admin-v2-nodes.css";
+
 import type { TFunction } from "i18next";
 import { useId, type ReactNode } from "react";
 import { Trans } from "react-i18next";

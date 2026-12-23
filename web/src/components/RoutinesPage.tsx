@@ -1,5 +1,7 @@
 "use client";
 
+import "../styles/features/project-page.css";
+import "../styles/features/tasks-workspace.css";
 import "../styles/features/backlog.css";
 import "../styles/features/backlog-list.css";
 

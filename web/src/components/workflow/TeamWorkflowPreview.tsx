@@ -1,5 +1,8 @@
 "use client";
 
+import "../../styles/features/workflow.css";
+import "../../styles/features/collab-style.css";
+
 import { useTranslation } from "react-i18next";
 import type { AgentTeam, CollaborationStyle } from "../../types";
 import { approvalSlotIndex, previewGaps, previewSlots, type SlotMember } from "../../lib/collaborationStyle";

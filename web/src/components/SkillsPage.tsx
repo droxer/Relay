@@ -1,5 +1,6 @@
 "use client";
 
+import "../styles/features/admin-v2-provision.css";
 import "../styles/features/skills.css";
 
 import { SkillLoadError } from "./SkillLoadError";

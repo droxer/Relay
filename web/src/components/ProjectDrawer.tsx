@@ -1,5 +1,8 @@
 "use client";
 
+import "../styles/features/project-page.css";
+import "../styles/features/thread.css";
+
 import { useId, useMemo, useRef, useState, type FormEvent, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { checkProjectWorkspace } from "../api";

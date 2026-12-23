@@ -1,3 +1,5 @@
+import "../styles/features/workspace-dossier.css";
+
 import {
   ActionCopy,
   CheckIcon,

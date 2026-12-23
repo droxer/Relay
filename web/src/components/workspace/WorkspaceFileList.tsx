@@ -1,5 +1,7 @@
 "use client";
 
+import "../../styles/features/workspace-files.css";
+
 import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProjectWorkspaceFilesResponse, WorkspaceFileEntry } from "../../types";

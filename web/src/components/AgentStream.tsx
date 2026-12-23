@@ -1,3 +1,5 @@
+import "../styles/features/syntax.css";
+
 import {
   DisclosureChevron,
   ICON,
