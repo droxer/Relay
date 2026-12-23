@@ -63,6 +63,121 @@ export function deriveHandoffStatus(session: RelaySession | undefined) {
   };
 }
 
+export type HandoffPlacement =
+  | { position: "before"; index: number }
+  | { position: "after"; index: number }
+  | { position: "trailing"; index: -1 }
+  | { position: "hidden"; index: -1 };
+
+type PlacementMessage = { kind: string; id: string; runId?: string; continued?: boolean };
+
+export function isRoundInEvents(
+  events: readonly RelayEvent[] | undefined,
+  roundId: string | undefined,
+): boolean {
+  if (!events?.length || !roundId) return false;
+  return events.some(
+    (event) => event.type === "collaboration.round.started" && event.manifest.roundId === roundId,
+  );
+}
+
+function handoffDecisionEventId(
+  events: readonly RelayEvent[] | undefined,
+  roundId: string,
+): string | undefined {
+  if (!events?.length) return undefined;
+  const expectedDecisionId = `dec_${roundId}`;
+  let matchedByOrder: string | undefined;
+  for (const event of events) {
+    if (event.type === "human.decision" && event.decision.kind === "handoff") {
+      if (event.decision.id === expectedDecisionId) return event.id;
+      matchedByOrder = event.id;
+    } else if (event.type === "collaboration.round.started") {
+      if (event.manifest.roundId === roundId) return matchedByOrder;
+      matchedByOrder = undefined;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Latest user message event recorded before `roundId` started.
+ * Used to keep transfer cards anchored to the turn that triggered them
+ * when no agent turn exists yet (or a user initiated the transfer directly).
+ */
+export function userMessageBeforeRound(
+  events: readonly RelayEvent[] | undefined,
+  roundId: string | undefined,
+  sessionId?: string,
+): string | undefined {
+  if (!events?.length || !roundId) return undefined;
+  let lastUserMessageId: string | undefined = sessionId ? `${sessionId}:goal` : undefined;
+  for (const event of events) {
+    if (event.type === "user.message") lastUserMessageId = event.id;
+    else if (event.type === "collaboration.round.started" && event.manifest.roundId === roundId) {
+      return lastUserMessageId;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Contextual transcript slot for the active handoff card.
+ * Prefers the target agent turn (right before it), then the handoff decision
+ * message (right after it), then the source turn (right after it), then the
+ * user message that triggered the round. Omits the card if its round belongs
+ * to unloaded earlier history (`eventStart > 0`), and falls back to trailing
+ * only when none of those anchors exist in the loaded transcript.
+ */
+export function placeHandoffStatus(
+  session: RelaySession | undefined,
+  displayMessages: readonly PlacementMessage[],
+  runsById: ReadonlyMap<string, Pick<Run, "assignmentId">>,
+): HandoffPlacement {
+  const round = session?.collaborationRounds?.find(
+    (item) => item.roundId === session.activeRoundId,
+  );
+  const context = round?.handoffContext;
+  if (!session || !round || !context) return { position: "trailing", index: -1 };
+
+  const targetIndex = displayMessages.findIndex(
+    (msg) => msg.kind === "agent" && msg.runId !== undefined && runsById.get(msg.runId)?.assignmentId === context.assignmentId,
+  );
+  if (targetIndex >= 0) return { position: "before", index: targetIndex };
+
+  const decisionEventId = handoffDecisionEventId(session.events, round.roundId);
+  if (decisionEventId) {
+    const decisionIndex = displayMessages.findIndex(
+      (msg) => msg.kind === "system" && msg.id === decisionEventId,
+    );
+    if (decisionIndex >= 0) return { position: "after", index: decisionIndex };
+  }
+
+  if (context.sourceRunId) {
+    let sourceIndex = -1;
+    for (let i = displayMessages.length - 1; i >= 0; i -= 1) {
+      const msg = displayMessages[i]!;
+      if (msg.kind === "agent" && msg.runId === context.sourceRunId) {
+        if (!msg.continued) return { position: "after", index: i };
+        if (sourceIndex < 0) sourceIndex = i;
+      }
+    }
+    if (sourceIndex >= 0) return { position: "after", index: sourceIndex };
+  }
+
+  const userMsgId = userMessageBeforeRound(session.events, round.roundId, session.id);
+  if (userMsgId) {
+    const userIndex = displayMessages.findIndex((msg) => msg.kind === "user" && msg.id === userMsgId);
+    if (userIndex >= 0) return { position: "after", index: userIndex };
+  }
+
+  if ((session.eventStart ?? 0) > 0 && !isRoundInEvents(session.events, round.roundId)) {
+    return { position: "hidden", index: -1 };
+  }
+
+  return { position: "trailing", index: -1 };
+}
+
 /**
  * Latest delivery state of the handoff's attempt. Running is sticky — a late
  * `queued` frame cannot undo execution evidence. Scans back from the newest

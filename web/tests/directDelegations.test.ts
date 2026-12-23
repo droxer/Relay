@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { RelaySession } from "../src/types.js";
-import { directDelegations } from "../src/lib/directDelegations.js";
+import { directDelegations, placeDelegations } from "../src/lib/directDelegations.js";
 
 function session(): RelaySession {
   return { status: "running", events: [], agentRuns: [], collaborationRounds: [
@@ -57,4 +57,107 @@ test("cancelled threads retain delegation history and show cancellation", () => 
   s.status = "cancelled";
   assert.equal(directDelegations(s)[0].status, "cancelled");
   assert.deepEqual(directDelegations({...s, collaborationRounds: []}), []);
+});
+
+test("placeDelegations anchors user-initiated delegations to their contextual turn instead of trailing", () => {
+  const s = session();
+  s.collaborationRounds = [{
+    ...s.collaborationRounds![0],
+    roundId: "r-delegate",
+  }] as RelaySession["collaborationRounds"];
+  s.events = [
+    { id: "u1", type: "user.message", sessionId: "s", timestamp: "t1", text: "@b Write tests" },
+    { id: "c1", type: "collaboration.round.started", sessionId: "s", timestamp: "t2", manifest: { roundId: "r-delegate" } },
+    { id: "u2", type: "user.message", sessionId: "s", timestamp: "t3", text: "Later follow-up" },
+  ] as unknown as RelaySession["events"];
+
+  // No initial requester turn, no child output yet: anchor after u1, not trailing after u2.
+  const queued = placeDelegations(directDelegations(s), [
+    { kind: "user", id: "u1" },
+    { kind: "user", id: "u2" },
+  ], s);
+  assert.equal(queued.trailing.length, 0);
+  assert.equal(queued.afterByMessageId.get("u1")?.[0]?.id, "d");
+
+  // Once child output exists: anchor before the child turn, not trailing after u2.
+  s.agentRuns = [{ id: "b-run", assignmentId: "child", status: "completed" }] as RelaySession["agentRuns"];
+  const withChild = placeDelegations(directDelegations(s), [
+    { kind: "user", id: "u1" },
+    { kind: "agent", id: "m-b", runId: "b-run" },
+    { kind: "user", id: "u2" },
+  ], s);
+  assert.equal(withChild.trailing.length, 0);
+  assert.equal(withChild.beforeByMessageId.get("m-b")?.[0]?.id, "d");
+
+  // When only resume turn exists: anchor before resume turn.
+  s.agentRuns = [{ id: "a-resume", assignmentId: "resume", status: "completed" }] as RelaySession["agentRuns"];
+  const withResume = placeDelegations(directDelegations(s), [
+    { kind: "user", id: "u1" },
+    { kind: "agent", id: "m-resume", runId: "a-resume" },
+    { kind: "user", id: "u2" },
+  ], s);
+  assert.equal(withResume.trailing.length, 0);
+  assert.equal(withResume.beforeByMessageId.get("m-resume")?.[0]?.id, "d");
+
+  // Agent-initiated delegation still anchors after the requester's non-continued block.
+  s.agentRuns = [
+    { id: "a-req", assignmentId: "request", status: "completed" },
+    { id: "b-run", assignmentId: "child", status: "completed" },
+  ] as RelaySession["agentRuns"];
+  const agentInitiated = placeDelegations(directDelegations(s), [
+    { kind: "agent", id: "m-a-1", runId: "a-req", continued: true },
+    { kind: "agent", id: "m-a-2", runId: "a-req" },
+    { kind: "agent", id: "m-b", runId: "b-run" },
+  ], s);
+  assert.equal(agentInitiated.trailing.length, 0);
+  assert.equal(agentInitiated.afterByMessageId.get("m-a-2")?.[0]?.id, "d");
+});
+
+test("placeDelegations anchors a first-turn user-initiated delegation after the thread goal", () => {
+  const s = session();
+  s.id = "s-goal";
+  s.collaborationRounds = [{
+    ...s.collaborationRounds![0],
+    roundId: "r-first",
+  }] as RelaySession["collaborationRounds"];
+  s.events = [
+    { id: "c1", type: "collaboration.round.started", sessionId: "s-goal", timestamp: "t1", manifest: { roundId: "r-first" } },
+    { id: "u2", type: "user.message", sessionId: "s-goal", timestamp: "t2", text: "Later follow-up" },
+  ] as unknown as RelaySession["events"];
+
+  const placed = placeDelegations(directDelegations(s), [
+    { kind: "user", id: "s-goal:goal" },
+    { kind: "user", id: "u2" },
+  ], s);
+  assert.equal(placed.trailing.length, 0);
+  assert.equal(placed.afterByMessageId.get("s-goal:goal")?.[0]?.id, "d");
+});
+
+test("placeDelegations does not dump unloaded historical delegations at the bottom when eventStart > 0", () => {
+  const s = session();
+  s.id = "s-paged";
+  s.eventStart = 50;
+  s.collaborationRounds = [{
+    ...s.collaborationRounds![0],
+    roundId: "r-old",
+  }] as RelaySession["collaborationRounds"];
+  s.events = [
+    { id: "u-recent", type: "user.message", sessionId: "s-paged", timestamp: "t99", text: "Recent turn" },
+  ] as unknown as RelaySession["events"];
+
+  const placed = placeDelegations(directDelegations(s), [
+    { kind: "user", id: "u-recent" },
+  ], s);
+  assert.equal(placed.trailing.length, 0);
+  assert.equal(placed.beforeByMessageId.size, 0);
+  assert.equal(placed.afterByMessageId.size, 0);
+});
+
+test("placeDelegations falls back to trailing only when no anchor exists", () => {
+  const s = session();
+  const placed = placeDelegations(directDelegations(s), [
+    { kind: "user", id: "unrelated" },
+  ], s);
+  assert.equal(placed.trailing.length, 1);
+  assert.equal(placed.trailing[0].id, "d");
 });

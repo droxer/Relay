@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { deriveHandoffStatus } from "../src/lib/handoffStatus.js";
+import { deriveHandoffStatus, placeHandoffStatus } from "../src/lib/handoffStatus.js";
 import { applySessionEvent } from "../src/lib/sessionEvents.js";
 import type { RelaySession } from "../src/types.js";
 
@@ -95,4 +95,95 @@ test("delivery evidence from before the round started is not read", () => {
   const restarted = applySessionEvent(stale, {id: "start", sessionId: "s", timestamp: "now", type: "collaboration.round.started", manifest: s.collaborationRounds[0]});
   assert.equal(deriveHandoffStatus(stale)?.status, "running");
   assert.equal(deriveHandoffStatus(restarted)?.status, "accepted");
+});
+
+test("placeHandoffStatus keeps handoff card in its contextual position", () => {
+  const s = session();
+  s.collaborationRounds = [{
+    roundId: "r",
+    handoffContext: { ...context, sourceRunId: "src-run" },
+  }] as unknown as RelaySession["collaborationRounds"];
+  s.events = [
+    { id: "u1", type: "user.message", sessionId: "s", timestamp: "t1", text: "hand off" },
+    { id: "c1", type: "collaboration.round.started", sessionId: "s", timestamp: "t2", manifest: { roundId: "r" } },
+    { id: "u2", type: "user.message", sessionId: "s", timestamp: "t3", text: "later message" },
+  ] as unknown as RelaySession["events"];
+  const runsById = new Map([
+    ["src-run", { assignmentId: "source" }],
+    ["tgt-run", { assignmentId: "a" }],
+  ]);
+
+  // Target turn present: place directly before target turn.
+  assert.deepEqual(
+    placeHandoffStatus(s, [
+      { kind: "agent", id: "m-src", runId: "src-run" },
+      { kind: "agent", id: "m-tgt", runId: "tgt-run" },
+      { kind: "user", id: "u2" },
+    ], runsById),
+    { position: "before", index: 1 },
+  );
+
+  // Target turn absent (queued or failed without output): place directly after source turn, not trailing.
+  assert.deepEqual(
+    placeHandoffStatus(s, [
+      { kind: "agent", id: "m-src-1", runId: "src-run", continued: true },
+      { kind: "agent", id: "m-src-2", runId: "src-run" },
+      { kind: "user", id: "u2" },
+    ], runsById),
+    { position: "after", index: 1 },
+  );
+
+  // Neither target nor source turn present: place after triggering user message, not trailing.
+  assert.deepEqual(
+    placeHandoffStatus(s, [
+      { kind: "user", id: "u1" },
+      { kind: "user", id: "u2" },
+    ], runsById),
+    { position: "after", index: 0 },
+  );
+
+  // First-turn handoff with no user.message event: anchor after thread goal.
+  s.events = [
+    { id: "c1", type: "collaboration.round.started", sessionId: "s", timestamp: "t1", manifest: { roundId: "r" } },
+    { id: "u2", type: "user.message", sessionId: "s", timestamp: "t2", text: "later message" },
+  ] as unknown as RelaySession["events"];
+  assert.deepEqual(
+    placeHandoffStatus(s, [
+      { kind: "user", id: "s:goal" },
+      { kind: "user", id: "u2" },
+    ], runsById),
+    { position: "after", index: 0 },
+  );
+
+  // Manual handoff with human.decision: anchor directly after the decision message (not above it).
+  s.events = [
+    { id: "d1", type: "human.decision", sessionId: "s", timestamp: "t1", decision: { id: "dec_r", kind: "handoff", note: "verify" } },
+    { id: "c1", type: "collaboration.round.started", sessionId: "s", timestamp: "t2", manifest: { roundId: "r" } },
+    { id: "u2", type: "user.message", sessionId: "s", timestamp: "t3", text: "later message" },
+  ] as unknown as RelaySession["events"];
+  assert.deepEqual(
+    placeHandoffStatus(s, [
+      { kind: "agent", id: "m-src", runId: "src-run" },
+      { kind: "system", id: "d1" },
+      { kind: "user", id: "u2" },
+    ], runsById),
+    { position: "after", index: 1 },
+  );
+
+  // Unloaded historical handoff when eventStart > 0: hide instead of dumping at trailing.
+  const paged = {
+    ...s,
+    eventStart: 40,
+    events: [{ id: "u2", type: "user.message", sessionId: "s", timestamp: "t3", text: "later message" }],
+  } as unknown as RelaySession;
+  assert.deepEqual(
+    placeHandoffStatus(paged, [{ kind: "user", id: "u2" }], runsById),
+    { position: "hidden", index: -1 },
+  );
+
+  // No anchors present: fall back to trailing.
+  assert.deepEqual(
+    placeHandoffStatus(s, [{ kind: "user", id: "unrelated" }], runsById),
+    { position: "trailing", index: -1 },
+  );
 });
