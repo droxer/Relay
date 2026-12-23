@@ -47,6 +47,7 @@ for await (const line of createInterface({ input: process.stdin })) {
         fail(id, "Conversation not found");
         break;
       }
+      if (params.sessionId === "slow-resume") await new Promise(resolve => setTimeout(resolve, 16_000));
       sessionId = params.sessionId;
       resumed = true;
       respond(id, {});
