@@ -249,7 +249,10 @@ export function useSubmitThreadMessageMutation() {
           if (!thread) return;
           const event = recordedMessage(thread, sessionId, messageId);
           // A cached top-level receipt can belong to a different turn.
-          if (event) return { ...thread, messageRunRequestId: event.messageRunRequestId };
+          if (!event) return;
+          const messageRunRequestId = "messageRunRequestId" in event && typeof event.messageRunRequestId === "string"
+            ? event.messageRunRequestId : undefined;
+          return { ...thread, messageRunRequestId };
         };
         const live = confirmed(readThreadDetail(queryClient, sessionId));
         if (live) return live;

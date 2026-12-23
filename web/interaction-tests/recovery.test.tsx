@@ -134,12 +134,12 @@ it("shows pending deletion until the backend confirms completion", async () => {
 
 function useTestMutations() { return { deleteSessionMutation: useDeleteSessionMutation(), submitThreadMessageMutation: useSubmitThreadMessageMutation() }; }
 
-it.each(["stream", "snapshot", "late stream", "other message", "offline"])("checks an uncertain continuation against the %s", async source => {
+it.each(["stream", "snapshot", "late stream", "invalid run ID", "other message", "offline"])("checks an uncertain continuation against the %s", async source => {
   const { client, wrapper } = setup();
   const input = threadMessageInput({ text: "Continue", addressAgentIds: [], userMessageId: "evt_new" });
   const snapshot = session("existing", [{
     type: "user.message", id: source === "other message" ? "evt_old" : input.userMessageId, text: input.text,
-    ...(source === "late stream" ? {} : { messageRunRequestId: "sent-run" }),
+    ...(source === "late stream" ? {} : { messageRunRequestId: source === "invalid run ID" ? 42 : "sent-run" }),
   }]) as RelaySession;
   const lost = new TypeError("Response lost");
   vi.mocked(submitThreadMessage).mockRejectedValueOnce(lost);
@@ -157,7 +157,7 @@ it.each(["stream", "snapshot", "late stream", "other message", "offline"])("chec
     if (source === "other message" || source === "offline") await expect(sent).rejects.toBe(lost);
     else {
       await expect(sent).resolves.toMatchObject(snapshot);
-      expect((await sent).messageRunRequestId).toBe(source === "late stream" ? undefined : "sent-run");
+      expect((await sent).messageRunRequestId).toBe(source === "stream" || source === "snapshot" ? "sent-run" : undefined);
     }
   });
   expect(getSession).toHaveBeenCalledTimes(source === "stream" ? 0 : 1);
