@@ -6,6 +6,18 @@ If the scope expands, read the additional guides before touching that area.
 Follow the linked guides as repository instructions. Leave unrelated guides
 unloaded.
 
+## Required disciplines
+
+- **Preview every UI change before implementation.** Show the user a
+  [design preview](docs/agents/web/ui.md#design-preview) and wait for
+  approval before editing the product UI.
+- **Every daemon-affecting change must bump the relay-daemon release version.**
+  Follow the [release checklist](docs/agents/daemon/overview.md#release-checklist).
+  Increment `version` in `packages/relay-daemon/package.json` and sync
+  `package-lock.json` in the same change. This includes fixes, refactors,
+  shared runtime changes in `packages/relay-core/` and installer bundle changes,
+  even when capabilities and protocol versions stay unchanged.
+
 ## Global rules
 
 - Preserve existing work. Inspect the working tree before editing and keep
@@ -16,11 +28,6 @@ unloaded.
   data in the server.
 - Keep session and task event logs authoritative. Preserve ownership checks,
   workspace isolation and the privacy of daemon credentials.
-- **Every daemon-affecting change must bump the relay-daemon release version.**
-  Increment `version` in `packages/relay-daemon/package.json` and sync
-  `package-lock.json` in the same change. This includes fixes, refactors,
-  shared runtime changes in `packages/relay-core/` and installer bundle changes,
-  even when capabilities and protocol versions stay unchanged.
 - Use [GLOSSARY.md](GLOSSARY.md) for product vocabulary in code, UI, tests,
   issues and docs. Avoid listed synonyms. Check new terms against the glossary
   and update it in the same change when the domain model changes.

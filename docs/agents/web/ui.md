@@ -1,5 +1,15 @@
 # UI and responsive layout
 
+## Design preview
+
+Before implementing any UI change, including copy, styling and interaction
+changes, show the user the proposed result and wait for approval. Use a
+mockup, annotated screenshot or isolated prototype. For a copy-only change,
+show the current and proposed wording in context. Include affected states
+and screen sizes when the design differs between them.
+
+## Implementation
+
 Keep shared CSS in `web/src/styles/app.css`. Load feature styles with their
 owner through `styles/features/`. Keep shared Drawer defaults before mobile
 overlays in `app.css` and form-specific styles with their feature. The later
