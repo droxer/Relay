@@ -112,7 +112,7 @@ export interface TaskAwaiting {
   nextAgentId?: string;
 }
 
-/** The issue an imported task came from (`relay/tasks/github_import.py`). */
+/** The issue an imported task came from (`relay/tasks/github/imports.py`). */
 export interface TaskExternalSource {
   provider: "github";
   /** Automatic snapshots stay read-only after unlinking. */
