@@ -202,6 +202,13 @@ export function runLogicalAgents(input: AgentRunInput): Promise<RelaySession> {
   });
 }
 
+export function setDiscussionPaused(threadId: string, roundId: string, paused: boolean) {
+  return apiJson<{ paused: boolean }>(
+    `/threads/${encodeURIComponent(threadId)}/deliberations/${encodeURIComponent(roundId)}/pause`,
+    { method: "PUT", body: { paused } },
+  );
+}
+
 export function submitThreadMessage(
   sessionId: string,
   input: ThreadMessageInput,

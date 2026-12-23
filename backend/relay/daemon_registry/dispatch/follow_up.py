@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, UTC
 from typing import Any
 from loguru import logger
 from ...collaboration.approvals import awaits_approval
+from ...collaboration.models import COLLABORATION_MANIFEST_STATE_KEY
 from ...core.computer_identity import computer_id
 from ...persistence.tables.daemon import ACTIVE_RUN_REQUEST_STATUSES
 from ...tasks.execution import request_execution_owner
@@ -37,6 +38,16 @@ class FollowUpRetryMixin(RegistryState):
             session_id, "This round stopped because its task moved to another run.", hydrate=False,
         )
 
+    def resume_discussion(self, request_id: str) -> None:
+        current = self.daemon_store.get_run_request(request_id)
+        if not current or self._follow_up_backing_off(current):
+            return
+        if current["status"] == "prepared":
+            self.activate_run_request(request_id)
+        elif (current["status"] == "running" and not current.get("currentCommandId")
+                and not self.daemon_store.pending_command_for_run_request(request_id)):
+            self._follow_up_run_request(current)
+
     def _follow_up_run_request(
         self, run_request: dict[str, Any], outcome: str = "Assignments completed."
     ) -> None:
@@ -54,6 +65,12 @@ class FollowUpRetryMixin(RegistryState):
             elif awaits_approval(run_request):
                 self._park_for_approval(run_request)
             else:
+                manifest = run_request["state"].get(COLLABORATION_MANIFEST_STATE_KEY) or {}
+                if (manifest.get("deliberation") or {}).get("mode") == "open":
+                    session = self.store.get_session_header(run_request["sessionId"])
+                    if (session.get("discussionPaused") or session.get("status") != "running"
+                            or session.get("activeRoundId") != manifest["roundId"]):
+                        return
                 self._enqueue_current_assignment(run_request)
         except Exception as error:
             # Record before re-raising: the caller's own handling (the claim

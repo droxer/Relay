@@ -1,0 +1,38 @@
+"""Freeze prior visible Thread messages before committing a discussion."""
+
+import json
+from typing import Any
+
+from ..collaboration.deliberation import parse_submission
+from .bridge import ArtifactReader, agent_log_for_run, extract_last_assistant_text
+
+
+def discussion_context(session: dict[str, Any], store: ArtifactReader) -> list[dict[str, str]]:
+    runs = {run["id"]: run for run in session.get("agentRuns", []) if run["status"] == "completed"
+            and not run.get("rewound") and not run.get("outputTruncated")}
+    discussion = {item["assignmentId"]: item.get("synthesizer", False)
+                  for plan in session.get("collaborationRounds", []) if plan.get("deliberation")
+                  for item in plan["assignments"]}
+    result = []
+    remaining = 8000
+    for event in reversed(session.get("events", [])):
+        if event["type"] == "user.message":
+            role, body = "user", event.get("text", "")
+        elif event["type"] == "agent.completed" and (run := runs.get(event.get("runId"))):
+            judge = discussion.get(run.get("assignmentId"))
+            if judge is False:
+                continue
+            log = agent_log_for_run(session, run, store) or ""
+            role, body = "assistant", extract_last_assistant_text(log) or ""
+            if judge:
+                summary = parse_submission(body or log, judge=True)
+                body = json.dumps(summary, ensure_ascii=False) if summary else ""
+        else:
+            continue
+        if body:
+            text = body[:min(remaining, 2000)]
+            result.append({"role": role, "text": text})
+            remaining -= len(text)
+            if not remaining or len(result) == 12:
+                break
+    return result[::-1]

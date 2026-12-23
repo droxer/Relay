@@ -100,6 +100,7 @@ class WorkflowRecoveryMixin(RegistryState):
             if not self.cancel_run_request_before_delivery(child["id"], reason):
                 self.cancel_active_run(child["nodeId"], sid, reason, actor_user_id=actor,
                                        expected_run_request_id=child["id"])
-        sync_workflow_task(self, parent, session)
+        if parent["state"].get("_relay_parallel_workflow"):
+            sync_workflow_task(self, parent, session)
         self._settle_parallel_workflow_parent(parent, session["status"])
         return session

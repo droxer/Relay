@@ -302,7 +302,7 @@ class RunReaperMixin(DeliveryRecoveryMixin):
             self._settle_prepared_request_for_missing_session(request["id"])
             return
         if session.get("status") in TERMINAL_SESSION_STATUSES:
-            if request["state"].get("_relay_parallel_workflow"):
+            if (request["state"].get("_relay_parallel_workflow") or request["state"].get("_relay_parallel_discussion")):
                 self._settle_parallel_workflow_parent(request, session["status"])
                 return
             self.daemon_store.update_run_request(

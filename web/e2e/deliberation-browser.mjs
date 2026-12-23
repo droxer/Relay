@@ -21,26 +21,35 @@ try {
   const page = await context.newPage();
   page.setDefaultTimeout(10_000);
 
-  if (status === "unresolved") await page.setViewportSize({ width: 390, height: 844 });
+  const open = status === "open";
+  if (open || status === "unresolved") await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/threads/${thread}`);
-  await page.getByRole("checkbox", { name: "Independent discussion and adjudication" }).check();
+  await page.getByRole("checkbox", { name: "Group discussion" }).check();
+  if (!open) await page.getByRole("button", { name: "Independent discussion" }).click();
   for (const name of ["E2E Agent", "Second Agent"]) {
     await page.getByRole("checkbox", { name, exact: true }).check();
   }
-  await page.getByRole("combobox", { name: "Arbiter" }).click();
+  await page.getByRole("combobox", { name: open ? "Moderator" : "Arbiter" }).click();
   await page.getByRole("option", { name: "Second Agent" }).click();
-  await page.getByRole("combobox", { name: "Round limit" }).click();
-  await page.getByRole("option", { name: "Up to 2 rounds" }).click();
+  if (!open) await page.getByRole("combobox", { name: "Round limit" }).click();
+  if (!open) await page.getByRole("option", { name: "Up to 2 rounds" }).click();
   await page.locator("textarea[name=message]").fill(status);
   const sent = page.waitForResponse(response => response.url().includes("/messages?") && response.request().method() === "POST");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   expect((await sent).status()).toBe(202);
+  if (open) {
+    await page.getByRole("button", { name: "Pause after active turns" }).click();
+    await expect(page.getByText(/· Paused$/)).toBeVisible();
+    await page.reload();
+    await page.getByRole("button", { name: "Resume", exact: true }).click();
+    await expect(page.locator(".deliberation-reply-head").filter({hasText: "Reply"})).toHaveCount(2);
+  }
   const result = page.getByRole("region", { name: "Discussion result" });
   await expect(result).toContainText("more reliable");
   const participants = result.getByRole("list", { name: "Participants" });
   await expect(participants).toContainText("E2E Agent");
   await expect(participants.locator("[data-arbiter]")).toContainText("Second Agent");
-  await expect(participants.locator("[data-arbiter]")).toContainText("Arbiter");
+  await expect(participants.locator("[data-arbiter]")).toContainText(open ? "Moderator" : "Arbiter");
   await expect(page.locator(".msg-agent dt").filter({hasText:"Evidence"}).first()).toBeVisible();
   await expect(page.locator(".msg-agent").filter({hasText:"private-proof"}).first()).toBeVisible();
   if (status === "unresolved") await expect(result).toContainText("The owner must decide");
@@ -53,9 +62,9 @@ try {
     expect(file.suggestedFilename()).toMatch(/\.json$/);
     return JSON.parse(await readFile(await file.path(), "utf8"));
   }
-  const first = await download("Round 1");
+  const first = await download(open ? "All rounds" : "Round 1");
   expect(first.rounds).toHaveLength(1);
-  expect(first.rounds[0].submissions.map(row => row.evidence)).toEqual(["private-proof", "private-proof"]);
+  expect(first.rounds[0].submissions.map(row => row.evidence)).toEqual(Array(open ? 4 : 2).fill("private-proof"));
   expect(first.rounds[0].decision.rationale).toBe("more reliable");
   if (status === "unresolved") {
     const second = await download("Round 2");

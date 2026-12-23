@@ -1,3 +1,4 @@
+import { INDEPENDENT_LIMIT, MAX_ROUNDS, OPEN_LIMIT, OPEN_ROUNDS, RUNTIMES, teamParticipants, validDiscussion, type DiscussionSelection } from "../../lib/discussion";
 import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
@@ -6,18 +7,17 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { agentRoleLabel } from "../../lib/agentRoleLabel";
-import type { UserAgent } from "../../types";
+import type { AgentTeam, UserAgent } from "../../types";
 import { DisclosureChevron, ICON } from "../icons";
 import { RosterAgentItem, RosterAgentMark } from "../roster/RosterOption";
 import { StateMark } from "../StateMark";
 
-const ELIGIBLE_RUNTIMES = new Set(["codex", "claude", "pi"]);
-const MAX_PARTICIPANTS = 12;
-const ROUND_LIMITS = [1, 2, 3, 4, 5] as const;
+const ROUND_LIMITS = Array.from({ length: MAX_ROUNDS }, (_, i) => i + 1);
 
-export type DeliberationSelection = { agentIds: string[]; arbiterAgentId: string; maxRounds: number };
+export type DeliberationSelection = DiscussionSelection;
 
-export function DeliberationPicker({ agents, value, onChange, pending, disabled, hasImages = false, hasMentionAction = false }: {
+export function DeliberationPicker({ team, agents, value, onChange, pending, disabled, hasImages = false, hasMentionAction = false }: {
+  team?: AgentTeam;
   agents: UserAgent[];
   value: DeliberationSelection | null;
   onChange: (value: DeliberationSelection | null) => void;
@@ -31,7 +31,7 @@ export function DeliberationPicker({ agents, value, onChange, pending, disabled,
   const [collapsed, setCollapsed] = useState(false);
 
   const eligible = useMemo(
-    () => agents.filter((agent) => ELIGIBLE_RUNTIMES.has(agent.executorKind)),
+    () => agents.filter((agent) => RUNTIMES.includes(agent.executorKind)),
     [agents],
   );
   const selectedAgents = useMemo(
@@ -57,8 +57,16 @@ export function DeliberationPicker({ agents, value, onChange, pending, disabled,
     [t],
   );
 
+  const open = value?.mode === "open";
+  const limit = open ? OPEN_LIMIT : INDEPENDENT_LIMIT;
+  const members = team ? teamParticipants(team) : [];
+  const teamSelection = team && {
+    teamId: team.id, agentIds: members, arbiterAgentId: team.leadAgentId || members[0] || "",
+    mode: value ? value.mode : "open" as const, maxRounds: value?.maxRounds ?? OPEN_ROUNDS,
+  };
+  const preset = teamSelection && validDiscussion(teamSelection, agents, team) ? teamSelection : undefined;
   const isDisabled = Boolean(pending || disabled);
-  const isReady = Boolean(value && value.agentIds.length >= 2 && value.arbiterAgentId);
+  const isReady = Boolean(value && validDiscussion(value, agents, team));
   const showBody = Boolean(value) && (!collapsed || !isReady);
   const canCollapse = Boolean(value) && isReady;
   const toggleLabelId = `${idPrefix}-enable`;
@@ -72,13 +80,14 @@ export function DeliberationPicker({ agents, value, onChange, pending, disabled,
       : value.agentIds.filter((id) => id !== agentId);
     onChange({
       ...value,
+      teamId: undefined,
       agentIds: ids,
       arbiterAgentId: ids.includes(value.arbiterAgentId) ? value.arbiterAgentId : (ids[0] ?? ""),
     });
   };
 
   const summaryMeta = value && isReady && selectedArbiter
-    ? t("deliberation.summary_meta", {
+    ? t(open ? "deliberation.open_meta" : "deliberation.summary_meta", {
         participants: t("deliberation.selected_count", { count: value.agentIds.length }),
         arbiter: selectedArbiter.displayName,
         rounds: t("deliberation.round_limit_option", { count: value.maxRounds }),
@@ -98,7 +107,7 @@ export function DeliberationPicker({ agents, value, onChange, pending, disabled,
             disabled={isDisabled}
             onCheckedChange={(checked) => {
               setCollapsed(false);
-              onChange(checked ? { agentIds: [], arbiterAgentId: "", maxRounds: 2 } : null);
+              onChange(checked ? preset ?? { mode: "open", agentIds: [], arbiterAgentId: "", maxRounds: OPEN_ROUNDS } : null);
             }}
           />
           <span id={toggleLabelId}>{t("deliberation.enable")}</span>
@@ -110,7 +119,7 @@ export function DeliberationPicker({ agents, value, onChange, pending, disabled,
               <span className="deliberation-summary">{summaryMeta}</span>
             ) : (
               <Badge variant="neutral" size="compact" className="tnum">
-                {`${value.agentIds.length}/${MAX_PARTICIPANTS}`}
+                {`${value.agentIds.length}/${limit}`}
               </Badge>
             )}
             {canCollapse ? (
@@ -137,9 +146,28 @@ export function DeliberationPicker({ agents, value, onChange, pending, disabled,
 
       {value && showBody ? (
         <div className="deliberation-body">
-          <p className="deliberation-hint">{t("deliberation.hint")}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="xs" variant={open ? "default" : "outline"}
+              disabled={isDisabled || value.agentIds.length > OPEN_LIMIT} aria-pressed={open}
+              onClick={() => onChange({ ...value, mode: "open", maxRounds: OPEN_ROUNDS })}>
+              {t("deliberation.open")}
+            </Button>
+            <Button type="button" size="xs" variant={!open ? "default" : "outline"}
+              disabled={isDisabled} aria-pressed={!open}
+              onClick={() => onChange({ ...value, mode: undefined })}>
+              {t("deliberation.independent")}
+            </Button>
+          </div>
+          <p className="deliberation-hint">{t(open ? "deliberation.open_hint" : "deliberation.hint")}</p>
 
           <div className="deliberation-section" role="group" aria-label={t("deliberation.participants")}>
+            {team && preset && (
+              <Button type="button" size="xs" variant={value.teamId === team.id ? "default" : "outline"}
+                aria-pressed={value.teamId === team.id} disabled={isDisabled}
+                onClick={() => onChange(value.teamId === team.id ? { ...value, teamId: undefined } : preset)}>
+                {t("deliberation.team", { name: team.name })}
+              </Button>
+            )}
             <div className="deliberation-section-head">
               <span className="deliberation-section-label">{t("deliberation.participants")}</span>
               <span className="deliberation-summary">{t("deliberation.selected_count", { count: value.agentIds.length })}</span>
@@ -153,7 +181,7 @@ export function DeliberationPicker({ agents, value, onChange, pending, disabled,
               <div className="deliberation-members">
                 {eligible.map((agent, index) => {
                   const selected = value.agentIds.includes(agent.id);
-                  const limitReached = !selected && value.agentIds.length >= MAX_PARTICIPANTS;
+                  const limitReached = !selected && value.agentIds.length >= limit;
                   const memberDisabled = isDisabled || limitReached;
                   const isArbiter = selected && value.arbiterAgentId === agent.id;
                   const nameId = `${idPrefix}-member-${index}`;
@@ -179,7 +207,7 @@ export function DeliberationPicker({ agents, value, onChange, pending, disabled,
                             {agent.displayName}
                           </span>
                           {isArbiter ? (
-                            <Badge variant="neutral" size="compact">{t("deliberation.arbiter_tag")}</Badge>
+                            <Badge variant="neutral" size="compact">{t(open ? "deliberation.moderator" : "deliberation.arbiter_tag")}</Badge>
                           ) : null}
                         </span>
                         <span className="deliberation-member-meta">{meta}</span>
@@ -198,8 +226,8 @@ export function DeliberationPicker({ agents, value, onChange, pending, disabled,
             ) : null}
           </div>
 
-          <div className="deliberation-controls">
-            <Field wrapper="div" label={t("deliberation.arbiter")} labelId={arbiterLabelId} disabled={isDisabled || selectedAgents.length === 0}>
+          <div className={open ? "" : "deliberation-controls"}>
+            <Field wrapper="div" label={t(open ? "deliberation.moderator" : "deliberation.arbiter")} labelId={arbiterLabelId} disabled={isDisabled || selectedAgents.length === 0}>
               <Select
                 value={selectedArbiter?.id ?? null}
                 items={arbiterItems}
@@ -227,7 +255,7 @@ export function DeliberationPicker({ agents, value, onChange, pending, disabled,
               </Select>
             </Field>
 
-            <Field wrapper="div" label={t("deliberation.rounds")} labelId={roundsLabelId} disabled={isDisabled}>
+            {!open && <Field wrapper="div" label={t("deliberation.rounds")} labelId={roundsLabelId} disabled={isDisabled}>
               <Select
                 value={String(value.maxRounds)}
                 items={roundItems}
@@ -250,7 +278,7 @@ export function DeliberationPicker({ agents, value, onChange, pending, disabled,
                   ))}
                 </SelectContent>
               </Select>
-            </Field>
+            </Field>}
           </div>
 
           {hasImages ? (

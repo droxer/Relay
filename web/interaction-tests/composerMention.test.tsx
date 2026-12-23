@@ -65,7 +65,7 @@ it("gates the send button and shortcut on participants and arbiter", async () =>
   await user.click(screen.getByRole("checkbox", { name: "Ada" }));
   checkBlocked();
   await user.click(screen.getByRole("checkbox", { name: "Alan" }));
-  const arbiter = screen.getByRole("combobox", { name: "deliberation.arbiter" });
+  const arbiter = screen.getByRole("combobox", { name: "deliberation.moderator" });
   expect(arbiter.textContent).toContain("Ada");
   await user.click(arbiter);
   await user.click(await screen.findByRole("option", { name: /Alan/ }));
@@ -73,7 +73,7 @@ it("gates the send button and shortcut on participants and arbiter", async () =>
   await user.click(field);
   await user.keyboard("{Control>}{Enter}{/Control}");
   expect(onSend).toHaveBeenCalledExactlyOnceWith(undefined, "discuss", expect.objectContaining({
-    discussionAgentIds: ["a1", "a2"], deliberation: { arbiterAgentId: "a2", maxRounds: 2 },
+    discussionAgentIds: ["a1", "a2"], deliberation: { mode: "open", arbiterAgentId: "a2", maxRounds: 2 },
   }));
 });
 
@@ -326,4 +326,25 @@ it("does not offer the whole Project roster as an Agent target, including a rest
   expect(screen.queryByRole("option", { name: /composer.project_room/ })).toBeNull();
   expect(screen.getByRole("option", { name: /Ada/ })).toBeTruthy();
   expect(screen.getByRole("option", { name: /Alan/ })).toBeTruthy();
+});
+
+it("uses the selected Team and its lead, excluding on-request members", async () => {
+  const user = userEvent.setup();
+  const onSend = vi.fn(async () => true);
+  const team = {
+    id: "team", enabled: true, name: "Crew", members: AGENTS, leadAgentId: "a2", memberAgentIds: ["a1", "a2", "a3"],
+    memberConfigs: { a3: { participation: "on_request" } },
+  } as unknown as AgentTeam;
+  const { field, rerender } = setup({ sessionId: "thread", activeTeamId: team.id, teams: [team], onSend });
+  await user.click(screen.getByRole("checkbox", { name: "deliberation.enable" }));
+  fireEvent.change(field, { target: { value: "Topic" } });
+  const send = screen.getByRole<HTMLButtonElement>("button", { name: "composer.send" });
+  rerender({ teams: [{ ...team, memberAgentIds: ["a1"] }] });
+  expect(send.disabled).toBe(true);
+  rerender({ teams: [team] });
+  await user.click(send);
+  expect(onSend).toHaveBeenCalledWith(undefined, "discuss", expect.objectContaining({
+    discussionTeamId: "team", discussionAgentIds: ["a1", "a2"],
+    deliberation: { mode: "open", arbiterAgentId: "a2", maxRounds: 2 },
+  }));
 });

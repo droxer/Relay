@@ -73,6 +73,7 @@ _ACTIVE_RESERVATIONS = select(*(
     for column in run_requests.c
 )).where(run_requests.c.node_id == bindparam("node_id"), active_run_request)
 _ACTIVE_RESERVATIONS_WITH_PARENT = _ACTIVE_RESERVATIONS.add_columns(
+    run_requests.c.state["_relay_parallel_discussion"].label("parallel_discussion"),
     run_requests.c.state["_relay_parallel_workflow"].label("parallel_workflow"),
 )
 
@@ -182,7 +183,7 @@ class RunRequestRows(RunRequestReads):
                     if record.get("taskId") or not any(
                         str(item["id"]) == parent_id and item["session_id"] == record["sessionId"]
                         and item["status"] == "prepared" and not item["current_command_id"]
-                        and item["parallel_workflow"]
+                        and (item["parallel_workflow"] or item["parallel_discussion"])
                         for item in active_rows
                     ):
                         raise ThreadRunActiveError(record["sessionId"])
@@ -329,6 +330,14 @@ class RunRequestRows(RunRequestReads):
                 expires_at = state.get(DISPATCH_CLAIM_EXPIRES_STATE_KEY)
                 if expires_at and require_db_time(expires_at) > require_db_time(now):
                     return None
+            # Another replica can pause after follow-up preparation. Serialize
+            # the actual claim with the owner's event before reserving capacity.
+            manifest = state.get("_relay_collaboration_manifest") or {}
+            if (manifest.get("deliberation") or {}).get("mode") == "open" and conn.scalar(
+                select(sessions.c.snapshot["discussionPaused"].as_boolean())
+                .where(sessions.c.id == request["sessionId"]).with_for_update()
+            ):
+                return None
             # Admission may have read a stale capacity snapshot on another
             # replica. Serialize the actual reservation on the node row, just
             # like request creation. Include unpublished staged commands and

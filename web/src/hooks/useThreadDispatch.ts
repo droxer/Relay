@@ -1,3 +1,4 @@
+import { validDiscussion } from "../lib/discussion";
 import { useEffect, type MutableRefObject } from "react";
 import type { TFunction } from "i18next";
 import type { AgentName, AgentTeam, UserAgent, ProjectListItem, RelaySession } from "../types";
@@ -142,7 +143,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
   async function sendMessage(
     requestedStyle?: import("../types").CollaborationStyle,
     intent: import("../types").ThreadMessageInput["intent"] = "accomplish",
-    { mentionAction, literal = false, questionId, approve = false, attachmentIds = [], connectionGrants, userMessageId: queuedMessageId, deliberation, discussionAgentIds }: import("../components/composer/Composer").ComposerDispatchOptions = {},
+    { mentionAction, literal = false, questionId, approve = false, attachmentIds = [], connectionGrants, userMessageId: queuedMessageId, deliberation, discussionAgentIds, discussionTeamId }: import("../components/composer/Composer").ComposerDispatchOptions = {},
   ) {
     let raw = composerRef.current?.getText().trim() ?? "";
     if ((!raw && !attachmentIds.length) || !selectedUser || threadRunning || projectDispatchDisabled || pending.read()) return false;
@@ -196,7 +197,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
           roomTarget: projectRoomTarget,
         })
       : { teamId: null, addressTeamId: null };
-    const addressedTeamId = !mentionAction && roundTeam.addressTeamId
+    let addressedTeamId = !mentionAction && roundTeam.addressTeamId
       && composerTeams.some((team) => team.id === roundTeam.addressTeamId)
       ? roundTeam.addressTeamId
       : null;
@@ -217,13 +218,14 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
     });
     if (deliberation) {
       if (!sessionId || activeSession?.taskActivity?.origin || attachmentIds.length || mentionAction || questionId
-        || !discussionAgentIds || discussionAgentIds.length < 2 || discussionAgentIds.length > 12
-        || !discussionAgentIds.includes(deliberation.arbiterAgentId)
-        || !Number.isInteger(deliberation.maxRounds) || deliberation.maxRounds < 1 || deliberation.maxRounds > 5
-        || discussionAgentIds.some(id => !composerLogicalAgents.some(a => a.id === id && ["codex", "claude", "pi"].includes(a.executorKind)))) return false;
+        || !discussionAgentIds || !validDiscussion({
+          ...deliberation, agentIds: discussionAgentIds, teamId: discussionTeamId,
+        }, composerLogicalAgents, composerTeams.find(team => team.id === discussionTeamId))) return false;
+      if (discussionTeamId) deliberation = { ...deliberation, teamAgentIds: discussionAgentIds };
+      addressedTeamId = discussionTeamId ?? null;
       intent = "discuss";
       messageAddress.blocked = false;
-      messageAddress.addressAgentIds = discussionAgentIds;
+      messageAddress.addressAgentIds = discussionTeamId ? [] : discussionAgentIds;
     }
     if (messageAddress.blocked) {
       reportMutationError(
@@ -477,6 +479,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
     failureMessageKey: string;
   }) {
     if (!activeSession || !selectedUser || threadRunning || projectDispatchDisabled) return false;
+    if (kind === "rerun" && activeSession.collaborationRounds?.at(-1)?.deliberation) return false;
     const logicalAgent = effectiveSelectableLogicalAgents.find(
       (candidate) => candidate.id === prefer && isUserAgentRoutable(candidate),
     ) ?? (!prefer && fallback

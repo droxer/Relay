@@ -1,6 +1,7 @@
 "use client";
 
-import { DeliberationResult } from "./DeliberationResult";
+import { discussionStage } from "../lib/discussion";
+import { DiscussionProgress, DeliberationResult } from "./DeliberationResult";
 
 import "../styles/features/thread.css";
 import "../styles/features/chat.css";
@@ -381,9 +382,11 @@ export function ThreadsView({
     run.id, turnSlot(run, styleForRun(run, activeSession?.collaborationRounds)),
   ])), [activeSession?.agentRuns, activeSession?.collaborationRounds]);
   const runsById = useMemo(() => new Map((activeSession?.agentRuns ?? []).map((run) => [run.id, run])), [activeSession?.agentRuns]);
-  const discussionAssignments = useMemo(() => new Set((activeSession?.collaborationRounds ?? [])
+  const discussionAssignments = useMemo(() => new Map((activeSession?.collaborationRounds ?? [])
     .filter(round => round.deliberation)
-    .flatMap(round => round.assignments.map(item => item.assignmentId))),
+    .flatMap(round => round.assignments.map(item => [item.assignmentId,
+      round.deliberation?.mode !== "open" ? "independent" : discussionStage(item),
+    ] as const))),
   [activeSession?.collaborationRounds]);
   const fallbackRuns = useMemo(() => new Set((activeSession?.collaborationRounds ?? [])
     .filter((round) => round.styleFallbackFrom)
@@ -967,7 +970,7 @@ export function ThreadsView({
                       {placedDelegations.beforeByMessageId.get(msg.id)?.map(renderDelegation)}
                       <MessageBlock
                         message={msg}
-                        discussion={msg.kind === "agent" && discussionAssignments.has(runsById.get(msg.runId)?.assignmentId ?? "")}
+                        discussion={msg.kind === "agent" ? discussionAssignments.get(runsById.get(msg.runId)?.assignmentId ?? "") : undefined}
                         showCompletionReceipt={Boolean(lifecycle.task || activeSession?.taskActivity?.origin)}
                         waitingForAnswer={msg.kind === "agent" && waiting?.kind === "question" && waiting.run?.id === msg.runId}
                         runIdentity={msg.kind === "agent" ? runsById.get(msg.runId) : undefined}
@@ -1085,6 +1088,9 @@ export function ThreadsView({
         </div>
         )}
 
+        {running && activeSession && !recordReadOnly && (
+          <DiscussionProgress key={activeSession.activeRoundId} session={activeSession} />
+        )}
         <Composer
           key={currentUser.userId ?? currentUser.username}
           draftKey={threadDraftKey(currentUser, activeSession?.id)}
@@ -1133,7 +1139,7 @@ export function ThreadsView({
           messageRetry={messageRetry}
           queueMessageRetry={threadQueue.messageRetry}
           onCancelRun={onCancelRun}
-          onQueue={queueEnabled ? threadQueue.enqueue : undefined}
+          onQueue={queueEnabled && !activeSession?.collaborationRounds?.at(-1)?.deliberation ? threadQueue.enqueue : undefined}
           queuePending={threadQueue.pending}
           queue={queueEnabled ? (
             <MessageQueue

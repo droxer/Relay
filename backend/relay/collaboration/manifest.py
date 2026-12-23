@@ -109,6 +109,7 @@ def create_round_manifest(
                     "brief",
                     "coordinator",
                     "synthesizer",
+                    "discussionReply",
                     *(_WORKFLOW_ASSIGNMENT_FIELDS if "workflowRunId" in assignment else ()),
                 )
                 if assignment.get(key) is not None
@@ -171,7 +172,7 @@ def compile_assignment_work_graph(
     for index, assignment in enumerate(assignments):
         work_item_id = assignment["assignmentId"]
         synthesizer = assignment.get("synthesizer") is True
-        if synthesizer:
+        if synthesizer or assignment.get("discussionReply"):
             dependencies = work_item_ids[:index]
         elif purpose in ("discuss", "review"):
             dependencies = []

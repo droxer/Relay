@@ -589,6 +589,14 @@ additional serialization limit. Each concurrent run keeps its result and
 next-step control files separate.
 
 
+### Open discussion
+
+A text-only Thread discussion with two to six Logical Agents. Each gives an
+opening view independently, then replies with access to all opening views
+and earlier replies. One participant acts as moderator and summarizes the
+evidence, disagreements and recommendation. The owner can pause between
+turns, resume or stop. The discussion never starts work on its recommendation.
+
 ### Independent discussion
 
 A text-only Thread discussion in which each Logical Agent submits a position

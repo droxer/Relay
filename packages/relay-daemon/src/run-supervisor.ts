@@ -161,7 +161,8 @@ export class RunSupervisor {
       await Promise.resolve();
       if (preparation) await waitForPreparation(preparation, controller.signal);
       const event = await this.options.workspaceGate.run(
-        command.workspaceLayout === 'project' || command.workflowIsolation ? undefined : workspace, controller.signal,
+        command.workspaceLayout === 'project' || command.workflowIsolation
+          || (command.discussionOpening && command.state?.automation_report) ? undefined : workspace, controller.signal,
         () => { controller.signal.throwIfAborted(); return execute(controller.signal); },
         onWaiting ? {
           sessionId: command.sessionId,

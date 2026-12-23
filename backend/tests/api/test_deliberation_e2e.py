@@ -10,11 +10,11 @@ from user_ids import user_id
 
 
 @pytest.mark.integration
-def test_independent_discussion_daemon(tmp_path, monkeypatch):
+def test_group_discussion_daemon(tmp_path, monkeypatch):
     browser = os.environ.get("RELAY_DELIBERATION_BROWSER") == "1"
     if browser:
         monkeypatch.setenv("RELAY_WEB_UI_DIST_DIR", str(ROOT / "web/out"))
-    h = DaemonE2E(tmp_path, monkeypatch)
+    h = DaemonE2E(tmp_path, monkeypatch, daemon_options={"maxConcurrentRuns": 2, "runtimeLimits": {"codex": 2}})
     try:
         h.setup(create_project=False)
         h.post("/auth/logout", {}, 200)
@@ -26,7 +26,7 @@ def test_independent_discussion_daemon(tmp_path, monkeypatch):
         }, 201)["agent"]
         h.post("/auth/logout", {}, 200)
         h.post("/auth/login", {"username": "alice", "password": "userpass"}, 200)
-        for status in ("consensus", "decided", "unresolved"):
+        for status in ("open", "consensus", "decided", "unresolved"):
             thread = h.post("/threads", {"taskGoal": "New conversation", "daemonNodeId": h.node_id,
                             "assignments": [{"agent": "codex", "agentId": h.agent["id"]}]}, 201)["id"]
             if browser:
@@ -35,9 +35,13 @@ def test_independent_discussion_daemon(tmp_path, monkeypatch):
             else:
                 h.post(f"/threads/{thread}/messages", {
                     "text": status, "intent": "discuss", "addressAgentIds": [h.agent["id"], other["id"]],
-                    "deliberation": {"arbiterAgentId": other["id"], "maxRounds": 2},
+                    "deliberation": {"arbiterAgentId": other["id"], "maxRounds": 2,
+                                     **({"mode": "open"} if status == "open" else {})},
                 }, 202)
-            session = h.settled(thread, 6 if status == "unresolved" else 3)
+            session = h.settled(thread, {"open": 5, "unresolved": 6}.get(status, 3))
+            if status == "open":
+                markers = [event["kind"] for event in h.traces() if event["kind"] in ("opening-start", "opening-end")]
+                assert markers == ["opening-start", "opening-start", "opening-end", "opening-end"]
             assert "more reliable" in session["finalOutcome"]
             assert ("B costs less" in session["finalOutcome"]) == (status != "consensus")
             assert bool(session.get("inputQuestion")) == (status == "unresolved")

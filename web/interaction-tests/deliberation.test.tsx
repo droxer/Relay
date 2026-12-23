@@ -28,6 +28,7 @@ it("selects participants, restricts the arbiter to members, and changes the limi
   }
   render(<Harness />);
   await user.click(screen.getByRole("checkbox", { name: "deliberation.enable" }));
+  await user.click(screen.getByRole("button", { name: "deliberation.independent" }));
   expect(screen.queryByText("Unsupported")).toBeNull();
   await user.click(screen.getByRole("checkbox", { name: "Alice" }));
   await user.click(screen.getByRole("checkbox", { name: "Bob" }));
@@ -207,7 +208,7 @@ it("keeps older downloads available without exposing the active ballot", async (
       deliberation: { arbiterAgentId: "a", maxRounds: 3 },
       assignments: [{ assignmentId: roundId }],
     })),
-    agentRuns: ["old", "recent", "recent", "current"].map((assignmentId) => ({ assignmentId })),
+    agentRuns: ["old", "recent", "recent", "recent", "current"].map((assignmentId, index) => ({ assignmentId, rewound: index === 1 })),
   } as unknown as import("../src/types").RelaySession;
   const { container } = render(<DeliberationResult session={session} />);
   expect(Array.from(container.querySelectorAll("a"), (link) => link.getAttribute("href"))).toEqual([
@@ -216,4 +217,37 @@ it("keeps older downloads available without exposing the active ballot", async (
     "/api/v1/threads/thread/deliberations/recent/export",
     "/api/v1/threads/thread/deliberations/old/export?ballot=1",
   ]);
+});
+
+it("caps open discussion at six without silently dropping members when switching modes", async () => {
+  const user = userEvent.setup();
+  const agents = Array.from({ length: 7 }, (_, index) => ({
+    id: String(index), displayName: `Agent ${index}`, executorKind: "codex", enabled: true,
+  })) as UserAgent[];
+  function Harness() {
+    const [value, setValue] = useState<Parameters<typeof DeliberationPicker>[0]["value"]>({
+      mode: "open", agentIds: agents.slice(0, 6).map(a => a.id), arbiterAgentId: "0", maxRounds: 2,
+    });
+    return <DeliberationPicker agents={agents} value={value} onChange={setValue} disabled={false} />;
+  }
+  render(<Harness />);
+  const seventh = () => screen.getByRole<HTMLInputElement>("checkbox", { name: "Agent 6" });
+  expect(seventh().hasAttribute("data-disabled")).toBe(true);
+  expect(screen.queryByRole("combobox", { name: "deliberation.rounds" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "deliberation.independent" }));
+  await user.click(seventh());
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "deliberation.open" }).disabled).toBe(true);
+});
+
+it("keeps pause events scoped to their discussion across live updates", async () => {
+  const { applySessionEvent } = await import("../src/lib/sessionEvents");
+  const session = { activeRoundId: "current", events: [], agentRuns: [] } as unknown as import("../src/types").RelaySession;
+  const pause = {
+    id: "event", sessionId: "thread", timestamp: "2026-11-01T10:00:00Z",
+    type: "discussion.pause", roundId: "current", actorUserId: "owner", paused: true,
+  } as const;
+  const paused = applySessionEvent(session, pause);
+  expect(paused.discussionPaused).toBe(true);
+  expect(applySessionEvent(paused, { ...pause, id: "old", roundId: "old", paused: false }).discussionPaused).toBe(true);
+  expect(applySessionEvent(paused, { ...pause, id: "resume", paused: false }).discussionPaused).toBe(false);
 });
