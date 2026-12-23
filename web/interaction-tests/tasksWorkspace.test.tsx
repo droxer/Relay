@@ -29,14 +29,14 @@ vi.mock("@/components/reui/filters/filters", () => ({
 vi.mock("../src/hooks/useUserAgents", () => ({ useUserAgents: () => ({ agents: [] }) }));
 vi.mock("../src/hooks/useTeams", () => ({ useTeams: () => ({ teams: [] }) }));
 vi.mock("../src/hooks/mutations/useTaskMutations", () => {
-return {  useStartTaskMutation: () => ({}), useUpdateTaskMutation: () => ({}), useDeleteTaskMutation: () => ({}), useDeleteTasksMutation: () => ({}) , useCreateTaskMutation: () => ({}), useAssignTaskMutation: () => ({}), useResumeAutomationMutation: () => ({}), useSetTaskPrerequisitesMutation: () => ({}), TASK_UPDATE_MUTATION_KEY: ["task-update"]}; });
+return {  useBatchUpdateTasksMutation: () => ({}), useStartTaskMutation: () => ({}), useUpdateTaskMutation: () => ({}), useDeleteTaskMutation: () => ({}), useDeleteTasksMutation: () => ({}) , useCreateTaskMutation: () => ({}), useAssignTaskMutation: () => ({}), useResumeAutomationMutation: () => ({}), useSetTaskPrerequisitesMutation: () => ({}), TASK_UPDATE_MUTATION_KEY: ["task-update"]}; });
 vi.mock("@/components/ui/DialogProvider", () => ({ useDialogs: () => ({ announce: vi.fn(), confirm: vi.fn(), prompt: vi.fn() }) }));
 vi.mock("../src/components/ProjectDrawer", () => ({ ProjectDrawer: () => null }));
 vi.mock("../src/components/task-record/TaskRecordView", () => ({ TaskRecordView: ({ taskId, drawer }: any) => drawer?.open
   ? <div role="dialog" aria-label="Execution"><span>{taskId}</span><button onClick={drawer.onClose}>Close execution</button></div>
   : <div>Full page record</div> }));
 
-const projects = [{ id: "p", name: "Launch", members: [] }, { id: "q", name: "Support", members: [] }, { id: "a", name: "Archive", members: [], archivedAt: "today" }] as ProjectRecord[];
+const projects = [{ id: "p", name: "Launch", enabled: true, members: [] }, { id: "q", name: "Support", enabled: true, members: [] }, { id: "a", name: "Archive", enabled: false, members: [], archivedAt: "today" }] as ProjectRecord[];
 /* Real tasks always carry a number; without one the ref falls back to the id,
    which these fixtures reuse as the title. */
 let nextNumber = 0;
