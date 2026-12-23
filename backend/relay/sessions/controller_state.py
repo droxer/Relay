@@ -13,7 +13,8 @@ from contextlib import AbstractContextManager, nullcontext
 from typing import TYPE_CHECKING, Any
 
 from ..core.human_waits import ensure_wait_record
-from ..persistence.protocols import SessionStore, TaskStore
+from ..persistence.session.protocol import SessionStore
+from ..persistence.task.protocol import TaskStore
 from ..persistence.engine import store_transaction
 from ..tasks.flow import acceptance_status
 from ..persistence.events import relay_task_event

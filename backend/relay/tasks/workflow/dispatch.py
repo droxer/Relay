@@ -16,7 +16,7 @@ from ...core.task_attachments import TaskAttachmentClientUpdateRequired, require
 from ...daemon_registry.workflow.tasks import sync_workflow_task
 from ...persistence.engine import store_transaction
 from ...persistence.events import relay_task_event
-from ...persistence.protocols import TaskDispatchAssignment
+from ...persistence.task.protocol import TaskDispatchAssignment
 from ...projects.runtime import project_runtime_nodes
 from ...security.actor import Actor
 from ..assignment import team_for_assignment, validate_project_task_assignment, validate_task_workflow

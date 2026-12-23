@@ -8217,7 +8217,7 @@ def test_capacity_wait_of_next_assignment_does_not_create_orphan(store_factory, 
     ("assignments", "broken"),
     [
         # The next member cannot be staged.
-        ([{"agent": "codex"}, {"agent": "codex"}], "dispatch.delivery.compute_prior_agent_bridge"),
+        ([{"agent": "codex"}, {"agent": "codex"}], "dispatch.preparation.compute_prior_agent_bridge"),
         # The finished member was last and the round cannot close.
         ([{"agent": "codex"}], "runs.completion.completion_blockers"),
     ],

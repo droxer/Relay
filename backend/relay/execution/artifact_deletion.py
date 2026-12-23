@@ -6,7 +6,7 @@ import asyncio
 
 from loguru import logger
 
-from ..persistence.protocols import SessionStore
+from ..persistence.session.protocol import SessionStore
 
 
 class ArtifactDeletionWorker:

@@ -4,7 +4,7 @@ from typing import Any
 from ..agents.creation import agent_profile, validate_agent_setup
 from ..core.preset_avatars import is_preset_avatar_url
 from ..core.role_charters import role_charter
-from ..persistence.agent.store import new_agent_snapshot
+from ..agents.snapshots import new_agent_snapshot
 from .manager import ManagerError, PROJECT_MEMBER_MAX_COUNT
 
 

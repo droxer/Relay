@@ -20,7 +20,8 @@ from threading import Lock, RLock
 from typing import Any
 
 
-from ..persistence.protocols import SessionStore, TaskStore
+from ..persistence.session.protocol import SessionStore
+from ..persistence.task.protocol import TaskStore
 from . import config
 from .nodes.registration import NodeRegistrationMixin
 from .nodes.liveness import NodeLivenessMixin
@@ -28,6 +29,7 @@ from .nodes.admin import NodeAdministrationMixin
 from .dispatch.commands import CommandQueueMixin
 from .dispatch.leases import CommandLeaseMixin
 from .dispatch.admission import RunAdmissionMixin
+from .dispatch.preparation import RunPreparationMixin
 from .dispatch.delivery import AssignmentDeliveryMixin
 from .dispatch.follow_up import FollowUpRetryMixin
 from .workflow.recovery import WorkflowRecoveryMixin
@@ -61,6 +63,7 @@ class DaemonNodeRegistry(
     CommandLeaseMixin,
     RunAdmissionMixin,
     AssignmentDeliveryMixin,
+    RunPreparationMixin,
     FollowUpRetryMixin,
     WorkflowGateStagingMixin,
     WorkflowAdmissionMixin,

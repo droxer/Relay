@@ -1,51 +1,40 @@
 from __future__ import annotations
 
-from starlette.concurrency import run_in_threadpool
-
 from typing import Any
 
 from loguru import logger
+from starlette.concurrency import run_in_threadpool
 
-from ..collaboration.assignments import assignment_team_snapshot
-from ..collaboration.manifest import compile_assignment_work_graph, create_round_manifest
-from ..core.ids import new_database_id
-from ..core.workflow_selection import selected_workflow_id, predefined_style
-from .workflow.dispatch import dispatch_task_workflow
-from .workflow.predefined import standalone_predefined_for, resolve_standalone_predefined_assignments
-from ..core.models import AgentName
-from ..core.daemon_records import ComputerRunCapacityError, ThreadRunActiveError
-from ..persistence.protocols import TaskDispatchAssignment
-from ..core.validation import valid_agent
-from .claims import dispatch_claim_active
-from .assignment import validate_task_owner_assignment, validate_standalone_assignment
-from .requests import TaskRequestError
-from .placement import ensure_managed_capacity_for_task, ready_node_for_task, task_goal_text
 from ..agents.routing import (
     AgentRoutingError,
     dispatch_failure_code,
     dispatch_reason_code,
     resolve_agent_assignments,
 )
-from .flow import WIP_WAIT_MESSAGE, flow_scope, is_wip
-from .dispatch_failure import (
-    record_computer_capacity_wait,
-    record_dispatch_failure,
-    safe_dispatch_error_message,
-)
-from .issue_triage import ISSUE_NEEDS_PROJECT, issue_needs_project
+from ..collaboration.assignments import assignment_team_snapshot
+from ..collaboration.manifest import compile_assignment_work_graph
+from ..core.daemon_records import ComputerRunCapacityError, ThreadRunActiveError
+from ..core.ids import new_database_id
+from ..core.models import AgentName
+from ..core.validation import valid_agent
+from ..core.workflow_selection import predefined_style, selected_workflow_id
+from ..persistence.task.protocol import TaskDispatchAssignment
 from ..projects.runtime import ProjectDispatchError, resolve_project_task_assignments
-from .workspace import (
-    recorded_task_workspace,
-    resolve_task_workspace,
-    task_workspace_nodes,
-)
+from ..security.actor import Actor
 from ..teams.dispatch import (
     TEAM_UNAVAILABLE_MESSAGE,
     TeamDispatchError,
     resolve_team_task_assignments,
     task_execution_user_id,
 )
-from .dispatch_results import dispatch_result_scope, update_pending_dispatch
+from .assignment import validate_standalone_assignment, validate_task_owner_assignment
+from .claims import dispatch_claim_active
+from .dispatch_failure import (
+    PERMANENT_DISPATCH_CODES,
+    record_computer_capacity_wait,
+    record_dispatch_failure,
+    safe_dispatch_error_message,
+)
 from .dispatch_outcome import (
     DispatchResult,
     TaskDispatchContext,
@@ -53,16 +42,16 @@ from .dispatch_outcome import (
     _result,
     _unclaimable_dispatch,
 )
-from ..security.actor import Actor
-
-PERMANENT_DISPATCH_CODES = frozenset(
-    {
-        "agent_disabled",
-        "agent_forbidden",
-        "agent_not_found",
-        "agent_policy_unsupported",
-        "executor_mismatch",
-    }
+from .dispatch_results import dispatch_result_scope, update_pending_dispatch
+from .flow import WIP_WAIT_MESSAGE, flow_scope, is_wip
+from .issue_triage import ISSUE_NEEDS_PROJECT, issue_needs_project
+from .placement import ensure_managed_capacity_for_task, ready_node_for_task
+from .requests import TaskRequestError
+from .run_request import task_run_request
+from .workflow.dispatch import dispatch_task_workflow
+from .workflow.predefined import resolve_standalone_predefined_assignments, standalone_predefined_for
+from .workspace import (
+    task_workspace_nodes,
 )
 
 
@@ -595,65 +584,26 @@ class TaskDispatcher:
         return _result(updated, "started", session=session)
 
     def _run_request(self, node: dict[str, Any]) -> dict[str, Any]:
-        request: dict[str, Any] = {
-            "taskGoal": task_goal_text(self.task),
-            "_taskAttachments": self.task.get("attachments", []),
-            "assignments": self.run_assignments,
-            "taskId": self.task["id"],
-            "actorIsAdmin": self.actor["isAdmin"],
-            "collaboration": {
-                "manifest": create_round_manifest(
-                    source="task",
-                    purpose="accomplish",
-                    address=(
-                        {"kind": "room"}
-                        if self.task.get("assignedTeamId") or self.team_assignment_resolved or (self.project_snapshot or {}).get("collaborationStyle")
-                        else {
-                            "kind": "members",
-                            "agentIds": [
-                                assignment["agentId"]
-                                for assignment in self.run_assignments
-                                if assignment.get("agentId")
-                            ],
-                        }
-                    ),
-                    assignments=self.run_assignments,
-                    team_snapshot=self.team_snapshot,
-                    project_snapshot=self.project_snapshot,
-                )
-            },
-        }
+        request = task_run_request(
+            self.task, self.run_assignments,
+            room=bool(
+                self.task.get("assignedTeamId")
+                or self.team_assignment_resolved
+                or (self.project_snapshot or {}).get("collaborationStyle")
+            ),
+            team_snapshot=self.team_snapshot,
+            project_snapshot=self.project_snapshot,
+            node=node,
+            session_store=self.ctx.session_store,
+            claim_id=self.claim_id,
+        )
+        request["actorIsAdmin"] = self.actor["isAdmin"]
         if self.agent_first:
             request["agentFirst"] = True
         # A project thread belongs to its project room; the team only chose who
         # runs this task, so it never becomes the thread's team.
         if self.task.get("assignedTeamId") and not self.project_snapshot:
             request["teamId"] = self.task["assignedTeamId"]
-        # Resolved against the node `_dispatch` already holds, not
-        # re-derived from run_assignments[0]["daemonNodeId"]: the legacy
-        # no-agent-record branch (ready_node_for_task, see _resolve_node)
-        # finds a node without ever writing a daemonNodeId onto the
-        # assignment, so re-deriving it here would KeyError.
-        layout, subpath = resolve_task_workspace(
-            self.task,
-            node=node,
-            project_snapshot=self.project_snapshot,
-            session_store=self.ctx.session_store,
-        )
-        binding = recorded_task_workspace(
-            self.task, self.ctx.session_store, self.ctx.registry.monitor_nodes()
-        )
-        # A recorded Thread is reusable for every workspace layout, including
-        # a Project Thread opened before the first successful dispatch.
-        if binding and binding.get("sessionId"):
-            request["sessionId"] = binding["sessionId"]
-        request["workspaceLayout"] = layout
-        if subpath:
-            request["workspaceSubpath"] = subpath
-        if self.project_snapshot:
-            request["projectId"] = self.project_snapshot["projectId"]
-        if self.claim_id:
-            request["idempotencyKey"] = self.claim_id
         if not self.actor["isAdmin"]:
             request["actorUserId"] = self.actor["userId"]
         return request

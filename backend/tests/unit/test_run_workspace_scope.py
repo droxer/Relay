@@ -1,6 +1,6 @@
 import pytest
 from types import SimpleNamespace
-from relay.daemon_registry.dispatch.delivery import AssignmentDeliveryMixin
+from relay.daemon_registry.dispatch.preparation import RunPreparationMixin
 from relay.daemon_registry.dispatch.run_start import _run_start_command
 
 
@@ -85,6 +85,6 @@ def test_linked_projects_require_the_fixed_scope_contract():
 ])
 def test_historical_links_cannot_authorize_a_different_workspace(task, layout, path):
     registry = SimpleNamespace(task_store=SimpleNamespace(list_tasks_for_session=lambda _: [task]))
-    assert AssignmentDeliveryMixin._workspace_task(
+    assert RunPreparationMixin._workspace_task(
         registry, {}, {"id": "thread", "workspaceLayout": layout, "workspaceSubpath": path}
     ) is None

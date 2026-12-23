@@ -1,4 +1,4 @@
-"""Run requests: creation, claims (dispatch, terminal, recovery), and guarded updates.
+"""Create and update Run Requests and claim dispatch, finalization and recovery.
 
 A mixin of ``DatabaseDaemonStore``; it shares the store's engine and tables
 (declared on ``DaemonStoreState``) and is not used on its own.
@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import timedelta
 from functools import partial
 from typing import Any
+
 from sqlalchemy import (
     bindparam,
     case,
@@ -23,17 +24,8 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.sql.selectable import FromClause
-from ..db_time import require_db_time
-from ..events import daemon_event
-from ...core.ids import new_database_id, now_iso
-from ..engine import after_store_commit, publish_database_notification, store_transaction
-from ...core.thread_queue import THREAD_QUEUE_READY_PREFIX
-from ..tables.daemon import ACTIVE_RUN_REQUEST_STATUSES, active_run_request, nodes, run_requests
-from .rules import _assert_node_run_request_capacity
-from .dispatch_capacity import dispatching_reservation_runtimes, runtime_capacity_limit
+
 from ...core.daemon_records import (
-    assignment_runtime,
-    runtime_run_capacity,
     DISPATCH_CLAIM_EXPIRES_STATE_KEY,
     DISPATCH_CLAIM_ID_STATE_KEY,
     EXECUTION_INTERRUPTED_STATE_KEY,
@@ -43,19 +35,27 @@ from ...core.daemon_records import (
     TERMINAL_DAEMON_STATUSES,
     TERMINAL_EVENT_STATE_KEY,
     ThreadRunActiveError,
+    assignment_runtime,
+    runtime_run_capacity,
 )
+from ...core.ids import new_database_id, now_iso
+from ...core.thread_queue import THREAD_QUEUE_READY_PREFIX
+from ..db_time import require_db_time
+from ..engine import after_store_commit, publish_database_notification, store_transaction
+from ..events import daemon_event
 from ..sql import jsonb_fields, set_json_field
+from ..tables.daemon import ACTIVE_RUN_REQUEST_STATUSES, active_run_request, nodes, run_requests
+from ..tables.sessions import sessions
+from ..workspace import thread_workspace_statement
+from .dispatch_capacity import dispatching_reservation_runtimes, runtime_capacity_limit
 from .rows import (
     lease_expires_at,
-    row_to_command,
     row_to_run_request,
     run_request_to_row,
 )
-from .state import DaemonStoreState
+from .rules import _assert_node_run_request_capacity
+from .run_request_reads import RunRequestReads
 from .workspace_queue import preferred_workspace_session
-from ..tables.sessions import sessions
-from ..workspace import thread_workspace_statement
-
 
 _THREAD_RESERVATION_LOCK = select(
     sessions.c.snapshot["deletionRequestedAt"].label("deletion_requested"),
@@ -113,7 +113,7 @@ _POSTGRES_RECOVERY_CLAIM = _recovery_claim_statement(postgres=True)
 _SQLITE_RECOVERY_CLAIM = _recovery_claim_statement(postgres=False)
 
 
-class RunRequestRows(DaemonStoreState):
+class RunRequestRows(RunRequestReads):
     def _notify_thread_queue_after_release(
         self, conn: Any, current: dict[str, Any], updated: dict[str, Any]
     ) -> None:
@@ -216,49 +216,6 @@ class RunRequestRows(DaemonStoreState):
             raise
         return record
 
-    def active_run_request_for_task(self, task_id: str) -> dict[str, Any] | None:
-        with store_transaction(self.engine) as conn:
-            row = conn.execute(
-                select(self.run_requests)
-                .where(self.run_requests.c.task_id == task_id)
-                .where(active_run_request)
-                .limit(1)
-            ).mappings().first()
-        return row_to_run_request(row) if row else None
-
-    def active_run_request_task_ids(self, task_ids: set[str]) -> set[str]:
-        if not task_ids:
-            return set()
-        requests = self.run_requests
-        with store_transaction(self.engine) as conn:
-            return set(conn.scalars(
-                select(requests.c.task_id).where(active_run_request, requests.c.task_id.in_(task_ids)).distinct(),
-            ))
-
-    def get_run_request(self, request_id: str) -> dict[str, Any] | None:
-        with store_transaction(self.engine) as conn:
-            row = (
-                conn.execute(
-                    select(self.run_requests).where(
-                        self.run_requests.c.id == request_id
-                    )
-                )
-                .mappings()
-                .first()
-            )
-        return row_to_run_request(row) if row else None
-
-    def get_run_request_delivery(self, request_id: str) -> dict[str, Any] | None:
-        """Read the request identity and status needed to screen a leased command."""
-        requests = self.run_requests.c
-        with store_transaction(self.engine) as conn:
-            row = conn.execute(
-                select(requests.id, requests.status, requests.current_command_id).where(requests.id == request_id),
-            ).one_or_none()
-        if row is None:
-            return None
-        return {"id": str(row.id), "status": row.status, "currentCommandId": row.current_command_id}
-
     def claim_recovery_requests(self, *, limit: int = 100, lease_seconds: float = 5.0) -> list[dict[str, Any]]:
         """Claim the next page, projecting running requests with a linked command."""
         now = require_db_time(now_iso())
@@ -278,78 +235,6 @@ class RunRequestRows(DaemonStoreState):
                     request["state"] = {key: row[key] for key in _LINKED_RECOVERY_STATE if row[key] is not None}
                 requests.append(request)
             return requests
-
-    def list_active_run_requests(
-        self, node_id: str | None = None, *, session_ids: set[str] | None = None, limit: int | None = None, after_id: str | None = None
-    ) -> list[dict[str, Any]]:
-        statement = select(self.run_requests).where(
-            active_run_request
-        )
-        if node_id is not None:
-            statement = statement.where(self.run_requests.c.node_id == node_id)
-        if session_ids is not None:
-            statement = statement.where(self.run_requests.c.session_id.in_(session_ids))
-        if after_id is not None:
-            statement = statement.where(self.run_requests.c.id > after_id)
-        if limit is not None:
-            statement = statement.order_by(self.run_requests.c.id).limit(max(1, limit))
-        with store_transaction(self.engine) as conn:
-            rows = conn.execute(statement).mappings().all()
-        return [row_to_run_request(row) for row in rows]
-
-    def active_run_request_for_session(
-        self, node_id: str, session_id: str
-    ) -> dict[str, Any] | None:
-        return next(
-            (
-                request
-                for request in self.list_active_run_requests(
-                    node_id, session_ids={session_id}
-                )
-                if not request.get("parentRequestId")
-            ),
-            None,
-        )
-
-    def active_run_request_for_session_any_node(
-        self, session_id: str
-    ) -> dict[str, Any] | None:
-        return next(
-            (
-                request
-                for request in self.list_active_run_requests(session_ids={session_id})
-                if not request.get("parentRequestId")
-            ),
-            None,
-        )
-
-    def run_request_for_command(self, command_id: str) -> dict[str, Any] | None:
-        with store_transaction(self.engine) as conn:
-            row = (
-                conn.execute(
-                    select(self.run_requests)
-                    .where(active_run_request)
-                    .where(self.run_requests.c.current_command_id == command_id)
-                )
-                .mappings()
-                .first()
-            )
-        return row_to_run_request(row) if row else None
-
-    def pending_command_for_run_request(self, request_id: str) -> dict[str, Any] | None:
-        with store_transaction(self.engine) as conn:
-            row = (
-                conn.execute(
-                    select(self.commands)
-                    .where(self.commands.c.run_request_id == str(request_id))
-                    .where(self.commands.c.status == "pending")
-                    .order_by(self.commands.c.created_at, self.commands.c.id)
-                    .limit(1)
-                )
-                .mappings()
-                .first()
-            )
-        return row_to_command(row) if row else None
 
     def claim_terminal_run_request(
         self,
