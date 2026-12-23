@@ -340,3 +340,22 @@ it('shrinks a proposal to its outcome once it is applied',async()=>{
  await waitFor(()=>expect(screen.getByRole('status').textContent).toBe('project_manager.proposal_applied'));
  expect(screen.queryByRole('group')).toBeNull();
 });
+
+it('replaces prerequisites and renews the retry key only when the draft changes', async () => {
+  const build = { ...proposal.operations[0], id: '1', key: 'build', fields: { title: 'Build' }, afterTaskIds: ['existing'] };
+  api.apply.mockRejectedValueOnce(new Error('Retry'));
+  wrap(<ManagerProposalCard projectId="p" proposal={{ ...proposal, operations: [proposal.operations[0], build] }}
+    disabled={false} onChanged={vi.fn()} />);
+  const group = within(screen.getByRole('group', { name: 'prerequisites.title' }));
+  const confirm = screen.getByRole('button', { name: 'project_manager.apply' });
+  fireEvent.click(group.getByRole('checkbox', { name: 'existing' }));
+  expect(api.apply).not.toHaveBeenCalled();
+  fireEvent.click(confirm);
+  await screen.findByRole('alert');
+  expect(api.apply.mock.calls[0][2].dependencies).toEqual({ '1': { after: [], afterTaskIds: [] } });
+  fireEvent.click(group.getByRole('checkbox', { name: 'Design login' }));
+  fireEvent.click(confirm);
+  await waitFor(() => expect(api.apply).toHaveBeenCalledTimes(2));
+  expect(api.apply.mock.calls[1][2].dependencies).toEqual({ '1': { after: ['design'], afterTaskIds: [] } });
+  expect(api.apply.mock.calls[1][2].idempotencyKey).not.toBe(api.apply.mock.calls[0][2].idempotencyKey);
+});
