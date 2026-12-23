@@ -1,5 +1,6 @@
 "use client";
 
+import "../styles/features/agent-meta.css";
 import "../styles/features/roster-layout.css";
 import "../styles/features/agents.css";
 

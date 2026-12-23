@@ -1,6 +1,5 @@
 @import "./chat-header.css";
 @import "./chat-messages.css";
-@import "./chat-automation.css";
 
 /* An agent turn's header row — mark, name, time — sits on grid row 1; the
    answer spans the full column beneath it, flush with the mark's leading edge

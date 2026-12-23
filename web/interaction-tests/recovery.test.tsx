@@ -133,3 +133,33 @@ it("shows pending deletion until the backend confirms completion", async () => {
 });
 
 function useTestMutations() { return { deleteSessionMutation: useDeleteSessionMutation(), submitThreadMessageMutation: useSubmitThreadMessageMutation() }; }
+
+it.each(["stream", "snapshot", "late stream", "invalid run ID", "other message", "offline"])("checks an uncertain continuation against the %s", async source => {
+  const { client, wrapper } = setup();
+  const input = threadMessageInput({ text: "Continue", addressAgentIds: [], userMessageId: "evt_new" });
+  const snapshot = session("existing", [{
+    type: "user.message", id: source === "other message" ? "evt_old" : input.userMessageId, text: input.text,
+    ...(source === "late stream" ? {} : { messageRunRequestId: source === "invalid run ID" ? 42 : "sent-run" }),
+  }]) as RelaySession;
+  const lost = new TypeError("Response lost");
+  vi.mocked(submitThreadMessage).mockRejectedValueOnce(lost);
+  vi.mocked(getSession).mockClear();
+  if (source === "stream") client.setQueryData(["thread-detail", snapshot.id], snapshot);
+  else if (source === "late stream") vi.mocked(getSession).mockImplementationOnce(async () => {
+    client.setQueryData(["thread-detail", snapshot.id], { ...snapshot, messageRunRequestId: "previous" });
+    return session(snapshot.id) as RelaySession;
+  });
+  else if (source === "offline") vi.mocked(getSession).mockRejectedValueOnce(new Error("offline"));
+  else vi.mocked(getSession).mockResolvedValueOnce(snapshot);
+  const { result } = renderHook(useSubmitThreadMessageMutation, { wrapper });
+  await act(async () => {
+    const sent = result.current.mutateAsync({ sessionId: snapshot.id, input });
+    if (source === "other message" || source === "offline") await expect(sent).rejects.toBe(lost);
+    else {
+      await expect(sent).resolves.toMatchObject(snapshot);
+      expect((await sent).messageRunRequestId).toBe(source === "stream" || source === "snapshot" ? "sent-run" : undefined);
+    }
+  });
+  expect(getSession).toHaveBeenCalledTimes(source === "stream" ? 0 : 1);
+  client.clear();
+});

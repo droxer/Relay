@@ -1,0 +1,83 @@
+# Verification and handoff
+
+For behavior changes, add or update focused tests and run `npm test`.
+For web changes also run `make test-e2e` (builds the export, then the Playwright
+suite incl. the load/render budgets in `web/e2e/performance.spec.ts`).
+For phone layout or touch changes also run `npm run test:phone -w web`: the
+same layout contracts (`web/e2e/surfaceLayout.spec.ts`) on WebKit as an iPhone
+and Chromium as an Android phone, against the already-built export.
+
+The backend suite runs under pytest-xdist by default (`addopts` in
+`backend/pyproject.toml`: `-n auto --dist loadfile`, one worker per CPU, a
+file's tests kept together). Every test owns its `tmp_path`, its SQLite file,
+or its own Postgres schema, so parallel workers do not collide. Run it with
+`make backend-test` or `uv run --project backend --extra dev pytest backend/tests`;
+add `-n0` for a serial run when debugging a failure that only appears under
+load.
+
+Before handing off, check:
+
+1. TypeScript compiles.
+2. Existing backend, handoff, provider, daemon, supervisor, and web tests pass.
+3. Terminal rendering tests still prove Claude/Codex JSONL is not printed raw.
+4. Pi command generation remains compatible with old and new Pi CLI versions.
+5. For daemon-affecting changes, verify the diff includes a higher `relay-daemon`
+   version and the same new version in the lockfile. Report the old and new
+   versions at handoff.
+
+Test focus:
+
+- `packages/relay-core/tests/handoff.test.ts`: prompt construction, stream
+  rendering, and regression guards — must continue to prove no raw JSONL leaks
+  through and that review prompts/commands omit verdict markers and feedback
+  injection.
+- `packages/relay-daemon/tests/daemon.test.ts`: daemon registration, command
+  polling, and agent execution.
+- `backend/tests/`: Python controller, event store behavior, HTTP API,
+  backend and daemon registry (auth, persistence, revival, cancellation), task
+  scheduler/routine promotion, dashboard endpoints, and session token usage.
+- `web/tests/status.test.ts`: web daemon-node status derivation and local-node
+  claiming behavior.
+- `web/tests/agentStream.test.ts`, `web/tests/messageBlock.test.ts`,
+  `web/tests/tokenUsage.test.ts`, `web/tests/manageAgents.test.ts`,
+  `web/tests/workspaceHome.test.ts`: web component and utility unit tests.
+
+Tests use Node's built-in `node:test` runner with `describe`/`it`; a vitest
+pass over the same files surfaces a spurious "No test suite found" line but
+real assertions are reported correctly under either runner.
+
+## Verification by Surface
+
+Run the narrowest relevant test first, then the complete suites before handoff.
+
+```bash
+# Python backend
+UV_CACHE_DIR=.uv-cache uv run --project backend --extra dev pytest backend/tests/path/to/test.py -q
+
+# Compile TypeScript tests and run selected built tests
+npx tsc -p packages/tsconfig.json
+node --test dist/web/tests/status.test.js
+
+# Production web type/build check
+npm run build -w web
+
+# Full repository suites
+npm run test:py
+npm run test:ts
+
+# Database migration
+make backend-migrate
+
+# Repository hygiene
+git diff --check
+```
+
+Use the owning test area:
+
+- `backend/tests/api/` for HTTP authorization and response behavior;
+- `backend/tests/unit/` for stores, controllers, migrations, and schedulers;
+- `packages/*/tests/` for protocol, daemon, supervisor, and chat behavior;
+- `web/tests/` for cache merges, domain utilities, rendering contracts, and
+  source-level UI invariants;
+- `backend/tests/unit/test_schema_drift.py` for migrated PostgreSQL schema
+  versus SQLAlchemy metadata.

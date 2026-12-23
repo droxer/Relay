@@ -53,7 +53,7 @@ Relay 後端負責安排任務、記錄結果。常駐程式在你選擇的裝�
 ### 組建 AI 團隊，安排分工
 
 - **智慧體。** 接受就緒執行時提供的預設智慧體，或建立自己的智慧體。可以選擇電腦、執行時、模型策略與角色，設定資歷級別和指令，查看可用狀態與活動，並設定允許接收委派工作的同伴智慧體。[智慧體](docs/guides/agents.md) · [委派權限](docs/api.md#agent-delegation-permissions)
-- **直接委派與故障自動移交。** 無需預先建立工作流程，智慧體即可在同一台電腦與同一工作區內將限定範圍的子工作直接委派給其他符合條件的智慧體，待其完成後收回結果並核查驗收。當常駐程式確認執行時失敗後，Relay 可以自動將下一輪移交給其他符合條件的智慧體（優先切換不同執行時），並附帶失敗資訊與先前輸出繼續推進。專案內的委派與移交始終限定在已啟用的專案成員名單內。[委派與移交](docs/guides/automations.md#delivery-and-recovery) · [領域詞彙表](CONTEXT.md#language)
+- **直接委派與故障自動移交。** 無需預先建立工作流程，智慧體即可在同一台電腦與同一工作區內將限定範圍的子工作直接委派給其他符合條件的智慧體，待其完成後收回結果並核查驗收。當常駐程式確認執行時失敗後，Relay 可以自動將下一輪移交給其他符合條件的智慧體（優先切換不同執行時），並附帶失敗資訊與先前輸出繼續推進。專案內的委派與移交始終限定在已啟用的專案成員名單內。[委派與移交](docs/guides/automations.md#delivery-and-recovery) · [領域詞彙表](GLOSSARY.md#language)
 - **自訂工作流程。** 為專案或單台電腦上的獨立工作建立可重複使用的步驟。為每一步指定智慧體、指令、驗收條件和選用的人工核准。審查要求修改時，可以依設定的次數上限重複步驟。支援的 BoxLite 電腦還能在隔離的工作區副本中執行平行階段與獨立審查。[工作流程指南](docs/guides/team-workflows.md)
 - **工作流程執行。** 可以直接啟動專案工作流程，也可以將工作流程指派給任務和自動化。在執行記錄中查看流程圖、核准步驟並重試失敗的步驟。已儲存的舊版團隊與預先定義工作流程指派仍可透過相容流程執行。[工作流程執行](docs/guides/team-workflows.md#execution) · [舊版團隊相容性](docs/guides/team-workflows.md#unified-entry-and-compatibility)
 - **技能。** 瀏覽公開技能、發佈私人或公開技能、上傳技能套件或從 GitHub 匯入。可以預覽技能檔案並匯出 ZIP 套件。版本歷史保留每次發佈的內容，你可以將某個版本設為穩定版，並將穩定版、最新版或指定版本指派給智慧體、專案或其他支援的範圍。[技能指南](docs/guides/skills.md)
@@ -61,7 +61,7 @@ Relay 後端負責安排任務、記錄結果。常駐程式在你選擇的裝�
 ### 追蹤進度、處理核准與審閱
 
 - **首頁。** 集中查看待回答的問題、待核准的請求和待審閱的結果，以及正在執行或已就緒的工作、即將到期的任務、阻礙事項、專案進度和個人用量。
-- **活動與會話。** 瀏覽各電腦與專案的會話、任務執行和自動化執行。追蹤即時輸出，重開歷史會話或修改標題。可以用 `@` 提及智慧體、附加圖片、將後續訊息加入佇列並編輯，或向支援的執行傳送即時指令。可以將建議的下一步建立為任務。[即時活動](docs/api.md#live-thread-activity) · [訊息佇列](CONTEXT.md#thread-message-queue) · [圖片附件](docs/api.md#thread-image-attachments)
+- **活動與會話。** 瀏覽各電腦與專案的會話、任務執行和自動化執行。追蹤即時輸出，重開歷史會話或修改標題。可以用 `@` 提及智慧體、附加圖片、將後續訊息加入佇列並編輯，或向支援的執行傳送即時指令。可以將建議的下一步建立為任務。[即時活動](docs/api.md#live-thread-activity) · [訊息佇列](GLOSSARY.md#thread-message-queue) · [圖片附件](docs/api.md#thread-image-attachments)
 - **人工介入與復原。** 回答結構化問題並核准工作流程步驟。可以逐一允許或拒絕工具請求，也可以對 Relay 管理的工具請求選擇自動允許。可以停止或重新執行，繼續支援的執行時會話，交接給其他智慧體，或確認失去連線的執行已結束。[任務工具權限](docs/api.md#task-tool-permissions) · [會話工具權限](docs/api.md#thread-tool-permissions) · [執行與復原](docs/api.md#thread-execution-and-deferred-deletion)
 - **工作區與產出。** 瀏覽專案檔案，開啟會話、任務和自動化執行產生的交付成果。可以預覽語法醒目提示的原始碼、Markdown、HTML、PDF、Office 檔案、圖片、音訊、影片、筆記本、表格、JSON、差異、Mermaid 圖、ZIP 內容和字型。後續工作和重試可以繼續使用原工作區，任務審閱會連結到記錄中的產出版本。[工作區與產出](docs/api.md#task-workspace-and-artifact-continuity) · [任務審閱](docs/api.md#task-review)
 
@@ -205,7 +205,7 @@ Grok Build 需要 Daemon 0.1.39 或更新版本。在已連線的電腦上執行
 ## 瞭解更多
 
 - [文件](docs/README.zh-TW.md) · [本機開發](docs/local-development.md) · [參與貢獻](CONTRIBUTING.md)
-- [領域術語](CONTEXT.md) · [系統架構](docs/system-architecture.md)
+- [領域術語](GLOSSARY.md) · [系統架構](docs/system-architecture.md)
 
 ## 授權
 

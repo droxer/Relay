@@ -97,7 +97,7 @@ export function AgentDelegationSettings({ agent, editable, admin = false, onChan
               onCheckedChange={(checked) => void save(checked ? [...custom, target.id] : custom.filter((id) => id !== target.id))} />
             {target.mark}
             <span id={nameId}>{target.name}</span>
-            {target.role ? <small>{target.role}</small> : null}
+            {target.role ? <small className="meta-text">{target.role}</small> : null}
           </label>
         );
       })}

@@ -33,6 +33,7 @@ from ...sessions.controller import SessionController
 from ...persistence.events import relay_task_event
 from ..runs.run_cursor import CLEARED_RUN_CURSOR
 from ..state import RegistryState
+from .discussion import admit_openings
 from ..workflow.guard import assert_workflow_runtime_supported
 
 
@@ -260,6 +261,7 @@ class RunAdmissionMixin(RegistryState):
         assignment = assignments[index] if index < len(assignments) else None
         if (
             assignment
+            and not request["state"].get("_relay_parallel_discussion")
             and not request.get("currentCommandId")
             and self.logical_assignment_validator
             and assignment.get("agentId")
@@ -303,6 +305,17 @@ class RunAdmissionMixin(RegistryState):
                         **activation_state,
                         "task_goal": task_goal,
                     }
+                manifest = activation_state.get(COLLABORATION_MANIFEST_STATE_KEY) or {}
+                if (manifest.get("deliberation") or {}).get("mode") == "open":
+                    session = self.store.get_session_header(request["sessionId"])
+                    if session.get("discussionPaused") or session.get("activeRoundId") != manifest["roundId"]:
+                        return request
+                    sandbox = self._delivery_sandbox(request["nodeId"]) or {}
+                    if activation_state.get("_relay_parallel_discussion") or (
+                        (sandbox.get("maxConcurrentRuns") or 1) > 1
+                        and all(a.get("daemonNodeId") == request["nodeId"] for a in assignments)
+                    ):
+                        return admit_openings(self, request, patch, sandbox.get("maxConcurrentRuns") or 1)
                 activated = self.daemon_store.update_run_request_if_status(
                     request_id, "prepared", patch
                 )
@@ -360,7 +373,7 @@ class RunAdmissionMixin(RegistryState):
             ):
                 return None
             state = dict(request.get("state") or {})
-            if state.get("_relay_parallel_workflow") and any(
+            if (state.get("_relay_parallel_workflow") or state.get("_relay_parallel_discussion")) and any(
                 item.get("parentRequestId") == request_id
                 for item in self.daemon_store.list_active_run_requests(session_ids={request["sessionId"]})
             ):

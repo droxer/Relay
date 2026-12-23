@@ -1,5 +1,6 @@
 "use client";
 
+import "../../styles/features/workflow.css";
 import "../../styles/features/collab-style.css";
 
 import { useTranslation } from "react-i18next";

@@ -47,6 +47,11 @@
   transition: background var(--t-fast) var(--ease);
 }
 
+.agent-delegation-option > [data-slot="checkbox"],
+.agent-delegation-option > .agent-state {
+  flex-shrink: 0;
+}
+
 .agent-delegation-option .agent-state {
   width: var(--avatar-md);
   height: var(--avatar-md);

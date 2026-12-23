@@ -1,3 +1,6 @@
+import "../../styles/features/workflow.css";
+import "../../styles/features/composer-slip.css";
+import "../../styles/features/awaiting-input.css";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { WorkflowAttemptBinding, WorkflowRun } from "relay-core";
@@ -26,11 +29,6 @@ const ANSWER_MAX_CHARS = 4000;
 
 /** Something being written: the slip must not pull focus out of it. */
 const TYPING_TARGET = 'input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="dialog"], [role="menu"], [role="listbox"]';
-
-/** Whether a run needs its owner now: a gate, a step's question, or a blocked step. */
-export function workflowNeedsOwner(run: WorkflowRun | undefined): run is WorkflowRun {
-  return run?.status === "awaiting_approval" || run?.status === "awaiting_input" || run?.status === "blocked";
-}
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 

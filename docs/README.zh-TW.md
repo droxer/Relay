@@ -26,7 +26,7 @@
 - [本機開發](local-development.md)涵蓋環境設定、疑難排解與測試。
 - [API 參考](api.md)涵蓋瀏覽器路由與 HTTP 契約。
 - [程式碼導覽](CODEX-NAVIGATION-GUIDE.md)列出實作與測試入口。
-- [領域術語](../CONTEXT.md)與[智慧體指引](../AGENTS.md)說明共用詞彙及儲存庫規則。
+- [領域術語](../GLOSSARY.md)與[智慧體指引](../AGENTS.md)說明共用詞彙及儲存庫規則。
 - [設計系統](design-system.md)、[字型](guides/typography.md)、[產品標籤](guides/product-copy.md)與[品牌資源](../assets/brand/README.md)涵蓋介面設計。
 
 詳細指南以英文為準。

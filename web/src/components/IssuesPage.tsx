@@ -1,5 +1,6 @@
 "use client";
 
+import "../styles/features/tasks-workspace.css";
 import "../styles/features/backlog.css";
 
 
@@ -65,28 +66,19 @@ import {
   buildStatusBatchUpdates,
   buildTagBatchUpdates,
 } from "../lib/batchTaskActions";
-import {
-  batchOutcome,
-  EMPTY_TASK_SELECTION,
-  pruneSelection,
-  selectedTasks,
-  selectionCheckState,
-  selectRange,
-  toggleAllSelected,
-  toggleSelected,
-  type TaskSelection,
-} from "../lib/taskSelection";
+import { batchOutcome } from "../lib/taskSelection";
+import { useTaskSelection } from "../hooks/useTaskSelection";
 import { PageHeader } from "./PageHeader";
 import { ICON, NavProjects } from "./icons";
 import { PullToRefresh } from "./PullToRefresh";
 import { BoardEmpty } from "./BoardEmpty";
 import { TaskBoardHeaderActions } from "./TaskBoardHeaderActions";
-import { TaskDrawer } from "./task-board/TaskDrawer";
+import { TaskDrawer } from "./task-board/LazyTaskDrawer";
 import { TaskRecordView } from "./task-record/TaskRecordView";
 import { BacklogFiltersBar, BacklogViewToggle } from "./task-board/BacklogChrome";
 import { BacklogBoard } from "./task-board/BacklogBoard";
 import { BatchRecovery, type BatchFailures, type BatchUpdateAction } from "./task-board/BatchFailures";
-import { BatchAssigneeMenu, BatchDueMenu, BatchPriorityMenu, BatchStatusMenu, BatchTagsPopover } from "./task-board/BatchTaskActions";
+import { BatchEditMenus } from "./task-board/BatchTaskActions";
 import { TaskSelectAllCheckbox, TaskSelectionBar } from "./task-board/TaskSelection";
 import {
   activeFilterCount,
@@ -206,10 +198,8 @@ function IssuesPageView({
   const recordMirror = useRecordDrawerMirror(recordTaskId ?? null, recordTaskId ?? null);
   const drawerRecordId = recordMirror.record;
   const [failures, setFailures] = useState<BatchFailures | null>(null);
-  const [selection, setSelection] = useState<TaskSelection>(EMPTY_TASK_SELECTION);
   const [batchAction, setBatchAction] = useState<"move" | "update" | "delete" | null>(null);
   const batchBusy = batchAction !== null;
-  const selectionAnchorRef = useRef<string | null>(null);
 
   const projectName = useMemo(() => {
     const names = new Map(projects.map((project) => [project.id, project.name]));
@@ -301,17 +291,11 @@ function IssuesPageView({
       .filter((task) => !task.projectId || !readOnlyProjects.has(task.projectId))
       .map((task) => task.id);
   }, [onScreen, projects]);
-  const visibleSelection = useMemo(() => pruneSelection(selection, visibleIds), [selection, visibleIds]);
-  const selected = useMemo(() => selectedTasks(onScreen, visibleSelection), [onScreen, visibleSelection]);
+  const {
+    visibleSelection, selected, toggleTaskSelect, toggleAll, checkState, dropFromSelection, clearSelection,
+  } = useTaskSelection(onScreen, visibleIds);
   const movable = selected.filter((task) => issueNeedsProject(task) && task.status !== "done");
   const openProjects = projects.filter((project) => project.enabled && !project.archivedAt);
-
-  function toggleTaskSelect(taskId: string, shiftKey?: boolean): void {
-    setSelection((current) => shiftKey
-      ? selectRange(current, visibleIds, selectionAnchorRef.current, taskId)
-      : toggleSelected(current, taskId));
-    selectionAnchorRef.current = taskId;
-  }
 
   const openCreate = () => openForm({ ...emptyBacklogForm(currentUser), projectId: projectFilter ?? undefined });
 
@@ -363,14 +347,6 @@ function IssuesPageView({
   function moveTaskToLane(task: RelayTaskListItem, status: TaskWorkflowStage): void {
     if (rowContext(task).readOnly) return;
     inlineEdits?.changeStatus(task, status);
-  }
-
-  function dropFromSelection(ids: readonly string[]): void {
-    setSelection((current) => {
-      const next = new Set(current);
-      for (const id of ids) next.delete(id);
-      return next;
-    });
   }
 
   async function applyBatchUpdate(action: BatchUpdateAction, targets = selected): Promise<void> {
@@ -598,12 +574,9 @@ function IssuesPageView({
                 onSort={toggleSort}
                 selectAll={(
                   <TaskSelectAllCheckbox
-                    state={selectionCheckState(visibleSelection, visibleIds)}
+                    state={checkState}
                     label={t("issues.select_all")}
-                    onToggle={() => {
-                      selectionAnchorRef.current = null;
-                      setSelection((current) => toggleAllSelected(current, visibleIds));
-                    }}
+                    onToggle={toggleAll}
                   />
                 )}
                 selectedIds={visibleSelection}
@@ -623,7 +596,7 @@ function IssuesPageView({
             moving={batchAction === "move" || batchAction === "update"}
             deleteLabel={t("backlog.delete_selected")}
             onDelete={() => { void deleteSelected(); }}
-            onClear={() => { selectionAnchorRef.current = null; setFailures(null); setSelection(EMPTY_TASK_SELECTION); }}
+            onClear={() => { setFailures(null); clearSelection(); }}
             recovery={<BatchRecovery result={failures} busy={batchBusy}
               targets={failures?.projectId ? movable : selected}
               destination={openProjects.find(project => project.id === failures?.projectId)?.name}
@@ -637,29 +610,15 @@ function IssuesPageView({
             />}
             actions={(
               <>
-                <BatchStatusMenu tasks={selected} disabled={batchBusy}
-                  onSelect={(status) => { void applyBatchUpdate({ kind: "status", status }); }} />
-                <BatchPriorityMenu tasks={selected} disabled={batchBusy}
-                  onSelect={(priority) => { void applyBatchUpdate({ kind: "priority", priority }); }} />
-                <BatchAssigneeMenu
+                <BatchEditMenus
                   tasks={selected}
                   projects={projects}
                   agents={logicalAgents}
                   teams={teams}
                   assigneeUserId={currentUser.userId ?? currentUser.username}
-                  disabled={batchBusy}
-                  onSelect={(change, label) => { void applyBatchUpdate({ kind: "assignment", change, label }); }}
-                />
-                <BatchTagsPopover
-                  tasks={selected}
                   suggestions={tagOptions}
                   disabled={batchBusy}
-                  onSelect={(mode, tag) => { void applyBatchUpdate({ kind: "tags", mode, tag }); }}
-                />
-                <BatchDueMenu
-                  tasks={selected}
-                  disabled={batchBusy}
-                  onSelect={(dueDate) => { void applyBatchUpdate({ kind: "dueDate", dueDate }); }}
+                  onUpdate={applyBatchUpdate}
                 />
                 {movable.length ? (
                   <Select value="" onValueChange={(value) => { if (value) void moveSelected(value); }}>

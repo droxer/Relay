@@ -1,7 +1,10 @@
-import { useMemo } from "react";
+import { discussionStage } from "../lib/discussion";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { setDiscussionPaused } from "../api-client/sessions";
 import { parseAgentStream } from "../lib/agent-stream/parse";
 import { relayApiEndpoint } from "../lib/apiOrigin";
 import type { AgentName, RelaySession } from "../types";
@@ -55,9 +58,7 @@ function parseOutcomeSummary(summary: string): ParsedOutcome | null {
   };
 }
 
-type DiscussionRound = NonNullable<RelaySession["collaborationRounds"]>[number] & {
-  participantNames?: Record<string, string>;
-};
+type DiscussionRound = NonNullable<RelaySession["collaborationRounds"]>[number];
 
 type ParticipantEntry = {
   agentId: string;
@@ -98,6 +99,45 @@ function resolveParticipants(
   })).filter((entry) => Boolean(plan.participantNames?.[entry.agentId] || logicalAgentNames?.[entry.agentId] || (plan.assignments?.length ?? 0) > 0));
 }
 
+export function DiscussionProgress({ session }: { session: RelaySession }) {
+  const { t } = useTranslation();
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const plan = session.collaborationRounds?.at(-1);
+  if (!plan || plan.roundId !== session.activeRoundId || plan.deliberation?.mode !== "open") return null;
+  const runs = new Map(session.agentRuns.filter(run => !run.rewound).map(run => [run.assignmentId, run.status]));
+  const index = plan.assignments.findIndex(item => runs.get(item.assignmentId) !== "completed");
+  const current = plan.assignments[index];
+  if (!current) return null;
+  const paused = session.discussionPaused;
+  const active = plan.assignments.filter(item => runs.get(item.assignmentId) === "running");
+  const speaker = (active.length ? active : [current]).map(item => plan.participantNames?.[item.agentId]).filter(Boolean).join(", ");
+  const stage = discussionStage(current);
+  return (
+    <div className="deliberation-head">
+      <span className="deliberation-summary" role="status">
+        {speaker && <span translate="no">{speaker} · </span>}
+        {t(`deliberation.${stage}`)} · {plan.assignments.filter(item => runs.get(item.assignmentId) === "completed").length + 1}/{plan.assignments.length}
+        {paused && ` · ${t(active.length ? "deliberation.pausing" : "deliberation.paused")}`}
+      </span>
+      {!current.synthesizer || runs.get(current.assignmentId) !== "running" ? (
+        <Button type="button" size="xs" variant="outline" disabled={pending} onClick={async () => {
+          setFailed(false);
+          setPending(true);
+          try {
+            await setDiscussionPaused(session.id, plan.roundId, !paused);
+          } catch {
+            setFailed(true);
+          } finally {
+            setPending(false);
+          }
+        }}>{t(paused ? "deliberation.resume" : "deliberation.pause")}</Button>
+      ) : null}
+      {failed && <span role="alert">{t("deliberation.pause_error")}</span>}
+    </div>
+  );
+}
+
 export function DeliberationResult({
   session,
   logicalAgentNames,
@@ -111,7 +151,7 @@ export function DeliberationResult({
   const discussions = useMemo(() => {
     const starts = new Map<string, number>();
     for (const run of session?.agentRuns ?? []) {
-      if (run.assignmentId) starts.set(run.assignmentId, (starts.get(run.assignmentId) ?? 0) + 1);
+      if (!run.rewound && run.assignmentId) starts.set(run.assignmentId, (starts.get(run.assignmentId) ?? 0) + 1);
     }
     return (session?.collaborationRounds ?? []).filter((plan) => plan.deliberation).map((plan, index) => ({
       id: plan.roundId,
@@ -132,21 +172,23 @@ export function DeliberationResult({
   const threadId = session.id;
   const latest = discussions.at(-1);
   const rosterPlan = summary && last?.deliberation ? last : latest?.plan;
+  const open = rosterPlan?.deliberation?.mode === "open";
   const participants = resolveParticipants(rosterPlan, logicalAgentNames, logicalAgentImages, t);
 
   function downloads(item: (typeof discussions)[number]) {
+    const group = item.plan.deliberation?.mode === "open";
     const url = relayApiEndpoint(`/threads/${encodeURIComponent(threadId)}/deliberations/${encodeURIComponent(item.id)}/export`);
     return (
       <div key={item.id} className="deliberation-export-row">
         <span className="deliberation-export-label meta-text tabular-nums">{t("deliberation.export", { number: item.number })}</span>
         <div className="deliberation-export-links">
-          {Array.from({ length: item.count }, (_, index) => (
+          {!group && Array.from({ length: item.count }, (_, index) => (
             <a key={index} className="deliberation-export-link" href={`${url}?ballot=${index + 1}`} download>
               <ActionImport size={ICON.xs} aria-hidden="true" />
               <span>{t("deliberation.round", { number: index + 1 })}</span>
             </a>
           ))}
-          {item.count > 1 ? (
+          {group || item.count > 1 ? (
             <a className="deliberation-export-link" href={url} download>
               <ActionImport size={ICON.xs} aria-hidden="true" />
               <span>{t("deliberation.all")}</span>
@@ -169,7 +211,7 @@ export function DeliberationResult({
         {parsed ? (
           <Badge variant={statusStyle.badgeVariant} size="compact">
             <StateMark tone={statusStyle.tone} />
-            <span>{parsed.label}</span>
+            <span>{open && parsed.status ? t(`deliberation.status_${parsed.status}`) : parsed.label}</span>
           </Badge>
         ) : blocked ? (
           <Badge variant="warning" size="compact">
@@ -204,7 +246,7 @@ export function DeliberationResult({
                 </span>
                 {participant.isArbiter ? (
                   <Badge variant="neutral" size="compact">
-                    {t("deliberation.arbiter_tag")}
+                    {t(open ? "deliberation.moderator" : "deliberation.arbiter_tag")}
                   </Badge>
                 ) : null}
               </li>
@@ -261,7 +303,7 @@ export function DeliberationResult({
   );
 }
 
-export function discussionReply(agent: AgentName, stdout: string, t: TFunction) {
+export function discussionReply(agent: AgentName, stdout: string, t: TFunction, stage = "independent") {
   const last = [...parseAgentStream(agent, stdout)].reverse().find((segment) => segment.kind === "text");
   let reply: Record<string, unknown> | null;
   try {
@@ -287,7 +329,7 @@ export function discussionReply(agent: AgentName, stdout: string, t: TFunction) 
     <div className={`deliberation-reply${isArbiter ? " deliberation-reply--arbiter" : ""}`}>
       <div className="deliberation-reply-head">
         <Badge variant="neutral" size="compact">
-          {t(isArbiter ? "deliberation.arbiter_badge" : "deliberation.submission_badge")}
+          {t(stage !== "independent" ? `deliberation.${stage}` : isArbiter ? "deliberation.arbiter_badge" : "deliberation.submission_badge")}
         </Badge>
         {knownStatus ? (
           <Badge variant={style.badgeVariant} size="compact">

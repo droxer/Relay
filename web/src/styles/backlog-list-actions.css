@@ -67,8 +67,7 @@
     min-width: 6rem;
   }
 
-  .backlog-filter-chips > [data-slot="filters"] > [data-slot="popover-trigger"],
-  .backlog-display-trigger {
+  .backlog-filter-chips > [data-slot="filters"] > [data-slot="popover-trigger"] {
     order: -1;
     flex: none;
   }
@@ -108,8 +107,7 @@
     background: var(--control-fill);
   }
 
-  .backlog-filter-bar button[data-variant="outline"],
-  .backlog-display-trigger {
+  .backlog-filter-bar button[data-variant="outline"] {
     min-width: var(--touch-target);
     min-height: var(--touch-target);
   }

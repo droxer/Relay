@@ -168,3 +168,26 @@
     color: var(--ink-3);
   }
 }
+
+/* Named pill, not a bare glyph: the panel it opens holds both the project's
+   files and the thread's own output, so the control says which place it is. */
+.chat-artifacts-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--ink-2);
+  font: var(--type-label-strong);
+  letter-spacing: var(--type-label-strong-track);
+}
+
+.chat-artifacts-button[aria-expanded="true"] {
+  color: var(--ink-1);
+}
+
+.chat-artifacts-label {
+  white-space: nowrap;
+}
+
+/* Inline count chip on the pill. Neutral, because it reports how much is in
+   there — a filled ink badge read as an unseen-notification signal. The
+   recipe is the shared count chip in list-group.css (.list-group-count). */

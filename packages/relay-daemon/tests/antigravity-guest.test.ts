@@ -41,10 +41,10 @@ test("staged Antigravity launcher handles resume fallback, startup deadlines and
       const stallArgs = [...promptArgs, "RELAY_AGY_STARTUP_STALL"];
       await Promise.all([
         ...["fresh", "resumed"].map(mode => t.test(`${mode} prompt tolerates 16 seconds of silence`, async () => {
-          const resume = mode === "resumed" ? ["--resume", "previous"] : [];
+          const resume = mode === "resumed" ? ["--resume", "slow-resume"] : [];
           const delayed = await localProcessExecStream(launch.command, [
             ...promptArgs, "RELAY_AGY_DELAY_FIRST_UPDATE", ...resume,
-          ], { cwd: root, signal: AbortSignal.timeout(25_000) });
+          ], { cwd: root, signal: AbortSignal.timeout(40_000) });
           assert.equal(delayed.exit_code, 0, delayed.stderr);
           assert.equal(delayed.stdout.match(/relay\.runtime\.started/g)?.length, 1);
           assert.ok(delayed.stdout.includes(`"text":"${mode}"`));
@@ -56,7 +56,7 @@ test("staged Antigravity launcher handles resume fallback, startup deadlines and
             cwd: root, signal: AbortSignal.timeout(deadlineMs + 8_000),
           });
           assert.equal(stalled.exit_code, 1);
-          assert.match(stalled.stderr, /Antigravity ACP did not start in time/);
+          assert.match(stalled.stderr, /Antigravity sent no prompt update within 30 seconds/);
           assert.ok(performance.now() - start >= deadlineMs);
           assert.doesNotMatch(stalled.stdout, /relay\.runtime\.started/);
         }),
@@ -72,7 +72,7 @@ test("staged Antigravity launcher handles resume fallback, startup deadlines and
           const [code] = await once(child, "close");
           assert.equal(code, 130, stderr);
           assert.match(stderr, /Antigravity ACP: SIGTERM/);
-          assert.doesNotMatch(stdout, /relay\.runtime\.started|did not start in time/);
+          assert.doesNotMatch(stdout, /relay\.runtime\.started|within 30 seconds|timed out/);
         }),
       ]);
     } finally {

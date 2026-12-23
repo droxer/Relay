@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { useCopyFeedback } from "../../hooks/useCopyFeedback";
 import { useTranslation } from "react-i18next";
 import { LANDING_INSTALL_COMMANDS, type LandingInstallPlatform } from "../../lib/landing";
 import { ActionApprove, ActionCopy, ICON } from "../icons";
@@ -14,29 +15,9 @@ const PLATFORMS: readonly { id: LandingInstallPlatform; labelKey: string }[] = [
 export function LandingInstallCommand() {
   const { t } = useTranslation();
   const [platform, setPlatform] = useState<LandingInstallPlatform>("unix");
-  const [copied, setCopied] = useState(false);
-  const timerRef = useRef<number | null>(null);
+  const { copiedField, copy } = useCopyFeedback(2000);
+  const copied = copiedField === platform;
   const active = LANDING_INSTALL_COMMANDS[platform];
-
-  useEffect(() => () => {
-    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-  }, []);
-
-  function selectPlatform(next: LandingInstallPlatform) {
-    setPlatform(next);
-    setCopied(false);
-  }
-
-  async function handleCopy() {
-    try {
-      await navigator.clipboard?.writeText(active.command);
-      setCopied(true);
-      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-      timerRef.current = window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard access can be unavailable in restricted contexts.
-    }
-  }
 
   return (
     <div className="landing-quickstart" id="landing-quickstart" aria-labelledby="landing-quickstart-title">
@@ -52,15 +33,14 @@ export function LandingInstallCommand() {
           <span className="landing-install-label" id="landing-install-label">
             {t("landing.install_label")}
           </span>
-          <div className="landing-install-tabs inline-flex items-center gap-(--sp-1)" role="tablist" aria-label={t("landing.install_label")}>
+          <div className="landing-install-tabs inline-flex items-center gap-(--sp-1)" role="group" aria-label={t("landing.install_label")}>
             {PLATFORMS.map((item) => (
               <button
                 key={item.id}
                 type="button"
-                role="tab"
-                aria-selected={platform === item.id}
+                aria-pressed={platform === item.id}
                 className="landing-install-tab"
-                onClick={() => selectPlatform(item.id)}
+                onClick={() => setPlatform(item.id)}
               >
                 {t(item.labelKey)}
               </button>
@@ -76,7 +56,7 @@ export function LandingInstallCommand() {
             className="landing-install-copy"
             aria-label={copied ? t("landing.install_copied") : t("landing.install_copy")}
             title={copied ? t("landing.install_copied") : t("landing.install_copy")}
-            onClick={() => void handleCopy()}
+            onClick={() => void copy(platform, active.command)}
           >
             {copied ? <ActionApprove size={ICON.sm} /> : <ActionCopy size={ICON.sm} />}
             <span className="landing-install-copy-text" aria-live="polite">

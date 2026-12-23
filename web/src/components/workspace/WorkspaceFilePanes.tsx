@@ -1,5 +1,7 @@
 "use client";
 
+import "../../styles/features/workspace-files.css";
+import "../../styles/features/file-preview.css";
 import "../../styles/features/workspace-file-panes.css";
 import type { ComponentProps, ReactNode } from "react";
 import { useTranslation } from "react-i18next";

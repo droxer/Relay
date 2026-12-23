@@ -1,5 +1,6 @@
 "use client";
 
+import "../styles/features/computer-presence.css";
 import { useMemo, useState, type ReactNode } from "react";
 import { useKeyChange } from "../hooks/useKeyChange";
 import { useQueueClock } from "../hooks/useQueueClock";

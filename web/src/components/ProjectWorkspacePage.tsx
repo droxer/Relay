@@ -1,5 +1,6 @@
 "use client";
 
+import "../styles/features/project-identity.css";
 import "../styles/features/project-page.css";
 import "../styles/features/workspace-dossier.css";
 

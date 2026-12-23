@@ -48,3 +48,23 @@ export function parseRecordTab(value: string | null, variant: RecordVariant): Re
   const tab = (value && LEGACY_RECORD_TABS[variant][value]) || value;
   return tabs.includes(tab as RecordTab) ? (tab as RecordTab) : defaultRecordTab(variant);
 }
+
+/**
+ * A run carries its routine's title, so a run page and its routine page would
+ * otherwise be two records with one name. The date it was scheduled for is
+ * what tells them apart.
+ */
+export function recordTitle(
+  task: RelayTaskListItem,
+  parentRoutine: { id: string; title: string } | undefined,
+  locale: string,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string {
+  if (!parentRoutine) return task.title;
+  const when = task.scheduledFor ?? task.createdAt;
+  const date = new Date(when);
+  const label = Number.isNaN(date.getTime())
+    ? when
+    : new Intl.DateTimeFormat(locale || undefined, { month: "short", day: "numeric" }).format(date);
+  return t("record.run_of", { date: label });
+}

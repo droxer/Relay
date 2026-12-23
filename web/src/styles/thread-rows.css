@@ -28,17 +28,6 @@
 
 .project-name-input { min-height: var(--control-h); }
 .project-computer-select { min-height: var(--control-h); }
-.project-empty-hint {
-  margin: 0;
-  padding: var(--sp-3) var(--sp-4);
-  border: var(--well-dashed);
-  border-radius: var(--r-3);
-  color: var(--ink-3);
-  font: var(--type-body);
-  letter-spacing: var(--type-body-track);
-  line-height: var(--leading-normal);
-}
-
 .conversation-row {
   /* Shell (position, flex, radius, no-overflow note, hover) is `.rail-row`
      in shell.css; only the row's own sizing and ink live here. */

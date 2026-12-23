@@ -1,9 +1,4 @@
 /* A titled section with its action in the head — Members uses it. */
-.project-general-section {
-  display: grid;
-  min-width: 0;
-}
-
 .project-general-section-head {
   display: flex;
   align-items: center;
@@ -86,19 +81,6 @@ button.project-member-row:hover {
 .project-member-row .agent-state {
   width: var(--avatar-lg);
   height: var(--avatar-lg);
-}
-
-.project-member-row-meta {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-1-5);
-  min-width: 0;
-  overflow: hidden;
-  color: var(--ink-3);
-  font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .project-member-row-duty {

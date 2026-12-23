@@ -1,5 +1,6 @@
 "use client";
 
+import "../../styles/features/computer.css";
 import type { ComponentProps } from "react";
 import type { DaemonHostOs } from "relay-core";
 import type { ControlPanelDaemonNodeRecord } from "../../types";

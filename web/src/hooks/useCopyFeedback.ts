@@ -1,29 +1,25 @@
 import { useEffect, useRef, useState } from "react";
-import { COPY_FEEDBACK_MS, copyText } from "../components/admin/helpers";
+import { copyText } from "../lib/clipboard";
 
-export function useCopyFeedback() {
-  const [copiedField, setCopiedField] = useState<string | null>(null);
-  const timerRef = useRef<number | null>(null);
+export function useCopyFeedback(duration = 1400) {
+  const [feedback, setFeedback] = useState<{ field: string } | null>(null);
+  const attempt = useRef(0);
 
-  useEffect(() => () => {
-    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-  }, []);
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = window.setTimeout(() => setFeedback(null), duration);
+    return () => window.clearTimeout(timer);
+  }, [duration, feedback]);
 
   async function copy(field: string, value: string) {
+    const current = ++attempt.current;
     try {
       await copyText(value);
+      if (current === attempt.current) setFeedback({ field });
     } catch {
-      // Clipboard write denied (permissions, focus) — leave the button in its
-      // uncopied state instead of claiming success.
-      return;
+      if (current === attempt.current) setFeedback(null);
     }
-    setCopiedField(field);
-    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-    timerRef.current = window.setTimeout(
-      () => setCopiedField((current) => (current === field ? null : current)),
-      COPY_FEEDBACK_MS,
-    );
   }
 
-  return { copiedField, copy };
+  return { copiedField: feedback?.field ?? null, copy };
 }

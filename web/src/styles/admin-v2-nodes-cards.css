@@ -240,15 +240,6 @@
   color: var(--ink-3);
 }
 
-.adm-cred-hint {
-  display: block;
-  margin-top: var(--sp-0-5);
-  font: var(--type-body);
-  letter-spacing: var(--type-body-track);
-  color: var(--ink-3);
-  line-height: var(--leading-snug);
-}
-
 /* Wraps, and identity carries a flex-basis floor. Held on one line the status
    column took its width first and the identity column absorbed the whole
    shortfall, so a card's PRIMARY label truncated to keep a secondary pill

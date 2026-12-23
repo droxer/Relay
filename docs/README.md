@@ -26,7 +26,7 @@
 - [Local development](local-development.md) covers setup, troubleshooting, and tests.
 - [API reference](api.md) covers browser routes and HTTP contracts.
 - [Code navigation](CODEX-NAVIGATION-GUIDE.md) maps the implementation and test entry points.
-- [Domain glossary](../CONTEXT.md) and [agent instructions](../AGENTS.md) describe shared terminology and repository rules.
+- [Domain glossary](../GLOSSARY.md) and [agent instructions](../AGENTS.md) describe shared terminology and repository rules.
 - [Design system](design-system.md), [typography](guides/typography.md), [product labels](guides/product-copy.md), and [brand assets](../assets/brand/README.md) cover the UI.
 
 ## Product direction and decisions

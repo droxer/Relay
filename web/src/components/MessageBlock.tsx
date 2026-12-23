@@ -1,3 +1,9 @@
+import "../styles/features/speaker-mark.css";
+import "../styles/features/user-message.css";
+import "../styles/features/chat-automation.css";
+import "../styles/features/message-images.css";
+import "../styles/features/chat.css";
+import "../styles/features/artifact.css";
 import "../styles/features/workspace-dossier.css";
 import "../styles/features/run-receipt.css";
 import "../styles/features/agent-stream.css";
@@ -216,7 +222,7 @@ function ArtifactChip({ artifact, sessionId, onOpenArtifact }: { artifact: Relay
 
 type MessageBlockProps = {
   /** Task and automation threads keep a receipt for ordinary successful turns. */
-  discussion?: boolean;
+  discussion?: "opening" | "reply" | "summary" | "independent";
   showCompletionReceipt?: boolean;
   waitingForAnswer?: boolean;
   slotLabel?: string;
@@ -365,7 +371,7 @@ export const MessageBlock = memo(function MessageBlock({
       roleLevel: message.roleLevel ?? runIdentity?.roleLevel,
     };
     const submission = discussion && !message.streaming && !message.stderr && message.outcome === "completed"
-      ? discussionReply(message.agent, message.stdout, t) : null;
+      ? discussionReply(message.agent, message.stdout, t, discussion) : null;
     const receipt = message.outcome === "completed" && !showCompletionReceipt && !waitingForAnswer
       ? null
       : runReceipt(message);
@@ -444,12 +450,12 @@ export const MessageBlock = memo(function MessageBlock({
               stderr={message.stderr}
               streaming={message.streaming}
               retryDisabled={retryDisabled}
-              onRetry={onRetryAgent}
+              onRetry={discussion ? undefined : onRetryAgent}
               onMention={onMentionAgent && logicalName && message.agentId && mentionableAgentIds?.has(message.agentId)
                 ? () => onMentionAgent(logicalName)
                 : undefined}
               resumable={message.resumable}
-              onResume={onResumeAgent}
+              onResume={discussion ? undefined : onResumeAgent}
             />
           </footer>}
           {!message.streaming && !message.continued && stepFollowUp ? (

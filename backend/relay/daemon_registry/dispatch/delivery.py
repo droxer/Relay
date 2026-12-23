@@ -181,7 +181,8 @@ class AssignmentDeliveryMixin(RegistryState):
                 self._note_capacity_wait(run_request, index, node_runs, reason="workspace-busy")
                 return False
             if not node_accepts_run(
-                sandbox, active_runs=node_runs, session_id=run_request["sessionId"],
+                sandbox, active_runs=node_runs,
+                session_id=None if run_request.get("parentRequestId") else run_request["sessionId"],
                 executor_kind=assignment["executorKind"]
             ):
                 # Preserve the admitted request and assignment index. Recovery

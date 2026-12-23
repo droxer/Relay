@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { TasksWorkspace } from "../src/components/TasksWorkspace";
 import { RoutinesPage } from "../src/components/RoutinesPage";
 import { useRelayData, TASKS_QUERY_KEY } from "../src/hooks/useRelayData";
@@ -40,6 +40,9 @@ function Page({ automation }: { automation: boolean }) {
     recordTaskId: null, onOpenRecord: noop, onOpenThread: noop, isRefreshing: data.isRefreshing, onRefresh: data.refresh };
   return automation ? <RoutinesPage {...props} /> : <TasksWorkspace {...props} projectsStatus={data.projectsStatus} />;
 }
+// Keep cold module transformation outside the interaction timeout.
+beforeAll(async () => { await import("../src/components/task-board/TaskDrawer"); });
+
 beforeEach(() => {
   vi.mocked(listTasks).mockReset().mockResolvedValue({ tasks: [] });
   vi.mocked(createTask).mockReset();
@@ -72,7 +75,7 @@ it.each([
   }) as RelayTask);
 
   fireEvent.click(screen.getAllByRole("button", { name: automation ? "routine.new" : "issues.new_issue" })[0]);
-  fireEvent.change(screen.getByRole("textbox", { name: "backlog.title_field" }), { target: { value: "New visible record" } });
+  fireEvent.change(await screen.findByRole("textbox", { name: "backlog.title_field" }), { target: { value: "New visible record" } });
   if (target === "workflow") {
     fireEvent.click(screen.getByRole("radio", { name: "backlog.assignment_kind_workflow" }));
     const picker = screen.getByRole("combobox", { name: "workflow.select_workflow" });

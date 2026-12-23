@@ -187,12 +187,6 @@
   white-space: nowrap;
 }
 
-.composer-images, .message-images {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-3);
-  padding-block: var(--sp-2);
-}
 .composer-image {
   display: flex;
   flex-direction: column;
@@ -208,5 +202,3 @@
 }
 .composer-images { padding: var(--sp-3) var(--composer-inline) 0; }
 .composer-image-status { margin: 0; padding: var(--sp-2) var(--composer-inline); font-size: var(--text-sm); }
-.message-images a { display: block; max-width: 100%; }
-.message-images img { display: block; max-width: min(100%, 24rem); max-height: 20rem; object-fit: contain; border-radius: var(--r-2); }

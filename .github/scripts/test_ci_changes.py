@@ -1,5 +1,6 @@
 """Exercise CI suite selection and its conservative diff fallback."""
 
+import json
 import unittest
 from unittest.mock import patch
 
@@ -29,6 +30,23 @@ class SuiteSelectionTests(unittest.TestCase):
             with self.subTest(path=path):
                 selected = suites([path])
                 self.assertEqual(selected, dict(zip(("python", "typescript", "web", "concurrency"), expected)))
+
+    @patch("ci_changes.subprocess.check_output")
+    def test_daemon_release_only_skips_web_for_version_only_lock_changes(self, git):
+        paths = b"package-lock.json\0packages/relay-daemon/package.json\0packages/relay-daemon/src/index.ts\0"
+        event = {"pull_request": {"base": {"sha": "base"}, "head": {"sha": "head"}}}
+
+        def lock(version, dependency):
+            return json.dumps({"packages": {
+                "packages/relay-daemon": {"version": version},
+                "node_modules/example": {"version": dependency},
+            }}).encode()
+
+        for after, web in [(lock("2", "1"), False), (lock("2", "2"), True), (b"invalid", True)]:
+            with self.subTest(after=after):
+                git.side_effect = [paths, b"ancestor\n", lock("1", "1"), after]
+                selected = suites(changed_paths("pull_request", event))
+                self.assertEqual(selected, {"python": True, "typescript": True, "web": web, "concurrency": True})
 
     def test_unknown_diff_runs_all_suites(self):
         self.assertTrue(all(suites(None).values()))

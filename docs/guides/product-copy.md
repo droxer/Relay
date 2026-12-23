@@ -1,6 +1,6 @@
 # Product labels
 
-Use [CONTEXT.md](../../CONTEXT.md) for domain meanings. These conventions apply to
+Use [GLOSSARY.md](../../GLOSSARY.md) for domain meanings. These conventions apply to
 visible labels, accessible names, help text, and all supported languages.
 Translation keys and wire names may retain historical wording.
 

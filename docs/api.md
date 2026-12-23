@@ -558,7 +558,10 @@ Reuse the original message ID and idempotency key when retrying the same send.
 Accepted keyed sends keep their receipt in the Thread event log, so a replay
 still acknowledges the original send after daemon run requests are pruned.
 The response includes `messageRunRequestId` for that original send, even if the
-Thread has since moved on to another run. Pass it as `expectedRunRequestId` to
+Thread has since moved on to another run. If the response is lost, the
+`user.message` event with the same `userMessageId` can also carry
+`messageRunRequestId`. Older events may omit it. Never use the ID of a
+different turn. Pass the original ID as `expectedRunRequestId` to
 the cancellation endpoint to stop that request only. If it is no longer active,
 the endpoint returns the current Thread without pausing its Queue or stopping a
 different run. A send recorded before durable receipts were introduced can
@@ -652,6 +655,30 @@ or `review`; omitting `addressAgentId` addresses the current room. Recovery
 `kind` is `rerun` or `handoff`. The backend resolves membership, executor,
 placement, and immutable round assignments; clients do not send those transport
 details.
+
+For a text-only discussion, send `intent: "discuss"`, the participant
+`addressAgentIds` (or a Team via `addressTeamId`), and `deliberation`.
+When addressing a Team, include its selected participant IDs in
+`deliberation.teamAgentIds` to reject a changed roster with 409.
+Open discussion uses `{"mode":"open","arbiterAgentId":"…","maxRounds":2}`.
+The moderator must be one of 2–6 eligible Codex, Claude or Pi Agents.
+The conductor schedules independent openings concurrently within Computer
+and runtime limits. After all openings finish, each participant replies in
+roster order and the moderator summarizes. Only validated positions and
+evidence are shared between participants. Each turn receives the same bounded
+excerpt of prior Thread messages and completed discussion summaries.
+To repeat a discussion, send a new discussion message. Ordinary rerun and
+resume requests for a discussion return 409. The two stages form one export with `opening` and `reply`
+submissions and one decision. Omitting `mode` or using `"independent"` keeps
+the independent ballot protocol (2–12 participants, 1–5 ballots).
+
+The owner can send `PUT /threads/{id}/deliberations/{roundId}/pause` with
+`{"paused":true}` to hold the next turn, or `{"paused":false}` to resume.
+Active turns finish. The Thread remains running and projects
+`discussionPaused` from `discussion.pause`. A stale or inactive round
+returns 409. The usual Thread cancellation also stops a paused discussion.
+Download the settled discussion at
+`GET /threads/{id}/deliberations/{roundId}/export`.
 
 Recovery returns the complete Thread by default. Pass `?view=compact` for the
 current Thread state, execution phase, and recent transcript window. To page

@@ -5,7 +5,7 @@ import { asRecord, contentText, MethodNotFound, withAcpChild } from "./acp-conne
 import { answerPermissionRequest, isPromptUpdate, RunJsonWriter, SessionUpdateTranslator } from "./acp-session-updates.js";
 import { askBroker, LiveMessageDeliveryUnknown, listenForLiveMessages, runtimeEnv, connectionServers } from "./protocol.js";
 
-// Startup includes session setup and the first Gemini prompt update.
+// Session setup and the first Gemini response each get a full timeout.
 const ANTIGRAVITY_STARTUP_TIMEOUT_MS = 30_000;
 const MAX_DIAGNOSTIC_CHARS = 512;
 const QUOTA_REFUSAL = /^(?:⚠️?\s*)?Individual quota reached\.(?:\s+Please upgrade your subscription to increase your limits\.)?(?:\s+Resets in [\d.hms ]+\.?)?$/i;
@@ -46,7 +46,9 @@ async function main(): Promise<void> {
   process.once("SIGTERM", () => stop.abort(new Error("SIGTERM")));
   process.once("SIGINT", () => stop.abort(new Error("SIGINT")));
   const startup = new AbortController();
-  const timer = setTimeout(() => startup.abort(new Error("Antigravity ACP did not start in time.")), ANTIGRAVITY_STARTUP_TIMEOUT_MS);
+  let timer = setTimeout(() => {
+    startup.abort(new Error("Antigravity session setup timed out after 30 seconds."));
+  }, ANTIGRAVITY_STARTUP_TIMEOUT_MS);
   const asks = new AbortController();
   const writer = new RunJsonWriter(process.stdout);
   const translator = new SessionUpdateTranslator(writer);
@@ -120,6 +122,10 @@ async function main(): Promise<void> {
       }
       writer.session(sessionId);
       if (values.model) await connection.request("session/set_model", { sessionId, modelId: values.model });
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        startup.abort(new Error("Antigravity sent no prompt update within 30 seconds."));
+      }, ANTIGRAVITY_STARTUP_TIMEOUT_MS);
       promptSent = true;
       const turn = connection.request("session/prompt", { sessionId, prompt });
       let acceptingSteer = true;

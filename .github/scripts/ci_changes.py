@@ -6,13 +6,28 @@ import subprocess
 from pathlib import Path
 
 
+def only_daemon_version_changed(base: str, head: str) -> bool:
+    def read_lock(ref: str) -> tuple[dict, str]:
+        lock = json.loads(subprocess.check_output(["git", "show", f"{ref}:package-lock.json"]))
+        version = lock["packages"]["packages/relay-daemon"].pop("version")
+        return lock, version
+
+    try:
+        before, old = read_lock(base)
+        after, new = read_lock(head)
+    except (subprocess.CalledProcessError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+    return isinstance(old, str) and isinstance(new, str) and old != new and before == after
+
+
 def changed_paths(event_name: str, event: dict) -> list[str] | None:
     if event_name == "pull_request":
         base = event["pull_request"]["base"]["sha"]
         head = event["pull_request"]["head"]["sha"]
         revision = f"{base}...{head}"
     elif event_name == "push" and event.get("before", "").strip("0"):
-        revision = f"{event['before']}..{event['after']}"
+        base, head = event["before"], event["after"]
+        revision = f"{base}..{head}"
     else:
         return None  # Manual runs and new branches exercise everything.
     try:
@@ -21,7 +36,17 @@ def changed_paths(event_name: str, event: dict) -> list[str] | None:
         )
     except subprocess.CalledProcessError:
         return None  # A force push may leave the previous commit unavailable.
-    return [os.fsdecode(path) for path in result.split(b"\0") if path]
+    paths = [os.fsdecode(path) for path in result.split(b"\0") if path]
+    if "package-lock.json" in paths and "packages/relay-daemon/package.json" in paths:
+        # The daemon manifest already selects Python, TypeScript and concurrency.
+        if event_name == "pull_request":
+            try:
+                base = subprocess.check_output(["git", "merge-base", base, head]).decode().strip()
+            except subprocess.CalledProcessError:
+                return paths
+        if only_daemon_version_changed(base, head):
+            paths.remove("package-lock.json")
+    return paths
 
 
 def suites(paths: list[str] | None) -> dict[str, bool]:

@@ -1,5 +1,6 @@
 "use client";
 
+import "../styles/features/project-identity.css";
 import { useTranslation } from "react-i18next";
 import { setupAwaitingApply } from "../lib/projectSetup";
 import type { ProjectListItem } from "../types";

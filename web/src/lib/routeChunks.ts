@@ -6,6 +6,7 @@ export const loadConversationPanel = () => import("../components/ConversationPan
 export const loadComposer = () => import("../components/composer/Composer");
 export const loadThreadsView = () => import("../components/ThreadsView");
 export const loadProjectWorkspace = () => import("../components/ProjectWorkspacePage");
+export const loadTaskRecordPage = () => import("../components/task-record/TaskRecordPage");
 export const loadComputerBacklog = () => import("../components/BacklogPage");
 
 /* The code each work route needs beyond the app chunk, as the same dynamic
@@ -30,6 +31,7 @@ const ROUTE_CHUNKS: Partial<Record<AppRoute, () => Promise<unknown>>> = {
     component's to report when it renders. */
 export function preloadRouteChunks(location: AppLocationState): void {
   const { route, computerId, projectId, sessionId, composingNew } = location;
+  if (location.taskId && !sessionId) void loadTaskRecordPage().catch(() => undefined);
   if (route === "main" || route === "projects" || sessionId) {
     void loadThreadsView().catch(() => undefined);
     // Only a conversation needs the editor. Keep direct links parallel

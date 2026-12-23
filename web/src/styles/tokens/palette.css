@@ -114,7 +114,7 @@
   --code-attribute: #78ded4;    /* attributes, properties, tags, variables */
 
   /* Tag tones — the second place hue carries identity rather than meaning.
-     A Tag (CONTEXT.md) is filed under one of eight tones, picked by hashing
+     A Tag (GLOSSARY.md) is filed under one of eight tones, picked by hashing
      its name (`tagTone` in lib/taskTags.ts), so the same tag wears the same
      colour on every surface. A tone is only ever the "#" GLYPH that leads a
      tag badge: never the chip's fill, never the tag's name, never the keyline —

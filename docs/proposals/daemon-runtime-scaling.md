@@ -352,7 +352,7 @@ that pending evidence remains readable.
 This proposal preserves [ADR-009](../adr/009-control-plane-outside-sandbox.md),
 [ADR-010](../adr/010-leased-agent-node-delivery.md), and
 [ADR-017](../adr/017-computer-bound-project-workspaces.md). No accepted domain
-concept changes, so `CONTEXT.md` does not change. Isolated Project worktrees would
+concept changes, so `GLOSSARY.md` does not change. Isolated Project worktrees would
 reconsider ADR-017 and require a separate integration design and glossary update.
 Do not move Threads between Computers or bypass Placement for load balancing.
 Scale independent work across additional Computers through existing enrollment

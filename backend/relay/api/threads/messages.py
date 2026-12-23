@@ -9,6 +9,7 @@ from starlette.concurrency import run_in_threadpool
 from fastapi import APIRouter, HTTPException, Request
 from loguru import logger
 
+from ...core.discussion import MAX_ROUNDS, OPEN_ROUNDS
 from ...core.project_roles import PROJECT_BOT_ADDRESS
 from ...core.thread_attachments import attachment_ids
 from ...core.workflow_selection import requested_workflow_style
@@ -163,13 +164,21 @@ async def submit_thread_message(
     compact = request.query_params.get("view") == "compact"
     config = body.deliberation
     if config is not None and (
-        not isinstance(config, dict) or set(config) != {"arbiterAgentId", "maxRounds"}
+        not isinstance(config, dict) or set(config) - {"teamAgentIds"} not in (
+            {"arbiterAgentId", "maxRounds"}, {"arbiterAgentId", "maxRounds", "mode"},
+        )
+        or ("teamAgentIds" in config and (
+            not body.address_team_id or not isinstance(config["teamAgentIds"], list)
+            or not all(isinstance(item, str) for item in config["teamAgentIds"])
+        ))
+        or config.get("mode", "independent") not in ("open", "independent")
+        or (config.get("mode") == "open" and config["maxRounds"] != OPEN_ROUNDS)
         or not isinstance(config["arbiterAgentId"], str)
-        or type(config["maxRounds"]) is not int or not 1 <= config["maxRounds"] <= 5
+        or type(config["maxRounds"]) is not int or not 1 <= config["maxRounds"] <= MAX_ROUNDS
         or purpose != "discuss" or images or body.answered_question_id() or body.approve
         or session.get("taskId") or style or body.delegate_agent_id
     ):
-        raise HTTPException(400, "Invalid independent discussion settings.")
+        raise HTTPException(400, "Invalid discussion settings.")
     intent = MessageIntent(
         deliberation=config,
         thread_id=thread_id,

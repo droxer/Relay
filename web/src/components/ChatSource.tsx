@@ -1,3 +1,4 @@
+import "../styles/features/message-meta.css";
 import type { RelaySession } from "../types";
 import { AdminChannel, ICON } from "./icons";
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..core.discussion import discussion_stage
 from ..collaboration.deliberation import parse_submission
 from .bridge import extract_last_assistant_text
 
@@ -21,12 +22,13 @@ def export_discussion(session: dict[str, Any], plan: dict[str, Any]) -> dict[str
     # synthesis assignment closes a ballot, even when the arbiter spoke first.
     for run in session["agentRuns"]:
         assignment = assignments.get(run.get("assignmentId"))
-        if not assignment:
+        if not assignment or run.get("rewound"):
             continue
         if not rounds or rounds[-1]["decision"] is not None:
             rounds.append({"round": len(rounds) + 1, "submissions": [], "decision": None, "complete": False})
         current = rounds[-1]
-        judge = bool(assignment.get("synthesizer"))
+        stage = discussion_stage(assignment)
+        judge = stage == "summary"
         log = run.get("agentLog") or ""
         fields = None
         if run["status"] == "completed" and not run.get("outputTruncated"):
@@ -43,7 +45,10 @@ def export_discussion(session: dict[str, Any], plan: dict[str, Any]) -> dict[str
                 not row.get("unavailable") for row in current["submissions"]
             )
         else:
+            if plan["deliberation"].get("mode") == "open":
+                item["stage"] = stage
             current["submissions"].append(item)
     return {"threadId": session["id"], "discussionId": plan["roundId"], "topic": topic,
+            "mode": plan["deliberation"].get("mode", "independent"),
             "arbiterAgentId": plan["deliberation"]["arbiterAgentId"],
             "maxRounds": plan["deliberation"]["maxRounds"], "rounds": rounds}

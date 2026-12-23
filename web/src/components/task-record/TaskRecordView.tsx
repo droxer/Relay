@@ -3,8 +3,7 @@
 import "../../styles/features/task-record.css";
 import "../../styles/features/record-panels.css";
 
-
-import { useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useTaskReview } from "./TaskReviewProvider";
 import { DetailSkeleton } from "../DetailSkeleton";
@@ -18,9 +17,11 @@ import { pathForAppState } from "../../lib/appRoute";
 import { runningRoutineIds, type RoutineListState } from "../../lib/routine";
 import { taskStartMutationInput } from "../../lib/taskBoardForm";
 import type { CurrentUser, RelayTaskListItem } from "../../types";
-import { TaskRecordPage, recordTitle } from "./TaskRecordPage";
+import { loadTaskRecordPage } from "../../lib/routeChunks";
 import type { RecordAction } from "./recordActions";
-import { recordVariant } from "./recordVocabulary";
+import { recordTitle, recordVariant } from "./recordVocabulary";
+
+const TaskRecordPage = lazy(() => loadTaskRecordPage().then(module => ({ default: module.TaskRecordPage })));
 
 /**
  * The record surface with its data and its actions attached.
@@ -94,6 +95,11 @@ export function TaskRecordView({
   const { task, isPending, notFound, error } = useTaskRecord(
     recordId, placeholder, dependentIds, compactList, automationStates?.[recordId],
   );
+  // Subscribe immediately so the record and the route share their first request.
+  // Fetch the page code alongside it even when there is no list placeholder.
+  useEffect(() => {
+    if (isPending) void loadTaskRecordPage().catch(() => undefined);
+  }, [isPending]);
   const executionThreadId = useTaskExecutionThread(task);
   const parent = useMemo(
     () => (runId ? tasks.find((candidate) => candidate.id === taskId) : undefined),
@@ -240,7 +246,8 @@ export function TaskRecordView({
     );
   }
 
-  if (!drawer) return body;
+  const content = <Suspense fallback={<DetailSkeleton variant="record" label={t("record.loading")} />}>{body}</Suspense>;
+  if (!drawer) return content;
 
   /* A run's drawer carries its routine as a breadcrumb back to it. Any other
      record gets no line above its title: the drawer opens over the list it
@@ -273,7 +280,7 @@ export function TaskRecordView({
          edge, the way the agent and project records lay out. */
       bodyClassName="record-drawer-body"
     >
-      {body}
+      {content}
     </Drawer>
   );
 }

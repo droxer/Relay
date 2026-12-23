@@ -94,6 +94,8 @@ export interface AgentRunInput {
 }
 
 export interface DeliberationConfig {
+  teamAgentIds?: string[];
+  mode?: "open" | "independent";
   arbiterAgentId: string;
   maxRounds: number;
 }

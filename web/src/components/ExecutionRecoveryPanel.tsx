@@ -1,3 +1,5 @@
+import "../styles/features/composer-slip.css";
+import "../styles/features/awaiting-input.css";
 import "../styles/features/recovery.css";
 
 import { useState, type ReactNode } from "react";

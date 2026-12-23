@@ -1,0 +1,8 @@
+@media (max-width: 820px) {
+  .backlog-display-trigger {
+    order: -1;
+    flex: none;
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+}

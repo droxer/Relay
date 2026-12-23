@@ -81,7 +81,7 @@
   color: var(--ld-ink);
 }
 
-.landing-install-tab[aria-selected="true"] {
+.landing-install-tab[aria-pressed="true"] {
   background: var(--control-fill-active);
   color: var(--ld-ink);
 }

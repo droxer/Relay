@@ -1,3 +1,4 @@
+import "../../styles/features/preferences.css";
 import "../../styles/features/connections.css";
 
 import { useEffect, useState } from "react";

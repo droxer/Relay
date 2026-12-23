@@ -1,5 +1,6 @@
 "use client";
 
+import "../../styles/features/markdown.css";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 

@@ -1,5 +1,6 @@
 "use client";
 
+import "../styles/features/filter-display.css";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";

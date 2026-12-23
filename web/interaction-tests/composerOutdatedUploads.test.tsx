@@ -1,12 +1,19 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import type { ComponentProps } from "react";
-import { Composer } from "../src/components/composer/Composer";
+import { createRef, type ComponentProps } from "react";
+import { Composer, type ComposerHandle } from "../src/components/composer/Composer";
 import { uploadThreadImage } from "../src/api-client/sessions";
 import type { DaemonNodeMonitorRecord } from "../src/types";
 import { TooltipProvider } from "../src/components/ui/tooltip";
 
 vi.mock("../src/api-client/sessions", () => ({ uploadThreadImage: vi.fn() }));
+
+function stubPreviewUrl(revoke = vi.fn()) {
+  vi.stubGlobal("URL", class extends URL {
+    static createObjectURL = () => "blob:preview";
+    static revokeObjectURL = revoke;
+  });
+}
 
 const node = (outdated?: boolean) => ({ id: "computer", name: "Computer", agents: {}, capabilities: ["image-attachments"], clientOutdated: outdated }) as DaemonNodeMonitorRecord;
 function composer(overrides: Partial<ComponentProps<typeof Composer>> = {}) {
@@ -67,10 +74,7 @@ it("keeps upload enabled when a compatible Computer has a newer client available
 });
 
 it("blocks an image draft after switching to an outdated Computer and enables it after updating", async () => {
-  vi.stubGlobal("URL", class extends URL {
-    static createObjectURL = () => "blob:preview";
-    static revokeObjectURL = vi.fn();
-  });
+  stubPreviewUrl();
   vi.mocked(uploadThreadImage).mockResolvedValue({ id: "image-1", mediaType: "image/png", bytes: 3, sha256: "a".repeat(64) });
   const props = { initializingThread: true, selectedRuntimeNode: node(false), activeRuntimeNode: node(true) };
   const { container, rerender } = setup(props);
@@ -87,10 +91,7 @@ it("blocks an image draft after switching to an outdated Computer and enables it
 
 it("removes an attached image and releases its preview URL", async () => {
   const revoke = vi.fn();
-  vi.stubGlobal("URL", class extends URL {
-    static createObjectURL = () => "blob:preview";
-    static revokeObjectURL = revoke;
-  });
+  stubPreviewUrl(revoke);
   vi.mocked(uploadThreadImage).mockResolvedValue({ id: "image-1", mediaType: "image/png", bytes: 3, sha256: "a".repeat(64) });
   const { container } = setup();
   openAddMenu();
@@ -100,4 +101,22 @@ it("removes an attached image and releases its preview URL", async () => {
   fireEvent.click(remove);
   expect(container.querySelector(".composer-images img")).toBeNull();
   expect(revoke).toHaveBeenCalledWith("blob:preview");
+});
+
+it("releases only the confirmed attachments and keeps the next draft's image", async () => {
+  const revoke = vi.fn();
+  vi.stubGlobal("URL", class extends URL {
+    static createObjectURL = vi.fn().mockReturnValueOnce("blob:sent").mockReturnValueOnce("blob:next");
+    static revokeObjectURL = revoke;
+  });
+  const ref = createRef<ComposerHandle>();
+  const image = { mediaType: "image/png" as const, bytes: 3, sha256: "a".repeat(64) };
+  vi.mocked(uploadThreadImage).mockResolvedValueOnce({ ...image, id: "sent" }).mockResolvedValueOnce({ ...image, id: "next" });
+  const { container } = setup({ ref, sessionId: "thread" });
+  const files = ["sent", "next"].map(name => new File(["png"], name + ".png", { type: "image/png" }));
+  fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files } });
+  await waitFor(() => expect(container.querySelectorAll(".composer-images img")).toHaveLength(2));
+  act(() => ref.current!.removeAttachments(["sent"]));
+  expect(container.querySelectorAll(".composer-images img")).toHaveLength(1);
+  expect(revoke).toHaveBeenCalledExactlyOnceWith("blob:sent");
 });

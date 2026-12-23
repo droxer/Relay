@@ -204,7 +204,7 @@ it.each([false, true])("restores a rejected send to A's draft after leaving (ret
     composerRef.current = {
       getText: () => composer.composerText,
       setText: text => composer.setComposerText(text),
-      clear: () => composer.setComposerText(""), focus: () => {}, send: async () => false,
+      clear: () => composer.setComposerText(""), removeAttachments: () => {}, focus: () => {}, send: async () => false,
     };
     return { composer, dispatch: useThreadDispatch({ ...deps, activeSession, composerRef }) };
   }, { initialProps: { activeSession: session } });
@@ -390,3 +390,41 @@ it("syncs the created normal thread URL with its computer identity so workspace 
 function ThreadCache({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
 }
+
+it("reports a definite rejection without asking the sender to check delivery", async () => {
+  sessionStorage.clear();
+  const { deps, reject } = setup(true);
+  const { result } = renderHook(() => useThreadDispatch(deps));
+  const error = new RelayApiError("Invalid request", 400);
+  await act(async () => {
+    const sent = result.current.sendMessage();
+    reject(error);
+    expect(await sent).toBe(false);
+  });
+  expect(deps.reportMutationError).toHaveBeenCalledWith("Failed to send message", error, "errors.message_rejected");
+  expect(result.current.messageRetry).toBeNull();
+});
+
+it("retires a retry when the matching user event arrives after the delivery check", async () => {
+  sessionStorage.clear();
+  const { deps, reject, session, dispatch } = setup(true);
+  const removed: string[] = [];
+  deps.composerRef.current!.removeAttachments = ids => removed.push(...ids);
+  const view = renderHook(props => useThreadDispatch(props), { initialProps: deps });
+  await act(async () => {
+    const sent = view.result.current.sendMessage(undefined, "accomplish", { attachmentIds: ["sent-image"] });
+    reject(new TypeError("Response lost"));
+    await sent;
+  });
+  expect(deps.reportMutationError).not.toHaveBeenCalled();
+  const showEvent = (id: string) => view.rerender({ ...deps, activeSession: {
+    ...session, events: [{ id, type: "user.message", text: "do work", timestamp: session.createdAt }],
+  } as RelaySession });
+  showEvent("earlier");
+  expect(removed).toEqual([]);
+  expect(view.result.current.messageRetry?.text).toBe("do work");
+  showEvent(dispatch.mock.calls[0][0].input.userMessageId);
+  expect(removed).toEqual(["sent-image"]);
+  expect(view.result.current.messageRetry).toBeNull();
+  expect(dispatch).toHaveBeenCalledTimes(1);
+});

@@ -1,5 +1,6 @@
 "use client";
 
+import "../../styles/features/backlog-list.css";
 import { useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Checkbox } from "@/components/ui/checkbox";

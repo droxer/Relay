@@ -1,5 +1,6 @@
 "use client";
 
+import "../../styles/features/workspace-files.css";
 import "../../styles/features/workspace-dossier.css";
 
 import type { ReactNode } from "react";

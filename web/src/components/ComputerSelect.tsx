@@ -1,5 +1,6 @@
 "use client";
 
+import "../styles/features/computer-select.css";
 import { forwardRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { ComputerOwnership } from "../lib/createAgent";

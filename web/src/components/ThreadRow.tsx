@@ -1,3 +1,4 @@
+import "../styles/features/thread.css";
 import {
   ActionEdit,
   ActionPin,

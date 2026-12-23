@@ -1,5 +1,6 @@
 "use client";
 
+import "../styles/features/agent-meta.css";
 import "../styles/features/project-members.css";
 
 import { useMemo, type ReactNode } from "react";

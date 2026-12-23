@@ -150,3 +150,16 @@ it("does not substitute a different Agent for a turn's recorded Agent", async ()
   expect(recover).not.toHaveBeenCalled();
   expect(deps.reportMutationError).toHaveBeenCalled();
 });
+
+it("reports an unfulfilled Stop when an older transcript confirms only the message", async () => {
+  const { deps, accept, cancel, session } = setup(true);
+  const { result } = renderHook(() => useThreadDispatch(deps));
+  await act(async () => {
+    const sent = result.current.sendMessage();
+    await result.current.cancelActiveRun();
+    accept(session);
+    expect(await sent).toBe(true);
+  });
+  expect(cancel).not.toHaveBeenCalled();
+  expect(deps.reportMutationError).toHaveBeenCalledWith("Unable to target pending stop", null, "errors.cancel_run");
+});

@@ -1,5 +1,6 @@
 "use client";
 
+import "../../styles/features/task-review-dialog.css";
 import { lazy, Suspense, createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useOptionalDialogs } from "@/components/ui/DialogProvider";

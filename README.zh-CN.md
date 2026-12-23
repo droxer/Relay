@@ -53,7 +53,7 @@ Relay 后端负责调度任务、记录结果。守护进程在你选择的设�
 ### 组建 AI 团队，安排分工
 
 - **智能体。** 接受就绪运行时提供的默认智能体，或创建自己的智能体。可以选择电脑、运行时、模型策略和角色，设置资历级别和指令，查看可用状态与活动，并配置允许接收委派工作的同伴智能体。[智能体](docs/guides/agents.md) · [委派权限](docs/api.md#agent-delegation-permissions)
-- **直接委派与故障自动移交。** 无需预先创建工作流，智能体即可在同一台电脑和同一工作区内将限定范围的子工作直接委派给其他符合条件的智能体，待其完成后收回结果并核查验收。当守护进程确认运行时失败后，Relay 可以自动将下一轮移交给其他符合条件的智能体（优先切换不同运行时），并附带失败信息与此前输出继续推进。项目内的委派与移交始终限定在已启用的项目成员名单内。[委派与移交](docs/guides/automations.md#delivery-and-recovery) · [领域词汇表](CONTEXT.md#language)
+- **直接委派与故障自动移交。** 无需预先创建工作流，智能体即可在同一台电脑和同一工作区内将限定范围的子工作直接委派给其他符合条件的智能体，待其完成后收回结果并核查验收。当守护进程确认运行时失败后，Relay 可以自动将下一轮移交给其他符合条件的智能体（优先切换不同运行时），并附带失败信息与此前输出继续推进。项目内的委派与移交始终限定在已启用的项目成员名单内。[委派与移交](docs/guides/automations.md#delivery-and-recovery) · [领域词汇表](GLOSSARY.md#language)
 - **自定义工作流。** 为项目或单台电脑上的独立工作创建可复用的步骤。为每一步指定智能体、指令、验收标准和可选的人工审批。评审要求修改时，可以按设置的次数上限重复步骤。受支持的 BoxLite 电脑还能在隔离的工作区副本中执行并行阶段和独立评审。[工作流指南](docs/guides/team-workflows.md)
 - **工作流运行。** 可以直接启动项目工作流，也可以将工作流指派给任务和自动化。在运行记录中查看流程图、批准步骤和重试失败步骤。已保存的旧版团队和预定义工作流指派仍可通过兼容流程运行。[工作流运行](docs/guides/team-workflows.md#execution) · [旧版团队兼容](docs/guides/team-workflows.md#unified-entry-and-compatibility)
 - **技能。** 浏览公开技能、发布私有或公开技能、上传技能包或从 GitHub 导入。可以预览技能文件并导出 ZIP 包。版本历史保留每次发布的内容，你可以将某个版本设为稳定版，并把稳定版、最新版或指定版本分配给智能体、项目或其他受支持的范围。[技能指南](docs/guides/skills.md)
@@ -61,7 +61,7 @@ Relay 后端负责调度任务、记录结果。守护进程在你选择的设�
 ### 跟进进度，处理审批与审阅
 
 - **首页。** 集中查看待回答的问题、待批准的请求和待审阅的结果，以及正在运行或已就绪的工作、临近的截止日期、阻塞项、项目进度和个人用量。
-- **活动与会话。** 浏览各电脑和项目的会话、任务运行与自动化运行。跟进实时输出，重开历史会话或修改标题。可以用 `@` 提及智能体、附加图片、将后续消息加入队列并编辑，或向受支持的运行发送即时指令。可以把建议的下一步创建为任务。[实时活动](docs/api.md#live-thread-activity) · [消息队列](CONTEXT.md#thread-message-queue) · [图片附件](docs/api.md#thread-image-attachments)
+- **活动与会话。** 浏览各电脑和项目的会话、任务运行与自动化运行。跟进实时输出，重开历史会话或修改标题。可以用 `@` 提及智能体、附加图片、将后续消息加入队列并编辑，或向受支持的运行发送即时指令。可以把建议的下一步创建为任务。[实时活动](docs/api.md#live-thread-activity) · [消息队列](GLOSSARY.md#thread-message-queue) · [图片附件](docs/api.md#thread-image-attachments)
 - **人工干预与恢复。** 回答结构化问题并批准工作流步骤。可以逐一允许或拒绝工具请求，也可以对 Relay 管理的工具请求选择自动允许。可以停止或重新运行，继续受支持的运行时会话，交接给其他智能体，或确认失去联系的运行已经退出。[任务工具权限](docs/api.md#task-tool-permissions) · [会话工具权限](docs/api.md#thread-tool-permissions) · [运行与恢复](docs/api.md#thread-execution-and-deferred-deletion)
 - **工作区与产物。** 浏览项目文件，打开会话、任务和自动化运行生成的交付物。可以预览语法高亮的源代码、Markdown、HTML、PDF、Office 文件、图片、音频、视频、笔记本、表格、JSON、差异、Mermaid 图、ZIP 内容和字体。后续工作和重试可继续使用原工作区，任务审阅会链接到记录中的产物版本。[工作区与产物](docs/api.md#task-workspace-and-artifact-continuity) · [任务审阅](docs/api.md#task-review)
 
@@ -205,7 +205,7 @@ Grok Build 需要 Daemon 0.1.39 或更高版本。在已连接的计算机上运
 ## 了解更多
 
 - [文档](docs/README.zh-CN.md) · [本地开发](docs/local-development.md) · [参与贡献](CONTRIBUTING.md)
-- [领域术语](CONTEXT.md) · [系统架构](docs/system-architecture.md)
+- [领域术语](GLOSSARY.md) · [系统架构](docs/system-architecture.md)
 
 ## 许可证
 

@@ -55,7 +55,7 @@ assigning new work, or set one as the default in the Team's Workflow library.
 ### How roles affect the order
 
 For a saved Pipeline or Lead delegation round, Relay orders participating
-specialists by [SDLC stage](../../CONTEXT.md#agent-role). Requirements,
+specialists by [SDLC stage](../../GLOSSARY.md#agent-role). Requirements,
 architecture and design precede implementation. Testing and code review
 come before documentation, deployment and operations. Relay skips stages
 without participants. A lead still coordinates and summarizes the work.

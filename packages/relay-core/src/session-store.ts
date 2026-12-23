@@ -205,7 +205,8 @@ export interface CollaborationWorkItem {
 }
 
 export interface CollaborationRoundManifest {
-  deliberation?: { arbiterAgentId: string; maxRounds: number };
+  participantNames?: Record<string, string>;
+  deliberation?: { mode?: "independent" | "open"; arbiterAgentId: string; maxRounds: number };
   delegation?: {
     id: string;
     requestedByAgentId: string;
@@ -248,6 +249,7 @@ export interface CollaborationRoundManifest {
     brief?: string;
     coordinator?: boolean;
     synthesizer?: boolean;
+    discussionReply?: boolean;
   }>;
   sourceOwnership?: { revision: number; roundId: string | null };
   sourceTaskRevision?: number;
@@ -536,6 +538,7 @@ export interface RelaySession {
   collaborationRevision?: number;
   activeCollaborationId?: string;
   activeRoundId?: string;
+  discussionPaused?: boolean;
   events: RelayEvent[];
   finalOutcome?: string;
   workOutcome?: WorkOutcome;
@@ -555,6 +558,7 @@ export interface RelaySession {
 
 export type RelayEvent =
   | { id: string; type: "automation.report"; sessionId: string; timestamp: string; text: string; occurrenceId: string; reportId: string }
+  | { id: string; type: "discussion.pause"; sessionId: string; timestamp: string; roundId: string; paused: boolean; actorUserId: string }
   | { id: string; type: "session.queue"; sessionId: string; timestamp: string; queue: ThreadMessageQueue }
   | {
       id: string;
@@ -983,6 +987,9 @@ export function materializeEvents(events: RelayEvent[]): RelaySession {
       session.collaborationRevision = session.collaborationRounds.length;
       session.activeCollaborationId = event.manifest.collaborationId;
       session.activeRoundId = event.manifest.roundId;
+      delete session.discussionPaused;
+    } else if (event.type === "discussion.pause") {
+      if (event.roundId === session.activeRoundId) session.discussionPaused = event.paused;
     } else if (event.type === "agent.started") {
       delete session.workOutcome;
       clearInputRequest(session);

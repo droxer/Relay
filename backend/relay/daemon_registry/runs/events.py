@@ -337,7 +337,7 @@ class EventIngestMixin(RegistryState):
         run_request = self.daemon_store.get_run_request(command.get("_runRequestId"))
         if run_request:
             self._ensure_agent_started_for_command(run_request, command)
-            if run_request.get("parentRequestId") and not late_output:
+            if run_request.get("parentRequestId") and run_request["state"].get("_relay_workflow_admission") and not late_output:
                 with self.store.mutation_scope(event["sessionId"]):
                     session = self.store.get_session_header(event["sessionId"])
                     run = (session.get("workflowRuns") or [{}])[-1]

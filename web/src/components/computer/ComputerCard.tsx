@@ -1,5 +1,10 @@
 "use client";
 
+import "../../styles/features/computer-presence.css";
+import "../../styles/features/admin-v2-nodes.css";
+import "../../styles/features/admin-v2-node-agents.css";
+import { copyText } from "../../lib/clipboard";
+
 import type { TFunction } from "i18next";
 import { useId, type ReactNode } from "react";
 import { Trans } from "react-i18next";
@@ -44,7 +49,6 @@ import { labelForExecutor } from "../../lib/agentDisplayNames";
 import { runtimeNotReadyDetail, runtimeStateLabel } from "./runtimeStateLabel";
 import {
   agentStatusTone,
-  copyText,
   formatRelativeTime,
   isNodeOnline,
   nodeAgentPresence,
@@ -260,7 +264,7 @@ export function ComputerCard({
                 <AdminManageExecutors size={ICON.sm} aria-hidden="true" />
                 {onRuntimeChange ? t("computer.runtime_diagnostics") : t("admin.v2.manage_executors")}
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => (onCopyId ? onCopyId(node) : void copyText(node.id))}>
+              <DropdownMenuItem onClick={() => (onCopyId ? onCopyId(node) : void copyText(node.id).catch(() => undefined))}>
                 <ActionCopy size={ICON.sm} aria-hidden="true" />
                 {t("admin.copy_node_id")}
               </DropdownMenuItem>

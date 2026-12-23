@@ -1,4 +1,5 @@
-import { type MutableRefObject } from "react";
+import { validDiscussion } from "../lib/discussion";
+import { useEffect, type MutableRefObject } from "react";
 import type { TFunction } from "i18next";
 import type { AgentName, AgentTeam, UserAgent, ProjectListItem, RelaySession } from "../types";
 import type { AppRoute } from "../lib/viewTypes";
@@ -10,7 +11,7 @@ import { parseMentions } from "../lib/mentions";
 import { recordOwnerAgentId } from "../lib/handoffRecord";
 import { chooseSendAction, sendThreadSessionId, suppressActiveSessionDuringPendingSend } from "../lib/sendAction";
 import { canCancelThreadRun, threadCancelNodeId } from "../lib/threadRunning";
-import { resolveThreadMessageAddress, threadMessageInput, threadMessageOperationKey, threadRoundTeam } from "../lib/messageRouting";
+import { recordedMessage, resolveThreadMessageAddress, threadMessageInput, threadMessageOperationKey, threadRoundTeam } from "../lib/messageRouting";
 import { formatDispatchError } from "../lib/agentReadiness";
 import { defaultWorkflowId } from "../lib/workflowSelection";
 import { rerunAssignmentForSession } from "../lib/workflow";
@@ -116,13 +117,24 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
 
   const composingNew = useRelayStore((state) => state.composingNew);
   const activeThreadId = composingNew || activeSession?.archived ? undefined : activeSession?.id;
-  const pending = usePendingThreadMessage(JSON.stringify([
+  const pendingScope = JSON.stringify([
     selectedUser,
     activeThreadId ? ["thread", activeThreadId] : ["draft", draftProjectId, draftComputerId ?? null],
-  ]), "direct");
+  ]);
+  const pending = usePendingThreadMessage(pendingScope, "direct");
   const saved = pending.message;
   const pendingSendKey = threadSendKey(selectedUser, activeThreadId, useRelayStore((state) => state.threadDraftId));
   const pendingBusy = useThreadSendStore((state) => !!state.operations[pendingSendKey]?.dispatching);
+  const retryId = !pendingBusy && saved?.kind === "append" && saved.sessionId === activeThreadId
+    ? saved.id : undefined;
+  useEffect(() => {
+    if (retryId && activeSession && activeThreadId && recordedMessage(activeSession, activeThreadId, retryId)) {
+      const current = pending.read();
+      if (current?.kind !== "append" || current.id !== retryId) return;
+      if (current.input.attachmentIds?.length) composerRef.current?.removeAttachments(current.input.attachmentIds);
+      pending.clear(retryId);
+    }
+  }, [activeSession, activeThreadId, composerRef, pending, retryId]);
   const draftProjectLocked = pendingBusy || saved?.kind === "create";
 
   const threadComputerId = (session: Pick<RelaySession, "projectId" | "computerId" | "daemonNodeId">) =>
@@ -131,7 +143,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
   async function sendMessage(
     requestedStyle?: import("../types").CollaborationStyle,
     intent: import("../types").ThreadMessageInput["intent"] = "accomplish",
-    { mentionAction, literal = false, questionId, approve = false, attachmentIds = [], connectionGrants, userMessageId: queuedMessageId, deliberation, discussionAgentIds }: import("../components/composer/Composer").ComposerDispatchOptions = {},
+    { mentionAction, literal = false, questionId, approve = false, attachmentIds = [], connectionGrants, userMessageId: queuedMessageId, deliberation, discussionAgentIds, discussionTeamId }: import("../components/composer/Composer").ComposerDispatchOptions = {},
   ) {
     let raw = composerRef.current?.getText().trim() ?? "";
     if ((!raw && !attachmentIds.length) || !selectedUser || threadRunning || projectDispatchDisabled || pending.read()) return false;
@@ -185,7 +197,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
           roomTarget: projectRoomTarget,
         })
       : { teamId: null, addressTeamId: null };
-    const addressedTeamId = !mentionAction && roundTeam.addressTeamId
+    let addressedTeamId = !mentionAction && roundTeam.addressTeamId
       && composerTeams.some((team) => team.id === roundTeam.addressTeamId)
       ? roundTeam.addressTeamId
       : null;
@@ -206,13 +218,14 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
     });
     if (deliberation) {
       if (!sessionId || activeSession?.taskActivity?.origin || attachmentIds.length || mentionAction || questionId
-        || !discussionAgentIds || discussionAgentIds.length < 2 || discussionAgentIds.length > 12
-        || !discussionAgentIds.includes(deliberation.arbiterAgentId)
-        || !Number.isInteger(deliberation.maxRounds) || deliberation.maxRounds < 1 || deliberation.maxRounds > 5
-        || discussionAgentIds.some(id => !composerLogicalAgents.some(a => a.id === id && ["codex", "claude", "pi"].includes(a.executorKind)))) return false;
+        || !discussionAgentIds || !validDiscussion({
+          ...deliberation, agentIds: discussionAgentIds, teamId: discussionTeamId,
+        }, composerLogicalAgents, composerTeams.find(team => team.id === discussionTeamId))) return false;
+      if (discussionTeamId) deliberation = { ...deliberation, teamAgentIds: discussionAgentIds };
+      addressedTeamId = discussionTeamId ?? null;
       intent = "discuss";
       messageAddress.blocked = false;
-      messageAddress.addressAgentIds = discussionAgentIds;
+      messageAddress.addressAgentIds = discussionTeamId ? [] : discussionAgentIds;
     }
     if (messageAddress.blocked) {
       reportMutationError(
@@ -329,7 +342,9 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
         useRelayStore.getState().openSession(done.id);
         syncThreadUrl(done.id, true, done.projectId ?? activeProject?.id, undefined, threadComputerId(done));
       }
-      if (stopRequested && done.messageRunRequestId) {
+      if (stopRequested && !done.messageRunRequestId) {
+        reportMutationError("Unable to target pending stop", null, t("errors.cancel_run"));
+      } else if (stopRequested && done.messageRunRequestId) {
         // The receipt can arrive after this run has already finished.
         await cancelSessionRun(done.id, done.projectId, done.messageRunRequestId);
       }
@@ -338,16 +353,20 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
       useThreadSendStore.getState().dropPendingMessage(sendKey, dispatchId);
       // A definite rejection leaves the text editable. With an ambiguous
       // outcome, retain the entire request for a same-ID retry.
-      if (pending.reject(message, error, isInitial)) {
+      const rejected = pending.reject(message, error, isInitial);
+      if (rejected) {
         if (operationKey) messageOperationIdsRef.current.set(operationKey, message.id);
         if (view.isCurrent() && !composerRef.current?.getText().trim()) composerRef.current?.setText(message.text);
         else restoreComposerDraft(threadDraftKey({ username: selectedUser }, sessionId), message.text);
       }
-      reportMutationError(
-        "Failed to send message",
-        error,
-        formatDispatchError(error, t) ?? t("errors.send_message"),
-      );
+      const reason = formatDispatchError(error, t);
+      // The inline retry already reports uncertain delivery and disappears on confirmation.
+      if (reason || rejected || message.kind === "create") {
+        reportMutationError("Failed to send message", error,
+          reason ?? (rejected ? t("errors.message_rejected") : t("errors.send_message")));
+      } else if (useThreadSendStore.getState().operations[sendKey]?.stopRequested) {
+        reportMutationError("Unable to target pending stop", error, t("errors.cancel_run"));
+      }
       return false;
     } finally {
       if (isInitial) pending.finishInitial(message.id);
@@ -460,6 +479,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
     failureMessageKey: string;
   }) {
     if (!activeSession || !selectedUser || threadRunning || projectDispatchDisabled) return false;
+    if (kind === "rerun" && activeSession.collaborationRounds?.at(-1)?.deliberation) return false;
     const logicalAgent = effectiveSelectableLogicalAgents.find(
       (candidate) => candidate.id === prefer && isUserAgentRoutable(candidate),
     ) ?? (!prefer && fallback

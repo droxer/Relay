@@ -1,5 +1,6 @@
 "use client";
 
+import "../../styles/features/artifact.css";
 import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";

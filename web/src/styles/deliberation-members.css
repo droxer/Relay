@@ -1,6 +1,6 @@
 /* ==================== independent discussion & adjudication ====================
    Composer configuration bar, structured participant/arbiter replies, and the
-   settled result card for Independent discussion (CONTEXT.md). Shared across
+   settled result card for Independent discussion (GLOSSARY.md). Shared across
    light and dark registers using only palette/role tokens. */
 
 .deliberation-bar {
@@ -93,6 +93,8 @@
 
 .deliberation-body {
   display: grid;
+  max-height: 42dvh;
+  overflow-y: auto;
   gap: var(--sp-3);
   min-width: 0;
   padding: var(--sp-3) var(--composer-inline);

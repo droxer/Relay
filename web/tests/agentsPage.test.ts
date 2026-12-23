@@ -28,7 +28,7 @@ describe("agent meta line", () => {
   });
 
   it("keeps the meta line on one type rung across surfaces", async () => {
-    const css = readStyleSource(resolve("web/src/styles/agents.css"));
+    const css = readStyleSource(resolve("web/src/styles/agent-meta.css"));
     const rule = css.match(/\.agent-meta \{([^}]*)\}/)?.[1] ?? "";
     // --type-meta IS the 12px sentence-case caption rung (roles.css). This rule
     // used to spell `font: var(--type-label)` + `font-size: var(--fs-1)`, which

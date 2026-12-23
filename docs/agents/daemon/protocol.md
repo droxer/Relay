@@ -1,0 +1,29 @@
+# Daemon wire protocol and enrollment
+
+| Concern | Start here | Check alongside it |
+| --- | --- | --- |
+| Daemon command delivery and heartbeat | `backend/relay/daemon_registry/dispatch/commands.py`, `leases.py` | `persistence/daemon/commands.py` stages and publishes commands, `command_leases.py` claims and renews them, and `command_outcomes.py` records outcomes |
+| Shared TypeScript domain contracts | `packages/relay-core/src/` | Python response shapes and `web/src/types.ts` |
+
+### Backend / daemon / client token contract
+
+- The per-user token lives at `~/.relay/daemon-nodes/<sandboxId>/credentials/<user>.token` on the daemon's host (created by whichever side starts first via `ensureDaemonNodeToken`); this directory must never be mounted into an agent sandbox. A one-time migration reads and deletes any token found at the legacy `<workspace>/.relay/daemon-nodes/<user>.token` path. `RELAY_DAEMON_TOKEN` overrides it (`RELAY_DAEMON_NODE_TOKEN` is the accepted legacy name). The backend stores only a SHA-256 hash; a fresh provision or explicit reissue returns the plaintext once. The legacy reveal route answers 409. Browser device setup issues the runtime credential at single-use redemption. Migration 0089 clears legacy database secrets, and the file-store import never carries a legacy node secret into the database.
+- Re-registering a sandbox with a different token is rejected (401) — registration cannot rotate or hijack tokens. The daemon exits successfully on 401/410, asking the owner to run setup again after credential rejection; a 410 stops it at once, a 401 only when the next request repeats it (a proxy or lagging replica can answer one). New nodes require enrollment or authenticated admin registration.
+- An authorized command poll revives a `stopped`/`failed` daemon record to `ready` (covers backend restarts); provisioning by user prefers the live daemon over offline placeholders.
+- **Alive is not listening.** `online` comes from any authenticated observation within the liveness timeout (default 60 s; the daemon beats every fifth of it); `dispatchable` additionally needs a fresh command poll (`lastPollAt`, advanced only by `take_commands`, kept across registrations) or no poll yet. Dispatch admission uses `dispatchable`; the web and watcher read `online`. A `draining` heartbeat pins the poll observation to the epoch and the daemon sends it before aborting runs on shutdown; a drained node's poll leases nothing, and only a registration lifts the drain. An event that names a command or lease the node does not hold answers 409 (`CommandEventMismatchError`), never 401, which the daemon reads as revocation. The backend advertises `heartbeat.features` (`poll-liveness`, `state`) and the daemon skips beats while a poll is open only when told it may. See `docs/guides/node-heartbeats.md`.
+- Deleting a non-managed node leaves a tombstone (`status: "deleted"` + `retiredAt`) instead of dropping the row — `retire_deleted` (`daemon_registry/nodes/admin.py`). Registrations, polls, heartbeats, and events from a deleted node answer `410`, matched by node id and by workspace identity so a daemon restart cannot resurrect it; the daemon shuts down on `410`. Re-enrolling the machine works because provisioning a fresh record gives registration a live row to land on.
+- Wire routes (`/daemon-nodes/...`) and on-disk paths keep the historical `daemon-node` names for compatibility.
+
+- Daemon backend protocol: `RELAY_DAEMON_HTTP_PROTOCOL` (default HTTP/1.1;
+  `http2` opts in) — every daemon call to the backend uses one dedicated
+  dispatcher (`relay-daemon/src/backend-fetch.ts`), never the host's global
+  `fetch` default. With HTTP/2 on, a reset or stalled pool is replaced and
+  three resets in five minutes fall back to HTTP/1.1 until restart. See
+  `docs/guides/node-heartbeats.md`.
+
+The daemon host’s private state directory (never mounted into an agent sandbox) holds tokens/logs:
+
+```text
+~/.relay/daemon-nodes/<sandboxId>/credentials/<user>.token         # daemon auth token
+~/.relay/daemon-nodes/<sandboxId>/logs/*.jsonl                         # daemon structured logs
+```

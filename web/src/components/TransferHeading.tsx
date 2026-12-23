@@ -1,3 +1,4 @@
+import "../styles/features/speaker-mark.css";
 import type { ReactNode } from "react";
 import { IdentityMark } from "./IdentityMark";
 import { ProfileImage } from "./ProfileImage";

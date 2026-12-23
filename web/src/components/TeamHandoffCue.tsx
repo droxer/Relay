@@ -1,5 +1,6 @@
 "use client";
 
+import "../styles/features/speaker-mark.css";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AgentName, RelaySession } from "../types";

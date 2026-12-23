@@ -1,3 +1,5 @@
+import "../../styles/features/message-images.css";
+import { validDiscussion } from "../../lib/discussion";
 import "../../styles/features/composer.css";
 import "../../styles/features/composer-slip.css";
 import { forwardRef, memo, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from "react";
@@ -36,12 +38,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { resolveThreadMessageAddress } from "../../lib/messageRouting";
 import type { QueueAddress } from "../../lib/threadQueue";
 import type { ThreadPermissionMode } from "relay-core";
-import { DeliberationPicker } from "./DeliberationPicker";
+import { DeliberationPicker, type DeliberationSelection } from "./DeliberationPicker";
 import { ComposerPermissionMode } from "./ComposerPermissionMode";
 
 
 export type ComposerHandle = {
   clear: () => void;
+  removeAttachments: (ids: readonly string[]) => void;
   focus: () => void;
   getText: () => string;
   /** Put text back in the box — used to return a message a failed send ate. */
@@ -70,7 +73,7 @@ export type ComposerSendOptions = {
  *  `questionId`: the wait this message answers (see `AwaitingInput`).
  *  `approve`: the answer approves that wait's held step. */
 export type MentionAction = { kind: "delegate" | "handoff"; targetId: string; requesterId: string; sessionId: string };
-export type ComposerDispatchOptions = { deliberation?: ThreadMessageInput["deliberation"]; discussionAgentIds?: string[]; mentionAction?: MentionAction; userMessageId?: string; attachmentIds?: string[]; connectionGrants?: ConnectionGrant[]; literal?: boolean; questionId?: string; approve?: boolean };
+export type ComposerDispatchOptions = { deliberation?: ThreadMessageInput["deliberation"]; discussionAgentIds?: string[]; discussionTeamId?: string; mentionAction?: MentionAction; userMessageId?: string; attachmentIds?: string[]; connectionGrants?: ConnectionGrant[]; literal?: boolean; questionId?: string; approve?: boolean };
 
 // Message composer: textarea, agent control, and the send/cancel
 // control. Draft state stays inside this component so every
@@ -211,7 +214,7 @@ const ComposerView = forwardRef<ComposerHandle, {
   const singleTarget = sessionId && requesterId && !initializingThread && !readOnly
     && parsed.mentions.length === 1 && !parsed.blocked && addressedLogicalAgentId !== requesterId
     ? addressedLogicalAgentId : null;
-  const [discussion, setDiscussion] = useState<{ agentIds: string[]; arbiterAgentId: string; maxRounds: number } | null>(null);
+  const [discussion, setDiscussion] = useState<DeliberationSelection | null>(null);
   useEffect(() => { setDiscussion(null); }, [sessionId]);
   const [action, setAction] = useState<MentionAction | null>(null);
   if (action && (action.sessionId !== sessionId || action.targetId !== singleTarget || action.requesterId !== requesterId)) {
@@ -305,8 +308,7 @@ const ComposerView = forwardRef<ComposerHandle, {
     || (initializingThread && !projectName && !runtimeNodeId)
     || (initializingThread && defaultWorkflowId(targetTeam) === RETIRED_WORKFLOW_ID);
   const cannotSend = cannotSendAsWritten || (discussion
-    ? discussion.agentIds.length < 2 || discussion.agentIds.length > 12
-      || !discussion.agentIds.includes(discussion.arbiterAgentId) || imageInput.images.length > 0 || !!action
+    ? !validDiscussion(discussion, logicalAgents, targetTeam) || imageInput.images.length > 0 || !!action
     : parsed.blocked) || Boolean(action && (
     imageInput.images.length || (action.kind === "delegate" && (!canDelegate || !composerText.slice(parsed.mentions[0]?.end).trim()))
   ));
@@ -342,7 +344,15 @@ const ComposerView = forwardRef<ComposerHandle, {
       }
 
       const sent = await onSend(undefined, !literal && discussion ? "discuss" : intent, {
-        ...(!literal && discussion ? { discussionAgentIds: discussion.agentIds, deliberation: { arbiterAgentId: discussion.arbiterAgentId, maxRounds: discussion.maxRounds } } : {}),
+        ...(!literal && discussion ? {
+          discussionAgentIds: discussion.agentIds,
+          discussionTeamId: discussion.teamId,
+          deliberation: {
+            mode: discussion.mode,
+            arbiterAgentId: discussion.arbiterAgentId,
+            maxRounds: discussion.maxRounds,
+          },
+        } : {}),
         ...(!literal && !userMessageId && action ? { mentionAction: action } : {}),
         ...(userMessageId ? { userMessageId } : {}),
         ...(literal ? { literal: true } : {}),
@@ -353,10 +363,11 @@ const ComposerView = forwardRef<ComposerHandle, {
       if (sent === false) return false;
       if (!mounted.current) return true;
       if (currentDraft.current.key === draftKey) {
+        if (discussion && !literal) setDiscussion(null);
         if (action && !literal && !userMessageId && currentDraft.current.text === composerText) {
           setComposerText("");
         }
-        imageInput.clear();
+        for (const image of imageInput.images) imageInput.remove(image.id);
         if (initializingThread) connections.clearDraft();
       }
       return true;
@@ -375,9 +386,8 @@ const ComposerView = forwardRef<ComposerHandle, {
     sendingKeys.current.add(scope);
     setScopeSubmitting(scope, true);
     try {
-      if (await message.retry() && mounted.current && currentDraft.current.key === draftKey && !imageInput.busy && imageInput.images.length
-        && imageInput.images.every(image => message.attachmentIds?.includes(image.id))) {
-        imageInput.clear();
+      if (await message.retry() && mounted.current && currentDraft.current.key === draftKey) {
+        for (const id of message.attachmentIds ?? []) imageInput.remove(id);
       }
     } finally {
       sendingKeys.current.delete(scope);
@@ -404,6 +414,7 @@ const ComposerView = forwardRef<ComposerHandle, {
   }, []);
   useImperativeHandle(ref, () => ({
     clear: () => setComposerText(""),
+    removeAttachments: ids => ids.forEach(id => imageInput.remove(id)),
     focus: () => textareaRef.current?.focus(),
     getText: () => composerText,
     setText: (text: string) => setComposerText(text),
@@ -434,7 +445,7 @@ const ComposerView = forwardRef<ComposerHandle, {
         return ok;
       });
     },
-  }), [composerText, queuePending, sendScope, setComposerText, textareaRef]);
+  }), [composerText, imageInput, queuePending, sendScope, setComposerText, textareaRef]);
 
   // A project room owns its computer and its workspace, so the room names
   // itself here instead of offering a machine; a thread that has started names
@@ -511,7 +522,7 @@ const ComposerView = forwardRef<ComposerHandle, {
         <div className="composer-input">
           <ComposerImagePreviews input={imageInput} />
           {(sessionId || reserveThreadControls) && !taskId ? (
-            <DeliberationPicker agents={logicalAgents} value={discussion} onChange={setDiscussion}
+            <DeliberationPicker team={targetTeam} agents={logicalAgents} value={discussion} onChange={setDiscussion}
               pending={!sessionId} disabled={running || readOnly || sendPending}
               hasImages={imageInput.images.length > 0} hasMentionAction={Boolean(action)} />
           ) : null}

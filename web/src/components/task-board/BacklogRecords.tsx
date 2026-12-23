@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type ComponentProps, type ReactNode } from "react";
+import { useCallback, useMemo, type ComponentProps, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { PriorityBadge } from "../PriorityBadge";
 import { GitHubIssueRef } from "../GitHubIssueSource";
@@ -249,7 +249,7 @@ export function BacklogTaskList({
     [sort],
   );
 
-  function sortHead(key: BacklogSortKey, label: string, align: "start" | "end" = "start"): ReactNode {
+  const sortHead = useCallback((key: BacklogSortKey, label: string, align: "start" | "end" = "start"): ReactNode => {
     const { active, direction } = sortIndicator(sort, key);
     return (
       <BacklogCells.Read>
@@ -265,7 +265,7 @@ export function BacklogTaskList({
         )}
       </BacklogCells.Read>
     );
-  }
+  }, [sort]);
 
   const columns = useMemo<ColumnDef<RelayTaskListItem>[]>(() => [
     {
@@ -386,8 +386,7 @@ export function BacklogTaskList({
         />
       )}</BacklogCells.Read>,
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [sort]);
+  ], [sortHead]);
   const table = useManualSortTable(tasks, columns, sorting);
 
   return (

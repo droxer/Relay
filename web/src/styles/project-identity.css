@@ -1,0 +1,25 @@
+.project-mark {
+  display: inline-grid;
+  place-items: center;
+  color: currentColor;
+}
+
+.project-directory-empty {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.project-setup-cue { min-width: 0; overflow-wrap: anywhere; }
+
+.project-setup-cue [data-slot="button"] {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  padding-block: var(--sp-2);
+}
+
+.project-setup-cue-body {
+  margin: 0;
+  color: var(--ink-2);
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
+}

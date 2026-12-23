@@ -1,0 +1,19 @@
+.rail-node {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--avatar-xs);
+  height: var(--avatar-xs);
+  grid-column: 1;
+  grid-row: 1;
+  align-self: start;
+  color: var(--ink-1);
+  background: var(--surface-3);
+  border: var(--sp-hairline) solid var(--ink-4);
+  /* Agents are squares; the human is a circle. Accent hues are reserved for action
+     and live work, so the human-vs-machine tell is the silhouette, not a
+     fill. Agent identity is the profile image inside — so every variant below
+     sets its own radius and this base deliberately declares none. */
+}
+
+.rail-node-agent > svg { display: block; }

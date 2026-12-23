@@ -15,6 +15,7 @@ from ...core.validation import valid_agent
 from ...core.task_verification import CHECK_FIELD
 from ...execution.task_completion import mark_task_done
 from ...tasks.requests import TaskRequestError
+from ...persistence.events import relay_event
 from ...security.request_auth import require_user_session
 from ...sessions.controller import SessionController
 from ...sessions.task_scope import (
@@ -26,6 +27,7 @@ from ..actors import (
     chat_service_user_header,
     get_task_for_actor,
     require_task_verification_owner,
+    get_session_header_for_actor,
     get_session_for_actor,
     request_actor_or_sandbox,
 )
@@ -65,6 +67,39 @@ def _assert_rejectable(session: dict[str, Any], ctx: Any) -> None:
         return
     if task.get("status") == "review" and not task.get("deletedAt"):
         raise HTTPException(409, "task_review_pending")
+
+
+@router.put("/threads/{session_id}/deliberations/{round_id}/pause")
+def pause_discussion(
+    session_id: str, round_id: str, request: Request, ctx: AppContextDep, *, _request_body: JsonBodyDep
+) -> dict[str, bool]:
+    actor = request_actor_or_sandbox(request, ctx.auth_store, ctx.registry)
+    get_session_header_for_actor(ctx.session_store, session_id, actor)
+    paused = _request_body.get("paused")
+    if not isinstance(paused, bool):
+        raise HTTPException(400, "Expected a boolean paused flag.")
+    active = ctx.registry.daemon_store.active_run_request_for_session_any_node(session_id)
+    if not active:
+        raise HTTPException(409, "discussion_inactive")
+    with ctx.registry.dispatch_lock, ctx.registry.dispatch_scope([active["nodeId"]]):
+        with ctx.session_store.mutation_scope(session_id):
+            session = get_session_header_for_actor(ctx.session_store, session_id, actor)
+            plan = (session.get("collaborationRounds") or [{}])[-1]
+            if (session.get("status") != "running" or session.get("deletionRequestedAt")
+                    or session.get("activeRoundId") != round_id or plan.get("roundId") != round_id
+                    or (plan.get("deliberation") or {}).get("mode") != "open"):
+                raise HTTPException(409, "discussion_inactive")
+            current = ctx.registry.daemon_store.active_run_request_for_session_any_node(session_id)
+            if not current or current["id"] != active["id"]:
+                raise HTTPException(409, "discussion_inactive")
+            if bool(session.get("discussionPaused")) == paused:
+                return {"paused": paused}
+            ctx.session_store.append_event(session_id, relay_event("discussion.pause", session_id, {
+                "roundId": round_id, "paused": paused, "actorUserId": actor["userId"],
+            }), hydrate_events=False)
+        if not paused:
+            ctx.registry.resume_discussion(active["id"])
+    return {"paused": paused}
 
 
 @router.post("/threads/{session_id}/decisions")
@@ -140,6 +175,14 @@ def decision(
                 if kind == "mark_done"
                 else "Cancelled by user."
             )
+            if run_request["state"].get("_relay_parallel_discussion"):
+                with ctx.registry.dispatch_lock, ctx.registry.dispatch_scope([run_request["nodeId"]]):
+                    result = controller.record_decision(
+                        session_id, kind, string_field(body, "note") or None, valid_agent(body.get("targetAgent")),
+                        actor_user_id=actor["userId"],
+                    )
+                    ctx.registry.cancel_parallel_workflow(run_request, result, actor["userId"], terminal_reason)
+                    return result
             ctx.registry.cancel_run_request_before_delivery(
                 run_request["id"], terminal_reason
             )

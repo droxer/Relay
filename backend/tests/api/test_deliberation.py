@@ -6,18 +6,20 @@ import test_project_setup_api as setup
 setup_env = setup.setup_env
 
 
-def start(env, limit=2, arbiter=None, expected=202):
+def start(env, limit=2, arbiter=None, expected=202, mode=None, team_id=None, slots=1, team_agents=None, extra=()):
     app, client, node, _, first, second = env
     app.state.registry.register({
         "sandboxId": node["id"], "userId": node["userId"], "token": f"token_{node['id']}", "protocolVersion": 1,
         "supportedAgents": ["codex", "claude"], "capabilities": ["workspace-scope", "thread-workspaces",
             "project-workspaces", "automation-report"],
-        "status": "ready", "workspacePath": "/workspace/relay", "workspaceId": node["workspaceId"],
+        "maxConcurrentRuns": slots, "status": "ready", "workspacePath": "/workspace/relay", "workspaceId": node["workspaceId"],
     })
     thread = client.post("/api/v1/threads", json={"taskGoal": "choose"}).json()["id"]
     response = client.post(f"/api/v1/threads/{thread}/messages", json={
-        "text": "@Planner choose", "intent": "discuss", "addressAgentIds": [first["id"], second["id"]],
-        "deliberation": {"arbiterAgentId": arbiter or first["id"], "maxRounds": limit},
+        "text": "@Planner choose", "intent": "discuss",
+        **({"addressTeamId": team_id} if team_id else {"addressAgentIds": [first["id"], second["id"], *extra]}),
+        "deliberation": {"arbiterAgentId": arbiter or first["id"], "maxRounds": limit, **({"mode": mode} if mode else {}),
+                         **({"teamAgentIds": team_agents} if team_agents is not None else {})},
     })
     assert response.status_code == expected, response.text
     return thread
@@ -133,7 +135,12 @@ def test_discussion_export_stays_with_its_thread_and_ballot(setup_env):
             assert response.status_code == 202, response.text
         for answer in ({"position": "甲", "evidence": topic}, {"position": "乙", "evidence": "成本较低"},
                        {"status": "decided", "disagreement": "成本", "recommendation": "甲", "rationale": "可靠性更高"}):
-            setup._complete(app, node, setup._take_command(app, node), thread, agent_log=json.dumps(answer))
+            command = setup._take_command(app, node)
+            if topic == "再次讨论":
+                prompt = command["state"]["task_goal"]
+                assert "可靠性更高" in prompt and "@Planner choose" in prompt
+                assert "初次讨论" not in prompt
+            setup._complete(app, node, command, thread, agent_log=json.dumps(answer))
     original = client.get(url).json()
     assert original["rounds"][0]["submissions"][0]["evidence"] == "初次讨论"
     assert original["rounds"][0]["decision"]["rationale"] == "可靠性更高"
@@ -147,3 +154,219 @@ def test_discussion_export_stays_with_its_thread_and_ballot(setup_env):
     }).status_code == 201
     assert client.post("/api/v1/auth/login", json={"username": "bob", "password": "userpass"}).status_code == 200
     assert client.get(url).status_code == 403
+
+
+def test_open_discussion_shares_replies_and_honors_pause(setup_env):
+    app, client, node, _, first, second = setup_env
+    thread = start(setup_env, mode="open")
+    store = app.state.session_store
+    plan = store.get_session_header(thread)["collaborationRounds"][-1]
+    url = f"/api/v1/threads/{thread}/deliberations/{plan['roundId']}"
+    assert client.put(url + "/pause", json={"paused": "false"}).status_code == 400
+    assert client.put(url.replace(plan["roundId"], "other") + "/pause", json={"paused": True}).status_code == 409
+    for i, agent in enumerate((first, second, first, second)):
+        cmd = setup._take_command(app, node)
+        assert cmd["logicalAgentId"] == agent["id"]
+        prompt = cmd["state"]["task_goal"]
+        assert cmd["state"]["automation_report"] and "prior_agent_bridge" not in cmd["state"]
+        assert prompt.count("proof-") == (0 if i < 2 else i)
+        assert "Planner" in prompt and "private-extra" not in prompt
+        if i == 1:
+            assert client.put(url + "/pause", json={"paused": True}).status_code == 200
+        setup._complete(app, node, cmd, thread, agent_log=json.dumps({
+            "position": f"view {i}", "evidence": f"proof-{i}", "other": "private-extra",
+        }))
+        if i == 1:
+            app.state.registry.reap_stale_runs()
+            assert store.get_session_header(thread)["discussionPaused"]
+            daemon = app.state.registry.daemon_store
+            active = daemon.active_run_request_for_session_any_node(thread)
+            assert daemon.claim_run_request_dispatch(active["id"], "stale", 10) is None
+            assert not app.state.registry.take_commands(node["id"], f"token_{node['id']}")
+            assert client.put(url + "/pause", json={"paused": False}).status_code == 200
+    cmd = setup._take_command(app, node)
+    assert cmd["state"]["task_goal"].count("proof-") == 4
+    setup._complete(app, node, cmd, thread, agent_log=json.dumps({
+        "status": "unresolved", "disagreement": "cost", "recommendation": "measure", "rationale": "uncertain",
+    }))
+    assert store.get_session_header(thread)["workOutcome"] == "blocked"
+    assert client.put(url + "/pause", json={"paused": False}).status_code == 409
+    [result] = client.get(url + "/export").json()["rounds"]
+    assert result["complete"]
+    assert [s["stage"] for s in result["submissions"]] == ["opening", "opening", "reply", "reply"]
+
+
+@pytest.mark.parametrize(("mode", "limit"), [("unknown", 2), ("open", 1), ("open", 3)])
+def test_reject_invalid_open_discussion(setup_env, mode, limit):
+    start(setup_env, mode=mode, limit=limit, expected=400)
+
+
+def test_stop_paused_team_discussion(setup_env):
+    app, client, node, _, first, second = setup_env
+    team = client.post("/api/v1/teams", json={
+        "name": "Crew", "leadAgentId": first["id"], "memberAgentIds": [first["id"], second["id"]],
+    })
+    assert team.status_code == 201, team.text
+    team_id = team.json()["team"]["id"]
+    start(setup_env, mode="open", team_id=team_id, team_agents=[first["id"], "replaced"], expected=409)
+    thread = start(setup_env, mode="open", team_id=team_id, team_agents=[first["id"], second["id"]])
+    base = f"/api/v1/threads/{thread}"
+    plan = app.state.session_store.get_session_header(thread)["collaborationRounds"][-1]
+    assert len(plan["assignments"]) == 5
+    url = f"{base}/deliberations/{plan['roundId']}/pause"
+    assert client.put(url, json={"paused": True}).status_code == 200
+    setup._complete(app, node, setup._take_command(app, node), thread,
+                    agent_log=json.dumps({"position": "A", "evidence": "sample"}))
+    assert client.post(base + "/cancellations", json={}).status_code == 202
+    assert client.put(url, json={"paused": False}).status_code == 409
+    app.state.registry.reap_stale_runs()
+    assert not app.state.registry.daemon_store.active_run_request_for_session_any_node(thread)
+
+
+def test_parallel_openings(setup_env):
+    app, client, node, _, first, second = setup_env
+    thread = start(setup_env, mode="open", slots=2)
+    commands = client.get(
+        f"/api/v1/daemon-nodes/{node['id']}/commands?leaseMode=explicit&leaseSeconds=10",
+        headers={"Authorization": f"Bearer token_{node['id']}"},
+    ).json()["commands"]
+    assert len(commands) == 2
+    assert all(c["discussionOpening"] and c["state"]["automation_report"] for c in commands)
+    for cmd in reversed(commands):
+        setup._complete(app, node, cmd, thread, agent_log=json.dumps({
+            "position": cmd["logicalAgentId"], "evidence": "proof",
+        }))
+    reply = setup._take_command(app, node)
+    positions = json.loads(reply["state"]["task_goal"].splitlines()[-1])["positions"]
+    assert [p["agentId"] for p in positions] == [first["id"], second["id"]]
+
+
+def test_discussion_rejects_action_retry(setup_env):
+    app, client, node, _, first, second = setup_env
+    thread = start(setup_env, mode="open")
+    for i in range(5):
+        cmd = setup._take_command(app, node)
+        assert cmd["state"]["automation_report"]
+        setup._complete(
+            app,
+            node,
+            cmd,
+            thread,
+            agent_log=json.dumps(
+                {"position": "a", "evidence": "b"}
+                if i < 4
+                else {"recommendation": "a", "status": "consensus", "disagreement": "none", "rationale": "b"}
+            ),
+        )
+    result = client.post(
+        f"/api/v1/threads/{thread}/recoveries", json={"kind": "rerun", "targetAgentId": first["id"]}
+    )
+    assert result.status_code == 409
+    assert not app.state.registry.take_commands(node["id"], f"token_{node['id']}")
+
+
+def test_prepared_discussion_respects_pause(setup_env, monkeypatch):
+    app, client, node, _, first, second = setup_env
+    registry = app.state.registry
+    with monkeypatch.context() as m:
+        m.setattr(
+            registry, "activate_run_request", lambda rid, *a, **kw: registry.daemon_store.get_run_request(rid)
+        )
+        thread = start(setup_env, mode="open")
+    plan = app.state.session_store.get_session_header(thread)["collaborationRounds"][-1]
+    result = client.put(
+        f"/api/v1/threads/{thread}/deliberations/{plan['roundId']}/pause", json={"paused": True}
+    )
+    registry.reap_stale_runs()
+    cmds = registry.take_commands(node["id"], f"token_{node['id']}")
+    assert len(cmds) == 0
+    assert result.status_code == 200
+    url = f"/api/v1/threads/{thread}/deliberations/{plan['roundId']}/pause"
+    assert client.put(url, json={"paused": False}).status_code == 200
+    assert setup._take_command(app, node)["state"]["automation_report"]
+
+
+def test_resume_respects_retry_delay(setup_env, monkeypatch):
+    app, client, node, *_ = setup_env
+    registry = app.state.registry
+    thread = start(setup_env, mode="open")
+    plan = app.state.session_store.get_session_header(thread)["collaborationRounds"][-1]
+    url = f"/api/v1/threads/{thread}/deliberations/{plan['roundId']}/pause"
+    assert client.put(url, json={"paused": True}).status_code == 200
+    setup._complete(app, node, setup._take_command(app, node), thread,
+                    agent_log=json.dumps({"position": "A", "evidence": "test"}))
+    store = registry.daemon_store
+    request = store.active_run_request_for_session_any_node(thread)
+    store.update_run_request(request["id"], {"state": {
+        **request["state"], "_relay_follow_up_failure": {"index": 1, "retryAt": "2099-01-01T00:00:00Z"},
+    }})
+    assert client.put(url, json={"paused": False}).status_code == 200
+    monkeypatch.setattr(registry, "resume_discussion", lambda *_: pytest.fail("duplicate resume"))
+    assert client.put(url, json={"paused": False}).status_code == 200
+    assert not registry.take_commands(node["id"], f"token_{node['id']}")
+
+
+@pytest.mark.parametrize("route", ["decisions", "cancellations"])
+def test_stop_parallel_openings(setup_env, route):
+    app, client, node, *_ = setup_env
+    registry = app.state.registry
+    thread = start(setup_env, mode="open", slots=2)
+    token = f"token_{node['id']}"
+    starts = registry.take_commands(node["id"], token)
+    assert len(starts) == 2
+    response = client.post(f"/api/v1/threads/{thread}/{route}", json={"kind": "cancel"})
+    assert response.is_success, response.text
+    cancellations = registry.take_commands(node["id"], token)
+    assert len(cancellations) == 2
+    assert {cmd["runId"] for cmd in starts} == {cmd["runId"] for cmd in cancellations}
+
+
+@pytest.mark.parametrize("refused_index", [0, 4])
+def test_refused_opening_and_summary_are_excluded_from_export(setup_env, refused_index):
+    app, client, node, *_ = setup_env
+    registry = app.state.registry
+    thread = start(setup_env, mode="open")
+    for index in range(5):
+        cmd = setup._take_command(app, node)
+        if index == refused_index:
+            registry.handle_event(node["id"], {
+                "type": "run.failed", "commandId": cmd["id"], "sessionId": thread,
+                "runId": cmd["runId"], "agent": cmd["agent"], "leaseId": cmd["leaseId"],
+                "exitCode": 1, "error": "Capacity unavailable", "admissionRejected": "computer-capacity",
+            }, f"token_{node['id']}")
+            registry.reap_stale_runs()
+            cmd = setup._take_command(app, node)
+        answer = {"position": "A", "evidence": "proof"} if index < 4 else {
+            "status": "consensus", "disagreement": "none", "recommendation": "A", "rationale": "verified",
+        }
+        setup._complete(app, node, cmd, thread, agent_log=json.dumps(answer))
+    plan = app.state.session_store.get_session_header(thread)["collaborationRounds"][-1]
+    report = client.get(f"/api/v1/threads/{thread}/deliberations/{plan['roundId']}/export").json()
+    [ballot] = report["rounds"]
+    assert ballot["complete"] and len(ballot["submissions"]) == 4
+
+
+def test_paused_parallel_discussion_waits_to_fill_next_slot(setup_env):
+    app, client, node, *_ = setup_env
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={"username": "admin", "password": "kestrel-vault-7719"})
+    third = setup._agent(client, app, node, "Reviewer", "codex")
+    setup._login_alice(client)
+    thread = start(setup_env, mode="open", slots=2, extra=[third["id"]])
+    plan = app.state.session_store.get_session_header(thread)["collaborationRounds"][-1]
+    pause = f"/api/v1/threads/{thread}/deliberations/{plan['roundId']}/pause"
+    registry = app.state.registry
+    starts = registry.take_commands(node["id"], f"token_{node['id']}")
+    assert len(starts) == 2
+    assert client.put(pause, json={"paused": True}).is_success
+    for cmd in starts:
+        setup._complete(app, node, cmd, thread, agent_log=json.dumps({"position": "A", "evidence": "proof"}))
+    registry.reap_stale_runs()
+    assert not registry.take_commands(node["id"], f"token_{node['id']}")
+    assert client.put(pause, json={"paused": False}).is_success
+    last = setup._take_command(app, node)
+    assert last["logicalAgentId"] == third["id"]
+    assert "proof" not in last["state"]["task_goal"]
+    setup._complete(app, node, last, thread, agent_log="invalid opening")
+    assert app.state.session_store.get_session_header(thread)["workOutcome"] == "blocked"
+    assert not registry.take_commands(node["id"], f"token_{node['id']}")

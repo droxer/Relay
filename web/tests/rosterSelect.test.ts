@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { describe, it } from "node:test";
+import { readStylesheet } from "./readStylesheet.ts";
 
 const read = (path: string) => readFile(resolve(path), "utf8");
 
@@ -110,7 +111,7 @@ describe("shared roster picker", () => {
     const roster = await read("web/src/components/roster/RosterOption.tsx");
     const styles = await read("web/src/styles/roster-select.css");
     const composer = await read("web/src/components/composer/AgentSelect.tsx");
-    const chat = await read("web/src/styles/chat.css");
+    const chat = readStylesheet("web/src/styles/chat.css");
 
     // The composer's running rail already announces the thread's activity, so
     // the trigger silences its busy pulse — through a prop the roster row

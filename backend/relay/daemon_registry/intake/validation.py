@@ -285,7 +285,7 @@ class RunTargetValidationMixin(NodeBackendState):
             snapshot = assignment.get("teamSnapshot") or assignment.get("projectSnapshot") or {}
             manifest = (request.get("collaboration") or {}).get("manifest") or {}
             if manifest.get("deliberation") and not has_capability(node, "automation-report"):
-                raise ValueError("Independent discussions require a Computer with tool-free report support.")
+                raise ValueError("Group discussions require a Computer with tool-free report support.")
             if assignment.get("delegatedByAgentId") and not has_capability(node, DAEMON_CAPABILITY_WORK_RESULTS):
                 raise ValueError("Delegation requires a daemon with work-results support.")
             if snapshot.get("workContractVersion") == 1 and not has_capability(node, DAEMON_CAPABILITY_WORK_RESULTS):

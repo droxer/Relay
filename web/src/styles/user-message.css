@@ -1,0 +1,58 @@
+/* The user turn: a content-hugging bubble on the right, its time resolving
+   beneath it on hover. A flex column rather than the turn grid — there is no
+   mark to align against, and the bubble's width is its own content's. */
+.msg.msg-user {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--sp-1);
+}
+
+/* A soft fill with a crisp hairline edge: the side already says whose turn it
+   is, and the structural hairline keeps the bubble clearly legible across both
+   registers so user prompts act as landmarks when scanning long threads. */
+.msg-user .turn-body {
+  width: fit-content;
+  max-width: min(85%, 42rem);
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-4);
+  background: var(--surface-2);
+  border: var(--hairline);
+  border-radius: var(--radius-container);
+}
+
+/* Code inside a user bubble cannot share the bubble's own --surface-2 fill or
+   inline chips and fences vanish into the background. Step them to --surface-1. */
+.msg-user .md-body code {
+  border-color: var(--line-1);
+  background: var(--surface-1);
+}
+
+.msg-user .md-fence,
+.msg-user .md-fence .agent-code {
+  background: var(--surface-1);
+}
+
+.msg-user .md-fence-head {
+  background: color-mix(in srgb, var(--ink-1) 4%, var(--surface-1));
+}
+
+.msg-user .md-fence .agent-code code {
+  border: 0;
+  background: transparent;
+}
+
+/* The user's turn is Markdown too (MessageBlock), so markdown.css owns the
+   blocks inside it; this rule sets the voice — the same 400 prose weight as
+   the agent's text (the turn's alignment and plate already say who spoke; a
+   500 stacked on the raw rung made every user turn read as a heading) — and
+   keeps a pasted URL from widening the column.
+   No `white-space: pre-wrap`: remark-breaks already keeps typed line breaks,
+   and pre-wrap would double the blank line between Markdown blocks. */
+.msg-user .user-text {
+  margin: 0;
+  color: var(--ink-1);
+  font: var(--type-transcript);
+  letter-spacing: var(--type-transcript-track);
+  word-break: break-word;
+}

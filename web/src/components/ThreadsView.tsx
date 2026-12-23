@@ -1,9 +1,11 @@
 "use client";
 
-import { DeliberationResult } from "./DeliberationResult";
+import "../styles/features/chat-panel.css";
+import "../styles/features/project-identity.css";
+import { discussionStage } from "../lib/discussion";
+import { DiscussionProgress, DeliberationResult } from "./DeliberationResult";
 
 import "../styles/features/thread.css";
-import "../styles/features/chat.css";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type Dispatch, type ReactNode, RefObject, SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -60,7 +62,7 @@ import { HandoffStatus } from "./HandoffStatus";
 import { recordOwnerAgentId } from "../lib/handoffRecord";
 import { deriveHandoffStatus, placeHandoffStatus } from "../lib/handoffStatus";
 import { TeamHandoffCue } from "./TeamHandoffCue";
-import { ThreadWorkflowSlip, workflowNeedsOwner } from "./composer/WorkflowSlip";
+import { workflowNeedsOwner } from "../lib/workflowRuns";
 import { activeWorkflowRun } from "../lib/workflowRuns";
 import { styleForRun, turnSlot } from "../lib/collaborationStyle";
 import { CollaborationStatus } from "./CollaborationStatus";
@@ -78,12 +80,14 @@ import type { DraftProjectSelection } from "./composer/ThreadProjectSelect";
 import { buildSpaceItems, threadHasMultipleProducers } from "../lib/threadSpace";
 import { latestThreadArtifacts } from "../lib/threadArtifacts";
 import { indexThreadFileLinks } from "../lib/threadFileLinks";
-import { ProjectDrawer } from "./ProjectDrawer";
+
 import { loadComposer, loadConversationPanel, loadMessageBlock, loadProjectWorkspace } from "../lib/routeChunks";
 import { RelayEmptyState } from "./RelayEmptyState";
 import { DetailSkeleton } from "./DetailSkeleton";
 import { Button } from "@/components/ui/button";
 
+const ThreadWorkflowSlip = lazy(() => import("./composer/WorkflowSlip").then(m => ({ default: m.ThreadWorkflowSlip })));
+const ProjectDrawer = lazy(() => import("./ProjectDrawer").then(m => ({ default: m.ProjectDrawer })));
 const DirectDelegationCard = lazy(() => import("./DirectDelegationCard").then(m => ({ default: m.DirectDelegationCard })));
 const QueuedRunCard = lazy(() => import("./QueuedRunCard").then(m => ({ default: m.QueuedRunCard })));
 const ExecutionRecoveryPanel = lazy(() => import("./ExecutionRecoveryPanel").then(m => ({ default: m.ExecutionRecoveryPanel })));
@@ -371,9 +375,11 @@ export function ThreadsView({
     run.id, turnSlot(run, styleForRun(run, activeSession?.collaborationRounds)),
   ])), [activeSession?.agentRuns, activeSession?.collaborationRounds]);
   const runsById = useMemo(() => new Map((activeSession?.agentRuns ?? []).map((run) => [run.id, run])), [activeSession?.agentRuns]);
-  const discussionAssignments = useMemo(() => new Set((activeSession?.collaborationRounds ?? [])
+  const discussionAssignments = useMemo(() => new Map((activeSession?.collaborationRounds ?? [])
     .filter(round => round.deliberation)
-    .flatMap(round => round.assignments.map(item => item.assignmentId))),
+    .flatMap(round => round.assignments.map(item => [item.assignmentId,
+      round.deliberation?.mode !== "open" ? "independent" : discussionStage(item),
+    ] as const))),
   [activeSession?.collaborationRounds]);
   const fallbackRuns = useMemo(() => new Set((activeSession?.collaborationRounds ?? [])
     .filter((round) => round.styleFallbackFrom)
@@ -964,7 +970,7 @@ export function ThreadsView({
                       {placedDelegations.beforeByMessageId.get(msg.id)?.map(renderDelegation)}
                       <MessageBlock
                         message={msg}
-                        discussion={msg.kind === "agent" && discussionAssignments.has(runsById.get(msg.runId)?.assignmentId ?? "")}
+                        discussion={msg.kind === "agent" ? discussionAssignments.get(runsById.get(msg.runId)?.assignmentId ?? "") : undefined}
                         showCompletionReceipt={Boolean(lifecycle.task || activeSession?.taskActivity?.origin)}
                         waitingForAnswer={msg.kind === "agent" && waiting?.kind === "question" && waiting.run?.id === msg.runId}
                         runIdentity={msg.kind === "agent" ? runsById.get(msg.runId) : undefined}
@@ -1086,6 +1092,9 @@ export function ThreadsView({
         </div>
         )}
 
+        {running && activeSession && !recordReadOnly && (
+          <DiscussionProgress key={activeSession.activeRoundId} session={activeSession} />
+        )}
         <Composer
           key={currentUser.userId ?? currentUser.username}
           draftKey={threadDraftKey(currentUser, activeSession?.id)}
@@ -1134,7 +1143,7 @@ export function ThreadsView({
           messageRetry={messageRetry}
           queueMessageRetry={threadQueue.messageRetry}
           onCancelRun={onCancelRun}
-          onQueue={queueEnabled ? threadQueue.enqueue : undefined}
+          onQueue={queueEnabled && !activeSession?.collaborationRounds?.at(-1)?.deliberation ? threadQueue.enqueue : undefined}
           queuePending={threadQueue.pending}
           queue={queueEnabled ? (
             <MessageQueue
@@ -1178,14 +1187,16 @@ export function ThreadsView({
               onAnswer={onAnswerPermission}
             />
           ) : workflowOwnerWait && activeSession ? (
-            <ThreadWorkflowSlip
-              key={`${activeSession.id}:${workflowOwnerWait.workflowRunId}:${workflowOwnerWait.revision}`}
-              sessionId={activeSession.id}
-              run={workflowOwnerWait}
-              selectedStepId={selectedWorkflowActionStep?.runId === workflowOwnerWait.workflowRunId ? selectedWorkflowActionStep.stepId : undefined}
-              onSelectStep={handleSelectWorkflowActionStep}
-              focusRequestKey={workflowSlipFocusKey}
-            />
+            <Suspense fallback={null}>
+              <ThreadWorkflowSlip
+                key={`${activeSession.id}:${workflowOwnerWait.workflowRunId}:${workflowOwnerWait.revision}`}
+                sessionId={activeSession.id}
+                run={workflowOwnerWait}
+                selectedStepId={selectedWorkflowActionStep?.runId === workflowOwnerWait.workflowRunId ? selectedWorkflowActionStep.stepId : undefined}
+                onSelectStep={handleSelectWorkflowActionStep}
+                focusRequestKey={workflowSlipFocusKey}
+              />
+            </Suspense>
           ) : awaitingDecision ? (
             <DecisionBar
               key={`${activeSession?.id}:${activeSession?.activeRoundId}`}
@@ -1268,13 +1279,17 @@ export function ThreadsView({
           />
         </Suspense>
       ) : null}
-      <ProjectDrawer
-        open={projectDrawerOpen}
-        computers={runtimeNodes}
-        userId={currentUser.userId}
-        onClose={() => setProjectDrawerOpen(false)}
-        onSaved={(project) => onSelectProject(project.id)}
-      />
+      {projectDrawerOpen ? (
+        <Suspense fallback={null}>
+          <ProjectDrawer
+            open={projectDrawerOpen}
+            computers={runtimeNodes}
+            userId={currentUser.userId}
+            onClose={() => setProjectDrawerOpen(false)}
+            onSaved={(project) => onSelectProject(project.id)}
+          />
+        </Suspense>
+      ) : null}
     </>
   );
 }

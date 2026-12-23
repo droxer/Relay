@@ -1,16 +1,6 @@
 /* Project workspace: tasks lead, with team, files, and activity using the
    shared record surfaces and design tokens. */
 
-.project-mark {
-  display: inline-grid;
-  place-items: center;
-  color: currentColor;
-}
-
-.project-directory-empty {
-  grid-template-rows: minmax(0, 1fr);
-}
-
 .project-mobile-back {
   display: none;
 }
@@ -108,4 +98,22 @@
     flex: 1 1 0;
     min-height: var(--touch-target);
   }
+}
+
+.project-general-section {
+  display: grid;
+  min-width: 0;
+}
+
+.project-member-row-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

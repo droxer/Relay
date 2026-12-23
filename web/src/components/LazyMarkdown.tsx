@@ -1,3 +1,4 @@
+import "../styles/features/message-meta.css";
 import { lazy, Suspense, useState } from "react";
 import type { MarkdownVariant } from "../lib/markdown";
 import { splitInlineMentions, splitLeadingMentionPrefix } from "../lib/mentions";
