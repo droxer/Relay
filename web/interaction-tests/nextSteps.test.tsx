@@ -160,3 +160,49 @@ it("shows historical workflow attempt suggestions read-only and prefills only on
   expect(onPrefill).toHaveBeenCalledTimes(1);
   expect(onPrefill).toHaveBeenCalledWith("Tag release");
 });
+
+it("marks the selected suggestion row and moves selection on click", () => {
+  const onSelect = vi.fn();
+  render(<NextSteps steps={["First follow-up", "Second follow-up"]} onSelect={onSelect} />);
+  const first = screen.getByRole("button", { name: "First follow-up" });
+  const second = screen.getByRole("button", { name: "Second follow-up" });
+
+  expect(first.getAttribute("data-selected")).toBeNull();
+  fireEvent.click(first);
+  expect(first.getAttribute("data-selected")).toBe("true");
+  expect(second.getAttribute("data-selected")).toBeNull();
+
+  fireEvent.click(second);
+  expect(first.getAttribute("data-selected")).toBeNull();
+  expect(second.getAttribute("data-selected")).toBe("true");
+});
+
+it("navigates interactive suggestions with ArrowDown and ArrowUp", () => {
+  render(<NextSteps steps={["One", "Two", "Three"]} onSelect={vi.fn()} />);
+  const [one, two, three] = ["One", "Two", "Three"].map((name) => screen.getByRole("button", { name }));
+
+  one.focus();
+  fireEvent.keyDown(one, { key: "ArrowDown" });
+  expect(document.activeElement).toBe(two);
+  fireEvent.keyDown(two, { key: "ArrowDown" });
+  expect(document.activeElement).toBe(three);
+  fireEvent.keyDown(three, { key: "ArrowDown" });
+  expect(document.activeElement).toBe(one);
+  fireEvent.keyDown(one, { key: "ArrowUp" });
+  expect(document.activeElement).toBe(three);
+});
+
+it("keeps at most one Create task confirmation tray open at a time", () => {
+  const adopt = adoption();
+  render(<NextSteps steps={["First task", "Second task"]} onSelect={vi.fn()} adoption={adopt} />);
+  const adoptButtons = screen.getAllByRole("button", { name: "next_steps.adopt_label" });
+
+  fireEvent.click(adoptButtons[0]);
+  expect(screen.getAllByRole("group", { name: "next_steps.confirm_label" })).toHaveLength(1);
+  expect(adoptButtons[0].getAttribute("aria-expanded")).toBe("true");
+
+  fireEvent.click(adoptButtons[1]);
+  expect(screen.getAllByRole("group", { name: "next_steps.confirm_label" })).toHaveLength(1);
+  expect(adoptButtons[0].getAttribute("aria-expanded")).toBe("false");
+  expect(adoptButtons[1].getAttribute("aria-expanded")).toBe("true");
+});
