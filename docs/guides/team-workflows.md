@@ -95,6 +95,15 @@ files, dependency directories, and symlinks and are limited to 512 MiB and
 Sequential steps can update the shared Workspace. The Computer's available
 capacity governs how many members start together.
 
+Sequential integration steps receive a named output manifest grouped by output
+name. Every entry retains its source step, attempt, assignment, execution IDs,
+and reported evidence. Duplicate names appear in an explicit conflicts list;
+the integration step must record its resolution and chosen sources or ask the
+owner for a decision. No branch output silently replaces another. Only current
+successful attempts enter the manifest. Private snapshot files are not copied
+back: branches must report content or accessible artifact references, and the
+sequential step writes the integrated deliverables to the shared Workspace.
+
 The next stage waits for every member of the current group to succeed. The
 Thread shows which steps are waiting and records the result versions each
 step consumed. Retrying a blocked step preserves successful sibling results.
