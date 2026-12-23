@@ -1,4 +1,4 @@
-import type { AgentName, ThreadMessageInput } from "../types.js";
+import type { AgentName, RelaySession, ThreadMessageInput } from "../types.js";
 import { parseMentions, type MentionCandidate } from "./mentions.ts";
 
 type RoutedComposerMessage = {
@@ -144,4 +144,10 @@ export function threadRoundTeam({ threadTeamId, pickedTeamId, roomTarget }: {
 }): { teamId: string | null; addressTeamId: string | null } {
   const teamId = pickedTeamId ?? (threadTeamId && roomTarget ? threadTeamId : null);
   return { teamId, addressTeamId: teamId && teamId !== threadTeamId ? teamId : null };
+}
+
+export function recordedMessage(thread: RelaySession, sessionId: string, messageId: string) {
+  if (thread.id !== sessionId) return;
+  const event = thread.events?.find(event => event.id === messageId);
+  return event?.type === "user.message" ? event : undefined;
 }

@@ -129,6 +129,7 @@
     "save_preferences": "无法保存偏好设置。请检查连接后重试。",
     "delete_thread": "无法删除对话。请检查连接后重试。",
     "send_message": "无法确认消息是否已发送。请查看对话，确认是否需要重试。",
+    "message_rejected": "消息未发送。请检查草稿后重新发送。",
     "thread_run_active": "此对话正在运行。请等待运行结束，或将消息加入队列。",
     "node_not_accepting_commands": "电脑在线，但暂时无法接收指令。请稍后重试。",
     "computer_offline": "电脑已离线。请重新连接后再试。",

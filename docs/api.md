@@ -558,7 +558,10 @@ Reuse the original message ID and idempotency key when retrying the same send.
 Accepted keyed sends keep their receipt in the Thread event log, so a replay
 still acknowledges the original send after daemon run requests are pruned.
 The response includes `messageRunRequestId` for that original send, even if the
-Thread has since moved on to another run. Pass it as `expectedRunRequestId` to
+Thread has since moved on to another run. If the response is lost, the
+`user.message` event with the same `userMessageId` can also carry
+`messageRunRequestId`. Older events may omit it. Never use the ID of a
+different turn. Pass the original ID as `expectedRunRequestId` to
 the cancellation endpoint to stop that request only. If it is no longer active,
 the endpoint returns the current Thread without pausing its Queue or stopping a
 different run. A send recorded before durable receipts were introduced can

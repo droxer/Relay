@@ -42,6 +42,7 @@ import { ComposerPermissionMode } from "./ComposerPermissionMode";
 
 export type ComposerHandle = {
   clear: () => void;
+  removeAttachments: (ids: readonly string[]) => void;
   focus: () => void;
   getText: () => string;
   /** Put text back in the box — used to return a message a failed send ate. */
@@ -356,7 +357,7 @@ const ComposerView = forwardRef<ComposerHandle, {
         if (action && !literal && !userMessageId && currentDraft.current.text === composerText) {
           setComposerText("");
         }
-        imageInput.clear();
+        for (const image of imageInput.images) imageInput.remove(image.id);
         if (initializingThread) connections.clearDraft();
       }
       return true;
@@ -375,9 +376,8 @@ const ComposerView = forwardRef<ComposerHandle, {
     sendingKeys.current.add(scope);
     setScopeSubmitting(scope, true);
     try {
-      if (await message.retry() && mounted.current && currentDraft.current.key === draftKey && !imageInput.busy && imageInput.images.length
-        && imageInput.images.every(image => message.attachmentIds?.includes(image.id))) {
-        imageInput.clear();
+      if (await message.retry() && mounted.current && currentDraft.current.key === draftKey) {
+        for (const id of message.attachmentIds ?? []) imageInput.remove(id);
       }
     } finally {
       sendingKeys.current.delete(scope);
@@ -404,6 +404,7 @@ const ComposerView = forwardRef<ComposerHandle, {
   }, []);
   useImperativeHandle(ref, () => ({
     clear: () => setComposerText(""),
+    removeAttachments: ids => ids.forEach(id => imageInput.remove(id)),
     focus: () => textareaRef.current?.focus(),
     getText: () => composerText,
     setText: (text: string) => setComposerText(text),
@@ -434,7 +435,7 @@ const ComposerView = forwardRef<ComposerHandle, {
         return ok;
       });
     },
-  }), [composerText, queuePending, sendScope, setComposerText, textareaRef]);
+  }), [composerText, imageInput, queuePending, sendScope, setComposerText, textareaRef]);
 
   // A project room owns its computer and its workspace, so the room names
   // itself here instead of offering a machine; a thread that has started names
