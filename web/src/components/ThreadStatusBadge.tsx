@@ -1,3 +1,5 @@
+import "../styles/features/thread-task-status.css";
+
 import { useTranslation } from "react-i18next";
 import type { RelaySession } from "../types";
 import { threadAwaitsHuman } from "../lib/awaitingInput";

@@ -1,5 +1,6 @@
 "use client";
 
+import "../../styles/features/collab-style.css";
 import "../../styles/features/workflow.css";
 
 

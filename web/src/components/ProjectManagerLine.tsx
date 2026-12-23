@@ -1,5 +1,6 @@
 "use client";
 
+import "../styles/features/project-manager.css";
 import "../styles/project-manager-channels.css";
 import type { MouseEvent } from "react";
 import { useTranslation } from "react-i18next";

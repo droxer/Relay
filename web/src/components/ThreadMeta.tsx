@@ -1,5 +1,7 @@
 "use client";
 
+import "../styles/features/admin-v2-nodes.css";
+
 import { useMemo, useState, type ReactNode } from "react";
 import { useKeyChange } from "../hooks/useKeyChange";
 import { useQueueClock } from "../hooks/useQueueClock";

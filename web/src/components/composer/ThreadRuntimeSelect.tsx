@@ -1,3 +1,5 @@
+import "../../styles/features/admin-v2-nodes.css";
+
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
 import type { DaemonNodeMonitorRecord } from "../../types";

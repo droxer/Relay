@@ -1,5 +1,7 @@
 "use client";
 
+import "../../styles/features/agents.css";
+
 import type { ComponentProps, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { SelectItem } from "@/components/ui/select";

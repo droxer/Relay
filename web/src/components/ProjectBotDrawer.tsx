@@ -1,5 +1,6 @@
 "use client";
 
+import "../styles/features/backlog-list.css";
 import "../styles/project-bot.css";
 
 import { useQuery } from "@tanstack/react-query";

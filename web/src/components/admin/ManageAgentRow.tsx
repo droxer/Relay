@@ -1,5 +1,7 @@
 "use client";
 
+import "../../styles/features/admin-v2-node-agents.css";
+
 import { useId, useState } from "react";
 import type { TFunction } from "i18next";
 import type { AgentName, ControlPanelDaemonNodeRecord } from "../../types";

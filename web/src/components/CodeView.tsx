@@ -1,3 +1,6 @@
+import "../styles/features/workspace-files.css";
+import "../styles/features/syntax.css";
+
 import { useMemo } from "react";
 
 import { useHighlightedHtml } from "../hooks/useHighlightedHtml";

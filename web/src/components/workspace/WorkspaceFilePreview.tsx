@@ -1,5 +1,9 @@
 "use client";
 
+import "../../styles/features/workspace-files.css";
+import "../../styles/features/artifact.css";
+import "../../styles/features/file-preview.css";
+
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProjectWorkspaceFileResponse } from "../../types";

@@ -1,3 +1,6 @@
+import "../styles/features/project-page.css";
+import "../styles/features/thread.css";
+
 import {
   ActionEdit,
   ActionPin,
