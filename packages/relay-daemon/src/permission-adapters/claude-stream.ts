@@ -13,7 +13,7 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
-import { createInterface } from "node:readline";
+import { outputLimitFields, readAdapterOutput } from "./adapter-output.js";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { nativeCommand } from "../native-command.js";
@@ -102,10 +102,14 @@ export async function runClaudeStream(options: ClaudeStreamOptions, io: ClaudeSt
   };
   child.stdin.on("error", inputUnconfirmed);
   child.stdin.on("close", inputUnconfirmed);
-  const output = createInterface({ input: child.stdout, crlfDelay: Infinity });
-  const outputClosed = new Promise<void>(resolve => output.once("close", resolve));
-  output.on("error", inputUnconfirmed);
-  output.on("line", (line) => {
+  const stop = (): void => {
+    finishInput();
+    child.kill("SIGTERM");
+    setTimeout(() => { if (child.exitCode === null) child.kill("SIGKILL"); }, KILL_GRACE_MS).unref();
+  };
+  const outputClosed = Promise.withResolvers<void>();
+  let outputFailed = false;
+  readAdapterOutput(child.stdout, (line) => {
     const event = acknowledgementEvent(line);
     if (event?.type === "user" && event.isReplay === true) {
       if (typeof event.uuid === "string") {
@@ -124,7 +128,12 @@ export async function runClaudeStream(options: ClaudeStreamOptions, io: ClaudeSt
     awaiting -= 1;
     // Every message has its answer: end input so Claude exits as `-p` would.
     if (awaiting <= 0) finishInput();
-  });
+  }, error => {
+    outputFailed = true;
+    io.stdout.write(JSON.stringify({ type: "error", ...outputLimitFields(error.message), message: error.message }) + "\n");
+    inputUnconfirmed();
+    stop();
+  }, outputClosed.resolve);
 
   for (const line of options.initialMessages) send(line);
   const listener = (io.listen ?? ((handler) => listenForLiveMessages(handler, env)))(async (message) => {
@@ -143,23 +152,19 @@ export async function runClaudeStream(options: ClaudeStreamOptions, io: ClaudeSt
     }
     return "follow-up";
   });
-  const stop = (): void => {
-    finishInput();
-    child.kill("SIGTERM");
-    setTimeout(() => { if (child.exitCode === null) child.kill("SIGKILL"); }, KILL_GRACE_MS).unref();
-  };
   io.signal?.addEventListener("abort", stop, { once: true });
   try {
     const code = await exited;
     const drain = new AbortController();
     try {
-      await Promise.race([outputClosed, delay(OUTPUT_DRAIN_MS, undefined, { signal: drain.signal })]);
+      await Promise.race([outputClosed.promise, delay(OUTPUT_DRAIN_MS, undefined, { signal: drain.signal })]);
     } finally {
       drain.abort();
-      output.close();
       child.stdout.destroy();
     }
-    if (code !== 0 || io.signal?.aborted) return io.signal?.aborted ? 130 : code;
+    if (io.signal?.aborted) return 130;
+    if (outputFailed) return 1;
+    if (code !== 0) return code;
     if (results < acceptedMessages) {
       io.stdout.write(JSON.stringify({ type: "error", message: "Claude exited before returning a result for an accepted prompt." }) + "\n");
       return 1;

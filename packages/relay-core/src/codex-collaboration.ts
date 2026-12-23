@@ -1,3 +1,5 @@
+import { RuntimeLines } from "./runtime-lines.js";
+
 export type CodexCollaborationTool = "spawnAgent" | "sendInput" | "resumeAgent" | "wait" | "closeAgent";
 export type CodexCollaborationCallStatus = "inProgress" | "completed" | "failed";
 export type CodexSubagentStatus =
@@ -28,15 +30,11 @@ export interface CodexCollaborationEvent {
 
 /** Normalizes Codex app-server and `exec --json` collaboration items. */
 export class CodexCollaborationStream {
-  private buffer = "";
+  private readonly lines = new RuntimeLines();
 
   feed(chunk: string): CodexCollaborationEvent[] {
-    this.buffer += chunk;
     const events: CodexCollaborationEvent[] = [];
-    while (this.buffer.includes("\n")) {
-      const index = this.buffer.indexOf("\n");
-      const line = this.buffer.slice(0, index).trim();
-      this.buffer = this.buffer.slice(index + 1);
+    for (const line of this.lines.feed(chunk)) {
       const event = parseCodexCollaborationLine(line);
       if (event) events.push(event);
     }

@@ -20,3 +20,12 @@ for (const stream of ["input", "output"]) {
     }), /closed|EPIPE|write/i);
   });
 }
+
+test("ACP rejects an oversized unfinished line without waiting for EOF", async () => {
+  await assert.rejects(withAcpChild({
+    label: "fixture", command: process.execPath,
+    args: ["-e", "process.stdout.write('x'.repeat(4194305)); setInterval(() => {}, 1000)"],
+    cwd: process.cwd(), env: process.env, stderr: { write() {} },
+    signal: AbortSignal.timeout(3000), onRequest: async () => ({}), onNotification() {},
+  }, connection => connection.request("initialize", {})), /output line exceeded/i);
+});

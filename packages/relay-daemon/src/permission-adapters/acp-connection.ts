@@ -1,7 +1,7 @@
 // Agent Client Protocol plumbing shared by the runtime ACP adapters: JSON-RPC over the child's stdio, child shutdown, and the
 // permission option helpers. Nothing here knows a runtime's tool names.
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { createInterface } from "node:readline";
+import { readAdapterOutput } from "./adapter-output.js";
 
 interface JsonRpcError {
   code?: number;
@@ -52,11 +52,8 @@ export class AcpConnection {
     private readonly onRequest: (message: JsonRpcMessage) => Promise<unknown>,
     private readonly onNotification: (message: JsonRpcMessage) => void,
   ) {
-    createInterface({ input: child.stdout, crlfDelay: Infinity })
-      .on("line", (line) => this.receive(line))
-      .on("error", (error) => this.close(error))
-      .on("close", () => this.close(new Error("The ACP runtime closed its output stream.")));
-    child.stdout.on("error", (error) => this.close(error));
+    readAdapterOutput(child.stdout, line => this.receive(line), error => this.close(error),
+      () => this.close(new Error("The ACP runtime closed its output stream.")));
     child.stdin.on("error", (error) => this.close(error));
     child.stdin.on("close", () => this.close(new Error("The ACP runtime closed its input stream.")));
   }

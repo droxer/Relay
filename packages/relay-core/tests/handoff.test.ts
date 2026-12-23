@@ -817,6 +817,31 @@ describe("agent command invocation", () => {
 });
 
 describe("agent stream rendering", () => {
+  it("drops oversized lines through newline and recovers in the same chunk", () => {
+    const limit = 4 * 1024 * 1024;
+    const full = "a".repeat(limit);
+    const lines = new JsonLineRenderer(line => String(line.length));
+    assert.equal(lines.feed(full + "\n"), String(limit));
+    assert.equal(lines.feed(full), "");
+    assert.equal(lines.feed("b"), "");
+    assert.equal(lines.feed("tail\nvalid\n"), "5");
+    assert.equal(lines.feed(full + "c\nnext\n"), "4");
+    const stderr = new StderrLineRenderer();
+    stderr.feed(full + "x");
+    const output = stderr.feed("tail\nwarning\n");
+    assert.ok(output.length < 100 && output.includes("warning") && !output.includes("tail"));
+  });
+
+  it("counts Codex cache writes from app-server turn events", () => {
+    const usage = extractTokenUsageFromJsonl(JSON.stringify({
+      type: "turn.completed",
+      usage: { input_tokens: 120, cached_input_tokens: 20, cache_write_input_tokens: 7, output_tokens: 30 },
+    }), "codex");
+    assert.deepEqual(usage, {
+      source: "codex", input: 100, output: 30, cacheRead: 20, cacheWrite: 7, cache: 27, total: 157,
+    });
+  });
+
   it("renders Claude stream-json text without raw JSON", () => {
     const renderer = new ClaudeStreamRenderer();
     const output = renderer.feed(

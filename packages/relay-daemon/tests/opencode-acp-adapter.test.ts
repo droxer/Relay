@@ -7,7 +7,7 @@ import { after, describe, it } from "node:test";
 import { answerPermissionRequest, questionKind, RunJsonWriter, SessionUpdateTranslator, type AskBroker } from "../src/permission-adapters/acp-session-updates.js";
 import { runOpenCodeAcp } from "../src/permission-adapters/opencode-acp.js";
 import { permissionAdapterScript } from "../src/permission-adapters/index.js";
-import type { PermissionQuestion } from "../src/permission-adapters/protocol.js";
+import type { LiveMessageHandler, PermissionQuestion } from "../src/permission-adapters/protocol.js";
 
 // A stand-in for `opencode acp`: answers the handshake, streams one turn with
 // a shell call that asks for approval, and logs the client's answer and model
@@ -32,6 +32,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     return;
   }
   switch (message.method) {
+    case "session/cancel": return log({ cancel: true });
     case "initialize":
       if (process.env.FAKE_OPENCODE_HANG_INIT) { log({ startup: "initialize" }); return; }
       return send({ id: message.id, result: { protocolVersion: 1, agentInfo: { name: "OpenCode", version: "2.2.0" } } });
@@ -110,6 +111,34 @@ function events(stdout: string): Array<Record<string, unknown>> {
 }
 
 describe("OpenCode ACP adapter", () => {
+  it("withdraws pending approval on interrupt even when the peer waits for the answer", async () => {
+    const log = join(root, "interrupt.jsonl");
+    let send!: LiveMessageHandler;
+    let delivery: ReturnType<LiveMessageHandler> | undefined;
+    let withdrawn = false;
+    const code = await runOpenCodeAcp({ opencodeCommand: fakeOpenCode, cwd: root, prompt: "initial" }, {
+      env: { ...process.env, FAKE_OPENCODE_LOG: log },
+      stdout: { write() {} }, stderr: { write() {} },
+      signal: AbortSignal.timeout(5000),
+      listen(handler) { send = handler; return undefined; },
+      async ask(_question, signal) {
+        if (!delivery) {
+          delivery = send({ id: "next", text: "change direction" });
+          withdrawn = signal?.aborted === true;
+        }
+        return { behavior: "allow" };
+      },
+    });
+    assert.equal(code, 0);
+    assert.equal(await delivery, "interrupt");
+    assert.equal(withdrawn, true);
+    assert.deepEqual(readFileLines(log), [
+      { cancel: true },
+      { answer: { outcome: { outcome: "cancelled" } } },
+      { answer: { outcome: { outcome: "selected", optionId: "once" } } },
+    ]);
+  });
+
   it("fails a stalled handshake even while the child stays alive", async () => {
     const result = await run("allow", { hangInit: true, startupTimeoutMs: 2_000, signal: AbortSignal.timeout(8_000) });
     assert.equal(result.code, 1);

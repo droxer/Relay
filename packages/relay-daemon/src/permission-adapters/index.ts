@@ -3,7 +3,7 @@
 // except Pi's, which `pi` itself loads with `--extension`.
 import { fileURLToPath } from "node:url";
 import type { PermissionPromptAdapter, PermissionPromptLaunch } from "relay-core";
-import { stageAntigravityAcp } from "./antigravity-guest.js";
+export { stageGuestPermissionAdapter } from "./guest-adapter.js";
 
 const ADAPTER_SCRIPTS: Record<PermissionPromptAdapter, string> = {
   "claude-mcp": "./claude-mcp.js",
@@ -35,17 +35,4 @@ export function permissionAdapterLaunch(
   return adapter === "claude-mcp"
     ? { ...launch, liveLauncher: { command: process.execPath, args: [fileURLToPath(new URL(CLAUDE_LIVE_LAUNCHER, import.meta.url))] } }
     : launch;
-}
-
-const GUEST_ADAPTER_STAGERS: Partial<Record<PermissionPromptAdapter, typeof stageAntigravityAcp>> = {
-  "antigravity-acp": stageAntigravityAcp,
-  "pi-extension": (execution, cwd, signal) => stageAntigravityAcp(execution, cwd, signal, "pi-extension"),
-};
-
-export function stageGuestPermissionAdapter(
-  adapter: PermissionPromptAdapter, ...args: Parameters<typeof stageAntigravityAcp>
-) {
-  const stage = GUEST_ADAPTER_STAGERS[adapter];
-  if (!stage) throw new Error(`Relay cannot stage the ${adapter} adapter in a guest.`);
-  return stage(...args);
 }

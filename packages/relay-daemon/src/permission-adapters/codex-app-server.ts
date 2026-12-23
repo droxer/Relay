@@ -11,7 +11,7 @@ import { nativeCommand } from "../native-command.js";
 import { spawn, type ChildProcessByStdio } from "node:child_process";
 import type { Readable, Writable } from "node:stream";
 import { readFileSync, realpathSync } from "node:fs";
-import { createInterface } from "node:readline";
+import { outputLimitFields, readAdapterOutput } from "./adapter-output.js";
 import { fileURLToPath } from "node:url";
 import { CodexExecEventTranslator, type ExecEvent } from "./codex-exec-events.js";
 import type { PermissionAnswers, PermissionQuestionItem } from "relay-core";
@@ -98,12 +98,9 @@ class RpcPeer {
       this.failAll(error);
       handlers.closed(error);
     };
-    const output = createInterface({ input: child.stdout, crlfDelay: Infinity });
-    output.on("close", () => closed("Codex app-server closed its output stream."));
-    output.on("error", error => closed(`Codex app-server output failed: ${error.message}`));
     child.stdin.on("close", () => closed("Codex app-server closed its input stream."));
     child.stdin.on("error", error => closed(`Codex app-server input failed: ${error.message}`));
-    output.on("line", (line) => {
+    readAdapterOutput(child.stdout, (line) => {
       if (!line.trim()) return;
       let message: Json;
       try {
@@ -133,7 +130,7 @@ class RpcPeer {
         if (message.error) waiter.reject(new Error(str(record(message.error).message) || "app-server request failed"));
         else waiter.resolve(record(message.result));
       }
-    });
+    }, error => closed(error.message), () => closed("Codex app-server closed its output stream."));
   }
 
   request(method: string, params: Json): Promise<Json> {
@@ -223,7 +220,7 @@ export async function runCodexTurn(
   const peer = new RpcPeer(child, {
     closed: error => {
       if (settled) return;
-      io.emit({ type: "error", message: error.message });
+      io.emit({ type: "error", ...outputLimitFields(error.message), message: error.message });
       settle(1);
     },
     notification: (method, params) => {

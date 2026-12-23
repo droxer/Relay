@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { shellQuote } from "relay-core";
 import { localProcessExecStream } from "../src/local-runtime.js";
-import { stageAntigravityAcp } from "../src/permission-adapters/antigravity-guest.js";
+import { stageGuestPermissionAdapter } from "../src/permission-adapters/index.js";
 
 test("staged Antigravity launcher handles resume fallback, startup deadlines and cleanup", {
   skip: process.platform === "win32",
@@ -20,7 +20,7 @@ test("staged Antigravity launcher handles resume fallback, startup deadlines and
     const fixture = resolve("packages/relay-daemon/tests/fixtures/agy-e2e.mjs");
     writeFileSync(join(root, "agy"), `#!/bin/sh\nexec ${shellQuote(process.execPath)} ${shellQuote(fixture)} "$@"\n`, { mode: 0o700 });
     writeFileSync(join(root, ".discard-conversation"), "");
-    const { launch, dispose } = await stageAntigravityAcp({ execStream: localProcessExecStream }, root);
+    const { launch, dispose } = await stageGuestPermissionAdapter("antigravity-acp", { execStream: localProcessExecStream }, root);
     const args = [...launch.args, "--cwd", root, "--model", "gemini-test", "--prompt", "Say hello."];
     try {
       const missing = await localProcessExecStream(launch.command, [...args, "--resume", "missing-conversation"], { cwd: root });

@@ -69,6 +69,7 @@ export async function runAgentNode(
     const renderer = def.createRenderer();
     const usage = new TokenUsageAccumulator(agent);
     let sawStdout = false;
+    let adapterOverflow = false;
     let failure: string | undefined;
     let pendingLimit: string | undefined;
     let resumeUnavailable = false;
@@ -80,6 +81,7 @@ export async function runAgentNode(
           reportedStarted = true;
           options.onRuntimeStarted();
         }
+        adapterOverflow ||= event.type === "error" && event.code === "runtime_output_limit";
         usage.record(event);
         inputAccepted ||= runtimeAcceptedInput(agent, event);
         const terminalFailure = terminalFailureMessage(agent, event);
@@ -161,14 +163,23 @@ export async function runAgentNode(
       if (renderer.runFailure) renderer.feed(result.stdout);
     }
     metadata.feed("\n");
-    if (result.exit_code === 0 && !options.signal?.aborted) {
+    // A missing frame may have accepted the prompt or reported a failure.
+    // Neither a zero exit nor a missing-session diagnostic is conclusive now.
+    const incomplete = metadata.overflowed || adapterOverflow;
+    if (incomplete && !options.signal?.aborted) {
+      result = {
+        ...result,
+        exit_code: result.exit_code || 1,
+        error_message: "Runtime output line exceeded the limit. The run outcome could not be verified.",
+      };
+    } else if (result.exit_code === 0 && !options.signal?.aborted) {
       failure ??= renderer.runFailure?.() ?? pendingLimit;
       if (failure) result = { ...result, exit_code: 1, error_message: result.error_message ?? failure };
     }
     const runtimeSessionId = sessionStream.finish() ?? extractRuntimeSessionId(result.stdout, agent);
     // Only a recognized startup refusal permits retrying the prompt. A turn
     // that accepted input can have side effects even without a captured ID.
-    const missingConversation = !inputAccepted && !runtimeSessionId && (resumeUnavailable
+    const missingConversation = !incomplete && !inputAccepted && !runtimeSessionId && (resumeUnavailable
       || runtimeResumeUnavailable(agent, result.stderr) || runtimeResumeUnavailable(agent, result.error_message ?? ""));
     return { result, runtimeSessionId, inputAccepted, missingConversation, tokenUsage: usage.finish(), flushPendingOutput };
   };
