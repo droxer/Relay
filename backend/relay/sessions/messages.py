@@ -19,9 +19,12 @@ class SessionMessageMixin(SessionControllerState):
         message_id: str | None = None,
         attachments: list[dict[str, Any]] | None = None,
         *,
+        message_run_request_id: str | None = None,
         hydrate: bool = True,
     ) -> dict[str, Any]:
         payload: dict[str, Any] = {"text": text}
+        if message_run_request_id:
+            payload["messageRunRequestId"] = message_run_request_id
         if attachments:
             payload["attachments"] = attachments
         if actor_user_id:

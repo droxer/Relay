@@ -129,6 +129,7 @@
     "save_preferences": "無法儲存偏好設定。請檢查連線後重試。",
     "delete_thread": "無法刪除對話。請檢查連線後重試。",
     "send_message": "無法確認訊息是否已傳送。請查看對話，確認是否需要重試。",
+    "message_rejected": "訊息未傳送。請檢查草稿後重新傳送。",
     "thread_run_active": "此對話正在執行。請等待執行結束，或將訊息加入佇列。",
     "node_not_accepting_commands": "電腦在線上，但暫時無法接收指令。請稍後重試。",
     "computer_offline": "電腦已離線。請重新連線後再試。",

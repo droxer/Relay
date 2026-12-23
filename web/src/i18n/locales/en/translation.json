@@ -129,6 +129,7 @@
     "save_preferences": "Could not save your preferences. Check the connection and try again.",
     "delete_thread": "Could not delete the thread. Check the connection and try again.",
     "send_message": "Could not confirm the message was sent. Check the thread before trying again.",
+    "message_rejected": "Message rejected. Check the draft before sending again.",
     "thread_run_active": "This thread already has a run in progress. Wait for it to finish or queue your message.",
     "node_not_accepting_commands": "The computer is online but temporarily unable to receive work. Try again in a moment.",
     "computer_offline": "The computer is offline. Reconnect it, then try again.",

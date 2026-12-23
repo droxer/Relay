@@ -591,6 +591,7 @@ export type RelayEvent =
   | {
       id: string;
       type: "user.message";
+      messageRunRequestId?: string;
       attachments?: import("./daemon-node-protocol.js").ThreadImageAttachment[];
       sessionId: string;
       timestamp: string;

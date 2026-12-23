@@ -8,6 +8,7 @@ import {
   cancelRun,
   decideWorkflow,
   deleteSession,
+  getSession,
   recordDecision,
   RelayApiError,
   renameSession,
@@ -16,6 +17,9 @@ import {
   setThreadPermissionMode,
   submitThreadMessage
 } from "../../api";
+import { messageDeliveryUncertain } from "../../api-client/client";
+import { recordedMessage } from "../../lib/messageRouting";
+import { readThreadDetail } from "../../lib/threadDetailQuery";
 import type { PermissionAnswerInput } from "../../lib/permissionRequests";
 import { observedSessionEventCount } from "../../lib/sessionPollMerge";
 import { fetchSessionSnapshot } from "../../lib/sessionSnapshotQuery";
@@ -232,8 +236,29 @@ export function useSubmitThreadMessageMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     networkMode: "always",
-    mutationFn: ({ sessionId, input }: { sessionId: string; input: ThreadMessageInput }) =>
-      submitThreadMessage(sessionId, input),
+    mutationFn: async ({ sessionId, input }: { sessionId: string; input: ThreadMessageInput }) => {
+      try {
+        const receipt = await submitThreadMessage(sessionId, input);
+        if (receipt?.id !== sessionId) throw new Error("Missing Thread message acknowledgement");
+        return receipt;
+      } catch (error) {
+        if (!input.userMessageId || !messageDeliveryUncertain(error)) throw error;
+        // A streamed event can arrive even when every POST response was lost.
+        const messageId = input.userMessageId;
+        const confirmed = (thread?: RelaySession) => {
+          if (!thread) return;
+          const event = recordedMessage(thread, sessionId, messageId);
+          // A cached top-level receipt can belong to a different turn.
+          if (event) return { ...thread, messageRunRequestId: event.messageRunRequestId };
+        };
+        const live = confirmed(readThreadDetail(queryClient, sessionId));
+        if (live) return live;
+        const snapshot = await getSession(sessionId, AbortSignal.timeout(5_000), {}).catch(() => undefined);
+        const recovered = confirmed(snapshot) ?? confirmed(readThreadDetail(queryClient, sessionId));
+        if (recovered) return recovered;
+        throw error;
+      }
+    },
     onSuccess: (session, { input }) => {
       useSupersededQuestionStore.getState().clear(session.id);
       cacheSession(queryClient, session);

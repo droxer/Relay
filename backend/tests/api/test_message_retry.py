@@ -134,6 +134,9 @@ def test_late_receipt_stop_leaves_newer_run_and_queue_alone(monkeypatch):
         token = "token_node_here"
         [first_command] = registry.take_commands(node["id"], token)
         first_request = app.state.daemon_store.active_run_request_for_session_any_node(sid)
+        snapshot = client.get(f"/api/v1/threads/{sid}?view=transcript&window=compact").json()
+        event = next(event for event in snapshot["events"] if event["id"] == "evt_first")
+        assert event["messageRunRequestId"] == first_request["id"]
         _complete(registry, node["id"], token, first_command)
         response = client.post(url, json=second)
         assert response.status_code == 202, response.text

@@ -166,6 +166,7 @@ class RunIntentMixin(NodeBackendState):
                     request["taskGoal"],
                     actor_user_id=actor_user_id,
                     message_id=message_id,
+                    message_run_request_id=request.get("_admissionId") if request.get("messageReceipt") else None,
                     attachments=images,
                     hydrate=False,
                 )
