@@ -60,12 +60,18 @@ const emptyHomeStats: HomeStatsResponse = {
 };
 
 function watchStartupAssets(page: Page) {
-  const assets = new Map<string, Promise<string>>();
+  // Late responses can outlive the assertion. Only start reads that a test awaits.
+  const assets = new Map<string, () => Promise<string>>();
   page.on("response", response => {
     const { pathname } = new URL(response.url());
-    if (/^\/_next\/static\/.*\.(js|css)$/.test(pathname)) assets.set(pathname, response.text());
+    if (/^\/_next\/static\/.*\.(js|css)$/.test(pathname)) assets.set(pathname, () => response.text());
   });
   return assets;
+}
+
+async function startupText(assets: ReturnType<typeof watchStartupAssets>, extension = "") {
+  const files = [...assets].filter(([path]) => path.endsWith(extension));
+  return (await Promise.all(files.map(([, read]) => read()))).join("\n");
 }
 
 async function sampleTranscriptDrift(anchor: Locator, rowSelector: string, scrollToTop = false) {
@@ -275,7 +281,7 @@ for (const [path, panel] of [["/tasks", ".tasks-workspace"], ["/automations", ".
       expect(files.length).toBeGreaterThan(0);
       let bytes = 0;
       for (const [name, body] of files) {
-        const text = await body;
+        const text = await body();
         if (extension === ".js") {
           for (const marker of ["task-board-drawer-form", "task-record-panel"]) {
             expect(text.includes(marker), `${name} contains ${marker}`).toBe(false);
@@ -1070,7 +1076,7 @@ test("idle landing and sign-in keep the signed-in bundle off the wire", async ({
   await page.goto("/");
   await expect(page.locator(".landing-hero")).toBeVisible();
   await page.waitForLoadState("networkidle");
-  const landing = (await Promise.all(assets.values())).join("\n");
+  const landing = await startupText(assets);
   expect(landing).not.toContain(appSignature);
   expect(landing).not.toContain(adminDashboardStylesSignature);
   expect(landing).not.toContain(".login-screen{");
@@ -1082,7 +1088,7 @@ test("idle landing and sign-in keep the signed-in bundle off the wire", async ({
   await expect(login).toBeVisible();
   await expect(login).toHaveCSS("display", "grid");
   await page.waitForLoadState("networkidle");
-  const signIn = (await Promise.all(assets.values())).join("\n");
+  const signIn = await startupText(assets);
   expect(signIn).not.toContain(appSignature);
   expect(signIn).not.toContain(adminDashboardStylesSignature);
 });
@@ -1098,7 +1104,7 @@ for (const { path, staleHint } of [
     await expect(page.locator(".login-form")).toBeVisible();
     await page.waitForLoadState("networkidle");
     const loginAssets = [...assets.keys()].sort();
-    expect((await Promise.all(assets.values())).join("\n")).not.toContain(appSignature);
+    expect(await startupText(assets)).not.toContain(appSignature);
 
     assets.clear();
     if (staleHint) await page.addInitScript(() => localStorage.setItem("relay-web.signedIn", "1"));
@@ -1137,8 +1143,8 @@ for (const { path, panel } of [
     await expect(page.locator(panel)).toBeVisible();
     await page.waitForLoadState("networkidle");
     await expect(page.locator("html")).not.toHaveAttribute("data-startup-thread", "mounted");
-    const script = (await Promise.all([...assets].filter(([path]) => path.endsWith(".js")).map(([, body]) => body))).join("\n");
-    const css = (await Promise.all([...assets].filter(([path]) => path.endsWith(".css")).map(([, body]) => body))).join("\n");
+    const script = await startupText(assets, ".js");
+    const css = await startupText(assets, ".css");
     for (const signature of [...markdownSignatures, threadComposerSignature]) expect(script).not.toContain(signature);
     expect(css).not.toContain(katexStylesSignature);
     expect(css).not.toContain(".message-queue-recipient-mark{");
@@ -1171,7 +1177,7 @@ test("a Project workspace downloads its code while the Project list is pending",
     await page.goto(`/projects/${project.id}?tab=tasks`);
     await expect.poll(async () => {
       const scripts = [...assets].filter(([path]) => path.endsWith(".js"));
-      return (await Promise.all(scripts.map(([, body]) => body))).some(body => body.includes(projectWorkspaceSignature));
+      return (await Promise.all(scripts.map(([, read]) => read()))).some(body => body.includes(projectWorkspaceSignature));
     }).toBe(true);
   } finally {
     index.resolve();
@@ -1255,7 +1261,7 @@ for (const [notation, math] of [["dollar delimiters", "$$\nx^2\n$$"], ["an encod
     await expect(equation.locator(".katex-mathml")).toHaveCSS("position", "absolute");
     await expect(equation).toHaveCSS("overflow-x", "auto");
     await page.waitForLoadState("networkidle");
-    expect((await Promise.all(assets.values())).join("\n")).not.toContain("highlightAuto");
+    expect(await startupText(assets)).not.toContain("highlightAuto");
   });
 }
 
@@ -1281,7 +1287,7 @@ test("sign-in resumes a protected Thread and renders its code blocks", async ({ 
   await expect(page.locator(".agent-code").last()).toContainText("turn149");
   await expect(page.locator(".agent-code").last().locator(".hljs-keyword").first()).toHaveText("export");
   expect(new URL(page.url()).pathname).toMatch(/\/threads\/s-0$/);
-  const code = (await Promise.all(assets.values())).join("\n");
+  const code = await startupText(assets);
   expect(code).toContain(appSignature);
   expect(code).toContain(".messenger-shell{");
   expect(code.includes(adminDashboardStylesSignature)).toBe(false);

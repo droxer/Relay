@@ -664,7 +664,10 @@ for (const [theme, width] of [["light", 320], ["dark", 390], ["dark", 820], ["li
     for (const [index, name] of names.entries()) {
       if (index === 1) await add.click();
       if (index > 1) await branchStage.getByRole("button", { name: "Parallel", exact: true }).click();
-      await drawer.getByRole("textbox", { name: "Step name", exact: true }).fill(name);
+      const stepName = drawer.getByRole("textbox", { name: "Step name", exact: true });
+      // Adding a step schedules focus on the next frame. Let it finish before typing.
+      if (index > 0) await expect(stepName).toBeFocused();
+      await stepName.fill(name);
       await drawer.getByRole("textbox", { name: "Instructions", exact: true }).fill(name);
       await drawer.getByRole("textbox", { name: /^Acceptance criteria/ }).fill("Document the evidence.");
     }

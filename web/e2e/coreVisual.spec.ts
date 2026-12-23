@@ -1,3 +1,4 @@
+import { release } from "node:os";
 import { expect, test } from "@playwright/test";
 import { mockApi } from "./taskListFixture";
 import { compareAppearance } from "./visual";
@@ -25,7 +26,9 @@ for (const [name, path, panel, ready] of views) {
         await expect(surface).toBeVisible();
         if (name === "tasks") await expect(surface.getByText("Urgent fix", { exact: true }).first()).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-        await compareAppearance(surface, `${name}-${width}-${theme}`);
+        // macOS 15 (Darwin 24) uses different system glyphs for the Chinese language names.
+        const suffix = name === "settings" && release().startsWith("24.") ? "-macos15" : "";
+        await compareAppearance(surface, `${name}-${width}-${theme}${suffix}`);
       });
     }
   }

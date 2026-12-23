@@ -2,6 +2,9 @@ import { compareAppearance } from "./visual";
 import { expect, test, type Page } from "@playwright/test";
 import type { RelayEvent, WorkflowRun, WorkflowStepDefinition } from "relay-core";
 
+// The timeline renders the fixture's UTC timestamps in the browser's time zone.
+test.use({ timezoneId: "Asia/Singapore" });
+
 const stamp = "2026-11-18T00:00:00Z";
 const currentStep = "核对发布清单并确认所有必需的回归用例都已通过 · Verify the release checklist before continuing";
 const lastStep = "Record the release";
