@@ -289,6 +289,47 @@ def test_predecessor_context_is_bounded_and_marks_truncated_evidence():
     assert set(context) == set(state[WORK_RESULTS])
 
 
+def test_predecessor_context_includes_bounded_findings_decisions_and_open_items():
+    state = {
+        WORK_RESULTS: {
+            "w1": {
+                "status": "continue",
+                "note": "Needs follow-up",
+                "evidence": ["pytest passed"],
+                "findings": [
+                    {"workItemId": "impl", "note": "f1 " + "a" * 250},
+                    {"workItemId": "impl", "note": "f2"},
+                    {"workItemId": "impl", "note": "f3"},
+                ],
+                "messages": [
+                    {"kind": "decision", "text": "Use option A"},
+                    {"kind": "decision", "text": "Keep schema unchanged"},
+                    {"kind": "decision", "text": "Extra decision"},
+                    {"kind": "blocker", "text": "Waiting on fixture"},
+                    {"kind": "question", "text": "Confirm export columns"},
+                    {"kind": "handoff", "text": "Ignored handoff note"},
+                ],
+            },
+            "w2": {"status": "done", "note": "Clean", "evidence": ["ok"]},
+        }
+    }
+    context = predecessor_context(state, ["w1", "w2"])
+    first = context["w1"]
+    assert len(first["findings"]) == 2
+    assert first["findings"][0]["workItemId"] == "impl"
+    assert len(first["findings"][0]["note"]) == 200
+    assert first["findingsTruncated"] is True
+    assert first["decisions"] == ["Use option A", "Keep schema unchanged"]
+    assert first["decisionsTruncated"] is True
+    assert first["openItems"] == [
+        {"kind": "blocker", "text": "Waiting on fixture"},
+        {"kind": "question", "text": "Confirm export columns"},
+    ]
+    assert "findings" not in context["w2"]
+    assert "decisions" not in context["w2"]
+    assert "openItems" not in context["w2"]
+
+
 def test_blocker_reasons_name_no_internal_ids():
     items = assignments()
     state = record_work_result({}, items[1], None)

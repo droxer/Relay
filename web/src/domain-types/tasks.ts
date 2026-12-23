@@ -208,7 +208,70 @@ export interface TaskReviewReport {
   note: string;
   evidence: string[];
   findings: string[];
+  outputs?: Record<string, string>;
   outputTruncated: boolean;
+  attempt?: number;
+  totalAttempts?: number;
+  isLatest?: boolean;
+  supersededByRunId?: string;
+}
+
+export interface TaskReviewUnresolvedItem {
+  kind: "finding" | "blocker" | "question" | "unfinished";
+  text: string;
+  runId: string;
+  agentId?: string | null;
+  agentName?: string | null;
+  workItemId?: string;
+  toWorkItemId?: string;
+  status?: string;
+}
+
+export interface TaskReviewDecision {
+  source: "human_decision" | "agent_report";
+  id?: string | null;
+  kind: string;
+  text: string;
+  createdAt?: string | null;
+  sessionId?: string | null;
+  actorUserId?: string | null;
+  targetAgent?: string | null;
+  runId?: string | null;
+  agentId?: string | null;
+  agentName?: string | null;
+  toWorkItemId?: string | null;
+  roundId?: string | null;
+}
+
+export interface TaskReviewAcceptance {
+  state: "accepted" | "auto_completed" | "pending_review" | "not_submitted";
+  policy: "human" | "automatic";
+  acceptedByUserId?: string;
+  acceptedAt?: string;
+  reviewRevision?: string;
+}
+
+export interface TaskReviewMissingEvidence {
+  kind: "no_reports" | "report_evidence" | "expected_artifacts";
+  runId?: string;
+  agentId?: string | null;
+  agentName?: string | null;
+}
+
+export interface TaskReviewPreviousRound {
+  roundId: string;
+  status: string;
+  completedAt: string | null;
+  reportCount: number;
+  artifactCount: number;
+  reports: TaskReviewReport[];
+}
+
+export interface TaskReviewArtifact extends ArtifactIndexItem {
+  snapshotSkipped?: string | null;
+  isLatestAttempt?: boolean;
+  attempt?: number;
+  totalAttempts?: number;
 }
 
 export interface TaskReview {
@@ -221,12 +284,20 @@ export interface TaskReview {
   sessionId: string | null;
   roundId: string | null;
   criteria: string[];
+  expectedOutputs?: string[];
   reports: TaskReviewReport[];
-  artifacts: (ArtifactIndexItem & { snapshotSkipped?: string | null })[];
+  supersededReports?: TaskReviewReport[];
+  previousRounds?: TaskReviewPreviousRound[];
+  artifacts: TaskReviewArtifact[];
+  unresolvedItems?: TaskReviewUnresolvedItem[];
+  decisions?: TaskReviewDecision[];
+  agentReportStatus?: "missing" | "blocked" | "continue" | "done" | "failed" | "cancelled" | "running" | "unreported";
+  acceptance?: TaskReviewAcceptance;
   verification: "not_recorded" | "pending" | TaskVerificationResult["status"];
   verificationCheck?: TaskVerificationCheck;
   verificationResult?: TaskVerificationResult;
   missing: string[];
+  missingEvidence?: TaskReviewMissingEvidence[];
 }
 
 export interface CreateTaskInput extends TaskMutationInput {

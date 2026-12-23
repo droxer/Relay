@@ -38,6 +38,10 @@ def test_current_review_can_be_accepted(review_app):
     assert response.status_code == 200, response.text
     assert response.json()["status"] == "done"
     assert any(event.get("reviewRevision") == review["revision"] for event in app.state.task_store.get_task(task_id)["events"])
+    accepted_review = client.get(f"/api/v1/tasks/{task_id}/review").json()
+    assert accepted_review["acceptance"]["state"] == "accepted"
+    assert accepted_review["acceptance"]["reviewRevision"] == review["revision"]
+    assert accepted_review["acceptance"].get("acceptedByUserId")
     repeated = client.patch(f"/api/v1/tasks/{task_id}", json={"status": "done", "reviewRevision": review["revision"]})
     assert repeated.status_code == 409
 

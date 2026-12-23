@@ -955,25 +955,35 @@
 }
 
 @container record-page (max-width: 768px) {
+  /* Single unified scroll region on narrow panes: the properties band scrolls
+     away with the content instead of pinning up to 40% of a phone screen. */
   .record-layout:not(:has(> .workspace-body > .record-artifacts-panel)) {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .record-layout:not(:has(> .workspace-body > .record-artifacts-panel)) > .workspace-body {
+    flex: 1 0 auto;
+    overflow-y: visible;
   }
 
   .record-layout-aside {
     order: -1;
-    padding: var(--sp-3) var(--page-gutter);
+    flex: none;
+    overflow-y: visible;
+    padding: var(--sp-2) var(--page-gutter);
     border-left: 0;
     border-bottom: var(--hairline);
   }
 
   /* Folded above the body, two compact columns keep all record coordinates
-     readable in half the vertical height so the profile body stays above
-     the fold on tablet and phone viewports. */
+     readable without clipping or nested scrollbars. */
   .record-band--panel {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--sp-2) var(--sp-4);
+    gap: var(--sp-1-5) var(--sp-4);
   }
 
   .record-band--panel .record-band-cell {
@@ -981,7 +991,7 @@
     min-width: 0;
     flex-direction: column;
     align-items: flex-start;
-    gap: var(--sp-0-5);
+    gap: 1px;
     text-align: start;
   }
 

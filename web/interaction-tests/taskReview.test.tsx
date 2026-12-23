@@ -207,3 +207,64 @@ it("explains why acceptance is disabled and differentiates stale-revision warnin
   const alert = await screen.findByRole("alert");
   expect(alert.className).toContain("tone-warn");
 });
+
+it("displays agent completion separately from owner acceptance and renders structured handoff sections", async () => {
+  vi.spyOn(api, "getTaskReview").mockResolvedValue({
+    ...brief,
+    expectedOutputs: ["Updated export.csv"],
+    agentReportStatus: "done",
+    acceptance: { state: "pending_review", policy: "human" },
+    unresolvedItems: [{ kind: "question", text: "Confirm legacy header", runId: "run", agentName: "James" }],
+    decisions: [
+      { source: "human_decision", id: "d1", kind: "approve", text: "Keep UTF-8", createdAt: "2026-12-01T00:00:00Z" },
+      { source: "agent_report", id: "d2", kind: "decision", text: "Deferred BOM change", agentName: "James" },
+    ],
+    supersededReports: [{
+      ...brief.reports[0], runId: "run-1", status: "failed", workStatus: "continue",
+      note: "First attempt failed", evidence: ["old check"], attempt: 1, totalAttempts: 2, isLatest: false,
+    }],
+    previousRounds: [{
+      roundId: "round-0", status: "blocked", completedAt: "2026-11-01T00:00:00Z", reportCount: 1, artifactCount: 1,
+      reports: [{ ...brief.reports[0], runId: "r0", note: "Earlier round note" }],
+    }],
+    reports: [{ ...brief.reports[0], agentName: "James", attempt: 2, totalAttempts: 2, isLatest: true }],
+    artifacts: [
+      { ...brief.artifacts[0], id: "file-v2", title: "export-v2.csv", isLatestAttempt: true, attempt: 2, totalAttempts: 2 },
+      { ...brief.artifacts[0], id: "file-v1", title: "export-v1.csv", isLatestAttempt: false, attempt: 1, totalAttempts: 2 },
+    ],
+  } as Awaited<ReturnType<typeof api.getTaskReview>>);
+  show();
+  await screen.findByText("Updated export.csv");
+  expect(screen.getByText("task_review.agent_status_done")).toBeTruthy();
+  expect(screen.getByText("task_review.acceptance_pending_review")).toBeTruthy();
+  expect(screen.getByText("Confirm legacy header")).toBeTruthy();
+  expect(screen.getByText("task_review.decision_source_human_decision")).toBeTruthy();
+  expect(screen.getByText("task_review.decision_source_agent_report")).toBeTruthy();
+  expect(screen.getByText("Keep UTF-8")).toBeTruthy();
+  expect(screen.getByText("Deferred BOM change")).toBeTruthy();
+  expect(screen.getAllByText("task_review.attempt_latest").length).toBeGreaterThanOrEqual(2);
+  expect(screen.getAllByText("task_review.attempt_superseded").length).toBeGreaterThanOrEqual(2);
+  expect(screen.getByText("task_review.history_title")).toBeTruthy();
+  expect(screen.getByText("round-0")).toBeTruthy();
+});
+
+it("prompts for missing evidence and requires confirmation before accepting without evidence", async () => {
+  mutateAsync.mockClear().mockResolvedValue({ status: "done" });
+  vi.spyOn(api, "getTaskReview").mockResolvedValue({
+    ...brief,
+    reports: [{ ...brief.reports[0], agentName: "James", evidence: [] }],
+    missing: ["verification", "evidence"],
+    missingEvidence: [{ kind: "report_evidence", runId: "run", agentId: "agent", agentName: "James" }],
+  } as Awaited<ReturnType<typeof api.getTaskReview>>);
+  const requestChanges = vi.fn();
+  show({ onRequestChanges: requestChanges });
+  await screen.findByText("task_review.missing_evidence_title");
+  expect(screen.getByText("task_review.missing_evidence_report")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "thread.lifecycle.accept" }));
+  expect(mutateAsync).not.toHaveBeenCalled();
+  await screen.findByRole("alertdialog");
+  fireEvent.click(screen.getByRole("button", { name: "task_review.accept_anyway" }));
+  await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({
+    taskId: "task", input: { status: "done", reviewRevision: brief.revision },
+  }));
+});

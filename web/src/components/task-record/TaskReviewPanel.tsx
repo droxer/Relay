@@ -21,11 +21,44 @@ function verificationTone(verification: TaskReview["verification"]): string {
   return "tone-neutral";
 }
 
+function reportStatusTone(status: string): string {
+  if (status === "done") return "tone-good";
+  if (status === "blocked" || status === "failed") return "tone-bad";
+  if (status === "continue" || status === "cancelled" || status === "unreported") return "tone-warn";
+  return "tone-neutral";
+}
+
+function acceptanceTone(state: string): string {
+  if (state === "accepted") return "tone-good";
+  if (state === "pending_review") return "tone-warn";
+  return "tone-neutral";
+}
+
 function runStatusTone(status: string): string {
   if (status === "completed") return "tone-good";
   if (status === "failed") return "tone-bad";
   if (status === "cancelled") return "tone-warn";
   return "tone-neutral";
+}
+
+function deriveAgentReportStatus(brief: TaskReview): NonNullable<TaskReview["agentReportStatus"]> {
+  if (brief.agentReportStatus) return brief.agentReportStatus;
+  const reports = brief.reports;
+  if (!reports.length) return "missing";
+  if (reports.some((report) => report.workStatus === "blocked")) return "blocked";
+  if (reports.some((report) => report.workStatus === "continue")) return "continue";
+  if (reports.every((report) => report.workStatus === "done")) return "done";
+  if (reports.some((report) => report.status === "failed")) return "failed";
+  if (reports.some((report) => report.status === "cancelled")) return "cancelled";
+  if (reports.some((report) => report.status === "running")) return "running";
+  return "unreported";
+}
+
+function deriveAcceptanceState(brief: TaskReview): NonNullable<TaskReview["acceptance"]>["state"] {
+  if (brief.acceptance?.state) return brief.acceptance.state;
+  if (brief.status === "review") return "pending_review";
+  if (brief.status === "done") return "auto_completed";
+  return "not_submitted";
 }
 
 /** A deliberate review snapshot: never silently refresh evidence underneath
@@ -58,6 +91,7 @@ export function TaskReviewPanel({
   const { t, i18n } = useTranslation();
   const updateTaskMutation = useUpdateTaskMutation();
   const [decisionError, setDecisionError] = useState<string | null>(null);
+  const [confirmingRevision, setConfirmingRevision] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const viewId = useId();
   const acceptHintId = useId();
@@ -73,16 +107,41 @@ export function TaskReviewPanel({
     retry: false,
   });
   const brief = query.data;
+  const confirmingMissing = Boolean(brief && confirmingRevision === brief.revision);
   useEffect(() => {
     onBriefChange?.(brief);
   }, [brief, onBriefChange]);
 
+  const missingEvidence = brief
+    ? (brief.missingEvidence ?? [
+        ...(brief.reports.filter((report) => !report.evidence.length).map((report) => ({
+          kind: "report_evidence" as const,
+          runId: report.runId,
+          agentId: report.agentId,
+          agentName: report.agentName,
+        }))),
+        ...(brief.sessionId && !brief.reports.length ? [{ kind: "no_reports" as const }] : []),
+      ])
+    : [];
+  const needsEvidenceConfirm = Boolean(
+    brief?.canAccept
+    && missingEvidence.some((gap) => gap.kind === "report_evidence" || gap.kind === "no_reports"),
+  );
+
   const refresh = async () => {
     const result = await query.refetch();
-    if (!result.isError) setDecisionError(null);
+    if (!result.isError) {
+      setDecisionError(null);
+      setConfirmingRevision(null);
+    }
   };
-  const accept = async () => {
+  const accept = async (confirmed = false) => {
     if (!brief?.canAccept || busy || decisionError || query.isFetching) return;
+    if (needsEvidenceConfirm && !confirmed) {
+      setConfirmingRevision(brief.revision);
+      return;
+    }
+    setConfirmingRevision(null);
     setBusy(true);
     try {
       await updateTaskMutation.mutateAsync({ taskId, input: { status: "done", reviewRevision: brief.revision } });
@@ -103,15 +162,37 @@ export function TaskReviewPanel({
   const acceptDisabled = !brief?.canAccept || busy || query.isFetching || query.isError || Boolean(decisionError);
   const showAcceptHint = Boolean(brief && !readOnly && !brief.canAccept && !decisionError && !query.isError);
   const acceptHint = reviewThreadId ? "task_review.cannot_accept" : "task_review.thread_missing";
-  const hasAttention = Boolean(brief?.reports.some(
-    (report) => report.status === "failed" || (report.workStatus && report.workStatus !== "done") || report.outputTruncated || report.findings.length > 0,
-  ));
+  const unresolvedItems = brief?.unresolvedItems ?? [];
+  const decisions = brief?.decisions ?? [];
+  const expectedOutputs = brief?.expectedOutputs ?? [];
+  const supersededReports = brief?.supersededReports ?? [];
+  const previousRounds = brief?.previousRounds ?? [];
+  const historyCount = supersededReports.length + previousRounds.length;
+  const hasAttention = Boolean(
+    brief?.reports.some(
+      (report) => report.status === "failed" || (report.workStatus && report.workStatus !== "done") || report.outputTruncated || report.findings.length > 0,
+    ) || unresolvedItems.length > 0,
+  );
+  const agentReportStatus = brief ? deriveAgentReportStatus(brief) : "missing";
+  const acceptanceState = brief ? deriveAcceptanceState(brief) : "not_submitted";
 
   const loadingSkeleton = <DetailSkeleton variant="preview" label={t("task_review.loading")} />;
 
   const evidenceBody = brief ? (
     <div className="task-review-body">
       <div className="task-review-verdict">
+        <span className="task-review-status-pair">
+          <span className="task-review-status-label">{t("task_review.agent_status_label")}</span>
+          <span className={`task-review-badge ${reportStatusTone(agentReportStatus)}`}>
+            {t(`task_review.agent_status_${agentReportStatus}`, { defaultValue: agentReportStatus })}
+          </span>
+        </span>
+        <span className="task-review-status-pair">
+          <span className="task-review-status-label">{t("task_review.owner_acceptance_label")}</span>
+          <span className={`task-review-badge ${acceptanceTone(acceptanceState)}`}>
+            {t(`task_review.acceptance_${acceptanceState}`, { defaultValue: acceptanceState })}
+          </span>
+        </span>
         <span className={`task-review-badge ${verificationTone(brief.verification)}`}>
           {t(`task_review.verdict_${brief.verification}`, { defaultValue: brief.verification })}
         </span>
@@ -120,7 +201,42 @@ export function TaskReviewPanel({
         ) : null}
         <span className="task-review-stat tnum">{t("task_review.report_count", { count: brief.reports.length })}</span>
         <span className="task-review-stat tnum">{t("task_review.artifact_count", { count: brief.artifacts.length })}</span>
+        {historyCount > 0 ? (
+          <span className="task-review-stat tnum">{t("task_review.history_count", { count: historyCount })}</span>
+        ) : null}
       </div>
+
+      {acceptanceState === "accepted" && brief.acceptance?.acceptedAt ? (
+        <p className="task-review-caption tnum">
+          {t("task_review.accepted_at", {
+            time: formatArtifactDate(brief.acceptance.acceptedAt, i18n.language),
+          })}
+        </p>
+      ) : null}
+
+      {missingEvidence.length > 0 ? (
+        <div className="task-review-notice tone-warn task-review-evidence-alert" role="status">
+          <strong>{t("task_review.missing_evidence_title")}</strong>
+          <ul>
+            {missingEvidence.map((gap, index) => (
+              <li key={`${gap.kind}:${gap.runId ?? index}`}>
+                {gap.kind === "report_evidence"
+                  ? t("task_review.missing_evidence_report", {
+                      agent: gap.agentName || t("task_review.unknown_agent"),
+                    })
+                  : gap.kind === "expected_artifacts"
+                    ? t("task_review.missing_evidence_artifacts")
+                    : t("task_review.missing_evidence_no_reports")}
+              </li>
+            ))}
+          </ul>
+          {!readOnly && requestChanges ? (
+            <Button type="button" size="dense" variant="outline" onClick={requestChanges}>
+              {t("task_review.request_evidence")}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
 
       <h3>{t("task_review.outcome")}</h3>
       <p className="task-review-goal">{brief.goal}</p>
@@ -130,6 +246,88 @@ export function TaskReviewPanel({
       {brief.criteria.length
         ? <ul>{brief.criteria.map((text, index) => <li key={index}>{text}</li>)}</ul>
         : <p className="task-review-empty">{t("task_review.criteria_missing")}</p>}
+
+      <h3>{t("task_review.outputs")}</h3>
+      {expectedOutputs.length ? (
+        <div className="task-review-expected">
+          <h4>{t("task_review.expected_outputs")}</h4>
+          <ul>{expectedOutputs.map((text, index) => <li key={index}>{text}</li>)}</ul>
+        </div>
+      ) : null}
+      {brief.artifacts.length ? (
+        <ul className="task-review-artifacts">
+          {brief.artifacts.map((artifact) => (
+            <li key={`${artifact.sessionId}:${artifact.id}`}>
+              {artifact.snapshotSkipped ? (
+                <span className="task-review-empty">{artifact.title} · {t("task_review.snapshot_missing")}</span>
+              ) : (
+                <a href={`${artifactRawHref(artifact.sessionId, artifact.id)}?snapshot=1`} target="_blank" rel="noopener noreferrer">
+                  {artifact.title}
+                  <span className="task-review-ext" aria-hidden="true"> ↗</span>
+                </a>
+              )}
+              {artifact.isLatestAttempt === false ? (
+                <span className="task-review-badge task-review-badge--sm tone-warn">
+                  {t("task_review.attempt_superseded", {
+                    attempt: artifact.attempt ?? 1,
+                    total: artifact.totalAttempts ?? 1,
+                  })}
+                </span>
+              ) : artifact.totalAttempts && artifact.totalAttempts > 1 ? (
+                <span className="task-review-badge task-review-badge--sm tone-good">
+                  {t("task_review.attempt_latest", {
+                    attempt: artifact.attempt ?? artifact.totalAttempts,
+                    total: artifact.totalAttempts,
+                  })}
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : <p className="task-review-empty">{t("task_review.artifacts_missing")}</p>}
+
+      {unresolvedItems.length > 0 ? (
+        <>
+          <h3>{t("task_review.unresolved")}</h3>
+          <ul className="task-review-unresolved">
+            {unresolvedItems.map((item, index) => (
+              <li key={`${item.kind}:${item.runId}:${index}`}>
+                <span className={`task-review-badge task-review-badge--sm ${item.kind === "blocker" || item.kind === "finding" ? "tone-bad" : "tone-warn"}`}>
+                  {t(`task_review.unresolved_${item.kind}`, { defaultValue: item.kind })}
+                </span>
+                {item.agentName ? <span className="task-review-sep">·</span> : null}
+                {item.agentName ? <span className="task-review-caption">{item.agentName}</span> : null}
+                <span className="task-review-text">{item.text || t("task_review.summary_missing")}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+
+      {decisions.length > 0 ? (
+        <>
+          <h3>{t("task_review.decisions")}</h3>
+          <ul className="task-review-decisions">
+            {decisions.map((decision, index) => (
+              <li key={decision.id ?? `${decision.source}:${index}`}>
+                <span className={`task-review-badge task-review-badge--sm ${decision.source === "human_decision" ? "tone-good" : "tone-neutral"}`}>
+                  {t(`task_review.decision_source_${decision.source}`, { defaultValue: decision.source })}
+                </span>
+                <span className="task-review-caption">
+                  {t(`task_review.decision_kind_${decision.kind}`, { defaultValue: decision.kind })}
+                </span>
+                {decision.agentName ? <span className="task-review-caption">{decision.agentName}</span> : null}
+                {decision.createdAt ? (
+                  <span className="task-review-caption tnum">
+                    <time dateTime={decision.createdAt}>{formatArtifactDate(decision.createdAt, i18n.language)}</time>
+                  </span>
+                ) : null}
+                {decision.text ? <p className="task-review-text">{decision.text}</p> : null}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
 
       <h3>{t("task_review.delivered")}</h3>
       {!brief.reports.length ? <p className="task-review-empty">{t("task_review.reports_missing")}</p> : null}
@@ -143,6 +341,14 @@ export function TaskReviewPanel({
               <span className={`task-review-badge task-review-badge--sm ${runStatusTone(report.status)}`}>
                 {t(`task_review.run_${report.status}`, { defaultValue: report.status })}
               </span>
+              {report.totalAttempts && report.totalAttempts > 1 ? (
+                <span className="task-review-badge task-review-badge--sm tone-good">
+                  {t("task_review.attempt_latest", {
+                    attempt: report.attempt ?? report.totalAttempts,
+                    total: report.totalAttempts,
+                  })}
+                </span>
+              ) : null}
               {report.exitCode !== null ? (
                 <span className="task-review-exit tnum">{t("task_review.exit_code", { code: report.exitCode })}</span>
               ) : null}
@@ -158,6 +364,16 @@ export function TaskReviewPanel({
           {report.evidence.length
             ? <ul>{report.evidence.map((text, index) => <li key={index}>{text}</li>)}</ul>
             : <p className="task-review-empty">{t("task_review.evidence_missing")}</p>}
+          {report.outputs && Object.keys(report.outputs).length > 0 ? (
+            <div className="task-review-named-outputs">
+              <h4>{t("task_review.named_outputs")}</h4>
+              <ul>
+                {Object.entries(report.outputs).map(([key, value]) => (
+                  <li key={key}><code className="code">{key}</code>: {value}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           {report.findings.length ? (
             <div className="task-review-findings tone-bad">
               <h4>{t("task_review.issues")}</h4>
@@ -195,23 +411,66 @@ export function TaskReviewPanel({
         <pre className="task-review-output">{brief.verificationResult.output}</pre>
       ) : null}
 
-      <h3>{t("task_review.outputs")}</h3>
-      {brief.artifacts.length ? (
-        <ul className="task-review-artifacts">
-          {brief.artifacts.map((artifact) => (
-            <li key={`${artifact.sessionId}:${artifact.id}`}>
-              {artifact.snapshotSkipped ? (
-                <span className="task-review-empty">{artifact.title} · {t("task_review.snapshot_missing")}</span>
-              ) : (
-                <a href={`${artifactRawHref(artifact.sessionId, artifact.id)}?snapshot=1`} target="_blank" rel="noopener noreferrer">
-                  {artifact.title}
-                  <span className="task-review-ext" aria-hidden="true"> ↗</span>
-                </a>
-              )}
-            </li>
+      {historyCount > 0 ? (
+        <details className="task-review-history">
+          <summary>{t("task_review.history_title", { count: historyCount })}</summary>
+          {supersededReports.map((report) => (
+            <div className="task-review-report task-review-report--superseded" key={report.runId}>
+              <div className="task-review-report-head">
+                <p className="task-review-attribution">
+                  <span className="task-review-agent">{report.agentName || report.agent || t("task_review.unknown_agent")}</span>
+                  <span className="task-review-badge task-review-badge--sm tone-warn">
+                    {t("task_review.attempt_superseded", {
+                      attempt: report.attempt ?? 1,
+                      total: report.totalAttempts ?? 1,
+                    })}
+                  </span>
+                  <span className={`task-review-badge task-review-badge--sm ${runStatusTone(report.status)}`}>
+                    {t(`task_review.run_${report.status}`, { defaultValue: report.status })}
+                  </span>
+                </p>
+                {report.completedAt ? (
+                  <p className="task-review-caption tnum">
+                    <time dateTime={report.completedAt}>{formatArtifactDate(report.completedAt, i18n.language)}</time>
+                  </p>
+                ) : null}
+              </div>
+              <p className="task-review-text">{report.note || t("task_review.summary_missing")}</p>
+              {report.evidence.length ? (
+                <ul>{report.evidence.map((text, index) => <li key={index}>{text}</li>)}</ul>
+              ) : null}
+              {report.findings.length ? (
+                <ul>{report.findings.map((text, index) => <li key={index}>{text}</li>)}</ul>
+              ) : null}
+            </div>
           ))}
-        </ul>
-      ) : <p className="task-review-empty">{t("task_review.artifacts_missing")}</p>}
+          {previousRounds.map((round) => (
+            <div className="task-review-report task-review-report--superseded" key={round.roundId}>
+              <div className="task-review-report-head">
+                <p className="task-review-attribution">
+                  <span className="task-review-badge task-review-badge--sm tone-neutral">
+                    {t("task_review.previous_round_badge")}
+                  </span>
+                  <code className="code">{round.roundId}</code>
+                  <span className="task-review-stat tnum">{t("task_review.report_count", { count: round.reportCount })}</span>
+                  <span className="task-review-stat tnum">{t("task_review.artifact_count", { count: round.artifactCount })}</span>
+                </p>
+                {round.completedAt ? (
+                  <p className="task-review-caption tnum">
+                    <time dateTime={round.completedAt}>{formatArtifactDate(round.completedAt, i18n.language)}</time>
+                  </p>
+                ) : null}
+              </div>
+              {round.reports.map((report) => (
+                <p className="task-review-text" key={report.runId}>
+                  <strong>{report.agentName || report.agent || t("task_review.unknown_agent")}</strong>:{" "}
+                  {report.note || t("task_review.summary_missing")}
+                </p>
+              ))}
+            </div>
+          ))}
+        </details>
+      ) : null}
 
       <div className="task-review-meta">
         {threadHref && brief.sessionId ? (
@@ -233,6 +492,25 @@ export function TaskReviewPanel({
     </div>
   ) : null;
 
+  const confirmBanner = confirmingMissing && brief && !readOnly ? (
+    <div className="task-review-error task-review-confirm tone-warn" role="alertdialog" aria-label={t("task_review.missing_evidence_title")}>
+      <span className="task-review-error-text">{t("task_review.missing_evidence_confirm")}</span>
+      <div className="task-review-foot-buttons">
+        <Button type="button" size="dense" variant="ghost" disabled={busy} onClick={() => setConfirmingRevision(null)}>
+          {t("dialog.cancel")}
+        </Button>
+        {requestChanges ? (
+          <Button type="button" size="dense" variant="outline" disabled={busy || !brief.sessionId} onClick={requestChanges}>
+            {t("task_review.request_evidence")}
+          </Button>
+        ) : null}
+        <Button type="button" size="dense" variant="default" loading={busy} onClick={() => void accept(true)}>
+          {t("task_review.accept_anyway")}
+        </Button>
+      </div>
+    </div>
+  ) : null;
+
   const errorBanner = query.isError || decisionError ? (
     <div className={`task-review-error ${errorTone}`} role="alert">
       <span className="task-review-error-text">{t(decisionError || "task_review.load_failed")}</span>
@@ -248,6 +526,7 @@ export function TaskReviewPanel({
         <div className="task-review-dialog-body" tabIndex={0} role="region" aria-label={t("task_review.details")}>
           {!brief && !query.isError ? loadingSkeleton : null}
           {evidenceBody}
+          {confirmBanner}
           {errorBanner}
         </div>
         <footer className="dialog-actions task-review-dialog-foot">
@@ -291,6 +570,7 @@ export function TaskReviewPanel({
         {!brief && !query.isError ? loadingSkeleton : null}
         {evidenceBody}
       </details>
+      {confirmBanner}
       {errorBanner}
       {brief && !readOnly ? <div className="task-review-actions">
         {showAcceptHint ? (
