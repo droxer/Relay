@@ -55,6 +55,10 @@ function parseOutcomeSummary(summary: string): ParsedOutcome | null {
   };
 }
 
+type DiscussionRound = NonNullable<RelaySession["collaborationRounds"]>[number] & {
+  participantNames?: Record<string, string>;
+};
+
 type ParticipantEntry = {
   agentId: string;
   name: string;
@@ -63,7 +67,7 @@ type ParticipantEntry = {
 };
 
 function resolveParticipants(
-  plan: NonNullable<RelaySession["collaborationRounds"]>[number] | undefined,
+  plan: DiscussionRound | undefined,
   logicalAgentNames: Record<string, string> | undefined,
   logicalAgentImages: Record<string, string> | undefined,
   t: TFunction,
