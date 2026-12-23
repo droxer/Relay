@@ -95,9 +95,8 @@ describe("composer agent selection", () => {
     // now feeds both, which is the property under test — not its exact spelling.
     assert.match(composer, /const cannotSend =/);
     assert.match(composer, /initializingThread && !projectName && !runtimeNodeId/);
-    // A picked answer (`literal`) names nobody, so it skips only the mention
-    // check; the no-computer guard lives in `cannotSendAsWritten` for both.
-    assert.match(composer, /const cannotSend = cannotSendAsWritten \|\| parsed\.blocked \|\| Boolean\(action &&/);
+    // Literal answers bypass draft addressing and discussion selection only.
+    assert.match(composer, /const cannotSend = cannotSendAsWritten \|\|/);
     assert.match(composer, /if \(literal \? cannotSendAsWritten : cannotSend\) return false;/);
     assert.match(composer, /disabled=\{!running && \(sendPending \|\| cannotSend\)\}/);
     // The guard must not be restated on the button alone.

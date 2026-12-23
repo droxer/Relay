@@ -214,6 +214,7 @@ export function submitThreadMessage(
       ...(input.delegateAgentId ? { delegateAgentId: input.delegateAgentId } : {}),
       ...(input.attachmentIds?.length ? { attachmentIds: input.attachmentIds } : {}),
       intent: input.intent,
+      ...(input.deliberation ? { deliberation: input.deliberation } : {}),
       ...(input.workflowId && input.intent === "accomplish" && !input.addressAgentIds?.length ? { workflowId: input.workflowId } : {}),
       ...(input.style && !input.workflowId && input.intent === "accomplish" && !input.addressAgentIds?.length ? { style: input.style } : {}),
       ...(input.addressAgentIds?.length

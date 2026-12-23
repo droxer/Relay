@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
 import { expect, it, vi } from "vitest";
-import { Composer } from "../src/components/composer/Composer";
+import { Composer, type ComposerHandle } from "../src/components/composer/Composer";
 import type { MentionCandidate } from "../src/lib/mentions";
 import type { AgentTeam, UserAgent } from "../src/types";
 
@@ -49,6 +49,50 @@ function setup(overrides: Partial<React.ComponentProps<typeof Composer>> = {}) {
     rerender: (props: Partial<React.ComponentProps<typeof Composer>>) => view.rerender(composer({ ...overrides, ...props })),
   };
 }
+
+it("gates the send button and shortcut on participants and arbiter", async () => {
+  const user = userEvent.setup();
+  const onSend = vi.fn(async () => true);
+  const { field } = setup({ sessionId: "thread", onSend });
+  fireEvent.change(field, { target: { value: "Topic" } });
+  const send = screen.getByRole<HTMLButtonElement>("button", { name: "composer.send" });
+  const checkBlocked = () => {
+    expect(send.disabled).toBe(true);
+    fireEvent.keyDown(field, { key: "Enter", metaKey: true });
+    expect(onSend).not.toHaveBeenCalled();
+  };
+  await user.click(screen.getByLabelText("deliberation.enable"));
+  await user.click(screen.getByRole("checkbox", { name: "Ada" }));
+  checkBlocked();
+  await user.click(screen.getByRole("checkbox", { name: "Alan" }));
+  const arbiter = screen.getByLabelText("deliberation.arbiter");
+  await user.selectOptions(arbiter, "");
+  checkBlocked();
+  await user.selectOptions(arbiter, "a2");
+  expect(send.disabled).toBe(false);
+  await user.click(field);
+  await user.keyboard("{Control>}{Enter}{/Control}");
+  expect(onSend).toHaveBeenCalledExactlyOnceWith(undefined, "discuss", expect.objectContaining({
+    discussionAgentIds: ["a1", "a2"], deliberation: { arbiterAgentId: "a2", maxRounds: 2 },
+  }));
+});
+
+it("sends literal answers independently of an incomplete discussion and restores ordinary send", async () => {
+  const ref = createRef<ComposerHandle>();
+  const onSend = vi.fn<React.ComponentProps<typeof Composer>["onSend"]>(async () => true);
+  const { field } = setup({ sessionId: "thread", ref, onSend });
+  fireEvent.change(field, { target: { value: "Topic" } });
+  const toggle = screen.getByLabelText("deliberation.enable");
+  await userEvent.click(toggle);
+  await act(async () => { await ref.current!.send("Topic"); });
+  expect(onSend).toHaveBeenCalledExactlyOnceWith(undefined, undefined, expect.objectContaining({ literal: true }));
+  expect(onSend.mock.calls[0][2]).not.toHaveProperty("deliberation");
+  await userEvent.click(toggle);
+  fireEvent.change(field, { target: { value: "Ordinary" } });
+  await userEvent.click(screen.getByRole("button", { name: "composer.send" }));
+  expect(onSend).toHaveBeenCalledTimes(2);
+  expect(onSend.mock.calls[1][2]).not.toHaveProperty("discussionAgentIds");
+});
 
 it("requires an active Workflow to start a Thread with a retired Team default", async () => {
   const onSend = vi.fn(async () => false);

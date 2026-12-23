@@ -488,12 +488,15 @@ test(`a mobile deep link keeps the composer docked while summary and detail arri
     await expect(composer).toBeVisible();
     const top = await composer.evaluate((element) => element.getBoundingClientRect().top);
     await expect(page.locator(".chat-panel--landing")).toHaveCount(0);
+    const discussion = composer.getByRole("checkbox", { name: "Independent discussion and adjudication" });
+    await expect(discussion).toBeHidden();
     await expect(permissions).toBeHidden();
     const loading = page.getByRole("log").getByRole("status").filter({ hasText: "Loading conversation…" });
     await expect(loading).toBeVisible();
     releaseList();
     await expect(page.locator(".mobile-topbar")).toContainText(thread.title);
     await expect(permissions).toContainText("Default permissions");
+    await expect(discussion).toBeEnabled();
     // A summary has a goal but no turns. Painting it now would insert a
     // temporary opening message that the full transcript then displaces.
     await expect(page.locator(".transcript .msg")).toHaveCount(0);

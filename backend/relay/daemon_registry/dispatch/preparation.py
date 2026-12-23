@@ -6,6 +6,7 @@ from typing import Any
 
 from loguru import logger
 
+from ...collaboration.deliberation import discussion_prompt
 from ...collaboration.models import (
     COLLABORATION_MANIFEST_STATE_KEY,
 )
@@ -92,7 +93,9 @@ class RunPreparationMixin(RegistryState):
             context = None
         workspace_task = self._workspace_task(run_request, session_snapshot)
         handoff_validation = None
-        if context:
+        if manifest.get("deliberation"):
+            state = {"agent_logs": [], "agent_failures": {}, "last_exit_code": 0}
+        elif context:
             state, handoff_validation = _handoff_context_state(
                 state,
                 context,
@@ -113,7 +116,9 @@ class RunPreparationMixin(RegistryState):
             )
         request_state = run_request["state"] or {}
         state = _agent_identity_state(state, assignment, sandbox, session_snapshot)
-        if not context:
+        if manifest.get("deliberation"):
+            state["task_goal"] = discussion_prompt(run_request, assignment, manifest["deliberation"])
+        elif not context:
             state = self._continued_conversation_state(state, assignment, sandbox, session_snapshot)
         state = _project_state(state, manifest, assignment, assignments, sandbox, run_id)
         state = _work_item_state(state, assignment)

@@ -10,6 +10,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { AgentMark } from "./AgentMark";
+import { discussionReply } from "./DeliberationResult";
 import { AgentStream } from "./AgentStream";
 import { AttachmentMarker } from "./AttachmentMarker";
 import { ArtifactKindIcon } from "./artifact/ArtifactKindIcon";
@@ -211,6 +212,7 @@ function ArtifactChip({ artifact, sessionId, onOpenArtifact }: { artifact: Relay
 
 type MessageBlockProps = {
   /** Task and automation threads keep a receipt for ordinary successful turns. */
+  discussion?: boolean;
   showCompletionReceipt?: boolean;
   waitingForAnswer?: boolean;
   slotLabel?: string;
@@ -249,6 +251,7 @@ type MessageBlockProps = {
 export const MessageBlock = memo(function MessageBlock({
   slotLabel,
   runIdentity,
+  discussion,
   showCompletionReceipt,
   waitingForAnswer,
   styleFallback,
@@ -356,6 +359,8 @@ export const MessageBlock = memo(function MessageBlock({
       defaultRole: message.role ?? runIdentity?.role,
       roleLevel: message.roleLevel ?? runIdentity?.roleLevel,
     };
+    const submission = discussion && !message.streaming && !message.stderr && message.outcome === "completed"
+      ? discussionReply(message.agent, message.stdout, t) : null;
     const receipt = message.outcome === "completed" && !showCompletionReceipt && !waitingForAnswer
       ? null
       : runReceipt(message);
@@ -389,7 +394,7 @@ export const MessageBlock = memo(function MessageBlock({
             <p className="collab-status">{t(`message.follow_up_${message.followUp}`, { agent: agentName })}</p>
           ) : null}
           <MarkdownFileLinks.Provider value={fileLinks}>
-            <AgentStream
+            {submission ?? <AgentStream
               agent={message.agent}
               stdout={message.stdout}
               stderr={message.stderr}
@@ -400,7 +405,7 @@ export const MessageBlock = memo(function MessageBlock({
               mentionableNames={mentionableNames}
               onMentionClick={mentionableNames ? onMentionAgent : undefined}
               pickupFrom={pickupFrom}
-            />
+            />}
           </MarkdownFileLinks.Provider>
           <span className="sr-only" role="status">
             {attachments.length > 0 ? t("artifact.files_ready", { count: attachments.length }) : null}

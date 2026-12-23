@@ -93,7 +93,13 @@ export interface AgentRunInput {
   };
 }
 
+export interface DeliberationConfig {
+  arbiterAgentId: string;
+  maxRounds: number;
+}
+
 export interface ThreadMessageInput {
+  deliberation?: DeliberationConfig;
   delegateAgentId?: string;
   attachmentIds?: string[];
   workflowId?: string;
