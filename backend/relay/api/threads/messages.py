@@ -9,7 +9,7 @@ from starlette.concurrency import run_in_threadpool
 from fastapi import APIRouter, HTTPException, Request
 from loguru import logger
 
-from ...core.discussion import MAX_ROUNDS, OPEN_ROUNDS
+from ...core.discussion import MAX_ROUNDS, OPEN_LIMIT, OPEN_ROUNDS
 from ...core.project_roles import PROJECT_BOT_ADDRESS
 from ...core.thread_attachments import attachment_ids
 from ...core.workflow_selection import requested_workflow_style
@@ -210,6 +210,9 @@ async def submit_thread_message(
             ):
                 raise HTTPException(400, "Delegation requires one requester, one target and a text objective.")
             resolved = replace(intent, address_agent_ids=mentioned or intent.address_agent_ids)
+            if (not body.intent and len(mentioned) > 1 and not images and not style
+                    and not intent.question_id and not intent.approve):
+                resolved = replace(resolved, purpose="discuss")
             if resolved.address_team_id and resolved.address_agent_ids:
                 raise HTTPException(400, {
                     "code": "message_address_conflict",
@@ -316,6 +319,15 @@ async def update_thread_queue(thread_id: str, request: Request, ctx: AppContextD
     def resolve_queued_address(incoming: dict[str, Any]) -> dict[str, Any]:
         mentioned = _message_mentions(ctx, session, actor["userId"], incoming["text"])
         addressed = mentioned or incoming.get("addressAgentIds")
+        plan = (session.get("collaborationRounds") or [{}])[-1]
+        if (plan.get("deliberation") or {}).get("conversational") and not incoming.get("addressTeamId"):
+            # Keep the group together when the owner interjects or invites a peer.
+            roster = [a["agentId"] for a in plan["assignments"]]
+            addressed = list(dict.fromkeys([*roster, *(addressed or [])]))
+        if addressed and len(addressed) > 1 and not incoming.get("addressTeamId"):
+            if len(addressed) > OPEN_LIMIT:
+                raise HTTPException(400, "Too many Agents for a discussion.")
+            return {**incoming, "addressAgentIds": list(addressed), "intent": "discuss"}
         if incoming.get("addressTeamId") and addressed:
             raise HTTPException(400, "A message addresses either a team or agents, not both.")
         return {**incoming, "addressAgentIds": list(addressed)} if addressed else incoming

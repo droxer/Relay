@@ -589,6 +589,13 @@ additional serialization limit. Each concurrent run keeps its result and
 next-step control files separate.
 
 
+### Multi-Agent conversation
+
+In a Thread, start a message with two or more @mentions to address those
+Agents together. They share the conversation and may ask one another to
+reply by name. The owner can interrupt, invite another Agent or stop.
+No Team, moderator or fixed speaking order is required.
+
 ### Open discussion
 
 A text-only Thread discussion with two to six Logical Agents. Each gives an

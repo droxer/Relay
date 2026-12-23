@@ -5,12 +5,15 @@ import json
 from typing import Any
 
 from ..core.discussion import OPEN_ROUNDS, discussion_stage
+from .conversation.turns import prompt
 from .models import COLLABORATION_MANIFEST_STATE_KEY
 
 HISTORY = "_relay_deliberation"
 
 
 def discussion_prompt(request: dict[str, Any], assignment: dict[str, Any], config: dict[str, Any]) -> str:
+    if config.get("conversational"):
+        return prompt(request, assignment)
     history = request["state"].get(HISTORY, {})
     prior = history.get("summaries", [])
     stage = discussion_stage(assignment)

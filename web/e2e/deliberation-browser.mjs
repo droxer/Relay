@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import { chromium, expect } from "@playwright/test";
 
 const [baseURL, thread, status] = process.argv.slice(2);
@@ -21,58 +20,29 @@ try {
   const page = await context.newPage();
   page.setDefaultTimeout(10_000);
 
-  const open = status === "open";
-  if (open || status === "unresolved") await page.setViewportSize({ width: 390, height: 844 });
+  if (status === "chat") await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/threads/${thread}`);
-  await page.getByRole("checkbox", { name: "Group discussion" }).check();
-  if (!open) await page.getByRole("button", { name: "Independent discussion" }).click();
-  for (const name of ["E2E Agent", "Second Agent"]) {
-    await page.getByRole("checkbox", { name, exact: true }).check();
-  }
-  await page.getByRole("combobox", { name: open ? "Moderator" : "Arbiter" }).click();
-  await page.getByRole("option", { name: "Second Agent" }).click();
-  if (!open) await page.getByRole("combobox", { name: "Round limit" }).click();
-  if (!open) await page.getByRole("option", { name: "Up to 2 rounds" }).click();
-  await page.locator("textarea[name=message]").fill(status);
+  const field = page.locator("textarea[name=message]");
+  await field.fill("@E2E Agent @Second Agent " + status);
+  await expect(page.getByRole("checkbox", { name: "Group discussion" })).toHaveCount(0);
   const sent = page.waitForResponse(response => response.url().includes("/messages?") && response.request().method() === "POST");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   expect((await sent).status()).toBe(202);
-  if (open) {
-    await page.getByRole("button", { name: "Pause after active turns" }).click();
-    await expect(page.getByText(/· Paused$/)).toBeVisible();
-    await page.reload();
-    await page.getByRole("button", { name: "Resume", exact: true }).click();
-    await expect(page.locator(".deliberation-reply-head").filter({hasText: "Reply"})).toHaveCount(2);
-  }
-  const result = page.getByRole("region", { name: "Discussion result" });
-  await expect(result).toContainText("more reliable");
-  const participants = result.getByRole("list", { name: "Participants" });
-  await expect(participants).toContainText("E2E Agent");
-  await expect(participants.locator("[data-arbiter]")).toContainText("Second Agent");
-  await expect(participants.locator("[data-arbiter]")).toContainText(open ? "Moderator" : "Arbiter");
-  await expect(page.locator(".msg-agent dt").filter({hasText:"Evidence"}).first()).toBeVisible();
-  await expect(page.locator(".msg-agent").filter({hasText:"private-proof"}).first()).toBeVisible();
-  if (status === "unresolved") await expect(result).toContainText("The owner must decide");
+  await page.getByRole("button", { name: "Pause after active turns" }).click();
+  await expect(page.getByText("Paused", { exact: true }).first()).toBeVisible();
   await page.reload();
-  await expect(result).toContainText("more reliable");
-  async function download(name) {
-    const waiting = page.waitForEvent("download");
-    await result.getByRole("link", { name, exact: true }).click();
-    const file = await waiting;
-    expect(file.suggestedFilename()).toMatch(/\.json$/);
-    return JSON.parse(await readFile(await file.path(), "utf8"));
+  await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
+  if (status === "interrupt") {
+    await field.fill("Focus on mobile");
+    const queued = page.waitForResponse(r => r.url().includes("/queue") && r.request().method() === "POST", { timeout: 15000 });
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    expect((await queued).ok()).toBe(true);
   }
-  const first = await download(open ? "All rounds" : "Round 1");
-  expect(first.rounds).toHaveLength(1);
-  expect(first.rounds[0].submissions.map(row => row.evidence)).toEqual(Array(open ? 4 : 2).fill("private-proof"));
-  expect(first.rounds[0].decision.rationale).toBe("more reliable");
-  if (status === "unresolved") {
-    const second = await download("Round 2");
-    expect(second.rounds[0].round).toBe(2);
-    expect(second.rounds[0].decision.disagreement).toBe("B costs less");
-    expect((await download("All rounds")).rounds).toEqual([...first.rounds, ...second.rounds]);
-  }
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole("button", { name: "Resume", exact: true }).click();
+  await expect(page.locator(".msg-agent").filter({ hasText: status === "interrupt" ? "Mobile first" : "Ten minutes" }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator(".msg-agent").filter({ hasText: "Could we cache this?" }).first()).toBeVisible();
 } finally {
   await browser.close();
 }

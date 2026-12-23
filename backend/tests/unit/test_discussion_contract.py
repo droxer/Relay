@@ -11,3 +11,22 @@ def test_web_discussion_contract_matches_conductor():
         declaration = re.search(rf"export const {name} = (.*);", source)
         assert declaration, name
         assert json.loads(declaration[1]) == (list(discussion.RUNTIMES) if name == "RUNTIMES" else getattr(discussion, name))
+
+
+def test_peer_mentions_respect_membership_and_stop_loops():
+    from relay.collaboration.conversation.turns import MAX_REPLIES, next_speaker
+
+    request = {
+        "state": {"_relay_collaboration_manifest": {"participantNames": {"a": "Ada", "b": "Ben Lee"}}},
+        "assignments": [{"agentId": "a"}, {"agentId": "b"}],
+    }
+    for text in ("@Ada self", "@Outside join", "I agree with @Ben Lee", "@Ben Lee2 hello"):
+        index, _, verdict = next_speaker(request, {"positions": [{"agentId": "a", "text": text}]})
+        assert index == 2 and verdict["status"] == "done"
+    entry = {"agentId": "a", "text": "@Ben Lee，怎么看？"}
+    index, history, verdict = next_speaker(request, {"positions": [entry]})
+    assert index == 1 and verdict is None
+    history["positions"].append(entry)
+    assert next_speaker(request, history)[0] == 2
+    positions = [{"agentId": "a", "text": f"@Ben Lee question {i}"} for i in range(2 + MAX_REPLIES)]
+    assert next_speaker(request, {"positions": positions})[0] == 2

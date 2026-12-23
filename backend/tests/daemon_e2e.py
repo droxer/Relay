@@ -34,12 +34,12 @@ def eventually(check, timeout=30):
 
 
 class DaemonE2E:
-    def __init__(self, root, monkeypatch, *, daemon_options=None, executor_kind="codex", daemon_fixture="report-e2e.mjs"):
+    def __init__(self, root, monkeypatch, *, daemon_options=None, executor_kind="codex", daemon_fixture="report-e2e.mjs", scheduler=False):
         self.root = root
         self.daemon_options = daemon_options or {}
         self.executor_kind = executor_kind
         self.daemon_fixture = daemon_fixture
-        for key, value in {"RELAY_ADMIN_TOKEN": "e2e-admin-token", "RELAY_TASK_SCHEDULER_ENABLED": "0",
+        for key, value in {"RELAY_ADMIN_TOKEN": "e2e-admin-token", "RELAY_TASK_SCHEDULER_ENABLED": "1" if scheduler else "0",
                            "RELAY_STARTUP_REPAIRS": "0"}.items():
             monkeypatch.setenv(key, value)
         self.app = create_app(str(root))

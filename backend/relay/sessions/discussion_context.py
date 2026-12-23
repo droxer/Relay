@@ -11,8 +11,11 @@ def discussion_context(session: dict[str, Any], store: ArtifactReader) -> list[d
     runs = {run["id"]: run for run in session.get("agentRuns", []) if run["status"] == "completed"
             and not run.get("rewound") and not run.get("outputTruncated")}
     discussion = {item["assignmentId"]: item.get("synthesizer", False)
-                  for plan in session.get("collaborationRounds", []) if plan.get("deliberation")
+                  for plan in session.get("collaborationRounds", []) if plan.get("deliberation") and not plan["deliberation"].get("conversational")
                   for item in plan["assignments"]}
+    participants = {item["assignmentId"]: plan["participantNames"].get(item["agentId"])
+                    for plan in session.get("collaborationRounds", [])
+                    if (plan.get("deliberation") or {}).get("conversational") for item in plan["assignments"]}
     result = []
     remaining = 8000
     for event in reversed(session.get("events", [])):
@@ -24,6 +27,8 @@ def discussion_context(session: dict[str, Any], store: ArtifactReader) -> list[d
                 continue
             log = agent_log_for_run(session, run, store) or ""
             role, body = "assistant", extract_last_assistant_text(log) or ""
+            if body and (name := participants.get(run.get("assignmentId"))):
+                body = f"{name}: {body}"
             if judge:
                 summary = parse_submission(body or log, judge=True)
                 body = json.dumps(summary, ensure_ascii=False) if summary else ""

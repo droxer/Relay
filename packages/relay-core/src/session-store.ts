@@ -206,7 +206,7 @@ export interface CollaborationWorkItem {
 
 export interface CollaborationRoundManifest {
   participantNames?: Record<string, string>;
-  deliberation?: { mode?: "independent" | "open"; arbiterAgentId: string; maxRounds: number };
+  deliberation?: { mode?: "independent" | "open"; conversational?: boolean; arbiterAgentId?: string; maxRounds?: number };
   delegation?: {
     id: string;
     requestedByAgentId: string;

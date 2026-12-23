@@ -234,16 +234,6 @@
 }
 
 @media (max-width: 640px) {
-  .deliberation-head-meta {
-    margin-inline-start: 0;
-    width: 100%;
-    justify-content: space-between;
-  }
-
-  .deliberation-controls {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .deliberation-result {
     padding: var(--sp-3);
   }

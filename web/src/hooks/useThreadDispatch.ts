@@ -1,4 +1,3 @@
-import { validDiscussion } from "../lib/discussion";
 import { useEffect, type MutableRefObject } from "react";
 import type { TFunction } from "i18next";
 import type { AgentName, AgentTeam, UserAgent, ProjectListItem, RelaySession } from "../types";
@@ -143,7 +142,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
   async function sendMessage(
     requestedStyle?: import("../types").CollaborationStyle,
     intent: import("../types").ThreadMessageInput["intent"] = "accomplish",
-    { mentionAction, literal = false, questionId, approve = false, attachmentIds = [], connectionGrants, userMessageId: queuedMessageId, deliberation, discussionAgentIds, discussionTeamId }: import("../components/composer/Composer").ComposerDispatchOptions = {},
+    { replyToRoundId, mentionAction, literal = false, questionId, approve = false, attachmentIds = [], connectionGrants, userMessageId: queuedMessageId }: import("../components/composer/Composer").ComposerDispatchOptions = {},
   ) {
     let raw = composerRef.current?.getText().trim() ?? "";
     if ((!raw && !attachmentIds.length) || !selectedUser || threadRunning || projectDispatchDisabled || pending.read()) return false;
@@ -184,7 +183,13 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
     }
     // A team picked while staging a new thread turns the message into a team
     // thread: no single-agent routing, the backend expands the roster.
-    const pendingTeam = action.kind === "create" && pendingThreadTeamId
+    const previous = activeSession?.collaborationRounds?.at(-1);
+    if (replyToRoundId && (!sessionId || previous?.roundId !== replyToRoundId || !previous.deliberation?.conversational)) return false;
+    const continuing = replyToRoundId ? previous?.assignments.map(item => item.agentId) : undefined;
+    const multiple = !literal && !questionId && !approve && !mentionAction && !attachmentIds.length
+      && (!!continuing || parseMentions(raw, threadMentionCandidates).addressAgentIds.length > 1);
+    if (multiple) intent = "discuss";
+    const pendingTeam = action.kind === "create" && !multiple && pendingThreadTeamId
       ? composerTeams.find((team) => team.id === pendingThreadTeamId)
       : undefined;
     // A started thread may hand this round to a team on its computer, or — in
@@ -197,7 +202,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
           roomTarget: projectRoomTarget,
         })
       : { teamId: null, addressTeamId: null };
-    let addressedTeamId = !mentionAction && roundTeam.addressTeamId
+    const addressedTeamId = !multiple && !mentionAction && roundTeam.addressTeamId
       && composerTeams.some((team) => team.id === roundTeam.addressTeamId)
       ? roundTeam.addressTeamId
       : null;
@@ -216,16 +221,9 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
         ? undefined
         : activeLogicalAgentId),
     });
-    if (deliberation) {
-      if (!sessionId || activeSession?.taskActivity?.origin || attachmentIds.length || mentionAction || questionId
-        || !discussionAgentIds || !validDiscussion({
-          ...deliberation, agentIds: discussionAgentIds, teamId: discussionTeamId,
-        }, composerLogicalAgents, composerTeams.find(team => team.id === discussionTeamId))) return false;
-      if (discussionTeamId) deliberation = { ...deliberation, teamAgentIds: discussionAgentIds };
-      addressedTeamId = discussionTeamId ?? null;
-      intent = "discuss";
+    if (multiple && continuing) {
+      messageAddress.addressAgentIds = continuing;
       messageAddress.blocked = false;
-      messageAddress.addressAgentIds = discussionTeamId ? [] : discussionAgentIds;
     }
     if (messageAddress.blocked) {
       reportMutationError(
@@ -247,7 +245,6 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
     // here and hand it to the backend so the persisted event reconciles by id.
     const delegateAgentId = mentionAction?.kind === "delegate" ? mentionAction.targetId : undefined;
     const messageOperationKey = threadMessageOperationKey({
-      deliberation,
       delegateAgentId,
       sessionId: sessionId ?? JSON.stringify([sendKey, pendingTeam?.id, requestedStyle, activeProject?.id, selectedThreadNodeId, connectionGrants ?? []]),
       attachmentIds,
@@ -271,9 +268,10 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
           workflowId: !mentionAction && roundTeam.teamId && requestedStyle ? `preset:${requestedStyle}` : undefined,
           questionId,
           approve,
-        }), ...(deliberation ? { deliberation } : {}), ...(delegateAgentId ? { delegateAgentId } : {}), attachmentIds } }
+        }), ...(delegateAgentId ? { delegateAgentId } : {}), attachmentIds } }
       : { kind: "create", id: userMessageId, text: raw, input: {
           taskGoal: goal,
+          ...(multiple ? { mode: "ask" as const } : {}),
           attachmentIds,
           ...(connectionGrants?.length ? { connectionGrants } : {}),
           userMessageId,

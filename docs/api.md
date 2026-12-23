@@ -656,7 +656,22 @@ or `review`; omitting `addressAgentId` addresses the current room. Recovery
 placement, and immutable round assignments; clients do not send those transport
 details.
 
-For a text-only discussion, send `intent: "discuss"`, the participant
+For ordinary group chat, start a Thread message with two to six @mentions.
+The composer uses `intent: "discuss"` and `addressAgentIds` for existing
+Threads, or `mode: "ask"` with assignments on `POST /agent-runs` for a
+new Thread. No Team or deliberation settings are needed. Use text and
+Agents running Codex, Claude or Pi on a Computer with tool-free report
+support. The discussion never authorizes work.
+
+Agents can start a reply with another participant's @name. The backend
+schedules only participants in the frozen roster. Duplicate requests are
+coalesced. Discussion ends when nobody requests another reply, or after
+12 peer replies. The owner can pause or stop the conversation. Messages
+sent during a discussion use the Thread queue. After active turns finish,
+the next message takes priority over automatic replies. Only the owner
+can expand the roster by mentioning more Agents in a queued message.
+
+For the older structured discussion API, send `intent: "discuss"`, the participant
 `addressAgentIds` (or a Team via `addressTeamId`), and `deliberation`.
 When addressing a Team, include its selected participant IDs in
 `deliberation.teamAgentIds` to reject a changed roster with 409.

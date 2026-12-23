@@ -64,6 +64,7 @@ export interface SessionSummariesResponse {
 }
 
 export interface AgentRunInput {
+  mode?: "ask";
   connectionGrants?: import("./connections.ts").ConnectionGrant[];
   idempotencyKey?: string;
   attachmentIds?: string[];

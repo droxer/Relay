@@ -17,6 +17,17 @@ def export_discussion(session: dict[str, Any], plan: dict[str, Any]) -> dict[str
             break
     assignments = {a["assignmentId"]: a for a in plan["assignments"]}
     names = plan.get("participantNames", {})
+    if plan["deliberation"].get("conversational"):
+        messages = []
+        for run in session["agentRuns"]:
+            assignment = assignments.get(run.get("assignmentId"))
+            if not assignment or run.get("rewound") or run["status"] != "completed":
+                continue
+            log = run.get("agentLog") or ""
+            messages.append({"agentId": assignment["agentId"], "name": names.get(assignment["agentId"]),
+                             "runId": run["id"], "text": extract_last_assistant_text(log) or ""})
+        return {"threadId": session["id"], "discussionId": plan["roundId"], "topic": topic,
+                "mode": "conversation", "rounds": [{"round": 1, "messages": messages}]}
     rounds: list[dict[str, Any]] = []
     # The conductor reuses the same assignment IDs on every ballot. Only the
     # synthesis assignment closes a ballot, even when the arbiter spoke first.
