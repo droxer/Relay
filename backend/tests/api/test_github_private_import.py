@@ -2,7 +2,7 @@
 
 import httpx
 import pytest
-from relay.tasks import github_issues
+from relay.tasks.github import issues as github_issues
 
 from test_connections import _connect
 from test_connections import configuration as configuration
