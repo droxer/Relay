@@ -58,6 +58,7 @@ class SessionAgentRunMixin(SessionControllerState):
                 {
                     "runId": step["runId"],
                     **({"consultation": True} if step.get("consultation") else {}),
+                    **({"questionId": step["questionId"]} if step.get("questionId") else {}),
                     **(
                         {"assignmentId": step["assignmentId"]}
                         if step.get("assignmentId")

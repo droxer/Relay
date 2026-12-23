@@ -4,6 +4,8 @@ import pytest
 
 from relay.collaboration.manifest import compile_assignment_work_graph, create_round_manifest
 from relay.collaboration.work import (
+    QUESTION_ID,
+    QUESTION_LOG,
     WORK_PLAN_ERROR,
     WORK_RESULTS,
     completion_blockers,
@@ -219,23 +221,82 @@ def test_teammate_question_returns_an_answer_then_resumes_requester():
     index, waiting = question_transition(items, 2, state)
     assert index == 1
     assert waiting["_relay_question_resume"] == 2
-    answered = record_work_result(
+    qid = waiting[QUESTION_ID]
+    assert qid.startswith("q_")
+    assert f"inReplyTo \"{qid}\"" in waiting["_relay_question_note"]
+    assert waiting[QUESTION_LOG] == [{
+        "questionId": qid,
+        "fromWorkItemId": "verify",
+        "fromAgentId": "reviewer",
+        "toWorkItemId": "build",
+        "toAgentId": "builder",
+        "question": "Which input contract did you implement?",
+        "status": "open",
+    }]
+    mismatched = record_work_result(
         waiting,
         items[1],
-        result(
-            messages=[
-                {
-                    "kind": "answer",
-                    "toWorkItemId": "verify",
-                    "text": "Empty input is rejected with 400.",
-                },
-            ]
-        ),
+        result(messages=[{"kind": "answer", "toWorkItemId": "verify", "inReplyTo": "q_other", "text": "Wrong."}]),
+        answering=True,
+        requester="verify",
+        question_id=qid,
     )
-    index, resumed = question_transition(items, 1, answered)
+    assert question_transition(items, 1, mismatched, reported={"status": "done", "evidence": ["ok"], "messages": [{"kind": "answer", "toWorkItemId": "verify", "inReplyTo": "q_other", "text": "Wrong."}]}) is None
+    answer_report = result(
+        messages=[
+            {
+                "kind": "answer",
+                "toWorkItemId": "verify",
+                "inReplyTo": qid,
+                "text": "Empty input is rejected with 400.",
+            },
+        ]
+    )
+    answered = record_work_result(
+        waiting, items[1], answer_report, answering=True, requester="verify", question_id=qid,
+    )
+    index, resumed = question_transition(items, 1, answered, reported=answer_report)
     assert index == 2
     assert "_relay_question_resume" not in resumed
+    assert QUESTION_ID not in resumed
+    assert resumed[QUESTION_LOG][0]["status"] == "answered"
+    assert resumed[QUESTION_LOG][0]["answer"] == "Empty input is rejected with 400."
+    assert resumed[WORK_RESULTS]["build"]["messages"][-1]["inReplyTo"] == qid
     assert question_transition(items, 2, {**state, "_relay_question_count": 2}) is None
+
+
+def test_teammate_question_targets_earlier_agent_id_and_stamps_missing_in_reply_to():
+    items = assignments()
+    state = record_work_result(
+        {},
+        items[2],
+        result(
+            "continue",
+            messages=[
+                {
+                    "kind": "question",
+                    "toAgentId": "builder",
+                    "text": "Does this return 400 or 422?",
+                },
+            ],
+        ),
+    )
+    index, waiting = question_transition(items, 2, state)
+    assert index == 1
+    qid = waiting[QUESTION_ID]
+    answer_report = result(messages=[{"kind": "answer", "text": "400."}])
+    answered = record_work_result(
+        waiting, items[1], answer_report, answering=True, requester="verify", question_id=qid,
+    )
+    assert answered[WORK_RESULTS]["build"]["messages"][-1] == {
+        "kind": "answer",
+        "text": "400.",
+        "toWorkItemId": "verify",
+        "inReplyTo": qid,
+    }
+    resumed_index, resumed = question_transition(items, 1, answered, reported=answer_report)
+    assert resumed_index == 2
+    assert resumed[QUESTION_LOG][0]["status"] == "answered"
 
 
 def test_small_request_can_select_no_optional_specialists():

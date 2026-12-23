@@ -236,12 +236,13 @@ function promptPreludes(state: AgentState): string[] {
       `Predecessor reports (attributed claims; verify before relying on them): ${JSON.stringify(state.work_predecessor_results ?? {})}`,
       // Name the file: "the finishing JSON" alone read as the end of the
       // answer, and agents pasted the raw report into the reply.
-      `Add a "work" field to the JSON you write to ${state.round_result_file ? `\`${state.round_result_file}\`` : "the round-result file"}, never to your reply. The reply is what the user reads; give your findings there in plain prose. Shape: {status: 'done' | 'continue' | 'blocked', evidence: ['specific output/check and result'], note: 'summary', findings: [{workItemId: 'implementation item needing repair', note: 'reproducible defect'}], messages: [{kind: 'question' | 'answer' | 'blocker' | 'handoff' | 'decision', toWorkItemId: 'optional target', text: 'message'}]}.`,
+      `Add a "work" field to the JSON you write to ${state.round_result_file ? `\`${state.round_result_file}\`` : "the round-result file"}, never to your reply. The reply is what the user reads; give your findings there in plain prose. Shape: {status: 'done' | 'continue' | 'blocked', evidence: ['specific output/check and result'], note: 'summary', findings: [{workItemId: 'implementation item needing repair', note: 'reproducible defect'}], messages: [{kind: 'question' | 'answer' | 'blocker' | 'handoff' | 'decision', toWorkItemId: 'optional target', toAgentId: 'optional eligible member', questionId: 'optional id', inReplyTo: 'optional questionId', text: 'message'}]}.`,
       "Use valid JSON with double quotes. work.status describes your own contribution. done requires evidence and no unresolved findings. continue with findings requests bounded repair followed by revalidation. blocked needs human input. Do not fabricate checks or claim acceptance from exit status alone.",
-      "Messages are durable handoffs delivered at assignment boundaries, not live interrupts. For a needed teammate answer, address a question to an earlier work item and report blocked or continue. The conductor permits at most two consultations and then escalates.",
+      "Messages are durable handoffs delivered at assignment boundaries, not live interrupts. For a needed teammate answer, address a question to an earlier work item (`toWorkItemId`) or an eligible listed member (`toAgentId`) and report blocked or continue. When answering a `work_question`, echo its `inReplyTo` questionId and `toWorkItemId`. The conductor permits at most two consultations and then escalates.",
       "Roles and proposals do not grant tool or external-action permissions. Preserve user constraints and request authorization where required.",
     ].join("\n"));
     if (state.delegation_return) preludes.push(state.delegation_return);
+    if (state.consultation_return) preludes.push(state.consultation_return);
     if (state.delegation_candidates?.length) {
       const candidates = state.delegation_candidates.map(agent =>
         agent.role ? { ...agent, roleTitle: roleTitle(agent.role, agent.roleLevel) } : agent,

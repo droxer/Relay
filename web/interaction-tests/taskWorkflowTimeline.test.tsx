@@ -177,3 +177,45 @@ it("keeps task transfers visible without a Workflow and excludes other work in t
   fireEvent.click(within(receipt).getByRole("link", { name: "backlog.open_thread" }));
   expect(open).toHaveBeenCalledWith("ordinary");
 });
+
+it("displays targeted consultations with questionId, correlation status, and correlated answer", async () => {
+  const thread = session("consult-thread", "running", "");
+  thread.taskTransfers = [
+    {
+      roundId: "c1", taskId: "task", kind: "consult", from: "Ada", to: "Ben", stage: "returned",
+      questionId: "q_101", answerStatus: "answered", answer: "Use HTTP 400.",
+      description: "Which status code?", note: "Checked validator", evidence: ["pytest passed"], result: "done",
+    },
+    {
+      roundId: "c2", taskId: "task", kind: "consult", from: "Ada", to: "Cy", stage: "assigned",
+      questionId: "q_102", answerStatus: "open",
+      description: "Confirm migration order", note: "", evidence: [], result: null,
+    },
+    {
+      roundId: "c3", taskId: "task", kind: "consult", from: "Ada", to: "Dee", stage: "returned",
+      questionId: "q_103", answerStatus: "missing_answer",
+      description: "Verify fixture name", note: "No reply id", evidence: [], result: "done",
+    },
+  ];
+  vi.mocked(getTaskWorkflowHistory).mockResolvedValue({ threads: [thread] });
+  show([thread.id], "owner");
+  const section = await screen.findByRole("region", { name: "transfer.title" });
+  const consultCards = section.querySelectorAll('details[data-transfer-kind="consult"]');
+  expect(consultCards).toHaveLength(3);
+
+  const missingCard = section.querySelector('details[data-answer-status="missing_answer"]') as HTMLElement;
+  expect(within(missingCard.querySelector("summary")!).getByText("transfer.answer_status.missing_answer")).toBeTruthy();
+  fireEvent.click(within(missingCard).getByText("transfer.consult"));
+  expect(within(missingCard).getByText("transfer.question_id")).toBeTruthy();
+  expect(within(missingCard).getByText("transfer.owner")).toBeTruthy();
+  expect(within(missingCard).getAllByText("transfer.answer_status.missing_answer")).toHaveLength(2);
+
+  const openCard = section.querySelector('details[data-answer-status="open"]') as HTMLElement;
+  expect(within(openCard.querySelector("summary")!).getByText("transfer.answer_status.open")).toBeTruthy();
+
+  const answeredCard = section.querySelector('details[data-answer-status="answered"]') as HTMLElement;
+  expect(within(answeredCard.querySelector("summary")!).getByText("transfer.answer_status.answered")).toBeTruthy();
+  fireEvent.click(within(answeredCard).getByText("transfer.consult"));
+  expect(within(answeredCard).getByText("Use HTTP 400.")).toBeTruthy();
+  expect(within(answeredCard).getByText("Which status code?")).toBeTruthy();
+});

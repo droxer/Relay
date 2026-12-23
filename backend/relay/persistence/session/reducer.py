@@ -178,6 +178,7 @@ def _apply_agent_started(session: dict[str, Any], event: dict[str, Any]) -> None
         "coordinator",
         "synthesizer",
         "consultation",
+        "questionId",
         "teamSnapshot",
         "assignmentId",
         "workItemId",

@@ -7,6 +7,7 @@ from typing import Any
 from ...collaboration.models import (
     COLLABORATION_MANIFEST_STATE_KEY,
 )
+from ...collaboration.work import QUESTION_ID
 from ...core.ids import new_database_id
 from ...core.computer_identity import computer_id
 from ...core.daemon_capabilities import (
@@ -235,9 +236,15 @@ def _agent_started_payload(
     role: str | None,
 ) -> dict[str, Any]:
     recorded_role = role or assignment.get("agentDefaultRole")
+    question_id = assignment.get("consultationQuestionId") or (
+        (command.get("_carriedState") or {}).get(QUESTION_ID)
+        if (command.get("state") or {}).get("work_question")
+        else None
+    )
     return {
         "runId": command["runId"],
         **({"consultation": True} if (command.get("state") or {}).get("work_question") else {}),
+        **({"questionId": question_id} if question_id else {}),
         "assignmentId": assignment["assignmentId"],
         "workItemId": assignment.get("workItemId") or assignment["assignmentId"],
         "agent": command["agent"],
