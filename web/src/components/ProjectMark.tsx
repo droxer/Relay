@@ -1,7 +1,6 @@
 "use client";
 
 import "../styles/features/project-page.css";
-
 import { NavProjects } from "./icons";
 
 /** The project glyph, as the page header, empty states, and rails draw it. */

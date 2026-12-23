@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ThreadImageAttachment } from "relay-core";
@@ -6,6 +7,8 @@ import { uploadThreadImage } from "../../api-client/sessions";
 import { Tooltip } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { StreamAttachment, ICON } from "../icons";
+
+const COMPOSER_PREVIEW_SIZE = 80;
 
 export function useComposerImages(draftKey?: string) {
   const [imageDraftKey, setImageDraftKey] = useState(draftKey);
@@ -115,7 +118,7 @@ export function ComposerImagePreviews({ input }: { input: ReturnType<typeof useC
   return <>
     {input.images.length > 0 && <div className="composer-images">
       {input.images.map((image, index) => <div className="composer-image" key={image.id}>
-        <img src={image.preview} alt={t("composer.image_number", { defaultValue: "Attached image {{number}}", number: index + 1 })} />
+        <Image unoptimized width={COMPOSER_PREVIEW_SIZE} height={COMPOSER_PREVIEW_SIZE} src={image.preview} alt={t("composer.image_number", { defaultValue: "Attached image {{number}}", number: index + 1 })} />
         <Button type="button" variant="secondary" size="sm" onClick={() => input.remove(image.id)}
           aria-label={t("composer.remove_image", { defaultValue: "Remove image {{number}}", number: index + 1 })}>
           {t("composer.remove_image_button", { defaultValue: "Remove" })}

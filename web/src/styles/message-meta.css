@@ -49,3 +49,12 @@
 .msg-mention-interactive:active {
   color: var(--mention-ink-hover);
 }
+
+/* The words of a message before the markdown pipeline has loaded
+   (LazyMarkdown). Line breaks as the agent wrote them, the paragraph type it
+   will keep, and no margins of its own — it is replaced in place. */
+.md-plain {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

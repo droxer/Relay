@@ -43,6 +43,7 @@ import {
   buildPriorityBatchUpdates,
   buildStatusBatchUpdates,
 } from "../../lib/batchTaskActions";
+import type { BatchUpdateAction } from "./BatchFailures";
 import type { TaskAssignmentChange } from "../../lib/taskAssignment";
 import type {
   AgentTeam,
@@ -487,5 +488,35 @@ export function BatchDueMenu({
         ) : null}
       </PopoverContent>
     </Popover>
+  );
+}
+
+export function BatchEditMenus({
+  tasks, projects, agents, teams, assigneeUserId, suggestions, disabled, onUpdate, routine = false,
+}: {
+  tasks: readonly RelayTaskListItem[];
+  projects: readonly ProjectListItem[];
+  agents: readonly UserAgent[];
+  teams: readonly AgentTeam[];
+  assigneeUserId: string;
+  suggestions: readonly string[];
+  disabled: boolean;
+  onUpdate: (action: BatchUpdateAction) => void;
+  routine?: boolean;
+}) {
+  const shared = { tasks, disabled };
+  return (
+    <>
+      {routine ? (
+        <BatchRoutineStateButtons {...shared} onSelect={routineState => onUpdate({ kind: "routineState", routineState })} />
+      ) : (
+        <BatchStatusMenu {...shared} onSelect={status => onUpdate({ kind: "status", status })} />
+      )}
+      <BatchPriorityMenu {...shared} onSelect={priority => onUpdate({ kind: "priority", priority })} />
+      <BatchAssigneeMenu {...shared} projects={projects} agents={agents} teams={teams} assigneeUserId={assigneeUserId}
+        onSelect={(change, label) => onUpdate({ kind: "assignment", change, label })} />
+      <BatchTagsPopover {...shared} suggestions={suggestions} onSelect={(mode, tag) => onUpdate({ kind: "tags", mode, tag })} />
+      {!routine && <BatchDueMenu {...shared} onSelect={dueDate => onUpdate({ kind: "dueDate", dueDate })} />}
+    </>
   );
 }

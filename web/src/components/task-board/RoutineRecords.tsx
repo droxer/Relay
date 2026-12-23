@@ -2,7 +2,7 @@
 
 import { describeTriggers, triggersOf } from "../../lib/automationTrigger";
 
-import { useMemo, type ReactNode } from "react";
+import { useCallback, useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   flexRender,
@@ -182,7 +182,7 @@ export function RoutineTable({
     [sort],
   );
 
-  function sortHead(key: RoutineSortKey, label: string): ReactNode {
+  const sortHead = useCallback((key: RoutineSortKey, label: string): ReactNode => {
     const { active, direction } = sortIndicator(sort, key);
     return (
       <RoutineCells.Read>
@@ -198,7 +198,7 @@ export function RoutineTable({
         )}
       </RoutineCells.Read>
     );
-  }
+  }, [sort]);
 
   /* Column widths come from the old stylesheet's column block
      (backlog-list.css): select 16px, dot 8px, ref 68px, priority 104px,
@@ -347,8 +347,7 @@ export function RoutineTable({
         }}</RoutineCells.Read>,
       },
     ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [sort],
+    [sortHead],
   );
   const table = useManualSortTable(rows, columns, sorting);
 

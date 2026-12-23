@@ -1,5 +1,3 @@
-import "../styles/features/workspace-dossier.css";
-
 import {
   ActionCopy,
   CheckIcon,
@@ -338,7 +336,8 @@ export const MessageBlock = memo(function MessageBlock({
             />
             {message.attachments?.length ? <div className="message-images">{message.attachments.map((image, index) => (
               <a key={image.id} href={relayApiEndpoint(`/thread-attachments/${encodeURIComponent(image.id)}`)} target="_blank" rel="noreferrer">
-                <img src={relayApiEndpoint(`/thread-attachments/${encodeURIComponent(image.id)}`)} loading="lazy"
+                {/* eslint-disable-next-line @next/next/no-img-element -- authenticated originals have no dimensions in the attachment metadata */}
+                <img decoding="async" src={relayApiEndpoint(`/thread-attachments/${encodeURIComponent(image.id)}`)} loading="lazy"
                   alt={t("composer.image_number", { defaultValue: "Attached image {{number}}", number: index + 1 })} />
               </a>
             ))}</div> : null}

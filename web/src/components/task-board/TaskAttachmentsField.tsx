@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TaskAttachment } from "relay-core";
@@ -22,6 +23,8 @@ import {
   StreamAttachment,
 } from "../icons";
 import { WorkspaceFileIcon } from "../artifact/ArtifactKindIcon";
+
+const ATTACHMENT_THUMB_SIZE = 40;
 
 type DraftAttachment = {
   key: string;
@@ -293,7 +296,7 @@ export function TaskAttachmentsField({
                 <li key={attachment.id} className="task-attachment-row">
                   <div className="task-attachment-thumb" aria-hidden="true">
                     {thumbSrc ? (
-                      <img src={thumbSrc} alt="" loading="lazy" />
+                      <Image unoptimized width={ATTACHMENT_THUMB_SIZE} height={ATTACHMENT_THUMB_SIZE} src={thumbSrc} alt="" loading="lazy" />
                     ) : (
                       attachmentIcon(attachment.filename, attachment.mediaType)
                     )}
@@ -329,7 +332,7 @@ export function TaskAttachmentsField({
               >
                 <div className="task-attachment-thumb" aria-hidden="true">
                   {draft.previewUrl ? (
-                    <img src={draft.previewUrl} alt="" />
+                    <Image unoptimized width={ATTACHMENT_THUMB_SIZE} height={ATTACHMENT_THUMB_SIZE} src={draft.previewUrl} alt="" />
                   ) : (
                     attachmentIcon(draft.file.name, draft.file.type)
                   )}

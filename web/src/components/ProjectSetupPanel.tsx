@@ -454,7 +454,6 @@ function SetupMemberRow({ member, name, agent, onChange }: {
 }) {
   const { t } = useTranslation();
   const blocked = Boolean(member.issue);
-  const inactive = blocked || !member.include;
   const issueId = `setup-member-issue-${member.agentId}`;
   return (
     <li className="project-setup-item" data-excluded={member.include ? undefined : ""}>

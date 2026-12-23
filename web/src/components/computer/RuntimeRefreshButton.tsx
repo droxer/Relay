@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getRuntimeRefresh, requestRuntimeRefresh } from "../../api";
 import { Button } from "../ui/button";
@@ -13,6 +13,7 @@ export function RuntimeRefreshButton({ nodeId, online, supported, busy, onRefres
   const { t } = useTranslation();
   const [status, setStatus] = useState<"idle" | "pending" | "completed" | "failed">("idle");
   const [commandId, setCommandId] = useState<string>();
+  const reportCompletion = useEffectEvent(() => onRefreshed?.());
   const generation = useRef(0);
   useKeyChange(nodeId, () => {
     setCommandId(undefined);
@@ -32,7 +33,7 @@ export function RuntimeRefreshButton({ nodeId, online, supported, busy, onRefres
         if (stopped) return;
         if (result.status === "completed") {
           setStatus("completed");
-          onRefreshed?.();
+          reportCompletion();
           return;
         }
         if (result.status === "failed" || result.status === "cancelled") { setStatus("failed"); return; }
@@ -43,7 +44,7 @@ export function RuntimeRefreshButton({ nodeId, online, supported, busy, onRefres
     };
     void poll();
     return () => { stopped = true; clearTimeout(timer); };
-  }, [nodeId, commandId, onRefreshed]);
+  }, [nodeId, commandId]);
   useEffect(() => {
     if (status !== "completed") return;
     const timer = setTimeout(() => {

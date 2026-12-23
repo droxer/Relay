@@ -17,6 +17,7 @@ concurrency:
 env:
   CI: "true"
   NEXT_TELEMETRY_DISABLED: "1"
+  NEXT_PUBLIC_RELAY_CHANNELS_ENABLED: "0"
   UV_LOCKED: "true"
 
 jobs:
@@ -176,7 +177,7 @@ jobs:
   web-performance:
     needs: [changes, web-build]
     if: needs.changes.outputs.web == 'true'
-    name: Browser performance budgets
+    name: Browser performance, navigation and accessibility
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -193,11 +194,11 @@ jobs:
           artifact-ids: ${{ needs.web-build.outputs.artifact-id }}
           path: web/out/
           merge-multiple: true
-      - name: Check browser performance budgets
+      - name: Check browser performance, routes, attachments and layout
         working-directory: web
         run: |
           npx playwright install --only-shell chromium
-          npx playwright test -c playwright.recovery.config.ts performance.spec.ts home.spec.ts --workers=2
+          npx playwright test -c playwright.recovery.config.ts performance.spec.ts home.spec.ts routes.spec.ts taskAttachments.spec.ts surfaceLayout.spec.ts usability.spec.ts --workers=2
       - name: Check task recovery in Firefox
         working-directory: web
         run: |

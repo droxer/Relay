@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useTranslation } from "react-i18next";
 import { GitHubIssueSource } from "../GitHubIssueSource";
 import { Markdown } from "../LazyMarkdown";
@@ -17,6 +18,8 @@ import {
 import { WorkspaceFileIcon } from "../artifact/ArtifactKindIcon";
 import type { ReactNode } from "react";
 import type { RecordVariant } from "./recordVocabulary";
+
+const ATTACHMENT_PREVIEW_SIZE = 44;
 
 export function TaskRecordDefinition({ task, variant }: {
   task: RelayTaskListItem;
@@ -58,7 +61,7 @@ export function TaskRecordDefinition({ task, variant }: {
                       rel="noreferrer"
                       aria-label={t("backlog.attachment_preview_named", { filename: attachment.filename })}
                     >
-                      <img src={previewUrl} alt={attachment.filename} loading="lazy" />
+                      <Image unoptimized width={ATTACHMENT_PREVIEW_SIZE} height={ATTACHMENT_PREVIEW_SIZE} src={previewUrl} alt={attachment.filename} loading="lazy" />
                     </a>
                   ) : (
                     <div className="record-attachment-icon" aria-hidden="true">

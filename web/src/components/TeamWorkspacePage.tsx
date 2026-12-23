@@ -1,5 +1,6 @@
 "use client";
 
+import "../styles/features/collab-style.css";
 import "../styles/features/teams.css";
 import "../styles/features/workspace-dossier.css";
 
@@ -9,6 +10,7 @@ import { DetailSkeleton } from "./DetailSkeleton";
 
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useCopyFeedback } from "../hooks/useCopyFeedback";
 import { useTranslation } from "react-i18next";
 import { timestampTitle } from "../lib/workspaceFormat";
 import { deleteTeamProfileImage, selectTeamProfilePreset, updateTeamProfileImage } from "../api";
@@ -423,16 +425,8 @@ export function TeamWorkspacePage({
   onDeleted: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  const [copiedId, setCopiedId] = useState(false);
-  async function handleCopyId() {
-    try {
-      await navigator.clipboard?.writeText(team.id);
-      setCopiedId(true);
-      window.setTimeout(() => setCopiedId(false), 1800);
-    } catch {
-      // Clipboard may be unavailable in restricted contexts; ID stays selectable.
-    }
-  }
+  const { copiedField, copy } = useCopyFeedback(1800);
+  const copiedId = copiedField === team.id;
   const [pageTab, setPageTab] = useUrlSearchState("tab", "profile" as TeamPageTab, parseTeamTab, (value) => value === "profile" ? null : value, "push");
   const briefQuery = useWorkspaceActivity({ teamId: team.id }, pageTab === "activities");
   const threadCount = briefQuery.data?.sessions.length ?? 0;
@@ -494,7 +488,7 @@ export function TeamWorkspacePage({
             data-copied={copiedId ? "true" : undefined}
             aria-label={copiedId ? t("admin.copied") : t("admin.copy")}
             title={copiedId ? t("admin.copied") : t("admin.copy")}
-            onClick={() => void handleCopyId()}
+            onClick={() => void copy(team.id, team.id)}
           >
             {copiedId ? (
               <ActionApprove size={ICON.xs} aria-hidden="true" />

@@ -192,15 +192,22 @@ test("private deep links retain their destination through sign-in", async ({ pag
     && url.searchParams.get("returnTo") === "/computers/device%3Au%3Am/tasks/t?tab=artifacts&q=review");
 });
 
-test("unknown routes, disabled Channels and non-admin control panel routes recover deliberately", async ({ page }) => {
+test("unknown routes and non-admin control panel routes recover, and Channels matches navigation", async ({ page }) => {
   await page.route("**/api/**", route => route.fulfill({ json: {
     authenticated: true, user: { id: "member", userId: "member", username: "member", role: "user", theme: "light", language: "en" },
     sessions: [], tasks: [], projects: [], agents: [], teams: [], nodes: [], skills: [], sandboxes: [], notifications: [],
   } }));
-  for (const path of ["/unknown", "/channels", "/settings/unknown", "/computers/c/unknown"]) {
+  for (const path of ["/unknown", "/settings/unknown", "/computers/c/unknown"]) {
     await page.goto(path);
     await expect(page.locator("#route-not-found")).toBeVisible();
   }
+  // A local export can enable Channels in .env.local, outside the test process.
+  const channelsOffered = await page.locator('a[data-nav="channels"]').count() > 0;
+  if (process.env.NEXT_PUBLIC_RELAY_CHANNELS_ENABLED !== undefined) {
+    expect(channelsOffered).toBe(process.env.NEXT_PUBLIC_RELAY_CHANNELS_ENABLED === "1");
+  }
+  await page.goto("/channels");
+  await expect(page.locator(channelsOffered ? "#channels-panel" : "#route-not-found")).toBeVisible();
   await page.goto("/admin/users");
   await expect(page).toHaveURL(/\/threads$/);
   await expect(page.locator("#thread-panel")).toBeVisible();

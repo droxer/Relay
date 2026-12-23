@@ -2,7 +2,7 @@
 
 import "../styles/features/workspace-dossier.css";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCopyFeedback } from "../hooks/useCopyFeedback";
 import { useTranslation } from "react-i18next";
 import type { UserAgent } from "../types";
 import { agentLabel } from "../lib/plan";
@@ -72,22 +72,8 @@ export function AgentDetailPage({
     ({ placement }) => placement.desiredState === "active",
   ) ?? placementDescriptions[0];
 
-  const [copiedId, setCopiedId] = useState(false);
-  const copyTimerRef = useRef<number | null>(null);
-  useEffect(() => () => {
-    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
-  }, []);
-  const handleCopyId = useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(agent.id);
-      setCopiedId(true);
-      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = window.setTimeout(() => setCopiedId(false), 1800);
-    } catch {
-      // Clipboard may be unavailable in insecure contexts.
-    }
-  }, [agent.id]);
-
+  const { copiedField, copy } = useCopyFeedback(1800);
+  const copiedId = copiedField === agent.id;
   const model = agentModel(agent);
   const bandFacts: RecordFact[] = [
     {
@@ -145,7 +131,7 @@ export function AgentDetailPage({
             data-copied={copiedId ? "true" : undefined}
             aria-label={copiedId ? t("admin.copied") : t("admin.copy")}
             title={copiedId ? t("admin.copied") : t("admin.copy")}
-            onClick={() => void handleCopyId()}
+            onClick={() => void copy(agent.id, agent.id)}
           >
             {copiedId ? (
               <ActionApprove size={ICON.xs} aria-hidden="true" />

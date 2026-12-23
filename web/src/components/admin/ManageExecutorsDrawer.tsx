@@ -1,7 +1,6 @@
 "use client";
 
 import "../../styles/features/admin-v2-node-agents.css";
-
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -82,12 +81,7 @@ export function ManageExecutorsDrawer({ open, onClose, node, userHandle, readOnl
     setDisabled(new Set(snapshot));
     setError(null);
     setSaving(false);
-    // Deliberately keyed on `hasSavedState`, not `savedDisabled`: the admin
-    // node poll hands over a fresh `disabledAgents` array every couple of
-    // seconds, and re-snapshotting on that identity would wipe the reader's
-    // pending toggles. The array is read only on the transitions above.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, nodeId, hasSavedState]);
+  }, [open, nodeId, hasSavedState, savedDisabled]);
 
   const dirty = !disabledSetsEqual(disabled, initialDisabled);
   const confirmDiscardChanges = useUnsavedChangesGuard(open && dirty && !saving);

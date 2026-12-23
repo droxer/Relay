@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -8,7 +9,7 @@ import type { ChatIntegration, ProjectListItem } from "../../types";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { TonePill } from "../StatusPill";
-import { ActionRemove, ActionSearch, ICON, RowOpen, StatusWarn } from "../icons";
+import { ActionRemove, ActionSearch, AVATAR, ICON, RowOpen, StatusWarn } from "../icons";
 import { ProviderAvatar, providerLabel, statusTone } from "./ChannelPrimitives";
 
 export interface ChannelFilter {
@@ -178,7 +179,7 @@ export function ChannelList({ integrations, filter, onFilter, onSelect }: {
                       {primaryBound ? (
                         <span className="adm-chat-bound-chip" title={primaryBound.botName ? `${primaryBound.name} · @${primaryBound.botName}` : primaryBound.name}>
                           {primaryBound.botAgent?.profileImageUrl ? (
-                            <img
+                            <Image unoptimized width={AVATAR.xs} height={AVATAR.xs}
                               src={primaryBound.botAgent.profileImageUrl}
                               alt=""
                               className="adm-chat-bound-chip-avatar"

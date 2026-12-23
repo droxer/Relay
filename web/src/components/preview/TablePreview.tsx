@@ -62,18 +62,17 @@ export function WorkbookTablePreview({ workbook }: { workbook: ParsedWorkbook })
   if (sheets.length === 0) {
     return <p className="artifact-viewer-status">{t("workspace.empty_file")}</p>;
   }
-  const current = sheets[Math.min(activeSheet, sheets.length - 1)];
+  const selected = Math.min(activeSheet, sheets.length - 1);
   return (
     <div className="file-preview-workbook">
       {sheets.length > 1 ? (
-        <div className="file-preview-sheet-tabs" role="tablist" aria-label={t("preview.sheets_label")}>
+        <div className="file-preview-sheet-tabs" role="group" aria-label={t("preview.sheets_label")}>
           {sheets.map((sheet, index) => (
             <button
               key={`${sheet.name}-${index}`}
               type="button"
-              role="tab"
-              aria-selected={index === activeSheet}
-              className={`file-preview-sheet-tab${index === activeSheet ? " is-active" : ""}`}
+              aria-pressed={index === selected}
+              className={`file-preview-sheet-tab${index === selected ? " is-active" : ""}`}
               onClick={() => setActiveSheet(index)}
             >
               {sheet.name}
@@ -81,7 +80,7 @@ export function WorkbookTablePreview({ workbook }: { workbook: ParsedWorkbook })
           ))}
         </div>
       ) : null}
-      <TableGrid table={current} />
+      <TableGrid table={sheets[selected]} />
     </div>
   );
 }

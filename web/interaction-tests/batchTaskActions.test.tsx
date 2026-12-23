@@ -4,6 +4,7 @@ import { cloneElement, createElement, type ReactNode } from "react";
 import { expect, it, vi } from "vitest";
 import { TaskSelectCheckbox } from "../src/components/task-board/TaskSelection";
 import {
+  BatchEditMenus,
   BatchDueMenu,
   BatchPriorityMenu,
   BatchRoutineStateButtons,
@@ -191,4 +192,22 @@ it("sets and clears due dates via BatchDueMenu", () => {
   expect(onSelect).toHaveBeenLastCalledWith("2026-10-20");
   fireEvent.click(screen.getByRole("button", { name: "backlog.inline.clear_due" }));
   expect(onSelect).toHaveBeenLastCalledWith("");
+});
+
+it.each([false, true])("offers only the applicable batch controls (automation: %s)", routine => {
+  const onUpdate = vi.fn();
+  renderWithQuery(
+    <BatchEditMenus tasks={[makeTask({ isRoutine: routine, routineState: "active" })]} routine={routine}
+      projects={[]} agents={[]} teams={[]} assigneeUserId="u" suggestions={[]} disabled={false} onUpdate={onUpdate} />,
+  );
+  expect(screen.getByRole("button", { name: "backlog.batch_tags" })).toBeTruthy();
+  for (const name of ["backlog.batch_status", "backlog.batch_due"]) {
+    expect(Boolean(screen.queryByRole("button", { name }))).toBe(!routine);
+  }
+  const pause = screen.queryByRole("button", { name: "routine.batch_pause" });
+  expect(Boolean(pause)).toBe(routine);
+  if (pause) {
+    fireEvent.click(pause);
+    expect(onUpdate).toHaveBeenCalledWith({ kind: "routineState", routineState: "paused" });
+  }
 });

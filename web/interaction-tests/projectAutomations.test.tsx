@@ -30,8 +30,8 @@ it("creates an automation in the current project with the project fixed", async 
   create.mockResolvedValue({ id: "r" });
   page();
   fireEvent.click(screen.getAllByRole("button", { name: "routine.new" })[0]);
-  expect(screen.getByRole("form").dataset).toMatchObject({ project: "p", projectChoice: "locked" });
-  fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "Weekly review" } });
+  expect((await screen.findByRole("form")).dataset).toMatchObject({ project: "p", projectChoice: "locked" });
+  fireEvent.change(await screen.findByRole("textbox", { name: "Title" }), { target: { value: "Weekly review" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({ projectId: "p", title: "Weekly review", isRoutine: true })));
 });
@@ -47,7 +47,7 @@ it("saves metadata without resending the automation prompt or trigger configurat
   } as unknown as RelayTaskListItem;
   page(false, [routine]);
   act(() => table.mock.lastCall?.[0].handlersFor(routine).onAssign());
-  fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "Monthly review" } });
+  fireEvent.change(await screen.findByRole("textbox", { name: "Title" }), { target: { value: "Monthly review" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(update).toHaveBeenCalledWith({ taskId: "auto", input: expect.objectContaining({ title: "Monthly review" }) }));
   expect(Object.hasOwn(update.mock.lastCall?.[0].input, "description")).toBe(false);
@@ -64,7 +64,7 @@ it("keeps the project draft available when saving fails", async () => {
   create.mockRejectedValue(new Error("Unavailable"));
   page();
   fireEvent.click(screen.getAllByRole("button", { name: "routine.new" })[0]);
-  fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "Retry me" } });
+  fireEvent.change(await screen.findByRole("textbox", { name: "Title" }), { target: { value: "Retry me" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(create).toHaveBeenCalled());
   expect(screen.getByRole("form").dataset.project).toBe("p");

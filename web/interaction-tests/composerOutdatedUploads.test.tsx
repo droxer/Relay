@@ -8,6 +8,13 @@ import { TooltipProvider } from "../src/components/ui/tooltip";
 
 vi.mock("../src/api-client/sessions", () => ({ uploadThreadImage: vi.fn() }));
 
+function stubPreviewUrl(revoke = vi.fn()) {
+  vi.stubGlobal("URL", class extends URL {
+    static createObjectURL = () => "blob:preview";
+    static revokeObjectURL = revoke;
+  });
+}
+
 const node = (outdated?: boolean) => ({ id: "computer", name: "Computer", agents: {}, capabilities: ["image-attachments"], clientOutdated: outdated }) as DaemonNodeMonitorRecord;
 function composer(overrides: Partial<ComponentProps<typeof Composer>> = {}) {
   return (<TooltipProvider delay={0}><Composer
@@ -67,7 +74,7 @@ it("keeps upload enabled when a compatible Computer has a newer client available
 });
 
 it("blocks an image draft after switching to an outdated Computer and enables it after updating", async () => {
-  vi.stubGlobal("URL", { createObjectURL: () => "blob:preview", revokeObjectURL: vi.fn() });
+  stubPreviewUrl();
   vi.mocked(uploadThreadImage).mockResolvedValue({ id: "image-1", mediaType: "image/png", bytes: 3, sha256: "a".repeat(64) });
   const props = { initializingThread: true, selectedRuntimeNode: node(false), activeRuntimeNode: node(true) };
   const { container, rerender } = setup(props);
@@ -84,7 +91,7 @@ it("blocks an image draft after switching to an outdated Computer and enables it
 
 it("removes an attached image and releases its preview URL", async () => {
   const revoke = vi.fn();
-  vi.stubGlobal("URL", { createObjectURL: () => "blob:preview", revokeObjectURL: revoke });
+  stubPreviewUrl(revoke);
   vi.mocked(uploadThreadImage).mockResolvedValue({ id: "image-1", mediaType: "image/png", bytes: 3, sha256: "a".repeat(64) });
   const { container } = setup();
   openAddMenu();

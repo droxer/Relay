@@ -1,7 +1,7 @@
 "use client";
 
-import "../styles/features/project-page.css";
 import "../styles/features/tasks-workspace.css";
+import "../styles/features/project-page.css";
 import "../styles/features/backlog.css";
 import "../styles/features/backlog-list.css";
 
@@ -42,7 +42,7 @@ import { SortMenu } from "@/components/ui/SortMenu";
 import { emptyRoutineForm, routineFormFields, routineMutationFields, taskAssignmentMutationFields, taskAssignmentUnchanged, taskBoardFormsEqual, taskAcceptancePolicy, taskStartMutationInput, type RoutineTaskFormState } from "../lib/taskBoardForm";
 import { explicitTaskWorkflowId, RETIRED_WORKFLOW_ID } from "../lib/workflowSelection";
 import { ProjectDrawer } from "./ProjectDrawer";
-import { TaskDrawer } from "./task-board/TaskDrawer";
+import { TaskDrawer } from "./task-board/LazyTaskDrawer";
 import { TaskRecordView } from "./task-record/TaskRecordView";
 import { useRecordDrawerMirror } from "../hooks/useRecordDrawerMirror";
 import {
@@ -54,7 +54,7 @@ import {
 } from "./task-board/RoutineChrome";
 import { RoutineTable } from "./task-board/RoutineRecords";
 import { BatchRecovery, type BatchFailures, type BatchUpdateAction } from "./task-board/BatchFailures";
-import { BatchAssigneeMenu, BatchPriorityMenu, BatchRoutineStateButtons, BatchTagsPopover } from "./task-board/BatchTaskActions";
+import { BatchEditMenus } from "./task-board/BatchTaskActions";
 import { TaskSelectAllCheckbox, TaskSelectionBar } from "./task-board/TaskSelection";
 import {
   buildAssignmentBatchUpdates,
@@ -62,16 +62,7 @@ import {
   buildRoutineStateBatchUpdates,
   buildTagBatchUpdates,
 } from "../lib/batchTaskActions";
-import {
-  EMPTY_TASK_SELECTION,
-  pruneSelection,
-  selectedTasks,
-  selectionCheckState,
-  selectRange,
-  toggleAllSelected,
-  toggleSelected,
-  type TaskSelection,
-} from "../lib/taskSelection";
+import { useTaskSelection } from "../hooks/useTaskSelection";
 import { ContextHelp } from "./ContextHelp";
 import { PageHeader } from "./PageHeader";
 import { PHONE_QUERY } from "./MobileTopbarSlot";
@@ -141,10 +132,8 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
   const [deleting, setDeleting] = useState(false);
   const [creatingProject, setCreatingProject] = useState(false);
   const [failures, setFailures] = useState<BatchFailures | null>(null);
-  const [selection, setSelection] = useState<TaskSelection>(EMPTY_TASK_SELECTION);
   const [batchAction, setBatchAction] = useState<"update" | "delete" | null>(null);
   const deletingSelection = batchAction !== null;
-  const selectionAnchorRef = useRef<string | null>(null);
   const startInFlight = useRef<string | null>(null);
   const assignmentTarget = useRef<string | null>(null);
   const formDirty = Boolean(form && formBaseline && !taskBoardFormsEqual(form, formBaseline));
@@ -237,20 +226,9 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
     () => (readOnly ? [] : pagedTasks.items.map((task) => task.id)),
     [readOnly, pagedTasks],
   );
-  // Derived, not stored: a routine hidden by a filter (or deleted elsewhere)
-  // drops out of the selection immediately, so a batch action can never reach
-  // a record the board is no longer showing.
-  const visibleSelection = useMemo(() => pruneSelection(selection, visibleIds), [selection, visibleIds]);
-  const selectedList = useMemo(() => selectedTasks(filteredTasks, visibleSelection), [filteredTasks, visibleSelection]);
-
-  function toggleRoutineSelect(taskId: string, shiftKey?: boolean) {
-    if (readOnly) return;
-    setSelection((current) => shiftKey
-      ? selectRange(current, visibleIds, selectionAnchorRef.current, taskId)
-      : toggleSelected(current, taskId));
-    selectionAnchorRef.current = taskId;
-  }
-
+  const {
+    visibleSelection, selected: selectedList, toggleTaskSelect, toggleAll, checkState, dropFromSelection, clearSelection,
+  } = useTaskSelection(filteredTasks, visibleIds);
   function openRoutineForm(next: RoutineTaskFormState) {
     if (readOnly) return;
     if (projectId) next = { ...next, projectId };
@@ -402,7 +380,7 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
     }
   }
 
-  async function deleteSelectedRoutines(targets = selectedTasks(filteredTasks, visibleSelection)) {
+  async function deleteSelectedRoutines(targets = selectedList) {
     if (readOnly || targets.length === 0 || deletingSelection) return;
     const confirmed = await confirm({
       title: t("routine.bulk_delete_title", { count: targets.length }),
@@ -416,13 +394,7 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
     try {
       const { succeeded, failed } = await deleteTasksMutation.mutateAsync({ taskIds: targets.map((task) => task.id) });
       setFailures(failed.length ? { failed } : null);
-      // Only the records that actually went are dropped from the selection —
-      // whatever refused stays checked so a retry needs no re-picking.
-      setSelection((current) => {
-        const next = new Set(current);
-        for (const id of succeeded) next.delete(id);
-        return next;
-      });
+      dropFromSelection(succeeded);
       if (!failed.length && succeeded.length > 0) {
         announce({ message: t("routine.toast_bulk_deleted", { count: succeeded.length }), tone: "success" });
       }
@@ -599,16 +571,13 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
                   ariaLabel={sectionLabel}
                   selectAll={readOnly ? null :
                     <TaskSelectAllCheckbox
-                      state={selectionCheckState(visibleSelection, visibleIds)}
+                      state={checkState}
                       label={t("routine.select_all_routines")}
-                      onToggle={() => {
-                        selectionAnchorRef.current = null;
-                        setSelection((current) => toggleAllSelected(current, visibleIds));
-                      }}
+                      onToggle={toggleAll}
                     />
                   }
                   selection={visibleSelection}
-                  onToggleSelect={toggleRoutineSelect}
+                  onToggleSelect={toggleTaskSelect}
                   stateFor={(task) => response?.states?.[task.id] ?? routineState(task, runningIds)}
                   assignmentFor={taskAssignmentDisplay}
                   handlersFor={routineHandlers}
@@ -626,35 +595,25 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
           deleting={deletingSelection}
           moving={batchAction === "update"}
           recovery={<BatchRecovery result={failures} busy={deletingSelection}
-            targets={selectedTasks(filteredTasks, visibleSelection)}
+            targets={selectedList}
             onRetry={tasks => { void (failures?.update ? applyBatchUpdate(failures.update, tasks) : deleteSelectedRoutines(tasks)); }}
           />}
           actions={(
-            <>
-              <BatchRoutineStateButtons tasks={selectedList} disabled={deletingSelection}
-                onSelect={(routineState) => { void applyBatchUpdate({ kind: "routineState", routineState }); }} />
-              <BatchPriorityMenu tasks={selectedList} disabled={deletingSelection}
-                onSelect={(priority) => { void applyBatchUpdate({ kind: "priority", priority }); }} />
-              <BatchAssigneeMenu
-                tasks={selectedList}
-                projects={projects}
-                agents={logicalAgents}
-                teams={teams}
-                assigneeUserId={currentUser.userId ?? currentUser.username}
-                disabled={deletingSelection}
-                onSelect={(change, label) => { void applyBatchUpdate({ kind: "assignment", change, label }); }}
-              />
-              <BatchTagsPopover
-                tasks={selectedList}
-                suggestions={tagOptions}
-                disabled={deletingSelection}
-                onSelect={(mode, tag) => { void applyBatchUpdate({ kind: "tags", mode, tag }); }}
-              />
-            </>
+            <BatchEditMenus
+              routine
+              tasks={selectedList}
+              projects={projects}
+              agents={logicalAgents}
+              teams={teams}
+              assigneeUserId={currentUser.userId ?? currentUser.username}
+              suggestions={tagOptions}
+              disabled={deletingSelection}
+              onUpdate={applyBatchUpdate}
+            />
           )}
           deleteLabel={t("routine.delete_selected")}
           onDelete={() => { void deleteSelectedRoutines(); }}
-          onClear={() => { selectionAnchorRef.current = null; setFailures(null); setSelection(EMPTY_TASK_SELECTION); }}
+          onClear={() => { setFailures(null); clearSelection(); }}
         />
 
         {form ? (
