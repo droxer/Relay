@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from relay.daemon_registry.workflow.requests import workflow_request_id
+from relay.collaboration.workflow.parallel import parallel_output_manifest
 from relay.persistence.session.reducer import materialize_events
 
 from automation_helpers import DAILY_TRIGGERS
@@ -48,6 +49,16 @@ def test_parallel_attempts_join_once_and_finish_after_review(monkeypatch):
         synthesis, = take(registry, node)
         assert "from first" in synthesis["state"]["assignment_brief"]
         assert "from second" in synthesis["state"]["assignment_brief"]
+        current = app.state.session_store.get_session(session["id"])["workflowRuns"][0]
+        manifest = parallel_output_manifest(current, current["assignments"][2])
+        assert manifest["conflicts"] == ["Design"]
+        assert {item["content"] for item in manifest["outputs"]["Design"]} == {"from first", "from second"}
+        assert {item["source"]["assignmentId"] for item in manifest["outputs"]["Design"]} == {
+            first["assignmentId"], second["assignmentId"],
+        }
+        assert all(item["evidence"] for item in manifest["outputs"]["Design"])
+        assert "Never silently overwrite" in synthesis["state"]["assignment_brief"]
+        assert "workflowIsolation" not in synthesis
         finish(registry, node, synthesis, {"Design": "combined result"})
         review, = take(registry, node)
         finish(registry, node, review, {"reviewVerdict": "pass"})
@@ -305,3 +316,39 @@ def test_parallel_execution_lost_reconciles_only_the_affected_branch(monkeypatch
         assert current["workflowRuns"][0]["status"] == "blocked"
         assert any(event["type"] == "workflow.interrupted" and event["assignmentId"] == first["assignmentId"]
                    for event in current["events"])
+
+
+def test_failed_branch_retry_joins_current_version_with_successful_sibling(monkeypatch):
+    with workflow_world(monkeypatch) as (app, client, node, _, _, payload):
+        node = configure(app, node, payload)
+        session = start(client, payload)
+        registry = app.state.registry
+        first, second = take(registry, node)
+        finish(registry, node, first, {"Design": "reusable sibling"})
+        finish(registry, node, second, {"Design": "invalid failed output"}, roundResult=None)
+        current = app.state.session_store.get_session(session["id"])
+        response = client.post(f"/api/v1/threads/{session['id']}/workflow-decisions",
+                               json=decision(current, "retry"))
+        assert response.status_code == 200, response.text
+        retried, = take(registry, node)
+        assert retried["assignmentId"] != second["assignmentId"]
+        assert retried["workflowIsolation"] == second["workflowIsolation"]
+        finish(registry, node, retried, {"Design": "valid retry"})
+        synthesis, = take(registry, node)
+        run = app.state.session_store.get_session(session["id"])["workflowRuns"][0]
+        manifest = parallel_output_manifest(run, run["assignments"][2])
+        versions = manifest["outputs"]["Design"]
+        assert manifest["conflicts"] == ["Design"]
+        assert {item["content"] for item in versions} == {"reusable sibling", "valid retry"}
+        assert {item["source"]["assignmentId"] for item in versions} == {
+            first["assignmentId"], retried["assignmentId"],
+        }
+        assert sorted(item["source"]["workflowAttempt"] for item in versions) == [1, 2]
+        assert "invalid failed output" not in synthesis["state"]["assignment_brief"]
+        assert "workflowIsolation" not in synthesis
+        finish(registry, node, synthesis, {"Design": "resolved"})
+        review, = take(registry, node)
+        finish(registry, node, review, {"reviewVerdict": "pass"})
+        current = app.state.session_store.get_session(session["id"])
+        assert current["status"] == "completed"
+        assert materialize_events(current["events"])["workflowRuns"] == current["workflowRuns"]
