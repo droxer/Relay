@@ -53,6 +53,24 @@ def parallel_workflow_inputs(run: dict[str, Any], attempt: dict[str, Any]) -> li
             if item["assignmentId"] in predecessors and item["status"] == "succeeded"]
 
 
+def parallel_output_manifest(run: dict[str, Any], attempt: dict[str, Any]) -> dict[str, Any]:
+    """Group current predecessor reports without collapsing colliding names.
+
+    Assignment and execution identities are recorded source versions, not a
+    claim that an Agent's evidence or artifact reference has been verified.
+    """
+    outputs: dict[str, list[dict[str, Any]]] = {}
+    for result in parallel_workflow_inputs(run, attempt):
+        source = {key: result[key] for key in (
+            "workflowStepId", "workflowAttempt", "assignmentId", "runId", "commandId",
+        )}
+        for name, content in result["outputs"].items():
+            outputs.setdefault(name, []).append({
+                "source": source, "content": content, "evidence": list(result.get("evidence", [])),
+            })
+    return {"outputs": outputs, "conflicts": [name for name, sources in outputs.items() if len(sources) > 1]}
+
+
 def parallel_attempt_index(run: dict[str, Any], event: dict[str, Any]) -> int:
     for index, item in enumerate(run["assignments"]):
         if all(event.get(key) == item[key] for key in ("workflowStepId", "workflowAttempt", "assignmentId")):

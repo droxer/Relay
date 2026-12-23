@@ -9,6 +9,7 @@ import pytest
 
 from automation_helpers import DAILY_TRIGGERS
 from daemon_e2e import DaemonE2E, eventually
+from relay.core.timestamps import iso_epoch_ms
 from test_workflow_progression import decision
 
 
@@ -159,12 +160,18 @@ def test_daemon_workflow_failure_retry_gate_restart_and_frozen_definition(workfl
     h.restart_server()
     restored = h.session(sid)
     assert restored["workflowRuns"] == blocked["workflowRuns"]
-    # A restored node is not dispatchable until it polls the new backend.
-    # Do not mistake that expected recovery interval for an owner retry fault.
-    eventually(lambda: any(item["kind"] == "connection-response"
-                          and item.get("path", "").endswith("/commands")
-                          and item.get("status") == 200 and item["at"] >= restarted_at
-                          for item in h.traces()))
+
+    def ready_for_retry():
+        # A delayed response from the old server can reach the daemon after shutdown.
+        # Only the new registry can confirm a fresh poll and a ready runtime.
+        node = h.ctx.registry.get(h.node_id) or {}
+        return (
+            (iso_epoch_ms(node.get("lastPollAt")) or 0) > restarted_at
+            and h.ctx.registry.is_dispatchable(h.node_id)
+            and node.get("agents", {}).get(h.executor_kind) == "ready"
+        )
+
+    eventually(ready_for_retry)
     url = f"/threads/{sid}/workflow-decisions"
     retry = decision(restored, "retry")
     h.post(url, retry, 200)
