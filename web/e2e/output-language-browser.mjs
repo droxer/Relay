@@ -23,7 +23,7 @@ try {
   async function expectOutput({ progress, reply }) {
     const message = page.locator(".msg-agent").filter({ hasText: reply });
     await expect(message).toBeVisible();
-    const original = message.getByRole("button", { name: "Original reasoning", exact: true });
+    const original = message.getByRole("button", { name: "Thought", exact: true });
     await expect(original).toHaveAttribute("aria-expanded", "false");
     await expect(message).not.toContainText("Checking the approach in the original runtime language.");
     await expect(message.locator(".md-body")).toHaveText([progress, reply]);
