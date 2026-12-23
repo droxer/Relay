@@ -156,13 +156,13 @@ describe("composer agent selection", () => {
     assert.match(composer, /onTeamPicked=\{pickTeam\}/);
   });
 
-  it("offers a project thread its whole roster and each member", async () => {
+  it("groups project members while reserving the implicit target for Project Bot discussions", async () => {
     const select = await readFile(resolve("web/src/components/composer/AgentSelect.tsx"), "utf8");
     const composer = await readFile(resolve("web/src/components/composer/Composer.tsx"), "utf8");
 
-    // The picker survives in a project room instead of being replaced by the
-    // project chip: the roster is one option above its members.
-    assert.match(select, /composer\.project_room/);
+    // Project members remain selectable; only Project Bot discussions offer
+    // an implicit project target.
+    assert.match(select, /room\.projectLead \? <SelectGroup>/);
     assert.match(select, /composer\.project_members_group/);
     assert.match(select, /onRoomPicked/);
     assert.match(composer, /room=\{projectName \? projectRoom : null\}/);
@@ -170,7 +170,7 @@ describe("composer agent selection", () => {
     assert.match(composer, /teamOptionsEnabled=\{!projectName\}/);
   });
 
-  it("narrows a project round to the picked member and widens it back", async () => {
+  it("addresses the selected project member and keeps Project Bot discussion routing", async () => {
     const app = await readSignedInApp();
     const composer = await readFile(resolve("web/src/components/composer/Composer.tsx"), "utf8");
     // The composer-send path moved into hooks/useThreadDispatch when App.tsx
@@ -178,11 +178,11 @@ describe("composer agent selection", () => {
     // used to live in.
     const dispatch = await readFile(resolve("web/src/hooks/useThreadDispatch.ts"), "utf8");
 
-    // Relay expands the default to the Lead role for Lead discussions and to
-    // the whole roster for an ordinary project thread.
+    // Only Project Bot discussions resolve an implicit recipient. Ordinary
+    // project Threads must address the selected Agent.
     assert.match(
       dispatch,
-      /const projectDefaultRecipient = projectRoomTarget && \(\s*\(sessionId && projectLeadDiscussion\)\s*\|\|\s*\(activeProject && projectRoomAgentIds\(activeProject, activeSession\)\.length > 0\)/,
+      /const projectDefaultRecipient = projectRoomTarget && sessionId && projectLeadDiscussion;/,
     );
     // The pick itself lives in the composer target store; App only wires the
     // composer's handlers to it (the store's own tests pin the flag values).
@@ -197,7 +197,7 @@ describe("composer agent selection", () => {
       /activeProject\s*\?\s*newThreadAgentIds!\.length\s*\?\s*\{ assignments: newThreadAgentIds!\.map/,
     );
     // A mention outranks the room pick, exactly as it outranks an agent pick.
-    assert.match(composer, /const roomSelected = projectRoomSelected && !addressedLogicalAgentId/);
+    assert.match(composer, /const roomSelected = Boolean\(projectRoom\?\.projectLead && projectRoomSelected && !addressedLogicalAgentId\)/);
   });
 
   it("closes the `@` list once a name is accepted", async () => {

@@ -6,6 +6,7 @@ from typing import Any
 from ..core.ids import new_database_id, now_iso
 from ..security.actor import Actor
 from ..tasks.creation import TaskCreateRequest, create_task
+from ..tasks.prerequisites import PREREQUISITES_MAX
 from ..tasks.update import TaskPatchRequest, update_task
 from ..tasks.requests import TaskRequestReader
 from .manager import ManagerError
@@ -37,10 +38,31 @@ def checked_fields(raw: Any, *, create: bool = False) -> dict[str, Any]:
     return dict(raw)
 
 
+def _proposal_fields(raw: Any, kind: str, project: dict[str, Any]) -> dict[str, Any]:
+    if kind == "prerequisites":
+        return {}
+    fields = checked_fields(raw, create=kind == "create")
+    agent = fields.get("assignedAgentId")
+    if agent and agent.strip() == project.get("botAgentId"):
+        raise ManagerError("project_bot_cannot_take_tasks", 400)
+    return fields
+
+
 def _ids(raw: Any) -> list[str]:
-    if not isinstance(raw, list) or len(raw) > 10 or any(not isinstance(x, str) or not x for x in raw):
+    if not isinstance(raw, list) or len(raw) > PREREQUISITES_MAX or any(
+        not isinstance(x, str) or not x.strip() or len(x) > 100 for x in raw
+    ):
         raise ManagerError("manager_prerequisites_invalid", 400)
     return list(dict.fromkeys(raw))
+
+
+def _dependencies(raw: Any) -> tuple[list[str], list[str]]:
+    if not isinstance(raw, dict) or set(raw) != {"after", "afterTaskIds"}:
+        raise ManagerError("manager_prerequisites_invalid", 400)
+    after, ids = _ids(raw["after"]), _ids(raw["afterTaskIds"])
+    if len(after) + len(ids) > PREREQUISITES_MAX:
+        raise ManagerError("manager_prerequisites_invalid", 400)
+    return after, ids
 
 
 def stage_proposal(ctx: Any, project: dict[str, Any], command: dict[str, Any], raw: Any) -> dict[str, Any]:
@@ -62,13 +84,10 @@ def stage_proposal(ctx: Any, project: dict[str, Any], command: dict[str, Any], r
             if set(item) - {"kind", "key", "fields", "taskId", "after", "afterTaskIds"}:
                 raise ManagerError("manager_operation_invalid", 400)
             kind = item["kind"]
-            fields = checked_fields(item.get("fields"), create=kind == "create") if kind != "prerequisites" else {}
-            if fields.get("assignedAgentId") and fields["assignedAgentId"] == current.get("botAgentId"):
-                raise ManagerError("project_bot_cannot_take_tasks", 400)
-            after = _ids(item.get("after", []))
+            fields = _proposal_fields(item.get("fields"), kind, current)
+            after, after_ids = _dependencies({"after": item.get("after", []), "afterTaskIds": item.get("afterTaskIds", [])})
             if any(key not in keys for key in after):
                 raise ManagerError("manager_plan_order_invalid", 400)
-            after_ids = _ids(item.get("afterTaskIds", []))
             for task_id in after_ids:
                 scoped_task(ctx, current, task_id)
             op = {"id": str(index), "kind": kind, "fields": fields, "after": after, "afterTaskIds": after_ids}
@@ -127,6 +146,9 @@ def apply_proposal(ctx: Any, actor: Actor, project: dict[str, Any], proposal_id:
         edits = body.get("fields", {})
         if not isinstance(edits, dict) or set(edits) - set(selected):
             raise ManagerError("manager_fields_invalid", 400)
+        dependencies = body.get("dependencies", {})
+        if not isinstance(dependencies, dict) or set(dependencies) - set(selected):
+            raise ManagerError("manager_prerequisites_invalid", 400)
         task_ids = sorted({op["taskId"] for op in operations if op.get("taskId")})
         with ctx.project_store.manager_transaction(current["id"], task_ids):
             for op in operations:
@@ -136,7 +158,12 @@ def apply_proposal(ctx: Any, actor: Actor, project: dict[str, Any], proposal_id:
             results = []
             applied_operations = []
             for op in operations:
-                fields = checked_fields(edits.get(op["id"], op["fields"]), create=op["kind"] == "create") if op["kind"] != "prerequisites" else {}
+                fields = _proposal_fields(edits.get(op["id"], op["fields"]), op["kind"], current)
+                if op["id"] in dependencies:
+                    after, ids = _dependencies(dependencies[op["id"]])
+                    op = {**op, "after": after, "afterTaskIds": ids}
+                if any(k not in created for k in op["after"]):
+                    raise ManagerError("manager_selected_prerequisite_missing", 400)
                 if op["kind"] == "create":
                     task = create_task(ctx, actor, TaskCreateRequest(
                         body={**fields, "projectId": current["id"], "status": "backlog"}, reader=reader,
@@ -155,10 +182,8 @@ def apply_proposal(ctx: Any, actor: Actor, project: dict[str, Any], proposal_id:
                             reload=reload_task,
                             automation_store=ctx.automation_store,
                         ))
-                if any(k not in created for k in op["after"]):
-                    raise ManagerError("manager_selected_prerequisite_missing", 400)
                 prerequisites = [*op["afterTaskIds"], *[created[k] for k in op["after"]]]
-                if prerequisites or op["kind"] == "prerequisites":
+                if prerequisites or op["kind"] == "prerequisites" or op["id"] in dependencies:
                     for task_id in op["afterTaskIds"]:
                         scoped_task(ctx, current, task_id)
                     task = ctx.task_store.set_task_prerequisites(task["id"], prerequisites, actor_user_id=actor["userId"])

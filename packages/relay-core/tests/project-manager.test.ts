@@ -16,6 +16,7 @@ test('all runtime commands receive the same live project bot tool contract', () 
   assert.match(prompt,/Read fresh project data before answering or acting on requests that depend on the Project's current state/);
   assert.match(prompt,/Never assign yourself a Task/);
   assert.match(prompt,/Participate in discussions/);
+  assert.match(prompt,/break down a goal.*relay_propose_task_changes.*acceptance criteria.*unassigned.*owner confirmation/);
   assert.match(prompt,/owner reviews and applies/);
   assert.match(prompt,/taskId,fields/);
   assert.match(prompt,/relay_create_workflow.*projectId.*workflowSteps/);

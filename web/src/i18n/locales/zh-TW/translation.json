@@ -4578,6 +4578,15 @@
     "completed": "@{{to}} 已結束本輪執行",
     "title": "智慧體協作",
     "delegate": "@{{from}} 委派給 @{{to}}",
+    "consult": "@{{from}} 諮詢了 @{{to}}",
+    "question_id": "問題 ID · {{questionId}}",
+    "answer_status": {
+      "open": "等待回覆",
+      "answered": "已關聯回覆",
+      "missing_answer": "缺少關聯回覆",
+      "failed": "諮詢失敗",
+      "cancelled": "諮詢已取消"
+    },
     "return": "@{{from}} 將結果交回 @{{to}}",
     "handoff": "@{{from}} 交接給 @{{to}}",
     "recovery": "@{{from}} 執行失敗，由 @{{to}} 接手",

@@ -8,7 +8,7 @@ from ...core.connections import ConnectionError
 from ...persistence.project.issue_sync import IssueSyncStore
 from ...projects.issue_sync import repository_id
 from ...security.request_auth import require_user_session
-from ...tasks.github_issues import GitHubError, GitHubIssueClient, parse_repository
+from ...tasks.github.issues import GitHubError, GitHubIssueClient, parse_repository
 from ..bodies import JsonBodyDep
 from ..deps import AppContext, AppContextDep
 from .access import owned_workspace_project, project_for_owner

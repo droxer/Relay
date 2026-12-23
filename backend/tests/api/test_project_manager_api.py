@@ -352,6 +352,13 @@ def test_existing_foreign_task_and_thread_are_inaccessible(managed_env, monkeypa
     other = client.post('/api/v1/projects', json={'name':'Other', 'daemonNodeId':node['id'], 'members':[]}).json()['project']
     private = client.post('/api/v1/tasks', json={'title':'Other private task','projectId':other['id']}).json()
     assert _tool(managed_env, command, 'task', {'taskId':private['id']}).status_code == 404
+    staged = _tool(managed_env, command, "propose", {"operations": [
+        {"kind": "create", "fields": {"title": "Local"}},
+    ]}).json()["proposal"]
+    response = client.post(f"/api/v1/projects/{project['id']}/manager/proposals/{staged['id']}/apply", json={
+        "idempotencyKey": "cross-project", "dependencies": {"0": {"after": [], "afterTaskIds": [private["id"]]}},
+    })
+    assert response.status_code == 404
     assert _tool(managed_env, command, 'propose', {'operations':[{'kind':'update','taskId':private['id'],'fields':{'title':'Stolen'}}]}).status_code == 404
     overview = _tool(managed_env, command, 'overview').json()
     assert overview['total'] == 0
@@ -441,6 +448,12 @@ def test_cycle_apply_rolls_back_metadata_and_rejects_dismissed_proposal(managed_
         patch.setattr(app.state.project_store, 'manager_transaction', lock_project)
         applied = client.post(f'{url}/apply', json={'idempotencyKey': 'cycle'})
     assert applied.status_code == 409, applied.text
+    assert client.get(f"/api/v1/tasks/{first['id']}").json()['title'] == 'First'
+    edited = client.post(f'{url}/apply', json={
+        'idempotencyKey': 'edited-cycle', 'operationIds': ['0'],
+        'dependencies': {'0': {'after': [], 'afterTaskIds': [second['id']]}},
+    })
+    assert edited.status_code == 409 and 'cycle' in edited.text
     assert client.get(f"/api/v1/tasks/{first['id']}").json()['title'] == 'First'
     assert client.post(f'{url}/dismiss').status_code == 200
     assert client.post(f'{url}/apply',json={'idempotencyKey':'dismissed'}).status_code == 409
@@ -971,3 +984,52 @@ def test_private_bot_is_project_only_editable_and_deletable(setup_env, monkeypat
     deleted = client.put(url, json={"expectedVersion": edited["version"], "agent": None}).json()["project"]
     assert not deleted["botAgentId"] and not deleted["botAgent"] and not deleted["members"]
     assert client.get(f"/api/v1/threads/{thread}").status_code == 200
+
+
+def test_goal_proposal_edits_are_atomic_and_retryable(managed_env):
+    app, client, node, project, bot, builder = managed_env
+    _join(managed_env, builder)
+    result, command = _start(managed_env, "Break login into tasks")
+    self_assignment = {"title": "Login", "assignedAgentId": bot["id"]}
+    denied = _tool(managed_env, command, "propose", {"operations": [
+        {"kind": "create", "fields": self_assignment},
+    ]})
+    assert denied.status_code == 400 and "project_bot_cannot_take_tasks" in denied.text
+    proposal = _tool(managed_env, command, "propose", {"operations": [
+        {"kind": "create", "key": "design", "fields": {"title": "Design"}},
+        {"kind": "create", "key": "build", "fields": {"title": "Build"}},
+        {"kind": "create", "key": "test", "fields": {"title": "Test"}, "after": ["design"]},
+    ]}).json()["proposal"]
+    url = f"/api/v1/projects/{project['id']}/manager/proposals/{proposal['id']}/apply"
+    _complete(app, node, command, result["threadId"])
+    assert not client.get("/api/v1/tasks").json()["tasks"]
+    assert app.state.registry.take_commands(node["id"], f"token_{node['id']}") == []
+    for changes, status in [
+        ({"fields": {"1": self_assignment}}, 400),
+        ({"operationIds": ["1", "2"]}, 400),
+        ({"dependencies": {"0": {"after": ["test"], "afterTaskIds": []}}}, 400),
+        ({"dependencies": {"1": {"after": ["build"], "afterTaskIds": []}}}, 400),
+        ({"dependencies": {"1": {"after": [], "afterTaskIds": ["foreign"]}}}, 404),
+        ({"dependencies": {"1": {"after": ["design"] * 11, "afterTaskIds": []}}}, 400),
+        ({"dependencies": {"3": {}}}, 400),
+    ]:
+        response = client.post(url, json={"idempotencyKey": "retry", **changes})
+        assert response.status_code == status, response.text
+        assert not client.get("/api/v1/tasks").json()["tasks"]
+    fields = {"title": "Implement login", "description": "Acceptance: reject bad passwords",
+              "assignedAgentId": builder["id"]}
+    body = {"idempotencyKey": "retry", "fields": {"1": fields},
+            "dependencies": {"1": {"after": ["design"], "afterTaskIds": []},
+                             "2": {"after": ["build"], "afterTaskIds": []}}}
+    applied = client.post(url, json=body)
+    assert applied.status_code == 200, applied.text
+    assert client.post(url, json=body).json() == applied.json()
+    assert client.post(url, json={**body, "dependencies": {}}).status_code == 409
+    assert len(client.get("/api/v1/tasks").json()["tasks"]) == 3
+    design, build, test = [client.get(f"/api/v1/tasks/{t['id']}").json() for t in applied.json()["tasks"]]
+    assert all(t["status"] == "backlog" for t in (design, build, test))
+    assert not design.get("assignedAgentId")
+    assert all(build[k] == v for k, v in fields.items())
+    assert build["prerequisiteTaskIds"] == [design["id"]]
+    assert test["prerequisiteTaskIds"] == [build["id"]]
+    assert applied.json()["proposal"]["operations"][2]["after"] == ["build"]
