@@ -32,10 +32,12 @@ function makeRun(id: string, status: WorkflowRun["status"], startedAt: string): 
   };
 }
 
-async function fixture(page: Page, language: string, { assignedWorkflowId, question, parallel, theme = "light" }: {
+async function fixture(page: Page, language: string, { assignedWorkflowId, question, parallel, blocked, userId = "alice", theme = "light" }: {
   assignedWorkflowId?: string;
   question?: string;
-  parallel?: boolean;
+  parallel?: boolean | "multi_blocked";
+  blocked?: boolean;
+  userId?: string;
   theme?: "light" | "dark";
 } = {}) {
   const current = makeRun("Release checklist", "awaiting_approval", "2026-11-18T03:00:00Z");
@@ -47,12 +49,30 @@ async function fixture(page: Page, language: string, { assignedWorkflowId, quest
     second.workflowReadOnly = true;
     synthesis.dependsOnWorkItemIds = [first.workItemId, second.workItemId];
     current.currentIndex = 0;
-    current.status = "ready";
-    current.parallelSteps = { "step-0": "ready", "step-1": "succeeded", "step-2": "pending", "step-3": "pending" };
-    current.parallelDelivery = { [first.assignmentId]: "running" };
+    if (parallel === "multi_blocked") {
+      current.status = "blocked";
+      current.parallelSteps = { "step-0": "blocked", "step-1": "blocked", "step-2": "pending", "step-3": "pending" };
+      current.parallelAdmissionErrors = { "step-0": "Worker unavailable" };
+      current.attemptResults = [{
+        ...second, runId: "second-agent", commandId: "second-command", timestamp: stamp,
+        status: "blocked", reason: "workflow_outputs_required", outputs: {},
+      }];
+    } else {
+      current.status = "ready";
+      current.parallelSteps = { "step-0": "ready", "step-1": "succeeded", "step-2": "pending", "step-3": "pending" };
+      current.parallelDelivery = { [first.assignmentId]: "running" };
+      current.attemptResults = [{
+        ...second, runId: "second-agent", commandId: "second-command", timestamp: stamp,
+        status: "succeeded", outputs: { Findings: "Evidence from support" },
+      }];
+    }
+  }
+  if (blocked) {
+    current.status = "blocked";
+    current.currentIndex = 18;
     current.attemptResults = [{
-      ...second, runId: "second-agent", commandId: "second-command", timestamp: stamp,
-      status: "succeeded", outputs: { Findings: "Evidence from support" },
+      ...current.assignments[18], runId: "blocked-run", commandId: "blocked-command",
+      timestamp: current.startedAt, status: "blocked", reason: "workflow_execution_failed", outputs: {},
     }];
   }
   if (question) {
@@ -89,7 +109,7 @@ async function fixture(page: Page, language: string, { assignedWorkflowId, quest
     let body: unknown = { sessions, tasks: [task], projects: [project], agents: [agent], teams: [], nodes: [], workflows: [], skills: [] };
     const session = sessions.find(item => path.endsWith(`/threads/${item.id}`));
     if (session) body = session;
-    if (path.endsWith("/auth/me")) body = { authenticated: true, user: { id: "alice", userId: "alice", username: "Alice", role: "user", theme, language } };
+    if (path.endsWith("/auth/me")) body = { authenticated: true, user: { id: userId, userId, username: userId === "alice" ? "Alice" : "Bob", role: "user", theme, language } };
     if (path.endsWith("/projects/release")) body = { project };
     if (path.endsWith("/tasks/ship")) body = task;
     if (path.endsWith("/tasks/ship/workflow-history")) body = { threads: sessions };
@@ -98,15 +118,28 @@ async function fixture(page: Page, language: string, { assignedWorkflowId, quest
     }
     if (path.endsWith("/threads/release-2/workflow-decisions")) {
       const active = sessions[2];
+      const payload = route.request().postDataJSON();
       if (question) {
         active.updatedAt = "2026-11-18T03:01:00Z";
         active.events.push({
-          ...route.request().postDataJSON(), type: "workflow.recovery_decided",
-          id: "answer-event", sessionId: active.id, timestamp: active.updatedAt, actorUserId: "alice",
+          ...payload, type: "workflow.recovery_decided",
+          id: "answer-event", sessionId: active.id, timestamp: active.updatedAt, actorUserId: userId,
         });
         active.eventCount = active.events.length;
       }
-      active.workflowRuns = [{ ...active.workflowRuns[0], status: "ready", revision: 19 }];
+      if (blocked && payload.kind === "retry") {
+        const retried = { ...active.workflowRuns[0] };
+        retried.assignments = retried.assignments.map((item, idx) =>
+          idx === retried.currentIndex
+            ? { ...item, workflowAttempt: item.workflowAttempt + 1, assignmentId: `${item.assignmentId}-retry` }
+            : item,
+        );
+        retried.status = "ready";
+        retried.revision = retried.revision + 1;
+        active.workflowRuns = [retried];
+      } else {
+        active.workflowRuns = [{ ...active.workflowRuns[0], status: "ready", revision: 19 }];
+      }
       task.status = "running";
       task.attention.code = undefined;
       body = active;
@@ -407,7 +440,10 @@ for (const [theme, width] of [["dark", 390], ["light", 1440]] as const) {
     await expect(dialog.locator(".workflow-timeline-step")).toHaveCount(4);
     await expect(dialog.locator(".workflow-timeline-step").nth(0)).toHaveAttribute("data-state", "current");
     await expect(dialog.locator(".workflow-timeline-step").nth(1)).toHaveAttribute("data-state", "done");
-    await expect(dialog.getByText("Waiting for Release step 1", { exact: true })).toBeVisible();
+    const depButton = dialog.getByRole("button", { name: "Release step 1 (Release Builder)", exact: true });
+    await expect(depButton).toBeVisible();
+    await depButton.click();
+    await expect(dialog.locator('.workflow-timeline-step[data-workflow-step-id="step-0"]')).toBeFocused();
     await expect(dialog.getByText("Evidence from support", { exact: true })).toBeVisible();
     expect(await dialog.getByRole("region", { name: "Run steps" }).evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await page.screenshot({ path: testInfo.outputPath("parallel-workflow.png") });
@@ -416,3 +452,61 @@ for (const [theme, width] of [["dark", 390], ["light", 1440]] as const) {
     await expect(trigger).toBeFocused();
   });
 }
+
+test("parallel multi-blocked branches show independent reasons, all dependencies, and jump to target slip step", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await fixture(page, "en", { parallel: "multi_blocked" });
+  await page.goto("/threads/release-2");
+  await page.getByRole("button", { name: "View run details" }).click();
+  const dialog = page.getByRole("dialog");
+
+  await expect(dialog.locator('[data-workflow-step-id="step-0"]')).toContainText("Worker unavailable");
+  await expect(dialog.locator('[data-workflow-step-id="step-1"]')).toContainText("An expected output was not recorded.");
+  const synth = dialog.locator('[data-workflow-step-id="step-2"]');
+  await expect(synth.getByRole("button", { name: "Release step 1 (Release Builder)" })).toBeVisible();
+  await expect(synth.getByRole("button", { name: "Release step 2 (Release Builder)" })).toBeVisible();
+
+  await dialog.locator('[data-workflow-step-id="step-1"]').getByRole("button", { name: "Go to retry" }).click();
+  await expect(dialog).toBeHidden();
+  const slip = page.locator(".workflow-slip");
+  await expect(slip.getByRole("heading")).toBeFocused();
+  await expect(slip).toContainText("Release step 2");
+  await expect(slip).toContainText("An expected output was not recorded.");
+});
+
+test("serial dependency focuses prerequisite, non-owner sees no action, and retry clears current block after reload", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+
+  // Non-owner view: no slip and no action button inside the timeline.
+  await fixture(page, "en", { blocked: true, userId: "bob" });
+  await page.goto("/threads/release-2");
+  await expect(page.locator(".workflow-slip")).toHaveCount(0);
+  await page.getByRole("button", { name: "View run details" }).click();
+  const nonOwnerDialog = page.getByRole("dialog");
+  await expect(nonOwnerDialog.getByText("Waiting for the Thread owner to retry or review").first()).toBeVisible();
+  await expect(nonOwnerDialog.getByRole("button", { name: "Go to retry" })).toHaveCount(0);
+  await nonOwnerDialog.locator('[data-workflow-step-id="step-19"]').getByRole("button", { name: /Release Builder/ }).click();
+  await expect(nonOwnerDialog.locator('[data-workflow-step-id="step-18"]')).toBeFocused();
+  await page.keyboard.press("Escape");
+
+  // Owner retry flow: jump from timeline to retry slip, retry, and verify reload keeps history and clears block.
+  await fixture(page, "en", { blocked: true, userId: "alice" });
+  await page.goto("/threads/release-2");
+  await page.getByRole("button", { name: "View run details" }).click();
+  const ownerDialog = page.getByRole("dialog");
+  await ownerDialog.locator('[data-workflow-step-id="step-18"]').getByRole("button", { name: "Go to retry" }).click();
+  await expect(ownerDialog).toBeHidden();
+  const slip = page.locator(".workflow-slip");
+  await expect(slip.getByRole("heading")).toBeFocused();
+  await slip.getByRole("button", { name: /^Retry step\b/ }).click();
+  await expect(slip).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: "View run details" }).click();
+  const refreshedStep = page.getByRole("dialog").locator('[data-workflow-step-id="step-18"]');
+  await expect(refreshedStep).toHaveAttribute("data-state", "current");
+  await expect(refreshedStep.locator('[data-testid="workflow-attempt"]')).toHaveCount(1);
+  await expect(refreshedStep).toContainText("The Agent's run failed.");
+  await expect(refreshedStep.getByText("Waiting for the Thread owner to retry or review")).toHaveCount(0);
+});

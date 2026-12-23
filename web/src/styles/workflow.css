@@ -2098,6 +2098,71 @@ button.workflow-graph-row:hover {
   box-shadow: 0 0 0 var(--stroke-w) var(--signature);
 }
 
+.workflow-timeline-step:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: var(--focus-offset);
+  border-radius: var(--r-2);
+}
+
+.workflow-timeline-waiting,
+.workflow-timeline-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  min-width: 0;
+}
+
+.workflow-dependency-link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-1);
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.workflow-dependency-link:hover {
+  color: var(--ink-1);
+}
+
+.workflow-dependency-link:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: var(--focus-offset);
+}
+
+.workflow-attention-list {
+  display: grid;
+  gap: var(--sp-1-5);
+  margin: 0;
+  padding: var(--sp-2) 0 0;
+  border-top: var(--hairline-soft);
+  list-style: none;
+}
+
+.workflow-attention-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-1) var(--sp-2);
+  min-width: 0;
+}
+
+.workflow-attention-copy {
+  display: grid;
+  gap: var(--sp-0-5);
+  min-width: 0;
+  flex: 1 1 14rem;
+  font: var(--type-body-sm);
+  overflow-wrap: anywhere;
+}
+
 /* Mobile and narrow viewports */
 @media (max-width: 640px) {
   .workflow-graph-header {

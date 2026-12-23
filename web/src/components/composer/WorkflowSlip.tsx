@@ -3,11 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { WorkflowAttemptBinding, WorkflowRun } from "relay-core";
 import { useDecideWorkflowMutation } from "../../hooks/mutations/useThreadMutations";
 import {
-  currentWorkflowAssignment,
-  workflowBlock,
-  workflowDecisionBinding,
-  workflowQuestion,
-  workflowStepName,
+  workflowStepDetails,
   type WorkflowBlock,
 } from "../../lib/workflowRuns";
 import { ActionSend, ICON, NavMore } from "../icons";
@@ -54,10 +50,20 @@ function blockText(t: Translate, block: WorkflowBlock): string {
  * menu behind a confirmation. Every answer is bound to the attempt shown
  * here; a stale one is refused by the server and the thread refreshes.
  */
-export function WorkflowSlip({ run: liveRun, decide, focusOnMount = true }: {
+export function WorkflowSlip({
+  run: liveRun,
+  decide,
+  focusOnMount = true,
+  selectedStepId,
+  onSelectStep,
+  focusRequestKey = 0,
+}: {
   run: WorkflowRun;
   decide: (kind: WorkflowDecision, binding: WorkflowAttemptBinding, answer?: string) => Promise<unknown>;
   focusOnMount?: boolean;
+  selectedStepId?: string;
+  onSelectStep?: (stepId: string) => void;
+  focusRequestKey?: number;
 }) {
   const { t } = useTranslation();
   const { confirm } = useDialogs();
@@ -65,17 +71,27 @@ export function WorkflowSlip({ run: liveRun, decide, focusOnMount = true }: {
   const headingId = useId();
   const [pending, setPending] = useState<WorkflowDecision | string | null>(null);
   const [draft, setDraft] = useState("");
-  const [selectedStep, setSelectedStep] = useState<string>();
+  const [internalSelectedStep, setInternalSelectedStep] = useState<string>();
   const [reworkStep, setReworkStep] = useState<string>();
-  const actionable = liveRun.parallelSteps ? liveRun.assignments.flatMap((step, index) => {
-    const state = liveRun.parallelSteps?.[step.workflowStepId];
-    return state === "blocked" || state === "awaiting_approval" || state === "awaiting_input"
-      ? [{ step, index, state }] : [];
-  }) : [];
-  const selected = actionable.find(item => item.step.workflowStepId === selectedStep);
-  const run: WorkflowRun = selected ? { ...liveRun, currentIndex: selected.index, status: selected.state } : liveRun;
-  const assignment = currentWorkflowAssignment(run);
-  const binding = workflowDecisionBinding(run);
+  const details = workflowStepDetails(liveRun);
+  const actionable = liveRun.parallelSteps ? details.filter(item => item.action !== undefined) : [];
+  const requestedStep = selectedStepId ?? internalSelectedStep;
+  const detail = liveRun.parallelSteps
+    ? (actionable.find(item => item.assignment.workflowStepId === requestedStep)
+      ?? actionable.find(item => item.position === liveRun.currentIndex)
+      ?? actionable[0]
+      ?? details[liveRun.currentIndex])
+    : details[liveRun.currentIndex];
+  const assignment = detail?.assignment;
+  const binding: WorkflowAttemptBinding | undefined = assignment
+    ? {
+        workflowRunId: liveRun.workflowRunId,
+        workflowStepId: assignment.workflowStepId,
+        workflowAttempt: assignment.workflowAttempt,
+        assignmentId: assignment.assignmentId,
+        expectedRevision: liveRun.revision,
+      }
+    : undefined;
 
   // Focus the heading, not a verb: a stray Enter must never decide, and a
   // person mid-sentence keeps the caret.
@@ -87,13 +103,20 @@ export function WorkflowSlip({ run: liveRun, decide, focusOnMount = true }: {
     if (!typing) headingRef.current?.focus();
   }, [focusOnMount]);
 
-  if (!assignment || !binding) return null;
-  const position = { index: run.currentIndex + 1, total: run.assignments.length, step: workflowStepName(run, assignment) };
-  const gate = run.status === "awaiting_approval";
-  const asked = workflowQuestion(run);
-  const block = workflowBlock(run);
-  const rework = run.parallelSteps && block?.kind === "result" && block.reason === "workflow_review_changes_requested";
-  const upstream = rework ? run.assignments.slice(0, run.currentIndex) : [];
+  // Explicit jump from the workflow timeline always moves focus to the slip heading.
+  useEffect(() => {
+    if (focusRequestKey <= 0) return;
+    headingRef.current?.scrollIntoView?.({ block: "nearest" });
+    headingRef.current?.focus();
+  }, [focusRequestKey]);
+
+  if (!detail || !assignment || !binding) return null;
+  const position = { index: detail.position + 1, total: liveRun.assignments.length, step: detail.name };
+  const gate = detail.waitingFor?.kind === "owner" && detail.waitingFor.reason === "approval";
+  const asked = detail.question;
+  const block = detail.block;
+  const rework = Boolean(liveRun.parallelSteps && block?.kind === "result" && block.reason === "workflow_review_changes_requested");
+  const upstream = rework ? liveRun.assignments.slice(0, detail.position) : [];
   const reworkTarget = upstream.find(step => step.workflowStepId === reworkStep)?.workflowStepId;
 
   // `pending` names the button pressed: a decision kind, or the option text answered.
@@ -138,7 +161,7 @@ export function WorkflowSlip({ run: liveRun, decide, focusOnMount = true }: {
       ];
 
   return (
-    <section className="composer-slip workflow-slip" aria-labelledby={headingId} data-state={run.status}>
+    <section className="composer-slip workflow-slip" aria-labelledby={headingId} data-state={detail.rawStatus}>
       <div className="composer-slip-head">
         <h2 id={headingId} ref={headingRef} tabIndex={-1} className="composer-slip-title">
           {asked ? t("workflow.question_title", position)
@@ -160,12 +183,14 @@ export function WorkflowSlip({ run: liveRun, decide, focusOnMount = true }: {
       {actionable.length > 1 ? (
         <Field label={t("workflow.parallel_attention")} wrapper="div">
           <Select value={assignment.workflowStepId} disabled={pending !== null} onValueChange={value => {
-            setSelectedStep(value ?? undefined);
+            const next = value ?? undefined;
+            setInternalSelectedStep(next);
+            if (next) onSelectStep?.(next);
             setDraft("");
           }}>
             <SelectTrigger aria-label={t("workflow.parallel_attention")} className="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>{actionable.map(item =>
-              <SelectItem key={item.step.workflowStepId} value={item.step.workflowStepId}>{workflowStepName(run, item.step)}</SelectItem>
+              <SelectItem key={item.assignment.workflowStepId} value={item.assignment.workflowStepId}>{item.name}</SelectItem>
             )}</SelectContent>
           </Select>
         </Field>
@@ -178,16 +203,21 @@ export function WorkflowSlip({ run: liveRun, decide, focusOnMount = true }: {
       {block ? <p className="workflow-slip-reason">{blockText(t, block)}</p> : null}
       {rework ? (
         <>
-          {block.note ? <p className="workflow-slip-reason">{block.note}</p> : null}
+          {block?.kind === "result" && block.note ? <p className="workflow-slip-reason">{block.note}</p> : null}
           <div className="workflow-rework">
             <Field label={t("workflow.parallel_rework_step")} wrapper="div">
               <Select value={reworkTarget ?? ""} disabled={pending !== null} onValueChange={value => setReworkStep(value ?? undefined)}>
                 <SelectTrigger aria-label={t("workflow.parallel_rework_step")} className="w-full">
                   <SelectValue placeholder={t("workflow.parallel_rework_pick")} />
                 </SelectTrigger>
-                <SelectContent>{upstream.map(step =>
-                  <SelectItem key={step.workflowStepId} value={step.workflowStepId}>{workflowStepName(run, step)}</SelectItem>
-                )}</SelectContent>
+                <SelectContent>{upstream.map(step => {
+                  const upstreamDetail = details.find(item => item.assignment.workflowStepId === step.workflowStepId);
+                  return (
+                    <SelectItem key={step.workflowStepId} value={step.workflowStepId}>
+                      {upstreamDetail?.name ?? step.workflowStepId}
+                    </SelectItem>
+                  );
+                })}</SelectContent>
               </Select>
             </Field>
             <Button type="button" size="dense" disabled={!reworkTarget || pending !== null}
@@ -257,16 +287,29 @@ export function WorkflowSlip({ run: liveRun, decide, focusOnMount = true }: {
 }
 
 /** The workflow slip wired to its Thread's decision route. */
-export function ThreadWorkflowSlip({ sessionId, run, focusOnMount }: {
+export function ThreadWorkflowSlip({
+  sessionId,
+  run,
+  focusOnMount,
+  selectedStepId,
+  onSelectStep,
+  focusRequestKey,
+}: {
   sessionId: string;
   run: WorkflowRun;
   focusOnMount?: boolean;
+  selectedStepId?: string;
+  onSelectStep?: (stepId: string) => void;
+  focusRequestKey?: number;
 }) {
   const decideWorkflowMutation = useDecideWorkflowMutation();
   return (
     <WorkflowSlip
       run={run}
       focusOnMount={focusOnMount}
+      selectedStepId={selectedStepId}
+      onSelectStep={onSelectStep}
+      focusRequestKey={focusRequestKey}
       decide={(kind, binding, answer) => decideWorkflowMutation.mutateAsync({ sessionId, kind, binding, answer })}
     />
   );

@@ -10,6 +10,7 @@ import {
   workflowBlock,
   workflowDecisionBinding,
   workflowSnapshotDue,
+  workflowStepDetails,
   workflowStepStates,
 } from "../src/lib/workflowRuns.js";
 import type { RelaySession } from "../src/types.js";
@@ -148,5 +149,186 @@ describe("workflow event projection parity", () => {
         }],
       }), { kind: "result", reason });
     }
+  });
+});
+
+describe("workflowStepDetails", () => {
+  it("resolves sequential dependencies, waiting targets, and owner-only actions", () => {
+    const run = activeWorkflowRun(served(fixture.progression, 5))!;
+    // Sequential fixture has no explicit dependsOnWorkItemIds; step 2 waits on blocked step 1.
+    const details = workflowStepDetails(run);
+    assert.equal(details.length, 3);
+    assert.equal(details[0].state, "done");
+    assert.deepEqual(details[0].waitingOn, []);
+    assert.equal(details[0].waitingFor, null);
+    assert.equal(details[0].action, undefined);
+
+    assert.equal(details[1].state, "blocked");
+    assert.equal(details[1].dependsOn.length, 1);
+    assert.equal(details[1].dependsOn[0].workItemId, run.assignments[0].workItemId);
+    assert.equal(details[1].dependsOn[0].completed, true);
+    assert.deepEqual(details[1].waitingOn, []);
+    assert.deepEqual(details[1].waitingFor, { kind: "owner", reason: "blocked" });
+    assert.deepEqual(details[1].action, { kind: "retry", stepId: run.assignments[1].workflowStepId });
+
+    assert.equal(details[2].state, "pending");
+    assert.equal(details[2].waitingOn.length, 1);
+    assert.equal(details[2].waitingOn[0].workItemId, run.assignments[1].workItemId);
+    assert.equal(details[2].waitingOn[0].ownerAgentId, run.assignments[1].workOwnerAgentId);
+    assert.equal(details[2].waitingOn[0].state, "blocked");
+    assert.deepEqual(details[2].waitingFor?.kind, "steps");
+    assert.equal(details[2].action, undefined);
+  });
+
+  it("isolates parallel branch blocks and never leaks global admissionError across branches", () => {
+    const baseRun = activeWorkflowRun(served(fixture.parallel, 0))!;
+    const [branchA, branchB, synthesis] = baseRun.assignments;
+    const run = {
+      ...baseRun,
+      status: "blocked" as const,
+      currentIndex: 0,
+      admissionError: "stale-global-error",
+      parallelSteps: {
+        [branchA.workflowStepId]: "blocked" as const,
+        [branchB.workflowStepId]: "blocked" as const,
+        [synthesis.workflowStepId]: "pending" as const,
+      },
+      parallelAdmissionErrors: {
+        [branchA.workflowStepId]: "branch-a-node-unavailable",
+      },
+      attemptResults: [
+        {
+          assignmentId: branchB.assignmentId,
+          workflowStepId: branchB.workflowStepId,
+          workflowAttempt: branchB.workflowAttempt,
+          runId: "r-b",
+          commandId: "c-b",
+          timestamp: baseRun.startedAt,
+          status: "blocked" as const,
+          reason: "workflow_outputs_required",
+          outputs: {},
+        },
+      ],
+    };
+    const details = workflowStepDetails(run);
+    const detailA = details.find(item => item.assignment.workflowStepId === branchA.workflowStepId)!;
+    const detailB = details.find(item => item.assignment.workflowStepId === branchB.workflowStepId)!;
+    const detailS = details.find(item => item.assignment.workflowStepId === synthesis.workflowStepId)!;
+
+    assert.deepEqual(detailA.block, { kind: "admission", detail: "branch-a-node-unavailable" });
+    assert.deepEqual(detailA.action, { kind: "retry", stepId: branchA.workflowStepId });
+    assert.deepEqual(detailB.block, { kind: "result", reason: "workflow_outputs_required" });
+    assert.deepEqual(detailB.action, { kind: "retry", stepId: branchB.workflowStepId });
+    assert.equal(detailS.state, "pending");
+    assert.equal(detailS.block, undefined);
+    assert.deepEqual(
+      detailS.waitingOn.map(dep => dep.workItemId),
+      [branchA.workItemId, branchB.workItemId],
+    );
+    assert.deepEqual(workflowBlock(run), detailA.block);
+  });
+
+  it("isolates retry attempts by assignmentId so old failures and questions do not leak", () => {
+    const baseRun = activeWorkflowRun(served(fixture.progression, 4))!;
+    const current = baseRun.assignments[baseRun.currentIndex];
+    const oldAttemptId = current.assignmentId;
+    const newAttemptId = `${current.assignmentId}-retry-2`;
+    const retried = {
+      ...baseRun,
+      status: "ready" as const,
+      admissionError: "stale-admission-error",
+      assignments: baseRun.assignments.map((item, idx) =>
+        idx === baseRun.currentIndex
+          ? { ...item, workflowAttempt: 2, assignmentId: newAttemptId }
+          : item,
+      ),
+      attemptResults: [
+        {
+          assignmentId: oldAttemptId,
+          workflowStepId: current.workflowStepId,
+          workflowAttempt: 1,
+          runId: "r-1",
+          commandId: "c-1",
+          timestamp: baseRun.startedAt,
+          status: "blocked" as const,
+          reason: "workflow_execution_failed",
+          outputs: {},
+        },
+      ],
+      interruptions: [
+        {
+          workflowRunId: baseRun.workflowRunId,
+          workflowStepId: current.workflowStepId,
+          workflowAttempt: 1,
+          assignmentId: oldAttemptId,
+          expectedRevision: 1,
+          timestamp: baseRun.startedAt,
+        },
+      ],
+    };
+    const runningDetail = workflowStepDetails(retried)[retried.currentIndex];
+    assert.equal(runningDetail.state, "current");
+    assert.equal(runningDetail.block, undefined);
+    assert.equal(runningDetail.question, undefined);
+    assert.equal(runningDetail.action, undefined);
+
+    // Even if attempt 2 becomes blocked with no new result yet, attempt 1's failure must not leak.
+    const blockedAttempt2 = {
+      ...retried,
+      status: "blocked" as const,
+      admissionError: undefined,
+    };
+    const blockedDetail = workflowStepDetails(blockedAttempt2)[blockedAttempt2.currentIndex];
+    assert.deepEqual(blockedDetail.block, { kind: "result", reason: "unknown" });
+    assert.deepEqual(blockedDetail.action, { kind: "retry", stepId: current.workflowStepId });
+  });
+
+  it("exposes rework action for parallel review requesting changes and approval/input owner waits", () => {
+    const baseRun = activeWorkflowRun(served(fixture.parallel, 0))!;
+    const [branchA, branchB, synthesis, review] = baseRun.assignments;
+    const reviewBlocked = {
+      ...baseRun,
+      status: "blocked" as const,
+      currentIndex: 3,
+      parallelSteps: {
+        [branchA.workflowStepId]: "awaiting_approval" as const,
+        [branchB.workflowStepId]: "awaiting_input" as const,
+        [synthesis.workflowStepId]: "succeeded" as const,
+        [review.workflowStepId]: "blocked" as const,
+      },
+      attemptResults: [
+        {
+          assignmentId: branchB.assignmentId,
+          workflowStepId: branchB.workflowStepId,
+          workflowAttempt: branchB.workflowAttempt,
+          runId: "r-q",
+          commandId: "c-q",
+          timestamp: baseRun.startedAt,
+          status: "question" as const,
+          outputs: {} as Record<string, string>,
+          question: "Which target?",
+          options: ["alpha", "beta"],
+        },
+        {
+          assignmentId: review.assignmentId,
+          workflowStepId: review.workflowStepId,
+          workflowAttempt: review.workflowAttempt,
+          runId: "r-rev",
+          commandId: "c-rev",
+          timestamp: baseRun.startedAt,
+          status: "blocked" as const,
+          reason: "workflow_review_changes_requested",
+          outputs: { reviewFeedback: "Fix edge case" },
+        },
+      ],
+    };
+    const details = workflowStepDetails(reviewBlocked);
+    assert.deepEqual(details[0].waitingFor, { kind: "owner", reason: "approval" });
+    assert.deepEqual(details[0].action, { kind: "approve", stepId: branchA.workflowStepId });
+    assert.deepEqual(details[1].waitingFor, { kind: "owner", reason: "input" });
+    assert.deepEqual(details[1].question, { question: "Which target?", options: ["alpha", "beta"] });
+    assert.deepEqual(details[1].action, { kind: "answer", stepId: branchB.workflowStepId });
+    assert.deepEqual(details[3].block, { kind: "result", reason: "workflow_review_changes_requested", note: "Fix edge case" });
+    assert.deepEqual(details[3].action, { kind: "rework", stepId: review.workflowStepId });
   });
 });

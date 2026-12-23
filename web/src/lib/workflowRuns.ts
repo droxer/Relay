@@ -202,19 +202,6 @@ export interface WorkflowQuestion {
   optionEffects?: string[];
 }
 
-/** What the current step asked its owner, while the run waits on the answer. */
-export function workflowQuestion(run: WorkflowRun): WorkflowQuestion | undefined {
-  if (run.status !== "awaiting_input") return undefined;
-  const current = currentWorkflowAssignment(run);
-  const result = run.attemptResults?.filter(item => item.assignmentId === current?.assignmentId).at(-1);
-  if (result?.status !== "question") return undefined;
-  return {
-    question: result.question ?? "",
-    options: result.options ?? [],
-    ...(result.optionEffects?.length ? { optionEffects: result.optionEffects } : {}),
-  };
-}
-
 /** Result reasons the backend records (`collaboration/workflow_results.py`). */
 export const WORKFLOW_RESULT_REASONS = [
   "workflow_execution_failed",
@@ -240,14 +227,73 @@ export type WorkflowBlock =
   | { kind: "interrupted" }
   | { kind: "rejected" };
 
-/** Why the current step is blocked, from the newest fact recorded on it. */
-export function workflowBlock(run: WorkflowRun): WorkflowBlock | undefined {
-  if (run.status !== "blocked") return undefined;
-  const current = currentWorkflowAssignment(run);
-  if (!current) return undefined;
-  const admissionError = run.parallelAdmissionErrors?.[current.workflowStepId] ?? run.admissionError;
+export type WorkflowStepRawStatus =
+  | WorkflowRun["status"]
+  | NonNullable<WorkflowRun["parallelSteps"]>[string];
+
+export interface WorkflowStepDependency {
+  workItemId: string;
+  workflowStepId: string;
+  position: number;
+  name: string;
+  ownerAgentId: string;
+  state: WorkflowStepState;
+  completed: boolean;
+}
+
+export type WorkflowStepWaitingFor =
+  | { kind: "steps"; dependencies: WorkflowStepDependency[] }
+  | { kind: "owner"; reason: "approval" | "input" | "blocked" };
+
+export type WorkflowStepAction =
+  | { kind: "approve"; stepId: string }
+  | { kind: "answer"; stepId: string }
+  | { kind: "retry"; stepId: string }
+  | { kind: "rework"; stepId: string };
+
+export interface WorkflowStepDetail {
+  assignment: WorkflowAssignment;
+  position: number;
+  name: string;
+  ownerAgentId: string;
+  state: WorkflowStepState;
+  rawStatus: WorkflowStepRawStatus;
+  dependsOn: WorkflowStepDependency[];
+  waitingOn: WorkflowStepDependency[];
+  waitingFor: WorkflowStepWaitingFor | null;
+  question?: WorkflowQuestion;
+  block?: WorkflowBlock;
+  action?: WorkflowStepAction;
+}
+
+function resolveStepQuestion(
+  run: WorkflowRun,
+  assignment: WorkflowAssignment,
+  rawStatus: WorkflowStepRawStatus,
+): WorkflowQuestion | undefined {
+  if (rawStatus !== "awaiting_input") return undefined;
+  const result = run.attemptResults?.filter(item => item.assignmentId === assignment.assignmentId).at(-1);
+  if (result?.status !== "question") return undefined;
+  return {
+    question: result.question ?? "",
+    options: result.options ?? [],
+    ...(result.optionEffects?.length ? { optionEffects: result.optionEffects } : {}),
+  };
+}
+
+function resolveStepBlock(
+  run: WorkflowRun,
+  assignment: WorkflowAssignment,
+  rawStatus: WorkflowStepRawStatus,
+): WorkflowBlock | undefined {
+  if (rawStatus !== "blocked") return undefined;
+  // Parallel branches track admission errors per step; never leak a global
+  // sequential admissionError onto an unrelated branch.
+  const admissionError = run.parallelSteps
+    ? run.parallelAdmissionErrors?.[assignment.workflowStepId]
+    : run.admissionError;
   if (admissionError) return { kind: "admission", detail: admissionError };
-  const sameAttempt = (item: { assignmentId: string }) => item.assignmentId === current.assignmentId;
+  const sameAttempt = (item: { assignmentId: string }) => item.assignmentId === assignment.assignmentId;
   if (run.interruptions?.some(sameAttempt)) return { kind: "interrupted" };
   const result = run.attemptResults?.filter(sameAttempt).at(-1);
   if (result?.status === "blocked") {
@@ -257,6 +303,106 @@ export function workflowBlock(run: WorkflowRun): WorkflowBlock | undefined {
     const note = reason === "workflow_review_changes_requested" ? result.outputs.reviewFeedback : result.note;
     return { kind: "result", reason, ...(note ? { note } : {}) };
   }
-  if (run.gateDecisions.some((decision) => sameAttempt(decision) && decision.kind === "reject")) return { kind: "rejected" };
+  if (run.gateDecisions.some(decision => sameAttempt(decision) && decision.kind === "reject")) {
+    return { kind: "rejected" };
+  }
   return { kind: "result", reason: "unknown" };
+}
+
+function stepRawStatus(run: WorkflowRun, assignment: WorkflowAssignment, position: number): WorkflowStepRawStatus {
+  if (run.parallelSteps) {
+    const status = run.parallelSteps[assignment.workflowStepId];
+    if (status === "succeeded") return "succeeded";
+    if (run.status === "cancelled") return "cancelled";
+    return status ?? "pending";
+  }
+  if (run.status === "completed" || position < run.currentIndex) return "completed";
+  if (position > run.currentIndex) return run.status === "cancelled" ? "cancelled" : "pending";
+  return run.status;
+}
+
+/** Per-step projection of owner, state, dependencies, wait target, block reason, and next action. */
+export function workflowStepDetails(run: WorkflowRun): WorkflowStepDetail[] {
+  const states = workflowStepStates(run);
+  const byWorkItemId = new Map(
+    run.assignments.map((assignment, position) => [
+      assignment.workItemId,
+      { assignment, position, state: states[position], name: workflowStepName(run, assignment) },
+    ]),
+  );
+
+  return run.assignments.map((assignment, position) => {
+    const state = states[position];
+    const rawStatus = stepRawStatus(run, assignment, position);
+    const depWorkItemIds = assignment.dependsOnWorkItemIds !== undefined
+      ? assignment.dependsOnWorkItemIds
+      : !run.parallelSteps && position > 0
+        ? [run.assignments[position - 1].workItemId]
+        : [];
+    const seen = new Set<string>();
+    const dependsOn: WorkflowStepDependency[] = [];
+    for (const workItemId of depWorkItemIds) {
+      if (seen.has(workItemId)) continue;
+      seen.add(workItemId);
+      const dep = byWorkItemId.get(workItemId);
+      if (!dep) continue;
+      dependsOn.push({
+        workItemId,
+        workflowStepId: dep.assignment.workflowStepId,
+        position: dep.position,
+        name: dep.name,
+        ownerAgentId: dep.assignment.workOwnerAgentId,
+        state: dep.state,
+        completed: dep.state === "done",
+      });
+    }
+
+    const waitingOn = state === "pending" ? dependsOn.filter(dep => !dep.completed) : [];
+    const question = resolveStepQuestion(run, assignment, rawStatus);
+    const block = resolveStepBlock(run, assignment, rawStatus);
+
+    let waitingFor: WorkflowStepWaitingFor | null = null;
+    let action: WorkflowStepAction | undefined;
+    if (rawStatus === "awaiting_approval") {
+      waitingFor = { kind: "owner", reason: "approval" };
+      action = { kind: "approve", stepId: assignment.workflowStepId };
+    } else if (rawStatus === "awaiting_input") {
+      waitingFor = { kind: "owner", reason: "input" };
+      action = { kind: "answer", stepId: assignment.workflowStepId };
+    } else if (rawStatus === "blocked") {
+      waitingFor = { kind: "owner", reason: "blocked" };
+      action = run.parallelSteps && block?.kind === "result" && block.reason === "workflow_review_changes_requested"
+        ? { kind: "rework", stepId: assignment.workflowStepId }
+        : { kind: "retry", stepId: assignment.workflowStepId };
+    } else if (state === "pending" && waitingOn.length > 0) {
+      waitingFor = { kind: "steps", dependencies: waitingOn };
+    }
+
+    return {
+      assignment,
+      position,
+      name: workflowStepName(run, assignment),
+      ownerAgentId: assignment.workOwnerAgentId,
+      state,
+      rawStatus,
+      dependsOn,
+      waitingOn,
+      waitingFor,
+      ...(question ? { question } : {}),
+      ...(block ? { block } : {}),
+      ...(action ? { action } : {}),
+    };
+  });
+}
+
+/** What the current step asked its owner, while the run waits on the answer. */
+export function workflowQuestion(run: WorkflowRun): WorkflowQuestion | undefined {
+  if (run.status !== "awaiting_input") return undefined;
+  return workflowStepDetails(run)[run.currentIndex]?.question;
+}
+
+/** Why the current step is blocked, from the newest fact recorded on it. */
+export function workflowBlock(run: WorkflowRun): WorkflowBlock | undefined {
+  if (run.status !== "blocked") return undefined;
+  return workflowStepDetails(run)[run.currentIndex]?.block;
 }

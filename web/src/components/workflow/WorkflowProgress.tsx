@@ -3,7 +3,7 @@
 import "../../styles/features/workflow.css";
 
 
-import { useCallback, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useCallback, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { WorkflowAttemptResult, WorkflowRun } from "relay-core";
 import {
@@ -11,12 +11,12 @@ import {
   currentWorkflowAssignment,
   workflowParallelRoleKey,
   WORKFLOW_RESULT_REASONS,
-  workflowBlock,
-  workflowQuestion,
+  workflowStepDetails,
   workflowStepName,
-  workflowStepStates,
   type WorkflowBlock,
+  type WorkflowStepAction,
   type WorkflowStepState,
+  type WorkflowStepWaitingFor,
 } from "../../lib/workflowRuns";
 import { OVERLAY_TAKEOVER_QUERY } from "../../lib/breakpoints";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
@@ -49,6 +49,19 @@ const STEP_STATE_KEY: Record<WorkflowStepState, string> = {
   blocked: "workflow.step_blocked",
   cancelled: "workflow.step_cancelled",
   pending: "workflow.step_pending",
+};
+
+const OWNER_WAIT_KEY: Record<Extract<WorkflowStepWaitingFor, { kind: "owner" }>["reason"], string> = {
+  approval: "workflow.waiting_owner_approval",
+  input: "workflow.waiting_owner_input",
+  blocked: "workflow.waiting_owner_blocked",
+};
+
+const ACTION_KEY: Record<WorkflowStepAction["kind"], string> = {
+  approve: "workflow.action_go_approve",
+  answer: "workflow.action_go_answer",
+  retry: "workflow.action_go_retry",
+  rework: "workflow.action_go_rework",
 };
 
 /** A phone held in the hand: the run details are a sheet pulled up from the
@@ -143,6 +156,7 @@ type RunViewProps = {
   agentImage?: (agentId: string) => string | null | undefined;
   canPrefillNextStep?: boolean;
   onPrefillNextStep?: (step: string) => void;
+  onOpenActionStep?: (stepId: string) => void;
 };
 
 export function WorkflowRunSummary({ run, agentName, agentImage }: RunViewProps) {
@@ -176,17 +190,20 @@ export function WorkflowRunSummary({ run, agentName, agentImage }: RunViewProps)
   );
 }
 
-export function WorkflowProgress({ run, agentName, agentImage, canPrefillNextStep, onPrefillNextStep }: RunViewProps) {
+export function WorkflowProgress({ run, agentName, agentImage, canPrefillNextStep, onPrefillNextStep, onOpenActionStep }: RunViewProps) {
   const { t } = useTranslation();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const pendingActionRef = useRef<string | null>(null);
+  const handoffToActionRef = useRef(false);
   const [open, setOpen] = useState(false);
   const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
   const touchSheet = useMediaQuery(TOUCH_SHEET_QUERY);
   const { offset: dragY, handlers: dragHandlers, reset: resetDrag } = useSheetDrag(() => setOpen(false), touchSheet);
-  const block = workflowBlock(run);
-  const reason = block && blockKey(block);
-  const question = workflowQuestion(run);
+  const details = workflowStepDetails(run);
+  const attention = details.filter(item => item.waitingFor?.kind === "owner");
+  const singleAttention = attention.length === 1 ? attention[0] : undefined;
+  const singleAttentionReason = singleAttention?.block && blockKey(singleAttention.block);
   const done = completedWorkflowSteps(run);
   const workflowTitle = typeof run.workflowSnapshot?.name === "string"
     ? run.workflowSnapshot.name
@@ -198,6 +215,22 @@ export function WorkflowProgress({ run, agentName, agentImage, canPrefillNextSte
     const reducedMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const target = scrollerRef.current?.querySelector<HTMLElement>(`[data-workflow-step-id="${CSS.escape(stepId)}"]`);
     target?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "nearest" });
+    target?.focus({ preventScroll: true });
+  }, []);
+
+  const handleOpenAction = useCallback((stepId: string) => {
+    if (!onOpenActionStep) return;
+    handoffToActionRef.current = true;
+    pendingActionRef.current = stepId;
+    setOpen(false);
+  }, [onOpenActionStep]);
+
+  const handleOpenChange = useCallback((nextOpen: boolean) => {
+    if (nextOpen) {
+      handoffToActionRef.current = false;
+      pendingActionRef.current = null;
+    }
+    setOpen(nextOpen);
   }, []);
 
   const revealLiveStep = useCallback((scroller: HTMLDivElement | null) => {
@@ -218,7 +251,17 @@ export function WorkflowProgress({ run, agentName, agentImage, canPrefillNextSte
           has come reads before any number. Decorative; the count says it. */}
       <span className="workflow-progress-meter" aria-hidden="true"
         style={{ "--done": done, "--total": Math.max(run.assignments.length, 1) } as CSSProperties} />
-      <Dialog open={open} onOpenChange={setOpen} onOpenChangeComplete={next => { if (!next) resetDrag(); }}>
+      <Dialog
+        open={open}
+        onOpenChange={handleOpenChange}
+        onOpenChangeComplete={next => {
+          if (next) return;
+          resetDrag();
+          const stepId = pendingActionRef.current;
+          pendingActionRef.current = null;
+          if (stepId && onOpenActionStep) onOpenActionStep(stepId);
+        }}
+      >
         <DialogTrigger className="workflow-progress-open" render={<Button type="button" variant="outline" size="sm" />}>
           <span className="workflow-progress-open-label">{t("workflow.view_run_details")}</span>
           <DisclosureChevron size={ICON.md} aria-hidden="true" />
@@ -227,6 +270,7 @@ export function WorkflowProgress({ run, agentName, agentImage, canPrefillNextSte
           <DialogBackdrop className="dialog-backdrop" />
           <DialogViewport className="dialog-viewport workflow-run-viewport">
             <DialogContent className="dialog-modal workflow-run-dialog" initialFocus={headingRef}
+              finalFocus={() => !handoffToActionRef.current}
               data-dragging={dragY > 0 || undefined}
               style={dragY > 0 ? ({ transform: `translateY(${dragY}px)`, "--sheet-drag": `${dragY}px` } as CSSProperties) : undefined}>
               <header className="workflow-run-dialog-header" {...dragHandlers}>
@@ -240,9 +284,57 @@ export function WorkflowProgress({ run, agentName, agentImage, canPrefillNextSte
               <div ref={revealLiveStep} className="workflow-run-scroll" tabIndex={0} role="region" aria-label={t("workflow.run_steps")}>
                 <div className="workflow-run-dialog-summary">
                   <WorkflowRunSummary run={run} agentName={agentName} agentImage={agentImage} />
-                  {reason ? <p className="workflow-timeline-reason">{t(reason[0], reason[1])}</p> : null}
-                  {block?.kind === "result" && block.note ? <p className="workflow-timeline-meta">{block.note}</p> : null}
-                  {question?.question ? <p className="workflow-timeline-meta">{question.question}</p> : null}
+                  {singleAttention ? (
+                    <>
+                      {singleAttentionReason ? <p className="workflow-timeline-reason">{t(singleAttentionReason[0], singleAttentionReason[1])}</p> : null}
+                      {singleAttention.block?.kind === "result" && singleAttention.block.note ? <p className="workflow-timeline-meta">{singleAttention.block.note}</p> : null}
+                      {singleAttention.question?.question ? <p className="workflow-timeline-meta">{singleAttention.question.question}</p> : null}
+                      {singleAttention.waitingFor?.kind === "owner" ? (
+                        <div className="workflow-timeline-next">
+                          <span className="workflow-timeline-meta">{t(OWNER_WAIT_KEY[singleAttention.waitingFor.reason])}</span>
+                          {onOpenActionStep && singleAttention.action ? (
+                            <Button type="button" variant="outline" size="xs" onClick={() => handleOpenAction(singleAttention.action!.stepId)}>
+                              {t(ACTION_KEY[singleAttention.action.kind])}
+                            </Button>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </>
+                  ) : attention.length > 1 ? (
+                    <ul className="workflow-attention-list" aria-label={t("workflow.attention_summary_label")}>
+                      {attention.map(item => {
+                        const itemReason = item.block && blockKey(item.block);
+                        return (
+                          <li key={item.assignment.workItemId} className="workflow-attention-item">
+                            <div className="workflow-attention-copy">
+                              <button
+                                type="button"
+                                className="workflow-dependency-link"
+                                onClick={() => handleSelectStep(item.assignment.workflowStepId)}
+                              >
+                                {t("workflow.dependency_target", {
+                                  step: item.name,
+                                  agent: agentName(item.ownerAgentId),
+                                })}
+                              </button>
+                              <span className={itemReason ? "workflow-timeline-reason" : "workflow-timeline-meta"}>
+                                {itemReason
+                                  ? t(itemReason[0], itemReason[1])
+                                  : item.waitingFor?.kind === "owner"
+                                    ? t(OWNER_WAIT_KEY[item.waitingFor.reason])
+                                    : null}
+                              </span>
+                            </div>
+                            {onOpenActionStep && item.action ? (
+                              <Button type="button" variant="outline" size="xs" onClick={() => handleOpenAction(item.action!.stepId)}>
+                                {t(ACTION_KEY[item.action.kind])}
+                              </Button>
+                            ) : null}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : null}
                 </div>
                 <WorkflowGraph
                   mode="run"
@@ -260,6 +352,8 @@ export function WorkflowProgress({ run, agentName, agentImage, canPrefillNextSte
                   agentName={agentName}
                   agentImage={agentImage}
                   selectedStepId={selectedStepId}
+                  onSelectStep={handleSelectStep}
+                  onOpenActionStep={onOpenActionStep ? handleOpenAction : undefined}
                   canPrefillNextStep={canPrefillNextStep}
                   onPrefillNextStep={onPrefillNextStep ? (step) => {
                     setOpen(false);
@@ -281,30 +375,32 @@ export function WorkflowRunLedger({
   agentName,
   agentImage,
   selectedStepId,
+  onSelectStep,
+  onOpenActionStep,
   canPrefillNextStep = false,
   onPrefillNextStep,
-}: RunViewProps & { selectedStepId?: string | null }) {
+}: RunViewProps & {
+  selectedStepId?: string | null;
+  onSelectStep?: (stepId: string) => void;
+}) {
   const { t } = useTranslation();
-  const states = workflowStepStates(run);
-  const block = workflowBlock(run);
+  const details = workflowStepDetails(run);
   const groups = [...new Set(run.assignments.flatMap(item => item.workflowStageId ? [item.workflowStageId] : []))];
   const legacyParallel = run.parallelSteps && !groups.length && !run.assignments.some(item => item.workflowReview);
 
   return (
     <ol className="workflow-timeline">
-      {run.assignments.map((assignment, position) => {
-        const state = states[position];
+      {details.map(detail => {
+        const { assignment, position, state, waitingOn, waitingFor, block, action } = detail;
         const results = (run.attemptResults ?? []).filter(result => result.workflowStepId === assignment.workflowStepId);
         const currentResult = results.find(result => result.assignmentId === assignment.assignmentId);
         const role = assignment.workflowStageId
           ? t("workflow.parallel_group", { number: groups.indexOf(assignment.workflowStageId) + 1 })
           : assignment.workflowReview ? t("workflow.execution_review")
           : legacyParallel ? t(workflowParallelRoleKey(position)) : null;
-        const reason = state === "blocked" && block && !currentResult && position === run.currentIndex ? blockKey(block) : null;
-        const waitingOn = run.parallelSteps && state === "pending"
-          ? run.assignments.filter((item, index) => states[index] !== "done" && assignment.dependsOnWorkItemIds?.includes(item.workItemId))
-              .map(item => workflowStepName(run, item))
-          : [];
+        const reason = state === "blocked" && block && (block.kind !== "result" || currentResult?.status !== "blocked")
+          ? blockKey(block)
+          : null;
         const inputs = (result: WorkflowAttemptResult) => result.inputAssignmentIds?.flatMap(id => {
           const input = run.attemptResults?.find(item => item.assignmentId === id);
           const step = run.assignments.find(item => item.workflowStepId === input?.workflowStepId);
@@ -316,10 +412,11 @@ export function WorkflowRunLedger({
           <li key={assignment.workItemId} className="workflow-timeline-step" data-state={state}
             data-workflow-step-id={assignment.workflowStepId}
             data-selected={selectedStepId === assignment.workflowStepId ? "true" : undefined}
+            tabIndex={-1}
             aria-current={LIVE_STATES.has(state) && (!run.parallelSteps || position === run.currentIndex) ? "step" : undefined}>
             <div className="workflow-timeline-head">
               <span className="workflow-step-index tnum" aria-hidden="true">{position + 1}</span>
-              <span className="workflow-timeline-name">{workflowStepName(run, assignment)}</span>
+              <span className="workflow-timeline-name">{detail.name}</span>
               <span className="workflow-timeline-state">{t(STEP_STATE_KEY[state])}</span>
             </div>
             <p className="workflow-timeline-meta workflow-timeline-owner">
@@ -329,8 +426,48 @@ export function WorkflowRunLedger({
               {assignment.workflowAttempt > 1 ? ` · ${t("workflow.attempt", { attempt: assignment.workflowAttempt })}` : ""}
               {assignment.awaitApproval ? ` · ${t("workflow.gate_badge")}` : ""}
             </p>
-            {reason ? <p className="workflow-timeline-reason">{t(reason[0], reason[1])}</p> : null}
-            {waitingOn.length ? <p className="workflow-timeline-meta">{t("workflow.parallel_waiting_on", { steps: waitingOn.join(t("workflow.list_separator")) })}</p> : null}
+            {reason ? <p className="workflow-timeline-reason" data-block-kind={block?.kind}>{t(reason[0], reason[1])}</p> : null}
+            {waitingFor?.kind === "steps" && waitingOn.length ? (
+              <p className="workflow-timeline-meta workflow-timeline-waiting">
+                <span>{t("workflow.parallel_waiting_prefix")}</span>{" "}
+                {waitingOn.map((dep, index) => {
+                  const label = t("workflow.dependency_target", {
+                    step: dep.name,
+                    agent: agentName(dep.ownerAgentId),
+                  });
+                  return (
+                    <Fragment key={dep.workItemId}>
+                      {index > 0 ? <span>{t("workflow.list_separator")}</span> : null}
+                      {onSelectStep ? (
+                        <button
+                          type="button"
+                          className="workflow-dependency-link"
+                          data-dependency-step-id={dep.workflowStepId}
+                          onClick={() => onSelectStep(dep.workflowStepId)}
+                        >
+                          {label}
+                        </button>
+                      ) : <span>{label}</span>}
+                    </Fragment>
+                  );
+                })}
+              </p>
+            ) : null}
+            {waitingFor?.kind === "owner" ? (
+              <div className="workflow-timeline-next">
+                <span className="workflow-timeline-meta">{t(OWNER_WAIT_KEY[waitingFor.reason])}</span>
+                {onOpenActionStep && action ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    onClick={() => onOpenActionStep(action.stepId)}
+                  >
+                    {t(ACTION_KEY[action.kind])}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
             {results.map(result => (
               <AttemptResult
                 key={result.assignmentId}

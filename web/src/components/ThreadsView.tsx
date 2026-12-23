@@ -473,6 +473,18 @@ export function ThreadsView({
   const workflowOwnerWait = workflowNeedsOwner(workflowRun)
     && Boolean(currentUser.userId) && activeSession?.ownerUserId === currentUser.userId
     ? workflowRun : undefined;
+  const workflowPermissionPromptOpen = openPermissionRequests(activeSession).length > 0;
+  const [selectedWorkflowActionStep, setSelectedWorkflowActionStep] = useState<{ runId: string; stepId: string } | undefined>();
+  const [workflowSlipFocusKey, setWorkflowSlipFocusKey] = useState(0);
+  const handleOpenWorkflowActionStep = useCallback((stepId: string) => {
+    if (!workflowRun) return;
+    setSelectedWorkflowActionStep({ runId: workflowRun.workflowRunId, stepId });
+    setWorkflowSlipFocusKey((current) => current + 1);
+  }, [workflowRun]);
+  const handleSelectWorkflowActionStep = useCallback((stepId: string) => {
+    if (!workflowRun) return;
+    setSelectedWorkflowActionStep({ runId: workflowRun.workflowRunId, stepId });
+  }, [workflowRun]);
   const logicalAgentImages = useMemo(() => buildLogicalAgentImageMap(threadAgents), [threadAgents]);
   const activeLogicalAgent = useMemo(
     () => threadAgents.find((agent) => agent.id === activeLogicalAgentId && !agent.deletedAt),
@@ -874,6 +886,7 @@ export function ThreadsView({
               agentImage={(agentId) => logicalAgentImages[agentId]}
               canPrefillNextStep={Boolean(stepFollowUpsByRunId.get(workflowRun.attemptResults?.at(-1)?.runId ?? "")?.interactive)}
               onPrefillNextStep={handlePrefillNextStep}
+              onOpenActionStep={workflowOwnerWait && !workflowPermissionPromptOpen ? handleOpenWorkflowActionStep : undefined}
             />
           ) : null}
         </div>
@@ -1144,7 +1157,7 @@ export function ThreadsView({
           // overlap — a permission prompt needs a live run, a question a
           // settled one, a sent-back turn a parked one — and when they do,
           // the paused run goes first because it holds a computer.
-          prompt={openPermissionRequests(activeSession).length ? (
+          prompt={workflowPermissionPromptOpen ? (
             <PermissionPrompts
               requests={openPermissionRequests(activeSession)}
               agentLabel={(request) => labelForAgentRun(
@@ -1159,6 +1172,9 @@ export function ThreadsView({
               key={`${activeSession.id}:${workflowOwnerWait.workflowRunId}:${workflowOwnerWait.revision}`}
               sessionId={activeSession.id}
               run={workflowOwnerWait}
+              selectedStepId={selectedWorkflowActionStep?.runId === workflowOwnerWait.workflowRunId ? selectedWorkflowActionStep.stepId : undefined}
+              onSelectStep={handleSelectWorkflowActionStep}
+              focusRequestKey={workflowSlipFocusKey}
             />
           ) : awaitingDecision ? (
             <DecisionBar
