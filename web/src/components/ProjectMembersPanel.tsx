@@ -1,7 +1,5 @@
 "use client";
 
-import "../styles/features/agents.css";
-
 import { useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { agentModel } from "../lib/agentModels";

@@ -162,3 +162,14 @@
 @media (max-width: 820px) {
   .relay-empty { padding: var(--sp-6) var(--sp-4); }
 }
+
+.project-empty-hint {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-4);
+  border: var(--well-dashed);
+  border-radius: var(--r-3);
+  color: var(--ink-3);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-track);
+  line-height: var(--leading-normal);
+}

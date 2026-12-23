@@ -1,0 +1,51 @@
+.chat-source {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--ink-2);
+  font: var(--type-meta);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.chat-source svg {
+  color: var(--ink-3);
+}
+
+/* Addressed `@Agent` mentions inside a sent turn: pure typographic emphasis
+   (burnished bronze ink + semibold weight, no box or fill), matching Slack's
+   inline mention feel and keeping prose rhythm completely uninterrupted. */
+.msg-mention {
+  display: inline;
+  padding: 0;
+  background: transparent;
+  color: var(--mention-ink);
+  font-weight: 600;
+}
+
+.msg-mention-sigil {
+  font-weight: 500;
+}
+
+.msg-mention-interactive {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  vertical-align: baseline;
+  cursor: pointer;
+  transition: color var(--t-fast) var(--ease);
+}
+
+.msg-mention-interactive:hover {
+  color: var(--mention-ink-hover);
+  text-decoration: underline;
+  text-underline-offset: var(--sp-0-5);
+}
+
+.msg-mention-interactive:active {
+  color: var(--mention-ink-hover);
+}

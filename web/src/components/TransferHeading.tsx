@@ -1,3 +1,5 @@
+import "../styles/features/message-meta.css";
+
 import type { ReactNode } from "react";
 import { IdentityMark } from "./IdentityMark";
 import { ProfileImage } from "./ProfileImagePicker";

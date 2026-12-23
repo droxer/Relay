@@ -1,4 +1,4 @@
-import "../styles/features/chat.css";
+import "../styles/features/message-meta.css";
 import "../styles/features/markdown.css";
 
 import { lazy, Suspense, useState } from "react";

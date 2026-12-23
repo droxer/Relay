@@ -1,5 +1,3 @@
-import "../../styles/features/thread.css";
-
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { listDaemonNodes } from "../../api";
