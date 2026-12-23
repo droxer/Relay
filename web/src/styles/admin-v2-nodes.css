@@ -378,62 +378,6 @@
   margin: calc(-1 * var(--sp-1)) calc(-1 * var(--sp-2)) 0 auto;
 }
 
-/* ---- Computer presence (online / offline) --------------------------------
-   Brightness-tier liveness cue reused on the fleet card, list row, and assign
-   drawer. Online = a filled, calm dot (--ok, the quiet tier) with a slow
-   breathing halo — motion, not brightness, carries "alive". Offline = a
-   static, bright hollow ring (--err, the loud tier) reading as "dark / no
-   signal". Status tone lives on the dot only, never as a fill. */
-/* Offline is absence, not failure (see lib/statusTone.ts): the hollow ring
-   already says "not here" by shape, the way the runtime marks draw "No
-   signal". Painting it --err made every dark machine in the fleet look like
-   an incident, and disagreed with the pill's own neutral label beside it. */
-.adm-presence {
-  --presence: var(--ink-4);
-  position: relative;
-  display: inline-flex;
-  flex: none;
-  width: var(--dot);
-  height: var(--dot);
-}
-
-/* The dot itself: offline is a hollow ring, online fills in. */
-.adm-presence::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: var(--r-full);
-  border: var(--sp-hairline) solid var(--presence);
-  background: transparent;
-  transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
-}
-
-.adm-presence[data-online="true"] {
-  --presence: var(--ok);
-}
-
-/* Online fills in and breathes — reusing the app's shared pulse-ring
-   primitive (same expanding-ring motion as StatusPill and the chat/stream
-   live dots) at a slower cadence so presence reads as a heartbeat rather
-   than an alert. */
-.adm-presence[data-online="true"]::before {
-  background: var(--presence);
-  border-color: var(--presence);
-  --pulse-color: var(--presence);
-  animation: pulse-ring var(--t-pulse-calm) var(--ease) infinite;
-}
-
-/* Connected but still reconnecting (a poll or report channel is retrying):
-   the dot keeps its fill and takes the caution hue, and stops breathing —
-   calm motion would say "all well". */
-.adm-presence[data-online="true"][data-unsettled="true"] {
-  --presence: var(--warn);
-}
-
-.adm-presence[data-online="true"][data-unsettled="true"]::before {
-  animation: none;
-}
-
 /* Labeled presence pill — the explicit online/offline readout on the fleet
    card. The same dot (hue + breathing halo when online) now sits beside a
    sentence-case label on a quiet hairline pill, so liveness is readable at a

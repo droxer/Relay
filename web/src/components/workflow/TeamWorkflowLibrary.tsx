@@ -2,7 +2,6 @@
 
 import "../../styles/features/workflow.css";
 import "../../styles/features/collab-style.css";
-
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ListSkeleton } from "../ListSkeleton";

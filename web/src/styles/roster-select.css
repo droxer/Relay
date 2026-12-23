@@ -223,19 +223,3 @@
 [data-highlighted] .roster-option {
   --agent-pip-surface: color-mix(in srgb, var(--ink-1) 16%, var(--popover));
 }
-
-/* The model id is the only part of the meta line allowed to shrink: it
-   truncates with an ellipsis on a narrow rail or phone, but keeps a floor so
-   it never collapses to a bare "…". Colour and face are inherited from
-   .agent-meta, so both themes and density rungs follow the shared tokens. */
-.agent-meta-model {
-  min-width: 4ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.agent-meta-separator {
-  flex: none;
-  color: var(--ink-4);
-}

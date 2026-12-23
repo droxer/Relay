@@ -2041,6 +2041,14 @@ test("a task record on a phone docks its actions and opens More as a bottom shee
   await context.close();
 });
 
+async function resourceLabels(page: Page) {
+  const enabled = process.env.NEXT_PUBLIC_RELAY_CHANNELS_ENABLED;
+  const channels = enabled === undefined
+    ? await page.locator('.sidenav-panel a[href="/channels"]').count() > 0
+    : enabled === "1";
+  return ["Computers", "Skills", "Connections", ...(channels ? ["Channels"] : [])];
+}
+
 for (const expanded of [false, true]) {
   test(`the desktop rail groups Skills with Resources (${expanded ? "expanded" : "collapsed"})`, async ({ browser }, testInfo) => {
     const page = await openPage(browser, "/home", false, { "relay-web.sidenavExpanded": String(expanded) });
@@ -2050,7 +2058,7 @@ for (const expanded of [false, true]) {
     expect(await workforce.getByRole("link").evaluateAll(links => links.map(link => link.getAttribute("data-nav"))))
       .toEqual(["agents", "workflows"]);
     const resources = rail.getByRole("group", { name: "Resources", exact: true });
-    await expect(resources.getByRole("link")).toHaveText(["Computers", "Skills", "Connections"]);
+    await expect(resources.getByRole("link")).toHaveText(await resourceLabels(page));
     const skills = resources.getByRole("link", { name: "Skills", exact: true });
     await expect(skills).toBeVisible();
     await expect(skills).toHaveAttribute("href", "/skills");
@@ -2088,11 +2096,11 @@ test("the phone tab bar's More sheet sorts pages into the rail's sections", asyn
   await expect(sheet).toHaveCSS("opacity", "1");
 
   await expect(sheet.locator(".more-sheet-heading")).toHaveText(["Workspace", "Workforce", "Resources", "Manage"]);
-  await expect(sheet.locator(".more-sheet-nav a")).toHaveText(["Automations", "Agents", "Workflows", "Computers", "Skills", "Connections", "Settings"]);
+  await expect(sheet.locator(".more-sheet-nav a")).toHaveText(["Automations", "Agents", "Workflows", ...await resourceLabels(page), "Settings"]);
   await expect(sheet.getByRole("region", { name: "Workforce", exact: true }).getByRole("link"))
     .toHaveText(["Agents", "Workflows"]);
   await expect(sheet.getByRole("region", { name: "Resources", exact: true }).getByRole("link"))
-    .toHaveText(["Computers", "Skills", "Connections"]);
+    .toHaveText(await resourceLabels(page));
   await expect(sheet.locator(".more-sheet-search")).toHaveText("Find pages and actions");
   await expect(sheet.locator("button, a").last()).toHaveText("Sign out");
   for (const row of await sheet.locator(".more-sheet-row").evaluateAll((rows) => rows.map((element) => ({

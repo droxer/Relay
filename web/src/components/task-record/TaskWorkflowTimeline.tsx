@@ -1,7 +1,6 @@
 "use client";
 
 import "../../styles/features/direct-delegation.css";
-
 import { useCallback, useRef, useState } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";

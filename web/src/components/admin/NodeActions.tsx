@@ -20,7 +20,7 @@ import {
   ICON,
   NavMore,
 } from "../icons";
-import { copyText } from "./helpers";
+import { copyText } from "../../lib/clipboard";
 import { isPersonalComputer } from "../../lib/adminHelpers";
 
 interface NodeActionsProps {
@@ -46,8 +46,12 @@ export function NodeActions({ node, onReveal, onRename, onManageExecutors, onDel
   const canReveal = Boolean(onReveal) && !node.managedNodeId;
 
   async function handleCopyId() {
-    await copyText(node.id);
-    announce(t("admin.copied"));
+    try {
+      await copyText(node.id);
+      announce(t("admin.copied"));
+    } catch {
+      announce({ message: t("computer.copy_failed"), tone: "error" });
+    }
   }
 
   return (

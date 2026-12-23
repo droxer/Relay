@@ -47,7 +47,7 @@ import {
   StatusInfo,
 } from "./icons";
 import { omit } from "../lib/omit";
-import { copyText } from "./admin/helpers";
+import { copyText } from "../lib/clipboard";
 import { isNodeOnline, isPersonalComputer } from "../lib/adminHelpers";
 import { labelForExecutor } from "../lib/agentDisplayNames";
 import { normalizeDisabledAgentsPayload } from "../lib/manageExecutors";

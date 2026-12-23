@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { RelayEntry } from "../src/components/RelayEntry";
 import type { CurrentUser } from "../src/types";
 
@@ -42,6 +42,8 @@ vi.mock("../src/AuthenticatedApp", () => ({
   },
 }));
 
+// Finish transforming the signed-in bundle before the account-switch assertions start.
+beforeAll(async () => { await import("../src/App"); });
 beforeEach(() => { state.oldClient = null; window.history.replaceState(null, "", "/tasks"); });
 
 async function switchAccounts() {

@@ -1,8 +1,7 @@
 "use client";
 
-import "../../styles/features/workspace-dossier.css";
 import "../../styles/features/workspace-files.css";
-
+import "../../styles/features/workspace-dossier.css";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { compactDate, compactDueDate, taskAssigneeName } from "../../lib/workspaceFormat";

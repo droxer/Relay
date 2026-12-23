@@ -259,6 +259,34 @@ test("Agent Activity polls the head and loads older Threads only on request", as
   await expect(detail.getByRole("button", { name: older.title })).toBeVisible();
 });
 
+for (const [path, panel] of [["/tasks", ".tasks-workspace"], ["/automations", ".routine-page"]]) {
+  test(`${path} opens without downloading the editor or record view`, async ({ page }) => {
+    await page.addInitScript(installCommitCounter);
+    await mockApi(page);
+    const assets = watchStartupAssets(page);
+    await page.goto(path);
+    await expect(page.locator(panel).first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    const commits = await page.evaluate(() => (window as unknown as { __commits: { commits: number } }).__commits.commits);
+    test.info().annotations.push({ type: "startup-commits", description: String(commits) });
+    for (const extension of [".js", ".css"]) {
+      const files = [...assets].filter(([name]) => name.endsWith(extension));
+      expect(files.length).toBeGreaterThan(0);
+      let bytes = 0;
+      for (const [name, body] of files) {
+        const text = await body;
+        if (extension === ".js") {
+          for (const marker of ["task-board-drawer-form", "task-record-panel"]) {
+            expect(text.includes(marker), `${name} contains ${marker}`).toBe(false);
+          }
+        }
+        bytes += brotliCompressSync(text, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 5 } }).byteLength;
+      }
+      test.info().annotations.push({ type: `startup${extension}-brotli-bytes`, description: String(bytes) });
+    }
+  });
+}
+
 test("global Issues requests one filtered window at a time", async ({ page }) => {
   const requests: { layout: string | null; page: string | null; query: string | null; lanes: string | null }[] = [];
   const tasks = Array.from({ length: 54 }, (_, index) => ({

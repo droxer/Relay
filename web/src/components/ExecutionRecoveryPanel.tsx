@@ -1,6 +1,5 @@
-import "../styles/features/awaiting-input.css";
 import "../styles/features/recovery.css";
-
+import "../styles/features/awaiting-input.css";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { RelaySession, RelayTaskListItem } from "../types";

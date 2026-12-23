@@ -196,6 +196,7 @@ export const ICON = {
  *   xl  56  an empty state or a page hero
  */
 export const AVATAR = {
+  xs: 20,
   sm: 24,
   md: 32,
   lg: 40,

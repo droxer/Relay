@@ -96,36 +96,19 @@ describe("batch delete surface", () => {
       const source = await readFile(resolve(`web/src/components/${page}.tsx`), "utf8");
       assert.match(source, /deleteTasksMutation\.mutateAsync/, `${page} must delete through the batch mutation`);
       assert.match(source, /tone: "danger"/, `${page} must confirm a batch delete`);
-      assert.match(source, /for \(const id of succeeded\) next\.delete\(id\)/, `${page} must keep failed records selected`);
+      assert.match(source, /dropFromSelection\(succeeded\)/, `${page} must keep failed records selected`);
       assert.match(source, /<TaskSelectionBar/, `${page} must offer the batch action bar`);
     }
   });
 
-  it("acts only on records the board is still showing", async () => {
-    for (const page of ["BacklogPage", "RoutinesPage"]) {
-      const source = await readFile(resolve(`web/src/components/${page}.tsx`), "utf8");
-      assert.match(source, /pruneSelection\(selection, visibleIds\)/, `${page} must prune its selection`);
-      assert.match(source, /selectedTasks\(filteredTasks, visibleSelection\)/, `${page} must delete only visible records`);
-    }
-  });
-
-  it("wires batch update actions into tasks, project tasks, and automations", async () => {
+  it("uses the shared selection and batch actions on every board", async () => {
     for (const page of ["BacklogPage", "IssuesPage", "RoutinesPage"]) {
       const source = await readFile(resolve(`web/src/components/${page}.tsx`), "utf8");
-      assert.match(source, /useBatchUpdateTasksMutation/, `${page} must use the shared batch update mutation`);
-      assert.match(source, /selectRange\(/, `${page} must support Shift+click range selection`);
+      assert.match(source, /useTaskSelection\(\w+, visibleIds\)/, page);
+      assert.match(source, /useBatchUpdateTasksMutation/, page);
+      assert.match(source, /<BatchEditMenus/, page);
+      assert.equal(/<BatchEditMenus\s+routine\b/.test(source), page === "RoutinesPage", page);
     }
-    const routines = await readFile(resolve("web/src/components/RoutinesPage.tsx"), "utf8");
-    assert.match(routines, /<BatchRoutineStateButtons/, "RoutinesPage must offer enable/pause batch controls");
-    assert.match(routines, /<BatchTagsPopover/, "RoutinesPage must offer batch tags");
-    const issues = await readFile(resolve("web/src/components/IssuesPage.tsx"), "utf8");
-    assert.match(issues, /<BatchStatusMenu/, "IssuesPage must offer batch status");
-    assert.match(issues, /<BatchTagsPopover/, "IssuesPage must offer batch tags");
-    assert.match(issues, /<BatchDueMenu/, "IssuesPage must offer batch due date");
-    const backlog = await readFile(resolve("web/src/components/BacklogPage.tsx"), "utf8");
-    assert.match(backlog, /<BatchStatusMenu/, "BacklogPage must offer batch status");
-    assert.match(backlog, /<BatchTagsPopover/, "BacklogPage must offer batch tags");
-    assert.match(backlog, /<BatchDueMenu/, "BacklogPage must offer batch due date");
   });
 
   it("provides complete batch copy in every locale", async () => {

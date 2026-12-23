@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useRef, useState, type MouseEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiJson } from "../../api-client/client";
@@ -33,6 +34,7 @@ import {
   ActionCopy,
   ActionPrompt,
   AdminDelete,
+  AVATAR,
   ICON,
   StatusError,
   StatusOk,
@@ -371,7 +373,7 @@ export function ChannelDetail({
             <div className="adm-chat-bound-banner" role="region" aria-label={t("admin.v2.chat_project_bot_title")}>
               <div className="adm-chat-bound-banner-info">
                 {boundProject.botAgent?.profileImageUrl ? (
-                  <img
+                  <Image unoptimized width={AVATAR.md} height={AVATAR.md}
                     src={boundProject.botAgent.profileImageUrl}
                     alt=""
                     className="adm-chat-bound-avatar"

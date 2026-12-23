@@ -230,68 +230,6 @@
   color: var(--ink-2);
 }
 
-/* Runtime and model metadata on the Agents list. */
-.agent-meta {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  overflow: hidden;
-  gap: var(--sp-1-5);
-  color: var(--ink-3);
-  font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
-  white-space: nowrap;
-}
-
-/* Runtime reads as plain meta, not a boxed chip: the boxed treatment was
-   heavier than the agent name it annotates, and its 19px inset divider
-   cramped the label. */
-.agent-meta-runtime {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
-  color: var(--ink-3);
-  /* One size and one face for the whole meta line: the runtime rides the
-     same 12px compact-metadata rung as the computer names beside it. "Claude"
-     and "OpenCode" are product names, not identifiers, so they take the sans;
-     mono stays for code, ids, and measurements. */
-  font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
-}
-
-.agent-meta-runtime-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.agent-meta-computers {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.agent-meta-computer {
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
-  gap: var(--sp-1);
-}
-
-.agent-meta-computer > span:last-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.agent-meta-computer-separator {
-  margin-left: var(--sp-1-5);
-  color: var(--ink-4);
-}
-
 /* Chip geometry (inline-flex, --sp-1 gap, --sp-0-5/--sp-2 pad, the --line-1
    hairline, --r-2, overflow) is the neutral Badge variant's — it was restated
    here declaration for declaration. This badge departs from the variant in

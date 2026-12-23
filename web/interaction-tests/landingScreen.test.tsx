@@ -145,7 +145,7 @@ it("shows the add-computer install command in the hero with OS switch and copy",
   fireEvent.click(within(heroRegion).getByRole("button", { name: en.landing.install_copy }));
   expect(writeText).toHaveBeenCalledWith("curl -fsSL https://get-relay.cc/install.sh | bash");
 
-  fireEvent.click(within(heroRegion).getByRole("tab", { name: en.landing.install_windows }));
+  fireEvent.click(within(heroRegion).getByRole("button", { name: en.landing.install_windows, pressed: false }));
   expect(within(heroRegion).getByText("irm https://get-relay.cc/install.ps1 | iex")).toBeTruthy();
 });
 

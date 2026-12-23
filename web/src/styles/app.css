@@ -18,6 +18,7 @@
 @import "./workspace.css" layer(relay);
 @import "./github-issue.css" layer(relay);
 @import "./task-status.css" layer(relay);
+@import "./agent-meta.css" layer(relay);
 @import "./roster-select.css" layer(relay);
 @import "./task-tags.css" layer(relay);
 @import "./list-sort.css" layer(relay);
@@ -29,6 +30,7 @@
 @import "./command.css" layer(relay);
 @import "./notifications.css" layer(relay);
 @import "./dialog.css" layer(relay);
+@import "./task-review-dialog.css" layer(relay);
 @import "./section-rail.css" layer(relay);
 @import "./admin-v2-drawers.css" layer(relay);
 @import "./mobile-overlays.css" layer(relay);

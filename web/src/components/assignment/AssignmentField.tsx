@@ -1,5 +1,6 @@
 "use client";
 
+import "../../styles/features/task-drawer.css";
 import { type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Field } from "@/components/ui/field";

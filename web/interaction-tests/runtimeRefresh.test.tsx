@@ -18,3 +18,24 @@ it("disables unsupported and offline computers", () => {
   view.rerender(<RuntimeRefreshButton nodeId="node-1" online supported={false} busy={false} />);
   expect(screen.getByRole("button").hasAttribute("disabled")).toBe(true);
 });
+
+it("uses the latest callback without restarting a pending or completed refresh", async () => {
+  const pending = Promise.withResolvers<{ status: "completed" }>();
+  vi.mocked(requestRuntimeRefresh).mockResolvedValue({ commandId: "refresh-2" });
+  vi.mocked(getRuntimeRefresh).mockReturnValue(pending.promise);
+  const first = vi.fn();
+  const latest = vi.fn();
+  const button = (onRefreshed: () => void) => (
+    <RuntimeRefreshButton nodeId="node-1" online supported busy={false} onRefreshed={onRefreshed} />
+  );
+  const view = render(button(first));
+  fireEvent.click(screen.getByRole("button"));
+  await waitFor(() => expect(getRuntimeRefresh).toHaveBeenCalledTimes(1));
+  view.rerender(button(latest));
+  pending.resolve({ status: "completed" });
+  await screen.findByText("computer.refresh_completed");
+  view.rerender(button(first));
+  expect(first).not.toHaveBeenCalled();
+  expect(latest).toHaveBeenCalledTimes(1);
+  expect(getRuntimeRefresh).toHaveBeenCalledTimes(1);
+});

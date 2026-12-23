@@ -1,7 +1,6 @@
 "use client";
 
 import "../styles/features/admin-v2-provision.css";
-
 import { forwardRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { ComputerOwnership } from "../lib/createAgent";
