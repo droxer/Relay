@@ -11,7 +11,12 @@ import {
   type WorkflowGraphStageNode,
   type WorkflowGraphStepItem,
 } from "../../lib/workflowGraph";
-import type { WorkflowStepState } from "../../lib/workflowRuns";
+import {
+  workflowStepDetails,
+  type WorkflowBlock,
+  type WorkflowStepDetail,
+  type WorkflowStepState,
+} from "../../lib/workflowRuns";
 import {
   ComposerPermissionShield,
   ICON,
@@ -73,6 +78,40 @@ function aggregateGroupState(steps: readonly WorkflowGraphStepItem[]): WorkflowS
   return "pending";
 }
 
+function stepBlockText(t: (key: string, options?: Record<string, unknown>) => string, block: WorkflowBlock): string {
+  switch (block.kind) {
+    case "admission": return t("workflow.block_admission", { detail: block.detail });
+    case "interrupted": return t("workflow.block_interrupted");
+    case "rejected": return t("workflow.block_rejected");
+    default: return t(`workflow.reason.${block.reason}`);
+  }
+}
+
+function stepDetailSummary(
+  t: (key: string, options?: Record<string, unknown>) => string,
+  detail: WorkflowStepDetail | undefined,
+  agentName: (agentId: string) => string,
+): string | undefined {
+  if (!detail) return undefined;
+  if (detail.block) return stepBlockText(t, detail.block);
+  if (detail.waitingFor?.kind === "owner") {
+    return t(
+      detail.waitingFor.reason === "approval"
+        ? "workflow.waiting_owner_approval"
+        : detail.waitingFor.reason === "input"
+          ? "workflow.waiting_owner_input"
+          : "workflow.waiting_owner_blocked",
+    );
+  }
+  if (detail.waitingFor?.kind === "steps" && detail.waitingOn.length) {
+    const steps = detail.waitingOn
+      .map(dep => t("workflow.dependency_target", { step: dep.name, agent: agentName(dep.ownerAgentId) }))
+      .join(t("workflow.list_separator"));
+    return t("workflow.parallel_waiting_on", { steps });
+  }
+  return undefined;
+}
+
 function clampZoom(value: number): number {
   return Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, value)) * 100) / 100;
 }
@@ -107,6 +146,11 @@ export function WorkflowGraph(props: WorkflowGraphProps) {
       ? buildRunGraph(props.run, options)
       : buildDefinitionGraph(props.steps, options);
   }, [props, collapsedOverrides]);
+
+  const detailsByStepId = useMemo(() => {
+    if (props.mode !== "run") return null;
+    return new Map(workflowStepDetails(props.run).map(detail => [detail.assignment.workflowStepId, detail]));
+  }, [props]);
 
   const toggleGroup = useCallback((stageId: string, currentlyCollapsed: boolean) => {
     setCollapsedOverrides(prev => {
@@ -267,6 +311,7 @@ export function WorkflowGraph(props: WorkflowGraphProps) {
                 stage={stage}
                 isRun={isRun}
                 selectedStepId={selectedStepId}
+                detailsByStepId={detailsByStepId}
                 agentName={agentName}
                 agentImage={agentImage}
                 onSelectStep={onSelectStep}
@@ -324,6 +369,7 @@ function WorkflowGraphStage({
   stage,
   isRun,
   selectedStepId,
+  detailsByStepId,
   agentName,
   agentImage,
   onSelectStep,
@@ -332,6 +378,7 @@ function WorkflowGraphStage({
   stage: WorkflowGraphStageNode;
   isRun: boolean;
   selectedStepId?: string | null;
+  detailsByStepId: ReadonlyMap<string, WorkflowStepDetail> | null;
   agentName: (agentId: string) => string;
   agentImage?: (agentId: string) => string | null | undefined;
   onSelectStep?: (stepId: string) => void;
@@ -350,7 +397,8 @@ function WorkflowGraphStage({
     const selected = selectedStepId === step.id;
     const owner = agentName(step.agentId);
     const stateLabel = step.state ? t(STEP_STATE_KEY[step.state]) : undefined;
-    const ariaLabel = [step.name, stateLabel, owner].filter(Boolean).join(" · ");
+    const extra = stepDetailSummary(t, detailsByStepId?.get(step.id), agentName);
+    const ariaLabel = [step.name, stateLabel, owner, extra].filter(Boolean).join(" · ");
 
     const nodeContent = (
       <>
@@ -459,7 +507,8 @@ function WorkflowGraphStage({
               const selected = selectedStepId === step.id;
               const owner = agentName(step.agentId);
               const stateLabel = step.state ? t(STEP_STATE_KEY[step.state]) : undefined;
-              const ariaLabel = [step.name, stateLabel, owner].filter(Boolean).join(" · ");
+              const extra = stepDetailSummary(t, detailsByStepId?.get(step.id), agentName);
+              const ariaLabel = [step.name, stateLabel, owner, extra].filter(Boolean).join(" · ");
               const rowContent = (
                 <>
                   <span className="workflow-graph-node-lead">

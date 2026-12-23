@@ -202,3 +202,148 @@ it("submits a workflow question answer on Enter and keeps Shift+Enter for a newl
   );
   await waitFor(() => expect(field.value).toBe(""));
 });
+
+it("shows clickable serial dependency targets and hides owner actions for non-owners", () => {
+  const onSelectStep = vi.fn();
+  const onOpenActionStep = vi.fn();
+  const blocked = run({
+    status: "blocked",
+    currentIndex: 0,
+    attemptResults: [{
+      workflowStepId: "design", workflowAttempt: 1, assignmentId: "design-a1", runId: "r1", commandId: "c1",
+      timestamp: "2026-11-16T00:00:00Z", status: "blocked", reason: "workflow_execution_failed", outputs: {},
+    }],
+  });
+
+  // Owner view: retry jump button is shown for blocked step, dependency button jumps to Design.
+  const { rerender } = render(
+    <WorkflowRunLedger
+      run={blocked}
+      agentName={(id) => `name:${id}`}
+      onSelectStep={onSelectStep}
+      onOpenActionStep={onOpenActionStep}
+    />,
+  );
+  const depButton = screen.getByRole("button", { name: "workflow.dependency_target" });
+  fireEvent.click(depButton);
+  expect(onSelectStep).toHaveBeenCalledWith("design");
+
+  const retryJump = screen.getByRole("button", { name: "workflow.action_go_retry" });
+  fireEvent.click(retryJump);
+  expect(onOpenActionStep).toHaveBeenCalledWith("design");
+
+  // Non-owner view: wait text stays visible, action button disappears.
+  rerender(
+    <WorkflowRunLedger
+      run={blocked}
+      agentName={(id) => `name:${id}`}
+      onSelectStep={onSelectStep}
+    />,
+  );
+  expect(screen.getByText("workflow.waiting_owner_blocked")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "workflow.action_go_retry" })).toBeNull();
+});
+
+it("shows independent block reasons for parallel branches and lists all unfinished synthesis dependencies", () => {
+  const onSelectStep = vi.fn();
+  const branchA = { ...assignment("branch-a"), workItemId: "w-a", workflowReadOnly: true, dependsOnWorkItemIds: [] };
+  const branchB = { ...assignment("branch-b"), workItemId: "w-b", workflowReadOnly: true, dependsOnWorkItemIds: [] };
+  const synth = { ...assignment("synth"), workItemId: "w-s", dependsOnWorkItemIds: ["w-a", "w-b"] };
+  const parallelRun: WorkflowRun = {
+    workflowRunId: "run-p",
+    teamSnapshot: {
+      id: "team-1",
+      name: "Parallel",
+      workflowSteps: [
+        { id: "branch-a", name: "Branch A", agentId: "agent-a", instructions: "a", acceptanceCriteria: [], requiresApproval: false },
+        { id: "branch-b", name: "Branch B", agentId: "agent-b", instructions: "b", acceptanceCriteria: [], requiresApproval: false },
+        { id: "synth", name: "Synthesis", agentId: "agent-s", instructions: "s", acceptanceCriteria: [], requiresApproval: false },
+      ],
+    },
+    assignments: [branchA, branchB, synth],
+    currentIndex: 0,
+    revision: 3,
+    status: "blocked",
+    admissionError: "global-should-not-leak",
+    parallelSteps: { "branch-a": "blocked", "branch-b": "blocked", synth: "pending" },
+    parallelAdmissionErrors: { "branch-a": "node-offline" },
+    gateDecisions: [],
+    attemptResults: [{
+      workflowStepId: "branch-b", workflowAttempt: 1, assignmentId: "branch-b-a1", runId: "r-b", commandId: "c-b",
+      timestamp: "2026-11-16T00:00:00Z", status: "blocked", reason: "workflow_outputs_required", outputs: {},
+    }],
+    startedAt: "2026-11-16T00:00:00Z",
+  };
+
+  render(<WorkflowRunLedger run={parallelRun} agentName={(id) => id} onSelectStep={onSelectStep} />);
+  expect(screen.getByText("workflow.block_admission")).toBeTruthy();
+  expect(screen.getByText("workflow.reason.workflow_outputs_required")).toBeTruthy();
+  const synthRow = document.querySelector('[data-workflow-step-id="synth"]')!;
+  const depButtons = within(synthRow as HTMLElement).getAllByRole("button");
+  expect(depButtons.map(button => button.getAttribute("data-dependency-step-id"))).toEqual(["branch-a", "branch-b"]);
+  fireEvent.click(depButtons[1]);
+  expect(onSelectStep).toHaveBeenCalledWith("branch-b");
+});
+
+it("clears the current block reason after retry while keeping failed attempt history", () => {
+  const retried = run({
+    status: "ready",
+    currentIndex: 0,
+    admissionError: "old-admission-error",
+    assignments: [assignment("design", 2), assignment("deploy", 1, true)],
+    attemptResults: [{
+      workflowStepId: "design", workflowAttempt: 1, assignmentId: "design-a1", runId: "r1", commandId: "c1",
+      timestamp: "2026-11-16T00:00:00Z", status: "blocked", reason: "workflow_execution_failed", outputs: {},
+    }],
+  });
+  render(<WorkflowRunLedger run={retried} agentName={(id) => id} />);
+  const designRow = document.querySelector('[data-workflow-step-id="design"]') as HTMLElement;
+  expect(within(designRow).queryByText("workflow.block_admission")).toBeNull();
+  expect(within(designRow).queryByText("workflow.waiting_owner_blocked")).toBeNull();
+  expect(within(designRow).getByText("workflow.reason.workflow_execution_failed")).toBeTruthy();
+  expect(within(designRow).getByTestId("workflow-attempt").getAttribute("data-attempt")).toBe("1");
+});
+
+it("honors selectedStepId and focusRequestKey in WorkflowSlip for parallel runs", async () => {
+  const branchA = { ...assignment("branch-a"), workItemId: "w-a", workflowReadOnly: true, dependsOnWorkItemIds: [] };
+  const branchB = { ...assignment("branch-b", 1, true), workItemId: "w-b", workflowReadOnly: true, dependsOnWorkItemIds: [] };
+  const parallelWait: WorkflowRun = {
+    workflowRunId: "run-p",
+    teamSnapshot: {
+      id: "team-1",
+      name: "Parallel",
+      workflowSteps: [
+        { id: "branch-a", name: "Branch A", agentId: "agent-a", instructions: "a", acceptanceCriteria: [], requiresApproval: false },
+        { id: "branch-b", name: "Branch B", agentId: "agent-b", instructions: "b", acceptanceCriteria: ["ok"], requiresApproval: true },
+      ],
+    },
+    assignments: [branchA, branchB],
+    currentIndex: 0,
+    revision: 5,
+    status: "blocked",
+    parallelSteps: { "branch-a": "blocked", "branch-b": "awaiting_approval" },
+    parallelAdmissionErrors: { "branch-a": "node-offline" },
+    gateDecisions: [],
+    startedAt: "2026-11-16T00:00:00Z",
+  };
+  const decide = vi.fn().mockResolvedValue(undefined);
+  render(
+    <WorkflowSlip
+      run={parallelWait}
+      decide={decide}
+      focusOnMount={false}
+      selectedStepId="branch-b"
+      focusRequestKey={1}
+    />,
+  );
+  const slip = screen.getByRole("region", { name: "workflow.gate_title" });
+  expect(document.activeElement).toBe(within(slip).getByRole("heading"));
+  fireEvent.click(screen.getByText("workflow.approve").closest("button")!);
+  await waitFor(() => expect(decide).toHaveBeenCalledWith("approve", {
+    workflowRunId: "run-p",
+    workflowStepId: "branch-b",
+    workflowAttempt: 1,
+    assignmentId: "branch-b-a1",
+    expectedRevision: 5,
+  }));
+});
