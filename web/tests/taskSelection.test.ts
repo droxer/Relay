@@ -188,7 +188,7 @@ describe("batch delete surface", () => {
         "batch_tags_suggestions",
         "batch_tags_apply_all",
         "batch_tags_readonly",
-        "batch_tags_partial",
+        "batch_tags_partial_other",
         "batch_due",
         "error_github_read_only",
         "toast_bulk_skipped",

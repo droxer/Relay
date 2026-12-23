@@ -1030,7 +1030,7 @@
     "batch_tags_suggestions": "添加标签",
     "batch_tags_apply_all": "将 {{tag}} 添加到全部所选项",
     "batch_tags_readonly": "同步的 GitHub 问题不可编辑标签",
-    "batch_tags_partial": "仅适用于 {{count}} 个可编辑项",
+    "batch_tags_partial_other": "仅适用于 {{count}} 个可编辑项",
     "batch_due": "截止日期",
     "error_github_read_only": "同步的 GitHub 问题不可编辑标签。",
     "toast_bulk_status_other": "已将 {{count}} 个任务设为{{status}}。",
