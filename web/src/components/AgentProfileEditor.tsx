@@ -1,5 +1,7 @@
 "use client";
 
+import "../styles/features/workspace-dossier.css";
+
 import { useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
