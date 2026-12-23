@@ -114,7 +114,7 @@ interface RoutineCellState {
   t: TFunction;
   selectAll: ReactNode;
   selection: ReadonlySet<string>;
-  onToggleSelect: (taskId: string) => void;
+  onToggleSelect: (taskId: string, shiftKey?: boolean) => void;
   onSort: (key: RoutineSortKey) => void;
   stateFor: (task: RelayTaskListItem) => RoutineListState;
   assignmentFor: (task: RelayTaskListItem) => RoutineAssignment;
@@ -162,7 +162,7 @@ export function RoutineTable({
   /** The select-all control, built by the page against its own selection. */
   selectAll: ReactNode;
   selection: ReadonlySet<string>;
-  onToggleSelect: (taskId: string) => void;
+  onToggleSelect: (taskId: string, shiftKey?: boolean) => void;
   stateFor: (task: RelayTaskListItem) => RoutineListState;
   assignmentFor: (task: RelayTaskListItem) => RoutineAssignment;
   handlersFor: (task: RelayTaskListItem) => RoutineHandlers;
@@ -219,7 +219,7 @@ export function RoutineTable({
               className="backlog-select-box"
               checked={selected.has(task.id)}
               label={say("routine.select_routine", { title: task.title })}
-              onCheckedChange={() => toggle(task.id)}
+              onCheckedChange={(shiftKey) => shiftKey ? toggle(task.id, true) : toggle(task.id)}
             />
           );
         }}</RoutineCells.Read>,

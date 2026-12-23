@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
@@ -23,17 +23,26 @@ export function TaskSelectCheckbox({
   checked: boolean;
   label: string;
   className?: string;
-  onCheckedChange: () => void;
+  onCheckedChange: (shiftKey?: boolean) => void;
 }) {
+  const shiftRef = useRef(false);
   return (
     <Checkbox
       className={className}
       checked={checked}
       aria-label={label}
       // The row/card behind this control opens the edit drawer on click; the
-      // checkbox must pick the record, not also open it.
-      onClick={(event) => event.stopPropagation()}
-      onCheckedChange={() => onCheckedChange()}
+      // checkbox must pick the record, not also open it. Capture Shift so the
+      // owning list can select a contiguous range.
+      onClick={(event) => {
+        event.stopPropagation();
+        shiftRef.current = event.shiftKey;
+      }}
+      onCheckedChange={() => {
+        const shift = shiftRef.current;
+        shiftRef.current = false;
+        onCheckedChange(shift);
+      }}
     />
   );
 }
@@ -80,9 +89,10 @@ export function TaskSelectionBar({
   onClear: () => void;
   deleteLabel: string;
   selectedLabel?: string;
-  /** Surface-specific batch actions (Issues' move-to-project), set before Clear. */
+  /** Surface-specific batch actions (status, priority, assign, move…), set before Clear. */
   actions?: ReactNode;
   recovery?: ReactNode;
+  /** True when a non-delete batch operation is running, so the Delete button stays idle-labelled. */
   moving?: boolean;
 }) {
   const { t } = useTranslation();
@@ -94,6 +104,7 @@ export function TaskSelectionBar({
       <div className="task-selection-actions">
         {recovery}
         {actions}
+        {actions ? <span className="task-selection-divider" aria-hidden="true" /> : null}
         <Button variant="ghost" type="button" onClick={onClear} disabled={deleting}>
           {t("backlog.clear_selection")}
         </Button>

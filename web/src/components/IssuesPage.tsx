@@ -11,7 +11,7 @@ import { SectionShell, SectionRailPanel } from "./SectionShell";
 import { ListSkeleton } from "./ListSkeleton";
 import { useCallback, memo, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useUpdateTaskMutation, useDeleteTasksMutation } from "../hooks/mutations/useTaskMutations";
+import { useBatchUpdateTasksMutation, useUpdateTaskMutation, useDeleteTasksMutation } from "../hooks/mutations/useTaskMutations";
 import { useIssuesPage } from "../hooks/useIssuesPage";
 import { useInlineTaskEdits } from "../hooks/useInlineTaskEdits";
 import { projectReadOnly } from "../lib/projectPage";
@@ -59,11 +59,19 @@ import { taskCreateIntent } from "../lib/taskCreateIntent";
 import { taskAgentDisplayName, taskAssigneeLabel, taskAssigneeRole, teamReady } from "../lib/taskAssignment";
 import { taskRef } from "../lib/taskRef";
 import {
+  buildAssignmentBatchUpdates,
+  buildDueDateBatchUpdates,
+  buildPriorityBatchUpdates,
+  buildStatusBatchUpdates,
+  buildTagBatchUpdates,
+} from "../lib/batchTaskActions";
+import {
   batchOutcome,
   EMPTY_TASK_SELECTION,
   pruneSelection,
   selectedTasks,
   selectionCheckState,
+  selectRange,
   toggleAllSelected,
   toggleSelected,
   type TaskSelection,
@@ -77,7 +85,8 @@ import { TaskDrawer } from "./task-board/TaskDrawer";
 import { TaskRecordView } from "./task-record/TaskRecordView";
 import { BacklogFiltersBar, BacklogViewToggle } from "./task-board/BacklogChrome";
 import { BacklogBoard } from "./task-board/BacklogBoard";
-import { BatchRecovery, type BatchFailures } from "./task-board/BatchFailures";
+import { BatchRecovery, type BatchFailures, type BatchUpdateAction } from "./task-board/BatchFailures";
+import { BatchAssigneeMenu, BatchDueMenu, BatchPriorityMenu, BatchStatusMenu, BatchTagsPopover } from "./task-board/BatchTaskActions";
 import { TaskSelectAllCheckbox, TaskSelectionBar } from "./task-board/TaskSelection";
 import {
   activeFilterCount,
@@ -144,6 +153,7 @@ function IssuesPageView({
 }) {
   const { t } = useTranslation();
   const { announce, confirm } = useDialogs();
+  const batchUpdateMutation = useBatchUpdateTasksMutation();
   const updateTaskMutation = useUpdateTaskMutation();
   const deleteTasksMutation = useDeleteTasksMutation();
   const inlineEdits = useInlineTaskEdits();
@@ -197,8 +207,9 @@ function IssuesPageView({
   const drawerRecordId = recordMirror.record;
   const [failures, setFailures] = useState<BatchFailures | null>(null);
   const [selection, setSelection] = useState<TaskSelection>(EMPTY_TASK_SELECTION);
-  const [batchAction, setBatchAction] = useState<"move" | "delete" | null>(null);
+  const [batchAction, setBatchAction] = useState<"move" | "update" | "delete" | null>(null);
   const batchBusy = batchAction !== null;
+  const selectionAnchorRef = useRef<string | null>(null);
 
   const projectName = useMemo(() => {
     const names = new Map(projects.map((project) => [project.id, project.name]));
@@ -282,11 +293,25 @@ function IssuesPageView({
     () => (board ? TASK_FLOW_STAGES.flatMap((status) => pagedLanes[status].items) : listPage.items),
     [board, pagedLanes, listPage.items],
   );
-  const visibleIds = useMemo(() => onScreen.map((task) => task.id), [onScreen]);
+  const visibleIds = useMemo(() => {
+    const readOnlyProjects = new Set(
+      projects.filter((project) => projectReadOnly(project)).map((project) => project.id),
+    );
+    return onScreen
+      .filter((task) => !task.projectId || !readOnlyProjects.has(task.projectId))
+      .map((task) => task.id);
+  }, [onScreen, projects]);
   const visibleSelection = useMemo(() => pruneSelection(selection, visibleIds), [selection, visibleIds]);
   const selected = useMemo(() => selectedTasks(onScreen, visibleSelection), [onScreen, visibleSelection]);
   const movable = selected.filter((task) => issueNeedsProject(task) && task.status !== "done");
   const openProjects = projects.filter((project) => project.enabled && !project.archivedAt);
+
+  function toggleTaskSelect(taskId: string, shiftKey?: boolean): void {
+    setSelection((current) => shiftKey
+      ? selectRange(current, visibleIds, selectionAnchorRef.current, taskId)
+      : toggleSelected(current, taskId));
+    selectionAnchorRef.current = taskId;
+  }
 
   const openCreate = () => openForm({ ...emptyBacklogForm(currentUser), projectId: projectFilter ?? undefined });
 
@@ -346,6 +371,54 @@ function IssuesPageView({
       for (const id of ids) next.delete(id);
       return next;
     });
+  }
+
+  async function applyBatchUpdate(action: BatchUpdateAction, targets = selected): Promise<void> {
+    if (!targets.length || batchBusy) return;
+    const plan = action.kind === "status"
+      ? buildStatusBatchUpdates(targets, action.status)
+      : action.kind === "priority"
+        ? buildPriorityBatchUpdates(targets, action.priority)
+        : action.kind === "assignment"
+          ? buildAssignmentBatchUpdates(targets, action.change)
+          : action.kind === "tags"
+            ? buildTagBatchUpdates(targets, action.mode, action.tag)
+            : action.kind === "dueDate"
+              ? buildDueDateBatchUpdates(targets, action.dueDate)
+              : { updates: [], skipped: targets.length };
+    if (!plan.updates.length) return;
+    setBatchAction("update");
+    try {
+      const { succeeded, failed } = await batchUpdateMutation.mutateAsync({ updates: plan.updates });
+      setFailures(failed.length ? { failed, update: action } : null);
+      if (!failed.length && succeeded.length) {
+        const message = action.kind === "status"
+          ? t("backlog.toast_bulk_status", { count: succeeded.length, status: t(`backlog.statuses.${action.status}`) })
+          : action.kind === "priority"
+            ? t("backlog.toast_bulk_priority", { count: succeeded.length, priority: t(`backlog.priorities.${action.priority}`) })
+            : action.kind === "assignment"
+              ? action.change.kind === "none"
+                ? t("backlog.toast_bulk_unassigned", { count: succeeded.length })
+                : t("backlog.toast_bulk_assigned", { count: succeeded.length, name: action.label ?? "" })
+              : action.kind === "tags"
+                ? t(action.mode === "add" ? "backlog.toast_bulk_tag_added" : "backlog.toast_bulk_tag_removed", { count: succeeded.length, tag: action.tag })
+                : action.kind === "dueDate"
+                  ? action.dueDate
+                    ? t("backlog.toast_bulk_due_set", { count: succeeded.length, date: action.dueDate })
+                    : t("backlog.toast_bulk_due_cleared", { count: succeeded.length })
+                  : "";
+        if (message) {
+          announce({
+            message: plan.skipped > 0 ? `${message} ${t("backlog.toast_bulk_skipped", { count: plan.skipped })}` : message,
+            tone: "success",
+          });
+        }
+      }
+    } catch {
+      // The mutation's onError toasts; the selection stays for a retry.
+    } finally {
+      setBatchAction(null);
+    }
   }
 
   async function moveSelected(projectId: string, targets = movable): Promise<void> {
@@ -499,8 +572,9 @@ function IssuesPageView({
                 return {
                   task,
                   projectName: context.projectName,
+                  readOnly: context.readOnly,
                   selected: visibleSelection.has(task.id),
-                  onToggleSelect: () => setSelection((current) => toggleSelected(current, task.id)),
+                  onToggleSelect: (shiftKey?: boolean) => toggleTaskSelect(task.id, shiftKey),
                   agentDisplayName: context.agentDisplayName,
                   agentImageUrl: context.agentImageUrl,
                   agentRole: taskAssigneeRole(task, logicalAgents),
@@ -526,11 +600,14 @@ function IssuesPageView({
                   <TaskSelectAllCheckbox
                     state={selectionCheckState(visibleSelection, visibleIds)}
                     label={t("issues.select_all")}
-                    onToggle={() => setSelection((current) => toggleAllSelected(current, visibleIds))}
+                    onToggle={() => {
+                      selectionAnchorRef.current = null;
+                      setSelection((current) => toggleAllSelected(current, visibleIds));
+                    }}
                   />
                 )}
                 selectedIds={visibleSelection}
-                onToggleSelect={(taskId) => setSelection((current) => toggleSelected(current, taskId))}
+                onToggleSelect={toggleTaskSelect}
                 contextFor={rowContext}
                 onOpenIssue={onOpenRecord}
                 edits={phone ? null : inlineEdits}
@@ -543,25 +620,59 @@ function IssuesPageView({
           <TaskSelectionBar
             count={visibleSelection.size}
             deleting={batchBusy}
-            moving={batchAction === "move"}
+            moving={batchAction === "move" || batchAction === "update"}
             deleteLabel={t("backlog.delete_selected")}
             onDelete={() => { void deleteSelected(); }}
-            onClear={() => { setFailures(null); setSelection(EMPTY_TASK_SELECTION); }}
+            onClear={() => { selectionAnchorRef.current = null; setFailures(null); setSelection(EMPTY_TASK_SELECTION); }}
             recovery={<BatchRecovery result={failures} busy={batchBusy}
               targets={failures?.projectId ? movable : selected}
               destination={openProjects.find(project => project.id === failures?.projectId)?.name}
-              onRetry={tasks => { void (failures?.projectId ? moveSelected(failures.projectId, tasks) : deleteSelected(tasks)); }}
+              onRetry={tasks => {
+                void (failures?.projectId
+                  ? moveSelected(failures.projectId, tasks)
+                  : failures?.update
+                    ? applyBatchUpdate(failures.update, tasks)
+                    : deleteSelected(tasks));
+              }}
             />}
-            actions={movable.length ? (
-              <Select value="" onValueChange={(value) => { if (value) void moveSelected(value); }}>
-                <SelectTrigger className="issues-move" aria-label={t("issues.move_to_project")} disabled={batchBusy || !openProjects.length}>
-                  <SelectValue>{() => t("issues.move_count", { count: movable.length })}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {openProjects.map((project) => <SelectItem key={project.id} value={project.id}>{project.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            ) : null}
+            actions={(
+              <>
+                <BatchStatusMenu tasks={selected} disabled={batchBusy}
+                  onSelect={(status) => { void applyBatchUpdate({ kind: "status", status }); }} />
+                <BatchPriorityMenu tasks={selected} disabled={batchBusy}
+                  onSelect={(priority) => { void applyBatchUpdate({ kind: "priority", priority }); }} />
+                <BatchAssigneeMenu
+                  tasks={selected}
+                  projects={projects}
+                  agents={logicalAgents}
+                  teams={teams}
+                  assigneeUserId={currentUser.userId ?? currentUser.username}
+                  disabled={batchBusy}
+                  onSelect={(change, label) => { void applyBatchUpdate({ kind: "assignment", change, label }); }}
+                />
+                <BatchTagsPopover
+                  tasks={selected}
+                  suggestions={tagOptions}
+                  disabled={batchBusy}
+                  onSelect={(mode, tag) => { void applyBatchUpdate({ kind: "tags", mode, tag }); }}
+                />
+                <BatchDueMenu
+                  tasks={selected}
+                  disabled={batchBusy}
+                  onSelect={(dueDate) => { void applyBatchUpdate({ kind: "dueDate", dueDate }); }}
+                />
+                {movable.length ? (
+                  <Select value="" onValueChange={(value) => { if (value) void moveSelected(value); }}>
+                    <SelectTrigger className="issues-move" aria-label={t("issues.move_to_project")} disabled={batchBusy || !openProjects.length}>
+                      <SelectValue>{() => t("issues.move_count", { count: movable.length })}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {openProjects.map((project) => <SelectItem key={project.id} value={project.id}>{project.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                ) : null}
+              </>
+            )}
           />
         </div>
 

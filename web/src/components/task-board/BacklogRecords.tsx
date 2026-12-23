@@ -57,6 +57,7 @@ export function BacklogTaskCard({
   selected,
   onToggleSelect,
   onOpen,
+  readOnly = false,
   className,
   ...dragProps
 }: {
@@ -67,7 +68,8 @@ export function BacklogTaskCard({
   agentImageUrl?: string | null;
   agentRole?: AgentRoleIdentity;
   selected: boolean;
-  onToggleSelect: () => void;
+  onToggleSelect: (shiftKey?: boolean) => void;
+  readOnly?: boolean;
   /** Opens the record drawer. The title is a destination now, not a form. */
   onOpen: () => void;
   /* The board's KanbanItem renders the card and hands it the drag wiring —
@@ -95,12 +97,14 @@ export function BacklogTaskCard({
           control gutter (a selection control that moves with the content is
           unusable) and the title and facts line share one left edge. */}
       <div className="backlog-card-head">
-        <TaskSelectCheckbox
-          className="backlog-select-box"
-          checked={selected}
-          label={t("backlog.select_task", { title: task.title })}
-          onCheckedChange={onToggleSelect}
-        />
+        {readOnly ? null : (
+          <TaskSelectCheckbox
+            className="backlog-select-box"
+            checked={selected}
+            label={t("backlog.select_task", { title: task.title })}
+            onCheckedChange={(shiftKey) => shiftKey ? onToggleSelect(true) : onToggleSelect()}
+          />
+        )}
         <div className="backlog-card-body">
           {/* The eyebrow pairs the ref with the rank. Priority used to sit at
               the head of the facts line, where `normal` rendered nothing and
@@ -172,7 +176,8 @@ interface BacklogCellState {
   onSort: (key: BacklogSortKey) => void;
   selectAll: ReactNode;
   selectedIds: ReadonlySet<string>;
-  onToggleSelect: (taskId: string) => void;
+  onToggleSelect: (taskId: string, shiftKey?: boolean) => void;
+  readOnly: boolean;
   contextFor: (task: RelayTaskListItem) => BacklogRowContext;
   onOpenTask: (taskId: string) => void;
   edits: InlineTaskEdits | null;
@@ -211,6 +216,7 @@ export function BacklogTaskList({
   contextFor,
   onOpenTask,
   edits = null,
+  readOnly = false,
   roster = EMPTY_ROSTER,
 }: {
   /** The current page of records, in display order. */
@@ -219,20 +225,21 @@ export function BacklogTaskList({
   onSort: (key: BacklogSortKey) => void;
   selectAll: ReactNode;
   selectedIds: ReadonlySet<string>;
-  onToggleSelect: (taskId: string) => void;
+  onToggleSelect: (taskId: string, shiftKey?: boolean) => void;
   contextFor: (task: RelayTaskListItem) => BacklogRowContext;
   /** Opens the task's record. The title is a destination now, not a form. */
   onOpenTask: (taskId: string) => void;
   /** Inline property edits; `null` renders the row's marks read-only. */
   edits?: InlineTaskEdits | null;
+  readOnly?: boolean;
   roster?: TaskRoster;
 }) {
   const { t } = useTranslation();
   // Values that change under the stable column defs; cells read them
   // through BacklogCells (see lib/cellState).
   const cellState = useMemo<BacklogCellState>(
-    () => ({ t, onSort, selectAll, selectedIds, onToggleSelect, contextFor, onOpenTask, edits, roster }),
-    [t, onSort, selectAll, selectedIds, onToggleSelect, contextFor, onOpenTask, edits, roster],
+    () => ({ t, onSort, selectAll, selectedIds, onToggleSelect, readOnly, contextFor, onOpenTask, edits, roster }),
+    [t, onSort, selectAll, selectedIds, onToggleSelect, readOnly, contextFor, onOpenTask, edits, roster],
   );
   /* TanStack's controlled sorting state is a projection of the page's
      URL-backed SortState; nothing inside the table writes it back (header
@@ -266,6 +273,7 @@ export function BacklogTaskList({
       meta: { headClass: "w-4 task-col-select", cellClass: "w-4 task-col-select" } satisfies ColumnChrome,
       header: () => <BacklogCells.Read>{(s) => s.selectAll}</BacklogCells.Read>,
       cell: ({ row }) => <BacklogCells.Read>{(s) => {
+        if (s.readOnly) return null;
         const task = row.original;
         const current = s;
         return (
@@ -273,7 +281,7 @@ export function BacklogTaskList({
             className="backlog-select-box"
             checked={current.selectedIds.has(task.id)}
             label={current.t("backlog.select_task", { title: task.title })}
-            onCheckedChange={() => current.onToggleSelect(task.id)}
+            onCheckedChange={(shiftKey) => shiftKey ? current.onToggleSelect(task.id, true) : current.onToggleSelect(task.id)}
           />
         );
       }}</BacklogCells.Read>,

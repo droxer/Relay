@@ -9,6 +9,7 @@ import {
   pruneSelection,
   selectedTasks,
   selectionCheckState,
+  selectRange,
   toggleAllSelected,
   toggleSelected,
 } from "../src/lib/taskSelection.js";
@@ -59,6 +60,23 @@ describe("task selection", () => {
     assert.deepEqual(selectedTasks(tasks, new Set(["task_c", "task_a"])), [{ id: "task_a" }, { id: "task_c" }]);
   });
 
+  it("selects or clears a contiguous range with Shift+click", () => {
+    const visible = ["task_a", "task_b", "task_c", "task_d"];
+    const forward = selectRange(new Set(["task_a"]), visible, "task_a", "task_c");
+    assert.deepEqual([...forward], ["task_a", "task_b", "task_c"]);
+
+    const backward = selectRange(new Set(["task_d"]), visible, "task_d", "task_b");
+    assert.deepEqual([...backward], ["task_d", "task_b", "task_c"]);
+
+    // Clicking an already-checked target unchecks the entire range.
+    const cleared = selectRange(new Set(visible), visible, "task_b", "task_c");
+    assert.deepEqual([...cleared], ["task_a", "task_d"]);
+
+    // Missing anchor falls back to toggling the clicked item.
+    const fallback = selectRange(EMPTY_TASK_SELECTION, visible, "task_missing", "task_b");
+    assert.deepEqual([...fallback], ["task_b"]);
+  });
+
   it("splits a settled batch into what went and what refused", () => {
     const outcome = batchOutcome(["task_a", "task_b", "task_c"], [
       { status: "fulfilled", value: undefined },
@@ -89,6 +107,25 @@ describe("batch delete surface", () => {
       assert.match(source, /pruneSelection\(selection, visibleIds\)/, `${page} must prune its selection`);
       assert.match(source, /selectedTasks\(filteredTasks, visibleSelection\)/, `${page} must delete only visible records`);
     }
+  });
+
+  it("wires batch update actions into tasks, project tasks, and automations", async () => {
+    for (const page of ["BacklogPage", "IssuesPage", "RoutinesPage"]) {
+      const source = await readFile(resolve(`web/src/components/${page}.tsx`), "utf8");
+      assert.match(source, /useBatchUpdateTasksMutation/, `${page} must use the shared batch update mutation`);
+      assert.match(source, /selectRange\(/, `${page} must support Shift+click range selection`);
+    }
+    const routines = await readFile(resolve("web/src/components/RoutinesPage.tsx"), "utf8");
+    assert.match(routines, /<BatchRoutineStateButtons/, "RoutinesPage must offer enable/pause batch controls");
+    assert.match(routines, /<BatchTagsPopover/, "RoutinesPage must offer batch tags");
+    const issues = await readFile(resolve("web/src/components/IssuesPage.tsx"), "utf8");
+    assert.match(issues, /<BatchStatusMenu/, "IssuesPage must offer batch status");
+    assert.match(issues, /<BatchTagsPopover/, "IssuesPage must offer batch tags");
+    assert.match(issues, /<BatchDueMenu/, "IssuesPage must offer batch due date");
+    const backlog = await readFile(resolve("web/src/components/BacklogPage.tsx"), "utf8");
+    assert.match(backlog, /<BatchStatusMenu/, "BacklogPage must offer batch status");
+    assert.match(backlog, /<BatchTagsPopover/, "BacklogPage must offer batch tags");
+    assert.match(backlog, /<BatchDueMenu/, "BacklogPage must offer batch due date");
   });
 
   it("provides complete batch copy in every locale", async () => {
@@ -128,6 +165,42 @@ describe("batch delete surface", () => {
       }
       assert.ok(translation.routine?.select_routine, `${locale} is missing a routine checkbox label`);
       assert.ok(translation.routine?.select_all_routines, `${locale} is missing a routine select-all label`);
+    }
+    for (const locale of ["en", "zh-CN", "zh-TW"]) {
+      const path = resolve(`web/src/i18n/locales/${locale}/translation.json`);
+      const translation = JSON.parse(await readFile(path, "utf8")) as {
+        backlog?: Record<string, string>;
+        issues?: Record<string, string>;
+        routine?: Record<string, string>;
+      };
+      for (const key of [
+        "batch_status",
+        "batch_priority",
+        "batch_assign",
+        "batch_unassign",
+        "batch_assign_partial",
+        "batch_no_eligible",
+        "batch_tags",
+        "batch_tags_add",
+        "batch_tags_input_label",
+        "batch_tags_placeholder",
+        "batch_tags_current",
+        "batch_tags_suggestions",
+        "batch_tags_apply_all",
+        "batch_tags_readonly",
+        "batch_tags_partial",
+        "batch_due",
+        "error_github_read_only",
+        "toast_bulk_skipped",
+      ]) {
+        assert.ok(translation.backlog?.[key], `${locale} is missing backlog.${key}`);
+      }
+      for (const key of ["batch_enable", "batch_pause"]) {
+        assert.ok(translation.routine?.[key], `${locale} is missing routine.${key}`);
+      }
+      for (const key of ["update_failed", "retry_update"]) {
+        assert.ok(translation.issues?.[key], `${locale} is missing issues.${key}`);
+      }
     }
   });
 });

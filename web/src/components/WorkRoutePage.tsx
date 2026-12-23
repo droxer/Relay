@@ -182,7 +182,7 @@ export const WorkRoutePage = memo(function WorkRoutePage(props: WorkRoutePagePro
     props.computerId ? <div className="tasks-workspace computer-workspace">
       <ComputerWorkspaceNav computerId={props.computerId} label={props.computerLabel ?? props.computerId} route={route} />
       <div className="tasks-workspace-content"><BacklogPage
-        key={props.computerId} readOnly={props.computerReadOnly} computerId={props.computerId} sessions={props.sessions}
+        key={props.computerId} readOnly={props.computerReadOnly} computerId={props.computerId} projects={props.projects} sessions={props.sessions}
         nodes={props.runtimeNodes} currentUser={user}
         recordTaskId={props.recordTaskId} onOpenRecord={props.onOpenTaskRecord} onOpenThread={openTaskThread}
       /></div>
@@ -196,7 +196,7 @@ export const WorkRoutePage = memo(function WorkRoutePage(props: WorkRoutePagePro
     props.computerId ? <div className="tasks-workspace computer-workspace">
       <ComputerWorkspaceNav computerId={props.computerId} label={props.computerLabel ?? props.computerId} route={route} />
       <div className="tasks-workspace-content"><RoutinesPage
-        key={props.computerId} readOnly={props.computerReadOnly} computerId={props.computerId} recordTaskId={props.recordTaskId} recordRunId={props.recordRunId}
+        key={props.computerId} readOnly={props.computerReadOnly} computerId={props.computerId} projects={props.projects} recordTaskId={props.recordTaskId} recordRunId={props.recordRunId}
         onOpenRecord={props.onOpenRoutineRecord} sessions={props.sessions} nodes={props.runtimeNodes} currentUser={user}
         onOpenThread={onOpenThread}
       /></div>

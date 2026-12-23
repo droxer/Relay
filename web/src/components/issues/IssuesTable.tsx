@@ -65,7 +65,7 @@ export function IssuesTable({
   onSort: (key: IssueSortKey) => void;
   selectAll: ReactNode;
   selectedIds: ReadonlySet<string>;
-  onToggleSelect: (taskId: string) => void;
+  onToggleSelect: (taskId: string, shiftKey?: boolean) => void;
   contextFor: (task: RelayTaskListItem) => IssueRowContext;
   onOpenIssue: (taskId: string) => void;
   /** Inline property edits; `null` renders every row read-only. */
@@ -144,12 +144,14 @@ export function IssuesTable({
                 data-selected={selectedIds.has(task.id) ? "true" : undefined}
               >
                 <TableCell className="w-4 task-col-select">
-                  <TaskSelectCheckbox
-                    className="backlog-select-box"
-                    checked={selectedIds.has(task.id)}
-                    label={t("backlog.select_task", { title: task.title })}
-                    onCheckedChange={() => onToggleSelect(task.id)}
-                  />
+                  {context.readOnly ? null : (
+                    <TaskSelectCheckbox
+                      className="backlog-select-box"
+                      checked={selectedIds.has(task.id)}
+                      label={t("backlog.select_task", { title: task.title })}
+                      onCheckedChange={(shiftKey) => shiftKey ? onToggleSelect(task.id, true) : onToggleSelect(task.id)}
+                    />
+                  )}
                 </TableCell>
                 <TableCell className="code task-col-ref backlog-row-ref">
                   <TaskRefLink task={task} href={hrefForTaskRecord(task.id)} onOpen={() => onOpenIssue(task.id)} />

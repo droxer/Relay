@@ -711,8 +711,81 @@ tr[data-selected="true"] {
 
 .task-selection-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-2);
+}
+
+.task-selection-divider {
+  width: var(--sp-hairline);
+  height: 18px;
+  margin-inline: var(--sp-1);
+  background: var(--line-1);
+}
+
+.task-batch-option-count {
+  color: var(--ink-3);
+  font: var(--type-meta);
+}
+
+.task-batch-menu-hint {
+  padding: var(--sp-1) var(--sp-2);
+  color: var(--ink-3);
+  font: var(--type-meta);
+}
+
+.task-batch-tags-popover {
+  display: grid;
+  gap: var(--sp-3);
+  width: min(20rem, calc(100vw - var(--sp-8)));
+  padding: var(--sp-3);
+}
+
+.task-batch-tags-form {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.task-batch-tags-section {
+  display: grid;
+  gap: var(--sp-1-5);
+}
+
+.task-batch-tags-label {
+  color: var(--ink-3);
+  font: var(--type-meta);
+}
+
+.task-batch-tags-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1-5);
+}
+
+.task-batch-tag-count {
+  color: var(--ink-3);
+  font: var(--type-meta);
+}
+
+.task-batch-tag-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.task-batch-tag-action:hover:not(:disabled) {
+  color: var(--ink-1);
+}
+
+.task-batch-tag-action:disabled {
+  cursor: not-allowed;
+  opacity: var(--opacity-disabled);
 }
 
 /* ── Selection checkboxes appear on demand ─────────────────────────────

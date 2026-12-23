@@ -23,6 +23,32 @@ export function toggleSelected(selection: TaskSelection, id: string): TaskSelect
 }
 
 /**
+ * Shift+click range selection across the currently visible ids. Mirrors the
+ * target's new checked state onto every record between the last toggled anchor
+ * and the clicked record. Falls back to a normal toggle when there is no
+ * anchor on screen.
+ */
+export function selectRange(
+  selection: TaskSelection,
+  visibleIds: readonly string[],
+  anchorId: string | null,
+  targetId: string,
+): TaskSelection {
+  if (!anchorId) return toggleSelected(selection, targetId);
+  const start = visibleIds.indexOf(anchorId);
+  const end = visibleIds.indexOf(targetId);
+  if (start === -1 || end === -1) return toggleSelected(selection, targetId);
+  const [from, to] = start <= end ? [start, end] : [end, start];
+  const shouldSelect = !selection.has(targetId);
+  const next = new Set(selection);
+  for (let index = from; index <= to; index += 1) {
+    if (shouldSelect) next.add(visibleIds[index]);
+    else next.delete(visibleIds[index]);
+  }
+  return next;
+}
+
+/**
  * Filters a stored selection down to what is currently on screen. A task that
  * a filter hid — or that another client deleted — must not stay selected
  * behind the user's back, or a batch action would reach records they can no
