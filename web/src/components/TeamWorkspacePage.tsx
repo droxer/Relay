@@ -1,6 +1,7 @@
 "use client";
 
 import "../styles/features/teams.css";
+import "../styles/features/workspace-dossier.css";
 
 
 import type { TeamMemberConfig, TeamMemberConfigPatch } from "../types";

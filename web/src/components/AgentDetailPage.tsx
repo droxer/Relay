@@ -1,5 +1,7 @@
 "use client";
 
+import "../styles/features/workspace-dossier.css";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { UserAgent } from "../types";
