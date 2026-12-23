@@ -8,6 +8,11 @@ from typing import Any
 
 from ..core.workspace_artifacts import artifact_index_item, is_thread_record_artifact
 from ..core.task_verification import CHECK_FIELD, CHECK_REVISION_FIELD, RESULT_FIELD
+from .flow import task_acceptance_policy
+
+_HUMAN_DECISION_KINDS = frozenset({"approve", "reject", "cancel", "mark_done", "handoff", "rerun", "answer"})
+_AGENT_DECISION_KINDS = frozenset({"decision", "handoff"})
+_AGENT_OPEN_KINDS = frozenset({"blocker", "question"})
 
 
 def task_review(ctx: Any, task: dict[str, Any], *, lock: bool = False) -> dict[str, Any]:
@@ -20,12 +25,12 @@ def task_review(ctx: Any, task: dict[str, Any], *, lock: bool = False) -> dict[s
     session = None
     ids = task.get("linkedSessionIds") or []
     session_id = task.get("reviewSessionId")
+    events = task.get("events")
+    if events is None and (session_id is None or task.get("status") == "done"):
+        events = ctx.task_store.task_lifecycle_events(task["id"])
     if session_id is None:
-        events = task.get("events")
-        if events is None:
-            events = ctx.task_store.task_lifecycle_events(task["id"])
         latest_link = None
-        for event in events:
+        for event in events or []:
             if event["type"] == "task.session_linked":
                 latest_link = event["sessionId"]
             elif event["type"] == "task.status" and event["status"] == "review":
@@ -36,25 +41,50 @@ def task_review(ctx: Any, task: dict[str, Any], *, lock: bool = False) -> dict[s
             session = ctx.session_store.get_session_header(session_id, for_update=lock)
         except (KeyError, FileNotFoundError):
             pass
-    brief = build_review_brief(task, session)
+    brief = build_review_brief(task, session, lifecycle_events=events)
     # Names aid recognition; stable ids in the hashed report retain attribution.
     names: dict[str, str | None] = {}
-    for report in brief["reports"]:
-        agent_id = report["agentId"]
-        if agent_id and agent_id not in names:
+
+    def resolve_name(agent_id: str | None) -> str | None:
+        if not agent_id:
+            return None
+        if agent_id not in names:
             agent = ctx.agent_store.get_agent(agent_id)
             names[agent_id] = (agent or {}).get("displayName")
-        report["agentName"] = names.get(agent_id)
+        return names.get(agent_id)
+
+    for report in brief["reports"]:
+        report["agentName"] = resolve_name(report.get("agentId"))
+    for report in brief.get("supersededReports", []):
+        report["agentName"] = resolve_name(report.get("agentId"))
+    for item in brief.get("unresolvedItems", []):
+        if item.get("agentId"):
+            item["agentName"] = resolve_name(item.get("agentId"))
+    for decision in brief.get("decisions", []):
+        if decision.get("agentId"):
+            decision["agentName"] = resolve_name(decision.get("agentId"))
+    for gap in brief.get("missingEvidence", []):
+        if gap.get("agentId"):
+            gap["agentName"] = resolve_name(gap.get("agentId"))
+    for previous_round in brief.get("previousRounds", []):
+        for report in previous_round.get("reports", []):
+            report["agentName"] = resolve_name(report.get("agentId"))
     return brief
 
 
-def build_review_brief(task: dict[str, Any], session: dict[str, Any] | None) -> dict[str, Any]:
+def build_review_brief(
+    task: dict[str, Any],
+    session: dict[str, Any] | None,
+    *,
+    lifecycle_events: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     source = session or {}
     rounds = source.get("collaborationRounds") or []
     round_id = task.get("reviewRoundId")
     manifest = next((item for item in reversed(rounds)
                      if item.get("workScope") == {"kind": "task", "taskId": task["id"]}
                      and (not round_id or item["roundId"] == round_id)), None)
+    current_round_id = (manifest or {}).get("roundId")
     # A modern thread may contain unrelated discussions. Legacy threads have
     # no manifest: show their recorded runs, with no invented round attribution.
     assignments = {item["assignmentId"] for item in (manifest or {}).get("assignments", [])}
@@ -63,11 +93,30 @@ def build_review_brief(task: dict[str, Any], session: dict[str, Any] | None) -> 
                      if workflow_id and item["workflowRunId"] == workflow_id), None)
     workflow_run_ids = {item.get("runId") for item in (workflow or {}).get("attemptResults", [])}
     legacy = not rounds and not workflow_id
-    runs = [run for run in source.get("agentRuns", [])
+    all_runs = source.get("agentRuns", [])
+    runs = [run for run in all_runs
             if run.get("assignmentId") in assignments or run["id"] in workflow_run_ids or legacy]
-    latest: dict[str, dict[str, Any]] = {}
+    grouped: dict[str, list[dict[str, Any]]] = {}
     for run in runs:
-        latest[run.get("assignmentId") or run["id"]] = run
+        key = run.get("assignmentId") or run["id"]
+        grouped.setdefault(key, []).append(run)
+    latest: dict[str, dict[str, Any]] = {key: group[-1] for key, group in grouped.items()}
+    latest_run_ids = {run["id"] for run in latest.values()}
+    attempt_meta: dict[str, dict[str, Any]] = {}
+    superseded_runs: list[dict[str, Any]] = []
+    for group in grouped.values():
+        total = len(group)
+        latest_id = group[-1]["id"]
+        for position, run in enumerate(group, start=1):
+            is_latest = position == total
+            attempt_meta[run["id"]] = {
+                "attempt": position,
+                "totalAttempts": total,
+                "isLatest": is_latest,
+                **({"supersededByRunId": latest_id} if not is_latest else {}),
+            }
+            if not is_latest:
+                superseded_runs.append(run)
     reports = [_report(run) for run in latest.values()]
     run_ids = {run["id"] for run in runs}
     artifacts = [
@@ -75,10 +124,20 @@ def build_review_brief(task: dict[str, Any], session: dict[str, Any] | None) -> 
         if (item.get("agentRunId") in run_ids or legacy)
         and not is_thread_record_artifact(source, item)
     ]
+    work_items = (manifest or {}).get("workGraph", {}).get("items", [])
     criteria = list(dict.fromkeys(
-        text for item in (manifest or {}).get("workGraph", {}).get("items", [])
+        text for item in work_items
         for text in item.get("acceptanceCriteria", [])
     ))
+    expected_outputs = list(dict.fromkeys(
+        text for item in work_items
+        for text in item.get("expectedOutputs", [])
+    ))
+    unresolved_items = _unresolved_items(latest.values())
+    decisions = _relevant_decisions(source, current_round_id, latest.values(), legacy=legacy)
+    agent_report_status = _agent_report_status(reports)
+    events = lifecycle_events if lifecycle_events is not None else (task.get("events") or [])
+    acceptance = _acceptance_state(task, events)
     check = task.get(CHECK_FIELD)
     result = (runs[-1].get(RESULT_FIELD) if check and runs and manifest
               and (round_id or manifest.get("roundId") == source.get("activeRoundId")) else None)
@@ -86,11 +145,24 @@ def build_review_brief(task: dict[str, Any], session: dict[str, Any] | None) -> 
                    or result.get(CHECK_REVISION_FIELD) != task.get(CHECK_REVISION_FIELD)):
         result = None
     verification = result["status"] if result else "pending" if check else "not_recorded"
+    missing = [key for key, present in (
+        ("thread", bool(session)), ("criteria", bool(criteria)),
+        ("reports", bool(reports)), ("artifacts", bool(artifacts)),
+        ("verification", bool(result)),
+    ) if not present]
+    if reports and any(not report["evidence"] for report in reports):
+        missing.append("evidence")
+    missing_evidence = _missing_evidence(reports, session is not None, expected_outputs, artifacts)
     brief = {
         "taskId": task["id"], "status": task["status"],
         "goal": task["title"], "description": task.get("description") or "",
-        "sessionId": source.get("id"), "roundId": (manifest or {}).get("roundId"),
-        "criteria": criteria, "reports": reports, "artifacts": artifacts,
+        "sessionId": source.get("id"), "roundId": current_round_id,
+        "criteria": criteria, "expectedOutputs": expected_outputs,
+        "reports": reports, "artifacts": artifacts,
+        "unresolvedItems": unresolved_items,
+        "decisions": decisions,
+        "agentReportStatus": agent_report_status,
+        "acceptance": acceptance,
         # Exit status proves the CLI exited, not that tests or acceptance
         # criteria passed. Existing work-result evidence is agent-authored.
         "verification": verification,
@@ -100,11 +172,8 @@ def build_review_brief(task: dict[str, Any], session: dict[str, Any] | None) -> 
                       and (not workflow_id or workflow is not None)
                       and task["status"] == "review" and not task.get("deletedAt")
                       and not task.get("isRoutine") and (not check or verification == "passed")),
-        "missing": [key for key, present in (
-            ("thread", bool(session)), ("criteria", bool(criteria)),
-            ("reports", bool(reports)), ("artifacts", bool(artifacts)),
-            ("verification", bool(result)),
-        ) if not present],
+        "missing": missing,
+        "missingEvidence": missing_evidence,
     }
     # Bind the decision to Task changes and the recorded work in the brief.
     # Thread activity and the index metadata it updates are outside that work.
@@ -114,15 +183,51 @@ def build_review_brief(task: dict[str, Any], session: dict[str, Any] | None) -> 
         "taskUpdatedAt": task.get("updatedAt"),
     }
     revision = hashlib.sha256(json.dumps(revision_source, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    # Attach attempt metadata and superseded history after hashing so inserting
+    # an older failed attempt for the same assignment never alters the active
+    # review revision.
+    decorated_reports = [
+        {**report, **attempt_meta[report["runId"]]}
+        for report in reports
+    ]
+    superseded_reports = [
+        {**_report(run), **attempt_meta[run["id"]]}
+        for run in reversed(superseded_runs)
+    ]
+    decorated_artifacts = [
+        _decorate_artifact(artifact_index_item(source, item), item.get("agentRunId"), attempt_meta, latest_run_ids, legacy)
+        for item in artifacts
+    ]
+    previous_rounds = _previous_rounds(task, source, rounds, all_runs, current_round_id)
     return {
         **brief,
         "revision": revision,
-        "artifacts": [artifact_index_item(source, item) for item in artifacts],
+        "reports": decorated_reports,
+        "supersededReports": superseded_reports,
+        "previousRounds": previous_rounds,
+        "artifacts": decorated_artifacts,
     }
+
+
+def _decorate_artifact(
+    indexed: dict[str, Any],
+    run_id: str | None,
+    attempt_meta: dict[str, dict[str, Any]],
+    latest_run_ids: set[str],
+    legacy: bool,
+) -> dict[str, Any]:
+    meta = attempt_meta.get(run_id) if run_id else None
+    is_latest = legacy or not run_id or run_id in latest_run_ids
+    extra: dict[str, Any] = {"isLatestAttempt": is_latest}
+    if meta and meta["totalAttempts"] > 1:
+        extra["attempt"] = meta["attempt"]
+        extra["totalAttempts"] = meta["totalAttempts"]
+    return {**indexed, **extra}
 
 
 def _report(run: dict[str, Any]) -> dict[str, Any]:
     work = run.get("workResult") or {}
+    outputs = work.get("outputs")
     return {
         "runId": run["id"], "agent": run.get("agent"),
         "agentId": run.get("logicalAgentId"), "role": run.get("role"),
@@ -131,5 +236,214 @@ def _report(run: dict[str, Any]) -> dict[str, Any]:
         "workStatus": work.get("status"), "note": work.get("note") or "",
         "evidence": list(work.get("evidence") or []),
         "findings": [item["note"] for item in work.get("findings", []) if item.get("note")],
+        **({"outputs": dict(outputs)} if isinstance(outputs, dict) and outputs else {}),
         "outputTruncated": bool(run.get("outputTruncated")),
     }
+
+
+def _unresolved_items(runs: Any) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    for run in runs:
+        work = run.get("workResult") or {}
+        run_id = run["id"]
+        agent_id = run.get("logicalAgentId")
+        found_for_run = False
+        for finding in work.get("findings") or []:
+            note = finding.get("note") if isinstance(finding, dict) else None
+            if not note:
+                continue
+            found_for_run = True
+            items.append({
+                "kind": "finding",
+                "text": note,
+                "runId": run_id,
+                "agentId": agent_id,
+                **({"workItemId": finding["workItemId"]} if finding.get("workItemId") else {}),
+            })
+        for message in work.get("messages") or []:
+            if not isinstance(message, dict) or message.get("kind") not in _AGENT_OPEN_KINDS:
+                continue
+            text = message.get("text")
+            if not text:
+                continue
+            found_for_run = True
+            items.append({
+                "kind": message["kind"],
+                "text": text,
+                "runId": run_id,
+                "agentId": agent_id,
+                **({"toWorkItemId": message["toWorkItemId"]} if message.get("toWorkItemId") else {}),
+            })
+        work_status = work.get("status")
+        if work_status in ("continue", "blocked") and not found_for_run:
+            items.append({
+                "kind": "unfinished",
+                "status": work_status,
+                "text": work.get("note") or "",
+                "runId": run_id,
+                "agentId": agent_id,
+            })
+    return items
+
+
+def _relevant_decisions(
+    source: dict[str, Any],
+    current_round_id: str | None,
+    runs: Any,
+    *,
+    legacy: bool,
+) -> list[dict[str, Any]]:
+    session_id = source.get("id")
+    decisions: list[dict[str, Any]] = []
+    for entry in source.get("decisions") or []:
+        if not isinstance(entry, dict) or entry.get("kind") not in _HUMAN_DECISION_KINDS:
+            continue
+        entry_round = entry.get("roundId")
+        if not legacy and current_round_id and entry_round and entry_round != current_round_id:
+            continue
+        decisions.append({
+            "source": "human_decision",
+            "id": entry.get("id"),
+            "kind": entry.get("kind"),
+            "text": entry.get("note") or "",
+            "createdAt": entry.get("createdAt"),
+            "sessionId": session_id,
+            **({"actorUserId": entry["actorUserId"]} if entry.get("actorUserId") else {}),
+            **({"targetAgent": entry["targetAgent"]} if entry.get("targetAgent") else {}),
+            **({"roundId": entry_round} if entry_round else {}),
+        })
+    for run in runs:
+        work = run.get("workResult") or {}
+        for index, message in enumerate(work.get("messages") or []):
+            if not isinstance(message, dict) or message.get("kind") not in _AGENT_DECISION_KINDS:
+                continue
+            text = message.get("text")
+            if not text:
+                continue
+            decisions.append({
+                "source": "agent_report",
+                "id": f"{run['id']}:msg:{index}",
+                "kind": message["kind"],
+                "text": text,
+                "runId": run["id"],
+                "agentId": run.get("logicalAgentId"),
+                "sessionId": session_id,
+                **({"toWorkItemId": message["toWorkItemId"]} if message.get("toWorkItemId") else {}),
+                **({"roundId": current_round_id} if current_round_id else {}),
+            })
+    return decisions
+
+
+def _agent_report_status(reports: list[dict[str, Any]]) -> str:
+    if not reports:
+        return "missing"
+    if any(report.get("workStatus") == "blocked" for report in reports):
+        return "blocked"
+    if any(report.get("workStatus") == "continue" for report in reports):
+        return "continue"
+    if all(report.get("workStatus") == "done" for report in reports):
+        return "done"
+    if any(report.get("status") == "failed" for report in reports):
+        return "failed"
+    if any(report.get("status") == "cancelled" for report in reports):
+        return "cancelled"
+    if any(report.get("status") == "running" for report in reports):
+        return "running"
+    return "unreported"
+
+
+def _acceptance_state(task: dict[str, Any], events: list[dict[str, Any]]) -> dict[str, Any]:
+    policy = task_acceptance_policy(task)
+    status = task["status"]
+    latest_done = next(
+        (event for event in reversed(events) if event.get("type") == "task.status" and event.get("status") == "done"),
+        None,
+    )
+    current_rev = (task.get("executionOwner") or {}).get("revision", 0)
+    manual_rev = task.get("manuallyCompletedExecutionRevision")
+    manual_done = bool(
+        (latest_done and latest_done.get("manualCompletion"))
+        or (manual_rev is not None and manual_rev == current_rev)
+    )
+    if status == "done":
+        state = "accepted" if manual_done else "auto_completed"
+    elif status == "review":
+        state = "pending_review"
+    else:
+        state = "not_submitted"
+    accepted: dict[str, Any] = {"state": state, "policy": policy}
+    if state == "accepted":
+        if latest_done and latest_done.get("actorUserId"):
+            accepted["acceptedByUserId"] = latest_done["actorUserId"]
+        if latest_done and latest_done.get("timestamp"):
+            accepted["acceptedAt"] = latest_done["timestamp"]
+        review_revision = next(
+            (event.get("reviewRevision") for event in reversed(events)
+             if event.get("type") == "task.updated" and event.get("reviewRevision")),
+            None,
+        )
+        if review_revision:
+            accepted["reviewRevision"] = review_revision
+    return accepted
+
+
+def _missing_evidence(
+    reports: list[dict[str, Any]],
+    has_session: bool,
+    expected_outputs: list[str],
+    artifacts: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    gaps: list[dict[str, Any]] = []
+    if has_session and not reports:
+        gaps.append({"kind": "no_reports"})
+    for report in reports:
+        if not report["evidence"]:
+            gaps.append({
+                "kind": "report_evidence",
+                "runId": report["runId"],
+                "agentId": report.get("agentId"),
+            })
+    if expected_outputs and not artifacts:
+        gaps.append({"kind": "expected_artifacts"})
+    return gaps
+
+
+def _previous_rounds(
+    task: dict[str, Any],
+    source: dict[str, Any],
+    rounds: list[dict[str, Any]],
+    all_runs: list[dict[str, Any]],
+    current_round_id: str | None,
+) -> list[dict[str, Any]]:
+    if not current_round_id:
+        return []
+    artifacts = [
+        item for item in source.get("artifacts", [])
+        if not is_thread_record_artifact(source, item)
+    ]
+    prior: list[dict[str, Any]] = []
+    for manifest in reversed(rounds):
+        rid = manifest.get("roundId")
+        if not rid or rid == current_round_id:
+            continue
+        if manifest.get("workScope") != {"kind": "task", "taskId": task["id"]}:
+            continue
+        assignment_ids = {item["assignmentId"] for item in manifest.get("assignments", [])}
+        round_runs = [run for run in all_runs if run.get("assignmentId") in assignment_ids]
+        if not round_runs:
+            continue
+        round_run_ids = {run["id"] for run in round_runs}
+        latest_in_round: dict[str, dict[str, Any]] = {}
+        for run in round_runs:
+            latest_in_round[run.get("assignmentId") or run["id"]] = run
+        round_reports = [_report(run) for run in latest_in_round.values()]
+        last_run = round_runs[-1]
+        prior.append({
+            "roundId": rid,
+            "status": _agent_report_status(round_reports),
+            "completedAt": last_run.get("completedAt"),
+            "reportCount": len(round_reports),
+            "artifactCount": sum(1 for item in artifacts if item.get("agentRunId") in round_run_ids),
+            "reports": round_reports,
+        })
+    return prior

@@ -188,12 +188,44 @@ def predecessor_context(
             continue
         evidence = result.get("evidence") or []
         excerpts = [item[:300] for item in evidence[:2]]
-        context[key] = {
+        entry: dict[str, Any] = {
             "status": result.get("status"),
             "note": (result.get("note") or "")[:300],
             "evidence": excerpts,
             "evidenceTruncated": excerpts != evidence,
         }
+        findings = [
+            item for item in result.get("findings") or []
+            if isinstance(item, dict) and item.get("note")
+        ]
+        if findings:
+            entry["findings"] = [
+                {
+                    **({"workItemId": item["workItemId"]} if item.get("workItemId") else {}),
+                    "note": str(item["note"])[:200],
+                }
+                for item in findings[:2]
+            ]
+            if len(findings) > 2 or any(len(str(item["note"])) > 200 for item in findings[:2]):
+                entry["findingsTruncated"] = True
+        messages = [
+            item for item in result.get("messages") or []
+            if isinstance(item, dict) and item.get("text")
+        ]
+        decisions = [item["text"] for item in messages if item.get("kind") == "decision"]
+        if decisions:
+            entry["decisions"] = [text[:200] for text in decisions[:2]]
+            if len(decisions) > 2 or any(len(text) > 200 for text in decisions[:2]):
+                entry["decisionsTruncated"] = True
+        open_messages = [item for item in messages if item.get("kind") in ("blocker", "question")]
+        if open_messages:
+            entry["openItems"] = [
+                {"kind": item["kind"], "text": item["text"][:200]}
+                for item in open_messages[:2]
+            ]
+            if len(open_messages) > 2 or any(len(item["text"]) > 200 for item in open_messages[:2]):
+                entry["openItemsTruncated"] = True
+        context[key] = entry
     return context
 
 

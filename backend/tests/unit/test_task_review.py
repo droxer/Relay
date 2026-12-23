@@ -78,8 +78,123 @@ def test_failed_truncated_and_unresolved_work_remains_visible():
     task, session = records()
     session["agentRuns"][0].update(status="failed", exitCode=1, outputTruncated=True)
     session["agentRuns"][0]["workResult"].update(status="blocked", findings=[{"note": "Missing coverage"}])
-    report = build_review_brief(task, session)["reports"][0]
+    brief = build_review_brief(task, session)
+    report = brief["reports"][0]
     assert report["status"] == "failed"
     assert report["workStatus"] == "blocked"
     assert report["findings"] == ["Missing coverage"]
     assert report["outputTruncated"] is True
+    assert brief["agentReportStatus"] == "blocked"
+    assert brief["acceptance"]["state"] == "pending_review"
+    assert brief["unresolvedItems"][0]["kind"] == "finding"
+    assert brief["unresolvedItems"][0]["text"] == "Missing coverage"
+
+
+def test_review_surfaces_expected_outputs_unresolved_items_and_attributed_decisions():
+    task, session = records()
+    session["collaborationRounds"][0]["workGraph"]["items"][0]["expectedOutputs"] = ["Updated CSV exporter"]
+    session["agentRuns"][0]["workResult"].update(
+        evidence=["pytest passed"],
+        findings=[{"workItemId": "build", "note": "Handle CRLF"}],
+        messages=[
+            {"kind": "blocker", "text": "Need fixture sample"},
+            {"kind": "question", "text": "Keep legacy header?"},
+            {"kind": "decision", "text": "Agent chose UTF-8 default"},
+        ],
+    )
+    session["decisions"] = [
+        {"id": "dec-1", "kind": "approve", "note": "Ship with UTF-8", "createdAt": "2026-12-01T00:00:00Z", "actorUserId": "owner-1"},
+        {"id": "dec-other", "kind": "reject", "note": "From another round", "roundId": "other-round"},
+    ]
+    brief = build_review_brief(task, session)
+    assert brief["expectedOutputs"] == ["Updated CSV exporter"]
+    assert [(item["kind"], item["text"]) for item in brief["unresolvedItems"]] == [
+        ("finding", "Handle CRLF"),
+        ("blocker", "Need fixture sample"),
+        ("question", "Keep legacy header?"),
+    ]
+    assert [(d["source"], d["kind"], d["text"]) for d in brief["decisions"]] == [
+        ("human_decision", "approve", "Ship with UTF-8"),
+        ("agent_report", "decision", "Agent chose UTF-8 default"),
+    ]
+
+
+def test_review_flags_missing_evidence_and_expected_artifacts():
+    task, session = records()
+    session["collaborationRounds"][0]["workGraph"]["items"][0]["expectedOutputs"] = ["export.csv"]
+    session["agentRuns"][0]["workResult"]["evidence"] = []
+    session["artifacts"] = []
+    brief = build_review_brief(task, session)
+    assert "evidence" in brief["missing"]
+    assert {gap["kind"] for gap in brief["missingEvidence"]} == {"report_evidence", "expected_artifacts"}
+
+
+def test_review_distinguishes_retried_attempts_and_previous_rounds():
+    task, session = records()
+    prior_manifest = {
+        "roundId": "round-0",
+        "workScope": {"kind": "task", "taskId": "task"},
+        "assignments": [{"assignmentId": "old-build", "agentId": "agent"}],
+    }
+    session["collaborationRounds"].insert(0, prior_manifest)
+    session["agentRuns"].insert(0, {
+        "id": "round0-run", "assignmentId": "old-build", "agent": "codex", "logicalAgentId": "agent",
+        "status": "failed", "exitCode": 1, "completedAt": "2026-12-01T00:00:00Z",
+        "workResult": {"status": "blocked", "note": "First round failed", "evidence": []},
+    })
+    session["agentRuns"].insert(1, {
+        "id": "attempt-1", "assignmentId": "build", "agent": "codex", "logicalAgentId": "agent",
+        "status": "failed", "exitCode": 1, "completedAt": "2026-12-01T01:00:00Z",
+        "workResult": {"status": "continue", "note": "Retry needed", "evidence": ["initial check failed"], "findings": [{"note": "Old defect"}]},
+    })
+    session["artifacts"].append({
+        "id": "old-file", "kind": "workspace_file", "title": "draft.csv", "agentRunId": "attempt-1", "createdAt": "2026-12-01T01:00:00Z",
+    })
+    brief = build_review_brief(task, session)
+    assert brief["reports"][0]["runId"] == "run"
+    assert brief["reports"][0]["attempt"] == 2
+    assert brief["reports"][0]["totalAttempts"] == 2
+    assert brief["reports"][0]["isLatest"] is True
+    assert len(brief["supersededReports"]) == 1
+    assert brief["supersededReports"][0]["runId"] == "attempt-1"
+    assert brief["supersededReports"][0]["attempt"] == 1
+    assert brief["supersededReports"][0]["isLatest"] is False
+    assert brief["supersededReports"][0]["supersededByRunId"] == "run"
+    # Unresolved items come from the latest attempt, not the superseded one.
+    assert brief["unresolvedItems"] == []
+    artifact_flags = {item["id"]: (item["isLatestAttempt"], item.get("attempt")) for item in brief["artifacts"]}
+    assert artifact_flags == {"file-v1": (True, 2), "old-file": (False, 1)}
+    assert len(brief["previousRounds"]) == 1
+    assert brief["previousRounds"][0]["roundId"] == "round-0"
+    assert brief["previousRounds"][0]["status"] == "blocked"
+
+
+def test_review_separates_agent_completion_from_owner_acceptance():
+    task, session = records()
+    # Agent reports done, task is still in review -> pending_review.
+    review_brief = build_review_brief(task, session)
+    assert review_brief["agentReportStatus"] == "done"
+    assert review_brief["acceptance"]["state"] == "pending_review"
+
+    # Auto-completed task -> distinct auto_completed state, never mistaken for owner acceptance.
+    auto_task = {**task, "status": "done", "acceptancePolicy": "automatic", "events": [
+        {"type": "task.status", "status": "done", "timestamp": "2026-12-02T00:00:00Z"},
+    ]}
+    auto_brief = build_review_brief(auto_task, session)
+    assert auto_brief["agentReportStatus"] == "done"
+    assert auto_brief["acceptance"]["state"] == "auto_completed"
+
+    # Manually accepted task -> accepted state with actor, timestamp, and review revision.
+    accepted_task = {**task, "status": "done", "manuallyCompletedExecutionRevision": 0, "events": [
+        {"type": "task.updated", "reviewRevision": "a" * 64, "timestamp": "2026-12-02T00:01:00Z"},
+        {"type": "task.status", "status": "done", "manualCompletion": True, "actorUserId": "owner-1", "timestamp": "2026-12-02T00:01:00Z"},
+    ]}
+    accepted_brief = build_review_brief(accepted_task, session)
+    assert accepted_brief["agentReportStatus"] == "done"
+    assert accepted_brief["acceptance"] == {
+        "state": "accepted",
+        "policy": "automatic",
+        "acceptedByUserId": "owner-1",
+        "acceptedAt": "2026-12-02T00:01:00Z",
+        "reviewRevision": "a" * 64,
+    }
