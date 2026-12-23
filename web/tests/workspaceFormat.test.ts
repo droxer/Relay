@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { taskAssigneeName } from "../src/lib/workspaceFormat.js";
+import { formatDueDate, taskAssigneeName } from "../src/lib/workspaceFormat.js";
 import type { UserAgent } from "../src/types.js";
 
 const agent = (id: string, displayName: string): UserAgent => ({
@@ -43,5 +43,19 @@ describe("taskAssigneeName", () => {
 
   it("returns empty when nothing is assigned", () => {
     assert.equal(taskAssigneeName({}, [agent("agent-1", "Reviewer")]), "");
+  });
+});
+
+describe("formatDueDate", () => {
+  it("preserves the local calendar date and raw invalid values", () => {
+    assert.equal(formatDueDate("2024-02-29", "en-US"), "Feb 29, 2024");
+    assert.equal(formatDueDate("unknown", "en-US"), "unknown");
+  });
+
+  it("keeps the year on board cards only for deadlines outside the current year", () => {
+    const current = new Date().getFullYear();
+    assert.equal(formatDueDate(`${current}-07-19`, "en-US", "other-years"), "Jul 19");
+    assert.equal(formatDueDate(`${current + 1}-07-19`, "en-US", "other-years"), `Jul 19, ${current + 1}`);
+    assert.equal(formatDueDate("2024-07-19", "en-US", "never"), "Jul 19");
   });
 });

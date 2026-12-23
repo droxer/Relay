@@ -1,289 +1,4 @@
-/* Task board — the STATUS VOCABULARY: the agent-state chip, the priority
-   badge, the state mark (the shape half of the vocabulary), and the routine
-   state pill.
-
-   Split out of backlog.css. This is not board layout — it is the shared
-   language the board, the list view (backlog-list.css) and the routines page
-   all speak, which is why it reads as its own subject rather than as the
-   bottom of a layout sheet. */
-
-/* ── Agent-state chip — glyph carries identity, pip carries readiness ───
-   The textual label ("claude · ready") lives in the title/aria-label so the
-   board stays scannable. Status tone is reserved for the readiness pip only;
-   the glyph chip is ink-on-neutral, matching .agent-avatar. */
-.agent-state {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: var(--avatar-sm);
-  height: var(--avatar-sm);
-  border-radius: var(--r-2);
-  background: var(--surface-2);
-  color: var(--ink-1);
-  box-shadow: inset 0 0 0 var(--sp-hairline) var(--line-2);
-}
-
-.agent-state > svg {
-  display: block;
-}
-
-.agent-state::after {
-  content: "";
-  position: absolute;
-  /* -3px: the pip straddles the glyph's corner edge — half on, half off — so
-     it reads as attached to the avatar rather than floating beside it. */
-  right: -3px;
-  bottom: -3px;
-  width: var(--dot-lg);
-  height: var(--dot-lg);
-  border: 2px solid var(--agent-pip-surface, var(--surface-0));
-  border-radius: var(--r-full);
-  background: var(--tone, var(--ink-4));
-}
-
-/* Offline keeps its neutral tone, with a hollow center to distinguish
-   absence from a ready agent even without color. */
-.agent-state[data-availability="offline"]::after,
-.agent-state.tone-bad::after {
-  background: var(--agent-pip-surface, var(--surface-0));
-  box-shadow: inset 0 0 0 var(--stroke-w) var(--tone);
-}
-
-/* A quiet, readable connection badge shared by agent and thread lists.
-   Compact enough for a title line; the icon and label carry the state
-   together, without borrowing the red reserved for failed work. */
-.offline-badge {
-  /* Size and shape come from Badge size="compact". */
-  color: var(--ink-3);
-}
-
-.offline-badge > svg {
-  flex-shrink: 0;
-}
-
-/* Unassigned slot — dashed placeholder, no readiness pip. */
-.agent-state--empty {
-  background: transparent;
-  box-shadow: none;
-  border: var(--well-dashed);
-}
-
-.agent-state--empty::after {
-  content: none;
-}
-
-.agent-state--empty::before {
-  content: "";
-  width: var(--dot-sm);
-  height: var(--dot-sm);
-  border-radius: var(--r-full);
-  background: var(--ink-4);
-  opacity: var(--opacity-ghost);
-}
-
-/* ── Priority glyph — rank, not status ──────────────────────────────────
-   Three ascending bars filled to the level (low 1 / normal 2 / high 3). One
-   glyph on every surface (see PriorityBadge.tsx); the word is in the tooltip.
-   `.priority-badge` is only the tooltip's hover target around the glyph. */
-.priority-label { display: none; }
-
-.priority-badge {
-  gap: var(--sp-1);
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-}
-
-.priority-bars {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: var(--sp-0-5);
-  height: 11px;
-}
-
-.priority-bars > i {
-  width: 3px;
-  border-radius: var(--r-1);
-  background: var(--line-1);
-}
-
-.priority-bars > i:nth-child(1) { height: 4px; }
-.priority-bars > i:nth-child(2) { height: 7px; }
-.priority-bars > i:nth-child(3) { height: 11px; }
-
-.priority-glyph[data-priority="low"] .priority-bars > i:nth-child(-n+1),
-.priority-glyph[data-priority="normal"] .priority-bars > i:nth-child(-n+2),
-.priority-glyph[data-priority="high"] .priority-bars > i:nth-child(-n+3) {
-  background: var(--prio-accent);
-}
-
-/* The bars alone, for a control that names its rank in its label. Rank is
-   told by how many bars fill and how bright they are, never by hue: gold
-   (--warn) means "waiting on a person", and a high-priority task that nobody
-   is blocking must not read as one. `high` takes the loudest ink instead. */
-.priority-glyph { --prio-accent: var(--ink-4); display: inline-flex; }
-.priority-glyph[data-priority="high"] { --prio-accent: var(--ink-1); }
-
-/* The bars are painted backgrounds, which forced-colors mode flattens to
-   Canvas — every rank would read as three empty slots. Map them onto system
-   colours so the filled count survives. */
-@media (forced-colors: active) {
-  .priority-bars > i { forced-color-adjust: none; background: GrayText; }
-  .priority-glyph,
-  .priority-glyph[data-priority="high"] { --prio-accent: CanvasText; }
-}
-
-/* ── State mark — the shape half of the state vocabulary ────────────────
-   Status tones stay small text/dot accents and the surfaces stay a neutral
-   brightness ramp, so six states cannot be told apart by colour alone.
-   Brightness carries the step (loud → calm) and shape carries the class:
-
-     solid   on track            dashed  nothing set (unscheduled, backlog)
-     live    working right now   muted   out of play (paused, done)
-     ring    a problem (blocked, overdue)
-
-   The accent is inherited from --mark-accent, which the host rule owns — a
-   mark never picks its own colour, so a row's rail and its label always
-   agree. Sized to --dot, the row tier — this rule's "8px dot cell the list
-   rows already reserve" is where that rung in the scale came from. */
-.state-mark {
-  --mark-accent: var(--ink-4);
-  position: relative;
-  flex: none;
-  display: inline-block;
-  width: var(--dot);
-  height: var(--dot);
-  border-radius: var(--r-full);
-  background: var(--mark-accent);
-}
-
-/* A standalone pip carries its own tone: the component emits the canonical
-   .tone-* class on this same element, so the mark reads the driver's --tone
-   (tokens/base.css) instead of naming a hue for the seventh time. A mark
-   inside a row leaves this off and keeps inheriting --mark-accent from the
-   host, which is what makes a row's rail and its status label agree. */
-.state-mark[data-tone] {
-  --mark-accent: var(--tone);
-}
-
-/* Hollow, not filled: shape carries the alarm, not brightness — a solid
-   bright dot at this size reads as just another accent, so the bad tier is
-   told by the ring. Same ring shape the node status dots and StatusPill use. */
-.state-mark[data-shape="ring"] {
-  background: transparent;
-  box-shadow: inset 0 0 0 var(--stroke-w) var(--mark-accent);
-}
-
-.state-mark[data-shape="dashed"] {
-  background: transparent;
-  border: var(--stroke-w) dashed var(--mark-accent);
-  box-shadow: none;
-}
-
-.state-mark[data-shape="muted"] {
-  box-shadow: none;
-  opacity: var(--opacity-dormant);
-}
-
-/* The live dot wears a calm, still --live halo (no looping pulse that
-   drains GPU or competes with reading when multiple agents work at once). */
-.state-mark[data-shape="live"] {
-  --mark-accent: var(--live);
-}
-
-.state-mark[data-shape="live"]::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: var(--r-full);
-  border: 1.5px solid var(--mark-accent);
-  opacity: 0.4;
-  transform: scale(1.6);
-  pointer-events: none;
-}
-
-/* ── Routine state — schedule health, in the shared status-pill grammar ──
-   A routine never moves through the board, so it gets its own vocabulary:
-   running · due · scheduled · listening · on demand · paused.
-   Filters, rows and badges share the same distinct symbols; paused badges
-   also use a dashed border to mark the schedule as off. */
-/* Accent only. The chip itself is a Badge (variant="state"), which owns the
-   padding, hairline, radius, and label type this rule used to restate. What
-   is genuinely local is the six-step schedule-health accent below and the
-   dashed border a paused routine takes — neither is expressible as one of
-   Badge's five semantic tones. */
-.routine-state-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  color: inherit;
-}
-
-.routine-state-icon[data-state="running"]:not([data-empty="true"]) { color: var(--live); }
-.routine-state-icon[data-state="due"]:not([data-empty="true"]) { color: var(--warn); }
-.routine-state-icon[data-state="completed"]:not([data-empty="true"]) { color: var(--ok); }
-.routine-state-icon[data-state="paused"] { color: var(--ink-3); }
-
-.routine-state {
-  --state-accent: var(--ink-3);
-  --tone: var(--state-accent);
-  gap: var(--sp-2);
-  color: var(--ink-2);
-}
-
-.routine-state[data-state="running"] { --state-accent: var(--live); color: var(--ink-1); }
-.routine-state[data-state="due"] { --state-accent: var(--warn); }
-.routine-state[data-state="completed"] { --state-accent: var(--ok); }
-.routine-state[data-state="scheduled"] { --state-accent: var(--ink-3); }
-
-.routine-state[data-state="paused"] {
-  --state-accent: var(--ink-4);
-  border-style: dashed;
-  color: var(--ink-3);
-}
-
-/* The title is a Button, so it arrives with the primitive's `whitespace-nowrap`
-   and `shrink-0`. Left alone a long title is sliced at the tile edge with no
-   ellipsis (text-overflow defaults to `clip`), hiding over half the text with
-   no cue. Wrap to two lines and clamp. */
-.backlog-task-title {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  width: 100%;
-  min-width: 0;
-  /* At most two lines, and only as many as the title needs — the tile aligns
-     its peers at the TOP (this title) and at the BOTTOM (the facts line),
-     with the slack in the middle.
-
-     `height: auto` is load-bearing: the title is a Button, so it arrives with
-     the primitive's `h-(--control-h)` — a 44px CONTROL height on what is
-     really a heading. Every one-line title was therefore two lines tall. `1lh`
-     keeps the two-line cap on the type scale, including when locale changes the leading. */
-  height: auto;
-  max-height: calc(2 * 1lh);
-  flex: none;
-  /* The clamp needs `overflow: hidden`, which clips at the CONTENT edge — and
-     with zero padding the first glyph of every line starts exactly there, so
-     its left side bearing was shaved off ("Split" rendered as "plit"). A 4px
-     inline pad moves the ink off the clip edge; the matching negative margin
-     keeps the title optically aligned with the badges and meta above/below. */
-  margin: 0 calc(var(--sp-1) * -1);
-  padding: 0 var(--sp-1);
-  border: 0;
-  background: transparent;
-  color: var(--ink-1);
-  font: var(--type-name);
-  letter-spacing: var(--type-name-track);
-  text-align: left;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
+@import "./task-status-indicators.css";
 
 .backlog-task-title:hover {
   text-decoration: underline;
@@ -336,13 +51,12 @@
   letter-spacing: inherit;
 }
 
-.backlog-due {
+.backlog-due,
+.backlog-action-group {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-1);
 }
-
-
 
 .backlog-due.warn { color: var(--warn); }
 .backlog-due.bad { color: var(--err); }
@@ -353,12 +67,6 @@
    separated by a hairline so it reads as distinct groups of actions rather
    than one undifferentiated strip. The tile carries no action bar at all;
    these groups live on the list rows. */
-.backlog-action-group {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
-}
-
 .backlog-action-group + .backlog-action-group {
   margin-left: var(--sp-1);
   padding-left: calc(var(--sp-2) + var(--sp-1));
@@ -377,7 +85,6 @@
    A local 0.45 + cursor:not-allowed made these rows fade one step harder than
    every other disabled button, and the cursor never rendered anyway —
    pointer-events-none means the element receives no hover to style. */
-
 
 /* Icon-only action — square button, glyph centered, label in the tooltip.
    Unscoped now: the only emitter left is the routine list's action group. */
@@ -408,7 +115,6 @@
     transform: translateX(0.5px);
   }
 }
-
 
 .backlog-empty {
   margin: 0;
@@ -505,19 +211,7 @@
 .task-holdup[data-kind="blocked"] .task-holdup-label { color: var(--err); }
 .task-holdup[data-kind="waiting"] .task-holdup-label { color: var(--warn); }
 .task-holdup[data-kind="prerequisites"] .task-holdup-label { color: var(--ink-3); }
-.task-holdup-text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .task-holdup-text--none { color: var(--ink-3); }
-
-.task-status-cell {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-1);
-}
 
 .task-holdup--compact {
   flex: none;

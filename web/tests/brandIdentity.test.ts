@@ -1,9 +1,9 @@
+import { readStyleSource } from "./readStyleSource.js";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { readStylesheet } from "./readStylesheet.ts";
 
 import { orbit } from "../src/lib/orbit.js";
 
@@ -21,8 +21,8 @@ function findRepoRoot(): string {
 }
 
 const repoRoot = findRepoRoot();
-const read = (...parts: string[]) => readFileSync(path.join(repoRoot, ...parts), "utf8");
-const readStyle = (rel: string) => readStylesheet(path.join(repoRoot, "web", "src", "styles", rel));
+const read = (...parts: string[]) => readStyleSource(path.join(repoRoot, ...parts));
+const readStyle = (rel: string) => read("web", "src", "styles", rel);
 
 const palette = readStyle("tokens/palette.css");
 const lightMarker = 'html[data-theme="light"]';
@@ -214,13 +214,13 @@ describe("one meaning per colour", () => {
   };
 
   it("draws a running composer in --live, not the action orange", () => {
-    assert.match(rule("composer.css", /\.composer-input-wrap\[data-running\] \{([^}]*)\}/), /--tone: var\(--live\);/);
+    assert.match(rule("composer-input.css", /\.composer-input-wrap\[data-running\] \{([^}]*)\}/), /--tone: var\(--live\);/);
   });
 
   it("asks for a person in the waiting gold, question or gate stop alike", () => {
-    const css = readStyle("awaiting-input.css");
+    const css = readStyle("awaiting-question.css");
     // The quote draws the rail in every composer slip that asks something.
-    assert.match(rule("awaiting-input.css", /\.awaiting-input-quote \{([^}]*)\}/), /--awaiting-rail: var\(--warn\);/);
+    assert.match(rule("awaiting-question.css", /\.awaiting-input-quote \{([^}]*)\}/), /--awaiting-rail: var\(--warn\);/);
     assert.doesNotMatch(css, /--awaiting-rail: var\(--action\)/);
   });
 

@@ -116,7 +116,7 @@ export function useRosterTabs<Id extends string>({
             onClick={(event) => switchTab(entry.id, event.currentTarget.closest<HTMLElement>('[data-slot="select-content"]'))}
           >
             <span>{entry.label}</span>
-            <span className="roster-tab-count">{entry.count}</span>
+            <span className="roster-tab-count meta-text">{entry.count}</span>
           </button>
         ))}
       </div>

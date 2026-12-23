@@ -1,4 +1,169 @@
-@import "./composer/context.css";
-@import "./composer/input.css";
-@import "./composer/mentions-and-images.css";
-@import "./composer/add-menu.css";
+@import "./composer-targets.css";
+
+/* Who runs the round — the agent, team, or project room, plus a team's
+   collaboration style — docked at the card's bottom-left. */
+.composer-targets {
+  --agent-pip-surface: var(--surface-3);
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+/* Pickers stay bounded to the targets container so a long agent name or
+   permission label wraps to a second row rather than starving its neighbour
+   down to zero width or pushing Stop past the card's edge. */
+.composer-targets > [data-slot="select-trigger"] {
+  max-width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.composer-targets > [data-slot="select-trigger"] > [data-slot="select-value"],
+.composer-targets > [data-slot="select-trigger"] .roster-trigger-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.composer-targets > [data-slot="select-trigger"].composer-permission-mode > [data-slot="select-value"] {
+  display: block;
+}
+
+/* Context row under the card: the computer the round runs on. Inset by the
+   same amount as the footer so its first glyph lines up with the agent
+   chip's above it. No height of its own — a started thread's readout stands
+   down on desktop (the header states it), and the row must vanish with it
+   rather than leave a 28px gap under the card. */
+.composer-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  width: min(100%, var(--thread-measure));
+  min-width: 0;
+  margin: 0 auto;
+  padding-inline: calc(var(--composer-inline) - var(--sp-2));
+}
+
+.composer-meta > * {
+  margin-top: var(--sp-1-5);
+}
+
+/* Docked chrome — dense in-row controls, not a form. --control-h-xs is the
+   ladder's entry for exactly this, and a11y.css raises every
+   [data-slot="select-trigger"] back to --touch-target on coarse pointers.
+
+   Ghost chrome: no hairline, no fill at rest; the ink wash arrives on hover
+   or while the list is open — the toolbar idiom of the model picker in
+   Claude and Codex. The chevron is what still says "this is a choice", so
+   the settled readouts (no chevron) stay distinguishable. Scoped to the
+   composer so the same primitives keep their normal chrome in drawers. */
+:is(.composer-targets, .composer-meta) [data-slot="select-trigger"] {
+  height: var(--control-h-xs);
+  /* Ghost chrome has no frame to pad: the field's block padding and its
+     framed floor (1lh + 10px) put this 28px picker at 30px. */
+  min-height: calc(1lh + var(--sp-1));
+  gap: var(--sp-1-5);
+  padding-block: 0;
+  padding-inline: var(--sp-2);
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink-2);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+
+.composer-targets [data-slot="select-trigger"].chat-agent-select:has(.agent-role-label) {
+  height: auto;
+  min-height: var(--control-h-xs);
+  text-align: start;
+}
+
+.chat-agent-select .agent-role-label {
+  flex-wrap: nowrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* The selector above outranks a11y.css's touch floor, so restate it here.
+   Ghost chrome has no frame, so the taller box changes nothing you see. */
+@media (pointer: coarse) {
+  :is(.composer-targets, .composer-meta) [data-slot="select-trigger"],
+  .composer-targets [data-slot="select-trigger"].chat-agent-select:has(.agent-role-label) {
+    height: auto;
+    min-height: var(--touch-target);
+  }
+}
+
+:is(.composer-targets, .composer-meta) [data-slot="select-trigger"]:not(:disabled):hover,
+:is(.composer-targets, .composer-meta) [data-slot="select-trigger"][data-popup-open] {
+  --agent-pip-surface: color-mix(in srgb, var(--ink-1) 8%, var(--surface-3));
+  background: var(--control-fill);
+  color: var(--ink-1);
+}
+
+/* The environment line is context, so it speaks a step quieter than the
+   agent chip inside the card: same label weight, --ink-3. */
+.composer-meta [data-slot="select-trigger"] {
+  color: var(--ink-3);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+}
+
+/* The trigger's own glyphs — the computer's ownership mark and the chevron —
+   step down with it. Direct children only: an identity mark's artwork is
+   nested inside .agent-state and takes its size from that box. */
+:is(.composer-targets, .composer-meta) [data-slot="select-trigger"] > svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+
+:is(.composer-targets, .composer-meta) [data-slot="select-trigger"] > svg:last-child {
+  color: var(--ink-4);
+}
+
+/* The lead-in word sits flush against its picker, which already carries its
+   own inline padding. */
+.composer-meta .thread-runtime-rail {
+  gap: 0;
+}
+
+.composer-targets .roster-trigger {
+  gap: var(--sp-1-5);
+}
+
+.composer-targets [data-slot="select-trigger"].composer-permission-mode[data-mode="yolo"] {
+  color: var(--warn);
+}
+
+.composer-permission-mode > [data-slot="select-value"] {
+  color: inherit;
+}
+
+.composer-permission-content {
+  width: max-content;
+  min-width: min(260px, var(--available-width, 260px));
+  max-width: min(360px, var(--available-width, 360px));
+}
+
+.composer-targets .agent-state::after {
+  right: -2px;
+  bottom: -2px;
+  width: var(--dot);
+  height: var(--dot);
+}
+
+/* The settled readout sits on the same 28px line as the pickers; the inline
+   pad lines its text up with a ghost trigger's label. */
+.composer-context {
+  min-height: var(--control-h-xs);
+  padding-inline: var(--sp-2);
+}

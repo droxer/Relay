@@ -1,5 +1,6 @@
 "use client";
 
+import "../styles/features/roster-layout.css";
 import "../styles/features/teams.css";
 import "../styles/features/workflow.css";
 
@@ -216,7 +217,7 @@ export function WorkflowsPage({
                             <span className="teams-list-title">{workflow.name}</span>
                           </span>
                           <span className="teams-list-sub">
-                            <span className="teams-list-roster">{meta}</span>
+                            <span className="teams-list-roster min-w-0 truncate">{meta}</span>
                           </span>
                         </span>
                         <span className="teams-list-status">

@@ -74,7 +74,7 @@ function SavedWebhookPanel({ taskId }: { taskId: string }) {
       ) : info?.configured ? <p className="adm-form-hint">{t("automation.webhook_configured")}</p> : null}
       {error || status.isError ? <p className="adm-form-error" role="alert">{t("automation.webhook_error")}</p> : null}
       {/* One row in every state, so confirming does not reflow the panel. */}
-      <div className="webhook-panel-actions">
+      <div className="webhook-panel-actions flex flex-wrap gap-(--sp-2)">
         {confirming ? <>
           <Button type="button" variant="destructive" size="sm" disabled={pending} onClick={() => void rotate()}>
             {t("automation.webhook_rotate_confirm")}

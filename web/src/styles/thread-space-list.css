@@ -1,0 +1,195 @@
+/* ========================== thread space ==========================
+   Split-view panel showing what the open thread produced. Lives in the
+   shell grid's fourth track (--space-w); at <=820px responsive.css pulls
+   it out of the grid and makes it a full-screen overlay. */
+
+.thread-space-panel {
+  /* A few hundred pixels wide, so the page's document gutter (32px a side, a
+     fifth of this column) does not fit — step the pair down here rather than
+     teaching each preview which surface it is on. Everything that renders a
+     whole file inside the panel inherits it. */
+  --doc-inset-block: var(--sp-4);
+  --doc-inset-inline: var(--sp-4);
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  border-left: var(--hairline);
+  background: var(--surface-0);
+  overflow: hidden;
+}
+
+.thread-space-resize {
+  width: var(--sp-1-5);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.thread-space-resize::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--sp-1) - 1px);
+  width: 2px;
+  background: transparent;
+  transition: background var(--t-fast) var(--ease);
+}
+
+.thread-space-resize:hover::after,
+.thread-space-resize:active::after {
+  background: var(--line-strong);
+}
+
+.thread-space-inner {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Project threads add the Files/Output switch between header and body; the
+   body has to keep the 1fr row or its lists stop scrolling. */
+.thread-space-inner:has(.thread-space-tabs) {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+/* With a file open the panel header stands down and the file's own header —
+   which lives inside the body — becomes the only chrome row. The body is then
+   the sole child, and the default `auto` first row would size it to its
+   content and take its scrolling away. */
+.thread-space-inner:not(:has(.thread-space-header)) {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.thread-space-body {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+
+.thread-space-body:has(> .thread-space-index-status) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.thread-space-index-status {
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: var(--hairline);
+  color: var(--ink-2);
+  font: var(--type-body-sm);
+  overflow-wrap: anywhere;
+}
+
+.thread-space-index-status p { margin: 0; }
+
+.thread-space-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-height: var(--header-h);
+  padding-inline: var(--sp-4);
+  border-bottom: var(--hairline);
+}
+
+.thread-space-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin: 0;
+  color: var(--ink-1);
+  font: var(--type-heading);
+  letter-spacing: var(--type-heading-track);
+}
+
+.thread-space-list {
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--sp-2);
+}
+
+/* Carries the list semantics so the row keeps its button role. */
+.thread-space-row-slot {
+  min-width: 0;
+}
+
+/* Selection is the rail contract (`.rail-row` in tokens/base.css): the
+   selection wash plus the leading bar, the same as every other list that
+   drives a detail pane. The recessed --surface-2 well this row used to wear
+   read as a third selection language. */
+.thread-space-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--sp-3);
+  width: 100%;
+  min-width: 0;
+  /* Two lines, name over meta: the row sizes to them. The Button base's
+     h-(--control-h) fixed it at one control and the meta line fell into
+     the next row. */
+  height: auto;
+  padding: var(--sp-3);
+  border: 0;
+  border-radius: var(--r-2);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+
+.thread-space-row:hover {
+  background: var(--row-hover);
+}
+
+/* A selected row already carries the selection wash; flashing it from the
+   same wash to transparent and back read as a flicker, not an arrival. */
+.thread-space-row.is-new:not([data-selected="true"]) {
+  animation: thread-space-row-new var(--t-slow) var(--ease);
+}
+
+@keyframes thread-space-row-new {
+  from { background: var(--action-soft); }
+  to { background: transparent; }
+}
+
+.thread-space-row-icon {
+  display: grid;
+  place-items: center;
+  width: var(--control-h-xs);
+  height: var(--control-h-xs);
+  border-radius: var(--r-2);
+  /* Neutral row wash for the tile: status tones are dot/border/text, never
+     fills — the --info tone stays on the glyph itself. */
+  background: var(--row-hover);
+  color: var(--info);
+}
+
+.thread-space-row-copy {
+  display: grid;
+  min-width: 0;
+  gap: var(--sp-0-5);
+}
+
+.thread-space-row-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-1);
+  font: var(--type-name);
+  letter-spacing: var(--type-name-track);
+}
+
+.thread-space-row-meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  text-wrap: pretty;
+}

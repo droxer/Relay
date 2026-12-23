@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, vi } from "vitest";
+import { afterEach, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
 import { cloneElement, createElement } from "react";
 
@@ -14,14 +14,13 @@ if (!("PointerEvent" in globalThis)) {
 // jsdom has no native modal/fullscreen state. NWSAPI delegates these selectors
 // back to Element.matches, which re-enters NWSAPI until the stack overflows.
 // Floating UI checks them when opening a popup, stalling otherwise tiny tests.
-// Keep the fallback inside each test so restoreAllMocks still cleans it up.
+// Popup positioning can finish after cleanup restores spies. Keep this
+// shim for the lifetime of the isolated jsdom window, including teardown.
 const nativeMatches = Element.prototype.matches;
-beforeEach(() => {
-  vi.spyOn(Element.prototype, "matches").mockImplementation(function (selector) {
-    if (selector === ":modal" || selector === ":fullscreen") return false;
-    return nativeMatches.call(this, selector);
-  });
-});
+Element.prototype.matches = function (selector: string) {
+  if (selector === ":modal" || selector === ":fullscreen") return false;
+  return nativeMatches.call(this, selector);
+};
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en" } }),

@@ -246,6 +246,22 @@ test("a Skill preview gives the source room and can search a large bundle on a s
   }
 });
 
+test("a direct Agent profile loads delegation controls before opening a Thread", { tag: "@layout" }, async ({ browser }) => {
+  const agent = {
+    id: "delegator", displayName: "Reviewer", executorKind: "claude", availability: "ready", enabled: true,
+    version: 1, supervisorUserId: USER.id, modelPolicy: {}, skillPolicy: {}, toolPolicy: {}, placements: [],
+  };
+  const page = await openPage(browser, `/agents/${agent.id}`, false, undefined, undefined, { agents: [agent], agent });
+  try {
+    const settings = page.locator(".agent-delegation-settings");
+    await expect(settings).toBeVisible();
+    await expect(settings).toHaveCSS("display", "grid");
+    await expect(settings.locator(".agent-delegation-option").first()).toHaveCSS("display", "flex");
+  } finally {
+    await page.context().close();
+  }
+});
+
 test("an Agent's Skill preview uses the stable file list and source together", async ({ browser }) => {
   const id = "rollout-checks";
   const agent = { id: "skill-reader", displayName: "Reviewer", executorKind: "claude", availability: "ready", enabled: true,
@@ -1914,8 +1930,8 @@ test("dragging the thread rail moves the rail, and stops where CSS stops it", as
    rail and share its one remembered width. Their track was a :root token,
    which froze it at the 360px default — the same substitution trap as above —
    so a stored width never reached them and they had no handle at all. */
-for (const [path, roster] of [["/agents", ".agents-roster"], ["/teams", ".teams-roster"], ["/skills", ".skills-list"]] as const) {
-  test(`the ${path.slice(1)} roster opens at the remembered list width`, async ({ browser }) => {
+for (const [path, roster] of [["/agents", ".agents-roster"], ["/teams", ".teams-roster"], ["/workflows", ".teams-roster"], ["/skills", ".skills-list"]] as const) {
+  test(`the ${path.slice(1)} roster opens at the remembered list width`, { tag: "@layout" }, async ({ browser }) => {
     const page = await openPage(browser, path, false, { ...skillsList, "relay-web.threadListWidth": "300" });
     await expect(page.locator(roster).first()).toBeVisible();
     await expect.poll(() => renderedWidth(page, roster)).toBe(300);
@@ -1923,7 +1939,7 @@ for (const [path, roster] of [["/agents", ".agents-roster"], ["/teams", ".teams-
   });
 }
 
-test("dragging a roster remembers the width for every list rail", async ({ browser }) => {
+test("dragging a roster remembers the width for every list rail", { tag: "@layout" }, async ({ browser }) => {
   const page = await openPage(browser, "/agents", false);
   const handle = page.locator(".agents-roster .list-rail-resize");
   await expect(handle).toBeVisible();
@@ -2072,6 +2088,24 @@ for (const expanded of [false, true]) {
     await page.context().close();
   });
 }
+
+test("phone navigation respects reduced motion for tabs and icons", { tag: "@layout" }, async ({ browser }) => {
+  const page = await openPage(browser, "/home", true);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const tab = page.locator('.sidenav-panel .sidenav-btn[aria-current="page"]:visible');
+  await expect(tab).toBeVisible();
+  const icon = tab.locator(":scope > svg");
+  await expect(icon).toBeVisible();
+  for (const element of [tab, icon]) {
+    const seconds = await element.evaluate(node => {
+      const style = getComputedStyle(node);
+      return [style.animationDuration, style.animationDelay, style.transitionDuration, style.transitionDelay]
+        .flatMap(value => value.split(",").map(time => parseFloat(time) / (time.endsWith("ms") ? 1000 : 1)));
+    });
+    expect(Math.max(...seconds)).toBeLessThanOrEqual(0.001);
+  }
+  await page.context().close();
+});
 
 test("the phone tab bar's More sheet sorts pages into the rail's sections", async ({ browser }, testInfo) => {
   /* One flat card used to mix pages, tools, and settings in no rail order.

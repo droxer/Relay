@@ -1,0 +1,203 @@
+/* Settings is a form, so it holds a reading measure instead of the pane. */
+.project-settings {
+  display: grid;
+  align-content: start;
+  gap: var(--sp-5);
+}
+
+/* Sub-tabs inside Settings (General, Integrations): aligned to the 720px card
+   measure using the same minimal underline grammar as the other tab rows. */
+.project-settings-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: var(--sp-5);
+  width: 100%;
+  max-width: 720px;
+  border-bottom: var(--hairline-soft);
+}
+
+.project-settings-tab {
+  min-height: var(--control-h-sm);
+  padding: 0;
+  margin-bottom: calc(var(--sp-hairline) * -1);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--ink-3);
+  font: var(--type-label-strong);
+  letter-spacing: var(--type-label-strong-track);
+  transition:
+    color var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease);
+}
+
+.project-settings-tab:hover {
+  color: var(--ink-1);
+}
+
+.project-settings-tab[aria-selected="true"],
+.project-settings-tab[data-active] {
+  color: var(--ink-1);
+  border-bottom-color: var(--ink-1);
+}
+
+.project-settings-tab--danger:hover,
+.project-settings-tab--danger[aria-selected="true"],
+.project-settings-tab--danger[data-active] {
+  color: var(--err);
+}
+
+.project-settings-tab--danger[aria-selected="true"],
+.project-settings-tab--danger[data-active] {
+  border-bottom-color: var(--err);
+}
+
+.project-settings-panel {
+  display: grid;
+  align-content: start;
+  gap: var(--sp-6);
+  min-width: 0;
+}
+
+.project-settings-section--danger {
+  border-color: color-mix(in srgb, var(--err) 40%, var(--line-1));
+}
+
+.project-settings-section--danger .workspace-dossier-section-title {
+  color: var(--err);
+}
+
+/* The facts fixed at creation — computer and folder — as one quiet line in
+   the card head: reference, not inputs, so they never sit between fields. */
+.project-settings-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-4);
+  min-width: 0;
+  margin: 0;
+  color: var(--ink-3);
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
+}
+
+.project-settings-fact {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.project-settings-fact dt {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.project-settings-fact dd {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-settings-fact dd.code {
+  font: var(--type-code);
+  letter-spacing: var(--type-code-track);
+}
+
+.project-github-sync-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.project-github-sync-head-row > .workspace-dossier-section-title {
+  margin-bottom: 0;
+}
+
+.project-github-sync-summary {
+  display: grid;
+  gap: var(--sp-3);
+  margin: 0;
+}
+
+.project-github-sync-row {
+  display: grid;
+  grid-template-columns: minmax(112px, auto) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--sp-3);
+}
+
+.project-github-sync-row dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink-1);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-track);
+}
+
+.project-github-sync-row dd.code {
+  font: var(--type-code);
+  letter-spacing: var(--type-code-track);
+}
+
+.project-github-sync-load-error p,
+.project-github-sync-alert {
+  margin: 0;
+  font: var(--type-body);
+  letter-spacing: var(--type-body-track);
+}
+
+.project-settings-stamps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.project-settings-stamps time {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+}
+
+/* Each row a consequence and its button — the danger is read before it is
+   clicked. */
+.project-settings-danger-rows {
+  display: grid;
+}
+
+.project-settings-danger-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding: var(--sp-4) var(--sp-5);
+}
+
+.project-settings-danger-row + .project-settings-danger-row {
+  border-top: var(--hairline);
+}
+
+.project-settings-danger-copy strong {
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+  color: var(--ink-1);
+}
+
+@media (max-width: 820px) {
+  .project-settings-danger-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

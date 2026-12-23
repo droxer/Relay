@@ -1,5 +1,6 @@
 "use client";
 
+import "../styles/features/preset-avatars.css";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { RadioGroup, RadioGroupChoice } from "@/components/ui/radio-group";
@@ -66,7 +67,7 @@ export function PresetAvatarGrid({
             aria-labelledby={sectioned ? headingId : undefined}
           >
             {sectioned ? (
-              <span id={headingId} className="preset-avatar-section-title">{styleLabel}</span>
+              <span id={headingId} className="preset-avatar-section-title secondary-label">{styleLabel}</span>
             ) : null}
             <div className="preset-avatar-grid" data-kind={kind}>
               {urls.map((url, index) => (

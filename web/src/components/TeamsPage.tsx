@@ -1,5 +1,7 @@
 "use client";
 
+import "../styles/features/roster-layout.css";
+
 import { useEffect, useMemo, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -19,7 +21,7 @@ import { MobileTopbarBack } from "./MobileTopbarSlot";
 import { PageHeader } from "./PageHeader";
 import { ClearSearchButton, RelayEmptyState } from "./RelayEmptyState";
 import { IdentityMark } from "./IdentityMark";
-import { ProfileImage } from "./ProfileImagePicker";
+import { ProfileImage } from "./ProfileImage";
 import { TeamDrawer } from "./admin/TeamDrawer";
 import { TeamWorkspacePage } from "./TeamWorkspacePage";
 import { Button } from "@/components/ui/button";
@@ -227,7 +229,7 @@ export function TeamsPage({
                             <span className="teams-list-title">{team.name}</span>
                           </span>
                           <span className="teams-list-sub">
-                            <span className="teams-list-roster">{roster}</span>
+                            <span className="teams-list-roster min-w-0 truncate">{roster}</span>
                           </span>
                         </span>
                         <span className="teams-list-status">

@@ -101,13 +101,13 @@ export function ConnectionGrantField(props: Props) {
         <ChevronDownIcon size={ICON.sm} className="connection-grants-chevron" aria-hidden="true" />
       </div>
       {!expanded && selected.length > 0 && (
-        <div className="connection-grants-chips">
+        <div className="connection-grants-chips flex flex-wrap gap-(--sp-1-5) min-w-0">
           {selected.map(grant => {
             const record = records.find(item => item.id === grant.connectionId);
             return (
               <span key={grant.connectionId} className="connection-grants-chip">
                 {record && <ConnectionProviderMark provider={record.provider} size={ICON.xs} className="connection-grants-chip-mark" />}
-                <span className="connection-grants-chip-name">{record ? connectionDisplayName(record) : t("connections.status.disconnected")}</span>
+                <span className="connection-grants-chip-name truncate">{record ? connectionDisplayName(record) : t("connections.status.disconnected")}</span>
                 <span className="connection-grants-chip-scope">{grantScopeLabel(record, grant, t)}</span>
               </span>
             );

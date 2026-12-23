@@ -1,7 +1,6 @@
 "use client";
 
-import "../../styles/features/admin-v2-provision.css";
-import "../../styles/features/admin-v2-nodes.css";
+import "../../styles/features/credential-row.css";
 import { useTranslation } from "react-i18next";
 import {
   ActionApprove,

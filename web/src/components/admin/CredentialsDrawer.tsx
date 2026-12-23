@@ -164,7 +164,7 @@ export function CredentialsDrawer({ open, onClose, node, storedToken, userHandle
         )}
         {hasDangerZone ? (
           <div className="adm-drawer-section">
-            <div className="adm-drawer-section-actions">
+            <div className="adm-drawer-section-actions flex flex-wrap gap-(--sp-3)">
               {onUnassign && node.userId ? (
                 <Button
                   type="button"

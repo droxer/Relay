@@ -1,4 +1,289 @@
-@import "./backlog-list/rows.css";
-@import "./backlog-list/fields-and-header.css";
-@import "./backlog-list/routines-and-selection.css";
-@import "./backlog-list/density.css";
+@import "./backlog-list-table.css";
+@import "./backlog-list-actions.css";
+@import "./backlog-list-density.css";
+
+/* ── Phone: task tables become stacked rows ────────────────────────────
+   Issues, a project's list and automations all read the same way on a phone:
+   no table header, no selection column, and each record as two lines —
+
+     ◐  Fix billing export race condition          [actions]
+        #1 · ▮▮▮ · Platform Guild · Oct 10
+
+   The status (or schedule-state) mark leads, the title gets the full width
+   and wraps to two lines, and the meta line underneath carries the ref,
+   priority, assignee and due date. The desktop columns squeezed the title to
+   ~100px ("Add per-…"). The whole row opens the record: the title link is
+   stretched over it, and the page passes read-only cells (inline edits live
+   in the record on a phone). Sorting stays in the toolbar's sort menu.
+   Last in the file on purpose: it must outrank the 36px row floor above. */
+@media (max-width: 820px) {
+  .task-table,
+  .task-table > tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .task-table > thead,
+  .task-selection-bar {
+    display: none;
+  }
+
+  /* The selection bar is gone on a phone, so a card's checkbox selected
+     into nothing — a 16px target on every board tile. */
+  .backlog-card-head .backlog-select-box {
+    display: none;
+  }
+
+  .task-table > tbody > tr:not(.issues-band) {
+    --row-mark-w: 22px;
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    /* Top-aligned, so the pinned mark lines up with the title's first line
+       even when the row's 44px actions make line one taller than the text. */
+    align-items: flex-start;
+    row-gap: var(--sp-1);
+    /* The mark sits in this left padding (absolutely, below), so the title
+       and the meta line share one left edge and never compete with it for
+       width. */
+    padding: var(--sp-3) var(--sp-4) var(--sp-3) calc(var(--sp-4) + var(--row-mark-w));
+    border-bottom: var(--hairline-soft);
+  }
+
+  .task-table > tbody > tr:not(.issues-band) > td[data-slot="table-cell"] {
+    display: block;
+    width: auto;
+    max-width: none;
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  /* Same specificity as the cell rule above, plus the class, so it wins. */
+  .task-table > tbody > tr:not(.issues-band) > td[data-slot="table-cell"].task-col-select {
+    display: none;
+  }
+
+  /* Line one: the mark, then the title taking every remaining pixel — its
+     basis fills the line, so the meta cells after it wrap to line two. */
+  .task-table > tbody > tr:not(.issues-band) > td[data-slot="table-cell"].task-col-mark {
+    position: absolute;
+    /* Centred on the 20px title line: (20px − the 14px status icon) / 2. The
+       20px is the title's rendered line box, not a token. */
+    top: calc(var(--sp-3) + (20px - var(--icon-sm)) / 2);
+    left: var(--sp-4);
+    width: auto;
+    line-height: var(--leading-icon);
+  }
+
+  /* Automation symbols use the 16px rung; task status glyphs use 14px. */
+  .task-table > tbody > tr:not(.issues-band) > td[data-slot="table-cell"].task-col-mark:has(.routine-state-icon) {
+    top: calc(var(--sp-3) + (20px - var(--icon-md)) / 2);
+  }
+
+  .task-table .task-col-title {
+    order: 2;
+    flex: 1 0 100%;
+    min-width: 0;
+  }
+
+  .task-table > tbody > tr:not(.issues-band) > td[data-slot="table-cell"].task-col-actions {
+    order: 3;
+    flex: none;
+    width: var(--row-actions-w);
+    text-align: right;
+  }
+
+  /* The actions are lifted out of the flow (below), so the row keeps their
+     width free on its trailing edge for both lines. */
+  .task-table > tbody > tr:has(.task-col-actions) {
+    --row-actions-w: 88px;
+    padding-right: calc(var(--row-actions-w) + var(--sp-2));
+  }
+
+  /* Line two: the meta, indented under the title on one aligned baseline. */
+  .task-table .task-col-ref,
+  .task-table .issue-col-project,
+  .task-table .task-col-priority,
+  .task-table .task-col-assignee,
+  .task-table .task-col-due {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    width: auto;
+    min-height: 20px;
+    margin-right: var(--sp-3);
+    color: var(--ink-3);
+    font: var(--type-meta);
+    letter-spacing: var(--type-meta-track);
+  }
+
+  .task-table > tbody > tr > td[data-slot="table-cell"].task-col-ref { order: 10; min-width: 0; }
+  .task-table .task-col-priority { order: 11; }
+  .task-table .task-col-due { order: 12; }
+  .task-table .issue-col-project { order: 13; }
+
+  .routine-table .task-col-due { order: 9; }
+  .routine-table > tbody > tr[data-priority="normal"] > td[data-slot="table-cell"].task-col-priority {
+    display: none;
+  }
+
+  /* The assignee closes the meta line at its natural width, wrapping cleanly
+     when a long schedule timestamp precedes it rather than crushing to a
+     few letters beside the action button. */
+  .task-table > tbody > tr:not(.issues-band) > td[data-slot="table-cell"].task-col-assignee {
+    order: 14;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    margin-right: 0;
+  }
+
+  .task-table td[data-slot="table-cell"] .inline-field:not(.inline-field--icon),
+  .task-table td[data-slot="table-cell"].task-col-due .inline-field {
+    margin-inline: 0;
+  }
+
+  .task-table .task-col-assignee .inline-field {
+    height: auto;
+    min-height: 0;
+    max-width: 100%;
+    min-width: 0;
+    margin-inline: 0;
+    padding: 0;
+  }
+
+  /* Phone rows keep the meta line strictly single-line: the agent's role
+     subtitle lives in the task record, not stacked under the name here. */
+  .task-table .task-col-assignee .agent-role-label {
+    display: none;
+  }
+
+  /* Issues carries its status in a column of its own, not the shared leading
+     mark. On a phone it becomes that mark, so a task reads the same on /tasks
+     as in a project; the label moved to the meta line had pushed the due date
+     onto a third. The label stays for screen readers (and the title tooltip). */
+  .task-table > tbody > tr:not(.issues-band) > td[data-slot="table-cell"].issue-col-status {
+    position: absolute;
+    top: calc(var(--sp-3) + (20px - var(--icon-sm)) / 2);
+    left: var(--sp-4);
+    margin: 0;
+    line-height: var(--leading-icon);
+  }
+
+  .task-table .issue-col-status .inline-field {
+    margin-inline: 0;
+    padding: 0;
+  }
+
+  .task-table .issue-col-status .inline-field > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .priority-label { display: inline; }
+  .inline-field--icon:has(.priority-label) { gap: var(--sp-1); padding-inline: var(--sp-1); }
+
+  .task-table .issue-col-project .issue-project--none { display: none; }
+
+  /* Likewise an unset due date: a dash on every undated row is noise on a
+     line this short, and the record is where a date gets set. */
+  .task-table > tbody > tr:not(.issues-band) > td[data-slot="table-cell"].task-col-due:has([data-empty]) { display: none; }
+
+  /* The assignee is one fact on the meta line, so it speaks the line's type;
+     at label size "Unassigned" outweighed the real values beside it. */
+  .task-table .task-col-assignee .task-assignee-name {
+    font: inherit;
+    letter-spacing: inherit;
+  }
+
+  .task-table .task-col-title .backlog-row-lead-main {
+    flex-wrap: wrap;
+    row-gap: var(--sp-1);
+  }
+
+  .routine-table .task-col-title .backlog-row-title {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  /* The title link covers the row, so a tap anywhere opens the record. The
+     ref link and the routine actions sit above it and stay their own. */
+  .task-table .task-col-title .backlog-row-title::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  /* The stretched link makes the whole row (well over 44px) the tap target,
+     so the title itself drops the 44px floor a11y.css gives every link —
+     a one-line title in a 44px box left a blank band under it. */
+  .task-table .task-col-title .backlog-row-title {
+    min-height: 0;
+    padding-block: 0;
+  }
+
+  /* The actions ride the row's trailing edge, centred on both lines. In the
+     flow they sat on line one at their 44px touch height and pushed the meta
+     line a full row below the title. The title's basis already leaves their
+     width free, so nothing slides under them. */
+  .task-table .task-col-actions {
+    position: absolute;
+    top: 50%;
+    right: var(--sp-2);
+    z-index: 1;
+    transform: translateY(-50%);
+  }
+
+  /* The ref is read here, not pressed: the row already opens the record, and
+     as a link it took the 44px touch floor (a11y.css) and stretched the meta
+     line into a blank band under the title. */
+  .task-table .task-col-ref a {
+    min-height: 0;
+    pointer-events: none;
+  }
+
+  /* An automation row keeps one action on a phone — Run now. Assigning is
+     a property edit, which happens in the record like every other one here;
+     its bare agent glyph beside the play button read as an unlabelled ○. */
+  .routine-table .routine-assign-btn {
+    display: none;
+  }
+
+  .routine-table > tbody > tr:has(.task-col-actions) {
+    --row-actions-w: var(--touch-target);
+    padding-inline-end: calc(var(--sp-4) + var(--row-actions-w));
+  }
+
+  .task-table .task-col-assignee .task-assignee .agent-state {
+    width: var(--avatar-xs);
+    height: var(--avatar-xs);
+  }
+
+  /* No column header above the bands now, so a band sticks to the top. */
+  .issues-rows { --list-head-h: 0px; }
+
+  .issues-band,
+  .issues-band > td {
+    display: block;
+  }
+
+  /* Rows run edge to edge, each carrying its own --sp-4 inset, the way a
+     phone list does; the page gutter around them left every row and its
+     hairline floating 24px off both edges. */
+  .backlog-rows { padding-inline: 0; }
+
+  /* The intake hint is the band's second clause; it gives way first. */
+  .issues-band-hint {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

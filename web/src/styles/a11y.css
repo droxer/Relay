@@ -8,31 +8,12 @@
    undoes its `white-space: nowrap`. */
 .login-headline,
 .landing-headline,
-.landing-manifesto-title,
 .landing-section-title,
 .adm-auth-title,
 .page-header-title--display,
 .adm-drawer-title,
 .dialog-title {
   text-wrap: balance;
-}
-
-/* Reduced motion — system-wide safety net. Loads from a11y.css in
-   @layer relay-overrides (after utilities and relay), so it wins over
-   ordinary keyframe and transition rules without needing !important —
-   preserving end states while allowing intentional non-spatial reduced-motion
-   overrides where needed. */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms;
-    animation-iteration-count: 1;
-    animation-delay: 0.01ms;
-    transition-duration: 0.01ms;
-    transition-delay: 0.01ms;
-    scroll-behavior: auto;
-  }
 }
 
 /* Touch targets — on coarse pointers (touch), interactive controls reach the
@@ -109,11 +90,8 @@
      sets height, and a 44px-tall, 28px-wide button is still a miss. */
   [data-slot="toast-close"],
   .landing-theme-toggle,
-  .landing-terminal-copy,
-  .landing-foot-github,
   .profile-image-picker-remove,
   .sidenav-btn,
-  .artifact-index-btn,
   .adm-placement-remove,
   .view-toggle-btn,
   .chat-header [data-variant="icon"],
@@ -121,7 +99,6 @@
   .overlay-close,
   .record-band-copy,
   .adm-chat-rows button,
-  .adm-node-card-icon-btn,
   .awaiting-input-superseded-dismiss,
   .awaiting-input-choice-prefill {
     width: var(--touch-target);

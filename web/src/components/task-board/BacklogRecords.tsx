@@ -32,7 +32,7 @@ import { sortIndicator, type SortState } from "../../lib/listSort";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 import { TaskSelectCheckbox } from "./TaskSelection";
-import { formatDueDate } from "./BacklogChrome";
+import { formatDueDate } from "../../lib/workspaceFormat";
 import { useManualSortTable } from "../../hooks/useManualSortTable";
 import { createCellState } from "../../lib/cellState";
 import type { TFunction } from "i18next";
@@ -77,7 +77,7 @@ export function BacklogTaskCard({
      transform style and `data-dragging`. The card applies them to its own
      root rather than growing a wrapper element around it. */
 } & Omit<ComponentProps<"article">, "children">) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const tone = dueTone(task);
   const age = taskWorkAgeDays(task);
 
@@ -128,7 +128,7 @@ export function BacklogTaskCard({
             onOpen();
           }}
         >{task.title}</a>
-        {projectName ? <span className="task-project-label">{projectName}</span> : null}
+        {projectName ? <span className="task-project-label meta-text">{projectName}</span> : null}
           <TaskTagList tags={task.tags} max={2} />
           {/* A blocked or waiting task shares the lane of the stage it was
               held up in, so the tile itself says it is held up, and on what. */}
@@ -148,7 +148,7 @@ export function BacklogTaskCard({
             {task.dueDate ? (
               <span className={cn("backlog-due", tone !== "neutral" && tone)}>
                 <ActionCalendar size={ICON.sm} />
-                {formatDueDate(task.dueDate, { omitCurrentYear: true })}
+                {formatDueDate(task.dueDate, i18n.language, "other-years")}
               </span>
             ) : null}
             {age !== null ? <span className="tnum">{t("backlog.work_age", { count: Number(age.toFixed(1)) })}</span> : null}
@@ -317,7 +317,7 @@ export function BacklogTaskList({
                 current.onOpenTask(task.id);
               }}
             >{task.title}</a>
-            {projectName ? <span className="task-project-label">{projectName}</span> : null}
+            {projectName ? <span className="task-project-label meta-text">{projectName}</span> : null}
             <GitHubIssueRef source={task.externalSource} />
             <TaskTagList tags={task.tags} max={1} />
             <TaskHoldupLine task={task} compact className="task-holdup--phone" />
@@ -330,7 +330,7 @@ export function BacklogTaskList({
       meta: { headClass: "issue-col-status", cellClass: "issue-col-status" } satisfies ColumnChrome,
       header: () => <BacklogCells.Read>{(s) => sortHead("status", s.t("backlog.status"))}</BacklogCells.Read>,
       cell: ({ row }) => <BacklogCells.Read>{(s) => (
-        <div className="task-status-cell">
+        <div className="task-status-cell flex items-center gap-(--sp-1)">
           <InlineStatus
             task={row.original}
             labeled

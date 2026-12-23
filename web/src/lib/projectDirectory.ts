@@ -18,12 +18,11 @@ export function isProjectDirectoryEntry(project: ProjectListItem): project is Pr
 }
 
 export function projectDirectoryEntry(project: ProjectRecord): ProjectDirectoryEntry {
-  const { members, setup, contextSuggestions, contextSummary, ...entry } = omit(
-    project, "context", "contextRevision", "description", "goal", "workspaceHostPath",
-  );
+  const { members, setup, contextSuggestions, contextSummary } = project;
   const suggestionCount = contextSuggestions?.length ?? contextSummary?.suggestionCount ?? 0;
   return {
-    ...entry,
+    ...omit(project, "members", "setup", "contextSuggestions", "contextSummary",
+      "context", "contextRevision", "description", "goal", "workspaceHostPath"),
     view: "directory",
     members: members.map(member => omit(member, "responsibilities", "instructions")),
     ...(suggestionCount > 0 ? { contextSummary: { suggestionCount } } : {}),

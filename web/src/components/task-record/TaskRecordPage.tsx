@@ -1,7 +1,8 @@
 "use client";
 
-import "../../styles/features/task-record.css";
+import "../../styles/features/backlog-list.css";
 import "../../styles/features/record-panels.css";
+import "../../styles/features/task-record.css";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useProjectLookup } from "../../hooks/useProjectLookup";

@@ -1,10 +1,9 @@
+import { readStyleSource } from "./readStyleSource.js";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { readStylesheet } from "./readStylesheet.ts";
 
 import type { AgentRun, RelayArtifact } from "relay-core";
 import { labelForAgentRun } from "../src/lib/agentDisplayNames.js";
-import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import {
@@ -263,7 +262,7 @@ describe("space tabs", () => {
 });
 
 describe("thread space panel wiring", () => {
-  const readWeb = (path: string) => path.endsWith(".css") ? readStylesheet(resolve("web", path)) : readFileSync(resolve("web", path), "utf8");
+  const readWeb = (path: string) => readStyleSource(resolve("web", path));
 
   it("hands the panel the thread's project so its files are browsable", () => {
     assert.match(

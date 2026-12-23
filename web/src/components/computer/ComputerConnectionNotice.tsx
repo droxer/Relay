@@ -75,7 +75,7 @@ export function ComputerConnectionNotice({
   return (
     <div className="computer-card-connection" data-tone={connection.tone} role="status">
       <Icon size={ICON.sm} aria-hidden="true" />
-      <div className="computer-card-connection-copy">
+      <div className="computer-card-connection-copy flex min-w-0 flex-col gap-(--sp-1)">
         {showTitle ? <p className="computer-card-connection-title">{t(title)}</p> : null}
         <p className="computer-card-connection-body">
           <Trans i18nKey={webCleanup && connection.issue === "quarantine" ? "computer.connection_quarantine_web_body" : body}

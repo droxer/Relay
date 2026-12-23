@@ -1,0 +1,201 @@
+/* ---- Team handoff cue ---------------------------------------------------
+   The quiet gap between two team members' turns. It holds the rail slot the
+   next turn will land in — the incoming teammate's mark on a dashed, live
+   node — so the thread shows work changing hands instead of going still. */
+.team-handoff {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: var(--sp-2);
+  align-items: center;
+  color: var(--ink-3);
+}
+
+.rail-node.rail-node-agent.team-handoff-node {
+  width: var(--avatar-lg);
+  height: var(--avatar-lg);
+  align-self: center;
+  border-radius: var(--r-2);
+  border-style: dashed;
+  border-color: var(--live);
+  background: var(--surface-3);
+  opacity: 0.7;
+}
+
+.team-handoff-label {
+  grid-column: 2;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+}
+
+.team-handoff-dots {
+  display: inline-flex;
+  gap: var(--sp-0-5);
+  margin-left: var(--sp-2);
+}
+
+.team-handoff-dots > i {
+  width: var(--dot-sm);
+  height: var(--dot-sm);
+  border-radius: var(--r-full);
+  background: var(--live);
+}
+
+.team-handoff-elapsed {
+  grid-column: 3;
+  justify-self: end;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .team-handoff-node {
+    --pulse-color: var(--live);
+    animation: pulse-ring var(--t-pulse) var(--ease) infinite;
+  }
+
+  .team-handoff-dots > i {
+    --blink-from: 0.25;
+    animation: blink var(--t-pulse) var(--ease-breathe) infinite;
+  }
+
+  .team-handoff-dots > i:nth-child(2) { animation-delay: calc(var(--t-pulse) / 6); }
+  .team-handoff-dots > i:nth-child(3) { animation-delay: calc(var(--t-pulse) / 3); }
+}
+
+.msg {
+  position: relative;
+  display: grid;
+  /* Mark, content, and a trailing track that is only as wide as the time it
+     holds. A fixed 5.5rem timestamp gutter used to run down the whole right
+     edge of the transcript — dead width on every turn, there to hold a
+     figure few readers look for. */
+  grid-template-columns: var(--avatar-sm) minmax(0, 1fr) auto;
+  column-gap: var(--sp-2);
+  align-items: start;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 160px;
+}
+
+/* A streaming turn grows every frame; keep it out of content-visibility
+   containment so intrinsic-size swaps never jitter live output. */
+.msg-agent.streaming {
+  content-visibility: visible;
+}
+
+/* ---- Speaker marks ------------------------------------------------------
+   The two voices in the thread read as "human" vs "product" by SIDE, not by
+   face: the user's turn is a bubble on the right with no avatar, an agent's
+   turn opens on the left with a square tile carrying that agent's profile
+   image — its upload, or its neutral monogram. Hue never carries speaker
+   identity (accent --action is pressable-only and blue --live means an
+   agent is working right now); across a handoff the image and the name
+   separate one agent from the next. (The generic Relay product mark lives on
+   the agent-phase divider.) */
+.msg-agent {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.msg-agent .rail-node.rail-node-agent {
+  width: var(--avatar-lg);
+  height: var(--avatar-lg);
+  border-radius: var(--r-2);
+  background: var(--surface-3);
+  /* Nearest edge token: 32% ≈ --line-drag's 30% on a 1px hairline; this is a
+     static identity edge, not a hover or drag state. */
+  border-color: var(--line-drag);
+}
+
+/* The vendor glyph paints in ink against the light tile. */
+.msg-agent .rail-node.rail-node-agent > svg { color: var(--ink-1); }
+
+.rail-node-system {
+  width: var(--dot-lg);
+  height: var(--dot-lg);
+  border: none;
+  border-radius: var(--r-full);
+  background: var(--tone, var(--ink-4));
+  justify-self: center;
+}
+
+/* Bad takes the hollow-ring shape the agent state pip above uses: shape
+   carries the alarm, not a solid --err fill. */
+.rail-node-system.tone-bad {
+  background: transparent;
+  box-shadow: inset 0 0 0 var(--stroke-w) var(--tone);
+}
+
+/* A continuation from the same agent drops its whole header row — mark, name,
+   and time: the missing header is itself the grouping cue, so repeating the
+   speaker — even dimmed — is noise, not rhythm. */
+.msg-agent.grouped > .msg-speaker,
+.msg-agent.grouped > .msg-time {
+  display: none;
+}
+
+.msg-agent.grouped .rail-node-agent {
+  display: none;
+  border: none;
+  background: transparent;
+}
+
+.msg-agent.grouped .rail-node-agent > svg,
+.msg-agent.grouped .rail-node-agent > .profile-image {
+  display: none;
+}
+
+/* Consecutive turns from the same agent are one continued answer, so they pull
+   back to a --sp-2 gap. Tracks the .transcript-inner gap above, both directly
+   and across .transcript-turn wrappers. */
+.msg-agent + .msg-agent.grouped,
+.transcript-turn:has(> .msg-agent):not(:has(> .manager-proposal)) + .transcript-turn:not(:has(> .transcript-phase)) > .msg-agent.grouped {
+  margin-top: calc(var(--sp-2) - var(--sp-7));
+}
+
+/* Quiet structural hairline between rounds and distinct ungrouped speakers.
+   Rendered as a sibling outside .msg so content-visibility: auto on .msg
+   never clips it, and pulled inside the --sp-7 flex gap so the boundary sits
+   at a balanced 20px above and below the rule (40px total vs 32px within a
+   paired user prompt and agent reply). */
+.transcript-turn-separator {
+  flex: none;
+  height: var(--sp-hairline);
+  margin: calc(var(--sp-5) - var(--sp-7)) 0;
+  border: 0;
+  background: var(--line-1);
+}
+
+.turn-body {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.msg-time {
+  color: var(--ink-3);
+  /* Metadata, not prose: a step under the transcript and speaker name. */
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  white-space: nowrap;
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  align-self: center;
+  text-align: right;
+}
+
+/* A streaming turn breathes on the rail node so liveness reads even when the
+   transcript body is quiet between tool calls. */
+@media (prefers-reduced-motion: no-preference) {
+  .msg-agent.streaming .rail-node-agent {
+    border-color: var(--live);
+    --pulse-color: var(--live);
+    animation: pulse-ring var(--t-pulse) var(--ease) infinite;
+  }
+}

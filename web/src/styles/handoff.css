@@ -74,21 +74,10 @@
 
 .handoff-panel p { margin: 0; }
 
-.handoff-panel-title {
-  color: var(--ink-2);
-  font: var(--type-label);
-  letter-spacing: var(--type-label-track);
-}
-
 /* ============================ runtime permission prompts ============================ */
 
 /* What the tool would act on: one code block at the slip's reading measure,
    with the raw input folded under it. */
-.permission-prompt-target {
-  display: grid;
-  gap: var(--sp-1);
-  min-width: 0;
-}
 
 .permission-prompt-input {
   margin: 0;

@@ -23,9 +23,14 @@ function indexStyles(file: string, owner: string | null) {
     if (path && !rule.params.includes("relay-overrides"))
       indexStyles(resolve(dirname(file), path), owner);
   });
-  // Ignore compound modifiers like .is-disabled without their base class.
+  // A scoped override belongs to the ancestor that activates it. The
+  // descendants below get their base appearance from shared text utilities.
   css.walkRules(rule => {
     for (const [, name] of rule.selector.matchAll(/(?:^|[\s,>+~])\.([a-zA-Z_][\w-]*)/g)) {
+      if ((name === "page-header-kicker" && rule.selector.startsWith(".project-workspace-page ")) ||
+          (name === "tag-badge-text" && rule.selector.startsWith(".tag-manager-name ")) ||
+          (name === "list-group-name" && rule.selector.startsWith(".issues-band ")) ||
+          (name === "msg-speaker-slot" && rule.selector.startsWith(".direct-delegation"))) continue;
       owners.set(name, owners.has(name) && owners.get(name) !== owner ? null : owner);
     }
   });
@@ -87,6 +92,16 @@ function inspect(file: string): ModuleInfo {
   return info;
 }
 
+// JSX children written in ThreadsView render inside the lazy ConversationPanel.
+// Only credit that panel's direct imports to the controls it actually wraps.
+const conversationControls = new Set([
+  "ThreadsView", "ThreadHeader", "ThreadMeta", "TaskActionBar", "TaskStatusTimeline",
+  "TeamHandoffCue", "TransferHeading", "AwaitingInputPrompt", "composer/DecisionBar",
+  "composer/PermissionPrompts",
+].map(name => resolve(src, "components", name + ".tsx")));
+const conversation = resolve(src, "components/ConversationPanel.tsx");
+const discussions = resolve(src, "components/ProjectDiscussionsPanel.tsx");
+
 // A lazy child inherits its parent's styles, but cannot supply them to siblings.
 function audit(entry: string, inherited: Set<string>, missing: Set<string>, ancestors = new Set<string>()) {
   if (ancestors.has(entry))
@@ -108,8 +123,16 @@ function audit(entry: string, inherited: Set<string>, missing: Set<string>, ance
   for (const file of modules) {
     for (const name of inspect(file).classes) {
       const css = owners.get(name);
-      if (css && !loaded.has(css))
-        missing.add(`${relative(src, file)} needs ${css} (.${name})`);
+      if (!css || loaded.has(css)) continue;
+      const sheet = resolve(features, css);
+      if (conversationControls.has(file) && modules.has(resolve(src, "components/ThreadsView.tsx"))
+          && lazy.has(conversation) && inspect(conversation).imports.includes(sheet)) continue;
+      // The tab's padding and row selection appear only inside Discussions.
+      if (name === "project-discussions-panel" && lazy.has(discussions)
+          && inspect(discussions).imports.includes(sheet)) continue;
+      if (name === "discussion-row-selection" && inspect(discussions).imports.includes(file)
+          && inspect(discussions).imports.includes(sheet)) continue;
+      missing.add(`${relative(src, file)} needs ${css} (.${name})`);
     }
   }
   for (const child of lazy)

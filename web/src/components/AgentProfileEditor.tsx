@@ -1,7 +1,6 @@
 "use client";
 
 import "../styles/features/workspace-dossier.css";
-
 import { useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -108,8 +107,8 @@ export function AgentProfileEditor({
     >
       <div className="agent-personality-card-head">
         <div className="agent-personality-title-block">
-          <div className="agent-personality-title-row">
-            <h2 id={titleId}>{t("agents_page.personality_title")}</h2>
+          <div className="agent-personality-title-row inline-cluster flex-wrap">
+            <h2 id={titleId} className="primary-name m-0">{t("agents_page.personality_title")}</h2>
             {/* Where the personality comes from, not a state: plain words,
                 no badge and no tone dot. */}
             <span className="agent-personality-source">
@@ -232,7 +231,7 @@ export function AgentProfileEditor({
             disabled={saving}
             placeholder={t("agents_page.personality_placeholder")}
           />
-          <div className="agent-personality-editor-foot">
+          <div className="agent-personality-editor-foot flex items-center justify-between gap-(--sp-3)">
             {!draft.instructions.trim() ? (
               <Button
                 variant="ghost"
@@ -244,7 +243,7 @@ export function AgentProfileEditor({
                 {t("agents_page.personality_starter_action")}
               </Button>
             ) : <span />}
-            <div className="agent-personality-actions">
+            <div className="agent-personality-actions inline-cluster">
               <Button type="button" variant="ghost" size="dense" onClick={() => { void requestCancel(); }} disabled={saving}>
                 {t("admin.v2.cancel")}
               </Button>

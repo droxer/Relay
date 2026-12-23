@@ -15,11 +15,11 @@ export function NotebookPreview({ text }: { text: string }) {
   }
 
   return (
-    <div className="file-preview-notebook">
+    <div className="file-preview-notebook flex flex-col gap-(--sp-3)">
       <div className="file-preview-meta-bar tnum">
         <span>{t("preview.notebook_summary", { cells: notebook.cells.length, language: notebook.language })}</span>
       </div>
-      <div className="file-preview-notebook-cells">
+      <div className="file-preview-notebook-cells flex flex-col gap-(--sp-3)">
         {notebook.cells.map((cell, index) => (
           <div key={index} className={`file-preview-notebook-cell is-${cell.cellType}`}>
             {cell.cellType === "markdown" ? (

@@ -75,24 +75,11 @@
   }
 }
 
-.adm-settings-head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-}
-
 .adm-settings-title {
   font: var(--type-name);
   letter-spacing: var(--type-name-track);
   margin: 0;
   color: var(--ink-1);
-}
-
-.adm-settings-sub {
-  margin: 0;
-  font: var(--type-body);
-  letter-spacing: var(--type-body-track);
-  color: var(--ink-3);
 }
 
 /* Values here are small whole numbers — hold the control to a numeric

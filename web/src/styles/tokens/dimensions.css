@@ -1,0 +1,191 @@
+@import "./dimensions-scales.css";
+
+:root {
+  /* Shell
+
+     Each resizable column is a TRIPLE: a floor (`-min`), the width it would
+     prefer, and the viewport-capped form of that preference (`-fit`) which is
+     what the grid actually asks for. The floors mirror the drag clamps in
+     lib/{sidenav,threadList,threadSpace}.ts one-for-one — shellColumns.test.ts
+     fails if either side moves alone.
+
+     Why the third value exists: a `minmax(floor, preferred)` track reaches its
+     PREFERRED width before the `1fr` chat track grows past its own floor —
+     that is grid's sizing order. So a preferred width stated as a bare px
+     number is a promise the rails keep at the transcript's expense. At 1024px
+     the rails took their full 228 + 318 and the conversation sat on its floor,
+     and a rail dragged to 480px on a monitor stayed 480px after the window
+     shrank, because a px number knows nothing about the viewport.
+
+     `min(px, Nvw)` fixes both at once. Above the crossover (~1220-1280px) the
+     px value wins and wide screens behave exactly as before; below it the
+     rails yield to the transcript first, and they still stop at their own
+     floors because the floor is minmax's job, not min()'s. The dragged width
+     needs no resize listener either: --thread-w IS the dragged px value
+     (AppShell sets it inline), and min() re-reads it against every viewport,
+     so the stored preference comes back intact when the window grows.
+
+     Which is why only the SHARE lives here and shell.css writes the min():
+     a custom property is substituted where it is DECLARED. A `--thread-w-fit:
+     min(var(--thread-w), 26vw)` token on :root reads :root's 318px default and
+     inherits the computed result downward, straight past the inline width
+     AppShell sets on .messenger-shell — every rail rendered at its default and
+     dragging did nothing at all, while the CSS still read correctly. The min()
+     has to be written on the element that carries the override. */
+  --sidenav-w: 72px;
+  /* Expanded-rail default. The shell restates this inline from the dragged
+     width (see lib/sidenav.ts for the min/max), so this value is what the
+     prerendered export shows before hydration — keep it equal to
+     SIDENAV_WIDTH_DEFAULT or the rail jumps on load. */
+  --sidenav-w-open: 228px;
+  --sidenav-w-min: 180px;
+  --sidenav-w-cap: 18vw;
+  --thread-w: 360px;
+  --thread-w-min: 240px;
+  --thread-w-cap: 26vw;
+  /* The record rosters' track (--roster-track) is written in shell.css on
+     .messenger-shell, beside the thread rail's, for the reason above: here it
+     read :root's default and ignored the dragged width. */
+  /* The transcript's floor, and the one floor that is itself adaptive: below
+     ~875px there is no longer 420px to give after the rails take theirs, and
+     a hard floor there would push the grid into overflow rather than into a
+     narrower conversation. 48vw is the share that keeps the last desktop
+     arrangement (rail + chat) fitting at 821px, where the phone layout takes
+     over. */
+  --chat-w-min: min(420px, 48vw);
+  /* Transcript/composer column cap. A layout width, not a reading measure:
+     wide enough that a wide chat pane doesn't leave dead margins on both
+     sides, narrow enough that agent prose still scans. One token so the
+     transcript and composer always cap at the same width.
+
+     It was a flat 1200px, which met the first half of that brief only up to
+     about 1900px of viewport: on a 2560px monitor the chat column is ~1790px
+     wide and the cap spent 290px per side on margin — the dead space the cap
+     exists to prevent, arrived at from the other direction. The clamp holds
+     1200px until ~1670px (so no screen that was right before changes at all),
+     then tracks the viewport up to a bounded 1520px, past which a line of
+     agent prose stops scanning. */
+  /* Revised 2026-10-11: a reading measure now, in line with Claude and
+     Codex. At the old 1200–1520px cap a paragraph ran past 150 characters on
+     a wide monitor; 880px (gutters included) keeps prose near 90 characters
+     while still giving a table or code fence room. */
+  --thread-measure: 880px;
+  --space-w: 384px;
+  --space-w-min: 288px;
+  --space-w-cap: 30vw;
+  --header-h: 48px; /* compact application header */
+  /* Mobile chrome & safe-area inset tokens — declared once at :root so
+     responsive, mobile-native, and mobile-overlays share one geometry source. */
+  --tabbar-h: 50px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  /* How much ink a text-field edge carries (roles.css --field-border): light
+     and architectural at rest; hover firms the edge, focus draws --signature,
+     and prefers-contrast: more restores the 3:1 resting boundary. */
+  --field-border-strength: 18%;
+  /* Shared inline gutter for page chrome — route PageHeaders, the thread
+     rail, and the chat header/transcript all inset by this one token so the
+     content edges of adjacent panes line up instead of each picking its own
+     step on the spacing scale.
+
+     32px, not 24. This is the single highest-leverage breathing-room lever in
+     the app: fourteen surfaces inset by it, so one rung here widens every
+     route's margin at once and nothing drifts out of alignment because they
+     all read the same token. responsive.css pins it back to 24 below 820px —
+     a 32px gutter on a 375px phone spends 17% of the screen on margin. */
+  --page-gutter: var(--sp-7);
+
+  /* Floating elevation uses a hairline plus a 12px-offset, 32px-blur shadow
+     in roles.css. Ordinary cards remain flat. */
+
+  /* Z layers — surface < drawer < dialog < float.
+     Only three tiers are real, and every one of them has consumers.
+
+     --z-drawer  anchored side surfaces (admin drawer, mobile nav)
+     --z-dialog  modal surfaces that own the whole screen + the skip link
+     --z-float   anything that escapes its container and follows the pointer
+                 or an anchor: menus, tooltips, select popups, drag ghosts
+
+     There is deliberately no `popover` tier BELOW `drawer`. The old scale had
+     one (popover 20 < drawer 30) and it was unusable by construction: a select
+     opened inside a drawer would render behind the drawer. Anchored chrome
+     always floats above the surface it was opened from, so it belongs at
+     --z-float.
+
+     That same rule is why `float` sits above `dialog` rather than beneath it,
+     which is the other half of the scale the old ordering got wrong: a
+     tooltip on a dialog's close button, or a select opened inside a modal,
+     is anchored to that modal and rendered behind it. The tier is only ever
+     worn by transient anchored chrome, so nothing durable can cover a modal
+     by being here.
+
+     Values 1/2/3 appear throughout the surface CSS for LOCAL stacking inside
+     an already-positioned component. Those are correct as literals — they
+     order siblings, not app layers, and must not be promoted to tokens. */
+  --z-drawer: 30;
+  --z-dialog: 300;
+  --z-float: 400;
+}
+
+/* Breakpoints (reference — custom properties can't drive @media, so this
+   list is the only registry there is; keep it honest when you add a query).
+
+     360px   composer footer — minimum width for targets to share one row
+             with Stop or Send while keeping the agent or team name readable;
+             also the inbox container tier for timestamps below the subject
+     420px   CONTAINER tier — narrow GitHub-import drawer fields and touch
+             avatar pickers; fewer columns keep controls within their pane
+     480px   narrow phone — backlog card grid, login stack; also a CONTAINER
+             tier, where the `workspace-list` file rows drop their date
+             (the thread space panel is this narrow on the widest screen
+             in the building, which is why it cannot be a viewport query),
+             and where the project dashboard's `project-stages` card folds
+             its five stage counts to three columns, and where the `record`
+             run ledger narrows its day column, where a `project-crew` row
+             drops its state pill under the agent's duty, and where
+             `project-discussions` wraps its search field full-width
+     640px   compact — dashboard, admin shell, composer, workspace panes;
+             also a CONTAINER tier, where the `artifact-preview` and `workspace-preview` headers
+             wraps a file's actions under its name, where the
+             `task-table` drops its Assignee column and row tags, and
+             where a `workflow-row` stacks its step flow and closes on
+             its actions
+     768px   CONTAINER tier, not a viewport one — the `computer` and `record`
+             containers widen here, and the `task-table` drops its Due and
+             Priority columns so the title track keeps a readable share. Container queries are breakpoints too and
+             belong in this list; leaving them out is what made this row look
+             dead when it is not.
+     820px   MOBILE — the app-wide PHONE tier, and the only one. Default to it.
+             Mirrored in JS by lib/breakpoints.ts; import that rather than
+             re-typing the query string. A second phone tier (719/720px, for
+             the transcript grid and the admin tables) used to sit beside it,
+             which left a 100px band where the drawers were already
+             full-viewport sheets but the transcript and tables were still in
+             desktop layout. Everything narrow-vs-wide belongs on this tier;
+             prefer making the wide value the base and narrowing here over
+             adding a `min-width` partner.
+     900px   dashboard + backlog medium; SHELL — below it the space panel
+             stops being a column and becomes an overlay
+    1040px   TABLET — the app-wide tier
+    1100px   multi-pane → single pane (agents, backlog, teams, workspace);
+             also a CONTAINER tier, where `project-collab` splits crew
+             and workflows into two columns
+    1200px   dashboard widest; SHELL — the narrowest viewport that can seat
+             all four shell columns on their floors (1128px of them)
+
+   Two rules of thumb: a new query should reuse a tier above rather than
+   invent a neighbour (700/800/1024 were each ~20px from a real tier and have
+   been folded into 820/1040), and one component gets one breakpoint —
+   don't split a component's responsive behaviour across two files.
+
+   The list is checked in BOTH directions (designGrid.test.ts), across @media
+   AND @container queries: a query with no registry row fails, and a registry
+   row with no query fails too. The second half is new. It caught 560px
+   ("artifact chip row"), which had outlived its query and sat here describing
+   behaviour the app no longer had — worse than not listing it, since a reader
+   reaching for "the nearest existing tier" would have picked one nothing
+   used. It also caught 768px, which turned out to be very much alive as a
+   CONTAINER tier: the first draft of the check only swept @media and would
+   have deleted a live row. Both halves sweep both at-rules now. */

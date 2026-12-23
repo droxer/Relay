@@ -1,5 +1,4 @@
-import "../../styles/features/admin-v2-nodes.css";
-
+import "../../styles/features/computer-presence.css";
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
 import type { DaemonNodeMonitorRecord } from "../../types";
@@ -132,7 +131,7 @@ export const ThreadRuntimeSelect = memo(function ThreadRuntimeSelect({
     : undefined;
   return (
     <div className="thread-runtime-rail" aria-label={t("thread.runtime_label")}>
-      <span className="composer-context-label">{t("thread.runs_on")}</span>
+      <span className="composer-context-label muted-meta whitespace-nowrap">{t("thread.runs_on")}</span>
       <Select value={selected?.id ?? null} onValueChange={(nodeId) => {
         if (nodeId) onValueChange(nodeId);
       }}>
@@ -149,7 +148,7 @@ export const ThreadRuntimeSelect = memo(function ThreadRuntimeSelect({
               thread starts (ThreadRuntimeReadout draws its mark at ICON.sm) and
               the compact tier the rail sits at. */}
           {selectedOwnership ? <NodeOwnershipIcon ownership={selectedOwnership} size={ICON.sm} aria-hidden="true" /> : null}
-          <span className="thread-runtime-select-name">
+          <span className="thread-runtime-select-name truncate">
             {selected ? runtimeLabel(selected) : t("thread.no_computers")}
           </span>
           {selectedUnavailable ? (
@@ -174,11 +173,11 @@ export const ThreadRuntimeSelect = memo(function ThreadRuntimeSelect({
                 data-ownership={ownership}
               >
                 <NodeOwnershipIcon ownership={ownership} size={ICON.md} aria-hidden="true" />
-                <span className="thread-runtime-option-body">
+                <span className="thread-runtime-option-body label-stack">
                   <span className="thread-runtime-option-name" translate="no" title={name}>{name}</span>
                   {name === node.id ? null : (
                     <span className="thread-runtime-option-meta">
-                      <span className="thread-runtime-option-id code" translate="no">{node.id}</span>
+                      <span className="thread-runtime-option-id truncate code" translate="no">{node.id}</span>
                     </span>
                   )}
                 </span>

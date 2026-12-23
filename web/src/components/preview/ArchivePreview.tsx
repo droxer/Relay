@@ -47,7 +47,7 @@ export function ArchivePreview({
           })}
         </span>
       </div>
-      <ul className="file-preview-archive-list">
+      <ul className="file-preview-archive-list list-none m-0 p-0">
         {result.entries.map((entry) => (
           <li key={entry.path} className="file-preview-archive-row">
             <span className="file-preview-archive-icon" aria-hidden="true">
@@ -57,7 +57,7 @@ export function ArchivePreview({
                 <WorkspaceFileIcon name={entry.path} size={ICON.sm} />
               )}
             </span>
-            <span className="file-preview-archive-path code">{entry.path}</span>
+            <span className="file-preview-archive-path code min-w-0 truncate ink-strong">{entry.path}</span>
             <span className="file-preview-archive-size tnum">
               {entry.isDirectory ? "" : formatBytes(entry.uncompressedBytes, i18n.language)}
             </span>

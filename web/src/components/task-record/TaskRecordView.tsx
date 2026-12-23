@@ -1,6 +1,7 @@
 "use client";
 
 import "../../styles/features/task-record.css";
+import "../../styles/features/record-panels.css";
 
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";

@@ -1,9 +1,9 @@
+import { readStyleSource } from "./readStyleSource.js";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { readStylesheet } from "./readStylesheet.ts";
 
 import { SHELL_FOUR_COLUMN_QUERY, SPACE_OVERLAY_QUERY } from "../src/lib/breakpoints.js";
 import { SIDENAV_VIEWPORT_SHARE, SIDENAV_WIDTH_MIN } from "../src/lib/sidenav.js";
@@ -37,7 +37,7 @@ function findRepoRoot(): string {
 }
 
 const stylesDir = path.join(findRepoRoot(), STYLES_DIR);
-const readStyle = (rel: string) => readStylesheet(path.join(stylesDir, rel));
+const readStyle = (rel: string) => readStyleSource(path.join(stylesDir, rel));
 
 const palette = readStyle("tokens/palette.css");
 const shell = readStyle("shell.css");
@@ -299,13 +299,13 @@ describe("transcript measure", () => {
 describe("transcript line boxes", () => {
   it("drafts in the composer at the transcript line box", () => {
     assert.match(
-      readStylesheet("web/src/styles/composer.css"),
+      readFileSync("web/src/styles/composer-input.css", "utf8"),
       /font: var\(--type-transcript\)/,
     );
   });
 
   it("sizes the question slip from its own line box, not a literal leading", () => {
-    const css = readFileSync("web/src/styles/awaiting-input.css", "utf8");
+    const css = readStyleSource("web/src/styles/awaiting-question.css");
     assert.match(css, /max-height: calc\(1lh \* 8\)/);
     assert.doesNotMatch(css, /var\(--fs-transcript\) \* 1\.6/);
   });

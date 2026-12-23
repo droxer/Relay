@@ -1,22 +1,11 @@
 "use client";
 
+import "../styles/features/chat-panel.css";
+import "../styles/features/project-identity.css";
 import { discussionStage } from "../lib/discussion";
 import { DiscussionProgress, DeliberationResult } from "./DeliberationResult";
 
 import "../styles/features/thread.css";
-import "../styles/features/chat.css";
-import "../styles/features/project-manager.css";
-import "../styles/features/run-receipt.css";
-import "../styles/features/collab-style.css";
-import "../styles/features/agent-stream.css";
-import "../styles/features/direct-delegation.css";
-import "../styles/features/recovery.css";
-import "../styles/features/queued-run.css";
-import "../styles/features/awaiting-input.css";
-import "../styles/features/thread-task-status.css";
-
-
-import "../styles/thread-collaboration.css";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type Dispatch, type ReactNode, RefObject, SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -48,11 +37,9 @@ import { parseMentions, PROJECT_BOT_ADDRESS, replaceAddressRun, type MentionCand
 import { ThreadListPanel, type ThreadListPaging } from "./ThreadListPanel";
 import type { ThreadProjectFilter, ThreadProjectOption } from "../lib/threadProjectFilter";
 import type { ThreadKindFilter } from "../lib/threadKindFilter";
-import { ExecutionRecoveryPanel } from "./ExecutionRecoveryPanel";
-import { QueuedRunCard } from "./QueuedRunCard";
+import { executionRecoveryGuide } from "../lib/executionRecovery";
 import { queuedRun } from "../lib/queuedRun";
 import { AwaitingInputPrompt } from "./AwaitingInputPrompt";
-import { NextSteps } from "./NextSteps";
 import { useNextStepAdoption } from "../hooks/useNextStepAdoption";
 import { awaitingInput } from "../lib/awaitingInput";
 import { threadNextSteps } from "../lib/nextSteps";
@@ -65,11 +52,8 @@ import { useTaskThreadLifecycle, type OpenTaskRecord } from "../hooks/useTaskThr
 import { useTaskStatusActions } from "../hooks/useTaskStatusActions";
 import { TaskStatusTimeline } from "./TaskStatusTimeline";
 import { TaskActionBar, taskNeedsAction } from "./TaskActionBar";
-import { TaskReviewPanel } from "./task-record/TaskReviewPanel";
-import { MessageBlock, isGroupedContinuation, type DerivedMessage } from "./MessageBlock";
-import { DirectDelegationCard } from "./DirectDelegationCard";
 import { directDelegations, placeDelegations } from "../lib/directDelegations";
-import { handoffSource, hasTurnSeparator, phaseDividerLabel } from "../lib/projectMessages";
+import { handoffSource, hasTurnSeparator, isGroupedContinuation, phaseDividerLabel, type DerivedMessage } from "../lib/projectMessages";
 import { parseAutomationOpening } from "../lib/automationOpening";
 import { threadOriginIndex } from "../lib/threads";
 import { threadPanelLayout } from "../lib/threadPanel";
@@ -78,8 +62,7 @@ import { HandoffStatus } from "./HandoffStatus";
 import { recordOwnerAgentId } from "../lib/handoffRecord";
 import { deriveHandoffStatus, placeHandoffStatus } from "../lib/handoffStatus";
 import { TeamHandoffCue } from "./TeamHandoffCue";
-import { ThreadWorkflowSlip, workflowNeedsOwner } from "./composer/WorkflowSlip";
-import { WorkflowProgress } from "./workflow/WorkflowProgress";
+import { workflowNeedsOwner } from "../lib/workflowRuns";
 import { activeWorkflowRun } from "../lib/workflowRuns";
 import { styleForRun, turnSlot } from "../lib/collaborationStyle";
 import { CollaborationStatus } from "./CollaborationStatus";
@@ -91,20 +74,30 @@ import { DecisionBar } from "./composer/DecisionBar";
 import { PermissionPrompts } from "./composer/PermissionPrompts";
 import { openPermissionRequests } from "../lib/permissionRequests";
 import { useSupersededQuestionStore } from "../lib/supersededQuestionStore";
-import { Composer, type ComposerHandle } from "./composer/Composer";
+import type { ComposerHandle } from "./composer/Composer";
 import type { ProjectRoomOption } from "./composer/AgentSelect";
 import type { DraftProjectSelection } from "./composer/ThreadProjectSelect";
-import { ThreadSpacePanel } from "./space/ThreadSpacePanel";
 import { buildSpaceItems, threadHasMultipleProducers } from "../lib/threadSpace";
 import { latestThreadArtifacts } from "../lib/threadArtifacts";
 import { indexThreadFileLinks } from "../lib/threadFileLinks";
-import { ProjectDrawer } from "./ProjectDrawer";
-import { loadProjectWorkspace } from "../lib/routeChunks";
+
+import { loadComposer, loadConversationPanel, loadMessageBlock, loadProjectWorkspace } from "../lib/routeChunks";
 import { RelayEmptyState } from "./RelayEmptyState";
 import { DetailSkeleton } from "./DetailSkeleton";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
+const ThreadWorkflowSlip = lazy(() => import("./composer/WorkflowSlip").then(m => ({ default: m.ThreadWorkflowSlip })));
+const ProjectDrawer = lazy(() => import("./ProjectDrawer").then(m => ({ default: m.ProjectDrawer })));
+const DirectDelegationCard = lazy(() => import("./DirectDelegationCard").then(m => ({ default: m.DirectDelegationCard })));
+const QueuedRunCard = lazy(() => import("./QueuedRunCard").then(m => ({ default: m.QueuedRunCard })));
+const ExecutionRecoveryPanel = lazy(() => import("./ExecutionRecoveryPanel").then(m => ({ default: m.ExecutionRecoveryPanel })));
+const NextSteps = lazy(() => import("./NextSteps").then(m => ({ default: m.NextSteps })));
+const MessageBlock = lazy(() => loadMessageBlock().then(m => ({ default: m.MessageBlock })));
+const ConversationPanel = lazy(loadConversationPanel);
+const Composer = lazy(() => loadComposer().then(m => ({ default: m.Composer })));
+const WorkflowProgress = lazy(() => import("./workflow/WorkflowProgress").then(m => ({ default: m.WorkflowProgress })));
+const TaskReviewPanel = lazy(() => import("./task-record/TaskReviewPanel").then(m => ({ default: m.TaskReviewPanel })));
+const ThreadSpacePanel = lazy(() => import("./space/ThreadSpacePanel").then(m => ({ default: m.ThreadSpacePanel })));
 const ProjectWorkspacePage = lazy(() => loadProjectWorkspace().then((module) => ({ default: module.ProjectWorkspacePage })));
 
 /** The project pane while its record, or the page's own code, is on the way. */
@@ -641,9 +634,11 @@ export function ThreadsView({
     />
   ) : null;
   const renderDelegation = (delegation: (typeof delegations)[number]) => (
-    <DirectDelegationCard key={delegation.id} delegation={delegation} names={logicalAgentNames} images={logicalAgentImages}
-      onFollowUp={!recordReadOnly && mentionableAgentIds.has(delegation.targetAgentId)
-        ? handleMentionAgent : undefined} />
+    <Suspense key={delegation.id} fallback={null}>
+      <DirectDelegationCard delegation={delegation} names={logicalAgentNames} images={logicalAgentImages}
+        onFollowUp={!recordReadOnly && mentionableAgentIds.has(delegation.targetAgentId)
+          ? handleMentionAgent : undefined} />
+    </Suspense>
   );
   const hasStreamingAgentTurn = displayMessages.some((message) => message.kind === "agent" && message.streaming);
   // The reply owns progress once its stream is present, even when the
@@ -846,13 +841,7 @@ export function ThreadsView({
           ) : null}
         </section>
       ) : (
-      <section
-        id="chat-panel"
-        className={cn("chat-panel", landing && "chat-panel--landing")}
-        data-onboarding-only={showOnboarding && onboardingNeedsAgent || undefined}
-        aria-label={t("nav.threads")}
-        tabIndex={-1}
-      >
+      <ConversationPanel landing={landing} onboardingOnly={showOnboarding && onboardingNeedsAgent}>
         <ThreadHeader
           taskThread={taskThread}
           activeSession={activeSession}
@@ -883,19 +872,30 @@ export function ThreadsView({
           onBackToThreads={onBackToThreads}
         />
 
-        <div className="chat-banners">
-          {activeSession ? <ExecutionRecoveryPanel session={activeSession} onRetry={onRetryExecutionRecovery} onReportGone={onReportExecutionGone}
-            replacementComputers={replacementComputers} onDraftReplacement={onDraftReplacement} /> : null}
+        <div className="chat-banners flex flex-col gap-(--sp-2) min-w-0">
+          {activeSession && executionRecoveryGuide(activeSession.execution) ? (
+            <Suspense fallback={null}>
+              <ExecutionRecoveryPanel
+                session={activeSession}
+                onRetry={onRetryExecutionRecovery}
+                onReportGone={onReportExecutionGone}
+                replacementComputers={replacementComputers}
+                onDraftReplacement={onDraftReplacement}
+              />
+            </Suspense>
+          ) : null}
           {workflowRun ? (
-            <WorkflowProgress
-              key={workflowRun.workflowRunId}
-              run={workflowRun}
-              agentName={(agentId) => logicalAgentNames[agentId] ?? t("project.member_unavailable")}
-              agentImage={(agentId) => logicalAgentImages[agentId]}
-              canPrefillNextStep={Boolean(stepFollowUpsByRunId.get(workflowRun.attemptResults?.at(-1)?.runId ?? "")?.interactive)}
-              onPrefillNextStep={handlePrefillNextStep}
-              onOpenActionStep={workflowOwnerWait && !workflowPermissionPromptOpen ? handleOpenWorkflowActionStep : undefined}
-            />
+            <Suspense fallback={null}>
+              <WorkflowProgress
+                key={workflowRun.workflowRunId}
+                run={workflowRun}
+                agentName={(agentId) => logicalAgentNames[agentId] ?? t("project.member_unavailable")}
+                agentImage={(agentId) => logicalAgentImages[agentId]}
+                canPrefillNextStep={Boolean(stepFollowUpsByRunId.get(workflowRun.attemptResults?.at(-1)?.runId ?? "")?.interactive)}
+                onPrefillNextStep={handlePrefillNextStep}
+                onOpenActionStep={workflowOwnerWait && !workflowPermissionPromptOpen ? handleOpenWorkflowActionStep : undefined}
+              />
+            </Suspense>
           ) : null}
         </div>
         {/* The wizard is instructions, not a chat log: it gets a plain scroller,
@@ -920,7 +920,7 @@ export function ThreadsView({
             ) : transcriptPending ? (
               transcriptVisible ? <DetailSkeleton variant="transcript" label={t("thread.transcript_loading")} /> : null
             ) : activeSession || pendingUserMessage ? (
-              <>
+              <Suspense fallback={<DetailSkeleton variant="transcript" label={t("thread.transcript_loading")} />}>
                 {transcriptStart === 0 && hasEarlierMessages ? (
                   <div className="transcript-history">
                     <Button type="button" variant="outline" size="sm" loading={earlierPending}
@@ -1021,11 +1021,13 @@ export function ThreadsView({
                   agentDisplayNames={agentDisplayNames}
                 />
                 {activeQueuedRun ? (
-                  <QueuedRunCard
-                    queued={activeQueuedRun}
-                    node={activeRuntimeNode}
-                    onCancel={!activeSession?.deletionRequestedAt && !projectReadOnly ? onCancelRun : undefined}
-                  />
+                  <Suspense fallback={null}>
+                    <QueuedRunCard
+                      queued={activeQueuedRun}
+                      node={activeRuntimeNode}
+                      onCancel={!activeSession?.deletionRequestedAt && !projectReadOnly ? onCancelRun : undefined}
+                    />
+                  </Suspense>
                 ) : showRunStarting
                   ? <RunStartingCue node={activeRuntimeNode} sendingMessage={Boolean(pendingUserMessage)} />
                   : null}
@@ -1055,16 +1057,18 @@ export function ThreadsView({
                   logicalAgentNames={logicalAgentNames}
                   logicalAgentImages={logicalAgentImages}
                 />
-                {!hasStepInteractiveSuggestions ? (
-                  <NextSteps
-                    key={JSON.stringify([activeSession?.id, activeSession?.activeRoundId, waitingQuestionId, followUpWait])}
-                    steps={nextSteps}
-                    readOnly={recordReadOnly}
-                    onSelect={!recordReadOnly ? handlePrefillNextStep : undefined}
-                    adoption={nextStepAdoption}
-                  />
+                {!hasStepInteractiveSuggestions && nextSteps.length > 0 ? (
+                  <Suspense fallback={null}>
+                    <NextSteps
+                      key={JSON.stringify([activeSession?.id, activeSession?.activeRoundId, waitingQuestionId, followUpWait])}
+                      steps={nextSteps}
+                      readOnly={recordReadOnly}
+                      onSelect={!recordReadOnly ? handlePrefillNextStep : undefined}
+                      adoption={nextStepAdoption}
+                    />
+                  </Suspense>
                 ) : null}
-              </>
+              </Suspense>
             ) : (
               <TranscriptEmpty selectedUser={selectedUser} greetingName={greetingName(currentUser)} />
             )}
@@ -1183,14 +1187,16 @@ export function ThreadsView({
               onAnswer={onAnswerPermission}
             />
           ) : workflowOwnerWait && activeSession ? (
-            <ThreadWorkflowSlip
-              key={`${activeSession.id}:${workflowOwnerWait.workflowRunId}:${workflowOwnerWait.revision}`}
-              sessionId={activeSession.id}
-              run={workflowOwnerWait}
-              selectedStepId={selectedWorkflowActionStep?.runId === workflowOwnerWait.workflowRunId ? selectedWorkflowActionStep.stepId : undefined}
-              onSelectStep={handleSelectWorkflowActionStep}
-              focusRequestKey={workflowSlipFocusKey}
-            />
+            <Suspense fallback={null}>
+              <ThreadWorkflowSlip
+                key={`${activeSession.id}:${workflowOwnerWait.workflowRunId}:${workflowOwnerWait.revision}`}
+                sessionId={activeSession.id}
+                run={workflowOwnerWait}
+                selectedStepId={selectedWorkflowActionStep?.runId === workflowOwnerWait.workflowRunId ? selectedWorkflowActionStep.stepId : undefined}
+                onSelectStep={handleSelectWorkflowActionStep}
+                focusRequestKey={workflowSlipFocusKey}
+              />
+            </Suspense>
           ) : awaitingDecision ? (
             <DecisionBar
               key={`${activeSession?.id}:${activeSession?.activeRoundId}`}
@@ -1230,12 +1236,14 @@ export function ThreadsView({
               </div>
             </div>
           ) : actionTask?.status === "review" && !running ? (
-            <TaskReviewPanel
-              key={actionTask.id}
-              taskId={actionTask.id}
-              compact
-              onRequestChanges={() => composerRef.current?.focus()}
-            />
+            <Suspense fallback={null}>
+              <TaskReviewPanel
+                key={actionTask.id}
+                taskId={actionTask.id}
+                compact
+                onRequestChanges={() => composerRef.current?.focus()}
+              />
+            </Suspense>
           ) : actionTask && !running ? (
             <TaskActionBar
               key={`${activeSession?.id}:${actionTask.id}:${actionTask.status}`}
@@ -1247,35 +1255,41 @@ export function ThreadsView({
             />
           ) : null}
         />
-      </section>
+      </ConversationPanel>
       )}
 
       {!showProjectOverview && !showProjectDirectoryEmpty && spaceOpen && activeSession
         && (!spaceArtifactId || threadDetailsReady) ? (
-        <ThreadSpacePanel
-          sessionId={activeSession.id}
-          artifactIndexStatus={activeSession.artifactIndexStatus}
-          projectId={activeSession.projectId ?? null}
-          items={spaceItems}
-          selectableItems={spaceSelectableItems}
-          showProducer={spaceShowProducer}
-          selectedArtifactId={spaceArtifactId}
-          fileRunId={spaceFileRunId}
-          onClearFileRun={onClearSpaceFileRun}
-          onSelectArtifact={onSelectSpaceArtifact}
-          onClose={onCloseSpace}
-          width={spaceWidth}
-          onResize={onSpaceResize}
-          onResizeActive={onSpaceResizeActive}
-        />
+        <Suspense fallback={null}>
+          <ThreadSpacePanel
+            sessionId={activeSession.id}
+            artifactIndexStatus={activeSession.artifactIndexStatus}
+            projectId={activeSession.projectId ?? null}
+            items={spaceItems}
+            selectableItems={spaceSelectableItems}
+            showProducer={spaceShowProducer}
+            selectedArtifactId={spaceArtifactId}
+            fileRunId={spaceFileRunId}
+            onClearFileRun={onClearSpaceFileRun}
+            onSelectArtifact={onSelectSpaceArtifact}
+            onClose={onCloseSpace}
+            width={spaceWidth}
+            onResize={onSpaceResize}
+            onResizeActive={onSpaceResizeActive}
+          />
+        </Suspense>
       ) : null}
-      <ProjectDrawer
-        open={projectDrawerOpen}
-        computers={runtimeNodes}
-        userId={currentUser.userId}
-        onClose={() => setProjectDrawerOpen(false)}
-        onSaved={(project) => onSelectProject(project.id)}
-      />
+      {projectDrawerOpen ? (
+        <Suspense fallback={null}>
+          <ProjectDrawer
+            open={projectDrawerOpen}
+            computers={runtimeNodes}
+            userId={currentUser.userId}
+            onClose={() => setProjectDrawerOpen(false)}
+            onSaved={(project) => onSelectProject(project.id)}
+          />
+        </Suspense>
+      ) : null}
     </>
   );
 }

@@ -1,3 +1,10 @@
+/* =====================================================================
+   Task Review Modal (wide 3-region layout matching workflow-run-dialog)
+   Two-class selectors beat .dialog-modal / .dialog-actions regardless of
+   import order in app.css (task-review.css loads before dialog.css and
+   mobile-overlays.css).
+   ===================================================================== */
+
 .dialog-modal.task-review-dialog {
   width: min(var(--measure-wide), 100%);
   max-height: min(85dvh, 48rem);
@@ -14,12 +21,6 @@
   gap: var(--sp-3);
   padding: var(--sp-4) var(--sp-6);
   border-bottom: var(--hairline);
-}
-
-.task-review-dialog-heading {
-  min-width: 0;
-  display: grid;
-  gap: var(--sp-1);
 }
 
 .task-review-dialog-sub {

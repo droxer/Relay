@@ -360,7 +360,7 @@ export function BatchTagsPopover({
             {t("backlog.batch_tags_partial", { count: summary.editableCount })}
           </p>
         ) : null}
-        <form className="task-batch-tags-form" onSubmit={submitDraft}>
+        <form className="task-batch-tags-form inline-cluster" onSubmit={submitDraft}>
           <Input
             value={draft}
             aria-label={t("backlog.batch_tags_input_label")}
@@ -376,7 +376,7 @@ export function BatchTagsPopover({
         {summary.entries.length > 0 ? (
           <div className="task-batch-tags-section">
             <span className="task-batch-tags-label">{t("backlog.batch_tags_current")}</span>
-            <div className="task-batch-tags-list">
+            <div className="task-batch-tags-list flex flex-wrap gap-(--sp-1-5)">
               {summary.entries.map(({ tag, count, all }) => (
                 <TagBadge key={tag} tag={tag} className="tag-badge--removable">
                   {!all ? (
@@ -412,7 +412,7 @@ export function BatchTagsPopover({
         {offered.length > 0 ? (
           <div className="task-batch-tags-section">
             <span className="task-batch-tags-label">{t("backlog.batch_tags_suggestions")}</span>
-            <div className="task-batch-tags-list">
+            <div className="task-batch-tags-list flex flex-wrap gap-(--sp-1-5)">
               {offered.map((tag) => (
                 <button
                   key={tag}
@@ -424,7 +424,7 @@ export function BatchTagsPopover({
                   onClick={() => apply("add", tag)}
                 >
                   <TagMark tag={tag} />
-                  <span className="tag-badge-text">{tag}</span>
+                  <span className="tag-badge-text min-w-0 overflow-hidden text-ellipsis">{tag}</span>
                 </button>
               ))}
             </div>

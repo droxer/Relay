@@ -1,0 +1,188 @@
+@import "./home-overview-layout.css";
+
+/* ── Personal stats ────────────────────────────────────────────────── */
+
+.home-stats-band {
+  grid-column: 1 / -1;
+  min-width: 0;
+  border-block: var(--hairline-soft);
+}
+
+.home-stats-summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+  min-height: var(--touch-target);
+  padding: var(--sp-3) var(--sp-2);
+  list-style: none;
+  cursor: pointer;
+}
+
+.home-stats-summary::-webkit-details-marker {
+  display: none;
+}
+
+.home-stats-summary:hover {
+  background: var(--row-hover);
+}
+
+.home-stats-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-2);
+}
+
+.home-section-title {
+  color: var(--ink-1);
+  font: var(--type-title);
+  letter-spacing: var(--type-title-track);
+}
+
+.home-stats-preview {
+  grid-area: 1 / 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-1) var(--sp-4);
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.home-stats-preview strong {
+  color: var(--ink-1);
+  font-weight: 600;
+}
+
+.home-stats-chevron {
+  grid-area: 1 / 3;
+  color: var(--ink-3);
+}
+
+.home-stats-band[open] .home-stats-chevron {
+  transform: rotate(180deg);
+}
+
+.home-stats-band[open] .home-stats-preview {
+  display: none;
+}
+
+.home-stats-content {
+  padding: var(--sp-2);
+}
+
+.home-stats-periods {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-0-5);
+  padding: var(--sp-0-5);
+  border: var(--hairline-soft);
+  border-radius: var(--r-2);
+  background: var(--surface-1);
+}
+
+.home-stats-period {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-h-2xs);
+  padding: 0 var(--sp-3);
+  border: var(--sp-hairline) solid transparent;
+  border-radius: var(--r-1);
+  background: transparent;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+
+.home-stats-period:hover {
+  color: var(--ink-1);
+}
+
+.home-stats-period[aria-pressed="true"] {
+  background: var(--control-fill);
+  color: var(--ink-1);
+}
+
+.home-stats-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-2);
+  margin-block: var(--sp-3);
+  transition: opacity var(--t-fast) var(--ease);
+}
+
+.home-stats-row[data-updating="true"] {
+  opacity: 0.72;
+}
+
+.home-stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-3) var(--sp-2);
+  border-radius: var(--r-2);
+  color: inherit;
+  text-decoration: none;
+}
+
+a.home-stat:hover {
+  background: var(--row-hover);
+}
+
+a.home-stat:hover .home-stat-label {
+  color: var(--ink-1);
+}
+
+.home-stat-value {
+  color: var(--ink-1);
+  font: var(--type-number);
+  letter-spacing: var(--type-number-track);
+  line-height: var(--leading-none);
+  white-space: nowrap;
+}
+
+.home-stat-missing {
+  color: var(--ink-3);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-track);
+}
+
+.home-stat-skeleton {
+  display: block;
+  width: 56%;
+  height: var(--fs-5);
+  border-radius: var(--r-1);
+  background: var(--skeleton-fill);
+  --blink-from: 0.45;
+  animation: blink var(--t-pulse) var(--ease-breathe) infinite;
+}
+
+.home-stat-meta-skeleton {
+  display: inline-block;
+  width: 72%;
+  height: var(--fs-1);
+  border-radius: var(--r-1);
+  background: var(--skeleton-fill);
+  vertical-align: middle;
+  --blink-from: 0.45;
+  animation: blink var(--t-pulse) var(--ease-breathe) infinite;
+  animation-delay: calc(var(--t-stagger) * 1);
+}
+
+.home-stats-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-5);
+  color: var(--ink-3);
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
+}

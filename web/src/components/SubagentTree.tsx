@@ -42,12 +42,12 @@ function SubagentNode({ node }: { node: CollaborationTreeNode }) {
         <span className="collaboration-branch" aria-hidden="true" />
         <StateMark tone={tone} />
         <span className="collaboration-label" title={node.prompt ?? undefined}>{node.label}</span>
-        <span className="collaboration-status">{t(`agent_stream.subagent_status.${node.status}`)}</span>
+        <span className="collaboration-status meta-text">{t(`agent_stream.subagent_status.${node.status}`)}</span>
       </summary>
       <div className="collaboration-node-body">
         {node.message ? <p>{node.message}</p> : null}
         {node.model ? (
-          <span className="collaboration-meta code">
+          <span className="collaboration-meta meta-text code">
             {node.model}{node.reasoningEffort ? ` · ${node.reasoningEffort}` : ""}
           </span>
         ) : null}

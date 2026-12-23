@@ -1,3 +1,4 @@
+import { readStyleSource } from "./readStyleSource.js";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -83,7 +84,7 @@ describe("shared roster picker", () => {
 
   it("keeps the roster styles in one shared sheet", async () => {
     const styles = await read("web/src/styles/roster-select.css");
-    const taskDrawer = await read("web/src/styles/task-drawer.css");
+    const taskDrawer = readStyleSource(resolve("web/src/styles/task-drawer.css"));
     const appSheet = await read("web/src/styles/app.css");
 
     assert.match(appSheet, /@import "\.\/roster-select\.css" layer\(relay\);/);

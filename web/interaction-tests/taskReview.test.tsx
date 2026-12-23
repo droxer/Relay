@@ -35,6 +35,11 @@ it("presents claims separately from execution facts and accepts the displayed re
   await screen.findByText("Fixed CSV escaping");
   expect(screen.getByText("All tests passed")).toBeTruthy();
   expect(screen.getByText("task_review.claims")).toBeTruthy();
+  for (const key of ["task_review.agent_status_label", "task_review.owner_acceptance_label"]) {
+    const label = screen.getByText(key);
+    expect(label.classList.contains("meta-text")).toBe(true);
+    expect(label.closest(".task-review-status-pair")?.querySelector(".task-review-badge")).toBeTruthy();
+  }
   expect(screen.getByText("task_review.verification_missing")).toBeTruthy();
   expect(screen.getByRole("link", { name: "export.csv" }).getAttribute("href")).toContain("file-v1");
   expect(screen.getByRole("link", { name: "export.csv" }).getAttribute("href")).toContain("snapshot=1");

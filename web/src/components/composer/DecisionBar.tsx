@@ -77,7 +77,7 @@ export function DecisionBar({ logicalAgents, sendDecision, sendHandoff, onReques
 
   return (
     <section className="composer-slip decision-slip" aria-labelledby={headingId}>
-      <div className="composer-slip-head">
+      <div className="composer-slip-head inline-cluster min-w-0">
         <h2 id={headingId} ref={headingRef} tabIndex={-1} className="composer-slip-title">{t("decision.title")}</h2>
       </div>
       {handoffOpen ? (
@@ -102,7 +102,7 @@ export function DecisionBar({ logicalAgents, sendDecision, sendHandoff, onReques
                   onClick={() => void runAction(choice.action, () => sendDecision(choice.action))}
                 >
                   <span className="awaiting-input-choice-label">{choice.label}</span>
-                  <span className="awaiting-input-choice-effect">{choice.effect}</span>
+                  <span className="awaiting-input-choice-effect meta-text whitespace-nowrap">{choice.effect}</span>
                   <ActionSend className="awaiting-input-choice-send" size={ICON.sm} aria-hidden="true" />
                 </button>
               </li>

@@ -1,22 +1,3 @@
-/* Conversations use a chat silhouette and a text badge; task threads keep
-   their workflow rings. Fixed chrome leaves long titles room to ellipsize. */
-.thread-status-badge {
-  flex: none;
-  max-width: 12rem;
-}
-
-.conversation-identity > .thread-status-badge {
-  max-width: 8rem;
-}
-
-/* The mark alone: a square on the compact badge's own height, keeping the
-   tint that says the row needs someone or is running. */
-.thread-status-badge[data-icon-only="true"] {
-  justify-content: center;
-  min-width: var(--chip-h-compact);
-  padding-inline: 0;
-}
-
 /* ===================== thread task status ==========================
    A task thread's status lives off the transcript: the header chip opens a
    popover (where it stands, its next move, its history here), and while the
@@ -34,13 +15,6 @@
 .task-status {
   display: grid;
   gap: var(--sp-2);
-}
-
-.task-status-head {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  min-width: 0;
 }
 
 .task-status-head-icon {
@@ -125,13 +99,6 @@
   white-space: nowrap;
 }
 
-.task-status-step-meta {
-  color: var(--ink-4);
-  font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
-  white-space: nowrap;
-}
-
 /* ---- composer bar ---------------------------------------------------- */
 
 /* A composer slip (composer-slip.css) that stays one line: status, the ask,
@@ -142,7 +109,7 @@
   /* A grid item of the composer form: without this its min-content is the
      whole nowrap line, which pushes the bar (and its button) off a phone. */
   min-width: 0;
-  padding-block: var(--sp-2) calc(var(--sp-2) + 1px);
+  padding-block: var(--sp-2) calc(var(--sp-2) + var(--stroke-w));
   padding-inline-end: var(--sp-2);
 }
 

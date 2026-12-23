@@ -32,8 +32,8 @@ describe("Admin channel setup navigation", () => {
     assert.match(detail, /updateChatIntegration/);
     assert.match(detail, /bindChannelProjectBot/);
     assert.match(detail, /adm-chat-bound-banner/);
-    assert.match(list, /adm-chat-bound-chip/);
-    assert.match(list, /is-bound/);
+    assert.match(list, /bindingStyles\.boundChip\b/);
+    assert.match(list, /data-bound=\{primaryBound/);
     assert.match(botDrawer, /boundProject/);
     assert.match(botDrawer, /disabled=\{boundElsewhere\}/);
     assert.match(setupSource, /adm-chat-stage/);

@@ -23,8 +23,8 @@ export function CardHeader({ id, title, count, more }: { id: string; title: stri
   return (
     <header className="home-card-header">
       <div className="home-card-heading">
-        <h2 id={id} className="home-card-title">{title}</h2>
-        {count !== undefined ? <span className="home-section-count tnum">{count}</span> : null}
+        <h2 id={id} className="home-card-title section-title">{title}</h2>
+        {count !== undefined ? <span className="home-section-count meta-text tnum">{count}</span> : null}
       </div>
       {more ? <span className="home-card-more">{more}</span> : null}
     </header>
@@ -59,16 +59,16 @@ export function ProjectsPanel({ rows, nextLabel, hrefFor, onOpen, allHref, onOpe
   return (
     <section className="home-card" aria-labelledby="home-projects-title">
       <CardHeader id="home-projects-title" title={t("home.projects")} count={rows.length} more={more} />
-      <ul className="home-list home-projects">
+      <ul className="home-list m-0 p-0 list-none home-projects">
         {visible.map((row) => {
           const share = (count: number) => (row.total ? (count / row.total) * 100 : 0);
           const done = Math.round(share(row.progress.done));
           return (
             <li key={row.project.id}>
               <HomeLink className="home-project" href={hrefFor(row)} onOpen={() => onOpen(row)}>
-                <span className="home-project-head">
+                <span className="home-project-head flex items-baseline gap-(--sp-2)">
                   <span className="home-project-name">{row.project.name}</span>
-                  <span className="home-project-pct tnum">{t("home.percent_done", { percent: done })}</span>
+                  <span className="home-project-pct tnum meta-text whitespace-nowrap">{t("home.percent_done", { percent: done })}</span>
                 </span>
                 <span
                   className="home-project-bar"
@@ -115,7 +115,7 @@ export function RunningPanel({ rows, title, agentName, computerName, elapsed, hr
   return (
     <section className="home-card" aria-labelledby="home-running-title">
       <CardHeader id="home-running-title" title={t("home.running_now")} count={rows.length} more={more} />
-      <ul className="home-list home-runs">
+      <ul className="home-list m-0 p-0 list-none home-runs">
         {rows.map((row) => {
           const agent = agentName(row);
           const computer = computerName(row);
@@ -124,13 +124,13 @@ export function RunningPanel({ rows, title, agentName, computerName, elapsed, hr
               <HomeLink className="home-run" href={hrefFor(row)} onOpen={() => onOpen(row)}>
                 <StateMark className="home-run-mark" tone={row.paused ? "warn" : "live"} />
                 <span className="home-run-body">
-                  <span className="home-run-title">{title(row)}</span>
-                  <span className="home-run-sub">
+                  <span className="home-run-title truncate primary-label">{title(row)}</span>
+                  <span className="home-run-sub truncate meta-text">
                     {[agent, computer].filter(Boolean).join(" · ")}
                     {row.paused ? <span className="home-run-paused"> · {t("home.paused_for_permission")}</span> : null}
                   </span>
                 </span>
-                <span className="home-run-time tnum">{elapsed(row.startedAt)}</span>
+                <span className="home-run-time meta-text tnum">{elapsed(row.startedAt)}</span>
               </HomeLink>
             </li>
           );
@@ -153,7 +153,7 @@ export function FinishedPanel({ tasks, sinceLabel, hrefFor, onOpen }: {
       {tasks.length === 0 ? (
         <p className="home-card-empty">{t("home.no_finished")}</p>
       ) : (
-        <ul className="home-list home-finished">
+        <ul className="home-list m-0 p-0 list-none home-finished">
           {tasks.map((task) => (
             <li key={task.id}>
               <HomeLink className="home-finished-row" href={hrefFor(task)} onOpen={() => onOpen(task)}>
@@ -164,7 +164,7 @@ export function FinishedPanel({ tasks, sinceLabel, hrefFor, onOpen }: {
                   <span className="home-item-ref">{taskRef(task)}</span>
                   {task.title}
                 </span>
-                <span className="home-finished-meta tnum">{sinceLabel(task.finishedAt ?? task.updatedAt)}</span>
+                <span className="home-finished-meta tnum meta-text whitespace-nowrap">{sinceLabel(task.finishedAt ?? task.updatedAt)}</span>
               </HomeLink>
             </li>
           ))}

@@ -1,5 +1,6 @@
 "use client";
 
+import "../../styles/features/view-toggle.css";
 import { useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { type AgentTeam, type UserAgent, type TaskStatus } from "../../types";
@@ -38,26 +39,6 @@ import { initialFilters, type BacklogView } from "./backlogVocabulary";
  * Dashboard tab. Split out of a 971-line BacklogPage.tsx.
  */
 
-export function formatDueDate(
-  value: string,
-  { omitCurrentYear = false }: { omitCurrentYear?: boolean } = {},
-): string {
-  // Date-only values ("2026-07-19") parse as UTC midnight; construct a local
-  // date so the rendered day does not shift with the viewer's timezone.
-  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  const date = dateOnly
-    ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]))
-    : new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  // A compact surface (the board tile) states the year only when it is not
-  // this one, so a date from another year is never mistaken for this year's.
-  const showYear = !omitCurrentYear || date.getFullYear() !== new Date().getFullYear();
-  return new Intl.DateTimeFormat(document.documentElement.lang || undefined, {
-    year: showYear ? "numeric" : undefined,
-    month: "short",
-    day: "numeric",
-  }).format(date);
-}
 /** The project filter on the cross-project Tasks page. */
 interface ExtraBacklogFilter {
   field: FilterBarField;

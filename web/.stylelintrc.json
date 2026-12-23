@@ -1,5 +1,10 @@
 {
   "rules": {
+    "declaration-block-no-duplicate-properties": [
+      true,
+      { "ignore": ["consecutive-duplicates-with-different-values"] }
+    ],
+    "max-nesting-depth": 2,
     "color-no-hex": [
       true,
       {
@@ -19,6 +24,19 @@
     ]
   },
   "overrides": [
+    {
+      "files": [
+        "src/**/*.module.css",
+        "src/styles/workflow*.css",
+        "src/styles/composer*.css",
+        "src/styles/project-*.css",
+        "src/styles/channel*.css",
+        "src/styles/admin-v2-channels.css"
+      ],
+      "rules": {
+        "selector-max-specificity": "0,5,2"
+      }
+    },
     {
       "comment": "palette.css is the only file allowed to originate a raw color value.",
       "files": [

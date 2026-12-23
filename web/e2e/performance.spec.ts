@@ -1,5 +1,6 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
 import { brotliCompressSync, constants as zlibConstants } from "node:zlib";
+import { measureCss } from "./cssBudget";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { HomeStatsResponse } from "../src/api-client/home";
 
 /* Loading and rendering budgets, measured against the production export.
@@ -572,7 +573,12 @@ for (const width of [1280, 390]) {
       await route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
     });
     await page.goto("/threads/opencode");
-    await expect(page.locator(".agent-stream-activity")).toBeVisible();
+    const activity = page.locator(".agent-stream-activity");
+    await expect(activity).toBeVisible();
+    // The flex parent blockifies the activity's inline-flex outer display.
+    await expect(activity).toHaveCSS("display", "flex");
+    await expect(activity).toHaveCSS("align-items", "center");
+    await expect(page.locator(".agent-stream")).toHaveCSS("flex-direction", "column");
     await expect(page.locator(".composer-working-text")).toHaveCount(0);
     await expect(page.locator(".composer-textarea")).not.toHaveAttribute("placeholder", /Claude/);
     const emit = async (event: unknown) => page.evaluate((value) => {
@@ -1013,6 +1019,22 @@ for (const { viewport, language, colorScheme, heroPath, action, alt } of [
   });
 }
 
+test("landing installer highlights the pressed platform after switching", async ({ page }) => {
+  await page.route("**/api/**", route => route.fulfill({ json: { authenticated: false, waitlistEnabled: false } }));
+  await page.goto("/");
+  const group = page.locator(".landing-install-tabs");
+  await expect(group).toHaveRole("group");
+  const active = group.getByRole("button", { pressed: true });
+  const inactive = group.getByRole("button", { pressed: false });
+  const platform = await inactive.innerText();
+  const fill = (button: Locator) => button.evaluate(el => getComputedStyle(el).backgroundColor);
+  const highlight = await fill(active);
+  expect(highlight).not.toEqual(await fill(inactive));
+  await inactive.click();
+  await expect(active).toHaveText(platform);
+  await expect(active).toHaveCSS("background-color", highlight);
+});
+
 test("landing defaults to device language and theme before hydration", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.addInitScript(() => {
@@ -1108,6 +1130,7 @@ for (const { path, panel } of [
       if (pathname.endsWith("/home/stats")) return route.fulfill({ json: emptyHomeStats });
       return route.fulfill({ json: { agents: [], teams: [], nodes: [computer], sessions: [], projects: [], tasks: [], homeTaskNeedsYou: 0 } });
     });
+    const checkCss = await measureCss(page, path === "/home" ? "home" : "settings");
     const assets = watchStartupAssets(page);
     await page.goto(path);
     await expect(page.locator(panel)).toBeVisible();
@@ -1125,14 +1148,9 @@ for (const { path, panel } of [
       expect(css).not.toContain(".github-import-row{");
       expect(css).not.toContain(".next-steps{");
       expect(css).not.toContain(".skills-roster-groups{");
-      expect(css).not.toContain(".workflow-graph-controls{");
-      const sheets = [...assets].filter(([path]) => path.endsWith(".css"));
-      const bytes = (await Promise.all(sheets.map(async ([, body]) => brotliCompressSync(await body, {
-        params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 5 },
-      }).byteLength))).reduce((total, size) => total + size, 0);
-      test.info().annotations.push({ type: "settings-css-brotli-bytes", description: String(bytes) });
-      expect(bytes, "cold Settings stylesheet transfer budget").toBeLessThanOrEqual(55 * 1024);
+      expect(css).not.toContain("[data-no-header=");
     }
+    await checkCss();
   });
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import "../../styles/features/landing-sections.css";
 import "../../styles/landing-interactions.css";
 
 import { useEffect, type MouseEvent } from "react";
@@ -217,7 +218,7 @@ export function LandingScreen({
           <div className="landing-nav-actions">
             {onLanguageChange ? <LanguagePicker onLanguageChange={onLanguageChange} /> : null}
             {onThemeChange ? <ThemeToggle onThemeChange={onThemeChange} /> : null}
-            <GithubLink className="landing-nav-link landing-nav-github">
+            <GithubLink className="landing-nav-link landing-nav-github inline-flex items-center gap-(--sp-1-5)">
               <GithubMark size={ICON.md} />
               <span>{t("landing.github")}</span>
             </GithubLink>
@@ -254,8 +255,8 @@ export function LandingScreen({
           highlights={
             <ul className="landing-highlights" aria-label={t("landing.highlights_label")}>
               {LANDING_HIGHLIGHTS.map((item) => (
-                <li className="landing-highlight" key={item.id}>
-                  <div className="landing-highlight-head">
+                <li className="landing-highlight flex flex-col gap-(--sp-2) min-w-0" key={item.id}>
+                  <div className="landing-highlight-head inline-cluster">
                     <span className="landing-highlight-icon" aria-hidden="true">
                       <HighlightIcon id={item.id} />
                     </span>
@@ -278,7 +279,7 @@ export function LandingScreen({
             </h2>
             <ol className="landing-steps">
               {LANDING_STEPS.map((step, index) => (
-                <li className="landing-step" key={step.titleKey}>
+                <li className="landing-step flex flex-col gap-(--sp-2) min-w-0" key={step.titleKey}>
                   <span className="landing-step-index" aria-hidden="true">
                     {String(index + 1).padStart(2, "0")}
                   </span>
@@ -303,7 +304,7 @@ export function LandingScreen({
             <div className="landing-cap-grid">
               {CAPABILITY_CARDS.map((card) => (
                 <article className="landing-cap-card" key={card.id}>
-                  <div className="landing-cap-head">
+                  <div className="landing-cap-head flex flex-col gap-(--sp-2)">
                     <span className="landing-cap-label">{t(card.labelKey)}</span>
                     <h3 className="landing-cap-title">{t(card.titleKey)}</h3>
                     <p className="landing-cap-body">{t(card.bodyKey)}</p>
@@ -315,7 +316,7 @@ export function LandingScreen({
                     <summary className="landing-disclosure">{t("landing.cap_scenarios_label")}</summary>
                     <ul className="landing-cap-list">
                       {card.scenarios.map((scenario) => (
-                        <li className="landing-cap-scenario" key={scenario.titleKey}>
+                        <li className="landing-cap-scenario flex flex-col gap-(--sp-0-5)" key={scenario.titleKey}>
                           <strong className="landing-cap-scenario-title">{t(scenario.titleKey)}</strong>
                           <span className="landing-cap-scenario-body">{t(scenario.bodyKey)}</span>
                         </li>
@@ -364,7 +365,7 @@ export function LandingScreen({
               </h2>
               <dl className="landing-principles-list">
                 {LANDING_PRINCIPLES.map((item) => (
-                  <div className="landing-principle" key={item.titleKey}>
+                  <div className="landing-principle flex flex-col gap-(--sp-1-5) min-w-0" key={item.titleKey}>
                     <dt className="landing-principle-title">{t(item.titleKey)}</dt>
                     <dd className="landing-principle-body">{t(item.bodyKey)}</dd>
                   </div>
@@ -377,7 +378,7 @@ export function LandingScreen({
                 {t("landing.oss_title")}
               </h2>
               <p className="landing-oss-body">{t("landing.oss_body")}</p>
-              <div className="landing-ctas">
+              <div className="landing-ctas flex flex-wrap items-center gap-(--sp-4)">
                 <GithubLink className="landing-button landing-button-secondary landing-button-icon">
                   <GithubMark size={ICON.md} />
                   <span>{t("landing.oss_cta")}</span>
@@ -400,7 +401,7 @@ export function LandingScreen({
                 {t(ctas.secondary ? "landing.cta_body" : "landing.cta_body_signin")}
               </p>
             </div>
-            <div className="landing-ctas">
+            <div className="landing-ctas flex flex-wrap items-center gap-(--sp-4)">
               <CtaLink cta={ctas.primary} tone="primary" />
               {ctas.secondary ? (
                 <PublicLink href={ctas.secondary.href} className="landing-inline-link">
@@ -420,13 +421,13 @@ export function LandingScreen({
             <span className="landing-footer-legal">© {year} Relay · Apache-2.0</span>
           </div>
 
-          <div className="landing-footer-links">
+          <div className="landing-footer-links flex flex-wrap items-center gap-(--sp-4)">
             <SectionLink id={HOW_ID} className="landing-footer-link" label={t("landing.nav_how")} />
             <SectionLink id={WORKFLOWS_ID} className="landing-footer-link" label={t("landing.nav_workflows")} />
             <SectionLink id={PRODUCT_ID} className="landing-footer-link" label={t("landing.nav_product")} />
             <SectionLink id={COMPUTERS_ID} className="landing-footer-link" label={t("landing.nav_computers")} />
             <PolicyLinks {...policies} className="landing-footer-link" />
-            <GithubLink className="landing-footer-link landing-nav-github" label={t("landing.github")}>
+            <GithubLink className="landing-footer-link landing-nav-github inline-flex items-center gap-(--sp-1-5)" label={t("landing.github")}>
               <GithubMark size={ICON.sm} />
               <span>droxer/Relay</span>
             </GithubLink>

@@ -200,7 +200,7 @@ export function Drawer({
             finalFocus={finalFocus}
           >
             <header className="adm-drawer-head" {...dragHandlers}>
-              <div className="adm-drawer-head-text">
+              <div className="adm-drawer-head-text flex flex-col gap-(--sp-1) min-w-0">
                 {kicker ? <p className="adm-drawer-kicker">{kicker}</p> : null}
                 <DialogTitle id={titleId} className={titleVariant === "record" ? "adm-drawer-title adm-drawer-title--record" : "adm-drawer-title"} render={<h2 />}>
                   {title}

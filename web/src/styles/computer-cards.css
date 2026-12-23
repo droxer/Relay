@@ -1,0 +1,315 @@
+@import "./computer-cards-overview.css";
+
+/* ---- record ---------------------------------------------------------- */
+
+/* One hairline around the record and nothing inside it: sections are set
+   apart by space, not by rules. The card used to draw four ruled panels plus
+   a boxed avatar, which is most of why the page read as heavy. */
+.computer-card {
+  container-type: inline-size;
+  container-name: computer;
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-4) var(--sp-5);
+  border: var(--hairline);
+  border-radius: var(--r-3);
+  /* The card plane (ui/card.tsx bg-card, --surface-1), shared with the
+     admin fleet's .adm-node-card — one computer, one card. */
+  background: var(--surface-1);
+}
+
+/* Unavailable computers step their frame and icon back quietly while keeping
+   the same card plane and legible title link across dark and light registers. */
+.computer-card[data-online="false"] {
+  border-color: var(--line-2);
+}
+
+.computer-card[data-online="false"] .computer-card-avatar {
+  color: var(--ink-4);
+}
+
+/* A bare glyph, not a framed tile. Its box matches the name line so the icon
+   centres on the title. */
+.computer-card-avatar {
+  display: grid;
+  height: 1.5rem;
+  flex: 0 0 auto;
+  place-items: center;
+  color: var(--ink-3);
+}
+
+.computer-card-identity {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+/* Presence, OS, and lifecycle readouts: flush dot + word under the name. */
+.computer-card-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+  min-width: 0;
+}
+
+.computer-presence-plain {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  min-height: var(--chip-h);
+  color: var(--ink-3);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+  white-space: nowrap;
+}
+
+.computer-presence-plain[data-state="revoked"] {
+  color: var(--err);
+}
+
+.computer-card-name {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-1);
+  /* A card subject is the name role, not the display tier: 16px/600 sets
+     solid — only the 24px rung tracks tight. */
+  font: var(--type-name);
+  letter-spacing: var(--type-name-track);
+  line-height: var(--leading-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.computer-card-name-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--line-1);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  transition:
+    color var(--t-fast) var(--ease),
+    text-decoration-color var(--t-fast) var(--ease);
+}
+
+.computer-card-name-link:hover,
+.computer-card-name-link:focus-visible {
+  color: var(--link-ink-strong, var(--ink-1));
+  text-decoration-color: currentColor;
+}
+
+/* Ownership, isolation, and heartbeat on one quiet line. */
+/* A wrapping text line, not a flex row. A flex row breaks between children,
+   so a "·" of its own lands orphaned at the end of a line and a "·" glued to
+   the front of an item lands orphaned at the start of the next one. Inline
+   items separated by real whitespace break where text breaks — between the
+   items — and each item is `nowrap`, so its leading separator can never be
+   split away from the words it introduces. */
+
+.computer-card-sub > span {
+  display: inline;
+  white-space: nowrap;
+}
+
+.computer-card-sub > span + span::before {
+  content: "· ";
+  color: var(--ink-4);
+}
+
+/* The client on this machine is older than the server: what to do about it,
+   under the line that says what the machine is. */
+/* Supporting text, not a paragraph that out-shouts the name: the body-sm
+   rung, one ink step down. */
+.computer-card-outdated {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-1-5);
+  margin: var(--sp-1) 0 0;
+  color: var(--ink-2);
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
+}
+
+.computer-card-outdated-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  color: var(--warn);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+  white-space: nowrap;
+}
+
+.computer-card-outdated-sep {
+  color: var(--ink-4);
+}
+
+/* Why the machine is not simply online, and what to do: a quiet inset under
+   the header with a left semantic stripe instead of a heavy four-sided box,
+   so it stays light in both dark and light registers. */
+.computer-card-connection {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border: 0;
+  border-left: var(--accent-bar-w) solid var(--line-1);
+  border-radius: var(--r-2);
+  background: var(--surface-band);
+}
+
+.computer-limit-notice svg,
+.computer-card-connection > svg {
+  flex: 0 0 auto;
+  /* Centre the glyph on the first line of text. */
+  margin-top: var(--icon-baseline-offset);
+  color: var(--ink-3);
+}
+
+.computer-card-connection[data-tone="warn"] {
+  border-left-color: var(--warn);
+}
+
+.computer-card-connection[data-tone="warn"] > svg {
+  color: var(--warn);
+}
+
+.computer-card-connection[data-tone="bad"] {
+  border-left-color: var(--err);
+}
+
+.computer-card-connection[data-tone="bad"] > svg {
+  color: var(--err);
+}
+
+.computer-card-connection .code {
+  overflow-wrap: anywhere;
+}
+
+.computer-card-connection-title,
+.computer-card-connection-body {
+  margin: 0;
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
+}
+
+.computer-card-connection-title {
+  color: var(--ink-1);
+}
+
+.computer-card-connection-body {
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.computer-card-connection-count {
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.computer-card-connection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-1);
+}
+
+.computer-inline-cmd {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  vertical-align: baseline;
+}
+
+.computer-inline-cmd-copy {
+  width: 1.375rem;
+  height: 1.375rem;
+  min-width: 1.375rem;
+  min-height: 1.375rem;
+  padding: 0;
+  color: var(--ink-3);
+}
+
+.computer-inline-cmd-copy:hover,
+.computer-inline-cmd-copy:focus-visible {
+  color: var(--ink-1);
+}
+
+.computer-install-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+}
+
+@media (pointer: coarse) {
+  .computer-card-actions button,
+  .computer-card-section-actions button {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+}
+
+.computer-card-actions {
+  display: flex;
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+}
+
+/* The host OS (HostOsBadge), here and on the admin fleet card and row: the
+   neutral Badge's glyph and word without its fill, so a fixed fact about the
+   machine sits a tier below the live presence readout instead of above it. */
+.host-os-mark {
+  padding-inline: 0;
+  background: transparent;
+  color: var(--ink-2);
+}
+
+/* ---- sections -------------------------------------------------------- */
+
+.computer-card-details {
+  padding-top: var(--sp-1);
+  border-top: var(--hairline-soft);
+  min-width: 0;
+}
+
+/* The disclosure, not a heading. Open by default, this row sits directly
+   above the runtime section's own title, so it takes the card's quiet
+   structural-label rung (--type-micro, like .computer-card-section-title and
+   .computer-fact-label) instead of competing with the 16px/600 section
+   heading below it. */
+.computer-card-details-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-height: var(--touch-target);
+  margin-inline: calc(-1 * var(--sp-2));
+  padding-inline: var(--sp-2);
+  border-radius: var(--r-2);
+  color: var(--ink-3);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+  list-style: none;
+  cursor: pointer;
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+
+.computer-card-details-summary::-webkit-details-marker {
+  display: none;
+}
+
+.computer-card-details-summary > svg {
+  color: var(--ink-3);
+  transition: transform var(--t-fast) var(--ease);
+}

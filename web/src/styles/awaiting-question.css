@@ -1,0 +1,50 @@
+/* The Thread prompt and the task record both quote the outstanding question. */
+.awaiting-input-quote {
+  --awaiting-rail: var(--warn);
+  /* Eight of its own lines, whatever leading the locale resolves (1.65 Latin,
+     1.8 Han) — tall enough for background and facts without hiding the composer. */
+  max-height: calc(1lh * 8);
+  margin: 0;
+  padding: 0 0 0 var(--sp-2);
+  overflow-y: auto;
+  border-inline-start: var(--accent-bar-w) solid var(--awaiting-rail);
+  color: var(--ink-1);
+  font: var(--type-transcript);
+  letter-spacing: var(--type-transcript-track);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* Gates the question stood in front of: context for the answer, so they
+   read as supporting text under the quote, never as a second question. */
+.awaiting-input-notes {
+  min-width: 0;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.awaiting-input-notes-title {
+  margin: 0;
+  color: var(--ink-3);
+}
+
+/* Folded in the prompt: one quiet line until asked for. */
+summary.awaiting-input-notes-title {
+  width: fit-content;
+  cursor: pointer;
+}
+
+summary.awaiting-input-notes-title:hover { color: var(--ink-1); }
+
+.awaiting-input-notes ul {
+  margin: var(--sp-1) 0 0;
+  padding-inline-start: var(--sp-4);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 820px) {
+  .awaiting-input-quote:not([data-expanded="true"]) {
+    max-height: calc(1lh * 5);
+  }
+}

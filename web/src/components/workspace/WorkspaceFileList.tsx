@@ -1,7 +1,7 @@
 "use client";
 
 import "../../styles/features/workspace-files.css";
-
+import "../../styles/features/workspace-file-panes.css";
 import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProjectWorkspaceFilesResponse, WorkspaceFileEntry } from "../../types";
@@ -150,7 +150,7 @@ export function WorkspaceFileList({
     : error instanceof Error ? error.message : error ? String(error) : "";
 
   return (
-    <div className="workspace-pane-body">
+    <div className="workspace-pane-body flex-1 min-h-0 overflow-y-auto">
       {path && path !== rootPath ? (
         <Button variant="ghost" type="button" className="workspace-file-up h-auto justify-start rounded-none" onClick={() => onOpenDirectory(parentPath(path))}>
           {t("workspace.parent_directory")}

@@ -166,17 +166,120 @@ The lettering follows the viewer’s color scheme. SVG badges switch between
 white and charcoal, while raster icons use white. See [brand assets](../assets/brand/README.md)
 for export and tab-state details.
 
-## Organizing feature styles
+## CSS ownership
 
-Keep the route's existing CSS entry point and cascade layer when splitting a
-large sheet. For example, `web/src/styles/workflow.css` imports the editor,
-thread progress, record, library and graph styles from `workflow/` in cascade
-order. Use plain relative imports inside the entry point so the feature owns
-its layer and each part stays with the route that loads it.
+Start with the existing controls in `web/src/components/ui` for buttons,
+cards, badges, fields, and dialogs. Use Tailwind for simple layout and
+truncation (`min-w-0 truncate`). Use `.meta-text` for secondary labels that
+pair `--ink-3` with `--type-meta` and its tracking. Use
+`.muted-meta` for the same type with `--ink-4` and `.micro-label` for
+`--type-micro` with `--ink-3`. Use `.inline-cluster` for
+a centered flex row with a `--sp-2` gap and `.label-stack` for a shrinkable
+label and caption. Try both in the responsive controls section of
+`/dev/design-system` with `make web`.
 
-The web test suite flags sheets over 500 lines for review and fails above
-800 lines. The shared color palette is exempt. When moving rules, check the
-compiled CSS and run the layout tests across themes and viewport widths.
+Use `tokens/text-utilities.css` for recurring labels, names and hints.
+Keep a selector on the component when it has its own state or layout rules.
+Use existing design tokens for color, spacing, radii and typography. Add a
+token when the value has a shared meaning across components. Keep the rule
+local if only its current values match another component. Check breakpoint,
+state and cascade layer before sharing selectors. For example, the Computer
+limit notice and connection icons share the same first-line alignment, while
+question choices switch to a second row under different conditions.
+The global sheet paints the static landing preview. The full landing page,
+avatar editor and onboarding wizard each load their own styles. Import
+`ProfileImage` directly when a view only displays an avatar.
+
+Put complex component selectors in a sibling `.module.css` file inside
+`@layer relay`. Keep `:global()` limited to an explicit relationship with
+the surrounding layout. For example, the workflow graph adjusts its margin
+inside a run dialog. Keep shared rules in the owning feature's import list
+so the route still controls when they load.
+
+Keep the reduced-motion rules in `styles/reduced-motion.css`. The global
+`relay-motion` layer comes after `relay-overrides` so mobile navigation
+respects the preference even when individual tabs have staggered delays.
+
+Load Project tab styles from the matching panel through
+`styles/features/project-*.css`. The dashboard loads only the shared
+Project rules and its own styles. Put controls used across tabs in shared
+styles so their appearance never depends on which tab opened first.
+
+The Thread list and its status badges appear on the Project dashboard.
+Load conversation controls in `ConversationPanel` alongside the composer.
+`MessageBlock` loads the agent stream, run receipt and workspace skeleton
+for artifact plans. Direct links to
+existing Threads preload it, while a new Thread waits for its first message.
+The recovery panel, queue card, delegation card and next steps load their
+styles when rendered. Task records import the same recovery panel and load
+delegation styles through their workflow timeline. Keep direct links working
+without a previous visit to a Thread.
+`ProjectManagerLine` loads the manager summary on the dashboard. The Thread
+can check for proposals without downloading their editor. Only a rendered
+`ManagerProposalCard` loads the editor styles. Verify both sides of a split
+by checking the empty route's downloaded CSS and the computed styles after
+opening the feature directly. Register required imports in
+`web/scripts/check-css-ownership.mjs`.
+
+The ownership check follows local stylesheet imports from both shared
+entry points, checks the Project panel owners and enforces sibling
+CSS Module imports. It rejects import cycles, stylesheets that no component loads,
+and duplicate imports across the two shared entry points. Keep feature partials behind their entry point.
+When a file approaches 350 lines, move a related group of rules into a
+named partial. Place unconditional imports before rules and preserve the
+original order, cascade layer and media conditions.
+
+| Feature | Shared rules under `web/src/styles` | Scoped styles beside components |
+| --- | --- | --- |
+| Workflows | `features/workflow.css` | `WorkflowGraph`, `WorkflowGraphNode`, `WorkflowGraphControls` |
+| Project workspace | `features/project-page.css` | `ProjectDashboard`, also used by `ProjectContextUpkeep` |
+| Composer | `features/composer.css` | `ComposerAddMenu`, `ComposerConnectionChips`, `ComposerConnectionScope` |
+| Channels | `channels.css` | `ChannelList`, `ChannelToolbar`, `ChannelBindingChip`, readiness in `ChannelDetail`, and their shared `SummaryStrip` |
+
+### CSS checks
+
+- After changing local class names, run `npm run types:css -w web` and commit
+  the generated declarations alongside their CSS Modules.
+- Run `npm run check:css -w web` before merging. CI checks lint, missing,
+  stale or orphaned module declarations, and growth in duplicate blocks or
+  hardcoded colors, radii, spacing and typography. Lower the limits in
+  `web/scripts/audit-css.mjs` as the counts fall.
+- `npm run audit:css -w web` reports repeated blocks of at least three
+  declarations across all source stylesheets. It preserves declaration order
+  and importance. Check the selectors, cascade layers and media conditions
+  before merging matches. CI saves the report and rejects stylesheets over 350
+  lines. Verify potentially unused classes against dynamic
+  names, generated markup and documented utilities before removing them.
+- `npm run lint:css -w web` checks tokens, duplicate declarations and nesting.
+  Adjacent fallback declarations with different values are allowed. The
+  migrated features and CSS Modules also have a selector specificity limit.
+- `npm run build -w web` followed by `npm run test:visual -w web` compares
+  Thread, Task, Settings, Project, composer and workflow screenshots in Chromium on macOS.
+  The new Thread, populated Task list and appearance settings each have light
+  and dark references at 390 and 1280 px. The Thread fixture fixes the clock
+  and time zone so the greeting stays consistent across machines.
+  Check the Project summary, crew, suggestions and danger zone at desktop
+  and phone widths in both themes. Each combination has a separate baseline.
+  `npm run test:design -w web` starts the playground and checks both
+  themes on desktop and touch, including keyboard focus and text scaling.
+  After building, run `npm run test:phone -w web -- --grep @layout` to check
+  cold Agent profiles, remembered list widths and reduced motion on both engines.
+  `npm run test:e2e -w web` builds the export and runs the broader browser
+  suite. CI also builds with `NEXT_PUBLIC_RELAY_CHANNELS_ENABLED=1` to
+  check the Channels directory and setup at both viewport sizes.
+- `web/e2e/cssBudget.ts` measures each downloaded stylesheet once per URL
+  using Brotli quality 5. Tests enforce route budgets and check that signed-in
+  views skip public screens and the preset avatar grid. The Home and Settings
+  checks also exclude the task workspace, tag controls and setup wizard.
+  The current limits in KiB are 42 for Home, 40 for Settings, 48 for the
+  Project dashboard, 54 for the composer and 43 for Channels. Keep the
+  original byte baselines fixed when tightening these limits.
+  Chromium reports the unused percentage for each tested state.
+  Each CI job summary shows
+  the change in compressed bytes from the fixed baseline in that file.
+  Set `RELAY_CSS_DETAIL=1` to log matched and total characters per sheet.
+  A rule outside the covered ranges may be needed at another breakpoint,
+  in another theme, or after interaction.
 
 ## Token architecture
 
@@ -194,13 +297,12 @@ Tokens live under `web/src/styles/tokens/`, imported by
 `layer(relay)`; `shadcn-bridge.css` stays **unlayered** because it carries the
 Tailwind `@theme` machinery:
 
-1. **`palette.css`** — raw values: both color registers side by side, plus
-   the register-invariant scales (radii, opacity, spacing, control and card
-   heights, icon / avatar / dot sizes, measure, type sizes, tracking,
-   leading, z-index, motion, families, shell dimensions) and the breakpoint
-   registry comment. This is the *only* file allowed to originate a color —
-   enforced by `web/.stylelintrc.json`.
-2. **`roles.css`** — the composites: the `--type-*` roles and their paired
+1. **`palette.css`** defines both color registers.
+   It imports `dimensions.css` for breakpoints, spacing, control sizes and shell metrics,
+   `type-motion.css` for fonts and motion, and `content.css` for content
+   typography and optical alignment. Stylelint restricts raw colors to
+   `palette.css`.
+2. **`roles.css`** — imports `semantic-colors.css` and defines the `--type-*` roles and their paired
    `--type-*-track` tokens, `--shadow-2`, the focus contract
    (`--focus-outline` / `--focus-outline-danger` / `--focus-w` /
    `--focus-offset`), `--link` / `--link-hover`, the `--info` alias, and the
@@ -411,7 +513,7 @@ deliberate — a reader who takes the rule literally will file them as bugs:
 - **Link ink is wayfinding, not decoration**: anchors in prose (`--link`) are
   ink, told apart by their underline — never a fill, a status, or a hue.
 - **Orbit has its own colors.** The UI uses signature bronze for the focus ring (`--focus-outline`) and
-  the workflow selection ring (`workflow.css`). It is never a selected-row bar —
+  the workflow selection ring (`workflow-progress.css`). It is never a selected-row bar —
   the accent bar (`--accent-bar`) is achromatic `--ink-1`, not bronze, and
   `.rail-row` paints no bar at all. It is never a fill, a link, or a status
   colour. Addressed **@agent mentions** are the one text exception.
@@ -622,7 +724,7 @@ through to `--font-cjk`, which follows `<html lang>`.
   `--sp-row` (16px, compact 12px via `[data-density="compact"]`) sets row
   rhythm; `--page-gutter` (32px desktop, 16px at ≤ 820px) insets page chrome.
   Safe-area insets (`--safe-top`, `--safe-right`, `--safe-bottom`,
-  `--safe-left`) and `--tabbar-h` (50px) live at `:root` in `palette.css`.
+  `--safe-left`) and `--tabbar-h` (50px) live at `:root` in `dimensions.css`.
 - **Control heights:** a compact desktop ladder — `--control-h-2xs` 24 ·
   `--control-h-xs` 28 · `--control-h-sm` 32 · `--control-h` **36** ·
   `--control-h-lg` 40px. Pick by what the control sits in (inline glyph →
@@ -760,12 +862,12 @@ tile (`.relay-empty-avatar` in `empty-state.css`), shared by the centered
 - Make quieter text a lower `--ink-*` tier; disable a whole control with
   `--opacity-disabled`, not a dedicated hex.
 - Separate surfaces with fills and hairlines; floating chrome adds a ring, not blur.
-- Add new raw values to `palette.css` and new roles to `roles.css` — never
+- Add new raw colors to `palette.css` and new roles to `roles.css` — never
   inline a colour in a component file (`npm run lint:css -w web` enforces).
 - Time transitions with `--t-fast` / `--t-slow` and `--ease`, loops with
   `--t-pulse` / `--t-pulse-calm` / `--t-tick`, delays as multiples of
   `--t-stagger`; layer with `--z-drawer` / `--z-dialog` / `--z-float`.
-- Reuse a registered breakpoint tier (`palette.css` header; `lib/breakpoints.ts`
+- Reuse a registered breakpoint tier (`dimensions.css` registry, `lib/breakpoints.ts`
   in JS) and add a registry row in the same change as any new query.
 
 ### Don't
@@ -829,7 +931,7 @@ if either side moves alone.
 
 ## Responsive behaviour
 
-Relay's breakpoint registry lives in a comment at the top of `palette.css` —
+Relay's breakpoint registry lives in a comment in `dimensions.css` —
 custom properties cannot drive `@media`, so that list is the only registry
 there is, and it must be updated when a query is added. The app-wide tiers are
 **820px** (mobile — the only phone tier, mirrored in JS as
@@ -1048,7 +1150,7 @@ explains it is in parentheses.
     reading widths from `--measure*`, app layers from `--z-*`. (Geometry)
 13. **Breakpoints.** Every `@media` / `@container` width — including a
     Tailwind responsive variant in markup (`sm:` is 640px, `md:` 768px) — is
-    a row in the `palette.css` registry; phone layout is 820px.
+    a row in the `dimensions.css` registry; phone layout is 820px.
     `designGrid.test.ts` sweeps CSS only, so check variants by eye.
     (Responsive behaviour)
 14. **Opacity.** No opacity on a rule that also sets text colour; disabled is

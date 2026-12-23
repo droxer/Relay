@@ -83,13 +83,13 @@ export function NodeCard({
                 footer, where a queue count wrapped onto a line of its own
                 and lifted that card's runtimes out of line with its row. */}
             {runCount > 0 ? (
-              <span className="adm-node-card-count tnum">{t("computer.running_count", { count: runCount })}</span>
+              <span className="adm-node-card-count micro-label flex-none tnum">{t("computer.running_count", { count: runCount })}</span>
             ) : null}
             {node.queuedCommandCount > 0 ? (
-              <span className="adm-node-card-count tnum">{t("computer.queued_count", { count: node.queuedCommandCount })}</span>
+              <span className="adm-node-card-count micro-label flex-none tnum">{t("computer.queued_count", { count: node.queuedCommandCount })}</span>
             ) : null}
             {failedRuntimes > 0 ? (
-              <span className="adm-node-card-count is-failed tnum">{t("computer.runtimes_failed_count", { count: failedRuntimes })}</span>
+              <span className="adm-node-card-count micro-label flex-none is-failed tnum">{t("computer.runtimes_failed_count", { count: failedRuntimes })}</span>
             ) : null}
             <ClientOutdatedBadge node={node} t={t} />
           </span>

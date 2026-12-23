@@ -59,7 +59,7 @@ export function UserComputers({
           >
             <NodePresence node={node} t={t} />
             <NodeOwnershipIcon ownership={ownership} size={ICON.sm} className="adm-node-chip-mark" aria-hidden="true" />
-            <span className="adm-computer-chip-name" translate="no">
+            <span className="adm-computer-chip-name min-w-0 overflow-hidden text-ellipsis" translate="no">
               {label}
             </span>
           </Badge>

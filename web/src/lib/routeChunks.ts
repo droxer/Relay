@@ -1,6 +1,9 @@
 import type { AppLocationState } from "./appRoute";
 import type { AppRoute } from "./viewTypes";
 
+export const loadMessageBlock = () => import("../components/MessageBlock");
+export const loadConversationPanel = () => import("../components/ConversationPanel");
+export const loadComposer = () => import("../components/composer/Composer");
 export const loadThreadsView = () => import("../components/ThreadsView");
 export const loadProjectWorkspace = () => import("../components/ProjectWorkspacePage");
 export const loadTaskRecordPage = () => import("../components/task-record/TaskRecordPage");
@@ -31,6 +34,14 @@ export function preloadRouteChunks(location: AppLocationState): void {
   if (location.taskId && !sessionId) void loadTaskRecordPage().catch(() => undefined);
   if (route === "main" || route === "projects" || sessionId) {
     void loadThreadsView().catch(() => undefined);
+    // Only a conversation needs the editor. Keep direct links parallel
+    // without fetching it for the Project directory or its dashboards.
+    if (route === "main" || sessionId || composingNew) {
+      // Existing Threads can fetch the transcript renderer alongside the editor.
+      if (sessionId) void loadMessageBlock().catch(() => undefined);
+      void loadConversationPanel().catch(() => undefined);
+      void loadComposer().catch(() => undefined);
+    }
     if (route === "projects" && projectId && !sessionId && !composingNew) {
       void loadProjectWorkspace().catch(() => undefined);
     }

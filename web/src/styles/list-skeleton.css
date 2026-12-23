@@ -5,7 +5,7 @@
    the wait reads as one slow wave rather than a strobe; titles vary in
    length so the column does not read as a ruled grid. Rows are counted with
    :nth-of-type because the screen-reader label is the first child. Reduced
-   motion is settled by a11y.css, leaving the bars at rest. */
+   motion is settled by reduced-motion.css, leaving the bars at rest. */
 .list-skeleton {
   display: flex;
   flex-direction: column;

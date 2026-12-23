@@ -1,3 +1,4 @@
+import { readStyleSource } from "./readStyleSource.js";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { describe, it } from "node:test";
@@ -22,7 +23,7 @@ import { resolve, join, relative, extname } from "node:path";
  * These tests fail if a surface grows its own status dot again.
  */
 
-const readWeb = (path: string) => readFileSync(resolve("web", path), "utf8");
+const readWeb = (path: string) => readStyleSource(resolve("web", path));
 
 /**
  * Status dots that are deliberately NOT StateMark, with the reason each one

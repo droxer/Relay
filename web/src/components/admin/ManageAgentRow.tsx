@@ -1,7 +1,6 @@
 "use client";
 
 import "../../styles/features/admin-v2-node-agents.css";
-
 import { useId, useState } from "react";
 import type { TFunction } from "i18next";
 import type { AgentName, ControlPanelDaemonNodeRecord } from "../../types";
@@ -72,8 +71,8 @@ export function ManageAgentRow({ node, agent, savedEnabled, enabled, saving, onT
           variant="labeled"
           className="adm-agent-toggle-mark"
         />
-        <div className="adm-agent-toggle-meta">
-          <span className="adm-agent-toggle-name" translate="no">{name}</span>
+        <div className="adm-agent-toggle-meta label-stack">
+          <span className="adm-agent-toggle-name primary-name truncate" translate="no">{name}</span>
           <span className="adm-agent-toggle-state">
             <span className="adm-agent-toggle-state-text">{stateParts.join(" · ")}</span>
             {pending ? (
@@ -144,9 +143,9 @@ export function ManageAgentRow({ node, agent, savedEnabled, enabled, saving, onT
 
 function InventoryGroup({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="adm-agent-inventory-group">
+    <div className="adm-agent-inventory-group flex items-baseline gap-(--sp-2)">
       <span className="adm-agent-inventory-label">{label}</span>
-      <span className="adm-agent-inventory-pills">{children}</span>
+      <span className="adm-agent-inventory-pills flex flex-wrap gap-(--sp-1) min-w-0">{children}</span>
     </div>
   );
 }

@@ -1,0 +1,182 @@
+@layer relay {
+  /* Secondary action: quiet ghost text locked to the trailing edge. */
+  .next-steps-adopt,
+  .next-steps-adopted {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: var(--sp-1);
+    min-height: var(--control-h-xs);
+    padding: 0 var(--sp-2);
+    border: 0;
+    border-radius: var(--r-2);
+    background: transparent;
+    color: var(--ink-3);
+    font: var(--type-micro);
+    letter-spacing: var(--type-micro-track);
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color var(--t-fast) var(--ease),
+      color var(--t-fast) var(--ease);
+  }
+
+  .next-steps-adopt:hover:not(:disabled),
+  .next-steps-adopt:focus-visible,
+  .next-steps-adopt[aria-expanded="true"] {
+    background: var(--control-fill-hover);
+    color: var(--ink-1);
+  }
+
+  .next-steps-adopt:disabled:not([aria-expanded="true"]) {
+    color: var(--ink-4);
+    cursor: default;
+  }
+
+  /* Already saved as a task: semantic ok ink and tabular task reference. */
+  .next-steps-adopted {
+    color: var(--ok);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .next-steps-adopted:hover,
+  .next-steps-adopted:focus-visible {
+    background: var(--control-fill-hover);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  /* Attached confirmation tray: recessed one tone step directly inside the
+     owning row, sharing the outer list frame with no double border. */
+  .next-steps-confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2) var(--sp-3);
+    padding: var(--sp-2) var(--sp-3);
+    border-top: var(--hairline-soft);
+    background: var(--surface-2);
+    animation: rise var(--t-fast) var(--ease) both;
+  }
+
+  .next-steps-row:last-child .next-steps-confirm {
+    border-radius: 0 0 calc(var(--r-3) - var(--sp-hairline)) calc(var(--r-3) - var(--sp-hairline));
+  }
+
+  .next-steps-confirm-text {
+    flex: 1 1 14rem;
+    min-width: 0;
+    margin: 0;
+    color: var(--ink-2);
+    font: var(--type-body-sm);
+    letter-spacing: var(--type-body-sm-track);
+  }
+
+  .next-steps-confirm-text[data-error] {
+    color: var(--err);
+  }
+
+  .next-steps-confirm-actions {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: var(--sp-1);
+  }
+
+  /* ---------------- Historical / read-only archival record ---------------- */
+  /* Historical suggestions are a record of what an earlier step offered, never
+     competing with the active turn's framed ledger. A quiet left rail replaces
+     the framed container and dashed boxes. */
+  .next-steps[data-readonly] {
+    gap: var(--sp-1-5);
+  }
+
+  .next-steps[data-readonly] .next-steps-list {
+    gap: var(--sp-1);
+    padding-inline-start: var(--sp-3);
+    border: 0;
+    border-inline-start: var(--accent-bar-w) solid var(--line-1);
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .next-steps[data-readonly] .next-steps-row + .next-steps-row {
+    border-top: 0;
+  }
+
+  .next-steps[data-readonly] .next-steps-line {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .next-steps-item-readonly {
+    grid-template-columns: auto minmax(0, 1fr);
+    min-height: 0;
+    padding: var(--sp-0-5) 0;
+    color: var(--ink-3);
+    font: var(--type-body-sm);
+    letter-spacing: var(--type-body-sm-track);
+    cursor: default;
+  }
+
+  .next-steps-item-readonly .next-steps-mark {
+    color: var(--ink-4);
+  }
+
+  /* ---------------- Narrow container & touch adaptation ------------------- */
+  /* Inside a phone transcript or narrow workflow ledger, stack the secondary
+     Create task action cleanly INSIDE its own row frame so Gestalt proximity
+     stays unmistakable. Uses the registered 480px container tier. */
+  @container (max-width: 480px) {
+    .next-steps-line {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .next-steps-line:has(.next-steps-aside) > .next-steps-item {
+      padding-bottom: var(--sp-1);
+    }
+
+    .next-steps-aside {
+      padding: 0 var(--sp-3) var(--sp-1-5) calc(var(--sp-3) + var(--icon-sm) + var(--sp-2));
+    }
+
+    .next-steps-adopt,
+    .next-steps-adopted {
+      padding-inline: var(--sp-2);
+      margin-inline-start: calc(-1 * var(--sp-2));
+    }
+  }
+
+  @media (pointer: coarse) {
+    .next-steps-item {
+      min-height: var(--touch-target);
+      padding-block: var(--sp-2);
+    }
+
+    .next-steps-line:has(.next-steps-aside) > .next-steps-item {
+      padding-bottom: var(--sp-1);
+    }
+
+    .next-steps-cue {
+      opacity: 1;
+      transform: none;
+    }
+
+    .next-steps-adopt,
+    .next-steps-adopted {
+      min-height: var(--touch-target);
+      padding-inline: var(--sp-2);
+    }
+
+    .next-steps-item-readonly {
+      min-height: 0;
+      padding: var(--sp-0-5) 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .next-steps-cue {
+      transform: none;
+    }
+  }
+}

@@ -1,3 +1,219 @@
-@import "./admin-v2-dashboard/metrics.css";
-@import "./admin-v2-dashboard/charts-and-health.css";
-@import "./admin-v2-dashboard/users-and-layout.css";
+@import "./dashboard-summary.css";
+@import "./admin-v2-dashboard-metrics.css";
+@import "./admin-v2-dashboard-charts.css";
+
+/* ── Responsive ───────────────────────────────────────────────────── */
+@container admin-dashboard (max-width: 60rem) {
+  .adm-dash-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Medium widths keep Projects and Tasks paired while Conversations spans the
+     row underneath with a two-column stat list instead of three wide single cards. */
+  .adm-dash-work-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .adm-dash-work-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .adm-dash-work-card:last-child:nth-child(odd) .adm-dash-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-3) var(--sp-6);
+  }
+
+  .adm-dash-kpis,
+  .adm-dash-kpis--grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .adm-dash-tile { grid-column: span 1; }
+  /* Two columns: divide rows, and let an odd final metric span the rail. */
+  .adm-dash-kpis--grid .adm-dash-tile:nth-child(odd) { border-right: var(--hairline); }
+  .adm-dash-tile:nth-child(2n),
+  .adm-dash-kpis--grid .adm-dash-tile:nth-child(2n) { border-right: none; }
+  .adm-dash-tile:not(:last-child):not(:nth-last-child(2):nth-child(odd)) { border-bottom: var(--hairline); }
+  .adm-dash-tile:last-child:nth-child(odd),
+  .adm-dash-kpis--grid .adm-dash-tile:last-child:nth-child(odd) { grid-column: 1 / -1; border-right: none; }
+  /* The floor exists so a desktop row holds one height while readings load.
+     Stacked, each row is its own height, and the floor only padded the
+     foot-less Computers / Users pair into two tall empty boxes. */
+  .adm-dash-tile { min-height: 0; }
+}
+
+/* Narrow panes and phones stack the three work summary cards one per row. */
+@container admin-dashboard (max-width: 42rem) {
+  .adm-dash-work-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .adm-dash-work-card:last-child:nth-child(odd) .adm-dash-stat-grid {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+  }
+}
+
+/* Text zoom changes the space the ring and legend need together. Stack
+   their geometry when the canvas no longer supports both comfortably. */
+@container admin-dashboard (max-width: 22rem) {
+  .adm-dash-fleet {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .adm-dash-ring {
+    justify-self: center;
+  }
+}
+
+.adm-dash .adm-chart-legend > span {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+/* A date stays on one line ("Nov 3", never "Nov" over "3"). The charts label
+   at most seven buckets (labelEvery), so a label has the empty columns either
+   side of it to spill into; flex centring keeps the spill even on both sides,
+   where an overflowing centred line would fall back to the start. */
+.adm-dash .adm-chart-x span {
+  display: flex;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.adm-dash .adm-chart-x span:first-child { justify-content: flex-start; }
+.adm-dash .adm-chart-x span:last-child { justify-content: flex-end; }
+
+@media (max-width: 900px) {
+  .adm-dash {
+    padding: var(--sp-5) var(--sp-5) var(--sp-7);
+  }
+
+  /* Project dashboards share the KPI primitive and retain their existing
+     viewport-based reflow outside the admin dashboard's container. */
+  .adm-dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .adm-dash-tile { grid-column: span 1; min-height: 0; }
+  .adm-dash-tile:nth-child(2n) { border-right: none; }
+  .adm-dash-tile:not(:last-child):not(:nth-last-child(2):nth-child(odd)) { border-bottom: var(--hairline); }
+  .adm-dash-tile:last-child:nth-child(odd) { grid-column: 1 / -1; border-right: none; }
+}
+
+/* Very narrow panes or 200% text zoom: collapse the multi-row KPI panel to
+   one column after the 900px media rule so two tiles never squeeze or clip. */
+@container admin-dashboard (max-width: 22rem) {
+  .adm-dash-kpis.adm-dash-kpis--grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .adm-dash-kpis.adm-dash-kpis--grid .adm-dash-tile,
+  .adm-dash-kpis.adm-dash-kpis--grid .adm-dash-tile:nth-child(odd),
+  .adm-dash-kpis.adm-dash-kpis--grid .adm-dash-tile:last-child:nth-child(odd) {
+    grid-column: auto;
+    border-right: none;
+  }
+
+  .adm-dash-kpis.adm-dash-kpis--grid .adm-dash-tile:not(:last-child) {
+    border-bottom: var(--hairline);
+  }
+}
+
+/* Phone: stay two-up rather than collapsing to a single column — four stacked
+   full-width tiles pushed the first chart most of a screen below the fold. */
+@media (max-width: 640px) {
+  .adm-dash {
+    padding: var(--sp-4) var(--sp-4) var(--sp-6);
+    gap: var(--sp-4);
+  }
+
+  .adm-dash-grid,
+  .adm-dash-work-row {
+    gap: var(--sp-4);
+  }
+
+  .adm-dash-tile {
+    padding: var(--sp-4);
+  }
+
+  /* Compact viewports drop a card to the `compact` padding tier. Scoped to
+     the dashboard root: admin CSS bundles globally, so a bare
+     `[data-slot="card"]` would restyle every Card in the app at phone width. */
+  .adm-dash [data-slot="card"] {
+    padding: var(--sp-4);
+    gap: var(--sp-3);
+  }
+}
+
+/* Quiet reporting toolbar. Shared controls retain their focus/touch behavior. */
+
+.adm-dash-range-custom {
+  align-items: end;
+}
+
+.adm-dash-range-field {
+  flex: 0 1 11rem;
+}
+
+@media (max-width: 640px) {
+  .adm-dash-range-custom {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .adm-dash-range-apply { grid-column: 2; justify-self: end; }
+}
+
+/* Runtime comparisons use the dashboard's compact, tabular readout. */
+.adm-runtime-stats {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font: var(--type-name);
+  letter-spacing: var(--type-name-track);
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-runtime-stats th,
+.adm-runtime-stats td {
+  padding: var(--sp-3) var(--sp-1);
+  text-align: right;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  border-bottom: var(--hairline);
+}
+
+.adm-runtime-stats th:first-child { text-align: left; width: 34%; }
+.adm-runtime-stats thead th { font: var(--type-meta); color: var(--ink-3); }
+.adm-runtime-stats tbody th { font-weight: 500; }
+.adm-runtime-stats tbody tr:last-child > * { border-bottom: none; }
+.adm-runtime-note { display: block; margin-top: var(--sp-1); font: var(--type-meta); color: var(--ink-3); }
+.adm-runtime-fault { color: var(--err); font-weight: 600; }
+
+.adm-runtime-stats--inventory th:first-child { width: 34%; }
+.adm-runtime-stats--inventory th,
+.adm-runtime-stats--inventory td { padding-inline: 0; }
+
+/* Unified breathing skeletons for KPI readings and dashboard charts. */
+.adm-kpi-skeleton {
+  display: block;
+  width: 56%;
+  height: var(--fs-6);
+  border-radius: var(--r-1);
+  background: var(--skeleton-fill);
+  --blink-from: 0.45;
+  animation: blink var(--t-pulse) var(--ease-breathe) infinite;
+}
+
+.adm-chart-skeleton {
+  width: 100%;
+  height: 186px;
+  border-radius: var(--r-2);
+  background: var(--skeleton-fill);
+  --blink-from: 0.45;
+  animation: blink var(--t-pulse) var(--ease-breathe) infinite;
+  animation-delay: calc(var(--t-stagger) * 1);
+}
+
+@media (forced-colors: active) {
+  .adm-kpi-skeleton,
+  .adm-chart-skeleton {
+    outline: var(--stroke-w) solid GrayText;
+  }
+}

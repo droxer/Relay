@@ -4,7 +4,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import type { AgentName, LogicalAgentAvailability } from "../types";
 import { AgentMark } from "./AgentMark";
 import { IdentityMark } from "./IdentityMark";
-import { ProfileImage } from "./ProfileImagePicker";
+import { ProfileImage } from "./ProfileImage";
 import { ICON } from "./icons";
 import { agentAvailabilityTone } from "../lib/adminHelpers";
 

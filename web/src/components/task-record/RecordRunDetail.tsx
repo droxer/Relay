@@ -85,9 +85,9 @@ export function RecordRunDetail({
 
   return (
     <header className="record-run-detail" data-outcome={outcome} aria-label={t("backlog.runs.detail_label")}>
-      <div className="record-run-detail-head">
+      <div className="record-run-detail-head inline-cluster min-w-0">
         <StateMark tone={TONE_FOR_OUTCOME[outcome]} shape={outcome === "pending" ? "dashed" : undefined} />
-        <h3 className="record-run-detail-title">{t(`backlog.runs.outcome.${outcome}`)}</h3>
+        <h3 className="record-run-detail-title primary-name m-0">{t(`backlog.runs.outcome.${outcome}`)}</h3>
         <div className="record-run-detail-actions">
           {threadId && onOpenThread ? (
             <RunLink
@@ -102,8 +102,8 @@ export function RecordRunDetail({
       </div>
       <dl className="record-run-detail-facts">
         {facts.map((fact) => (
-          <div key={fact.key} className="record-run-detail-fact">
-            <dt>{fact.label}</dt>
+          <div key={fact.key} className="record-run-detail-fact flex flex-col gap-(--sp-0-5) min-w-0">
+            <dt className="micro-label">{fact.label}</dt>
             <dd className="tnum">{fact.value}</dd>
           </div>
         ))}

@@ -2,7 +2,7 @@
    Mobile overlays — drawers, modals, sheets, and composer popovers
 
    Shared breakpoint: 820px (matches messenger-shell collapse). Loaded
-   before responsive.css; a11y.css still wins touch-target bumps last.
+   before responsive.css; reduced-motion.css still wins touch-target bumps last.
    ===================================================================== */
 
 @media (max-width: 820px) {
@@ -184,14 +184,6 @@
   /* ── Artifact library drawer chrome ────────────────────────────── */
   /* (The drawer head is a sibling of the body in Drawer.tsx markup, so head
      padding comes from the generic .adm-drawer-head rule above.) */
-  /* This file loads after artifact.css, so the generic .adm-drawer-body
-     padding above would silently defeat .artifact-library-drawer-body's
-     edge-to-edge `padding: 0` — re-assert it here. Preview content keeps a
-     single gutter from its own rules (.artifact-preview-header, viewer
-     bodies), so no compensating pane padding is wanted. */
-  .artifact-library-drawer-body {
-    padding: 0;
-  }
 }
 
-/* Reduced motion: covered by the global reset in a11y.css (loads last, wins). */
+/* Reduced motion: covered by the global reset in reduced-motion.css. */

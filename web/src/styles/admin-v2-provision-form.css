@@ -1,0 +1,224 @@
+/* Admin console — the PROVISION forms (add user / add node), the run-mode
+   segmented control, the agent-profile drawer's runtime placement list, the
+   credentials drawer rows, the auth screens, and this surface's responsive
+   rules. Split out of a 1053-line admin-v2-drawers.css; the drawer shell,
+   the shared form stack, and the assign-node drawer stay there. */
+
+/* ── Provision forms (add user / add node) ────────────────────── */
+/* Sections separate by space alone. Each used to sit under a dotted rule
+   with a micro-caps title and a right-aligned "Optional", which turned a
+   short form into a stack of ruled boxes. */
+/* Field rhythm matches every other drawer form (.adm-form's 24px). At 12px a
+   field's hint sat as close to the NEXT label as to its own control, so the
+   guidance read as belonging to the wrong field. Sections open to 32px so
+   they still group above the field gap. */
+.adm-provision-form {
+  gap: var(--sp-5);
+}
+
+/* A section's title sits tight on the fields it introduces: 12px, not the
+   20px field gap. Keyed on the title itself, not on :first-child — an
+   untitled section (the invite form) leads with a field, and the pull-up
+   packed its first two fields too tightly. */
+.adm-provision-section > :is(.adm-provision-section-head, .adm-provision-section-title):first-child {
+  margin-bottom: calc(var(--sp-3) - var(--sp-5));
+}
+
+.adm-provision-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+
+.adm-provision-section-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  margin: 0;
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+  /* A group label, not a field label: muted so it never reads as one more
+     field among the fields it introduces. */
+  color: var(--ink-3);
+}
+
+/* Shared by the create drawer and the profile row: one searchable input whose
+   clear and browse buttons sit inside its right edge. */
+.agent-model-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.agent-model-field-actions {
+  position: absolute;
+  inset-block: 0;
+  right: var(--sp-1);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-0-5);
+}
+
+.agent-model-field-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-h-xs);
+  height: var(--control-h-xs);
+  border-radius: var(--r-2);
+  color: var(--ink-3);
+  cursor: pointer;
+  transition:
+    background-color var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+
+.agent-model-field-button:hover {
+  background: var(--control-fill-hover);
+  color: var(--ink-1);
+}
+
+.agent-model-field-button:disabled {
+  cursor: not-allowed;
+  opacity: var(--opacity-disabled);
+}
+
+.create-agent-runtime-option {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--control-h-lg);
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--hairline-soft);
+  border-radius: var(--r-2);
+  background: var(--field-on-overlay);
+  color: var(--ink-1);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--t-fast) var(--ease),
+    background var(--t-fast) var(--ease);
+}
+
+.create-agent-runtime-option:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  background: var(--row-hover);
+}
+
+.create-agent-runtime-option.is-selected {
+  /* The one selected-card recipe (.adm-assign-node.selected in
+     admin-v2-drawers.css): the --action-soft wash and the --line-drag edge,
+     no full-strength action border. */
+  border-color: var(--line-drag);
+  background: var(--action-soft);
+}
+
+.create-agent-runtime-option:disabled {
+  cursor: not-allowed;
+  opacity: var(--opacity-disabled);
+}
+
+.create-agent-runtime-option.is-selected .create-agent-runtime-mark {
+  color: var(--action);
+}
+
+.create-agent-runtime-option-name {
+  min-width: 0;
+  font: var(--type-name);
+  letter-spacing: var(--type-name-track);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A radio indicator drawn as a ring, on the --dot-lg rung. */
+.create-agent-runtime-check {
+  width: var(--dot-lg);
+  height: var(--dot-lg);
+  border: var(--sp-hairline) solid var(--ink-4);
+  border-radius: var(--r-full);
+}
+
+.create-agent-runtime-option.is-selected .create-agent-runtime-check {
+  border: 3px solid var(--action);
+  background: var(--surface-1);
+}
+
+@media (max-width: 480px) {
+  .create-agent-form {
+    gap: var(--sp-3);
+  }
+
+  .create-agent-form > .task-drawer-more {
+    padding-top: var(--sp-1);
+  }
+
+  .create-agent-runtime-picker {
+    row-gap: var(--sp-1);
+  }
+
+  .create-agent-runtime-option {
+    gap: var(--sp-2);
+    min-height: var(--touch-target);
+    padding-block: var(--sp-1-5);
+    padding-inline: var(--sp-2);
+  }
+
+  .create-agent-runtime-option-name {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
+/* ── Run mode segmented control ───────────────────────────────────── */
+.adm-profile-segment {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-0-5);
+  padding: var(--sp-0-5);
+  border-radius: var(--r-2);
+  /* Recessed track, raised pick: the selected segment was --surface-0 on a
+     --surface-1 track — #fafafa on #ffffff in light, 1.04:1 — and read as a
+     hover rather than a choice. */
+  background: var(--surface-2);
+  border: var(--hairline-soft);
+}
+
+.adm-profile-segment-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  width: 100%;
+  /* A floor, not a fixed height: on a phone a two-word label such as
+     "Refine project setup" wraps, and a fixed 32px box let its second line
+     spill out under the track. */
+  min-height: var(--control-h-sm);
+  padding: var(--sp-1) var(--sp-3);
+  border: none;
+  border-radius: var(--r-1);
+  background: transparent;
+  color: var(--ink-3);
+  text-align: center;
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+  cursor: pointer;
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease),
+    box-shadow var(--t-fast) var(--ease);
+}
+
+.adm-profile-segment-btn:hover {
+  color: var(--ink-1);
+}
+
+.adm-profile-segment-btn.active,
+.adm-profile-segment-btn[data-active="true"] {
+  background: var(--surface-3);
+  color: var(--ink-1);
+  box-shadow: var(--ring-hairline);
+}

@@ -1,0 +1,117 @@
+/* Preset profile images — one tile per bundled avatar, shared by the create
+   forms and the picker popover. The tile is the image alone; selection is an
+   --action ring drawn as a box-shadow so it never competes with the focus
+   outline that base.css owns. */
+.preset-avatar-picker {
+  container: avatar-picker / inline-size;
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.preset-avatar-section {
+  display: grid;
+  gap: var(--sp-1-5);
+}
+
+/* Column counts divide each set evenly (16 per agent style, 12 team grids)
+   so no row is left with a stranded tile. */
+.preset-avatar-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+
+.preset-avatar-grid[data-kind="teams"],
+.preset-avatar-grid[data-kind="project-bots"] {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.preset-avatar-option {
+  display: grid;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--r-2);
+  background: var(--surface-2);
+  box-shadow: var(--ring-hairline);
+  transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+
+.preset-avatar-option > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.preset-avatar-option:hover:not([data-disabled]) {
+  transform: translateY(-1px);
+}
+
+.preset-avatar-option[data-checked] {
+  box-shadow: 0 0 0 2px var(--surface-0), 0 0 0 4px var(--action);
+}
+
+.preset-avatar-option[data-disabled] {
+  cursor: not-allowed;
+  opacity: var(--opacity-disabled);
+}
+
+/* Four agent styles make the popover taller than a phone viewport, so it
+   caps at the space the positioner reports and scrolls; the upload action
+   stays last in the scroll so the presets lead. */
+.profile-image-presets {
+  display: grid;
+  gap: var(--sp-3);
+  width: min(320px, var(--available-width, 320px));
+  max-height: min(480px, var(--available-height, 480px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sp-3);
+  border-radius: var(--r-3);
+  background: var(--surface-3);
+  box-shadow: var(--shadow-2);
+  outline: none;
+}
+
+.profile-image-presets-title {
+  margin: 0;
+  color: var(--ink-2);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+}
+
+.profile-image-presets .preset-avatar-grid {
+  gap: var(--sp-1-5);
+}
+
+.profile-image-presets-upload {
+  justify-self: start;
+}
+
+/* Presets also appear inside narrow popovers on wide touch screens, so the
+   picker width, rather than the viewport, determines its column count. */
+@media (pointer: coarse) {
+  .preset-avatar-option {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+
+  @container avatar-picker (max-width: 360px) {
+    .preset-avatar-grid[data-kind="project-bots"] {
+      gap: var(--sp-1);
+    }
+
+    .preset-avatar-grid[data-kind="project-bots"] .preset-avatar-option {
+      min-width: 0;
+    }
+  }
+
+  @container avatar-picker (max-width: 420px) {
+    .preset-avatar-grid,
+    .preset-avatar-grid[data-kind="teams"] {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+}

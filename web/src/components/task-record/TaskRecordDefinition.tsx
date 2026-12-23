@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import "../../styles/features/attachment-preview.css";
 import { useTranslation } from "react-i18next";
 import { GitHubIssueSource } from "../GitHubIssueSource";
 import { Markdown } from "../LazyMarkdown";
@@ -19,8 +20,6 @@ import { WorkspaceFileIcon } from "../artifact/ArtifactKindIcon";
 import type { ReactNode } from "react";
 import type { RecordVariant } from "./recordVocabulary";
 
-const ATTACHMENT_PREVIEW_SIZE = 44;
-
 export function TaskRecordDefinition({ task, variant }: {
   task: RelayTaskListItem;
   variant: RecordVariant;
@@ -33,7 +32,7 @@ export function TaskRecordDefinition({ task, variant }: {
       <section className="record-definition-doc" aria-label={t("backlog.description")}>
         {task.externalSource?.synced
           ? <GitHubIssueSource source={task.externalSource} tags={task.tags} />
-          : <h3 className="record-section-title">{t("backlog.description")}</h3>}
+          : <h3 className="record-section-title section-caption">{t("backlog.description")}</h3>}
         {task.description.trim() ? (
           <Markdown variant="document" text={task.description} />
         ) : (
@@ -42,7 +41,7 @@ export function TaskRecordDefinition({ task, variant }: {
       </section>
       {attachments.length > 0 ? (
         <section className="record-definition-attachments" aria-label={t("backlog.attachments")}>
-          <h3 className="record-section-title">{t("backlog.attachments")}</h3>
+          <h3 className="record-section-title section-caption">{t("backlog.attachments")}</h3>
           <ul className="record-attachments-list">
             {attachments.map((attachment) => {
               const isImage = isImageAttachment(attachment.mediaType);
@@ -55,28 +54,28 @@ export function TaskRecordDefinition({ task, variant }: {
                 >
                   {isImage ? (
                     <a
-                      className="record-attachment-preview"
+                      className="record-attachment-preview attachment-frame"
                       href={previewUrl}
                       target="_blank"
                       rel="noreferrer"
                       aria-label={t("backlog.attachment_preview_named", { filename: attachment.filename })}
                     >
-                      <Image unoptimized width={ATTACHMENT_PREVIEW_SIZE} height={ATTACHMENT_PREVIEW_SIZE} src={previewUrl} alt={attachment.filename} loading="lazy" />
+                      <Image unoptimized fill className="object-cover" src={previewUrl} alt={attachment.filename} loading="lazy" />
                     </a>
                   ) : (
-                    <div className="record-attachment-icon" aria-hidden="true">
+                    <div className="record-attachment-icon attachment-frame" aria-hidden="true">
                       {recordAttachmentIcon(attachment.filename)}
                     </div>
                   )}
-                  <div className="record-attachment-info">
-                    <span className="record-attachment-name" title={attachment.filename}>
+                  <div className="record-attachment-info flex flex-col gap-(--sp-0-5) min-w-0">
+                    <span className="record-attachment-name attachment-name truncate primary-body-sm" title={attachment.filename}>
                       {attachment.filename}
                     </span>
-                    <span className="record-attachment-meta">
+                    <span className="meta-text">
                       {attachmentExtensionLabel(attachment.filename, attachment.mediaType)} · {formatAttachmentSize(attachment.bytes)}
                     </span>
                   </div>
-                  <div className="record-attachment-actions">
+                  <div className="record-attachment-actions attachment-actions">
                     <a
                       className="record-attachment-download"
                       href={downloadUrl}

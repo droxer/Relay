@@ -1,6 +1,6 @@
-import "../../styles/features/awaiting-input.css";
+import "../../styles/features/workflow.css";
 import "../../styles/features/composer-slip.css";
-
+import "../../styles/features/awaiting-input.css";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { WorkflowAttemptBinding, WorkflowRun } from "relay-core";
@@ -29,11 +29,6 @@ const ANSWER_MAX_CHARS = 4000;
 
 /** Something being written: the slip must not pull focus out of it. */
 const TYPING_TARGET = 'input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="dialog"], [role="menu"], [role="listbox"]';
-
-/** Whether a run needs its owner now: a gate, a step's question, or a blocked step. */
-export function workflowNeedsOwner(run: WorkflowRun | undefined): run is WorkflowRun {
-  return run?.status === "awaiting_approval" || run?.status === "awaiting_input" || run?.status === "blocked";
-}
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
@@ -165,7 +160,7 @@ export function WorkflowSlip({
 
   return (
     <section className="composer-slip workflow-slip" aria-labelledby={headingId} data-state={detail.rawStatus}>
-      <div className="composer-slip-head">
+      <div className="composer-slip-head inline-cluster min-w-0">
         <h2 id={headingId} ref={headingRef} tabIndex={-1} className="composer-slip-title">
           {asked ? t("workflow.question_title", position)
             : gate ? t("workflow.gate_title", position) : t("workflow.blocked_title", position)}
@@ -245,7 +240,7 @@ export function WorkflowSlip({
               onClick={() => void act(choice.kind, choice.answer)}
             >
               <span className="awaiting-input-choice-label">{choice.label}</span>
-              <span className="awaiting-input-choice-effect">{choice.effect}</span>
+              <span className="awaiting-input-choice-effect meta-text whitespace-nowrap">{choice.effect}</span>
               <ActionSend className="awaiting-input-choice-send" size={ICON.sm} aria-hidden="true" />
             </button>
           </li>
@@ -253,7 +248,7 @@ export function WorkflowSlip({
       </ul> : null}
       {/* On a Thread, the slip docks inside the message form. */}
       {asked ? (
-        <div className="workflow-slip-answer">
+        <div className="workflow-slip-answer inline-cluster">
           <Textarea
             value={draft}
             onChange={(event) => setDraft(event.target.value)}

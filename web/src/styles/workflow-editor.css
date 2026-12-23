@@ -1,0 +1,275 @@
+/* ---------- editor ---------- */
+
+.workflow-editor {
+  display: grid;
+  align-content: start;
+  gap: var(--sp-5);
+  min-width: 0;
+}
+
+.workflow-editor-identity {
+  display: grid;
+  align-items: start;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+@container drawer-body (min-width: 480px) {
+  .workflow-editor-identity[data-editable-scope] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.workflow-starter-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h-sm);
+  padding: 0 var(--sp-3);
+  border: var(--hairline);
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--ink-2);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.workflow-starter-chip:hover:not(:disabled) {
+  background: var(--row-hover);
+  color: var(--ink-1);
+}
+
+.workflow-starter-chip[data-selected="true"] {
+  --tone: var(--accent);
+  border-color: var(--tone);
+  background: var(--tone-tint);
+  color: var(--tone);
+}
+
+.workflow-starter-chip:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+
+.workflow-editor-preview {
+  min-width: 0;
+}
+
+.workflow-editor-stage-meta {
+  margin-inline-start: var(--sp-2);
+  color: var(--ink-3);
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
+}
+
+.workflow-stage-group[data-parallel="true"] {
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--hairline);
+  border-style: dashed;
+  border-radius: var(--r-3);
+}
+
+.workflow-stage-label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1-5);
+  color: var(--ink-3);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+}
+
+.workflow-stage-parallel-btn {
+  color: var(--ink-3);
+}
+
+.workflow-editor-add-stage {
+  justify-self: start;
+}
+
+.workflow-loop-card {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-3);
+  border: var(--hairline);
+  border-radius: var(--r-3);
+}
+
+.workflow-loop-toggle {
+  color: var(--ink-1);
+}
+
+.workflow-loop-fields {
+  container-type: inline-size;
+  padding-top: var(--sp-1);
+}
+
+@container (min-width: 30rem) {
+  .workflow-loop-range {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(7rem, max-content);
+  }
+}
+
+.workflow-step-list {
+  display: grid;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.workflow-step-card {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-1-5) var(--sp-3);
+  border: var(--hairline);
+  border-radius: var(--r-3);
+  /* No fill of its own: the editor sits on the drawer's top plane, where
+     --surface-1 read sunken in dark and vanished in light. The hairline
+     sets each step apart in both. */
+}
+
+.workflow-step-detail:not([hidden]) {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding-bottom: var(--sp-2);
+}
+
+.workflow-step-toggle {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  min-height: var(--control-h);
+  padding: var(--sp-1) var(--sp-1-5);
+  border: 0;
+  border-radius: var(--r-2);
+  background: none;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.workflow-step-toggle:hover {
+  background: var(--row-hover);
+}
+
+.workflow-step-chevron {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--ink-3);
+}
+
+.workflow-step-toggle[aria-expanded="true"] .workflow-step-chevron {
+  transform: rotate(180deg);
+}
+
+.workflow-step-title {
+  display: grid;
+  gap: var(--sp-0-5);
+  min-width: 0;
+  color: var(--ink-1);
+  font: var(--type-name);
+  letter-spacing: var(--type-name-track);
+}
+
+.workflow-step-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  min-width: 0;
+  color: var(--ink-3);
+  font: var(--type-body-sm);
+  overflow-wrap: anywhere;
+}
+
+.workflow-step-summary:empty {
+  display: none;
+}
+
+.workflow-step-owner {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.workflow-step-owner .workflow-agent-face {
+  flex: none;
+}
+
+.workflow-step-title-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.workflow-step-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--sp-0-5);
+}
+
+.workflow-step-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--sp-3) var(--sp-4);
+  min-width: 0;
+}
+
+.workflow-step-wide {
+  grid-column: 1 / -1;
+}
+
+/* Who decides is the step's policy, not one more thing it does: a soft rule
+   sets it apart from the fields above. */
+.workflow-step-policy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-4);
+  padding-top: var(--sp-3);
+  border-top: var(--hairline-soft);
+}
+
+@media (width > 640px) {
+  .workflow-step-mobile-move {
+    display: none;
+  }
+}
+
+/* ---------- phone ---------- */
+
+/* The step's ⋯ menu becomes the phone's action sheet and holds every move,
+   so the row of chevrons gives its width back to the step's name. */
+@media (max-width: 640px) {
+  .workflow-step-move {
+    display: none;
+  }
+
+  .workflow-editor-definition {
+    gap: var(--sp-4);
+  }
+
+  .workflow-step-toggle,
+  .workflow-step-menu,
+  .workflow-step-flag,
+  .workflow-editor-add-stage {
+    min-height: var(--touch-target);
+  }
+
+  .workflow-step-menu {
+    min-width: var(--touch-target);
+  }
+
+  .workflow-step-card {
+    padding-inline: var(--sp-2);
+  }
+}

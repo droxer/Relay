@@ -1,3 +1,5 @@
+import nodeStyles from "../src/components/workflow/WorkflowGraphNode.module.css";
+import graphStyles from "../src/components/workflow/WorkflowGraph.module.css";
 import { render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { effectiveStyle, previewSlots, turnSlot, styleForRun, reviewCycle, reviewBudgetExhausted } from "../src/lib/collaborationStyle";
@@ -44,14 +46,14 @@ it("states a custom workflow in the same frame, with its steps and owners", () =
   expect(container.querySelector(".workflow-preview")?.getAttribute("data-kind")).toBe("steps");
   expect(screen.getByText("Ship")).toBeTruthy();
   expect(screen.getByText("workflow.custom")).toBeTruthy();
-  const nodes = Array.from(container.querySelectorAll(".workflow-graph-node"));
+  const nodes = Array.from(container.querySelectorAll(`.${graphStyles.node}`));
   expect(nodes.map((node) => node.textContent)).toEqual([
     expect.stringMatching(/Build.*agent-a/),
     expect.stringMatching(/Verify.*agent-b/),
   ]);
   expect(nodes[0]?.getAttribute("data-gate")).toBeNull();
   expect(nodes[1]?.getAttribute("data-gate")).toBe("true");
-  expect(nodes[1]?.querySelector(".workflow-graph-gate-icon")).toBeTruthy();
+  expect(nodes[1]?.querySelector(`.${nodeStyles.gateIcon}`)).toBeTruthy();
 });
 
 it("presents the team sequence as an ordered, readable preview", () => {

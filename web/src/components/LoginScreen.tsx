@@ -79,11 +79,11 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
       ) : null}
 
       <form
-        className="login-form"
+        className="login-form flex flex-col gap-(--sp-4)"
         aria-labelledby="login-form-title"
         onSubmit={(event) => void handleLogin(event)}
       >
-        <Field className="login-field" label={t("login.username_or_email")}>
+        <Field className="login-field flex flex-col gap-(--sp-2)" label={t("login.username_or_email")}>
           <Input
             className="login-input"
             name="username"
@@ -106,7 +106,7 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
             aria-describedby={error ? "login-error" : undefined}
           />
         </Field>
-        <Field className="login-field" label={t("login.password")}>
+        <Field className="login-field flex flex-col gap-(--sp-2)" label={t("login.password")}>
           <Input
             className="login-input"
             name="password"

@@ -29,13 +29,6 @@
   min-width: 0;
 }
 
-.adm-runtime-readout {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  min-width: 0;
-}
-
 /* Wrapping runtime row in the fleet list: keeps every installed runtime
    readable without clipping long names like "Google Antigravity" at the
    column edge or leaving empty placeholder holes between marks. */
@@ -59,12 +52,6 @@
 
 .adm-runtime-readout .runtime-mark-state {
   white-space: normal;
-}
-
-.adm-runtime-name {
-  color: var(--ink-1);
-  font: var(--type-body-sm);
-  letter-spacing: var(--type-body-sm-track);
 }
 
 /* The shared executor mark — [pip glyph] as one unit — used by the fleet card,
@@ -172,22 +159,6 @@
   transition: opacity var(--t-fast) var(--ease);
 }
 
-.adm-agent-toggle-meta {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-0-5);
-  min-width: 0;
-}
-
-.adm-agent-toggle-name {
-  font: var(--type-name);
-  letter-spacing: var(--type-name-track);
-  color: var(--ink-1);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .adm-agent-toggle-state {
   display: flex;
   flex-wrap: wrap;
@@ -248,24 +219,11 @@
   gap: var(--sp-2);
 }
 
-.adm-agent-inventory-group {
-  display: flex;
-  align-items: baseline;
-  gap: var(--sp-2);
-}
-
 .adm-agent-inventory-label {
   flex: none;
   font: var(--type-label-strong);
   letter-spacing: var(--type-label-strong-track);
   color: var(--ink-3);
-}
-
-.adm-agent-inventory-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-1);
-  min-width: 0;
 }
 
 /* Fill, ink, and the ellipsis behaviour a long skill or server name needs.

@@ -1,8 +1,8 @@
+import { readStyleSource } from "./readStyleSource.js";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { describe, it } from "node:test";
-import { readStylesheet } from "./readStylesheet.ts";
 import { identityMonogram } from "../src/lib/identity.js";
 
 describe("Profile images", () => {
@@ -44,7 +44,7 @@ describe("Profile images", () => {
     const messageBlock = await readFile(resolve("web/src/components/MessageBlock.tsx"), "utf8");
     const agentSelect = await readFile(resolve("web/src/components/composer/AgentSelect.tsx"), "utf8");
     const transcriptEmpty = await readFile(resolve("web/src/components/TranscriptEmpty.tsx"), "utf8");
-    const chatCss = readStylesheet("web/src/styles/chat.css");
+    const chatCss = readStyleSource(resolve("web/src/styles/chat.css"));
 
     // A turn's face is resolved by the logical agent id that ran it — keyed
     // exactly like its label — so two agents sharing an executor kind never
@@ -67,7 +67,7 @@ describe("Profile images", () => {
 
     // The image must fill the 20px speaker node, and a grouped continuation
     // has to dim it the same way it dimmed the old glyph.
-    assert.match(chatCss, /\.rail-node-agent > \.profile-image \{[^}]*width: 100%/);
+    assert.match(readStyleSource(resolve("web/src/styles/profile-image.css")), /\.rail-node-agent > \.profile-image \{[^}]*width: 100%/);
     assert.match(chatCss, /\.msg-agent\.grouped \.rail-node-agent > \.profile-image/);
   });
 
@@ -86,9 +86,9 @@ describe("Profile images", () => {
 
   it("leaves no procedural identity hue anywhere in the palette", async () => {
     const identitySource = await readFile(resolve("web/src/lib/identity.ts"), "utf8");
-    const profileCss = await readFile(resolve("web/src/styles/profile-image.css"), "utf8");
-    const backlogCss = await readFile(resolve("web/src/styles/backlog.css"), "utf8");
-    const paletteCss = await readFile(resolve("web/src/styles/tokens/palette.css"), "utf8");
+    const profileCss = readStyleSource(resolve("web/src/styles/profile-image.css"));
+    const backlogCss = readStyleSource(resolve("web/src/styles/backlog.css"));
+    const paletteCss = readStyleSource(resolve("web/src/styles/tokens/palette.css"));
 
     // palette.css is the only colour source: with identity marks neutral,
     // the two hand-rolled hsl() exemptions have nothing left to exempt.

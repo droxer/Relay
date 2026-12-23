@@ -304,7 +304,7 @@ function ProjectDrawerBody({ open, computers, userId, agents, onClose, onSaved, 
               triggerRef={computerTriggerRef}
               onChange={(value) => { chooseComputer(value); setSetupAgentId(AUTO_SETUP_AGENT); }}
             />
-            {noSetupAgents ? <p className="project-settings-hint">{t("project.setup_no_agents")}</p> : null}
+            {noSetupAgents ? <p className="project-settings-hint body-hint">{t("project.setup_no_agents")}</p> : null}
             {setupAgents.length ? (
               <details className="project-setup-disclosure">
                 <summary>{t("project.setup_advanced")}</summary>

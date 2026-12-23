@@ -1,0 +1,68 @@
+@layer relay {
+  .boundChip {
+    --tone: var(--ok);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1-5);
+    width: fit-content;
+    max-width: 100%;
+    min-width: 0;
+    padding: var(--inset-micro) var(--sp-2);
+    border: var(--sp-hairline) solid var(--tone-line);
+    border-radius: var(--r-2);
+    background: var(--tone-tint);
+  }
+
+  .boundChipAvatar {
+    width: var(--avatar-xs);
+    height: var(--avatar-xs);
+    border-radius: var(--r-1);
+    object-fit: cover;
+    flex: none;
+    background: var(--surface-1);
+  }
+
+  .boundDot {
+    width: var(--dot-sm);
+    height: var(--dot-sm);
+    border-radius: var(--r-full);
+    background: var(--ok);
+    flex: none;
+  }
+
+  .boundChipText {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--sp-1-5);
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .boundProject {
+    color: var(--ink-1);
+    font: var(--type-meta);
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .boundBot {
+    color: var(--ok);
+    font-family: var(--font-mono);
+    font-size: var(--size-channel-count);
+    line-height: var(--leading-label);
+    letter-spacing: var(--track-0);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex-shrink: 1;
+  }
+
+  .boundExtra {
+    color: var(--ink-3);
+    font: var(--type-meta);
+    flex: none;
+  }
+
+}

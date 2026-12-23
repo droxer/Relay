@@ -1,5 +1,38 @@
-@import "./workflow/editor-and-project.css";
-@import "./workflow/thread-progress.css";
-@import "./workflow/composer-and-record.css";
-@import "./workflow/library-and-detail.css";
-@import "./workflow/graph.css";
+/* ============================== project workflows ============================== */
+/* A workflow is an ordered list, read top to bottom: the editor's step cards,
+   the Project tab's summary rows, and a thread's progress line all number
+   their steps the same way. Status is always written in words beside its
+   tone, so no state relies on colour alone. Long Chinese or English names
+   wrap, including recorded outputs. */
+
+/* ---------- shared marks ---------- */
+
+.workflow-step-index {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: var(--avatar-sm);
+  height: var(--avatar-sm);
+  border: var(--hairline);
+  border-radius: var(--r-full);
+  color: var(--ink-2);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+}
+
+/* The approval gate: a word on a warm tint, since a person must act there.
+   Uses --warn-badge rather than --warn because text painted over its own 8%
+   tint needs the deeper light-register tone to clear 4.5:1 on every plane. */
+.workflow-step-gate {
+  --tone: var(--warn-badge);
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  padding: 0 var(--sp-1-5);
+  border-radius: var(--r-1);
+  background: var(--tone-tint);
+  color: var(--tone);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+  white-space: nowrap;
+}

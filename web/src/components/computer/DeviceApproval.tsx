@@ -75,7 +75,7 @@ export function DeviceApproval({ code, user }: { code: string; user: CurrentUser
   if (expired) {
     return (
       <AuthCanvas mode="connect-computer">
-        <div className="login-panel-head">
+        <div className="login-panel-head flex flex-col gap-(--sp-3)">
           <h1 className="login-panel-title">{t("computer.device_expired_title")}</h1>
           <p className="login-note">{t("computer.device_expired_body")}</p>
         </div>
@@ -86,7 +86,7 @@ export function DeviceApproval({ code, user }: { code: string; user: CurrentUser
 
   return (
     <AuthCanvas mode="connect-computer">
-      <div className="login-panel-head">
+      <div className="login-panel-head flex flex-col gap-(--sp-3)">
         <h1 className="login-panel-title" id="device-approval-title">
           {approved ? t("computer.device_approved_title") : t("computer.device_approval_title")}
         </h1>

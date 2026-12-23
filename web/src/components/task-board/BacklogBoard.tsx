@@ -156,8 +156,8 @@ function BoardLanes({ value, lanes, laneTotals, cardProps, onCreateInLane, onLan
         >
           <header className="backlog-lane-head">
             <TaskStatusIcon status={status} />
-            <span className="backlog-lane-label">{laneLabel(status)}</span>
-            <span className="backlog-lane-count tnum">{laneTotals[status]}</span>
+            <span className="backlog-lane-label primary-label">{laneLabel(status)}</span>
+            <span className="backlog-lane-count muted-meta tnum">{laneTotals[status]}</span>
           </header>
           <KanbanColumnContent value={status} strategy={NO_SHUFFLE} className="backlog-task-list">
             {laneTotals[status] === 0 ? (

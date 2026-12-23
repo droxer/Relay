@@ -1,6 +1,9 @@
 "use client";
 
 import "../../styles/features/direct-delegation.css";
+import "../../styles/features/awaiting-input.css";
+import "../../styles/features/composer-slip.css";
+
 import { useCallback, useRef, useState } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -92,7 +95,7 @@ export function TaskWorkflowTimeline({ taskId, currentUserId, sessionIds, agentN
 
   return <>
     {transfers.length ? (
-      <section className="record-workflow-timeline" aria-label={t("transfer.title")}>
+      <section className="record-workflow-timeline grid gap-(--sp-2) min-w-0" aria-label={t("transfer.title")}>
         <h2 className="record-workflow-heading">{t("transfer.title")}</h2>
         {transfers.map(({ item, sessionId }) => {
           const from = agentName(item.from);
@@ -134,11 +137,11 @@ export function TaskWorkflowTimeline({ taskId, currentUserId, sessionIds, agentN
       </section>
     ) : null}
     {primary ? (
-      <section className="record-workflow-timeline" aria-label={t("workflow.timeline_title")}>
+      <section className="record-workflow-timeline grid gap-(--sp-2) min-w-0" aria-label={t("workflow.timeline_title")}>
         <h2 className="record-workflow-heading">{t(active ? "workflow.current_run" : "workflow.latest_run")}</h2>
         {renderRun(primary)}
         {history.length ? (
-          <div className="record-workflow-history">
+          <div className="record-workflow-history grid gap-(--sp-2) min-w-0">
             <h3 className="record-workflow-heading">{t("workflow.run_history")}</h3>
             {history.map(renderRun)}
           </div>

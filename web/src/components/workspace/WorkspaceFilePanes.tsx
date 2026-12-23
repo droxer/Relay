@@ -2,7 +2,7 @@
 
 import "../../styles/features/workspace-files.css";
 import "../../styles/features/file-preview.css";
-
+import "../../styles/features/workspace-file-panes.css";
 import type { ComponentProps, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { StateMark } from "../StateMark";
@@ -32,7 +32,7 @@ function PaneHeader({
 }) {
   return (
     <header className="workspace-pane-head">
-      <div className="workspace-pane-head-title">
+      <div className="workspace-pane-head-title inline-flex items-center gap-(--sp-2) min-w-0">
         {icon}
         <h2>{title}</h2>
       </div>
@@ -76,7 +76,7 @@ export function WorkspaceFilePanes({
   return (
     <div className={`workspace-panes${selected ? "" : " is-browse-only"}`}>
       <section className="workspace-pane workspace-pane-browse" aria-label={t("workspace.tab_files")}>
-        <div className="workspace-tabpanel-files">
+        <div className="workspace-tabpanel-files flex-1 min-h-0 flex flex-col">
           <WorkspaceFileTabs
             tab={tab}
             projectFiles={roots.artifacts === ""}
@@ -140,7 +140,7 @@ export function WorkspaceFilePanes({
               </>
             )}
           />
-          <div className="workspace-pane-body workspace-preview-body">
+          <div className="workspace-pane-body workspace-preview-body flex-1 min-h-0 overflow-y-auto">
             <WorkspaceFilePreview
               name={selected.name}
               data={content.data}

@@ -1,0 +1,205 @@
+/* ============================ thread rail ============================ */
+
+.thread-panel {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  border-right: var(--hairline);
+  /* Shell zone role (see --surface-list in palette.css): the list panel is a
+     distinct elevation step between rail and canvas in both registers. */
+  background: var(--surface-list);
+}
+
+/* Header, filter band, list — the agent roster's column exactly. No gap and
+   no top padding: each band is separated by its own bottom hairline, not by
+   a gutter, which is what makes the rail's horizons line up with the chat
+   and thread-space headers beside it. */
+
+/* The splitter over the rail's right edge is shared with the rosters:
+   .thread-panel-resize / .list-rail-resize in shell.css. */
+
+/* The rail's header is the shared <PageHeader> (shell.css) and its filter
+   band is .list-filter-bar (inputs.css); the header's create button is the
+   shared .page-header-icon-action (shell.css), the same ghost plus every
+   list page carries. */
+
+.conversation-list {
+  /* The rail carries data-density="compact" for TYPE (12px bold names over
+     12px meta — weight, not size, separates them)
+     and takes its row rhythm straight from that scope. It used to restate
+     --sp-row here because compact's 8px left a two-line row's name and meta
+     touching their own edges; compact is 12px now, which is the value this
+     restatement was reaching for, so the override is gone. Same rule in
+     agents.css and teams.css — all three read one token. */
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-3) var(--sp-7);
+  border-top: 0;
+}
+
+/* End-of-window marker: when it nears the rail's viewport the rail mounts its
+   next page of rows (useRailWindow in ThreadListPanel). It needs a box for the
+   observer to intersect, and nothing else. */
+.conversation-rail-sentinel {
+  flex: none;
+  block-size: var(--sp-1);
+}
+
+/* The rail's last row while older threads are on the server: a quiet,
+   full-width text action in the rows' own meta voice. */
+.conversation-rail-more {
+  flex: none;
+  justify-content: flex-start;
+  color: var(--ink-3);
+}
+
+/* The <ul> that holds each attention/date group's rows. Framed with a crisp
+   outer hairline and softer internal dividers — the same grammar as
+   .project-discussions — so every task or conversation reads as a distinct
+   row without needing heavy card chrome. No overflow: hidden so keyboard
+   focus rings on rows are never clipped; the end rows carry the inner radius. */
+.conversation-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: var(--hairline);
+  border-radius: var(--r-3);
+  list-style: none;
+}
+
+/* The project directory shares the other collection rails' row rhythm. */
+.project-directory {
+  gap: var(--sp-1);
+}
+
+/* No border: a rail row is borderless (.conversation-row, .agents-roster-row,
+   .teams-list-row all set `border: 0`). The transparent 0.5px hairline here
+   was the residue of a bordered folder treatment, and it inset the folder
+   block half a pixel from the thread rows sharing its list. */
+.project-folder {
+  min-width: 0;
+}
+
+/* Hover and selection paint the HEADER ROW, never the section. The section
+   wraps the folder's threads too, so washing it tinted every nested row —
+   pointing at one thread lit up its siblings, and selecting one lit up the
+   whole block. A folder marks itself on its own row, like any other row. */
+/* Hover is on the header itself, not the section: :hover on the section
+   fires for pointers over its nested thread rows too, so the folder lit up
+   whenever you pointed at one of its children. --row-hover is the shared list
+   wash; the local color-mix here was a fourth hand-mixed hover in a rail whose
+   thread, agent, and team rows all use the token. */
+.project-folder-header:hover {
+  background: var(--row-hover);
+}
+
+/* Selection (wash + leading accent bar) comes from `.rail-row` in
+   tokens/base.css — the folder header carries the class and `data-selected`,
+   the same as .conversation-row, .agents-roster-row and .teams-list-row. A
+   project folder drives the same detail pane those rows do, and it used to be
+   the one rail selection with its own hand-written copy of the treatment,
+   keyed on a `.selected` class nothing else in the rail used. Hover still
+   paints over the wash on a selected row, exactly as it does on the other
+   three rails — the accent bar is what keeps saying "you are here". */
+
+/* There is deliberately no rule for .project-folder.ancestor — a folder
+   holding the open thread is not itself selected. The thread row owns the
+   wash; a second one here would read as two selections, and the folder being
+   expanded around it is context enough. */
+
+.project-folder.archived .project-folder-name {
+  color: var(--ink-3);
+}
+
+.project-folder-header {
+  /* `.rail-row` hangs its selection accent off this element's leading edge,
+     so the row has to be the positioned ancestor — the same contract
+     .conversation-row, .agents-roster-row and .teams-list-row each satisfy. */
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  /* The form-control rung, not a hand-picked 34px: the header's own select
+     button and its disclosure sit on a control-height row. */
+  min-height: var(--control-h);
+  border-radius: var(--r-2);
+  transition: background var(--t-fast) var(--ease);
+}
+
+.project-folder-select {
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.project-folder-select {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--sp-2);
+  row-gap: var(--sp-1);
+  min-width: 0;
+  flex: 1;
+  /* Like the agent roster, the row grows around its two lines of content
+     instead of squeezing them into the Button primitive's fixed height. */
+  height: auto;
+  padding: var(--sp-row) var(--sp-3);
+  border-radius: var(--r-2);
+  text-align: left;
+}
+
+.project-folder-icon {
+  display: grid;
+  place-items: center;
+  grid-column: 1;
+  grid-row: 1 / 3;
+  width: var(--avatar-md);
+  height: var(--avatar-md);
+  border-radius: var(--r-2);
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+
+.project-folder-select > .project-folder-name {
+  min-width: 0;
+  grid-column: 2 / -1;
+  grid-row: 1;
+  overflow: hidden;
+  color: var(--ink-1);
+  /* Same medium-weight list-rail identity as the thread rail. */
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-folder-meta {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  text-align: start;
+}
+
+.project-folder-count {
+  grid-column: 3;
+  grid-row: 2;
+  margin-left: auto;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}

@@ -1,309 +1,5 @@
-/* Base — element resets, focus contract, shared utilities
-   (.tnum, .code, .eyebrow, .tone-*). Consumes tokens only. */
-
-:root {
-  color-scheme: dark;
-  background: var(--surface-0);
-  color: var(--ink-1);
-  font-family: var(--font-sans);
-  /* Weight is never faked, but slant is: Switzer and JetBrains Mono ship no
-     italic in the vendored bundle, and with style synthesis off every
-     `font-style: italic` — markdown emphasis, quotes, code comments — rendered
-     upright and read as plain text. */
-  font-synthesis-weight: none;
-  font-synthesis-small-caps: none;
-  font-synthesis-style: auto;
-  /* The base feature recipe, declared once at the root. It switches on no
-     stylistic set — system faces disagree about what each set means — but it
-     stays a token so rules that add "tnum" can restate it (see .tnum below). */
-  font-feature-settings: var(--font-features);
-  text-rendering: optimizeLegibility;
-  /* Visual 1/8em gap at CJK↔Latin/digit boundaries without mutating copied
-     text; literal code/IDs opt out below. */
-  text-autospace: normal;
-}
-
-/* Subpixel thinning is a DARK-mode technique: on light glyphs over a dark
-   field it restores the apparent weight macOS otherwise adds, but on dark
-   text over a light page it thins strokes and drops apparent weight — costly
-   in a system whose hierarchy rides the 400/500/600 ladder. Fenced to the
-   dark register; the light register renders at the platform default. */
-html[data-theme="dark"] {
-  -webkit-font-smoothing: antialiased;
-}
-
-html[data-theme="light"] {
-  color-scheme: light;
-}
-
-/* A theme flip repaints every surface at once; without this, each one eases
-   its colours over --t-fast and the page cross-fades instead of switching.
-   applyTheme (lib/appStorage.ts) holds the class for the two frames the new
-   register takes to paint. */
-html.theme-switching *,
-html.theme-switching *::before,
-html.theme-switching *::after {
-  transition: none !important;
-}
-
-* { box-sizing: border-box; }
-
-/* Root type size: 87.5% of the browser default (14px at the stock 16px)
-   so the user's font-size preference scales every rem token (WCAG 1.4.4).
-   Never pin this to px. */
-html {
-  font-size: 87.5%;
-}
-
-/* overflow-x: clip (below) is a last-resort clip — reflow regressions must be
-   caught at the 320px floor (WCAG 1.4.10), not papered over here. */
-/* Body tracking is set ONCE, here, and inherited. It resolves to 0 — the
-   system faces track themselves — but the global hook stays, because
-   `font: var(--type-body)` cannot carry letter-spacing and this is where a
-   reading track would have to be applied. Faces that must NEVER be tightened
-   — the monospace column, tabular figures, Han text — still opt out via
-   --track-0 (or the CJK pin in palette.css). */
-html,
-body {
-  min-width: 320px;
-  min-height: 100vh;
-  min-height: 100dvh;
-  margin: 0;
-  /* clip, not hidden: hidden makes html/body scroll containers, which
-     breaks position: sticky inside them. */
-  overflow-x: clip;
-  background: var(--surface-0);
-  color: var(--ink-2);
-  font-family: var(--font-sans);
-  line-height: var(--leading-normal);
-  letter-spacing: var(--track-body);
-}
-
-/* The browser's own scrollbar, drawn from the palette: the thumb in the
-   strong hairline, the track left to the surface it sits on, so a scrolled
-   list does not carry a grey OS gutter in either theme. Inherited, so set
-   once here for every scroll container. */
-html {
-  scrollbar-color: var(--line-strong) transparent;
-}
-
-::selection {
-  background: var(--action);
-  color: var(--on-action);
-}
-
-.skip-link {
-  position: fixed;
-  left: var(--sp-4);
-  top: var(--sp-4);
-  z-index: var(--z-dialog);
-  /* Parked a step past the top edge, not flush with it: at exactly -100% -
-     top its bottom edge sat on y=0 and a fractional height let one row of
-     the action fill paint as a sliver over every page. */
-  transform: translateY(calc(-100% - var(--sp-4) - var(--sp-2)));
-  padding: var(--sp-2) var(--sp-3);
-  border-radius: var(--r-2);
-  background: var(--action);
-  color: var(--on-action);
-  font-size: var(--fs-2);
-  font-weight: 600;
-  text-decoration: none;
-  transition: transform var(--t-fast) var(--ease);
-}
-
-.skip-link:focus-visible {
-  transform: translateY(0);
-}
-
-/* Native form elements inherit app type/color. shadcn primitives (marked
-   with data-slot) are excluded: this sheet sits in @layer relay after
-   Tailwind's utilities layer, so an unqualified element selector would
-   override their text-… and color utilities (dark-on-dark CTA in light theme).
-   Same exclusion as the border/background reset below.
-
-   WRAPPED IN :where() SO COMPONENT RULES WIN. `input:not([data-slot])` scores
-   0,1,1 — higher than any single-class selector — so this reset silently beat
-   every component rule that set a field's type. `.backlog-filter-search`,
-   `.command-input`, and `.dialog-input` each asked for --fs-2 and rendered
-   at the inherited 14px; the stylesheet said one thing and the browser did
-   another. This is the same failure the button note below documents, one
-   element further along. :where() zeroes the specificity, so a field with no
-   component rule still inherits exactly as before, while one that declares its
-   own type now gets it. The :not([data-slot]) guard still matters: layer order
-   (relay after utilities) is what beats Tailwind, not specificity. */
-:where(button:not([data-slot])),
-:where(input:not([data-slot])),
-:where(textarea:not([data-slot])),
-:where(select:not([data-slot])) {
-  font: inherit;
-  color: inherit;
-}
-
-/* FAMILY ONLY — never the `font` shorthand. This sheet is in @layer relay,
-   after Tailwind's utilities, so `font: inherit` here reset size, weight, and
-   line-height on every shadcn Button and silently beat the utilities that
-   buttonVariants sets: `font-bold` and the entire
-   text-xs → text-sm → text-dense size ladder were dead on arrival. The ladder
-   coincidentally matched on size (--fs-2 is 14px, same as text-sm), so only
-   the weight gave it away — a real login button computed 400 while its class
-   list said font-bold. The exclusion above at :not([data-slot]) exists for
-   exactly this reason; this rule re-introduced the problem it was written to
-   avoid. Buttons still need the family, because the UA sets its own. */
-button[data-slot="button"] {
-  font-family: inherit;
-}
-
-[data-slot="button"] {
-  /* Fixed heights must yield when the reader enlarges the font. */
-  min-height: calc(1lh + var(--sp-1));
-}
-
-[data-slot="input"],
-[data-slot="select-trigger"],
-[data-slot="date-picker-trigger"],
-[data-slot="number-field-input"] {
-  min-height: calc(1lh + var(--sp-2) + var(--sp-0-5));
-}
-
-[data-slot="cascader-chips"] {
-  min-height: max(var(--control-h), calc(1lh + var(--sp-2) + var(--sp-0-5)));
-}
-
-button,
-a,
-input,
-textarea,
-select {
-  -webkit-tap-highlight-color: color-mix(in srgb, var(--action) 14%, transparent);
-  touch-action: manipulation;
-}
-
-button {
-  cursor: pointer;
-}
-
-/* Unslotted native controls start unpainted. Slotted primitives own their
-   chrome in Tailwind's layer, so this later layer must leave them alone.
-   Zero specificity also lets surface classes style native controls. */
-:where(button:not([data-slot])) {
-  border: 0;
-  background: none;
-}
-
-:where(button:not([data-slot])):disabled {
-  cursor: not-allowed;
-  opacity: var(--opacity-disabled);
-}
-
-/* Focus — single ring contract, drawn with `outline` so no ancestor's
-   `overflow: hidden` can clip it (see roles.css). Element+pseudo selectors
-   (not :where) so the ring outranks component chrome. forced-colors now only
-   needs to swap in the system colour: the mechanism is already the right one,
-   where it used to have to re-draw a ring box-shadow could not carry. */
-button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible,
-summary:focus-visible,
-/* Anything made focusable by hand — a resize separator, a scrollable table,
-   a modal shell. Without this the contract covered only native tags, so every
-   div or span given a tabindex had to hand-write the ring, and 29 component
-   rules did: `.md-table`, `.sidenav-resize`, `.thread-panel-resize`,
-   `.pref-modal` … each an exact two-line copy of this block. Most of those 29
-   were on native buttons and inputs that were ALREADY covered here, so they
-   overrode this rule with its own value — the ring looked component-owned
-   while being identical everywhere, and a change here would have been
-   reverted 29 times over. Matching the attribute makes the contract cover
-   what it always claimed to. */
-[tabindex]:focus-visible,
-[data-slot="number-field-group"]:has(input:focus-visible) {
-  outline: var(--focus-outline);
-  outline-offset: var(--focus-offset);
-}
-
-/* A heading focus is moved to — so a screen reader starts reading at a new
-   decision — is a landing point, not a control: nothing there can be pressed,
-   and a ring around a line of text read as an input. Controls keep the ring. */
-:is(h1, h2, h3)[tabindex="-1"]:focus-visible {
-  outline: none;
-}
-
-/* The danger ring. The contract above is in @layer relay, AFTER Tailwind's
-   utilities, so the destructive Button's own `focus-visible:[outline:…danger]`
-   utility always lost to it and a focused Delete showed the plain link-ink ring.
-   Destructive and invalid controls take the dashed red ring here, beside the
-   contract, so the primitives no longer need to restate either ring. */
-button[data-variant="destructive"]:focus-visible,
-button[data-danger]:focus-visible,
-[aria-invalid="true"]:focus-visible,
-[data-slot="number-field-group"]:has(input[aria-invalid="true"]:focus-visible),
-[data-slot="number-field-group"][aria-invalid="true"]:has(input:focus-visible) {
-  outline: var(--focus-outline-danger);
-  outline-offset: var(--focus-offset);
-}
-
-/* Same selector list as the contract above — it must not drift from it, or
-   forced-colors mode loses the ring on whatever the two lists disagree about
-   (which is what `.chat-panel` was doing here: named in this block, and in
-   the contract above, but nowhere else). */
-@media (forced-colors: active) {
-  button:focus-visible,
-  a:focus-visible,
-  input:focus-visible,
-  textarea:focus-visible,
-  select:focus-visible,
-  summary:focus-visible,
-  [tabindex]:focus-visible,
-  [data-slot="number-field-group"]:has(input:focus-visible) {
-    outline: var(--focus-w) solid CanvasText;
-    outline-offset: var(--focus-offset);
-  }
-}
-
-/* Compound numeric fields expose one ring around the complete field. Scoped
-   to the group so a standalone input never loses its ring. */
-[data-slot="number-field-group"] [data-slot="number-field-input"]:focus-visible {
-  outline: none;
-}
-
-/* Visually hidden but available to assistive tech. Lives in base.css
-   (@layer relay) so surface rules (sidenav labels, group labels, brand copy)
-   in @layer relay can reveal it on expanded/mobile states by specificity,
-   while a11y.css stays in @layer relay-overrides for touch/motion floors. */
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
-}
-
-/* Two utilities, deliberately separate — the old single `.mono` name promised
-   a monospace face but only ever set tabular figures in the sans, so every
-   identifier wearing it silently rendered in the reading face.
-
-   BOTH RESTATE --font-features. `font-feature-settings` REPLACES the inherited
-   declaration rather than adding to it, so asking for "tnum" alone would
-   silently switch OFF whatever :root turns on. Leading with the base recipe
-   keeps a figure or identifier on the same glyph forms as the text around it
-   if that recipe ever grows.
-
-   `.tnum` — figures that must align in a column: counts, timestamps, ratios,
-   byte sizes. Stays in the sans on purpose. */
-.tnum {
-  font-family: var(--font-sans);
-  font-feature-settings: var(--font-features), "tnum" 1;
-  font-variant-numeric: tabular-nums;
-  font-weight: 500;
-  /* Tabular figures exist to line up in a column; pinned solid so a future
-     body tracking can never narrow the advance and undo that alignment. */
-  letter-spacing: var(--track-0);
-}
+@import "./base-reset.css";
+@import "./text-utilities.css";
 
 /* `.code` — the code face for literal strings the operator could type, paste,
    or diff: node ids, @handles, emails, workspace paths, credentials, tokens.
@@ -472,7 +168,7 @@ tr[data-selected="true"],
    dot's own box) carrying `border: 1.5px solid var(--live)`. Only transform
    and opacity move, so it stays on the compositor across a long list.
    Its STATIC style is the settled halo (`opacity: 0.4; transform:
-   scale(1.6)`): under reduced motion a11y.css cuts the animation to one
+   scale(1.6)`): under reduced motion reduced-motion.css cuts the animation to one
    instant iteration with no fill, so the ring rests there — "working" is
    still told by shape, not by colour alone. Larger live objects (the
    transcript rail node) keep pulse-ring; this is for dots. */
@@ -494,7 +190,7 @@ tr[data-selected="true"],
    breathes in its own box: it draws in and dims, then fills back out. Scale
    plus opacity reads as breathing where an opacity blink reads as a warning
    light. Run it on --t-pulse with --ease-breathe. Reduced motion rests it at
-   full size and opacity (a11y.css cuts it to one instant iteration). */
+   full size and opacity (reduced-motion.css cuts it to one instant iteration). */
 @keyframes breathe {
   0%, 100% { opacity: 1;    transform: scale(1); }
   50%      { opacity: 0.55; transform: scale(0.72); }
@@ -528,4 +224,18 @@ tr[data-selected="true"],
    on the token scale (designGrid.test.ts), and `inherit` is not a scale value. */
 [data-slot="scroll-area-viewport"] {
   border-radius: inherit;
+}
+
+/* Shared row alignment and two-line labels use Relay's spacing scale. */
+.inline-cluster {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.label-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-0-5);
+  min-width: 0;
 }

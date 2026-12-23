@@ -195,7 +195,7 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
         </>
       }
     >
-      <form id={formId} className="project-member-form" onSubmit={(event) => void submit(event)} noValidate>
+      <form id={formId} className="project-member-form grid content-start gap-(--sp-5)" onSubmit={(event) => void submit(event)} noValidate>
         {!member ? (
           candidates.length ? (
             <Field label={t("project.member_agent")} labelId={agentLabelId} wrapper="div" error={agentError ?? undefined} errorId="project-member-agent-error">
@@ -262,8 +262,8 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
               />
             </Field>
 
-            <div className="project-member-flags">
-              <label className="project-member-flag">
+            <div className="project-member-flags flex flex-wrap gap-y-(--sp-2) gap-x-(--sp-5)">
+              <label className="project-member-flag option-flag">
                 <Checkbox
                   disabled={draft.agentId === project.botAgentId}
                   checked={draft.enabled}
@@ -272,13 +272,13 @@ function ProjectMemberEditorBody({ open, member, project, agents, computers, onC
                 <span>{t("project.member_enabled")}</span>
               </label>
             </div>
-            {draft.agentId === project.botAgentId ? <p className="project-settings-hint">{t("project.member_lead_required")}</p> : null}
+            {draft.agentId === project.botAgentId ? <p className="project-settings-hint body-hint">{t("project.member_lead_required")}</p> : null}
           </>
         ) : null}
 
         {member ? (
           <div className="adm-drawer-section">
-            <div className="adm-drawer-section-actions">
+            <div className="adm-drawer-section-actions flex flex-wrap gap-(--sp-3)">
               <Button
                 type="button"
                 variant="destructive"

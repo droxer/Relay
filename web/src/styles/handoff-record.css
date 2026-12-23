@@ -48,12 +48,6 @@
 
 .handoff-record-body p { margin: 0; }
 
-.handoff-record-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
-}
-
 .handoff-record-raw {
   max-height: calc(var(--fs-code) * 1.5 * 16);
   margin: 0;

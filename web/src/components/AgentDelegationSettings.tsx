@@ -1,6 +1,6 @@
 "use client";
 
-import "../styles/features/direct-delegation.css";
+import "../styles/features/agent-delegation-settings.css";
 
 import { useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -14,7 +14,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Alert } from "@/components/ui/alert";
 import { RosterAgentMark } from "./roster/RosterOption";
 import { IdentityMark } from "./IdentityMark";
-import { ProfileImage } from "./ProfileImagePicker";
+import { ProfileImage } from "./ProfileImage";
 
 /* A target that was removed or moved keeps a row so it can be unchecked; it
    still gets a face, the neutral agent mark, so no row in the list is bare. */
@@ -97,7 +97,7 @@ export function AgentDelegationSettings({ agent, editable, admin = false, onChan
               onCheckedChange={(checked) => void save(checked ? [...custom, target.id] : custom.filter((id) => id !== target.id))} />
             {target.mark}
             <span id={nameId}>{target.name}</span>
-            {target.role ? <small>{target.role}</small> : null}
+            {target.role ? <small className="meta-text">{target.role}</small> : null}
           </label>
         );
       })}

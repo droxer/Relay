@@ -1,3 +1,5 @@
+import { compareAppearance } from "./visual";
+import { measureCss } from "./cssBudget";
 import { expect, test, type Page } from "@playwright/test";
 import axe from "axe-core";
 
@@ -349,7 +351,7 @@ test("a Task Thread composer saves Connection changes to the Task", async ({ pag
   await expect(composer.getByRole("button", { name: "Remove Gmail", exact: true })).toBeVisible();
 });
 
-test("the composer + menu filters connections with quick search when many are connected", async ({ page }) => {
+test("the composer + menu filters connections with quick search when many are connected", { tag: "@visual" }, async ({ page }) => {
   await serve(page, "dark", "en", [], true);
   await page.route("**/api/v1/connections", route => route.fulfill({ json: { connections: [
     connection,
@@ -359,11 +361,14 @@ test("the composer + menu filters connections with quick search when many are co
     { ...mailbox, id: "gmail-3", label: "ops@example.com", identity: "ops@example.com" },
     { id: "gmail-4", provider: "gmail", label: "support@contoso.test", identity: "support@contoso.test", status: "connected", actions: mailbox.actions },
   ] } }));
+  const checkCss = await measureCss(page, "composer");
   await page.goto("/computers/device%3Au1%3Ahost/threads");
   const composer = page.locator(".composer").last();
   await composer.getByRole("button", { name: "Add images or connections", exact: true }).click();
   const search = page.getByRole("searchbox", { name: "Search connections", exact: true });
   await expect(search).toBeVisible();
+  await checkCss();
+  await compareAppearance(page.locator('[data-slot="popover-content"]').filter({ has: search }), `composer-menu`);
   await search.fill("billing");
   await expect(page.getByRole("button", { name: /billing@example\.com/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Personal GitHub/ })).toHaveCount(0);

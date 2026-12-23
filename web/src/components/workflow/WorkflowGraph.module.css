@@ -1,0 +1,332 @@
+@layer relay {
+  .graph {
+    position: relative;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    min-width: 0;
+    border: var(--hairline);
+    border-radius: var(--r-3);
+    background: var(--surface-0);
+    overflow: hidden;
+  }
+
+  .graph[data-no-header="true"] {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  :global(.workflow-project-row)[data-enabled="false"] .graph {
+    opacity: var(--opacity-disabled);
+  }
+
+  :global(.workflow-preview)[data-kind="steps"] .graph {
+    border: var(--hairline-soft);
+    border-radius: var(--r-2);
+  }
+
+  :global(.workflow-run-dialog) .graph {
+    margin: 0 var(--sp-3) var(--sp-3);
+  }
+
+  .header {
+    display: grid;
+    gap: var(--sp-0-5);
+    padding: var(--sp-3) var(--sp-4) 0;
+    min-width: 0;
+  }
+
+  .title {
+    color: var(--ink-1);
+    font: var(--type-label-strong);
+    letter-spacing: var(--type-label-strong-track);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .subtitle {
+    color: var(--ink-4);
+    font: var(--type-meta);
+    letter-spacing: var(--type-meta-track);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .viewport {
+    position: relative;
+    overflow: auto;
+    min-width: 0;
+    padding: var(--sp-2) var(--sp-2) calc(var(--control-h-xs) + var(--sp-5));
+    overscroll-behavior-x: contain;
+    touch-action: pan-x pan-y;
+    cursor: grab;
+  }
+
+  .viewport[data-dragging="true"] {
+    cursor: grabbing;
+    user-select: none;
+  }
+
+  .graph[data-compact="true"] .viewport {
+    padding-bottom: calc(var(--control-h-xs) + var(--sp-4));
+  }
+
+  .viewport:focus-visible {
+    outline: 2px solid var(--signature);
+    outline-offset: -2px;
+  }
+
+  .stageBox {
+    position: relative;
+    margin-inline: auto;
+  }
+
+  .canvas {
+    position: relative;
+    transform-origin: top left;
+  }
+
+  .edges {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: visible;
+  }
+
+  .edge {
+    fill: none;
+    stroke: var(--line-1);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    transition: stroke var(--t-fast) var(--ease);
+  }
+
+  .edgeGroup[data-completed="true"] .edge {
+    stroke: var(--ok-mark);
+  }
+
+  .edgeGroup[data-kind="loop"] .edge {
+    stroke: var(--ink-4);
+    stroke-dasharray: 4 4;
+  }
+
+  .edgeArrow {
+    fill: none;
+    stroke: var(--ink-4);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .port {
+    fill: var(--surface-1);
+    stroke: var(--line-1);
+    stroke-width: 1.5;
+  }
+
+  .port[data-completed="true"] {
+    fill: var(--ok-mark);
+    stroke: var(--ok-mark);
+  }
+
+  .loopBadge {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    padding: 0 var(--sp-2);
+    border: var(--hairline);
+    border-radius: var(--r-full);
+    background: var(--surface-1);
+    color: var(--ink-3);
+    font: var(--type-micro);
+    letter-spacing: var(--type-micro-track);
+    line-height: var(--leading-body-relaxed);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  /* Single-step card */
+  .node {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    padding: 0 var(--sp-3);
+    border: var(--hairline);
+    border-radius: var(--r-2);
+    background: var(--surface-1);
+    color: var(--ink-1);
+    text-align: start;
+    transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
+  }
+
+  button.node {
+    cursor: pointer;
+  }
+
+  button.node:hover {
+    border-color: var(--ink-4);
+    background: var(--surface-2);
+  }
+
+  .node:focus-visible,
+  .row:focus-visible {
+    outline: 2px solid var(--signature);
+    outline-offset: 1px;
+  }
+
+  .node[data-selected="true"],
+  .row[data-selected="true"] {
+    border-color: var(--signature);
+    background: var(--surface-2);
+    box-shadow: 0 0 0 var(--stroke-w) var(--signature);
+  }
+
+  .node[data-state="current"] {
+    border-color: var(--live-mark);
+  }
+
+  .node[data-state="blocked"] {
+    border-color: var(--err-mark);
+  }
+
+  /* Parallel group container with folder-tab header */
+  .group {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .groupTab {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-2);
+    align-self: flex-start;
+    height: var(--control-h-2xs);
+    padding: 0 var(--sp-2);
+    border: var(--hairline);
+    border-bottom: 0;
+    border-radius: var(--r-2) var(--r-2) 0 0;
+    background: var(--surface-1);
+    color: var(--ink-2);
+    font: var(--type-micro);
+    letter-spacing: var(--type-micro-track);
+    position: relative;
+    z-index: 1;
+    margin-bottom: calc(-1 * var(--stroke-w));
+  }
+
+  .groupLabel {
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .groupToggle {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink-4);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .groupToggle:hover {
+    color: var(--ink-1);
+  }
+
+  .groupBody {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: calc(var(--sp-2) + var(--sp-0-5)) var(--sp-2);
+    border: var(--hairline);
+    border-radius: 0 var(--r-2) var(--r-2) var(--r-2);
+    background: var(--surface-1);
+  }
+
+  .groupList {
+    display: grid;
+    gap: var(--sp-1-5);
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    height: 40px;
+    padding: 0 var(--sp-2);
+    border: var(--hairline-soft);
+    border-radius: var(--r-1);
+    background: var(--surface-0);
+    color: var(--ink-1);
+    text-align: start;
+    transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
+  }
+
+  button.row {
+    cursor: pointer;
+  }
+
+  button.row:hover {
+    border-color: var(--ink-4);
+    background: var(--surface-2);
+  }
+
+  .groupSummary {
+    display: grid;
+    gap: var(--sp-1-5);
+    padding: 0 var(--sp-1-5);
+  }
+
+  .groupExpand {
+    justify-self: start;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink-3);
+    font: var(--type-meta);
+    letter-spacing: var(--type-meta-track);
+    cursor: pointer;
+  }
+
+  .groupExpand:hover {
+    color: var(--ink-1);
+    text-decoration: underline;
+  }
+
+  /* Mobile and narrow viewports */
+  @media (max-width: 640px) {
+    .header {
+      padding: var(--sp-2) var(--sp-3) 0;
+    }
+
+    .subtitle {
+      white-space: normal;
+    }
+
+    :global(.workflow-run-dialog) .graph {
+      margin: 0 var(--sp-2) var(--sp-3);
+    }
+  }
+
+  /* Touch devices: expand interactive graph controls to the 44px touch target */
+  @media (pointer: coarse) {
+    .viewport {
+      cursor: default;
+      padding-bottom: calc(var(--touch-target) + var(--sp-4));
+    }
+
+    .graph[data-compact="true"] .viewport {
+      padding-bottom: calc(var(--touch-target) + var(--sp-4));
+    }
+
+    .groupToggle,
+    .groupExpand {
+      display: inline-flex;
+      align-items: center;
+      min-height: var(--control-h-sm);
+    }
+  }
+}

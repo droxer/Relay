@@ -1,8 +1,7 @@
-import "../styles/features/message-meta.css";
-
+import "../styles/features/speaker-mark.css";
 import type { ReactNode } from "react";
 import { IdentityMark } from "./IdentityMark";
-import { ProfileImage } from "./ProfileImagePicker";
+import { ProfileImage } from "./ProfileImage";
 
 export function stripLeadingMention(text: string, name: string): string {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -29,7 +28,7 @@ export function TransferHeading({ image, label, status }: {
         <ProfileImage src={image} alt="" fallback={<IdentityMark kind="agent" />} />
       </span>
       <span>{label}</span>
-      {status ? <span className="msg-speaker-slot">{status}</span> : null}
+      {status ? <span className="msg-speaker-slot meta-text flex-none">{status}</span> : null}
     </span>
   );
 }

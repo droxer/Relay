@@ -1,5 +1,5 @@
+import { readStyleSource } from "./readStyleSource.js";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -20,7 +20,7 @@ import {
   normalizeOverEscapedQuotes,
 } from "../src/lib/markdown.js";
 
-const readWeb = (rel: string) => readFileSync(`web/${rel}`, "utf8");
+const readWeb = (rel: string) => readStyleSource(`web/${rel}`);
 
 // Mirrors the plugin set in components/Markdown.tsx. The component itself
 // cannot be imported here — packages/tsconfig.json excludes web/src/components

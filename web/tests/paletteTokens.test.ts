@@ -1,10 +1,10 @@
+import { readStyleSource } from "./readStyleSource.js";
 import { faviconSvg } from "../src/lib/faviconState.js";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { describe, it } from "node:test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { readStylesheet } from "./readStylesheet.ts";
 
 const STYLES_DIR = path.join("web", "src", "styles");
 const MARKER = path.join(STYLES_DIR, "tokens", "palette.css");
@@ -23,8 +23,8 @@ function findRepoRoot(): string {
 }
 
 const repoRoot = findRepoRoot();
-const readStyle = (rel: string) => readStylesheet(path.join(repoRoot, STYLES_DIR, rel));
-const readWebSource = (rel: string) => readFileSync(path.join(repoRoot, "web", "src", rel), "utf8");
+const readStyle = (rel: string) => readStyleSource(path.join(repoRoot, STYLES_DIR, rel));
+const readWebSource = (rel: string) => readStyleSource(path.join(repoRoot, "web", "src", rel));
 
 const stripStyleComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
 
@@ -669,7 +669,11 @@ describe("focus contract", () => {
 
 function surfaceSheetNames(): string[] {
   const dir = path.join(repoRoot, STYLES_DIR);
-  return readdirSync(dir).filter((f) => f.endsWith(".css"));
+  const components = path.join(dir, "..", "components");
+  const modules = readdirSync(components, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".module.css"))
+    .map((file) => path.relative(dir, path.join(components, file)));
+  return [...readdirSync(dir).filter((file) => file.endsWith(".css")), ...modules];
 }
 
 describe("workspace status colors", () => {
@@ -874,7 +878,7 @@ describe("signature and tint hygiene", () => {
   });
 
   it("uses --warn-badge whenever warning text sits over --tone-tint", () => {
-    const workflow = stripStyleComments(readStyle("workflow.css"));
+    const workflow = stripStyleComments(readStyle("workflow.css") + readStyle("workflow-progress.css"));
     assert.match(workflow, /\.workflow-step-gate\s*\{[^}]*--tone:\s*var\(--warn-badge\);/s);
     assert.match(workflow, /\.workflow-timeline-step\[data-state="waiting"\] \.workflow-step-index\s*\{[^}]*--tone:\s*var\(--warn-badge\);/s);
   });

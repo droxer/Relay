@@ -1,4 +1,4 @@
-/* Runtime and model metadata in rosters and member lists. */
+/* Runtime and model metadata on the Agents list. */
 .agent-meta {
   display: flex;
   align-items: center;
@@ -32,12 +32,6 @@
   letter-spacing: var(--type-meta-track);
 }
 
-.agent-meta-runtime-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* The model id is the only part of the meta line allowed to shrink: it
    truncates with an ellipsis on a narrow rail or phone, but keeps a floor so
    it never collapses to a bare "…". Colour and face are inherited from
@@ -65,13 +59,6 @@
   align-items: center;
   min-width: 0;
   gap: var(--sp-1);
-}
-
-.agent-meta-computer > span:last-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .agent-meta-computer-separator {

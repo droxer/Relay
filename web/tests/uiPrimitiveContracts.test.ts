@@ -1,8 +1,8 @@
+import { readStyleSource } from "./readStyleSource.js";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { describe, it } from "node:test";
-import { readStylesheet } from "./readStylesheet.ts";
 
 function luminance(hex: string): number {
   const channels = [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16) / 255);
@@ -31,10 +31,10 @@ function stripComments(source: string): string {
 
 describe("UI primitive contracts", () => {
   it("keeps selection-control tracks light at rest and at 3:1 in high-contrast", async () => {
-    const palette = await readFile(resolve("web/src/styles/tokens/palette.css"), "utf8");
-    const roles = await readFile(resolve("web/src/styles/tokens/roles.css"), "utf8");
-    const bridge = await readFile(resolve("web/src/styles/tokens/shadcn-bridge.css"), "utf8");
-    const dark = palette.match(/:root\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
+    const palette = readStyleSource(resolve("web/src/styles/tokens/palette.css"));
+    const roles = readStyleSource(resolve("web/src/styles/tokens/roles.css"));
+    const bridge = readStyleSource(resolve("web/src/styles/tokens/shadcn-bridge.css"));
+    const dark = palette.split('html[data-theme="light"]')[0];
     const light = palette.match(/html\[data-theme="light"\]\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
 
     assert.match(roles, /--control-track:\s*color-mix\(in srgb, var\(--ink-1\) \d+%, transparent\)/);
@@ -63,7 +63,7 @@ describe("UI primitive contracts", () => {
   });
 
   it("applies the coarse-pointer size and type contract to wrapped and native form primitives", async () => {
-    const styles = await readFile(resolve("web/src/styles/a11y.css"), "utf8");
+    const styles = readStyleSource(resolve("web/src/styles/a11y.css"));
     for (const slot of [
       "input",
       "textarea",
@@ -78,9 +78,9 @@ describe("UI primitive contracts", () => {
     assert.match(styles, /\n\s*select,/);
     assert.match(styles, /\n\s*textarea/);
     assert.match(styles, /font-size:\s*var\(--fs-input-touch\)/);
-    const palette = await readFile(resolve("web/src/styles/tokens/palette.css"), "utf8");
+    const palette = readStyleSource(resolve("web/src/styles/tokens/palette.css"));
     assert.match(palette, /--fs-input-touch:\s*max\(16px, var\(--fs-title\)\)/);
-    const composer = readStylesheet("web/src/styles/composer.css");
+    const composer = readStyleSource(resolve("web/src/styles/composer-input.css"));
     assert.match(composer, /\.composer-textarea,\s*\.composer-highlight\s*\{\s*font-size:\s*var\(--fs-input-touch\)/);
   });
 
@@ -94,7 +94,7 @@ describe("UI primitive contracts", () => {
   });
 
   it("keeps shadcn button chrome in buttonVariants instead of the later Relay layer", async () => {
-    const base = await readFile(resolve("web/src/styles/tokens/base.css"), "utf8");
+    const base = readStyleSource(resolve("web/src/styles/tokens/base.css"));
     assert.match(base, /:where\(button:not\(\[data-slot\]\)\)\s*\{/);
     assert.doesNotMatch(base, /button\[data-slot="button"\]\[data-variant=/);
   });
@@ -138,6 +138,12 @@ describe("UI primitive contracts", () => {
       "web/src/styles/thread.css",
       "web/src/styles/sidenav.css",
       "web/src/styles/admin-v2-channels.css",
+      "web/src/styles/channel-setup.css",
+      "web/src/styles/channel-bindings.css",
+      "web/src/styles/channel-responsive.css",
+      "web/src/components/admin/ChannelList.module.css",
+      "web/src/components/admin/ChannelToolbar.module.css",
+      "web/src/components/admin/ChannelDetail.module.css",
     ]) {
       const css = await readFile(resolve(file), "utf8");
       const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, "");
@@ -156,8 +162,8 @@ describe("UI primitive contracts", () => {
   });
 
   it("encodes destructive by ring and inversion rather than a translucent tint", async () => {
-    const palette = await readFile(resolve("web/src/styles/tokens/palette.css"), "utf8");
-    const dark = palette.match(/:root\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
+    const palette = readStyleSource(resolve("web/src/styles/tokens/palette.css"));
+    const dark = palette.split('html[data-theme="light"]')[0];
     const light = palette.match(/html\[data-theme="light"\]\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
 
     // --err carries the source system's critical hue, distinct from the ink ramp, so
@@ -191,7 +197,7 @@ describe("UI primitive contracts", () => {
   });
 
   it("keeps floating chrome on the shared soft elevation role", async () => {
-    const roles = await readFile(resolve("web/src/styles/tokens/roles.css"), "utf8");
+    const roles = readStyleSource(resolve("web/src/styles/tokens/roles.css"));
     // No "none" elevation role: a surface that wants no edge declares none.
     assert.doesNotMatch(roles, /--shadow-1:/);
     // Floating chrome retains an edge and adds the shared soft shadow;
@@ -221,7 +227,7 @@ describe("UI primitive contracts", () => {
     // it used to re-derive the pixel count from the class name (`h-12` × 4)
     // and compare it to a 40 hardcoded here, which had already drifted from
     // the 44px --control-h it claimed to be reading.
-    const palette = await readFile(resolve("web/src/styles/tokens/palette.css"), "utf8");
+    const palette = readStyleSource(resolve("web/src/styles/tokens/palette.css"));
     const rung = (name: string) => {
       const px = palette.match(new RegExp(`${name}:\\s*(\\d+)px;`))?.[1];
       assert.ok(px, `${name} is not declared in palette.css`);
@@ -265,7 +271,7 @@ describe("UI primitive contracts", () => {
   });
 
   it("keeps the field label/hint/error stack in the Field primitive", async () => {
-    const drawers = await readFile(resolve("web/src/styles/admin-v2-drawers.css"), "utf8");
+    const drawers = readStyleSource(resolve("web/src/styles/admin-v2-drawers.css"));
     // The old `.adm-field > span` descendant rule styled label text without a
     // component, so it only worked inside that one parent.
     assert.doesNotMatch(drawers, /\.adm-field\s*\{/);
@@ -331,11 +337,11 @@ describe("segmented controls", () => {
   ] as const;
 
   it("raises the selected segment off a recessed track in both registers", async () => {
-    const palette = await readFile(resolve("web/src/styles/tokens/palette.css"), "utf8");
-    const dark = palette.match(/:root\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
+    const palette = readStyleSource(resolve("web/src/styles/tokens/palette.css"));
+    const dark = palette.split('html[data-theme="light"]')[0];
     const light = palette.match(/html\[data-theme="light"\]\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
     for (const [file, track, active] of controls) {
-      const css = stripComments(await readFile(resolve("web/src/styles", file), "utf8"));
+      const css = stripComments(readStyleSource(resolve("web/src/styles", file)));
       const fill = (selector: string) => {
         const at = css.indexOf(`${selector} {`);
         assert.ok(at >= 0, `${file}: missing ${selector}`);

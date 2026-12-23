@@ -1,0 +1,142 @@
+@import "./backlog-list-table-columns.css";
+
+/* ── Routine rows — schedule health, not board lifecycle ─────────────────
+   Routine definitions never advance through the board, so their rows key off
+   data-routine-state. Accents mirror the .routine-state pill. Routine rows
+   carry no .backlog-row class — these selectors are attribute-only. */
+tr[data-routine-state="running"] { --row-accent: var(--live); }
+tr[data-routine-state="due"] { --row-accent: var(--warn); }
+tr[data-routine-state="scheduled"] { --row-accent: var(--ink-3); }
+tr[data-routine-state="paused"] { --row-accent: var(--ink-4); }
+
+tr[data-routine-state] .state-mark:not([data-shape="live"]) { --mark-accent: var(--row-accent); }
+
+/* Out of play: a paused routine and a finished task recede so a scan lands on
+   the rows that still need something. Titles only — the actions stay at full
+   contrast because they are how you bring the row back. */
+tr[data-routine-state="paused"] .backlog-row-title,
+.backlog-row[data-status="done"] .backlog-row-title {
+  color: var(--ink-2);
+}
+
+/* ── Assignee identity chip (avatar monogram + handle + agent glyph) ── */
+
+.task-assignee {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.task-assignee-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-body);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+}
+
+.task-assignee[data-unassigned="true"] .task-assignee-name {
+  color: var(--ink-3);
+}
+
+.backlog-due-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+  color: var(--text-secondary);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  white-space: nowrap;
+}
+
+.backlog-due-value.warn { color: var(--warn); }
+.backlog-due-value.bad { color: var(--err); }
+
+/* Inline property controls (InlineTaskFields): the row's own marks, made
+   pressable. At rest they read exactly as the static marks did — no border,
+   no fill — and only the hovered control takes the control fill, so a list
+   of editable rows still scans as a list, not a grid of buttons. */
+.inline-field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  height: var(--control-h-2xs);
+  /* One line on the 24px rung. The control floor in tokens/base.css is
+     `1lh` plus the frame, so body leading (1.7 in zh-CN) pushed every inline
+     field to 27.8px and the assignee select — a framed field's floor — to
+     33.8px, stretching its row. Single-line leading, and a button's floor
+     for the select since this field has no frame, keep it on the rung while
+     a larger font still grows it. */
+  min-height: calc(1lh + var(--sp-1));
+  min-width: var(--control-h-2xs);
+  padding: 0 var(--sp-1);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink-2);
+  font: var(--type-body);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--type-body-track);
+  white-space: nowrap;
+}
+
+.inline-field--icon { justify-content: center; padding: 0; }
+
+/* The assignee trigger wears the row's own chip, so it gives up the select's
+   chevron and stays as wide as the column allows, truncating the name. */
+.inline-field--assignee { max-width: 100%; min-width: 0; justify-content: flex-start; }
+.inline-field--assignee:has(.agent-role-label) { height: auto; min-height: var(--control-h-2xs); padding-block: var(--sp-0-5); }
+.inline-field--assignee > svg { display: none; }
+.inline-field--static { cursor: default; }
+
+/* Pull desktop inline controls flush with their column headers while keeping
+   their horizontal hover-pill padding intact. */
+.task-table td[data-slot="table-cell"] .inline-field:not(.inline-field--icon) {
+  margin-inline-start: calc(var(--sp-1) * -1);
+}
+.task-table td[data-slot="table-cell"].task-col-due .inline-field {
+  margin-inline-start: 0;
+  margin-inline-end: calc(var(--sp-1) * -1);
+}
+
+button.inline-field:hover,
+button.inline-field[aria-expanded="true"] {
+  background: var(--control-fill-hover);
+  color: var(--ink-1);
+}
+
+.inline-field.warn { color: var(--warn); }
+.inline-field.bad { color: var(--err); }
+
+/* An undated row offers its date only under the pointer or keyboard focus;
+   a touch screen has no hover to reveal it, so there it always shows. */
+.inline-field[data-empty] { color: var(--text-muted); opacity: 0; }
+.backlog-row:hover .inline-field[data-empty],
+.inline-field[data-empty]:focus-visible,
+.inline-field[data-empty][aria-expanded="true"] { opacity: 1; }
+@media (hover: none) {
+  .inline-field[data-empty] { opacity: 1; }
+}
+
+.backlog-row .inline-field .state-mark:not([data-shape="live"]) { --mark-accent: var(--row-accent); }
+
+.inline-field-popover-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--sp-1);
+  border-top: var(--hairline);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Pulse rings live on pseudos now — hide them outright under reduced
+     motion (animation: none alone would leave the ring at full opacity). */
+  .state-mark[data-shape="live"]::after {
+    animation: none;
+    opacity: 0;
+  }
+}

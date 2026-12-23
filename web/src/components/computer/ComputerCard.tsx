@@ -1,7 +1,8 @@
 "use client";
 
-import "../../styles/features/admin-v2-node-agents.css";
+import "../../styles/features/computer-presence.css";
 import "../../styles/features/admin-v2-nodes.css";
+import "../../styles/features/admin-v2-node-agents.css";
 import { copyText } from "../../lib/clipboard";
 
 import type { TFunction } from "i18next";
@@ -135,7 +136,7 @@ export function ComputerCard({
     && !revokedConnection;
   const showRuntimesSection = online || (!waitingForConnection && runtimes.length > 0);
   const runtimeSection = showRuntimesSection ? (
-    <section className="computer-card-section" data-runtime-controls={onRuntimeChange ? "" : undefined}>
+    <section className="computer-card-section flex min-w-0 flex-col gap-(--sp-2)" data-runtime-controls={onRuntimeChange ? "" : undefined}>
       <div className="computer-card-section-head">
         <h3 className="computer-card-section-title">{t("admin.v2.node_runtimes")}</h3>
         {online ? (
@@ -147,9 +148,9 @@ export function ComputerCard({
         ) : null}
       </div>
       {runtimes.length === 0 ? (
-        <p className="computer-card-idle">{t(onRuntimeChange ? "computer.runtime_empty" : "admin.v2.node_hosted_agents_empty")}</p>
+        <p className="computer-card-idle body-hint">{t(onRuntimeChange ? "computer.runtime_empty" : "admin.v2.node_hosted_agents_empty")}</p>
       ) : (
-        <ul className="computer-runtime-list" data-compact={!online && !onRuntimeChange ? "true" : undefined}>
+        <ul className="computer-runtime-list m-0 p-0 list-none" data-compact={!online && !onRuntimeChange ? "true" : undefined}>
           {runtimes.map((agent) => (
             <RuntimeRow
               key={agent}
@@ -171,7 +172,7 @@ export function ComputerCard({
     // Stale-aware, matching the presence pill: a daemon that stopped
     // heartbeating is dark even though its record still says `online`.
     <article className="computer-card" data-online={online ? "true" : "false"} data-connection={connection.state}>
-      <header className="computer-card-hero">
+      <header className="computer-card-hero flex items-start gap-(--sp-3)">
         <span
           className="computer-card-avatar"
           data-ownership={ownership}
@@ -225,10 +226,10 @@ export function ComputerCard({
             ) : null}
           </div>
           {connection.state === "online" && !showStatus && !node.clientOutdated && availability ? (
-            <p className="computer-card-sub">{availability}</p>
+            <p className="computer-card-sub micro-label m-0">{availability}</p>
           ) : null}
           {!online && node.lastSeenAt ? (
-            <p className="computer-card-sub">{t("computer.last_seen", { time: formatRelativeTime(node.lastSeenAt, t) })}</p>
+            <p className="computer-card-sub micro-label m-0">{t("computer.last_seen", { time: formatRelativeTime(node.lastSeenAt, t) })}</p>
           ) : null}
           {hasClientUpdate(node) ? (
             <p className="computer-card-outdated">
@@ -321,7 +322,7 @@ export function ComputerCard({
       {/* Active work only appears while there is some: an idle machine says so
           through its presence pill, not through an empty section. */}
       {activeRuns.length === 0 ? null : (
-        <section className="computer-card-section">
+        <section className="computer-card-section flex min-w-0 flex-col gap-(--sp-2)">
           <h3 className="computer-card-section-title">
             {t("computer.now_running")}
             <span className="computer-card-count tnum">{activeRuns.length}</span>
@@ -341,8 +342,8 @@ export function ComputerCard({
                   {/* What the run is doing leads; who runs it is the quiet
                       attribution after it. */}
                   <span className="computer-run-goal">{run.taskGoal || t("computer.untitled_run")}</span>
-                  <span className="computer-run-agent">{labelForExecutor(run.agent)}</span>
-                  <span className="computer-run-elapsed tnum">{formatRunElapsed(run.startedAt)}</span>
+                  <span className="computer-run-agent micro-label">{labelForExecutor(run.agent)}</span>
+                  <span className="computer-run-elapsed micro-label tnum">{formatRunElapsed(run.startedAt)}</span>
                 </Button>
               </li>
             ))}
@@ -351,7 +352,7 @@ export function ComputerCard({
       )}
 
       {node.queuedCommandCount > 0 ? (
-        <p className="computer-card-sub tnum">{t("computer.queued_count", { count: node.queuedCommandCount })}</p>
+        <p className="computer-card-sub micro-label m-0 tnum">{t("computer.queued_count", { count: node.queuedCommandCount })}</p>
       ) : null}
 
       {/* Open on first paint: runtimes, isolation, daemon version and the
@@ -367,13 +368,13 @@ export function ComputerCard({
         </summary>
         <div className="computer-card-details-body">
           {runtimeSection}
-          <p className="computer-card-sub">
+          <p className="computer-card-sub micro-label m-0">
             <span>{t(`admin.v2.node_sandbox_${sandbox}`)}</span>
             {" "}<DaemonVersion node={node} t={t} />
             {online && node.lastSeenAt ? <> <span>{t("computer.last_seen", { time: formatRelativeTime(node.lastSeenAt, t) })}</span></> : null}
           </p>
           <div className="computer-card-meta">
-            <span className="computer-fact-label">{t("computer.fact_workspace")}</span>
+            <span className="computer-fact-label micro-label flex-none">{t("computer.fact_workspace")}</span>
             {node.workspacePath ? (
               <span className="code computer-fact-path" title={node.workspacePath}>
                 {pathSegments(node.workspacePath).map((segment, index) => (

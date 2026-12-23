@@ -1,3 +1,4 @@
+import "../styles/features/task-tags.css";
 import { useContext, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -24,7 +25,7 @@ export function TagBadge({ tag, className, children }: { tag: string; className?
   return (
     <span className={cn("tag-badge", className)} data-tone={tagTone(tag)} title={tag}>
       <TagMark tag={tag} />
-      <span className="tag-badge-text">{tag}</span>
+      <span className="tag-badge-text min-w-0 overflow-hidden text-ellipsis">{tag}</span>
       {children}
     </span>
   );
@@ -52,7 +53,7 @@ function TagToggle({ tag, filter }: { tag: string; filter: TagFilter }) {
       }}
     >
       <TagMark tag={tag} />
-      <span className="tag-badge-text">{tag}</span>
+      <span className="tag-badge-text min-w-0 overflow-hidden text-ellipsis">{tag}</span>
     </button>
   );
 }

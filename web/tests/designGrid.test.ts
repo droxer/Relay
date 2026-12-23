@@ -1,9 +1,9 @@
+import { readStyleSource } from "./readStyleSource.js";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { describe, it } from "node:test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { readStylesheet } from "./readStylesheet.ts";
 
 // Guards the contracts that stylelint cannot see. color-no-hex already stops a
 // raw colour reaching a component; nothing stopped a raw *metric* — an off-grid
@@ -24,12 +24,11 @@ function findRepoRoot(): string {
 
 const repoRoot = findRepoRoot();
 const stylesDir = path.join(repoRoot, STYLES_DIR);
-const readStyle = (rel: string) => readStylesheet(path.join(stylesDir, rel));
+const readStyle = (rel: string) => readStyleSource(path.join(stylesDir, rel));
 
 /** The `relay` layer's cascade order: the global sheet's imports (src/styles.css,
     what the landing page paints with), then the app sheet's (styles/app.css,
-    loaded with the app's chunk). A sheet both repeat — a11y.css — counts at its
-    later position, the one that decides the cascade inside the app. */
+    loaded with the app's chunk). Each shared stylesheet has one entry point. */
 function sheetOrder(): string[] {
   const global = readFileSync(path.join(repoRoot, "web", "src", "styles.css"), "utf8");
   const app = readStyle("app.css");
@@ -44,7 +43,7 @@ function sheetOrder(): string[] {
 function surfaceSheets(): { name: string; source: string }[] {
   return readdirSync(stylesDir)
     .filter((f) => f.endsWith(".css"))
-    .map((name) => ({ name, source: readStyle(name) }));
+    .map((name) => ({ name, source: readFileSync(path.join(stylesDir, name), "utf8") }));
 }
 
 /** Drop /* … *\/ and // … so prose about a removed value isn't read as code. */
@@ -153,15 +152,15 @@ describe("design grid", () => {
     assert.deepEqual(offenders, [], "the narrow side of the 720 split is max-width: 719px");
   });
 
-  it("declares every breakpoint in the palette registry", () => {
-    // Custom properties can't drive @media, so palette.css's comment block is
+  it("declares every breakpoint in the dimensions registry", () => {
+    // Custom properties can't drive @media, so dimensions.css's comment block is
     // the only registry there is. 700/800/1024 each sat ~20px from a real tier.
-    const palette = readStyle("tokens/palette.css");
-    const registry = new Set([...palette.matchAll(/^\s*(\d{3,4})px\s{2,}/gm)].map((m) => m[1]));
+    const dimensions = readStyle("tokens/dimensions.css");
+    const registry = new Set([...dimensions.matchAll(/^\s*(\d{3,4})px\s{2,}/gm)].map((m) => m[1]));
     // A floor, not a pin: the point is to catch the block being deleted, not
     // to freeze how many tiers the app happens to have. It was 10 while two
     // rows (560, 768) were describing queries that no longer existed.
-    assert.ok(registry.size >= 8, "palette.css lost its breakpoint registry block");
+    assert.ok(registry.size >= 8, "dimensions.css lost its breakpoint registry block");
 
     // @container as well as @media. A container query is a breakpoint — the
     // `computer` and `record` containers both turn at 768px — and sweeping
@@ -173,7 +172,7 @@ describe("design grid", () => {
     );
     // 719 is the documented complementary partner of the 720 tier.
     const undocumented = [...used].filter((px) => px !== "719" && !registry.has(px)).sort();
-    assert.deepEqual(undocumented, [], "add the tier to palette.css's registry, or reuse an existing one");
+    assert.deepEqual(undocumented, [], "add the tier to dimensions.css's registry, or reuse an existing one");
 
     // The other direction, which used to go unchecked: a registry row whose
     // query has been deleted is worse than an unlisted tier, because a reader
@@ -362,8 +361,7 @@ describe("design grid", () => {
     //
     // Three sheets are exempt because they restate selectors BY DESIGN:
     //   responsive.css — the sanctioned late sheet for media-query overrides;
-    //   a11y.css       — the sanctioned late sheet for reduced-motion/forced-
-    //                    colors restatements;
+    //   a11y.css       — the sanctioned late sheet for touch targets and forced colors;
     //   atelier.css    — a grammar layer that deliberately re-declares other
     //                    sheets' classes (documented as canonical owner at
     //                    sidenav.css:287, workspace.css:966, responsive.css:150).

@@ -173,7 +173,7 @@ export function HandoffRecordCard({
           </>
         ) : null}
 
-        <div className="handoff-record-actions">
+        <div className="handoff-record-actions flex flex-wrap gap-(--sp-2)">
           <Button type="button" variant="outline" size="xs"
             onClick={() => setRaw(raw === "notes" ? null : "notes")}>
             {t(raw === "notes" ? "handoff_record.raw_hide" : "handoff_record.raw_notes")}
@@ -235,7 +235,7 @@ export function HandoffRecordCard({
                   {submitError ? ` ${submitError}` : ""}
                 </p>
               ) : null}
-              <div className="handoff-record-actions">
+              <div className="handoff-record-actions flex flex-wrap gap-(--sp-2)">
                 <Button type="button" size="xs" onClick={() => void submit()}
                   disabled={readOnly || !record || !ownerAgentId || !draft.trim() || conflict} loading={submitting}>
                   {t("handoff_record.update_submit")}

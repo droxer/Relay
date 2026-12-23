@@ -140,19 +140,19 @@ export function RecordWorkspace({ taskId, artifactsDir, threadId, rootLabel, sco
   );
 
   const notice = ["not-created", "offline", "unsupported", "denied"].includes(state) ? (
-    <p className="record-panel-note" role="status">
+    <p className="record-panel-note body-hint" role="status">
       {t(`backlog.workspace_${state.replace("-", "_")}`)}
     </p>
   ) : state === "loading" ? (
     <DetailSkeleton variant="section" label={t("backlog.workspace_loading")} />
   ) : state === "unavailable" ? (
-    <p className="record-panel-note">{t("backlog.workspace_unavailable")}</p>
+    <p className="record-panel-note body-hint">{t("backlog.workspace_unavailable")}</p>
   ) : state === "failed" ? (
-    <p className="record-panel-note" role="alert">
+    <p className="record-panel-note body-hint" role="alert">
       {t("backlog.workspace_error")}
     </p>
   ) : state === "empty" ? (
-    <p className="record-panel-note">{t("backlog.workspace_empty")}</p>
+    <p className="record-panel-note body-hint">{t("backlog.workspace_empty")}</p>
   ) : null;
 
   return (
@@ -161,13 +161,13 @@ export function RecordWorkspace({ taskId, artifactsDir, threadId, rootLabel, sco
           the top of the drawer owns navigation to the blocking thread, and one
           drawer should not offer the same thread twice. */}
       {statusQuery.data?.waiting ? (
-        <p className="record-panel-note record-workspace-note" role="status">
+        <p className="record-panel-note body-hint record-workspace-note" role="status">
           {t("backlog.workspace_waiting")}
           {statusQuery.data.blockingTitle ? ` ${statusQuery.data.blockingTitle}` : ""}
         </p>
       ) : null}
       {fileQuery.data?.sharedWithProject ? (
-        <p className="record-panel-note record-workspace-note">{t("backlog.workspace_shared_project")}</p>
+        <p className="record-panel-note body-hint record-workspace-note">{t("backlog.workspace_shared_project")}</p>
       ) : null}
       {notice ? (
         <div className="record-workspace-notice">

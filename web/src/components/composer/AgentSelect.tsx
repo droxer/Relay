@@ -1,3 +1,4 @@
+import "../../styles/features/chat.css";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { isWorkflowTeam } from "../../lib/workflowTeamDraft";
@@ -6,7 +7,7 @@ import { StateMark } from "../StateMark";
 import { availabilityPipTone } from "./availabilityTone";
 import type { AgentTeam, UserAgent } from "../../types";
 import { IdentityMark } from "../IdentityMark";
-import { ProfileImage } from "../ProfileImagePicker";
+import { ProfileImage } from "../ProfileImage";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger } from "@/components/ui/select";
 import { isUserAgentRoutable, visualAvailabilityOf } from "../../lib/agentDisplayNames";
 import { isTeamRoutable, teamAvailability } from "../../lib/taskAssignment";

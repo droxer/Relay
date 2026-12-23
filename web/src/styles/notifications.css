@@ -61,13 +61,6 @@
   gap: var(--sp-1);
 }
 
-.notif-heading {
-  margin: 0;
-  color: var(--ink-1);
-  font: var(--type-label-strong);
-  letter-spacing: var(--type-label-strong-track);
-}
-
 .notif-body {
   flex: 1 1 auto;
   min-height: 0;
@@ -216,12 +209,6 @@
 
 /* ── Settings → Notifications ──────────────────────────────────────────── */
 
-.notif-prefs {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-6);
-}
-
 .notif-pref-row {
   display: flex;
   align-items: center;
@@ -232,13 +219,6 @@
 
 .notif-pref-row:last-child {
   border-bottom: 0;
-}
-
-.notif-pref-status {
-  margin: 0;
-  color: var(--ink-3);
-  font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
 }
 
 /* Keep the error and its recovery together, including above cached notices. */

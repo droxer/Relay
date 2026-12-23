@@ -1,0 +1,181 @@
+/* ---------- thread progress ---------- */
+
+/* Workflow threads keep progress pinned above the transcript inside .chat-banners. */
+.chat-banners > .workflow-progress {
+  align-self: center;
+  width: min(100% - var(--page-gutter) * 2, var(--thread-measure) - var(--page-gutter) * 2);
+  margin: var(--sp-2) 0 var(--sp-1);
+}
+
+/* A phone keeps the progress a band: the details button rides beside the
+   summary, and the step line gives way while the composer's slip already
+   names that step. */
+@media (max-width: 640px) {
+  .chat-banners > .workflow-progress {
+    flex-wrap: nowrap;
+  }
+
+  .chat-banners > .workflow-progress > .workflow-run-summary {
+    flex: 1 1 0;
+  }
+
+  .chat-banners > .workflow-progress > :not(.workflow-run-summary) {
+    flex: none;
+  }
+
+  .chat-banners > .workflow-progress .workflow-run-step {
+    flex-wrap: nowrap;
+  }
+
+  .chat-banners > .workflow-progress .workflow-run-step > :first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .chat-panel:has(.workflow-slip) > .chat-banners > .workflow-progress .workflow-run-step {
+    display: none;
+  }
+}
+
+.workflow-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-4);
+  min-width: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--hairline);
+  border-radius: var(--r-3);
+  background: var(--surface-1);
+}
+
+.workflow-progress > .workflow-run-summary {
+  flex: 1 1 17rem;
+}
+
+/* The segmented meter and the row chevron belong to the phone band, where
+   the band itself is the control (mobile-native.css). */
+.workflow-progress-meter,
+.workflow-progress-open > svg,
+.record-workflow-chevron {
+  display: none;
+}
+
+.workflow-run-summary {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+  color: var(--ink-2);
+  /* A status band's caption line, not a sentence to read: it stays on the
+     caption rung so the phone band holds its 100px budget. */
+  font: var(--type-meta);
+  overflow-wrap: anywhere;
+}
+
+.workflow-run-overview,
+.workflow-run-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-3);
+  min-width: 0;
+}
+
+.workflow-run-name {
+  color: var(--ink-1);
+  font: var(--type-label-strong);
+}
+
+.workflow-run-count,
+.workflow-run-agent {
+  color: var(--ink-3);
+}
+
+.workflow-run-metrics {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+  min-width: 0;
+}
+
+/* The owner's profile image leads their name wherever a step names one. */
+.workflow-agent-face {
+  display: inline-flex;
+  flex: none;
+  width: var(--avatar-sm);
+  height: var(--avatar-sm);
+  vertical-align: middle;
+}
+
+.workflow-agent-face > .profile-image {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-2);
+}
+
+.workflow-progress-status {
+  color: var(--tone, var(--ink-2));
+  font: var(--type-label-strong);
+}
+
+.workflow-run-summary:is([data-state="awaiting_approval"], [data-state="awaiting_input"]) .workflow-progress-status { --tone: var(--warn); }
+.workflow-run-summary[data-state="ready"] .workflow-progress-status { --tone: var(--live); }
+.workflow-run-summary[data-state="blocked"] .workflow-progress-status { --tone: var(--err); }
+.workflow-run-summary[data-state="completed"] .workflow-progress-status { --tone: var(--ok); }
+
+.dialog-modal.workflow-run-dialog {
+  width: min(100%, 58rem);
+  max-height: min(100%, 50rem);
+  gap: 0;
+  overflow: clip;
+  padding: 0;
+}
+
+.workflow-run-dialog-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: var(--hairline);
+}
+
+.workflow-run-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.workflow-run-scroll:focus-visible {
+  outline-offset: -3px;
+}
+
+.workflow-run-dialog-summary {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+}
+
+@media (max-width: 640px) {
+  .dialog-viewport.workflow-run-viewport {
+    padding: 0;
+  }
+
+  .dialog-modal.workflow-run-dialog {
+    height: 100%;
+    max-height: 100%;
+    border-radius: 0;
+  }
+
+  .workflow-run-dialog-header {
+    padding-top: max(var(--sp-3), var(--safe-top));
+  }
+
+  .workflow-run-scroll {
+    padding-bottom: var(--safe-bottom);
+  }
+}

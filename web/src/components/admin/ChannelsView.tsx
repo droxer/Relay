@@ -315,7 +315,7 @@ export function ChannelsView({
 
   if (query.isLoading) {
     return (
-      <div className="adm-view adm-chat">
+      <div className="adm-view flex flex-col gap-(--sp-6) adm-chat">
         {alerts}
         <ListSkeleton rows={4} label={t("admin.v2.dash_loading")} />
       </div>
@@ -325,16 +325,16 @@ export function ChannelsView({
   // Failed load with nothing cached: show only the error + retry, never the
   // zeroed stats and empty master/detail scaffold on top of the failure.
   if (query.error && !hasChannels) {
-    return <div className="adm-view adm-chat">{alerts}</div>;
+    return <div className="adm-view flex flex-col gap-(--sp-6) adm-chat">{alerts}</div>;
   }
 
   if (!query.error && !hasChannels) {
     return (
-      <div className="adm-view adm-chat">
+      <div className="adm-view flex flex-col gap-(--sp-6) adm-chat">
         {alerts}
         <div className="adm-chat-stage">
           <header>
-            <h2>{t("admin.v2.chat_stage_title")}</h2>
+            <h2 className="section-title">{t("admin.v2.chat_stage_title")}</h2>
             <p>{t("admin.v2.chat_stage_body")}</p>
           </header>
           <ChannelCreateForm {...createFormProps} idPrefix="chat" error={createError} />
@@ -344,7 +344,7 @@ export function ChannelsView({
   }
 
   return (
-    <div className="adm-view adm-chat">
+    <div className="adm-view flex flex-col gap-(--sp-6) adm-chat">
       {alerts}
 
       {showToolbarCreate && (

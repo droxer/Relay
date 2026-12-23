@@ -38,7 +38,7 @@ export function SortColumnButton<K extends string>({
       onClick={() => onSort(sortKey)}
       aria-label={sortActionLabel(t, label, direction, defaultDirection)}
     >
-      <span className="list-sort-label">{label}</span>
+      <span className="list-sort-label min-w-0 truncate">{label}</span>
       <SortCaret direction={direction} />
     </Button>
   );

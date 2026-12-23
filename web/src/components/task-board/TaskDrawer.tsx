@@ -1,7 +1,7 @@
 "use client";
 
+import "../../styles/features/form-options.css";
 import "../../styles/features/task-drawer.css";
-
 
 import { TriggerKindField, EventTriggerFields } from "./AutomationTriggerFields";
 import { AutomationPauseBanner } from "./AutomationPauseBanner";
@@ -186,7 +186,7 @@ function RoutineSchedule({ form, onChange, logicalAgents, teams, projects }: {
       )}
       <AutomationPauseBanner task={form} />
       {!form.id && cannotEnable ? null : <div className="routine-toggle">
-        <span className="routine-toggle-text">
+        <span className="routine-toggle-text label-stack">
           <Label render={<span />}>{t("routine.enabled")}</Label>
           <span className="adm-form-hint" id={enabledHintId}>
             {t(cannotEnable ? "routine.enabled_needs_target" : "routine.enabled_hint")}
@@ -725,7 +725,7 @@ export function TaskDrawer({
         </details>
         {form.id && onDelete ? (
           <div className="adm-drawer-section">
-            <div className="adm-drawer-section-actions">
+            <div className="adm-drawer-section-actions flex flex-wrap gap-(--sp-3)">
               <Button
                 type="button"
                 variant="destructive"

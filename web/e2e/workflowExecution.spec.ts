@@ -1,3 +1,4 @@
+import { compareAppearance } from "./visual";
 import { expect, test, type Page } from "@playwright/test";
 import type { RelayEvent, WorkflowRun, WorkflowStepDefinition } from "relay-core";
 
@@ -170,12 +171,14 @@ test("resolves a Task's Workflow name without downloading its definition", async
   await expect(assignee).toBeVisible();
   // The record's properties stay visible across tabs. A name-only fallback
   // resolves an assignment absent from the compact Project choices.
-  const expectedReads = ["/api/v1/workflows?view=choices&projectId=release", "/api/v1/workflows/release-plan?view=name"];
-  expect(workflowReads).toEqual(expectedReads);
+  // The board and record initiate independent reads. Check the exact requests
+  // and their counts, allowing either one to reach the browser first.
+  const expectedReads = ["/api/v1/workflows?view=choices&projectId=release", "/api/v1/workflows/release-plan?view=name"].sort();
+  expect([...workflowReads].sort()).toEqual(expectedReads);
   await page.getByRole("tab", { name: "Definition" }).click();
   await expect(page.getByRole("tabpanel", { name: "Definition", exact: true })).toBeVisible();
   await expect(assignee).toBeVisible();
-  expect(workflowReads).toEqual(expectedReads);
+  expect([...workflowReads].sort()).toEqual(expectedReads);
 });
 
 test("sends a written Workflow answer without submitting the Thread composer", async ({ page }) => {
@@ -270,7 +273,7 @@ for (const { width, height, language, labels } of [
     await expect(dialog.locator(".workflow-run-summary").getByText(labels.pending)).toBeInViewport();
     await expect(scrollRegion.locator(".workflow-timeline-step")).toHaveCount(20);
     const scrollable = await scrollRegion.evaluate(region => [region, ...region.querySelectorAll<HTMLElement>("*")]
-      .filter(element => !element.matches(".workflow-graph-viewport") &&
+      .filter(element => !element.matches("[data-workflow-graph-viewport]") &&
         ["auto", "scroll"].includes(getComputedStyle(element).overflowY))
       .map(element => element.className));
     expect(scrollable).toEqual(["workflow-run-scroll"]);
@@ -428,7 +431,7 @@ test.describe("on a phone held in the hand", () => {
 
 
 for (const [theme, width] of [["dark", 390], ["light", 1440]] as const) {
-  test(`parallel Workflow progress shows both branches at ${width}px in ${theme} mode`, async ({ page }, testInfo) => {
+  test(`parallel Workflow progress shows both branches at ${width}px in ${theme} mode`, { tag: "@visual" }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await fixture(page, "en", { parallel: true, theme });
@@ -446,6 +449,7 @@ for (const [theme, width] of [["dark", 390], ["light", 1440]] as const) {
     await expect(dialog.locator('.workflow-timeline-step[data-workflow-step-id="step-0"]')).toBeFocused();
     await expect(dialog.getByText("Evidence from support", { exact: true })).toBeVisible();
     expect(await dialog.getByRole("region", { name: "Run steps" }).evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await compareAppearance(dialog, `workflow-${theme}`);
     await page.screenshot({ path: testInfo.outputPath("parallel-workflow.png") });
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);

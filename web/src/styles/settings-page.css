@@ -20,11 +20,6 @@
 /* Account reads like its sibling sections: a group label over a framed
    panel. Who is signed in leads, so the read-only username is a fact in the
    identity row rather than a disabled-looking input. */
-.account-settings {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-6);
-}
 
 .account-identity {
   display: flex;
@@ -36,13 +31,6 @@
 /* Self, not presence: the status pip says nothing about the reader. */
 .account-identity .user-avatar::after {
   content: none;
-}
-
-.account-identity-copy {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  min-width: 0;
 }
 
 .account-identity-name {

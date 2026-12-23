@@ -1,0 +1,89 @@
+/* Shared text roles pair the type scale with its tracking and ink. */
+
+.secondary-label {
+  color: var(--ink-3);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+}
+
+.body-hint {
+  margin: 0;
+  color: var(--ink-3);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-track);
+}
+
+.primary-name {
+  color: var(--ink-1);
+  font: var(--type-name);
+  letter-spacing: var(--type-name-track);
+}
+
+.primary-label {
+  color: var(--ink-1);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+}
+
+.section-title {
+  margin: 0;
+  color: var(--ink-1);
+  font: var(--type-title);
+  letter-spacing: var(--type-title-track);
+}
+
+.primary-body-sm {
+  color: var(--ink-1);
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
+}
+
+.sub-label {
+  color: var(--ink-2);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+}
+
+.option-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--ink-2);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  cursor: pointer;
+}
+
+.detail-hint {
+  margin: 0;
+  color: var(--ink-3);
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
+  overflow-wrap: anywhere;
+}
+
+.muted-micro {
+  color: var(--ink-4);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+}
+
+.metric-number {
+  color: var(--ink-1);
+  font: var(--type-number);
+  letter-spacing: var(--type-number-track);
+}
+
+.strong-caption {
+  margin: 0;
+  color: var(--ink-1);
+  font: var(--type-label-strong);
+  letter-spacing: var(--type-label-strong-track);
+}
+
+.section-caption {
+  margin: 0 0 var(--sp-3);
+  color: var(--ink-3);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+}

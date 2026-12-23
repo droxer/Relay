@@ -1,7 +1,6 @@
 "use client";
 
 import "../styles/features/workspace-dossier.css";
-
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -73,8 +72,8 @@ export function AgentSkillsPanel({ agent, canEdit = false }: AgentSkillsPanelPro
           {grantedSkills.length ? (
             <section className="agent-skill-group">
               <div className="workspace-dossier-section-head">
-                <p className="workspace-dossier-section-title">{t("skills.agent_granted_group")}</p>
-                <span className="workspace-dossier-section-count tnum">{grantedSkills.length}</span>
+                <p className="workspace-dossier-section-title section-caption">{t("skills.agent_granted_group")}</p>
+                <span className="workspace-dossier-section-count muted-meta tnum">{grantedSkills.length}</span>
               </div>
               <ul className="agent-skill-list">
                 {grantedSkills.map((skill) => (
@@ -133,8 +132,8 @@ export function AgentSkillsPanel({ agent, canEdit = false }: AgentSkillsPanelPro
           {installedSkills.length ? (
             <section className="agent-skill-group">
               <div className="workspace-dossier-section-head">
-                <p className="workspace-dossier-section-title">{t("skills.agent_installed_group")}</p>
-                <span className="workspace-dossier-section-count tnum">{installedSkills.length}</span>
+                <p className="workspace-dossier-section-title section-caption">{t("skills.agent_installed_group")}</p>
+                <span className="workspace-dossier-section-count muted-meta tnum">{installedSkills.length}</span>
               </div>
               <ul className="agent-skill-list">
                 {installedSkills.map((skill) => (

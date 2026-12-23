@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { PresetAvatarGrid } from "../src/components/PresetAvatarGrid";
-import { ProfileImage } from "../src/components/ProfileImagePicker";
+import { ProfileImage } from "../src/components/ProfileImage";
 
 it("reserves a square box for an uploaded profile image before it decodes", () => {
   const { container } = render(<ProfileImage src="/profile-images/a.png" alt="" fallback={<span />} />);

@@ -63,7 +63,7 @@ export function recordBandFacts(
       key: "status",
       label: t("backlog.status"),
       value: overrides.status ?? (
-        <span className="record-band-inline">
+        <span className="record-band-inline inline-flex items-center gap-(--sp-2) min-w-0">
           <TaskStatusIcon status={task.status} />
           {t(`backlog.statuses.${task.status}`)}
         </span>

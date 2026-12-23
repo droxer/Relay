@@ -1,0 +1,202 @@
+/* ---------- project section ---------- */
+
+.workflow-teams-state {
+  display: grid;
+  justify-items: start;
+  gap: var(--sp-2);
+  margin: 0;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.workflow-teams-state p {
+  margin: 0;
+}
+
+.workflow-team-list {
+  margin: 0;
+  padding: 0;
+  border: var(--hairline);
+  border-radius: var(--r-3);
+  list-style: none;
+}
+
+.workflow-team-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3) var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+}
+
+.workflow-team-row-name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  min-width: 0;
+}
+
+.workflow-team-row + .workflow-team-row {
+  border-top: var(--hairline);
+}
+
+/* The ledger's small ring takes the micro rung so "10"–"20" stay inside it. */
+.workflow-timeline .workflow-step-index {
+  width: var(--avatar-xs);
+  height: var(--avatar-xs);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Row controls keep the trailing edge at every width: when the row wraps
+   they drop under the name at their own size, never stretched into wide
+   ghost targets whose labels float mid-row. */
+.workflow-team-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  margin-inline-start: auto;
+}
+
+@media (max-width: 640px) {
+  /* The head's two outline controls take the row under the title as equal
+     halves, rather than a ragged cluster pushed to the trailing edge. */
+  .workflow-library-actions {
+    width: 100%;
+  }
+
+  .workflow-library-actions > * {
+    flex: 1 1 0;
+  }
+}
+
+/* The Team's Workflow library: predefined and custom rows share one list,
+   told apart by their tag, not by a different row shape. */
+.workflow-library-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-3);
+  min-width: 0;
+}
+
+.workflow-library-head > .workspace-dossier-section-title {
+  margin-bottom: 0;
+}
+
+/* The library follows the Team's form, outside its column gap; this restores
+   the same break the Members and Default workflow sections read with (the
+   form's --sp-5 gap plus the cards' --sp-5 trailing room). */
+.workflow-library {
+  margin-top: calc(var(--sp-5) * 2);
+}
+
+.workflow-library-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-inline-start: auto;
+}
+
+.workflow-library-main {
+  display: grid;
+  flex: 1 1 18rem;
+  gap: var(--sp-0-5);
+  min-width: 0;
+}
+
+.workflow-project-origin {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: var(--sp-1);
+  max-width: 100%;
+  color: var(--ink-2);
+  font: var(--type-meta);
+  overflow-wrap: anywhere;
+}
+
+.workflow-project-origin svg { flex: none; }
+
+.workflow-team-row[data-kind] {
+  align-items: center;
+}
+
+/* Project processes share the dossier's list grammar and retain comfortable
+   reading space between the process, its participants and the run controls. */
+.workflow-project-library {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+/* Centred like the crew's head beside or above it, so both section titles
+   and their add buttons share one line. */
+.workflow-project-library > .workflow-library-head {
+  align-items: center;
+}
+
+.workflow-project-library .workflow-editor-note {
+  max-width: 65ch;
+  margin-bottom: 0;
+}
+
+/* A single grid column: `normal`, not the base row's space-between, so the
+   track stretches to the row and a short flow cannot narrow the head. */
+.workflow-team-row.workflow-project-row {
+  display: grid;
+  align-items: start;
+  justify-content: normal;
+  gap: var(--sp-3);
+  padding-block: var(--sp-4);
+}
+
+/* Name and counts lead; the run controls hold the trailing edge and drop
+   under the name only when the row is too narrow for both. */
+.workflow-project-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-4);
+  min-width: 0;
+}
+
+.workflow-project-row .workflow-library-main {
+  gap: var(--sp-0-5);
+}
+
+/* A custom workflow graph fills its plate and uses a recessed inner radius. */
+.workflow-preview[data-kind="steps"] {
+  justify-self: stretch;
+}
+
+.workflow-project-row .workflow-library-name,
+.workflow-project-row .workflow-library-meta {
+  margin: 0;
+}
+
+.workflow-project-empty {
+  padding-block: var(--sp-8);
+  max-width: 36rem;
+}
+
+.workflow-project-empty > h3 {
+  margin: 0 0 var(--sp-2);
+  font: var(--type-heading);
+  letter-spacing: var(--type-heading-track);
+  color: var(--ink-1);
+}
+
+.workflow-project-empty > p {
+  margin: 0;
+  font: var(--type-body);
+  color: var(--ink-2);
+}

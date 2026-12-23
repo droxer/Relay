@@ -65,7 +65,7 @@ export function NodeStatusCard({ nodes, queued, onManageNodes, className }: Node
           </svg>
           <div className="adm-dash-ring-center">
             <span className="adm-dash-ring-value tnum">{total > 0 ? `${available}/${total}` : "0"}</span>
-            <span className="adm-dash-ring-label">{t("admin.v2.dash_health_available")}</span>
+            <span className="adm-dash-ring-label muted-meta">{t("admin.v2.dash_health_available")}</span>
           </div>
         </div>
 

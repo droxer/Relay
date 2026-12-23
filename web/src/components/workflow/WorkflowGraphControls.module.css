@@ -1,0 +1,67 @@
+@layer relay {
+  /* Bottom-right zoom / fit controls */
+  .controls {
+    position: absolute;
+    inset-inline-end: var(--sp-3);
+    inset-block-end: var(--sp-3);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1-5);
+    z-index: 2;
+  }
+
+  .zoomGroup {
+    display: inline-flex;
+    align-items: center;
+    border: var(--hairline);
+    border-radius: var(--r-1);
+    background: var(--surface-1);
+    overflow: hidden;
+  }
+
+  .zoomGroup .controlBtn {
+    border: 0;
+    border-radius: 0;
+  }
+
+  .zoomGroup .controlBtn + .controlBtn {
+    border-inline-start: var(--hairline-soft);
+  }
+
+  .controlBtn {
+    display: inline-grid;
+    place-items: center;
+    width: var(--control-h-xs);
+    height: var(--control-h-xs);
+    padding: 0;
+    border: var(--hairline);
+    border-radius: var(--r-1);
+    background: var(--surface-1);
+    color: var(--ink-2);
+    cursor: pointer;
+    transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+  }
+
+  .controlBtn:hover:not(:disabled) {
+    background: var(--surface-2);
+    color: var(--ink-1);
+  }
+
+  .controlBtn:disabled {
+    color: var(--ink-4);
+    cursor: default;
+  }
+
+  @media (max-width: 640px) {
+    .controls {
+      inset-inline-end: var(--sp-2);
+      inset-block-end: var(--sp-2);
+    }
+  }
+  @media (pointer: coarse) {
+    .controlBtn {
+      width: var(--touch-target);
+      height: var(--touch-target);
+    }
+  }
+}

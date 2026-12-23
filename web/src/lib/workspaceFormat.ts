@@ -29,19 +29,21 @@ export function compactDate(value: string | undefined, locale: string): string {
   }).format(date);
 }
 
-/** Compact "Mon D" for a date-only field (`RelayTask.dueDate`, "2026-07-28").
- *  Never renders a time: the value has none, and `new Date("2026-07-28")`
- *  parses as UTC midnight, which invents a clock reading and shifts the day
- *  backwards for viewers west of UTC. Parsed as a local date instead, matching
- *  `formatDueDate` on the backlog. */
-export function compactDueDate(value: string | undefined, locale: string): string {
-  if (!value) return "";
+/** Interpret date-only values in local time so a deadline never shifts
+ *  to the previous day for viewers west of UTC. */
+export function formatDueDate(
+  value: string,
+  locale: string,
+  year: "always" | "other-years" | "never" = "always",
+): string {
   const parts = DATE_ONLY.exec(value);
   const date = parts
     ? new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]))
     : new Date(value);
   if (Number.isNaN(date.getTime())) return value;
+  const showYear = year === "always" || (year === "other-years" && date.getFullYear() !== new Date().getFullYear());
   return new Intl.DateTimeFormat(locale || undefined, {
+    year: showYear ? "numeric" : undefined,
     month: "short",
     day: "numeric",
   }).format(date);

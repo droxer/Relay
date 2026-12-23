@@ -206,7 +206,7 @@ export function RecordRuns({
           </button>
         ) : null}
       </section>
-      <div className="record-runs-workspace">
+      <div className="record-runs-workspace flex flex-col min-w-0 min-h-0">
         <RecordRunDetail
           run={selected}
           runHref={hrefForRun(selected.taskId)}

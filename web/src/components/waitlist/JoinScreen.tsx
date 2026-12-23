@@ -137,15 +137,15 @@ function JoinForm({
   }
 
   return (
-    <form className="login-form" aria-labelledby="join-title" noValidate onSubmit={(event) => void handleSubmit(event)}>
+    <form className="login-form flex flex-col gap-(--sp-4)" aria-labelledby="join-title" noValidate onSubmit={(event) => void handleSubmit(event)}>
       <Field
-        className="login-field"
+        className="login-field flex flex-col gap-(--sp-2)"
         label={t("waitlist.email")}
         hint={t("waitlist.join_expires", { date: new Date(invite.expiresAt).toLocaleDateString(i18n.language, { dateStyle: "medium" }) })}
       >
         <Input className="login-input" name="email" type="email" value={invite.email} readOnly autoComplete="email" />
       </Field>
-      <Field className="login-field" label={t("waitlist.handle")} error={problems.handle} errorId="join-handle-error">
+      <Field className="login-field flex flex-col gap-(--sp-2)" label={t("waitlist.handle")} error={problems.handle} errorId="join-handle-error">
         <Input
           className="login-input"
           name="handle"
@@ -160,7 +160,7 @@ function JoinForm({
           aria-describedby={problems.handle ? "join-handle-error" : undefined}
         />
       </Field>
-      <Field className="login-field" label={t("login.password")} error={problems.password} errorId="join-password-error">
+      <Field className="login-field flex flex-col gap-(--sp-2)" label={t("login.password")} error={problems.password} errorId="join-password-error">
         <Input
           className="login-input"
           name="password"

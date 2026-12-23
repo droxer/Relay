@@ -108,7 +108,7 @@ export function NotificationBell({
       />
       <PopoverContent side={side} align={align} className="notif-panel" aria-labelledby={headingId}>
         <header className="notif-head">
-          <h2 id={headingId} className="notif-heading">{t("notifications.title")}</h2>
+          <h2 id={headingId} className="notif-heading strong-caption">{t("notifications.title")}</h2>
           {controller.notices.length > 0 ? <div className="notif-actions">
             {unreadCount > 0 ? (
               <Button type="button" variant="ghost" size="sm" onClick={event => {

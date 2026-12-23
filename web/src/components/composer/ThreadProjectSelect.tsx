@@ -28,7 +28,7 @@ export function ThreadProjectSelect({ projectId, projects, locked, loading, onCh
       <SelectTrigger size="sm" className="thread-project-select" aria-label={t("composer.choose_project")}
         title={label} disabled={locked || (!projectId && options.length === 0)}>
         <NavProjects size={ICON.sm} aria-hidden="true" />
-        <span className="thread-project-select-name">{label}</span>
+        <span className="thread-project-select-name truncate">{label}</span>
       </SelectTrigger>
       <SelectContent side="top" align="start" alignItemWithTrigger={false} className="thread-project-content">
         <SelectItem value="">{noProject}</SelectItem>

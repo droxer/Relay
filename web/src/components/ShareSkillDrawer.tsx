@@ -36,7 +36,7 @@ function TargetRow({
       <Checkbox checked={checked} disabled={disabled} onCheckedChange={onToggle} />
       {mark}
       <span className="skill-target-name">{label}</span>
-      {meta ? <span className="skill-target-meta">{meta}</span> : null}
+      {meta ? <span className="skill-target-meta meta-text flex-none">{meta}</span> : null}
     </label>
   );
 }
@@ -232,7 +232,7 @@ export function ShareSkillDrawer({
       title={skill.displayName}
       layer={layer}
       closeLabel={t("skills.close")}
-      bodyClassName="skill-drawer"
+      bodyClassName="skill-drawer adm-form"
       footer={
         <>
           {!selected.length ? (
@@ -358,7 +358,7 @@ export function ShareSkillDrawer({
                   : t("skills.revoke");
                 return (
                   <div key={assignment.id}>
-                    <span className="skill-grant-target">
+                    <span className="skill-grant-target flex items-center gap-(--sp-3) min-w-0">
                       {agent ? <RosterAgentMark agent={agent} /> : team ? <RosterTeamMark team={team} /> : null}
                       <span translate={agent || team ? "no" : undefined}>{label}</span>
                     </span>
@@ -381,7 +381,7 @@ export function ShareSkillDrawer({
                   : t("skills.revoke");
                 return (
                   <div key={`legacy:${agent.id}`}>
-                    <span className="skill-grant-target">
+                    <span className="skill-grant-target flex items-center gap-(--sp-3) min-w-0">
                       <RosterAgentMark agent={agent} />
                       <span translate="no">{agent.displayName}</span>
                       <Badge variant="neutral" size="compact">{t("skills.legacy_grant_badge")}</Badge>
@@ -410,7 +410,7 @@ export function ShareSkillDrawer({
                 const inlineConfirm = confirmingOverrideId === assignment.id;
                 return (
                   <div key={assignment.id} className="skill-override-row">
-                    <span className="skill-grant-target">
+                    <span className="skill-grant-target flex items-center gap-(--sp-3) min-w-0">
                       {agent ? <RosterAgentMark agent={agent} /> : team ? <RosterTeamMark team={team} /> : null}
                       <span translate={agent || team ? "no" : undefined}>{label}</span>
                       <Badge variant="neutral" size="compact">{t("skills.manual_only_badge")}</Badge>
@@ -461,8 +461,8 @@ export function ShareSkillDrawer({
             <div className="skill-grant-list">
               {access.otherAutomaticAssignments.map((assignment) => (
                 <div key={assignment.id}>
-                  <span className="skill-grant-target">
-                    <span className="skill-grant-scope">{t(`skills.assignment_scope.${assignment.targetType}`, { defaultValue: assignment.targetType })}</span>
+                  <span className="skill-grant-target flex items-center gap-(--sp-3) min-w-0">
+                    <span className="skill-grant-scope meta-text flex-none">{t(`skills.assignment_scope.${assignment.targetType}`, { defaultValue: assignment.targetType })}</span>
                     <span className="skill-code" translate="no">{assignment.targetId}</span>
                   </span>
                   <Button
@@ -480,8 +480,8 @@ export function ShareSkillDrawer({
                 const inlineConfirm = confirmingOverrideId === assignment.id;
                 return (
                   <div key={assignment.id} className="skill-override-row">
-                    <span className="skill-grant-target">
-                      <span className="skill-grant-scope">{t(`skills.assignment_scope.${assignment.targetType}`, { defaultValue: assignment.targetType })}</span>
+                    <span className="skill-grant-target flex items-center gap-(--sp-3) min-w-0">
+                      <span className="skill-grant-scope meta-text flex-none">{t(`skills.assignment_scope.${assignment.targetType}`, { defaultValue: assignment.targetType })}</span>
                       <span className="skill-code" translate="no">{assignment.targetId}</span>
                       <Badge variant="neutral" size="compact">{t("skills.manual_only_badge")}</Badge>
                     </span>

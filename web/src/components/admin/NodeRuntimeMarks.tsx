@@ -35,7 +35,7 @@ export function NodeRuntimeMarks({
     <span className="adm-node-runtimes-marks" data-slotted={slots ? "true" : undefined}>
       {(slots ?? agents).map((name) => {
         if (!agents.includes(name)) {
-          return <span key={name} className="adm-runtime-readout is-empty" aria-hidden="true" />;
+          return <span key={name} className="adm-runtime-readout inline-cluster min-w-0 is-empty" aria-hidden="true" />;
         }
         const agentStatus = node.agents[name] ?? "unknown";
         const disabled = Boolean(node.disabledAgents?.includes(name));
@@ -50,8 +50,8 @@ export function NodeRuntimeMarks({
           runtimeNotReadyDetail(node, name, disabled, t),
         ].filter(Boolean).join(" · ");
         return (
-          <span key={name} className="adm-runtime-readout" title={title}>
-            <span className="adm-runtime-name" translate="no">{labelForExecutor(name)}</span>
+          <span key={name} className="adm-runtime-readout inline-cluster min-w-0" title={title}>
+            <span className="adm-runtime-name primary-body-sm" translate="no">{labelForExecutor(name)}</span>
             <RuntimeMark
               agent={name}
               presence={presence}

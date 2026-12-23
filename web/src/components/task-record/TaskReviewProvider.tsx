@@ -1,5 +1,6 @@
 "use client";
 
+import "../../styles/features/task-review-dialog.css";
 import { lazy, Suspense, createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useOptionalDialogs } from "@/components/ui/DialogProvider";
@@ -73,7 +74,7 @@ export function TaskReviewProvider({ children }: { children: ReactNode }) {
           <DialogViewport className="dialog-viewport task-review-viewport">
             <DialogContent className="dialog-modal task-review-dialog" aria-describedby={undefined}>
               <header className="task-review-dialog-head">
-                <div className="task-review-dialog-heading">
+                <div className="task-review-dialog-heading min-w-0 grid gap-(--sp-1)">
                   <DialogTitle className="dialog-title">{t("task_review.title")}</DialogTitle>
                   {target.ref || subtitle ? (
                     <p className="task-review-dialog-sub">

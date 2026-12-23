@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { measureCss } from "./cssBudget";
+import { expect, test, type Locator } from "@playwright/test";
 
 for (const { load, reducedMotion } of [
   { load: "fast", reducedMotion: "no-preference" },
@@ -192,7 +193,37 @@ test("private deep links retain their destination through sign-in", async ({ pag
     && url.searchParams.get("returnTo") === "/computers/device%3Au%3Am/tasks/t?tab=artifacts&q=review");
 });
 
-test("unknown routes and non-admin control panel routes recover, and Channels matches navigation", async ({ page }) => {
+const channelsEnabled = process.env.NEXT_PUBLIC_RELAY_CHANNELS_ENABLED === "1";
+
+for (const width of [390, 1280]) {
+  test(`Channel summaries fit at ${width}px`, async ({ page }) => {
+    test.skip(!channelsEnabled, "Requires a Channels-enabled export");
+    await page.setViewportSize({ width, height: 844 });
+    await page.route("**/api/**", route => route.fulfill({ json: {
+      authenticated: true, user: { id: "member", userId: "member", username: "member", role: "user", theme: "light", language: "en" },
+      sessions: [], tasks: [], projects: [], agents: [], teams: [], nodes: [], skills: [], sandboxes: [], notifications: [],
+      integrations: [{
+        id: "channel", displayName: "Telegram account", provider: "telegram", status: "draft",
+        config: {}, health: { ok: false, message: "" }, secretKeys: [], secretConfigured: false,
+        identityLinkCount: 0, allowedConversationCount: 0, identityLinks: [], allowedConversations: [],
+      }],
+    } }));
+    const checkCss = await measureCss(page, "channels");
+    await page.goto("/channels");
+    async function checkStrip(strip: Locator) {
+      await expect(strip).toBeVisible();
+      await expect(strip.locator(":scope > *")).toHaveCount(4);
+      expect(await strip.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBe(width < 640 ? 2 : 4);
+      expect(await strip.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    }
+    await checkStrip(page.getByRole("region", { name: "Channel metrics" }));
+    await page.getByRole("button", { name: /Telegram account/ }).click();
+    await checkStrip(page.getByRole("list", { name: "Setup readiness" }));
+    await checkCss();
+  });
+}
+
+test("unknown routes, disabled Channels and non-admin control panel routes recover deliberately", async ({ page }) => {
   await page.route("**/api/**", route => route.fulfill({ json: {
     authenticated: true, user: { id: "member", userId: "member", username: "member", role: "user", theme: "light", language: "en" },
     sessions: [], tasks: [], projects: [], agents: [], teams: [], nodes: [], skills: [], sandboxes: [], notifications: [],

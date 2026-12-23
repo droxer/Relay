@@ -1,0 +1,9 @@
+.composer-images, .message-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  padding-block: var(--sp-2);
+}
+
+.message-images a { display: block; max-width: 100%; }
+.message-images img { display: block; max-width: min(100%, 24rem); max-height: 20rem; object-fit: contain; border-radius: var(--r-2); }

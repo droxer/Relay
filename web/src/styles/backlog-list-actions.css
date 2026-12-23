@@ -1,0 +1,335 @@
+/* Board page header at phone width (moved here from task-drawer.css, which
+   is the drawer's file, not the page's). */
+@media (max-width: 820px) {
+  /* The mobile topbar already names the page, so the in-page header is a pure
+     toolbar spanning the row: a compact segmented view-toggle sits on the left,
+     refresh + create stay clustered at the right, with breathing room between. */
+  .messenger-shell[data-route="backlog"] .page-header-actions,
+  .messenger-shell[data-route="routine"] .page-header-actions {
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+  }
+
+  /* Toggle keeps its natural width; the auto margin pushes refresh + create
+     to the right edge. */
+  .messenger-shell[data-route="backlog"] .view-toggle,
+  .messenger-shell[data-route="routine"] .view-toggle {
+    margin-right: auto;
+  }
+
+  /* Larger tap targets than the desktop 28×28: one control rung up, still
+     square. */
+  .messenger-shell[data-route="backlog"] .view-toggle-btn,
+  .messenger-shell[data-route="routine"] .view-toggle-btn {
+    width: var(--control-h-sm);
+    height: var(--control-h-sm);
+  }
+
+  /* The same bare-glyph switch the top bar carries (responsive.css), where a
+     toolbar keeps it in the page — a project's issue strip. */
+  .view-toggle {
+    flex-shrink: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .view-toggle-btn[data-active="true"] {
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .view-toggle-btn:not([data-active="true"]) {
+    color: var(--ink-4);
+  }
+
+  .backlog-filter-bar {
+    gap: var(--sp-2);
+    padding: var(--sp-2) var(--sp-4);
+    border-bottom: 0;
+  }
+
+  /* Keep the search and actions on the first line; applied rules wrap in
+     their own toolbar underneath. */
+  .backlog-filter-primary,
+  .backlog-filter-chips,
+  .backlog-filter-chips > [data-slot="filters"] {
+    display: contents;
+  }
+
+  .backlog-filter-search-wrap {
+    order: -2;
+    /* Basis 0 with a floor, not 50%: at 320px a half-row search plus Add
+       filter left no room for the Display glyph, which wrapped onto a row of
+       its own. The search takes what the two controls leave. */
+    flex: 1 1 0;
+    width: auto;
+    min-width: 6rem;
+  }
+
+  .backlog-filter-chips > [data-slot="filters"] > [data-slot="popover-trigger"] {
+    order: -1;
+    flex: none;
+  }
+
+  .backlog-filter-chips [role="toolbar"] {
+    order: 1;
+    flex: 1 0 100%;
+    min-width: 0;
+  }
+
+  .backlog-filter-chips [role="toolbar"]:empty {
+    display: none;
+  }
+
+  .backlog-filter-bar .backlog-filter-clear {
+    flex: none;
+  }
+
+  /* The menus fill the panel one under the other, at the toolbar's width
+     rather than the half-row each used to claim. */
+  .backlog-display-panel {
+    width: min(18rem, calc(100vw - 2 * var(--sp-4)));
+    gap: var(--sp-2);
+    padding: var(--sp-2);
+  }
+
+  .backlog-display-panel > * {
+    width: 100%;
+  }
+
+  /* Filled, borderless controls: on a phone the toolbar is a row of soft
+     chips under the top bar, not a form of framed fields. */
+  .backlog-filter-search-wrap,
+  .backlog-filter-bar button[data-variant="outline"],
+  .backlog-filter-bar button[data-slot="select-trigger"] {
+    border-color: transparent;
+    background: var(--control-fill);
+  }
+
+  .backlog-filter-bar button[data-variant="outline"] {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+
+  /* --ink-4 clears AA on the canvas but not on the fill (4.26:1 in light);
+     one step up keeps the placeholder legible on the soft chip. */
+  .backlog-filter-search::placeholder {
+    color: var(--ink-3);
+  }
+
+  .backlog-page {
+    --backlog-lane-w: min(84vw, 280px);
+  }
+}
+
+/* ── Routine page variant ──────────────────────────────────────────── */
+
+.routine-page {
+  /* Flat canvas — no top wash; the list reads as a single plane. */
+  background: var(--surface-sheet);
+}
+
+/* The rail already dims an empty section; on this rail its "0" goes too, so
+   the only numbers left in the column are the ones worth reading. The active
+   section keeps its count, whatever it is. */
+.routine-page .sec-nav-btn[data-empty="true"]:not([data-active="true"]) .sec-nav-count {
+  visibility: hidden;
+}
+
+/* Row actions are two icon buttons — assign, start. The column only needs
+   their width, and the buttons surface with the row the pointer or focus is
+   on, the same on-demand rule the selection checkbox follows. A pending start
+   stays visible so its spinner is never hidden. Touch has no hover, so coarse
+   pointers always see them. */
+.routine-table .task-col-actions { width: 80px; }
+
+@media (hover: hover) {
+  .routine-table .backlog-action-group {
+    opacity: 0;
+    transition: opacity var(--t-fast) var(--ease);
+  }
+
+  .routine-table tr:hover .backlog-action-group,
+  .routine-table tr:focus-within .backlog-action-group,
+  .routine-table .backlog-action-group:has([aria-busy="true"]) {
+    opacity: 1;
+  }
+}
+
+/* ── Inline creation ───────────────────────────────────────────────────
+   Linear's lane-footer create: a ghost "+" affordance that becomes a bare
+   title field. The field borrows the card shell (surface-1, hairline, r-2)
+   so the task being typed already reads as the card it will become. */
+
+.backlog-lane-add {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  /* Ghost affordance, not a control: it must sit below the --control-h tier
+     the shadcn Button default brings, or the lane footers become the tallest
+     rows on the board. */
+  height: auto;
+  min-height: var(--control-h-xs);
+  padding: var(--sp-1-5) var(--sp-2);
+  border: var(--sp-hairline) solid transparent;
+  border-radius: var(--radius-control);
+  color: var(--ink-4);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+  cursor: pointer;
+}
+
+.backlog-lane-add:hover {
+  background: var(--surface-hover);
+  color: var(--ink-2);
+}
+
+/* ── Batch selection ───────────────────────────────────────────────── */
+
+/* The checkbox always holds its column so nothing shifts when a selection
+   starts, and it stays visible — a hidden control is an undiscoverable one. */
+
+/* Selection is the --action-soft wash alone — the grammar .rail-row carries on
+   the thread / agent / team rails (tokens/base.css): calm and achromatic,
+   "without a coloured left stripe competing with content". It used to be
+   --row-hover — byte-identical to the hover rule — so a selected row was
+   indistinguishable from a hovered one, and hovering an unselected row made it
+   look selected; the wash then took a 2px --ink-1 bar inset on the leading
+   cell beside it. On a task table that leading cell IS the checkbox column, so
+   the bar drew a near-black rule down the very edge of the list, chained
+   unbroken across every selected row and sitting against the black checkboxes
+   next to it — it read as a stray border, not as selection. The checked box is
+   the row's mark now, and the wash is what separates selection from hover.
+   Attribute selector, not .backlog-row: routine rows carry data-selected too. */
+tr[data-selected="true"] {
+  background: var(--surface-selected);
+  --agent-pip-surface: color-mix(in srgb, var(--action) var(--selection-wash-strength, 8%), var(--surface-sheet));
+}
+
+/* Keep the card's plane under the wash so the tile and its avatar cutout
+   stay above the lane. Selection is the wash alone, the same grammar the list
+   rows above carry: the inset --ink-1 bar this rule used to add followed the
+   card's 10px radius and painted as a near-black arc hugging its leading
+   corners. A board card needs no stripe to read as selected — its checked box
+   in the head is the mark, and hover only strengthens the border
+   (backlog.css) rather than filling the plane, so the wash still separates a
+   selected tile from a hovered one. */
+.backlog-task[data-selected="true"] {
+  --selected-card-surface: color-mix(in srgb, var(--action) var(--selection-wash-strength, 8%), var(--surface-1));
+  --agent-pip-surface: var(--selected-card-surface);
+  background: var(--selected-card-surface);
+}
+
+/* Floating, not docked into the page header: the header keeps its create and
+   refresh actions reachable while a selection is live, and the record list
+   does not reflow the moment the first checkbox is ticked. */
+.task-selection-bar {
+  position: fixed;
+  left: 50%;
+  bottom: max(var(--safe-bottom), var(--sp-5));
+  z-index: var(--z-float);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  /* Fixed, so 100% is the viewport without its scrollbar; 100vw is not. */
+  max-width: calc(100% - var(--sp-8));
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
+  border: var(--hairline);
+  border-radius: var(--r-3);
+  background: var(--surface-3);
+  box-shadow: var(--shadow-2);
+}
+
+.task-selection-count {
+  margin: 0;
+  color: var(--ink-1);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  white-space: nowrap;
+}
+
+.batch-failures {
+  max-block-size: min(45vh, 22rem);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.task-selection-bar:has(.batch-retry),
+.task-selection-actions:has(.batch-retry) {
+  flex-wrap: wrap;
+  width: max-content;
+  max-width: calc(100vw - var(--sp-8));
+}
+
+.task-selection-actions:has(.batch-retry) { max-width: 100%; }
+.task-selection-actions .batch-retry {
+  max-width: min(20rem, 100%);
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-block: var(--sp-2);
+}
+
+.task-selection-divider {
+  width: var(--sp-hairline);
+  height: 18px;
+  margin-inline: var(--sp-1);
+  background: var(--line-1);
+}
+
+.task-batch-option-count {
+  color: var(--ink-3);
+  font: var(--type-meta);
+}
+
+.task-batch-menu-hint {
+  padding: var(--sp-1) var(--sp-2);
+  color: var(--ink-3);
+  font: var(--type-meta);
+}
+
+.task-batch-tags-popover {
+  display: grid;
+  gap: var(--sp-3);
+  width: min(20rem, calc(100vw - var(--sp-8)));
+  padding: var(--sp-3);
+}
+
+.task-batch-tags-section {
+  display: grid;
+  gap: var(--sp-1-5);
+}
+
+.task-batch-tags-label {
+  color: var(--ink-3);
+  font: var(--type-meta);
+}
+
+.task-batch-tag-count {
+  color: var(--ink-3);
+  font: var(--type-meta);
+}
+
+.task-batch-tag-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.task-batch-tag-action:hover:not(:disabled) {
+  color: var(--ink-1);
+}
+
+.task-batch-tag-action:disabled {
+  cursor: not-allowed;
+  opacity: var(--opacity-disabled);
+}

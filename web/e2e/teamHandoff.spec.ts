@@ -136,9 +136,9 @@ for (const mode of ["Delegate", "Hand off"] as const) {
     await box.press("Enter");
     const body = (await request).postDataJSON();
     if (mode === "Delegate") {
-      expect(body.addressAgentIds).toEqual(["ada"]);
-      expect(body.text).toContain("@Rex");
-      expect(body.text).toContain("check the retry guard");
+      expect(body).toMatchObject({
+        addressAgentIds: ["ada"], delegateAgentId: "rex", text: "check the retry guard",
+      });
     } else {
       expect(body).toMatchObject({ kind: "handoff", targetAgentId: "rex", note: "check the retry guard" });
     }
@@ -164,7 +164,9 @@ test("a Task delegate returns evidence to the requester in the running Thread", 
   await expect(page.getByRole("separator", { name: "@Ada delegated to @Rex" })).toBeVisible();
   await expect(page.getByRole("separator", { name: "@Rex returned work to @Ada" })).toBeVisible();
   const card = page.locator(".direct-delegation");
-  await card.locator(":scope > summary").click();
+  const summary = card.locator(":scope > summary");
+  await expect(summary).toHaveCSS("display", "grid");
+  await summary.click();
   await card.getByText(/View evidence/).click();
   await expect(card.getByText("12 tests passed")).toBeVisible();
   await page.reload();

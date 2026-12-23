@@ -114,7 +114,7 @@ function PermissionPrompt({ request, agent, waiting, onAnswer }: {
   return (
     <section ref={slipRef} className="composer-slip permission-prompt" aria-labelledby={`${id}-title`} data-question={question || undefined}>
       <p role="status" className="sr-only">{announced ? title : ""}</p>
-      <div className="composer-slip-head">
+      <div className="composer-slip-head inline-cluster min-w-0">
         <h2 id={`${id}-title`} className="composer-slip-title">{title}</h2>
         <span className="composer-slip-meta">
           {waiting > 1 ? t("permission.position", { count: waiting }) : t("permission.paused")}
@@ -210,7 +210,7 @@ function PermissionInput({ input }: { input: string }) {
   if (!summary) return null;
   const full = permissionInputText(input);
   return (
-    <div className="permission-prompt-target">
+    <div className="permission-prompt-target grid gap-(--sp-1) min-w-0">
       <pre className="permission-prompt-input" aria-label={t("permission.input_label")}>{summary}</pre>
       {full.trim() !== summary.trim() ? (
         <details className="permission-prompt-full">
@@ -307,7 +307,7 @@ function PermissionQuestions({ questions, answers, other, busy, firstControlRef,
                         <kbd className="awaiting-input-choice-key" aria-hidden="true">{optionIndex + 1}</kbd>
                       ) : null}
                       <span className="awaiting-input-choice-label">{option.label}</span>
-                      {option.description ? <span className="awaiting-input-choice-effect">{option.description}</span> : null}
+                      {option.description ? <span className="awaiting-input-choice-effect meta-text whitespace-nowrap">{option.description}</span> : null}
                       {sendsOnPick ? <ActionSend className="awaiting-input-choice-send" size={ICON.sm} aria-hidden="true" /> : null}
                     </button>
                   </li>

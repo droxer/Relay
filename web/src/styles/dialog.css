@@ -42,12 +42,6 @@
   outline: none;
 }
 
-.dialog-title-row {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--sp-3);
-}
-
 .dialog-danger-icon {
   flex-shrink: 0;
   margin-top: var(--sp-0-5);
@@ -102,14 +96,6 @@
 
 /* The default-agent prompt's runtime choices (DefaultAgentsPrompt): one row
    per runtime, the checkbox before its vendor mark and name. */
-.default-agents-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
 
 .default-agents-row {
   display: flex;

@@ -1,0 +1,299 @@
+/* ── Charts ─────────────────────────────────────────────────────────
+   No draw-in choreography: an operational chart renders settled. The data
+   is the point, and a line that draws itself on every mount makes a
+   monitoring surface feel like a launch page.
+
+   The stacked-bar chart itself lives in admin-v2-charts.css. */
+.adm-dash-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+  /* Chart geometry: plot heights have no token rung, by design. */
+  max-height: 220px;
+}
+
+.adm-dash-chart--empty { opacity: var(--opacity-dormant); }
+
+/* Title left, legend right: the legend's totals answer "how many" before
+   the reader reaches the bars. */
+.adm-dash-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-4);
+}
+
+.adm-dash-chart-foot {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-4);
+}
+
+.adm-dash-empty {
+  position: relative;
+  /* Holds the chart's own geometry while it has no data (no token rung). */
+  min-height: 180px;
+  max-height: 220px;
+}
+
+.adm-dash-empty--compact {
+  min-height: 150px;
+  max-height: 190px;
+}
+
+.adm-dash-empty-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  text-align: center;
+  pointer-events: none;
+}
+
+/* Caps treatment, ink, and fill. Geometry and label size come from Badge;
+   only the uppercase micro voice is this tag's own. */
+.adm-dash-empty-tag {
+  letter-spacing: var(--type-micro-track);
+  color: var(--ink-3);
+  background: var(--surface-1);
+}
+
+.adm-dash-empty-copy {
+  margin: 0;
+  font: var(--type-body);
+  letter-spacing: var(--type-body-track);
+  color: var(--ink-3);
+  max-width: var(--measure-tight);
+  background: var(--surface-1);
+  padding: 0 var(--sp-2);
+}
+
+.adm-dash-bar-seg.tone-warn,
+.adm-dash-bar-seg[data-stage="review"] {
+  background: repeating-linear-gradient( /* taste-skill-ignore: color-blind hatch pattern on stacked status bar */
+    135deg,
+    var(--tone-mark),
+    var(--tone-mark) 2px,
+    transparent 2px,
+    transparent 4px
+  );
+}
+
+.adm-dash-bar-empty {
+  flex: 1;
+  background: repeating-linear-gradient( /* taste-skill-ignore: diagonal hatch marks empty bar capacity */
+    45deg,
+    transparent,
+    transparent 6px,
+    var(--line-1) 6px,
+    var(--line-1) 7px
+  );
+}
+
+/* Ring beside its legend: the ring gives the mix at a glance, the list
+   gives exact counts. */
+.adm-dash-fleet {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sp-5);
+}
+
+.adm-dash-ring {
+  position: relative;
+  /* Chart geometry (no token rung). */
+  width: max(120px, 8.5rem);
+  height: max(120px, 8.5rem);
+}
+
+.adm-dash-ring svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.adm-dash-ring-track {
+  fill: none;
+  stroke: var(--line-1);
+}
+
+/* The arc is the datum, so it takes the state's tone as a fill — the same
+   data-viz exception the bar segments below document. */
+.adm-dash-ring-arc {
+  fill: none;
+  stroke: var(--tone-mark, var(--ink-4));
+}
+
+.adm-dash-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-0-5);
+}
+
+.adm-dash-ring-value {
+  font: var(--type-number);
+  letter-spacing: var(--type-number-track);
+  line-height: var(--leading-none);
+  color: var(--ink-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-dash-health-queued {
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  color: var(--ink-4);
+  white-space: nowrap;
+}
+
+.adm-dash-stat-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin: 0;
+}
+
+.adm-dash-stat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+/* A state nobody is in stays listed — "0 failed" is news — but recedes. Only
+   the mark and the count recede: dimming the whole stat took its label to
+   3:1, under the 4.5:1 text floor, and the label is what names the state. */
+.adm-dash-stat[data-empty] .adm-dash-stat-dot { opacity: var(--opacity-dormant); }
+.adm-dash-stat[data-empty] .adm-dash-stat-value { color: var(--ink-3); }
+
+.adm-dash-stat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  /* The metric-label role, shared with .adm-chat-metric-label: a structural
+     label, so --type-micro. */
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+  color: var(--ink-3);
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Reads --tone directly, NOT currentColor. The dot is nested inside
+   .adm-dash-stat-label, which sets its own `color: var(--ink-3)`, so
+   `currentColor` here resolved against the label rather than the toned
+   .adm-dash-stat ancestor — an element's own colour declaration always beats
+   an inherited one. Every dot on this card rendered grey no matter its
+   state, and the hollow "bad" ring below was a grey ring. The driver
+   variable inherits past the label because --tone is not a property the
+   label sets. */
+.adm-dash-stat-dot {
+  position: relative;
+  flex: none;
+  width: var(--dot-sm);
+  height: var(--dot-sm);
+  border-radius: var(--r-full);
+  /* The ring's legend swatch: it matches the arc, so it is a mark. */
+  background: var(--tone-mark, var(--ink-4));
+}
+
+/* --live is the only chromatic role on the page, and only while count > 0:
+   an idle fleet is entirely grey, so colour density on this card reads as a
+   utilisation readout. NodeStatusCard enforces that by emitting `neutral`
+   instead of `live` at a zero count. */
+.adm-dash-stat { color: var(--tone, var(--ink-4)); }
+
+.adm-dash-stat.tone-live .adm-dash-stat-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid var(--tone-mark);
+  border-radius: var(--r-full);
+  opacity: 0.4;
+  transform: scale(1.6);
+}
+
+/* Bad is told by shape, not brightness: at the --dot-sm tier a solid --err
+   dot reads as just another loud dot, not as "problem". Hollow ring instead
+   — the same shape StatusPill and the node presence dots use. */
+.adm-dash-stat.tone-bad .adm-dash-stat-dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 var(--stroke-w) var(--tone-mark);
+}
+
+/* A LIST count beside its label, so the name role with tabular figures;
+   the ring's centre carries the headline numeral. */
+.adm-dash-stat-value {
+  margin: 0;
+  font: var(--type-name);
+  letter-spacing: var(--type-name-track);
+  line-height: var(--leading-none);
+  color: var(--ink-1);
+  font-feature-settings: var(--font-features), "tnum" 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The running count is the one numeral allowed to carry --live. */
+.adm-dash-stat.tone-live .adm-dash-stat-value { color: var(--tone); }
+
+/* ── Top users ────────────────────────────────────────────────── */
+.adm-dash-top-list {
+  list-style: none;
+  margin: 0;
+  /* The bottom pad lets the last row scroll clear of the fade below, so the
+     fade only ever lands on a row that has more list after it. */
+  padding: 0 0 var(--sp-5);
+  /* The panel clips this list at whatever height the grid row leaves; without
+     a fade the cut fell mid-glyph and read as a rendering fault. */
+  mask-image: linear-gradient(to bottom, black calc(100% - var(--sp-5)), transparent 100%); /* taste-skill-ignore: vertical scroll-edge fade mask */
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.adm-dash-top-row {
+  display: grid;
+  /* The avatar column is the UserAvatar it holds (AVATAR.md, 32px); it was
+     a 28px column that the avatar overflowed. */
+  grid-template-columns: var(--avatar-md) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+/* Share of the leader's count, in the volume series colour. */
+.adm-dash-top-share {
+  display: block;
+  height: 4px;
+  border-radius: var(--r-1);
+  background: var(--line-2);
+  overflow: hidden;
+}
+
+.adm-dash-top-share > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--series-1);
+}
+
+.adm-dash-top-count {
+  /* A LIST count, not a KPI: it reads at the row's own name role (14px/500)
+     with tabular figures, so it ranks beside the name rather than shouting
+     over it. KPI numerals take --type-number. */
+  font: var(--type-name);
+  letter-spacing: var(--type-name-track);
+  color: var(--ink-1);
+  font-feature-settings: var(--font-features), "tnum" 1;
+  font-variant-numeric: tabular-nums;
+}

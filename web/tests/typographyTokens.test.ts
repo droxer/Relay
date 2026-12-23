@@ -1,3 +1,4 @@
+import { readStyleSource } from "./readStyleSource.js";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { describe, it } from "node:test";
@@ -16,7 +17,7 @@ function findRepoRoot(): string {
 
 const repoRoot = findRepoRoot();
 const fontsDir = path.join(repoRoot, "web", "src", "app", "fonts");
-const readWebSource = (rel: string) => readFileSync(path.join(repoRoot, "web", "src", rel), "utf8");
+const readWebSource = (rel: string) => readStyleSource(path.join(repoRoot, "web", "src", rel));
 
 describe("local typography assets", () => {
   const VENDORED = [
@@ -377,7 +378,7 @@ describe("application typography roles", () => {
   it("sets Chinese in the same system stack and only loosens its metrics", () => {
     const palette = readWebSource("styles/tokens/palette.css").replace(/\/\*[\s\S]*?\*\//g, "");
     const base = readWebSource("styles/tokens/base.css");
-    const atelier = readWebSource("styles/atelier.css");
+    const pageHeader = readWebSource("components/PageHeader.tsx");
 
     // Chinese and English share one family stack: Latin sets in the platform
     // UI face and Han falls through to its Simplified Chinese companion. The
@@ -398,14 +399,16 @@ describe("application typography roles", () => {
     assert.match(traditionalBlock, /--font-cjk:[^;]*"Noto Sans CJK TC"/);
 
     const eyebrowRule = base.match(/\.eyebrow\s*\{([^}]*)\}/)?.[1] ?? "";
-    const headerKickerRule = atelier.match(/\.page-header-kicker,[^{]+\{([^}]*)\}/s)?.[1] ?? "";
+    assert.match(pageHeader, /className="page-header-kicker micro-label"/);
+    const headerKickerRule = base.match(/\.micro-label\s*\{([^}]*)\}/)?.[1];
+    assert.ok(headerKickerRule, "page kickers use the shared micro label");
     assert.ok(!eyebrowRule.includes("text-transform: uppercase"), "generic eyebrows should preserve sentence case");
     assert.ok(!headerKickerRule.includes("text-transform: uppercase"), "page kickers should preserve sentence case");
   });
 
   it("keeps CJK fallbacks available for multilingual transcripts in any UI language", () => {
     const palette = readWebSource("styles/tokens/palette.css");
-    const root = palette.match(/:root\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
+    const root = [...palette.matchAll(/:root\s*\{([\s\S]*?)\n\}/g)].map(match => match[1]).join("\n");
 
     // Agent output can be Chinese while the surrounding controls remain in
     // English, so glyph coverage cannot depend on html:lang(zh-CN).

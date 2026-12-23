@@ -7,7 +7,7 @@ const requiredStyles = {
   AgentProfileEditor: ["workspace-dossier"],
   AgentSkillsPanel: ["workspace-dossier"],
   TeamWorkspacePage: ["workspace-dossier"],
-  AgentDelegationSettings: ["direct-delegation"],
+  AgentDelegationSettings: ["agent-delegation-settings"],
   SkillPreviewDrawer: ["skills", "file-preview"],
   "agents/AgentModelField": ["admin-v2-provision"],
 };

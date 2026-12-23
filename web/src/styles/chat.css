@@ -1,4 +1,307 @@
-@import "./chat/transcript.css";
-@import "./chat/handoffs-and-speakers.css";
-@import "./chat/messages.css";
-@import "./chat/thread-facts.css";
+@import "./chat-header.css";
+@import "./chat-messages.css";
+
+/* An agent turn's header row — mark, name, time — sits on grid row 1; the
+   answer spans the full column beneath it, flush with the mark's leading edge
+   rather than indented behind it. */
+.msg-agent > .turn-body {
+  position: relative;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin-top: var(--sp-2);
+}
+
+.msg-agent > .rail-node-agent,
+.msg-agent > .msg-time {
+  align-self: center;
+}
+
+/* "Sent while it worked": a word to a running turn, not a new one. Meta ink
+   and size, like the time beneath it, so the bubble itself stays the voice. */
+.msg-user > .msg-user-note {
+  margin: 0;
+  padding-inline-end: var(--sp-1);
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.msg-user-foot {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  padding-inline-end: var(--sp-1);
+  opacity: 0;
+  transition: opacity var(--t-fast) var(--ease);
+}
+
+.msg-user:hover > .msg-user-foot,
+.msg-user:focus-within > .msg-user-foot {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .msg-user-foot { opacity: 1; }
+}
+
+/* Speaker line: the agent's name on its turn's header row, beside the mark.
+   It stays selectable text, since who said a thing is part of what you copy
+   out of a transcript. */
+.msg-speaker {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  min-width: 0;
+  margin-bottom: 0;
+  color: var(--ink-1);
+  font: var(--type-label-strong);
+  letter-spacing: var(--type-label-strong-track);
+  white-space: nowrap;
+}
+
+.msg-speaker .agent-role-label {
+  min-width: 0;
+}
+
+.attachment-marker {
+  justify-self: start;
+  max-width: 100%;
+  min-width: 0;
+  height: var(--control-h-xs);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  padding: 0 var(--sp-2);
+  border: var(--hairline);
+  border-radius: var(--r-2);
+  color: var(--ink-3);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+}
+
+.attachment-marker:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+  color: var(--ink-1);
+}
+
+.msg-turn-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  /* Pulls the icon row up so its glyphs sit one line under the answer, not a
+     full block away; the buttons' own padding supplies the breathing room. */
+  margin-top: calc(var(--sp-1) * -1);
+  margin-inline-start: calc(var(--sp-1-5) * -1);
+}
+
+/* A finished turn whose live output was partly refused: supporting text, so
+   it reads as a footnote to the turn rather than a failure. */
+.msg-turn-note {
+  margin: var(--sp-2) 0 0;
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
+  color: var(--ink-3);
+}
+
+/* Streaming turns render an empty footer until actions or usage appear. */
+.msg-turn-foot:empty {
+  display: none;
+}
+
+.msg-turn-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-0-5);
+  /* Resolves when the turn is pointed at or focused — the actions are there
+     when the reader reaches for them, and a settled transcript is not lined
+     with icons. Touch has no hover, so it keeps them. */
+  opacity: 0;
+  transition: opacity var(--t-fast) var(--ease);
+}
+
+.msg-agent:hover .msg-turn-actions,
+.msg-agent:focus-within .msg-turn-actions {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .msg-turn-actions { opacity: 1; }
+}
+
+/* Turn actions are square ghost icon buttons — no resting fill, no pill
+   chrome; the name rides on the tooltip and the accessible label. A soft
+   fill on hover is the only affordance. */
+.msg-turn-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--sp-7);
+  height: var(--sp-7);
+  padding: 0;
+  border: var(--sp-hairline) solid transparent;
+  border-radius: var(--r-2);
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+  transition:
+    color var(--t-fast) var(--ease),
+    background var(--t-fast) var(--ease);
+}
+
+.msg-turn-action:hover:not(:disabled) {
+  color: var(--ink-1);
+  background: var(--control-fill-hover);
+}
+
+.msg-turn-action:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+
+.msg-turn-action.is-copied {
+  --tone: var(--ok);
+  color: var(--ok);
+  border-color: var(--tone-line);
+}
+
+.msg-turn-action-label {
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+/* Icon-only: the button's label stays for assistive tech (the tooltip shows
+   it on hover). Scoped to the action buttons — the usage figure shares the
+   label class and must stay visible. */
+.msg-turn-action .msg-turn-action-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: calc(-1 * var(--stroke-w));
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 820px) {
+  .msg-turn-action-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: calc(-1 * var(--stroke-w));
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+}
+
+/* Phone gutter for the in-panel chat header. (The mobile topbar replaces this
+   header under [data-mobile-view="chat"] — see responsive.css.) */
+@media (max-width: 820px) {
+  .chat-header { padding-inline: var(--sp-4); }
+}
+
+/* ── Thread facts ─────────────────────────────────────────────────────
+   Keep the task status on the header row. Its project, participants, and
+   computer are available from one details control. */
+
+.chat-meta {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+/* One coordinate: its mark, then its name. No plate and no border — these
+   are facts in a chrome row, and a bordered pill beside the real controls at
+   the end of the row would read as a third control that lost its chevron. */
+.thread-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  min-width: 0;
+  /* The one chip height (it read 17px, the line box of its label). */
+  min-height: var(--chip-h);
+  color: var(--ink-2);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.thread-meta-chip > svg {
+  flex: none;
+  color: var(--ink-4);
+}
+
+/* The task chip opens the side panel on the task's timeline; its glyph keeps
+   the status hue (task-status.css) instead of the row's quiet ink. */
+.thread-meta-task {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.thread-meta-task:hover {
+  color: var(--ink-1);
+}
+
+.thread-meta-task:hover .thread-meta-ref {
+  text-decoration: underline;
+}
+
+.thread-meta-ref {
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.thread-meta-status {
+  white-space: nowrap;
+}
+
+.thread-details-trigger:has(.thread-details-offline) {
+  color: var(--warn);
+}
+
+.thread-details-popover {
+  max-width: calc(100vw - var(--sp-8));
+}
+
+.thread-details-title {
+  overflow-wrap: anywhere;
+}
+
+.thread-details-list {
+  display: grid;
+  gap: var(--sp-3);
+  margin: 0;
+  padding-block: var(--sp-1);
+  overflow-wrap: anywhere;
+}
+
+.thread-details-list dt {
+  margin-block-end: var(--sp-0-5);
+  color: var(--ink-3);
+  font: var(--type-meta);
+}
+
+.thread-details-list dd { margin: 0; }
+.thread-details-list a { text-decoration: underline; }
+
+@media (max-width: 820px) {
+  .thread-details-trigger {
+    width: var(--touch-target);
+    height: var(--touch-target);
+    padding: 0;
+  }
+
+  .thread-details-offline {
+    display: none;
+  }
+}

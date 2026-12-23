@@ -2,7 +2,8 @@ import { cloneElement, createElement } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type { WorkflowRun } from "relay-core";
-import { WorkflowSlip, workflowNeedsOwner } from "../src/components/composer/WorkflowSlip";
+import { workflowNeedsOwner } from "../src/lib/workflowRuns";
+import { WorkflowSlip } from "../src/components/composer/WorkflowSlip";
 import { WorkflowRunLedger, WorkflowRunSummary } from "../src/components/workflow/WorkflowProgress";
 
 // Floating popups do not open under jsdom; render them inline instead.

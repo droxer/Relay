@@ -26,7 +26,7 @@ export function NodeOwner({
         <span className="adm-node-owner-mark" aria-hidden="true">
           <IdentityUser size={ICON.xs} />
         </span>
-        <span className="adm-node-owner-name">{t("admin.v2.node_owner_unassigned")}</span>
+        <span className="adm-node-owner-name min-w-0 truncate ink-strong">{t("admin.v2.node_owner_unassigned")}</span>
       </span>
     );
   }
@@ -34,7 +34,7 @@ export function NodeOwner({
     return (
       <span className="adm-node-owner" data-owner="unknown">
         <span className="adm-node-owner-mark" aria-hidden="true">?</span>
-        <span className="adm-node-owner-name">{t("admin.v2.node_owner_unknown")}</span>
+        <span className="adm-node-owner-name min-w-0 truncate ink-strong">{t("admin.v2.node_owner_unknown")}</span>
       </span>
     );
   }
@@ -52,7 +52,7 @@ export function NodeOwner({
       <span className="adm-node-owner-mark" aria-hidden="true">
         {identityMonogram(name || handle)}
       </span>
-      <span className="adm-node-owner-name" translate="no">{label}</span>
+      <span className="adm-node-owner-name min-w-0 truncate ink-strong" translate="no">{label}</span>
     </span>
   );
 }

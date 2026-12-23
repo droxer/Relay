@@ -68,7 +68,7 @@ describe("Agent team management", () => {
     assert.doesNotMatch(agentsSource, /isDetailRoute/);
     assert.doesNotMatch(teamsSource, /editTeam/);
     assert.doesNotMatch(teamsSource, /onEdit=/);
-    assert.match(teamWorkspaceSource, /className="team-profile-inline-form"/);
+    assert.match(teamWorkspaceSource, /className="team-profile-inline-form adm-form"/);
     assert.match(teamWorkspaceSource, /updateTeamMutation\.mutateAsync/);
     assert.match(teamWorkspaceSource, /deleteTeamMutation\.mutateAsync/);
     assert.match(teamMarkSource, /Relay's default profile image for an agent or an agent team/);

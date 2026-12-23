@@ -89,8 +89,8 @@ export function EventTriggerFields({ trigger, agents, teams, projects, onChange 
           rather than as nine peers of the trigger itself. A status change is
           mostly about its statuses, so those lead. */}
       <div className="trigger-filters" role="group" aria-labelledby={filtersLabelId}>
-        <div className="trigger-filters-head">
-          <span className="trigger-filters-title" id={filtersLabelId}>{t("automation.filters_legend")}</span>
+        <div className="trigger-filters-head flex flex-col gap-(--sp-1)">
+          <span className="trigger-filters-title micro-label" id={filtersLabelId}>{t("automation.filters_legend")}</span>
           <span className="adm-form-hint">{t("automation.filters_hint")}</span>
         </div>
         <div className="task-drawer-form-grid">

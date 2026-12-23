@@ -43,7 +43,7 @@ export function UserCard({
           {identityMonogram(member.displayName)}
         </span>
         <div className="adm-node-card-identity">
-          <div className="adm-emp-id-line">
+          <div className="adm-emp-id-line flex flex-wrap items-center gap-y-(--sp-1) gap-x-(--sp-2) min-w-0">
             <span className="adm-node-card-name" translate="no">{member.displayName}</span>
             {key === "running" || key === "failed" ? (
               <UserStatusMark member={member} t={t} />
@@ -62,7 +62,7 @@ export function UserCard({
       </header>
 
       <div className="adm-node-card-body">
-        <div className="adm-agents adm-emp-nodes">
+        <div className="adm-agents adm-emp-nodes flex flex-wrap gap-(--sp-1-5)">
           {/* Every computer the user has, cloud and local alike — the same
               set the list row shows and the READY x/y footer below counts.
               Filtering to local machines made a card with only a cloud

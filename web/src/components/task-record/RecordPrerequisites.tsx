@@ -118,24 +118,24 @@ export function RecordPrerequisites({
     return (
       <>
         <TaskRefLink task={item} href={href} onOpen={() => onOpenTask(id)} />
-        <span className="record-prerequisite-title">{item.title}</span>
+        <span className="min-w-0 truncate">{item.title}</span>
       </>
     );
   };
 
   return (
     <section className="record-definition-facts" aria-labelledby="record-prerequisites">
-      <h3 id="record-prerequisites" className="record-section-title">{t("prerequisites.title")}</h3>
+      <h3 id="record-prerequisites" className="record-section-title section-caption">{t("prerequisites.title")}</h3>
       <dl className="record-facts">
         <div className="record-facts-row">
-          <dt>{t("prerequisites.depends_on")}</dt>
+          <dt className="meta-text">{t("prerequisites.depends_on")}</dt>
           <dd>
             {current.length ? (
               <ul className="record-prerequisites">
                 {current.map((id) => (
                   <li key={id} className="record-prerequisite">
                     {link(id)}
-                    <span className="record-prerequisite-state">
+                    <span className="meta-text">
                       {t(waiting.has(id) ? "prerequisites.open" : "prerequisites.done")}
                     </span>
                     {editable ? (
@@ -173,7 +173,7 @@ export function RecordPrerequisites({
           </dd>
         </div>
         <div className="record-facts-row">
-          <dt>{t("prerequisites.unblocks")}</dt>
+          <dt className="meta-text">{t("prerequisites.unblocks")}</dt>
           <dd>
             {unblocks.length ? (
               <ul className="record-prerequisites">

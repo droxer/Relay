@@ -75,7 +75,7 @@ describe("OnboardingPanel", () => {
     expect(onOpenComputers).toHaveBeenCalledOnce();
   });
 
-  it("opens the existing agent dialog for the agent step", () => {
+  it("opens the existing agent dialog for the agent step", async () => {
     setup(progress({
       step: "agent",
       done: { intro: true, computer: true, agent: false, thread: false },
@@ -83,7 +83,7 @@ describe("OnboardingPanel", () => {
       computer: { id: "node-1", name: "MacBook Pro", readyRuntimes: ["claude"] },
     }));
     fireEvent.click(screen.getByRole("button", { name: "onboarding.agent.create" }));
-    expect(screen.getByRole("dialog").textContent).toBe("create-agent");
+    expect((await screen.findByRole("dialog")).textContent).toBe("create-agent");
   });
 
   it("drops the starter prompt into the composer", () => {

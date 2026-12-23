@@ -107,7 +107,7 @@ export function NextSteps({
     >
       <header className="next-steps-header">
         <div className="next-steps-head">
-          <h2 id={headingId} className="next-steps-title">{headingText}</h2>
+          <h2 id={headingId} className={interactive ? "next-steps-title sub-label m-0" : "next-steps-title micro-label m-0"}>{headingText}</h2>
           {!interactive ? <span className="next-steps-readonly-badge">{t("next_steps.readonly_badge")}</span> : null}
         </div>
         {statusNote ? (

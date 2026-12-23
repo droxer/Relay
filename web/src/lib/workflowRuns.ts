@@ -1,6 +1,11 @@
 import type { WorkflowAssignment, WorkflowAttemptBinding, WorkflowRun } from "relay-core";
 import type { RelaySession } from "../types.ts";
 
+/** Whether a run needs its owner now: a gate, a step's question, or a blocked step. */
+export function workflowNeedsOwner(run: WorkflowRun | undefined): run is WorkflowRun {
+  return run?.status === "awaiting_approval" || run?.status === "awaiting_input" || run?.status === "blocked";
+}
+
 export function taskWorkflowSessionQueryKey(sessionId: string) {
   return ["task-workflow-session", sessionId] as const;
 }

@@ -1,0 +1,122 @@
+@layer relay {
+  .nodeLead {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .nodeText {
+    display: grid;
+    gap: var(--sp-0-5);
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .nodeName {
+    color: var(--ink-1);
+    font: var(--type-label);
+    letter-spacing: var(--type-label-track);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .nodeMeta {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1);
+    min-width: 0;
+    color: var(--ink-3);
+    font: var(--type-micro);
+    letter-spacing: var(--type-micro-track);
+  }
+
+  .nodeTrail {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: var(--sp-1-5);
+  }
+
+  .duration {
+    color: var(--ink-4);
+    font: var(--type-micro);
+    letter-spacing: var(--type-micro-track);
+    white-space: nowrap;
+  }
+
+  .badge {
+    padding: 0 var(--sp-1-5);
+    border: var(--hairline-soft);
+    border-radius: var(--r-1);
+    background: var(--surface-2);
+    color: var(--ink-3);
+    font: var(--type-micro);
+    letter-spacing: var(--type-micro-track);
+    white-space: nowrap;
+  }
+
+  .gateIcon {
+    flex: none;
+    color: var(--warn-badge);
+  }
+
+  .stepNum {
+    display: inline-grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    border: var(--hairline);
+    border-radius: var(--r-full);
+    background: var(--surface-2);
+    color: var(--ink-2);
+    font: var(--type-micro);
+    letter-spacing: var(--type-micro-track);
+  }
+
+  .icon {
+    flex: none;
+  }
+
+  .icon[data-state="done"] { color: var(--ok); }
+  .icon[data-state="waiting"] { color: var(--warn); }
+  .icon[data-state="blocked"] { color: var(--err); }
+  .icon[data-state="cancelled"] { color: var(--ink-4); }
+
+  .dot {
+    position: relative;
+    display: inline-block;
+    flex: 0 0 auto;
+    width: var(--dot-lg);
+    height: var(--dot-lg);
+    border-radius: var(--r-full);
+  }
+
+  .dotLive {
+    background: var(--live);
+  }
+
+  .dotLive::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: var(--r-full);
+    border: 1.5px solid var(--live);
+    opacity: var(--opacity-ghost);
+    transform: scale(1.5);
+    pointer-events: none;
+  }
+
+  .dotQueued {
+    border: 1.5px solid var(--ink-3);
+    background: transparent;
+  }
+
+  .dotPending {
+    border: 1.5px solid var(--line-1);
+    background: transparent;
+  }
+}

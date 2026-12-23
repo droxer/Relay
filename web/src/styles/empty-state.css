@@ -41,12 +41,6 @@
   color: var(--ink-2);
 }
 
-.relay-empty-avatar > .profile-image {
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-}
-
 .relay-empty-title {
   margin: 0;
   font: var(--type-title);
@@ -92,19 +86,6 @@
 /* Empty titles stay at the base 16px pane-title rung in every variant. The
    display-tier escalation read as a second page title beside the rail h1 —
    and louder than the 16px section header above a board. */
-
-/* Artifact ledgers retain their own illustration and compact side-pane scale. */
-.relay-empty--artifacts {
-  gap: var(--sp-2);
-  max-width: 360px;
-  padding: var(--sp-7) var(--sp-5);
-}
-
-.relay-empty--artifacts .relay-empty-illustration {
-  display: block;
-  width: 100%;
-  margin-bottom: var(--sp-3);
-}
 
 /* The new-thread landing is one centred entry: the brand mark in its tile,
    a two-tone heading, and the composer directly under them. The panel

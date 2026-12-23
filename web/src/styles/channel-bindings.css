@@ -1,0 +1,186 @@
+/* ── Bound Project Bot visual banner & binding controls ─────────────── */
+.adm-chat-bound-banner {
+  --tone: var(--ok);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  margin-top: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border: var(--sp-hairline) solid var(--tone-line);
+  border-radius: var(--r-2);
+  background: var(--tone-tint);
+}
+
+.adm-chat-bound-banner-info {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.adm-chat-bound-avatar {
+  width: var(--avatar-md);
+  height: var(--avatar-md);
+  border-radius: var(--r-2);
+  border: var(--hairline-soft);
+  background: var(--surface-1);
+  object-fit: cover;
+  flex: none;
+}
+
+.adm-chat-bound-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--ok);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+}
+
+.adm-chat-bound-identity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-1-5);
+  min-width: 0;
+}
+
+.adm-chat-bound-project-link {
+  color: var(--ink-1);
+  font: var(--type-name);
+  letter-spacing: var(--type-name-track);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adm-chat-bound-project-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.adm-chat-bound-bot-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--stroke-w) var(--sp-1-5);
+  border: var(--hairline-soft);
+  border-radius: var(--r-1);
+  background: var(--surface-1);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--size-channel-label);
+  line-height: var(--leading-subheading);
+  letter-spacing: var(--track-0);
+}
+
+.adm-chat-bound-summary {
+  color: var(--ok);
+  font-weight: 500;
+}
+
+.adm-chat-bind-hint {
+  margin: 0;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  line-height: var(--leading-normal);
+}
+
+.adm-chat-bind-select {
+  min-width: 220px;
+  max-width: 340px;
+  flex: 1 1 220px;
+}
+
+.adm-chat-bind-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-3);
+  border: var(--well-dashed);
+  border-radius: var(--r-2);
+  background: var(--surface-sheet);
+}
+
+.adm-chat-bind-empty p {
+  margin: 0;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  line-height: var(--leading-normal);
+}
+
+/* ── Identity links & allowed conversations split ───────────────────── */
+.adm-chat-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-6);
+  padding: var(--sp-5) 0;
+  border-top: var(--hairline-soft);
+  align-items: start;
+}
+
+.adm-chat-split > .adm-chat-section {
+  padding: 0;
+}
+
+.adm-chat-split > .adm-chat-section + .adm-chat-section {
+  border-top: none;
+}
+
+.adm-chat-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.adm-chat-rows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: 44px;
+  padding: var(--sp-2) 0;
+  border-bottom: var(--hairline-soft);
+}
+
+.adm-chat-rows li:last-child {
+  border-bottom: none;
+}
+
+.adm-chat-rows small {
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adm-chat-rows-empty {
+  margin: 0;
+  padding: var(--sp-3);
+  border: var(--well-dashed);
+  border-radius: var(--r-2);
+  color: var(--ink-4);
+  font: var(--type-meta);
+  text-align: center;
+}
+
+.adm-chat-rows button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: var(--control-h-xs);
+  border-radius: var(--r-2);
+  cursor: pointer;
+}

@@ -1,5 +1,7 @@
 "use client";
 
+import "../styles/features/agent-meta.css";
+import "../styles/features/roster-layout.css";
 import "../styles/features/agents.css";
 
 
@@ -86,8 +88,8 @@ function RosterRow({
               name={agent.displayName}
             />
           </span>
-          <span className="agents-roster-row-main">
-            <span className="agents-roster-row-title">
+          <span className="agents-roster-row-main label-stack">
+            <span className="agents-roster-row-title inline-cluster min-w-0">
               <span className="agents-roster-row-name">{agent.displayName}</span>
             </span>
             <AgentRoleMeta identity={agent} />

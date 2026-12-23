@@ -40,7 +40,7 @@ export function TaskStatusTimeline({ task, markers, actions }: {
 
   return (
     <section className="task-status" aria-label={t("thread.lifecycle.label")}>
-      <div className="task-status-head" data-status={task.status}>
+      <div className="task-status-head inline-cluster min-w-0" data-status={task.status}>
         <TaskStatusIcon status={task.status} className="task-status-head-icon" />
         <span className="task-status-now">{t(`backlog.statuses.${task.status}`)}</span>
         <a
@@ -64,7 +64,7 @@ export function TaskStatusTimeline({ task, markers, actions }: {
             <li key={marker.id} className="task-status-step">
               <TaskStatusIcon status={marker.to} className="task-status-step-icon" />
               <span className="task-status-step-label" title={marker.reason}>{lifecycleLabel(marker, t)}</span>
-              <span className="task-status-step-meta">
+              <span className="task-status-step-meta muted-meta whitespace-nowrap">
                 {marker.actor === "relay" ? null : <>{t(`thread.lifecycle.by_${marker.actor}`)}{" · "}</>}
                 <time className="tnum" dateTime={marker.timestamp}>{historyTime(marker.timestamp, i18n.language)}</time>
               </span>

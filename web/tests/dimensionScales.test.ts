@@ -1,3 +1,4 @@
+import { readStyleSource } from "./readStyleSource.js";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { describe, it } from "node:test";
@@ -43,7 +44,7 @@ function findRepoRoot(): string {
 const repoRoot = findRepoRoot();
 const stylesDir = path.join(repoRoot, STYLES_DIR);
 const srcDir = path.join(repoRoot, "web", "src");
-const palette = readFileSync(path.join(repoRoot, MARKER), "utf8");
+const palette = readStyleSource(path.join(repoRoot, MARKER));
 
 const stripComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "");
 const stripTsComments = (text: string) =>
@@ -133,7 +134,7 @@ describe("control height ladder", () => {
   });
 
   it("keeps compact desktop controls and expands targets on touch", () => {
-    const touch = readFileSync(path.join(stylesDir, "tokens", "base.css"), "utf8")
+    const touch = readStyleSource(path.join(stylesDir, "tokens", "base.css"))
       .match(/--touch-target:\s*(\d+)px;/)?.[1];
     assert.ok(touch, "--touch-target is not declared");
     assert.equal(token("--control-h"), 36);

@@ -1,5 +1,4 @@
 import "../styles/features/thread.css";
-import "../styles/features/project-page.css";
 import {
   ActionEdit,
   ActionPin,
@@ -22,7 +21,7 @@ import { runtimeLabel } from "../lib/runtimeLabel";
 import { AvatarStack } from "./AvatarStack";
 import { AgentMark } from "./AgentMark";
 import { IdentityMark } from "./IdentityMark";
-import { ProfileImage } from "./ProfileImagePicker";
+import { ProfileImage } from "./ProfileImage";
 import { formatThreadStamp } from "../lib/threadStamp";
 import { queuedRun, queueWaitLabel, shownExecutionPhase } from "../lib/queuedRun";
 import { Button } from "@/components/ui/button";
@@ -253,7 +252,7 @@ export const ThreadRow = memo(function ThreadRow({
             ) : null}
           </span>
           {subline || faces.length > 0 ? (
-            <span className="conversation-foot">
+            <span className="conversation-foot inline-cluster justify-between min-w-0">
               {subline ? (
                 /* One muted line of words: status first, then where the work
                    lives. The tone is drawn once, by the title's status icon. */

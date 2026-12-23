@@ -1,6 +1,6 @@
 "use client";
-import "../styles/features/tasks-workspace.css";
 
+import "../styles/features/tasks-workspace.css";
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useUpdateTaskMutation } from "../hooks/mutations/useTaskMutations";

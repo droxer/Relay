@@ -1,2 +1,327 @@
-@import "./responsive/shell.css";
-@import "./responsive/mobile.css";
+@import "./responsive-topbar.css";
+@import "./responsive-routes.css";
+
+@media (max-width: 820px) {
+  /* The tab bar, Linear's way: a flat strip of glyph-over-label tabs with
+     no plates. The active tab is told apart by ink alone — full-strength
+     icon and label against the muted rest — so the bar never carries a
+     second "selected" shape (the old boxed tile, accent tick, AND the
+     desktop rail's left accent bar all stacked on one tab). */
+  .sidenav-panel {
+    grid-row: 3;
+    position: relative;
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 0;
+    min-height: 0;
+    padding: 0 max(var(--safe-right), var(--sp-1)) var(--safe-bottom) max(var(--safe-left), var(--sp-1));
+    border-top: var(--hairline-soft);
+    border-right: 0;
+    background: var(--surface-0);
+    overflow: hidden;
+  }
+
+  .sidenav-brand-row,
+  .sidenav-bottom,
+  .sidenav-group-label,
+  .sidenav-tooltip {
+    display: none;
+  }
+
+  .sidenav-nav,
+  .sidenav-panel[data-expanded="true"] .sidenav-nav {
+    flex: 1 0 auto;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 0;
+    /* The tabs share the width and ellipsize: a `max-content` floor here once
+       pushed More — the only route to Admin — off a 390px screen. */
+    min-width: 0;
+    width: 100%;
+  }
+
+  .sidenav-group,
+  .sidenav-panel[data-expanded="true"] .sidenav-group {
+    display: contents;
+  }
+
+  /* Scoped through the panel so it outranks the coarse-pointer 44px square
+     in a11y.css: a tab is a column of the strip, not a square button. */
+  .sidenav-panel .sidenav-btn,
+  .sidenav-panel[data-expanded="true"] .sidenav-btn {
+    position: relative;
+    width: auto;
+    min-width: 0;
+    height: var(--tabbar-h);
+    /* Five equal columns (Home, Activities, Tasks, Projects, More): Automations
+       lives in More so every tab gets an even ~76px column on a 390px screen
+       with balanced glyph spacing and zero label truncation. */
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--sp-0-5);
+    padding: var(--sp-1) var(--sp-0-5) 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    text-align: center;
+    white-space: normal;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .sidenav-btn:hover,
+  .sidenav-btn.active,
+  .sidenav-btn.active:hover {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  /* Ink is the whole selection signal, so the two states sit far apart on
+     the ramp. Through the panel to outrank the expanded-rail selectors. */
+  .sidenav-panel .sidenav-btn:not(.active) { color: var(--ink-4); }
+
+  .sidenav-panel .sidenav-btn.active,
+  .sidenav-panel .sidenav-btn.active:hover {
+    color: var(--ink-1);
+  }
+
+  /* Touch feedback: the tab dims under the finger — the press reads at once,
+     without a plate appearing behind the glyph. `filter`, not `opacity`:
+     the tab's entrance animation holds opacity with fill-mode forwards. */
+  .sidenav-panel .sidenav-btn:active {
+    filter: opacity(var(--opacity-pressed));
+  }
+
+  /* The desktop rail's left accent bar is a vertical-list cue; on a
+     horizontal strip it read as a stray accent line beside the tab. */
+  .sidenav-btn.active::after {
+    display: none;
+  }
+
+  .messenger-shell .sidenav-btn {
+    --rise-from: var(--rise-sm);
+
+    opacity: 0;
+    animation: rise var(--t-fast) var(--ease) forwards;
+  }
+
+  /* Per group, for the same reason as the desktop label stagger in
+     sidenav.css: .sidenav-group restarts :nth-child() even under
+     `display: contents`, so a per-button ladder never counted past the
+     largest group. */
+  .messenger-shell .sidenav-nav .sidenav-group:nth-child(1) .sidenav-btn { animation-delay: calc(var(--t-stagger) * 1); }
+  .messenger-shell .sidenav-nav .sidenav-group:nth-child(2) .sidenav-btn { animation-delay: calc(var(--t-stagger) * 2); }
+  .messenger-shell .sidenav-nav .sidenav-group:nth-child(3) .sidenav-btn { animation-delay: calc(var(--t-stagger) * 3); }
+  .messenger-shell .sidenav-nav .sidenav-group:nth-child(4) .sidenav-btn { animation-delay: calc(var(--t-stagger) * 4); }
+
+  /* Keep work destinations together on phones. Operational and management
+     destinations remain available through More without crushing their labels.
+     Specificity, not !important: through the shell and panel, plus the button
+     class, this outranks every `.sidenav-btn` display rule in sidenav.css (the
+     strongest is `.sidenav-panel[data-expanded="true"] .sidenav-btn`, 0-3-0)
+     and the shell-scoped mobile tab rules above it. */
+  .messenger-shell .sidenav-panel .sidenav-btn.sidenav-secondary-item,
+  .messenger-shell .sidenav-panel .sidenav-overflow-item {
+    display: none;
+  }
+
+  /* Matches the desktop hide rule's specificity (sidenav.css, end of file);
+     this file loads later so the mobile tab wins. display:flex to match the
+     column icon-over-label layout of the other bottom tabs. */
+  .sidenav-panel .sidenav-btn.sidenav-more-btn {
+    display: flex;
+  }
+
+  .sidenav-btn .sidenav-label,
+  .sidenav-panel[data-expanded="true"] .sidenav-btn .sidenav-label {
+    position: static;
+    width: 100%;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    clip-path: none;
+    color: inherit;
+    font-size: var(--fs-1);
+    font-weight: 500;
+    line-height: var(--leading-display);
+    letter-spacing: var(--track-0);
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 0 1 auto;
+    opacity: 1;
+    transition: none;
+  }
+
+  /* Home's count rides the glyph's top-right corner, clear of the tab bar's
+     top hairline. Through the panel to outrank the expanded-rail placement. */
+  .sidenav-panel .sidenav-btn .sidenav-count {
+    top: var(--sp-1);
+    right: auto;
+    left: calc(50% + var(--sp-1));
+    transform: none;
+  }
+
+  .thread-panel,
+  .chat-panel,
+  .channels-page,
+  .workspace-page,
+  .backlog-page,
+  .routine-page,
+  .agents-page,
+  .teams-page,
+  .computer-page,
+  .connections-page,
+  .skills-page,
+  .settings-page,
+  .admin-console {
+    grid-row: 2;
+    min-height: 0;
+  }
+
+  .messenger-shell[data-mobile-view="threads"] .thread-panel {
+    display: grid;
+  }
+
+  .messenger-shell[data-mobile-view="threads"] .chat-panel {
+    display: none;
+  }
+
+  .messenger-shell[data-mobile-view="chat"] .thread-panel {
+    display: none;
+  }
+
+  .messenger-shell[data-mobile-view="chat"] .chat-panel {
+    display: grid;
+  }
+
+  .thread-panel {
+    border-right: 0;
+  }
+
+  /* The rail's create action is portaled into the top bar here, as every
+     other list's is (agents, teams, skills, backlog), so the header band —
+     title already hidden by the rule above — would hold nothing at all. The
+     rail keeps its filter band over the list, the same two-part shape the
+     other three rosters show on a phone. */
+  .thread-panel-inner {
+    padding: 0;
+  }
+
+  #thread-panel .page-header {
+    display: none;
+  }
+
+  #thread-panel .list-filter-bar {
+    padding: var(--sp-2) var(--sp-3);
+  }
+
+  /* A filled search field, Linear's phone grammar: the bare input read as a
+     placeholder floating over the list rather than a control. */
+  #thread-panel .list-filter-search,
+  .agents-roster .list-filter-search,
+  .teams-roster .list-filter-search,
+  .skills-list .list-filter-search {
+    min-height: var(--touch-target);
+    padding-inline: var(--sp-3);
+    border-radius: var(--r-2);
+    background: var(--control-fill);
+  }
+
+  /* Keep the project picker quiet beside the filled search, with the same
+     thumb-height target even though its resting chrome is transparent. */
+  #thread-panel .list-filter-select {
+    /* A long project name truncates before the search loses its placeholder. */
+    max-width: 40%;
+    height: var(--touch-target);
+    border-color: transparent;
+    border-radius: var(--r-2);
+  }
+
+  /* Rail groups sit one step apart on a phone rather than a full section
+     rung. */
+  .conversation-group + .conversation-group {
+    margin-top: var(--sp-3);
+  }
+
+  /* No .chat-header / .chat-title overrides at this tier: the header only
+     renders inside the chat panel, which shows only in the "chat" mobile view,
+     where the top bar replaces the header (see the top of this block). */
+
+  .transcript-inner {
+    padding: var(--sp-5) var(--sp-4) var(--sp-6);
+  }
+
+  /* Bottom tab bar already owns safe-area-inset-bottom. Composer sits above
+     it, so a second inset here creates a dead band on notched phones. */
+  .composer {
+    --composer-inline: var(--sp-4);
+    --composer-pad-x: var(--sp-3);
+    padding: var(--sp-3) var(--composer-pad-x) var(--sp-4);
+  }
+
+  /* Inside an open conversation the tab bar steps aside, as it does on a
+     pushed screen in Linear's app: the top bar's back control is the way
+     out, and the composer gets the bottom edge — and so takes over the
+     safe-area inset the bar was holding. */
+  .messenger-shell[data-mobile-chat] .sidenav-panel {
+    display: none;
+  }
+
+  .messenger-shell[data-mobile-chat] .composer {
+    padding-bottom: max(var(--safe-bottom), var(--sp-4));
+  }
+
+  .composer-footer {
+    align-items: flex-end;
+    gap: var(--sp-2);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .messenger-shell .sidenav-btn {
+      opacity: 1;
+    }
+  }
+}
+
+/* A landscape phone cannot hold the centred new-thread composition. Let the
+   whole draft screen scroll, with its context in flow, rather than clipping
+   the greeting above the viewport or leaving the computer below it. */
+@media (max-width: 820px) and (max-height: 500px) {
+  .messenger-shell[data-mobile-view="chat"] .chat-panel--landing {
+    grid-template-rows: auto auto;
+    align-content: start;
+    overflow-y: auto;
+  }
+
+  .chat-panel--landing .transcript {
+    overflow: visible;
+  }
+
+  .chat-panel--landing .transcript-inner {
+    min-height: 0;
+    padding-block: var(--sp-4);
+  }
+
+  .chat-panel--landing .transcript-empty-mark {
+    display: none;
+  }
+
+  .chat-panel--landing .transcript-empty-title,
+  .chat-panel--landing .transcript-empty-prompt {
+    font: var(--type-title);
+    letter-spacing: var(--type-title-track);
+  }
+
+  .chat-panel--landing .composer-textarea {
+    min-height: 72px;
+  }
+
+  .chat-panel--landing .composer-meta {
+    position: static;
+    margin-top: var(--sp-2);
+  }
+}

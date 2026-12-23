@@ -1,12 +1,11 @@
+import { readStyleSource } from "./readStyleSource.js";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { resolve } from "node:path";
-import { readStylesheet } from "./readStylesheet.ts";
 
 import { activityChartMetrics } from "../src/lib/activityChart.ts";
 
-const readWeb = (path: string) => path.endsWith(".css") ? readStylesheet(resolve("web", path)) : readFileSync(resolve("web", path), "utf8");
+const readWeb = (path: string) => readStyleSource(resolve("web", path));
 
 describe("reviewed design regressions", () => {
   it("keeps record detail tabs visible on mobile routes", () => {
@@ -306,7 +305,15 @@ describe("reviewed design regressions", () => {
 });
 
 describe("team and workflow tokens", () => {
-  const workflow = readWeb("src/styles/workflow.css");
+  const workflow = [
+    "styles/workflow.css",
+    "styles/workflow-editor.css",
+    "styles/workflow-library.css",
+    "styles/workflow-progress.css",
+    "styles/workflow-task.css",
+    "styles/workflow-detail.css",
+    "components/workflow/WorkflowGraph.module.css",
+  ].map((file) => readWeb(`src/${file}`)).join("\n");
   const collab = readWeb("src/styles/collab-style.css");
 
   it("draws marks and rails from tokens, not raw values", () => {
@@ -330,7 +337,7 @@ describe("team and workflow tokens", () => {
 });
 
 describe("project discussions tokens and styles", () => {
-  const styles = readWeb("src/styles/project-page.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const styles = readWeb("src/styles/project-discussions.css").replace(/\/\*[\s\S]*?\*\//g, "");
   const panel = readWeb("src/components/ProjectDiscussionsPanel.tsx");
   const page = readWeb("src/components/ProjectWorkspacePage.tsx");
 

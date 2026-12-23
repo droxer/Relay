@@ -123,7 +123,7 @@ function DefaultAgentsDialog({
           <DialogDescription id={descriptionId} className="dialog-message" render={<p />}>
             {t("default_agents.body", { count: offer.executorKinds.length })}
           </DialogDescription>
-          <ul className="default-agents-list" aria-label={t("default_agents.runtimes")}>
+          <ul className="default-agents-list flex flex-col gap-(--sp-1) m-0 p-0 list-none" aria-label={t("default_agents.runtimes")}>
             {offer.executorKinds.map((kind) => {
               const checkboxId = `default-agent-${kind}`;
               return (

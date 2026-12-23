@@ -51,7 +51,7 @@ export function UserPasswordReset({ open, userId }: { open: boolean; userId: str
     : null;
 
   return (
-    <section className="adm-provision-section" aria-labelledby="adm-edit-emp-password">
+    <section className="adm-provision-section flex flex-col gap-(--sp-5)" aria-labelledby="adm-edit-emp-password">
       <header className="adm-provision-section-head">
         <h3 id="adm-edit-emp-password" className="adm-provision-section-title">
           {t("admin.v2.section_password")}

@@ -1,4 +1,4 @@
-@layer theme, base, components, utilities, relay, relay-overrides;
+@layer theme, base, components, utilities, relay, relay-overrides, relay-motion;
 
 @import "tailwindcss";
 
@@ -20,6 +20,7 @@
      token overrides (login's --action, a11y's --focus-outline) resolve exactly
      as before. Native touch and responsive overrides use the later
      `relay-overrides` layer, so lazy route loading cannot reverse their priority.
+     The final relay-motion layer respects reduced motion even on mobile.
 
    Shared primitives own their paint in utilities; keep native resets and
    surface rules from matching those properties. Increasing a utility's
@@ -42,3 +43,4 @@
 @import "./styles/auth-gate.css" layer(relay);
 @import "./styles/landing.css" layer(relay);
 @import "./styles/a11y.css" layer(relay-overrides);
+@import "./styles/reduced-motion.css" layer(relay-motion);

@@ -1,5 +1,6 @@
 "use client";
 
+import styles from "./ProjectDashboard.module.css";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getProject, RelayApiError } from "../api";
@@ -62,27 +63,27 @@ export function ProjectContextSuggestions({
   }
 
   return (
-    <section className="project-settings-section project-dashboard-panel" aria-labelledby="project-context-suggestions">
+    <section className={`project-settings-section ${styles.panel}`} aria-labelledby="project-context-suggestions">
       <header className="project-settings-head">
-        <h2 id="project-context-suggestions" className="workspace-dossier-section-title project-dashboard-panel-title">
+        <h2 id="project-context-suggestions" className="workspace-dossier-section-title section-caption inline-cluster">
           {t("project.context_suggestions")}
-          <span className="project-dashboard-count tnum">{suggestions.length}</span>
+          <span className={`${styles.count} tnum`}>{suggestions.length}</span>
         </h2>
-        <p className="project-settings-hint">{t("project.context_suggestions_hint")}</p>
+        <p className="project-settings-hint body-hint">{t("project.context_suggestions_hint")}</p>
       </header>
-      <ul className="project-dashboard-suggestions">
+      <ul className={styles.suggestions}>
         {suggestions.map((suggestion) => (
-          <li key={suggestion.id} className="project-dashboard-suggestion">
+          <li key={suggestion.id} className={styles.suggestion}>
             <p className="project-setup-rationale">{suggestion.text}</p>
             {suggestion.evidence || (onOpenThread && suggestion.threadId) ? (
-              <p className="project-settings-hint project-dashboard-suggestion-meta">
+              <p className={`project-settings-hint body-hint ${styles.suggestionMeta}`}>
                 {suggestion.evidence ? (
                   <span>{t("project.context_suggestion_evidence", { evidence: suggestion.evidence })}</span>
                 ) : null}
                 {onOpenThread && suggestion.threadId ? (
                   <button
                     type="button"
-                    className="project-dashboard-suggestion-source"
+                    className={styles.suggestionSource}
                     onClick={() => onOpenThread(suggestion.threadId)}
                   >
                     {t("project.context_suggestion_source")}
@@ -91,8 +92,8 @@ export function ProjectContextSuggestions({
               </p>
             ) : null}
             {readOnly ? null : (
-              <div className="project-dashboard-suggestion-actions">
-                <span className="project-settings-actions">
+              <div className={styles.suggestionActions}>
+                <span className="project-settings-actions flex justify-end gap-(--sp-2)">
                   <Button
                     type="button"
                     variant="ghost"

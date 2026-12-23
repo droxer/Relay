@@ -1,0 +1,39 @@
+@layer relay {
+  .strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border: var(--hairline);
+    border-radius: var(--r-3);
+    background: var(--surface-1);
+    overflow: hidden;
+  }
+
+  .strip[role="list"] {
+    margin: var(--sp-5) 0 0;
+    border: var(--hairline-soft);
+    border-radius: var(--r-2);
+    background: var(--surface-sheet);
+  }
+
+  .strip > * {
+    min-width: 0;
+  }
+
+  .strip > * + * {
+    border-left: var(--hairline-soft);
+  }
+
+  @media (max-width: 640px) {
+    .strip {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .strip > :nth-child(odd) {
+      border-left: none;
+    }
+
+    .strip > :nth-child(n + 3) {
+      border-top: var(--hairline-soft);
+    }
+  }
+}

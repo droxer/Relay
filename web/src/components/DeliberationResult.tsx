@@ -10,7 +10,7 @@ import { relayApiEndpoint } from "../lib/apiOrigin";
 import type { AgentName, RelaySession } from "../types";
 import { ActionImport, DisclosureChevron, ICON } from "./icons";
 import { IdentityMark } from "./IdentityMark";
-import { ProfileImage } from "./ProfileImagePicker";
+import { ProfileImage } from "./ProfileImage";
 import { StateMark, type StateTone } from "./StateMark";
 
 type AdjudicationStatus = "consensus" | "decided" | "unresolved";
@@ -180,7 +180,7 @@ export function DeliberationResult({
     const url = relayApiEndpoint(`/threads/${encodeURIComponent(threadId)}/deliberations/${encodeURIComponent(item.id)}/export`);
     return (
       <div key={item.id} className="deliberation-export-row">
-        <span className="deliberation-export-label">{t("deliberation.export", { number: item.number })}</span>
+        <span className="deliberation-export-label meta-text tabular-nums">{t("deliberation.export", { number: item.number })}</span>
         <div className="deliberation-export-links">
           {!group && Array.from({ length: item.count }, (_, index) => (
             <a key={index} className="deliberation-export-link" href={`${url}?ballot=${index + 1}`} download>
@@ -204,7 +204,7 @@ export function DeliberationResult({
       <header className="deliberation-result-head">
         <h3 className="deliberation-result-title">{t("deliberation.result")}</h3>
         {parsed?.roundNumber ? (
-          <span className="deliberation-result-round">
+          <span className="deliberation-result-round meta-text tabular-nums">
             {t("deliberation.round", { number: parsed.roundNumber })}
           </span>
         ) : null}
@@ -220,13 +220,13 @@ export function DeliberationResult({
           </Badge>
         ) : null}
         {parsed?.adviceOnly ? (
-          <span className="deliberation-result-advice">{t("deliberation.advice_only")}</span>
+          <span className="deliberation-result-advice ms-auto meta-text">{t("deliberation.advice_only")}</span>
         ) : null}
       </header>
 
       {participants.length > 0 ? (
         <div className="deliberation-roster">
-          <span className="deliberation-roster-label">{t("deliberation.participants")}</span>
+          <span className="deliberation-roster-label meta-text flex-none">{t("deliberation.participants")}</span>
           <ul className="deliberation-roster-list" aria-label={t("deliberation.participants")}>
             {participants.map((participant) => (
               <li
@@ -281,13 +281,13 @@ export function DeliberationResult({
         </p>
       ) : null}
 
-      {summary ? <p className="deliberation-result-note">{t("deliberation.evidence")}</p> : null}
+      {summary ? <p className="deliberation-result-note meta-text m-0">{t("deliberation.evidence")}</p> : null}
 
       {latest ? (
         <div className="deliberation-exports">
           {downloads(latest)}
           {discussions.length > 1 ? (
-            <details className="deliberation-earlier">
+            <details className="deliberation-earlier grid gap-(--sp-2) min-w-0">
               <summary>
                 <DisclosureChevron size={ICON.xs} aria-hidden="true" />
                 <span>{t("deliberation.earlier")}</span>

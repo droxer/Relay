@@ -60,15 +60,15 @@ export function HomeSetupPanel({ setup, computersHref, agentsHref, onOpenCompute
   return (
     <section className="home-card" aria-labelledby="home-setup-title">
       <CardHeader id="home-setup-title" title={t("home.setup.title")} />
-      <ul className="home-list home-setup">
+      <ul className="home-list m-0 p-0 list-none home-setup">
         {cells.map((cell) => (
           <li key={cell.key} data-cell={cell.key}>
             <HomeLink className="home-count home-setup-cell" href={cell.href} onOpen={cell.onOpen}>
               <span className="sr-only">{cell.spoken}</span>
-              <span className="home-count-number tnum" aria-hidden="true">
+              <span className="home-count-number tnum metric-number" aria-hidden="true">
                 {cell.ready}<span className="home-setup-total">/{cell.total}</span>
               </span>
-              <span className="home-count-label" aria-hidden="true">{cell.label}</span>
+              <span className="home-count-label meta-text wrap-anywhere" aria-hidden="true">{cell.label}</span>
               {cell.note ? <span className="home-setup-note" data-tone={cell.note.tone}>{cell.note.text}</span> : null}
             </HomeLink>
           </li>

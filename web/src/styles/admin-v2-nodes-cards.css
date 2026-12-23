@@ -1,0 +1,275 @@
+/* Admin console — the NODES / fleet view: node list rows, node cards, the
+   fixed action slots on a card, and the presence chrome that says whether a
+   computer is reachable and whether the agents on it can take work. */
+
+/* ── Node list (list view) — a TanStack-driven shadcn table now; what
+   remains here are the inner cell vocabularies. ─────────────────────── */
+
+/* Column tracks for the per-band node tables. Lengths, not scale steps —
+   the design grid bans arbitrary bracket values in component classes.
+   The grouped tables use fixed layout (list-group.css): identity takes the
+   largest share, actions a fixed track, and user and runtimes split the rest
+   — the same x in every band. */
+.adm-node-col-identity { width: 32%; }
+.adm-node-col-user { width: 20%; }
+.adm-node-col-actions { width: 5rem; }
+
+.adm-node-row-identity .adm-node-card-name,
+.adm-node-row-identity .adm-node-card-handle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Ownership glyph leading a list row — bare, no tile. The glyph is the kind
+   (cloud / laptop / pending ring); its name is the glyph's title. */
+.adm-node-row-mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--ink-3);
+}
+
+.adm-node-row-mark[data-ownership="managed"] {
+  color: var(--ink-2);
+}
+
+.adm-node-row-agents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.adm-node-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-1);
+}
+
+/* The owner cell holds the shared owner mark (NodeOwner); it only clips. */
+.adm-node-row-user {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Owner first, kind trailing — one line that ellipsises rather than wraps,
+   so every card in a row keeps the same rhythm. The kind gives way first. */
+.adm-node-meta {
+  display: flex;
+  /* Owner and kind wrap onto two lines before either one ellipsizes: a
+     291px card printed "Marcus L… @mar… Local comp…" rather than any one
+     fact in full. */
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-1) var(--sp-3);
+  min-width: 0;
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  color: var(--ink-3);
+}
+
+.adm-node-meta-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.adm-node-meta-icon {
+  flex: none;
+}
+
+/* Whose a computer is: a monogram tile and the name. The tile is
+   the user-avatar's shape at chip scale, without its status pip — presence
+   belongs to the computer, not to its owner. */
+.adm-node-owner {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 auto;
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
+}
+
+.adm-node-owner-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--avatar-xs);
+  height: var(--avatar-xs);
+  border-radius: var(--r-1);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 var(--sp-hairline) var(--line-2);
+  color: var(--ink-1);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+}
+
+/* Nobody holds it, or the console has no record of who does: a hollow tile
+   and muted copy, so the gap reads as a state rather than as missing data. */
+.adm-node-owner:not([data-owner="user"]) .adm-node-owner-mark {
+  background: transparent;
+  box-shadow: none;
+  border: var(--well-dashed);
+  color: var(--ink-3);
+}
+
+.adm-node-owner:not([data-owner="user"]) .adm-node-owner-name {
+  color: var(--ink-3);
+}
+
+/* The card is three quiet lines — identity, kind/owner, runtimes — so it no
+   longer needs a fixed frame with a clipping body: every computer card has
+   the same rows, and the grid stretches a row to its tallest card anyway. */
+.adm-node-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  /* The card recipe (ui/card.tsx): --sp-4/--sp-5 padding on the --surface-1 card
+     plane — balanced vertical rhythm across peer fleet and user cards. */
+  padding: var(--sp-4) var(--sp-5);
+  border: var(--hairline);
+  border-radius: var(--r-3);
+  background: var(--surface-1);
+  transition: border-color var(--t-fast) var(--ease);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 128px;
+}
+
+/* Hover strengthens the hairline, same as the Card primitive's interactive
+   variant (--line-strong), instead of hand-mixing an action tint. */
+.adm-node-card:hover {
+  border-color: var(--line-strong);
+}
+
+.adm-node-profile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--hairline-soft);
+  border-radius: var(--r-2);
+  background: var(--surface-1);
+  font-size: var(--fs-2);
+  line-height: var(--leading-snug);
+}
+
+.adm-node-profile.is-compact {
+  padding-top: 0;
+  margin-bottom: var(--sp-3);
+}
+
+/* Node cards keep the profile compact and hide locality, so the bordered
+   drawer container would leave a large empty box. Drop that wrapper chrome;
+   drawer usage keeps the framed treatment and full labels. */
+.adm-node-card .adm-node-profile {
+  flex: none;
+  padding: 0;
+  border: none;
+  background: transparent;
+  border-radius: 0;
+}
+
+/* Ownership badge — identity, never status. Micro-caps + icon set the badge
+   apart from agent chips (vendor mark + lowercase name) and status pills
+   (tone dot + word). Both computer kinds share one hairline chip: the avatar
+   mark above already tints "Relay runs this", so a second filled slab here
+   only competed with the status pill for the loudest thing on the card.
+   Ownership now separates by glyph and by icon ink, and the status
+   brightness tiers stay reserved for health. */
+.adm-node-profile-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: 20px;
+  padding: 0 var(--sp-2);
+  border: var(--sp-hairline) solid transparent;
+  border-radius: var(--r-2);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+  white-space: nowrap;
+}
+
+.adm-node-profile-icon {
+  flex-shrink: 0;
+  /* Full opacity — the glyph is the ownership signal now, not decoration. */
+  opacity: 1;
+}
+
+.adm-node-profile-kind[data-kind="managed"],
+.adm-node-profile-kind[data-kind="local"] {
+  color: var(--ink-2);
+  border-color: var(--line-1);
+  background: var(--surface-2);
+}
+
+/* Cloud ownership reads through the mark: one ink step up on the glyph only,
+   so the chip stays as quiet as a local computer's. */
+.adm-node-profile-kind[data-kind="managed"] .adm-node-profile-icon {
+  color: var(--ink-2);
+}
+
+.adm-node-profile-kind[data-kind="pending"] {
+  /* ink-3, not ink-4 — pending is a meaningful state and 11px caps needs
+     the AA 4.5:1 floor in both themes. */
+  color: var(--ink-3);
+  border-color: var(--line-1);
+  border-style: dashed;
+  background: transparent;
+}
+
+.adm-node-profile-sep {
+  color: var(--ink-3);
+}
+
+.adm-node-profile-sandbox {
+  font-size: var(--fs-2);
+  color: var(--ink-2);
+}
+
+.adm-node-profile-locality {
+  font-size: var(--fs-2);
+  color: var(--ink-3);
+}
+
+/* Wraps, and identity carries a flex-basis floor. Held on one line the status
+   column took its width first and the identity column absorbed the whole
+   shortfall, so a card's PRIMARY label truncated to keep a secondary pill
+   inline ("Tomás Lindqvist" rendered as "Tomás Lind…"). Below the floor the
+   status column drops to its own line instead. */
+.adm-node-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sp-2) var(--sp-3);
+  /* Identity is never the part that gives: inside a fixed-height card the
+     body absorbs the pressure, the header keeps its full size. */
+  flex: none;
+}
+
+/* Neutral owner monogram — the identity anchor. Node health is carried
+   by the status pill's tone dot, not by tinting the avatar (semantic
+   colors are text/dot only, never background fills). */
+.adm-node-avatar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+  border-radius: var(--r-2);
+  color: var(--ink-3);
+  background: var(--surface-2);
+  border: var(--hairline);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+}

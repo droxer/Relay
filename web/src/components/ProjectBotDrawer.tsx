@@ -137,7 +137,7 @@ export function ProjectBotDrawer({
   const settings = <>
     {channelField}
     <div className="routine-toggle">
-      <span className="routine-toggle-text">
+      <span className="routine-toggle-text label-stack">
         {t("reports.master")}
         <a className="adm-form-hint" href={`/projects/${initial.id}?tab=automations`}>
           {t("reports.manage", { count: reports?.count ?? 0 })}
@@ -181,11 +181,11 @@ function ProjectChannelRow({
       <div className="project-bot-channel-info">
         <ProviderAvatar provider={provider} />
         <div className="project-bot-channel-text">
-          <span className="project-bot-channel-name">{label}</span>
+          <span className="project-bot-channel-name primary-name truncate">{label}</span>
           {singleConnection ? (
-            <span className="project-bot-channel-meta">{singleConnection.name}</span>
+            <span className="project-bot-channel-meta truncate meta-text">{singleConnection.name}</span>
           ) : staleSelected && effectiveValue === selected ? (
-            <span className="project-bot-channel-meta project-bot-channel-meta--warn">
+            <span className="project-bot-channel-meta truncate meta-text project-bot-channel-meta--warn">
               {t("admin.v2.channel_inactive")}
             </span>
           ) : null}
@@ -193,7 +193,7 @@ function ProjectChannelRow({
       </div>
 
       {!hasOptions ? (
-        <span className="project-bot-channel-unavailable">{t("admin.v2.channel_off")}</span>
+        <span className="project-bot-channel-unavailable muted-meta whitespace-nowrap">{t("admin.v2.channel_off")}</span>
       ) : singleConnection && singleBoundElsewhere && singleConnection.boundProject ? (
         <span
           className="project-bot-channel-bound-pill"
@@ -238,10 +238,10 @@ function ProjectChannelRow({
                 : null;
               return (
                 <SelectItem key={item.id} value={item.id} disabled={boundElsewhere}>
-                  <span className="project-bot-channel-option">
-                    <span className="project-bot-channel-option-name">{connectionLabel(item)}</span>
+                  <span className="project-bot-channel-option label-stack">
+                    <span className="project-bot-channel-option-name truncate">{connectionLabel(item)}</span>
                     {boundLabel ? (
-                      <span className="project-bot-channel-bound-tag">{boundLabel}</span>
+                      <span className="project-bot-channel-bound-tag truncate muted-meta">{boundLabel}</span>
                     ) : null}
                   </span>
                 </SelectItem>

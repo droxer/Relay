@@ -309,7 +309,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
               out here — the sixth copy of the radio pattern in this app.
               The shared group owns all of it; what is left is the card. */}
           <RadioGroup
-            className="create-agent-runtime-picker"
+            className="create-agent-runtime-picker grid grid-cols-2 gap-(--sp-2)"
             aria-labelledby={runtimeLabelId}
             aria-required="true"
             aria-invalid={Boolean(fieldErrors.executorKind) || undefined}
@@ -328,7 +328,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
                   className={`create-agent-runtime-option${selected ? " is-selected" : ""}`}
                   aria-label={agentLabel(kind)}
                 >
-                  <span className="create-agent-runtime-mark" aria-hidden="true">
+                  <span className="create-agent-runtime-mark inline-flex items-center justify-center text-(--ink-2)" aria-hidden="true">
                     <AgentMark agent={kind} size={ICON.xl} />
                   </span>
                   {/* Only ready runtimes are offered, so a "Ready" line under
