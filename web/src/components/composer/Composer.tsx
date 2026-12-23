@@ -121,7 +121,7 @@ const ComposerView = forwardRef<ComposerHandle, {
   onRuntimeNodeChange: (nodeId: string) => void;
   running: boolean;
   permissionMode?: ThreadPermissionMode;
-  reservePermissionMode?: boolean;
+  reserveThreadControls?: boolean;
   permissionModePending?: boolean;
   onPermissionModeChange?: (mode: ThreadPermissionMode) => void;
   /** Agents `@` may name in this thread — the ones on its computer. Empty
@@ -147,7 +147,7 @@ const ComposerView = forwardRef<ComposerHandle, {
   initializingThread, contextPending = false, projectName, draftProject, projectRoom = null,
   projectRoomSelected = false, onProjectRoomPicked, readOnly = false,
   runtimeNodes, runtimeNodeId, selectedRuntimeNode, activeRuntimeNode, onRuntimeNodeChange,
-  running, permissionMode, reservePermissionMode, permissionModePending, onPermissionModeChange,
+  running, permissionMode, reserveThreadControls, permissionModePending, onPermissionModeChange,
   mentionCandidates = [], onSend, messageRetry, queueMessageRetry, onCancelRun, onQueue, queuePending = false,
   prompt, queue, placeholder,
 }, ref) {
@@ -304,7 +304,10 @@ const ComposerView = forwardRef<ComposerHandle, {
     || (!composerText.trim() && !imageInput.images.length)
     || (initializingThread && !projectName && !runtimeNodeId)
     || (initializingThread && defaultWorkflowId(targetTeam) === RETIRED_WORKFLOW_ID);
-  const cannotSend = cannotSendAsWritten || Boolean(discussion && (discussion.agentIds.length < 2 || !discussion.agentIds.includes(discussion.arbiterAgentId) || imageInput.images.length || action)) || (!discussion && parsed.blocked) || Boolean(action && (
+  const cannotSend = cannotSendAsWritten || (discussion
+    ? discussion.agentIds.length < 2 || discussion.agentIds.length > 12
+      || !discussion.agentIds.includes(discussion.arbiterAgentId) || imageInput.images.length > 0 || !!action
+    : parsed.blocked) || Boolean(action && (
     imageInput.images.length || (action.kind === "delegate" && (!canDelegate || !composerText.slice(parsed.mentions[0]?.end).trim()))
   ));
   // A draft written mid-run waits in the queue. Text only: an image is an
@@ -338,7 +341,6 @@ const ComposerView = forwardRef<ComposerHandle, {
         return true;
       }
 
-      if (!literal && discussion && (discussion.agentIds.length < 2 || discussion.agentIds.length > 12 || !discussion.agentIds.includes(discussion.arbiterAgentId) || imageInput.images.length || action)) return false;
       const sent = await onSend(undefined, !literal && discussion ? "discuss" : intent, {
         ...(!literal && discussion ? { discussionAgentIds: discussion.agentIds, deliberation: { arbiterAgentId: discussion.arbiterAgentId, maxRounds: discussion.maxRounds } } : {}),
         ...(!literal && !userMessageId && action ? { mentionAction: action } : {}),
@@ -508,7 +510,10 @@ const ComposerView = forwardRef<ComposerHandle, {
       <div className="composer-input-wrap" data-running={running || undefined}>
         <div className="composer-input">
           <ComposerImagePreviews input={imageInput} />
-          {sessionId && !taskId ? <DeliberationPicker agents={logicalAgents} value={discussion} onChange={setDiscussion} disabled={running || readOnly || sendPending} /> : null}
+          {(sessionId || reserveThreadControls) && !taskId ? (
+            <DeliberationPicker agents={logicalAgents} value={discussion} onChange={setDiscussion}
+              pending={!sessionId} disabled={running || readOnly || sendPending} />
+          ) : null}
           {singleTarget && requesterId && sessionId && (!running || action) ? (
             <div className="mention-actions" role="group" aria-label={t("delegation.mode")}>
               {(["direct", "delegate", "handoff"] as const).map(kind => (
@@ -653,7 +658,7 @@ const ComposerView = forwardRef<ComposerHandle, {
                   +{extraAddressedIds.length}
                 </span>
               ) : null}
-              {permissionMode || reservePermissionMode ? (
+              {permissionMode || reserveThreadControls ? (
                 <ComposerPermissionMode
                   mode={permissionMode}
                   pending={permissionModePending}

@@ -6,7 +6,7 @@ A mixin of ``DaemonNodeRegistry``: it shares the registry's state and locks
 
 from __future__ import annotations
 
-from ...core.deliberation import discussion_prompt
+from ...collaboration.deliberation import discussion_prompt
 
 from typing import Any
 from ...core.daemon_capabilities import connection_runtime_error

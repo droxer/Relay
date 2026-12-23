@@ -2,12 +2,12 @@ import { useTranslation } from "react-i18next";
 import type { UserAgent } from "../../types";
 
 type Selection = { agentIds: string[]; arbiterAgentId: string; maxRounds: number };
-export function DeliberationPicker({ agents, value, onChange, disabled }: {
-  agents: UserAgent[]; value: Selection | null; onChange: (value: Selection | null) => void; disabled: boolean;
+export function DeliberationPicker({ agents, value, onChange, pending, disabled }: {
+  agents: UserAgent[]; value: Selection | null; onChange: (value: Selection | null) => void; pending?: boolean; disabled: boolean;
 }) {
   const { t } = useTranslation();
   const eligible = agents.filter(a => ["codex", "claude", "pi"].includes(a.executorKind));
-  return <fieldset disabled={disabled} className="p-3 text-sm space-y-2">
+  return <fieldset disabled={pending || disabled} className={`p-3 text-sm space-y-2${pending ? " invisible" : ""}`}>
     <label><input type="checkbox" checked={!!value} onChange={e => onChange(e.target.checked ? { agentIds: [], arbiterAgentId: "", maxRounds: 2 } : null)} /> {t("deliberation.enable")}</label>
     {value ? <>
       <p>{t("deliberation.hint")}</p>

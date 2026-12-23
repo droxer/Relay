@@ -35,7 +35,7 @@ from ...collaboration.policy import (
 from ...core.ids import new_relay_id
 from ...core.task_verification import CHECK_REVISION_FIELD, CHECK_STATE_KEY, RESULT_FIELD, recorded_check_result
 from ...persistence.events import relay_event
-from ...core.deliberation import HISTORY, advance_discussion
+from ...collaboration.deliberation import HISTORY, advance_discussion
 from ...collaboration.models import COLLABORATION_MANIFEST_STATE_KEY
 from ...sessions.bridge import extract_last_assistant_text
 from ...sessions.agent_state import merge_agent_state

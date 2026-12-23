@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..core.deliberation import parse_submission
+from ..collaboration.deliberation import parse_submission
 from .bridge import extract_last_assistant_text
 
 
