@@ -118,7 +118,19 @@ const environment = {
       { type: 'agent_message', text: languageCase.progress },
       { type: 'agent_message', text: languageCase.reply },
     ] : Array.from({ length: 8 }, (_, index) => ({ type: 'agent_message', text: `E2E reply ${index} for ${command.runId}` }));
-    if (command.state?.automation_report) {
+    if (command.state?.automation_report && command.state.task_goal.startsWith("Discussion ")) {
+      if (!script.includes("read-only") || !script.includes("features.shell_tool=false")
+        || script.includes("dangerously-bypass")) throw new Error("Unsafe discussion command");
+      const data = JSON.parse(command.state.task_goal.split("\n").at(-1));
+      if (data.positions ? data.positions.length !== 2 : prompt.includes("private-proof")) {
+        throw new Error("Discussion evidence delivered to wrong turn");
+      }
+      const reply = data.positions
+        ? { status: data.topic, disagreement: data.topic === "consensus" ? "none" : "B costs less",
+            recommendation: "A", rationale: "more reliable" }
+        : { position: data.topic === "consensus" || data.role === "implementer" ? "A" : "B", evidence: "private-proof" };
+      items.splice(0, items.length, { type: "agent_message", text: JSON.stringify(reply) });
+    } else if (command.state?.automation_report) {
       if (!prompt.includes("Compose a private Automation report") || !script.includes("read-only")
         || script.includes("dangerously-bypass")) throw new Error("Unsafe or missing report prompt");
       items.splice(0, items.length, { type: "agent_message", text: JSON.stringify({ notify: true, summary: "Three issues need review" }) });

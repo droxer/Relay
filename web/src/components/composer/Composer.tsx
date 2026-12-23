@@ -36,6 +36,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { resolveThreadMessageAddress } from "../../lib/messageRouting";
 import type { QueueAddress } from "../../lib/threadQueue";
 import type { ThreadPermissionMode } from "relay-core";
+import { DeliberationPicker } from "./DeliberationPicker";
 import { ComposerPermissionMode } from "./ComposerPermissionMode";
 
 
@@ -69,7 +70,7 @@ export type ComposerSendOptions = {
  *  `questionId`: the wait this message answers (see `AwaitingInput`).
  *  `approve`: the answer approves that wait's held step. */
 export type MentionAction = { kind: "delegate" | "handoff"; targetId: string; requesterId: string; sessionId: string };
-export type ComposerDispatchOptions = { mentionAction?: MentionAction; userMessageId?: string; attachmentIds?: string[]; connectionGrants?: ConnectionGrant[]; literal?: boolean; questionId?: string; approve?: boolean };
+export type ComposerDispatchOptions = { deliberation?: ThreadMessageInput["deliberation"]; discussionAgentIds?: string[]; mentionAction?: MentionAction; userMessageId?: string; attachmentIds?: string[]; connectionGrants?: ConnectionGrant[]; literal?: boolean; questionId?: string; approve?: boolean };
 
 // Message composer: textarea, agent control, and the send/cancel
 // control. Draft state stays inside this component so every
@@ -210,6 +211,8 @@ const ComposerView = forwardRef<ComposerHandle, {
   const singleTarget = sessionId && requesterId && !initializingThread && !readOnly
     && parsed.mentions.length === 1 && !parsed.blocked && addressedLogicalAgentId !== requesterId
     ? addressedLogicalAgentId : null;
+  const [discussion, setDiscussion] = useState<{ agentIds: string[]; arbiterAgentId: string; maxRounds: number } | null>(null);
+  useEffect(() => { setDiscussion(null); }, [sessionId]);
   const [action, setAction] = useState<MentionAction | null>(null);
   if (action && (action.sessionId !== sessionId || action.targetId !== singleTarget || action.requesterId !== requesterId)) {
     setAction(null);
@@ -301,12 +304,12 @@ const ComposerView = forwardRef<ComposerHandle, {
     || (!composerText.trim() && !imageInput.images.length)
     || (initializingThread && !projectName && !runtimeNodeId)
     || (initializingThread && defaultWorkflowId(targetTeam) === RETIRED_WORKFLOW_ID);
-  const cannotSend = cannotSendAsWritten || parsed.blocked || Boolean(action && (
+  const cannotSend = cannotSendAsWritten || Boolean(discussion && (discussion.agentIds.length < 2 || !discussion.agentIds.includes(discussion.arbiterAgentId) || imageInput.images.length || action)) || (!discussion && parsed.blocked) || Boolean(action && (
     imageInput.images.length || (action.kind === "delegate" && (!canDelegate || !composerText.slice(parsed.mentions[0]?.end).trim()))
   ));
   // A draft written mid-run waits in the queue. Text only: an image is an
   // upload bound to this box, so a draft carrying one waits here instead.
-  const canQueue = !action && !hasUnconfirmedSend && running && !!onQueue && !readOnly && !!composerText.trim() && !imageInput.images.length && !imageInput.busy;
+  const canQueue = !discussion && !action && !hasUnconfirmedSend && running && !!onQueue && !readOnly && !!composerText.trim() && !imageInput.images.length && !imageInput.busy;
   const triggerSend = async (intent?: ThreadMessageInput["intent"], literal = false, approve = false, userMessageId?: string): Promise<boolean> => {
     if (sendingKeys.current.has(sendScope) || queuePending || !mounted.current) return false;
     const enqueue = !literal && canQueue ? onQueue : undefined;
@@ -335,7 +338,9 @@ const ComposerView = forwardRef<ComposerHandle, {
         return true;
       }
 
-      const sent = await onSend(undefined, intent, {
+      if (!literal && discussion && (discussion.agentIds.length < 2 || discussion.agentIds.length > 12 || !discussion.agentIds.includes(discussion.arbiterAgentId) || imageInput.images.length || action)) return false;
+      const sent = await onSend(undefined, !literal && discussion ? "discuss" : intent, {
+        ...(!literal && discussion ? { discussionAgentIds: discussion.agentIds, deliberation: { arbiterAgentId: discussion.arbiterAgentId, maxRounds: discussion.maxRounds } } : {}),
         ...(!literal && !userMessageId && action ? { mentionAction: action } : {}),
         ...(userMessageId ? { userMessageId } : {}),
         ...(literal ? { literal: true } : {}),
@@ -503,6 +508,7 @@ const ComposerView = forwardRef<ComposerHandle, {
       <div className="composer-input-wrap" data-running={running || undefined}>
         <div className="composer-input">
           <ComposerImagePreviews input={imageInput} />
+          {sessionId && !taskId ? <DeliberationPicker agents={logicalAgents} value={discussion} onChange={setDiscussion} disabled={running || readOnly || sendPending} /> : null}
           {singleTarget && requesterId && sessionId && (!running || action) ? (
             <div className="mention-actions" role="group" aria-label={t("delegation.mode")}>
               {(["direct", "delegate", "handoff"] as const).map(kind => (

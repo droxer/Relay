@@ -6,6 +6,8 @@ A mixin of ``DaemonNodeRegistry``: it shares the registry's state and locks
 
 from __future__ import annotations
 
+from ...core.deliberation import discussion_prompt
+
 from typing import Any
 from ...core.daemon_capabilities import connection_runtime_error
 from loguru import logger
@@ -298,7 +300,9 @@ class AssignmentDeliveryMixin(RegistryState):
             context = None
         workspace_task = self._workspace_task(run_request, session_snapshot)
         handoff_validation = None
-        if context:
+        if manifest.get("deliberation"):
+            state = {"agent_logs": [], "agent_failures": {}, "last_exit_code": 0}
+        elif context:
             state, handoff_validation = _handoff_context_state(
                 state,
                 context,
@@ -314,7 +318,9 @@ class AssignmentDeliveryMixin(RegistryState):
             )
         request_state = run_request["state"] or {}
         state = _agent_identity_state(state, assignment, sandbox, session_snapshot)
-        if not context:
+        if manifest.get("deliberation"):
+            state["task_goal"] = discussion_prompt(run_request, assignment, manifest["deliberation"])
+        elif not context:
             state = self._continued_conversation_state(
                 state, assignment, sandbox, session_snapshot
             )

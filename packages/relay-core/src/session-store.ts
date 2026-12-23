@@ -204,6 +204,7 @@ export interface CollaborationWorkItem {
 }
 
 export interface CollaborationRoundManifest {
+  deliberation?: { arbiterAgentId: string; maxRounds: number };
   delegation?: {
     id: string;
     requestedByAgentId: string;

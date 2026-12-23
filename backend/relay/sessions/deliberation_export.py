@@ -1,0 +1,49 @@
+"""Rebuild a discussion from its immutable assignments and completed replies."""
+from __future__ import annotations
+
+from typing import Any
+
+from ..core.deliberation import parse_submission
+from .bridge import extract_last_assistant_text
+
+
+def export_discussion(session: dict[str, Any], plan: dict[str, Any]) -> dict[str, Any]:
+    topic = None
+    for event in session["events"]:
+        if event["type"] == "user.message":
+            topic = event["text"]
+        elif event["type"] == "collaboration.round.started" and event["manifest"]["roundId"] == plan["roundId"]:
+            break
+    assignments = {a["assignmentId"]: a for a in plan["assignments"]}
+    names = plan.get("participantNames", {})
+    rounds: list[dict[str, Any]] = []
+    # The conductor reuses the same assignment IDs on every ballot. Only the
+    # synthesis assignment closes a ballot, even when the arbiter spoke first.
+    for run in session["agentRuns"]:
+        assignment = assignments.get(run.get("assignmentId"))
+        if not assignment:
+            continue
+        if not rounds or rounds[-1]["decision"] is not None:
+            rounds.append({"round": len(rounds) + 1, "submissions": [], "decision": None, "complete": False})
+        current = rounds[-1]
+        judge = bool(assignment.get("synthesizer"))
+        log = run.get("agentLog") or ""
+        fields = None
+        if run["status"] == "completed" and not run.get("outputTruncated"):
+            fields = parse_submission(extract_last_assistant_text(log) or log, judge=judge)
+        agent_id = assignment["agentId"]
+        item: dict[str, Any] = {"agentId": agent_id, "name": names.get(agent_id), "runId": run["id"]}
+        if fields:
+            item.update(fields)
+        else:
+            item["unavailable"] = True
+        if judge:
+            current["decision"] = item
+            current["complete"] = bool(fields) and len(current["submissions"]) == len(assignments) - 1 and all(
+                not row.get("unavailable") for row in current["submissions"]
+            )
+        else:
+            current["submissions"].append(item)
+    return {"threadId": session["id"], "discussionId": plan["roundId"], "topic": topic,
+            "arbiterAgentId": plan["deliberation"]["arbiterAgentId"],
+            "maxRounds": plan["deliberation"]["maxRounds"], "rounds": rounds}

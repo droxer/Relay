@@ -285,7 +285,7 @@ def _project_state(
 ) -> dict[str, Any]:
     """The project brief and, for a setup draft, where to write the proposal."""
     next_state = dict(state)
-    if manifest.get("source") == "automation_report":
+    if manifest.get("source") == "automation_report" or manifest.get("deliberation"):
         if not has_capability(sandbox, "automation-report") or assignment["executorKind"] not in ("claude", "pi", "codex"):
             raise _DeliveryRefused("This runtime cannot generate a tool-free report.")
         for field in ("project_manager", "project_reader", "resume_session_id", "connection_tools"):

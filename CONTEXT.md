@@ -589,6 +589,15 @@ additional serialization limit. Each concurrent run keeps its result and
 next-step control files separate.
 
 
+### Independent discussion
+
+A text-only Thread discussion in which each Logical Agent submits a position
+and evidence before the designated arbiter sees the submissions. The arbiter
+also submits independently, then records disagreements, a recommendation and
+its rationale. Only the previous summary carries into a new ballot. An
+unresolved final ballot asks the owner to decide. No recommendation starts
+execution.
+
 ### Thread message queue
 
 Text follow-ups submitted while a Thread is running belong to its durable,

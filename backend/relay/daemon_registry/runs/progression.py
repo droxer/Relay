@@ -30,6 +30,9 @@ from ...collaboration.policy import (
 from ...core.ids import new_relay_id
 from ...core.task_verification import CHECK_REVISION_FIELD, CHECK_STATE_KEY, RESULT_FIELD, recorded_check_result
 from ...persistence.events import relay_event
+from ...core.deliberation import HISTORY, advance_discussion
+from ...collaboration.models import COLLABORATION_MANIFEST_STATE_KEY
+from ...sessions.bridge import extract_last_assistant_text
 from ...sessions.agent_state import merge_agent_state
 from .run_cursor import advanced_run_cursor
 from .. import config
@@ -184,6 +187,10 @@ class RunProgressionMixin(RegistryState):
                 request_id=run_request["id"], reason=event["admissionRejected"],
             )
             return
+        config = (turn.state.get(COLLABORATION_MANIFEST_STATE_KEY) or {}).get("deliberation")
+        if config and turn.event["type"] in ("run.completed", "run.failed"):
+            self._finish_discussion_turn(run_request, turn, terminal_claim_id, controller, config)
+            return
         if not turn.already_recorded:
             self._record_project_setup_result(run_request, turn.event)
         if turn.event["type"] == "run.failed":
@@ -335,6 +342,32 @@ class RunProgressionMixin(RegistryState):
         self.update_status(
             run_request["nodeId"], {"status": "ready", "lastError": event["reason"]}
         )
+
+    def _finish_discussion_turn(
+        self, request: dict[str, Any], turn: TurnFinalization, claim: str,
+        controller: Any, config: dict[str, Any],
+    ) -> None:
+        event = turn.event
+        log = event.get("agentLog") or self.output_for_run(event["sessionId"], event["runId"]) or ""
+        success = event["type"] == "run.completed" and event.get("exitCode") == 0
+        reply = (extract_last_assistant_text(log) or log) if success and not event.get("outputTruncated") else ""
+        index, history, verdict = advance_discussion(request, config, reply)
+        if not turn.already_recorded:
+            controller.record_agent_completed(
+                request["sessionId"], turn.state,
+                _agent_completed_payload(
+                    event, turn.assignment, status="completed" if success else "failed",
+                    exit_code=event.get("exitCode", 1), agent_log=log or event.get("error", ""),
+                ),
+            )
+        state = {**turn.state, HISTORY: history}
+        if verdict:
+            state[ROUND_RESULT_STATE_KEY] = verdict
+        updated = self.daemon_store.update_run_request_if_claimed(
+            request["id"], TERMINAL_CLAIM_ID_STATE_KEY, claim, advanced_run_cursor(index, state),
+        )
+        if updated:
+            self._follow_up_run_request(updated)
 
     def _finalize_completed_turn(
         self,

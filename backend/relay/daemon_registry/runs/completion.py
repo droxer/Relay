@@ -231,6 +231,8 @@ class RunCompletionMixin(RegistryState):
         task_status = "done"
         round_result = (run_request.get("state") or {}).get(ROUND_RESULT_STATE_KEY)
         if isinstance(round_result, dict):
+            if "_relay_deliberation" in run_request["state"]:
+                outcome = round_result["note"]
             task_status, outcome = self._round_outcome(
                 round_result, task_status, outcome
             )

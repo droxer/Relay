@@ -10,7 +10,8 @@ from fastapi.responses import JSONResponse
 
 from ...persistence.workspace import ThreadListFilter, ThreadSummaryPosition
 from ...security.actor import Actor
-from ..actors import request_actor, request_actor_or_sandbox
+from ...sessions.deliberation_export import export_discussion
+from ..actors import get_session_header_for_actor, request_actor, request_actor_or_sandbox
 from ..conditional_get import CACHE_CONTROL, etag_matches, request_validator, weak_etag
 from ..deps import AppContext, AppContextDep
 from ..projects.access import owned_workspace_project
@@ -359,3 +360,32 @@ def _workspace_nodes(
     computers = {placement["computerId"] for placement in placements if placement.get("computerId")}
     legacy_ids = {placement["daemonNodeId"] for placement in placements if not placement.get("computerId")}
     return ctx.registry.monitor_nodes_for_computers(computers, legacy_node_ids=legacy_ids | active_node_ids)
+
+
+@router.get("/threads/{thread_id}/deliberations/{round_id}/export")
+def download_discussion(
+    thread_id: str, round_id: str, request: Request, ctx: AppContextDep, ballot: int | None = None,
+) -> Response:
+    store = ctx.session_store
+    header = get_session_header_for_actor(store, thread_id, request_actor(request, ctx.auth_store))
+    plan = next((item for item in header.get("collaborationRounds", [])
+                 if item["roundId"] == round_id and item.get("deliberation")), None)
+    if not plan:
+        raise HTTPException(404, "Discussion not found.")
+    if header.get("activeRoundId") == round_id and header["status"] == "running":
+        raise HTTPException(409, "Discussion still running.")
+    session = store.get_session_with_events(
+        thread_id, ("user.message", "collaboration.round.started", "agent.completed"), include_event_boundary=True,
+    )
+    report = export_discussion(session, plan)
+    rounds = report["rounds"]
+    if ballot is not None:
+        if not 1 <= ballot <= len(rounds):
+            raise HTTPException(404, "Discussion round not found.")
+        report["rounds"] = [rounds[ballot - 1]]
+    suffix = f"round-{ballot}" if ballot else "all"
+    return Response(
+        json.dumps(report, ensure_ascii=False, indent=2), media_type="application/json",
+        headers={"Content-Disposition": f'attachment; filename="discussion-{round_id}-{suffix}.json"',
+                 "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+    )

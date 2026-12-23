@@ -1,4 +1,24 @@
 {
+  "deliberation": {
+    "enable": "Independent discussion and adjudication",
+    "hint": "Select 2–12 Codex, Claude or Pi Agents. Text only. Each submits a view and evidence, including the arbiter. Advice is never executed automatically.",
+    "arbiter": "Arbiter",
+    "rounds": "Round limit",
+    "choose": "Select a participant",
+    "minimum": "Select at least two Agents.",
+    "result": "Discussion result",
+    "blocked": "Unresolved. The owner must decide.",
+    "evidence": "Views and evidence remain in each Agent’s reply above.",
+    "position": "Position",
+    "support": "Evidence",
+    "disagreement": "Disagreement and minority views",
+    "recommendation": "Recommendation",
+    "rationale": "Rationale",
+    "export": "Discussion {{number}} · Export JSON",
+    "round": "Round {{number}}",
+    "all": "All rounds",
+    "earlier": "Earlier discussions"
+  },
   "guidance": {
     "agents": {
       "title": "Where does an agent run?",

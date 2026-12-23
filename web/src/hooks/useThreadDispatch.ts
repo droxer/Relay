@@ -132,7 +132,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
   async function sendMessage(
     requestedStyle?: import("../types").CollaborationStyle,
     intent: import("../types").ThreadMessageInput["intent"] = "accomplish",
-    { mentionAction, literal = false, questionId, approve = false, attachmentIds = [], connectionGrants, userMessageId: queuedMessageId }: import("../components/composer/Composer").ComposerDispatchOptions = {},
+    { mentionAction, literal = false, questionId, approve = false, attachmentIds = [], connectionGrants, userMessageId: queuedMessageId, deliberation, discussionAgentIds }: import("../components/composer/Composer").ComposerDispatchOptions = {},
   ) {
     let raw = composerRef.current?.getText().trim() ?? "";
     if ((!raw && !attachmentIds.length) || !selectedUser || threadRunning || projectDispatchDisabled || pending.read()) return false;
@@ -208,6 +208,16 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
         ? undefined
         : activeLogicalAgentId),
     });
+    if (deliberation) {
+      if (!sessionId || activeSession?.taskActivity?.origin || attachmentIds.length || mentionAction || questionId
+        || !discussionAgentIds || discussionAgentIds.length < 2 || discussionAgentIds.length > 12
+        || !discussionAgentIds.includes(deliberation.arbiterAgentId)
+        || !Number.isInteger(deliberation.maxRounds) || deliberation.maxRounds < 1 || deliberation.maxRounds > 5
+        || discussionAgentIds.some(id => !composerLogicalAgents.some(a => a.id === id && ["codex", "claude", "pi"].includes(a.executorKind)))) return false;
+      intent = "discuss";
+      messageAddress.blocked = false;
+      messageAddress.addressAgentIds = discussionAgentIds;
+    }
     if (messageAddress.blocked) {
       reportMutationError(
         messageAddress.reason === "mention" ? "Mention unresolved" : "Agent not ready for dispatch",
@@ -228,6 +238,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
     // here and hand it to the backend so the persisted event reconciles by id.
     const delegateAgentId = mentionAction?.kind === "delegate" ? mentionAction.targetId : undefined;
     const messageOperationKey = threadMessageOperationKey({
+      deliberation,
       delegateAgentId,
       sessionId: sessionId ?? JSON.stringify([sendKey, pendingTeam?.id, requestedStyle, activeProject?.id, selectedThreadNodeId, connectionGrants ?? []]),
       attachmentIds,
@@ -251,7 +262,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
           workflowId: !mentionAction && roundTeam.teamId && requestedStyle ? `preset:${requestedStyle}` : undefined,
           questionId,
           approve,
-        }), ...(delegateAgentId ? { delegateAgentId } : {}), attachmentIds } }
+        }), ...(deliberation ? { deliberation } : {}), ...(delegateAgentId ? { delegateAgentId } : {}), attachmentIds } }
       : { kind: "create", id: userMessageId, text: raw, input: {
           taskGoal: goal,
           attachmentIds,

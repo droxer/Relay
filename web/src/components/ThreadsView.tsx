@@ -1,5 +1,7 @@
 "use client";
 
+import { DeliberationResult } from "./DeliberationResult";
+
 import "../styles/features/thread.css";
 import "../styles/features/chat.css";
 import "../styles/features/project-manager.css";
@@ -379,6 +381,10 @@ export function ThreadsView({
     run.id, turnSlot(run, styleForRun(run, activeSession?.collaborationRounds)),
   ])), [activeSession?.agentRuns, activeSession?.collaborationRounds]);
   const runsById = useMemo(() => new Map((activeSession?.agentRuns ?? []).map((run) => [run.id, run])), [activeSession?.agentRuns]);
+  const discussionAssignments = useMemo(() => new Set((activeSession?.collaborationRounds ?? [])
+    .filter(round => round.deliberation)
+    .flatMap(round => round.assignments.map(item => item.assignmentId))),
+  [activeSession?.collaborationRounds]);
   const fallbackRuns = useMemo(() => new Set((activeSession?.collaborationRounds ?? [])
     .filter((round) => round.styleFallbackFrom)
     .map((round) => activeSession?.agentRuns.find((run) => run.assignmentId === round.assignments[0]?.assignmentId)?.id)),
@@ -961,6 +967,7 @@ export function ThreadsView({
                       {i === handoffTargetIndex ? handoffStatusNode : null}
                       <MessageBlock
                         message={msg}
+                        discussion={msg.kind === "agent" && discussionAssignments.has(runsById.get(msg.runId)?.assignmentId ?? "")}
                         showCompletionReceipt={Boolean(lifecycle.task || activeSession?.taskActivity?.origin)}
                         waitingForAnswer={msg.kind === "agent" && waiting?.kind === "question" && waiting.run?.id === msg.runId}
                         runIdentity={msg.kind === "agent" ? runsById.get(msg.runId) : undefined}
@@ -1043,6 +1050,7 @@ export function ThreadsView({
                     onOpenProject={onSelectProject}
                   />
                 ) : null}
+                <DeliberationResult session={activeSession} />
                 {!hasStepInteractiveSuggestions ? (
                   <NextSteps
                     key={JSON.stringify([activeSession?.id, activeSession?.activeRoundId, waitingQuestionId, followUpWait])}

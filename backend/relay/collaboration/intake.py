@@ -178,7 +178,7 @@ def _prepare_message(intent: MessageIntent) -> _PreparedRound:
         decision=None,
         source="automation_report" if intent.automation_report else "message",
         purpose=intent.purpose,
-        address=address,
+        address={**address, **({"deliberation": intent.deliberation} if intent.deliberation else {})},
         style=intent.style,
         question_id=intent.question_id,
         approve=intent.approve,

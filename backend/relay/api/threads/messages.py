@@ -161,7 +161,17 @@ async def submit_thread_message(
         except CollaborationStyleError as error:
             raise HTTPException(400, {"code": "style_invalid", "message": str(error)}) from error
     compact = request.query_params.get("view") == "compact"
+    config = body.deliberation
+    if config is not None and (
+        not isinstance(config, dict) or set(config) != {"arbiterAgentId", "maxRounds"}
+        or not isinstance(config["arbiterAgentId"], str)
+        or type(config["maxRounds"]) is not int or not 1 <= config["maxRounds"] <= 5
+        or purpose != "discuss" or images or body.answered_question_id() or body.approve
+        or session.get("taskId") or style or body.delegate_agent_id
+    ):
+        raise HTTPException(400, "Invalid independent discussion settings.")
     intent = MessageIntent(
+        deliberation=config,
         thread_id=thread_id,
         text=text,
         attachment_ids=images,
@@ -184,7 +194,7 @@ async def submit_thread_message(
         )
         if replay is None:
             mention_owner_id = session["ownerUserId"] if actor["isAdmin"] else actor["userId"]
-            mentioned = await run_in_threadpool(_message_mentions, ctx, session, mention_owner_id, text)
+            mentioned = () if config else await run_in_threadpool(_message_mentions, ctx, session, mention_owner_id, text)
             if intent.delegate_agent_id is not None and (
                 mentioned or len(intent.address_agent_ids) != 1 or intent.purpose != "accomplish"
                 or images or intent.question_id or intent.approve or style or not intent.delegate_agent_id.strip()

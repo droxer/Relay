@@ -1,4 +1,24 @@
 {
+  "deliberation": {
+    "enable": "獨立討論與裁決",
+    "hint": "選擇 2–12 位 Codex、Claude 或 Pi Agent。僅支援文字。裁決人也先提交觀點與證據。建議不會自動執行。",
+    "arbiter": "裁決人",
+    "rounds": "輪數上限",
+    "choose": "選擇參與者",
+    "minimum": "請至少選擇兩位 Agent。",
+    "result": "討論結果",
+    "blocked": "討論未解決，請負責人判斷。",
+    "evidence": "各 Agent 的觀點與證據保留在上方原始回覆中。",
+    "position": "觀點",
+    "support": "證據",
+    "disagreement": "分歧與少數意見",
+    "recommendation": "建議",
+    "rationale": "裁決依據",
+    "export": "討論 {{number}} · 匯出 JSON",
+    "round": "第 {{number}} 輪",
+    "all": "全部輪次",
+    "earlier": "更早的討論"
+  },
   "guidance": {
     "agents": {
       "title": "代理在哪裡執行？",

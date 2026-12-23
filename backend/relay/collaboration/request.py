@@ -5,7 +5,7 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
-from ..core.ids import new_relay_id
+from ..core.ids import new_database_id, new_relay_id
 from ..agents.delegation import delegation_candidates
 from ..core.project_roles import project_member_ids
 from ..sessions.handoff_context import capture_handoff_context
@@ -72,10 +72,27 @@ class RoundRequestMixin(ConductorState):
             scope_fields = {**scope_fields, "delegation": receipt}
         elif candidates:
             scope_fields = {**scope_fields, "delegationCandidates": candidates}
+        address = dict(intent.address)
+        config = address.pop("deliberation", None)
+        if config:
+            members = {a["agentId"]: a for a in resolved if not a.get("synthesizer")}
+            arbiter = members.get(config["arbiterAgentId"])
+            if not arbiter or not 2 <= len(members) <= 12 or task_id or any(
+                item["executorKind"] not in ("codex", "claude", "pi") for item in members.values()
+            ):
+                raise CollaborationError("invalid_discussion_roster", status=400)
+            turns = [{**item, "mode": "ask", "phase": "discussion"} for item in members.values()]
+            turns.append({**arbiter, "assignmentId": new_database_id(), "mode": "ask",
+                          "phase": "discussion", "synthesizer": True,
+                          "workObjective": "Summarize all positions and adjudicate without execution."})
+            resolved = compile_assignment_work_graph(turns, purpose="discuss", team_snapshot=team_snapshot)
+            scope_fields = {**scope_fields, "deliberation": config, "participantNames": {
+                key: item["agentDisplayName"] for key, item in members.items() if item.get("agentDisplayName")
+            }}
         manifest = create_round_manifest(
             source=intent.source,
             purpose=intent.purpose,
-            address=intent.address,
+            address=address,
             assignments=resolved,
             team_snapshot=team_snapshot,
             project_snapshot=project_snapshot,
