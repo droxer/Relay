@@ -9,7 +9,8 @@ from ..core.team_workflows import workflow_fields
 from ..core.workflows import snapshot_team_id
 from ..projects.workflow import validate_project_workflow
 from ..computer.workflows import validate_standalone_workflow
-from ..persistence.team.store import TeamValidationError, validate_team_payload
+from .snapshots import TeamValidationError
+from ..persistence.team.store import validate_team_payload
 from .computer import resolve_team_computer
 
 

@@ -4,26 +4,11 @@ import asyncio
 import concurrent.futures
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, datetime, UTC
+from datetime import UTC, date, datetime
 from typing import Any
 
 from loguru import logger
 
-from ..automations.service import AutomationService
-from ..collaboration.assignments import assignment_team_snapshot
-from ..collaboration.manifest import compile_assignment_work_graph, create_round_manifest
-from ..core.human_waits import WaitKind, new_question_id, wait_record
-from ..core.ids import new_database_id
-from ..core.models import AgentName
-from ..persistence.protocols import TaskDispatchAssignment
-from ..core.validation import valid_agent
-from ..core.daemon_records import ComputerRunCapacityError, ThreadRunActiveError
-from ..persistence.task.rules import compact_task_writes
-from .claims import dispatch_claim_active
-from .workflow.predefined import standalone_predefined_for, resolve_standalone_predefined_assignments
-from .scheduling.candidates import CandidateOutcome, DispatchCandidates
-from .assignment import validate_standalone_assignment
-from .requests import TaskRequestError
 from ..agents.routing import (
     AgentRoutingError,
     dispatch_failure_code,
@@ -31,16 +16,31 @@ from ..agents.routing import (
     persist_legacy_session_computer_id,
     resolve_agent_assignments,
 )
-from .flow import WIP_WAIT_MESSAGE, flow_scope, is_wip
+from ..automations.service import AutomationService
+from ..collaboration.assignments import assignment_team_snapshot
+from ..collaboration.manifest import compile_assignment_work_graph
+from ..core.daemon_records import ComputerRunCapacityError, ThreadRunActiveError
+from ..core.human_waits import WaitKind, new_question_id, wait_record
+from ..core.ids import new_database_id
+from ..core.models import AgentName
+from ..core.validation import valid_agent
+from ..persistence.task.protocol import TaskDispatchAssignment
+from ..persistence.task.rules import compact_task_writes
+from ..projects.runtime import (
+    ProjectDispatchError,
+    resolve_project_task_assignments,
+)
 from ..tasks.dispatch_failure import (
+    PERMANENT_DISPATCH_CODES,
     record_computer_capacity_wait,
     record_dispatch_failure,
     safe_dispatch_error_message,
 )
+from ..tasks.dispatch_results import dispatch_result_scope, update_pending_dispatch
 from ..tasks.issue_triage import issue_needs_project
-from ..projects.runtime import (
-    ProjectDispatchError,
-    resolve_project_task_assignments,
+from ..tasks.placement import (
+    ensure_managed_capacity_for_task,
+    materialize_legacy_task_assignment,
 )
 from ..tasks.rounds import (
     awaits_continuation,
@@ -48,9 +48,12 @@ from ..tasks.rounds import (
     continuation_budget_exhausted,
     continuation_session_id,
 )
+from ..tasks.scheduled_workflow import (
+    ScheduledWorkflowContext,
+    dispatch_scheduled_workflow,
+    workflow_team_for,
+)
 from ..tasks.workspace import (
-    recorded_task_workspace,
-    resolve_task_workspace,
     task_workspace_nodes,
 )
 from ..teams.dispatch import (
@@ -59,26 +62,13 @@ from ..teams.dispatch import (
     resolve_team_task_assignments,
     task_execution_user_id,
 )
-from ..tasks.placement import (
-    ensure_managed_capacity_for_task,
-    materialize_legacy_task_assignment,
-    task_goal_text,
-)
-from ..tasks.dispatch_results import dispatch_result_scope, update_pending_dispatch
-from ..tasks.scheduled_workflow import (
-    ScheduledWorkflowContext,
-    dispatch_scheduled_workflow,
-    workflow_team_for,
-)
-
-PERMANENT_DISPATCH_CODES = {
-    "agent_disabled",
-    "agent_forbidden",
-    "agent_not_found",
-    "agent_policy_unsupported",
-    "executor_mismatch",
-}
-
+from .assignment import validate_standalone_assignment
+from .claims import dispatch_claim_active
+from .flow import WIP_WAIT_MESSAGE, flow_scope, is_wip
+from .requests import TaskRequestError
+from .run_request import task_run_request
+from .scheduling.candidates import CandidateOutcome, DispatchCandidates
+from .workflow.predefined import resolve_standalone_predefined_assignments, standalone_predefined_for
 
 # A dispatch that outlives this keeps going (abandoning it would lose the
 # success bookkeeping that follows), but every interval it is logged so a hung
@@ -627,64 +617,25 @@ class TaskScheduler(DispatchCandidates):
         claim_id = claim.get("id")
         team_snapshot = assignment_team_snapshot(assignments)
         try:
-            collaboration = {
-                "manifest": create_round_manifest(
-                    source="task",
-                    purpose="accomplish",
-                    address=(
-                        {"kind": "room"}
-                        if team_id or (team_snapshot or {}).get("workflowRecordVersion") == 1
-                        else {
-                            "kind": "members",
-                            "agentIds": [
-                                assignment["agentId"]
-                                for assignment in assignments
-                                if assignment.get("agentId")
-                            ],
-                        }
-                    ),
-                    assignments=assignments,
-                    team_snapshot=team_snapshot,
-                    project_snapshot=project_snapshot,
-                )
-            }
-            layout, subpath = resolve_task_workspace(
-                task,
-                node=self.registry.get(node_id),
+            request = task_run_request(
+                task, assignments,
+                room=bool(team_id or (team_snapshot or {}).get("workflowRecordVersion") == 1),
+                team_snapshot=team_snapshot,
                 project_snapshot=project_snapshot,
+                node=self.registry.get(node_id),
                 session_store=self.registry.store,
+                claim_id=claim_id,
+                session_id=session_id,
             )
-            binding = recorded_task_workspace(
-                task, self.registry.store, self.registry.monitor_nodes()
+            request.update(actorIsAdmin=True, agentFirst=True, _hydrateSession=False)
+            if team_id:
+                request["teamId"] = team_id
+            if request.get("sessionId") and awaits_continuation(task):
+                request["_continueTaskAttachments"] = True
+            session = _await_dispatch(
+                asyncio.run_coroutine_threadsafe(self.backend.run(node_id, request), loop),
+                task["id"],
             )
-            if binding and binding.get("sessionId"):
-                session_id = binding["sessionId"]
-            workspace_fields: dict[str, Any] = {"workspaceLayout": layout}
-            if subpath:
-                workspace_fields["workspaceSubpath"] = subpath
-            if project_snapshot:
-                workspace_fields["projectId"] = project_snapshot["projectId"]
-            session = _await_dispatch(asyncio.run_coroutine_threadsafe(
-                self.backend.run(
-                    node_id,
-                    {
-                        "taskGoal": task_goal_text(task),
-                        "_taskAttachments": task.get("attachments", []),
-                        **({"_continueTaskAttachments": True} if session_id and awaits_continuation(task) else {}),
-                        "assignments": assignments,
-                        "taskId": task["id"],
-                        "actorIsAdmin": True,
-                        "agentFirst": True,
-                        "_hydrateSession": False,
-                        **({"teamId": team_id} if team_id else {}),
-                        **workspace_fields,
-                        "collaboration": collaboration,
-                        **({"sessionId": session_id} if session_id else {}),
-                        **({"idempotencyKey": claim_id} if claim_id else {}),
-                    },
-                ),
-                loop,
-            ), task["id"])
         except Exception as error:  # noqa: BLE001 - converted to a recorded dispatch failure
             with dispatch_result_scope(
                 self.task_store, task, claim_id, success=False

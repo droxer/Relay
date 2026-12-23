@@ -22,7 +22,8 @@ from .links import TaskLinkRows
 from .prerequisites import TaskPrerequisiteRows
 from .occurrence_number import TaskOccurrenceNumberReads
 from .reads import TaskReadRows
-from .metrics import TaskMetricReads
+from .reporting.dashboard import TaskDashboardReads
+from .reporting.metrics import TaskMetricReads
 from .occurrences import TaskOccurrenceReads
 from .issue_pages import TaskIssueRows
 from .automation_pages import TaskAutomationPages
@@ -39,6 +40,7 @@ class DatabaseTaskStore(
     TaskLinkRows,
     TaskPrerequisiteRows,
     TaskReadRows,
+    TaskDashboardReads,
     TaskOccurrenceNumberReads,
     TaskMetricReads,
     TaskOccurrenceReads,

@@ -4,7 +4,7 @@ from typing import Any
 from ..agents.location import agent_placed_on_computer
 from ..core.computer_identity import computer_id
 from ..core.workflows import project_workflow_snapshot
-from ..persistence.team.store import TeamValidationError
+from ..teams.snapshots import TeamValidationError
 
 
 def validate_project_workflow(ctx: Any, definition: dict[str, Any], team: dict[str, Any] | None = None,

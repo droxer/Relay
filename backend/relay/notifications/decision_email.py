@@ -10,7 +10,9 @@ from loguru import logger
 
 from ..core.permission_requests import open_permission_request
 from ..persistence.notification.store import DatabaseNotificationStore
-from ..persistence.protocols import AuthStore, SessionStore, TaskStore
+from ..persistence.protocols import AuthStore
+from ..persistence.session.protocol import SessionStore
+from ..persistence.task.protocol import TaskStore
 from ..security.user_handles import user_record
 from .mailer import Mailer
 from .rules import PERMISSION_REQUESTED, TASK_COMPLETED, workflow_decision_rows

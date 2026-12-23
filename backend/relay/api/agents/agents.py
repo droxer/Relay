@@ -20,7 +20,7 @@ from ...core.daemon_capabilities import (
     DAEMON_CAPABILITY_ENDPOINT_MODELS,
     has_capability,
 )
-from ...persistence.agent.placements import placement_status
+from ...agents.placement_rules import placement_status
 from ...security.request_auth import require_admin_session
 from ...security.user_handles import user_record
 from ...agents.binding import binding_status

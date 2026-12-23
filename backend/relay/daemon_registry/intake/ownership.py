@@ -15,7 +15,7 @@ from ...collaboration.models import (
 from ...core.daemon_records import ThreadRunActiveError
 from ...core.ids import now_iso
 from ...core.project_roles import private_bot
-from ...persistence.protocols import SessionStore
+from ...persistence.session.protocol import SessionStore
 from .state import NodeBackendState
 
 

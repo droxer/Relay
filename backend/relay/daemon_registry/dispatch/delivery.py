@@ -6,82 +6,43 @@ A mixin of ``DaemonNodeRegistry``: it shares the registry's state and locks
 
 from __future__ import annotations
 
-from ...collaboration.deliberation import discussion_prompt
-
 from typing import Any
-from ...core.daemon_capabilities import connection_runtime_error
+
 from loguru import logger
+
 from ...collaboration.models import (
     COLLABORATION_MANIFEST_STATE_KEY,
     RUNTIME_FAILURE_HANDOFF,
     project_id_for_task_handoff,
 )
 from ...core.ids import new_database_id, new_relay_id, now_iso
-from ...core.models import AGENT_NAMES, AGENT_ROLE_LEVELS, ROLE_SDLC_STAGE
-from ...core.runtime_status import executor_not_ready_message
-from ...core.next_steps import NEXT_STEPS_RELATIVE_PATH
+from ...core.models import AGENT_NAMES
 from ...core.project_roles import project_member_ids
-from ...core.workspace_layout import workspace_artifacts_dir
+from ...core.runtime_status import executor_not_ready_message
+from ...core.task_verification import CHECK_FIELD, CHECK_STATE_KEY
+from ...core.workspace_scheduling import session_workspace_key, workspace_is_contended
 from ...persistence.engine import store_transaction
 from ...sessions.controller import SessionController
 from ...tasks.execution import request_execution_owner
-from ...tasks.workspace import task_workspace_subpath
-from ...core.daemon_capabilities import (
-    DAEMON_CAPABILITY_AGENT_CONTINUE,
-    DAEMON_CAPABILITY_AGENT_RESUME,
-    DAEMON_CAPABILITY_ROUND_RESULT,
-    has_capability,
+from .. import config
+from ..records import (
+    ARTIFACT_SNAPSHOT_STATE_KEY,
 )
-from ...sessions.conversation import compute_conversation_history, compute_conversation_since
-from ...sessions.bridge import compute_prior_agent_bridge, run_marker
-from ..records import continuable_run, runtime_context_run
-from ...sessions.handoff import compute_prior_handoff_note
-from ...sessions.handoff_files import handoff_file
 from ..scheduling import (
     effective_role_for_assignment,
     node_accepts_run,
 )
-from ...core.workspace_scheduling import session_workspace_key, workspace_is_contended
-from ...core.task_verification import CHECK_FIELD, CHECK_STATE_KEY
-from .. import config
-from ..records import (
-    ARTIFACT_SNAPSHOT_STATE_KEY,
-    ROUND_RESULT_RELATIVE_PATH,
-)
 from ..state import RegistryState
 from ..workflow.guard import assert_workflow_runtime_supported
+from .run_start import (
+    _agent_started_payload,
+)
 from .run_state import (
     _DeliveryRefused,
-    _persisted_agent_state,
-    _check_workspace_support,
-    _handoff_context_state,
-    _agent_identity_state,
-    _project_state,
-    _work_item_state,
-    _work_protocol_state,
-    run_follow_up,
-    thread_records_dir,
-)
-from .run_start import (
-    _run_start_command,
-    _skill_command_fields,
-    _delivery_command_fields,
-    _agent_started_payload,
 )
 
 
 class AssignmentDeliveryMixin(RegistryState):
-    def _linked_workspace_path(self, session: dict[str, Any]) -> str | None:
-        """A linked project's directory lives outside the node root; the
-        project records where, so its artifacts name the real path."""
-        project_id = session.get("projectId")
-        if not project_id or self.project_store is None:
-            return None
-        project = self.project_store.get_project(project_id)
-        if not project or project.get("workspaceSubpath") != session["workspaceSubpath"]:
-            return None
-        return project.get("workspaceHostPath")
-
     def _enqueue_current_assignment(
         self,
         run_request: dict[str, Any],
@@ -267,282 +228,6 @@ class AssignmentDeliveryMixin(RegistryState):
             key_of_session=key_of_session,
             preferred_session_id=self.daemon_store.preferred_workspace_session(node_id, session),
         )
-
-    def _prepare_run_start_command(
-        self,
-        run_request: dict[str, Any],
-        assignment: dict[str, Any],
-        sandbox: dict[str, Any],
-        *,
-        assignments: list[dict[str, Any]],
-        index: int,
-        node_id: str,
-        run_id: str,
-    ) -> dict[str, Any]:
-        """Build the full ``run.start`` command; raises ``_DeliveryRefused``."""
-        state = _persisted_agent_state(run_request["state"])
-        session_snapshot = self.store.get_session_for_dispatch(run_request["sessionId"])
-        workspace_layout = session_snapshot.get("workspaceLayout") or "node-root"
-        _check_workspace_support(
-            sandbox, workspace_layout, session_snapshot.get("workspaceSubpath")
-        )
-        manifest = (run_request.get("state") or {}).get(
-            COLLABORATION_MANIFEST_STATE_KEY
-        ) or {}
-        context = manifest.get("handoffContext")
-        if context and (
-            index != 0
-            or any(
-                run.get("assignmentId") == assignment["assignmentId"] and run.get("status") != "running"
-                for run in session_snapshot.get("agentRuns", [])
-            )
-        ):
-            context = None
-        workspace_task = self._workspace_task(run_request, session_snapshot)
-        handoff_validation = None
-        if manifest.get("deliberation"):
-            state = {"agent_logs": [], "agent_failures": {}, "last_exit_code": 0}
-        elif context:
-            state, handoff_validation = _handoff_context_state(
-                state,
-                context,
-                sandbox,
-                assignment,
-                workspace_layout,
-                session_snapshot.get("workspaceSubpath"),
-            )
-        else:
-            state = self._conversation_prelude_state(
-                state, run_request, assignment, session_snapshot, workspace_layout, sandbox,
-                task=workspace_task if run_request.get("taskId") else None,
-            )
-        request_state = run_request["state"] or {}
-        state = _agent_identity_state(state, assignment, sandbox, session_snapshot)
-        if manifest.get("deliberation"):
-            state["task_goal"] = discussion_prompt(run_request, assignment, manifest["deliberation"])
-        elif not context:
-            state = self._continued_conversation_state(
-                state, assignment, sandbox, session_snapshot
-            )
-        state = _project_state(state, manifest, assignment, assignments, sandbox, run_id)
-        state = _work_item_state(state, assignment)
-        if not state.get("automation_report"):
-            state = _work_protocol_state(state, sandbox, request_state, assignments, index)
-        # Only ask for the verdict where something reads it back: on a daemon
-        # without the capability the file would sit in the workspace unread,
-        # and the task would wait for a human either way.
-        if (
-            run_request.get("taskId")
-            and self._assignment_reports_round_result(assignments, index)
-            and has_capability(sandbox, DAEMON_CAPABILITY_ROUND_RESULT)
-        ):
-            state = {**state, "round_result_file": ROUND_RESULT_RELATIVE_PATH}
-        # The member that speaks for the round may suggest what its person asks
-        # next, in a thread as in a task. An older daemon never reads the file
-        # and its prompt never asks for it, so this needs no capability.
-        if not state.get("automation_report") and self._assignment_reports_round_result(assignments, index):
-            state = {**state, "next_steps_file": NEXT_STEPS_RELATIVE_PATH}
-        # The role was recorded on the thread but never reached the agent, so a
-        # team of specialists all received the same prompt. Carry it in the run
-        # state the way the display name and instructions travel.
-        role = effective_role_for_assignment(sandbox, assignment)
-        if role:
-            state = {**state, "agent_role": role}
-            if stage := ROLE_SDLC_STAGE.get(role):
-                state["agent_sdlc_stage"] = stage
-        role_level = assignment.get("roleLevel")
-        if role_level in AGENT_ROLE_LEVELS:
-            state = {**state, "agent_role_level": role_level}
-        task_yolo = False
-        thread_owner = session_snapshot.get("ownerUserId")
-        if thread_owner and run_request.get("taskId"):
-            task_yolo = bool(
-                workspace_task and workspace_task.get("ownerUserId") == thread_owner
-                and workspace_task.get("permissionMode") == "yolo"
-            )
-        elif thread_owner and self.task_store:
-            task_yolo = self.task_store.thread_permission_mode(
-                thread_owner, session_snapshot["id"], project_id=session_snapshot.get("projectId")
-            ) == "yolo"
-        command = _run_start_command(
-            run_request=run_request,
-            assignment=assignment,
-            sandbox=sandbox,
-            session_snapshot=session_snapshot,
-            node_id=node_id,
-            run_id=run_id,
-            state=state,
-            role=role,
-            workspace_layout=workspace_layout,
-            artifacts_dir=self._artifacts_dir(run_request, workspace_layout, session_snapshot, workspace_task),
-            context=context,
-            handoff_validation=handoff_validation,
-            task_snapshot=workspace_task,
-            task_yolo=task_yolo,
-        )
-        if not state.get("automation_report"):
-            command = self._with_skill_bundle(command, sandbox, session_snapshot.get("projectId"))
-        if self.connection_grant_resolver and not state.get("automation_report"):
-            try:
-                connection_grants = self.connection_grant_resolver(session_snapshot, run_request)
-            except ValueError as error:
-                raise _DeliveryRefused(str(error)) from error
-            if connection_grants:
-                reason = connection_runtime_error(sandbox, assignment["executorKind"])
-                if reason:
-                    raise _DeliveryRefused(reason)
-                command["connections"] = connection_grants
-        follow_up = run_follow_up(request_state, assignment, state)
-        return {
-            **command,
-            **_delivery_command_fields(request_state, assignment, run_id),
-            # Backend-only (underscore keys never reach the daemon): the thread
-            # records it on `agent.started`.
-            **({"_followUp": follow_up} if follow_up else {}),
-        }
-
-    def _workspace_task(
-        self, run_request: dict[str, Any], session: dict[str, Any]
-    ) -> dict[str, Any] | None:
-        """Directory ownership survives conversational rounds without Task execution.
-
-        A historical link alone is insufficient: the stored Task must also
-        name the exact directory this Thread already occupies.
-        """
-        if not self.task_store:
-            return None
-        if run_request.get("taskId"):
-            return self.task_store.get_task_record(run_request["taskId"])
-        if session.get("workspaceLayout") != "task":
-            return None
-        return next((
-            task for task in self.task_store.list_tasks_for_session(session["id"])
-            if not task.get("deletedAt") and not task.get("isRoutine")
-            and session.get("workspaceSubpath") in (
-                task_workspace_subpath(task),
-                task_workspace_subpath(task, shared_automation=False),
-            )
-        ), None)
-
-    def _artifacts_dir(
-        self,
-        run_request: dict[str, Any],
-        workspace_layout: str,
-        session_snapshot: dict[str, Any],
-        task_snapshot: dict[str, Any] | None = None,
-    ) -> str | None:
-        """Where this run's deliverables go; an occurrence needs its task to know."""
-        task = task_snapshot
-        task_id = run_request.get("taskId")
-        if task is None and task_id and self.task_store and workspace_layout == "task":
-            try:
-                task = self.task_store.get_task_record(task_id)
-            except (KeyError, FileNotFoundError):
-                # Without the task an occurrence cannot be told from a backlog
-                # task, so its run falls back to the shared `artifacts/`.
-                logger.warning(
-                    "run.start task lookup failed; deliverables fall back to artifacts/",
-                    task_id=task_id,
-                    session_id=run_request.get("sessionId"),
-                )
-        return workspace_artifacts_dir(
-            workspace_layout, session_snapshot.get("workspaceSubpath"), task=task
-        )
-
-    def _conversation_prelude_state(
-        self,
-        state: dict[str, Any],
-        run_request: dict[str, Any],
-        assignment: dict[str, Any],
-        session_snapshot: dict[str, Any],
-        workspace_layout: str,
-        sandbox: dict[str, Any],
-        *,
-        task: dict[str, Any] | None,
-    ) -> dict[str, Any]:
-        """Progress file, agent bridge, conversation, and handoff note for a run without handoff context."""
-        # Chat can grow into substantial work too. Provide a stable path on
-        # every run; the prompt asks agents to consult it when earlier progress matters.
-        progress_file = handoff_file(
-            run_request["sessionId"], workspace_layout,
-            records_dir=thread_records_dir(sandbox),
-            task=task,
-        )
-        next_state = {**state, "progress_file": progress_file}
-        bridge = compute_prior_agent_bridge(
-            session_snapshot, assignment["executorKind"], self.store,
-            progress_file=progress_file,
-        )
-        if bridge:
-            next_state["prior_agent_bridge"] = bridge
-        conversation = compute_conversation_history(
-            session_snapshot, self.store, progress_file=progress_file
-        )
-        if conversation:
-            next_state["prior_conversation"] = conversation
-        handoff_note = compute_prior_handoff_note(
-            session_snapshot,
-            assignment["executorKind"],
-            assignment.get("agentId"),
-        )
-        if handoff_note:
-            next_state["prior_handoff_note"] = handoff_note
-        return next_state
-
-    def _continued_conversation_state(
-        self,
-        state: dict[str, Any],
-        assignment: dict[str, Any],
-        sandbox: dict[str, Any],
-        session_snapshot: dict[str, Any],
-    ) -> dict[str, Any]:
-        """Let the agent's next turn in this thread continue its own conversation.
-
-        A follow-up message, a task's next round, and an automation's next
-        round all land here. The runtime then keeps everything the agent
-        thought and did, and reads only what happened since its last turn.
-        The full transcript stays in the state too: a conversation the runtime
-        can no longer find makes the daemon start fresh, and that run needs it.
-        An explicit retry already resumes as `interrupted`; a handoff context
-        carries its own transcript, so neither is touched.
-        """
-        if state.get("resume_session_id"):
-            return state
-        if not (
-            has_capability(sandbox, DAEMON_CAPABILITY_AGENT_RESUME)
-            and has_capability(sandbox, DAEMON_CAPABILITY_AGENT_CONTINUE)
-        ):
-            return state
-        run = continuable_run(session_snapshot, assignment)
-        if run is None:
-            return state
-        context_run = runtime_context_run(session_snapshot, run)
-        since = compute_conversation_since(
-            session_snapshot,
-            self.store,
-            run_marker(session_snapshot, context_run) if context_run else ("", -1),
-            progress_file=state.get("progress_file"),
-        )
-        return {
-            **state,
-            "resume_session_id": run["runtimeSessionId"],
-            "resume_mode": "continue",
-            **({"resume_prior_conversation": since} if since else {}),
-        }
-
-    def _with_skill_bundle(
-        self, command: dict[str, Any], sandbox: dict[str, Any], project_id: str | None
-    ) -> dict[str, Any]:
-        logical_agent_id = command.get("logicalAgentId")
-        if not (logical_agent_id and self.logical_skill_bundle_resolver):
-            return command
-        skill_bundle, resolution_skips = self.logical_skill_bundle_resolver(
-            logical_agent_id, project_id
-        )
-        return {
-            **command,
-            **_skill_command_fields(skill_bundle, resolution_skips, sandbox),
-        }
 
     def _dispatch_run_start(
         self, run_request: dict[str, Any], node_id: str, command: dict[str, Any]

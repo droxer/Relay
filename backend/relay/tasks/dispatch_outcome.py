@@ -10,10 +10,10 @@ from ..persistence.protocols import (
     AgentStore,
     ManagedNodeStore,
     ProjectStore,
-    SessionStore,
-    TaskStore,
     TeamStore,
 )
+from ..persistence.session.protocol import SessionStore
+from ..persistence.task.protocol import TaskStore
 
 
 class DispatchInfo(TypedDict, total=False):

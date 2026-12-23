@@ -16,10 +16,10 @@ from ..persistence.protocols import (
     ManagedNodeStore,
     OrgSettingsStore,
     ProjectStore,
-    SessionStore,
-    TaskStore,
     TeamStore,
 )
+from ..persistence.session.protocol import SessionStore
+from ..persistence.task.protocol import TaskStore
 
 
 def task_scheduler_from_env(

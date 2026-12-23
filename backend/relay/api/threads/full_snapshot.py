@@ -10,7 +10,7 @@ from typing import Any
 from fastapi import HTTPException, Request, Response
 from pydantic_core import to_json
 
-from ...persistence.protocols import SessionStore
+from ...persistence.session.protocol import SessionStore
 
 
 # Small reads keep the regular JSON response and compression path.

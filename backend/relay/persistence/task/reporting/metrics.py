@@ -9,13 +9,13 @@ from __future__ import annotations
 from datetime import UTC, date, tzinfo
 from typing import Any
 
-from sqlalchemy import and_, case, func, or_, select, true
+from sqlalchemy import and_, case, func, select, true
 
-from ...core.reporting_period import range_utc_bounds
-from ...core.timestamps import parse_iso
-from ..engine import store_transaction
-from ..tables.projects import projects
-from .state import TaskStoreState
+from ....core.reporting_period import range_utc_bounds
+from ....core.timestamps import parse_iso
+from ...engine import store_transaction
+from ..state import TaskStoreState
+from ..visibility import live_owned_tasks, live_tasks
 
 
 class TaskMetricReads(TaskStoreState):
@@ -30,12 +30,7 @@ class TaskMetricReads(TaskStoreState):
         """Aggregate one user's task completions (by finishedAt), creations, and open counts."""
         tasks = self.tasks
         personal_scope = (
-            tasks.c.owner_user_id == user_id,
-            tasks.c.deleted_at.is_(None),
-            or_(
-                tasks.c.project_id.is_(None),
-                select(projects.c.id).where(projects.c.id == tasks.c.project_id).exists(),
-            ),
+            *live_owned_tasks(tasks, user_id),
             func.coalesce(tasks.c.assignee_user_id, tasks.c.owner_user_id) == user_id,
             tasks.c.is_routine.is_(False),
         )
@@ -98,14 +93,7 @@ class TaskMetricReads(TaskStoreState):
     ) -> dict[str, Any]:
         """Aggregate live task counts and range status breakdowns without reading snapshots."""
         tasks = self.tasks
-        live_scope = (
-            tasks.c.deleted_at.is_(None),
-            tasks.c.is_routine.is_(False),
-            or_(
-                tasks.c.project_id.is_(None),
-                select(projects.c.id).where(projects.c.id == tasks.c.project_id).exists(),
-            ),
-        )
+        live_scope = (*live_tasks(tasks), tasks.c.is_routine.is_(False))
         if date_range is not None and not all_time:
             start_at, end_at = range_utc_bounds(date_range, zone)
             in_range: Any = and_(tasks.c.created_at >= start_at, tasks.c.created_at < end_at)

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..persistence.protocols import TaskStore
+from ..persistence.task.protocol import TaskStore
 from .dispatch_outcome import DispatchResult, TaskDispatchContext, _result
 
 

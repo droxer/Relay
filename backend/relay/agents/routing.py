@@ -11,7 +11,7 @@ from ..core.node_readiness import is_live_node
 from ..core.task_attachments import TaskAttachmentClientUpdateRequired
 from ..computer.access import is_personal_computer
 from ..daemon_registry.scheduling import node_accepts_run
-from ..persistence.agent.placements import placement_status
+from .placement_rules import placement_status
 from ..sessions.controller import SessionController
 
 
