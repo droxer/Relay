@@ -39,7 +39,7 @@ export interface CollaborationWorkResult {
   note?: string;
   evidence: string[];
   findings?: Array<{ workItemId: string; note: string }>;
-  messages?: Array<{ kind: "question" | "answer" | "blocker" | "handoff" | "decision"; toWorkItemId?: string; text: string }>;
+  messages?: Array<{ kind: "question" | "answer" | "blocker" | "handoff" | "decision"; toWorkItemId?: string; toAgentId?: string; questionId?: string; inReplyTo?: string; text: string }>;
 }
 
 /** Why Relay itself started a turn that reruns the same step: to ask for the
@@ -48,6 +48,7 @@ export type RunFollowUp = "report_reminder" | "repair";
 
 export interface AgentRun {
   consultation?: boolean;
+  questionId?: string;
   followUp?: RunFollowUp;
   workResult?: CollaborationWorkResult;
   id: string;
@@ -638,6 +639,7 @@ export type RelayEvent =
       id: string;
       type: "agent.started";
       consultation?: boolean;
+      questionId?: string;
       followUp?: RunFollowUp;
       sessionId: string;
       timestamp: string;
@@ -993,6 +995,7 @@ export function materializeEvents(events: RelayEvent[]): RelaySession {
       session.agentRuns.push({
         id: event.runId,
         ...(event.consultation ? { consultation: true } : {}),
+        ...(event.questionId ? { questionId: event.questionId } : {}),
         ...(event.followUp ? { followUp: event.followUp } : {}),
         ...(event.assignmentId ? { assignmentId: event.assignmentId } : {}),
         ...(event.workItemId ? { workItemId: event.workItemId } : {}),

@@ -99,6 +99,7 @@ export interface AgentState {
   work_result_required?: boolean;
   delegation_candidates?: Array<{ agentId: string; name: string; role?: string; roleLevel?: string; sdlcStage?: string; executorKind?: AgentName }>;
   delegation_return?: string;
+  consultation_return?: string;
   work_messages?: Array<Record<string, unknown>>;
   work_question?: string;
   work_revalidation_note?: string;

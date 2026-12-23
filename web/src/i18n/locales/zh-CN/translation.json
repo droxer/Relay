@@ -4578,6 +4578,15 @@
     "completed": "@{{to}} 已结束本轮执行",
     "title": "智能体协作",
     "delegate": "@{{from}} 委派给 @{{to}}",
+    "consult": "@{{from}} 咨询了 @{{to}}",
+    "question_id": "问题 ID · {{questionId}}",
+    "answer_status": {
+      "open": "等待答复",
+      "answered": "已关联答复",
+      "missing_answer": "缺少关联答复",
+      "failed": "咨询失败",
+      "cancelled": "咨询已取消"
+    },
     "return": "@{{from}} 将结果交回 @{{to}}",
     "handoff": "@{{from}} 交接给 @{{to}}",
     "recovery": "@{{from}} 运行失败，由 @{{to}} 接手",

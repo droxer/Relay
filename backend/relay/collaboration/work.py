@@ -16,6 +16,7 @@ MAX_WORK_ITEMS = 16
 # and the coordinator's runtime-failure repairs in policy.py both draw on it.
 MAX_REPAIRS = 2
 MAX_CONSULTATIONS = 2
+MAX_QUESTION_LOG = 20
 
 WORK_PROTOCOL = "_relay_work_protocol"
 WORK_RESULTS = "_relay_work_results"
@@ -29,6 +30,9 @@ QUESTION_RESUME = "_relay_question_resume"
 QUESTION_TARGET = "_relay_question_target"
 QUESTION_NOTE = "_relay_question_note"
 QUESTION_COUNT = "_relay_question_count"
+QUESTION_ID = "_relay_question_id"
+QUESTION_LOG = "_relay_question_log"
+QUESTION_REFUSAL = "_relay_question_refusal"
 WORK_STATE_KEYS = frozenset(
     {
         WORK_PROTOCOL,
@@ -43,6 +47,9 @@ WORK_STATE_KEYS = frozenset(
         QUESTION_TARGET,
         QUESTION_NOTE,
         QUESTION_COUNT,
+        QUESTION_ID,
+        QUESTION_LOG,
+        QUESTION_REFUSAL,
     }
 )
 
@@ -82,11 +89,24 @@ def _validate_messages(entries: Any) -> list[dict[str, Any]] | None:
             return None
         kind = entry.get("kind")
         target, text = entry.get("toWorkItemId"), entry.get("text")
+        to_agent_id = entry.get("toAgentId")
+        question_id = entry.get("questionId")
+        in_reply_to = entry.get("inReplyTo")
         if kind not in _MESSAGE_KINDS or not _valid_work_text(text):
             return None
-        if target is not None and not _valid_work_id(target):
-            return None
-        cleaned.append({"kind": kind, "text": text, **({"toWorkItemId": target} if target else {})})
+        for opt_id in (target, to_agent_id, question_id, in_reply_to):
+            if opt_id is not None and not _valid_work_id(opt_id):
+                return None
+        cleaned.append(
+            {
+                "kind": kind,
+                "text": text,
+                **({"toWorkItemId": target} if target else {}),
+                **({"toAgentId": to_agent_id} if to_agent_id else {}),
+                **({"questionId": question_id} if question_id else {}),
+                **({"inReplyTo": in_reply_to} if in_reply_to else {}),
+            }
+        )
     return cleaned
 
 
@@ -143,6 +163,86 @@ def repairs_used(state: dict[str, Any]) -> int:
     return int(state.get(WORK_REPAIRS) or 0) + int(state.get(RUNTIME_REPAIRS) or 0)
 
 
+def question_id_for(requester_id: str, count: int, target: str, text: str) -> str:
+    """Stable identifier linking one consultation question and its answer."""
+    return f"q_{uuid5(NAMESPACE_URL, f'{requester_id}:consult:{count}:{target}:{text}')}"
+
+
+def consultation_prompt(requester: str, question_id: str, text: str) -> str:
+    return (
+        f"Answer the question from work item {requester} [questionId: {question_id}]: {text}\n"
+        "Do not repeat implementation or modify files. "
+        f'Include an answer message addressed to {requester} with inReplyTo "{question_id}" in work.messages.'
+    )
+
+
+def consultation_answer_matches(
+    message: dict[str, Any], *, requester: str | None, open_question_id: str | None
+) -> bool:
+    if message.get("kind") != "answer":
+        return False
+    # One question is open, so an unaddressed answer can only be for its asker;
+    # refusing it ended the whole round. An explicit recipient or inReplyTo must match.
+    if requester and message.get("toWorkItemId") not in (requester, None, ""):
+        return False
+    reply_to = message.get("inReplyTo")
+    if reply_to and open_question_id and reply_to != open_question_id:
+        return False
+    return True
+
+
+def _correlate_answer(
+    message: dict[str, Any], *, requester: str | None, open_question_id: str | None
+) -> dict[str, Any]:
+    return {
+        **message,
+        **({"toWorkItemId": requester} if requester and not message.get("toWorkItemId") else {}),
+        **({"inReplyTo": open_question_id} if open_question_id and not message.get("inReplyTo") else {}),
+    }
+
+
+def record_question_entry(state: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
+    """Append or replace a consultation record without mutating prior state."""
+    qid = entry.get("questionId")
+    existing = [deepcopy(item) for item in (state.get(QUESTION_LOG) or []) if isinstance(item, dict)]
+    if qid and any(item.get("questionId") == qid for item in existing):
+        updated = [deepcopy(entry) if item.get("questionId") == qid else item for item in existing]
+    else:
+        updated = [*existing, deepcopy(entry)][-MAX_QUESTION_LOG:]
+    return {**state, QUESTION_LOG: updated}
+
+
+def resolve_question_entry(
+    state: dict[str, Any],
+    question_id: str | None,
+    *,
+    status: str,
+    reason: str | None = None,
+    answer: str | None = None,
+    answer_run_id: str | None = None,
+    answered_by_agent_id: str | None = None,
+) -> dict[str, Any]:
+    if not question_id:
+        return state
+    existing = state.get(QUESTION_LOG) or []
+    if not any(isinstance(item, dict) and item.get("questionId") == question_id for item in existing):
+        return state
+    updated = [
+        {
+            **deepcopy(item),
+            "status": status,
+            **({"reason": reason[:500]} if reason else {}),
+            **({"answer": answer[:500]} if answer else {}),
+            **({"answerRunId": answer_run_id} if answer_run_id else {}),
+            **({"answeredByAgentId": answered_by_agent_id} if answered_by_agent_id else {}),
+        }
+        if isinstance(item, dict) and item.get("questionId") == question_id
+        else deepcopy(item)
+        for item in existing
+    ]
+    return {**state, QUESTION_LOG: updated}
+
+
 def is_answer_turn(state: dict[str, Any], index: int) -> bool:
     """Whether this turn only answers a teammate's question."""
     return isinstance(state.get(QUESTION_RESUME), int) and state.get(QUESTION_TARGET) == index
@@ -154,6 +254,8 @@ def record_work_result(
     result: dict[str, Any] | None,
     *,
     answering: bool = False,
+    requester: str | None = None,
+    question_id: str | None = None,
 ) -> dict[str, Any]:
     """Record a turn's report. An answer turn keeps the contribution it answers
     for: acceptance stays with the original evidence, and only the answer
@@ -163,11 +265,21 @@ def record_work_result(
     original = results.get(key)
     if answering and isinstance(original, dict) and original.get("status") != "missing":
         answers = [
-            message
+            _correlate_answer(message, requester=requester, open_question_id=question_id)
+            if consultation_answer_matches(message, requester=requester, open_question_id=question_id)
+            else message
             for message in (result or {}).get("messages", [])
             if message.get("kind") == "answer"
         ]
         results[key] = {**original, "messages": [*original.get("messages", []), *answers]}
+    elif answering and isinstance(result, dict):
+        correlated = [
+            _correlate_answer(message, requester=requester, open_question_id=question_id)
+            if consultation_answer_matches(message, requester=requester, open_question_id=question_id)
+            else message
+            for message in result.get("messages", [])
+        ]
+        results[key] = {**result, "messages": correlated} if correlated else result
     else:
         results[key] = result or {"status": "missing", "evidence": []}
     return {**state, WORK_RESULTS: results}
@@ -393,22 +505,34 @@ def question_transition(
         requester = (
             assignments[resume].get("workItemId") or assignments[resume]["assignmentId"]
         )
+        open_question_id = state.get(QUESTION_ID)
+        matched_answer = next(
+            (
+                message
+                for message in result.get("messages", [])
+                if consultation_answer_matches(
+                    message, requester=requester, open_question_id=open_question_id
+                )
+            ),
+            None,
+        )
         if (
             state.get(QUESTION_TARGET) != index
             or result.get("status") != "done"
-            or not any(
-                message.get("kind") == "answer"
-                # One question is open, so an unaddressed answer can only be
-                # for its asker; refusing it ended the whole round.
-                and message.get("toWorkItemId") in (requester, None, "")
-                for message in result.get("messages", [])
-            )
+            or matched_answer is None
         ):
             return None
+        resumed = resolve_question_entry(
+            state,
+            open_question_id,
+            status="answered",
+            answer=matched_answer.get("text"),
+            answered_by_agent_id=assignments[index].get("agentId"),
+        )
         return resume, {
             key: value
-            for key, value in state.items()
-            if key not in (QUESTION_RESUME, QUESTION_TARGET, QUESTION_NOTE)
+            for key, value in resumed.items()
+            if key not in (QUESTION_RESUME, QUESTION_TARGET, QUESTION_NOTE, QUESTION_ID)
         }
     if int(state.get(QUESTION_COUNT) or 0) >= MAX_CONSULTATIONS or result.get(
         "status"
@@ -417,32 +541,69 @@ def question_transition(
     for message in result.get("messages", []):
         if message.get("kind") != "question":
             continue
-        target = next(
-            (
-                position
-                for position, item in enumerate(assignments[:index])
-                if (item.get("workItemId") or item["assignmentId"])
-                == message.get("toWorkItemId")
-            ),
-            None,
-        )
+        target = _earlier_consultation_target(assignments, index, message)
         if target is not None:
             requester = (
                 assignments[index].get("workItemId")
                 or assignments[index]["assignmentId"]
+            )
+            target_item = assignments[target]
+            target_work_item = target_item.get("workItemId") or target_item["assignmentId"]
+            next_count = int(state.get(QUESTION_COUNT) or 0) + 1
+            question_id = message.get("questionId") or question_id_for(
+                requester, next_count, target_work_item, message["text"]
             )
             # The asker reruns once answered and reports afresh; an earlier
             # verdict left here would close the round on the old question.
             consult_state = {
                 key: value for key, value in state.items() if key != "_relay_round_result"
             }
+            consult_state = record_question_entry(
+                consult_state,
+                {
+                    "questionId": question_id,
+                    "fromWorkItemId": requester,
+                    "fromAgentId": assignments[index].get("agentId"),
+                    "toWorkItemId": target_work_item,
+                    "toAgentId": target_item.get("agentId"),
+                    "question": message["text"][:500],
+                    "status": "open",
+                },
+            )
             return target, {
                 **consult_state,
                 QUESTION_RESUME: index,
                 QUESTION_TARGET: target,
-                QUESTION_COUNT: int(state.get(QUESTION_COUNT) or 0) + 1,
-                QUESTION_NOTE: f"Answer the question from work item {requester}: {message['text']}\nDo not repeat implementation. Include an answer message addressed to {requester} in work.messages.",
+                QUESTION_COUNT: next_count,
+                QUESTION_ID: question_id,
+                QUESTION_NOTE: consultation_prompt(requester, question_id, message["text"]),
             }
+    return None
+
+
+def _earlier_consultation_target(
+    assignments: list[dict[str, Any]], index: int, message: dict[str, Any]
+) -> int | None:
+    to_work_item = message.get("toWorkItemId")
+    if to_work_item:
+        return next(
+            (
+                position
+                for position, item in enumerate(assignments[:index])
+                if (item.get("workItemId") or item["assignmentId"]) == to_work_item
+            ),
+            None,
+        )
+    to_agent = message.get("toAgentId")
+    if to_agent:
+        return next(
+            (
+                position
+                for position in range(index - 1, -1, -1)
+                if assignments[position].get("agentId") == to_agent
+            ),
+            None,
+        )
     return None
 
 

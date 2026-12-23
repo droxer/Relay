@@ -569,6 +569,9 @@ describe("prompts", () => {
     }
     assert.doesNotMatch(claudeTaskPrompt(state({ task_goal: "Work alone", work_result_required: true })), /\[Direct delegation\]/);
     assert.match(claudeTaskPrompt(state({ task_goal: "Resume", work_result_required: true, delegation_return: "Delegation refused: target unavailable" })), /Delegation refused: target unavailable/);
+    assert.match(claudeTaskPrompt(state({ task_goal: "Resume", work_result_required: true, consultation_return: "Consultation [questionId: q_1] answered by ben: 400" })), /Consultation \[questionId: q_1\] answered by ben: 400/);
+    assert.match(claudeTaskPrompt(delegated), /toAgentId/);
+    assert.match(claudeTaskPrompt(delegated), /inReplyTo/);
   });
   it("tells a lead sent back to repair what it is fixing", () => {
     const repairState = state({

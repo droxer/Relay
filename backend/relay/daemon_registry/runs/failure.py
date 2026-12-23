@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 from ...collaboration.models import COLLABORATION_MANIFEST_STATE_KEY
 from ...collaboration.policy import ROUND_RESULT_STATE_KEY
-from ...collaboration.work import WORK_RESULTS
+from ...collaboration.work import QUESTION_ID, QUESTION_NOTE, WORK_RESULTS, resolve_question_entry
 from ...tasks.execution import request_execution_owner
 from ...sessions.agent_state import initial_agent_state
 from ...sessions.controller import SessionController
@@ -85,7 +85,18 @@ class RunFailureMixin(RegistryState):
         if assignment.get("delegatedByAgentId") and self.store.session_status(run_request["sessionId"]) == "running":
             # The dispatched case returned above and terminalization proved
             # any staged command undelivered. Returning to A cannot overlap B.
-            state = {key: value for key, value in (run_request.get("state") or {}).items() if key != ROUND_RESULT_STATE_KEY}
+            state = {
+                key: value
+                for key, value in (run_request.get("state") or {}).items()
+                if key not in (ROUND_RESULT_STATE_KEY, QUESTION_ID, QUESTION_NOTE)
+            }
+            if assignment.get("consultation"):
+                state = resolve_question_entry(
+                    state,
+                    assignment.get("consultationQuestionId"),
+                    status="failed",
+                    reason=outcome,
+                )
             state[WORK_RESULTS] = {
                 **state.get(WORK_RESULTS, {}),
                 assignment["assignmentId"]: {"status": "blocked", "evidence": [], "note": outcome},
