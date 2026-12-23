@@ -6,7 +6,7 @@ from contextvars import ContextVar
 from typing import Any
 from mcp.server import Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
-from mcp.types import CallToolResult, TextContent, Tool
+from mcp.types import CallToolRequest, CallToolResult, ServerResult, TextContent, Tool
 from starlette.concurrency import run_in_threadpool
 from ..projects.runtime import project_work_error
 from .access import project_management_allowed, scoped_project, standalone_allowed
@@ -93,6 +93,20 @@ def create_server(ctx: Any) -> StreamableHTTPSessionManager:
                 isError=True,
                 content=[TextContent(type="text", text="Relay tool failed; retry or check Project availability.")],
             )
+
+    validated_call = server.request_handlers[CallToolRequest]
+
+    async def call_visible_tool(request: CallToolRequest) -> ServerResult:
+        # Unknown names have no schema or implementation. Reject them before
+        # SDK lookup; known tools retain their existing authorization errors.
+        if request.params.name not in TOOL_OPERATIONS:
+            return ServerResult(CallToolResult(
+                isError=True,
+                content=[TextContent(type="text", text="Unknown or unavailable Relay MCP tool.")],
+            ))
+        return await validated_call(request)
+
+    server.request_handlers[CallToolRequest] = call_visible_tool
 
     return StreamableHTTPSessionManager(
         app=server, stateless=True, json_response=True, max_request_body_size=128 * 1024
