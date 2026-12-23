@@ -1,72 +1,314 @@
 import { useMemo } from "react";
-import { relayApiEndpoint } from "../lib/apiOrigin";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
+import { Badge } from "@/components/ui/badge";
 import { parseAgentStream } from "../lib/agent-stream/parse";
+import { relayApiEndpoint } from "../lib/apiOrigin";
 import type { AgentName, RelaySession } from "../types";
+import { ActionImport, DisclosureChevron, ICON } from "./icons";
+import { IdentityMark } from "./IdentityMark";
+import { ProfileImage } from "./ProfileImagePicker";
+import { StateMark, type StateTone } from "./StateMark";
 
-export function DeliberationResult({ session }: { session?: RelaySession }) {
+type AdjudicationStatus = "consensus" | "decided" | "unresolved";
+
+type ParsedOutcome = {
+  roundNumber: string | null;
+  status: AdjudicationStatus | null;
+  label: string;
+  adviceOnly: boolean;
+  disagreement: string;
+  recommendation: string;
+  rationale: string;
+};
+
+const OUTCOME_STATUS_BY_LABEL: Record<string, AdjudicationStatus> = {
+  "意见一致": "consensus",
+  "分歧已裁决": "decided",
+  "达到讨论上限，请负责人判断": "unresolved",
+};
+
+function statusPresentation(status: AdjudicationStatus | null, blocked: boolean): {
+  tone: StateTone;
+  badgeVariant: "success" | "neutral" | "warning";
+} {
+  if (status === "unresolved" || blocked) return { tone: "warn", badgeVariant: "warning" };
+  if (status === "consensus") return { tone: "good", badgeVariant: "success" };
+  return { tone: "neutral", badgeVariant: "neutral" };
+}
+
+function parseOutcomeSummary(summary: string): ParsedOutcome | null {
+  const match = summary.match(
+    /^(?:第\s*(\d+)\s*轮\s*·\s*)?([^\n（(]+?)(?:[（(](仅建议)[）)])?\n分歧与少数意见：([\s\S]*?)\n建议：([\s\S]*?)\n依据：([\s\S]*)$/,
+  );
+  if (!match) return null;
+  const [, roundNumber, rawLabel, adviceTag, disagreement, recommendation, rationale] = match;
+  const label = rawLabel.trim();
+  return {
+    roundNumber: roundNumber ?? null,
+    status: OUTCOME_STATUS_BY_LABEL[label] ?? null,
+    label,
+    adviceOnly: Boolean(adviceTag),
+    disagreement: disagreement.trim(),
+    recommendation: recommendation.trim(),
+    rationale: rationale.trim(),
+  };
+}
+
+type ParticipantEntry = {
+  agentId: string;
+  name: string;
+  imageUrl?: string;
+  isArbiter: boolean;
+};
+
+function resolveParticipants(
+  plan: NonNullable<RelaySession["collaborationRounds"]>[number] | undefined,
+  logicalAgentNames: Record<string, string> | undefined,
+  logicalAgentImages: Record<string, string> | undefined,
+  t: TFunction,
+): ParticipantEntry[] {
+  if (!plan?.deliberation) return [];
+  const arbiterId = plan.deliberation.arbiterAgentId;
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  const push = (agentId: string | undefined) => {
+    if (!agentId || seen.has(agentId)) return;
+    seen.add(agentId);
+    ids.push(agentId);
+  };
+  for (const assignment of plan.assignments ?? []) {
+    if (!assignment.synthesizer) push(assignment.agentId);
+  }
+  for (const agentId of Object.keys(plan.participantNames ?? {})) {
+    push(agentId);
+  }
+  if (ids.length > 0 || plan.participantNames?.[arbiterId] || logicalAgentNames?.[arbiterId]) {
+    push(arbiterId);
+  }
+  return ids.map((agentId) => ({
+    agentId,
+    name: plan.participantNames?.[agentId] || logicalAgentNames?.[agentId] || t("backlog.agent"),
+    imageUrl: logicalAgentImages?.[agentId],
+    isArbiter: agentId === arbiterId,
+  })).filter((entry) => Boolean(plan.participantNames?.[entry.agentId] || logicalAgentNames?.[entry.agentId] || (plan.assignments?.length ?? 0) > 0));
+}
+
+export function DeliberationResult({
+  session,
+  logicalAgentNames,
+  logicalAgentImages,
+}: {
+  session?: RelaySession;
+  logicalAgentNames?: Record<string, string>;
+  logicalAgentImages?: Record<string, string>;
+}) {
   const { t } = useTranslation();
   const discussions = useMemo(() => {
     const starts = new Map<string, number>();
     for (const run of session?.agentRuns ?? []) {
       if (run.assignmentId) starts.set(run.assignmentId, (starts.get(run.assignmentId) ?? 0) + 1);
     }
-    return (session?.collaborationRounds ?? []).filter(plan => plan.deliberation).map((plan, index) => ({
+    return (session?.collaborationRounds ?? []).filter((plan) => plan.deliberation).map((plan, index) => ({
       id: plan.roundId,
       number: index + 1,
       count: starts.get(plan.assignments?.[0]?.assignmentId) ?? 0,
-    })).filter(item => item.count && !(item.id === session?.activeRoundId && session?.status === "running"));
+      plan,
+    })).filter((item) => item.count && !(item.id === session?.activeRoundId && session?.status === "running"));
   }, [session?.agentRuns, session?.collaborationRounds, session?.activeRoundId, session?.status]);
+
   if (!session) return null;
   const last = session.collaborationRounds?.at(-1);
-  const summary = last?.deliberation && session.finalOutcome;
+  const summary = last?.deliberation ? session.finalOutcome : undefined;
   if (!summary && !discussions.length) return null;
+
+  const parsed = summary ? parseOutcomeSummary(summary) : null;
+  const blocked = session.workOutcome === "blocked";
+  const statusStyle = statusPresentation(parsed?.status ?? null, blocked);
   const threadId = session.id;
-  function downloads(item: typeof discussions[number]) {
-    const url = relayApiEndpoint(`/threads/${encodeURIComponent(threadId)}/deliberations/${encodeURIComponent(item.id)}/export`);
-    return <div key={item.id} className="flex flex-wrap items-center gap-3 text-sm">
-      <span>{t("deliberation.export", { number: item.number })}</span>
-      {Array.from({ length: item.count }, (_, index) =>
-        <a key={index} className="underline underline-offset-4" href={`${url}?ballot=${index + 1}`} download>
-          {t("deliberation.round", { number: index + 1 })}
-        </a>)}
-      {item.count > 1 && <a className="underline underline-offset-4" href={url} download>{t("deliberation.all")}</a>}
-    </div>;
-  }
   const latest = discussions.at(-1);
-  return <section className="p-4 border rounded-lg" aria-label={t("deliberation.result")}>
-    <h3>{t("deliberation.result")}</h3>
-    {summary && <>
-      <p className="whitespace-pre-wrap break-words">{summary}</p>
-      <p>{t("deliberation.evidence")}</p>
-      {session.workOutcome === "blocked" ? <p role="status">{t("deliberation.blocked")}</p> : null}
-    </>}
-    {latest && <div className="mt-3 space-y-2">
-      {downloads(latest)}
-      {discussions.length > 1 && <details>
-        <summary className="cursor-pointer text-sm">{t("deliberation.earlier")}</summary>
-        {discussions.slice(0, -1).reverse().map(downloads)}
-      </details>}
-    </div>}
-  </section>;
+  const rosterPlan = summary && last?.deliberation ? last : latest?.plan;
+  const participants = resolveParticipants(rosterPlan, logicalAgentNames, logicalAgentImages, t);
+
+  function downloads(item: (typeof discussions)[number]) {
+    const url = relayApiEndpoint(`/threads/${encodeURIComponent(threadId)}/deliberations/${encodeURIComponent(item.id)}/export`);
+    return (
+      <div key={item.id} className="deliberation-export-row">
+        <span className="deliberation-export-label">{t("deliberation.export", { number: item.number })}</span>
+        <div className="deliberation-export-links">
+          {Array.from({ length: item.count }, (_, index) => (
+            <a key={index} className="deliberation-export-link" href={`${url}?ballot=${index + 1}`} download>
+              <ActionImport size={ICON.xs} aria-hidden="true" />
+              <span>{t("deliberation.round", { number: index + 1 })}</span>
+            </a>
+          ))}
+          {item.count > 1 ? (
+            <a className="deliberation-export-link" href={url} download>
+              <ActionImport size={ICON.xs} aria-hidden="true" />
+              <span>{t("deliberation.all")}</span>
+            </a>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <section className="deliberation-result" aria-label={t("deliberation.result")}>
+      <header className="deliberation-result-head">
+        <h3 className="deliberation-result-title">{t("deliberation.result")}</h3>
+        {parsed?.roundNumber ? (
+          <span className="deliberation-result-round">
+            {t("deliberation.round", { number: parsed.roundNumber })}
+          </span>
+        ) : null}
+        {parsed ? (
+          <Badge variant={statusStyle.badgeVariant} size="compact">
+            <StateMark tone={statusStyle.tone} />
+            <span>{parsed.label}</span>
+          </Badge>
+        ) : blocked ? (
+          <Badge variant="warning" size="compact">
+            <StateMark tone="warn" />
+            <span>{t("deliberation.status_unresolved")}</span>
+          </Badge>
+        ) : null}
+        {parsed?.adviceOnly ? (
+          <span className="deliberation-result-advice">{t("deliberation.advice_only")}</span>
+        ) : null}
+      </header>
+
+      {participants.length > 0 ? (
+        <div className="deliberation-roster">
+          <span className="deliberation-roster-label">{t("deliberation.participants")}</span>
+          <ul className="deliberation-roster-list" aria-label={t("deliberation.participants")}>
+            {participants.map((participant) => (
+              <li
+                key={participant.agentId}
+                className="deliberation-participant"
+                data-arbiter={participant.isArbiter ? "" : undefined}
+              >
+                <span className="deliberation-participant-avatar" aria-hidden="true">
+                  <ProfileImage
+                    src={participant.imageUrl}
+                    alt=""
+                    fallback={<IdentityMark kind="agent" />}
+                  />
+                </span>
+                <span className="deliberation-participant-name" translate="no">
+                  {participant.name}
+                </span>
+                {participant.isArbiter ? (
+                  <Badge variant="neutral" size="compact">
+                    {t("deliberation.arbiter_tag")}
+                  </Badge>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {parsed ? (
+        <dl className="deliberation-fields">
+          <div className="deliberation-field">
+            <dt>{t("deliberation.recommendation")}</dt>
+            <dd>{parsed.recommendation}</dd>
+          </div>
+          <div className="deliberation-field deliberation-field--minority">
+            <dt>{t("deliberation.disagreement")}</dt>
+            <dd>{parsed.disagreement}</dd>
+          </div>
+          <div className="deliberation-field deliberation-field--inset">
+            <dt>{t("deliberation.rationale")}</dt>
+            <dd>{parsed.rationale}</dd>
+          </div>
+        </dl>
+      ) : summary ? (
+        <p className="deliberation-result-raw">{summary}</p>
+      ) : null}
+
+      {summary && blocked ? (
+        <p className="deliberation-result-blocked" role="status">
+          <StateMark tone="warn" />
+          <span>{t("deliberation.blocked")}</span>
+        </p>
+      ) : null}
+
+      {summary ? <p className="deliberation-result-note">{t("deliberation.evidence")}</p> : null}
+
+      {latest ? (
+        <div className="deliberation-exports">
+          {downloads(latest)}
+          {discussions.length > 1 ? (
+            <details className="deliberation-earlier">
+              <summary>
+                <DisclosureChevron size={ICON.xs} aria-hidden="true" />
+                <span>{t("deliberation.earlier")}</span>
+              </summary>
+              <div className="deliberation-earlier-list">
+                {discussions.slice(0, -1).reverse().map(downloads)}
+              </div>
+            </details>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
+  );
 }
 
 export function discussionReply(agent: AgentName, stdout: string, t: TFunction) {
-  const last = [...parseAgentStream(agent, stdout)].reverse().find(segment => segment.kind === "text");
-  let reply;
+  const last = [...parseAgentStream(agent, stdout)].reverse().find((segment) => segment.kind === "text");
+  let reply: Record<string, unknown> | null;
   try {
-    reply = JSON.parse(last?.text ?? stdout);
+    reply = JSON.parse(last?.text ?? stdout) as Record<string, unknown>;
   } catch {
     return null;
   }
-  const fields = reply?.status ? ["disagreement", "recommendation", "rationale"] : ["position", "support"];
-  const values = fields.map(key => reply?.[key === "support" ? "evidence" : key]);
-  if (!values.every(value => typeof value === "string" && value.trim())) return null;
-  return <dl className="space-y-2">
-    {fields.map((key, index) => <div key={key}>
-      <dt className="font-medium">{t(`deliberation.${key}`)}</dt>
-      <dd className="whitespace-pre-wrap break-words">{values[index]}</dd>
-    </div>)}
-  </dl>;
+  if (!reply || typeof reply !== "object") return null;
+
+  const isArbiter = typeof reply.status === "string" && reply.status.trim().length > 0;
+  const fields = isArbiter
+    ? (["recommendation", "disagreement", "rationale"] as const)
+    : (["position", "support"] as const);
+  const values = fields.map((key) => reply?.[key === "support" ? "evidence" : key]);
+  if (!values.every((value): value is string => typeof value === "string" && value.trim().length > 0)) return null;
+
+  const rawStatus = isArbiter ? String(reply.status).trim() : null;
+  const knownStatus: AdjudicationStatus | null =
+    rawStatus === "consensus" || rawStatus === "decided" || rawStatus === "unresolved" ? rawStatus : null;
+  const style = statusPresentation(knownStatus, knownStatus === "unresolved");
+
+  return (
+    <div className={`deliberation-reply${isArbiter ? " deliberation-reply--arbiter" : ""}`}>
+      <div className="deliberation-reply-head">
+        <Badge variant="neutral" size="compact">
+          {t(isArbiter ? "deliberation.arbiter_badge" : "deliberation.submission_badge")}
+        </Badge>
+        {knownStatus ? (
+          <Badge variant={style.badgeVariant} size="compact">
+            <StateMark tone={style.tone} />
+            <span>{t(`deliberation.status_${knownStatus}`)}</span>
+          </Badge>
+        ) : null}
+      </div>
+      <dl className="deliberation-fields">
+        {fields.map((key, index) => (
+          <div
+            key={key}
+            className={`deliberation-field${
+              key === "disagreement"
+                ? " deliberation-field--minority"
+                : key === "support" || key === "rationale"
+                  ? " deliberation-field--inset"
+                  : ""
+            }`}
+          >
+            <dt>{t(`deliberation.${key}`)}</dt>
+            <dd>{values[index]}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
 }

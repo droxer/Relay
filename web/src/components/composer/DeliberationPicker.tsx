@@ -1,29 +1,272 @@
+import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field } from "@/components/ui/field";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { agentRoleLabel } from "../../lib/agentRoleLabel";
 import type { UserAgent } from "../../types";
+import { DisclosureChevron, ICON } from "../icons";
+import { RosterAgentItem, RosterAgentMark } from "../roster/RosterOption";
+import { StateMark } from "../StateMark";
 
-type Selection = { agentIds: string[]; arbiterAgentId: string; maxRounds: number };
-export function DeliberationPicker({ agents, value, onChange, pending, disabled }: {
-  agents: UserAgent[]; value: Selection | null; onChange: (value: Selection | null) => void; pending?: boolean; disabled: boolean;
+const ELIGIBLE_RUNTIMES = new Set(["codex", "claude", "pi"]);
+const MAX_PARTICIPANTS = 12;
+const ROUND_LIMITS = [1, 2, 3, 4, 5] as const;
+
+export type DeliberationSelection = { agentIds: string[]; arbiterAgentId: string; maxRounds: number };
+
+export function DeliberationPicker({ agents, value, onChange, pending, disabled, hasImages = false, hasMentionAction = false }: {
+  agents: UserAgent[];
+  value: DeliberationSelection | null;
+  onChange: (value: DeliberationSelection | null) => void;
+  pending?: boolean;
+  disabled: boolean;
+  hasImages?: boolean;
+  hasMentionAction?: boolean;
 }) {
   const { t } = useTranslation();
-  const eligible = agents.filter(a => ["codex", "claude", "pi"].includes(a.executorKind));
-  return <fieldset disabled={pending || disabled} className={`p-3 text-sm space-y-2${pending ? " invisible" : ""}`}>
-    <label><input type="checkbox" checked={!!value} onChange={e => onChange(e.target.checked ? { agentIds: [], arbiterAgentId: "", maxRounds: 2 } : null)} /> {t("deliberation.enable")}</label>
-    {value ? <>
-      <p>{t("deliberation.hint")}</p>
-      <div className="flex flex-wrap gap-3">{eligible.map(a => <label key={a.id}>
-        <input type="checkbox" checked={value.agentIds.includes(a.id)} disabled={!value.agentIds.includes(a.id) && value.agentIds.length >= 12}
-          onChange={e => { const ids = e.target.checked ? [...value.agentIds, a.id] : value.agentIds.filter(id => id !== a.id);
-            onChange({ ...value, agentIds: ids, arbiterAgentId: ids.includes(value.arbiterAgentId) ? value.arbiterAgentId : ids[0] ?? "" }); }} /> {a.displayName}
-      </label>)}</div>
-      <label>{t("deliberation.arbiter")} <select value={value.arbiterAgentId} onChange={e => onChange({ ...value, arbiterAgentId: e.target.value })}>
-        <option value="">{t("deliberation.choose")}</option>
-        {eligible.filter(a => value.agentIds.includes(a.id)).map(a => <option key={a.id} value={a.id}>{a.displayName}</option>)}
-      </select></label>{" "}
-      <label>{t("deliberation.rounds")} <select value={value.maxRounds} onChange={e => onChange({ ...value, maxRounds: Number(e.target.value) })}>
-        {[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n}</option>)}
-      </select></label>
-      {value.agentIds.length < 2 ? <p role="status">{t("deliberation.minimum")}</p> : null}
-    </> : null}
-  </fieldset>;
+  const idPrefix = useId();
+  const [collapsed, setCollapsed] = useState(false);
+
+  const eligible = useMemo(
+    () => agents.filter((agent) => ELIGIBLE_RUNTIMES.has(agent.executorKind)),
+    [agents],
+  );
+  const selectedAgents = useMemo(
+    () => (value ? eligible.filter((agent) => value.agentIds.includes(agent.id)) : []),
+    [eligible, value],
+  );
+  const selectedArbiter = useMemo(
+    () => (value ? selectedAgents.find((agent) => agent.id === value.arbiterAgentId) ?? null : null),
+    [selectedAgents, value],
+  );
+  const arbiterItems = useMemo(
+    () => selectedAgents.map((agent) => {
+      const role = agentRoleLabel(agent, t);
+      return { value: agent.id, label: role ? `${agent.displayName} · ${role}` : agent.displayName };
+    }),
+    [selectedAgents, t],
+  );
+  const roundItems = useMemo(
+    () => ROUND_LIMITS.map((count) => ({
+      value: String(count),
+      label: t("deliberation.round_limit_option", { count }),
+    })),
+    [t],
+  );
+
+  const isDisabled = Boolean(pending || disabled);
+  const isReady = Boolean(value && value.agentIds.length >= 2 && value.arbiterAgentId);
+  const showBody = Boolean(value) && (!collapsed || !isReady);
+  const canCollapse = Boolean(value) && isReady;
+  const toggleLabelId = `${idPrefix}-enable`;
+  const arbiterLabelId = `${idPrefix}-arbiter`;
+  const roundsLabelId = `${idPrefix}-rounds`;
+
+  const toggleParticipant = (agentId: string, checked: boolean) => {
+    if (!value) return;
+    const ids = checked
+      ? (value.agentIds.includes(agentId) ? value.agentIds : [...value.agentIds, agentId])
+      : value.agentIds.filter((id) => id !== agentId);
+    onChange({
+      ...value,
+      agentIds: ids,
+      arbiterAgentId: ids.includes(value.arbiterAgentId) ? value.arbiterAgentId : (ids[0] ?? ""),
+    });
+  };
+
+  const summaryMeta = value && isReady && selectedArbiter
+    ? t("deliberation.summary_meta", {
+        participants: t("deliberation.selected_count", { count: value.agentIds.length }),
+        arbiter: selectedArbiter.displayName,
+        rounds: t("deliberation.round_limit_option", { count: value.maxRounds }),
+      })
+    : null;
+
+  return (
+    <fieldset
+      disabled={isDisabled}
+      className={`deliberation-bar${value ? " is-open" : ""}${isDisabled && !pending ? " is-disabled" : ""}${pending ? " invisible" : ""}`}
+    >
+      <div className="deliberation-head">
+        <label className="deliberation-toggle">
+          <Checkbox
+            aria-labelledby={toggleLabelId}
+            checked={Boolean(value)}
+            disabled={isDisabled}
+            onCheckedChange={(checked) => {
+              setCollapsed(false);
+              onChange(checked ? { agentIds: [], arbiterAgentId: "", maxRounds: 2 } : null);
+            }}
+          />
+          <span id={toggleLabelId}>{t("deliberation.enable")}</span>
+        </label>
+
+        {value ? (
+          <div className="deliberation-head-meta">
+            {!showBody && summaryMeta ? (
+              <span className="deliberation-summary">{summaryMeta}</span>
+            ) : (
+              <Badge variant="neutral" size="compact" className="tnum">
+                {`${value.agentIds.length}/${MAX_PARTICIPANTS}`}
+              </Badge>
+            )}
+            {canCollapse ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                className="deliberation-collapse-btn"
+                aria-expanded={showBody}
+                onClick={() => setCollapsed((current) => !current)}
+              >
+                <DisclosureChevron
+                  size={ICON.xs}
+                  className="deliberation-collapse-chevron"
+                  data-open={showBody ? "" : undefined}
+                  aria-hidden="true"
+                />
+                <span>{t(showBody ? "deliberation.collapse" : "deliberation.expand")}</span>
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      {value && showBody ? (
+        <div className="deliberation-body">
+          <p className="deliberation-hint">{t("deliberation.hint")}</p>
+
+          <div className="deliberation-section" role="group" aria-label={t("deliberation.participants")}>
+            <div className="deliberation-section-head">
+              <span className="deliberation-section-label">{t("deliberation.participants")}</span>
+              <span className="deliberation-summary">{t("deliberation.selected_count", { count: value.agentIds.length })}</span>
+            </div>
+
+            {eligible.length < 2 ? (
+              <p className="deliberation-notice deliberation-notice--quiet" role="status">
+                {t("deliberation.no_eligible")}
+              </p>
+            ) : (
+              <div className="deliberation-members">
+                {eligible.map((agent, index) => {
+                  const selected = value.agentIds.includes(agent.id);
+                  const limitReached = !selected && value.agentIds.length >= MAX_PARTICIPANTS;
+                  const memberDisabled = isDisabled || limitReached;
+                  const isArbiter = selected && value.arbiterAgentId === agent.id;
+                  const nameId = `${idPrefix}-member-${index}`;
+                  const role = agentRoleLabel(agent, t);
+                  const meta = [agent.executorKind, role].filter(Boolean).join(" · ");
+                  return (
+                    <label
+                      key={agent.id}
+                      className="deliberation-member"
+                      data-selected={selected ? "" : undefined}
+                      data-disabled={memberDisabled ? "" : undefined}
+                    >
+                      <Checkbox
+                        aria-labelledby={nameId}
+                        checked={selected}
+                        disabled={memberDisabled}
+                        onCheckedChange={(checked) => toggleParticipant(agent.id, Boolean(checked))}
+                      />
+                      <RosterAgentMark agent={agent} />
+                      <span className="deliberation-member-copy">
+                        <span className="deliberation-member-name-row">
+                          <span id={nameId} className="deliberation-member-name" translate="no">
+                            {agent.displayName}
+                          </span>
+                          {isArbiter ? (
+                            <Badge variant="neutral" size="compact">{t("deliberation.arbiter_tag")}</Badge>
+                          ) : null}
+                        </span>
+                        <span className="deliberation-member-meta">{meta}</span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+
+            {eligible.length >= 2 && value.agentIds.length < 2 ? (
+              <p className="deliberation-notice" role="status">
+                <StateMark tone="warn" />
+                <span>{t("deliberation.minimum")}</span>
+              </p>
+            ) : null}
+          </div>
+
+          <div className="deliberation-controls">
+            <Field wrapper="div" label={t("deliberation.arbiter")} labelId={arbiterLabelId} disabled={isDisabled || selectedAgents.length === 0}>
+              <Select
+                value={selectedArbiter?.id ?? null}
+                items={arbiterItems}
+                disabled={isDisabled || selectedAgents.length === 0}
+                onValueChange={(next) => onChange({ ...value, arbiterAgentId: next ?? "" })}
+              >
+                <SelectTrigger
+                  className="deliberation-select-trigger"
+                  aria-labelledby={arbiterLabelId}
+                >
+                  {selectedArbiter ? (
+                    <span className="deliberation-arbiter-value">
+                      <RosterAgentMark agent={selectedArbiter} />
+                      <span className="deliberation-member-name" translate="no">{selectedArbiter.displayName}</span>
+                    </span>
+                  ) : (
+                    <SelectValue placeholder={t("deliberation.choose")} />
+                  )}
+                </SelectTrigger>
+                <SelectContent side="top" align="start" alignItemWithTrigger={false}>
+                  {selectedAgents.map((agent) => (
+                    <RosterAgentItem key={agent.id} value={agent.id} agent={agent} />
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+
+            <Field wrapper="div" label={t("deliberation.rounds")} labelId={roundsLabelId} disabled={isDisabled}>
+              <Select
+                value={String(value.maxRounds)}
+                items={roundItems}
+                disabled={isDisabled}
+                onValueChange={(next) => {
+                  if (next) onChange({ ...value, maxRounds: Number(next) });
+                }}
+              >
+                <SelectTrigger
+                  className="deliberation-select-trigger tnum"
+                  aria-labelledby={roundsLabelId}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent side="top" align="start" alignItemWithTrigger={false}>
+                  {roundItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value} label={item.label} className="tnum">
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          </div>
+
+          {hasImages ? (
+            <p className="deliberation-notice" role="status">
+              <StateMark tone="warn" />
+              <span>{t("deliberation.text_only_notice")}</span>
+            </p>
+          ) : null}
+          {hasMentionAction ? (
+            <p className="deliberation-notice" role="status">
+              <StateMark tone="warn" />
+              <span>{t("deliberation.action_conflict_notice")}</span>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </fieldset>
+  );
 }

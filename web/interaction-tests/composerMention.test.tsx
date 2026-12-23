@@ -61,14 +61,14 @@ it("gates the send button and shortcut on participants and arbiter", async () =>
     fireEvent.keyDown(field, { key: "Enter", metaKey: true });
     expect(onSend).not.toHaveBeenCalled();
   };
-  await user.click(screen.getByLabelText("deliberation.enable"));
+  await user.click(screen.getByRole("checkbox", { name: "deliberation.enable" }));
   await user.click(screen.getByRole("checkbox", { name: "Ada" }));
   checkBlocked();
   await user.click(screen.getByRole("checkbox", { name: "Alan" }));
-  const arbiter = screen.getByLabelText("deliberation.arbiter");
-  await user.selectOptions(arbiter, "");
-  checkBlocked();
-  await user.selectOptions(arbiter, "a2");
+  const arbiter = screen.getByRole("combobox", { name: "deliberation.arbiter" });
+  expect(arbiter.textContent).toContain("Ada");
+  await user.click(arbiter);
+  await user.click(await screen.findByRole("option", { name: /Alan/ }));
   expect(send.disabled).toBe(false);
   await user.click(field);
   await user.keyboard("{Control>}{Enter}{/Control}");
@@ -82,7 +82,7 @@ it("sends literal answers independently of an incomplete discussion and restores
   const onSend = vi.fn<React.ComponentProps<typeof Composer>["onSend"]>(async () => true);
   const { field } = setup({ sessionId: "thread", ref, onSend });
   fireEvent.change(field, { target: { value: "Topic" } });
-  const toggle = screen.getByLabelText("deliberation.enable");
+  const toggle = screen.getByRole("checkbox", { name: "deliberation.enable" });
   await userEvent.click(toggle);
   await act(async () => { await ref.current!.send("Topic"); });
   expect(onSend).toHaveBeenCalledExactlyOnceWith(undefined, undefined, expect.objectContaining({ literal: true }));

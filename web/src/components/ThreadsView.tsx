@@ -1050,7 +1050,11 @@ export function ThreadsView({
                     onOpenProject={onSelectProject}
                   />
                 ) : null}
-                <DeliberationResult session={activeSession} />
+                <DeliberationResult
+                  session={activeSession}
+                  logicalAgentNames={logicalAgentNames}
+                  logicalAgentImages={logicalAgentImages}
+                />
                 {!hasStepInteractiveSuggestions ? (
                   <NextSteps
                     key={JSON.stringify([activeSession?.id, activeSession?.activeRoundId, waitingQuestionId, followUpWait])}
