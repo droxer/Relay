@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it, type TestContext } from "node:test";
@@ -9,7 +9,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { initialAgentState, runAgentNode, type DaemonNodeEvent } from "relay-core";
 import { discoverAgentModels, grokListedModels, parseAgentModels } from "../src/agent-models.js";
 import { localProcessExecStream } from "../src/local-runtime.js";
-import { permissionAdapterLaunch, permissionAdapterScript } from "../src/permission-adapters/index.js";
+import { permissionAdapterLaunch, permissionAdapterScript, stageGuestPermissionAdapter } from "../src/permission-adapters/index.js";
 import { startPermissionBroker } from "../src/permission-broker.js";
 
 const FAKE_GROK = `#!/usr/bin/env node
@@ -131,6 +131,28 @@ function fixture(t: TestContext) {
 }
 
 describe("grok-acp adapter and model parsing", () => {
+  it("runs the staged Grok guest adapter and removes it", { skip: process.platform === "win32" }, async t => {
+    const { dir, fakeGrok } = fixture(t);
+    const previous = process.env;
+    process.env = { ...previous, RELAY_RUN_AS_CURRENT_USER: "1", RELAY_AGENT_HOME: dir };
+    try {
+      const { launch, dispose } = await stageGuestPermissionAdapter("grok-acp", { execStream: localProcessExecStream }, dir);
+      try {
+        assert.equal(launch.adapter, "grok-acp");
+        const result = await localProcessExecStream(launch.command, [
+          ...launch.args, "--grok", fakeGrok, "--cwd", dir, "--trusted", "--prompt", "hi",
+        ], { cwd: dir, signal: AbortSignal.timeout(5000) });
+        assert.equal(result.exit_code, 0, result.stderr);
+        assert.match(result.stdout, /--always-approve stdio; prompt=hi/);
+      } finally {
+        await dispose();
+      }
+      assert.equal(existsSync(launch.args[0]!), false);
+    } finally {
+      process.env = previous;
+    }
+  });
+
   it("parses grok models output", () => {
     const output = [
       "You are logged in with grok.com.",

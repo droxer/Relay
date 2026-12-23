@@ -25,7 +25,7 @@ const CACHE_READ_KEYS = [
   "cache_read_input_tokens",
   "cacheRead",
 ];
-const CACHE_WRITE_KEYS = ["cacheCreationInputTokens", "cache_creation_input_tokens", "cacheWrite"];
+const CACHE_WRITE_KEYS = ["cacheCreationInputTokens", "cache_creation_input_tokens", "cache_write_input_tokens", "cacheWrite"];
 // Cache hits reported inside input (Codex, OpenAI); subtracted from input.
 const INCLUDED_CACHE_KEYS = ["cachedTokens", "cached_tokens", "cachedInputTokens", "cached_input_tokens"];
 

@@ -1,3 +1,4 @@
+import { RuntimeLines } from "./runtime-lines.js";
 import { ansi, color, status } from "./format.js";
 import { asRecord, parseJsonObject } from "./shell.js";
 import { formatOpenCodeToolError } from "./opencode-errors.js";
@@ -174,19 +175,10 @@ export class PiStreamRenderer {
 }
 
 export class StderrLineRenderer {
-  private buffer = "";
+  private readonly lines = new JsonLineRenderer(line => this.formatLine(line));
 
   feed(chunk: string): string {
-    this.buffer += chunk;
-    const output: string[] = [];
-    while (this.buffer.includes("\n")) {
-      const index = this.buffer.indexOf("\n");
-      const line = this.buffer.slice(0, index).trim();
-      this.buffer = this.buffer.slice(index + 1);
-      const formatted = this.formatLine(line);
-      if (formatted) output.push(formatted);
-    }
-    return output.join("");
+    return this.lines.feed(chunk);
   }
 
   private formatLine(line: string): string {
@@ -227,19 +219,17 @@ function isClaudeConnectorNotice(line: string): boolean {
 }
 
 export class JsonLineRenderer {
-  private buffer = "";
+  private readonly lines = new RuntimeLines();
+
+  get overflowed(): boolean {
+    return this.lines.overflowed;
+  }
 
   constructor(private readonly formatLine: (line: string) => string) {}
 
   feed(chunk: string): string {
-    this.buffer += chunk;
     const output: string[] = [];
-    while (this.buffer.includes("\n")) {
-      const index = this.buffer.indexOf("\n");
-      const line = this.buffer.slice(0, index).trim();
-      this.buffer = this.buffer.slice(index + 1);
-      if (line) output.push(this.formatLine(line));
-    }
+    for (const line of this.lines.feed(chunk)) output.push(this.formatLine(line));
     return output.join("");
   }
 }

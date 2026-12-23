@@ -50,7 +50,7 @@ export type Listen = (handler: LiveMessageHandler) => LiveMessageListener | unde
 
 interface ActivePrompt {
   sessionId: string;
-  signal: AbortSignal;
+  asks: AbortController;
   acknowledge(): void;
 }
 
@@ -83,10 +83,10 @@ export async function runOpenCodeAcp(options: OpenCodeAcpOptions, io: OpenCodeAc
         onRequest: async (message: JsonRpcMessage) => {
           if (message.method === "session/request_permission") {
             const turn = progress.active;
-            if (!turn || message.params?.sessionId !== turn.sessionId) return { outcome: { outcome: "cancelled" } };
+            if (!turn || turn.asks.signal.aborted || message.params?.sessionId !== turn.sessionId) return { outcome: { outcome: "cancelled" } };
             turn.acknowledge();
-            const response = await answerPermissionRequest(message.params, translator, question => io.ask(question, turn.signal));
-            return turn.signal.aborted ? { outcome: { outcome: "cancelled" } } : response;
+            const response = await answerPermissionRequest(message.params, translator, question => io.ask(question, turn.asks.signal));
+            return turn.asks.signal.aborted ? { outcome: { outcome: "cancelled" } } : response;
           }
           throw new MethodNotFound(`Method not found: ${String(message.method)}`);
         },
@@ -95,7 +95,7 @@ export async function runOpenCodeAcp(options: OpenCodeAcpOptions, io: OpenCodeAc
           const turn = progress.active;
           if (!turn || message.params?.sessionId !== turn.sessionId) return;
           const update = asRecord(message.params?.update);
-          if (isPromptUpdate(update)) turn.acknowledge();
+          if (!turn.asks.signal.aborted && isPromptUpdate(update)) turn.acknowledge();
           translator.apply(update);
         },
       },
@@ -170,7 +170,12 @@ async function runPrompt(
     if (finished) throw new Error("OpenCode has no turn in progress to take the message.");
     const acknowledgement = Promise.withResolvers<void>();
     queued.push({ text: message.text, acknowledgement });
-    if (progress.active) connection.notify("session/cancel", { sessionId });
+    const turn = progress.active;
+    if (turn && !turn.asks.signal.aborted) {
+      connection.notify("session/cancel", { sessionId });
+      // The peer may wait for the permission response before ending the turn.
+      turn.asks.abort();
+    }
     await acknowledgement.promise;
     return "interrupt";
   });
@@ -178,7 +183,7 @@ async function runPrompt(
     let text = options.prompt;
     for (;;) {
       const asks = new AbortController();
-      progress.active = { sessionId, signal: asks.signal, acknowledge };
+      progress.active = { sessionId, asks, acknowledge };
       let result: Record<string, unknown>;
       try {
         result = asRecord(await connection.request("session/prompt", { sessionId, prompt: [{ type: "text", text }] }));

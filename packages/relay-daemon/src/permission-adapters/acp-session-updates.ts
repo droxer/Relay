@@ -1,3 +1,4 @@
+import { outputLimitFields } from "./adapter-output.js";
 import { isDeepStrictEqual } from "node:util";
 import { asRecord, contentText, permissionOptions, selected } from "./acp-connection.js";
 import type { PermissionAnswer, PermissionQuestion, PermissionQuestionKind } from "./protocol.js";
@@ -36,7 +37,7 @@ export class RunJsonWriter {
   }
 
   error(message: string): void {
-    this.line({ type: "error", error: { message } });
+    this.line({ type: "error", ...outputLimitFields(message), error: { message } });
   }
 
   session(sessionId: string): void {

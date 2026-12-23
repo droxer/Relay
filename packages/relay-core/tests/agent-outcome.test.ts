@@ -90,3 +90,36 @@ test("unrecovered quota diagnostics fail a zero-exit run without scanning conver
     if (expected) assert.match(patch.agent_logs?.[0] ?? "", /Error: .*limit|Error: .*quota/i);
   }
 });
+
+test("an oversized terminal frame cannot silently turn failure into success", async () => {
+  const frame = JSON.stringify({ type: "result", is_error: true, result: "x".repeat(4 * 1024 * 1024) });
+  const patch = await runAgentNode("claude", initialAgentState("fixture"), {
+    execStream: async (_cmd, _args, options) => {
+      options?.stdoutRenderer?.(frame.slice(0, -2));
+      options?.stdoutRenderer?.(frame.slice(-2));
+      return { exit_code: 0, stdout: "", stderr: "" };
+    },
+  });
+  assert.equal(patch.last_exit_code, 1);
+  assert.match(patch.agent_logs![0], /output line exceeded/i);
+});
+
+test("lost runtime frames block resume fallback and preserve the requested session", async () => {
+  for (const line of [
+    JSON.stringify({ type: "assistant", session_id: "original-session", content: "x".repeat(4 * 1024 * 1024) }),
+    JSON.stringify({ type: "error", code: "runtime_output_limit", message: "Runtime output line exceeded the limit." }),
+  ]) {
+    let attempts = 0;
+    const patch = await runAgentNode("claude", { ...initialAgentState("fixture"), resume_session_id: "original-session" }, {
+      execStream: async (_cmd, _args, options) => {
+        attempts++;
+        options?.stdoutRenderer?.(line + "\n");
+        return { exit_code: 1, stdout: "", stderr: "No conversation found." };
+      },
+    });
+    assert.equal(attempts, 1);
+    assert.equal(patch.runtime_session_id, "original-session");
+    assert.equal(patch.runtime_input_unconfirmed, true);
+    assert.match(patch.agent_logs![0], /output line exceeded/i);
+  }
+});

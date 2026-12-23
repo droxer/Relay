@@ -484,3 +484,27 @@ describe("Pi live messages", () => {
     await assert.rejects(createLiveMessageHandler({ on: () => undefined })({ id: "m", text: "x" }), /cannot take a message/);
   });
 });
+
+it("Claude stops on an oversized unfinished line and reports the limit", async () => {
+  let output = "";
+  const code = await runClaudeStream({
+    initialMessages: [userMessage("test")],
+    argv: [process.execPath, "-e", "process.stdout.write('x'.repeat(4194305)); setInterval(() => {}, 1000)"],
+  }, {
+    stdout: { write(text) { output += text; } },
+    signal: AbortSignal.timeout(3000),
+  });
+  assert.equal(code, 1);
+  assert.equal(JSON.parse(output).code, "runtime_output_limit");
+});
+
+it("Codex stops on an oversized unfinished line during initialization", async () => {
+  const events: Record<string, unknown>[] = [];
+  const code = await runCodexTurn({ cwd: scratch, config: [], prompt: "test" }, {
+    codexBin: script("oversized-codex", "#!/usr/bin/env node\nprocess.stdout.write('x'.repeat(4194305)); setInterval(() => {}, 1000)"),
+    emit(event) { events.push(event); },
+    signal: AbortSignal.timeout(3000),
+  });
+  assert.equal(code, 1);
+  assert.ok(events.some(event => event.code === "runtime_output_limit"));
+});
