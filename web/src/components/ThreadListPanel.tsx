@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActionAdd,
+  WorkspaceFolder,
   ICON,
 } from "./icons";
 import { PageHeader } from "./PageHeader";
@@ -225,7 +226,14 @@ export function ThreadListPanel({
     // Compact density: the rail is a list layout, so thread and project names
     // sit one rung down (16 → 15px) against their 12px meta — the same
     // treatment the agent roster and teams table get.
-    <aside id="thread-panel" className="thread-panel" aria-label={t(directoryMode === "projects" ? "project.projects" : "nav.threads")} tabIndex={-1} data-density="compact">
+    <aside
+      id="thread-panel"
+      className="thread-panel"
+      data-empty={(directoryMode === "projects" && directoryState === "empty") || undefined}
+      aria-label={t(directoryMode === "projects" ? "project.projects" : "nav.threads")}
+      tabIndex={-1}
+      data-density="compact"
+    >
       <div className="thread-panel-inner flex flex-col min-w-0 min-h-0">
         {workspaceNavigation}
       {/* Same frame as every other list rail: PageHeader over a
@@ -380,8 +388,9 @@ export function ThreadListPanel({
               actions={<ClearSearchButton onClear={() => setQuery("")} />}
             />
           ) : directoryState === "empty" ? (
-            <RelayEmptyState feature="threads"
+            <RelayEmptyState feature="projects"
               className="conversation-empty"
+              illustration={<WorkspaceFolder size={ICON.xl} />}
               title={t("project.no_projects")}
               actions={(
                 <Button type="button" onClick={() => onCreateProject()}>
@@ -414,7 +423,7 @@ export function ThreadListPanel({
             className="conversation-empty"
             title={query.trim() ? t("thread.no_matches") : t("thread.no_threads")}
             actions={query.trim() ? <ClearSearchButton onClear={() => setQuery("")} /> : (
-              <Button type="button" onClick={() => onNewThread(null)}>
+              <Button type="button" className="conversation-new" onClick={() => onNewThread(null)}>
                 {t("thread.new_thread")}
               </Button>
             )}

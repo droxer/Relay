@@ -191,3 +191,13 @@
   margin-right: var(--sp-2);
   color: var(--ink-4);
 }
+
+.chat-panel--landing .composer-setup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-4);
+  color: var(--ink-3);
+}
+
+.composer-setup p { margin: 0; }

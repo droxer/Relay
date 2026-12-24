@@ -189,15 +189,7 @@
 }
 
 .home-clear {
-  padding: var(--sp-6) var(--sp-5);
-  text-align: center;
-}
-
-.home-clear-title {
-  margin: 0 0 var(--sp-1);
-  color: var(--ink-1);
-  font: var(--type-title-content);
-  letter-spacing: var(--type-title-content-track);
+  padding: var(--sp-2) 0 var(--sp-3);
 }
 
 .home-clear-body {

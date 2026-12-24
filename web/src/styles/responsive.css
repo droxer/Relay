@@ -310,8 +310,7 @@
     display: none;
   }
 
-  .chat-panel--landing .transcript-empty-title,
-  .chat-panel--landing .transcript-empty-prompt {
+  .chat-panel--landing .transcript-empty-title {
     font: var(--type-title);
     letter-spacing: var(--type-title-track);
   }

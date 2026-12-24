@@ -548,7 +548,7 @@ export function SkillsCardExplorer({
                     {t("skills.clear_filters")}
                   </Button>
                 ) : (
-                  <Button type="button" variant="outline" onClick={onOpenCreate}>
+                  <Button type="button" onClick={onOpenCreate}>
                     {t("skills.create_action")}
                   </Button>
                 )

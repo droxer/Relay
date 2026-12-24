@@ -30,3 +30,24 @@ for (const [name, path, panel, ready] of views) {
     }
   }
 }
+
+test("a returning user without agents can open setup from a new chat", async ({ page }) => {
+  await mockApi(page, {}, { onboarding: { dismissedAt: "2026-09-01T00:00:00Z" } });
+  await page.goto("/threads/new");
+  await page.locator(".composer-setup").getByRole("button", { name: "New agent" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".composer-setup")).toBeVisible();
+});
+
+test("agent setup leaves a saved new-chat draft editable", async ({ page }) => {
+  await mockApi(page, {}, { onboarding: { dismissedAt: "2026-09-01T00:00:00Z" } });
+  await page.addInitScript(() => {
+    sessionStorage.setItem('relay-web.draft:["u","new"]', "Continue this draft");
+  });
+  await page.goto("/threads/new");
+  await expect(page.locator(".chat-agent-select")).toContainText("No agent available");
+  await expect(page.locator(".composer-textarea")).toHaveValue("Continue this draft");
+  await expect(page.locator(".composer-setup")).toHaveCount(0);
+});

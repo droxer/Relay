@@ -1,7 +1,7 @@
 import "../../styles/features/message-images.css";
 import "../../styles/features/composer.css";
 import "../../styles/features/composer-slip.css";
-import { forwardRef, memo, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, forwardRef, memo, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { OPEN_LIMIT, RUNTIMES } from "../../lib/discussion";
 import type { AgentTeam, CollaborationStyle, ConnectionGrant, DaemonNodeMonitorRecord, UserAgent, ThreadMessageInput } from "../../types";
@@ -74,11 +74,14 @@ export type ComposerSendOptions = {
 export type MentionAction = { kind: "delegate" | "handoff"; targetId: string; requesterId: string; sessionId: string };
 export type ComposerDispatchOptions = { replyToRoundId?: string; mentionAction?: MentionAction; userMessageId?: string; attachmentIds?: string[]; connectionGrants?: ConnectionGrant[]; literal?: boolean; questionId?: string; approve?: boolean };
 
+const CreateAgentDialog = lazy(() => import("../agents/CreateAgentDialog").then(m => ({ default: m.CreateAgentDialog })));
+
 // Message composer: textarea, agent control, and the send/cancel
 // control. Draft state stays inside this component so every
 // keystroke does not re-render the full application shell and transcript.
 const ComposerView = forwardRef<ComposerHandle, {
   draftKey?: string;
+  setupUserId?: string;
   sessionId?: string;
   requesterId?: string;
   taskId?: string | null;
@@ -145,7 +148,7 @@ const ComposerView = forwardRef<ComposerHandle, {
   /** Replaces the default placeholder, e.g. to name who is being answered. */
   placeholder?: string;
 }>(function Composer({
-  draftKey, sessionId, requesterId, taskId, canEditConnections = true, logicalAgents, activeLogicalAgentId, onLogicalAgentPicked,
+  draftKey, setupUserId, sessionId, requesterId, taskId, canEditConnections = true, logicalAgents, activeLogicalAgentId, onLogicalAgentPicked,
   teams, activeTeamId, onTeamPicked, activeAgentDisplayName, workingAgentName, showWorkingLine = false, selectedUser,
   initializingThread, contextPending = false, projectName, draftProject, projectRoom = null,
   projectRoomSelected = false, onProjectRoomPicked, readOnly = false,
@@ -444,6 +447,22 @@ const ComposerView = forwardRef<ComposerHandle, {
       });
     },
   }), [composerText, imageInput, queuePending, sendScope, setComposerText, textareaRef]);
+
+  const [creatingAgent, setCreatingAgent] = useState(false);
+  if (setupUserId && !contextPending && !logicalAgents.length && !composerText
+    && !imageInput.images.length && !imageInput.busy && !connections.grants.length && !hasUnconfirmedSend) {
+    return (
+      <form className="composer composer-setup" onSubmit={event => event.preventDefault()}>
+        <p>{t("thread.no_available_agent")}</p>
+        <Button type="button" onClick={() => setCreatingAgent(true)}>{t("agents_page.create_action")}</Button>
+        {creatingAgent && (
+          <Suspense fallback={null}>
+            <CreateAgentDialog open userId={setupUserId} onClose={() => setCreatingAgent(false)} onCreated={onLogicalAgentPicked} />
+          </Suspense>
+        )}
+      </form>
+    );
+  }
 
   // A project room owns its computer and its workspace, so the room names
   // itself here instead of offering a machine; a thread that has started names

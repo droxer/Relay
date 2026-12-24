@@ -205,6 +205,7 @@ function AgentsPageView({
     <section
       id="agents-panel"
       className="agents-page"
+      data-empty={(!loading && !listError && !activeAgents.length && !detailAgent) || undefined}
       data-view={detailAgent ? "detail" : "list"}
       aria-label={t("agents_page.title")}
       tabIndex={-1}

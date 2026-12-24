@@ -1382,7 +1382,7 @@ test("settings loads onboarding and defers workspace directories and transcripts
   expect(directories).toEqual([]);
 
   await page.getByRole("link", { name: "Projects", exact: true }).click();
-  await expect(page.locator(".project-directory-empty")).toBeVisible();
+  await expect(page.locator(".project-directory .relay-empty")).toBeVisible();
   await page.waitForLoadState("networkidle");
   expect(directories).toEqual(["/api/v1/projects"]);
 });
@@ -1393,7 +1393,7 @@ for (const { route, panel, reads } of [
   { route: "/teams", panel: "#workflows-panel", reads: ["agents:setup", "agents:summary", "workflows:preview"] },
   { route: "/computers", panel: "#computer-panel", reads: ["agents:setup"] },
   { route: "/skills", panel: "#skills-panel", reads: ["agents:setup"] },
-  { route: "/projects", panel: ".project-directory-empty", reads: ["agents:setup", "projects:index"] },
+  { route: "/projects", panel: ".project-directory .relay-empty", reads: ["agents:setup", "projects:index"] },
 ]) {
   test(`${route} reads only the directory data it displays`, async ({ page }) => {
     const directoryRequests: string[] = [];

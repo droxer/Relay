@@ -63,3 +63,16 @@
     margin: var(--sp-2) var(--sp-3) 0;
   }
 }
+
+:is(.agents-page, .teams-page)[data-empty] > :is(.agents-roster, .teams-roster) {
+  grid-column: 1 / -1;
+  flex: 1;
+  max-height: none;
+  overflow-y: auto;
+  border: 0;
+  background: var(--surface-sheet);
+}
+
+:is(.agents-page, .teams-page)[data-empty] :is(.agents-detail, .teams-detail, .list-rail-resize) {
+  display: none;
+}

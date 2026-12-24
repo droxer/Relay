@@ -28,7 +28,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-1);
-  padding: var(--sp-3) var(--sp-4);
+  padding: var(--sp-2) var(--sp-4);
   color: inherit;
   text-decoration: none;
 }
@@ -50,6 +50,9 @@ a.home-count:hover .home-count-label {
   border-top: 0;
   border-left: var(--hairline-soft);
 }
+
+.home-setup > li:first-child .home-count { padding-left: 0; }
+.home-setup > li:last-child .home-count { padding-right: 0; }
 
 .home-setup-total {
   color: var(--ink-3);

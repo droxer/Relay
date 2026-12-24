@@ -203,3 +203,22 @@
   font: var(--type-meta);
   letter-spacing: var(--type-meta-track);
 }
+
+@media (width > 820px) {
+  /* New chat is already open. Keep the action in the standalone phone list. */
+  .thread-panel:has(+ .chat-panel--landing) .conversation-new {
+    display: none;
+  }
+
+  .thread-panel[data-empty]:has(+ .project-directory-empty:empty) {
+    grid-column: 2 / 4;
+    margin-right: var(--sp-2);
+    border-radius: var(--r-3);
+    background: var(--surface-sheet);
+  }
+
+  .thread-panel[data-empty] + .project-directory-empty:empty,
+  .thread-panel[data-empty]:has(+ .project-directory-empty:empty) :is(.thread-panel-resize, .list-filter-bar) {
+    display: none;
+  }
+}

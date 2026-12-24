@@ -35,9 +35,6 @@
   place-items: center;
   width: var(--avatar-xl);
   height: var(--avatar-xl);
-  border: var(--stroke-w) solid var(--line-1);
-  border-radius: var(--r-3);
-  background: var(--surface-1);
   color: var(--ink-2);
 }
 
@@ -83,14 +80,12 @@
   padding: var(--sp-8) var(--sp-6);
 }
 
-/* Empty titles stay at the base 16px pane-title rung in every variant. The
-   display-tier escalation read as a second page title beside the rail h1 —
-   and louder than the 16px section header above a board. */
+:is(.agents-page, .teams-page, .thread-panel)[data-empty] .relay-empty,
+.skills-cards-canvas > .relay-empty {
+  margin: min(17vh, calc(5 * var(--sp-7))) auto 0;
+  max-width: 22rem;
+}
 
-/* The new-thread landing is one centred entry: the brand mark in its tile,
-   a two-tone heading, and the composer directly under them. The panel
-   centres the composer (.chat-panel--landing, chat.css); this block draws
-   what sits above it, which rises in once as the welcome. */
 .transcript-empty {
   margin-top: auto;
   display: flex;
@@ -108,37 +103,18 @@
 
 .transcript-empty > :nth-child(2) { animation-delay: calc(var(--t-stagger) * 2); }
 
-/* One layer of chrome: a hairline tile, no fill — the app-icon shape the
-   other empty states use for their mark. */
 .transcript-empty-mark {
   display: grid;
   place-items: center;
-  width: var(--avatar-2xl);
-  height: var(--avatar-2xl);
-  border: var(--hairline);
-  border-radius: var(--r-3);
 }
 
-/* Greeting and question at one size, separated by ink alone: the person's
-   name leads, the question recedes and hands off to the field below. */
-.transcript-empty-heading {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-0-5);
-  margin: 0;
-}
-
-.transcript-empty-title,
-.transcript-empty-prompt {
+.transcript-empty-title {
   margin: 0;
   font: var(--type-display);
   letter-spacing: var(--type-display-track);
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
-
-.transcript-empty-title { color: var(--ink-1); }
-.transcript-empty-prompt { color: var(--ink-4); }
 
 @media (max-width: 820px) {
   .relay-empty { padding: var(--sp-6) var(--sp-4); }
