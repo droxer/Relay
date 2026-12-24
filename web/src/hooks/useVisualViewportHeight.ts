@@ -27,6 +27,7 @@ export function useVisualViewportHeight(active: boolean): number | null {
       }
     };
 
+    sync();
     vv.addEventListener("resize", sync);
     vv.addEventListener("scroll", sync);
     return () => {

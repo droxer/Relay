@@ -88,7 +88,6 @@
   .messenger-shell[data-route][data-sidenav] {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
-    min-height: 100dvh;
     padding: 0;
   }
 
@@ -190,7 +189,8 @@
   }
 
   .chat-panel--landing .composer-textarea {
-    min-height: 96px;
+    min-height: min(96px, calc(var(--vvh, 100dvh) * 0.16));
+    max-height: min(280px, calc(var(--vvh, 100dvh) * 0.32));
   }
 
   .mobile-topbar-back {

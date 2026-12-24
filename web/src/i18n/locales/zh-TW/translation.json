@@ -2,7 +2,9 @@
   "deliberation": {
     "chatting": "討論中…",
     "interject": "補充訊息，或 @ 其他 Agent 加入討論",
-    "requirements": "最多可 @ 6 位 Codex、Claude 或 Pi Agent。請傳送純文字，不附帶圖片或服務連線。",
+    "unsupported": "{{name}} 暫不支援多人對話，請更換或移除該智慧體。",
+    "limit": "多人對話最多可 @ {{limit}} 位智慧體。",
+    "requirements": "多人對話僅支援純文字，請移除圖片和服務連線。",
     "moderator": "主持人",
     "opening": "初始觀點",
     "reply": "回應",

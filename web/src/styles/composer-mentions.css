@@ -151,6 +151,7 @@
    `@mention` disables Send — so the author never has to hunt a disabled
    button's tooltip to learn why the draft cannot go out. */
 .composer-mention-notice {
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   gap: var(--sp-1-5);
