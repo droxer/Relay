@@ -102,12 +102,6 @@
     filter: opacity(var(--opacity-pressed));
   }
 
-  /* The desktop rail's left accent bar is a vertical-list cue; on a
-     horizontal strip it read as a stray accent line beside the tab. */
-  .sidenav-btn.active::after {
-    display: none;
-  }
-
   .messenger-shell .sidenav-btn {
     --rise-from: var(--rise-sm);
 

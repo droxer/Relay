@@ -21,7 +21,9 @@
   user-select: none;
 }
 
-.sidenav-panel[data-expanded="true"] {
+.sidenav-panel[data-expanded="true"],
+.sidenav-panel[data-expanded="true"] .sidenav-nav,
+.sidenav-panel[data-expanded="true"] .sidenav-group {
   align-items: stretch;
 }
 
@@ -29,7 +31,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--sp-2);
   width: 100%;
   height: var(--header-h);
   flex-shrink: 0;
@@ -58,9 +59,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: calc(var(--control-h) - var(--sp-1));
-  height: calc(var(--control-h) - var(--sp-1));
-  flex: 0 0 calc(var(--control-h) - var(--sp-1));
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+  flex-shrink: 0;
   border-radius: var(--r-2);
 }
 
@@ -76,14 +77,17 @@
   transition: opacity var(--t-fast) var(--ease);
 }
 
-.sidenav-panel[data-expanded="true"] .sidenav-brand-word {
+.sidenav-panel[data-expanded="true"] :is(.sidenav-brand-word, .sidenav-group-label, .sidenav-label) {
   position: static;
   width: auto;
   height: auto;
-  padding: 0;
   margin: 0;
+  padding: 0;
   overflow: visible;
   clip-path: none;
+}
+
+.sidenav-panel[data-expanded="true"] .sidenav-brand-word {
   opacity: 1;
 }
 
@@ -112,10 +116,6 @@
   display: none;
 }
 
-.sidenav-panel[data-expanded="true"] .sidenav-nav {
-  align-items: stretch;
-}
-
 .sidenav-group {
   display: flex;
   flex-direction: column;
@@ -126,10 +126,6 @@
 
 .sidenav-group--more {
   display: none;
-}
-
-.sidenav-panel[data-expanded="true"] .sidenav-group {
-  align-items: stretch;
 }
 
 .sidenav-group--separated {
@@ -154,13 +150,7 @@
 }
 
 .sidenav-panel[data-expanded="true"] .sidenav-group-label {
-  position: static;
-  width: auto;
-  height: auto;
-  margin: 0;
   padding: 0 var(--sp-3) var(--sp-1);
-  overflow: visible;
-  clip-path: none;
   color: var(--ink-4);
   font: var(--type-micro);
   letter-spacing: var(--type-micro-track);
@@ -174,10 +164,7 @@
   width: 100%;
   flex-shrink: 0;
   padding: var(--sp-2) 0 0;
-  /* The footer stays part of the rail instead of reading as a card. */
   border-top: var(--hairline-soft);
-  border-radius: 0;
-  background: transparent;
 }
 
 .sidenav-panel[data-expanded="true"] .sidenav-bottom {
@@ -236,10 +223,6 @@
     height: var(--touch-target);
   }
 
-  .sidenav-panel[data-expanded="true"] .sidenav-bottom {
-    flex-wrap: wrap;
-  }
-
   .sidenav-panel[data-expanded="true"] .sidenav-bottom .sidenav-btn {
     flex: 0 0 var(--touch-target);
     min-width: var(--touch-target);
@@ -250,12 +233,4 @@
 
 .sidenav-panel[data-expanded="true"] .sidenav-bottom .sidenav-toggle {
   margin-inline-start: auto;
-}
-
-/* The accent tick marks a current ROUTE in the destination list. The footer's
-   square chrome buttons sit mid-row (expanded) or stacked with the other
-   squares (collapsed), where the left-edge bar reads as a stray mark — the
-   active wash alone carries the settings route state here. */
-.sidenav-bottom .sidenav-btn.active::after {
-  content: none;
 }

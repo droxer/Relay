@@ -1,32 +1,46 @@
 @import "./sidenav-layout.css";
 
-.sidenav-search {
+.sidenav-search,
+.sidenav-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: var(--control-h);
   height: var(--control-h);
-  padding: 0;
   border-radius: var(--r-2);
-  border: var(--sp-hairline) solid transparent;
-  background: transparent;
   color: var(--ink-3);
-  font: var(--type-body-sm);
-  letter-spacing: var(--type-body-sm-track);
+  background: transparent;
+  border: var(--sp-hairline) solid transparent;
+  font: inherit;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
 
-.sidenav-search:hover {
-  background: var(--row-hover);
-  color: var(--ink-1);
+.sidenav-search {
+  padding: 0;
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
 }
 
-.sidenav-search > svg {
+.sidenav-btn {
+  text-decoration: none;
+  appearance: none;
+}
+
+.sidenav-search > svg,
+.sidenav-btn > svg {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+  flex-shrink: 0;
+}
+
+.sidenav-search > svg,
+.sidenav-bottom .sidenav-btn > svg,
+.sidenav-panel[data-expanded="true"] .sidenav-btn > svg {
   width: var(--icon-md);
   height: var(--icon-md);
-  flex-shrink: 0;
 }
 
 .sidenav-search-label,
@@ -43,7 +57,6 @@
   gap: var(--sp-2);
   border: var(--hairline);
   background: var(--control-fill);
-  color: var(--ink-3);
 }
 
 .sidenav-panel[data-expanded="true"] .sidenav-search:hover {
@@ -75,41 +88,6 @@
   letter-spacing: var(--type-code-track);
   color: var(--ink-4);
 }
-
-/* A nav button is a CONTROL, not a container: --r-2 puts it on the same
-   corner as every other button instead of the 8px the menus it opens use. */
-.sidenav-btn {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--control-h);
-  height: var(--control-h);
-  border-radius: var(--r-2);
-  color: var(--ink-3);
-  background: transparent;
-  border: var(--sp-hairline) solid transparent;
-  font: inherit;
-  text-decoration: none;
-  -webkit-appearance: none;
-  appearance: none;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
-}
-
-.sidenav-btn > svg {
-  width: var(--icon-lg);
-  height: var(--icon-lg);
-  flex-shrink: 0;
-}
-
-.sidenav-bottom .sidenav-btn > svg {
-  width: var(--icon-md);
-  height: var(--icon-md);
-}
-
-.sidenav-toggle { color: var(--ink-3); }
 
 /* Collapsed-mode tooltip rendered via React so it escapes the panel's overflow */
 .sidenav-tooltip {
@@ -148,8 +126,6 @@
   align-items: center;
   gap: var(--nav-item-gap, var(--sp-2));
   width: 100%;
-  /* Lets the label's min-width:0 take effect: without it the row floors at
-     its content width and the ellipsis never engages. */
   min-width: 0;
   height: var(--control-h-sm);
   padding: 0 var(--sp-3);
@@ -160,32 +136,21 @@
 }
 
 .sidenav-panel[data-expanded="true"] .sidenav-btn > svg {
-  width: var(--icon-md);
-  height: var(--icon-md);
   color: var(--ink-3);
   transition: color var(--t-fast) var(--ease);
 }
 
+.sidenav-panel .sidenav-search:hover,
 .sidenav-panel .sidenav-btn:hover {
   background: var(--row-hover);
-  border-color: transparent;
-  color: var(--ink-1);
-}
-
-.sidenav-panel .sidenav-btn:hover > svg {
   color: var(--ink-1);
 }
 
 .sidenav-panel .sidenav-btn.active,
 .sidenav-panel .sidenav-btn.active:hover {
   background: var(--action-soft);
-  border-color: transparent;
   color: var(--ink-1);
   box-shadow: var(--ring-hairline);
-}
-
-.sidenav-panel .sidenav-btn.active > svg {
-  color: var(--ink-1);
 }
 
 .sidenav-panel .sidenav-btn[data-nav="logout"]:hover {
@@ -194,8 +159,8 @@
   border-color: var(--err);
 }
 
-.sidenav-panel .sidenav-btn[data-nav="logout"]:hover > svg {
-  color: var(--err);
+.sidenav-panel .sidenav-btn:is(:hover, .active) > svg {
+  color: inherit;
 }
 
 .sidenav-btn .sidenav-label {
@@ -203,23 +168,11 @@
   opacity: 0;
 }
 
-/* Reveal labels when expanded */
 .sidenav-panel[data-expanded="true"] .sidenav-btn .sidenav-label {
-  position: static;
-  width: auto;
-  height: auto;
-  padding: 0;
-  margin: 0;
-  /* Truncate rather than clip. The rail is user-resizable and the labels are
-     translated, so a label wider than the track is normal, not exceptional —
-     with overflow:visible the panel's own overflow:hidden cut the glyph in
-     half instead of resolving to an ellipsis. min-width:0 is what actually
-     lets the flex item shrink below its content width. */
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  clip-path: none;
   white-space: nowrap;
   font: var(--type-label);
   letter-spacing: var(--type-label-track);
@@ -227,23 +180,11 @@
   text-align: left;
 }
 
-.sidenav-panel[data-onboarding="true"] .sidenav-btn[data-nav="workflows"]:not(.active):not(:hover),
-.sidenav-panel[data-onboarding="true"] .sidenav-btn[data-nav="skills"]:not(.active):not(:hover),
-.sidenav-panel[data-onboarding="true"] .sidenav-btn[data-nav="connections"]:not(.active):not(:hover),
-.sidenav-panel[data-onboarding="true"] .sidenav-btn[data-nav="channels"]:not(.active):not(:hover),
-.sidenav-panel[data-onboarding="true"] .sidenav-btn[data-nav="workflows"]:not(.active):not(:hover) > svg,
-.sidenav-panel[data-onboarding="true"] .sidenav-btn[data-nav="skills"]:not(.active):not(:hover) > svg,
-.sidenav-panel[data-onboarding="true"] .sidenav-btn[data-nav="connections"]:not(.active):not(:hover) > svg,
-.sidenav-panel[data-onboarding="true"] .sidenav-btn[data-nav="channels"]:not(.active):not(:hover) > svg {
+.sidenav-panel[data-onboarding="true"] .sidenav-btn:is([data-nav="workflows"], [data-nav="skills"], [data-nav="connections"], [data-nav="channels"]):not(.active, :hover),
+.sidenav-panel[data-onboarding="true"] .sidenav-btn:is([data-nav="workflows"], [data-nav="skills"], [data-nav="connections"], [data-nav="channels"]):not(.active, :hover) > svg {
   color: var(--ink-4);
 }
 
-/* Mobile-only More overflow trigger (agents, teams, computers, skills,
-   settings, admin) — hidden on desktop, where those destinations stay in the
-   rail. Last in this file at
-   3-class specificity so it outranks every `.sidenav-btn` display rule above
-   (including `.sidenav-panel[data-expanded="true"] .sidenav-btn`); the mobile
-   bottom-tab media query in responsive.css re-shows it at equal specificity. */
 .sidenav-panel .sidenav-btn.sidenav-more-btn {
   display: none;
 }
