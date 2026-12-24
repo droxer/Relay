@@ -43,6 +43,7 @@ import {
 
 export const DAEMON_ADVERTISED_CAPABILITIES: readonly DaemonNodeCapability[] = [
   "automation-report",
+  "extended-discussion",
   "durable-reports",
   "report-cleanup",
   "native-runtime-startup",

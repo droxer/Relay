@@ -68,6 +68,10 @@ export async function runAgentNode(
     const sessionStream = new RuntimeSessionStream(agent);
     const renderer = def.createRenderer();
     const usage = new TokenUsageAccumulator(agent);
+    // Headless agy emits native step events. Publish only the final answer using
+    // the same text envelope as the ACP adapter, never its init or tool metadata.
+    const agyReport = agent === "antigravity" && runState.automation_report;
+    let reportAnswer: string | undefined;
     let sawStdout = false;
     let adapterOverflow = false;
     let failure: string | undefined;
@@ -77,12 +81,21 @@ export async function runAgentNode(
     const metadata = new JsonLineRenderer(line => {
       const event = parseJsonObject(line);
       if (event) {
-        if (!reportedStarted && options.onRuntimeStarted && readyTypes.includes(String(event.type))) {
+        const started = agyReport ? event.event === "init" : readyTypes.includes(String(event.type));
+        if (!reportedStarted && options.onRuntimeStarted && started) {
           reportedStarted = true;
           options.onRuntimeStarted();
         }
         adapterOverflow ||= event.type === "error" && event.code === "runtime_output_limit";
         usage.record(event);
+        if (agyReport && event.event === "result") {
+          const answer = asRecord(event.result);
+          if (answer.status === "SUCCESS" && typeof answer.response === "string" && answer.response.trim() && !reportAnswer) {
+            reportAnswer = JSON.stringify({ type: "text", part: { text: answer.response } }) + "\n";
+          } else {
+            failure = "Antigravity did not return a single successful discussion response.";
+          }
+        }
         inputAccepted ||= runtimeAcceptedInput(agent, event);
         const terminalFailure = terminalFailureMessage(agent, event);
         failure ??= terminalFailure;
@@ -139,6 +152,7 @@ export async function runAgentNode(
         sessionStream.feed(chunk);
         if (pendingOutput && chunk.includes("\n") && sessionStream.finish()) flushPendingOutput();
         metadata.feed(chunk);
+        if (agyReport) return "";
         recordOutput("stdout", chunk);
         if (runId && collaborationStream && options.eventSink?.agentCollaboration) {
           for (const event of collaborationStream.feed(chunk)) {
@@ -163,6 +177,14 @@ export async function runAgentNode(
       if (renderer.runFailure) renderer.feed(result.stdout);
     }
     metadata.feed("\n");
+    if (agyReport) {
+      if (!reportAnswer) failure ??= "Antigravity returned no discussion response.";
+      result = { ...result, stdout: reportAnswer ?? "" };
+      if (reportAnswer && !failure && !metadata.overflowed && result.exit_code === 0) {
+        recordOutput("stdout", reportAnswer);
+        options.sink?.(renderer.feed(reportAnswer));
+      }
+    }
     // A missing frame may have accepted the prompt or reported a failure.
     // Neither a zero exit nor a missing-session diagnostic is conclusive now.
     const incomplete = metadata.overflowed || adapterOverflow;

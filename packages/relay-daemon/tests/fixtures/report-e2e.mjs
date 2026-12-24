@@ -118,9 +118,17 @@ const environment = {
       { type: 'agent_message', text: languageCase.progress },
       { type: 'agent_message', text: languageCase.reply },
     ] : Array.from({ length: 8 }, (_, index) => ({ type: 'agent_message', text: `E2E reply ${index} for ${command.runId}` }));
+    if (command.state?.automation_report) {
+      const required = {
+        codex: ["read-only", "features.shell_tool=false"],
+        opencode: ["--standalone", "--agent relay-discussion", '"effect":"deny"'],
+        antigravity: ["--no-server", "command(*)", "mcp(*)", "write_file(*)", "read_file(*)"],
+      }[command.agent];
+      if (!required?.every(flag => script.includes(flag)) || /--dangerously|--auto|--trusted/.test(script)) {
+        throw new Error("Unsafe discussion command");
+      }
+    }
     if (command.state?.automation_report && command.state.task_goal.startsWith("Group chat.")) {
-      if (!script.includes("read-only") || !script.includes("features.shell_tool=false")
-        || script.includes("dangerously-bypass")) throw new Error("Unsafe chat command");
       const data = JSON.parse(command.state.task_goal.split("\n").at(-1));
       const initial = !data.messages.length;
       if (data.messages.length < 2) {
@@ -133,8 +141,6 @@ const environment = {
         : data.messages.length === 1 ? "@E2E Agent How long?" : "Ten minutes";
       items.splice(0, items.length, { type: "agent_message", text });
     } else if (command.state?.automation_report && command.state.task_goal.startsWith("Discussion ")) {
-      if (!script.includes("read-only") || !script.includes("features.shell_tool=false")
-        || script.includes("dangerously-bypass")) throw new Error("Unsafe discussion command");
       const data = JSON.parse(command.state.task_goal.split("\n").at(-1));
       const open = data.topic === "open";
       const summary = command.state.task_goal.includes("Adjudicate all submissions");
@@ -160,7 +166,10 @@ const environment = {
     const stdout = [];
     for (const [index, item] of items.entries()) {
       if (options.signal?.aborted) break;
-      const chunk = JSON.stringify({ type: 'item.completed', item: { id: `reply-${index}`, ...item } }) + '\n';
+      const event = command.agent === 'antigravity' ? { event: 'result', result: { status: 'SUCCESS', response: item.text } }
+        : command.agent === 'opencode' ? { type: 'text', part: { text: item.text } }
+        : { type: 'item.completed', item: { id: `reply-${index}`, ...item } };
+      const chunk = JSON.stringify(event) + '\n';
       stdout.push(chunk);
       const rendered = options.stdoutRenderer?.(chunk);
       if (rendered) options.sink?.(rendered);

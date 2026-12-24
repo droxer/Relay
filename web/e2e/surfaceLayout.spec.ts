@@ -2552,12 +2552,13 @@ test("Skills card search keeps the icon beside the field on a phone", async ({ b
 async function blockedGroupDraft(browser: Browser, width: number, height: number, visibleHeight: number) {
   const agents = ["Gauss", "Frigg", "Ada"].map((displayName, index) => ({
     ...collectionAgent, displayName, id: displayName.toLowerCase(),
-    executorKind: ["codex", "antigravity", "claude"][index], computerId: "node:layout",
+    executorKind: ["opencode", "grok", "antigravity"][index], computerId: "node:layout",
     placements: [{ id: displayName, daemonNodeId: "layout", computerId: "node:layout", desiredState: "active", status: "ready" }],
   }));
   const page = await openPage(browser, "/threads/new", true, undefined, undefined, {
     user: { ...USER, language: "zh-CN" }, agents,
-    nodes: [{ ...computer, agents: { codex: "ready", antigravity: "ready", claude: "ready" }, capabilities: ["automation-report"] }],
+    nodes: [{ ...computer, agents: { opencode: "ready", grok: "ready", antigravity: "ready" },
+      capabilities: ["automation-report", "extended-discussion"] }],
   });
   await page.setViewportSize({ width, height });
   const requests: unknown[] = [];

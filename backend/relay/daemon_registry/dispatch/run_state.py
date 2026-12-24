@@ -22,6 +22,7 @@ from ...collaboration.policy import (
 from ...projects.context import (
     project_context_brief,
 )
+from ...core.discussion import REPORT_RUNTIMES, RUNTIMES
 from ...core.models import ROLE_SDLC_STAGE
 from ...core.project_roles import project_reader_context
 from ...core.daemon_capabilities import (
@@ -286,7 +287,9 @@ def _project_state(
     """The project brief and, for a setup draft, where to write the proposal."""
     next_state = dict(state)
     if manifest.get("source") == "automation_report" or manifest.get("deliberation"):
-        if not has_capability(sandbox, "automation-report") or assignment["executorKind"] not in ("claude", "pi", "codex"):
+        extended = manifest.get("deliberation") and has_capability(sandbox, "extended-discussion")
+        allowed = RUNTIMES if extended else REPORT_RUNTIMES
+        if not has_capability(sandbox, "automation-report") or assignment["executorKind"] not in allowed:
             raise _DeliveryRefused("This runtime cannot generate a tool-free report.")
         for field in ("project_manager", "project_reader", "resume_session_id", "connection_tools"):
             next_state.pop(field, None)

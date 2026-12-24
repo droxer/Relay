@@ -6,14 +6,18 @@ import test_project_setup_api as setup
 setup_env = setup.setup_env
 
 
-def start(env, limit=2, arbiter=None, expected=202, mode=None, team_id=None, slots=1, team_agents=None, extra=()):
-    app, client, node, _, first, second = env
+def register_legacy_node(app, node, slots):
     app.state.registry.register({
         "sandboxId": node["id"], "userId": node["userId"], "token": f"token_{node['id']}", "protocolVersion": 1,
-        "supportedAgents": ["codex", "claude"], "capabilities": ["workspace-scope", "thread-workspaces",
+        "supportedAgents": ["codex", "claude", "opencode", "antigravity"], "capabilities": ["workspace-scope", "thread-workspaces",
             "project-workspaces", "automation-report"],
         "maxConcurrentRuns": slots, "status": "ready", "workspacePath": "/workspace/relay", "workspaceId": node["workspaceId"],
     })
+
+
+def start(env, limit=2, arbiter=None, expected=202, mode=None, team_id=None, slots=1, team_agents=None, extra=()):
+    app, client, node, _, first, second = env
+    register_legacy_node(app, node, slots)
     thread = client.post("/api/v1/threads", json={"taskGoal": "choose"}).json()["id"]
     response = client.post(f"/api/v1/threads/{thread}/messages", json={
         "text": "@Planner choose", "intent": "discuss",
@@ -498,3 +502,17 @@ def test_resume_older_discussion_waits_for_active_opening_and_shares_it(setup_en
     assert cmd["logicalAgentId"] == second["id"]
     assert "prior proof" in cmd["state"]["task_goal"]
     assert not cmd.get("discussionOpening")
+
+
+@pytest.mark.parametrize("runtime", ["opencode", "antigravity"])
+def test_discussion_requires_extended_support_before_dispatch(setup_env, runtime):
+    app, client, node, project, first, _ = setup_env
+    client.post("/api/v1/auth/logout")
+    assert client.post("/api/v1/auth/login", json={
+        "username": "admin", "password": "kestrel-vault-7719",
+    }).status_code == 200
+    register_legacy_node(app, node, 1)
+    second = setup._agent(client, app, node, "Discussant", runtime)
+    setup._login_alice(client)
+    start((app, client, node, project, first, second), expected=409)
+    assert not app.state.registry.take_commands(node["id"], f"token_{node['id']}")

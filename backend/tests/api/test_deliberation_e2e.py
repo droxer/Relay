@@ -10,25 +10,26 @@ from user_ids import user_id
 
 
 @pytest.mark.integration
-def test_group_discussion_daemon(tmp_path, monkeypatch):
+@pytest.mark.parametrize(("first", "second"), [("codex", "codex"), ("opencode", "antigravity")])
+def test_group_discussion_daemon(tmp_path, monkeypatch, first, second):
     browser = os.environ.get("RELAY_DELIBERATION_BROWSER") == "1"
     if browser:
         monkeypatch.setenv("RELAY_WEB_UI_DIST_DIR", str(ROOT / "web/out"))
-    h = DaemonE2E(tmp_path, monkeypatch, scheduler=True, daemon_options={"maxConcurrentRuns": 2, "runtimeLimits": {"codex": 2}})
+    h = DaemonE2E(tmp_path, monkeypatch, executor_kind=first, scheduler=True, daemon_options={"maxConcurrentRuns": 2, "runtimeLimits": {"codex": 2}})
     try:
         h.setup(create_project=False)
         h.post("/auth/logout", {}, 200)
         h.post("/auth/login", {"username": "admin", "password": "e2e-test-password-123"}, 200)
         other = h.post("/admin/agents", {
             "supervisorUserId": user_id("alice"), "displayName": "Second Agent",
-            "executorKind": "codex", "defaultRole": "planner",
+            "executorKind": second, "defaultRole": "planner",
             "computerId": computer_id(h.ctx.registry.get(h.node_id)),
         }, 201)["agent"]
         h.post("/auth/logout", {}, 200)
         h.post("/auth/login", {"username": "alice", "password": "userpass"}, 200)
         for status in ("chat", "interrupt", "open", "consensus", "decided", "unresolved"):
             thread = h.post("/threads", {"taskGoal": "New conversation", "daemonNodeId": h.node_id,
-                            "assignments": [{"agent": "codex", "agentId": h.agent["id"]}]}, 201)["id"]
+                            "assignments": [{"agent": first, "agentId": h.agent["id"]}]}, 201)["id"]
             if status in ("chat", "interrupt") and not browser:
                 if status == "interrupt":
                     continue

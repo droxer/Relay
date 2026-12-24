@@ -660,19 +660,33 @@ for (const [theme, width] of [["light", 320], ["dark", 390], ["dark", 820], ["li
       has: page.getByRole("listitem", { name: "Read requirements", exact: true }),
     });
     const save = drawer.getByRole("button", { name: "Save workflow", exact: true });
+    const stepName = drawer.getByRole("textbox", { name: "Step name", exact: true });
     const names = ["Prepare", "Read requirements", "Inspect implementation", "Check tests"];
     for (const [index, name] of names.entries()) {
       if (index === 1) await add.click();
       if (index > 1) await branchStage.getByRole("button", { name: "Parallel", exact: true }).click();
-      await drawer.getByRole("textbox", { name: "Step name", exact: true }).fill(name);
+      // Added steps focus their name on the next animation frame. Wait for that
+      // focus transfer before filling the other fields.
+      if (index > 0) await expect(stepName).toBeFocused();
+      await stepName.fill(name);
       await drawer.getByRole("textbox", { name: "Instructions", exact: true }).fill(name);
       await drawer.getByRole("textbox", { name: /^Acceptance criteria/ }).fill("Document the evidence.");
     }
     await expect(branchStage.getByText("Parallel · 3 steps", { exact: true })).toBeVisible();
     await expect(branchStage.getByRole("listitem")).toHaveCount(3);
-    await compareAppearance(branchStage, `parallel-stage-${theme}-${width}`);
     await expect(save).toBeInViewport();
     expect(await drawer.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+    // The phone stage is taller than the space between the drawer header and
+    // sticky actions. Capture all three steps without changing the tested width.
+    const phone = width <= 390;
+    if (phone) {
+      await page.mouse.move(0, 0);
+      await page.setViewportSize({ width, height: 1400 });
+      await branchStage.evaluate(stage => stage.scrollIntoView({ block: "center", behavior: "instant" }));
+      await expect(branchStage).toBeInViewport({ ratio: 1 });
+    }
+    await compareAppearance(branchStage, `parallel-stage-${theme}-${width}`);
+    if (phone) await page.setViewportSize({ width, height: 844 });
     await save.click();
     await expect(drawer).toBeHidden();
     expect(workflowWrites[0]).toMatchObject({ workflowSteps: [

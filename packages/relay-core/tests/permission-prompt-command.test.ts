@@ -210,3 +210,30 @@ test("report generation cannot inherit trusted execution, an interactive broker 
     assert.match(pi, /--no-extensions/);
   });
 });
+
+test("discussion runtimes stage only the topic and keep the pinned model without trusted tools", () => {
+  withEnv({ ...LOCAL, RELAY_LOCAL_PERMISSION_POLICY: "trusted" }, () => {
+    const state = { ...prompted, automation_report: true, task_goal: "Discussion 1\nIt's private",
+      agent_model: "pinned", resume_session_id: "previous-session", skill_paths: ["/secret-skill"] };
+    for (const agent of ["opencode", "antigravity"] as const) {
+      let input = "";
+      const command = getAgent(agent).buildCommand(state, "/w", undefined, text => {
+        input = text;
+        return "/staged";
+      });
+      assert.match(command, /--model pinned/);
+      assert.match(command, /< \/staged/);
+      assert.doesNotMatch(command, /--auto|--trusted|dangerously|previous-session|permission-prompt-server|secret-skill|private/);
+      if (agent === "opencode") {
+        assert.equal(input, state.task_goal);
+        assert.match(command, /--standalone/);
+        assert.match(command, /"action":"\*","resource":"\*","effect":"deny"/);
+      } else {
+        assert.deepEqual(JSON.parse(input), { event: "user", message: { content: state.task_goal } });
+        assert.match(command, /--input-format stream-json/);
+        assert.deepEqual(JSON.parse(shellWordAfter(command, "--settings")!).permissions.deny,
+          ["read_file(*)", "write_file(*)", "read_url(*)", "execute_url(*)", "command(*)", "unsandboxed(*)", "mcp(*)"]);
+      }
+    }
+  });
+});
