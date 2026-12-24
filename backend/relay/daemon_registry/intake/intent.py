@@ -251,7 +251,10 @@ class RunIntentMixin(NodeBackendState):
             state[COLLABORATION_MANIFEST_STATE_KEY] = collaboration["manifest"]
             if collaboration["manifest"].get("deliberation") and request.get("sessionId"):
                 store = self.registry.store
-                state["_relay_discussion_context"] = discussion_context(store.get_session_for_handoff(session_id), store)
+                source = collaboration["manifest"]["deliberation"].get("summaryOfRoundId")
+                state["_relay_discussion_context"] = discussion_context(
+                    store.get_session_for_handoff(session_id), store, summary_of=source,
+                )
         fingerprint = request.get("idempotencyFingerprint")
         if isinstance(fingerprint, str) and fingerprint:
             state[COLLABORATION_FINGERPRINT_STATE_KEY] = fingerprint

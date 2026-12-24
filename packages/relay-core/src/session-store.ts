@@ -206,7 +206,7 @@ export interface CollaborationWorkItem {
 
 export interface CollaborationRoundManifest {
   participantNames?: Record<string, string>;
-  deliberation?: { mode?: "independent" | "open"; conversational?: boolean; arbiterAgentId?: string; maxRounds?: number };
+  deliberation?: { mode?: "independent" | "open"; conversational?: boolean; summaryOfRoundId?: string; arbiterAgentId?: string; maxRounds?: number };
   delegation?: {
     id: string;
     requestedByAgentId: string;
@@ -539,6 +539,11 @@ export interface RelaySession {
   activeCollaborationId?: string;
   activeRoundId?: string;
   discussionPaused?: boolean;
+  discussionEnd?: {
+    roundId: string;
+    reason: "natural" | "reply_limit" | "queued_message" | "stopped";
+    unanswered: string[];
+  };
   events: RelayEvent[];
   finalOutcome?: string;
   workOutcome?: WorkOutcome;
@@ -722,6 +727,7 @@ export type RelayEvent =
       sessionId: string;
       timestamp: string;
       decision: HumanDecision;
+      discussionEnd?: RelaySession["discussionEnd"];
     }
   | {
       id: string;
@@ -795,6 +801,7 @@ export type RelayEvent =
       inputOptions?: string[];
       inputOptionEffects?: string[];
       inputNotes?: string[];
+      discussionEnd?: RelaySession["discussionEnd"];
       /** Set only when nobody is being waited on. */
       nextSteps?: string[];
     }
@@ -929,6 +936,7 @@ function clearInputRequest(session: RelaySession): void {
   delete session.inputOptionEffects;
   delete session.inputNotes;
   delete session.nextSteps;
+  delete session.discussionEnd;
 }
 
 export function materializeEvents(events: RelayEvent[]): RelaySession {
@@ -988,6 +996,7 @@ export function materializeEvents(events: RelayEvent[]): RelaySession {
       session.activeCollaborationId = event.manifest.collaborationId;
       session.activeRoundId = event.manifest.roundId;
       delete session.discussionPaused;
+      delete session.discussionEnd;
     } else if (event.type === "discussion.pause") {
       if (event.roundId === session.activeRoundId) session.discussionPaused = event.paused;
     } else if (event.type === "agent.started") {
@@ -1074,6 +1083,7 @@ export function materializeEvents(events: RelayEvent[]): RelaySession {
         session.phase = "cancelled";
         delete session.workOutcome;
         clearInputRequest(session);
+        if (event.discussionEnd) session.discussionEnd = event.discussionEnd;
         delete session.pendingDecision;
         expirePermissionRequests(session, event.timestamp);
       }
@@ -1107,6 +1117,7 @@ export function materializeEvents(events: RelayEvent[]): RelaySession {
       session.finalOutcome = event.outcome;
       session.workOutcome = event.workOutcome ?? "unverified";
       applyInputRequest(session, event);
+      if (event.discussionEnd) session.discussionEnd = event.discussionEnd;
       session.currentAgent = undefined;
       delete session.pendingDecision;
       expirePermissionRequests(session, event.timestamp);

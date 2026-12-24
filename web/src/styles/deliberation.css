@@ -242,3 +242,10 @@
     margin-inline-start: 0;
   }
 }
+
+@media (max-width: 480px) {
+  .conversation-end [role="status"] {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

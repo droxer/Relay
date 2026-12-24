@@ -44,11 +44,14 @@ def test_group_discussion_daemon(tmp_path, monkeypatch, first, second):
                                      **({"mode": "open"} if status == "open" else {})},
                 }, 202)
             if status in ("chat", "interrupt"):
-                session = h.settled(thread, 3)
+                summarized = browser and status == "chat"
+                # 14 messages up to the limit, one summary and a three-message continuation.
+                session = h.settled(thread, 18 if summarized else 3)
                 markers = [event["kind"] for event in h.traces() if event.get("sessionId") == thread
                            and event["kind"] in ("chat-start", "chat-end")]
                 assert markers[:4] == ["chat-start", "chat-end"] * 2
-                assert len(session["collaborationRounds"]) == (2 if status == "interrupt" else 1)
+                expected_rounds = 3 if summarized else 2 if status == "interrupt" else 1
+                assert len(session["collaborationRounds"]) == expected_rounds
                 continue
             session = h.settled(thread, {"open": 5, "unresolved": 6}.get(status, 3))
             if status == "open":

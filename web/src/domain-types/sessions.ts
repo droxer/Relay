@@ -102,7 +102,7 @@ export interface DeliberationConfig {
 }
 
 export interface ThreadMessageInput {
-  deliberation?: DeliberationConfig;
+  deliberation?: DeliberationConfig | { summaryOfRoundId: string };
   delegateAgentId?: string;
   attachmentIds?: string[];
   workflowId?: string;

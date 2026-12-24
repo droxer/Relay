@@ -373,3 +373,59 @@ export function discussionReply(agent: AgentName, stdout: string, t: TFunction, 
     </div>
   );
 }
+
+export function ConversationEnd({ session, busy, readOnly, onContinue, onSummarize }: {
+  busy: boolean;
+  session: RelaySession;
+  readOnly: boolean;
+  onContinue: (text: string) => void;
+  onSummarize: () => void | Promise<boolean | void>;
+}) {
+  const { t } = useTranslation();
+  const [sending, setSending] = useState(false);
+  const [rejected, setRejected] = useState(false);
+  const last = session.collaborationRounds.at(-1);
+  const summary = last?.deliberation?.summaryOfRoundId;
+  const ending = session.discussionEnd;
+  if (busy || !last || session.activeRoundId !== last.roundId || !["completed", "cancelled", "failed"].includes(session.status)) return null;
+  const reason = ending?.roundId === last.roundId ? ending.reason : undefined;
+  if (!summary && !reason) return null;
+  const failed = summary && (session.status !== "completed" || session.workOutcome === "blocked");
+  const unanswered = reason ? ending?.unanswered ?? [] : [];
+  const canSummarize = Boolean(summary || session.agentRuns.some(run =>
+    run.status === "completed" && !run.rewound && last.assignments.some(a => a.assignmentId === run.assignmentId)));
+  async function summarize() {
+    setSending(true);
+    try {
+      setRejected(await onSummarize() === false);
+    } catch {
+      setRejected(true);
+    } finally {
+      setSending(false);
+    }
+  }
+  return (
+    <section className="deliberation-result conversation-end">
+      <div className="deliberation-result-head" role="status">
+        <strong className="deliberation-result-title">
+          {summary ? t(failed ? "deliberation.summary_error" : "deliberation.summarized")
+            : t(`deliberation.${reason}`)}
+        </strong>
+        {unanswered.length > 0 && <span className="meta-text">{t("deliberation.unanswered", { count: unanswered.length })}</span>}
+      </div>
+      {unanswered.map((text, i) => <p key={i} className="deliberation-result-raw">{text}</p>)}
+      {rejected && <span role="alert">{t("deliberation.summary_error")}</span>}
+      {!readOnly && <div className="deliberation-result-head">
+        <Button type="button" variant="outline" disabled={sending} onClick={() =>
+          onContinue([t("deliberation.continue_text"), ...unanswered].join("\n"))}>
+          {t("deliberation.continue_chat")}
+        </Button>
+        {canSummarize && (!summary || failed) && (
+          <Button type="button" variant="outline" loading={sending} onClick={summarize}>
+            {t(failed || rejected ? "deliberation.retry_summary" : "deliberation.summarize")}
+          </Button>
+        )}
+      </div>}
+    </section>
+  );
+}

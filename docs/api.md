@@ -675,6 +675,22 @@ speaker finish and holds queued messages until Resume. At the next turn,
 including after recovery, queued messages take priority over automatic replies. Only the owner
 can expand the roster by mentioning more Agents in a queued message.
 
+The Thread detail and `session.completed` event carry an optional
+`discussionEnd` for ordinary group chat. It identifies the `roundId`, the
+`reason` (`natural`, `reply_limit` when a reply was still pending, or
+`queued_message` when a queued message took priority), and `unanswered`,
+the texts of outstanding direct mentions. Completion implies no consensus.
+Stopping keeps the `cancelled` status and carries `reason: "stopped"` in
+`discussionEnd` on the cancellation's `human.decision` event. A new round
+clears the field. Older events may omit it.
+
+To summarize the latest group chat, send a Thread message with
+`intent: "discuss"`, a single original participant in `addressAgentIds`,
+and `deliberation: {"summaryOfRoundId": "<roundId>"}`. The participant
+receives the completed replies from that round in one tool-free run.
+The request can be retried against the same source after a failed summary.
+An unrelated or superseded round returns 409. No Task is created.
+
 For the older structured discussion API, send `intent: "discuss"`, the participant
 `addressAgentIds` (or a Team via `addressTeamId`), and `deliberation`.
 When addressing a Team, include its selected participant IDs in

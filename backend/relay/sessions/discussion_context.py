@@ -7,7 +7,23 @@ from ..collaboration.deliberation import parse_submission
 from .bridge import ArtifactReader, agent_log_for_run, extract_last_assistant_text
 
 
-def discussion_context(session: dict[str, Any], store: ArtifactReader) -> list[dict[str, str]]:
+def discussion_context(
+    session: dict[str, Any], store: ArtifactReader, *, summary_of: str | None = None,
+) -> list[dict[str, str]]:
+    if summary_of:
+        plan = next(p for p in session["collaborationRounds"] if p["roundId"] == summary_of)
+        speakers = {a["assignmentId"]: plan["participantNames"][a["agentId"]] for a in plan["assignments"]}
+        messages = []
+        for run in session.get("agentRuns", []):
+            name = speakers.get(run.get("assignmentId"))
+            if not name or run.get("rewound") or run["status"] != "completed" or run.get("outputTruncated"):
+                continue
+            text = extract_last_assistant_text(agent_log_for_run(session, run, store) or "")
+            if text and text.strip():
+                messages.append({"speaker": name, "text": text.strip()[:4000]})
+        if not messages:
+            raise ValueError("No discussion replies are available to summarize.")
+        return messages
     runs = {run["id"]: run for run in session.get("agentRuns", []) if run["status"] == "completed"
             and not run.get("rewound") and not run.get("outputTruncated")}
     discussion = {item["assignmentId"]: item.get("synthesizer", False)

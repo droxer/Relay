@@ -19,6 +19,7 @@ class SessionCompletionMixin(SessionControllerState):
         input_request: dict[str, Any] | None = None,
         accepted_by_human: bool = False,
         next_steps: list[str] | None = None,
+        discussion_end: dict[str, Any] | None = None,
         hydrate: bool = True,
     ) -> dict[str, Any]:
         """Close the thread and settle its task.
@@ -30,7 +31,8 @@ class SessionCompletionMixin(SessionControllerState):
         with self._transaction():
             return self._complete_session(
                 session_id, outcome, task_status, work_outcome, input_request,
-                accepted_by_human=accepted_by_human, next_steps=next_steps, hydrate=hydrate,
+                accepted_by_human=accepted_by_human, next_steps=next_steps,
+                discussion_end=discussion_end, hydrate=hydrate,
             )
 
     def repair_completion(
@@ -75,6 +77,7 @@ class SessionCompletionMixin(SessionControllerState):
         input_request: dict[str, Any] | None = None,
         *, accepted_by_human: bool = False,
         next_steps: list[str] | None = None,
+        discussion_end: dict[str, Any] | None = None,
         hydrate: bool,
     ) -> dict[str, Any]:
         # The thread's completion quotes the question; the task keeps the
@@ -113,6 +116,7 @@ class SessionCompletionMixin(SessionControllerState):
             relay_event("session.completed", session_id, {
                 "outcome": outcome, "workOutcome": work_outcome,
                 **_session_input_fields(request),
+                **({"discussionEnd": discussion_end} if discussion_end else {}),
                 # A question or an approval brings its own answers; any other
                 # stop offers what the agent itself suggested doing next.
                 **({"nextSteps": list(next_steps)} if next_steps and not _brings_answers(request) else {}),
