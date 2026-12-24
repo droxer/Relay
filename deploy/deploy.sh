@@ -354,7 +354,8 @@ phase_cloudflare() {
     ingest_id=$(railway_service_id "$DAEMON_INGEST_SERVICE")
     [ -n "$ingest_id" ] || die "service $DAEMON_INGEST_SERVICE not found — run 'deploy.sh railway' first"
     cloudflare_dns "$zone" "$ingest_id" "$DAEMON_INGEST_DOMAIN" dns-only
-  elif [ -n "$(railway_service_id "$DAEMON_INGEST_SERVICE")" ]; then
+  else
+    # The route can outlive the Railway service.
     remove_daemon_ingest_route "$zone"
   fi
   if workers_enabled; then

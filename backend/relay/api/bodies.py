@@ -67,13 +67,17 @@ async def json_body(request: Request) -> dict[str, Any]:
         raise HTTPException(415, "Content-Type must be application/json.")
     try:
         value = json.loads(body)
+        if not isinstance(value, dict):
+            return {}
+        if request.url.path.startswith(LEGACY_NAME_ROUTE_PREFIXES):
+            return upgrade_legacy_names(value)
+        return value
     except json.JSONDecodeError:
         return {}
-    if not isinstance(value, dict):
-        return {}
-    if request.url.path.startswith(LEGACY_NAME_ROUTE_PREFIXES):
-        return upgrade_legacy_names(value)
-    return value
+    except (ValueError, RecursionError) as error:
+        # Invalid encoding, oversized integers and excessive nesting can fail
+        # outside the decoder's ordinary JSON syntax error path.
+        raise HTTPException(400, "Invalid JSON request body.") from error
 
 
 # Parse the bounded request stream asynchronously, then let FastAPI run the
