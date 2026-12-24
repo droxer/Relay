@@ -1,9 +1,7 @@
 import "../styles/features/thread.css";
 import {
   ActionEdit,
-  ActionPin,
   ActionRemove,
-  ActionUnpin,
   AdminDelete,
   ICON,
   NavMore,
@@ -25,7 +23,6 @@ import { ProfileImage } from "./ProfileImage";
 import { formatThreadStamp } from "../lib/threadStamp";
 import { queuedRun, queueWaitLabel, shownExecutionPhase } from "../lib/queuedRun";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -54,11 +51,6 @@ type ThreadRowProps = {
       line when the row has status or context to add. "nested" — a project
       folder's single-line sub-row: status icon + title + stamp. */
   layout?: "full" | "nested";
-  /** The Project's Discussions list already supplies the Project context. */
-  discussion?: boolean;
-  onSetDiscussionPin?: (sessionId: string, pinned: boolean) => void;
-  discussionPinPending?: boolean;
-  discussionSelection?: { checked: boolean; disabled: boolean; onToggle: () => void };
   /** The rail's minute clock. The stamp reads it instead of Date.now() so the
       memoized row re-renders once a minute to keep "3m ago" honest, and never
       merely because its parent did. */
@@ -69,8 +61,7 @@ type ThreadRowProps = {
    reasons no row cares about. Every prop is stable when unchanged — items are
    carried forward by reuseThreadItems, handlers by useStableCallback. */
 export const ThreadRow = memo(function ThreadRow({
-  item, selected, runStartingInTranscript, onSelect, onRename, onClose, tone: suppliedTone, layout = "full",
-  discussion = false, onSetDiscussionPin, discussionPinPending, discussionSelection, now,
+  item, selected, runStartingInTranscript, onSelect, onRename, onClose, tone: suppliedTone, layout = "full", now,
 }: ThreadRowProps) {
   const { t, i18n } = useTranslation();
   const compact = useMediaQuery(`${OVERLAY_TAKEOVER_QUERY}, (hover: none)`);
@@ -101,7 +92,7 @@ export const ThreadRow = memo(function ThreadRow({
     : activePhase ? t(`thread.execution_${activePhase}`)
     : item.origin?.status ? t(`backlog.statuses.${item.origin.status}`)
     : tone === "attn" ? t("thread.group_needs_you") : t("thread.group_idle");
-  const projectName = discussion ? undefined : item.projectName ?? session.projectId;
+  const projectName = item.projectName ?? session.projectId;
   const projectLabel = projectName ? t("thread.project_indicator", { name: projectName }) : "";
   // A backlog task's thread inside a project already carries the project
   // indicator; a "Backlog" badge would only restate where it lives, so the
@@ -128,8 +119,7 @@ export const ThreadRow = memo(function ThreadRow({
   const source = chatProviderName(session.chatProvider, i18n.language);
   const rowLabel = [label, source, participantNames, projectLabel, originLabel, relatedLabel, relatedLabels, offlineLabel, stateLabel, stamp].filter(Boolean).join(" · ");
   const deleteEnabled = canDeleteThread(item);
-  const menuActions = (discussion || compact) && (onRename || onClose || onSetDiscussionPin);
-  const PinIcon = session.discussionPinned ? ActionUnpin : ActionPin;
+  const menuActions = compact && (onRename || onClose);
 
   // Live activity names the agent or the input it needs. Only linked work
   // keeps failure/cancellation labels after execution ends; standalone chats
@@ -174,7 +164,7 @@ export const ThreadRow = memo(function ThreadRow({
   const originContext = item.origin && showOrigin
     ? (item.origin.title.trim() === label.trim() ? originKind : item.origin.title)
     : undefined;
-  const chatKind = !source && !hasLifecycle && !discussion ? t("thread.kind_chat") : undefined;
+  const chatKind = !source && !hasLifecycle ? t("thread.kind_chat") : undefined;
   const context = projectName ?? originContext;
   const contextLabel = projectName ? projectLabel : originLabel;
   const visibleStatus = runStartingInTranscript && (status?.tone === "run" || status?.tone === "queued") ? null : status;
@@ -185,8 +175,7 @@ export const ThreadRow = memo(function ThreadRow({
   });
 
   function handleClose() {
-    if (discussion) onClose?.(session.id, label);
-    else onClose?.(session.id);
+    onClose?.(session.id);
   }
 
   const offlineMark = item.nodeOffline ? (
@@ -196,21 +185,9 @@ export const ThreadRow = memo(function ThreadRow({
   return (
     <li
       className={`conversation-row rail-row list-virtual${layout === "nested" ? " nested" : ""}`}
-      data-selected={selected || discussionSelection?.checked ? "true" : "false"}
+      data-selected={selected ? "true" : "false"}
       data-tone={tone}
     >
-      {discussionSelection && (
-        <span className="discussion-row-selection">
-          {deleteEnabled && (
-            <Checkbox
-              checked={discussionSelection.checked}
-              disabled={discussionSelection.disabled}
-              aria-label={t("project.discussions_select_row", { name: label })}
-              onCheckedChange={discussionSelection.onToggle}
-            />
-          )}
-        </span>
-      )}
       <Button variant="ghost"
         className="conversation-row-inner"
         type="button"
@@ -276,12 +253,12 @@ export const ThreadRow = memo(function ThreadRow({
                   {relatedLabel ? <span className="conversation-origin" title={relatedLabels}>{relatedLabel}</span> : null}
                 </span>
               ) : null}
-              <AvatarStack className="conversation-agents" items={faces} max={discussion ? 4 : 2} label={participantNames} />
+              <AvatarStack className="conversation-agents" items={faces} max={2} label={participantNames} />
             </span>
           ) : null}
         </span>
       </Button>
-      {discussionSelection ? null : menuActions ? (
+      {menuActions ? (
         <span className="conversation-row-actions">
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -297,15 +274,6 @@ export const ThreadRow = memo(function ThreadRow({
               }
             />
             <DropdownMenuContent align="end">
-              {onSetDiscussionPin ? (
-                <DropdownMenuItem
-                  disabled={discussionPinPending || !deleteEnabled}
-                  onClick={() => onSetDiscussionPin(session.id, !session.discussionPinned)}
-                >
-                  <PinIcon size={ICON.sm} aria-hidden="true" />
-                  {t(session.discussionPinned ? "project.discussions_unpin" : "project.discussions_pin")}
-                </DropdownMenuItem>
-              ) : null}
               {onRename ? (
                 <DropdownMenuItem onClick={() => onRename(session)}>
                   <ActionEdit size={ICON.sm} aria-hidden="true" />

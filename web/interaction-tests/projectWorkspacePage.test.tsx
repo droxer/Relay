@@ -603,3 +603,118 @@ it("displays participant agents for each discussion in the project discussion li
   expect(groupRow.querySelector(".avatar-stack-more")?.textContent).toBe("+1");
   expect(groupRow.querySelector(".avatar-stack-more")?.getAttribute("title")).toBe("Margaret");
 });
+
+it("shows discussion context, quick pin toggle, and solo participant name on wide rows", async () => {
+  window.history.replaceState({}, "", "/projects/p?tab=discussions");
+  const lead = { id: "lead", displayName: "Atlas" } as unknown as UserAgent;
+  let pinned = false;
+  const item: SessionSummary = {
+    ...discussion("ctx", "Q1 release plan", {
+      awaitsHuman: false,
+      origin: null,
+      relatedTasks: [{ kind: "backlog", taskId: "t1", ref: "#142", title: "Cut daemon release" }],
+    }),
+    taskGoal: "Coordinate migration order before tagging 2.4",
+    runCount: 4,
+    artifactCount: 2,
+    participantAgentIds: ["lead"],
+  };
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, options) => {
+    const url = new URL(String(input), window.location.origin);
+    if (url.pathname.endsWith("/threads/ctx/discussion-pin")) {
+      pinned = JSON.parse(String(options?.body)).pinned;
+      return new Response(null, { status: 204 });
+    }
+    if (url.pathname.endsWith("/threads")) {
+      return Response.json({ sessions: [{ ...item, discussionPinned: pinned }], nextCursor: null });
+    }
+    return Response.json({});
+  });
+
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <DialogProvider>
+        <ProjectWorkspacePage
+          project={project({ botAgentId: lead.id, botAgent: lead })}
+          agents={[]}
+          currentUser={user}
+          computers={[]}
+          tasks={[]}
+          onOpenThread={vi.fn()}
+          onNewThread={vi.fn()}
+          onRenameThread={vi.fn()}
+          onCloseThread={vi.fn()}
+          onDeleteDiscussions={vi.fn().mockResolvedValue([])}
+          onDeleted={vi.fn()}
+          onBack={vi.fn()}
+        />
+      </DialogProvider>
+    </QueryClientProvider>,
+  );
+
+  const row = (await screen.findByRole("button", { name: /Q1 release plan/ })).closest("li")!;
+  expect(within(row).getByText("#142")).toBeTruthy();
+  expect(within(row).getByText("Coordinate migration order before tagging 2.4")).toBeTruthy();
+  expect(within(row).getByText("workspace.session_runs")).toBeTruthy();
+  expect(within(row).getByText("task_review.artifact_count")).toBeTruthy();
+  expect(within(row).getByText("Atlas")).toBeTruthy();
+
+  fireEvent.click(within(row).getByRole("button", { name: "project.discussions_pin" }));
+  const pins = await screen.findByRole("list", { name: "project.discussions_pinned" });
+  expect(within(pins).getByRole("button", { name: "project.discussions_unpin" })).toBeTruthy();
+});
+
+it("offers Project Bot starter topics in an empty Discussions tab", async () => {
+  window.history.replaceState({}, "", "/projects/p?tab=discussions");
+  const lead: UserAgent = {
+    id: "lead-1", displayName: "Atlas", executorKind: "codex",
+    skillPolicy: {}, toolPolicy: {}, modelPolicy: {},
+    enabled: true, version: 1, availability: "ready", placements: [],
+    createdAt: "2026-09-01T00:00:00Z", updatedAt: "2026-09-01T00:00:00Z",
+  };
+  const started: unknown[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, options) => {
+    const url = new URL(String(input), window.location.origin);
+    if (url.pathname.endsWith("/threads")) return Response.json({ sessions: [], nextCursor: null });
+    if (url.pathname.endsWith("/projects/p/manager/conversation")) {
+      started.push(JSON.parse(String(options?.body ?? "{}")));
+      return Response.json({ threadId: "s-lead", agentId: "lead-1" });
+    }
+    return Response.json({});
+  });
+
+  const onOpenThread = vi.fn();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <DialogProvider>
+        <ProjectWorkspacePage
+          project={project({
+            botAgentId: lead.id,
+            botAgent: lead,
+            members: [{ agentId: lead.id, role: "lead", responsibilities: "Lead", enabled: true }],
+          })}
+          agents={[lead]}
+          currentUser={user}
+          computers={[]}
+          tasks={[]}
+          onOpenThread={onOpenThread}
+          onNewThread={vi.fn()}
+          onRenameThread={vi.fn()}
+          onCloseThread={vi.fn()}
+          onDeleteDiscussions={vi.fn().mockResolvedValue([])}
+          onDeleted={vi.fn()}
+          onBack={vi.fn()}
+        />
+      </DialogProvider>
+    </QueryClientProvider>,
+  );
+
+  const topics = await screen.findByRole("group", { name: "project_manager.quick_topics" });
+  const buttons = within(topics).getAllByRole("button");
+  expect(buttons.length).toBeGreaterThan(0);
+  fireEvent.click(buttons[0]);
+  await waitFor(() => expect(onOpenThread).toHaveBeenCalledWith("s-lead"));
+  expect(started).toHaveLength(1);
+});
