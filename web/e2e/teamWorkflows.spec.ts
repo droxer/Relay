@@ -660,11 +660,15 @@ for (const [theme, width] of [["light", 320], ["dark", 390], ["dark", 820], ["li
       has: page.getByRole("listitem", { name: "Read requirements", exact: true }),
     });
     const save = drawer.getByRole("button", { name: "Save workflow", exact: true });
+    const stepName = drawer.getByRole("textbox", { name: "Step name", exact: true });
     const names = ["Prepare", "Read requirements", "Inspect implementation", "Check tests"];
     for (const [index, name] of names.entries()) {
       if (index === 1) await add.click();
       if (index > 1) await branchStage.getByRole("button", { name: "Parallel", exact: true }).click();
-      await drawer.getByRole("textbox", { name: "Step name", exact: true }).fill(name);
+      // Added steps focus their name on the next animation frame. Wait for that
+      // focus transfer before filling the other fields.
+      if (index > 0) await expect(stepName).toBeFocused();
+      await stepName.fill(name);
       await drawer.getByRole("textbox", { name: "Instructions", exact: true }).fill(name);
       await drawer.getByRole("textbox", { name: /^Acceptance criteria/ }).fill("Document the evidence.");
     }
