@@ -2,7 +2,9 @@
   "deliberation": {
     "chatting": "Discussing…",
     "interject": "Send a follow-up or @ another Agent to join",
-    "requirements": "Mention up to 6 Codex, Claude or Pi Agents. Send text without attachments or connections.",
+    "unsupported": "{{name}} cannot join group chats. Replace or remove this agent.",
+    "limit": "Mention up to {{limit}} agents in a group chat.",
+    "requirements": "Group chats only support text. Remove images and service connections.",
     "moderator": "Moderator",
     "opening": "Opening view",
     "reply": "Reply",

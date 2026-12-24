@@ -299,7 +299,8 @@ const ComposerView = forwardRef<ComposerHandle, {
   // runtime — the very bypass the mention comment below was added to close.
   const recipients = addressedLogicalAgentId ? recipientsInDraft
     : roomSelected && projectRoom ? projectRoom.agentIds : targetTeam?.memberAgentIds ?? [activeLogicalAgentId];
-  const runtimes = logicalAgents.filter(agent => recipients?.includes(agent.id)).map(agent => agent.executorKind);
+  const recipientAgents = logicalAgents.filter(agent => recipients?.includes(agent.id));
+  const runtimes = recipientAgents.map(agent => agent.executorKind);
   const needsAdapter = runtimes.some(runtime => !["codex", "claude"].includes(runtime));
   const connectionCompatibilityWarning = connections.grants.length > 0
     ? uploadNode && (!uploadNode.capabilities?.includes("service-connections")
@@ -317,8 +318,12 @@ const ComposerView = forwardRef<ComposerHandle, {
     || (!composerText.trim() && !imageInput.images.length)
     || (initializingThread && !projectName && !runtimeNodeId)
     || (initializingThread && defaultWorkflowId(targetTeam) === RETIRED_WORKFLOW_ID);
-  const groupIssue = recipientsInDraft.length > 1 && (imageInput.images.length || connections.grants.length
-    || recipientsInDraft.length > OPEN_LIMIT || runtimes.some(runtime => !RUNTIMES.includes(runtime)));
+  const unsupported = recipientAgents.find(agent => !RUNTIMES.includes(agent.executorKind));
+  const groupIssue = recipientsInDraft.length < 2 ? null
+    : unsupported ? t("deliberation.unsupported", { name: unsupported.displayName })
+    : recipientsInDraft.length > OPEN_LIMIT ? t("deliberation.limit", { limit: OPEN_LIMIT })
+    : imageInput.images.length || connections.grants.length ? t("deliberation.requirements")
+    : null;
   const cannotSend = cannotSendAsWritten || !!groupIssue || parsed.blocked || Boolean(action && (
     imageInput.images.length || (action.kind === "delegate" && (!canDelegate || !composerText.slice(parsed.mentions[0]?.end).trim()))
   ));
@@ -538,7 +543,6 @@ const ComposerView = forwardRef<ComposerHandle, {
       <div className="composer-input-wrap" data-running={running || undefined}>
         <div className="composer-input">
           <ComposerImagePreviews input={imageInput} />
-          {groupIssue ? <p role="status" className="deliberation-summary">{t("deliberation.requirements")}</p> : null}
           {singleTarget && requesterId && sessionId && (!running || action) ? (
             <div className="mention-actions" role="group" aria-label={t("delegation.mode")}>
               {(["direct", "delegate", "handoff"] as const).map(kind => (
@@ -640,10 +644,10 @@ const ComposerView = forwardRef<ComposerHandle, {
             />
           </div>
           </MentionPopup>
-          {parsed.blocked ? (
+          {parsed.blocked || groupIssue ? (
             <p className="composer-mention-notice" role="status">
               <span className="composer-mention-notice-dot" aria-hidden="true" />
-              <span>{t("composer.mention_blocked")}</span>
+              <span>{parsed.blocked ? t("composer.mention_blocked") : groupIssue}</span>
             </p>
           ) : null}
           <ComposerConnectionChips connections={connections} compatibilityWarning={connectionCompatibilityWarning} />

@@ -2548,3 +2548,70 @@ test("Skills card search keeps the icon beside the field on a phone", async ({ b
   expect(offset).toBeLessThan(1);
   await page.context().close();
 });
+
+async function blockedGroupDraft(browser: Browser, width: number, height: number, visibleHeight: number) {
+  const agents = ["Gauss", "Frigg", "Ada"].map((displayName, index) => ({
+    ...collectionAgent, displayName, id: displayName.toLowerCase(),
+    executorKind: ["codex", "antigravity", "claude"][index], computerId: "node:layout",
+    placements: [{ id: displayName, daemonNodeId: "layout", computerId: "node:layout", desiredState: "active", status: "ready" }],
+  }));
+  const page = await openPage(browser, "/threads/new", true, undefined, undefined, {
+    user: { ...USER, language: "zh-CN" }, agents,
+    nodes: [{ ...computer, agents: { codex: "ready", antigravity: "ready", claude: "ready" }, capabilities: ["automation-report"] }],
+  });
+  await page.setViewportSize({ width, height });
+  const requests: unknown[] = [];
+  await page.route("**/agent-runs", async route => {
+    requests.push(route.request().postDataJSON());
+    await route.fulfill({ json: session });
+  });
+  const input = page.locator(".composer-textarea");
+  const send = page.locator(".send-button");
+  await input.fill("@Gauss @Frigg 你们看多 Agent 还是单一 Agent 架构");
+  await page.evaluate(height => {
+    Object.defineProperty(visualViewport, "height", { value: height });
+    visualViewport!.dispatchEvent(new Event("resize"));
+  }, visibleHeight);
+  const notice = page.locator(".composer-mention-notice");
+  await expect(notice).toContainText("Frigg 暂不支持多人对话");
+  await expect(send).toBeDisabled();
+  await expect.poll(() => send.evaluate((el, limit) => {
+    const box = el.getBoundingClientRect();
+    return box.right <= innerWidth && box.bottom <= limit && box.left >= 0;
+  }, visibleHeight)).toBe(true);
+  expect(await overhang(page, ".composer-mention-notice")).toBeLessThanOrEqual(0);
+  expect(await page.locator(".composer-input-wrap").evaluate(el => {
+    const box = el.getBoundingClientRect();
+    return box.left >= 0 && box.right <= innerWidth && el.scrollWidth <= el.clientWidth;
+  })).toBe(true);
+  expect(requests).toHaveLength(0);
+  return { page, input, notice, send, requests };
+}
+
+test("group chat notice fits above the phone keyboard and editing restores send", async ({ browser }) => {
+  const { page, input, notice, send, requests } = await blockedGroupDraft(browser, 390, 844, 370);
+  await input.fill("@Gauss @Ada 你们怎么看？");
+  await expect(notice).toHaveCount(0);
+  await send.tap();
+  await expect.poll(() => requests).toMatchObject([{
+    mode: "ask", assignments: [{ agentId: "gauss" }, { agentId: "ada" }],
+  }]);
+  await page.context().close();
+});
+
+test("removing an unsupported mention restores single-agent send above the phone keyboard", async ({ browser }) => {
+  const { page, input, notice, send, requests } = await blockedGroupDraft(browser, 440, 956, 546);
+  const draft = (await input.inputValue()).replace("@Frigg ", "");
+  await input.fill(draft);
+  await expect(notice).toHaveCount(0);
+  await expect(send).toBeEnabled();
+  await expect.poll(() => send.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    return box.bottom <= visualViewport!.height && document.elementFromPoint(
+      box.left + box.width / 2, box.top + box.height / 2,
+    )?.closest("button") === el;
+  })).toBe(true);
+  await send.tap();
+  await expect.poll(() => requests).toMatchObject([{ taskGoal: draft, assignments: [{ agentId: "gauss" }] }]);
+  await page.context().close();
+});
