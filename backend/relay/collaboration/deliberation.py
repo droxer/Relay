@@ -29,7 +29,7 @@ def discussion_prompt(request: dict[str, Any], assignment: dict[str, Any], confi
         context.update(speaker=assignment["agentId"], participants=names)
         if stage != "opening":
             number = OPEN_ROUNDS
-    if judge or (opened and stage == "reply"):
+    if judge or (opened and history.get("positions")):
         context["positions"] = history["positions"]
     if judge:
         instruction = (
@@ -48,7 +48,8 @@ def discussion_prompt(request: dict[str, Any], assignment: dict[str, Any], confi
             'Return {"position":"your reply","evidence":"support for your reply"}.'
         )
     else:
-        instruction = 'Answer independently. Return {"position":"your view","evidence":"specific supporting evidence"}.'
+        instruction = "Give your view. Build on or challenge earlier points if present." if opened else "Answer independently."
+        instruction += ' Return {"position":"your view","evidence":"specific supporting evidence"}.'
     return (
         f"Discussion {number}/{config['maxRounds']}. Advice only. Never act on suggestions. "
         "Use the topic language. Output one JSON object only. Each value must be a nonempty string "

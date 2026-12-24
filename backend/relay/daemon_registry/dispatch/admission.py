@@ -33,7 +33,7 @@ from ...sessions.controller import SessionController
 from ...persistence.events import relay_task_event
 from ..runs.run_cursor import CLEARED_RUN_CURSOR
 from ..state import RegistryState
-from .discussion import admit_openings
+from .discussion import resume_legacy_openings
 from ..workflow.guard import assert_workflow_runtime_supported
 
 
@@ -310,12 +310,10 @@ class RunAdmissionMixin(RegistryState):
                     session = self.store.get_session_header(request["sessionId"])
                     if session.get("discussionPaused") or session.get("activeRoundId") != manifest["roundId"]:
                         return request
-                    sandbox = self._delivery_sandbox(request["nodeId"]) or {}
-                    if activation_state.get("_relay_parallel_discussion") or (
-                        (sandbox.get("maxConcurrentRuns") or 1) > 1
-                        and all(a.get("daemonNodeId") == request["nodeId"] for a in assignments)
-                    ):
-                        return admit_openings(self, request, patch, sandbox.get("maxConcurrentRuns") or 1)
+                    # Drain child requests persisted by older servers. New discussions
+                    # use the ordinary single cursor regardless of Computer capacity.
+                    if activation_state.get("_relay_parallel_discussion"):
+                        return resume_legacy_openings(self, request)
                 activated = self.daemon_store.update_run_request_if_status(
                     request_id, "prepared", patch
                 )

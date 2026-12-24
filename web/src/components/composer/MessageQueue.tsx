@@ -10,9 +10,11 @@ import { ActionFollowUp, ActionRemove, ICON } from "../icons";
 const MAX_RECIPIENT_PILLS = 2;
 
 /** Future instructions stay on the composer; inspecting them never changes their schedule. */
-export function MessageQueue({ messages, running, pending, paused, waiting, sending, error, recipients = {}, removedAt, onUndo, onResume, onSteer, onEdit, onRemove }: {
+export function MessageQueue({ messages, running, chat, discussionPaused, pending, paused, waiting, sending, error, recipients = {}, removedAt, onUndo, onResume, onSteer, onEdit, onRemove }: {
   messages: readonly QueuedMessage[];
   running: boolean;
+  chat?: boolean;
+  discussionPaused?: boolean;
   pending?: boolean;
   paused?: boolean;
   waiting?: boolean;
@@ -40,16 +42,17 @@ export function MessageQueue({ messages, running, pending, paused, waiting, send
   if (messages.length === 0 && !error && !undoAvailable) return null;
   const status = sending ? "queue.sending"
     : paused ? "queue.paused"
+    : chat ? discussionPaused ? "deliberation.on_resume" : "deliberation.after_reply"
     : waiting ? "queue.waiting"
     : running ? "queue.saved"
     : "queue.ready";
   return (
-    <section className="message-queue" aria-label={t("queue.title", { count: messages.length })}>
+    <section className="message-queue" data-chat={chat || undefined} aria-label={t("queue.title", { count: messages.length })}>
       {messages.length > 0 ? <div className="message-queue-status" role="status">
         <span>{t(status, { count: messages.length })}</span>
         {paused ? <Button type="button" size="xs" variant="ghost" disabled={pending} onClick={onResume}>{t("queue.resume")}</Button> : null}
       </div> : null}
-      {running && messages.length > 0 && !sending ? (
+      {running && !chat && messages.length > 0 && !sending ? (
         <p className="message-queue-guidance">{t("queue.guidance")}</p>
       ) : null}
       {error ? <p className="message-queue-error" role="alert">{error}</p> : null}
@@ -63,7 +66,7 @@ export function MessageQueue({ messages, running, pending, paused, waiting, send
           const recipientIds = message.addressTeamId ? [message.addressTeamId] : message.addressAgentIds ?? [];
           const shown = recipientIds.slice(0, MAX_RECIPIENT_PILLS);
           const overflow = recipientIds.slice(MAX_RECIPIENT_PILLS).map(id => recipients[id]?.name ?? t("queue.recipient_unavailable"));
-          const displayText = stripLeadingQueueMentions(message.text, recipientIds, recipients);
+          const displayText = chat ? message.text : stripLeadingQueueMentions(message.text, recipientIds, recipients);
           const summaryText = open ? t("queue.collapse_item", { number: index + 1 }) : displayText;
           const previewId = `${regionId}-${index}`;
           return (
@@ -74,7 +77,7 @@ export function MessageQueue({ messages, running, pending, paused, waiting, send
                   aria-controls={open ? previewId : undefined}
                   aria-label={`${t(open ? "queue.collapse_item" : "queue.preview_item", { number: index + 1 })}: ${message.text}`}
                   onClick={() => setExpanded(open ? null : message.id)}>
-                  <span className="message-queue-recipients">
+                  {!chat && <span className="message-queue-recipients">
                     {shown.length ? shown.map(id => {
                       const recipient = recipients[id];
                       return (
@@ -106,24 +109,27 @@ export function MessageQueue({ messages, running, pending, paused, waiting, send
                     {overflow.length ? <span className="message-queue-recipient" data-overflow title={overflow.join(t("queue.recipient_separator"))}>
                       +{overflow.length}
                     </span> : null}
-                  </span>
+                  </span>}
                   {summaryText ? <span className="message-queue-summary" dir="auto">{summaryText}</span> : null}
                 </button>
               </div>
               <div className="message-queue-actions flex items-center gap-(--sp-1)">
-                <Button type="button" size="xs" variant="ghost"
+                {!chat && <Button type="button" size="xs" variant="ghost"
                   tooltip={running ? t("queue.steer_hint") : undefined}
                   aria-label={t(running ? "queue.steer_item" : "queue.send_item", { number: index + 1 })}
                   disabled={pending || !!sending} onClick={() => onSteer(message.id)}>
                   {running ? t("queue.steer") : t("queue.send_now")}
-                </Button>
-                <Button type="button" size="icon-xs" variant="icon"
+                </Button>}
+                <Button type="button" size={chat ? "xs" : "icon-xs"} variant="icon"
                   aria-label={t("queue.remove_item", { number: index + 1 })} tooltip={t("queue.remove")}
                   disabled={pending || sending === message.id} onClick={() => onRemove(message.id)}>
-                  <ActionRemove size={ICON.sm} />
+                  {chat ? t("queue.remove") : <ActionRemove size={ICON.sm} />}
                 </Button>
               </div>
               {open ? <div id={previewId} className="message-queue-preview">
+                {chat && recipientIds.length > 0 && (
+                  <p translate="no">{recipientIds.map(id => recipients[id]?.name ?? t("queue.recipient_unavailable")).join(t("queue.recipient_separator"))}</p>
+                )}
                 <p dir="auto">{displayText || message.text}</p>
                 <Button type="button" size="xs" variant="ghost" aria-label={t("queue.edit_item", { number: index + 1 })}
                   disabled={pending || sending === message.id} onClick={() => onEdit(message.id)}>{t("queue.move_to_draft")}</Button>

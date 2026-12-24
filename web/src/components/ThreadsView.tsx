@@ -378,6 +378,7 @@ export function ThreadsView({
   const runsById = useMemo(() => new Map((activeSession?.agentRuns ?? []).map((run) => [run.id, run])), [activeSession?.agentRuns]);
   const latestRound = activeSession?.collaborationRounds?.at(-1);
   const conversation = latestRound?.deliberation?.conversational ? latestRound : undefined;
+  const liveChat = Boolean(running && conversation && conversation.roundId === activeSession?.activeRoundId);
   const discussionAssignments = useMemo(() => new Map((activeSession?.collaborationRounds ?? [])
     .filter(round => round.deliberation)
     .flatMap(round => round.assignments.map(item => [item.assignmentId,
@@ -565,12 +566,13 @@ export function ThreadsView({
       taskStatus: actionTask?.status,
     };
     for (const run of activeSession.agentRuns) {
+      if (run.status === "completed" && discussionAssignments.get(run.assignmentId ?? "") === "chat") continue;
       const followUp = deriveRunFollowUp(activeSession, run, context);
       if (followUp) map.set(run.id, followUp);
     }
     return map;
   }, [
-    activeSession, running, recordReadOnly, waiting, followUpWait,
+    activeSession, discussionAssignments, running, recordReadOnly, waiting, followUpWait,
     awaitingDecision, hasOpenPermissions, workflowRun, workflowOwnerWait,
     taskContextPending, actionTask?.status,
   ]);
@@ -620,7 +622,7 @@ export function ThreadsView({
       break;
     }
   }
-  const handoffStatus = deriveHandoffStatus(activeSession);
+  const handoffStatus = liveChat ? null : deriveHandoffStatus(activeSession);
   const handoffPlacement = handoffStatus
     ? placeHandoffStatus(activeSession, displayMessages, runsById)
     : null;
@@ -646,7 +648,7 @@ export function ThreadsView({
   const hasStreamingAgentTurn = displayMessages.some((message) => message.kind === "agent" && message.streaming);
   // The reply owns progress once its stream is present, even when the
   // execution snapshot still shows the earlier queue phase.
-  const showRunStarting = running && !activeQueuedRun && handoffStatus?.status !== "running" && (
+  const showRunStarting = !liveChat && running && !activeQueuedRun && handoffStatus?.status !== "running" && (
     executionPhase === "queued" || executionPhase === "starting" || Boolean(pendingUserMessage)
     || ((!executionPhase || executionPhase === "running") && lastTurnMessage?.kind !== "agent")
   ) && !hasStreamingAgentTurn;
@@ -656,7 +658,7 @@ export function ThreadsView({
     || hasStreamingAgentTurn
     || handoffStatus?.status === "running"
   );
-  const liveProgressInTranscript = transcriptVisible && !transcriptPending && hasTranscriptProgressCue;
+  const liveProgressInTranscript = liveChat || (transcriptVisible && !transcriptPending && hasTranscriptProgressCue);
   // The task's own next move — accept a result, lift a block — offered in the
   // chip's popover and, while nothing else is asking, docked on the composer.
   const taskActions = actionTask ? (
@@ -1017,13 +1019,13 @@ export function ThreadsView({
                   );
                 })}
                 {placedDelegations.trailing.map(renderDelegation)}
-                <TeamHandoffCue
+                {!liveChat && <TeamHandoffCue
                   session={activeSession}
                   logicalAgentNames={logicalAgentNames}
                   logicalAgentImages={logicalAgentImages}
                   agentDisplayNames={agentDisplayNames}
-                />
-                {activeQueuedRun ? (
+                />}
+                {!liveChat && activeQueuedRun ? (
                   <Suspense fallback={null}>
                     <QueuedRunCard
                       queued={activeQueuedRun}
@@ -1095,9 +1097,6 @@ export function ThreadsView({
         </div>
         )}
 
-        {running && activeSession && !recordReadOnly && (
-          <DiscussionProgress key={activeSession.activeRoundId} session={activeSession} />
-        )}
         <Composer
           key={currentUser.userId ?? currentUser.username}
           draftKey={threadDraftKey(currentUser, activeSession?.id)}
@@ -1120,7 +1119,11 @@ export function ThreadsView({
           onTeamPicked={onTeamPicked}
           activeAgentDisplayName={activeAgentDisplayName}
           workingAgentName={workingAgentId ? logicalAgentNames[workingAgentId] : undefined}
-          showWorkingLine={transcriptScrolledUp || !hasTranscriptProgressCue}
+          showWorkingLine={!liveChat && (transcriptScrolledUp || !hasTranscriptProgressCue)}
+          discussionProgress={running && activeSession && (
+            <DiscussionProgress key={activeSession.activeRoundId} session={activeSession}
+              readOnly={recordReadOnly} queueCause={activeQueuedRun?.cause} />
+          )}
           selectedUser={selectedUser}
           initializingThread={initializingThread}
           contextPending={threadsLoading || projectLoading || taskContextPending}
@@ -1155,6 +1158,8 @@ export function ThreadsView({
           queue={queueEnabled ? (
             <MessageQueue
               messages={threadQueue.messages}
+              chat={liveChat}
+              discussionPaused={activeSession?.discussionPaused}
               recipients={Object.fromEntries([
                 ...(threadBot ? [[PROJECT_BOT_ADDRESS, { name: threadBot.displayName, profileImageUrl: threadBot.profileImageUrl, kind: "agent" as const }]] : []),
                 ...threadAgents.map(agent => [agent.id, { name: agent.displayName, profileImageUrl: agent.profileImageUrl, kind: "agent" as const }]),

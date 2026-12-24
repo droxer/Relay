@@ -43,16 +43,16 @@ def test_group_discussion_daemon(tmp_path, monkeypatch):
                                      **({"mode": "open"} if status == "open" else {})},
                 }, 202)
             if status in ("chat", "interrupt"):
-                session = h.settled(thread, 4)
+                session = h.settled(thread, 3)
                 markers = [event["kind"] for event in h.traces() if event.get("sessionId") == thread
                            and event["kind"] in ("chat-start", "chat-end")]
-                assert markers[:4] == ["chat-start", "chat-start", "chat-end", "chat-end"]
+                assert markers[:4] == ["chat-start", "chat-end"] * 2
                 assert len(session["collaborationRounds"]) == (2 if status == "interrupt" else 1)
                 continue
             session = h.settled(thread, {"open": 5, "unresolved": 6}.get(status, 3))
             if status == "open":
                 markers = [event["kind"] for event in h.traces() if event["kind"] in ("opening-start", "opening-end")]
-                assert markers == ["opening-start", "opening-start", "opening-end", "opening-end"]
+                assert markers == ["opening-start", "opening-end"] * 2
             assert "more reliable" in session["finalOutcome"]
             assert ("B costs less" in session["finalOutcome"]) == (status != "consensus")
             assert bool(session.get("inputQuestion")) == (status == "unresolved")

@@ -20,13 +20,33 @@ def test_peer_mentions_respect_membership_and_stop_loops():
         "state": {"_relay_collaboration_manifest": {"participantNames": {"a": "Ada", "b": "Ben Lee"}}},
         "assignments": [{"agentId": "a"}, {"agentId": "b"}],
     }
+    previous = {"agentId": "b", "text": "Initial view"}
     for text in ("@Ada self", "@Outside join", "I agree with @Ben Lee", "@Ben Lee2 hello"):
-        index, _, verdict = next_speaker(request, {"positions": [{"agentId": "a", "text": text}]})
+        index, _, verdict = next_speaker(request, {"positions": [previous, {"agentId": "a", "text": text}]})
         assert index == 2 and verdict["status"] == "done"
     entry = {"agentId": "a", "text": "@Ben Lee，怎么看？"}
-    index, history, verdict = next_speaker(request, {"positions": [entry]})
+    index, history, verdict = next_speaker(request, {"positions": [previous, entry]})
     assert index == 1 and verdict is None
     history["positions"].append(entry)
     assert next_speaker(request, history)[0] == 2
     positions = [{"agentId": "a", "text": f"@Ben Lee question {i}"} for i in range(2 + MAX_REPLIES)]
     assert next_speaker(request, {"positions": positions})[0] == 2
+
+
+def test_mention_prioritizes_an_unheard_peer_then_returns_to_the_group():
+    from relay.collaboration.conversation.turns import advance
+
+    names = {"a": "Ada", "b": "Ben", "c": "Cam"}
+    state = {"_relay_collaboration_manifest": {"participantNames": names}}
+    request = {"state": state, "assignments": [{"agentId": key} for key in names]}
+    for reply, expected in [
+        ("@Cam Is caching safe?", 2),
+        ("@Ada How long would entries live?", 1),
+        ("We can invalidate on writes.", 0),
+        ("Ten minutes, with invalidation.", 3),
+    ]:
+        index, history, verdict = advance(request, reply)
+        assert index == expected
+        request["currentIndex"] = index
+        state["_relay_deliberation"] = history
+    assert verdict["status"] == "done"

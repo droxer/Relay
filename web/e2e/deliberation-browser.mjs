@@ -28,21 +28,33 @@ try {
   const sent = page.waitForResponse(response => response.url().includes("/messages?") && response.request().method() === "POST");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   expect((await sent).status()).toBe(202);
-  await page.getByRole("button", { name: "Pause after active turns" }).click();
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
   await expect(page.getByText("Paused", { exact: true }).first()).toBeVisible();
   await page.reload();
   await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
+  await expect(page.locator(".team-handoff-dots, .queued-run, .step-followup-status, .composer-working-line")).toHaveCount(0);
+  await expect(field).toHaveAccessibleName("Message 2 agents");
+  await page.getByRole("button", { name: "2 agents", exact: true }).click();
+  await expect(page.getByRole("dialog").getByText("Second Agent", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
   if (status === "interrupt") {
     await field.fill("Focus on mobile");
     const queued = page.waitForResponse(r => r.url().includes("/queue") && r.request().method() === "POST", { timeout: 15000 });
-    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await page.getByRole("button", { name: "Queue", exact: true }).click();
     expect((await queued).ok()).toBe(true);
+    await expect(page.getByText("Queued for resume · Goes before agent replies")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Send now" })).toHaveCount(0);
   }
   await page.getByRole("button", { name: "Resume", exact: true }).click();
   await expect(page.locator(".msg-agent").filter({ hasText: status === "interrupt" ? "Mobile first" : "Ten minutes" }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
   await page.reload();
   await expect(page.locator(".msg-agent").filter({ hasText: "Could we cache this?" }).first()).toBeVisible();
+  await expect(field).toHaveAccessibleName("Message 2 agents");
+  await expect(page.locator(".step-followup-status")).toHaveCount(0);
+  await page.getByRole("combobox", { name: "2 agents", exact: true }).click();
+  await expect(page.locator(".composer-audience-header")).toContainText("Second Agent");
+  await page.keyboard.press("Escape");
 } finally {
   await browser.close();
 }

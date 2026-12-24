@@ -5,17 +5,18 @@
   align-items: center;
   gap: var(--sp-1-5) var(--sp-2);
   min-width: 0;
-  min-height: var(--control-h-xs);
-  padding: var(--sp-1-5) var(--composer-inline) var(--sp-1);
+  width: min(100%, var(--thread-measure));
+  margin-inline: auto;
+  justify-content: space-between;
+  padding: 0 var(--sp-2) var(--sp-2);
 }
 
 .deliberation-summary {
   min-width: 0;
-  overflow: hidden;
-  color: var(--ink-3);
-  font: var(--type-meta);
+  flex: 1 1 10rem;
+  overflow-wrap: anywhere;
+  color: var(--ink-2);
+  font: var(--type-label);
   letter-spacing: var(--type-meta-track);
   font-variant-numeric: tabular-nums;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }

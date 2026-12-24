@@ -125,7 +125,7 @@ const ComposerView = forwardRef<ComposerHandle, {
   activeRuntimeNode: DaemonNodeMonitorRecord | null;
   onRuntimeNodeChange: (nodeId: string) => void;
   running: boolean;
-  groupChat?: { roundId: string; assignments: { agentId: string }[] };
+  groupChat?: { roundId: string; participantNames?: Record<string, string>; assignments: { agentId: string }[] };
   permissionMode?: ThreadPermissionMode;
   reserveThreadControls?: boolean;
   permissionModePending?: boolean;
@@ -144,6 +144,7 @@ const ComposerView = forwardRef<ComposerHandle, {
   /** Docked on the card's top edge — what the thread is waiting to hear. */
   prompt?: ReactNode;
   /** Docked under `prompt` — the messages waiting for the next round. */
+  discussionProgress?: ReactNode;
   queue?: ReactNode;
   /** Replaces the default placeholder, e.g. to name who is being answered. */
   placeholder?: string;
@@ -155,7 +156,7 @@ const ComposerView = forwardRef<ComposerHandle, {
   runtimeNodes, runtimeNodeId, selectedRuntimeNode, activeRuntimeNode, onRuntimeNodeChange,
   running, groupChat, permissionMode, reserveThreadControls, permissionModePending, onPermissionModeChange,
   mentionCandidates = [], onSend, messageRetry, queueMessageRetry, onCancelRun, onQueue, queuePending = false,
-  prompt, queue, placeholder,
+  prompt, queue, discussionProgress, placeholder,
 }, ref) {
   const { t } = useTranslation();
   const mounted = useRef(true);
@@ -202,10 +203,10 @@ const ComposerView = forwardRef<ComposerHandle, {
   const addressedLogicalAgentId = activeTeamId && initializingThread && parsed.addressAgentIds.length < 2
     ? null
     : recipientsInDraft[0] ?? null;
-  const extraAddressedIds = addressedLogicalAgentId ? recipientsInDraft.slice(1) : [];
-  const extraAddressedNames = extraAddressedIds
-    .map((id) => logicalAgents.find((agent) => agent.id === id)?.displayName)
-    .filter((name): name is string => Boolean(name));
+  const groupNames = recipientsInDraft.length > 1 ? recipientsInDraft.map(id =>
+    groupChat?.participantNames?.[id] ?? logicalAgents.find(agent => agent.id === id)?.displayName
+      ?? t("queue.recipient_unavailable")) : undefined;
+  const groupLabel = groupNames && t("deliberation.message", { count: groupNames.length });
   // A mention names one member, so it narrows a project round away from the
   // roster exactly the way picking that member in the footer would.
   const roomSelected = Boolean(projectRoom?.projectLead && projectRoomSelected && !addressedLogicalAgentId);
@@ -520,6 +521,7 @@ const ComposerView = forwardRef<ComposerHandle, {
           </div>
         </div>
       ) : null}
+      {discussionProgress}
       {prompt || queue || hasUnconfirmedSend ? (
         <div className="composer-dock">
           {prompt}
@@ -587,14 +589,13 @@ const ComposerView = forwardRef<ComposerHandle, {
               type={undefined}
               className="composer-textarea"
               aria-label={!selectedUser ? t("composer.aria_label_no_user")
-                : targetName ? t("composer.aria_label", { user: selectedUser, agent: targetName })
-                  : t("composer.choose_agent")}
+                : groupLabel ?? (targetName ? t("composer.aria_label", { user: selectedUser, agent: targetName })
+                  : t("composer.choose_agent"))}
               autoComplete="off"
               disabled={readOnly}
               name="message"
-              placeholder={placeholder ?? (!selectedUser ? t("composer.placeholder_no_user")
+              placeholder={groupLabel ?? placeholder ?? (!selectedUser ? t("composer.placeholder_no_user")
                 : !targetName ? t("composer.choose_agent")
-                  : groupChat && running ? t("deliberation.interject")
                   : running && onQueue ? t("composer.placeholder_queue")
                     : t("composer.placeholder_named", { target: targetName }))}
               value={composerText}
@@ -659,15 +660,16 @@ const ComposerView = forwardRef<ComposerHandle, {
                 runs is environment, not a per-message choice: it trails the
                 card in the context row below. */}
             <div className="composer-targets" data-mention-addressed={addressedLogicalAgentId ? "" : undefined}>
-              <ComposerAddMenu
+              {(!groupNames || connections.grants.length > 0) && <ComposerAddMenu
                 imageInput={imageInput}
                 connections={connections}
                 disabled={readOnly || sendPending}
                 imageDisabled={readOnly || running || sendPending}
                 uploadUnavailableReason={uploadUnavailableReason}
                 running={running}
-              />
+              />}
               <AgentSelect
+                groupNames={groupNames}
                 logicalAgents={logicalAgents}
                 activeLogicalAgentId={addressedLogicalAgentId ?? activeLogicalAgentId}
                 onLogicalAgentPicked={pickLogicalAgent}
@@ -680,15 +682,7 @@ const ComposerView = forwardRef<ComposerHandle, {
                 onRoomPicked={pickRoom}
                 running={running}
               />
-              {extraAddressedIds.length > 0 ? (
-                <span
-                  className="composer-mention-extra"
-                  title={extraAddressedNames.length > 0 ? extraAddressedNames.join(", ") : undefined}
-                >
-                  +{extraAddressedIds.length}
-                </span>
-              ) : null}
-              {permissionMode || reserveThreadControls ? (
+              {!groupNames && (permissionMode || reserveThreadControls) ? (
                 <ComposerPermissionMode
                   mode={permissionMode}
                   pending={permissionModePending}
@@ -698,25 +692,19 @@ const ComposerView = forwardRef<ComposerHandle, {
             </div>
             {/* Mid-run, Enter queues the draft; the button says so beside
                 Stop, which keeps its place so focus survives the run. */}
-            {canQueue ? (
-              <Button variant="outline" type="submit" size="xs" className="composer-queue-button" disabled={sendPending}
+            {canQueue || (groupChat && running && onQueue && !readOnly) ? (
+              <Button variant="outline" type="submit" size="xs" className="composer-queue-button" disabled={sendPending || !canQueue || parsed.blocked}
                 tooltip={groupChat ? undefined : t("composer.queue_shortcut", { shortcut: sendShortcutLabel() })}>
-                {t(groupChat ? "composer.send" : "composer.queue")}
+                {t(groupChat ? "deliberation.queue" : "composer.queue")}
               </Button>
             ) : null}
-            {/* One mounted element for send↔stop so keyboard focus survives
-                the run starting. Send is a bare disc; Stop says its word,
-                because a square glyph alone read as decoration under a live
-                run. While running, the visible word is the accessible name
-                (no aria-label to disagree with it). */}
-            {/* Button's default size carries h-(--control-h) and px-6, which
-                would stretch the plate into a wide oval; the size overrides
-                ride the same className so tailwind-merge drops the defaults
-                and the documented control-h-sm disc survives. */}
+            {/* Keep one element mounted across Send and Stop so focus survives.
+                Group chat labels both actions beside the recipient list. */}
             <Button variant="default"
               type={running ? "button" : "submit"}
               className={running
                 ? "send-button send-button-cancel h-(--control-h-sm) w-auto px-3"
+                : groupNames ? "send-button send-button-group h-(--control-h-sm) w-auto px-3"
                 : "send-button h-(--control-h-sm) w-(--control-h-sm) px-0"}
               disabled={!running && (sendPending || cannotSend)}
               onClick={running ? onCancelRun : undefined}
@@ -728,9 +716,11 @@ const ComposerView = forwardRef<ComposerHandle, {
                   ? t("composer.mention_blocked")
                   : sendShortcutTitle}
             >
-              <span className="send-button-icon" key={running ? "stop" : "send"}>
-                {running ? <ComposerStop size={ICON.sm} /> : <ActionSend size={ICON.md} />}
-              </span>
+              {groupNames && !running ? t("composer.send") : (
+                <span className="send-button-icon" key={running ? "stop" : "send"}>
+                  {running ? <ComposerStop size={ICON.sm} /> : <ActionSend size={ICON.md} />}
+                </span>
+              )}
               {running ? <span className="send-button-label">{t("composer.stop")}</span> : null}
             </Button>
           </div>

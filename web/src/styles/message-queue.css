@@ -75,6 +75,7 @@
 @media (hover: hover) and (pointer: fine) {
   .message-queue-actions { opacity: 0; transition: opacity var(--t-fast) var(--ease); }
 
+  .message-queue[data-chat] .message-queue-actions,
   .message-queue-item:hover .message-queue-actions,
   .message-queue-item:focus-within .message-queue-actions,
   .message-queue-item[data-expanded] .message-queue-actions { opacity: 1; }
@@ -184,8 +185,20 @@
 .message-queue-status > span { min-width: 0; overflow-wrap: anywhere; }
 .message-queue-status > button { flex-shrink: 0; }
 @media (max-width: 640px) {
-  .message-queue-item { grid-template-columns: auto minmax(0, 1fr); row-gap: var(--sp-1); padding-block: var(--sp-1); }
-  .message-queue-actions { grid-column: 2; justify-self: end; flex-wrap: wrap; }
-  .message-queue-item[data-expanded] .message-queue-actions { grid-row: 3; }
+  .message-queue:not([data-chat]) .message-queue-item { grid-template-columns: auto minmax(0, 1fr); row-gap: var(--sp-1); padding-block: var(--sp-1); }
+  .message-queue:not([data-chat]) .message-queue-actions { grid-column: 2; justify-self: end; flex-wrap: wrap; }
+  .message-queue:not([data-chat]) .message-queue-item[data-expanded] .message-queue-actions { grid-row: 3; }
   .message-queue-preview { grid-row: 2; }
+}
+
+.composer-dock > .message-queue[data-chat] {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  background: transparent;
+}
+
+.message-queue[data-chat] .message-queue-status {
+  font: var(--type-label);
+  margin: 0;
 }

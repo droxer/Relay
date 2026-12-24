@@ -50,3 +50,17 @@ it("keeps all row actions keyboard reachable and exposes pause, sending and erro
   view.rerender(<MessageQueue {...props} messages={[]} error={null} />);
   expect(screen.queryByRole("region")).toBeNull();
 });
+
+it("keeps a paused group follow-up queued without offering to interrupt", () => {
+  const remove = vi.fn();
+  render(<MessageQueue messages={[{ id: "q", text: "@Sam Mobile first", addressAgentIds: ["a", "b"] }]} running chat discussionPaused
+    recipients={{ a: { name: "Ada", kind: "agent" }, b: { name: "Sam", kind: "agent" } }}
+    onSteer={vi.fn()} onEdit={vi.fn()} onRemove={remove} />);
+  expect(screen.getByText("deliberation.on_resume")).toBeTruthy();
+  expect(screen.queryByText("queue.guidance")).toBeNull();
+  expect(screen.queryByText("queue.steer")).toBeNull();
+  fireEvent.click(screen.getByText("@Sam Mobile first"));
+  expect(screen.getByText(/Ada.*Sam/)).toBeTruthy();
+  fireEvent.click(screen.getByText("queue.remove"));
+  expect(remove).toHaveBeenCalledWith("q");
+});

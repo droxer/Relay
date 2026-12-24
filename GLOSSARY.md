@@ -592,15 +592,15 @@ next-step control files separate.
 ### Multi-Agent conversation
 
 In a Thread, start a message with two or more @mentions to address those
-Agents together. They share the conversation and may ask one another to
-reply by name. The owner can interrupt, invite another Agent or stop.
+Agents together. They take turns, see prior messages and may ask one another
+to reply by name. The owner can interrupt, invite another Agent or stop.
 No Team, moderator or fixed speaking order is required.
 
 ### Open discussion
 
-A text-only Thread discussion with two to six Logical Agents. Each gives an
-opening view independently, then replies with access to all opening views
-and earlier replies. One participant acts as moderator and summarizes the
+A text-only Thread discussion with two to six Logical Agents. Participants take
+turns sharing opening views, then replying. Each sees all earlier views
+and replies. One participant acts as moderator and summarizes the
 evidence, disagreements and recommendation. The owner can pause between
 turns, resume or stop. The discussion never starts work on its recommendation.
 

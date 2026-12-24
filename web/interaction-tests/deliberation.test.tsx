@@ -156,3 +156,28 @@ it("keeps pause events scoped to their discussion across live updates", async ()
   expect(applySessionEvent(paused, { ...pause, id: "old", roundId: "old", paused: false }).discussionPaused).toBe(true);
   expect(applySessionEvent(paused, { ...pause, id: "resume", paused: false }).discussionPaused).toBe(false);
 });
+
+it("gives the discussion pause priority over computer waits and keeps observers read-only", async () => {
+  const { DiscussionProgress } = await import("../src/components/DeliberationResult");
+  const session = {
+    activeRoundId: "round",
+    collaborationRounds: [{
+      roundId: "round", deliberation: { mode: "open", conversational: true },
+      assignments: [{ assignmentId: "turn", agentId: "a" }], participantNames: { a: "Ada" },
+    }],
+    agentRuns: [{ assignmentId: "turn", status: "running" }],
+  } as unknown as import("../src/types").RelaySession;
+  const { rerender } = render(<DiscussionProgress session={session} />);
+  expect(screen.getByRole("status").textContent).toBe("deliberation.replying");
+  expect(screen.getByRole("button", { name: "deliberation.pause" }).getAttribute("aria-description")).toBe("deliberation.pausing");
+  const pausing = { ...session, discussionPaused: true };
+  rerender(<DiscussionProgress session={pausing} />);
+  expect(screen.getByRole("status").textContent).toBe("deliberation.finishing");
+  const idle = { ...pausing, agentRuns: [] };
+  rerender(<DiscussionProgress session={idle} queueCause="dispatch" />);
+  expect(screen.getByRole("status").textContent).toBe("deliberation.paused");
+  expect(screen.getByRole("button", { name: "deliberation.resume" })).toBeTruthy();
+  rerender(<DiscussionProgress session={{ ...idle, discussionPaused: false }} queueCause="offline" readOnly />);
+  expect(screen.getByRole("status").textContent).toBe("deliberation.offline");
+  expect(screen.queryByRole("button")).toBeNull();
+});

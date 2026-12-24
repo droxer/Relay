@@ -169,7 +169,7 @@ def test_open_discussion_shares_replies_and_honors_pause(setup_env):
         assert cmd["logicalAgentId"] == agent["id"]
         prompt = cmd["state"]["task_goal"]
         assert cmd["state"]["automation_report"] and "prior_agent_bridge" not in cmd["state"]
-        assert prompt.count("proof-") == (0 if i < 2 else i)
+        assert prompt.count("proof-") == i
         assert "Planner" in prompt and "private-extra" not in prompt
         if i == 1:
             assert client.put(url + "/pause", json={"paused": True}).status_code == 200
@@ -223,19 +223,21 @@ def test_stop_paused_team_discussion(setup_env):
     assert not app.state.registry.daemon_store.active_run_request_for_session_any_node(thread)
 
 
-def test_parallel_openings(setup_env):
+def test_openings_take_turns_with_spare_capacity(setup_env):
     app, client, node, _, first, second = setup_env
     thread = start(setup_env, mode="open", slots=2)
     commands = client.get(
         f"/api/v1/daemon-nodes/{node['id']}/commands?leaseMode=explicit&leaseSeconds=10",
         headers={"Authorization": f"Bearer token_{node['id']}"},
     ).json()["commands"]
-    assert len(commands) == 2
-    assert all(c["discussionOpening"] and c["state"]["automation_report"] for c in commands)
-    for cmd in reversed(commands):
-        setup._complete(app, node, cmd, thread, agent_log=json.dumps({
-            "position": cmd["logicalAgentId"], "evidence": "proof",
-        }))
+    [cmd] = commands
+    assert cmd["logicalAgentId"] == first["id"]
+    assert cmd["state"]["automation_report"]
+    setup._complete(app, node, cmd, thread, agent_log=json.dumps({"position": "A", "evidence": "proof"}))
+    cmd = setup._take_command(app, node)
+    assert cmd["logicalAgentId"] == second["id"]
+    assert "proof" in cmd["state"]["task_goal"]
+    setup._complete(app, node, cmd, thread, agent_log=json.dumps({"position": "B", "evidence": "cost"}))
     reply = setup._take_command(app, node)
     positions = json.loads(reply["state"]["task_goal"].splitlines()[-1])["positions"]
     assert [p["agentId"] for p in positions] == [first["id"], second["id"]]
@@ -307,17 +309,17 @@ def test_resume_respects_retry_delay(setup_env, monkeypatch):
 
 
 @pytest.mark.parametrize("route", ["decisions", "cancellations"])
-def test_stop_parallel_openings(setup_env, route):
+def test_stop_during_first_opening(setup_env, route):
     app, client, node, *_ = setup_env
     registry = app.state.registry
     thread = start(setup_env, mode="open", slots=2)
     token = f"token_{node['id']}"
     starts = registry.take_commands(node["id"], token)
-    assert len(starts) == 2
+    assert len(starts) == 1
     response = client.post(f"/api/v1/threads/{thread}/{route}", json={"kind": "cancel"})
     assert response.is_success, response.text
     cancellations = registry.take_commands(node["id"], token)
-    assert len(cancellations) == 2
+    assert len(cancellations) == 1
     assert {cmd["runId"] for cmd in starts} == {cmd["runId"] for cmd in cancellations}
 
 
@@ -346,7 +348,7 @@ def test_refused_opening_and_summary_are_excluded_from_export(setup_env, refused
     assert ballot["complete"] and len(ballot["submissions"]) == 4
 
 
-def test_paused_parallel_discussion_waits_to_fill_next_slot(setup_env):
+def test_paused_discussion_holds_next_speaker(setup_env):
     app, client, node, *_ = setup_env
     client.post("/api/v1/auth/logout")
     client.post("/api/v1/auth/login", json={"username": "admin", "password": "kestrel-vault-7719"})
@@ -357,16 +359,19 @@ def test_paused_parallel_discussion_waits_to_fill_next_slot(setup_env):
     pause = f"/api/v1/threads/{thread}/deliberations/{plan['roundId']}/pause"
     registry = app.state.registry
     starts = registry.take_commands(node["id"], f"token_{node['id']}")
-    assert len(starts) == 2
+    assert len(starts) == 1
     assert client.put(pause, json={"paused": True}).is_success
     for cmd in starts:
         setup._complete(app, node, cmd, thread, agent_log=json.dumps({"position": "A", "evidence": "proof"}))
     registry.reap_stale_runs()
     assert not registry.take_commands(node["id"], f"token_{node['id']}")
     assert client.put(pause, json={"paused": False}).is_success
+    middle = setup._take_command(app, node)
+    assert "proof" in middle["state"]["task_goal"]
+    setup._complete(app, node, middle, thread, agent_log=json.dumps({"position": "B", "evidence": "cost"}))
     last = setup._take_command(app, node)
     assert last["logicalAgentId"] == third["id"]
-    assert "proof" not in last["state"]["task_goal"]
+    assert "proof" in last["state"]["task_goal"]
     setup._complete(app, node, last, thread, agent_log="invalid opening")
     assert app.state.session_store.get_session_header(thread)["workOutcome"] == "blocked"
     assert not registry.take_commands(node["id"], f"token_{node['id']}")
@@ -379,7 +384,7 @@ def test_plain_mentions_start_autonomous_chat(setup_env, new):
         "sandboxId": node["id"], "userId": node["userId"], "token": f"token_{node['id']}", "protocolVersion": 1,
         "supportedAgents": ["codex", "claude"], "capabilities": ["workspace-scope", "thread-workspaces",
             "project-workspaces", "automation-report"],
-        "status": "ready", "workspacePath": "/workspace/relay", "workspaceId": node["workspaceId"],
+        "maxConcurrentRuns": 2, "status": "ready", "workspacePath": "/workspace/relay", "workspaceId": node["workspaceId"],
     })
     topic = "@Planner @Builder What should we build?"
     if new:
@@ -393,20 +398,24 @@ def test_plain_mentions_start_autonomous_chat(setup_env, new):
     assert response.status_code == 202, response.text
     thread = response.json()["id"]
     for index, (agent, reply) in enumerate([
-        (first, "@Builder Could we cache this?"), (second, "Initial thoughts"),
+        (first, "@Builder Could we cache this?"),
         (second, "@Planner How long should we cache it?"), (first, "Ten minutes."),
     ]):
         cmd = setup._take_command(app, node)
         assert cmd["logicalAgentId"] == agent["id"]
         assert cmd["state"]["automation_report"]
         data = json.loads(cmd["state"]["task_goal"].splitlines()[-1])
-        assert len(data["messages"]) == (0 if index < 2 else index)
+        assert len(data["messages"]) == index
+        if index:
+            assert data["messages"][0] == {"speaker": "Planner", "text": "@Builder Could we cache this?"}
+        assert not app.state.registry.take_commands(node["id"], f"token_{node['id']}")
         setup._complete(app, node, cmd, thread, agent_log=json.dumps({"type": "result", "result": reply}))
     assert not app.state.registry.take_commands(node["id"], f"token_{node['id']}")
     assert app.state.session_store.get_session_header(thread)["status"] == "completed"
 
 
-def test_owner_can_invite_a_peer_during_chat(setup_env):
+@pytest.mark.parametrize("timing", ["running", "pausing", "paused", "recovery", "last_turn"])
+def test_owner_can_invite_a_peer_during_chat(setup_env, timing, monkeypatch):
     import asyncio
 
     from relay.collaboration.thread_queue.dispatcher import ThreadQueueDispatcher
@@ -425,9 +434,35 @@ def test_owner_can_invite_a_peer_during_chat(setup_env):
     thread = client.post("/api/v1/threads", json={"taskGoal": "choose"}).json()["id"]
     base = f"/api/v1/threads/{thread}"
     assert client.post(base + "/messages", json={"text": "@Planner @Builder Ideas?"}).is_success
+    cmd = setup._take_command(app, node)
+    log = json.dumps({"type": "result", "result": "@Builder Any thoughts?"})
+    if timing == "last_turn":
+        setup._complete(app, node, cmd, thread, agent_log=log)
+        cmd = setup._take_command(app, node)
+        log = json.dumps({"type": "result", "result": "Yes."})
+    if timing != "running":
+        plan = app.state.session_store.get_session_header(thread)["collaborationRounds"][-1]
+        pause = f"{base}/deliberations/{plan['roundId']}/pause"
+        assert client.put(pause, json={"paused": True}).is_success
+    if timing in ("paused", "recovery"):
+        setup._complete(app, node, cmd, thread, agent_log=log)
     queued = client.post(base + "/queue", json={"action": "enqueue", "id": "invite", "text": "@Reviewer Join us"})
     assert queued.json()["messages"][0]["addressAgentIds"] == [first["id"], second["id"], third["id"]]
-    setup._complete(app, node, setup._take_command(app, node), thread, agent_log=json.dumps({"type": "result", "result": "@Builder Any thoughts?"}))
+    if timing not in ("paused", "recovery"):
+        setup._complete(app, node, cmd, thread, agent_log=log)
+    if timing != "running":
+        registry = app.state.registry
+        asyncio.run(ThreadQueueDispatcher(app.state.context).dispatch(thread))
+        assert app.state.session_store.get_session_header(thread)["discussionPaused"]
+        assert not registry.take_commands(node["id"], f"token_{node['id']}")
+        if timing == "recovery":
+            # Simulate a restart after the resume event, before immediate dispatch.
+            with monkeypatch.context() as m:
+                m.setattr(registry, "resume_discussion", lambda *_: None)
+                assert client.put(pause, json={"paused": False}).is_success
+            registry.reap_stale_runs()
+        else:
+            assert client.put(pause, json={"paused": False}).is_success
     asyncio.run(ThreadQueueDispatcher(app.state.context).dispatch(thread))
     cmd = setup._take_command(app, node)
     data = json.loads(cmd["state"]["task_goal"].splitlines()[-1])
@@ -435,3 +470,31 @@ def test_owner_can_invite_a_peer_during_chat(setup_env):
     assert set(data["participants"]) == {"Planner", "Builder", "Reviewer"}
     assert "Any thoughts?" in str(data["thread"])
     assert cmd["state"]["automation_report"]
+
+
+def test_resume_older_discussion_waits_for_active_opening_and_shares_it(setup_env, monkeypatch):
+    app, _, node, _, first, second = setup_env
+    registry = app.state.registry
+    store = registry.daemon_store
+    with monkeypatch.context() as m:
+        m.setattr(registry, "activate_run_request", lambda rid, *a, **kw: store.get_run_request(rid))
+        thread = start(setup_env, mode="open", slots=2)
+    parent = store.active_run_request_for_session_any_node(thread)
+    store.update_run_request(parent["id"], {"state": {**parent["state"], "_relay_parallel_discussion": True}})
+    step = parent["assignments"][0]
+    child = store.create_run_request({
+        "id": step["assignmentId"], "parentRequestId": parent["id"], "sessionId": thread,
+        "nodeId": node["id"], "status": "running", "taskGoal": parent["taskGoal"],
+        "assignments": [step], "state": parent["state"],
+    })
+    registry.activate_run_request(parent["id"])
+    assert not registry.take_commands(node["id"], f"token_{node['id']}")
+    position = {"agentId": first["id"], "stage": "opening", "position": "A", "evidence": "prior proof"}
+    store.update_run_request(child["id"], {
+        "status": "completed", "state": {"_relay_deliberation": {"positions": [position]}},
+    })
+    registry.activate_run_request(parent["id"])
+    cmd = setup._take_command(app, node)
+    assert cmd["logicalAgentId"] == second["id"]
+    assert "prior proof" in cmd["state"]["task_goal"]
+    assert not cmd.get("discussionOpening")

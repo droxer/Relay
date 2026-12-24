@@ -663,12 +663,16 @@ new Thread. No Team or deliberation settings are needed. Use text and
 Agents running Codex, Claude or Pi on a Computer with tool-free report
 support. The discussion never authorizes work.
 
-Agents can start a reply with another participant's @name. The backend
+One Agent speaks at a time. Each sees the preceding messages and can start
+a reply with another participant's @name. Mentioned Agents who haven't
+spoken yet go first. Everyone gets a turn before repeat speakers, and a
+first turn also answers any pending mention for that Agent. The backend
 schedules only participants in the frozen roster. Duplicate requests are
 coalesced. Discussion ends when nobody requests another reply, or after
 12 peer replies. The owner can pause or stop the conversation. Messages
-sent during a discussion use the Thread queue. After active turns finish,
-the next message takes priority over automatic replies. Only the owner
+sent during a discussion use the Thread queue. Pausing lets the current
+speaker finish and holds queued messages until Resume. At the next turn,
+including after recovery, queued messages take priority over automatic replies. Only the owner
 can expand the roster by mentioning more Agents in a queued message.
 
 For the older structured discussion API, send `intent: "discuss"`, the participant
@@ -677,9 +681,9 @@ When addressing a Team, include its selected participant IDs in
 `deliberation.teamAgentIds` to reject a changed roster with 409.
 Open discussion uses `{"mode":"open","arbiterAgentId":"…","maxRounds":2}`.
 The moderator must be one of 2–6 eligible Codex, Claude or Pi Agents.
-The conductor schedules independent openings concurrently within Computer
-and runtime limits. After all openings finish, each participant replies in
-roster order and the moderator summarizes. Only validated positions and
+Participants take turns in roster order, first sharing opening views and
+then replying. Each speaker sees earlier contributions from the first turn
+onward. The moderator summarizes after the replies. Only validated positions and
 evidence are shared between participants. Each turn receives the same bounded
 excerpt of prior Thread messages and completed discussion summaries.
 To repeat a discussion, send a new discussion message. Ordinary rerun and

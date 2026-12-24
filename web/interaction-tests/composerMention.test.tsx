@@ -231,14 +231,14 @@ it("shows an inline notice when a leading @mention blocks sending", () => {
   expect(screen.queryByRole("status")).toBeNull();
 });
 
-it("shows the extra recipient count beside the footer picker when multiple agents are mentioned", () => {
+it("names the group in the input and exposes the roster from the picker", () => {
   const { field } = setup();
   fireEvent.change(field, { target: { value: "@Ada @Alan review this" } });
-  const extra = screen.getByText("+1");
-  expect(extra.getAttribute("title")).toBe("Alan");
+  expect(field.getAttribute("aria-label")).toBe("deliberation.message");
+  expect(screen.getByRole("combobox", { name: "deliberation.audience" }).textContent).toContain("Alan");
 
   fireEvent.change(field, { target: { value: "@Ada review this" } });
-  expect(screen.queryByText("+1")).toBeNull();
+  expect(screen.queryByRole("combobox", { name: "deliberation.audience" })).toBeNull();
 });
 
 it("continues an idle group unless the user addresses someone explicitly", async () => {
@@ -248,11 +248,11 @@ it("continues an idle group unless the user addresses someone explicitly", async
     groupChat: { roundId: "round", assignments: [{ agentId: "a1" }, { agentId: "a2" }] },
   });
   fireEvent.change(field, { target: { value: "Any other ideas?" } });
-  expect(screen.getByText("+1")).toBeTruthy();
+  expect(screen.getByRole("combobox", { name: "deliberation.audience" })).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "composer.send" }));
   expect(onSend).toHaveBeenCalledWith(undefined, undefined, { replyToRoundId: "round" });
   fireEvent.change(field, { target: { value: "@Alan any concerns?" } });
-  expect(screen.queryByText("+1")).toBeNull();
+  expect(screen.queryByRole("combobox", { name: "deliberation.audience" })).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "composer.send" }));
   expect(onSend).toHaveBeenLastCalledWith(undefined, undefined, {});
 });
@@ -307,4 +307,36 @@ it("does not offer the whole Project roster as an Agent target, including a rest
   expect(screen.queryByRole("option", { name: /composer.project_room/ })).toBeNull();
   expect(screen.getByRole("option", { name: /Ada/ })).toBeTruthy();
   expect(screen.getByRole("option", { name: /Alan/ })).toBeTruthy();
+});
+
+it("exposes the live roster from the keyboard and queues a group follow-up", async () => {
+  const user = userEvent.setup();
+  const onQueue = vi.fn(async () => true);
+  const { field } = setup({
+    sessionId: "thread", running: true, onQueue,
+    groupChat: { roundId: "r", assignments: [{ agentId: "a1" }, { agentId: "a2" }] },
+  });
+  const roster = screen.getByRole("button", { name: "deliberation.audience" });
+  roster.focus();
+  await user.keyboard("{Enter}");
+  expect(screen.getAllByRole("listitem").map(item => item.textContent)).toEqual(["Ada", "Alan"]);
+  await user.keyboard("{Escape}");
+  await user.type(field, "Focus on mobile");
+  await user.click(screen.getByRole("button", { name: "deliberation.queue" }));
+  expect(onQueue).toHaveBeenCalledWith("Focus on mobile", {});
+});
+
+it("allows switching an idle group to its first Agent", async () => {
+  const onLogicalAgentPicked = vi.fn();
+  const { field } = setup({
+    sessionId: "thread", onLogicalAgentPicked,
+    groupChat: { roundId: "r", assignments: [{ agentId: "a1" }, { agentId: "a2" }] },
+  });
+  const user = userEvent.setup();
+  screen.getByRole("combobox", { name: "deliberation.audience" }).focus();
+  await user.keyboard("{ArrowDown}");
+  expect(screen.getByText("deliberation.participants")).toBeTruthy();
+  await user.click(await screen.findByRole("option", { name: /Ada/ }));
+  expect(onLogicalAgentPicked).toHaveBeenCalledWith(AGENTS[0]);
+  expect(field.getAttribute("aria-label")).toBe("composer.aria_label");
 });
