@@ -11,6 +11,7 @@ import { listControlPanelAgents } from "../api";
 import { userAgentRosterOptions } from "../hooks/useUserAgents";
 import type { UserAgent } from "../types";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { RosterAgentMark } from "./roster/RosterOption";
 import { IdentityMark } from "./IdentityMark";
@@ -37,10 +38,12 @@ export function AgentDelegationSettings({ agent, editable, admin = false, onChan
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const pending = useRef(false);
-  const [selected, setSelected] = useState<string[] | null>(agent.delegationAgentIds ?? null);
+  const [saved, setSaved] = useState<string[] | null>(agent.delegationAgentIds ?? null);
+  const [draft, setDraft] = useState<string[] | null>();
   useEffect(() => {
-    if (!pending.current) setSelected(agent.delegationAgentIds ?? null);
+    if (!pending.current) setSaved(agent.delegationAgentIds ?? null);
   }, [agent.delegationAgentIds]);
+  const selected = draft === undefined ? saved : draft;
   const ownerId = agent.supervisorUserId;
   const visible = editable || selected === null || selected.length > 0;
   const roster = useQuery({
@@ -56,15 +59,25 @@ export function AgentDelegationSettings({ agent, editable, admin = false, onChan
   // Keep revoked/deleted or moved targets removable even when no longer eligible.
   const allEligible = selected === null;
   const custom = selected ?? [];
-  const missing = custom.filter((id) => !candidates.some((candidate) => candidate.id === id));
-  async function save(next: string[] | null) {
-    if (pending.current) return;
+  const missing = roster.isSuccess ? custom.filter((id) => !candidates.some((candidate) => candidate.id === id)) : [];
+  const count = allEligible ? candidates.length : custom.length - missing.length;
+  const overLimit = custom.length > 20;
+
+  function edit(next: string[] | null) {
+    setError("");
+    const unchanged = next === saved || (next && saved && next.length === saved.length && next.every(id => saved.includes(id)));
+    setDraft(unchanged ? undefined : next);
+  }
+
+  async function save() {
+    if (pending.current || draft === undefined || overLimit) return;
     pending.current = true;
     setSaving(true);
     setError("");
     try {
-      await onChange(next);
-      setSelected(next);
+      await onChange(draft);
+      setSaved(draft);
+      setDraft(undefined);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
@@ -78,8 +91,8 @@ export function AgentDelegationSettings({ agent, editable, admin = false, onChan
       <legend>{t("delegation.can_delegate_to")}</legend>
       <p>{t("delegation.settings_help")}</p>
       <label className="agent-delegation-option">
-        <Checkbox checked={allEligible} disabled={saving || !editable}
-          onCheckedChange={(checked) => void save(checked ? null : [])} />
+        <Checkbox checked={allEligible} disabled={saving || !editable || !roster.isSuccess}
+          onCheckedChange={(checked) => edit(checked ? null : candidates.map(candidate => candidate.id))} />
         <span>{t("delegation.all_eligible")}</span>
       </label>
       {roster.isLoading ? <DetailSkeleton variant="section" label={t("delegation.loading")} /> : null}
@@ -94,7 +107,7 @@ export function AgentDelegationSettings({ agent, editable, admin = false, onChan
           <label key={target.id} className="agent-delegation-option">
             <Checkbox aria-labelledby={nameId}
               checked={allEligible || custom.includes(target.id)} disabled={saving || !editable || allEligible || (!custom.includes(target.id) && custom.length >= 20)}
-              onCheckedChange={(checked) => void save(checked ? [...custom, target.id] : custom.filter((id) => id !== target.id))} />
+              onCheckedChange={(checked) => edit(checked ? [...custom, target.id] : custom.filter((id) => id !== target.id))} />
             {target.mark}
             <span id={nameId}>{target.name}</span>
             {target.role ? <small className="meta-text">{target.role}</small> : null}
@@ -102,6 +115,17 @@ export function AgentDelegationSettings({ agent, editable, admin = false, onChan
         );
       })}
       {error ? <Alert variant="boxed" role="alert">{error}</Alert> : null}
+      {draft !== undefined && editable ? (
+        <div className="agent-delegation-actions">
+          <span className="meta-text" role="status">
+            {overLimit ? t("delegation.limit") : !allEligible && !count ? t("delegation.none") : t("delegation.selected", { count })}
+          </span>
+          <Button type="button" variant="ghost" disabled={saving} onClick={() => edit(saved)}>{t("dialog.cancel")}</Button>
+          <Button type="button" loading={saving} disabled={overLimit || !roster.isSuccess} onClick={() => void save()}>
+            {t("delegation.apply")}
+          </Button>
+        </div>
+      ) : null}
     </fieldset>
   );
 }

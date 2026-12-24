@@ -437,8 +437,6 @@ export const ActionToggle = withStandardStroke(Power, "ActionToggle");
 // nav are one object seen from two surfaces.
 export const AdminNode = withStandardStroke(Monitor, "AdminNode");
 export const AdminManageExecutors = withStandardStroke(Settings2, "AdminManageExecutors");
-// Vertical faders distinguish display options from the task-list destination.
-export const ActionDisplayOptions = withStandardStroke(SlidersHorizontal, "ActionDisplayOptions");
 export const FilterPriority = withStandardStroke(SignalHigh, "FilterPriority");
 export const FilterAssignment = withStandardStroke(UserCheck, "FilterAssignment");
 export const FilterSource = withStandardStroke(GitBranch, "FilterSource");

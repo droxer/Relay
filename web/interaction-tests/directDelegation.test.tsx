@@ -21,13 +21,21 @@ function settings(onChange = vi.fn().mockResolvedValue(undefined), selected: str
   return onChange;
 }
 
+function applySelection() {
+  fireEvent.click(screen.getByRole("button", { name: "delegation.apply" }));
+}
+
 it("offers owned agents on the same Computer and preserves successive saves", async () => {
   agents.list.mockResolvedValue({ agents: [agent("a"), agent("b"), agent("c"), agent("other", "elsewhere"), agent("foreign", "computer", "bob")] });
   const save = settings();
   fireEvent.click(await screen.findByRole("checkbox", {name: "B"}));
+  expect(save).not.toHaveBeenCalled();
+  applySelection();
   await waitFor(() => expect(save).toHaveBeenLastCalledWith(["b"]));
-  await waitFor(() => expect(screen.getByRole("checkbox", {name: "B"}).getAttribute("aria-checked")).toBe("true"));
+  await waitFor(() => expect(screen.queryByText("delegation.apply")).toBeNull());
+  expect(screen.getByRole("checkbox", {name: "B"}).getAttribute("aria-checked")).toBe("true");
   fireEvent.click(screen.getByRole("checkbox", {name: "C"}));
+  applySelection();
   await waitFor(() => expect(save).toHaveBeenLastCalledWith(["b", "c"]));
   expect(screen.queryByRole("checkbox", {name: "A"})).toBeNull();
   expect(screen.queryByRole("checkbox", {name: "OTHER"})).toBeNull();
@@ -43,18 +51,25 @@ it("reuses the fresh Agent roster already loaded by the shell", async () => {
   expect(agents.list).not.toHaveBeenCalled();
 });
 
-it("shows save failures and leaves the previous permission intact", async () => {
+it("keeps a failed draft available to retry", async () => {
   agents.list.mockResolvedValue({agents: [agent("b")]});
-  settings(vi.fn().mockRejectedValue(new Error("Permission update failed")));
+  const save = settings(vi.fn().mockRejectedValueOnce(new Error("Permission update failed")).mockResolvedValue(undefined));
   fireEvent.click(await screen.findByRole("checkbox", {name: "B"}));
+  applySelection();
   expect(await screen.findByText("Permission update failed")).toBeTruthy();
-  expect(screen.getByRole("checkbox", {name: "B"}).getAttribute("aria-checked")).toBe("false");
+  expect(screen.getByRole("checkbox", {name: "B"}).getAttribute("aria-checked")).toBe("true");
+  applySelection();
+  await waitFor(() => expect(screen.queryByText("delegation.apply")).toBeNull());
+  expect(save).toHaveBeenCalledTimes(2);
+  expect(save).toHaveBeenLastCalledWith(["b"]);
 });
 
 it("lets the owner remove a target that moved or was deleted", async () => {
   agents.list.mockResolvedValue({agents: []});
   const save = settings(undefined, ["gone"]);
   fireEvent.click(await screen.findByRole("checkbox", {name: "delegation.unavailable_target"}));
+  expect(screen.getByText("delegation.none")).toBeTruthy();
+  applySelection();
   await waitFor(() => expect(save).toHaveBeenCalledWith([]));
 });
 
@@ -150,19 +165,61 @@ it("permits all eligible agents by default without saving a fixed list", async (
   expect(save).not.toHaveBeenCalled();
 });
 
-it("switches between all eligible agents and an explicit custom list", async () => {
-  agents.list.mockResolvedValue({agents: [agent("b")]});
+it("can exclude one agent without revoking any grants until Apply", async () => {
+  agents.list.mockResolvedValue({agents: [agent("b"), agent("c")]});
   const save = settings(undefined, null);
+  const target = await screen.findByRole("checkbox", {name: "B"});
   const all = screen.getByRole("checkbox", {name: "delegation.all_eligible"});
   fireEvent.click(all);
-  await waitFor(() => expect(save).toHaveBeenLastCalledWith([]));
-  const target = await screen.findByRole("checkbox", {name: "B"});
-  await waitFor(() => expect(target.getAttribute("aria-checked")).toBe("false"));
+  expect(target.getAttribute("aria-checked")).toBe("true");
   fireEvent.click(target);
-  await waitFor(() => expect(save).toHaveBeenLastCalledWith(["b"]));
-  await waitFor(() => expect(target.getAttribute("aria-checked")).toBe("true"));
+  expect(save).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", {name: "dialog.cancel"}));
+  expect(all.getAttribute("aria-checked")).toBe("true");
+  expect(target.getAttribute("aria-checked")).toBe("true");
   fireEvent.click(all);
+  fireEvent.click(target);
+  applySelection();
+  await waitFor(() => expect(screen.queryByText("delegation.apply")).toBeNull());
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(save).toHaveBeenCalledWith(["c"]);
+  fireEvent.click(all);
+  applySelection();
   await waitFor(() => expect(save).toHaveBeenLastCalledWith(null));
+});
+
+it("locks the draft during Apply and isolates a different agent's settings", async () => {
+  agents.list.mockResolvedValue({agents: [agent("a"), agent("b"), agent("c")]});
+  const client = new QueryClient();
+  const save = vi.fn(() => new Promise<void>(() => {}));
+  const editor = (id: string) => (
+    <QueryClientProvider client={client}>
+      <AgentDelegationSettings key={id} agent={{...agent(id), delegationAgentIds: []}} editable onChange={save} />
+    </QueryClientProvider>
+  );
+  const view = render(editor("a"));
+  fireEvent.click(await screen.findByRole("checkbox", {name: "B"}));
+  applySelection();
+  applySelection();
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole("group").getAttribute("aria-busy")).toBe("true");
+  view.rerender(editor("c"));
+  expect(screen.getByRole("checkbox", {name: "B"}).getAttribute("aria-checked")).toBe("false");
+  expect(screen.queryByText("delegation.apply")).toBeNull();
+});
+
+it("prevents submitting a fixed list above the delegation limit", async () => {
+  agents.list.mockResolvedValue({agents: Array.from({length: 21}, (_, i) => agent(String(i)))});
+  const save = settings(undefined, null);
+  const target = await screen.findByRole("checkbox", {name: "0"});
+  fireEvent.click(screen.getByRole("checkbox", {name: "delegation.all_eligible"}));
+  expect(screen.getByText("delegation.limit")).toBeTruthy();
+  applySelection();
+  expect(save).not.toHaveBeenCalled();
+  fireEvent.click(target);
+  applySelection();
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+  expect(save.mock.calls[0][0]).toHaveLength(20);
 });
 
 it("shows the returned evidence and addresses follow-up to the delegate", () => {

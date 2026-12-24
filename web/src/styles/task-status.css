@@ -166,14 +166,11 @@
 .task-status-icon[data-status="done"] { color: var(--ok); }
 .task-status-icon[data-status="blocked"] { color: var(--err); }
 
-/* An empty filter describes a category; it must not imply live work. */
-.task-status-icon[data-empty="true"] { color: var(--ink-3); }
-
 /* The running fill breathes in place, like the rail's live pip: the ring
    holds still and the progress inside draws in and fills back out. Waiting
    on a person stays still on purpose; it is a wait, not work. Reduced motion
    is settled by a11y.css. */
-.task-status-icon[data-status="running"]:not([data-empty="true"]) .task-status-fill {
+.task-status-icon[data-status="running"] .task-status-fill {
   transform-box: fill-box;
   transform-origin: center;
   animation: breathe var(--t-pulse) var(--ease-breathe) infinite;

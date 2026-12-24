@@ -3689,6 +3689,8 @@
   "filters": {
     "clear_search": "清除搜尋",
     "add_filter": "新增篩選",
+    "filter": "篩選",
+    "all": "全部",
     "display": "顯示",
     "search_fields": "搜尋篩選項…",
     "search_operators": "搜尋條件…",
@@ -4238,6 +4240,7 @@
     "error": "無法建立智慧體，請重試。"
   },
   "home": {
+    "decision": "需要你決定",
     "up_next": "接下來",
     "tier": {
       "paused": "待處理 · 執行已暫停",
@@ -4678,7 +4681,11 @@
     "evidence": "查看驗證證據（{{count}}）",
     "follow_up": "追問 @{{target}}",
     "can_delegate_to": "可以委派給",
-    "settings_help": "預設可以將工作委派給所有符合條件的智慧體，包括新建的智慧體。關閉此選項可選擇指定智慧體。更改後立即儲存。",
+    "settings_help": "取消勾選「所有符合條件的智慧體」以選擇指定智慧體。確認後套用變更。",
+    "selected": "已選擇 {{count}} 個智慧體",
+    "none": "沒有智慧體可以接收委派的工作。",
+    "limit": "最多可選擇 20 個智慧體。",
+    "apply": "套用變更",
     "loading": "正在載入智慧體…",
     "load_failed": "無法載入智慧體，請重新整理頁面重試。",
     "no_targets": "在此計算機上建立另一個智慧體以啟用委派。",

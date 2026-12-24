@@ -3778,6 +3778,8 @@
   "filters": {
     "clear_search": "Clear search",
     "add_filter": "Add filter",
+    "filter": "Filter",
+    "all": "All",
     "display": "Display",
     "search_fields": "Search filters…",
     "search_operators": "Search conditions…",
@@ -4339,6 +4341,7 @@
     "error": "Couldn’t set up the agents. Try again."
   },
   "home": {
+    "decision": "Needs your decision",
     "up_next": "Up next",
     "tier": {
       "paused": "Needs attention · run paused",
@@ -4779,7 +4782,11 @@
     "evidence": "View evidence ({{count}})",
     "follow_up": "Ask @{{target}}",
     "can_delegate_to": "Can delegate to",
-    "settings_help": "All eligible agents can receive delegated work by default, including new agents. Turn this off to choose specific agents. Changes save immediately.",
+    "settings_help": "Clear “All eligible agents” to choose specific agents. Apply changes when you’re ready.",
+    "selected": "{{count}} selected",
+    "none": "No agents will receive delegated work.",
+    "limit": "Select up to 20 agents.",
+    "apply": "Apply changes",
     "loading": "Loading agents…",
     "load_failed": "Could not load agents. Reload this page to try again.",
     "no_targets": "Create another agent on this Computer to enable delegation.",

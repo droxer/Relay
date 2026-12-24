@@ -1,6 +1,3 @@
-/* Home: a workspace leading with live runs, the attention queue,
-   and upcoming work, followed by a full-width statistics disclosure. */
-
 .home-page {
   --home-completed: var(--ok);
   --home-data-hue: var(--tag-2);
@@ -59,7 +56,11 @@
   color: var(--tone);
 }
 
-.home-brief-status[data-tone="warn"] { --tone: var(--warn); }
+.home-brief-status[data-tone="warn"] {
+  --tone: var(--warn);
+  text-decoration: underline;
+  text-underline-offset: var(--sp-1);
+}
 .home-brief-status[data-tone="err"] { --tone: var(--err); }
 .home-brief-status[data-tone="live"] { --tone: var(--live); }
 .home-brief-status[data-tone="ok"] { --tone: var(--ok); }
@@ -75,7 +76,7 @@
 .home-board {
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-  gap: var(--sp-6) var(--sp-8);
+  gap: var(--sp-6) var(--sp-7);
   align-items: start;
 }
 
@@ -90,18 +91,17 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: var(--sp-4);
+  gap: var(--sp-3);
 }
 
 .home-board .home-card {
   border: 0;
-  border-top: var(--hairline-soft);
   border-radius: 0;
   background: transparent;
 }
 
 .home-board .home-card-header {
-  border-bottom: 0;
+  border-bottom: var(--hairline);
   padding: var(--sp-3) 0 var(--sp-2);
 }
 

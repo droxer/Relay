@@ -203,11 +203,11 @@ export function TaskStatusNav({ value, counts, onChange }: {
 }) {
   const { t } = useTranslation();
   const items: SectionNavItem<"all" | TaskStatus>[] = [
-    { id: "all", label: t("backlog.title"), count: counts && Object.values(counts).reduce((sum, count) => sum + count, 0) },
+    { id: "all", label: t("filters.all"), count: counts && Object.values(counts).reduce((sum, count) => sum + count, 0) },
     ...TASK_FLOW_STAGES.map((status) => ({
       id: status,
       label: t(`backlog.statuses.${status}`),
-      mark: <span className="task-status-nav-icon"><TaskStatusIcon status={status} empty={counts?.[status] === 0} /></span>,
+      mark: counts?.[status] ? <span className="task-status-nav-icon"><TaskStatusIcon status={status} /></span> : null,
       count: counts?.[status],
     })),
   ];

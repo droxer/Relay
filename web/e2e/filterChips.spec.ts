@@ -5,6 +5,19 @@ import { expect, test } from "@playwright/test";
 
 import { mockApi, stamp, task } from "./taskListFixture";
 
+test("task status tabs keep empty stages selectable without showing zero counts", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await mockApi(page);
+  await page.goto("/computers/node%3Afilters/tasks");
+  const stages = page.getByRole("navigation", { name: "Status", exact: true });
+  await expect(stages.getByRole("button", { name: "All 2", exact: true })).toBeVisible();
+  await expect(stages.getByRole("button", { name: "Backlog 2", exact: true })).toBeVisible();
+  const empty = stages.getByRole("button", { name: "Running", exact: true });
+  await empty.click();
+  await expect(empty).toHaveAttribute("aria-current", "page");
+  await expect(page).toHaveURL(/[?&]status=running\b/);
+});
+
 test("a filter is added as a chip, lands in the URL, and filters the list", async ({ page }) => {
   await mockApi(page);
   await page.goto("/computers/node%3Afilters/tasks");
@@ -50,6 +63,8 @@ test("the mobile task filter owns status without an extra toolbar", async ({ pag
   await mockApi(page);
   await page.goto("/computers/node%3Afilters/tasks");
   await expect(page.locator(".backlog-project-status")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add filter" })).toHaveText("Filter");
+  await expect(page.getByRole("button", { name: "Display", exact: true })).toHaveText("Display");
   await page.getByRole("button", { name: "Add filter" }).click();
   await page.getByRole("option", { name: /^Status/ }).click();
   await page.getByRole("option", { name: "Backlog", exact: true }).click();
