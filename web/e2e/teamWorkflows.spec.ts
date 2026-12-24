@@ -670,9 +670,19 @@ for (const [theme, width] of [["light", 320], ["dark", 390], ["dark", 820], ["li
     }
     await expect(branchStage.getByText("Parallel · 3 steps", { exact: true })).toBeVisible();
     await expect(branchStage.getByRole("listitem")).toHaveCount(3);
-    await compareAppearance(branchStage, `parallel-stage-${theme}-${width}`);
     await expect(save).toBeInViewport();
     expect(await drawer.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+    // The phone stage is taller than the space between the drawer header and
+    // sticky actions. Capture all three steps without changing the tested width.
+    const phone = width <= 390;
+    if (phone) {
+      await page.mouse.move(0, 0);
+      await page.setViewportSize({ width, height: 1400 });
+      await branchStage.evaluate(stage => stage.scrollIntoView({ block: "center", behavior: "instant" }));
+      await expect(branchStage).toBeInViewport({ ratio: 1 });
+    }
+    await compareAppearance(branchStage, `parallel-stage-${theme}-${width}`);
+    if (phone) await page.setViewportSize({ width, height: 844 });
     await save.click();
     await expect(drawer).toBeHidden();
     expect(workflowWrites[0]).toMatchObject({ workflowSteps: [
