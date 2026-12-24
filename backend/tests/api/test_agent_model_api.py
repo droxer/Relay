@@ -35,7 +35,7 @@ def _register_node(app, capabilities: list[str], **extra) -> None:
             "token": "node_token",
             "workspacePath": "/workspace/alice",
             "protocolVersion": 1,
-            "supportedAgents": ["codex"],
+            "supportedAgents": extra.get("supportedAgents", ["codex"]),
             "capabilities": ["workspace-scope", "thread-workspaces", *capabilities],
             "status": "ready",
         }
@@ -367,3 +367,53 @@ def test_dispatch_refuses_unsupported_reasoning_effort(env, capabilities) -> Non
     )
     assert app.state.daemon_store.take_queued_commands("node_a") == []
     assert response.json()["status"] == "failed"
+
+
+@pytest.mark.parametrize(("kind", "model", "effort"), [
+    ("claude", "opus", "max"),
+    ("pi", "openai/gpt-5", "off"),
+    ("grok", "grok-build", "minimal"),
+    ("antigravity", "gemini-4-neon-medium", "high"),
+    ("opencode", "openai/gpt-5", "low"),
+])
+def test_runtime_effort_edit_and_dispatch(env, kind, model, effort) -> None:
+    app, client = env
+    _register_node(
+        app, ["agent-model", "reasoning-effort"], supportedAgents=[kind],
+        agentModels={kind: [model]}, agentDefaultModels={kind: model},
+        agentReasoningEfforts={kind: {model: [effort, "ultra"]}},
+    )
+    agent = _create_agent(client, executorKind=kind)
+    _login_alice(client)
+    url = f"/api/v1/agents/{agent['id']}"
+    assert client.get(url).json()["agent"]["reasoningEfforts"] == {model: [effort], "": [effort]}
+    policy = {"reasoningEffort": effort}
+    assert client.patch(url, json={"modelPolicy": policy}).json()["agent"]["modelPolicy"] == policy
+    response = client.post(
+        "/api/v1/agent-runs",
+        json={"taskGoal": "Build it", "assignments": [{"agentId": agent["id"]}]},
+    )
+    assert response.status_code == 202, response.text
+    state = app.state.daemon_store.take_queued_commands("node_a")[0]["command"]["state"]
+    assert state["reasoning_effort"] == effort
+    if kind in ("antigravity", "opencode"):
+        assert state["agent_model"] == model
+
+
+def test_codex_only_daemon_cannot_run_claude_effort_after_downgrade(env) -> None:
+    app, client = env
+    capabilities = ["agent-model", "reasoning-effort"]
+    _register_node(
+        app, capabilities, supportedAgents=["claude"], agentModels={"claude": ["opus"]},
+        agentReasoningEfforts={"claude": {"opus": ["high"]}},
+    )
+    agent = _create_agent(client, executorKind="claude", modelPolicy={"reasoningEffort": "high"})
+    _register_node(app, capabilities, supportedAgents=["claude"], runtimeMetadataPending=True)
+    _login_alice(client)
+    assert client.get(f"/api/v1/agents/{agent['id']}").json()["agent"]["reasoningEfforts"] == {}
+    response = client.post(
+        "/api/v1/agent-runs",
+        json={"taskGoal": "Build it", "assignments": [{"agentId": agent["id"]}]},
+    )
+    assert response.json()["status"] == "failed"
+    assert app.state.daemon_store.take_queued_commands("node_a") == []

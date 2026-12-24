@@ -69,6 +69,7 @@ async function main(): Promise<void> {
       grok: { type: "string", default: "grok" },
       cwd: { type: "string", default: process.cwd() },
       model: { type: "string" },
+      effort: { type: "string" },
       prompt: { type: "string" },
       "prompt-file": { type: "string" },
       resume: { type: "string" },
@@ -118,6 +119,7 @@ async function main(): Promise<void> {
     "--no-leader",
     ...(values.trusted ? ["--always-approve"] : []),
     ...(model ? ["--model", model] : []),
+    ...(values.effort ? ["--reasoning-effort", values.effort] : []),
     "stdio",
   ];
 
@@ -161,6 +163,11 @@ async function main(): Promise<void> {
         }
         sessionId = values.resume;
         if (model) await applyPinnedModel(connection, sessionId, model, resumed);
+        if (values.effort) {
+          await connection.request("session/set_config_option", {
+            sessionId, configId: "reasoning_effort", value: values.effort,
+          });
+        }
       } else {
         const created = asRecord(await connection.request("session/new", { cwd: values.cwd, mcpServers: connectionServers() }));
         if (typeof created.sessionId !== "string" || !created.sessionId) {

@@ -39,7 +39,7 @@ function toNodeLike(node: DaemonNodeMonitorRecord): NodeLike {
     capabilities: node.capabilities,
     customModelEndpoints: node.customModelEndpoints,
     agentModels: node.agentModels,
-    reasoningEfforts: node.agentDetails?.codex?.reasoningEfforts,
+    agentDetails: node.agentDetails,
     status: node.status,
   };
 }

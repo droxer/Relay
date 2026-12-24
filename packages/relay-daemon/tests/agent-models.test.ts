@@ -382,3 +382,33 @@ describe("agent model discovery", () => {
     assert.doesNotMatch(script, /codex|claude|kimi/);
   });
 });
+
+it("reports only available Antigravity variants and thinking-enabled Pi models", async () => {
+  const efforts = {};
+  const lines = "neon-low\tNeon (Low)\nneon-high\tNeon (High)\ncarbon-medium\tCarbon (Medium)\nother\tOther";
+  const output = (text: string) => async () => ({ stdout: record("list", text), stderr: "", exit_code: 0 });
+  await discoverAgentModels(output(lines), ["antigravity"], undefined, undefined, undefined, {}, efforts);
+  const table = "provider model context max-out thinking images\nx a 1M 16K yes no\nx b 1M 16K no yes";
+  await discoverAgentModels(output(table), ["pi"], undefined, undefined, undefined, {}, efforts);
+  assert.deepEqual(efforts, {
+    antigravity: { "neon-low": ["low", "high"], "neon-high": ["low", "high"], "carbon-medium": ["medium"], other: [] },
+    pi: { "x/a": ["off", "minimal", "low", "medium", "high", "xhigh", "max"], "x/b": [] },
+  });
+});
+
+it("checks CLI support for Claude levels and OpenCode variants", async () => {
+  const efforts = {};
+  const output = (stdout: string) => async () => ({ stdout, stderr: "", exit_code: 0 });
+  const claude = record("help", "--effort <level>\n (low, medium, high)\n --other max") +
+    record("settings", JSON.stringify({ availableModels: ["opus"] }));
+  await discoverAgentModels(output(claude), ["claude"], undefined, undefined, undefined, {}, efforts);
+  const list = record("list", "provider/id");
+  for (const modern of [true, false]) {
+    const help = record("help", modern ? "--standalone" : "--refresh");
+    await discoverAgentModels(output(help + list), ["opencode"], undefined, undefined, undefined, {}, efforts);
+    assert.deepEqual(efforts, {
+      claude: { opus: ["low", "medium", "high"] },
+      opencode: { "provider/id": modern ? ["low", "medium", "high"] : [] },
+    });
+  }
+});

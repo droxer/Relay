@@ -17,7 +17,7 @@ import { createInterface } from "node:readline";
 const args = process.argv.slice(2);
 const send = (obj) => process.stdout.write(JSON.stringify(obj) + "\\n");
 const rl = createInterface({ input: process.stdin });
-let savedModel;
+let savedModel, savedEffort;
 let approvalPrompt;
 let cancelRequested = false;
 const reply = (id, result) => send({ jsonrpc: "2.0", id, result });
@@ -77,6 +77,10 @@ rl.on("line", (line) => {
     savedModel = "grok-4.6";
     reply(msg.id, { configOptions: [{ id: "model", currentValue: savedModel }] });
   } else if (msg.method === "session/set_config_option") {
+    if (msg.params.configId === "reasoning_effort") {
+      savedEffort = msg.params.value;
+      return reply(msg.id, {});
+    }
     if (msg.params.configId !== "model" || typeof msg.params.value !== "string") throw Error("expected the ACP v1 model option");
     if (msg.params.value === "unavailable-model") {
       send({ jsonrpc: "2.0", id: msg.id, error: { code: -32602, message: "Invalid params", data: "unknown model id" } });
@@ -103,7 +107,7 @@ rl.on("line", (line) => {
       } });
       return;
     }
-    emit(sessionId, "args=" + args.join(" ") + "; prompt=" + text + (savedModel ? "; resumed model=" + savedModel : ""));
+    emit(sessionId, "args=" + args.join(" ") + "; prompt=" + text + (savedModel ? "; resumed model=" + savedModel : "") + (savedEffort ? "; effort=" + savedEffort : ""));
     reply(msg.id, { stopReason: "end_turn", _meta: { inputTokens: 12, outputTokens: 5, cachedReadTokens: 8 },
       usage: { inputTokens: 31, cachedWriteTokens: 2 } });
   }
@@ -213,12 +217,12 @@ describe("grok-acp adapter and model parsing", () => {
   for (const [mode, id, loadOnly] of [["resume", "known-session", false], ["load", "known-session", true], ["chat load", "chat-session", false]] as const) {
     it(`restores a saved session with ${mode} and reapplies the pinned model`, async (t) => {
       const { launch } = fixture(t);
-      const result = await launch(["--resume", id, "--model", "grok-4.7", "--prompt", "continue"],
+      const result = await launch(["--resume", id, "--model", "grok-4.7", "--effort", "high", "--prompt", "continue"],
         { GROK_TEST_LOAD_ONLY: loadOnly ? "1" : undefined }).done;
       assert.equal(result.code, 0, result.stderr);
       assert.ok(result.stdout.includes(`"session_id":"${id}"`));
       assert.doesNotMatch(result.stdout, /REPLAYED HISTORY/);
-      assert.match(result.stdout, /prompt=continue; resumed model=grok-4\.7/);
+      assert.match(result.stdout, /--reasoning-effort high .*prompt=continue; resumed model=grok-4\.7; effort=high/);
     });
   }
 

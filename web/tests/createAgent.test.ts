@@ -1,10 +1,25 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { computerCanSelectModel, computerName, computerReportedModels, computerUsesCustomModelEndpoint, runtimesForComputer, computersForUser } from "../src/lib/createAgent.js";
+import { computerEfforts, computerCanSelectModel, computerName, computerReportedModels, computerUsesCustomModelEndpoint, runtimesForComputer, computersForUser } from "../src/lib/createAgent.js";
 import { visibleNodeAgentNames } from "../src/lib/adminHelpers.js";
 
 describe("create agent options", () => {
+  it("intersects effort levels for the selected runtime across live runners", () => {
+    const node = {
+      id: "a", workspaceId: "mac", userId: "alice", status: "ready", capabilities: ["reasoning-effort"],
+      supportedAgents: ["codex", "pi"], agentDetails: {
+        codex: { reasoningEfforts: { shared: ["ultra"] } },
+        pi: { reasoningEfforts: { shared: ["off", "high"] } },
+      },
+    };
+    const second = { ...node, id: "b", agentDetails: { pi: { reasoningEfforts: { shared: ["high"] } } } };
+    const choices = (nodes: typeof second[]) => computerEfforts(nodes, "device:alice:mac", "pi", "shared");
+    assert.deepEqual(choices([node, second]), ["high"]);
+    assert.deepEqual(choices([node, { ...second, status: "offline" }]), ["off", "high"]);
+    assert.deepEqual(choices([node, { ...second, capabilities: [] }]), []);
+  });
+
   it("orders ready runtimes like Manage Agent Runtimes regardless of API order", () => {
     const agents = { pi: "ready", claude: "ready", grok: "ready", codex: "ready", opencode: "ready" } as const;
     const nodes = [{ id: "n1", userId: "alice", workspaceId: "mac", supportedAgents: Object.keys(agents) }];

@@ -38,6 +38,7 @@ from ...collaboration.policy import (
     refused_plan_state,
 )
 from ...core.ids import now_iso
+from ...core.model_policy import supports_assignment_effort
 from ...core.role_charters import role_charter
 from ...projects.context import (
     context_suggestions_from_run,
@@ -100,6 +101,8 @@ class RunTransitionMixin(RegistryState):
             candidates = [target for target in candidates if not target.get("agentModel")]
         if not has_capability(sandbox, DAEMON_CAPABILITY_REASONING_EFFORT):
             candidates = [target for target in candidates if not target.get("agentReasoningEffort")]
+        else:
+            candidates = [target for target in candidates if supports_assignment_effort(sandbox, target)]
         return select_handoff_target(assignment, candidates)
 
     def _handoff_after_runtime_failure(

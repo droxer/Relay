@@ -183,6 +183,9 @@ def registered_node_record(
                 and isinstance(details, dict)
             ):
                 for key in ("subscriptionUsage", "reasoningEfforts"):
+                    # A downgraded daemon may only implement Codex effort.
+                    if key == "reasoningEfforts" and agent != "codex" and "agentReasoningEfforts" not in payload:
+                        continue
                     if metadata := details.get(key):
                         current = agent_fields.setdefault("agentDetails", {}).setdefault(agent, {})
                         current.setdefault(key, metadata)

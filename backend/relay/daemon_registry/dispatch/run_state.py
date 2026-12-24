@@ -23,7 +23,7 @@ from ...projects.context import (
     project_context_brief,
 )
 from ...core.discussion import REPORT_RUNTIMES, RUNTIMES
-from ...core.model_policy import REASONING_EFFORTS
+from ...core.model_policy import supports_assignment_effort
 from ...core.models import ROLE_SDLC_STAGE
 from ...core.project_roles import project_reader_context
 from ...core.daemon_capabilities import (
@@ -243,10 +243,14 @@ def _agent_identity_state(
     if effort := assignment.get("agentReasoningEffort"):
         if not has_capability(sandbox, DAEMON_CAPABILITY_REASONING_EFFORT):
             raise _DeliveryRefused("This agent specifies reasoning effort. Update the computer's daemon.")
-        catalog = (sandbox.get("agentDetails") or {}).get("codex", {}).get("reasoningEfforts", {})
-        levels = catalog.get(assignment.get("agentModel") or "")
-        if effort not in REASONING_EFFORTS or (levels is not None and effort not in levels):
+        kind = assignment["executorKind"]
+        if not supports_assignment_effort(sandbox, assignment):
             raise _DeliveryRefused("This model does not support the agent's reasoning effort. Edit the agent profile.")
+        if kind in ("antigravity", "opencode") and not assignment.get("agentModel"):
+            default = (sandbox.get("agentDefaultModels") or {}).get(kind)
+            if not default:
+                raise _DeliveryRefused("Select a model before setting reasoning effort.")
+            next_state["agent_model"] = default
         next_state["reasoning_effort"] = effort
     if assignment.get("agentModel"):
         # A daemon that cannot pass the model on would silently run the
