@@ -3678,6 +3678,8 @@
   "filters": {
     "clear_search": "清空搜索",
     "add_filter": "添加筛选",
+    "filter": "筛选",
+    "all": "全部",
     "display": "显示",
     "search_fields": "搜索筛选项…",
     "search_operators": "搜索条件…",
@@ -4227,6 +4229,7 @@
     "error": "无法创建智能体，请重试。"
   },
   "home": {
+    "decision": "需要你决定",
     "up_next": "接下来",
     "tier": {
       "paused": "待处理 · 运行已暂停",
@@ -4667,7 +4670,11 @@
     "evidence": "查看验证证据（{{count}}）",
     "follow_up": "追问 @{{target}}",
     "can_delegate_to": "可以委派给",
-    "settings_help": "默认可以将工作委派给所有符合条件的智能体，包括新建的智能体。关闭此选项可选择指定智能体。更改后立即保存。",
+    "settings_help": "取消勾选“所有符合条件的智能体”以选择指定智能体。确认后应用变更。",
+    "selected": "已选择 {{count}} 个智能体",
+    "none": "没有智能体可以接收委派的工作。",
+    "limit": "最多可选择 20 个智能体。",
+    "apply": "应用变更",
     "loading": "正在加载智能体…",
     "load_failed": "无法加载智能体，请刷新页面重试。",
     "no_targets": "在此计算机上创建另一个智能体以启用委派。",

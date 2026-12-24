@@ -33,6 +33,8 @@
    Send) keeps one flat hierarchy — selection is calm, action is loud. */
 .sidenav-btn.active,
 .sidenav-btn.active:hover {
+  --nav-label-weight: 600;
+
   background: var(--action-soft);
   border-color: transparent;
   color: var(--ink-1);
@@ -150,6 +152,7 @@
   clip-path: none;
   white-space: nowrap;
   font: var(--type-label);
+  font-weight: var(--nav-label-weight, 500);
   letter-spacing: var(--type-label-track);
   opacity: 1;
   text-align: left;

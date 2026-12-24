@@ -304,3 +304,7 @@
 .sec-nav--tabs .sec-nav-count { color: var(--ink-4); }
 
 .sec-nav--tabs .sec-nav-btn[data-active="true"] .sec-nav-count { color: var(--ink-3); }
+
+.sec-nav--tabs .sec-nav-btn[data-empty="true"] .sec-nav-count { display: none; }
+
+.sec-nav--tabs .sec-nav-btn[data-empty="true"]:not([data-active="true"]) { font-weight: 400; }

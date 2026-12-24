@@ -70,7 +70,6 @@ const tasksPath = (search = "") => `${hrefForRoute("backlog")}${search}`;
 const READY_PREVIEW = 3;
 const MINUTE_MS = 60_000;
 
-/** Home leads with live runs, then the ranked attention queue and upcoming work, ahead of personal stats. */
 export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskProjects, sessions, projects, nodes, onOpenThread, onOpenTaskRecord, dataStatus, setupProgress, onOpenOnboarding, onRefresh, onOpenRoutineRecord }: HomePageProps) {
   const { t, i18n } = useTranslation();
   const now = useMinuteClock();
@@ -107,7 +106,10 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
   const projectNames = useMemo(() => new Map(projects.map((project) => [project.id, project.name])), [projects]);
   const nodesById = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
   const projectRows = useMemo(() => homeProjects(projects, tasks, items, undefined, taskProjects), [items, projects, tasks, taskProjects]);
-  const running = useMemo(() => runningNow(sessions, nodes, userId), [nodes, sessions, userId]);
+  const running = useMemo(() => {
+    const awaitingDecision = new Set(items.flatMap(item => item.kind === "permission" ? [item.session.id] : []));
+    return runningNow(sessions, nodes, userId).filter(row => !awaitingDecision.has(row.session.id));
+  }, [items, nodes, sessions, userId]);
   const setup = useMemo(() => homeSetup(nodes, agents, userId), [agents, nodes, userId]);
   const finished = useMemo(() => recentlyFinished(tasks, userId), [tasks, userId]);
 
@@ -197,8 +199,12 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
             subtitle={dataStatus !== "ready" ? t(`home.plan.${dataStatus}`) : (
               <span className="home-brief">
                 <span className="home-brief-date">{todayFormatted}</span>
-                {summary.map(({ tone, text }) => (
-                  <span key={text} className="home-brief-status" data-tone={tone}>
+                {summary.map(({ tone, text }) => tone === "warn" ? (
+                  <a key={tone} className="home-brief-status" data-tone={tone} href="#home-attention">
+                    <i aria-hidden="true" />{text}
+                  </a>
+                ) : (
+                  <span key={tone} className="home-brief-status" data-tone={tone}>
                     <i aria-hidden="true" />{text}
                   </span>
                 ))}
@@ -218,22 +224,21 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
           ) : (
             <div className="home-board">
               <div className="home-slot-stack home-slot-queue">
-                {running.length > 0 ? (
-                  <RunningPanel
-                    rows={running}
-                    title={runTitle}
-                    agentName={runAgent}
-                    computerName={runComputer}
-                    elapsed={runningFor}
-                    hrefFor={(row) => threadPath(row.session.id)}
-                    onOpen={(row) => onOpenThread(row.session.id)}
-                    allHref={hrefForRoute("main")}
-                    onOpenAll={() => void navigateToAppPath(hrefForRoute("main"))}
-                  />
-                ) : null}
-
                 <HomeQueue
                   items={items}
+                  runningPanel={running.length > 0 ? (
+                    <RunningPanel
+                      rows={running}
+                      title={runTitle}
+                      agentName={runAgent}
+                      computerName={runComputer}
+                      elapsed={runningFor}
+                      hrefFor={(row) => threadPath(row.session.id)}
+                      onOpen={(row) => onOpenThread(row.session.id)}
+                      allHref={hrefForRoute("main")}
+                      onOpenAll={() => void navigateToAppPath(hrefForRoute("main"))}
+                    />
+                  ) : null}
                   contextLinks={hasJumpLinks ? (
                     <nav className="home-mobile-context" aria-label={t("home.plan.jump_to")}>
                       {upcoming.length ? <a href="#home-upcoming-title">{t("home.plan.upcoming_jump", { count: upcoming.length })}</a> : null}

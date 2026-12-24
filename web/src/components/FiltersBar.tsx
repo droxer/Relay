@@ -60,7 +60,7 @@ interface FiltersBarProps {
   /** How many filters Clear would clear; defaults to every filtered field. */
   clearableCount?: number;
   /** The list's arrangement after the search: the narrow-width group and sort
-   *  menus. A phone folds them behind one Display glyph. */
+   *  menus. A phone folds them into one Display button. */
   trailing?: ReactNode;
   /** Page controls riding the bar, after `trailing`; never folded. */
   actions?: ReactNode;
@@ -204,10 +204,12 @@ export function FiltersBar({
           onQueryChange={changeQuery}
           labels={labels}
           size="sm"
-          /* A phone's one-row toolbar cannot spare the label: at 390px it
-             cut the search placeholder off mid-word. The icon keeps the
-             accessible name. */
-          compactTrigger={phone}
+          compactTrigger={phone && rail}
+          trigger={phone && !rail ? (
+            <Button type="button" variant="outline" size="sm" className="px-2" aria-label={labels.addFilter}>
+              {t("filters.filter")}
+            </Button>
+          ) : undefined}
         />
       </FilterRuleMenuOptionsContext.Provider>
       {activeCount > 0 ? (
@@ -236,8 +238,6 @@ export function FiltersBar({
       {chips}
       <div className="backlog-filter-primary">
         {search}
-        {/* A phone keeps the toolbar to one row: the arrangement menus fold
-            behind a Display glyph instead of wrapping onto a second. */}
         {trailing && phone ? <FilterDisplayMenu>{trailing}</FilterDisplayMenu> : trailing}
         {actions}
       </div>
