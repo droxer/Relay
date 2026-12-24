@@ -476,10 +476,15 @@ for (const theme of ["light", "dark"] as const) {
           if (await page.locator(".sidenav-panel").getAttribute("data-expanded") === "false") await expand.click();
           const resources = page.locator(".sidenav-nav").getByRole("group", { name: "Resources" });
           const links = resources.getByRole("link");
-          await expect(links).toHaveCount(3);
-          await expect(links.nth(0)).toHaveAttribute("href", "/computers");
-          await expect(links.nth(1)).toHaveAttribute("href", "/skills");
-          await expect(links.nth(2)).toHaveAttribute("href", "/connections");
+          const enabled = process.env.NEXT_PUBLIC_RELAY_CHANNELS_ENABLED;
+          const channels = enabled === undefined
+            ? await resources.getByRole("link", { name: "Channels", exact: true }).count() > 0
+            : enabled === "1";
+          const paths = ["/computers", "/skills", "/connections", ...(channels ? ["/channels"] : [])];
+          await expect(links).toHaveCount(paths.length);
+          for (const [index, path] of paths.entries()) {
+            await expect(links.nth(index)).toHaveAttribute("href", path);
+          }
           await expect(links.nth(2)).toHaveAttribute("aria-current", "page");
         }
         await panel.locator(".connections-page-body").evaluate(el => { el.scrollTop = 0; });
