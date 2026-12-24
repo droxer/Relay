@@ -179,7 +179,7 @@ async function executeInWorkspace(
     // Work tools are restricted to this run's Computer or Project. Authority is checked by
     // the backend against the command identity and the requested resource.
     if (state.automation_report) {
-      if (!["codex", "claude", "pi"].includes(command.agent) || command.connections?.length) {
+      if (!["codex", "claude", "pi", "opencode", "antigravity"].includes(command.agent) || command.connections?.length) {
         throw new Error("Unsupported report runtime or connection grants.");
       }
       return await runInWorkspace(execution);

@@ -6,7 +6,9 @@ OPEN_LIMIT = 6
 INDEPENDENT_LIMIT = 12
 OPEN_ROUNDS = 2
 MAX_ROUNDS = 5
-RUNTIMES = ("codex", "claude", "pi")
+REPORT_RUNTIMES = ("codex", "claude", "pi")
+EXTENDED_RUNTIMES = ("opencode", "antigravity")
+RUNTIMES = REPORT_RUNTIMES + EXTENDED_RUNTIMES
 
 
 def discussion_stage(assignment: dict[str, Any]) -> str:

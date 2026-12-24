@@ -13,6 +13,7 @@ from typing import Any
 from ...core.computer_identity import computer_id
 from ...core.daemon_records import ComputerNotDispatchableError, ComputerRunCapacityError
 from ...core.models import AGENT_NAMES
+from ...core.discussion import EXTENDED_RUNTIMES
 from ..scheduling import node_accepts_run, normalize_run_capacity
 from ...core.workspace_scheduling import session_workspace_key, workspace_is_contended, workspace_key
 from ...core.daemon_capabilities import DAEMON_CAPABILITY_WORK_RESULTS, has_capability
@@ -286,6 +287,9 @@ class RunTargetValidationMixin(NodeBackendState):
             manifest = (request.get("collaboration") or {}).get("manifest") or {}
             if manifest.get("deliberation") and not has_capability(node, "automation-report"):
                 raise ValueError("Group discussions require a Computer with tool-free report support.")
+            if (manifest.get("deliberation") and assignment["executorKind"] in EXTENDED_RUNTIMES
+                    and not has_capability(node, "extended-discussion")):
+                raise ValueError("Upgrade the daemon to use OpenCode or Antigravity in group discussions.")
             if assignment.get("delegatedByAgentId") and not has_capability(node, DAEMON_CAPABILITY_WORK_RESULTS):
                 raise ValueError("Delegation requires a daemon with work-results support.")
             if snapshot.get("workContractVersion") == 1 and not has_capability(node, DAEMON_CAPABILITY_WORK_RESULTS):

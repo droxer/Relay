@@ -123,3 +123,29 @@ test("lost runtime frames block resume fallback and preserve the requested sessi
     assert.match(patch.agent_logs![0], /output line exceeded/i);
   }
 });
+
+test("Antigravity discussions expose only one successful headless reply", async () => {
+  const result = JSON.stringify({ event: "result", result: { status: "SUCCESS", response: "Final view" } });
+  const failed = JSON.stringify({ event: "result", result: { status: "ERROR", response: "Do not publish" } });
+  for (const frame of [result, failed, "", result + "\n" + result]) {
+    const raw = '{"event":"init","init":{"cwd":"private-path"}}\n' + frame;
+    let started = 0;
+    let rendered = "";
+    const patch = await runAgentNode("antigravity", { ...initialAgentState("Discuss"), automation_report: true }, {
+      onRuntimeStarted: () => { started++; },
+      sink: text => { rendered += text; },
+      execStream: async (_cmd, _args, options) => {
+        options?.stdoutRenderer?.(raw.slice(0, 12));
+        options?.stdoutRenderer?.(raw.slice(12));
+        return { exit_code: 0, stdout: raw, stderr: "" };
+      },
+    });
+    assert.equal(started, 1);
+    assert.equal(patch.last_exit_code, frame === result ? 0 : 1);
+    assert.doesNotMatch(patch.agent_logs![0], /private-path|Do not publish/);
+    if (frame === result) {
+      assert.match(rendered, /Final view/);
+      assert.match(patch.agent_logs![0], /"type":"text","part":\{"text":"Final view"/);
+    } else assert.equal(rendered, "");
+  }
+});

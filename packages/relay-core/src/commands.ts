@@ -352,6 +352,16 @@ function withSkillEnv(command: string, state: AgentState, allowedKey: string): s
 // OpenCode CLI. `opencode run --format json` prints the NDJSON stream that
 // OpenCodeStreamRenderer reads; the ACP adapter prints the same lines.
 export function buildOpenCodeCommand(state: AgentState, workspacePath?: string, _outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
+  if (state.automation_report) {
+    // A private server reads this turn's policy even when a shared service is running.
+    const permissions = [{ action: "*", resource: "*", effect: "deny" }];
+    const config = { agents: { "relay-discussion": { mode: "primary", description: "Discussion", permissions } } };
+    const argv = [...agentArgv("opencode"), "run", "--standalone", "--format", "json", "--agent", "relay-discussion"];
+    if (state.agent_model) argv.push("--model", state.agent_model);
+    if (!stageInput) argv.push("--", state.task_goal);
+    const run = shellCommand(argv, stageInput ? { stdinFile: stageInput(state.task_goal) } : undefined);
+    return runAsAgent(chainCommands([...envExports({ OPENCODE_CONFIG_CONTENT: JSON.stringify(config) }), run]), workspacePath);
+  }
   const prompt = withSkillInstructions(opencodeTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state);
   const launch = permissionPromptLaunch(state, "opencode-acp");
   if (launch) return buildOpenCodeAcpInvocation(connectionLaunch(state, launch), prompt, workspacePath, state.agent_model, stageInput);
@@ -398,6 +408,17 @@ function buildOpenCodeAcpInvocation(
 }
 
 export function buildAntigravityCommand(state: AgentState, workspacePath?: string, _outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
+  if (state.automation_report) {
+    // ACP cannot take per-session settings. Keep the deny rules local to this process.
+    const deny = ["read_file(*)", "write_file(*)", "read_url(*)", "execute_url(*)", "command(*)", "unsandboxed(*)", "mcp(*)"];
+    const argv = [...agentArgv("agy"), "--no-server", "--disable-slash-commands", "--output-format", "stream-json",
+      "--settings", JSON.stringify({ permissions: { deny } })];
+    if (state.agent_model) argv.push("--model", state.agent_model);
+    if (stageInput) argv.push("--input-format", "stream-json");
+    else argv.push("-p", state.task_goal);
+    const stdinFile = stageInput?.(JSON.stringify({ event: "user", message: { content: state.task_goal } }) + "\n");
+    return runAsAgent(shellCommand(argv, stdinFile ? { stdinFile } : undefined), workspacePath);
+  }
   const launch = state.permission_prompt && connectionLaunch(state, state.permission_prompt);
   if (launch?.adapter !== "antigravity-acp") throw new Error("Antigravity requires its ACP launcher.");
   const prompt = withResumeNote(withSkillInstructions(agentTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state), state);
