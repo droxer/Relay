@@ -161,13 +161,14 @@
   }
 
   .create-agent-runtime-option {
-    gap: var(--sp-2);
+    gap: var(--sp-1-5);
     min-height: var(--touch-target);
     padding-block: var(--sp-1-5);
-    padding-inline: var(--sp-2);
+    padding-inline: var(--sp-1-5);
   }
 
   .create-agent-runtime-option-name {
+    line-height: var(--leading-tight);
     overflow-wrap: anywhere;
     white-space: normal;
   }

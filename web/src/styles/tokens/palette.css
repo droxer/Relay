@@ -303,7 +303,8 @@ html:lang(zh-TW) {
    with Simplified takes its Traditional form in agent-authored text. */
 html:lang(zh-TW),
 html:lang(zh-Hant),
-html:lang(zh-HK) {
+html:lang(zh-HK),
+html:lang(zh-MO) {
   --font-cjk: "PingFang TC", "Microsoft JhengHei UI", "Microsoft JhengHei", "Noto Sans TC", "Noto Sans CJK TC";
 }
 

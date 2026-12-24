@@ -1,7 +1,7 @@
 /* Channels view — directory, first-run onboarding stage, and channel detail.
    Aligns with Relay's Lunar & Bronze (dark) + Framed Sheet (light) spec:
    --header-h inline PageHeader, --page-gutter body inset, flat hairline
-   surfaces, oklab --tone-tint/--tone-line washes, and Switzer/JetBrains Mono
+   surfaces, oklab --tone-tint/--tone-line washes, and Space Grotesk/Space Mono
    type tokens. */
 
 /* ── Route shell & scroll body ──────────────────────────────────────── */

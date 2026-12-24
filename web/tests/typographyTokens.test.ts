@@ -21,8 +21,8 @@ const readWebSource = (rel: string) => readStyleSource(path.join(repoRoot, "web"
 
 describe("local typography assets", () => {
   const VENDORED = [
-    ["Switzer-Variable-Latin.woff2", "ITF-FFL-Switzer.txt"],
-    ["JetBrainsMono-Variable-Latin.woff2", "OFL-JetBrainsMono.txt"],
+    ["SpaceGrotesk-Variable-Latin.woff2", "OFL-SpaceGrotesk.txt"],
+    ["SpaceMono-Regular-Latin.woff2", "OFL-SpaceMono.txt"],
   ] as const;
 
   it("ships each vendored face locally with its license", () => {
@@ -64,7 +64,7 @@ describe("local typography assets", () => {
       const code = readWebSource(file).replace(/\/\*[\s\S]*?\*\//g, "");
       assert.doesNotMatch(
         code,
-        /Geist|Space Grotesk|Space Mono|IBM Plex|Optimistic VF|Montserrat|Mona Sans|Noto Sans (?:SC |TC )?Variable|--font-app-cjk/,
+        /Geist|Switzer|JetBrains Mono|IBM Plex|Optimistic VF|Montserrat|Mona Sans|Noto Sans (?:SC |TC )?Variable|--font-app-cjk/,
         `${file} still references a retired family`,
       );
     }
@@ -167,34 +167,35 @@ describe("application typography roles", () => {
     }
   });
 
-  it("wires Switzer for the interface, JetBrains Mono for technical text, CJK by language", () => {
+  it("wires Space Grotesk for the interface, Space Mono for technical text, CJK by language", () => {
     const layout = readWebSource("app/layout.tsx");
     const palette = readWebSource("styles/tokens/palette.css");
 
     for (const [face, variable] of [
-      ["Switzer-Variable-Latin.woff2", "--font-app-sans"],
-      ["JetBrainsMono-Variable-Latin.woff2", "--font-app-mono"],
+      ["SpaceGrotesk-Variable-Latin.woff2", "--font-app-sans"],
+      ["SpaceMono-Regular-Latin.woff2", "--font-app-mono"],
     ]) {
       assert.match(layout, new RegExp(`src:\\s*["']\\./fonts/${face.replace(/\./g, "\\.")}["']`));
       assert.match(layout, new RegExp(`variable:\\s*["']${variable}["']`));
     }
     assert.match(layout, /className=\{`\$\{appSans\.variable\} \$\{appMono\.variable\}`\}/);
 
-    // Switzer, then platform system UI faces (SF Pro / Roboto), then legacy
-    // fallbacks and CJK; the color-emoji faces close the stack.
+    // Space Grotesk, then Latin-only Arial/Helvetica Neue, then locale-selected
+    // --font-cjk ahead of system-ui (so macOS/iOS system-ui cannot shadow
+    // <html lang> CJK choices); the color-emoji faces close the stack.
     assert.match(
       palette,
-      /--font-sans:\s*var\(--font-app-sans\),\s*"Switzer",\s*system-ui,\s*-apple-system,\s*BlinkMacSystemFont,/,
+      /--font-sans:\s*var\(--font-app-sans\),\s*"Space Grotesk",\s*Arial,\s*"Helvetica Neue",\s*var\(--font-cjk\),\s*system-ui,/,
     );
     assert.match(palette, /--font-sans:[^;]*sans-serif,\s*"Apple Color Emoji",\s*"Segoe UI Emoji",\s*"Segoe UI Symbol",\s*"Noto Color Emoji";/);
-    assert.match(palette, /--font-mono:\s*var\(--font-app-mono\),\s*"JetBrains Mono",\s*ui-monospace,[^;]*var\(--font-cjk\),\s*monospace;/);
+    assert.match(palette, /--font-mono:\s*var\(--font-app-mono\),\s*"Space Mono",\s*ui-monospace,[^;]*var\(--font-cjk\),\s*monospace;/);
     assert.match(palette, /--font-display:\s*var\(--font-sans\);/);
 
-    // Simplified faces by default, Traditional under zh-TW / zh-Hant / zh-HK.
+    // Simplified faces by default, Traditional under zh-TW / zh-Hant / zh-HK / zh-MO.
     assert.match(palette, /:root\s*\{[\s\S]*?--font-cjk:\s*"PingFang SC",\s*"Hiragino Sans GB",\s*"Microsoft YaHei UI"/);
     assert.match(
       palette,
-      /html:lang\(zh-TW\),\s*html:lang\(zh-Hant\),\s*html:lang\(zh-HK\)\s*\{\s*--font-cjk:\s*"PingFang TC",\s*"Microsoft JhengHei UI",\s*"Microsoft JhengHei",\s*"Noto Sans TC"/,
+      /html:lang\(zh-TW\),\s*html:lang\(zh-Hant\),\s*html:lang\(zh-HK\),\s*html:lang\(zh-MO\)\s*\{\s*--font-cjk:\s*"PingFang TC",\s*"Microsoft JhengHei UI",\s*"Microsoft JhengHei",\s*"Noto Sans TC"/,
     );
   });
 
@@ -259,8 +260,8 @@ describe("application typography roles", () => {
     // display sizes (eveland.ai runs -0.03 to -0.075em), well past what the
     // platform faces apply on their own. The 16px title tier take a
     // smaller step, so they do not crowd smaller headings.
-    assert.match(palette, /--track-display:\s*-0\.03em;/);
-    assert.match(palette, /--track-title:\s*-0\.02em;/);
+    assert.match(palette, /--track-display:\s*-0\.02em;/);
+    assert.match(palette, /--track-title:\s*-0\.015em;/);
     // Caps tracking is NOT solid any more. The source system sets its uppercase
     // captions solid because it sets them at 700, where stroke weight holds the
     // caps apart; --type-micro runs 500 here, so the track has to do that work
@@ -395,7 +396,7 @@ describe("application typography roles", () => {
     assert.match(localeBlock, /--leading-normal:\s*1\.7;/);
     // Traditional Chinese swaps --font-cjk to the TC faces; sans and mono
     // both end in it, so Han resolves to TC in both.
-    const traditionalBlock = palette.match(/html:lang\(zh-HK\)\s*\{([^}]*)\}/s)?.[1] ?? "";
+    const traditionalBlock = palette.match(/html:lang\(zh-MO\)\s*\{([^}]*)\}/s)?.[1] ?? "";
     assert.match(traditionalBlock, /--font-cjk:[^;]*"Noto Sans CJK TC"/);
 
     const eyebrowRule = base.match(/\.eyebrow\s*\{([^}]*)\}/)?.[1] ?? "";

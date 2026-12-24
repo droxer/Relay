@@ -12,8 +12,7 @@
   font-family: var(--font-mono);
   font-feature-settings: var(--font-features), "tnum" 1;
   font-variant-numeric: tabular-nums;
-  /* Code stays at 400 by default (Relay type table); JetBrains Mono also ships
-     500/600 for syntax and terminal emphasis where needed. */
+  /* Code stays at 400 (Relay type table, matching Space Mono Regular). */
   font-weight: 400;
   /* A monospace face is chosen for its fixed advance — tightening it is
      self-defeating, and these are strings an operator may need to compare
