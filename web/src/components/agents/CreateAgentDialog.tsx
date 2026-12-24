@@ -147,7 +147,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
     [nodeLikes, computerId, executorKind],
   );
   const model = (canSelectModel || bot?.executorKind === executorKind) && executorKind && modelPick.kind === executorKind ? modelPick.model : "";
-  const efforts = executorKind === "codex" ? computerEfforts(nodeLikes, computerId, model) : [];
+  const efforts = executorKind ? computerEfforts(nodeLikes, computerId, executorKind, model) : [];
   const modelProblem = modelIdProblem(model);
 
   const hasUnsavedChanges = project ? (
@@ -411,7 +411,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
                   value={model}
                   onChange={(next) => {
                     setModelPick({ kind: executorKind, model: next });
-                    if (!computerEfforts(nodeLikes, computerId, next).includes(effort)) setEffort("");
+                    if (!computerEfforts(nodeLikes, computerId, executorKind, next).includes(effort)) setEffort("");
                     clearFieldError("model");
                   }}
                   labelId={modelLabelId}
@@ -422,7 +422,9 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
                 />
               </Field>
             ) : null}
-            <ReasoningEffortField options={efforts} value={effort} onChange={setEffort} disabled={isBusy} />
+            {executorKind ? (
+              <ReasoningEffortField options={efforts} value={effort} onChange={setEffort} disabled={isBusy} />
+            ) : null}
             <Field
               label={t("role_levels.label")}
               labelId={roleLevelLabelId}

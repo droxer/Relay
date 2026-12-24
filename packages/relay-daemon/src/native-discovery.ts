@@ -69,6 +69,7 @@ switch (agent) {
 
   case 'opencode': {
     const help = await cli(['models', '--help'], 2000);
+    emit('help', help);
     const flag = help.includes('--refresh') ? '--refresh' : help.includes('--standalone') ? '--standalone' : undefined;
     const fresh = flag ? await cli(['models', flag], 5000) : '';
     emit('list', fresh || await cli(['models']));

@@ -48,6 +48,9 @@ function reportCommand(agent: "codex" | "claude" | "pi", state: AgentState, work
   }
   const model = runtimeModel(state.agent_model, agent === "codex" ? openaiModel : agent === "claude" ? anthropicModel : piModel);
   if (model) args.push("--model", model);
+  if (agent !== "codex" && state.reasoning_effort) {
+    args.push(agent === "pi" ? "--thinking" : "--effort", state.reasoning_effort);
+  }
   const stdinFile = stage?.(state.task_goal);
   if (!stdinFile) args.push(state.task_goal);
   else if (agent === "codex") args.push("-");
@@ -150,6 +153,7 @@ function buildClaudeInvocation(
     "stream-json",
     "--include-partial-messages",
   ];
+  if (state.reasoning_effort) argv.push("--effort", state.reasoning_effort);
   const model = runtimeModel(state.agent_model, anthropicModel);
   if (model) argv.push("--model", model);
   const resume = resumeId(state);
@@ -287,7 +291,7 @@ export function buildPiCommand(state: AgentState, workspacePath?: string, output
   if (state.automation_report) return reportCommand("pi", state, workspacePath, stageInput);
   const launch = state.connection_tools ? state.permission_prompt : permissionPromptLaunch(state, "pi-extension");
   if (state.connection_tools && launch?.adapter !== "pi-extension") throw new Error("Pi needs the Connections extension.");
-  return buildPiInvocation(piTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state.skill_paths, workspacePath, state.agent_model, launch && connectionLaunch(state, launch), outputMode, stageInput);
+  return buildPiInvocation(piTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state.skill_paths, workspacePath, state.agent_model, launch && connectionLaunch(state, launch), outputMode, stageInput, state.reasoning_effort);
 }
 /**
  * Pi has no permission system, so a run that asks a person loads the Pi
@@ -304,8 +308,10 @@ function buildPiInvocation(
   launch?: PermissionPromptLaunch,
   outputMode?: PiOutputMode,
   stageInput?: StageAgentInput,
+  effort?: string,
 ): string {
   const argv = [...agentArgv("pi"), "--no-session"];
+  if (effort) argv.push("--thinking", effort);
   if (launch) argv.push("--extension", launch.args[0]);
   if (skillPaths !== undefined) {
     argv.push("--no-skills");
@@ -353,26 +359,28 @@ function withSkillEnv(command: string, state: AgentState, allowedKey: string): s
 // OpenCode CLI. `opencode run --format json` prints the NDJSON stream that
 // OpenCodeStreamRenderer reads; the ACP adapter prints the same lines.
 export function buildOpenCodeCommand(state: AgentState, workspacePath?: string, _outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
+  const selectedModel = state.reasoning_effort && state.agent_model
+    ? `${state.agent_model}#${state.reasoning_effort}` : state.agent_model;
   if (state.automation_report) {
     // A private server reads this turn's policy even when a shared service is running.
     const permissions = [{ action: "*", resource: "*", effect: "deny" }];
     const config = { agents: { "relay-discussion": { mode: "primary", description: "Discussion", permissions } } };
     const argv = [...agentArgv("opencode"), "run", "--standalone", "--format", "json", "--agent", "relay-discussion"];
-    if (state.agent_model) argv.push("--model", state.agent_model);
+    if (selectedModel) argv.push("--model", selectedModel);
     if (!stageInput) argv.push("--", state.task_goal);
     const run = shellCommand(argv, stageInput ? { stdinFile: stageInput(state.task_goal) } : undefined);
     return runAsAgent(chainCommands([...envExports({ OPENCODE_CONFIG_CONTENT: JSON.stringify(config) }), run]), workspacePath);
   }
   const prompt = withSkillInstructions(opencodeTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state);
   const launch = permissionPromptLaunch(state, "opencode-acp");
-  if (launch) return buildOpenCodeAcpInvocation(connectionLaunch(state, launch), prompt, workspacePath, state.agent_model, stageInput);
+  if (launch) return buildOpenCodeAcpInvocation(connectionLaunch(state, launch), prompt, workspacePath, state.agent_model, stageInput, state.reasoning_effort);
   // `opencode run` never waits for an answer: a tool that needs approval
   // hangs the run. A native local run must reach the adapter, so without one
   // the run is refused here rather than started headless.
   if (!trustedExecution()) {
     throw new Error("OpenCode cannot ask a person on this run: its permission adapter is not attached.");
   }
-  return buildOpenCodeRunInvocation(prompt, workspacePath, state.agent_model, stageInput, state.connection_tools);
+  return buildOpenCodeRunInvocation(prompt, workspacePath, selectedModel, stageInput, state.connection_tools);
 }
 
 /** Trusted runs only: `--auto` approves every tool that is not explicitly denied. */
@@ -399,8 +407,10 @@ function buildOpenCodeAcpInvocation(
   workspacePath?: string,
   pinnedModel?: string,
   stageInput?: StageAgentInput,
+  effort?: string,
 ): string {
   const argv = [launch.command, ...launch.args, "--cwd", workspacePath ?? agentWorkspacePath()];
+  if (effort) argv.push("--effort", effort);
   const model = runtimeModel(pinnedModel, () => undefined);
   if (model) argv.push("--model", model);
   if (stageInput) argv.push("--prompt-file", stageInput(prompt));
@@ -409,12 +419,15 @@ function buildOpenCodeAcpInvocation(
 }
 
 export function buildAntigravityCommand(state: AgentState, workspacePath?: string, _outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
+  // ACP selects Antigravity effort through the catalog's full model ID.
+  const selectedModel = state.reasoning_effort && state.agent_model
+    ? state.agent_model.replace(/-(none|low|medium|high|xhigh|max)$/, `-${state.reasoning_effort}`) : state.agent_model;
   if (state.automation_report) {
     // ACP cannot take per-session settings. Keep the deny rules local to this process.
     const deny = ["read_file(*)", "write_file(*)", "read_url(*)", "execute_url(*)", "command(*)", "unsandboxed(*)", "mcp(*)"];
     const argv = [...agentArgv("agy"), "--no-server", "--disable-slash-commands", "--output-format", "stream-json",
       "--settings", JSON.stringify({ permissions: { deny } })];
-    if (state.agent_model) argv.push("--model", state.agent_model);
+    if (selectedModel) argv.push("--model", selectedModel);
     if (stageInput) argv.push("--input-format", "stream-json");
     else argv.push("-p", state.task_goal);
     const stdinFile = stageInput?.(JSON.stringify({ event: "user", message: { content: state.task_goal } }) + "\n");
@@ -426,7 +439,7 @@ export function buildAntigravityCommand(state: AgentState, workspacePath?: strin
   const argv = [launch.command, ...launch.args, "--cwd", workspacePath ?? agentWorkspacePath()];
   if (stageInput) argv.push("--prompt-file", stageInput(prompt));
   else argv.push("--prompt", prompt);
-  if (state.agent_model) argv.push("--model", state.agent_model);
+  if (selectedModel) argv.push("--model", selectedModel);
   const resume = resumeId(state);
   if (resume) argv.push("--resume", resume);
   if (trustedExecution()) argv.push("--trusted");
@@ -442,6 +455,7 @@ export function buildGrokCommand(state: AgentState, workspacePath?: string, _out
   if (stageInput) argv.push("--prompt-file", stageInput(prompt));
   else argv.push("--prompt", prompt);
   if (state.agent_model) argv.push("--model", state.agent_model);
+  if (state.reasoning_effort) argv.push("--effort", state.reasoning_effort);
   const resume = resumeId(state);
   if (resume) argv.push("--resume", resume);
   if (trustedExecution()) argv.push("--trusted");

@@ -1,3 +1,4 @@
+import { buildGrokCommand, buildAntigravityCommand } from "../src/commands.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -105,3 +106,15 @@ test("Codex passes effort independently of the model on local and managed runs",
     assert.match(buildCodexCommand({ ...pinned, reasoning_effort: "xhigh" }), /model_reasoning_effort="xhigh"/);
   });
 });
+
+test("effort reaches runtime flags and model variants", () => withEnv(MANAGED_ENV, () => {
+  const state = { ...pinned, reasoning_effort: "high" };
+  assert.match(buildClaudeCommand(state), /--effort'? '?high/);
+  assert.match(buildPiCommand(state), /--thinking'? '?high/);
+  assert.match(buildOpenCodeCommand(state), /pinned-model#high/);
+  const launch = { command: "node", args: ["adapter"], env: {} };
+  assert.match(buildGrokCommand({ ...state, permission_prompt: { ...launch, adapter: "grok-acp" } }), /--effort'? '?high/);
+  const agy = { ...state, agent_model: "gemini-4-neon-low", permission_prompt: { ...launch, adapter: "antigravity-acp" as const } };
+  assert.match(buildAntigravityCommand(agy), /gemini-4-neon-high/);
+  assert.match(buildAntigravityCommand({ ...agy, reasoning_effort: undefined }), /gemini-4-neon-low/);
+}));

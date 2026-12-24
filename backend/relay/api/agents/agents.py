@@ -510,7 +510,7 @@ def _agent_with_placements(
         "canSelectModel": _can_select_model(runtime_nodes),
         "customModelEndpoint": _custom_model_endpoint(agent, runtime_nodes),
         "availableModels": _available_models(agent, runtime_nodes),
-        **({"reasoningEfforts": _reasoning_efforts(runtime_nodes)} if agent.get("executorKind") == "codex" else {}),
+        "reasoningEfforts": _reasoning_efforts(runtime_nodes, agent["executorKind"]),
     }
 
 
@@ -526,13 +526,13 @@ def _runtime_nodes(
     return [node for node_id, node in nodes.items() if node_id in node_ids]
 
 
-def _reasoning_efforts(nodes: list[dict[str, Any]]) -> dict[str, list[str]]:
+def _reasoning_efforts(nodes: list[dict[str, Any]], kind: str) -> dict[str, list[str]]:
     """Only offer levels supported on every placement, including the default model."""
     catalogs = []
     for node in nodes:
         if not has_capability(node, DAEMON_CAPABILITY_REASONING_EFFORT):
             return {}
-        catalogs.append((node.get("agentDetails") or {}).get("codex", {}).get("reasoningEfforts", {}))
+        catalogs.append((node.get("agentDetails") or {}).get(kind, {}).get("reasoningEfforts", {}))
     if not catalogs:
         return {}
     return {

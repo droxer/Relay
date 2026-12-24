@@ -322,7 +322,9 @@ export interface DaemonNodeRegistration {
   customModelEndpoints?: AgentName[];
   /** Model ids each runtime itself offers on this node, in the runtime's order. */
   agentModels?: Partial<Record<AgentName, string[]>>;
-  /** Supported reasoning effort levels keyed by Codex model id. */
+  /** Reasoning effort levels keyed by runtime and model ID. */
+  agentReasoningEfforts?: Partial<Record<AgentName, Record<string, string[]>>>;
+  /** Compatibility with control planes that support only Codex effort. */
   codexReasoningEfforts?: Record<string, string[]>;
   /** Model id configured as each runtime's default, when discoverable. */
   agentDefaultModels?: Partial<Record<AgentName, string>>;

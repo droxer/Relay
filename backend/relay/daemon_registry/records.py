@@ -312,20 +312,30 @@ def agent_registration_state(
         if agents[agent] == "ready" and agent not in custom_endpoints and isinstance(usage, dict):
             if subscription_usage := _subscription_usage(usage.get(agent)):
                 details.setdefault(agent, {})["subscriptionUsage"] = subscription_usage
-    raw_efforts = payload.get("codexReasoningEfforts")
-    if agents.get("codex") == "ready" and "codex" not in custom_endpoints and isinstance(raw_efforts, dict):
-        models = agent_models_state(payload).get("codex", [])
+    catalogs = payload.get("agentReasoningEfforts")
+    available = agent_models_state(payload)
+    defaults = agent_default_models_state(payload)
+    for kind, allowed in REASONING_EFFORTS.items():
+        raw_efforts = catalogs.get(kind) if isinstance(catalogs, dict) else None
+        if kind == "codex":
+            if kind in custom_endpoints:
+                continue
+            raw_efforts = raw_efforts or payload.get("codexReasoningEfforts")
+        if agents.get(kind) != "ready" or not isinstance(raw_efforts, dict):
+            continue
+        models = available.get(kind, [])
         efforts = {
-            model: [level for level in REASONING_EFFORTS if level in levels]
+            model: [level for level in allowed if level in levels]
             for model in models if isinstance(levels := raw_efforts.get(model), list)
         }
         if efforts:
-            default = agent_default_models_state(payload).get("codex")
-            # Without a configured default, offer only levels common to every candidate.
-            efforts[""] = efforts.get(default, []) if default else [
-                level for level in REASONING_EFFORTS if all(level in efforts.get(model, []) for model in models)
-            ]
-            details.setdefault("codex", {})["reasoningEfforts"] = efforts
+            default = defaults.get(kind)
+            # Variant-based CLIs need a concrete model to select a level.
+            if default or kind in ("antigravity", "opencode"):
+                efforts[""] = efforts.get(default or "", [])
+            else:
+                efforts[""] = [level for level in allowed if all(level in efforts.get(m, []) for m in models)]
+            details.setdefault(kind, {})["reasoningEfforts"] = efforts
     return agents, details
 
 

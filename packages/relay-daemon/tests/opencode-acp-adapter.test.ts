@@ -37,7 +37,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
       if (process.env.FAKE_OPENCODE_HANG_INIT) { log({ startup: "initialize" }); return; }
       return send({ id: message.id, result: { protocolVersion: 1, agentInfo: { name: "OpenCode", version: "2.2.0" } } });
     case "session/new": return send({ id: message.id, result: { sessionId } });
-    case "session/set_config_option": log({ model: message.params.value }); return send({ id: message.id, result: { configOptions: [] } });
+    case "session/set_config_option": log({ [message.params.configId]: message.params.value }); return send({ id: message.id, result: { configOptions: [] } });
     case "session/prompt":
       promptId = message.id;
       if (process.env.FAKE_OPENCODE_HANG) { log({ startup: "prompt" }); return; }
@@ -73,7 +73,7 @@ interface Captured {
 
 async function run(
   behavior: "allow" | "deny",
-  { model, signal, hang, hangInit, startupTimeoutMs }: { model?: string; signal?: AbortSignal; hang?: boolean; hangInit?: boolean; startupTimeoutMs?: number } = {},
+  { model, effort, signal, hang, hangInit, startupTimeoutMs }: { model?: string; effort?: string; signal?: AbortSignal; hang?: boolean; hangInit?: boolean; startupTimeoutMs?: number } = {},
 ): Promise<Captured> {
   const logPath = join(root, `log-${++runCount}.jsonl`);
   let stdout = "";
@@ -84,7 +84,7 @@ async function run(
     return behavior === "allow" ? { behavior: "allow" } : { behavior: "deny", message: "no" };
   };
   const code = await runOpenCodeAcp(
-    { opencodeCommand: fakeOpenCode, cwd: root, prompt: "do the thing", ...(model ? { model } : {}) },
+    { opencodeCommand: fakeOpenCode, cwd: root, prompt: "do the thing", ...(model ? { model } : {}), effort },
     {
       stdout: { write: (text: string) => { stdout += text; } },
       stderr: { write: (text: string) => { stderr += text; } },
@@ -192,6 +192,13 @@ describe("OpenCode ACP adapter", () => {
     assert.equal(state.status, "error");
     assert.equal(state.error, "denied");
     assert.equal(state.output, undefined);
+  });
+
+  it("selects effort after setting the model", async () => {
+    const result = await run("allow", { model: "provider/model", effort: "high" });
+    assert.deepEqual(result.log.filter(entry => "model" in entry || "effort" in entry), [
+      { model: "provider/model" }, { effort: "high" },
+    ]);
   });
 
   it("selects the pinned model before the prompt", async () => {

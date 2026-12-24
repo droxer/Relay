@@ -17,7 +17,14 @@ MODEL_ID_MAX_LENGTH = 128
 _MODEL_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@\[\]+-]*$")
 
 
-REASONING_EFFORTS = ("low", "medium", "high", "xhigh", "max", "ultra", "persistent")
+REASONING_EFFORTS = {
+    "codex": ("low", "medium", "high", "xhigh", "max", "ultra", "persistent"),
+    "claude": ("low", "medium", "high", "xhigh", "max"),
+    "pi": ("off", "minimal", "low", "medium", "high", "xhigh", "max"),
+    "grok": ("minimal", "low", "medium", "high", "xhigh"),
+    "opencode": ("low", "medium", "high"),
+    "antigravity": ("none", "low", "medium", "high", "xhigh", "max"),
+}
 
 
 def normalize_model_policy(value: dict[str, Any], executor_kind: str = "") -> dict[str, Any]:
@@ -29,7 +36,7 @@ def normalize_model_policy(value: dict[str, Any], executor_kind: str = "") -> di
     policy = {}
     if "reasoningEffort" in value:
         effort = value["reasoningEffort"]
-        if executor_kind != "codex" or effort not in REASONING_EFFORTS:
+        if effort not in REASONING_EFFORTS.get(executor_kind, ()):
             raise ValueError("Unsupported modelPolicy.reasoningEffort for this runtime.")
         policy["reasoningEffort"] = effort
     model = value.get("model")
@@ -65,6 +72,20 @@ def policy_model(agent: dict[str, Any]) -> str | None:
     policy = agent.get("modelPolicy")
     model = policy.get("model") if isinstance(policy, dict) else None
     return model if isinstance(model, str) and model else None
+
+
+def supports_assignment_effort(node: dict[str, Any], assignment: dict[str, Any]) -> bool:
+    """The model catalog also signals runtime support on older Codex-only daemons."""
+    effort = assignment.get("agentReasoningEffort")
+    if not effort:
+        return True
+    kind = assignment["executorKind"]
+    catalog = (node.get("agentDetails") or {}).get(kind, {}).get("reasoningEfforts", {})
+    levels = catalog.get(assignment.get("agentModel") or "")
+    if levels is None and kind == "codex":
+        # Preserve existing pins during startup or when a custom endpoint has no catalog.
+        return effort in REASONING_EFFORTS["codex"]
+    return effort in REASONING_EFFORTS.get(kind, ()) and effort in (levels or [])
 
 
 def assignment_model_policy(agent: dict[str, Any]) -> dict[str, str]:

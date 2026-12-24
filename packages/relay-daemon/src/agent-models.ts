@@ -125,6 +125,7 @@ const MODEL_SOURCES: Record<AgentName, readonly string[]> = {
   opencode: [
     "if command -v opencode >/dev/null 2>&1; then",
     `  help=$(${boundedModelCommand("opencode", ["models", "--help"], 2_000)} 2>/dev/null)`,
+    '  printf "%s" "$help" | emit help',
     '  case "$help" in',
     `    *--refresh*) models=$(${boundedModelCommand("opencode", ["models", "--refresh"], 5_000)} 2>/dev/null) || models=$(opencode models 2>/dev/null);;`,
     `    *--standalone*) models=$(${boundedModelCommand("opencode", ["models", "--standalone"], 5_000)} 2>/dev/null) || models=$(opencode models 2>/dev/null);;`,
@@ -163,10 +164,13 @@ export async function discoverAgentModels(
   timeoutMs = DEFAULT_MODEL_DISCOVERY_TIMEOUT_MS,
   providerLists: ProviderListMemory = new Map(),
   defaultModels: Partial<Record<AgentName, string>> = {},
-  reasoningEfforts: Record<string, string[]> = {},
+  reasoningEfforts: Partial<Record<AgentName, Record<string, string[]>>> = {},
 ): Promise<Partial<Record<AgentName, string[]>>> {
   if (signal?.aborted) return {};
-  for (const agent of agents) delete defaultModels[agent];
+  for (const agent of agents) {
+    delete defaultModels[agent];
+    delete reasoningEfforts[agent];
+  }
   const customEndpoints = new Set(customModelEndpointAgents());
   const entries = await Promise.all(agents.map(async (agent) => {
     const timeoutSignal = AbortSignal.timeout(timeoutMs);
@@ -203,14 +207,43 @@ export async function discoverAgentModels(
       if (configuredDefault && validModels([configuredDefault]).length) defaultModels[agent] = configuredDefault;
       const fresh = providerListText(stdout);
       if (fresh) providerLists.set(providerKey, fresh);
-      return [agent, parseAgentModels(agent, stdout, providerLists.get(providerKey), {
-        customEndpoint: customEndpoints.has(agent), reasoningEfforts,
-      })] as const;
+      const levels: Record<string, string[]> = {};
+      const models = parseAgentModels(agent, stdout, providerLists.get(providerKey), {
+        customEndpoint: customEndpoints.has(agent), reasoningEfforts: levels,
+      });
+      if (agent !== "codex" && agent !== "pi") {
+        const available = new Set(models);
+        const help = records.find(record => record.source === "help")?.text ?? "";
+        for (const model of models) levels[model] = runtimeEfforts(agent, model, available, help);
+      }
+      reasoningEfforts[agent] = levels;
+      return [agent, models] as const;
     } catch {
       return [agent, []] as const;
     }
   }));
   return Object.fromEntries(entries.filter(([, models]) => models.length > 0));
+}
+
+/** Runtime controls are requests. Providers can further limit a model's budget. */
+function runtimeEfforts(agent: Exclude<AgentName, "codex" | "pi">, model: string, models: Set<string>, help: string): string[] {
+  const common = ["low", "medium", "high"];
+  switch (agent) {
+    case "claude": {
+      const option = help.match(/--effort\b[\s\S]*?(?=\n\s*--|$)/)?.[0] ?? "";
+      const words = option.toLowerCase().split(/[^a-z]+/);
+      return [...common, "xhigh", "max"].filter(level => words.includes(level));
+    }
+    case "grok": return ["minimal", ...common, "xhigh"];
+    // OpenCode v2 supports #variant and the ACP effort option.
+    case "opencode": return help.includes("--standalone") ? common : [];
+    case "antigravity": {
+      const levels = ["none", ...common, "xhigh", "max"];
+      const base = model.slice(0, model.lastIndexOf("-"));
+      if (!levels.some(level => model === `${base}-${level}`)) return [];
+      return levels.filter(level => models.has(`${base}-${level}`));
+    }
+  }
 }
 
 /** A complete provider response, including an authoritative empty list. */
@@ -249,7 +282,7 @@ export function parseAgentModels(
     case "codex":
       return validModels(texts("catalog").flatMap(text => codexCatalogModels(text, reasoningEfforts)));
     case "pi":
-      return validModels(texts("list").flatMap(piListedModels));
+      return validModels(texts("list").flatMap(text => piListedModels(text, reasoningEfforts)));
     case "opencode":
       return validModels(texts("list").flatMap(openCodeListedModels));
     case "antigravity":
@@ -409,16 +442,21 @@ export function codexCatalogModels(tokens: string, efforts?: Record<string, stri
 }
 
 /** Pi's `provider  model  context …` table, as the `provider/model` ids `--model` takes. */
-export function piListedModels(text: string): string[] {
+export function piListedModels(text: string, efforts?: Record<string, string[]>): string[] {
   const models: string[] = [];
   let inTable = false;
   for (const line of text.split(/\r?\n/)) {
-    const [provider, model] = line.trim().split(/\s+/);
+    const [provider, model, , , thinking] = line.trim().split(/\s+/);
     if (!inTable) {
       inTable = provider === "provider" && model === "model";
       continue;
     }
-    if (provider && model) models.push(`${provider}/${model}`);
+    if (!provider || !model) continue;
+    const id = `${provider}/${model}`;
+    models.push(id);
+    if (efforts && validModels([id]).length) {
+      efforts[id] = thinking === "yes" ? ["off", "minimal", "low", "medium", "high", "xhigh", "max"] : [];
+    }
   }
   return models;
 }

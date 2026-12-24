@@ -18,8 +18,9 @@ export interface NodeLike {
   capabilities?: readonly string[];
   /** Runtimes whose model calls go to a custom endpoint on this node. */
   customModelEndpoints?: readonly string[];
+  /** Model-specific effort levels reported by each runtime on this node. */
+  agentDetails?: Readonly<Record<string, { reasoningEfforts?: Record<string, string[]> } | undefined>>;
   /** Model ids each runtime itself reports on this node. */
-  reasoningEfforts?: Record<string, string[]>;
   agentModels?: Readonly<Record<string, readonly string[] | undefined>>;
   status?: string;
 }
@@ -97,10 +98,10 @@ function liveRunners(nodes: NodeLike[], target: string, kind: string) {
     && !(node.disabledAgents ?? []).includes(kind));
 }
 
-export function computerEfforts(nodes: NodeLike[], target: string, model: string): string[] {
-  const runners = liveRunners(nodes, target, "codex");
+export function computerEfforts(nodes: NodeLike[], target: string, kind: string, model: string): string[] {
+  const runners = liveRunners(nodes, target, kind);
   const options = runners.map(node => node.capabilities?.includes("reasoning-effort")
-    ? effortOptions(node.reasoningEfforts, model) : []);
+    ? effortOptions(node.agentDetails?.[kind]?.reasoningEfforts, model) : []);
   return (options[0] ?? []).filter(level => options.every(levels => levels.includes(level)));
 }
 

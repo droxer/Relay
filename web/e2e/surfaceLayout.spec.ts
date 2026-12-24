@@ -907,6 +907,35 @@ test("mobile composer keeps agent identity and permission mode compact while run
 });
 
 for (const touch of [false, true]) {
+  for (const executorKind of ["claude", "pi", "antigravity", "opencode", "grok"]) {
+    test(`Edit profile offers ${executorKind} reasoning effort ${touch ? "touch" : "desktop"}`, async ({ browser }) => {
+      const agent = {
+        id: "thinker", displayName: "Architect", executorKind, availability: "ready", enabled: true,
+        version: 1, supervisorUserId: USER.id, skillPolicy: {}, toolPolicy: {}, placements: [],
+        modelPolicy: { model: "example" }, reasoningEfforts: { example: ["low", "high"] },
+      };
+      const page = await openPage(browser, `/agents/${agent.id}`, touch, undefined, undefined, { agents: [agent], agent });
+      try {
+        const fact = page.locator(".record-band-cell").filter({ hasText: "Reasoning effort" }).locator("dd");
+        await expect(fact).toHaveText("Runtime default");
+        await page.locator(".agent-personality-edit-action").click();
+        await page.getByRole("combobox", { name: "Reasoning effort" }).click();
+        await expect(page.getByRole("option")).toHaveText(["Runtime default", "Low", "High"]);
+        await page.getByRole("option", { name: "High", exact: true }).click();
+        const patch = page.waitForRequest(req => req.method() === "PATCH" && req.url().endsWith("/agents/thinker"));
+        await page.route("**/agents/thinker", route => {
+          if (route.request().method() === "PATCH") Object.assign(agent, route.request().postDataJSON());
+          return route.fulfill({ json: { agent } });
+        });
+        await page.locator(".agent-personality-editor button[type=submit]").click();
+        expect((await patch).postDataJSON()).toEqual({ modelPolicy: { model: "example", reasoningEffort: "high" } });
+        await expect(fact).toHaveText("High");
+      } finally {
+        await page.context().close();
+      }
+    });
+  }
+
   test(`Agent profile shows and edits reasoning effort ${touch ? "touch" : "desktop"}`, async ({ browser }) => {
     const agent = {
       id: "thinker", displayName: "Architect", executorKind: "codex", availability: "ready", enabled: true,
@@ -951,7 +980,11 @@ for (const touch of [false, true]) {
   test(`new agent exposes runtime model choices ${touch ? "touch" : "desktop"}`, async ({ browser }) => {
     const page = await openPage(browser, "/agents", touch, undefined, undefined, {
       nodes: [{ ...computer, capabilities: ["agent-model", "endpoint-models", "reasoning-effort"],
-        agentDetails: { codex: { reasoningEfforts: { "gpt-6-luna": ["low", "high", "max"] } } },
+        agentDetails: {
+          codex: { reasoningEfforts: { "gpt-6-luna": ["low", "high", "max"] } },
+          claude: { reasoningEfforts: { opus: ["low", "high"], sonnet: ["low"] } },
+          grok: { reasoningEfforts: { "grok-4.7": ["minimal", "medium"] } },
+        },
         agents: { codex: "ready", claude: "ready", opencode: "ready", antigravity: "ready", grok: "ready" },
         agentModels: { codex: ["gpt-6-luna", "gpt-5.6-terra"], claude: ["opus", "sonnet"], grok: ["grok-4.7", "grok-4.6"] },
       }],
@@ -981,13 +1014,21 @@ for (const touch of [false, true]) {
     await page.getByRole("option", { name: "Max", exact: true }).click();
     await expect(effort.locator('[data-slot="select-value"]')).toHaveText("Max");
     await page.getByRole("radio", { name: "Claude", exact: true }).click();
-    await expect(effort).toHaveCount(0);
+    await expect(effort).toBeDisabled();
+    await expect(effort.locator('[data-slot="select-value"]')).toHaveText("Runtime default");
+    await expect(page.getByText("This model hasn’t reported any adjustable reasoning levels.")).toBeVisible();
     await expect(model).toHaveValue("");
     await page.getByRole("button", { name: "Show models", exact: true }).click();
     await expect(page.getByRole("option", { name: "opus", exact: true })).toBeVisible();
     await expect(page.getByRole("option", { name: "gpt-6-luna", exact: true })).toHaveCount(0);
     await page.getByRole("option", { name: "opus", exact: true }).click();
     await expect(model).toHaveValue("opus");
+    await effort.click();
+    await expect(page.getByRole("option")).toHaveText(["Runtime default", "Low", "High"]);
+    await page.getByRole("option", { name: "High", exact: true }).click();
+    await page.getByRole("button", { name: "Show models", exact: true }).click();
+    await page.getByRole("option", { name: "sonnet", exact: true }).click();
+    await expect(effort.locator('[data-slot="select-value"]')).toHaveText("Runtime default");
     await page.getByRole("radio", { name: "Grok Build", exact: true }).click();
     await expect(model).toHaveValue("");
     await page.getByRole("button", { name: "Show models", exact: true }).click();
@@ -995,6 +1036,8 @@ for (const touch of [false, true]) {
     await expect(page.getByRole("option", { name: "opus", exact: true })).toHaveCount(0);
     await page.getByRole("option", { name: "grok-4.7", exact: true }).click();
     await expect(model).toHaveValue("grok-4.7");
+    await effort.click();
+    await page.getByRole("option", { name: "Minimal", exact: true }).click();
     await model.fill("invalid model");
     await options.click();
     await expect(model).toBeHidden();

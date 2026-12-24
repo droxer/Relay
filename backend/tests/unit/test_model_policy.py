@@ -109,9 +109,9 @@ def test_migration_backfills_the_model_column_from_snapshots(tmp_path: Path) -> 
     assert models == {"pinned": "claude-opus-5-5", "default": None, "legacy": None}
 
 
-def test_reasoning_effort_requires_codex_and_a_known_level() -> None:
+def test_reasoning_effort_requires_a_known_runtime_level() -> None:
     with pytest.raises(ValueError, match="reasoningEffort"):
-        normalize_model_policy({"reasoningEffort": "high"}, "claude")
+        normalize_model_policy({"reasoningEffort": "ultra"}, "claude")
     with pytest.raises(ValueError, match="reasoningEffort"):
         normalize_model_policy({"reasoningEffort": ["high"]}, "codex")
     assert normalize_model_policy({"reasoningEffort": "xhigh"}, "codex") == {"reasoningEffort": "xhigh"}

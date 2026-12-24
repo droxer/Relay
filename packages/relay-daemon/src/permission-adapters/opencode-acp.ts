@@ -31,6 +31,7 @@ export interface OpenCodeAcpOptions {
   cwd: string;
   /** A `provider/model` id to select; omitted keeps OpenCode's own default. */
   model?: string;
+  effort?: string;
   prompt: string;
 }
 
@@ -151,6 +152,9 @@ async function runPrompt(
   if (options.model) {
     await connection.request("session/set_config_option", { sessionId, configId: "model", value: options.model });
   }
+  if (options.effort) {
+    await connection.request("session/set_config_option", { sessionId, configId: "effort", value: options.effort });
+  }
   // ACP has no steer. A person's message ends the turn in flight
   // (`session/cancel`) and becomes the next prompt of the same session, so
   // OpenCode keeps everything it did; the run ends with the last turn's reason.
@@ -233,6 +237,7 @@ export function parseArgs(argv: string[]): OpenCodeAcpOptions {
   return {
     opencodeCommand: values.get("opencode") ?? "opencode",
     cwd: values.get("cwd") ?? process.cwd(),
+    ...(values.get("effort") ? { effort: values.get("effort") } : {}),
     ...(values.get("model") ? { model: values.get("model") } : {}),
     prompt,
   };

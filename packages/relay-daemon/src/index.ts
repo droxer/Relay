@@ -581,7 +581,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
   let agentSubscriptionUsage: Awaited<ReturnType<typeof discoverSubscriptionUsage>> = {};
   const providerModelLists: ProviderListMemory = new Map();
   let agentDefaultModels: Partial<Record<AgentName, string>> = {};
-  let codexReasoningEfforts: Record<string, string[]> = {};
+  let agentReasoningEfforts: Partial<Record<AgentName, Record<string, string[]>>> = {};
   let agentModels: Awaited<ReturnType<typeof discoverAgentModels>> = {};
   const runtimeRefreshCommands = new Map<string, string>();
   let refreshedCommands: Array<{ commandId: string; leaseId: string }> = [];
@@ -613,7 +613,8 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
     agentSubscriptionUsage,
     customModelEndpoints: customModelEndpointAgents(),
     agentModels,
-    codexReasoningEfforts,
+    codexReasoningEfforts: agentReasoningEfforts.codex,
+    agentReasoningEfforts,
     agentDefaultModels,
     maxConcurrentRuns,
     status: status ?? (supervisor.size > 0 ? "busy" : "ready"),
@@ -992,7 +993,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
             ? Object.fromEntries(idle.map(agent => [agent, agentHealth[agent]]))
             : await discoverDaemonAgentHealth(environment, logger, sandboxId, discoverySignal, idle, agentHealth);
           const defaults: Partial<Record<AgentName, string>> = {};
-          const efforts: Record<string, string[]> = {};
+          const efforts: typeof agentReasoningEfforts = {};
           const ready = readyAgents(health);
           const [inventory, models, subscriptionUsage] = await Promise.all([
             discoverAgentInventory(environment.execStream, discoverySignal, inventoryDiscoveryTimeoutMs),
@@ -1003,7 +1004,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
           agentHealth = { ...agentHealth, ...health };
           agentInventory = keepInUse(inventory, agentInventory);
           agentSubscriptionUsage = keepInUse(subscriptionUsage, agentSubscriptionUsage);
-          if (!inUse.has("codex")) codexReasoningEfforts = efforts;
+          agentReasoningEfforts = keepInUse(efforts, agentReasoningEfforts);
           agentModels = keepInUse(models, agentModels);
           agentDefaultModels = keepInUse(defaults, agentDefaultModels);
           runtimeMetadataPending = false;
