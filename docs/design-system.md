@@ -45,10 +45,11 @@ to this document.
   6px (`--r-2`), containers 10px (`--r-3`). Ordinary content stays flat.
   Floating chrome uses the shared hairline plus soft shadow. Full radii remain
   reserved for circles and capsules.
-- **Switzer + JetBrains Mono typography.** Vendored **Switzer** (variable 300–700)
-  serves every interface role, with system UI fallbacks (`system-ui`,
-  `-apple-system`) ahead of legacy sans and Simplified/Traditional Chinese faces
-  chosen by `<html lang>`; **JetBrains Mono** (variable 400–600) carries code,
+- **Space Grotesk + Space Mono typography.** Vendored **Space Grotesk** (variable
+  300–700, with `ss05` serifed capital `I` baked in) serves every interface role,
+  with Latin-only fallbacks (`Arial`, `"Helvetica Neue"`) ahead of locale-selected
+  CJK faces (`--font-cjk` chosen by `<html lang>`, covering SC and TC) and
+  `system-ui` after `--font-cjk`; **Space Mono** (Regular 400) carries code,
   terminal output, commands, and logs. Weight tiers are 400/500/600. Spacing,
   control heights, touch targets, mobile bottom sheets (`--r-sheet`,
   `--ease-sheet`, `--t-sheet`), motion, workflows, and layout stay on the shared
@@ -546,28 +547,27 @@ liveness surface changes.
 
 ## Typography
 
-**One sans** carries every role. **Switzer** (`--font-sans`, variable
-300–700) sets titles, navigation, buttons and conversation text;
-`--font-display` is the same stack, so the display tier is a size and weight
-decision, not a face decision. **JetBrains Mono** (`--font-mono`, variable
-400–600) carries code, terminal output, commands and logs. Both are vendored as
-Latin-subset WOFF2 under `web/src/app/fonts/` with their licenses
-(`ITF-FFL-Switzer.txt`, `OFL-JetBrainsMono.txt`) and load through
-`next/font/local` with `font-display: swap`.
+**One sans** carries every role. **Space Grotesk** (`--font-sans`, variable
+300–700, with upstream `ss05` serifed capital `I` baked into the cmap) sets
+titles, navigation, buttons and conversation text; `--font-display` is the same
+stack, so the display tier is a size and weight decision, not a face decision.
+**Space Mono** (`--font-mono`, Regular 400) carries code, terminal output,
+commands and logs. Both are vendored as Latin-subset WOFF2 under
+`web/src/app/fonts/` with their licenses (`OFL-SpaceGrotesk.txt`,
+`OFL-SpaceMono.txt`) and load through `next/font/local` with `font-display: swap`.
 
-`--font-sans` is `Switzer`, then platform system UI faces (`system-ui,
--apple-system, BlinkMacSystemFont, "Segoe UI", Roboto`), then legacy sans
-(`"Helvetica Neue", Arial`), then `--font-cjk`, then `"Noto Sans", sans-serif`
-and the color-emoji faces. `--font-mono` is `JetBrains Mono, ui-monospace,
-"SF Mono", Menlo, Consolas, …`, then `--font-cjk`, then `monospace`.
-`--font-cjk` is the Simplified set by default (`"PingFang SC"`,
-`"Hiragino Sans GB"`, `"Microsoft YaHei UI"`, `"Microsoft YaHei"`,
-`"Noto Sans SC"`) and the Traditional set under `html:lang(zh-TW)`, `zh-Hant`
-and `zh-HK` (`"PingFang TC"`, `"Microsoft JhengHei UI"`,
-`"Microsoft JhengHei"`, `"Noto Sans TC"`). The language switch keeps
-`<html lang>` current, so Han takes the right regional forms. Times, token
-counts and table figures stay in the interface face with tabular numerals
-(`.tnum`, `tabular-nums`).
+`--font-sans` is `Space Grotesk`, then Latin-only fallbacks (`Arial, "Helvetica
+Neue"`), then `--font-cjk`, then `system-ui, sans-serif` and the color-emoji
+faces — keeping `--font-cjk` ahead of `system-ui` prevents macOS/iOS from
+resolving CJK via OS locale instead of `<html lang>`. `--font-mono` is `Space
+Mono, ui-monospace, "SF Mono", Menlo, Consolas, …`, then `--font-cjk`, then
+`monospace`. `--font-cjk` is the Simplified set by default (`"PingFang SC"`,
+`"Hiragino Sans GB"`, `"Microsoft YaHei UI"`, `"Microsoft YaHei"`, `"Noto Sans
+SC"`) and the Traditional set under `html:lang(zh-TW)`, `zh-Hant`, `zh-HK`, and
+`zh-MO` (`"PingFang TC"`, `"Microsoft JhengHei UI"`, `"Microsoft JhengHei"`,
+`"Noto Sans TC"`). The language switch keeps `<html lang>` current, so Han
+takes the right regional forms. Times, token counts and table figures stay in
+the interface face with tabular numerals (`.tnum`, `tabular-nums`).
 
 The workspace and admin console load `tokens/desktop.css` at 821px and
 above with a fine primary pointer. Touch devices, narrower windows and
@@ -596,11 +596,11 @@ introduces visual rest.
 
 | Role | Spec | Paired track | Use |
 |---|---|---|---|
-| `--type-display` | 600 28/1.17 | `--track-display` (−0.03em) | hero headline (login), admin metric values |
-| `--type-page` | 600 22/30 | `--track-display` (−0.03em) | page h1 — one rung above the 16px h2 |
-| `--type-title` | 600 16/24 | `--track-title` (−0.02em) | fixed-noun h2: rail titles, section headers, drawer and dialog titles |
+| `--type-display` | 600 28/1.17 | `--track-display` (−0.02em) | hero headline (login), admin metric values |
+| `--type-page` | 600 22/30 | `--track-display` (−0.02em) | page h1 — one rung above the 16px h2 |
+| `--type-title` | 600 16/24 | `--track-title` (−0.015em) | fixed-noun h2: rail titles, section headers, drawer and dialog titles |
 | `--type-heading` | 600 16/24 | `--track-title` | section heads, list labels |
-| `--type-title-content` | 600 16/24 | `--track-title` (−0.02em) | titles whose text comes from a user or agent |
+| `--type-title-content` | 600 16/24 | `--track-title` (−0.015em) | titles whose text comes from a user or agent |
 | `--type-transcript` | 400 15/24 | `--track-body` (0) | agent answers, user turns and drafts |
 | `--type-body` | 400 14/22 | `--track-body` (0) | interface text and inputs |
 | `--type-name` | 500 14/22 | `--track-body` (0) | the identity of the thing a row or card is about — leads by `--ink-1` against `--ink-3` meta, not by weight |
@@ -609,7 +609,7 @@ introduces visual rest.
 | `--type-label-strong` | 600 14/22 | `--track-body-sm` (0) | bold chrome (scarce emphasis) |
 | `--type-micro` | 500 12/18 | `--track-0` | structural group labels (lane, band, field) in **sentence case** — separated from `--type-label` by dimmer ink and line box, not weight or case |
 | `--type-meta` | 400 12/18 | `--track-body-sm` (0) | sentence-case row meta, eyebrows, kickers |
-| `--type-number` | 500 22/1.25 | `--track-display` (−0.03em) | metrics |
+| `--type-number` | 500 22/1.25 | `--track-display` (−0.02em) | metrics |
 | `--type-code` | 400 13/20 | `--track-0` | commands, logs, IDs |
 
 **Heading ladders.** Chrome headings map one size per level: page h1 =
@@ -631,11 +631,11 @@ the pairing on display-tier rules. A role may take a different
 `--leading-*` token at its call site (looser prose in a caption-sized box);
 it may not take a different size or weight — that is a different role.
 
-**Reading text sets solid; display tightens.** The platform UI
-faces carry per-size tracking of their own, so the reading tracks
+**Reading text sets solid; display tightens.** Space Grotesk and the platform
+fallbacks carry per-size tracking of their own, so the reading tracks
 (`--track-body`, `--track-body-sm`) are 0. The display tier takes
-`--track-display` −0.03em (~0.84px at 28px), eveland's display tracking, so
-titles and numerals settle.
+`--track-display` −0.02em (~0.56px at 28px) and 16px titles take
+`--track-title` −0.015em so geometric headings settle without crowding.
 `--track-caps` 0.03em is read only by short codes that are not translated
 copy — the login skin's mono labels and the language badge's locale codes
 (`.pref-lang-badge`); group labels went sentence case (2026-10-09), and `.eyebrow` /
@@ -656,13 +656,13 @@ ship no italic, so the root sets `font-synthesis-weight: none` but leaves
 while code stays at Space Mono's one shipped weight (400). A blanket
 `font-synthesis: none` renders every italic upright.
 
-Switzer uses 400 for reading, 500 for names, labels and controls, and 600
+Space Grotesk uses 400 for reading, 500 for names, labels and controls, and 600
 for titles, headings, display and emphasis. The root uses 87.5% of the
 browser default so the rem scale follows user preferences.
 
 The base sans scale is **12 / 14 / 15 / 16 / 22 / 28px**. Document subheadings
 use 18px. The landing hero scales between 22 and 36px. Code stays at 13px
-in JetBrains Mono. Consecutive transcript paragraphs have a 12px gap on
+in Space Mono. Consecutive transcript paragraphs have a 12px gap on
 desktop and 20px on the base scale. Inline code
 uses a light control wash with 4px horizontal padding. Document previews
 retain their own 16px paragraph spacing and code treatment.
@@ -690,8 +690,8 @@ generated from `zh-CN` (OpenCC `cn`→`twp`) and kept key-for-key equal by
 `web/tests/zhTwCatalogue.test.ts`; the landing screenshots reuse the `-zh-CN`
 cuts until Traditional ones are shot.
 
-Switzer (`Switzer-Variable-Latin.woff2`, wght 300–700) and JetBrains Mono
-(`JetBrainsMono-Variable-Latin.woff2`, wght 400–600) are vendored as **latin**
+Space Grotesk (`SpaceGrotesk-Variable-Latin.woff2`, wght 300–700) and Space Mono
+(`SpaceMono-Regular-Latin.woff2`, Regular 400) are vendored as **latin**
 subsets under `web/src/app/fonts/` with their licenses, loaded by
 `app/layout.tsx` as `--font-app-sans` and `--font-app-mono`. Han glyphs fall
 through to `--font-cjk`, which follows `<html lang>`.

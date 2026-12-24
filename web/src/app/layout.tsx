@@ -14,26 +14,26 @@ import { LANDING_SHOWCASE_SHOT, LANDING_SHOWCASE_SIZES } from "../lib/landing";
 import { Providers } from "./providers";
 
 // Relay's own faces, vendored and subset to Latin: Han and every other script
-// falls through the stacks in styles/tokens/palette.css to the platform's
-// Simplified / Traditional Chinese faces (chosen by <html lang>). Switzer
-// (variable wght 300-700) carries every interface role — titles, navigation,
-// buttons, conversation text; JetBrains Mono (variable wght 400-600) carries
-// code, terminal output, commands and logs. next/font sizes a local fallback
-// to each face's metrics, so the swap after first paint does not shift layout.
-const Switzer = localFont({
-  src: "./fonts/Switzer-Variable-Latin.woff2",
+// falls through the stacks in styles/tokens/type-motion.css and palette.css to
+// the platform's locale-matched CJK faces (chosen by <html lang>). Space
+// Grotesk (variable wght 300-700, with upstream ss05 serifed capital I baked
+// into the cmap) carries every interface role — titles, navigation, buttons,
+// conversation text; Space Mono Regular (400) carries code, terminal output,
+// commands and logs. next/font sizes a local fallback to each face's metrics,
+// so the swap after first paint does not shift layout.
+const appSans = localFont({
+  src: "./fonts/SpaceGrotesk-Variable-Latin.woff2",
   variable: "--font-app-sans",
   display: "swap",
   weight: "300 700",
   style: "normal",
 });
-const appSans = Switzer;
 
 const appMono = localFont({
-  src: "./fonts/JetBrainsMono-Variable-Latin.woff2",
+  src: "./fonts/SpaceMono-Regular-Latin.woff2",
   variable: "--font-app-mono",
   display: "swap",
-  weight: "400 600",
+  weight: "400",
   style: "normal",
 });
 

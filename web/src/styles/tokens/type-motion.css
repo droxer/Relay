@@ -81,8 +81,8 @@
      a smaller step of their own. At -0.05em a 17px "Automations" lost
      0.85px between every pair of letters and read pinched, not tight —
      eveland's own tracking scales down with size for the same reason. */
-  --track-display: -0.03em; /* display tracking, 22px and up */
-  --track-title: -0.02em; /* the 16px title tier */
+  --track-display: -0.02em; /* display tracking, 22px and up */
+  --track-title: -0.015em; /* the 16px title tier */
   --track-body: 0;
   --track-body-sm: 0;
   --track-0: 0;
@@ -94,25 +94,29 @@
 
   /* Families — two vendored faces, each injected by app/layout.tsx as a
      --font-app-* variable and subset to Latin:
-     - Switzer (--font-app-sans, variable 300-700) carries every interface role:
+     - Space Grotesk (--font-app-sans, variable 300-700, with upstream ss05
+       serifed capital I baked into the cmap) carries every interface role:
        titles, navigation, buttons, conversation text. --font-display is the
        same stack, kept as a token so display roles stay addressable.
-     - JetBrains Mono (--font-app-mono, variable 400-600) is code, terminal
-       output, commands and logs.
-     System UI faces precede Arial/Helvetica Neue so non-subset glyphs fall back
-     to SF Pro / Roboto on mobile. Han falls through --font-cjk, which follows
-     <html lang>: Simplified Chinese faces by default, Traditional faces under
-     zh-TW / zh-Hant / zh-HK. */
+     - Space Mono (--font-app-mono, Regular 400) is code, terminal output,
+       commands and logs.
+     Latin-only fallbacks (Arial, "Helvetica Neue") precede --font-cjk, and
+     system-ui follows it: on macOS/iOS, system-ui intercepts Han glyphs using
+     the OS locale before CSS reaches --font-cjk, so keeping --font-cjk ahead
+     of system-ui ensures <html lang> chooses the right Simplified or
+     Traditional Chinese faces. */
   --font-cjk: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC";
-  --font-sans: var(--font-app-sans), "Switzer", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, var(--font-cjk), "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-sans: var(--font-app-sans), "Space Grotesk", Arial, "Helvetica Neue", var(--font-cjk), system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
   --font-display: var(--font-sans);
-  --font-mono: var(--font-app-mono), "JetBrains Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", var(--font-cjk), monospace;
+  --font-mono: var(--font-app-mono), "Space Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", var(--font-cjk), monospace;
 
   /* OpenType — the base feature recipe every face starts from. It is shared by
-     Switzer, Space Mono and the platform fallbacks, and each face
+     Space Grotesk, Space Mono and the platform fallbacks, and each face
      assigns its stylistic sets and character variants differently (on San
      Francisco ss01/ss02 redraw the 6, 9 and 4), so none is switched on: the
-     recipe is the default kerning only. It
+     recipe is the default kerning only. The one alternate the app wants —
+     Space Grotesk's serifed capital I (upstream ss05), so "CI", "PII" and
+     "Il1" stay legible — is baked into the vendored subset's cmap instead. It
      stays a token because `font-feature-settings` REPLACES rather than
      adds — rules that want tabular figures lead with this and append "tnum". */
   --font-features: "kern" 1;

@@ -10,12 +10,13 @@ The executable source of truth is `web/src/styles/tokens/`.
 
 This entry point adds no separate token definitions or competing rules.
 The refinement preserves workflows, layout and semantic status meanings.
-Typography is **Switzer** (variable 300–700) for every interface role and
-**JetBrains Mono** (variable 400–600) for code, terminal output, commands, and
-logs (self-hosted, Latin subsets), with 13px interface text and 14px transcripts
-in workspaces above 820px with a fine pointer. Narrow screens and touch
-devices keep 14px interface text and 15px transcripts. The signed-in application is an
-Operate surface and the landing page remains Persuade.
+Typography is **Space Grotesk** (variable 300–700, with upstream `ss05` serifed
+capital `I` baked in) for every interface role and **Space Mono** (Regular 400)
+for code, terminal output, commands, and logs (self-hosted, Latin subsets), with
+13px interface text and 14px transcripts in workspaces above 820px with a fine
+pointer. Narrow screens and touch devices keep 14px interface text and 15px
+transcripts. The signed-in application is an Operate surface and the landing
+page remains Persuade.
 
 Open the [live token preview](docs/design-options/tokens.html) locally to compare
 both themes, density settings, and English and Chinese samples. It reads the
