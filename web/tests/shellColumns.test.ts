@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { SHELL_FOUR_COLUMN_QUERY, SPACE_OVERLAY_QUERY } from "../src/lib/breakpoints.js";
+import { SHELL_FOUR_COLUMN_QUERY, SPACE_OVERLAY_QUERY, TABLET_SIDENAV_QUERY } from "../src/lib/breakpoints.js";
 import { SIDENAV_VIEWPORT_SHARE, SIDENAV_WIDTH_MIN } from "../src/lib/sidenav.js";
 import { THREAD_LIST_VIEWPORT_SHARE, THREAD_LIST_WIDTH_MIN } from "../src/lib/threadList.js";
 import { SPACE_VIEWPORT_SHARE, SPACE_WIDTH_MIN, TRANSCRIPT_MIN_WIDTH } from "../src/lib/threadSpace.js";
@@ -308,5 +308,23 @@ describe("transcript line boxes", () => {
     const css = readStyleSource("web/src/styles/awaiting-question.css");
     assert.match(css, /max-height: calc\(1lh \* 8\)/);
     assert.doesNotMatch(css, /var\(--fs-transcript\) \* 1\.6/);
+  });
+});
+
+describe("section rail tokens and tablet tier", () => {
+  it("declares section rail default, floor, and viewport cap matching SectionShell", () => {
+    const sectionRail = readStyle("section-rail.css");
+    const sectionShell = readFileSync("web/src/components/SectionShell.tsx", "utf8");
+    assert.equal(pxToken("--sec-rail-w"), 280);
+    assert.equal(pxToken("--sec-rail-min"), 240);
+    assert.equal(token("--sec-rail-cap"), "22vw");
+    assert.match(sectionShell, /SECTION_RAIL_WIDTH_DEFAULT\s*=\s*280/);
+    assert.match(sectionShell, /SECTION_RAIL_WIDTH_MIN\s*=\s*240/);
+    assert.match(sectionShell, /SECTION_RAIL_VIEWPORT_SHARE\s*=\s*0\.22/);
+    assert.ok(sectionRail.includes("var(--sec-rail-min)"), "section-rail.css must read --sec-rail-min");
+    assert.ok(sectionRail.includes("var(--sec-rail-w)"), "section-rail.css must read --sec-rail-w");
+    assert.ok(sectionRail.includes("var(--sec-rail-cap)"), "section-rail.css must read --sec-rail-cap");
+    assert.equal(TABLET_SIDENAV_QUERY, "(max-width: 1040px)");
+    assert.ok(sectionRail.includes(`@media ${TABLET_SIDENAV_QUERY}`), "section-rail.css must fold at the tablet tier");
   });
 });

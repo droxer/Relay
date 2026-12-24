@@ -1,4 +1,4 @@
-.connections-section { display: grid; gap: var(--sp-6); max-width: 56rem; }
+.connections-section { display: grid; gap: var(--sp-6); max-width: 960px; }
 .connections-hint { color: var(--ink-3); font: var(--type-meta); }
 .connection-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-4); padding-block: var(--sp-4); border-bottom: var(--hairline); }
 .connection-overview { display: flex; align-items: flex-start; gap: var(--sp-3); min-width: 0; }
@@ -221,9 +221,9 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--sp-5) var(--sp-7) var(--sp-8);
+  padding: var(--sp-5) var(--page-gutter) var(--sp-8);
 }
-.connections-page-content { max-width: 56rem; }
+.connections-page-content { max-width: 960px; }
 .connections-page-intro {
   max-width: 65ch;
   margin: 0 0 var(--sp-7);

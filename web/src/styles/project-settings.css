@@ -5,14 +5,14 @@
   gap: var(--sp-5);
 }
 
-/* Sub-tabs inside Settings (General, Integrations): aligned to the 720px card
+/* Sub-tabs inside Settings (General, Integrations): aligned to the 56rem card
    measure using the same minimal underline grammar as the other tab rows. */
 .project-settings-tabs {
   display: flex;
   align-items: stretch;
   gap: var(--sp-5);
   width: 100%;
-  max-width: 720px;
+  max-width: 56rem;
   border-bottom: var(--hairline-soft);
 }
 

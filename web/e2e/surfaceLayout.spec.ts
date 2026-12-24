@@ -2517,36 +2517,39 @@ for (const touch of [false, true]) {
 
 
 for (const [path, scope] of [["/tasks", "tasks"], ["/automations", "automations"], ["/settings/appearance", "settings"], ["/admin/organization", "admin"]] as const) {
-  test(`section rail ${scope} drags, remembers and resets without changing another menu`, async ({ browser }) => {
+  test(`section rail ${scope} drags, remembers across routes and resets cleanly`, async ({ browser }) => {
     const page = await openPage(browser, path, false, undefined, undefined, { user: { ...USER, role: "admin" }, adminUnavailable: true });
     try {
       const handle = page.locator(".section-rail-resize");
       await expect(handle).toBeVisible();
-      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(240);
+      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(280);
       const box = (await handle.boundingBox())!;
       await page.mouse.move(box.x + box.width / 2, box.y + 100);
       await page.mouse.down();
-      await page.mouse.move(box.x + box.width / 2 + 60, box.y + 100, { steps: 6 });
+      await page.mouse.move(box.x + box.width / 2 + 20, box.y + 100, { steps: 4 });
       await page.mouse.up();
       await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(300);
-      expect(await page.evaluate((key) => localStorage.getItem(key), `relay-web.sectionRailWidth.${scope}`)).toBe("300");
+      expect(await page.evaluate(() => localStorage.getItem("relay-web.sectionRailWidth"))).toBe("300");
       await page.reload();
       await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(300);
       await handle.focus();
       await page.keyboard.press("ArrowRight");
       await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(316);
       for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowRight");
-      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(360);
+      // Capped at min(360, round(0.22 * 1440)) = 317 at 1440px viewport.
+      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(Math.round(0.22 * 1440));
       for (let i = 0; i < 12; i++) await page.keyboard.press("ArrowLeft");
-      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(200);
-      await page.keyboard.press("Home");
       await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(240);
+      await page.keyboard.press("Home");
+      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(280);
       await page.keyboard.press("ArrowRight");
       await page.goto(scope === "settings" ? "/tasks" : "/settings/appearance");
-      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(240);
+      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(296);
       await page.goto(path);
-      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(256);
+      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(296);
       if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${scope}-desktop.png` });
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await expect(handle).toBeHidden();
       await page.setViewportSize({ width: 390, height: 844 });
       await expect(handle).toBeHidden();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
@@ -2555,17 +2558,17 @@ for (const [path, scope] of [["/tasks", "tasks"], ["/automations", "automations"
 }
 
 test("section rail ignores invalid storage and keeps working when saving is blocked", async ({ browser }) => {
-  const page = await openPage(browser, "/settings/appearance", false, { "relay-web.sectionRailWidth.settings": "not-a-width" });
+  const page = await openPage(browser, "/settings/appearance", false, { "relay-web.sectionRailWidth": "not-a-width" });
   try {
-    await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(240);
+    await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(280);
     await page.evaluate(() => {
       Storage.prototype.setItem = () => { throw new DOMException("Blocked", "SecurityError"); };
     });
     await page.locator(".section-rail-resize").focus();
     await page.keyboard.press("ArrowRight");
-    await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(256);
+    await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(296);
     await page.reload();
-    await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(240);
+    await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(280);
   } finally { await page.context().close(); }
 });
 
@@ -2574,11 +2577,11 @@ test("section rail starts from its rendered edge after narrowing and cancels cle
   const page = await openPage(browser, "/settings/appearance", false);
   try {
     await page.evaluate(() => {
-      localStorage.setItem("relay-web.sectionRailWidth.settings", "360");
+      localStorage.setItem("relay-web.sectionRailWidth", "360");
       localStorage.setItem("relay-web.sidenavExpanded", "true");
       localStorage.setItem("relay-web.sidenavWidth", "320");
     });
-    await page.setViewportSize({ width: 821, height: 900 });
+    await page.setViewportSize({ width: 1120, height: 900 });
     await page.reload();
     const handle = page.locator(".section-rail-resize");
     await expect(handle).toBeVisible();
@@ -2587,12 +2590,12 @@ test("section rail starts from its rendered edge after narrowing and cancels cle
     const box = (await handle.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + 100);
     await page.mouse.down();
-    await page.mouse.move(box.x + box.width / 2 - 16, box.y + 100, { steps: 2 });
-    await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(before - 16);
+    await page.mouse.move(box.x + box.width / 2 - 6, box.y + 100, { steps: 2 });
+    await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(before - 6);
     await handle.dispatchEvent("pointercancel");
     await page.mouse.up();
     await expect(page.locator("#settings-panel")).not.toHaveAttribute("data-section-resizing", "true");
-    expect(await page.evaluate(() => localStorage.getItem("relay-web.sectionRailWidth.settings"))).toBe("360");
+    expect(await page.evaluate(() => localStorage.getItem("relay-web.sectionRailWidth"))).toBe("360");
     await page.reload();
     await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(before);
   } finally { await page.context().close(); }

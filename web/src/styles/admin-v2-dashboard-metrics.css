@@ -30,9 +30,7 @@
   display: flex;
   flex-direction: column;
   container: admin-dashboard / inline-size;
-  /* The dashboard is a stack of independent instruments — KPI rail, charts,
-     activity. --sp-7 is the section rung; at --sp-5 they read as one grid. */
-  gap: var(--sp-7);
+  gap: var(--sp-6);
   padding: var(--sp-7) var(--page-gutter) var(--sp-8);
   min-width: 0;
 }
@@ -43,7 +41,7 @@
    totals balanced beneath the operational fleet readout. */
 .adm-dash-kpis {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   /* Every tile is eyebrow / value / foot on rows the tiles share (subgrid on
      .adm-dash-tile), so a label that wraps to two lines — "Average cycle
      time · 30 days" — moves every value in its row down with it instead of
@@ -57,30 +55,9 @@
 
 /* Multi-row KPI panel — two balanced 4-column rows on desktop (activity &
    output on top, outcomes & inventory underneath). */
-.adm-dash-kpis--grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
 .adm-dash-kpis--grid .adm-dash-tile:nth-child(4n) { border-right: none; }
 .adm-dash-kpis--grid .adm-dash-tile:nth-child(-n + 4) { border-bottom: var(--hairline); }
 .adm-dash-kpis--grid .adm-dash-tile:last-child:nth-child(4n + 3) { grid-column: span 2; border-right: none; }
-
-/* Entrance — the tiles mount once per dashboard load, so they rise on the
-   shared --t-stagger ladder (login cover, project members). --rise-sm: the
-   rail's overflow: hidden would clip the taller pane-tier travel. */
-.adm-dash-tile {
-  opacity: 0;
-  --rise-from: var(--rise-sm);
-  animation: rise var(--t-slow) var(--ease) both;
-}
-
-.adm-dash-tile:nth-child(2) { animation-delay: calc(var(--t-stagger) * 1); }
-.adm-dash-tile:nth-child(3) { animation-delay: calc(var(--t-stagger) * 2); }
-.adm-dash-tile:nth-child(4) { animation-delay: calc(var(--t-stagger) * 3); }
-.adm-dash-tile:nth-child(5) { animation-delay: calc(var(--t-stagger) * 4); }
-.adm-dash-tile:nth-child(6) { animation-delay: calc(var(--t-stagger) * 5); }
-.adm-dash-tile:nth-child(7) { animation-delay: calc(var(--t-stagger) * 6); }
-.adm-dash-tile:nth-child(8) { animation-delay: calc(var(--t-stagger) * 7); }
 
 .adm-dash-kpis-wrap {
   position: relative;

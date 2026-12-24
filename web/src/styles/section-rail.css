@@ -23,7 +23,7 @@
      step itself, --sec-header-h, is declared in roles.css. */
 
   display: grid;
-  grid-template-columns: minmax(200px, min(var(--section-rail-width, 240px), max(200px, calc(100% - 320px)))) minmax(0, 1fr);
+  grid-template-columns: minmax(var(--sec-rail-min), min(var(--section-rail-width, var(--sec-rail-w)), var(--sec-rail-cap), max(var(--sec-rail-min), calc(100% - 360px)))) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   background: var(--surface-0);
   min-width: 0;
@@ -76,10 +76,10 @@
 }
 
 /* The rail's own header names the surface; the content column's header names
-   the section. The rail starts at 240px, so it takes a tighter inset
-   than --page-gutter; its height comes from the shared step above. */
+   the section. Its inline padding (--sp-5 = 20px) matches .sec-nav (--sp-2) +
+   .sec-nav-btn (--sp-3) so the rail title and leading nav icons share one edge. */
 .sec-rail > .page-header {
-  padding-inline: var(--sp-4);
+  padding-inline: var(--sp-5);
   background: transparent;
 }
 
@@ -116,7 +116,7 @@
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: var(--sp-3);
+  gap: var(--sp-2);
   width: 100%;
   min-height: var(--control-h-sm);
   padding: 0 var(--sp-3);
@@ -148,7 +148,13 @@
   background: var(--action-soft);
 }
 
-.sec-nav-label { min-width: 0; flex: 1; }
+.sec-nav-label {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 /* How many records the section holds. Trailing, dim, and tabular so the
    column of numbers stays a column as the counts change width. */
@@ -193,7 +199,7 @@
   padding: var(--sp-6) var(--page-gutter) var(--sp-8);
 }
 
-@media (max-width: 820px) {
+@media (max-width: 1040px) {
   .section-rail-resize { display: none; }
   .sec-shell {
     grid-template-columns: minmax(0, 1fr);
@@ -205,7 +211,7 @@
     align-items: center;
     overflow: hidden;
     border-right: 0;
-    border-bottom: 0;
+    border-bottom: var(--hairline-soft);
     /* One plane with the list under it: the strip is a row of chips on the
        page, not a tinted band of its own. */
     background: var(--surface-sheet);
@@ -214,9 +220,16 @@
 
   .sec-rail::-webkit-scrollbar { display: none; }
 
-  /* The content header already names the section, and the mobile topbar names
-     the route — so the rail's own identity block is redundant here. */
-  .sec-rail > .page-header { display: none; }
+  /* Keep the route h1 in the a11y tree while the section strip leads visually
+     above .sec-main's own header (and above .mobile-topbar on phones). */
+  .sec-rail > .page-header {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 
   /* Linear's view strip: every section is a chip at its own width, scrolling
      sideways when the row runs out. Sharing the width evenly crushed long
@@ -225,7 +238,7 @@
   .sec-nav {
     flex: 1;
     min-width: 0;
-    padding: var(--sp-2) var(--sp-4) 0;
+    padding: var(--sp-2) var(--page-gutter);
     overflow-x: auto;
     overflow-y: hidden;
     overscroll-behavior-x: contain;
@@ -234,7 +247,7 @@
        half-cut chip at rest; proximity, not mandatory, so useStripScroll's
        own scroll to the active chip is never fought. */
     scroll-snap-type: x proximity;
-    scroll-padding-inline: var(--sp-4);
+    scroll-padding-inline: var(--page-gutter);
   }
 
   .sec-nav::-webkit-scrollbar { display: none; }
@@ -259,6 +272,17 @@
   .sec-nav-btn[data-active="true"]:hover {
     color: var(--ink-1);
     background: var(--control-fill);
+  }
+}
+
+@media (max-width: 820px) {
+  .sec-rail {
+    border-bottom: 0;
+  }
+
+  .sec-nav {
+    padding: var(--sp-2) var(--sp-4) 0;
+    scroll-padding-inline: var(--sp-4);
   }
 
   /* The mobile topbar names the route and the strip above names the section,

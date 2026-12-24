@@ -82,8 +82,9 @@ function visibleMoreGroups(isAdmin: boolean): MoreSheetGroup[] {
 
 // Left rail: brand, collapse toggle, route nav, settings/logout. Owns its own
 // collapsed-state hover tooltip (only shown while the rail is collapsed).
-export function SideNav({ sidenavExpanded, setSidenavExpanded, width, onResize, onResizeActive, route: workspaceRoute, threadOpen = false, onNavigateRoute, hrefForRoute, isAdmin, onLogout, onOpenCommandMenu, onboarding = null, onOpenOnboarding, notifications, homeNeedsYou = 0 }: {
+export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpanded, width, onResize, onResizeActive, route: workspaceRoute, threadOpen = false, onNavigateRoute, hrefForRoute, isAdmin, onLogout, onOpenCommandMenu, onboarding = null, onOpenOnboarding, notifications, homeNeedsYou = 0 }: {
   sidenavExpanded: boolean;
+  compactRail?: boolean;
   setSidenavExpanded: (expanded: boolean) => void;
   width: number;
   onResize: (width: number, commit: boolean) => void;
@@ -504,24 +505,26 @@ export function SideNav({ sidenavExpanded, setSidenavExpanded, width, onResize, 
           <NavLogout size={ICON.md} />
           <span className="sr-only">{t("nav.logout")}</span>
         </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          className="sidenav-btn sidenav-toggle"
-          data-nav="collapse"
-          aria-label={sidenavExpanded ? t("nav.collapse_sidebar") : t("nav.expand_sidebar")}
-          onClick={() => {
-            hideNavTooltip();
-            setSidenavExpanded(!sidenavExpanded);
-          }}
-          onMouseEnter={(e) => showNavTooltip(sidenavExpanded ? t("nav.collapse_sidebar") : t("nav.expand_sidebar"), e.currentTarget, true)}
-          onMouseLeave={hideNavTooltip}
-          onFocus={(e) => showNavTooltip(sidenavExpanded ? t("nav.collapse_sidebar") : t("nav.expand_sidebar"), e.currentTarget, true)}
-          onBlur={hideNavTooltip}
-        >
-          {sidenavExpanded ? <NavSidebarCollapse size={ICON.md} /> : <NavSidebarExpand size={ICON.md} />}
-          <span className="sr-only">{sidenavExpanded ? t("nav.collapse") : t("nav.expand")}</span>
-        </Button>
+        {!compactRail ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className="sidenav-btn sidenav-toggle"
+            data-nav="collapse"
+            aria-label={sidenavExpanded ? t("nav.collapse_sidebar") : t("nav.expand_sidebar")}
+            onClick={() => {
+              hideNavTooltip();
+              setSidenavExpanded(!sidenavExpanded);
+            }}
+            onMouseEnter={(e) => showNavTooltip(sidenavExpanded ? t("nav.collapse_sidebar") : t("nav.expand_sidebar"), e.currentTarget, true)}
+            onMouseLeave={hideNavTooltip}
+            onFocus={(e) => showNavTooltip(sidenavExpanded ? t("nav.collapse_sidebar") : t("nav.expand_sidebar"), e.currentTarget, true)}
+            onBlur={hideNavTooltip}
+          >
+            {sidenavExpanded ? <NavSidebarCollapse size={ICON.md} /> : <NavSidebarExpand size={ICON.md} />}
+            <span className="sr-only">{sidenavExpanded ? t("nav.collapse") : t("nav.expand")}</span>
+          </Button>
+        ) : null}
       </div>
       {isAdmin && !CHANNELS_ENABLED && setupOpen && (
         <Drawer open title={t("nav.channels")} kicker={t("nav.infra")} onClose={() => setSetupOpen(false)}>

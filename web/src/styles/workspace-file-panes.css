@@ -33,7 +33,7 @@
   container: workspace-preview / inline-size;
   position: relative;
   border-right: 0;
-  background: var(--surface-0);
+  background: var(--surface-sheet);
 }
 
 .workspace-pane-preview::before {
@@ -53,7 +53,7 @@
   min-height: var(--control-h);
   border-bottom: var(--hairline-soft);
   padding: 0 var(--sp-4);
-  background: var(--surface-0);
+  background: var(--surface-sheet);
 }
 
 .workspace-pane-head h2 {
@@ -115,7 +115,7 @@
   }
 }
 
-@media (max-width: 1100px) {
+@container record (max-width: 768px) {
   .workspace-panes {
     display: flex;
     flex-direction: column;

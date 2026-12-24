@@ -21,6 +21,13 @@
 export const OVERLAY_TAKEOVER_QUERY = "(max-width: 820px)";
 
 /**
+ * Below tablet landscape width, the primary sidebar folds automatically to its
+ * 56px icon rail so two-pane routes (rosters, chats, section shells) never lose
+ * nearly half the viewport to stacked navigation rails.
+ */
+export const TABLET_SIDENAV_QUERY = "(max-width: 1040px)";
+
+/**
  * Where the thread space panel stops being a column and becomes an overlay.
  *
  * Wider than the phone tier, because the panel needs more room than a drawer:

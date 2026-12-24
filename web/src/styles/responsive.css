@@ -96,27 +96,10 @@
   }
 
   /* Touch feedback: the tab dims under the finger — the press reads at once,
-     without a plate appearing behind the glyph. `filter`, not `opacity`:
-     the tab's entrance animation holds opacity with fill-mode forwards. */
+     without a plate appearing behind the glyph. */
   .sidenav-panel .sidenav-btn:active {
     filter: opacity(var(--opacity-pressed));
   }
-
-  .messenger-shell .sidenav-btn {
-    --rise-from: var(--rise-sm);
-
-    opacity: 0;
-    animation: rise var(--t-fast) var(--ease) forwards;
-  }
-
-  /* Per group, for the same reason as the desktop label stagger in
-     sidenav.css: .sidenav-group restarts :nth-child() even under
-     `display: contents`, so a per-button ladder never counted past the
-     largest group. */
-  .messenger-shell .sidenav-nav .sidenav-group:nth-child(1) .sidenav-btn { animation-delay: calc(var(--t-stagger) * 1); }
-  .messenger-shell .sidenav-nav .sidenav-group:nth-child(2) .sidenav-btn { animation-delay: calc(var(--t-stagger) * 2); }
-  .messenger-shell .sidenav-nav .sidenav-group:nth-child(3) .sidenav-btn { animation-delay: calc(var(--t-stagger) * 3); }
-  .messenger-shell .sidenav-nav .sidenav-group:nth-child(4) .sidenav-btn { animation-delay: calc(var(--t-stagger) * 4); }
 
   /* Keep work destinations together on phones. Operational and management
      destinations remain available through More without crushing their labels.
@@ -282,12 +265,6 @@
   .composer-footer {
     align-items: flex-end;
     gap: var(--sp-2);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .messenger-shell .sidenav-btn {
-      opacity: 1;
-    }
   }
 }
 

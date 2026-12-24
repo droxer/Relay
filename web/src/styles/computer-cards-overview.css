@@ -23,13 +23,14 @@
   background: var(--surface-sheet);
 }
 
-/* Inline padding matches .page-header's `px-xl` (--sp-7) so the roster
+/* Inline padding matches .page-header's --page-gutter so the roster
    lines up with the title above it. */
 .computer-page-body {
   min-height: 0;
   flex: 1;
   overflow-y: auto;
-  padding: var(--sp-6) var(--sp-7) var(--sp-8);
+  padding-block: var(--sp-6) var(--sp-8);
+  padding-inline: var(--page-gutter);
 }
 
 .computer-page .relay-empty {
@@ -91,11 +92,12 @@
 
 /* A handful of machines, not a fleet: predictable left-to-right two-column
    grid on wide viewports, collapsing to a clean single stack below tablet
-   width (1040px) so cards stay legible without multi-column reflow jumps. */
+   width (1040px). Peer rows stretch to a shared bottom edge; a lone machine
+   spans comfortably instead of sitting beside an empty half-canvas. */
 .computer-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
+  align-items: stretch;
   gap: var(--sp-4);
   margin: 0;
   padding: 0;
@@ -105,6 +107,11 @@
 .computer-list > li {
   display: flex;
   min-width: 0;
+}
+
+.computer-list > li:only-child {
+  grid-column: 1 / -1;
+  max-width: 56rem;
 }
 
 @media (max-width: 1040px) {
