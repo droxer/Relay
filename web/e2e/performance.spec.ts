@@ -63,7 +63,9 @@ function watchStartupAssets(page: Page) {
   const assets = new Map<string, Promise<string>>();
   page.on("response", response => {
     const { pathname } = new URL(response.url());
-    if (/^\/_next\/static\/.*\.(js|css)$/.test(pathname)) assets.set(pathname, response.text());
+    if (/^\/_next\/static\/.*\.(js|css)$/.test(pathname)) {
+      assets.set(pathname, response.text().catch(() => ""));
+    }
   });
   return assets;
 }

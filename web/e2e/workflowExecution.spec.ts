@@ -430,32 +430,37 @@ test.describe("on a phone held in the hand", () => {
 });
 
 
-for (const [theme, width] of [["dark", 390], ["light", 1440]] as const) {
-  test(`parallel Workflow progress shows both branches at ${width}px in ${theme} mode`, { tag: "@visual" }, async ({ page }, testInfo) => {
-    await page.setViewportSize({ width, height: 844 });
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await fixture(page, "en", { parallel: true, theme });
-    await page.goto("/threads/release-2");
-    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-    const trigger = page.getByRole("button", { name: "View run details" });
-    await trigger.click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog.locator(".workflow-timeline-step")).toHaveCount(4);
-    await expect(dialog.locator(".workflow-timeline-step").nth(0)).toHaveAttribute("data-state", "current");
-    await expect(dialog.locator(".workflow-timeline-step").nth(1)).toHaveAttribute("data-state", "done");
-    const depButton = dialog.getByRole("button", { name: "Release step 1 (Release Builder)", exact: true });
-    await expect(depButton).toBeVisible();
-    await depButton.click();
-    await expect(dialog.locator('.workflow-timeline-step[data-workflow-step-id="step-0"]')).toBeFocused();
-    await expect(dialog.getByText("Evidence from support", { exact: true })).toBeVisible();
-    expect(await dialog.getByRole("region", { name: "Run steps" }).evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-    await compareAppearance(dialog, `workflow-${theme}`);
-    await page.screenshot({ path: testInfo.outputPath("parallel-workflow.png") });
-    await page.keyboard.press("Escape");
-    await expect(dialog).toHaveCount(0);
-    await expect(trigger).toBeFocused();
-  });
-}
+test.describe("parallel workflow visual snapshots", () => {
+  // Pin timezone so recorded step timestamps match macOS CI (UTC) and local runs.
+  test.use({ timezoneId: "Asia/Singapore" });
+
+  for (const [theme, width] of [["dark", 390], ["light", 1440]] as const) {
+    test(`parallel Workflow progress shows both branches at ${width}px in ${theme} mode`, { tag: "@visual" }, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await fixture(page, "en", { parallel: true, theme });
+      await page.goto("/threads/release-2");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      const trigger = page.getByRole("button", { name: "View run details" });
+      await trigger.click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.locator(".workflow-timeline-step")).toHaveCount(4);
+      await expect(dialog.locator(".workflow-timeline-step").nth(0)).toHaveAttribute("data-state", "current");
+      await expect(dialog.locator(".workflow-timeline-step").nth(1)).toHaveAttribute("data-state", "done");
+      const depButton = dialog.getByRole("button", { name: "Release step 1 (Release Builder)", exact: true });
+      await expect(depButton).toBeVisible();
+      await depButton.click();
+      await expect(dialog.locator('.workflow-timeline-step[data-workflow-step-id="step-0"]')).toBeFocused();
+      await expect(dialog.getByText("Evidence from support", { exact: true })).toBeVisible();
+      expect(await dialog.getByRole("region", { name: "Run steps" }).evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      await compareAppearance(dialog, `workflow-${theme}`);
+      await page.screenshot({ path: testInfo.outputPath("parallel-workflow.png") });
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+    });
+  }
+});
 
 test("parallel multi-blocked branches show independent reasons, all dependencies, and jump to target slip step", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });

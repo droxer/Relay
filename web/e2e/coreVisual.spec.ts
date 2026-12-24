@@ -25,7 +25,10 @@ for (const [name, path, panel, ready] of views) {
         await expect(surface).toBeVisible();
         if (name === "tasks") await expect(surface.getByText("Urgent fix", { exact: true }).first()).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-        await compareAppearance(surface, `${name}-${width}-${theme}`);
+        // Appearance & Language renders unvendored macOS system CJK glyphs
+        // (简体中文 / 繁體中文) whose rasterization differs by ~230–340 pixels
+        // across macOS versions (e.g., macos-15 CI vs newer local macOS).
+        await compareAppearance(surface, `${name}-${width}-${theme}`, name === "settings" ? { maxDiffPixels: 500 } : undefined);
       });
     }
   }
