@@ -32,7 +32,7 @@
      AppShell sets on .messenger-shell — every rail rendered at its default and
      dragging did nothing at all, while the CSS still read correctly. The min()
      has to be written on the element that carries the override. */
-  --sidenav-w: 72px;
+  --sidenav-w: 56px;
   /* Expanded-rail default. The shell restates this inline from the dragged
      width (see lib/sidenav.ts for the min/max), so this value is what the
      prerendered export shows before hydration — keep it equal to

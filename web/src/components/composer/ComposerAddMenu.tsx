@@ -24,11 +24,11 @@ import {
   ActionAdd,
   ActionPrompt,
   ActionRemove,
-  AdminConnect,
   CheckIcon,
   DisclosureChevron,
   ICON,
   NavBack,
+  NavConnections,
   StreamAttachment,
 } from "../icons";
 import type { useComposerImages } from "./ComposerImages";
@@ -535,7 +535,7 @@ export function ComposerAddMenu({
                       onClick={() => connections.setMenuOpen(false)}
                     >
                       <span className={styles.icon}>
-                        <AdminConnect size={ICON.md} aria-hidden="true" />
+                        <NavConnections size={ICON.md} aria-hidden="true" />
                       </span>
                       <span className={styles.copy}>
                         <span className={styles.name}>{t("composer.add_menu.connect_service")}</span>
@@ -798,7 +798,7 @@ export function ComposerConnectionChips({
                   {record ? (
                     <ConnectionProviderMark provider={record.provider} size={ICON.sm} className={chipStyles.connectionChipMark} />
                   ) : (
-                    <AdminConnect size={ICON.xs} aria-hidden="true" />
+                    <NavConnections size={ICON.xs} aria-hidden="true" />
                   )}
                   <span className={chipStyles.connectionChipName}>{name}</span>
                   <span className={chipStyles.connectionChipScope}>{scope}</span>

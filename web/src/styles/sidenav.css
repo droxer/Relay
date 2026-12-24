@@ -1,59 +1,100 @@
 @import "./sidenav-layout.css";
 
-/* A nav button is a CONTROL, not a container: --r-2 puts it on the same
-   corner as every other button instead of the 8px the menus it opens use. */
+.sidenav-search,
 .sidenav-btn {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--touch-target);
-  height: var(--touch-target);
+  width: var(--control-h);
+  height: var(--control-h);
   border-radius: var(--r-2);
   color: var(--ink-3);
   background: transparent;
   border: var(--sp-hairline) solid transparent;
   font: inherit;
-  text-decoration: none;
-  -webkit-appearance: none;
-  appearance: none;
   cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+
+.sidenav-search {
+  padding: 0;
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
+}
+
+.sidenav-btn {
+  text-decoration: none;
+  appearance: none;
+}
+
+.sidenav-btn > svg {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
   flex-shrink: 0;
 }
 
-.sidenav-btn:hover {
-  background: var(--surface-3);
-  border-color: transparent;
+.sidenav-search > svg,
+.sidenav-bottom .sidenav-btn > svg,
+.sidenav-panel[data-expanded="true"] .sidenav-btn > svg {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  flex-shrink: 0;
+}
+
+.sidenav-search-label,
+.sidenav-search-kbd {
+  display: none;
+}
+
+.sidenav-panel[data-expanded="true"] :is(.sidenav-search, .sidenav-btn) {
+  display: flex;
+  width: 100%;
+  height: var(--control-h-sm);
+  justify-content: flex-start;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.sidenav-panel[data-expanded="true"] .sidenav-search {
+  padding: 0 var(--sp-2) 0 var(--sp-3);
+  gap: var(--sp-2);
+  border: var(--hairline);
+  background: var(--control-fill);
+}
+
+.sidenav-panel[data-expanded="true"] .sidenav-search:hover {
+  background: var(--control-fill-hover);
   color: var(--ink-1);
 }
 
-/* Active route reads as selected the same way a conversation row does: a
-   neutral soft wash + full-strength ink, without a coloured left bar.
-   Reserving the solid --action plate for true primary actions (Add user,
-   Send) keeps one flat hierarchy — selection is calm, action is loud. */
-.sidenav-btn.active,
-.sidenav-btn.active:hover {
-  --nav-label-weight: 600;
-
-  background: var(--action-soft);
-  border-color: transparent;
-  color: var(--ink-1);
-  box-shadow: none;
+.sidenav-panel[data-expanded="true"] .sidenav-search > svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
 }
 
-.sidenav-toggle { color: var(--ink-3); }
-
-
-/* Slight breathing room before Sign out in the expanded footer row so the
-   destructive icon square does not sit flush against Settings. */
-.sidenav-panel[data-expanded="true"] .sidenav-bottom .sidenav-btn[data-nav="logout"] {
-  margin-inline-start: var(--sp-1);
+.sidenav-panel[data-expanded="true"] :is(.sidenav-search-label, .sidenav-search-kbd) {
+  display: inline;
 }
 
-.sidenav-btn[data-nav="logout"]:hover {
-  color: var(--err);
-  background: var(--surface-2);
-  border-color: var(--line-2);
+.sidenav-panel[data-expanded="true"] :is(.sidenav-search-label, .sidenav-label) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidenav-panel[data-expanded="true"] :is(.sidenav-search-kbd, .sidenav-count) {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+}
+
+.sidenav-panel[data-expanded="true"] .sidenav-search-kbd {
+  font: var(--type-code);
+  letter-spacing: var(--type-code-track);
+  color: var(--ink-4);
 }
 
 /* Collapsed-mode tooltip rendered via React so it escapes the panel's overflow */
@@ -88,93 +129,56 @@
   }
 }
 
-/* Staggered label reveal when expanding.
-
-   Staggered per GROUP, not per button: the buttons live inside
-   .sidenav-group wrappers, so a bare `.sidenav-btn:nth-child(N)` restarts
-   the count in every group — and is offset by one wherever the group
-   carries a label span. The old per-button ladder therefore replayed
-   1,2 / 2,3 / 2,3 / 2,3,4 down the rail instead of counting to eight.
-   Group-level steps are monotonic by construction and stay correct when
-   an item is added to or removed from a group. Delays step against
-   --t-stagger (the reveal-ladder base), preserving the 1–5 ordering that
-   lets the rail's width transition lead each label's fade. */
-.sidenav-panel[data-expanded="true"] .sidenav-group:nth-child(1) .sidenav-label { transition-delay: calc(var(--t-stagger) * 1); }
-.sidenav-panel[data-expanded="true"] .sidenav-group:nth-child(2) .sidenav-label { transition-delay: calc(var(--t-stagger) * 2); }
-.sidenav-panel[data-expanded="true"] .sidenav-group:nth-child(3) .sidenav-label { transition-delay: calc(var(--t-stagger) * 3); }
-.sidenav-panel[data-expanded="true"] .sidenav-group:nth-child(4) .sidenav-label { transition-delay: calc(var(--t-stagger) * 4); }
-.sidenav-panel[data-expanded="true"] .sidenav-group:nth-child(5) .sidenav-label { transition-delay: calc(var(--t-stagger) * 5); }
-
-/* Expanded button layout: icon + label side by side. Compact rows at
-   --control-h-sm (not the collapsed --touch-target square), tight label
-   rhythm. */
 .sidenav-panel[data-expanded="true"] .sidenav-btn {
-  display: flex;
-  align-items: center;
-  gap: var(--nav-item-gap, var(--sp-3));
-  width: 100%;
-  /* Lets the label's min-width:0 take effect: without it the row floors at
-     its content width and the ellipsis never engages. */
+  gap: var(--nav-item-gap, var(--sp-2));
   min-width: 0;
-  /* 32px, not 36: the open rail is a list of places, read at a glance, and
-     the taller rows spread nine destinations over more of the column than
-     the content they lead to. Coarse pointers still get --touch-target
-     (a11y.css). */
-  height: var(--control-h-sm);
   padding: 0 var(--sp-3);
-  justify-content: flex-start;
-  text-align: left;
-  white-space: nowrap;
+  color: var(--ink-2);
+}
+
+.sidenav-panel[data-expanded="true"] .sidenav-btn > svg {
+  color: var(--ink-3);
+  transition: color var(--t-fast) var(--ease);
+}
+
+.sidenav-panel .sidenav-search:hover,
+.sidenav-panel .sidenav-btn:hover {
+  background: var(--row-hover);
+  color: var(--ink-1);
+}
+
+.sidenav-panel .sidenav-btn.active,
+.sidenav-panel .sidenav-btn.active:hover {
+  --nav-label-weight: 600;
+  background: var(--action-soft);
+  color: var(--ink-1);
+  box-shadow: var(--ring-hairline);
+}
+
+.sidenav-panel .sidenav-btn[data-nav="logout"]:hover {
+  color: var(--err);
+  background: var(--row-hover);
+  border-color: var(--err);
+}
+
+.sidenav-panel .sidenav-btn:is(:hover, .active) > svg {
+  color: inherit;
 }
 
 .sidenav-btn .sidenav-label {
-  /* Fade-in when visible */
-  transition: opacity var(--t-fast) var(--ease) calc(var(--t-fast) * 0.5);
+  transition: opacity var(--t-fast) var(--ease);
   opacity: 0;
 }
 
-/* Reveal labels when expanded */
 .sidenav-panel[data-expanded="true"] .sidenav-btn .sidenav-label {
-  position: static;
-  width: auto;
-  height: auto;
-  padding: 0;
-  margin: 0;
-  /* Truncate rather than clip. The rail is user-resizable and the labels are
-     translated, so a label wider than the track is normal, not exceptional —
-     with overflow:visible the panel's own overflow:hidden cut the glyph in
-     half instead of resolving to an ellipsis. min-width:0 is what actually
-     lets the flex item shrink below its content width. */
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  clip-path: none;
-  white-space: nowrap;
   font: var(--type-label);
   font-weight: var(--nav-label-weight, 500);
   letter-spacing: var(--type-label-track);
   opacity: 1;
-  text-align: left;
 }
 
-.sidenav-btn svg {
-  flex-shrink: 0;
-}
-
-/* Mobile-only More overflow trigger (agents, teams, computers, skills,
-   settings, admin) — hidden on desktop, where those destinations stay in the
-   rail. Last in this file at
-   3-class specificity so it outranks every `.sidenav-btn` display rule above
-   (including `.sidenav-panel[data-expanded="true"] .sidenav-btn`); the mobile
-   bottom-tab media query in responsive.css re-shows it at equal specificity. */
-/* During first-run onboarding, quiet secondary infra destinations to --ink-4
-   (still AA-readable) so the core loop (Home, Threads, Tasks, Agents, Computers)
-   leads visually until initial setup finishes. */
-.sidenav-panel[data-onboarding="true"] .sidenav-btn[data-nav="workflows"]:not(.active),
-.sidenav-panel[data-onboarding="true"] .sidenav-btn[data-nav="skills"]:not(.active),
-.sidenav-panel[data-onboarding="true"] .sidenav-btn[data-nav="connections"]:not(.active),
-.sidenav-panel[data-onboarding="true"] .sidenav-btn[data-nav="channels"]:not(.active) {
+.sidenav-panel[data-onboarding="true"] .sidenav-btn:is([data-nav="workflows"], [data-nav="skills"], [data-nav="connections"], [data-nav="channels"]):not(.active, :hover),
+.sidenav-panel[data-onboarding="true"] .sidenav-btn:is([data-nav="workflows"], [data-nav="skills"], [data-nav="connections"], [data-nav="channels"]):not(.active, :hover) > svg {
   color: var(--ink-4);
 }
 
@@ -182,17 +186,12 @@
   display: none;
 }
 
-/* Home's "needs you" count — the shared .count-badge drawing (pills.css);
-   only its placement lives here. On the collapsed rail it sits inside the
-   square's corner; on the expanded rail it trails the label like a row
-   count. */
 .sidenav-count {
   top: var(--sp-1);
   right: var(--sp-1);
 }
 
 .sidenav-panel[data-expanded="true"] .sidenav-count {
-  top: 50%;
-  right: var(--sp-2);
-  transform: translateY(-50%);
+  position: static;
+  transform: none;
 }

@@ -23,6 +23,7 @@
   }
 
   .sidenav-brand-row,
+  .sidenav-search,
   .sidenav-bottom,
   .sidenav-group-label,
   .sidenav-tooltip {
@@ -70,12 +71,19 @@
     -webkit-tap-highlight-color: transparent;
   }
 
-  .sidenav-btn:hover,
-  .sidenav-btn.active,
-  .sidenav-btn.active:hover {
+  .sidenav-panel .sidenav-btn:hover,
+  .sidenav-panel .sidenav-btn.active,
+  .sidenav-panel .sidenav-btn.active:hover {
     background: transparent;
     border-color: transparent;
     box-shadow: none;
+  }
+
+  .sidenav-panel .sidenav-btn > svg,
+  .sidenav-panel[data-expanded="true"] .sidenav-btn > svg {
+    width: var(--icon-lg);
+    height: var(--icon-lg);
+    color: inherit;
   }
 
   /* Ink is the whole selection signal, so the two states sit far apart on
@@ -92,12 +100,6 @@
      the tab's entrance animation holds opacity with fill-mode forwards. */
   .sidenav-panel .sidenav-btn:active {
     filter: opacity(var(--opacity-pressed));
-  }
-
-  /* The desktop rail's left accent bar is a vertical-list cue; on a
-     horizontal strip it read as a stray accent line beside the tab. */
-  .sidenav-btn.active::after {
-    display: none;
   }
 
   .messenger-shell .sidenav-btn {
@@ -159,9 +161,11 @@
   /* Home's count rides the glyph's top-right corner, clear of the tab bar's
      top hairline. Through the panel to outrank the expanded-rail placement. */
   .sidenav-panel .sidenav-btn .sidenav-count {
+    position: absolute;
     top: var(--sp-1);
     right: auto;
     left: calc(50% + var(--sp-1));
+    margin-inline-start: 0;
     transform: none;
   }
 

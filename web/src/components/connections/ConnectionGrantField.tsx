@@ -5,7 +5,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
-import { AdminConnect, ChevronDownIcon, ICON } from "../icons";
+import { ChevronDownIcon, ICON, NavConnections } from "../icons";
 import { connectionResources, getConnectionGrants, listConnections,
   type ConnectionGrant, type ConnectionTarget, type ServiceConnection } from "../../api-client/connections";
 import { initialConnectionScope, mailProviderName } from "../../domain-types/connections";
@@ -59,7 +59,7 @@ export function ConnectionGrantField(props: Props) {
     return (
       <div className="connection-grants connection-grants--empty">
         <div className="connection-grants-empty-row">
-          <AdminConnect size={ICON.md} className="connection-grants-icon" aria-hidden="true" />
+          <NavConnections size={ICON.md} className="connection-grants-icon" aria-hidden="true" />
           <div className="connection-grants-empty-copy">
             <span className="connection-grants-title">{t("connections.title")}</span>
             <span className="connection-grants-empty-hint">{t("connections.none_connected")}</span>
@@ -88,7 +88,7 @@ export function ConnectionGrantField(props: Props) {
   return <details className="connection-grants" open={expanded} onToggle={event => setExpanded(event.currentTarget.open)}>
     <summary className="connection-grants-summary">
       <div className="connection-grants-summary-row">
-        <AdminConnect size={ICON.md} className="connection-grants-icon" aria-hidden="true" />
+        <NavConnections size={ICON.md} className="connection-grants-icon" aria-hidden="true" />
         <span className="connection-grants-title">{t("connections.title")}</span>
         {!expanded && !selected.length && availableProviders.length > 0 && (
           <span className="connection-grants-providers" aria-hidden="true">

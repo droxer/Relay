@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ListSkeleton } from "../ListSkeleton";
-import { ArrowUpRight } from "lucide-react";
+import { ActionPrompt, ICON } from "../icons";
 import { useTaskQueryRevision } from "../../hooks/useTaskQueryRevision";
 import { listTaskEvents } from "../../api";
 import { RELAY_POLL_INTERVALS_MS } from "../../lib/relayPolling";
@@ -182,7 +182,7 @@ function HistoryLine({ entry, sessionId, names, currentUserId, onOpenThread }: {
             }}
           >
             {t("backlog.open_thread")}
-            <ArrowUpRight aria-hidden="true" />
+            <ActionPrompt size={ICON.xs} aria-hidden="true" />
           </a>
         ) : null}
       </div>

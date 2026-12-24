@@ -152,6 +152,8 @@ describe("icon system regressions", () => {
       "NavTeams",
       "NavComputer",
       "NavSkills",
+      "NavConnections",
+      "NavChannels",
       "NavPreferences",
       "NavLogout",
       "NavAdmin",
@@ -177,7 +179,7 @@ describe("icon system regressions", () => {
     });
     assert.equal(new Set(adminGlyphs).size, adminGlyphs.length, "admin console rail icons must not share a Lucide glyph");
 
-    const settingsNav = ["IdentityUser", "AdminConnect", "NavNotifications", "PrefTags", "PrefAppearance"];
+    const settingsNav = ["IdentityUser", "NavConnections", "NavNotifications", "PrefTags", "PrefAppearance"];
     const settingsGlyphs = settingsNav.map((name) => {
       const match = icons.match(new RegExp(`export const ${name} = withStandardStroke\\(([A-Za-z0-9]+),`));
       assert.ok(match, `${name} must be defined via withStandardStroke`);
