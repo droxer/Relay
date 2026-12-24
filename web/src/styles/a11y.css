@@ -105,7 +105,8 @@
     height: var(--touch-target);
   }
 
-  /* Stop carries a word, so it grows to fit it rather than to a square. */
+  /* Labelled actions grow to fit their words. */
+  .send-button.send-button-group,
   .send-button.send-button-cancel {
     width: auto;
     min-width: var(--touch-target);

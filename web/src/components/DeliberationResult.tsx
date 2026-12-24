@@ -100,7 +100,11 @@ function resolveParticipants(
   })).filter((entry) => Boolean(plan.participantNames?.[entry.agentId] || logicalAgentNames?.[entry.agentId] || (plan.assignments?.length ?? 0) > 0));
 }
 
-export function DiscussionProgress({ session }: { session: RelaySession }) {
+export function DiscussionProgress({ session, readOnly, queueCause }: {
+  session: RelaySession;
+  readOnly?: boolean;
+  queueCause?: import("../lib/queuedRun").QueueCause;
+}) {
   const { t } = useTranslation();
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -116,26 +120,33 @@ export function DiscussionProgress({ session }: { session: RelaySession }) {
   const active = plan.assignments.filter(item => runs.get(item.assignmentId) === "running");
   const speaker = (active.length || chat ? active : [current]).map(item => plan.participantNames?.[item.agentId]).filter(Boolean).join(", ");
   const stage = discussionStage(current);
+  const chatStatus = paused
+    ? speaker ? t("deliberation.finishing", { speaker }) : t("deliberation.paused")
+    : queueCause ? t(queueCause === "offline" ? "deliberation.offline" : "deliberation.waiting")
+    : speaker ? t("deliberation.replying", { speaker }) : t("deliberation.chatting");
   return (
     <div className="deliberation-head">
       <span className="deliberation-summary" role="status">
-        {speaker && <span translate="no">{speaker} · </span>}
-        {chat ? (!paused || active.length ? t("deliberation.chatting") : null)
-          : <>{t(`deliberation.${stage}`)} · {plan.assignments.filter(item => runs.get(item.assignmentId) === "completed").length + 1}/{plan.assignments.length}</>}
-        {paused && `${chat && !active.length ? "" : " · "}${t(active.length ? "deliberation.pausing" : "deliberation.paused")}`}
+        {chat ? chatStatus : <>
+          {speaker && <span translate="no">{speaker} · </span>}
+          {t(`deliberation.${stage}`)} · {plan.assignments.filter(item => runs.get(item.assignmentId) === "completed").length + 1}/{plan.assignments.length}
+          {paused && ` · ${t(active.length ? "deliberation.pausing" : "deliberation.paused")}`}
+        </>}
       </span>
-      {!current.synthesizer || runs.get(current.assignmentId) !== "running" ? (
-        <Button type="button" size="xs" variant="outline" disabled={pending} onClick={async () => {
-          setFailed(false);
-          setPending(true);
-          try {
-            await setDiscussionPaused(session.id, plan.roundId, !paused);
-          } catch {
-            setFailed(true);
-          } finally {
-            setPending(false);
-          }
-        }}>{t(paused ? "deliberation.resume" : "deliberation.pause")}</Button>
+      {!readOnly && (!current.synthesizer || runs.get(current.assignmentId) !== "running") ? (
+        <Button type="button" size="xs" variant="outline" disabled={pending}
+          aria-description={!paused && active.length ? t("deliberation.pausing") : undefined}
+          onClick={async () => {
+            setFailed(false);
+            setPending(true);
+            try {
+              await setDiscussionPaused(session.id, plan.roundId, !paused);
+            } catch {
+              setFailed(true);
+            } finally {
+              setPending(false);
+            }
+          }}>{t(paused ? "deliberation.resume" : "deliberation.pause")}</Button>
       ) : null}
       {failed && <span role="alert">{t("deliberation.pause_error")}</span>}
     </div>

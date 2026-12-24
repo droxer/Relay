@@ -183,6 +183,7 @@
    circles only). The danger focus ring stays here: the button keeps
    variant="default" (so the plate never changes fill), and base.css draws
    the danger ring only for variant="destructive" and aria-invalid. */
+.send-button.send-button-group,
 .send-button.send-button-cancel {
   display: inline-flex;
   align-items: center;

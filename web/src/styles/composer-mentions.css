@@ -170,22 +170,56 @@
   background: var(--warn);
 }
 
-/* Multi-agent `@` addressing count beside the footer picker, so addressing
-   two or more agents in the draft reconciles with what the footer names. */
-.composer-mention-extra {
+.composer-audience-button {
   display: inline-flex;
   align-items: center;
-  height: var(--chip-h-compact);
-  padding-inline: var(--sp-1-5);
-  border-radius: var(--r-1);
-  background: var(--control-fill);
-  box-shadow: inset 0 0 0 var(--sp-hairline) var(--line-1);
-  color: var(--ink-2);
-  font: var(--type-meta);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: var(--type-meta-track);
+  gap: var(--sp-1);
+  padding-inline: var(--sp-2);
+  min-height: var(--control-h-sm);
+  max-width: 100%;
+  min-width: 0;
+  border-radius: var(--r-2);
+  font: var(--type-label);
+  color: var(--ink-1);
+  cursor: pointer;
+}
+
+.composer-audience-button:is(:hover, [data-popup-open]) {
+  background: var(--control-fill-hover);
+}
+
+.composer-audience,
+.composer-audience > span {
+  display: block;
+  max-width: min(100%, 32ch);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.composer-audience > span:last-child { display: none; }
+
+.composer-audience-list,
+.composer-audience-header {
+  overflow-wrap: anywhere;
+  max-height: 30dvh;
+  overflow: auto;
+}
+
+.composer-audience-header {
+  padding: var(--sp-3);
+  border-bottom: var(--hairline);
+  font: var(--type-label);
+}
+
+@media (max-width: 640px) {
+  .composer-audience > span:first-child { display: none; }
+  .composer-audience > span:last-child { display: block; }
+}
+
+@media (pointer: coarse) {
+  .composer-audience-button { min-height: 44px; }
 }
 
 .composer-image {

@@ -123,14 +123,14 @@ const environment = {
         || script.includes("dangerously-bypass")) throw new Error("Unsafe chat command");
       const data = JSON.parse(command.state.task_goal.split("\n").at(-1));
       const initial = !data.messages.length;
-      if (initial) {
+      if (data.messages.length < 2) {
         trace("chat-start", { sessionId: command.sessionId });
         await sleep(1200);
         trace("chat-end", { sessionId: command.sessionId });
       }
       const text = data.topic === "Focus on mobile" ? "Mobile first"
-        : initial ? (data.speaker === "E2E Agent" ? "@Second Agent Could we cache this?" : "Initial view")
-        : data.messages.length === 2 ? "@E2E Agent How long?" : "Ten minutes";
+        : initial ? "@Second Agent Could we cache this?"
+        : data.messages.length === 1 ? "@E2E Agent How long?" : "Ten minutes";
       items.splice(0, items.length, { type: "agent_message", text });
     } else if (command.state?.automation_report && command.state.task_goal.startsWith("Discussion ")) {
       if (!script.includes("read-only") || !script.includes("features.shell_tool=false")
@@ -138,12 +138,12 @@ const environment = {
       const data = JSON.parse(command.state.task_goal.split("\n").at(-1));
       const open = data.topic === "open";
       const summary = command.state.task_goal.includes("Adjudicate all submissions");
-      if (open && !data.positions) {
+      if (open && (data.positions?.length ?? 0) < 2) {
         trace("opening-start");
         await sleep(1200);
         trace("opening-end");
       }
-      const expectedCounts = open && summary ? [4] : open ? [2, 3] : [2];
+      const expectedCounts = open && summary ? [4] : open ? [1, 2, 3] : [2];
       if (data.positions ? !expectedCounts.includes(data.positions.length) : prompt.includes("private-proof")) {
         throw new Error("Discussion evidence delivered to wrong turn");
       }

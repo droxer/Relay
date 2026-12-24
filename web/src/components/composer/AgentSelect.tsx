@@ -3,6 +3,8 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { isWorkflowTeam } from "../../lib/workflowTeamDraft";
 import type { TFunction } from "i18next";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
+import { DisclosureChevron, ICON } from "../icons";
 import { StateMark } from "../StateMark";
 import { availabilityPipTone } from "./availabilityTone";
 import type { AgentTeam, UserAgent } from "../../types";
@@ -58,7 +60,8 @@ function RoomMark({ routable, label, bot }: { routable: boolean; label: string; 
 // their availability spelled out so users can see why a target cannot take the
 // thread. A started thread may hand its next round to any agent or team on
 // its computer, so the picker stays live for the thread's whole life.
-export function AgentSelect({ logicalAgents, activeLogicalAgentId, onLogicalAgentPicked, teams: allTeams = [], activeTeamId = null, onTeamPicked, teamOptionsEnabled = false, room = null, roomSelected = false, onRoomPicked, running = false }: {
+export function AgentSelect({ groupNames, logicalAgents, activeLogicalAgentId, onLogicalAgentPicked, teams: allTeams = [], activeTeamId = null, onTeamPicked, teamOptionsEnabled = false, room = null, roomSelected = false, onRoomPicked, running = false }: {
+  groupNames?: string[];
   logicalAgents: UserAgent[];
   activeLogicalAgentId: string | null;
   onLogicalAgentPicked: (agent: UserAgent) => void;
@@ -149,9 +152,36 @@ export function AgentSelect({ logicalAgents, activeLogicalAgentId, onLogicalAgen
     label: t("thread.talk_to_agent_or_team"),
   });
 
+  const audience = groupNames && t("deliberation.audience", { count: groupNames.length });
+  const names = groupNames?.join(t("queue.recipient_separator"));
+  const groupValue = groupNames && (
+    <span className="composer-audience">
+      <span translate="no">{names}</span>
+      <span>{audience}</span>
+    </span>
+  );
+  // During a live chat a queued message always includes the current roster.
+  // Once idle, leave the usual picker available to switch to one recipient.
+  if (groupNames && running) {
+    return (
+      <Popover>
+        <PopoverTrigger type="button" className="composer-audience-button" aria-label={audience}>
+          {groupValue}<DisclosureChevron size={ICON.xs} aria-hidden="true" />
+        </PopoverTrigger>
+        <PopoverContent side="top" align="start">
+          <PopoverTitle>{t("deliberation.participants")}</PopoverTitle>
+          <ul className="composer-audience-list" translate="no">
+            {groupNames.map((name, index) => <li key={index}>{name}</li>)}
+          </ul>
+          <p className="text-muted-foreground">{t("deliberation.interject")}</p>
+        </PopoverContent>
+      </Popover>
+    );
+  }
+
   return (
     <Select
-      value={activeRoom ? ROOM_VALUE : activeTeam ? teamSelectValue(activeTeam.id) : (activeLogicalAgent?.id ?? null)}
+      value={groupNames ? null : activeRoom ? ROOM_VALUE : activeTeam ? teamSelectValue(activeTeam.id) : (activeLogicalAgent?.id ?? null)}
       onValueChange={handleSelected}
       onOpenChange={(open) => {
         if (open) roster.resetTab();
@@ -168,13 +198,13 @@ export function AgentSelect({ logicalAgents, activeLogicalAgentId, onLogicalAgen
           : activeLogicalAgent
           ? visualAvailabilityOf(activeLogicalAgent)
           : "unavailable"}
-        aria-label={room
+        aria-label={audience || (room
           ? t("thread.talk_to_project")
           : teamOptionsEnabled && teams.length > 0
           ? t("thread.talk_to_agent_or_team")
-          : t("thread.talk_to_agent")}
+          : t("thread.talk_to_agent"))}
       >
-        {activeRoom ? (
+        {groupValue ?? (activeRoom ? (
           // The room is an identity like any other target, so it wears the
           // roster trigger — same mark box, same name type — and only its
           // words differ. Its name carries `--room` because the generic team
@@ -195,7 +225,7 @@ export function AgentSelect({ logicalAgents, activeLogicalAgentId, onLogicalAgen
             <StateMark tone="bad" />
             <span className="chat-agent-select-unavailable-text">{t("thread.no_available_agent")}</span>
           </span>
-        )}
+        ))}
       </SelectTrigger>
       <SelectContent
         className="chat-agent-select-content"
@@ -205,6 +235,12 @@ export function AgentSelect({ logicalAgents, activeLogicalAgentId, onLogicalAgen
         onKeyDownCapture={roster.onKeyDownCapture}
         header={roster.header}
       >
+        {groupNames && (
+          <div className="composer-audience-header" role="presentation">
+            <strong>{t("deliberation.participants")}</strong>
+            <div translate="no">{names}</div>
+          </div>
+        )}
         {roster.header ? (
           // Tabbed: the strip names the roster, so the group labels it replaced
           // are gone and only the active roster is listed.

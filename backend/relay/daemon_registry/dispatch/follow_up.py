@@ -16,10 +16,9 @@ from ...persistence.tables.daemon import ACTIVE_RUN_REQUEST_STATUSES
 from ...tasks.execution import request_execution_owner
 from ...sessions.controller import SessionController
 from .. import config
-from ..records import (
-    FOLLOW_UP_FAILURE_STATE_KEY,
-)
+from ..records import FOLLOW_UP_FAILURE_STATE_KEY
 from ..state import RegistryState
+from .discussion import discussion_follow_up
 
 
 class FollowUpRetryMixin(RegistryState):
@@ -60,17 +59,17 @@ class FollowUpRetryMixin(RegistryState):
         the reaper retrying forever and nothing visible to anyone.
         """
         try:
+            manifest = run_request["state"].get(COLLABORATION_MANIFEST_STATE_KEY) or {}
+            if (manifest.get("deliberation") or {}).get("mode") == "open":
+                ready = discussion_follow_up(self, run_request, manifest)
+                if ready is None:
+                    return
+                run_request = ready
             if run_request.get("currentIndex", 0) >= len(run_request["assignments"]):
                 self._complete_run_request(run_request, outcome)
             elif awaits_approval(run_request):
                 self._park_for_approval(run_request)
             else:
-                manifest = run_request["state"].get(COLLABORATION_MANIFEST_STATE_KEY) or {}
-                if (manifest.get("deliberation") or {}).get("mode") == "open":
-                    session = self.store.get_session_header(run_request["sessionId"])
-                    if (session.get("discussionPaused") or session.get("status") != "running"
-                            or session.get("activeRoundId") != manifest["roundId"]):
-                        return
                 self._enqueue_current_assignment(run_request)
         except Exception as error:
             # Record before re-raising: the caller's own handling (the claim

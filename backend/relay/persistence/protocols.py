@@ -299,7 +299,7 @@ class DaemonStore(Protocol):
     def record_run_progress(self, request_id: str, command_id: str, *, runtime_started: bool) -> bool: ...
     def update_run_request_if_status(
         self, request_id: str, expected_status: str, patch: dict[str, Any],
-        *, require_undelivered: bool = False,
+        *, require_undelivered: bool = False, require_unlinked: bool = False,
     ) -> dict[str, Any] | None: ...
     def list_active_run_requests(
         self,

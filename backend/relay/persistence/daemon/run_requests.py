@@ -469,7 +469,7 @@ class RunRequestRows(RunRequestReads):
 
     def update_run_request_if_status(
         self, request_id: str, expected_status: str, patch: dict[str, Any],
-        *, require_undelivered: bool = False,
+        *, require_undelivered: bool = False, require_unlinked: bool = False,
     ) -> dict[str, Any] | None:
         """Atomically apply a run-request transition from one status."""
         now = now_iso()
@@ -487,6 +487,8 @@ class RunRequestRows(RunRequestReads):
                 return None
             current = row_to_run_request(row)
             if current.get("status") != expected_status:
+                return None
+            if require_unlinked and current.get("currentCommandId"):
                 return None
             # Delivery and publication lock this same request row. Keep the
             # delivery check inside that transaction: a registry-local lock
