@@ -6,7 +6,7 @@ from typing import Any
 from ..core.project_roles import bot_placement, private_bot
 from ..core.computer_identity import computer_id
 from ..core.daemon_records import ThreadRunActiveError
-from ..core.model_policy import policy_model
+from ..core.model_policy import assignment_model_policy
 from ..core.node_readiness import is_live_node
 from ..core.task_attachments import TaskAttachmentClientUpdateRequired
 from ..computer.access import is_personal_computer
@@ -298,11 +298,7 @@ def resolve_agent_assignments(
                     if agent.get("instructions")
                     else {}
                 ),
-                **(
-                    {"agentModel": model}
-                    if (model := policy_model(agent))
-                    else {}
-                ),
+                **assignment_model_policy(agent),
             }
         )
     if resolved:

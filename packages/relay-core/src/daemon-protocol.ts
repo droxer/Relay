@@ -43,6 +43,7 @@ export interface SandboxRecord {
     detail?: string;
     version?: string;
     adapter?: DaemonAgentAdapter;
+    reasoningEfforts?: Record<string, string[]>;
     subscriptionUsage?: RuntimeSubscriptionUsage;
   }>>;
   disabledAgents?: AgentName[];

@@ -107,3 +107,11 @@ def test_migration_backfills_the_model_column_from_snapshots(tmp_path: Path) -> 
         models = dict(conn.execute(text("select id, model from agents")).all())
 
     assert models == {"pinned": "claude-opus-5-5", "default": None, "legacy": None}
+
+
+def test_reasoning_effort_requires_codex_and_a_known_level() -> None:
+    with pytest.raises(ValueError, match="reasoningEffort"):
+        normalize_model_policy({"reasoningEffort": "high"}, "claude")
+    with pytest.raises(ValueError, match="reasoningEffort"):
+        normalize_model_policy({"reasoningEffort": ["high"]}, "codex")
+    assert normalize_model_policy({"reasoningEffort": "xhigh"}, "codex") == {"reasoningEffort": "xhigh"}

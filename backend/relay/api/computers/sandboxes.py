@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from loguru import logger
 
 from ...core.computer_identity import computer_id
-from ...core.model_policy import policy_model
+from ...core.model_policy import assignment_model_policy
 from ...daemon_registry.records import provisioned_sandbox_record, public_sandbox_record
 from ...daemon_registry.credentials import sandbox_ui_auth_error, sandbox_ui_token_matches
 from ...persistence.agent.placements import create_node_placement
@@ -216,7 +216,7 @@ def _resolve_legacy_assignment(
         **assignment,
         "agentId": agent["id"],
         "agentVersion": agent["version"],
-        **({"agentModel": model} if (model := policy_model(agent)) else {}),
+        **assignment_model_policy(agent),
         "placementId": placement["id"],
         "daemonNodeId": sandbox_id,
     }

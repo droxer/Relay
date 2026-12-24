@@ -316,6 +316,7 @@ export function AgentProfilePanel({
             executorKind: agent.executorKind,
             canSelectModel: agent.canSelectModel !== false,
             models: agent.availableModels,
+            reasoningEfforts: agent.reasoningEfforts,
             customEndpoint: agent.customModelEndpoint === true,
           }}
           editing={editingProfile}

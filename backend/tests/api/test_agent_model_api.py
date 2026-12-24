@@ -321,3 +321,49 @@ def test_computer_list_carries_the_models_each_runtime_reports(env) -> None:
 
     node = next(item for item in sandboxes if item["id"] == "node_a")
     assert node["agentModels"] == {"codex": ["gpt-6-luna"]}
+
+
+@pytest.mark.parametrize("effort", ["low", "max", "ultra", "persistent"])
+def test_reasoning_effort_catalog_profile_and_dispatch(env, effort: str) -> None:
+    app, client = env
+    _register_node(
+        app, ["agent-model", "reasoning-effort"],
+        agentModels={"codex": ["small", "large"]},
+        agentDefaultModels={"codex": "large"},
+        codexReasoningEfforts={"small": [effort], "large": ["high", "bad", "medium"], "other": ["low"]},
+    )
+    agent = _create_agent(client, modelPolicy={"reasoningEffort": "high"})
+    _login_alice(client)
+    url = f"/api/v1/agents/{agent['id']}"
+    record = client.get(url).json()["agent"]
+    assert record["reasoningEfforts"] == {"small": [effort], "large": ["medium", "high"], "": ["medium", "high"]}
+    assert record["modelPolicy"] == {"reasoningEffort": "high"}
+    assert client.get("/api/v1/agents").json()["agents"][0]["modelPolicy"] == record["modelPolicy"]
+    assert client.patch(url, json={"modelPolicy": {"reasoningEffort": "bad"}}).status_code == 400
+    policy = {"model": "small", "reasoningEffort": effort}
+    assert client.patch(url, json={"modelPolicy": policy}).json()["agent"]["modelPolicy"] == policy
+    response = client.post(
+        "/api/v1/agent-runs",
+        json={"taskGoal": "Build it", "assignments": [{"agentId": agent["id"]}]},
+    )
+    assert response.status_code == 202, response.text
+    state = app.state.daemon_store.take_queued_commands("node_a")[0]["command"]["state"]
+    assert state["reasoning_effort"] == effort
+    assert state["agent_model"] == "small"
+
+
+@pytest.mark.parametrize("capabilities", [[], ["reasoning-effort"]])
+def test_dispatch_refuses_unsupported_reasoning_effort(env, capabilities) -> None:
+    app, client = env
+    _register_node(
+        app, ["agent-model", *capabilities],
+        agentModels={"codex": ["small"]}, codexReasoningEfforts={"small": ["low"]},
+    )
+    agent = _create_agent(client, modelPolicy={"reasoningEffort": "high"})
+    _login_alice(client)
+    response = client.post(
+        "/api/v1/agent-runs",
+        json={"taskGoal": "Build it", "assignments": [{"agentId": agent["id"]}]},
+    )
+    assert app.state.daemon_store.take_queued_commands("node_a") == []
+    assert response.json()["status"] == "failed"

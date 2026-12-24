@@ -87,6 +87,7 @@ const codexPrompted = { ...initialAgentState("task"), permission_prompt: codexLa
 
 test("a native local Codex run goes through the app-server adapter instead of codex exec", () => withEnv(LOCAL, () => {
   const command = buildCodexCommand(codexPrompted, "/work/space");
+  assert.match(buildCodexCommand({ ...codexPrompted, reasoning_effort: "high" }), /--effort high/);
   assert.match(command, /export RELAY_PERMISSION_FILE=\/tmp\/relay-perm-x\/broker\.json && /);
   assert.match(command, /\/usr\/local\/bin\/node \/opt\/relay\/dist\/permission-adapters\/codex-app-server\.js --cwd \/work\/space --model gpt-pinned --resume 01a1479f-47fd-75c3-8178-9c48c983d4e0 -- '/);
   assert.doesNotMatch(command, /codex'? exec|--dangerously-bypass/);

@@ -231,11 +231,12 @@ describe("Codex app-server adapter", () => {
     });
   });
 
-  it("passes local image blocks to app-server on a resumed turn", async () => {
+  it("passes local image blocks and reasoning effort to app-server on a resumed turn", async () => {
     const image = join(directory, "screenshot.png");
-    const result = await run(["--cwd", directory, "--resume", "thr_previous", "--image", image, "--", "Describe"]);
+    const result = await run(["--cwd", directory, "--resume", "thr_previous", "--effort", "high", "--image", image, "--", "Describe"]);
     assert.equal(result.code, 0);
     const turn = result.log.find((entry) => entry.method === "turn/start");
+    assert.equal(turn?.params.effort, "high");
     assert.deepEqual(turn?.params.input, [
       { type: "text", text: "Describe", text_elements: [] },
       { type: "localImage", path: image },

@@ -37,7 +37,7 @@ function withResumeNote(prompt: string, state: AgentState): string {
 function reportCommand(agent: "codex" | "claude" | "pi", state: AgentState, workspacePath?: string, stage?: StageAgentInput): string {
   const args = agentArgv(agent);
   if (agent === "codex") {
-    args.push(...codexCliConfigOverrides(state.agent_model), "exec", "--json", "--ephemeral", "--skip-git-repo-check",
+    args.push(...codexCliConfigOverrides(state.agent_model, state.reasoning_effort), "exec", "--json", "--ephemeral", "--skip-git-repo-check",
       "--sandbox", "read-only", "--ignore-user-config", "--ignore-rules", "-c", "features.shell_tool=false", "-c", "features.multi_agent=false",
       "-c", "web_search=disabled", "-c", "mcp_servers={}");
   } else if (agent === "claude") {
@@ -60,11 +60,11 @@ export function buildCodexCommand(state: AgentState, workspacePath?: string, _ou
   const prompt = withResumeNote(nativeSkillPrompt(codexTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state), state);
   const launch = permissionPromptLaunch(state, "codex-app-server");
   if (launch) {
-    return runAsAgent(withSkillEnv(codexAppServerCommand(launch, { workspacePath, model: state.agent_model, resume, prompt, images: state.input_images, connections: state.connection_tools, stageInput }), state, "CODEX_HOME"), workspacePath);
+    return runAsAgent(withSkillEnv(codexAppServerCommand(launch, { workspacePath, model: state.agent_model, effort: state.reasoning_effort, resume, prompt, images: state.input_images, connections: state.connection_tools, stageInput }), state, "CODEX_HOME"), workspacePath);
   }
   const stdinFile = stageInput?.(prompt);
   const argv = [
-    ...codexBaseArgv({ workspacePath, model: state.agent_model, resume }),
+    ...codexBaseArgv({ workspacePath, model: state.agent_model, effort: state.reasoning_effort, resume }),
     ...codexConnectionArgs(state.connection_tools),
     ...(state.input_images ?? []).flatMap((image) => ["--image", image.path]),
     ...(state.input_images?.length ? ["--"] : []),
@@ -81,12 +81,13 @@ export function buildCodexCommand(state: AgentState, workspacePath?: string, _ou
  */
 function codexAppServerCommand(
   launch: PermissionPromptLaunch,
-  { workspacePath, model: pinned, resume, prompt, images, connections, stageInput }: { workspacePath?: string; model?: string; resume?: string; prompt: string; images?: AgentState["input_images"]; connections?: AgentState["connection_tools"]; stageInput?: StageAgentInput },
+  { workspacePath, model: pinned, effort, resume, prompt, images, connections, stageInput }: { workspacePath?: string; model?: string; effort?: string; resume?: string; prompt: string; images?: AgentState["input_images"]; connections?: AgentState["connection_tools"]; stageInput?: StageAgentInput },
 ): string {
   const argv = [
     launch.command,
     ...launch.args,
     ...codexCliConfigOverrides(pinned),
+    ...(effort ? ["--effort", effort] : []),
     ...codexConnectionArgs(connections),
     "--cwd",
     workspacePath ?? agentWorkspacePath(),
@@ -104,11 +105,11 @@ function envExports(env: Record<string, string>): string[] {
   return Object.entries(env).map(([key, value]) => environmentCommand(key, value, shellQuote));
 }
 
-function codexBaseArgv({ workspacePath, model: pinned, resume }: { workspacePath?: string; model?: string; resume?: string } = {}): string[] {
+function codexBaseArgv({ workspacePath, model: pinned, effort, resume }: { workspacePath?: string; model?: string; effort?: string; resume?: string } = {}): string[] {
   const workspace = workspacePath ?? agentWorkspacePath();
   const argv = [
     ...agentArgv("codex"),
-    ...codexCliConfigOverrides(pinned),
+    ...codexCliConfigOverrides(pinned, effort),
     "-C",
     workspace,
     "exec",

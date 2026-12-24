@@ -181,6 +181,17 @@ describe("agent model discovery", () => {
     assert.deepEqual(codexCatalogModels(tokens), ["gpt-6-luna-upgrade"]);
   });
 
+  it("keeps reasoning levels with their own visible Codex model", () => {
+    const catalog = [
+      '"slug":"small"', '"supported_reasoning_levels":["low"]',
+      '"slug":"internal"', '"visibility":"hide"', '"supported_reasoning_levels":["high"]',
+      '"slug":"large"', '"supported_reasoning_levels":["medium","high"]',
+    ].join("\n");
+    const reasoningEfforts = {};
+    parseAgentModels("codex", record("catalog", catalog), undefined, { reasoningEfforts });
+    assert.deepEqual(reasoningEfforts, { small: ["low"], large: ["medium", "high"] });
+  });
+
   it("dedupes the Codex CLI catalog against its cache file", () => {
     const stdout = record("catalog", CODEX_CATALOG) + record("catalog", CODEX_CATALOG);
     assert.deepEqual(parseAgentModels("codex", stdout), ["gpt-6-luna", "gpt-5.6-terra", "gpt-5.6-luna"]);
