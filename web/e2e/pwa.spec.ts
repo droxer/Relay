@@ -1,4 +1,24 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+async function expectSpaceGrotesk(page: Page) {
+  const faces = await page.evaluate(async () => {
+    const loaded = await document.fonts.load('400 16px "Space Grotesk"', "Relay");
+    return loaded.map(face => face.status);
+  });
+  expect(faces).toEqual(["loaded"]);
+  await expect(page.locator("body")).toHaveCSS("font-family", /^"?Space Grotesk"?/);
+}
+
+test("standalone policies use the local face at the browser reading size", async ({ page }) => {
+  for (const prefix of ["", "/zh-CN", "/zh-TW"]) {
+    for (const path of ["/privacy.html", "/terms.html"]) {
+      await page.goto(prefix + path);
+      await expectSpaceGrotesk(page);
+      await expect(page.locator("main p").first()).toHaveCSS("font-size", "16px");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    }
+  }
+});
 
 test("publishes an installable manifest and controls the page", async ({ page }) => {
   await page.goto("/");
@@ -27,6 +47,7 @@ test("opens deep links offline and retries the same URL after reconnecting", asy
   await context.setOffline(true);
   await page.goto("/threads/offline-test?space=1");
   await expect(page.getByRole("heading", { name: "You’re offline" })).toBeVisible();
+  await expectSpaceGrotesk(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("heading", { name: "You’re offline" })).toBeVisible();

@@ -100,8 +100,7 @@
 }
 
 .skill-file-list code {
-  font: var(--type-body);
-  font-family: var(--font-mono);
+  font: var(--type-code);
   letter-spacing: var(--type-code-track);
   color: var(--ink-2);
   overflow-wrap: anywhere;

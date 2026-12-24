@@ -145,11 +145,21 @@ describe("application typography roles", () => {
     assert.match(roles, /--type-code:\s+400 var\(--fs-code\)\/var\(--leading-code\)/);
   });
 
+  it("keeps panel titles and saved Agent documents on the shared reading scale", () => {
+    const desktop = readWebSource("styles/tokens/desktop.css");
+    assert.doesNotMatch(desktop, /--(?:fs-title|leading-title|fs-document):/);
+    const profile = readWebSource("styles/agent-profile.css");
+    const prose = profile.match(/\.agent-personality-document \.doc-prose\s*\{([^}]*)\}/)?.[1] ?? "";
+    assert.doesNotMatch(prose, /(?:font|font-size|line-height):/, "inherit document size and leading from .doc-prose");
+  });
+
   it("holds every code surface on the code size, off the sans ladder", () => {
     // The mono face is sized to its own metrics. When the reading rungs moved
     // up a pixel, fenced code rode along on --fs-3 while inline code did not;
     // one token is what keeps the code surfaces the same size as each other.
     assert.match(readWebSource("styles/tokens/roles.css"), /--type-code:\s+400 var\(--fs-code\)\//);
+    assert.match(readWebSource("styles/skills-detail.css"), /\.skill-file-list code\s*\{[^}]*font:\s*var\(--type-code\)/);
+    assert.match(readWebSource("styles/file-preview.css"), /\.file-preview-hex\s*\{[^}]*font:\s*var\(--type-code\)/);
     for (const [file, selector] of [
       ["styles/markdown.css", ".md-body code"],
       ["styles/markdown.css", ".agent-code"],

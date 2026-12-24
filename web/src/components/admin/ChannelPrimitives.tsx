@@ -278,7 +278,7 @@ export function ChannelCreateForm({
           ))}
         </div>
       </ChannelSection>
-      <small>{t(provider === "telegram" ? "admin.v2.chat_telegram_create_help" : "admin.v2.feishu_create_help")}</small>
+      <small className="detail-hint">{t(provider === "telegram" ? "admin.v2.chat_telegram_create_help" : "admin.v2.feishu_create_help")}</small>
       {error && <p role="alert" className="text-destructive" ref={errorRef}>{error}</p>}
       {!externalSubmit && (
         <Button type="submit" loading={busy} loadingLabel={t("admin.creating")}>

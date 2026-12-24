@@ -7,6 +7,12 @@
   <meta name="theme-color" content="#f8f9fa" media="(prefers-color-scheme: light)">
   <title>Relay · Offline</title>
   <style>
+    @font-face {
+      font-family: "Space Grotesk";
+      src: url("data:font/woff2;base64,__SPACE_GROTESK__") format("woff2");
+      font-weight: 300 700;
+      font-display: swap;
+    }
     :root {
       color-scheme: dark light;
       --surface: #141517;
@@ -37,8 +43,8 @@
     body { margin: 0; min-height: 100svh; display: grid; place-items: center; padding: max(32px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
     main { width: 100%; max-width: 400px; }
     svg { display: block; margin-bottom: 32px; }
-    h1 { margin: 0 0 12px; font-size: 28px; font-weight: 600; line-height: 1.2; letter-spacing: -0.04em; }
-    p { margin: 0 0 28px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+    h1 { margin: 0 0 12px; font-size: 1.75rem; font-weight: 600; line-height: 1.2; letter-spacing: -0.04em; }
+    p { margin: 0 0 28px; color: var(--muted); font-size: .875rem; line-height: 1.6; }
     button { min-height: 44px; padding: 10px 20px; border: 0; border-radius: 6px; font: inherit; font-weight: 500; background: var(--action); color: var(--on-action); cursor: pointer; }
     button:hover { background: var(--action-hover); }
     button:focus-visible { outline: 2px solid var(--signature); outline-offset: 2px; }
@@ -68,7 +74,13 @@
       }
     } catch (_) {}
     document.getElementById("retry").addEventListener("click", function () { location.reload(); });
-    window.addEventListener("online", function () { location.reload(); });
+    // The page can receive "online" just before the service worker can fetch
+    // again. Give it time to reconnect or the retry returns this cached page.
+    window.addEventListener("online", function () {
+      setTimeout(function () {
+        if (navigator.onLine) location.reload();
+      }, 250);
+    });
   </script>
 </body>
 </html>

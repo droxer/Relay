@@ -1,5 +1,5 @@
 .connections-section { display: grid; gap: var(--sp-6); max-width: 56rem; }
-.connections-hint { color: var(--ink-3); font: var(--type-meta); }
+.connections-hint { color: var(--ink-3); font: var(--type-body-sm); }
 .connection-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-4); padding-block: var(--sp-4); border-bottom: var(--hairline); }
 .connection-overview { display: flex; align-items: flex-start; gap: var(--sp-3); min-width: 0; }
 .connection-provider-mark { flex-shrink: 0; margin-top: var(--sp-1); color: var(--ink-1); }
@@ -39,7 +39,7 @@
 }
 .connection-grants-empty-hint {
   color: var(--ink-3);
-  font: var(--type-meta);
+  font: var(--type-body-sm);
 }
 .connection-grants-empty-link {
   display: inline-flex;

@@ -61,8 +61,8 @@ a.home-count:hover .home-count-label {
 .home-setup-note,
 .home-project-next {
   color: var(--ink-2);
-  font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
   overflow-wrap: anywhere;
 }
 
