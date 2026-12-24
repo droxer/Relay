@@ -4,12 +4,12 @@ import { type ReactNode, type RefObject, useEffect, useRef } from "react";
 import {
   ActionApprove,
   ActionPrompt,
-  AdminConnect,
   AdminUsers,
   AdminLocked,
   AdminVerified,
   DisclosureChevron,
   ICON,
+  NavConnections,
 } from "../icons";
 import { ProviderGlyph } from "../ProviderGlyph";
 import { FeishuGuide, FeishuPermissions } from "./FeishuGuide";
@@ -83,7 +83,7 @@ export function readiness(integration: ChatIntegration): Array<{
           key: "callback",
           labelKey: "admin.v2.chat_readiness_callback",
           ready: typeof integration.config.publicBaseUrl === "string" && Boolean(normalizePublicBaseUrl(integration.config.publicBaseUrl)),
-          icon: AdminConnect,
+          icon: NavConnections,
         }]
       : []),
     { key: "secrets", labelKey: "admin.v2.chat_readiness_secrets", ready: integration.secretConfigured, icon: AdminLocked },
@@ -282,7 +282,7 @@ export function ChannelCreateForm({
       {error && <p role="alert" className="text-destructive" ref={errorRef}>{error}</p>}
       {!externalSubmit && (
         <Button type="submit" loading={busy} loadingLabel={t("admin.creating")}>
-          <AdminConnect size={ICON.md} aria-hidden="true" />
+          <NavConnections size={ICON.md} aria-hidden="true" />
           <span>{submitLabel}</span>
         </Button>
       )}

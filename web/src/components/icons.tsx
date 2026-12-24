@@ -12,7 +12,8 @@ import {
   ArrowUpRight,
   AtSign,
   Bell,
-  Blocks,
+  BookOpen,
+  Bot,
   Box,
   Building2,
   CalendarClock,
@@ -27,7 +28,6 @@ import {
   CircleAlert,
   CircleCheck,
   CircleDashed,
-  CircleDot,
   CircleX,
   Clock3,
   ClockAlert,
@@ -39,20 +39,14 @@ import {
   Download,
   EllipsisVertical,
   File,
-  FileCode,
   FileDiff,
-  FileImage,
-  FileSpreadsheet,
   FileText,
-  FileType,
   FolderClosed,
   FolderPlus,
   Forward,
-  Gauge,
   GitBranch,
   GitCommitHorizontal,
   GripVertical,
-  Hash,
   House,
   ImagePlus,
   Inbox,
@@ -63,16 +57,17 @@ import {
   Layers,
   LayoutDashboard,
   LayoutGrid,
-  Link2,
   ListChecks,
   ListFilter,
   ListFilterPlus,
   ListPlus,
+  ListTodo,
   LoaderCircle,
   LockKeyhole,
   LogOut,
   MailPlus,
-  MessageSquareText,
+  MessageCircle,
+  MessageSquare,
   Minus,
   Monitor,
   Moon,
@@ -86,6 +81,7 @@ import {
   Pin,
   PinOff,
   Play,
+  Plug,
   Plus,
   Power,
   Radio,
@@ -93,9 +89,9 @@ import {
   RotateCcw,
   RotateCw,
   Rows3,
+  Scan,
   ScanEye,
   Search,
-  SendHorizontal,
   Settings,
   Settings2,
   Shield,
@@ -139,10 +135,6 @@ export type GlyphProps = Pick<LucideProps, "size" | "className">;
 
 export const ICON_STROKE = 1.5;
 
-// Large decorative strokes thin out as size grows so big glyphs (empty-state
-// illustrations, ~40px+) read at the same optical weight as the 1.75 chrome
-// icons instead of looking bloated. One shared value so future large icons
-// don't each pick their own number.
 export const ICON_STROKE_LARGE = 1.25;
 
 /**
@@ -222,15 +214,17 @@ function withStandardStroke(Icon: LucideIcon, displayName: string) {
 // the same 1.5 stroke, rounded terminals and inherited state colour.
 // Keep navigation distinct from the identity marks used in roster avatars.
 export const NavHome = withStandardStroke(House, "NavHome");
-export const NavThreads = withStandardStroke(MessageSquareText, "NavThreads");
+export const NavThreads = withStandardStroke(MessageSquare, "NavThreads");
 export const NavAdmin = withStandardStroke(Shield, "NavAdmin");
-export const NavBacklog = withStandardStroke(CircleDot, "NavBacklog");
+export const NavBacklog = withStandardStroke(ListTodo, "NavBacklog");
 export const NavProjects = withStandardStroke(Box, "NavProjects");
 export const NavRoutine = withStandardStroke(Zap, "NavRoutine");
 export const NavWorkflows = withStandardStroke(Workflow, "NavWorkflows");
-export const NavAgents = withStandardStroke(Cpu, "NavAgents");
+export const NavAgents = withStandardStroke(Bot, "NavAgents");
 export const NavTeams = withStandardStroke(UsersRound, "NavTeams");
-export const NavSkills = withStandardStroke(Blocks, "NavSkills");
+export const NavSkills = withStandardStroke(BookOpen, "NavSkills");
+export const NavConnections = withStandardStroke(Plug, "NavConnections");
+export const NavChannels = withStandardStroke(MessageCircle, "NavChannels");
 export const NavPreferences = withStandardStroke(Settings, "NavPreferences");
 export const NavLogout = withStandardStroke(LogOut, "NavLogout");
 export const NavNotifications = withStandardStroke(Bell, "NavNotifications");
@@ -253,9 +247,6 @@ export const ActionPrompt = withStandardStroke(ArrowUpRight, "ActionPrompt");
 // A suggested follow-up under a finished turn — the reply hook reads as
 // "continue from here" and stays distinct from the send glyph it pairs with.
 export const ActionFollowUp = withStandardStroke(CornerDownRight, "ActionFollowUp");
-// Next-step suggestion row: the horizontal plane sends this suggestion as the
-// next message; the list-plus keeps it as a task instead.
-export const ActionSendStep = withStandardStroke(SendHorizontal, "ActionSendStep");
 export const ActionAdoptStep = withStandardStroke(ListPlus, "ActionAdoptStep");
 export const ActionApprove = withStandardStroke(Check, "ActionApprove");
 export const ActionHandoff = withStandardStroke(Forward, "ActionHandoff");
@@ -304,8 +295,8 @@ export const ActionImage = withStandardStroke(ImagePlus, "ActionImage");
 // own machine (a laptop, the shape everyone reads as "my computer"); pending
 // ownership is an unresolved ring. The earlier container/terminal pair
 // pictured the runtime instead and read as "box" and "shell".
-export const NodeManaged = withStandardStroke(Cloud, "NodeManaged");
-export const NodeLocal = withStandardStroke(Laptop, "NodeLocal");
+const NodeManaged = withStandardStroke(Cloud, "NodeManaged");
+const NodeLocal = withStandardStroke(Laptop, "NodeLocal");
 const NodePending = withStandardStroke(CircleDashed, "NodePending");
 
 /** The one map from ownership to glyph. Two call sites — the placement badge
@@ -366,17 +357,8 @@ export const ThreadSpaceToggle = withStandardStroke(PanelRight, "ThreadSpaceTogg
 // horizontal room on the role pill.
 export const MarkLead = withStandardStroke(Star, "MarkLead");
 
-// Identity and metrics inside a transcript.
 export const IdentityUser = withStandardStroke(UserRound, "IdentityUser");
-export const MetricTokens = withStandardStroke(Gauge, "MetricTokens");
 
-// Artifact library glyphs. The artifact strip is a kind *filter*, so every
-// kind needs its own picture: diff, summary and workspace file used to share
-// one FileText, collapsing three of the eight kinds into one silhouette. The
-// three paper-shaped kinds now separate by their mark — plus/minus for a
-// diff, ruled lines for written prose, blank sheet for a produced file.
-// A checklist an agent produced, NOT the tasks queue. `ListChecks` keeps the
-// structured-plan reading distinct from `NavBacklog`'s `CircleDot` issue mark.
 export const ArtifactPlan = withStandardStroke(ListChecks, "ArtifactPlan");
 export const ArtifactDiff = withStandardStroke(FileDiff, "ArtifactDiff");
 export const ArtifactReview = withStandardStroke(ScanEye, "ArtifactReview");
@@ -385,12 +367,6 @@ export const ArtifactCommand = withStandardStroke(Terminal, "ArtifactCommand");
 export const ArtifactSummary = withStandardStroke(FileText, "ArtifactSummary");
 export const ArtifactOutput = withStandardStroke(Cpu, "ArtifactOutput");
 export const ArtifactFile = withStandardStroke(File, "ArtifactFile");
-// A produced file's sheet takes its family's mark across the reply and Files.
-export const ArtifactFileImage = withStandardStroke(FileImage, "ArtifactFileImage");
-export const ArtifactFileCode = withStandardStroke(FileCode, "ArtifactFileCode");
-export const ArtifactFileTable = withStandardStroke(FileSpreadsheet, "ArtifactFileTable");
-export const ArtifactFileMarkdown = withStandardStroke(FileText, "ArtifactFileMarkdown");
-export const ArtifactFilePdf = withStandardStroke(FileType, "ArtifactFilePdf");
 
 // shadcn primitives (sheet, select) reach for these by their original
 // names; wrap them so they share ICON_STROKE with the rest of the app.
@@ -431,6 +407,7 @@ export const ActionEdit = withStandardStroke(Pencil, "ActionEdit");
 export const ActionPin = withStandardStroke(Pin, "ActionPin");
 export const ActionUnpin = withStandardStroke(PinOff, "ActionUnpin");
 export const ActionToggle = withStandardStroke(Power, "ActionToggle");
+export const ActionFitView = withStandardStroke(Scan, "ActionFitView");
 
 // Admin page glyphs — node/user management and channel setup.
 // Same machine as NavComputer — the admin fleet section and the computers
@@ -448,16 +425,11 @@ export const AdminDelete = withStandardStroke(Trash2, "AdminDelete");
 export const AdminRestore = withStandardStroke(RotateCcw, "AdminRestore");
 export const AdminDashboard = withStandardStroke(LayoutDashboard, "AdminDashboard");
 export const AdminUsers = withStandardStroke(UsersRound, "AdminUsers");
-export const AdminConnect = withStandardStroke(Link2, "AdminConnect");
 export const AdminLocked = withStandardStroke(LockKeyhole, "AdminLocked");
-// Same glyph as NavChannels — admin channel setup and the channels nav are
-// the same object seen from two surfaces.
-export const AdminChannel = withStandardStroke(Hash, "AdminChannel");
 export const AdminVerified = withStandardStroke(ShieldCheck, "AdminVerified");
 export const AdminInbox = withStandardStroke(Inbox, "AdminInbox");
 export const AdminInvite = withStandardStroke(MailPlus, "AdminInvite");
 export const AdminOrganization = withStandardStroke(Building2, "AdminOrganization");
-export const AdminSettings = withStandardStroke(Settings, "AdminSettings");
 
 // Theme switch on the signed-out landing page: each glyph names the theme a
 // click moves TO, so the button reads as the destination, not the state.

@@ -3,13 +3,13 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import {
   ActionSearch,
-  AdminChannel,
-  AdminConnect,
   ICON,
   NavAdmin,
   NavAgents,
   NavBacklog,
+  NavChannels,
   NavComputer,
+  NavConnections,
   NavHome,
   NavLogout,
   NavMore,
@@ -57,8 +57,8 @@ const MORE_GROUPS: readonly { labelKey: string; routes: readonly MoreRoute[] }[]
   { labelKey: "nav.infra", routes: [
     { route: "computers", Icon: NavComputer, labelKey: "nav.computers" },
     { route: "skills", Icon: NavSkills, labelKey: "nav.skills" },
-    { route: "connections", Icon: AdminConnect, labelKey: "connections.title" },
-    { route: "channels", Icon: AdminChannel, labelKey: "nav.channels" },
+    { route: "connections", Icon: NavConnections, labelKey: "connections.title" },
+    { route: "channels", Icon: NavChannels, labelKey: "nav.channels" },
   ] },
   { labelKey: "nav.manage", routes: [
     { route: "settings", Icon: NavPreferences, labelKey: "nav.settings" },
@@ -174,12 +174,6 @@ export function SideNav({ sidenavExpanded, setSidenavExpanded, width, onResize, 
       data-expanded={sidenavExpanded ? "true" : "false"}
       data-onboarding={isOnboarding ? "true" : undefined}
     >
-      {/* Brand only. The collapse toggle used to share this row and had to
-          drop onto a second line when the rail narrowed to 72px (a 36px mark
-          and a 32px control do not fit), so the button jumped ~70px out from
-          under the cursor that had just clicked it. It now lives in the
-          footer with the other rail-level control, at a stable position in
-          both states. */}
       <div className="sidenav-brand-row">
         <div className="sidenav-brand" aria-hidden="true">
           <span className="sidenav-brand-mark"><RelayMark size={ICON.xl} tone="brand" /></span>
@@ -188,6 +182,24 @@ export function SideNav({ sidenavExpanded, setSidenavExpanded, width, onResize, 
           </span>
         </div>
       </div>
+      <button
+        type="button"
+        className="sidenav-search"
+        data-nav="command"
+        aria-label={t("command.title")}
+        onClick={() => {
+          hideNavTooltip();
+          onOpenCommandMenu();
+        }}
+        onMouseEnter={(e) => showNavTooltip(commandMenuHint, e.currentTarget)}
+        onMouseLeave={hideNavTooltip}
+        onFocus={(e) => showNavTooltip(commandMenuHint, e.currentTarget)}
+        onBlur={hideNavTooltip}
+      >
+        <ActionSearch size={ICON.sm} />
+        <span className="sidenav-search-label">{t("nav.search_short")}</span>
+        <kbd className="sidenav-search-kbd" aria-hidden="true">{commandShortcutLabel()}</kbd>
+      </button>
       <nav className="sidenav-nav" aria-label={t("nav.workspace_label")}>
         <div className="sidenav-group" role="group">
           <a
@@ -347,7 +359,7 @@ export function SideNav({ sidenavExpanded, setSidenavExpanded, width, onResize, 
             onFocus={(e) => showNavTooltip(t("connections.title"), e.currentTarget)}
             onBlur={hideNavTooltip}
           >
-            <AdminConnect size={ICON.lg} />
+            <NavConnections size={ICON.lg} />
             <span className="sidenav-label sr-only">{t("connections.title")}</span>
           </a>
           {CHANNELS_ENABLED ? (
@@ -363,7 +375,7 @@ export function SideNav({ sidenavExpanded, setSidenavExpanded, width, onResize, 
               onFocus={(e) => showNavTooltip(t("nav.channels"), e.currentTarget)}
               onBlur={hideNavTooltip}
             >
-              <AdminChannel size={ICON.lg} />
+              <NavChannels size={ICON.lg} />
               <span className="sidenav-label sr-only">{t("nav.channels")}</span>
             </a>
           ) : isAdmin && (
@@ -377,13 +389,13 @@ export function SideNav({ sidenavExpanded, setSidenavExpanded, width, onResize, 
               onFocus={(e) => showNavTooltip(t("nav.channels"), e.currentTarget)}
               onBlur={hideNavTooltip}
             >
-              <AdminChannel size={ICON.lg} />
+              <NavChannels size={ICON.lg} />
               <span className="sidenav-label sr-only">{t("nav.channels")}</span>
             </Button>
           )}
         </div>
         {/* Mobile-only: the destinations that do not fit the bottom tab bar. */}
-        <div className="sidenav-group sidenav-group--separated" role="group" aria-label={t("nav.more_label")}>
+        <div className="sidenav-group sidenav-group--more" role="group" aria-label={t("nav.more_label")}>
           {/* Opens the More sheet (MobileMoreSheet), rendered below. */}
           <Button
             type="button"
@@ -409,36 +421,21 @@ export function SideNav({ sidenavExpanded, setSidenavExpanded, width, onResize, 
             variant="ghost"
             className="sidenav-btn sidenav-onboarding"
             data-nav="onboarding"
-            tooltip={t("onboarding.chip", onboarding)}
+            aria-label={t("onboarding.chip", onboarding)}
             onClick={() => {
               hideNavTooltip();
               onOpenOnboarding();
             }}
+            onMouseEnter={(e) => showNavTooltip(t("onboarding.chip", onboarding), e.currentTarget, true)}
+            onMouseLeave={hideNavTooltip}
+            onFocus={(e) => showNavTooltip(t("onboarding.chip", onboarding), e.currentTarget, true)}
+            onBlur={hideNavTooltip}
           >
             <span className="sidenav-onboarding-label" aria-hidden="true">{t("onboarding.eyebrow")}</span>
             <span className="sidenav-onboarding-count" aria-hidden="true">{onboarding.done}/{onboarding.total}</span>
             <span className="sr-only">{t("onboarding.chip", onboarding)}</span>
           </Button>
         ) : null}
-        {/* The palette's visible trigger lives with the other rail-level
-            controls, not the destination list: it opens a command surface,
-            it does not navigate anywhere. */}
-        <Button
-          type="button"
-          variant="ghost"
-          className="sidenav-btn"
-          data-nav="command"
-          tooltip={commandMenuHint}
-          onClick={() => {
-            hideNavTooltip();
-            onOpenCommandMenu();
-          }}
-        >
-          <ActionSearch size={ICON.md} />
-          <span className="sr-only">{t("command.title")}</span>
-        </Button>
-        {/* The inbox opens a panel beside the rail rather than navigating,
-            so it sits with the chrome squares, next to the palette. */}
         {notifications ? (
           <NotificationBell
             {...notifications}
@@ -471,22 +468,6 @@ export function SideNav({ sidenavExpanded, setSidenavExpanded, width, onResize, 
           <NavPreferences size={ICON.md} />
           <span className="sr-only">{t("nav.settings")}</span>
         </a>
-        <Button
-          type="button"
-          variant="ghost"
-          className="sidenav-btn"
-          data-nav="logout"
-          tooltip={t("nav.logout")}
-          onClick={onLogout}
-        >
-          <NavLogout size={ICON.md} />
-          <span className="sr-only">{t("nav.logout")}</span>
-        </Button>
-        {/* The control panel is the org's configuration, not a place work
-            happens, so it sits with the account controls rather than in the
-            destination list — at the footer's far end, beside the rail's own
-            edge control. On a phone the footer is hidden and the More sheet
-            carries it. */}
         {isAdmin ? (
           <a
             className={`sidenav-btn sidenav-admin ${route === "admin" ? "active" : ""}`}
@@ -504,13 +485,39 @@ export function SideNav({ sidenavExpanded, setSidenavExpanded, width, onResize, 
             <span className="sr-only">{t("nav.admin")}</span>
           </a>
         ) : null}
+        <span className="sidenav-bottom-sep" aria-hidden="true" />
         <Button
           type="button"
           variant="ghost"
-          tooltip={sidenavExpanded ? t("nav.collapse_sidebar") : t("nav.expand_sidebar")}
+          className="sidenav-btn"
+          data-nav="logout"
+          aria-label={t("nav.logout")}
+          onClick={() => {
+            hideNavTooltip();
+            onLogout();
+          }}
+          onMouseEnter={(e) => showNavTooltip(t("nav.logout"), e.currentTarget, true)}
+          onMouseLeave={hideNavTooltip}
+          onFocus={(e) => showNavTooltip(t("nav.logout"), e.currentTarget, true)}
+          onBlur={hideNavTooltip}
+        >
+          <NavLogout size={ICON.md} />
+          <span className="sr-only">{t("nav.logout")}</span>
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
           className="sidenav-btn sidenav-toggle"
           data-nav="collapse"
-          onClick={() => setSidenavExpanded(!sidenavExpanded)}
+          aria-label={sidenavExpanded ? t("nav.collapse_sidebar") : t("nav.expand_sidebar")}
+          onClick={() => {
+            hideNavTooltip();
+            setSidenavExpanded(!sidenavExpanded);
+          }}
+          onMouseEnter={(e) => showNavTooltip(sidenavExpanded ? t("nav.collapse_sidebar") : t("nav.expand_sidebar"), e.currentTarget, true)}
+          onMouseLeave={hideNavTooltip}
+          onFocus={(e) => showNavTooltip(sidenavExpanded ? t("nav.collapse_sidebar") : t("nav.expand_sidebar"), e.currentTarget, true)}
+          onBlur={hideNavTooltip}
         >
           {sidenavExpanded ? <NavSidebarCollapse size={ICON.md} /> : <NavSidebarExpand size={ICON.md} />}
           <span className="sr-only">{sidenavExpanded ? t("nav.collapse") : t("nav.expand")}</span>

@@ -11,8 +11,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--sp-3);
-  padding: var(--sp-4) var(--sp-2) var(--sp-3);
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-2) var(--sp-3);
   background: var(--surface-rail);
   border-right: var(--hairline);
   color: var(--ink-2);
@@ -31,17 +31,17 @@
   justify-content: center;
   gap: var(--sp-2);
   width: 100%;
-  min-height: 48px;
-  margin-bottom: var(--sp-4);
+  height: var(--header-h);
+  flex-shrink: 0;
 }
 
 .sidenav-brand {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--sp-3);
-  width: 48px;
-  height: 48px;
+  gap: var(--sp-2);
+  width: var(--control-h);
+  height: var(--control-h);
   flex-shrink: 0;
   color: var(--ink-1);
 }
@@ -73,10 +73,7 @@
   font: var(--type-heading);
   letter-spacing: var(--type-heading-track);
   opacity: 0;
-  transition: opacity var(--t-fast) var(--ease) calc(var(--t-stagger) * 3);
-  /* The fade stays --t-fast; only the delay is stepped, against the
-     --t-stagger reveal base like the label ladder below, so the wordmark
-     lands between groups 2 and 3 as the rail's width transition runs. */
+  transition: opacity var(--t-fast) var(--ease);
 }
 
 .sidenav-panel[data-expanded="true"] .sidenav-brand-word {
@@ -103,12 +100,16 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  /* Same rung in both states — the collapsed rail used to hold its groups
-     8px apart and the expanded one 4px, so the ladder's rhythm changed as
-     the rail widened. */
   gap: var(--sp-1);
   flex: 1;
+  min-height: 0;
   width: 100%;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.sidenav-nav::-webkit-scrollbar {
+  display: none;
 }
 
 .sidenav-panel[data-expanded="true"] .sidenav-nav {
@@ -119,20 +120,37 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--sp-1);
+  gap: var(--sp-0-5);
   width: 100%;
+}
+
+.sidenav-group--more {
+  display: none;
 }
 
 .sidenav-panel[data-expanded="true"] .sidenav-group {
   align-items: stretch;
 }
 
-/* Groups separate by whitespace alone — the rail is narrow enough that three
-   hairlines read as rungs on a ladder, not as structure. --sp-3 against the
-   4px within-group gap is a 3:1 step, which is all a break needs to read as
-   one; at --sp-5 the four groups drifted apart into four separate lists. */
 .sidenav-group--separated {
   margin-top: var(--sp-3);
+}
+
+.sidenav-panel:not([data-expanded="true"]) .sidenav-group--separated {
+  position: relative;
+  margin-top: var(--sp-2);
+  padding-top: var(--sp-2);
+}
+
+.sidenav-panel:not([data-expanded="true"]) .sidenav-group--separated::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: var(--sp-5);
+  height: var(--sp-hairline);
+  background: var(--line-1);
 }
 
 .sidenav-panel[data-expanded="true"] .sidenav-group-label {
@@ -143,47 +161,46 @@
   padding: 0 var(--sp-3) var(--sp-1);
   overflow: visible;
   clip-path: none;
-  color: var(--ink-3);
+  color: var(--ink-4);
   font: var(--type-micro);
   letter-spacing: var(--type-micro-track);
 }
 
-/* Rail CHROME, not destinations: search, collapse, preferences act on the
-   app shell rather than navigating it, so they read one tier quieter and one
-   tier denser than the nav ladder above — dense icon squares
-   (--control-h-xs), never the 44px route rows. Three full-width label rows
-   here cost 132px of rail and gave the footer the visual weight of a fourth
-   nav group. */
 .sidenav-bottom {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--sp-1);
   width: 100%;
+  flex-shrink: 0;
   padding: var(--sp-2) 0 0;
   /* The footer stays part of the rail instead of reading as a card. */
-  border-width: var(--sp-hairline) 0 0;
-  border-style: solid;
-  border-color: var(--line-1);
+  border-top: var(--hairline-soft);
   border-radius: 0;
   background: transparent;
 }
 
-/* Expanded: one row of icon squares rather than a stack of label rows. The
-   collapsed rail is 72px — 56px inside its padding — so the row is an
-   expanded-only layout; collapsed keeps the column, just at the dense tier. */
 .sidenav-panel[data-expanded="true"] .sidenav-bottom {
   flex-direction: row;
-  /* Wrap so the setup chip can take its own row (onboarding.css), but never
-     strand a square: lines break on each square's 24px basis (below), so
-     all six fit one line even at the rail's 180px floor (164px inside the
-     panel padding, the footer's own inset dropped); with room they grow
-     back to 28px and the leftover space goes to the auto-margin gap. */
   flex-wrap: wrap;
   gap: var(--sp-0-5);
   row-gap: var(--sp-1);
   align-items: center;
   padding: var(--sp-2) 0 0;
+}
+
+.sidenav-bottom-sep {
+  width: var(--sp-5);
+  height: var(--sp-hairline);
+  margin: var(--sp-1) 0;
+  background: var(--line-1);
+  flex-shrink: 0;
+}
+
+.sidenav-panel[data-expanded="true"] .sidenav-bottom-sep {
+  width: var(--sp-hairline);
+  height: var(--icon-sm);
+  margin: 0 var(--sp-0-5);
 }
 
 /* `padding: 0` is load-bearing: these three are <Button> primitives, whose
@@ -209,10 +226,16 @@
   justify-content: center;
 }
 
-/* Coarse-pointer tablets (e.g. iPad landscape >820px) keep the expanded rail
-   visible; let footer icons expand to the 44px touch target floor instead of
-   crushing them into 28x44px slivers. */
 @media (pointer: coarse) {
+  .sidenav-panel:not([data-expanded="true"]) {
+    padding-inline: var(--sp-1-5);
+  }
+
+  .sidenav-panel:not([data-expanded="true"]) .sidenav-search {
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
+
   .sidenav-panel[data-expanded="true"] .sidenav-bottom {
     flex-wrap: wrap;
   }
@@ -225,23 +248,8 @@
   }
 }
 
-/* The toggle acts on the rail's own edge, so it sits at that edge. The admin
-   console, when present, leads that trailing pair: the account controls read
-   left to right, then the org's control panel and the rail edge sit apart at
-   the far end. */
-.sidenav-panel[data-expanded="true"] .sidenav-bottom .sidenav-toggle,
-.sidenav-panel[data-expanded="true"] .sidenav-bottom .sidenav-admin {
+.sidenav-panel[data-expanded="true"] .sidenav-bottom .sidenav-toggle {
   margin-inline-start: auto;
-}
-
-.sidenav-panel[data-expanded="true"] .sidenav-bottom .sidenav-admin + .sidenav-toggle {
-  margin-inline-start: 0;
-}
-
-/* Collapsed, the footer is one column of squares; a gap sets the control
-   panel apart from the account controls above it. */
-.sidenav-panel:not([data-expanded="true"]) .sidenav-bottom .sidenav-admin {
-  margin-top: var(--sp-2);
 }
 
 /* The accent tick marks a current ROUTE in the destination list. The footer's

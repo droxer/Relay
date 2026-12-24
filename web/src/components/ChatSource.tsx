@@ -1,6 +1,6 @@
 import "../styles/features/message-meta.css";
 import type { RelaySession } from "../types";
-import { AdminChannel, ICON } from "./icons";
+import { ICON, NavChannels } from "./icons";
 
 export function chatProviderName(provider: RelaySession["chatProvider"], language: string) {
   if (provider === "telegram") return "Telegram";
@@ -11,7 +11,7 @@ export function chatProviderName(provider: RelaySession["chatProvider"], languag
 export function ChatSource({ name }: { name: string }) {
   return name ? (
     <span className="chat-source">
-      <AdminChannel size={ICON.xs} aria-hidden="true" />
+      <NavChannels size={ICON.xs} aria-hidden="true" />
       {name}
     </span>
   ) : null;

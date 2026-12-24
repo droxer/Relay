@@ -11,7 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ConnectionProviderMark } from "../connections/ConnectionProviderMark";
-import { AdminConnect, ICON, NavMore } from "../icons";
+import { ICON, NavConnections, NavMore } from "../icons";
 import { mailProviderName, readConnectionResult } from "../../domain-types/connections";
 import { TASKS_QUERY_KEY } from "../../hooks/useRelayData";
 import { TASK_RECORD_QUERY_KEY } from "../../hooks/useTaskRecord";
@@ -116,7 +116,7 @@ export function ConnectionsSection() {
         <Badge size="compact" className="tnum">{records.length}</Badge>
       </div>
       {!records.length && <div className="connections-empty">
-        <AdminConnect size={ICON.xl} aria-hidden="true" />
+        <NavConnections size={ICON.xl} aria-hidden="true" />
         <div><h3>{t("connections.none_connected")}</h3><p>{t("connections.empty")}</p></div>
       </div>}
       {records.map(connection => <div className="connection-row connection-saved-row" key={connection.id}>

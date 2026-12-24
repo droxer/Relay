@@ -21,6 +21,9 @@ import {
   type WorkflowStepState,
 } from "../../lib/workflowRuns";
 import {
+  ActionAdd,
+  ActionFitView,
+  ActionSubtract,
   ComposerPermissionShield,
   ICON,
   StatusCancelled,
@@ -334,9 +337,7 @@ export function WorkflowGraph(props: WorkflowGraphProps) {
           aria-label={t("workflow.graph_fit")}
           title={t("workflow.graph_fit")}
         >
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path d="M2.5 5.5V3.5C2.5 2.95 2.95 2.5 3.5 2.5H5.5M10.5 2.5H12.5C13.05 2.5 13.5 2.95 13.5 3.5V5.5M13.5 10.5V12.5C13.5 13.05 13.05 13.5 12.5 13.5H10.5M5.5 13.5H3.5C2.95 13.5 2.5 13.05 2.5 12.5V10.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-          </svg>
+          <ActionFitView size={ICON.sm} />
         </button>
         <div className={controls.zoomGroup}>
           <button
@@ -347,9 +348,7 @@ export function WorkflowGraph(props: WorkflowGraphProps) {
             aria-label={t("workflow.graph_zoom_out")}
             title={t("workflow.graph_zoom_out")}
           >
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M3.5 8H12.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-            </svg>
+            <ActionSubtract size={ICON.sm} />
           </button>
           <button
             type="button"
@@ -359,9 +358,7 @@ export function WorkflowGraph(props: WorkflowGraphProps) {
             aria-label={t("workflow.graph_zoom_in")}
             title={t("workflow.graph_zoom_in")}
           >
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M8 3.5V12.5M3.5 8H12.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-            </svg>
+            <ActionAdd size={ICON.sm} />
           </button>
         </div>
       </div>
