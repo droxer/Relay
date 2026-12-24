@@ -53,15 +53,16 @@ class SessionDecisionMixin(SessionControllerState):
     def cancel_session(
         self, session_id: str, note: str = "Cancelled by human.",
         *, actor_user_id: str | None = None, hydrate: bool = True,
+        discussion_end: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         with self._transaction():
             return self._cancel_session(
-                session_id, note, actor_user_id=actor_user_id, hydrate=hydrate,
+                session_id, note, actor_user_id=actor_user_id, hydrate=hydrate, discussion_end=discussion_end,
             )
 
     def _cancel_session(
         self, session_id: str, note: str = "Cancelled by human.",
-        *, actor_user_id: str | None = None, hydrate: bool,
+        *, actor_user_id: str | None = None, hydrate: bool, discussion_end: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         current = self.store.get_session_header(session_id)
         if current["status"] == "cancelled":
@@ -72,6 +73,7 @@ class SessionDecisionMixin(SessionControllerState):
                 "human.decision",
                 session_id,
                 {
+                    **({"discussionEnd": discussion_end} if discussion_end else {}),
                     "decision": {
                         "id": new_relay_id("dec"),
                         "kind": "cancel",

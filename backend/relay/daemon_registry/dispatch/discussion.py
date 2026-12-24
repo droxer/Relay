@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from ...collaboration.conversation.turns import next_speaker
+from ...collaboration.conversation.turns import finish_chat, next_speaker
 from ...collaboration.deliberation import HISTORY
 from ...collaboration.models import COLLABORATION_MANIFEST_STATE_KEY
 from ...core.discussion import discussion_stage
@@ -34,8 +34,8 @@ def discussion_follow_up(
         return request
 
     # Yield to the owner unless another replica already linked the next turn.
-    verdict = {"status": "done", "note": messages[-1]["text"]}
-    patch = advanced_run_cursor(end, {**state, ROUND_RESULT_STATE_KEY: verdict})
+    _, history, verdict = finish_chat(request, state[HISTORY], "queued_message")
+    patch = advanced_run_cursor(end, {**state, HISTORY: history, ROUND_RESULT_STATE_KEY: verdict})
     return registry.daemon_store.update_run_request_if_status(
         request["id"], "running", patch, require_unlinked=True,
     )

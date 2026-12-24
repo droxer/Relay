@@ -122,6 +122,7 @@ def _apply_session_status(session: dict[str, Any], event: dict[str, Any]) -> Non
     if event["status"] not in ("completed", "failed"):
         session.pop("finalOutcome", None)
         session.pop("workOutcome", None)
+        session.pop("discussionEnd", None)
         session.pop(NEXT_STEPS_FIELD, None)
         # A reject parks the thread for feedback on the turn; the question that
         # turn asked is still what its task waits on, so it stays quoted.
@@ -147,6 +148,7 @@ def _apply_collaboration_round_started(
     if isinstance(round_id, str):
         session["activeRoundId"] = round_id
         session.pop("discussionPaused", None)
+        session.pop("discussionEnd", None)
 
 
 def _apply_discussion_pause(session: dict[str, Any], event: dict[str, Any]) -> None:
@@ -158,6 +160,7 @@ def _apply_agent_started(session: dict[str, Any], event: dict[str, Any]) -> None
     if any(run["id"] == event["runId"] for run in session["agentRuns"]):
         return
     session.pop("workOutcome", None)
+    session.pop("discussionEnd", None)
     session.pop(NEXT_STEPS_FIELD, None)
     for field in INPUT_REQUEST_FIELDS:
         session.pop(field, None)
@@ -295,6 +298,10 @@ def _apply_human_decision(session: dict[str, Any], event: dict[str, Any]) -> Non
         session["status"] = "cancelled"
         session["phase"] = "cancelled"
         session.pop("workOutcome", None)
+        if event.get("discussionEnd"):
+            session["discussionEnd"] = deepcopy(event["discussionEnd"])
+        else:
+            session.pop("discussionEnd", None)
         for field in INPUT_REQUEST_FIELDS:
             session.pop(field, None)
         session.pop("pendingDecision", None)
@@ -315,6 +322,10 @@ def _apply_session_terminal(session: dict[str, Any], event: dict[str, Any]) -> N
             session[field] = list(value) if isinstance(value, list) else value
         else:
             session.pop(field, None)
+    if status == "completed" and event.get("discussionEnd"):
+        session["discussionEnd"] = deepcopy(event["discussionEnd"])
+    else:
+        session.pop("discussionEnd", None)
     next_steps = event.get(NEXT_STEPS_FIELD) if status == "completed" else None
     if isinstance(next_steps, list) and next_steps:
         session[NEXT_STEPS_FIELD] = list(next_steps)

@@ -110,6 +110,7 @@ function applySessionEventProjection(session: RelaySession, event: RelayEvent): 
         activeCollaborationId: event.manifest.collaborationId,
         activeRoundId: event.manifest.roundId,
         discussionPaused: undefined,
+        discussionEnd: undefined,
       };
     }
     case "session.status":
@@ -263,6 +264,7 @@ function applySessionEventProjection(session: RelaySession, event: RelayEvent): 
           delete updated.pendingDecision;
           delete updated.workOutcome;
           clearInputRequest(updated);
+          if (event.discussionEnd) updated.discussionEnd = event.discussionEnd;
           return withPermissionsExpired(updated, event.timestamp);
         }
         return updated;
@@ -271,6 +273,7 @@ function applySessionEventProjection(session: RelaySession, event: RelayEvent): 
       {
         const updated: RelaySession = { ...next, status: "completed", phase: "completed", finalOutcome: event.outcome, workOutcome: event.workOutcome ?? "unverified" };
         clearInputRequest(updated);
+        if (event.discussionEnd) updated.discussionEnd = event.discussionEnd;
         if (event.inputQuestion) updated.inputQuestion = event.inputQuestion;
         if (event.inputOptions?.length) updated.inputOptions = [...event.inputOptions];
         if (event.inputOptionEffects?.length) updated.inputOptionEffects = [...event.inputOptionEffects];
@@ -308,6 +311,7 @@ function clearInputRequest(session: RelaySession): void {
   delete session.inputOptionEffects;
   delete session.inputNotes;
   delete session.nextSteps;
+  delete session.discussionEnd;
 }
 
 /**

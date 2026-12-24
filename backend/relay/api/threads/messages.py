@@ -163,7 +163,13 @@ async def submit_thread_message(
             raise HTTPException(400, {"code": "style_invalid", "message": str(error)}) from error
     compact = request.query_params.get("view") == "compact"
     config = body.deliberation
-    if config is not None and (
+    if isinstance(config, dict) and set(config) == {"summaryOfRoundId"}:
+        if (not isinstance(config["summaryOfRoundId"], str) or not config["summaryOfRoundId"].strip()
+                or purpose != "discuss" or images or body.answered_question_id() or body.approve
+                or session.get("taskId") or style or body.delegate_agent_id or body.address_team_id
+                or len(body.supplied_address_agent_ids()) != 1):
+            raise HTTPException(400, "Invalid discussion summary request.")
+    elif config is not None and (
         not isinstance(config, dict) or set(config) - {"teamAgentIds"} not in (
             {"arbiterAgentId", "maxRounds"}, {"arbiterAgentId", "maxRounds", "mode"},
         )
@@ -319,7 +325,10 @@ async def update_thread_queue(thread_id: str, request: Request, ctx: AppContextD
     def resolve_queued_address(incoming: dict[str, Any]) -> dict[str, Any]:
         mentioned = _message_mentions(ctx, session, actor["userId"], incoming["text"])
         addressed = mentioned or incoming.get("addressAgentIds")
-        plan = (session.get("collaborationRounds") or [{}])[-1]
+        rounds = session.get("collaborationRounds") or [{}]
+        plan = rounds[-1]
+        if source := (plan.get("deliberation") or {}).get("summaryOfRoundId"):
+            plan = next((item for item in rounds if item.get("roundId") == source), {})
         if (plan.get("deliberation") or {}).get("conversational") and not incoming.get("addressTeamId"):
             # Keep the group together when the owner interjects or invites a peer.
             roster = [a["agentId"] for a in plan["assignments"]]

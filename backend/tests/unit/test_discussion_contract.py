@@ -50,3 +50,23 @@ def test_mention_prioritizes_an_unheard_peer_then_returns_to_the_group():
         request["currentIndex"] = index
         state["_relay_deliberation"] = history
     assert verdict["status"] == "done"
+
+
+def test_chat_limit_only_interrupts_pending_replies():
+    from relay.collaboration.conversation.turns import MAX_REPLIES, advance
+
+    state = {"_relay_collaboration_manifest": {"roundId": "r", "participantNames": {"a": "Ada", "b": "Ben"}}}
+    request = {"state": state, "assignments": [{"agentId": "a"}, {"agentId": "b"}]}
+    for i in range(MAX_REPLIES + 1):
+        speaker, history, verdict = advance(request, ("@Ben " if i % 2 == 0 else "@Ada ") + str(i))
+        assert verdict is None
+        request["currentIndex"] = speaker
+        state["_relay_deliberation"] = history
+    _, closed, verdict = advance(request, "@Ada 依据是什么？")
+    assert closed["discussionEnd"] == {
+        "roundId": "r", "reason": "reply_limit", "unanswered": ["@Ada 依据是什么？"],
+    }
+    assert verdict["note"] != "@Ada 依据是什么？"
+    _, natural, _ = advance(request, "All answered.")
+    assert natural["discussionEnd"] == {"roundId": "r", "reason": "natural", "unanswered": []}
+    assert "discussionEnd" not in advance(request, "")[1]

@@ -13,6 +13,7 @@ from typing import Any
 from starlette.concurrency import run_in_threadpool
 
 from ..core.project_roles import private_bot
+from ..collaboration.conversation.turns import stopped_chat
 from ..collaboration.models import (
     COLLABORATION_ADMISSION_EXPIRED_OUTCOME,
     COLLABORATION_NEW_SESSION_STATE_KEY,
@@ -414,7 +415,10 @@ class ServerDaemonNodeBackend(
             return SessionController(
                 self.registry.store, task_store=self.registry.task_store, task_id=task_id,
                 task_execution_owner=task_owner,
-            ).cancel_session(session_id, reason, actor_user_id=actor_user_id, hydrate=hydrate)
+            ).cancel_session(
+                session_id, reason, actor_user_id=actor_user_id, hydrate=hydrate,
+                discussion_end=stopped_chat(request),
+            )
         active = self.registry.cancel_active_run(
             sandbox_id, session_id, reason, actor_user_id=actor_user_id,
             expected_run_request_id=expected_run_request_id,

@@ -48,6 +48,7 @@ export type ComposerHandle = {
   getText: () => string;
   /** Put text back in the box — used to return a message a failed send ate. */
   setText: (text: string) => void;
+  continueDiscussion: (text: string) => void;
   /** Send this text as the message, as if typed and submitted — a picked
    *  answer goes through exactly the path a typed one does. A draft already
    *  in the box is put back afterwards rather than lost. */
@@ -72,7 +73,7 @@ export type ComposerSendOptions = {
  *  `questionId`: the wait this message answers (see `AwaitingInput`).
  *  `approve`: the answer approves that wait's held step. */
 export type MentionAction = { kind: "delegate" | "handoff"; targetId: string; requesterId: string; sessionId: string };
-export type ComposerDispatchOptions = { replyToRoundId?: string; mentionAction?: MentionAction; userMessageId?: string; attachmentIds?: string[]; connectionGrants?: ConnectionGrant[]; literal?: boolean; questionId?: string; approve?: boolean };
+export type ComposerDispatchOptions = { summaryOfRoundId?: string; replyToRoundId?: string; mentionAction?: MentionAction; userMessageId?: string; attachmentIds?: string[]; connectionGrants?: ConnectionGrant[]; literal?: boolean; questionId?: string; approve?: boolean };
 
 const CreateAgentDialog = lazy(() => import("../agents/CreateAgentDialog").then(m => ({ default: m.CreateAgentDialog })));
 
@@ -425,6 +426,13 @@ const ComposerView = forwardRef<ComposerHandle, {
     focus: () => textareaRef.current?.focus(),
     getText: () => composerText,
     setText: (text: string) => setComposerText(text),
+    continueDiscussion: (text: string) => {
+      if (!composerText.trim()) {
+        setChangedTarget(undefined);
+        setComposerText(text);
+      }
+      textareaRef.current?.focus();
+    },
     send: (text: string, options?: ComposerSendOptions) => {
       if (sendingKeys.current.has(sendScope) || queuePending) return Promise.resolve(false);
       queuedSendRef.current?.resolve(false);

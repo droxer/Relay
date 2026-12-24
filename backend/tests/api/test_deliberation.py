@@ -415,7 +415,11 @@ def test_plain_mentions_start_autonomous_chat(setup_env, new):
         assert not app.state.registry.take_commands(node["id"], f"token_{node['id']}")
         setup._complete(app, node, cmd, thread, agent_log=json.dumps({"type": "result", "result": reply}))
     assert not app.state.registry.take_commands(node["id"], f"token_{node['id']}")
-    assert app.state.session_store.get_session_header(thread)["status"] == "completed"
+    detail = client.get(f"/api/v1/threads/{thread}").json()
+    assert detail["status"] == "completed"
+    assert detail["discussionEnd"] == {
+        "roundId": detail["activeRoundId"], "reason": "natural", "unanswered": [],
+    }
 
 
 @pytest.mark.parametrize("timing", ["running", "pausing", "paused", "recovery", "last_turn"])
@@ -473,6 +477,11 @@ def test_owner_can_invite_a_peer_during_chat(setup_env, timing, monkeypatch):
     assert data["topic"] == "@Reviewer Join us"
     assert set(data["participants"]) == {"Planner", "Builder", "Reviewer"}
     assert "Any thoughts?" in str(data["thread"])
+    session = app.state.session_store.get_session(thread)
+    closed = [event["discussionEnd"] for event in session["events"] if event.get("discussionEnd")]
+    assert closed[-1]["reason"] == ("natural" if timing == "last_turn" else "queued_message")
+    assert closed[-1]["unanswered"] == ([] if timing == "last_turn" else ["@Builder Any thoughts?"])
+    assert not session.get("discussionEnd")
     assert cmd["state"]["automation_report"]
 
 
@@ -516,3 +525,66 @@ def test_discussion_requires_extended_support_before_dispatch(setup_env, runtime
     setup._login_alice(client)
     start((app, client, node, project, first, second), expected=409)
     assert not app.state.registry.take_commands(node["id"], f"token_{node['id']}")
+
+
+def test_chat_limit_and_on_demand_summary(setup_env):
+    app, client, node, _, first, second = setup_env
+    register_legacy_node(app, node, 1)
+    thread = client.post("/api/v1/threads", json={"taskGoal": "choose"}).json()["id"]
+    base = f"/api/v1/threads/{thread}"
+    assert client.post(base + "/messages", json={"text": "@Planner @Builder Choose"}).status_code == 202
+    for index in range(14):
+        cmd = setup._take_command(app, node)
+        reply = ("@Builder " if index % 2 == 0 else "@Planner ") + f"question {index}?"
+        setup._complete(app, node, cmd, thread, agent_log=json.dumps({"type": "result", "result": reply}))
+    detail = client.get(base).json()
+    source = detail["activeRoundId"]
+    assert detail["discussionEnd"] == {"roundId": source, "reason": "reply_limit", "unanswered": [reply]}
+    assert not app.state.registry.take_commands(node["id"], f"token_{node['id']}")
+    body = {"text": "Summarize", "intent": "discuss", "addressAgentIds": [first["id"]],
+            "deliberation": {"summaryOfRoundId": source}}
+    stale = {**body, "deliberation": {"summaryOfRoundId": "another-round"}}
+    assert client.post(base + "/messages", json=stale).status_code == 409
+    multiple = {**body, "addressAgentIds": [first["id"], second["id"]]}
+    assert client.post(base + "/messages", json=multiple).status_code == 400
+    response = client.post(base + "/messages", json=body)
+    assert response.status_code == 202, response.text
+    cmd = setup._take_command(app, node)
+    assert cmd["state"]["automation_report"] and cmd["logicalAgentId"] == first["id"]
+    context = json.loads(cmd["state"]["task_goal"].splitlines()[-1])
+    assert len(context["messages"]) == 14
+    assert context["messages"][0]["text"] == "@Builder question 0?"
+    assert context["messages"][-1]["text"] == reply
+    setup._complete(app, node, cmd, thread, agent_log=json.dumps({"type": "result", "result": ""}))
+    failed = client.get(base).json()
+    assert failed["workOutcome"] == "blocked" and not failed.get("discussionEnd")
+    retry = client.post(base + "/messages", json=body)
+    assert retry.status_code == 202, retry.text
+    cmd = setup._take_command(app, node)
+    assert json.loads(cmd["state"]["task_goal"].splitlines()[-1]) == context
+    setup._complete(app, node, cmd, thread, agent_log=json.dumps({"type": "result", "result": "No agreement."}))
+    assert not app.state.registry.take_commands(node["id"], f"token_{node['id']}")
+    finished = client.get(base).json()
+    assert finished["status"] == "completed" and not finished.get("discussionEnd")
+    assert finished["finalOutcome"] == "No agreement."
+    queued = client.post(base + "/queue", json={"action": "enqueue", "id": "follow", "text": "Discuss again"})
+    assert queued.json()["messages"][0]["addressAgentIds"] == [first["id"], second["id"]]
+    assert queued.json()["messages"][0]["intent"] == "discuss"
+
+
+def test_stop_paused_chat_keeps_unanswered_mention(setup_env):
+    app, client, node, *_ = setup_env
+    register_legacy_node(app, node, 1)
+    thread = client.post("/api/v1/threads", json={"taskGoal": "choose"}).json()["id"]
+    base = f"/api/v1/threads/{thread}"
+    response = client.post(base + "/messages", json={"text": "@Planner @Builder Choose"})
+    source = response.json()["activeRoundId"]
+    cmd = setup._take_command(app, node)
+    assert client.put(f"{base}/deliberations/{source}/pause", json={"paused": True}).is_success
+    reply = "@Builder What is the evidence?"
+    setup._complete(app, node, cmd, thread, agent_log=json.dumps({"type": "result", "result": reply}))
+    assert not client.get(base).json().get("discussionEnd")
+    assert client.post(base + "/cancellations", json={}).status_code == 202
+    stopped = client.get(base).json()
+    assert stopped["status"] == "cancelled"
+    assert stopped["discussionEnd"] == {"roundId": source, "reason": "stopped", "unanswered": [reply]}

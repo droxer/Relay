@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Request, Response
 from loguru import logger
 
+from ...collaboration.conversation.turns import stopped_chat
 from ...collaboration.live_queue import send_live_message
 from ...collaboration.queue import change_queue, stop_and_send
 from ...core.computer_identity import computer_id as resolve_computer_id
@@ -470,7 +471,10 @@ def _cancel_thread_execution(
         task_id=task_id,
         task_execution_owner=task_owner,
         owner_user_id=actor["userId"],
-    ).cancel_session(session_id, reason, actor_user_id=actor["userId"], hydrate=hydrate)
+    ).cancel_session(
+        session_id, reason, actor_user_id=actor["userId"], hydrate=hydrate,
+        discussion_end=stopped_chat(run_request),
+    )
 
 
 @router.post("/threads/{session_id}/assignments", response_model=dict[str, Any])

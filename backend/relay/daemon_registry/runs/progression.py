@@ -35,7 +35,7 @@ from ...collaboration.policy import (
 from ...core.ids import new_relay_id
 from ...core.task_verification import CHECK_REVISION_FIELD, CHECK_STATE_KEY, RESULT_FIELD, recorded_check_result
 from ...persistence.events import relay_event
-from ...collaboration.conversation.turns import advance
+from ...collaboration.conversation.turns import advance, stopped_chat
 from ...collaboration.deliberation import HISTORY, advance_discussion
 from ...collaboration.models import COLLABORATION_MANIFEST_STATE_KEY
 from ...sessions.bridge import extract_last_assistant_text
@@ -336,7 +336,7 @@ class RunProgressionMixin(RegistryState):
             )
         if session_before.get("status") != "cancelled":
             controller.cancel_session(
-                run_request["sessionId"], event["reason"],
+                run_request["sessionId"], event["reason"], discussion_end=stopped_chat(run_request),
                 actor_user_id=turn.state.get("_relay_stop_actor_user_id"), hydrate=False,
             )
         self.daemon_store.update_run_request_if_claimed(

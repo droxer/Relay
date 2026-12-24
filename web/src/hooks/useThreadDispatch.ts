@@ -6,6 +6,7 @@ import type { ComposerHandle } from "../components/composer/Composer";
 import type { useSubmitThreadMessageMutation, useRunLogicalAgentsMutation, useRequestThreadRecoveryMutation, useRecordDecisionMutation, useCancelRunMutation } from "./mutations/useThreadMutations";
 import type { useTranscriptPin } from "./useTranscriptPin";
 import type { useThreadTargets } from "./useThreadTargets";
+import { conversationFor } from "../lib/discussion";
 import { parseMentions } from "../lib/mentions";
 import { recordOwnerAgentId } from "../lib/handoffRecord";
 import { chooseSendAction, sendThreadSessionId, suppressActiveSessionDuringPendingSend } from "../lib/sendAction";
@@ -142,9 +143,9 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
   async function sendMessage(
     requestedStyle?: import("../types").CollaborationStyle,
     intent: import("../types").ThreadMessageInput["intent"] = "accomplish",
-    { replyToRoundId, mentionAction, literal = false, questionId, approve = false, attachmentIds = [], connectionGrants, userMessageId: queuedMessageId }: import("../components/composer/Composer").ComposerDispatchOptions = {},
+    { summaryOfRoundId, replyToRoundId, mentionAction, literal = false, questionId, approve = false, attachmentIds = [], connectionGrants, userMessageId: queuedMessageId }: import("../components/composer/Composer").ComposerDispatchOptions = {},
   ) {
-    let raw = composerRef.current?.getText().trim() ?? "";
+    let raw = summaryOfRoundId ? t("deliberation.summarize") : composerRef.current?.getText().trim() ?? "";
     if ((!raw && !attachmentIds.length) || !selectedUser || threadRunning || projectDispatchDisabled || pending.read()) return false;
     if (requiresRuntimeSelection && !selectedThreadNodeId) {
       reportMutationError("Computer required", null, t("errors.thread_computer_required"));
@@ -164,6 +165,17 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
     const sessionId = action.kind === "append" ? action.sessionId : undefined;
     const sendKey = threadSendKey(selectedUser, sessionId, threadDraftId);
     if (sessionId !== activeThreadId || useThreadSendStore.getState().operations[sendKey]?.dispatching) return false;
+    if (summaryOfRoundId) {
+      const group = conversationFor(activeSession);
+      const agentId = group?.assignments[0]?.agentId;
+      if (!sessionId || !agentId || group?.roundId !== summaryOfRoundId || intent !== "discuss") return false;
+      const userMessageId = `evt_${crypto.randomUUID()}`;
+      const input = {
+        ...threadMessageInput({ text: raw, intent, addressAgentIds: [agentId], userMessageId }),
+        deliberation: { summaryOfRoundId },
+      };
+      return dispatchMessage({ kind: "append", id: userMessageId, sessionId, text: raw, input }, userMessageId);
+    }
     if (mentionAction) {
       const { kind, requesterId, targetId } = mentionAction;
       const parsed = parseMentions(raw, threadMentionCandidates);
@@ -183,7 +195,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
     }
     // A team picked while staging a new thread turns the message into a team
     // thread: no single-agent routing, the backend expands the roster.
-    const previous = activeSession?.collaborationRounds?.at(-1);
+    const previous = conversationFor(activeSession);
     if (replyToRoundId && (!sessionId || previous?.roundId !== replyToRoundId || !previous.deliberation?.conversational)) return false;
     const continuing = replyToRoundId ? previous?.assignments.map(item => item.agentId) : undefined;
     const multiple = !literal && !questionId && !approve && !mentionAction && !attachmentIds.length
@@ -306,7 +318,8 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
     const dispatchId = useThreadSendStore.getState().beginSend(sendKey, { id: message.id, text: goal }, creatingSession);
     pending.save(message, isInitial);
     const view = retainThreadDispatchView();
-    if (operationKey) {
+    const summary = message.kind === "append" && message.input.deliberation && "summaryOfRoundId" in message.input.deliberation;
+    if (operationKey && !summary) {
       messageOperationIdsRef.current.delete(operationKey);
       composerRef.current?.clear();
     }
@@ -352,7 +365,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
       // A definite rejection leaves the text editable. With an ambiguous
       // outcome, retain the entire request for a same-ID retry.
       const rejected = pending.reject(message, error, isInitial);
-      if (rejected) {
+      if (rejected && !summary) {
         if (operationKey) messageOperationIdsRef.current.set(operationKey, message.id);
         if (view.isCurrent() && !composerRef.current?.getText().trim()) composerRef.current?.setText(message.text);
         else restoreComposerDraft(threadDraftKey({ username: selectedUser }, sessionId), message.text);
@@ -389,6 +402,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
       dismiss: () => {
         if (pending.read()?.id !== saved.id || pendingBusy) return;
         pending.clear(saved.id);
+        if (saved.kind === "append" && saved.input.deliberation && "summaryOfRoundId" in saved.input.deliberation) return;
         if (!composerRef.current?.getText().trim()) composerRef.current?.setText(saved.text);
       },
     }

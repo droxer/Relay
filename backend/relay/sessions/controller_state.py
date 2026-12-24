@@ -52,6 +52,7 @@ class SessionControllerState:
         def cancel_session(
             self, session_id: str, note: str = "Cancelled by human.",
             *, actor_user_id: str | None = None, hydrate: bool = True,
+            discussion_end: dict[str, Any] | None = None,
         ) -> dict[str, Any]:
             ...
 

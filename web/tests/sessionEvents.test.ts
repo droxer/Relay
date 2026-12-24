@@ -52,6 +52,29 @@ describe("applySessionEvent", () => {
     assert.equal(applySessionEvent(summary, earlier).permissionMode, "ask");
   });
 
+  it("preserves unanswered mentions across replay and SSE until the next turn", () => {
+    const created = relayEvent("session.created", "work", { workspacePath: "/workspace", taskGoal: "Discuss", participants: ["human", "codex"] });
+    const discussionEnd = { roundId: "r", reason: "reply_limit" as const, unanswered: ["@Ada Why?"] };
+    const completed = relayEvent("session.completed", "work", { outcome: "Limit reached", discussionEnd });
+    const live = applySessionEvent(materializeEvents([created]), completed);
+    assert.deepEqual(live.discussionEnd, discussionEnd);
+    const stopped = { ...discussionEnd, reason: "stopped" as const };
+    const cancel = relayEvent("human.decision", "work", {
+      decision: { id: "stop", kind: "cancel", createdAt: "now" }, discussionEnd: stopped,
+    });
+    assert.deepEqual(materializeEvents([created, cancel]).discussionEnd, stopped);
+    assert.deepEqual(applySessionEvent(materializeEvents([created]), cancel).discussionEnd, stopped);
+    assert.deepEqual(materializeEvents([created, completed]).discussionEnd, discussionEnd);
+    for (const event of [
+      relayEvent("session.status", "work", { status: "running", phase: "execution" }),
+      relayEvent("session.failed", "work", { outcome: "Failed" }),
+      relayEvent("session.completed", "work", { outcome: "Legacy" }),
+    ]) {
+      assert.equal(applySessionEvent(live, event).discussionEnd, undefined);
+      assert.equal(materializeEvents([created, completed, event]).discussionEnd, undefined);
+    }
+  });
+
   it("keeps work outcome separate from process completion in replay and SSE", () => {
     const created = relayEvent("session.created", "work", { workspacePath: "/workspace", taskGoal: "Resolve", participants: ["human", "codex"] });
     const completed = { ...relayEvent("session.completed", "work", { outcome: "Needs a fixture" }), workOutcome: "blocked" as const };

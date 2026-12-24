@@ -2,8 +2,8 @@
 
 import "../styles/features/chat-panel.css";
 import "../styles/features/project-identity.css";
-import { discussionStage } from "../lib/discussion";
-import { DiscussionProgress, DeliberationResult } from "./DeliberationResult";
+import { conversationFor, discussionStage } from "../lib/discussion";
+import { ConversationEnd, DiscussionProgress, DeliberationResult } from "./DeliberationResult";
 
 import "../styles/features/thread.css";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type Dispatch, type ReactNode, RefObject, SetStateAction } from "react";
@@ -377,8 +377,8 @@ export function ThreadsView({
   ])), [activeSession?.agentRuns, activeSession?.collaborationRounds]);
   const runsById = useMemo(() => new Map((activeSession?.agentRuns ?? []).map((run) => [run.id, run])), [activeSession?.agentRuns]);
   const latestRound = activeSession?.collaborationRounds?.at(-1);
-  const conversation = latestRound?.deliberation?.conversational ? latestRound : undefined;
-  const liveChat = Boolean(running && conversation && conversation.roundId === activeSession?.activeRoundId);
+  const conversation = conversationFor(activeSession);
+  const liveChat = Boolean(running && conversation && latestRound?.roundId === activeSession?.activeRoundId);
   const discussionAssignments = useMemo(() => new Map((activeSession?.collaborationRounds ?? [])
     .filter(round => round.deliberation)
     .flatMap(round => round.assignments.map(item => [item.assignmentId,
@@ -1062,6 +1062,16 @@ export function ThreadsView({
                   logicalAgentNames={logicalAgentNames}
                   logicalAgentImages={logicalAgentImages}
                 />
+                {conversation && activeSession && (
+                  <ConversationEnd
+                    key={activeSession.activeRoundId}
+                    session={activeSession}
+                    busy={running || Boolean(pendingUserMessage) || !threadDetailsReady}
+                    readOnly={recordReadOnly || Boolean(messageRetry)}
+                    onContinue={text => composerRef.current?.continueDiscussion(text)}
+                    onSummarize={() => onSend(undefined, "discuss", { summaryOfRoundId: conversation.roundId })}
+                  />
+                )}
                 {!hasStepInteractiveSuggestions && nextSteps.length > 0 ? (
                   <Suspense fallback={null}>
                     <NextSteps

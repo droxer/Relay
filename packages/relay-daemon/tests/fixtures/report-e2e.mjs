@@ -138,8 +138,13 @@ const environment = {
       }
       const text = data.topic === "Focus on mobile" ? "Mobile first"
         : initial ? "@Second Agent Could we cache this?"
+        : data.topic.endsWith(" limit") ? `@${data.messages.length % 2 ? "E2E Agent" : "Second Agent"} Question ${data.messages.length}?`
         : data.messages.length === 1 ? "@E2E Agent How long?" : "Ten minutes";
       items.splice(0, items.length, { type: "agent_message", text });
+    } else if (command.state?.automation_report && command.state.task_goal.startsWith("Summarize this group discussion")) {
+      const { messages } = JSON.parse(command.state.task_goal.split("\n").at(-1));
+      if (messages.at(-1)?.text !== "@E2E Agent Question 13?" || messages.length !== 14) throw new Error("Wrong discussion");
+      items.splice(0, items.length, { type: "agent_message", text: "Question 13 remains open. No explicit agreement." });
     } else if (command.state?.automation_report && command.state.task_goal.startsWith("Discussion ")) {
       const data = JSON.parse(command.state.task_goal.split("\n").at(-1));
       const open = data.topic === "open";
