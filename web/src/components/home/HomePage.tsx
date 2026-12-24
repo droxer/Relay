@@ -255,27 +255,6 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
                 />
               </div>
 
-              <div className="home-slot-upcoming">
-                <UpcomingPanel
-                  rows={upcoming}
-                  today={today}
-                  hrefFor={row => row.task.isRoutine ? pathForAppState({ route: "routine", mobileView: "chat", sessionId: null, taskId: row.task.id }) : taskPath(row.task.id)}
-                  onOpen={row => row.task.isRoutine ? onOpenRoutineRecord(row.task.id) : onOpenTaskRecord(row.task.id)}
-                />
-              </div>
-
-              <div className="home-slot-half home-slot-auto">
-                <ProjectsPanel
-                  rows={projectRows}
-                  nextLabel={nextLabel}
-                  hrefFor={(row) => projectPath(row.project.id)}
-                  onOpen={(row) => void navigateToAppPath(projectPath(row.project.id))}
-                  allHref={hrefForRoute("projects")}
-                  onOpenAll={() => void navigateToAppPath(hrefForRoute("projects"))}
-                  onNewProject={() => void navigateToAppPath(hrefForRoute("projects"))}
-                />
-              </div>
-
               <div className="home-slot-stack">
                 <HomeSetupPanel
                   setup={setup}
@@ -292,7 +271,28 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
                 /> : null}
               </div>
 
-              <div className="home-slot-half home-slot-auto">
+              <div className="home-slot-upcoming">
+                <UpcomingPanel
+                  rows={upcoming}
+                  today={today}
+                  hrefFor={row => row.task.isRoutine ? pathForAppState({ route: "routine", mobileView: "chat", sessionId: null, taskId: row.task.id }) : taskPath(row.task.id)}
+                  onOpen={row => row.task.isRoutine ? onOpenRoutineRecord(row.task.id) : onOpenTaskRecord(row.task.id)}
+                />
+              </div>
+
+              <div className="home-slot-half">
+                <ProjectsPanel
+                  rows={projectRows}
+                  nextLabel={nextLabel}
+                  hrefFor={(row) => projectPath(row.project.id)}
+                  onOpen={(row) => void navigateToAppPath(projectPath(row.project.id))}
+                  allHref={hrefForRoute("projects")}
+                  onOpenAll={() => void navigateToAppPath(hrefForRoute("projects"))}
+                  onNewProject={() => void navigateToAppPath(hrefForRoute("projects"))}
+                />
+              </div>
+
+              <div className="home-slot-half">
                 <section className="home-card" aria-labelledby="home-ready-title">
                   <CardHeader
                     id="home-ready-title"
@@ -320,7 +320,7 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
               </div>
 
               {blockers.length > 0 ? (
-                <div className="home-slot-half home-slot-auto">
+                <div className="home-slot-half">
                   <BlockersPanel rows={blockers} onOpenTask={onOpenTaskRecord} taskHref={taskPath} />
                 </div>
               ) : null}

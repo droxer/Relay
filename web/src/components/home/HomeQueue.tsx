@@ -67,7 +67,6 @@ export function HomeQueue({ items, readyFocus, contextLinks, actions, agentName,
             <p className="sr-only" role="status">{t("home.plan.no_other_items")}</p>
           ) : (
             <div className="home-clear" role="status">
-              <p className="home-clear-title">{t("home.clear_title")}</p>
               <p className="home-clear-body">{t("home.clear_body")}</p>
             </div>
           )

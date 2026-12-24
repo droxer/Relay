@@ -47,7 +47,6 @@ import { deriveRunFollowUp, type StepFollowUp } from "../lib/stepFollowUp";
 import { ThreadHeader } from "./ThreadHeader";
 import { ThreadMeta } from "./ThreadMeta";
 import { TranscriptEmpty } from "./TranscriptEmpty";
-import { greetingName } from "../lib/welcomeRecap";
 import { useTaskThreadLifecycle, type OpenTaskRecord } from "../hooks/useTaskThreadLifecycle";
 import { useTaskStatusActions } from "../hooks/useTaskStatusActions";
 import { TaskStatusTimeline } from "./TaskStatusTimeline";
@@ -174,6 +173,7 @@ type ThreadsViewProps = {
   onRenameThread: (session: RelaySession) => void;
   onCloseThread: (sessionId: string, title?: string) => void;
   onDeleteDiscussions: (ids: readonly string[]) => Promise<readonly string[]>;
+  agentsReady: boolean;
   logicalAgents: UserAgent[];
   threadBot?: UserAgent | null;
   /** Who recovery (rerun / handoff) may reach — a team thread's own roster. */
@@ -305,6 +305,7 @@ export function ThreadsView({
   onRenameThread,
   onCloseThread,
   onDeleteDiscussions,
+  agentsReady,
   logicalAgents,
   threadBot,
   selectableLogicalAgents,
@@ -1072,7 +1073,7 @@ export function ThreadsView({
                 ) : null}
               </Suspense>
             ) : (
-              <TranscriptEmpty selectedUser={selectedUser} greetingName={greetingName(currentUser)} />
+              <TranscriptEmpty selectedUser={selectedUser} />
             )}
           </div>
           {transcriptScrolledUp && onJumpToBottom ? (
@@ -1108,6 +1109,9 @@ export function ThreadsView({
             && activeSession.ownerUserId === (currentUser.userId ?? currentUser.username)
           )}
           ref={composerRef}
+          setupUserId={landing && agentsReady && !logicalAgents.length && !projectReadOnly
+            && !projectName && !draftProject?.projectId && !projectRoom && !composerTeams.length
+            ? currentUser.userId : undefined}
           logicalAgents={composerLogicalAgents}
           activeLogicalAgentId={activeLogicalAgentId}
           onLogicalAgentPicked={onLogicalAgentPicked}

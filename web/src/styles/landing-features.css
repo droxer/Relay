@@ -156,8 +156,7 @@
 }
 
 .landing-hero-media .landing-shot {
-  border: 0;
-  box-shadow: var(--shadow-2);
+  box-shadow: 0 var(--sp-1) var(--sp-4) var(--elevation-shadow);
 }
 
 .landing-tour-card:hover .landing-shot {

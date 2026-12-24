@@ -30,9 +30,9 @@ it("offers filter recovery without offering creation on a filtered board", () =>
   expect(screen.getAllByRole("button")).toHaveLength(1);
 });
 
-it("greets by name over the composer and offers nothing else to click", () => {
-  const { container } = render(<TranscriptEmpty selectedUser="user-1" greetingName="Fei" />);
-  expect(screen.getByRole("heading", { name: /transcript\.welcome_greeting_/ })).toBeTruthy();
+it("shows one prompt over the composer and offers nothing else to click", () => {
+  const { container } = render(<TranscriptEmpty selectedUser="user-1" />);
+  expect(screen.getByRole("heading", { name: "transcript.landing_prompt" })).toBeTruthy();
   expect(screen.queryByRole("button")).toBeNull();
   const mark = container.querySelector(".transcript-empty-mark svg");
   expect(mark?.getAttribute("width")).toBe(String(ICON.hero));
@@ -40,6 +40,6 @@ it("greets by name over the composer and offers nothing else to click", () => {
 });
 
 it("asks for a computer and an agent until a user is selected", () => {
-  render(<TranscriptEmpty selectedUser="" greetingName="Fei" />);
+  render(<TranscriptEmpty selectedUser="" />);
   expect(screen.getByRole("heading", { name: "transcript.ready_no_user" })).toBeTruthy();
 });

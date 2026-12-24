@@ -7,11 +7,8 @@
 .home-mobile-context { display: none; }
 
 @container (max-width: 900px) {
-  .home-board > .home-slot-queue,
-  .home-board > .home-slot-upcoming,
-  .home-slot-half,
-  .home-slot-stack {
-    grid-column: 1 / -1;
+  .home-board {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .home-stats-preview {

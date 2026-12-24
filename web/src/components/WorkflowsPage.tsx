@@ -155,6 +155,7 @@ export function WorkflowsPage({
     <section
       id="workflows-panel"
       className="teams-page"
+      data-empty={(!loading && !query.isError && !workflows.length && !selectedWorkflow) || undefined}
       data-view={selectedWorkflow ? "detail" : "list"}
       aria-label={t("workflows.title")}
       tabIndex={-1}

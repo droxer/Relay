@@ -45,21 +45,25 @@ export function IssueQueueNav({ value, counts, onChange, phone }: {
     hint: t(`issues.queue_hints.${queue}`),
   }));
   const label = t("issues.queues_label");
+  if (!phone) return <SectionNav items={items} value={value} onChange={onChange} label={label} />;
+
   return (
     <>
-      <SectionNav items={items} value={value} onChange={onChange} label={label} />
-      {phone ? (
-        <Select value={value} onValueChange={(next) => { if (next) onChange(next); }}>
-          <SelectTrigger className="issue-queue-picker" aria-label={label}>{t("issues.all_queues")}</SelectTrigger>
-          <SelectContent align="end">
-            {items.map(item => (
-              <SelectItem key={item.id} value={item.id}>
-                {item.label} {item.count ?? "—"}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      ) : null}
+      <span id="issue-current-queue" className="issue-current-queue">
+        {t(`issues.queues.${value}`)} <span className="tnum">{counts?.[value] ?? "—"}</span>
+      </span>
+      <Select value={value} onValueChange={(next) => { if (next) onChange(next); }}>
+        <SelectTrigger className="issue-queue-picker" aria-label={label} aria-describedby="issue-current-queue">
+          {t("issues.all_queues")}
+        </SelectTrigger>
+        <SelectContent align="end">
+          {items.map(item => (
+            <SelectItem key={item.id} value={item.id}>
+              {item.label} {item.count ?? "—"}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </>
   );
 }

@@ -1932,7 +1932,7 @@ test("dragging the thread rail moves the rail, and stops where CSS stops it", as
    so a stored width never reached them and they had no handle at all. */
 for (const [path, roster] of [["/agents", ".agents-roster"], ["/teams", ".teams-roster"], ["/workflows", ".teams-roster"], ["/skills", ".skills-list"]] as const) {
   test(`the ${path.slice(1)} roster opens at the remembered list width`, { tag: "@layout" }, async ({ browser }) => {
-    const page = await openPage(browser, path, false, { ...skillsList, "relay-web.threadListWidth": "300" });
+    const page = await openPage(browser, path, false, { ...skillsList, "relay-web.threadListWidth": "300" }, undefined, collectionFixtures);
     await expect(page.locator(roster).first()).toBeVisible();
     await expect.poll(() => renderedWidth(page, roster)).toBe(300);
     await page.context().close();
@@ -1940,7 +1940,7 @@ for (const [path, roster] of [["/agents", ".agents-roster"], ["/teams", ".teams-
 }
 
 test("dragging a roster remembers the width for every list rail", { tag: "@layout" }, async ({ browser }) => {
-  const page = await openPage(browser, "/agents", false);
+  const page = await openPage(browser, "/agents", false, undefined, undefined, { agents: [collectionAgent] });
   const handle = page.locator(".agents-roster .list-rail-resize");
   await expect(handle).toBeVisible();
   await expect.poll(() => renderedWidth(page, ".agents-roster")).toBe(360);
@@ -2527,6 +2527,10 @@ test("empty directories give one invitation without asking for a selection", asy
   for (const path of ["/agents", "/workflows", "/projects"]) {
     const page = await openPage(browser, path, false, undefined, undefined, { sessions: [] });
     await expect(page.locator(".relay-empty:visible"), path).toHaveCount(1);
+    const empty = await page.locator(".relay-empty:visible").boundingBox();
+    const nav = await page.locator(".sidenav-panel").boundingBox();
+    const center = (page.viewportSize()!.width + nav!.x + nav!.width) / 2;
+    expect(Math.abs(empty!.x + empty!.width / 2 - center), path).toBeLessThan(12);
     await expect(page.locator(".agents-detail, .teams-detail, .project-directory-empty").locator(".relay-empty"), path).toHaveCount(0);
     await page.context().close();
   }

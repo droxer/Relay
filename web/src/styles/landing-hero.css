@@ -248,7 +248,7 @@
 /* ---------- 1. Hero: Split statement, runtimes & highlights ---------- */
 
 .landing-hero {
-  padding: var(--sp-7) 0 var(--sp-6);
+  padding-block: clamp(calc(var(--sp-8) + var(--sp-3)), 8vh, var(--ld-section-gap));
 }
 
 .landing-hero-grid {

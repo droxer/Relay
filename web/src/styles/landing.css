@@ -52,7 +52,7 @@
   }
 
   .landing-hero {
-    padding: var(--sp-6) 0 var(--sp-5);
+    padding-block: var(--sp-6);
   }
 
   .landing-quickstart,

@@ -65,7 +65,26 @@
 
 .issue-phone-state { display: none; }
 
+.issues-band-inner { gap: var(--sp-3); }
+
+@media (width > 820px) {
+  .issues-table .issues-group > tr:not(.issues-band) {
+    height: var(--touch-target);
+  }
+}
+
 @media (max-width: 820px) {
+  .issue-current-queue {
+    flex: 1;
+    align-self: center;
+    min-width: 0;
+    padding: var(--sp-2) var(--sp-4) 0;
+    font: var(--type-title-content);
+    overflow-wrap: anywhere;
+  }
+
+  .issue-current-queue .tnum { color: var(--ink-3); }
+
   .issue-queue-picker {
     flex: none;
     width: auto;
