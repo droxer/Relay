@@ -73,7 +73,7 @@ def new_agent_snapshot(
         **({"profileImageUrl": profile_image_url} if profile_image_url else {}),
         "skillPolicy": _policy(payload, "skillPolicy"),
         "toolPolicy": _policy(payload, "toolPolicy"),
-        "modelPolicy": _policy(payload, "modelPolicy"),
+        "modelPolicy": _policy(payload, "modelPolicy", executor_kind),
         "enabled": payload.get("enabled") is not False,
         "version": 1,
         "createdAt": timestamp,
@@ -92,7 +92,7 @@ def updated_agent(
         raise ValueError(f"Unsupported agent field(s): {', '.join(sorted(unknown))}.")
 
     normalized = _normalize_agent_identity_patch(agent_id, current, patch, ensure_unique_name)
-    normalized.update(_normalize_agent_runtime_patch(patch))
+    normalized.update(_normalize_agent_runtime_patch(patch, current["executorKind"]))
 
     updated = {
         **current,
@@ -129,7 +129,7 @@ def _normalize_agent_identity_patch(
     return normalized
 
 
-def _normalize_agent_runtime_patch(patch: dict[str, Any]) -> dict[str, Any]:
+def _normalize_agent_runtime_patch(patch: dict[str, Any], executor_kind: str) -> dict[str, Any]:
     normalized: dict[str, Any] = {}
     if "defaultRole" in patch:
         role = patch["defaultRole"]
@@ -142,7 +142,7 @@ def _normalize_agent_runtime_patch(patch: dict[str, Any]) -> dict[str, Any]:
         normalized["instructions"] = patch["instructions"].strip() if isinstance(patch["instructions"], str) else ""
     for field in ("skillPolicy", "toolPolicy", "modelPolicy"):
         if field in patch:
-            normalized[field] = _policy(patch, field)
+            normalized[field] = _policy(patch, field, executor_kind)
     if "enabled" in patch:
         if not isinstance(patch["enabled"], bool):
             raise ValueError("enabled must be a boolean.")
@@ -178,14 +178,14 @@ def _role_level(value: Any) -> str | None:
     raise ValueError(f"roleLevel must be one of: {', '.join(AGENT_ROLE_LEVELS)}.")
 
 
-def _policy(payload: dict[str, Any], field: str) -> dict[str, Any]:
+def _policy(payload: dict[str, Any], field: str, executor_kind: str = "") -> dict[str, Any]:
     value = payload.get(field)
     if value is None:
         return {}
     if not isinstance(value, dict):
         raise ValueError(f"{field} must be an object.")
     if field == "modelPolicy":
-        return normalize_model_policy(value)
+        return normalize_model_policy(value, executor_kind)
     if value and field != "skillPolicy":
         raise ValueError(
             f"{field} is reserved until runtime enforcement is available; non-empty policies are not accepted."

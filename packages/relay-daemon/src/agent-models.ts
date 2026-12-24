@@ -163,6 +163,7 @@ export async function discoverAgentModels(
   timeoutMs = DEFAULT_MODEL_DISCOVERY_TIMEOUT_MS,
   providerLists: ProviderListMemory = new Map(),
   defaultModels: Partial<Record<AgentName, string>> = {},
+  reasoningEfforts: Record<string, string[]> = {},
 ): Promise<Partial<Record<AgentName, string[]>>> {
   if (signal?.aborted) return {};
   for (const agent of agents) delete defaultModels[agent];
@@ -203,7 +204,7 @@ export async function discoverAgentModels(
       const fresh = providerListText(stdout);
       if (fresh) providerLists.set(providerKey, fresh);
       return [agent, parseAgentModels(agent, stdout, providerLists.get(providerKey), {
-        customEndpoint: customEndpoints.has(agent),
+        customEndpoint: customEndpoints.has(agent), reasoningEfforts,
       })] as const;
     } catch {
       return [agent, []] as const;
@@ -228,7 +229,7 @@ export function parseAgentModels(
   agent: AgentName,
   stdout: string,
   rememberedProviderList?: string,
-  { customEndpoint = false }: { customEndpoint?: boolean } = {},
+  { customEndpoint = false, reasoningEfforts }: { customEndpoint?: boolean; reasoningEfforts?: Record<string, string[]> } = {},
 ): string[] {
   const records = decodeRecords(stdout);
   const texts = (source: string) => records.filter((record) => record.source === source).map((record) => record.text);
@@ -246,7 +247,7 @@ export function parseAgentModels(
         providerLists,
       }));
     case "codex":
-      return validModels(texts("catalog").flatMap(codexCatalogModels));
+      return validModels(texts("catalog").flatMap(text => codexCatalogModels(text, reasoningEfforts)));
     case "pi":
       return validModels(texts("list").flatMap(piListedModels));
     case "opencode":
@@ -382,13 +383,20 @@ export function claudeHelpAliases(help: string): string[] {
  * model's own (nested objects come later in each entry). Hidden internal
  * models are not offered.
  */
-export function codexCatalogModels(tokens: string): string[] {
+export function codexCatalogModels(tokens: string, efforts?: Record<string, string[]>): string[] {
   const models: Array<{ slug: string; visibility?: string; priority?: number }> = [];
   for (const line of tokens.split(/\r?\n/)) {
     const token = /^"(slug|visibility|priority)":\s*(?:"([^"]*)"|(-?\d+))$/.exec(line.trim());
-    if (!token) continue;
-    const [, key, text, number] = token;
     const current = models[models.length - 1];
+    if (!token) {
+      const prefix = '"supported_reasoning_levels":';
+      if (efforts && current && current.visibility !== "hide" && line.startsWith(prefix) && validModels([current.slug]).length) {
+        const levels = parseJsonObject(`{${line}}`)?.supported_reasoning_levels;
+        efforts[current.slug] = stringArray(levels);
+      }
+      continue;
+    }
+    const [, key, text, number] = token;
     if (key === "slug" && text !== undefined) models.push({ slug: text });
     else if (key === "visibility" && current && current.visibility === undefined) current.visibility = text;
     else if (key === "priority" && current && current.priority === undefined && number !== undefined) current.priority = Number(number);

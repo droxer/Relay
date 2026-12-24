@@ -147,7 +147,7 @@
     clip-path: none;
     color: inherit;
     font-size: var(--fs-1);
-    font-weight: 500;
+    font-weight: var(--nav-label-weight, 500);
     line-height: var(--leading-display);
     letter-spacing: var(--track-0);
     text-align: center;

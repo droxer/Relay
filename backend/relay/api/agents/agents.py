@@ -17,6 +17,7 @@ from ...collaboration.styles import CollaborationStyleError, validate_collaborat
 from ...core.computer_identity import computer_id
 from ...core.daemon_capabilities import (
     DAEMON_CAPABILITY_AGENT_MODEL,
+    DAEMON_CAPABILITY_REASONING_EFFORT,
     DAEMON_CAPABILITY_ENDPOINT_MODELS,
     has_capability,
 )
@@ -509,6 +510,7 @@ def _agent_with_placements(
         "canSelectModel": _can_select_model(runtime_nodes),
         "customModelEndpoint": _custom_model_endpoint(agent, runtime_nodes),
         "availableModels": _available_models(agent, runtime_nodes),
+        **({"reasoningEfforts": _reasoning_efforts(runtime_nodes)} if agent.get("executorKind") == "codex" else {}),
     }
 
 
@@ -522,6 +524,21 @@ def _runtime_nodes(
         if placement.get("runtimeNodeId")
     }
     return [node for node_id, node in nodes.items() if node_id in node_ids]
+
+
+def _reasoning_efforts(nodes: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """Only offer levels supported on every placement, including the default model."""
+    catalogs = []
+    for node in nodes:
+        if not has_capability(node, DAEMON_CAPABILITY_REASONING_EFFORT):
+            return {}
+        catalogs.append((node.get("agentDetails") or {}).get("codex", {}).get("reasoningEfforts", {}))
+    if not catalogs:
+        return {}
+    return {
+        model: [level for level in levels if all(level in c.get(model, []) for c in catalogs)]
+        for model, levels in catalogs[0].items()
+    }
 
 
 def _can_select_model(runtime_nodes: list[dict[str, Any]]) -> bool:

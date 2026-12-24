@@ -581,6 +581,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
   let agentSubscriptionUsage: Awaited<ReturnType<typeof discoverSubscriptionUsage>> = {};
   const providerModelLists: ProviderListMemory = new Map();
   let agentDefaultModels: Partial<Record<AgentName, string>> = {};
+  let codexReasoningEfforts: Record<string, string[]> = {};
   let agentModels: Awaited<ReturnType<typeof discoverAgentModels>> = {};
   const runtimeRefreshCommands = new Map<string, string>();
   let refreshedCommands: Array<{ commandId: string; leaseId: string }> = [];
@@ -612,6 +613,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
     agentSubscriptionUsage,
     customModelEndpoints: customModelEndpointAgents(),
     agentModels,
+    codexReasoningEfforts,
     agentDefaultModels,
     maxConcurrentRuns,
     status: status ?? (supervisor.size > 0 ? "busy" : "ready"),
@@ -990,16 +992,18 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
             ? Object.fromEntries(idle.map(agent => [agent, agentHealth[agent]]))
             : await discoverDaemonAgentHealth(environment, logger, sandboxId, discoverySignal, idle, agentHealth);
           const defaults: Partial<Record<AgentName, string>> = {};
+          const efforts: Record<string, string[]> = {};
           const ready = readyAgents(health);
           const [inventory, models, subscriptionUsage] = await Promise.all([
             discoverAgentInventory(environment.execStream, discoverySignal, inventoryDiscoveryTimeoutMs),
-            discoverAgentModels(environment.execStream, ready, discoverySignal, inventoryDiscoveryTimeoutMs, providerModelLists, defaults),
+            discoverAgentModels(environment.execStream, ready, discoverySignal, inventoryDiscoveryTimeoutMs, providerModelLists, defaults, efforts),
             discoverSubscriptionUsage(environment.execStream, ready, discoverySignal, inventoryDiscoveryTimeoutMs),
           ]);
           if (discoverySignal.aborted || stopping) return;
           agentHealth = { ...agentHealth, ...health };
           agentInventory = keepInUse(inventory, agentInventory);
           agentSubscriptionUsage = keepInUse(subscriptionUsage, agentSubscriptionUsage);
+          if (!inUse.has("codex")) codexReasoningEfforts = efforts;
           agentModels = keepInUse(models, agentModels);
           agentDefaultModels = keepInUse(defaults, agentDefaultModels);
           runtimeMetadataPending = false;

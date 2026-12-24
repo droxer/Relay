@@ -7,8 +7,9 @@ import { useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { createAgent } from "../../api";
-import { computerCanSelectModel, computerReportedModels, computerUsesCustomModelEndpoint, runtimesForComputer } from "../../lib/createAgent";
-import { modelHintKey, modelIdProblem, modelPolicyFor } from "../../lib/agentModels.ts";
+import { computerEfforts, computerCanSelectModel, computerReportedModels, computerUsesCustomModelEndpoint, runtimesForComputer } from "../../lib/createAgent";
+import { ReasoningEffortField } from "./ReasoningEffortField";
+import { agentEffort, modelHintKey, modelIdProblem, modelPolicyFor } from "../../lib/agentModels.ts";
 import { AgentModelField } from "./AgentModelField";
 import { useComputerOptions } from "../../hooks/useComputerOptions";
 import { ComputerOptionsFeedback } from "../computer/ComputerOptionsFeedback";
@@ -74,6 +75,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
   const [roleLevel, setRoleLevel] = useState<AgentRoleLevel | "">("");
   const roleLevelLabelId = useId();
   // A model belongs to the selected computer and runtime.
+  const [effort, setEffort] = useState("");
   const [modelPick, setModelPick] = useState<{ kind: AgentName | ""; model: string }>({ kind: "", model: "" });
   const [displayName, setDisplayName] = useState("");
   const [initialBotAvatar] = useState(() => bot?.profileImageUrl || randomPresetAvatar("project-bots"));
@@ -98,6 +100,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
 
   function selectRuntime(kind: AgentName) {
     setExecutorKind(kind);
+    setEffort("");
     setModelPick({ kind: "", model: "" });
     clearFieldError("executorKind");
     clearFieldError("model");
@@ -118,6 +121,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
     setExecutorKind(bot?.executorKind ?? "");
     setDefaultRole(bot?.defaultRole ?? (project ? "planner" : ""));
     setRoleLevel(bot?.roleLevel ?? "");
+    setEffort(bot ? agentEffort(bot) : "");
     setModelPick({ kind: bot?.executorKind ?? "", model: String(bot?.modelPolicy.model ?? "") });
     setDisplayName(project?.botName ?? "");
     setProfileImageUrl(project ? initialBotAvatar : randomPresetAvatar("agents"));
@@ -143,14 +147,16 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
     [nodeLikes, computerId, executorKind],
   );
   const model = (canSelectModel || bot?.executorKind === executorKind) && executorKind && modelPick.kind === executorKind ? modelPick.model : "";
+  const efforts = executorKind === "codex" ? computerEfforts(nodeLikes, computerId, model) : [];
   const modelProblem = modelIdProblem(model);
 
   const hasUnsavedChanges = project ? (
     projectBot?.channelChanged || profileImageUrl !== initialBotAvatar || displayName !== (project.botName ?? "") || pickedExecutorKind !== (bot?.executorKind ?? "")
     || defaultRole !== (bot?.defaultRole ?? "planner") || roleLevel !== (bot?.roleLevel ?? "")
+    || effort !== (bot?.modelPolicy.reasoningEffort ?? "")
     || modelPick.model !== (bot?.modelPolicy.model ?? "")
   ) : Boolean(
-    computerId || executorKind || defaultRole || roleLevel || model.trim() || displayName.trim(),
+    computerId || executorKind || defaultRole || roleLevel || effort || model.trim() || displayName.trim(),
   );
   const confirmDiscardChanges = useUnsavedChangesGuard(open && hasUnsavedChanges && !isBusy);
 
@@ -198,7 +204,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
         executorKind,
         defaultRole,
         ...(roleLevel ? { roleLevel } : {}),
-        ...(model.trim() ? { modelPolicy: modelPolicyFor(model) } : {}),
+        ...(model.trim() || effort ? { modelPolicy: modelPolicyFor(model, effort) } : {}),
         displayName: displayName.trim() || undefined,
         profileImageUrl,
       };
@@ -283,6 +289,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
             value={computerId}
             onChange={(value) => {
               setComputerId(value);
+              setEffort("");
               setModelPick({ kind: "", model: "" });
               clearFieldError("computerId");
               clearFieldError("model");
@@ -404,6 +411,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
                   value={model}
                   onChange={(next) => {
                     setModelPick({ kind: executorKind, model: next });
+                    if (!computerEfforts(nodeLikes, computerId, next).includes(effort)) setEffort("");
                     clearFieldError("model");
                   }}
                   labelId={modelLabelId}
@@ -414,6 +422,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
                 />
               </Field>
             ) : null}
+            <ReasoningEffortField options={efforts} value={effort} onChange={setEffort} disabled={isBusy} />
             <Field
               label={t("role_levels.label")}
               labelId={roleLevelLabelId}

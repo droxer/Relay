@@ -186,7 +186,7 @@ export type UserAgentMetaPatch = {
   displayName?: string;
   instructions?: string;
   /** `{}` returns the agent to its runtime's default model. */
-  modelPolicy?: { model?: string };
+  modelPolicy?: { model?: string; reasoningEffort?: string };
   /** The agent's own role; a team may assign its member a different one. */
   defaultRole?: AgentRole;
   /** Optional seniority level ("junior" or "senior"); null clears it. */

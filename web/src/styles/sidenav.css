@@ -15,7 +15,7 @@
   font: inherit;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
 
 .sidenav-search {
@@ -29,7 +29,6 @@
   appearance: none;
 }
 
-.sidenav-search > svg,
 .sidenav-btn > svg {
   width: var(--icon-lg);
   height: var(--icon-lg);
@@ -41,6 +40,7 @@
 .sidenav-panel[data-expanded="true"] .sidenav-btn > svg {
   width: var(--icon-md);
   height: var(--icon-md);
+  flex-shrink: 0;
 }
 
 .sidenav-search-label,
@@ -48,12 +48,17 @@
   display: none;
 }
 
-.sidenav-panel[data-expanded="true"] .sidenav-search {
+.sidenav-panel[data-expanded="true"] :is(.sidenav-search, .sidenav-btn) {
   display: flex;
   width: 100%;
   height: var(--control-h-sm);
-  padding: 0 var(--sp-2) 0 var(--sp-3);
   justify-content: flex-start;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.sidenav-panel[data-expanded="true"] .sidenav-search {
+  padding: 0 var(--sp-2) 0 var(--sp-3);
   gap: var(--sp-2);
   border: var(--hairline);
   background: var(--control-fill);
@@ -69,22 +74,25 @@
   height: var(--icon-sm);
 }
 
-.sidenav-panel[data-expanded="true"] .sidenav-search-label {
+.sidenav-panel[data-expanded="true"] :is(.sidenav-search-label, .sidenav-search-kbd) {
   display: inline;
+}
+
+.sidenav-panel[data-expanded="true"] :is(.sidenav-search-label, .sidenav-label) {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  text-align: left;
+}
+
+.sidenav-panel[data-expanded="true"] :is(.sidenav-search-kbd, .sidenav-count) {
+  flex-shrink: 0;
+  margin-inline-start: auto;
 }
 
 .sidenav-panel[data-expanded="true"] .sidenav-search-kbd {
-  display: inline;
-  flex-shrink: 0;
-  margin-inline-start: auto;
-  font: var(--type-meta);
-  font-family: var(--font-mono);
+  font: var(--type-code);
   letter-spacing: var(--type-code-track);
   color: var(--ink-4);
 }
@@ -122,16 +130,9 @@
 }
 
 .sidenav-panel[data-expanded="true"] .sidenav-btn {
-  display: flex;
-  align-items: center;
   gap: var(--nav-item-gap, var(--sp-2));
-  width: 100%;
   min-width: 0;
-  height: var(--control-h-sm);
   padding: 0 var(--sp-3);
-  justify-content: flex-start;
-  text-align: left;
-  white-space: nowrap;
   color: var(--ink-2);
 }
 
@@ -148,6 +149,7 @@
 
 .sidenav-panel .sidenav-btn.active,
 .sidenav-panel .sidenav-btn.active:hover {
+  --nav-label-weight: 600;
   background: var(--action-soft);
   color: var(--ink-1);
   box-shadow: var(--ring-hairline);
@@ -155,7 +157,7 @@
 
 .sidenav-panel .sidenav-btn[data-nav="logout"]:hover {
   color: var(--err);
-  background: color-mix(in srgb, var(--err) 10%, transparent);
+  background: var(--row-hover);
   border-color: var(--err);
 }
 
@@ -169,15 +171,10 @@
 }
 
 .sidenav-panel[data-expanded="true"] .sidenav-btn .sidenav-label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font: var(--type-label);
+  font-weight: var(--nav-label-weight, 500);
   letter-spacing: var(--type-label-track);
   opacity: 1;
-  text-align: left;
 }
 
 .sidenav-panel[data-onboarding="true"] .sidenav-btn:is([data-nav="workflows"], [data-nav="skills"], [data-nav="connections"], [data-nav="channels"]):not(.active, :hover),
@@ -197,6 +194,4 @@
 .sidenav-panel[data-expanded="true"] .sidenav-count {
   position: static;
   transform: none;
-  flex-shrink: 0;
-  margin-inline-start: auto;
 }

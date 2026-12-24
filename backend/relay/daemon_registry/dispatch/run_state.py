@@ -23,10 +23,12 @@ from ...projects.context import (
     project_context_brief,
 )
 from ...core.discussion import REPORT_RUNTIMES, RUNTIMES
+from ...core.model_policy import REASONING_EFFORTS
 from ...core.models import ROLE_SDLC_STAGE
 from ...core.project_roles import project_reader_context
 from ...core.daemon_capabilities import (
     DAEMON_CAPABILITY_AGENT_MODEL,
+    DAEMON_CAPABILITY_REASONING_EFFORT,
     DAEMON_CAPABILITY_AGENT_RESUME,
     DAEMON_CAPABILITY_DOT_THREAD_RECORDS,
     DAEMON_CAPABILITY_HANDOFF_VALIDATION,
@@ -237,6 +239,15 @@ def _agent_identity_state(
         next_state["agent_display_name"] = assignment["agentDisplayName"]
     if assignment.get("agentInstructions"):
         next_state["agent_instructions"] = assignment["agentInstructions"]
+    next_state.pop("reasoning_effort", None)
+    if effort := assignment.get("agentReasoningEffort"):
+        if not has_capability(sandbox, DAEMON_CAPABILITY_REASONING_EFFORT):
+            raise _DeliveryRefused("This agent specifies reasoning effort. Update the computer's daemon.")
+        catalog = (sandbox.get("agentDetails") or {}).get("codex", {}).get("reasoningEfforts", {})
+        levels = catalog.get(assignment.get("agentModel") or "")
+        if effort not in REASONING_EFFORTS or (levels is not None and effort not in levels):
+            raise _DeliveryRefused("This model does not support the agent's reasoning effort. Edit the agent profile.")
+        next_state["reasoning_effort"] = effort
     if assignment.get("agentModel"):
         # A daemon that cannot pass the model on would silently run the
         # runtime default — the agent's setup would be a lie, so refuse.

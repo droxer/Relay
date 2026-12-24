@@ -1,6 +1,6 @@
 """An agent's model choice: which LLM its runtime CLI should run.
 
-``modelPolicy`` is ``{}`` (the runtime's own default) or ``{"model": "<id>"}``.
+Model and reasoning effort are independent. Omitted fields use runtime defaults.
 The id is passed verbatim to the runtime's model flag, so it is validated here
 rather than trusted: catalogs differ per runtime and per provider, so the shape
 is checked, not membership in a list.
@@ -17,20 +17,29 @@ MODEL_ID_MAX_LENGTH = 128
 _MODEL_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@\[\]+-]*$")
 
 
-def normalize_model_policy(value: dict[str, Any]) -> dict[str, Any]:
-    unknown = set(value) - {"model"}
+REASONING_EFFORTS = ("low", "medium", "high", "xhigh", "max", "ultra", "persistent")
+
+
+def normalize_model_policy(value: dict[str, Any], executor_kind: str = "") -> dict[str, Any]:
+    unknown = set(value) - {"model", "reasoningEffort"}
     if unknown:
         raise ValueError(
             f"Unsupported modelPolicy field(s): {', '.join(sorted(unknown))}."
         )
+    policy = {}
+    if "reasoningEffort" in value:
+        effort = value["reasoningEffort"]
+        if executor_kind != "codex" or effort not in REASONING_EFFORTS:
+            raise ValueError("Unsupported modelPolicy.reasoningEffort for this runtime.")
+        policy["reasoningEffort"] = effort
     model = value.get("model")
     if model is None:
-        return {}
+        return policy
     if not isinstance(model, str):
         raise ValueError("modelPolicy.model must be a string.")
     model = model.strip()
     if not model:
-        return {}
+        return policy
     if len(model) > MODEL_ID_MAX_LENGTH:
         raise ValueError(
             f"modelPolicy.model must be at most {MODEL_ID_MAX_LENGTH} characters."
@@ -39,7 +48,7 @@ def normalize_model_policy(value: dict[str, Any]) -> dict[str, Any]:
         raise ValueError(
             "modelPolicy.model may only contain letters, digits, and . _ : / @ [ ] + -"
         )
-    return {"model": model}
+    return {**policy, "model": model}
 
 
 def is_model_id(value: Any) -> bool:
@@ -56,3 +65,12 @@ def policy_model(agent: dict[str, Any]) -> str | None:
     policy = agent.get("modelPolicy")
     model = policy.get("model") if isinstance(policy, dict) else None
     return model if isinstance(model, str) and model else None
+
+
+def assignment_model_policy(agent: dict[str, Any]) -> dict[str, str]:
+    fields = {}
+    if model := policy_model(agent):
+        fields["agentModel"] = model
+    if effort := (agent.get("modelPolicy") or {}).get("reasoningEffort"):
+        fields["agentReasoningEffort"] = effort
+    return fields

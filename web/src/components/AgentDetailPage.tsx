@@ -19,7 +19,7 @@ import { StatusPill, TonePill } from "./StatusPill";
 import { describeAgentRosterStatus } from "../lib/agentStatus";
 import { describeAgentPlacements } from "../lib/agentPlacements";
 import { truncateId } from "../lib/adminHelpers";
-import { agentModel } from "../lib/agentModels.ts";
+import { agentEffort, agentModel, effortOptions } from "../lib/agentModels.ts";
 import {
   ActivitiesSkeleton,
   WorkspaceActivities,
@@ -75,6 +75,7 @@ export function AgentDetailPage({
   const { copiedField, copy } = useCopyFeedback(1800);
   const copiedId = copiedField === agent.id;
   const model = agentModel(agent);
+  const effort = agentEffort(agent);
   const bandFacts: RecordFact[] = [
     {
       key: "runtime",
@@ -94,6 +95,13 @@ export function AgentDetailPage({
       ),
       technical: Boolean(model),
     },
+    ...(agent.executorKind === "codex" && (effort || effortOptions(agent.reasoningEfforts, model).length) ? [{
+      key: "reasoningEffort",
+      label: t("agents_page.effort_label"),
+      value: effort ? t(`agents_page.effort_${effort}`) : (
+        <span className="record-band-value--empty">{t("agents_page.model_default")}</span>
+      ),
+    }] : []),
     {
       key: "computer",
       label: t("agents_page.runtime_host"),

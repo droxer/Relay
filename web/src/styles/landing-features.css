@@ -156,7 +156,14 @@
 }
 
 .landing-hero-media .landing-shot {
-  box-shadow: 0 var(--sp-1) var(--sp-4) var(--elevation-shadow);
+  border-color: var(--ld-hairline);
+}
+
+/* Frame the Up next decision in both the static and hydrated Home preview.
+   The tour and enlarged viewer retain the complete screenshot. */
+.landing-hero-media .landing-shot img {
+  transform: scale(2.1);
+  transform-origin: 32.5% 64%;
 }
 
 .landing-tour-card:hover .landing-shot {
@@ -247,9 +254,8 @@
   font-weight: 500;
   line-height: var(--leading-tight);
   color: var(--ld-ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 /* Hero product highlights strip */

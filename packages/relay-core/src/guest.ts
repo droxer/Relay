@@ -278,12 +278,14 @@ export function guestPiModelsJson(): string {
 }
 
 /** `pinnedModel` is passed with `-m` instead, so the env default is left out. */
-export function codexCliConfigOverrides(pinnedModel?: string): string[] {
-  if (isLocalAgentExecution()) return [];
+export function codexCliConfigOverrides(pinnedModel?: string, effort?: string): string[] {
+  const overrides = effort ? ["-c", `model_reasoning_effort=${JSON.stringify(effort)}`] : [];
+  if (isLocalAgentExecution()) return overrides;
   const multiAgent = codexMultiAgentEnabled();
   const argv = [
     "-c",
     `features.multi_agent=${multiAgent}`,
+    ...overrides,
   ];
   const model = pinnedModel ? undefined : openaiModel();
   const baseUrl = openaiBaseUrl();

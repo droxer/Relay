@@ -7,7 +7,7 @@ import { nativeCommand } from "../native-command.js";
 // A `request_user_input` from the agent becomes a question prompt the person
 // answers in Relay. Verified against codex-cli 0.163.0.
 // Usage: node codex-app-server.js [-c key=value]... --cwd <dir>
-//          [--model <id>] [--resume <thread id>] -- <prompt>
+//          [--model <id>] [--effort <level>] [--resume <thread id>] -- <prompt>
 import { spawn, type ChildProcessByStdio } from "node:child_process";
 import type { Readable, Writable } from "node:stream";
 import { readFileSync, realpathSync } from "node:fs";
@@ -37,6 +37,7 @@ export interface CodexAdapterOptions {
   config: string[];
   cwd: string;
   model?: string;
+  effort?: string;
   resume?: string;
   images?: string[];
   prompt: string;
@@ -52,6 +53,7 @@ export function parseCodexAdapterArgs(argv: string[]): CodexAdapterOptions {
   const images: string[] = [];
   let cwd: string | undefined;
   let model: string | undefined;
+  let effort: string | undefined;
   let resume: string | undefined;
   let promptFile: string | undefined;
   let index = 0;
@@ -66,6 +68,7 @@ export function parseCodexAdapterArgs(argv: string[]): CodexAdapterOptions {
     if (arg === "-c" || arg === "--config") config.push(value(arg));
     else if (arg === "--image") images.push(value(arg));
     else if (arg === "--cwd") cwd = value(arg);
+    else if (arg === "--effort") effort = value(arg);
     else if (arg === "--model") model = value(arg);
     else if (arg === "--resume") resume = value(arg);
     else if (arg === "--prompt-file") promptFile = value(arg);
@@ -75,7 +78,7 @@ export function parseCodexAdapterArgs(argv: string[]): CodexAdapterOptions {
   const prompt = promptFile ? readFileSync(promptFile, "utf8") : argv.slice(index + 1).join(" ");
   if (!cwd) throw new Error("--cwd is required.");
   if (!prompt) throw new Error("A prompt is required.");
-  return { config, ...(images.length ? { images } : {}), cwd, ...(model ? { model } : {}), ...(resume ? { resume } : {}), prompt };
+  return { config, ...(images.length ? { images } : {}), cwd, ...(model ? { model } : {}), ...(effort ? { effort } : {}), ...(resume ? { resume } : {}), prompt };
 }
 
 /** Minimal JSON-RPC peer over a child's stdio. */
@@ -287,6 +290,7 @@ export async function runCodexTurn(
       emitAll(translator.threadStarted(threadId));
       const turn = await peer.request("turn/start", {
         threadId,
+        ...(options.effort ? { effort: options.effort } : {}),
         input: [{ type: "text", text: options.prompt, text_elements: [] }, ...(options.images ?? []).map((path) => ({ type: "localImage", path }))],
       });
       if (!settled) markTurnStarted(str(record(turn.turn).id));

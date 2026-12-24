@@ -47,6 +47,7 @@ from ...collaboration.manifest import compile_assignment_work_graph, create_roun
 from ...collaboration.delegation import DELEGATION_REFUSAL, compile_consultation, compile_delegation
 from ...core.daemon_capabilities import (
     DAEMON_CAPABILITY_AGENT_MODEL,
+    DAEMON_CAPABILITY_REASONING_EFFORT,
     DAEMON_CAPABILITY_HANDOFF_VALIDATION,
     DAEMON_CAPABILITY_RELAY_THREAD_RECORDS,
     has_capability,
@@ -97,6 +98,8 @@ class RunTransitionMixin(RegistryState):
             candidates = [target for target in candidates if target["executorKind"] in IMAGE_ATTACHMENT_AGENTS]
         if not has_capability(sandbox, DAEMON_CAPABILITY_AGENT_MODEL):
             candidates = [target for target in candidates if not target.get("agentModel")]
+        if not has_capability(sandbox, DAEMON_CAPABILITY_REASONING_EFFORT):
+            candidates = [target for target in candidates if not target.get("agentReasoningEffort")]
         return select_handoff_target(assignment, candidates)
 
     def _handoff_after_runtime_failure(

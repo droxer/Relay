@@ -12,6 +12,8 @@
   }
 
   .landing-shot-hint {
+    position: relative;
+    background: var(--ld-surface);
     display: block;
     padding: var(--sp-2) var(--sp-3);
     font-family: var(--font-sans);

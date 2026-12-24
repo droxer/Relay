@@ -1,9 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 
-/* Home: the signed-in landing. Running work leads, followed by a ranked
-   "Up next" queue (a paused run, then what needs the person, then what is
-   stuck, then what is worth doing) beside upcoming dates, projects, and what
-   finished. Each inline action is asserted on the wire, not only on screen. */
 const now = Date.now();
 const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
 const yesterday = new Date(now - 86_400_000);
@@ -282,13 +278,8 @@ for (const theme of ["dark", "light"] as const) {
     await expect(queue(page).locator(".home-item-title").first()).toContainText("Migrate billing tables");
     await expect(queue(page).locator(".home-item-why").first()).toContainText("requests Bash: psql -f migrations/0042_split_invoices.sql");
     await expect(page.getByRole("region", { name: "Projects" })).toContainText("Billing v2");
-    const runningRegion = page.getByRole("region", { name: "Running now" });
-    await expect(runningRegion).toContainText("Awaiting confirmation");
-    await expect(runningRegion).not.toContainText("Orphaned import");
-    const runningBox = await runningRegion.boundingBox();
-    const queueBox = await queue(page).boundingBox();
-    expect(runningBox!.y + runningBox!.height).toBeLessThanOrEqual(queueBox!.y);
-    await expect(page.locator(".home-brief")).toContainText("1 run in progress");
+    await expect(page.getByRole("region", { name: "Running now" })).toHaveCount(0);
+    await expect(page.locator(".home-brief")).not.toContainText("1 run in progress");
     // The header counts the Next action item too, so it agrees with the brief.
     // The bands already say which items need the person: no tabs restate them,
     // and no status tiles repeat the queue.
@@ -307,6 +298,25 @@ for (const theme of ["dark", "light"] as const) {
 }
 
 for (const width of [1440, 390]) {
+  test(`the attention link leads to the decision above active runs at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await serve(page, "dark");
+    const active = thread("s-active", { title: "Check invoice totals", execution: { phase: "running" }, status: "running", phase: "running" });
+    await page.route(/\/api\/v1\/threads(?:\?|$)/, route => route.fulfill({ json: { sessions: [migrate, active, pricing, webhook] } }));
+    await page.goto("/home");
+    const decision = page.getByRole("region", { name: "Needs your decision" });
+    const running = page.getByRole("region", { name: "Running now" });
+    await expect(decision).toContainText("Migrate billing tables");
+    await expect(running).toContainText("Check invoice totals");
+    await expect(running).not.toContainText("Migrate billing tables");
+    await expect(queue(page)).not.toContainText("Migrate billing tables");
+    await expect(queue(page)).toContainText("Add retry budget");
+    expect((await decision.boundingBox())!.y).toBeLessThan((await running.boundingBox())!.y);
+    expect((await running.boundingBox())!.y).toBeLessThan((await queue(page).boundingBox())!.y);
+    await page.getByRole("link", { name: "3 items need attention", exact: true }).click();
+    await expect(decision).toBeFocused();
+  });
+
   test(`hides the empty Running now card at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await serve(page, "light");
@@ -372,9 +382,7 @@ test("stacks into one column on a phone", async ({ page }, testInfo) => {
   await serve(page, "light");
   await page.goto("/home");
 
-  const runningBox = await page.getByRole("region", { name: "Running now" }).boundingBox();
-  const queueBox = await queue(page).boundingBox();
-  expect(runningBox!.y + runningBox!.height).toBeLessThanOrEqual(queueBox!.y);
+  await expect(page.getByRole("region", { name: "Running now" })).toHaveCount(0);
   await expect(queue(page).getByRole("button", { name: "Open thread", exact: true })).toBeInViewport({ ratio: 1 });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);

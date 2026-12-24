@@ -1022,6 +1022,25 @@ for (const { viewport, language, colorScheme, heroPath, action, alt } of [
   });
 }
 
+test("landing keeps runtime names readable and opens the full Home screenshot", async ({ page }) => {
+  await page.route("**/api/**", route => route.fulfill({ json: { authenticated: false, waitlistEnabled: false } }));
+  await page.goto("/");
+  const preview = page.locator(".landing-hero-media button");
+  await expect(preview).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 390, 1041, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    const clipped = await page.locator(".landing-runtime-name").evaluateAll(names =>
+      names.filter(name => name.scrollWidth > name.clientWidth).map(name => name.textContent));
+    expect(clipped, String(width)).toEqual([]);
+  }
+  await preview.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("img")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});
+
 test("landing installer highlights the pressed platform after switching", async ({ page }) => {
   await page.route("**/api/**", route => route.fulfill({ json: { authenticated: false, waitlistEnabled: false } }));
   await page.goto("/");

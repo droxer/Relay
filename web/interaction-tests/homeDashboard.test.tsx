@@ -98,7 +98,7 @@ it("keeps Start available when Relay refuses dispatch and the Task is still read
   expect(onStart).toHaveBeenCalledTimes(2);
 });
 
-it("renders Running now ahead of Up next and keeps jump links focused on sections below", () => {
+it("leads with a waiting decision, then live runs, then the remaining queue", () => {
   const client = new QueryClient({ defaultOptions: { queries: { enabled: false, retry: false } } });
   const nowIso = new Date().toISOString();
   const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
@@ -175,7 +175,14 @@ it("renders Running now ahead of Up next and keeps jump links focused on section
   const { rerender } = render(home([session], [node]));
 
   const runningRegion = screen.getByRole("region", { name: "home.running_now" });
+  const decision = screen.getByRole("region", { name: "home.decision" });
+  expect(decision.textContent).toContain("Confirm migration");
+  expect(screen.getByRole("link", { name: "home.brief.needs" }).getAttribute("href")).toBe(`#${decision.id}`);
+  expect(decision.compareDocumentPosition(runningRegion) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
   const queueRegion = screen.getByRole("region", { name: "home.up_next" });
+  expect(queueRegion.textContent).not.toContain("Confirm migration");
   expect(runningRegion.compareDocumentPosition(queueRegion) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING,
   );
@@ -189,6 +196,8 @@ it("renders Running now ahead of Up next and keeps jump links focused on section
   rerender(home([], [{ ...node, activeRuns: [] }]));
   expect(screen.queryByRole("region", { name: "home.running_now" })).toBeNull();
   expect(screen.queryByText("home.no_running")).toBeNull();
+  expect(screen.queryByRole("region", { name: "home.decision" })).toBeNull();
+  expect(screen.getByRole("region", { name: "home.up_next" }).textContent).toContain("Confirm migration");
   expect(document.querySelector(".home-slot-queue")?.firstElementChild).toBe(
     screen.getByRole("region", { name: "home.up_next" }),
   );

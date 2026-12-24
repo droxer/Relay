@@ -95,7 +95,7 @@ export const DAEMON_NODE_SUPPORTED_PROTOCOL_VERSIONS: readonly number[] = [2, 1]
  * in its run.completed event, so the backend never has to walk the workspace
  * itself (which only works when they share a filesystem).
  */
-export type DaemonNodeCapability = "native-runtime-startup" | "durable-output-ack" | "durable-reports" | "report-cleanup" | "service-connections" | "connection-adapters" | "image-attachments" | "runtime-refresh" | "generated-files" | "workspace-read-shared" | "workspace-list-thread-records" | "structured-agent-events" | "thread-workspaces" | "project-workspaces" | "project-workspace-delete" | "task-workspaces" | "round-result" | "workflow-results" | "work-results" | "direct-delegation" | "project-manager" | "project-manager-mcp" | "project-reader-mcp" | "relay-work-mcp" | "produced-files" | "handoff-validation" | "agent-skills" | "agent-model" | "endpoint-models" | "execution-journal-report" | "agent-resume" | "agent-continue" | "project-setup" | "project-links" | "artifact-layout" | "dot-thread-records" | "relay-thread-records" | "workspace-scope" | "project-workspace-scope" | "live-messages" | "task-verification" | "task-attachments" | "parallel-workflow" | "automation-report" | "extended-discussion";
+export type DaemonNodeCapability = "native-runtime-startup" | "durable-output-ack" | "durable-reports" | "report-cleanup" | "service-connections" | "connection-adapters" | "image-attachments" | "runtime-refresh" | "generated-files" | "workspace-read-shared" | "workspace-list-thread-records" | "structured-agent-events" | "thread-workspaces" | "project-workspaces" | "project-workspace-delete" | "task-workspaces" | "round-result" | "workflow-results" | "work-results" | "direct-delegation" | "project-manager" | "project-manager-mcp" | "project-reader-mcp" | "relay-work-mcp" | "produced-files" | "handoff-validation" | "agent-skills" | "agent-model" | "reasoning-effort" | "endpoint-models" | "execution-journal-report" | "agent-resume" | "agent-continue" | "project-setup" | "project-links" | "artifact-layout" | "dot-thread-records" | "relay-thread-records" | "workspace-scope" | "project-workspace-scope" | "live-messages" | "task-verification" | "task-attachments" | "parallel-workflow" | "automation-report" | "extended-discussion";
 export const DAEMON_CAPABILITY_TASK_VERIFICATION: DaemonNodeCapability = "task-verification";
 export const DAEMON_CAPABILITY_PARALLEL_WORKFLOW: DaemonNodeCapability = "parallel-workflow";
 export const DAEMON_CAPABILITY_TASK_ATTACHMENTS: DaemonNodeCapability = "task-attachments";
@@ -151,6 +151,7 @@ export const DAEMON_CAPABILITY_WORK_RESULTS: DaemonNodeCapability = "work-result
 export const DAEMON_CAPABILITY_DIRECT_DELEGATION: DaemonNodeCapability = "direct-delegation";
 /** The daemon passes `AgentState.agent_model` to the runtime CLI's model flag. */
 export const DAEMON_CAPABILITY_AGENT_MODEL: DaemonNodeCapability = "agent-model";
+export const DAEMON_CAPABILITY_REASONING_EFFORT: DaemonNodeCapability = "reasoning-effort";
 /**
  * A runtime behind a custom model endpoint reports only the models that
  * endpoint lists, never its vendor's ids, so its options can be offered as is.
@@ -321,6 +322,8 @@ export interface DaemonNodeRegistration {
   customModelEndpoints?: AgentName[];
   /** Model ids each runtime itself offers on this node, in the runtime's order. */
   agentModels?: Partial<Record<AgentName, string[]>>;
+  /** Supported reasoning effort levels keyed by Codex model id. */
+  codexReasoningEfforts?: Record<string, string[]>;
   /** Model id configured as each runtime's default, when discoverable. */
   agentDefaultModels?: Partial<Record<AgentName, string>>;
   maxConcurrentRuns?: number;
