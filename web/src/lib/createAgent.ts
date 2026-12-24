@@ -1,3 +1,4 @@
+import { effortOptions } from "./agentModels.ts";
 import { AGENT_RUNTIME_DISPLAY_ORDER, isVisibleAgentRuntime } from "./agentRuntimeOrder.ts";
 
 /**
@@ -18,6 +19,7 @@ export interface NodeLike {
   /** Runtimes whose model calls go to a custom endpoint on this node. */
   customModelEndpoints?: readonly string[];
   /** Model ids each runtime itself reports on this node. */
+  reasoningEfforts?: Record<string, string[]>;
   agentModels?: Readonly<Record<string, readonly string[] | undefined>>;
   status?: string;
 }
@@ -85,11 +87,21 @@ export function runtimesForComputer(nodes: NodeLike[], target: string): string[]
  * gate still refuses an outdated daemon.
  */
 export function computerCanSelectModel(nodes: NodeLike[], target: string, kind: string): boolean {
-  const runners = nodes.filter((node) => computerId(node) === target
+  return liveRunners(nodes, target, kind).every((node) => node.capabilities?.includes("agent-model"));
+}
+
+function liveRunners(nodes: NodeLike[], target: string, kind: string) {
+  return nodes.filter((node) => computerId(node) === target
     && LIVE_NODE_STATUSES.has(node.status ?? "")
     && (node.supportedAgents ?? []).includes(kind)
     && !(node.disabledAgents ?? []).includes(kind));
-  return runners.every((node) => node.capabilities?.includes("agent-model"));
+}
+
+export function computerEfforts(nodes: NodeLike[], target: string, model: string): string[] {
+  const runners = liveRunners(nodes, target, "codex");
+  const options = runners.map(node => node.capabilities?.includes("reasoning-effort")
+    ? effortOptions(node.reasoningEfforts, model) : []);
+  return (options[0] ?? []).filter(level => options.every(levels => levels.includes(level)));
 }
 
 /**

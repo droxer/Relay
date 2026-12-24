@@ -46,6 +46,7 @@ export interface AgentState {
   agent_instructions?: string;
   /** Model the selected logical agent pins; absent means the runtime default. */
   agent_model?: string;
+  reasoning_effort?: string;
   /** Resume this runtime conversation instead of starting a new one. */
   resume_session_id?: string;
   /**

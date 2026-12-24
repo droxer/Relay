@@ -13,7 +13,7 @@ from .attempts import (
 # synthesis, optional participation or repair authority; none applies here.
 _ROUTING_FIELDS = (
     "agentId", "agent", "executorKind", "agentDisplayName", "agentVersion",
-    "agentInstructions", "agentModel", "placementId", "daemonNodeId", "role",
+    "agentInstructions", "agentModel", "agentReasoningEffort", "placementId", "daemonNodeId", "role",
 )
 
 

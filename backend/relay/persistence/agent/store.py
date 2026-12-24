@@ -162,6 +162,7 @@ class DatabaseAgentStore:
             agents.c.id, agents.c.display_name.label("displayName"), agents.c.executor_kind.label("executorKind"),
             agents.c.enabled, agents.c.agent_version.label("version"), agents.c.model,
             agents.c.created_at, agents.c.updated_at, agents.c.deleted_at,
+            snapshot["modelPolicy"]["reasoningEffort"].as_string().label("effort"),
             snapshot["computerId"].as_string().label("computerId"),
             snapshot["defaultRole"].as_string().label("defaultRole"),
             snapshot["roleLevel"].as_string().label("roleLevel"),
@@ -185,6 +186,8 @@ class DatabaseAgentStore:
                 createdAt=format_db_time(item.pop("created_at")), updatedAt=format_db_time(item.pop("updated_at")),
                 modelPolicy={"model": model} if model else {}, skillPolicy={}, toolPolicy={},
             )
+            if effort := item.pop("effort"):
+                item["modelPolicy"]["reasoningEffort"] = effort
             if deleted_at := item.pop("deleted_at"):
                 item["deletedAt"] = format_db_time(deleted_at)
             summaries.append(normalized_agent_snapshot(item, owner))

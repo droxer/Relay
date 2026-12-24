@@ -1,6 +1,6 @@
 /**
  * Which LLM an agent's runtime runs. `modelPolicy` is `{}` for the runtime's
- * own default or `{ model }` to pin one; the daemon passes the id to the
+ * own default or pins a model and/or reasoning effort; the daemon passes the id to the
  * runtime CLI's model flag.
  *
  * The options come from the runtime itself: each daemon asks its CLIs which
@@ -64,9 +64,19 @@ export function agentModel(agent: { modelPolicy?: Record<string, unknown> }): st
   return typeof model === "string" ? model.trim() : "";
 }
 
-export function modelPolicyFor(model: string): { model?: string } {
+export function agentEffort(agent: { modelPolicy?: Record<string, unknown> }): string {
+  const effort = agent.modelPolicy?.reasoningEffort;
+  return typeof effort === "string" ? effort : "";
+}
+
+export function effortOptions(catalog: Record<string, string[]> | undefined, model: string): string[] {
+  const levels = catalog?.[model.trim()];
+  return Array.isArray(levels) ? levels : [];
+}
+
+export function modelPolicyFor(model: string, reasoningEffort = "") {
   const trimmed = model.trim();
-  return trimmed ? { model: trimmed } : {};
+  return { ...(trimmed ? { model: trimmed } : {}), ...(reasoningEffort ? { reasoningEffort } : {}) };
 }
 
 export type ModelIdProblem = "too_long" | "invalid";

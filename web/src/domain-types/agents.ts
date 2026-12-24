@@ -89,6 +89,7 @@ export interface UserAgent {
   /** Model ids this agent's runtime reports on the computers it runs on.
       Node-reported and resolved on read, like skills. */
   availableModels?: string[];
+  reasoningEfforts?: Record<string, string[]>;
   /** Skills installed for this agent's runtime on the computers it runs on.
       Node-reported inventory resolved on read, never a stored agent field. */
   skills?: DaemonAgentSkill[];
@@ -115,7 +116,7 @@ export interface CreateAgentInput {
   displayName?: string;
   instructions?: string;
   /** Omitted (or `{}`) runs the runtime's default model. */
-  modelPolicy?: { model?: string };
+  modelPolicy?: { model?: string; reasoningEffort?: string };
   /** A preset from `lib/presetAvatars.ts`; uploads happen after creation. */
   profileImageUrl?: string;
 }

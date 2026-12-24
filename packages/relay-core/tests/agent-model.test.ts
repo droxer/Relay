@@ -96,3 +96,12 @@ test("a base URL naming the vendor's own API is not a custom endpoint", () => {
     assert.deepEqual(customModelEndpointAgents(), ["codex"]);
   });
 });
+
+test("Codex passes effort independently of the model on local and managed runs", () => {
+  for (const env of [LOCAL, MANAGED_ENV]) withEnv(env, () => {
+    const state = initialAgentState("task");
+    assert.doesNotMatch(buildCodexCommand(state), /model_reasoning_effort/);
+    assert.match(buildCodexCommand({ ...state, reasoning_effort: "high" }), /model_reasoning_effort="high"/);
+    assert.match(buildCodexCommand({ ...pinned, reasoning_effort: "xhigh" }), /model_reasoning_effort="xhigh"/);
+  });
+});

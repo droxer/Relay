@@ -7,9 +7,12 @@ const readCodexCatalog = text => {
     return Array.isArray(models) ? models.filter(model => typeof model?.slug === 'string') : undefined;
   } catch { return undefined; }
 };
-const codexCatalogTokens = models => models.flatMap(model => ['slug', 'visibility', 'priority']
+const codexCatalogTokens = models => models.flatMap(model => ['slug', 'visibility', 'priority', 'supported_reasoning_levels']
   .filter(key => model[key] !== undefined)
-  .map(key => JSON.stringify(key) + ':' + JSON.stringify(model[key]))).join('\n');
+  .map(key => JSON.stringify(key) + ':' + JSON.stringify(
+    key === 'supported_reasoning_levels' && Array.isArray(model[key])
+      ? model[key].map(level => level?.effort).filter(value => typeof value === 'string')
+      : model[key]))).join('\n');
 `;
 
 export const codexCatalogDiscoveryScript = codexModelHelpersScript + String.raw`

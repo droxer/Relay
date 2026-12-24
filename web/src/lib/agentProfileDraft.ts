@@ -4,7 +4,7 @@
  * stray whitespace never reads as an unsaved change.
  */
 import type { AgentRole, AgentRoleLevel } from "../types.ts";
-import { agentModel, modelPolicyFor } from "./agentModels.ts";
+import { agentEffort, agentModel, modelPolicyFor } from "./agentModels.ts";
 
 export interface AgentProfileDraft {
   name: string;
@@ -12,6 +12,7 @@ export interface AgentProfileDraft {
   roleLevel: AgentRoleLevel | "";
   /** The pinned model id, or "" for the runtime default. */
   model: string;
+  reasoningEffort: string;
   instructions: string;
 }
 
@@ -19,7 +20,7 @@ export interface AgentProfilePatch {
   displayName?: string;
   defaultRole?: AgentRole;
   roleLevel?: AgentRoleLevel | null;
-  modelPolicy?: { model?: string };
+  modelPolicy?: { model?: string; reasoningEffort?: string };
   instructions?: string;
 }
 
@@ -37,6 +38,7 @@ export function profileDraftOf(agent: DraftSource): AgentProfileDraft {
     role: agent.defaultRole ?? "",
     roleLevel: agent.roleLevel ?? "",
     model: agentModel(agent),
+    reasoningEffort: agentEffort(agent),
     instructions: agent.instructions ?? "",
   };
 }
@@ -50,7 +52,8 @@ export function profileDraftPatch(saved: AgentProfileDraft, draft: AgentProfileD
     ...(name !== saved.name.trim() ? { displayName: name } : {}),
     ...(draft.role && draft.role !== saved.role ? { defaultRole: draft.role } : {}),
     ...(draft.roleLevel !== saved.roleLevel ? { roleLevel: draft.roleLevel || null } : {}),
-    ...(model !== saved.model.trim() ? { modelPolicy: modelPolicyFor(model) } : {}),
+    ...(model !== saved.model.trim() || draft.reasoningEffort !== saved.reasoningEffort
+      ? { modelPolicy: modelPolicyFor(model, draft.reasoningEffort) } : {}),
     ...(instructions !== saved.instructions.trim() ? { instructions } : {}),
   };
 }

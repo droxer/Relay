@@ -16,7 +16,8 @@ import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { AgentRoleSelect } from "./agents/AgentRoleSelect";
 import { AgentRoleLevelSelect } from "./agents/AgentRoleLevelSelect";
 import { AgentModelField } from "./agents/AgentModelField";
-import { modelHintKey, modelIdProblem } from "../lib/agentModels.ts";
+import { ReasoningEffortField } from "./agents/ReasoningEffortField";
+import { effortOptions, modelHintKey, modelIdProblem } from "../lib/agentModels.ts";
 import { profileDraftDirty, type AgentProfileDraft } from "../lib/agentProfileDraft.ts";
 import type { AgentName } from "../types";
 
@@ -26,6 +27,7 @@ export interface AgentProfileModelContext {
   /** False when the agent's daemon cannot pass a model on; resetting stays allowed. */
   canSelectModel: boolean;
   models?: readonly string[];
+  reasoningEfforts?: Record<string, string[]>;
   customEndpoint: boolean;
 }
 
@@ -62,6 +64,7 @@ export function AgentProfileEditor({
   const savedPersonality = saved.instructions.trim();
   const hasCustomPersonality = savedPersonality.length > 0;
   const dirty = profileDraftDirty(saved, draft);
+  const efforts = effortOptions(modelContext.reasoningEfforts, draft.model);
   const modelProblem = modelIdProblem(draft.model);
   const canSave = dirty && !modelProblem;
   // With nothing pinned there is nothing to change on an outdated daemon; a
@@ -202,7 +205,11 @@ export function AgentProfileEditor({
             >
               <AgentModelField
                 value={draft.model}
-                onChange={(model) => update({ model })}
+                onChange={(model) => update({
+                  model,
+                  reasoningEffort: effortOptions(modelContext.reasoningEfforts, model).includes(draft.reasoningEffort)
+                    ? draft.reasoningEffort : "",
+                })}
                 models={modelContext.models}
                 customEndpoint={modelContext.customEndpoint}
                 labelId={modelLabelId}
@@ -211,6 +218,13 @@ export function AgentProfileEditor({
                 errorId={modelErrorId}
               />
             </Field>
+            <ReasoningEffortField
+              className="agent-profile-fields-wide"
+              options={efforts}
+              value={draft.reasoningEffort}
+              onChange={(reasoningEffort) => update({ reasoningEffort })}
+              disabled={saving}
+            />
           </div>
           <Textarea
             className="agent-personality-textarea"

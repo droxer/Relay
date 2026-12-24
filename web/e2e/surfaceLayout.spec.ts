@@ -907,9 +907,51 @@ test("mobile composer keeps agent identity and permission mode compact while run
 });
 
 for (const touch of [false, true]) {
+  test(`Agent profile shows and edits reasoning effort ${touch ? "touch" : "desktop"}`, async ({ browser }) => {
+    const agent = {
+      id: "thinker", displayName: "Architect", executorKind: "codex", availability: "ready", enabled: true,
+      version: 1, supervisorUserId: USER.id, skillPolicy: {}, toolPolicy: {}, placements: [],
+      modelPolicy: { model: "example", reasoningEffort: "xhigh" }, reasoningEfforts: { example: ["low", "medium", "high", "xhigh", "max", "ultra", "persistent"] },
+    };
+    const page = await openPage(browser, `/agents/${agent.id}`, touch, undefined, undefined, { agents: [agent], agent });
+    try {
+      const fact = page.locator(".record-band-cell").filter({ hasText: "Reasoning effort" });
+      await expect(fact.locator("dd")).toHaveText("Extra high");
+      await page.locator(".agent-personality-edit-action").click();
+      const effort = page.getByRole("combobox", { name: "Reasoning effort" });
+      await expect(effort.locator('[data-slot="select-value"]')).toHaveText("Extra high");
+      const patches: unknown[] = [];
+      await page.route("**/agents/thinker", async route => {
+        if (route.request().method() === "PATCH") {
+          const patch = route.request().postDataJSON();
+          patches.push(patch);
+          Object.assign(agent, patch);
+        }
+        await route.fulfill({ json: { agent } });
+      });
+      const save = page.locator(".agent-personality-editor button[type=submit]");
+      for (const [name, level, hint] of [
+        ["Ultra", "ultra", "Ultra can delegate tasks automatically."],
+        ["Persistent", "persistent", "Persistent keeps working on long-running tasks."],
+        ["Runtime default", "", "Higher effort may take longer and use more tokens."],
+      ]) {
+        await effort.click();
+        await page.getByRole("option", { name, exact: true }).click();
+        await expect(page.getByText(hint, { exact: true })).toBeVisible();
+        await save.click();
+        await expect(fact.locator("dd")).toHaveText(name);
+        expect(patches.at(-1)).toEqual({ modelPolicy: { model: "example", ...(level ? { reasoningEffort: level } : {}) } });
+        if (level) await page.locator(".agent-personality-edit-action").click();
+      }
+    } finally {
+      await page.context().close();
+    }
+  });
+
   test(`new agent exposes runtime model choices ${touch ? "touch" : "desktop"}`, async ({ browser }) => {
     const page = await openPage(browser, "/agents", touch, undefined, undefined, {
-      nodes: [{ ...computer, capabilities: ["agent-model", "endpoint-models"],
+      nodes: [{ ...computer, capabilities: ["agent-model", "endpoint-models", "reasoning-effort"],
+        agentDetails: { codex: { reasoningEfforts: { "gpt-6-luna": ["low", "high", "max"] } } },
         agents: { codex: "ready", claude: "ready", opencode: "ready", antigravity: "ready", grok: "ready" },
         agentModels: { codex: ["gpt-6-luna", "gpt-5.6-terra"], claude: ["opus", "sonnet"], grok: ["grok-4.7", "grok-4.6"] },
       }],
@@ -932,7 +974,14 @@ for (const touch of [false, true]) {
     await expect(page.getByRole("option", { name: "gpt-6-luna", exact: true })).toBeVisible();
     await page.getByRole("option", { name: "gpt-6-luna", exact: true }).click();
     await expect(model).toHaveValue("gpt-6-luna");
+    const effort = page.getByRole("combobox", { name: "Reasoning effort" });
+    await effort.click();
+    await expect(page.getByRole("option", { name: "Medium", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("option", { name: "Ultra", exact: true })).toHaveCount(0);
+    await page.getByRole("option", { name: "Max", exact: true }).click();
+    await expect(effort.locator('[data-slot="select-value"]')).toHaveText("Max");
     await page.getByRole("radio", { name: "Claude", exact: true }).click();
+    await expect(effort).toHaveCount(0);
     await expect(model).toHaveValue("");
     await page.getByRole("button", { name: "Show models", exact: true }).click();
     await expect(page.getByRole("option", { name: "opus", exact: true })).toBeVisible();

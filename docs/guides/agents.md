@@ -85,6 +85,12 @@ must say that no agent is configured or no placement is currently available.
 - The Agents list and Agent detail show the Agent Runtime and model. Agent
   identity elsewhere shows the Agent Role and optional Role Level. Project and
   Team choices use the member's configured role and level when available.
+- When Codex reports supported reasoning levels, choose **Reasoning effort**
+  under **More options** during setup or edit it on the Agent profile.
+  The profile shows the saved choice next to the model. **Runtime default**
+  leaves the choice to Codex. A higher effort can take longer and use more tokens.
+  Models that support them also offer **Max**, **Ultra** and **Persistent**.
+  Ultra can delegate tasks automatically. Persistent keeps working on long-running tasks.
 - A Thread turn shows the role and level recorded when the run began. If the
   run recorded a role without a level, the turn shows the role alone.
 - Continuing, retrying, rerunning, and handing off always resolve a logical

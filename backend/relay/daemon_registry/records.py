@@ -28,7 +28,7 @@ from ..collaboration.policy import (
     ROUND_RESULT_REJECTED_STATE_KEY,
     ROUND_RESULT_STATE_KEY,
 )
-from ..core.model_policy import is_model_id
+from ..core.model_policy import REASONING_EFFORTS, is_model_id
 from ..core.daemon_records import node_without_subscription_usage
 from ..core.runtime_status import AGENT_RUNTIME_STATUSES, RUNTIME_CHECK_FAILURES
 from ..core.task_attachments import TASK_ATTACHMENTS_STATE_KEY
@@ -312,6 +312,20 @@ def agent_registration_state(
         if agents[agent] == "ready" and agent not in custom_endpoints and isinstance(usage, dict):
             if subscription_usage := _subscription_usage(usage.get(agent)):
                 details.setdefault(agent, {})["subscriptionUsage"] = subscription_usage
+    raw_efforts = payload.get("codexReasoningEfforts")
+    if agents.get("codex") == "ready" and "codex" not in custom_endpoints and isinstance(raw_efforts, dict):
+        models = agent_models_state(payload).get("codex", [])
+        efforts = {
+            model: [level for level in REASONING_EFFORTS if level in levels]
+            for model in models if isinstance(levels := raw_efforts.get(model), list)
+        }
+        if efforts:
+            default = agent_default_models_state(payload).get("codex")
+            # Without a configured default, offer only levels common to every candidate.
+            efforts[""] = efforts.get(default, []) if default else [
+                level for level in REASONING_EFFORTS if all(level in efforts.get(model, []) for model in models)
+            ]
+            details.setdefault("codex", {})["reasoningEfforts"] = efforts
     return agents, details
 
 

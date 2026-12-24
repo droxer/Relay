@@ -12,9 +12,16 @@ const agent = {
 describe("agent profile draft", () => {
   it("starts from the saved agent and has nothing to save", () => {
     const saved = profileDraftOf(agent);
-    assert.deepEqual(saved, { name: "Ada", role: "implementer", roleLevel: "", model: "gpt-5", instructions: "Build things" });
+    assert.deepEqual(saved, { name: "Ada", role: "implementer", roleLevel: "", model: "gpt-5", reasoningEffort: "", instructions: "Build things" });
     assert.deepEqual(profileDraftPatch(saved, saved), {});
     assert.equal(profileDraftDirty(saved, saved), false);
+  });
+
+  it("saves and clears reasoning effort independently of the pinned model", () => {
+    const saved = profileDraftOf({ ...agent, modelPolicy: { model: "gpt-5", reasoningEffort: "high" } });
+    assert.equal(saved.reasoningEffort, "high");
+    assert.deepEqual(profileDraftPatch(saved, { ...saved, reasoningEffort: "" }), { modelPolicy: { model: "gpt-5" } });
+    assert.deepEqual(profileDraftPatch(saved, { ...saved, model: "" }), { modelPolicy: { reasoningEffort: "high" } });
   });
 
   it("ignores whitespace-only edits", () => {
@@ -46,7 +53,7 @@ describe("agent profile draft", () => {
 
   it("treats a missing role, model, and instructions as empty", () => {
     const saved = profileDraftOf({ displayName: "Bo" });
-    assert.deepEqual(saved, { name: "Bo", role: "", roleLevel: "", model: "", instructions: "" });
+    assert.deepEqual(saved, { name: "Bo", role: "", roleLevel: "", model: "", reasoningEffort: "", instructions: "" });
     // An agent without a role keeps none until one is picked.
     assert.deepEqual(profileDraftPatch(saved, saved), {});
   });
