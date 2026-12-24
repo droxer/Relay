@@ -20,24 +20,6 @@
   background: color-mix(in srgb, var(--on-action) 25%, transparent);
 }
 
-.project-discussions .conversation-group {
-  min-width: 0;
-}
-
-.project-discussions .conversation-group + .conversation-group {
-  margin-top: 0;
-}
-
-.project-discussions .conversation-group-label {
-  padding: 0 0 var(--sp-2);
-}
-
-.project-discussions [data-tone="pinned"] .conversation-group-label {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-}
-
 .project-discussions-toolbar > .list-filter-search {
   flex: 1 1 14rem;
   min-height: var(--control-h-sm);
@@ -61,80 +43,217 @@
   outline: none;
 }
 
-/* No overflow: hidden — outer focus rings on rows and row actions must not be
-   clipped; the end rows carry the card's inner corner radius instead. */
-.project-discussions .conversation-rows {
-  gap: 0;
+.project-discussions-select-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-4);
+  min-height: var(--control-h);
+  padding: var(--sp-2) var(--sp-4);
   border: var(--hairline);
   border-radius: var(--r-3);
+  background: var(--surface-band);
 }
 
-.project-discussions .conversation-row {
+.project-discussions-select-all {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--ink-2);
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
+  cursor: pointer;
+}
+
+/* ── Discussion groups and wide-surface rows ─────────────────────────── */
+
+.discussion-group {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.discussion-group-head {
+  padding-inline: var(--sp-1);
+  color: var(--ink-3);
+}
+
+/* No overflow: hidden — outer focus rings on rows and row actions must not be
+   clipped; the end rows carry the card's inner corner radius instead. */
+.discussion-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: var(--hairline);
+  border-radius: var(--r-3);
+  background: var(--surface-sheet);
+  list-style: none;
+}
+
+.discussion-row {
+  align-items: stretch;
+  contain-intrinsic-size: auto 56px;
   border-radius: 0;
+  background: transparent;
+  color: var(--ink-1);
 }
 
-.project-discussions .conversation-row:first-child {
+.discussion-row:first-child {
   border-start-start-radius: calc(var(--r-3) - var(--sp-hairline));
   border-start-end-radius: calc(var(--r-3) - var(--sp-hairline));
 }
 
-.project-discussions .conversation-row:last-child {
+.discussion-row:last-child {
   border-end-start-radius: calc(var(--r-3) - var(--sp-hairline));
   border-end-end-radius: calc(var(--r-3) - var(--sp-hairline));
 }
 
-.project-discussions .conversation-row + .conversation-row {
-  border-top: var(--hairline);
+.discussion-row + .discussion-row {
+  border-top: var(--hairline-soft);
 }
 
-.project-discussions .conversation-row-inner {
-  min-height: calc(var(--sp-3) * 2 + var(--sp-5));
-  padding: var(--sp-3) var(--sp-4);
-}
-
-/* Discussion rows lead with the compact icon-only ThreadStatusBadge rather
-   than the 8px task pip, so the status subline hangs under the title text. */
-.project-discussions .conversation-subline {
-  padding-inline-start: calc(var(--chip-h-compact) + var(--sp-2));
-}
-
-.project-discussions .conversation-agents {
-  --stack-ground: var(--surface-1);
-}
-
-.project-discussions .conversation-row-actions {
-  position: static;
+.discussion-row-selection {
+  display: inline-flex;
+  align-items: center;
   flex: none;
+  min-width: calc(var(--sp-4) * 2);
+  padding-inline-start: var(--sp-4);
+}
+
+.discussion-row-main {
+  display: grid;
+  grid-template-columns: var(--sp-5) minmax(0, 1fr) minmax(0, 10rem) minmax(4.5rem, auto);
+  align-items: center;
+  column-gap: var(--sp-3);
+  flex: 1;
+  min-width: 0;
+  min-height: calc(var(--sp-3) * 2 + var(--sp-5));
+  height: auto;
+  padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.discussion-row-selection + .discussion-row-main {
+  padding-inline-start: var(--sp-2);
+}
+
+.discussion-row-lead {
+  display: grid;
+  place-items: center;
+  width: var(--sp-5);
+  height: var(--sp-5);
+  color: var(--ink-4);
+}
+
+.discussion-row[data-pinned="true"] .discussion-row-lead {
+  color: var(--ink-3);
+}
+
+.discussion-row-ref {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: var(--sp-0-5) var(--sp-1-5);
+  border: var(--hairline-soft);
+  border-radius: var(--r-1);
+  background: var(--surface-2);
+  color: var(--ink-3);
+  font: var(--type-code);
+  font-size: var(--fs-1);
+  letter-spacing: var(--type-code-track);
+  line-height: var(--leading-none);
+}
+
+.discussion-row-subline {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.discussion-row-subline > * + *::before {
+  content: "·";
+  margin-right: var(--sp-1-5);
+  color: var(--ink-4);
+}
+
+.discussion-row-status { font-weight: 500; }
+.discussion-row-status[data-tone="run"] { color: var(--live); }
+.discussion-row-status[data-tone="queued"],
+.discussion-row-status[data-tone="attn"] { color: var(--warn); }
+.discussion-row-status[data-tone="err"] { color: var(--err); }
+.discussion-row-preview { flex: 0 1 auto; }
+
+.discussion-row-participants {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.discussion-row-avatars {
+  --stack-size: var(--avatar-md);
+  --stack-ground: var(--surface-sheet);
+}
+
+.discussion-row-stamp {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.discussion-row-actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--sp-0-5);
   align-self: center;
   padding-inline-end: var(--sp-2);
 }
 
-.project-discussions .conversation-row:hover .conversation-stamp,
-.project-discussions .conversation-row:focus-within .conversation-stamp {
-  opacity: 1;
+@media (hover: hover) {
+  .discussion-pin-btn {
+    opacity: 0;
+    transition: opacity var(--t-fast) var(--ease);
+  }
+
+  .discussion-row:hover .discussion-pin-btn,
+  .discussion-row:focus-within .discussion-pin-btn,
+  .discussion-pin-btn:focus-visible,
+  .discussion-pin-btn[data-pinned="true"] {
+    opacity: 1;
+  }
 }
 
-.project-discussions-select-all,
-.discussion-row-selection {
-  display: inline-flex;
-  align-items: center;
+@media (hover: none) {
+  .discussion-pin-btn {
+    display: none;
+  }
+}
+
+.project-discussions-empty-actions {
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-3);
+}
+
+.project-discussions-topics {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: var(--sp-2);
-  padding-inline-start: var(--sp-4);
-}
-
-.project-discussions-select-all {
-  min-height: var(--control-h-sm);
-  font: var(--type-body-sm);
-  letter-spacing: var(--type-body-sm-track);
-}
-
-.discussion-row-selection {
-  flex: none;
-  min-width: calc(var(--sp-4) * 2);
-}
-
-.discussion-row-selection + .conversation-row-inner {
-  padding-inline-start: var(--sp-2);
+  max-width: 32rem;
 }
 
 .project-discussions .task-selection-bar {
@@ -162,15 +281,55 @@
   border-radius: var(--r-3);
 }
 
+@container project-discussions (max-width: 640px) {
+  .discussion-row-main {
+    grid-template-columns: var(--sp-5) minmax(0, 1fr);
+    align-items: start;
+    row-gap: var(--sp-1-5);
+    column-gap: var(--sp-2);
+    padding: var(--sp-3) var(--sp-2) var(--sp-3) var(--sp-3);
+  }
+
+  .discussion-row-lead { margin-block-start: var(--sp-0-5); }
+  .discussion-row-title-line { flex-wrap: wrap; row-gap: var(--sp-0-5); }
+
+  .discussion-row-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .discussion-row-solo,
+  .discussion-pin-btn { display: none; }
+
+  .discussion-row-participants {
+    grid-column: 2;
+    grid-row: 2;
+    justify-content: flex-start;
+  }
+
+  .discussion-row-stamp {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+    align-self: center;
+  }
+
+  .discussion-row-actions {
+    align-self: start;
+    padding-block-start: var(--sp-2);
+    padding-inline-end: var(--sp-1);
+  }
+}
+
 @container project-discussions (max-width: 480px) {
   .project-discussions-toolbar > .list-filter-search {
     flex-basis: 100%;
   }
 }
 
-/* On a phone the create action rides the top bar, leaving only Search and
-   Select in the toolbar; let them share one line instead of stranding Select
-   on a row of its own. */
 @media (max-width: 820px) {
   .project-discussions-toolbar > .list-filter-search {
     flex: 1 1 0;

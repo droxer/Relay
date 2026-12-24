@@ -348,8 +348,9 @@ describe("project discussions tokens and styles", () => {
 
   it("keeps discussion rows on the shared rail hover and avoids focus-clipping overflow", () => {
     assert.doesNotMatch(styles, /\.project-discussions\s+\.conversation-row-inner:hover\b/);
-    assert.doesNotMatch(styles, /\.project-discussions\s+\.conversation-rows\s*\{[^}]*overflow:\s*hidden/s);
-    assert.doesNotMatch(styles, /\.project-discussions\s+\.conversation-row-inner:focus-visible\s*\{[^}]*outline-offset:\s*-\d+px/s);
+    assert.doesNotMatch(styles, /\.discussion-row-main:hover\b/);
+    assert.doesNotMatch(styles, /\.discussion-rows\s*\{[^}]*overflow:\s*hidden/s);
+    assert.doesNotMatch(styles, /\.discussion-row-main:focus-visible\s*\{[^}]*outline-offset:\s*-\d+px/s);
   });
 
   it("uses field-border contrast on search and matches toolbar controls on --control-h-sm", () => {

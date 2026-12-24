@@ -19,7 +19,8 @@ import type { DaemonNodeMonitorRecord, RelaySession, UserAgent } from "../types"
 import { ActionAdd, ActionPin, ChevronDownIcon, ICON, NavThreads } from "./icons";
 import { ListSkeleton } from "./ListSkeleton";
 import { MobileTopbarActions, PHONE_QUERY } from "./MobileTopbarSlot";
-import { ThreadRow } from "./ThreadRow";
+import { ProjectDiscussionRow, type DiscussionItem } from "./ProjectDiscussionRow";
+import { StateMark } from "./StateMark";
 import { TaskSelectionBar } from "./task-board/TaskSelection";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
@@ -55,13 +56,21 @@ export function ProjectDiscussionsPanel({
   const [selection, setSelection] = useState<ReadonlySet<string>>(() => new Set());
   const [deleting, setDeleting] = useState(false);
   const sessions = useMemo(() => mergeSessionSummaries([], discussions.sessions), [discussions.sessions]);
-  const items = useMemo(() => {
+  const summaryStats = useMemo(
+    () => new Map(discussions.sessions.map((summary) => [summary.id, {
+      runCount: summary.runCount,
+      artifactCount: summary.artifactCount,
+    }])),
+    [discussions.sessions],
+  );
+  const items = useMemo<DiscussionItem[]>(() => {
     const running = new Map(computers.flatMap(node => node.activeRuns.map(run => [run.sessionId, run] as const)));
     const participantsById = new Map<string, ThreadParticipant>(agents.map(agent => [agent.id, agent]));
     if (lead && !participantsById.has(lead.id)) participantsById.set(lead.id, lead);
     const names = new Map(Array.from(participantsById, ([id, agent]) => [id, agent.displayName]));
     return sessions.map((session) => {
       const run = running.get(session.id);
+      const stats = summaryStats.get(session.id);
       return {
         session,
         runningAgent: run?.agent,
@@ -71,9 +80,12 @@ export function ProjectDiscussionsPanel({
         participants: (session.participantAgentIds ?? [])
           .map(agentId => participantsById.get(agentId))
           .filter((agent): agent is ThreadParticipant => Boolean(agent)),
+        runCount: stats?.runCount ?? 0,
+        artifactCount: stats?.artifactCount ?? session.workspaceArtifactCount ?? 0,
       };
     });
-  }, [agents, computers, lead, sessions]);
+  }, [agents, computers, lead, sessions, summaryStats]);
+  const itemsById = useMemo(() => new Map(items.map((item) => [item.session.id, item])), [items]);
   const now = useQueueClock(sessions);
   const groups = groupThreads(items, [], now);
   const statusSections = [
@@ -85,7 +97,12 @@ export function ProjectDiscussionsPanel({
   const tones = new Map(statusSections.flatMap(({ tone, items }) => items.map(item => [item.session.id, tone] as const)));
   const sections = [
     { tone: "pinned", items: items.filter(item => item.session.discussionPinned), label: t("project.discussions_pinned") },
-    ...statusSections.map(section => ({ ...section, items: section.items.filter(item => !item.session.discussionPinned) })),
+    ...statusSections.map(section => ({
+      ...section,
+      items: section.items
+        .filter(item => !item.session.discussionPinned)
+        .map(item => itemsById.get(item.session.id) ?? { ...item, runCount: 0, artifactCount: 0 }),
+    })),
   ];
   const showRecentHeading = sections.some(section => section.tone !== "idle" && section.items.length > 0);
   const selectableIds = sections.flatMap(section => section.items.filter(canDeleteThread).map(item => item.session.id));
@@ -185,50 +202,81 @@ export function ProjectDiscussionsPanel({
     </Button>
   );
 
+  const emptyActions = filtered ? (
+    <Button type="button" variant="outline" size="sm" onClick={() => setSearch("")}>
+      {t("backlog.clear_filters")}
+    </Button>
+  ) : !archived && onDiscussWithLead ? (
+    <div className="project-discussions-empty-actions">
+      {actions}
+      <div className="project-discussions-topics" role="group" aria-label={t("project_manager.quick_topics")}>
+        {PROJECT_LEAD_TOPICS.map(topic => (
+          <Button
+            key={topic}
+            type="button"
+            variant="outline"
+            size="dense"
+            disabled={discussing}
+            onClick={() => onDiscussWithLead(topic)}
+          >
+            {projectLeadTopicLabel(t, topic)}
+          </Button>
+        ))}
+      </div>
+    </div>
+  ) : actions;
+
   return (
     <div className="project-discussions">
       {phone && phoneActions && !selecting ? (
         <MobileTopbarActions>{phoneActions}</MobileTopbarActions>
       ) : null}
-      {(!empty || filtered || selecting) && <div className="project-discussions-toolbar inline-cluster flex-wrap">
-        <SearchInput
-          className="list-filter-search"
-          iconSize={ICON.sm}
-          label={t("project.discussions_search")}
-          placeholder={t("project.discussions_search")}
-          value={search}
-          disabled={deleting}
-          onChange={(event) => {
-            setSelection(new Set());
-            setSearch(event.currentTarget.value);
-          }}
-        />
-        {(selectableIds.length > 0 || selecting) && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={deleting || pin.isPending}
-            onClick={() => {
-              setSelecting(!selecting);
+      {(!empty || filtered || selecting) && (
+        <div className="project-discussions-toolbar inline-cluster flex-wrap">
+          <SearchInput
+            className="list-filter-search"
+            iconSize={ICON.sm}
+            label={t("project.discussions_search")}
+            placeholder={t("project.discussions_search")}
+            value={search}
+            disabled={deleting}
+            onChange={(event) => {
               setSelection(new Set());
+              setSearch(event.currentTarget.value);
             }}
-          >
-            {t(selecting ? "dialog.cancel" : "project.discussions_select")}
-          </Button>
-        )}
-        {!phone && !empty && !selecting && actions}
-      </div>}
-      {selecting && !empty && (
-        <label className="project-discussions-select-all">
-          <Checkbox
-            checked={checkState === "all"}
-            indeterminate={checkState === "some"}
-            disabled={deleting || !selectableIds.length}
-            onCheckedChange={() => setSelection(toggleAllSelected(checked, selectableIds))}
           />
-          {t("project.discussions_select_all")}
-        </label>
+          {(selectableIds.length > 0 || selecting) && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={deleting || pin.isPending}
+              onClick={() => {
+                setSelecting(!selecting);
+                setSelection(new Set());
+              }}
+            >
+              {t(selecting ? "dialog.cancel" : "project.discussions_select")}
+            </Button>
+          )}
+          {!phone && !empty && !selecting && actions}
+        </div>
+      )}
+      {selecting && !empty && (
+        <div className="project-discussions-select-strip">
+          <label className="project-discussions-select-all">
+            <Checkbox
+              checked={checkState === "all"}
+              indeterminate={checkState === "some"}
+              disabled={deleting || !selectableIds.length}
+              onCheckedChange={() => setSelection(toggleAllSelected(checked, selectableIds))}
+            />
+            {t("project.discussions_select_all")}
+          </label>
+          <span className="meta-text tnum">
+            {t("project.discussions_selected", { count: checked.size })}
+          </span>
+        </div>
       )}
       {discussions.isPending ? (
         <div className="project-discussions-skeleton" aria-busy="true">
@@ -242,28 +290,25 @@ export function ProjectDiscussionsPanel({
           hint={filtered ? undefined : t(archived ? "project.discussions_archived" : onNewThread
             ? "project.discussions_empty_hint" : "project.discussions_read_only")}
           mark={<NavThreads size={ICON.md} aria-hidden="true" />}
-          actions={filtered ? (
-            <Button type="button" variant="outline" size="sm" onClick={() => setSearch("")}>
-              {t("backlog.clear_filters")}
-            </Button>
-          ) : actions}
+          actions={emptyActions}
           announce
         />
       ) : sections.map(({ tone, items, label }) => items.length > 0 && (
-        <section key={tone} className="conversation-group" data-tone={tone}>
+        <section key={tone} className="discussion-group" data-tone={tone}>
           {(tone !== "idle" || showRecentHeading) && (
-            <h2 className="conversation-group-label">
-              {tone === "pinned" && <ActionPin size={ICON.sm} aria-hidden="true" />}
-              {label}
-            </h2>
+            <div className="discussion-group-head inline-cluster">
+              {tone === "pinned" ? <ActionPin size={ICON.xs} aria-hidden="true" />
+                : tone === "attn" || tone === "queued" ? <StateMark tone="warn" />
+                : tone === "run" ? <StateMark tone="live" /> : null}
+              <h2 className="micro-label m-0">{label}</h2>
+              <span className="muted-meta tnum" aria-hidden="true">{items.length}</span>
+            </div>
           )}
-          <ul className="conversation-rows" aria-label={label}>
+          <ul className="discussion-rows" aria-label={label}>
             {items.map(item => (
-              <ThreadRow
+              <ProjectDiscussionRow
                 key={item.session.id}
                 item={item}
-                discussion
-                selected={false}
                 tone={tones.get(item.session.id) ?? "idle"}
                 now={now}
                 onSelect={onOpenThread}
