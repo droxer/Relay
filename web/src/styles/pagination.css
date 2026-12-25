@@ -1,0 +1,71 @@
+/* ============================ list pager ============================
+   The pager under a list or card grid. Shared by every paginated surface, so
+   moving between the backlog list, the routine cards, and the admin tables
+   never changes what the control looks like or where it sits.
+
+   It is a peer of the list, not part of it: the lists scroll their rows in
+   their own container, so the pager sits OUTSIDE that scroller and stays put
+   while the rows move under it. A pager that scrolled away with the last row
+   is one the reader has to reach the bottom to use. */
+
+.list-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-4);
+  padding: var(--sp-3) var(--page-gutter);
+  border-top: var(--hairline);
+}
+
+/* The count is the part that earns its place on every page — it is the only
+   thing on screen saying how much is NOT shown. */
+.list-pager-range {
+  margin: 0;
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.list-pager-page,
+.list-pager-step {
+  min-width: var(--control-h-xs);
+  height: var(--control-h-xs);
+  padding-inline: var(--sp-2);
+  border-radius: var(--r-2);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+  color: var(--ink-2);
+}
+
+/* The current page is the only filled control in the row, so it reads as
+   "you are here" rather than as one more button to press. */
+.list-pager-page[data-active="true"] {
+  background: var(--action);
+  color: var(--on-action);
+}
+
+.list-pager-step:disabled {
+  color: var(--ink-4);
+  cursor: default;
+}
+
+/* Not a button: it names what was elided, so it must not look pressable. */
+.list-pager-gap {
+  padding-inline: var(--sp-1);
+  color: var(--ink-4);
+  user-select: none;
+}
+
+@media (max-width: 820px) {
+  .list-pager { padding-inline: var(--sp-4); }
+}
+
+/* Inside a board lane the pager is a footer for one column, not a bar under
+   the page: no top rule (the lane already has its own edge), no page gutter,
+   and the compact variant drops the numbered buttons — see Pagination. */
+.backlog-lane-pager {
+  padding: var(--sp-2) 0 0;
+  border-top: 0;
+}

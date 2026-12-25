@@ -38,6 +38,7 @@ function indexStyles(file: string, owner: string | null) {
 indexStyles(resolve(src, "styles/app.css"), null);
 indexStyles(resolve(src, "styles.css"), null);
 indexStyles(resolve(src, "styles/dashboard.css"), null);
+indexStyles(resolve(src, "styles/admin.css"), "../admin.css");
 for (const file of readdirSync(features)) {
   if (file.endsWith(".css"))
     indexStyles(resolve(features, file), file);

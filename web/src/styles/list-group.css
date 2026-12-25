@@ -1,13 +1,4 @@
-/* The grouped list — the one band/columns/rows grammar every list view in the
-   app now shares: the backlog, the routine list, and the admin user and
-   computer lists. Each groups by the one dimension its reader scans for, and
-   the band is what the per-row status column used to be: said once, at full
-   size, instead of once per row in 96px of small type.
-
-   The band takes its accent from --row-accent, which the host surface sets —
-   from a data-* attribute it maps itself (tasks, routines) or from the shared
-   .tone-* driver (admin, whose statuses are open-ended strings). */
-
+/* Grouped tables on the admin pages. */
 .list-group {
   --row-accent: var(--ink-4);
   display: flex;
@@ -44,34 +35,6 @@
 /* Same contract as the row rail: the mark never picks its own colour, so the
    band tint and the mark inside it cannot disagree. `live` brings its own. */
 .list-group-band .state-mark:not([data-shape="live"]) { --mark-accent: var(--row-accent); }
-
-/* Small caps, the same tier the column header beneath it uses: the band is a
-   label for a group, not a title for a page. */
-
-/* The group's WHOLE size, not the page under it — a band that counted only
-   what is on screen would report a different number as the reader pages.
-   Plain quiet figures beside the name, the same as the thread and agent
-   rails' group counts: a boxed chip made the count the loudest thing in a
-   band whose job is the name. */
-
-/* The count chip inside the thread header's Files pill: the micro role (no
-   weight stacked on a raw rung), one plane — the --control-fill ink wash,
-   which reads on any surface where a --surface-* fill vanished on its own
-   plane — and a height derived from the chip rung: a count rides inside a
-   chip-height row, so it is the chip less the binding inset on each side. */
-.chat-artifacts-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: calc(var(--chip-h) - var(--sp-1));
-  height: calc(var(--chip-h) - var(--sp-1-5));
-  padding: 0 var(--sp-1-5);
-  border-radius: var(--r-2);
-  background: var(--control-fill);
-  color: var(--ink-2);
-  font: var(--type-micro);
-  letter-spacing: var(--type-micro-track);
-}
 
 .list-group-add {
   margin-left: auto;
@@ -168,26 +131,3 @@
     color: var(--ink-3);
   }
 }
-
-/* Named pill, not a bare glyph: the panel it opens holds both the project's
-   files and the thread's own output, so the control says which place it is. */
-.chat-artifacts-button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-  color: var(--ink-2);
-  font: var(--type-label-strong);
-  letter-spacing: var(--type-label-strong-track);
-}
-
-.chat-artifacts-button[aria-expanded="true"] {
-  color: var(--ink-1);
-}
-
-.chat-artifacts-label {
-  white-space: nowrap;
-}
-
-/* Inline count chip on the pill. Neutral, because it reports how much is in
-   there — a filled ink badge read as an unseen-notification signal. The
-   recipe is the shared count chip in list-group.css (.list-group-count). */
