@@ -125,20 +125,6 @@ export const LANDING_PRINCIPLES: readonly LandingPrinciple[] = [
   { titleKey: "landing.principle_runtime_title", bodyKey: "landing.principle_runtime_body" },
 ];
 
-export interface LandingHighlight {
-  id: "computers" | "workflows" | "live" | "mcp";
-  titleKey: string;
-  bodyKey: string;
-}
-
-/** Core product highlights shown directly beneath the hero statement. */
-export const LANDING_HIGHLIGHTS: readonly LandingHighlight[] = [
-  { id: "computers", titleKey: "landing.highlight_computers_title", bodyKey: "landing.highlight_computers_body" },
-  { id: "workflows", titleKey: "landing.highlight_workflows_title", bodyKey: "landing.highlight_workflows_body" },
-  { id: "live", titleKey: "landing.highlight_live_title", bodyKey: "landing.highlight_live_body" },
-  { id: "mcp", titleKey: "landing.highlight_mcp_title", bodyKey: "landing.highlight_mcp_body" },
-];
-
 export interface LandingRuntimeItem {
   id: AgentName;
   name: string;
