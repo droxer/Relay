@@ -6,30 +6,29 @@
 
 ## Overview
 
-Relay uses **Lunar and Bronze** (dark) paired with **Framed Sheet** (light),
-selected on 2026-11-25: true neutral charcoal dark surfaces (`#141517` canvas,
-`#1c1d20` panels) and cool-neutral stone-framed light surfaces (`#f8f9fa` frame,
-`#ffffff` inset work sheets), with burnished bronze (`#d4a077` dark / `#7a4e2d`
-light) drawn as the `--signature` focus and selection marker. The logo uses
-the [Orbit mark](#orbit-mark).
+Relay uses **Orbit copper** — **Data terminal** (dark) paired with **Framed Sheet**
+(light): obsidian dark surfaces (`#0e0e11` canvas, `#17171c` panels) and warm
+mineral-stone light surfaces (`#f3f2ef` frame, `#ffffff` inset work sheets),
+with Orbit copper (`#ff9d5c` dark / `#9c4000` light) drawn as the `--signature`
+focus and selection marker. The logo uses the [Orbit mark](#orbit-mark).
 The executable source of truth is `web/src/styles/tokens/`;
 this is the canonical specification. [DESIGN.md](../DESIGN.md) is an entry point
 to this document.
 
-- **Materials stay quiet; status stays distinct.** True neutral charcoal and
-  warm stone surfaces keep chrome calm. Signal blue (`--live`) means live
+- **Materials stay quiet; status stays distinct.** Obsidian dark and warm
+  mineral-stone surfaces keep chrome calm. Signal blue (`--live`) means live
   execution; green, gold and crimson retain success, attention and failure
-  meanings. Burnished bronze (`--brand-lead`), as `--signature`, marks focus and
+  meanings. Orbit copper (`--brand-lead`), as `--signature`, marks focus and
   selection: the focus ring, and the workflow selection ring. Selected rows and
-  cards carry no bronze line — they are the `--action-soft` wash, and where the
+  cards carry no copper line — they are the `--action-soft` wash, and where the
   surface offers a checkbox the checked box is the mark. It is never a fill, a
   link or a status colour.
 - **One primary action per view.** `--primary` reads `--action`: a chalk plate
-  (`#f5f6f8`) with lunar ink in dark mode, a near-black plate (`#17181a`) with
+  (`#f4f4f6`) with obsidian ink in dark mode, an obsidian plate (`#141416`) with
   white ink in light mode. Secondary actions use outline or ghost treatments.
 - **Selection stays calm.** `--action-soft` is an 8% action wash in dark and
   9% in light, and it carries selection on its own: task rows, board cards,
-  imported issues and the rails paint no leading bar and no bronze marker, and
+  imported issues and the rails paint no leading bar and no copper marker, and
   the checked box is the row's mark wherever the surface offers one. Links use
   the text ramp; underlines distinguish links from ordinary text.
 - **Meta recedes.** The ink ramp spends its range: timestamps and metadata
@@ -377,35 +376,36 @@ Dark register / light register, matching `palette.css`:
 
 | Token | Dark | Light | Role |
 |---|---|---|---|
-| `--surface-0` | `#141517` | `#f8f9fa` | canvas |
-| `--surface-1` | `#1c1d20` | `#ffffff` | cards and panels |
-| `--surface-2` | `#24262a` | `#f3f4f6` | inset fills and hover wells |
-| `--surface-3` | `#2b2d32` | `#ffffff` | floating surfaces |
-| `--surface-rail` | `#111214` | `#f8f9fa` | navigation rail |
-| `--surface-list` | `#18191c` | `#fbfcfd` | list pane |
-| `--surface-band` | `#1f2124` | `#f8f9fb` | group bands and Task board lane headers |
-| `--ink-1` | `#f5f6f8` | `#111214` | headings and emphasis |
-| `--ink-2` | `#dcdee3` | `#2c2e33` | body |
-| `--ink-3` | `#b5b8c0` | `#51555d` | secondary labels and neutral notices |
-| `--ink-4` | `#9ea2ab` | `#5f636b` | timestamps and metadata |
-| `--line-1` | `#2e3035` | `#e2e4e8` | structural hairline |
-| `--line-2` | `#232529` | `#eff1f4` | soft hairline |
-| `--action` | `#f5f6f8` | `#17181a` | primary action |
-| `--action-hover` | `#ffffff` | `#2d2f33` | primary action hover |
-| `--on-action` | `#141517` | `#ffffff` | primary action label |
-| `--link-ink` | `#f5f6f8` | `#111214` | links |
+| `--surface-0` | `#0e0e11` | `#f3f2ef` | canvas |
+| `--surface-1` | `#17171c` | `#ffffff` | cards and panels |
+| `--surface-2` | `#202026` | `#eceae5` | inset fills and hover wells |
+| `--surface-3` | `#292931` | `#ffffff` | floating surfaces |
+| `--surface-rail` | `#0b0b0d` | `#f3f2ef` | navigation rail |
+| `--surface-list` | `#131317` | `#faf9f7` | list pane |
+| `--surface-band` | `#1b1b21` | `#f5f4f1` | group bands and Task board lane headers |
+| `--ink-1` | `#f4f4f6` | `#141416` | headings and emphasis |
+| `--ink-2` | `#dcdce2` | `#2d2d32` | body |
+| `--ink-3` | `#c4c5cf` | `#505259` | secondary labels and neutral notices |
+| `--ink-4` | `#b0b1bb` | `#565860` | timestamps and metadata |
+| `--line-1` | `color-mix(in srgb, var(--ink-1) 12%, transparent)` | `#dcdad4` | structural hairline |
+| `--line-2` | `#202026` | `#eae8e3` | soft hairline |
+| `--action` | `#f4f4f6` | `#141416` | primary action |
+| `--action-hover` | `#ffffff` | `#2c2c31` | primary action hover |
+| `--on-action` | `#0e0e11` | `#ffffff` | primary action label |
+| `--link-ink` | `#f4f4f6` | `#141416` | links |
 | `--link-ink-strong` | `#ffffff` | `#000000` | link hover |
-| `--brand-lead` | `#d4a077` | `#7a4e2d` | `--signature` (focus ring, workflow selection ring) |
-| `--ok` | `#78de96` | `#126b36` | success |
-| `--warn` | `#e8d264` | `#756704` | attention |
-| `--warn-badge` | `#e8d264` | `#645703` | attention text over 8% warning tint |
-| `--err` | `#ff989c` | `#b01540` | failure and destructive intent |
-| `--on-err` | `#1a1114` | `#ffffff` | critical fill label |
-| `--live` | `#8abbf8` | `#1d56c9` | live execution |
+| `--brand-lead` | `#ff9d5c` | `#9c4000` | `--signature` (focus ring, workflow selection ring) |
+| `--brand-lead-on-action` | `#9c4000` | `#ff9d5c` | copper signature on an inverted `--action` plate |
+| `--ok` | `#6ee2a3` | `#0e6230` | success |
+| `--warn` | `#e8cf62` | `#675803` | attention |
+| `--warn-badge` | `#e8cf62` | `#605303` | attention text over 8% warning tint |
+| `--err` | `#ff949c` | `#9b1130` | failure and destructive intent |
+| `--on-err` | `#1a0d10` | `#ffffff` | critical fill label |
+| `--live` | `#86b9ff` | `#174aad` | live execution |
 | `--ok-mark` | `#3fb86f` | `#259656` | success chart/progress area mark |
-| `--warn-mark` | `#b89029` | `#ba8d0a` | attention chart/progress area mark (hatched) |
-| `--err-mark` | `#df3662` | `#bd1c4a` | failure chart/progress area mark |
-| `--live-mark` | `#669af0` | `#2f6ee0` | live chart/progress area mark |
+| `--warn-mark` | `#c4962c` | `#b5890c` | attention chart/progress area mark (hatched) |
+| `--err-mark` | `#e0313f` | `#b11226` | failure chart/progress area mark |
+| `--live-mark` | `#6499f0` | `#2867db` | live chart/progress area mark |
 | `--code-keyword` | `#ec9f7a` | `#9e3f1c` | syntax: keywords, built-ins, types |
 | `--code-string` | `#b6d18a` | `#386016` | syntax: strings, regexps, quotes |
 | `--code-number` | `#efc986` | `#855903` | syntax: numbers, literals, symbols |
@@ -419,15 +419,17 @@ Dark register / light register, matching `palette.css`:
 | `--tag-6` | `#e382a8` | `#a83666` | tag `#` glyph: rose |
 | `--tag-7` | `#f7a4cb` | `#9e4478` | tag `#` glyph: blush |
 | `--tag-8` | `#70bfe6` | `#1d6894` | tag `#` glyph: sky |
-| `--elevation-shadow` | `rgba(0, 0, 0, 0.30)` | `rgba(16, 17, 20, 0.07)` | floating shadow color |
-| `--scrim` | `rgba(0, 0, 0, 0.42)` | `rgba(16, 17, 20, 0.18)` | overlay scrim |
+| `--elevation-shadow` | `rgba(0, 0, 0, 0.34)` | `rgba(16, 17, 20, 0.07)` | floating shadow color |
+| `--scrim` | `rgba(0, 0, 0, 0.46)` | `rgba(16, 17, 20, 0.18)` | overlay scrim |
+| `--scrim-nested` | `rgba(0, 0, 0, 0.26)` | `rgba(16, 17, 20, 0.10)` | nested overlay scrim |
 
 ### The surface ladder runs both ways
 
 In **dark**, the canvas lifts through cards and inset fills to floating
-surfaces. In **light**, the mist canvas carries near-white cards and white
-floating surfaces. The inset fill remains below the card plane. Floating
-chrome adds the shared shadow; cards use their existing surface and edge.
+surfaces. In **light**, the warm mineral-stone frame carries crisp white work
+sheets and white floating surfaces. The inset fill remains below the card plane.
+Floating chrome adds the shared shadow; cards use their existing surface and
+edge.
 
 Shell roles are explicit: the rail is blue-grey, the list pane lies between
 the rail and the canvas in each register, and group bands use their own role.
@@ -513,9 +515,9 @@ deliberate — a reader who takes the rule literally will file them as bugs:
 
 - **Link ink is wayfinding, not decoration**: anchors in prose (`--link`) are
   ink, told apart by their underline — never a fill, a status, or a hue.
-- **Orbit has its own colors.** The UI uses signature bronze for the focus ring (`--focus-outline`) and
+- **Orbit has its own colors.** The UI uses signature copper for the focus ring (`--focus-outline`) and
   the workflow selection ring (`workflow-progress.css`). It is never a selected-row bar —
-  the accent bar (`--accent-bar`) is achromatic `--ink-1`, not bronze, and
+  the accent bar (`--accent-bar`) is achromatic `--ink-1`, not copper, and
   `.rail-row` paints no bar at all. It is never a fill, a link, or a status
   colour. Addressed **@agent mentions** are the one text exception.
   They use `--mention-ink` and `--mention-ink-hover`, derived from the
