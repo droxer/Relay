@@ -146,23 +146,23 @@
 }
 .landing-inline-link:hover { color: var(--link-hover); text-decoration-color: currentColor; }
 
-.landing-hero { padding: clamp(2.625rem, 5vw, 4.75rem) 0 var(--sp-6); }
+.landing-hero { padding: var(--landing-hero-inset) 0 var(--sp-6); }
 .landing-hero-top { text-align: center; }
 .landing-headline {
   margin: 0;
   font-family: var(--font-display);
   font-size: var(--ld-fs-display);
   font-weight: 500;
-  line-height: 1.06;
+  line-height: var(--leading-banner);
   letter-spacing: var(--track-display);
   color: var(--ld-ink);
   text-wrap: balance;
 }
 .landing-lede {
-  margin: 1.2857rem auto var(--sp-6);
+  margin: var(--landing-lede-gap) auto var(--sp-6);
   max-width: 41.5rem;
   font-size: var(--fs-document-subheading);
-  line-height: 1.5;
+  line-height: var(--leading-content);
   color: var(--ld-body);
   text-wrap: balance;
 }
