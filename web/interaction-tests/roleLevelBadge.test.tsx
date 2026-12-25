@@ -7,7 +7,7 @@ vi.mock("react-i18next", () => ({
 }));
 
 describe("RoleLevelBadge", () => {
-  it("renders senior and junior badges with distinct variants and full accessible labels", () => {
+  it("renders senior and junior badges with neutral variant, distinct data attributes, and full accessible labels", () => {
     const { container } = render(
       <div>
         <RoleLevelBadge level="senior" />
@@ -16,7 +16,7 @@ describe("RoleLevelBadge", () => {
     );
     const senior = container.querySelector('[data-role-level="senior"]')!;
     const junior = container.querySelector('[data-role-level="junior"]')!;
-    expect(senior.getAttribute("data-variant")).toBe("warning");
+    expect(senior.getAttribute("data-variant")).toBe("neutral");
     expect(senior.getAttribute("aria-label")).toBe("role_levels.senior");
     expect(senior.getAttribute("title")).toBe("role_levels.senior");
     expect(senior.textContent).toBe("role_levels.badge_senior");
