@@ -10,6 +10,7 @@ const owners = new Map(Object.entries({
   "queued-run": "QueuedRunCard",
   "recovery": "ExecutionRecoveryPanel",
   "direct-delegation": ["DirectDelegationCard", "task-record/TaskWorkflowTimeline"],
+  "section-rail": ["SectionShell", "SectionNav"],
   "roster-layout": ["AgentsPage", "TeamsPage", "WorkflowsPage"],
   "collab-style": ["workflow/TeamWorkflowLibrary", "workflow/TeamWorkflowPreview", "workflow/ProjectWorkflows"],
   "awaiting-input": ["ExecutionRecoveryPanel", "composer/WorkflowSlip", "ConversationPanel", "task-record/TaskWorkflowTimeline"],
