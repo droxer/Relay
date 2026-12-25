@@ -81,10 +81,10 @@ for (const theme of ["light", "dark"] as const) for (const language of ["en", "z
     await expect(a.locator(".composer-working-text")).toBeHidden();
     await serve(b);
     await expect(b.locator(".message-queue")).toContainText("Then check the release notes on mobile");
-    for (const [page, size] of [[a, 13], [b, 14]] as const) {
+    for (const page of [a, b]) {
       const guidance = page.locator(".message-queue-guidance");
       await expect(guidance).toBeVisible();
-      expect(await guidance.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeCloseTo(size, 1);
+      await expect(guidance).toHaveCSS("font-size", "14px");
     }
     await expect(b.locator(".message-queue-recipient")).toContainText("Reviewer");
     await expect(b.locator(".message-queue-recipient-mark")).toHaveCSS("width", "20px");

@@ -145,9 +145,9 @@ describe("application typography roles", () => {
     assert.match(roles, /--type-code:\s+400 var\(--fs-code\)\/var\(--leading-code\)/);
   });
 
-  it("keeps panel titles and saved Agent documents on the shared reading scale", () => {
+  it("keeps desktop text sizes and line heights on the shared scale", () => {
     const desktop = readWebSource("styles/tokens/desktop.css");
-    assert.doesNotMatch(desktop, /--(?:fs-title|leading-title|fs-document):/);
+    assert.doesNotMatch(desktop, /--(?:fs|leading)-[\w-]+:/);
     const profile = readWebSource("styles/agent-profile.css");
     const prose = profile.match(/\.agent-personality-document \.doc-prose\s*\{([^}]*)\}/)?.[1] ?? "";
     assert.doesNotMatch(prose, /(?:font|font-size|line-height):/, "inherit document size and leading from .doc-prose");

@@ -1,13 +1,6 @@
-/* Imported for wide, fine-pointer viewports. Resolve on html so composite
-   font roles and portalled controls share the same metrics. The app sheet
-   can stay loaded after sign-out, so require a mounted workspace. */
+/* Wide, fine-pointer workspaces share the base type scale. Keep spacing
+   and tracking scoped to the mounted workspace after sign-out. */
 html:has(.messenger-shell, .admin-console, .workspace-specimen) {
-  --fs-2: 0.9286rem; /* 13px */
-  --fs-transcript: 1rem; /* 14px */
-  --fs-5: 1.4286rem; /* 20px */
-  --leading-normal: 1.5385; /* 13/20 */
-  --leading-transcript: 1.5714; /* 14/22 */
-  --leading-page: 1.4; /* 20/28 */
   --sp-row: var(--sp-3);
   --nav-item-gap: var(--sp-2);
   --transcript-gap: var(--sp-3);
@@ -21,11 +14,6 @@ html:has(.messenger-shell, .admin-console, .workspace-specimen) {
     --type-name-track: -0.01em;
     --type-label-track: -0.01em;
     --type-label-strong-track: -0.01em;
-  }
-
-  &:lang(zh) {
-    --leading-normal: 1.6154; /* 13/21 */
-    --leading-transcript: 1.7143; /* 14/24 */
   }
 
   &[data-density="compact"],
