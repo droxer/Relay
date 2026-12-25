@@ -106,6 +106,10 @@ export class TokenUsageAccumulator {
   // sharing message.id. Without a terminal result (crash, kill) the per-message
   // usage is all there is, so keep one entry per message.
   private readonly claudeMessages = new Map<string, TokenUsage>();
+  // Result.usage covers only the main loop. Child messages may also arrive
+  // after its result, so deduplicate them for the lifetime of the whole run.
+  private readonly claudeSubagentMessages = new Map<string, TokenUsage>();
+  private claudeMessageId?: string;
 
   constructor(private readonly source?: string) {}
 
@@ -118,27 +122,63 @@ export class TokenUsageAccumulator {
     const record = asRecord(event);
     if (!record) return;
     if (this.source === "claude" && record.type === "result") {
-      const turn = normalizeTokenUsage(record.usage);
-      if (turn) {
-        // A terminal result counts the entire turn, even after partial messages.
-        this.total = mergeTokenUsage([this.total, turn]);
-        this.claudeMessages.clear();
-        this.turn = undefined;
-        return;
-      }
+      // Replace the main loop's snapshots with its authoritative turn total.
+      // An error result without counts must still retain the reported messages.
+      const turn = normalizeTokenUsage(record.usage)
+        ?? mergeTokenUsage([this.turn, ...this.claudeMessages.values()]);
+      this.total = mergeTokenUsage([this.total, turn]);
+      this.claudeMessages.clear();
+      this.claudeMessageId = undefined;
+      this.turn = undefined;
+      return;
+    }
+    if (this.source === "claude" && record.type === "stream_event") {
+      this.recordClaudeStream(asRecord(record.event));
+      return;
     }
     if (this.source === "pi" && record.type !== "message_end") return;
     const usage = usageFromEvent(record) ?? (this.source === "opencode" && record.type === "step_finish"
       ? openCodeStepUsage(record) : undefined);
     if (!usage) return;
     const messageId = this.source === "claude" ? asRecord(record.message)?.id : undefined;
-    if (typeof messageId === "string" && messageId) this.claudeMessages.set(messageId, usage);
-    else this.turn = mergeTokenUsage([this.turn, usage]);
+    if (typeof messageId === "string" && messageId) {
+      this.recordClaudeMessage(messageId, usage, typeof record.parent_tool_use_id === "string" && Boolean(record.parent_tool_use_id));
+    } else this.turn = mergeTokenUsage([this.turn, usage]);
   }
 
   finish(): TokenUsage | undefined {
-    const merged = mergeTokenUsage([this.total, this.turn, ...this.claudeMessages.values()]);
+    const merged = mergeTokenUsage([this.total, this.turn, ...this.claudeMessages.values(), ...this.claudeSubagentMessages.values()]);
     return merged ? { ...merged, ...(this.source ? { source: this.source } : {}) } : undefined;
+  }
+
+  private recordClaudeStream(event: Record<string, unknown> | undefined): void {
+    if (!event) return;
+    if (event.type === "message_stop") {
+      this.claudeMessageId = undefined;
+      return;
+    }
+    let usage: TokenUsage | undefined;
+    if (event.type === "message_start") {
+      const message = asRecord(event.message);
+      this.claudeMessageId = typeof message?.id === "string" ? message.id : undefined;
+      usage = normalizeTokenUsage(message?.usage);
+    } else if (event.type === "message_delta") {
+      usage = normalizeTokenUsage(event.usage);
+    }
+    if (this.claudeMessageId && usage) this.recordClaudeMessage(this.claudeMessageId, usage, false);
+  }
+
+  private recordClaudeMessage(id: string, usage: TokenUsage, subagent: boolean): void {
+    const messages = subagent ? this.claudeSubagentMessages : this.claudeMessages;
+    const previous = messages.get(id);
+    // Stream deltas are cumulative patches, and content-block snapshots may
+    // repeat older placeholder output. Keep the highest reported count per field.
+    messages.set(id, buildTokenUsage({
+      input: Math.max(previous?.input ?? 0, usage.input),
+      output: Math.max(previous?.output ?? 0, usage.output),
+      cacheRead: Math.max(previous?.cacheRead ?? 0, usage.cacheRead ?? 0),
+      cacheWrite: Math.max(previous?.cacheWrite ?? 0, usage.cacheWrite ?? 0),
+    })!);
   }
 }
 
@@ -146,7 +186,7 @@ function openCodeStepUsage(event: Record<string, unknown>): TokenUsage | undefin
   const tokens = asRecord(asRecord(event.part)?.tokens);
   const cache = asRecord(tokens?.cache);
   return normalizeTokenUsage({
-    input: tokens?.input, output: tokens?.output,
+    input: tokens?.input, output: numeric(tokens?.output) + numeric(tokens?.reasoning),
     cacheRead: cache?.read, cacheWrite: cache?.write,
   });
 }

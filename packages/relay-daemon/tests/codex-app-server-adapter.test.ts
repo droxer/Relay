@@ -261,7 +261,10 @@ describe("Codex app-server adapter", () => {
   it("exits non-zero with turn.failed when the turn fails", async () => {
     const result = await run(["--cwd", directory, "--", "go"], { FAKE_MODE: "fail" });
     assert.equal(result.code, 1);
-    assert.deepEqual(result.stdout.at(-1), { type: "turn.failed", error: { message: "model refused" } });
+    assert.deepEqual(result.stdout.at(-1), {
+      type: "turn.failed", error: { message: "model refused" },
+      usage: { input_tokens: 120, cached_input_tokens: 20, cache_write_input_tokens: 0, output_tokens: 30, reasoning_output_tokens: 5 },
+    });
   });
 
   it("declines every approval when the broker is unreachable", async () => {
