@@ -64,7 +64,7 @@ describe("Orbit favicon", () => {
     assert.equal(faviconSvg("idle"), shipped);
     assert.match(shipped, /prefers-color-scheme: dark/);
     assert.deepEqual(pathFills(shipped), orbit.map(part => part.color));
-    const offline = readFileSync(path.join(dir, "web/public/offline.html"), "utf8");
+    const offline = readFileSync(path.join(dir, "web/src/app/offline.html/template.html"), "utf8");
     for (const { d } of orbit) assert.ok(offline.includes(d));
   });
 

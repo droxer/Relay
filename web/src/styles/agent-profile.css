@@ -90,8 +90,6 @@
    user-authored headings never out-shout the agent's own name. */
 .agent-personality-document .doc-prose {
   max-width: var(--measure);
-  font-size: var(--fs-2);
-  line-height: var(--leading-loose);
 }
 
 .agent-personality-document .doc-prose h1,
@@ -113,7 +111,7 @@
 .agent-personality-document .doc-prose h5,
 .agent-personality-document .doc-prose h6 {
   margin: var(--sp-4) 0 var(--sp-1-5);
-  font-size: var(--fs-2);
+  font-size: var(--fs-document);
   font-weight: 600;
 }
 

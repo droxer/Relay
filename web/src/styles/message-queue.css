@@ -100,7 +100,7 @@
 .message-queue-guidance {
   margin: var(--sp-1);
   color: var(--ink-2);
-  font: var(--type-meta);
+  font: var(--type-body-sm);
   overflow-wrap: anywhere;
 }
 

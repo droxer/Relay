@@ -577,11 +577,15 @@ Sizes below assume a 16px browser default.
 | Use | Desktop size / line | Base size / line | Weight |
 |---|---|---|---|
 | Page title | 20 / 28 | 22 / 30 | 600 |
-| Panel title, task detail title | 15 / 22 | 16 / 24 | 600 |
+| Panel title, task detail title | 16 / 24 | 16 / 24 | 600 |
+| Saved Agent personality and document text | 16 / 28 | 16 / 28 | 400 |
 | Agent conversation | 14 / 22 | 15 / 24 | 400 |
-| Navigation, task lists, tables, forms | 13 / 20 | 14 / 22 | 400 text, 500 labels and buttons |
+| Navigation, task lists, tables, forms, guidance | 13 / 20 | 14 / 22 | 400 text, 500 labels and buttons |
 | Timestamps, status meta | 12 / 18 | 12 / 18 | 400 |
 | Code, commands, logs | 13 / 20 | 13 / 20 | 400 |
+
+The policy pages load the same vendored Space Grotesk from `/space-grotesk.woff2`.
+The static export embeds it in `/offline.html` so the cached page works without a network request.
 
 English desktop labels and names use −0.01em tracking. Chinese keeps
 zero tracking and uses 21px interface lines and 24px transcript lines on

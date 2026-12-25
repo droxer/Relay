@@ -534,7 +534,7 @@ export function ChannelDetail({
             collapsed={active || paired}
           >
             {typeof selected.config.publicBaseUrl === "string" ? (
-              <div className="adm-chat-callback flex flex-col gap-(--sp-2)">
+              <div className="flex flex-col gap-(--sp-2)">
                 <div className="adm-chat-copy">
                   <code translate="no">{callback}</code>
                   <Button
@@ -550,7 +550,7 @@ export function ChannelDetail({
                     <span aria-live="polite">{t(copiedField === callback ? "admin.v2.chat_copied" : "admin.v2.chat_copy_url")}</span>
                   </Button>
                 </div>
-                <small>{t(`admin.v2.chat_callback_help_${selected.provider}`)}</small>
+                <small className="detail-hint">{t(`admin.v2.chat_callback_help_${selected.provider}`)}</small>
                 {telegram ? (
                   <div className="adm-chat-section-actions">
                     <Button
@@ -595,7 +595,7 @@ export function ChannelDetail({
                   <span>{notice.message}</span>
                 </p>
               ) : null}
-              <small>{t(telegram ? "admin.v2.telegram_link_help" : "admin.v2.channel_link_help")}</small>
+              <small className="detail-hint">{t(telegram ? "admin.v2.telegram_link_help" : "admin.v2.channel_link_help")}</small>
               <Field label={t("admin.v2.channel_code")}>
                 <Input
                   name={`${selected.provider}-code`}

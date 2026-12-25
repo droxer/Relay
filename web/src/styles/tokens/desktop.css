@@ -4,12 +4,9 @@
 html:has(.messenger-shell, .admin-console, .workspace-specimen) {
   --fs-2: 0.9286rem; /* 13px */
   --fs-transcript: 1rem; /* 14px */
-  --fs-title: 1.0714rem; /* 15px */
   --fs-5: 1.4286rem; /* 20px */
-  --fs-document: 1.1429rem; /* Keep standalone prose at 16px. */
   --leading-normal: 1.5385; /* 13/20 */
   --leading-transcript: 1.5714; /* 14/22 */
-  --leading-title: 1.4667; /* 15/22 */
   --leading-page: 1.4; /* 20/28 */
   --sp-row: var(--sp-3);
   --nav-item-gap: var(--sp-2);

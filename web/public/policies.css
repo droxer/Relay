@@ -1,3 +1,9 @@
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("/space-grotesk.woff2") format("woff2");
+  font-weight: 300 700;
+  font-display: swap;
+}
 :root {
   color-scheme: light dark;
   --ink: #111214;
@@ -6,7 +12,10 @@
   --accent: #7a4e2d;
   background: #f8f9fa;
   color: var(--ink);
-  font: 100%/1.65 system-ui, sans-serif;
+  font: 100%/1.65 "Space Grotesk", Arial, "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+:root:lang(zh-TW) {
+  font-family: "Space Grotesk", Arial, "Helvetica Neue", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root {
