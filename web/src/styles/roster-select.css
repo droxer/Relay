@@ -96,8 +96,12 @@
   line-height: var(--leading-none);
 }
 
+.role-level-badge[data-role-level="senior"] {
+  color: var(--ink-1);
+}
+
 .role-level-badge[data-role-level="junior"] {
-  color: var(--ink-2);
+  color: var(--ink-3);
 }
 
 .roster-trigger-name,

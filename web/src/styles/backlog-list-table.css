@@ -85,7 +85,7 @@ tr[data-routine-state="paused"] .backlog-row-title,
   white-space: nowrap;
 }
 
-.inline-field--icon { justify-content: center; padding: 0; }
+.inline-field--icon { justify-content: flex-start; padding: 0 var(--sp-1); }
 
 /* The assignee trigger wears the row's own chip, so it gives up the select's
    chevron and stays as wide as the column allows, truncating the name. */
@@ -96,12 +96,12 @@ tr[data-routine-state="paused"] .backlog-row-title,
 
 /* Pull desktop inline controls flush with their column headers while keeping
    their horizontal hover-pill padding intact. */
-.task-table td[data-slot="table-cell"] .inline-field:not(.inline-field--icon) {
+.task-table td[data-slot="table-cell"] .inline-field {
   margin-inline-start: calc(var(--sp-1) * -1);
 }
 .task-table td[data-slot="table-cell"].task-col-due .inline-field {
   margin-inline-start: 0;
-  margin-inline-end: calc(var(--sp-1) * -1);
+  margin-inline-end: 0;
 }
 
 button.inline-field:hover,
@@ -113,14 +113,20 @@ button.inline-field[aria-expanded="true"] {
 .inline-field.warn { color: var(--warn); }
 .inline-field.bad { color: var(--err); }
 
-/* An undated row offers its date only under the pointer or keyboard focus;
-   a touch screen has no hover to reveal it, so there it always shows. */
-.inline-field[data-empty] { color: var(--text-muted); opacity: 0; }
-.backlog-row:hover .inline-field[data-empty],
-.inline-field[data-empty]:focus-visible,
-.inline-field[data-empty][aria-expanded="true"] { opacity: 1; }
+/* An undated row shows a quiet dash at rest and swaps to the calendar icon
+   under pointer or keyboard focus; touch devices always show the calendar. */
+.inline-field[data-empty] { color: var(--ink-4); }
+.inline-field[data-empty] .due-empty-dash { display: inline; }
+.inline-field[data-empty] .due-empty-icon { display: none; }
+.backlog-row:hover .inline-field[data-empty] .due-empty-dash,
+.inline-field[data-empty]:focus-visible .due-empty-dash,
+.inline-field[data-empty][aria-expanded="true"] .due-empty-dash { display: none; }
+.backlog-row:hover .inline-field[data-empty] .due-empty-icon,
+.inline-field[data-empty]:focus-visible .due-empty-icon,
+.inline-field[data-empty][aria-expanded="true"] .due-empty-icon { display: block; }
 @media (hover: none) {
-  .inline-field[data-empty] { opacity: 1; }
+  .inline-field[data-empty] .due-empty-dash { display: none; }
+  .inline-field[data-empty] .due-empty-icon { display: block; }
 }
 
 .backlog-row .inline-field .state-mark:not([data-shape="live"]) { --mark-accent: var(--row-accent); }

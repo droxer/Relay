@@ -3744,7 +3744,7 @@
     "load_failed": "无法加载任务。",
     "clear_assignment": "清除分配",
     "title": "任务",
-    "sub_other": "{{count}} 个任务",
+    "sub_other": "共 {{count}} 项",
     "new_issue": "新建任务",
     "edit_issue": "编辑任务",
     "all_queues": "队列",

@@ -27,7 +27,7 @@ export function RoleLevelBadge({
   return (
     <Badge
       size="compact"
-      variant={level === "senior" ? "warning" : "neutral"}
+      variant="neutral"
       className={cn("role-level-badge", compact && "role-level-badge--compact", className)}
       data-role-level={level}
       title={fullLabel}

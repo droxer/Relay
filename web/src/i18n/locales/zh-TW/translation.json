@@ -3744,7 +3744,7 @@
     "load_failed": "無法載入任務。",
     "clear_assignment": "清除分配",
     "title": "任務",
-    "sub_other": "{{count}} 個任務",
+    "sub_other": "共 {{count}} 項",
     "new_issue": "新建任務",
     "edit_issue": "編輯任務",
     "all_queues": "佇列",

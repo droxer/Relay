@@ -298,7 +298,7 @@ export function BacklogTaskList({
     },
     {
       id: "title",
-      meta: { cellClass: "task-col-title" } satisfies ColumnChrome,
+      meta: { headClass: "task-col-title", cellClass: "task-col-title" } satisfies ColumnChrome,
       header: () => <BacklogCells.Read>{(s) => sortHead("title", s.t("backlog.col_task"))}</BacklogCells.Read>,
       cell: ({ row }) => <BacklogCells.Read>{(s) => {
         const task = row.original;

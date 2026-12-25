@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger, PopoverTitle, PopoverDescription } from "@/components/ui/popover";
 import { TaskStatusIcon } from "../TaskStatusIcon";
-import { ICON, StatusInfo } from "../icons";
+import { ActionSnooze, ICON, StatusError, StatusInfo, StatusWarn, WorkflowPipeline } from "../icons";
 import { taskHoldup } from "../../lib/taskExceptions";
 import { waitingOnRefs } from "../../lib/taskPrerequisites";
 import { TASKS_QUERY_KEY } from "../../hooks/useRelayData";
@@ -56,6 +56,14 @@ function PrerequisiteHoldup({ task, className, labeled, compact }: {
   return <HoldupDisclosure task={task} className={className} labeled={labeled} compact={compact} label={label} text={text} kind="prerequisites" />;
 }
 
+function CompactHoldupIcon({ kind }: { kind: string }) {
+  if (kind === "blocked") return <StatusError size={ICON.sm} aria-hidden="true" />;
+  if (kind === "waiting") return <StatusWarn size={ICON.sm} aria-hidden="true" />;
+  if (kind === "capacity") return <ActionSnooze size={ICON.sm} aria-hidden="true" />;
+  if (kind === "prerequisites") return <WorkflowPipeline size={ICON.sm} aria-hidden="true" />;
+  return <StatusInfo size={ICON.sm} aria-hidden="true" />;
+}
+
 function HoldupDisclosure({ task, className, labeled, compact, label, text, kind, missing = false }: {
   task: RelayTaskListItem;
   className?: string;
@@ -74,7 +82,7 @@ function HoldupDisclosure({ task, className, labeled, compact, label, text, kind
         aria-label={kind === "capacity" ? text : `${label}: ${text}`}
         onClick={(event) => event.stopPropagation()}
       >
-        {compact ? <StatusInfo size={ICON.sm} aria-hidden="true" /> : (
+        {compact ? <CompactHoldupIcon kind={kind} /> : (
           <>
             <TaskStatusIcon status={task.status} />
             {labeled ? <span className="task-holdup-label">{label}</span> : null}

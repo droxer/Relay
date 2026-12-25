@@ -219,6 +219,11 @@
   color: var(--ink-3);
 }
 
+.task-holdup--compact[data-kind="blocked"] { color: var(--err); }
+.task-holdup--compact[data-kind="waiting"] { color: var(--warn); }
+.task-holdup--compact[data-kind="prerequisites"] { color: var(--ink-3); }
+.task-holdup--compact[data-kind="capacity"] { color: var(--ink-3); }
+
 .task-holdup--compact:hover {
   background: var(--row-hover);
   color: var(--ink-1);

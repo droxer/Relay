@@ -4,7 +4,7 @@
    project columns, and bands that are row groups inside one table rather
    than a table per group. */
 
-.issue-col-status { width: 148px; }
+.issue-col-status { width: 164px; min-width: 148px; }
 .issue-col-project { width: 180px; }
 
 /* The band is a row, so it sticks on its cell (sticky on <tr> is unreliable)
@@ -69,7 +69,13 @@
 
 @media (width > 820px) {
   .issues-table .issues-group > tr:not(.issues-band) {
-    height: var(--touch-target);
+    height: var(--control-h);
+  }
+  .issues-table .issues-group > tr:not(.issues-band) > td.task-col-assignee {
+    padding-block: var(--sp-1);
+  }
+  .issues-table .issues-band > td.task-col-select {
+    padding: 0;
   }
 }
 

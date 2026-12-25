@@ -39,7 +39,9 @@ export function TaskAssignee({
         style ? <PredefinedWorkflowIcon style={style} /> : <NavWorkflows size={ICON.sm} aria-label={t("workflow.assigned_workflow")} />
       ) : assigned ? (
         <TaskExecutionBadge task={task} ready={ready} availability={availability} displayName={name} imageUrl={agentImageUrl} />
-      ) : null}
+      ) : (
+        <span className="agent-state agent-state--empty" aria-hidden="true" />
+      )}
       <span className="agent-identity-copy" title={role ? `${name} · ${role}` : name}>
         <span className="task-assignee-name" translate="no">{name}</span>
         <AgentRoleMeta identity={agentRole} />
