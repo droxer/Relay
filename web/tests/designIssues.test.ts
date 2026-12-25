@@ -426,10 +426,17 @@ describe("task list framed-sheet surface and column alignment", () => {
     const sectionNav = readWeb("src/components/SectionNav.tsx");
     const columnsCss = stripComments(readWeb("src/styles/backlog-list-table-columns.css"));
     const indicatorsCss = stripComments(readWeb("src/styles/task-status-indicators.css"));
+    const taskStatusCss = stripComments(readWeb("src/styles/task-status.css"));
 
     assert.match(roleBadge, /variant="neutral"/);
     assert.doesNotMatch(roleBadge, /variant=\{[^}]*"warning"/);
-    assert.match(rosterCss, /\.role-level-badge\[data-role-level="senior"\]\s*\{[^}]*color:\s*var\(--ink-1\);/s);
+    assert.match(rosterCss, /\.role-level-badge\s*\{[^}]*font-weight:\s*600;/s);
+    const seniorRule = rosterCss.match(/\.role-level-badge\[data-role-level="senior"\]\s*\{([^}]*)\}/s);
+    assert.ok(seniorRule);
+    assert.match(seniorRule[1], /color:\s*var\(--ink-1\);/);
+    for (const [, weight] of seniorRule[1].matchAll(/font-weight\s*:\s*([^;}\s][^;}]*)/g)) {
+      assert.equal(weight.trim(), "600");
+    }
     assert.match(rosterCss, /\.role-level-badge\[data-role-level="junior"\]\s*\{[^}]*color:\s*var\(--ink-3\);[^}]*font-weight:\s*500;/s);
     assert.match(indicatorsCss, /\.priority-glyph\s*\{[^}]*width:\s*var\(--icon-sm\);[^}]*height:\s*var\(--icon-sm\);/s);
     assert.match(assignee, /agent-state--empty/);
@@ -438,6 +445,9 @@ describe("task list framed-sheet surface and column alignment", () => {
     assert.match(holdup, /kind === "waiting"\) return <StatusWarn/);
     assert.match(holdup, /kind === "capacity"\) return <MetaUpdated/);
     assert.match(holdup, /kind === "prerequisites"\) return <FilterSource/);
+    assert.match(taskStatusCss, /\.task-holdup:not\(\.task-holdup--compact\)\[data-kind="prerequisites"\]\s*>\s*svg\s*\{[^}]*color:\s*var\(--ink-3\);/s);
+    assert.doesNotMatch(taskStatusCss, /\.task-holdup\[data-kind="prerequisites"\]\s*>\s*svg\b/);
+    assert.match(taskStatusCss, /\.task-holdup--compact:not\(\[data-kind="blocked"\]\):not\(\[data-kind="waiting"\]\):hover\s*\{[^}]*color:\s*var\(--ink-1\);/s);
     assert.match(sectionNav, /<Tooltip content=\{item\.hint\} side=\{tabs \? "bottom" : "right"\}>/);
     assert.doesNotMatch(sectionNav, /title=\{item\.hint\}/);
     assert.match(columnsCss, /\.task-table\s+\.inline-field--icon:has\(\.priority-glyph\[data-priority="high"\]\)\s+\.priority-label/);
