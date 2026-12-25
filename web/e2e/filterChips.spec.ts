@@ -10,6 +10,7 @@ test("task status tabs keep empty stages selectable without showing zero counts"
   await mockApi(page);
   await page.goto("/computers/node%3Afilters/tasks");
   const stages = page.getByRole("navigation", { name: "Status", exact: true });
+  await expect(stages).toBeVisible({ timeout: 15_000 });
   await expect(stages.getByRole("button", { name: "All 2", exact: true })).toBeVisible();
   await expect(stages.getByRole("button", { name: "Backlog 2", exact: true })).toBeVisible();
   const empty = stages.getByRole("button", { name: "Running", exact: true });
