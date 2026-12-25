@@ -154,7 +154,7 @@
   color: var(--ink-1);
 }
 
-/* Data terminal signature: crisp 2px Relay crimson selection bar on the
+/* Data terminal signature: crisp 2px Orbit copper selection bar on the
    active navigation item so the current destination reads unmistakably
    without filling the rail with saturated pills. */
 .sidenav-panel .sidenav-btn.active::after {

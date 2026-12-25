@@ -1,7 +1,7 @@
 /* ---- skills card explorer --------------------------------------------
    Full-canvas catalog layout for exploring skill groups and their sub-skills,
    loaded with the lazy SkillsPage chunk so non-Skills routes pay zero CSS.
-   Every colour resolves from the Lunar & Bronze / Framed Sheet tokens so both
+   Every colour resolves from the Data terminal / Framed Sheet tokens so both
    themes keep clean contrast, and cards avoid overflow:hidden so outer focus
    rings stay intact. */
 

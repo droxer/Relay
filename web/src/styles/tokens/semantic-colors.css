@@ -73,12 +73,12 @@
      read the same. The only state allowed above the hover tier. */
   --line-drag: color-mix(in srgb, var(--ink-1) 32%, var(--line-1));
 
-  /* Bronze marks focus and workflow selection. Addressed mentions below
+  /* Copper marks focus and workflow selection. Addressed mentions below
      are the sole text exception. */
   --signature: var(--brand-lead);
 
   /* Inline @agent mentions — typographic emphasis (color + weight, no box) on
-     the brand's burnished bronze signature, matching Slack-style inline
+     the brand's copper signature, matching Slack-style inline
      mentions. Both rest and hover ink clear WCAG AA (>= 6:1) directly against
      every transcript surface in dark and light registers; --mention-fill is
      reserved for the @ autocomplete popup's highlighted row. */
@@ -175,7 +175,7 @@
      container. `outline` is never clipped by an ancestor's overflow, and it is
      the one ring property forced-colors mode preserves.
 
-     The ring is the SIGNATURE bronze rather than the action, so a focused
+     The ring is the signature copper rather than the action, so a focused
      primary button shows a ring that is visibly not more of its own fill;
      --signature clears 4.3:1 on every solid plane in both registers (and on
      the selected-row wash), well past the 3:1 indicator floor. The danger ring differs by BOTH colour (--err, the

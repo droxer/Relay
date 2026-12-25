@@ -58,7 +58,7 @@
 /* `data-highlighted`, not `data-active`: base-ui's Combobox marks the roving
    highlight with the former, so the old selector matched nothing and arrowing
    through the list — or accepting with Enter or Tab — moved a highlight the
-   author could not see. The soft bronze wash matches the `@Agent` pill the
+   author could not see. The soft copper wash matches the `@Agent` pill the
    selection will insert, keeping the picker in IM grammar. */
 .mention-option[data-highlighted] {
   background: var(--mention-fill);
