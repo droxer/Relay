@@ -158,7 +158,7 @@ html[data-theme="light"] {
   }
 
   html[data-theme="light"] {
-    --field-border-strength: 46%;
+    --field-border-strength: 48%;
     --control-track: var(--ink-4);
     --ink-2: var(--ink-1);
     /* The boosted control fill darkens filled controls, so pull --ink-3/--ink-4

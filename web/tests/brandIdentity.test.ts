@@ -125,15 +125,15 @@ describe("ink controls, signature bronze", () => {
     }
   });
 
-  it("keeps the signature bronze clear of the warning gold and the critical red", () => {
-    // The orange sits between two status hues; a gap under these floors makes
-    // a 6px status dot and the logo's lead chevron read as one colour.
+  it("keeps the signature crimson clear of the warning gold and live blue", () => {
+    // Relay crimson echoes the Orbit mark's lead arc while staying well clear
+    // of warning gold and live signal blue in both registers.
     for (const [label, register] of Object.entries(registers)) {
       const lead = tokenIn(register, "--brand-lead");
       const warnGap = hueGap(lead, tokenIn(register, "--warn"));
       assert.ok(warnGap >= 30, `${label} --brand-lead is only ${warnGap.toFixed(1)}° from --warn`);
-      const errGap = hueGap(lead, tokenIn(register, "--err"));
-      assert.ok(errGap >= 20, `${label} --brand-lead is only ${errGap.toFixed(1)}° from --err`);
+      const liveGap = hueGap(lead, tokenIn(register, "--live"));
+      assert.ok(liveGap >= 60, `${label} --brand-lead is only ${liveGap.toFixed(1)}° from --live`);
     }
   });
 });

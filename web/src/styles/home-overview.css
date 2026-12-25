@@ -107,6 +107,7 @@
 .home-stats-period[aria-pressed="true"] {
   background: var(--control-fill);
   color: var(--ink-1);
+  box-shadow: inset 0 -2px 0 var(--signature);
 }
 
 .home-stats-row {

@@ -3,7 +3,7 @@
 import "../../styles/features/landing-sections.css";
 import "../../styles/landing-interactions.css";
 
-import { useEffect, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useWaitlistEnabled } from "../../hooks/useAuthStatus";
 import { useResolvedTheme } from "../../hooks/useResolvedTheme";
@@ -11,6 +11,7 @@ import { normalizeLanguage, type Language, type Theme } from "../../lib/appStora
 import {
   LANDING_HIGHLIGHTS,
   LANDING_LANGUAGES,
+  LANDING_PHOTOS,
   LANDING_PRINCIPLES,
   LANDING_SHOWCASE_SHOT,
   LANDING_STEPS,
@@ -18,10 +19,10 @@ import {
   RELAY_GITHUB_URL,
   landingCtas,
   type LandingCta,
-  type LandingHighlight,
+  type LandingShot,
 } from "../../lib/landing";
 import { RelayMark } from "../RelayMark";
-import { AutomationRunning, ChevronDownIcon, ICON, NavComputer, NavSkills, NavWorkflows, PrefLanguage, ThemeDark, ThemeLight } from "../icons";
+import { ChevronDownIcon, ICON, PrefLanguage, ThemeDark, ThemeLight } from "../icons";
 import { PublicLink } from "../waitlist/PublicLink";
 import { GithubLink, GithubMark } from "./GithubMark";
 import { LandingHero, PolicyLinks } from "./LandingHero";
@@ -33,6 +34,13 @@ const HOW_ID = "landing-how";
 const WORKFLOWS_ID = "landing-workflows";
 const PRODUCT_ID = "landing-product";
 const COMPUTERS_ID = "landing-computers";
+
+const HERO_STAGE_VIEWS: readonly { id: LandingShot; labelKey: string; altKey: string }[] = [
+  { id: LANDING_SHOWCASE_SHOT, labelKey: "landing.nav_label", altKey: "landing.hero_alt" },
+  { id: "threads", labelKey: "landing.nav_workflows", altKey: "landing.tour_threads_alt" },
+  { id: "projects", labelKey: "landing.nav_product", altKey: "landing.tour_projects_alt" },
+  { id: "issues", labelKey: "landing.nav_computers", altKey: "landing.tour_tasks_alt" },
+];
 
 const CAPABILITY_CARDS = [
   {
@@ -85,9 +93,6 @@ const CAPABILITY_CARDS = [
   },
 ] as const;
 
-/* In-page jumps scroll by hand rather than through the URL hash: the app
-   router reads the hash for its own state, and a landing anchor is not app
-   state. Focus follows the scroll so keyboard users land where they jumped. */
 function jumpTo(event: MouseEvent<HTMLAnchorElement>, id: string) {
   const target = document.getElementById(id);
   if (!target) return;
@@ -114,7 +119,6 @@ function CtaLink({ cta, tone }: { cta: LandingCta; tone: "primary" | "secondary"
   );
 }
 
-/** Flips between the light and dark registers. */
 function ThemeToggle({ onThemeChange }: { onThemeChange: (theme: Theme) => void }) {
   const { t } = useTranslation();
   const next = useResolvedTheme() === "dark" ? "light" : "dark";
@@ -127,7 +131,6 @@ function ThemeToggle({ onThemeChange }: { onThemeChange: (theme: Theme) => void 
   );
 }
 
-/** Switches the public landing page between English, Simplified Chinese, and Traditional Chinese. */
 function LanguagePicker({ onLanguageChange }: { onLanguageChange: (language: Language) => void }) {
   const { t, i18n } = useTranslation();
   const current = normalizeLanguage(i18n.language);
@@ -156,19 +159,6 @@ function LanguagePicker({ onLanguageChange }: { onLanguageChange: (language: Lan
   );
 }
 
-function HighlightIcon({ id }: { id: LandingHighlight["id"] }) {
-  switch (id) {
-    case "computers":
-      return <NavComputer size={ICON.md} />;
-    case "workflows":
-      return <NavWorkflows size={ICON.md} />;
-    case "live":
-      return <AutomationRunning size={ICON.md} />;
-    case "mcp":
-      return <NavSkills size={ICON.md} />;
-  }
-}
-
 function Brand() {
   return (
     <PublicLink href="/" className="landing-brand">
@@ -179,8 +169,9 @@ function Brand() {
 }
 
 /**
- * The signed-out front door at `/`: minimal split hero paired with a calm,
- * scannable overview of how Relay works and its core surfaces.
+ * Signed-out front door at `/`: calm editorial hero + quiet tabbed workspace
+ * stage unified with Relay's Bricolage Grotesque typography and 2px Relay
+ * crimson selection signature.
  */
 export function LandingScreen({
   onThemeChange,
@@ -190,12 +181,14 @@ export function LandingScreen({
   onLanguageChange?: (language: Language) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const [heroShot, setHeroShot] = useState<LandingShot>(LANDING_SHOWCASE_SHOT);
   const policies = {
     language: normalizeLanguage(i18n.language),
     labels: { terms: t("landing.terms"), privacy: t("landing.privacy") },
   };
   const ctas = landingCtas(useWaitlistEnabled());
   const year = new Date().getFullYear();
+  const activeHeroView = HERO_STAGE_VIEWS.find((v) => v.id === heroShot) ?? HERO_STAGE_VIEWS[0];
 
   useEffect(() => {
     document.title = t("landing.page_title");
@@ -208,13 +201,16 @@ export function LandingScreen({
     <div className="landing">
       <header className="landing-nav">
         <div className="landing-nav-inner">
-          <Brand />
-          <nav className="landing-nav-links" aria-label={t("landing.nav_label")}>
-            <SectionLink id={HOW_ID} className="landing-nav-link" label={t("landing.nav_how")} />
-            <SectionLink id={WORKFLOWS_ID} className="landing-nav-link" label={t("landing.nav_workflows")} />
-            <SectionLink id={PRODUCT_ID} className="landing-nav-link" label={t("landing.nav_product")} />
-            <SectionLink id={COMPUTERS_ID} className="landing-nav-link" label={t("landing.nav_computers")} />
-          </nav>
+          <div className="landing-nav-left">
+            <Brand />
+            <nav className="landing-nav-links" aria-label={t("landing.nav_label")}>
+              <SectionLink id={HOW_ID} className="landing-nav-link" label={t("landing.nav_how")} />
+              <SectionLink id={WORKFLOWS_ID} className="landing-nav-link" label={t("landing.nav_workflows")} />
+              <SectionLink id={PRODUCT_ID} className="landing-nav-link" label={t("landing.nav_product")} />
+              <SectionLink id={COMPUTERS_ID} className="landing-nav-link" label={t("landing.nav_computers")} />
+            </nav>
+          </div>
+
           <div className="landing-nav-actions">
             {onLanguageChange ? <LanguagePicker onLanguageChange={onLanguageChange} /> : null}
             {onThemeChange ? <ThemeToggle onThemeChange={onThemeChange} /> : null}
@@ -233,7 +229,7 @@ export function LandingScreen({
       </header>
 
       <main className="landing-main">
-        {/* 1. Hero: Split statement + live product screenshot, supported agent runtimes, and core highlights */}
+        {/* 1. Calm Architectural Hero + Quiet Tabbed Workspace Stage */}
         <LandingHero
           headline={t("landing.headline")}
           lede={t("landing.lede")}
@@ -250,18 +246,25 @@ export function LandingScreen({
               <SectionLink id="landing-story" className="landing-inline-link" label={t("landing.cta_secondary")} />
             )}
           </>}
+          stageTabs={HERO_STAGE_VIEWS.map((view) => ({
+            id: view.id,
+            label: t(view.labelKey),
+            active: view.id === heroShot,
+            onSelect: () => setHeroShot(view.id),
+          }))}
+          stageStatus={
+            <>
+              <span className="landing-live-dot" aria-hidden="true" />
+              <span>{t("landing.hero_status")}</span>
+            </>
+          }
           install={<LandingInstallCommand />}
-          media={<Shot shot={LANDING_SHOWCASE_SHOT} alt={t("landing.hero_alt")} eager />}
+          media={<Shot shot={activeHeroView.id} alt={t(activeHeroView.altKey)} eager />}
           highlights={
             <ul className="landing-highlights" aria-label={t("landing.highlights_label")}>
               {LANDING_HIGHLIGHTS.map((item) => (
-                <li className="landing-highlight flex flex-col gap-(--sp-2) min-w-0" key={item.id}>
-                  <div className="landing-highlight-head inline-cluster">
-                    <span className="landing-highlight-icon" aria-hidden="true">
-                      <HighlightIcon id={item.id} />
-                    </span>
-                    <h2 className="landing-highlight-title">{t(item.titleKey)}</h2>
-                  </div>
+                <li className="landing-highlight flex flex-col gap-(--sp-1) min-w-0" key={item.id}>
+                  <h2 className="landing-highlight-title">{t(item.titleKey)}</h2>
                   <p className="landing-highlight-body">{t(item.bodyKey)}</p>
                 </li>
               ))}
@@ -269,9 +272,10 @@ export function LandingScreen({
           }
         />
 
+        {/* 2. Interactive Workflow Walkthrough & Baton Gate Console */}
         <LandingStories />
 
-        {/* 2. How it works: 3 concise steps */}
+        {/* 3. How it works: Quiet proportional stage bar */}
         <section className="landing-section" id={HOW_ID} tabIndex={-1} aria-labelledby="landing-how-title">
           <div className="landing-container">
             <h2 className="landing-section-title" id="landing-how-title">
@@ -279,11 +283,10 @@ export function LandingScreen({
             </h2>
             <ol className="landing-steps">
               {LANDING_STEPS.map((step, index) => (
-                <li className="landing-step flex flex-col gap-(--sp-2) min-w-0" key={step.titleKey}>
-                  <span className="landing-step-index" aria-hidden="true">
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-                  <h3 className="landing-step-title">{t(step.titleKey)}</h3>
+                <li className={`landing-step landing-step-${index + 1} flex flex-col justify-between min-w-0`} key={step.titleKey}>
+                  <div className="landing-step-bar">
+                    <h3 className="landing-step-title">{t(step.titleKey)}</h3>
+                  </div>
                   <p className="landing-step-body">{t(step.bodyKey)}</p>
                 </li>
               ))}
@@ -291,45 +294,61 @@ export function LandingScreen({
           </div>
         </section>
 
-        {/* 3. Workflows & MCP: core capabilities and real engineering scenarios */}
+        {/* 4. Capabilities: Hardware craft photo + structured capability columns */}
         <section className="landing-section" id={WORKFLOWS_ID} tabIndex={-1} aria-labelledby="landing-capabilities-title">
-          <div className="landing-container">
-            <div className="landing-section-head">
-              <h2 className="landing-section-title" id="landing-capabilities-title">
-                {t("landing.capabilities_title")}
-              </h2>
-              <p className="landing-section-lede">{t("landing.capabilities_lede")}</p>
+          <div className="landing-container landing-features-split">
+            <div className="landing-shaped-media">
+              {/* eslint-disable-next-line @next/next/no-img-element -- static export studio hardware photo */}
+              <img
+                src={LANDING_PHOTOS.hardwareMacro.src}
+                srcSet={LANDING_PHOTOS.hardwareMacro.srcSet}
+                sizes="(min-width: 1041px) 40vw, 100vw"
+                width={LANDING_PHOTOS.hardwareMacro.width}
+                height={LANDING_PHOTOS.hardwareMacro.height}
+                alt={t("landing.bento_photo_alt")}
+                loading="lazy"
+                decoding="async"
+              />
             </div>
 
-            <div className="landing-cap-grid">
-              {CAPABILITY_CARDS.map((card) => (
-                <article className="landing-cap-card" key={card.id}>
-                  <div className="landing-cap-head flex flex-col gap-(--sp-2)">
-                    <span className="landing-cap-label">{t(card.labelKey)}</span>
-                    <h3 className="landing-cap-title">{t(card.titleKey)}</h3>
-                    <p className="landing-cap-body">{t(card.bodyKey)}</p>
-                  </div>
+            <div className="grid gap-(--sp-4) min-w-0">
+              <div className="landing-section-head">
+                <h2 className="landing-section-title" id="landing-capabilities-title">
+                  {t("landing.capabilities_title")}
+                </h2>
+                <p className="landing-section-lede">{t("landing.capabilities_lede")}</p>
+              </div>
 
-                  <p className="landing-cap-flow">{t(card.flowKey)}</p>
+              <div className="landing-cap-grid">
+                {CAPABILITY_CARDS.map((card) => (
+                  <article className="landing-cap-card" key={card.id}>
+                    <div className="landing-cap-head flex flex-col gap-(--sp-2)">
+                      <span className="landing-cap-label">{t(card.labelKey)}</span>
+                      <h3 className="landing-cap-title">{t(card.titleKey)}</h3>
+                      <p className="landing-cap-body">{t(card.bodyKey)}</p>
+                    </div>
 
-                  <details className="landing-cap-scenarios">
-                    <summary className="landing-disclosure">{t("landing.cap_scenarios_label")}</summary>
-                    <ul className="landing-cap-list">
-                      {card.scenarios.map((scenario) => (
-                        <li className="landing-cap-scenario flex flex-col gap-(--sp-0-5)" key={scenario.titleKey}>
-                          <strong className="landing-cap-scenario-title">{t(scenario.titleKey)}</strong>
-                          <span className="landing-cap-scenario-body">{t(scenario.bodyKey)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                </article>
-              ))}
+                    <p className="landing-cap-flow">{t(card.flowKey)}</p>
+
+                    <details className="landing-cap-scenarios">
+                      <summary className="landing-disclosure">{t("landing.cap_scenarios_label")}</summary>
+                      <ul className="landing-cap-list">
+                        {card.scenarios.map((scenario) => (
+                          <li className="landing-cap-scenario flex flex-col gap-(--sp-0-5)" key={scenario.titleKey}>
+                            <strong className="landing-cap-scenario-title">{t(scenario.titleKey)}</strong>
+                            <span className="landing-cap-scenario-body">{t(scenario.bodyKey)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  </article>
+                ))}
+              </div>
             </div>
           </div>
         </section>
 
-        {/* 3. Product tour: 2x2 grid of real product surfaces */}
+        {/* 5. Product tour: Real product surfaces in a balanced 2x2 showcase */}
         <section className="landing-section" id={PRODUCT_ID} tabIndex={-1} aria-labelledby="landing-product-title">
           <div className="landing-container">
             <div className="landing-section-head">
@@ -356,58 +375,79 @@ export function LandingScreen({
           </div>
         </section>
 
-        {/* 4. Principles & Open Source */}
-        <section className="landing-section" id={COMPUTERS_ID} tabIndex={-1} aria-labelledby="landing-principles-title">
-          <div className="landing-container landing-about-grid">
-            <div className="landing-principles">
-              <h2 className="landing-section-title" id="landing-principles-title">
-                {t("landing.principles_title")}
-              </h2>
-              <dl className="landing-principles-list">
-                {LANDING_PRINCIPLES.map((item) => (
-                  <div className="landing-principle flex flex-col gap-(--sp-1-5) min-w-0" key={item.titleKey}>
-                    <dt className="landing-principle-title">{t(item.titleKey)}</dt>
-                    <dd className="landing-principle-body">{t(item.bodyKey)}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
+        {/* 6. Control & Open Source: Calm inset architectural panel */}
+        <section className="landing-section landing-about-section" id={COMPUTERS_ID} tabIndex={-1} aria-labelledby="landing-principles-title">
+          <div className="landing-container">
+            <div className="landing-about-panel landing-about-grid">
+              <div className="landing-principles">
+                <h2 className="landing-section-title" id="landing-principles-title">
+                  {t("landing.principles_title")}
+                </h2>
+                <div className="landing-about-photo">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- static export studio desk photo */}
+                  <img
+                    src={LANDING_PHOTOS.heroDesk.src}
+                    srcSet={LANDING_PHOTOS.heroDesk.srcSet}
+                    sizes={LANDING_PHOTOS.heroDesk.sizes}
+                    width={LANDING_PHOTOS.heroDesk.width}
+                    height={LANDING_PHOTOS.heroDesk.height}
+                    alt={t("landing.bento_photo_alt")}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
+              </div>
 
-            <div className="landing-oss-note">
-              <h2 className="landing-oss-title" id="landing-oss-title">
-                {t("landing.oss_title")}
-              </h2>
-              <p className="landing-oss-body">{t("landing.oss_body")}</p>
-              <div className="landing-ctas flex flex-wrap items-center gap-(--sp-4)">
-                <GithubLink className="landing-button landing-button-secondary landing-button-icon">
-                  <GithubMark size={ICON.md} />
-                  <span>{t("landing.oss_cta")}</span>
-                </GithubLink>
+              <div className="landing-about-right">
+                <dl className="landing-principles-list">
+                  {LANDING_PRINCIPLES.map((item) => (
+                    <div className="landing-principle flex flex-col gap-(--sp-1-5) min-w-0" key={item.titleKey}>
+                      <dt className="landing-principle-title">{t(item.titleKey)}</dt>
+                      <dd className="landing-principle-body">{t(item.bodyKey)}</dd>
+                    </div>
+                  ))}
+                </dl>
+
+                <div className="landing-oss-note">
+                  <h2 className="landing-oss-title" id="landing-oss-title">
+                    {t("landing.oss_title")}
+                  </h2>
+                  <p className="landing-oss-body">{t("landing.oss_body")}</p>
+                  <div className="landing-ctas flex flex-wrap items-center gap-(--sp-4)">
+                    <GithubLink className="landing-button landing-button-secondary landing-button-icon">
+                      <GithubMark size={ICON.md} />
+                      <span>{t("landing.oss_cta")}</span>
+                    </GithubLink>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         </section>
 
+        {/* 7. FAQ */}
         <LandingFaq />
 
-        {/* 5. Closing CTA */}
+        {/* 8. Calm Closing CTA */}
         <section className="landing-section landing-cta-band" aria-labelledby="landing-closer-title">
-          <div className="landing-container landing-cta-inner">
-            <div className="landing-cta-copy">
-              <h2 className="landing-section-title" id="landing-closer-title">
-                {t("landing.cta_title")}
-              </h2>
-              <p className="landing-cta-body">
-                {t(ctas.secondary ? "landing.cta_body" : "landing.cta_body_signin")}
-              </p>
-            </div>
-            <div className="landing-ctas flex flex-wrap items-center gap-(--sp-4)">
-              <CtaLink cta={ctas.primary} tone="primary" />
-              {ctas.secondary ? (
-                <PublicLink href={ctas.secondary.href} className="landing-inline-link">
-                  {t(ctas.secondary.labelKey)}
-                </PublicLink>
-              ) : null}
+          <div className="landing-container">
+            <div className="landing-cta-inner">
+              <div className="landing-cta-copy">
+                <h2 className="landing-section-title" id="landing-closer-title">
+                  {t("landing.cta_title")}
+                </h2>
+                <p className="landing-cta-body">
+                  {t(ctas.secondary ? "landing.cta_body" : "landing.cta_body_signin")}
+                </p>
+              </div>
+              <div className="landing-ctas flex flex-wrap items-center gap-(--sp-4)">
+                <CtaLink cta={ctas.primary} tone="primary" />
+                {ctas.secondary ? (
+                  <PublicLink href={ctas.secondary.href} className="landing-inline-link">
+                    {t(ctas.secondary.labelKey)}
+                  </PublicLink>
+                ) : null}
+              </div>
             </div>
           </div>
         </section>
