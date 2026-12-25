@@ -1,6 +1,5 @@
 "use client";
 
-import "../../styles/features/direct-delegation.css";
 import "../../styles/features/awaiting-input.css";
 import "../../styles/features/composer-slip.css";
 
@@ -107,10 +106,11 @@ export function TaskWorkflowTimeline({ taskId, currentUserId, sessionIds, agentN
             : t(`transfer.${item.stage}`, { from, to, owner });
           return (
             <details key={JSON.stringify([sessionId, item.roundId, item.runId, item.questionId ?? null])}
-              className="direct-delegation" data-transfer-kind={item.kind} data-answer-status={item.answerStatus}>
+              className="record-transfer" data-stage={item.stage} data-transfer-kind={item.kind} data-answer-status={item.answerStatus}>
               <summary>
-                {t(`transfer.${item.kind}`, { from, to })}
-                <span className="direct-delegation-status">{statusLabel}</span>
+                <span>{t(`transfer.${item.kind}`, { from, to })}</span>
+                <span className="record-transfer-status">{statusLabel}</span>
+                <DisclosureChevron size={ICON.sm} aria-hidden="true" />
               </summary>
               <p>{t("transfer.owner", { owner })}</p>
               {item.questionId ? (
