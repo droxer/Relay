@@ -1,0 +1,132 @@
+/* ==================== wide editorial workbench ====================
+   When the chat panel clears 900px inline width, every transcript turn
+   splits into a left speaker/metadata rail (--thread-rail-w) and a wide
+   primary content track sharing one vertical reading axis:
+     rail (168px) + gutter (20px) = 188px leading offset.
+   Agent and automation turns split the rail into avatar (--avatar-md) +
+   12px gap + name/role/time, adding 8px leading margin on .turn-body
+   (12px grid gap + 8px = 20px) so every turn aligns to the exact pixel. */
+
+@container chat-panel (min-width: 900px) {
+  :is(.msg-agent, .msg-automation) {
+    grid-template-columns: var(--avatar-md) calc(var(--thread-rail-w) - var(--avatar-md) - var(--sp-3)) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: var(--sp-3);
+    align-items: start;
+  }
+
+  /* Match .msg-agent .rail-node.rail-node-agent specificity (0-3-0) so the
+     rail portrait actually steps down to --avatar-md instead of overflowing
+     into the speaker column at --avatar-lg. */
+  :is(.msg-agent, .msg-automation) > .rail-node:is(.rail-node-agent, .rail-node-automation) {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    width: var(--avatar-md);
+    height: var(--avatar-md);
+    align-self: start;
+  }
+
+  :is(.msg-agent, .msg-automation) > .msg-speaker {
+    grid-column: 2;
+    grid-row: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    align-self: start;
+    gap: var(--sp-0-5);
+    white-space: normal;
+  }
+
+  .msg-agent > .msg-speaker .msg-speaker-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: var(--leading-snug);
+  }
+
+  .msg-agent > .msg-speaker .agent-role-label {
+    flex-wrap: wrap;
+  }
+
+  :is(.msg-agent, .msg-automation) > .msg-time {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+    align-self: start;
+    text-align: left;
+    margin-top: var(--sp-0-5);
+  }
+
+  :is(.msg-agent, .msg-automation) > .turn-body {
+    grid-column: 3;
+    grid-row: 1 / -1;
+    max-width: 100%;
+    margin-top: 0;
+    margin-inline-start: var(--sp-2);
+  }
+
+  .msg-user > .msg-user-note {
+    grid-column: 2;
+    padding-inline-end: 0;
+  }
+
+  .msg-user-foot {
+    grid-column: 2;
+    justify-self: start;
+    padding-inline-end: 0;
+  }
+
+  .team-handoff {
+    grid-template-columns: var(--avatar-md) calc(var(--thread-rail-w) - var(--avatar-md) - var(--sp-3)) minmax(0, 1fr);
+    column-gap: var(--sp-3);
+  }
+
+  .rail-node.rail-node-agent.team-handoff-node {
+    grid-column: 1;
+    grid-row: 1;
+    width: var(--avatar-md);
+    height: var(--avatar-md);
+  }
+
+  .team-handoff-elapsed {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: start;
+  }
+
+  .team-handoff-label {
+    grid-column: 3;
+    grid-row: 1;
+    margin-inline-start: var(--sp-2);
+  }
+
+  .msg-system {
+    grid-template-columns: var(--thread-rail-w) minmax(0, 1fr);
+    column-gap: var(--sp-5);
+  }
+
+  .msg-system > .rail-node-system {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+    align-self: center;
+  }
+
+  .msg-system > .msg-time {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+    padding-inline-start: calc(var(--dot-lg) + var(--sp-2));
+  }
+
+  .msg-system > .msg-system-body {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .msg-system-detail {
+    max-width: none;
+  }
+
+  :is(.transcript-handoff, .queued-run, .manager-proposal) {
+    margin-inline-start: calc(var(--thread-rail-w) + var(--sp-5));
+  }
+}

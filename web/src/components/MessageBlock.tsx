@@ -329,10 +329,13 @@ export const MessageBlock = memo(function MessageBlock({
 
   if (message.kind === "user") {
     return (
-      // The user's turn sits on the right as a bubble with no avatar — the
-      // side, not a face, says who is speaking (the shape every current chat
-      // surface converged on). The timestamp and copy action resolve under it on hover.
+      // On narrow panels the user turn sits on the right as a bubble; on wide
+      // panels (>=900px container) the editorial rail reveals the speaker
+      // label on the left and aligns the prompt onto the shared reading axis.
       <article className="msg msg-user" aria-label={t("message.user_label")}>
+        <header className="msg-user-rail" aria-hidden="true">
+          <span className="secondary-label">{t("message.user_label")}</span>
+        </header>
         <div className="turn-body">
           {/* The user's own Markdown renders like the agent's: a pasted fence
               is a highlighted block, not a paragraph with backticks in it.

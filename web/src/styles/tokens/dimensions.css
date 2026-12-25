@@ -68,11 +68,14 @@
      1200px until ~1670px (so no screen that was right before changes at all),
      then tracks the viewport up to a bounded 1520px, past which a line of
      agent prose stops scanning. */
-  /* Revised 2026-10-11: a reading measure now, in line with Claude and
-     Codex. At the old 1200–1520px cap a paragraph ran past 150 characters on
-     a wide monitor; 880px (gutters included) keeps prose near 90 characters
-     while still giving a table or code fence room. */
-  --thread-measure: 880px;
+  /* Revised 2026-12-25: wide editorial workbench stage. Fills desktop chat
+     panels cleanly up to 1280px so code fences, tables, diagrams, commands,
+     and the composer breathe without leaving dead margins. Prose stays
+     capped by --measure-transcript, and containers >= 900px pair it with a
+     dedicated --thread-rail-w metadata gutter so every turn shares one
+     vertical reading axis. */
+  --thread-measure: 1280px;
+  --thread-rail-w: 168px;
   --space-w: 384px;
   --space-w-min: 288px;
   --space-w-cap: 30vw;
@@ -172,7 +175,9 @@
              prefer making the wide value the base and narrowing here over
              adding a `min-width` partner.
      900px   dashboard + backlog medium; SHELL — below it the space panel
-             stops being a column and becomes an overlay
+             stops being a column and becomes an overlay; also the `chat-panel`
+             CONTAINER tier where wide threads switch to the two-track
+             editorial workbench layout
     1040px   TABLET — the app-wide tier
     1100px   multi-pane → single pane (agents, backlog, teams, workspace);
              also a CONTAINER tier, where `project-collab` splits crew

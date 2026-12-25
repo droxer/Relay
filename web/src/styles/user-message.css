@@ -8,17 +8,49 @@
   gap: var(--sp-1);
 }
 
+.msg-user-rail {
+  display: none;
+}
+
 /* A soft fill with a crisp hairline edge: the side already says whose turn it
    is, and the structural hairline keeps the bubble clearly legible across both
    registers so user prompts act as landmarks when scanning long threads. */
 .msg-user .turn-body {
   width: fit-content;
-  max-width: min(85%, 42rem);
+  max-width: min(85%, 48rem);
   gap: var(--sp-1);
   padding: var(--sp-2) var(--sp-4);
   background: var(--surface-2);
   border: var(--hairline);
   border-radius: var(--radius-container);
+}
+
+/* Wide editorial workbench: pair the user prompt with a quiet left speaker
+   rail so prompts and agent replies share one vertical reading axis instead
+   of making the eye jump across 1000px between sides. */
+@container chat-panel (min-width: 900px) {
+  .msg.msg-user {
+    display: grid;
+    grid-template-columns: var(--thread-rail-w) minmax(0, 1fr);
+    column-gap: var(--sp-5);
+    align-items: start;
+  }
+
+  .msg-user-rail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-0-5);
+    grid-column: 1;
+    grid-row: 1;
+    padding-top: var(--sp-2);
+  }
+
+  .msg-user .turn-body {
+    grid-column: 2;
+    grid-row: 1;
+    width: fit-content;
+    max-width: 100%;
+  }
 }
 
 /* Code inside a user bubble cannot share the bubble's own --surface-2 fill or

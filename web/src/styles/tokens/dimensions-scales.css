@@ -257,11 +257,10 @@
   --measure-tight: 34ch;
   --measure: 48ch;
   --measure-wide: 72ch;
-  /* The transcript column (--thread-measure) is sized for code fences and
-     tables. Prose blocks cap here (~650px), balancing comfortable line length
-     against wide blocks so paragraphs and code fences do not feel visually
-     disconnected. */
-  --measure-transcript: 74ch;
+  /* The transcript stage (--thread-measure) is sized for code fences, tables,
+     and the wide workbench layout. Prose blocks cap here (~720–750px in Latin;
+     50ic in CJK), keeping line lengths comfortable without feeling cramped. */
+  --measure-transcript: 82ch;
 
   /* Document inset — the gutter around a whole rendered FILE (Markdown prose,
      highlighted source, an HTML frame), as opposed to the --page-gutter that
