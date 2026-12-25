@@ -154,6 +154,7 @@
    The rules are short and faint, so the phase still reads as a caption between
    turns rather than a row competing with the messages it separates. */
 .transcript-phase {
+  margin-block: calc(var(--sp-5) - var(--sp-7));
   display: flex;
   align-items: center;
   gap: var(--sp-3);

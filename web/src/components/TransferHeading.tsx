@@ -17,17 +17,18 @@ export function MentionTag({ name }: { name: string }) {
   );
 }
 
-export function TransferHeading({ image, label, status }: {
+export function TransferHeading({ image, label, status, live }: {
   image?: string;
   label: ReactNode;
   status?: string;
+  live?: boolean;
 }) {
   return (
-    <span className="transfer-heading">
+    <span className="transfer-heading" data-live={live || undefined}>
       <span className="rail-node rail-node-agent" aria-hidden="true">
         <ProfileImage src={image} alt="" fallback={<IdentityMark kind="agent" />} />
       </span>
-      <span>{label}</span>
+      <span className="transfer-name">{label}</span>
       {status ? <span className="msg-speaker-slot meta-text flex-none">{status}</span> : null}
     </span>
   );
