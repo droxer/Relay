@@ -2,6 +2,11 @@
 
 @import "tailwindcss";
 
+/* Test fixtures and assertions can mention utilities the app never uses. */
+@source not "../tests";
+@source not "../interaction-tests";
+@source not "../e2e";
+
 /* =====================================================================
    Relay web — CSS orchestrator
 

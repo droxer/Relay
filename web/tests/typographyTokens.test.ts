@@ -192,10 +192,18 @@ describe("application typography roles", () => {
     assert.match(palette, /--font-display:\s*var\(--font-sans\);/);
 
     // Simplified faces by default, Traditional under zh-TW / zh-Hant / zh-HK / zh-MO.
-    assert.match(palette, /:root\s*\{[\s\S]*?--font-cjk:\s*"PingFang SC",\s*"Hiragino Sans GB",\s*"Microsoft YaHei UI"/);
+    assert.match(palette, /:root\s*\{[\s\S]*?--font-cjk:\s*"PingFang SC",\s*"Hiragino Sans GB",\s*"Microsoft YaHei",\s*"Noto Sans SC",\s*"Noto Sans CJK SC";/);
     assert.match(
       palette,
       /html:lang\(zh-TW\),\s*html:lang\(zh-Hant\),\s*html:lang\(zh-HK\),\s*html:lang\(zh-MO\)\s*\{\s*--font-cjk:\s*"PingFang TC",\s*"Microsoft JhengHei UI",\s*"Microsoft JhengHei",\s*"Noto Sans TC"/,
+    );
+    assert.match(
+      palette,
+      /html:lang\(ja\)\s*\{\s*--font-cjk:\s*"Hiragino Sans",\s*"Hiragino Kaku Gothic ProN",\s*"Yu Gothic UI",\s*Meiryo,\s*"Noto Sans JP",\s*"Noto Sans CJK JP";/,
+    );
+    assert.match(
+      palette,
+      /html:lang\(ko\)\s*\{\s*--font-cjk:\s*"Apple SD Gothic Neo",\s*"Malgun Gothic",\s*"Noto Sans KR",\s*"Noto Sans CJK KR";/,
     );
   });
 
