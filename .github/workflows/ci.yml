@@ -191,7 +191,8 @@ jobs:
     needs: [changes, web-build]
     if: needs.changes.outputs.web == 'true'
     name: Task usability and visual regression (${{ matrix.shard }}/2)
-    runs-on: macos-15
+    # Keep Darwin screenshot coverage when the ARM runner pool is at capacity.
+    runs-on: macos-15-intel
     timeout-minutes: 25
     strategy:
       fail-fast: false
