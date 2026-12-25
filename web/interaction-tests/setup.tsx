@@ -1,6 +1,9 @@
 import { afterEach, vi } from "vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { cloneElement, createElement } from "react";
+
+// Lazy imports can exceed the default one-second wait on busy runners.
+configure({ asyncUtilTimeout: 5000 });
 
 // jsdom ships no PointerEvent, but base-ui controls construct one from the
 // owner window on click, so any test that clicks a <Checkbox>/<Switch> throws

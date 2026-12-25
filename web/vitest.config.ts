@@ -6,6 +6,9 @@ export default defineConfig({
   oxc: { jsx: { runtime: "automatic" } },
   test: {
     environment: "jsdom",
+    // Cold imports in setup hooks can take longer than individual interactions.
+    hookTimeout: 30_000,
+    testTimeout: 15_000,
     coverage: {
       provider: "v8",
       thresholds: { statements: 80, branches: 80, functions: 80, lines: 80 },

@@ -81,3 +81,20 @@ Use the owning test area:
   source-level UI invariants;
 - `backend/tests/unit/test_schema_drift.py` for migrated PostgreSQL schema
   versus SQLAlchemy metadata.
+
+## GitHub Actions
+
+The `CI passed` job checks the results of every suite selected by
+`.github/scripts/ci_changes.py`. When adding a job, include it in the gate's
+`needs` list and update `.github/scripts/ci_gate.py` and its tests. Run
+`actionlint` and `python3 -m unittest discover -s .github/scripts` locally.
+Manual runs and the nightly run at 18:23 UTC select every surface, including
+the full browser recovery, phone and PWA suites. The npm audit blocks high
+and critical findings. The Python audit checks all locked extras.
+
+The main branch ruleset in `.github/main-ruleset.json` is a GitHub API
+payload. Committing it does not activate protection. After the workflow is
+on main and the GitHub Actions check has passed, an authorized administrator
+can create the ruleset once with
+`gh api --method POST repos/droxer/Relay/rulesets --input .github/main-ruleset.json`.
+Verify enforcement with `gh api repos/droxer/Relay/rules/branches/main`.

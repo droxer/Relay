@@ -1,5 +1,6 @@
 "use client";
 
+import "@/styles/features/section-rail.css";
 import { useRef, type ComponentType, type ReactNode } from "react";
 import { useStripScroll } from "../hooks/useStripScroll";
 import { Button } from "@/components/ui/button";
