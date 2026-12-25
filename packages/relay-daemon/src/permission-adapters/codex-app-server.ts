@@ -304,6 +304,7 @@ export async function runCodexTurn(
   try {
     return await done;
   } finally {
+    emitAll(translator.finish());
     clearTimeout(startup);
     io.signal?.removeEventListener("abort", onAbort);
     listener?.close();

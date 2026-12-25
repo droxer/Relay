@@ -20,6 +20,7 @@ export class CodexExecEventTranslator {
   private readonly early: ExecEvent[] = [];
   private usageBaseline: Json | undefined;
   private usageTotal: Json | undefined;
+  private usageReported = false;
   private todoId: string | undefined;
   private todoItems: Json[] = [];
 
@@ -33,6 +34,13 @@ export class CodexExecEventTranslator {
 
   turnStarted(turnId: string): void {
     this.turnId = turnId;
+  }
+
+  /** Preserve the last known counts if cancellation or process exit cuts the turn short. */
+  finish(): ExecEvent[] {
+    if (this.usageReported || !this.usageTotal) return [];
+    this.usageReported = true;
+    return [{ type: "relay.runtime.usage", usage: this.turnUsage() }];
   }
 
   /** Exec events for one server notification (often none). */
@@ -115,12 +123,13 @@ export class CodexExecEventTranslator {
 
   private turnCompleted(turn: Json): ExecEvent[] {
     const events: ExecEvent[] = [];
+    this.usageReported = true;
     if (this.todoId) events.push({ type: "item.completed", item: { id: this.todoId, type: "todo_list", items: this.todoItems } });
     if (turn.status === "completed") {
       events.push({ type: "turn.completed", usage: this.turnUsage() });
     } else {
       const message = turn.status === "interrupted" ? "turn interrupted" : str(record(turn.error).message) || "turn failed";
-      events.push({ type: "turn.failed", error: { message } });
+      events.push({ type: "turn.failed", error: { message }, ...(this.usageTotal ? { usage: this.turnUsage() } : {}) });
     }
     return events;
   }

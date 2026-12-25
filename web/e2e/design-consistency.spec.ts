@@ -1,4 +1,16 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test as base, type Locator } from "@playwright/test";
+
+const test = base.extend<{ designTheme: "light" | "dark" | undefined; designReady: void }>({
+  designTheme: [undefined, { option: true }],
+  // Cold dev-server startup must not consume the test body's interaction budget.
+  designReady: [async ({ page, designTheme }, use) => {
+    if (designTheme) {
+      await page.goto("/dev/design-system");
+      await page.getByRole("button", { name: `${designTheme === "light" ? "Light" : "Dark"} theme` }).click();
+    }
+    await use();
+  }, { auto: true, timeout: 60_000 }],
+});
 
 // Resolve the expected token through the browser in the consumer's scope.
 async function tokenStyle(locator: Locator, property: string, value: string) {
@@ -19,10 +31,7 @@ async function tokenStyle(locator: Locator, property: string, value: string) {
 
 for (const theme of ["light", "dark"] as const) {
   test.describe(theme, () => {
-    test.beforeEach(async ({ page }) => {
-      await page.goto("/dev/design-system");
-      await page.getByRole("button", { name: `${theme === "light" ? "Light" : "Dark"} theme` }).click();
-    });
+    test.use({ designTheme: theme });
 
     test("responsive controls keep keyboard focus and readable labels", async ({ page }) => {
       const preview = page.getByTestId("layout-preview");
