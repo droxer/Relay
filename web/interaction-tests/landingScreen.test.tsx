@@ -26,15 +26,13 @@ afterEach(() => { document.documentElement.removeAttribute("data-theme"); });
 it("says what Relay is and shows the real product", () => {
   vi.mocked(useWaitlistEnabled).mockReturnValue(null);
   render(<LandingScreen />);
-  expect(screen.getByRole("heading", { level: 1, name: en.landing.headline })).toBeTruthy();
-  const heroRegion = screen.getByRole("region", { name: en.landing.headline });
+  expect(screen.getByRole("heading", { level: 1, name: en.landing.hero_headline })).toBeTruthy();
+  const heroRegion = screen.getByRole("region", { name: en.landing.hero_headline });
   for (const runtime of ["Codex", "Claude Code", "Google Antigravity", "Grok Build", "OpenCode", "Pi"]) {
     expect(within(heroRegion).getByText(runtime)).toBeTruthy();
   }
-  expect(within(heroRegion).getByRole("heading", { name: en.landing.highlight_computers_title })).toBeTruthy();
-  expect(within(heroRegion).getByRole("heading", { name: en.landing.highlight_workflows_title })).toBeTruthy();
-  expect(within(heroRegion).getByRole("heading", { name: en.landing.highlight_live_title })).toBeTruthy();
-  expect(within(heroRegion).getByRole("heading", { name: en.landing.highlight_mcp_title })).toBeTruthy();
+  expect(within(heroRegion).getByRole("link").getAttribute("href")).toBe("/login");
+  expect(within(heroRegion).queryByRole("tablist")).toBeNull();
   const hero = screen.getByRole("img", { name: en.landing.hero_alt }) as HTMLImageElement;
   expect(hero.getAttribute("src")).toBe("/landing/home.webp");
   expect(screen.getByRole("heading", { name: en.landing.how_title })).toBeTruthy();
@@ -138,7 +136,7 @@ it("shows the add-computer install command in the hero with OS switch and copy",
     value: { writeText },
   });
   render(<LandingScreen />);
-  const heroRegion = screen.getByRole("region", { name: en.landing.headline });
+  const heroRegion = screen.getByRole("region", { name: en.landing.hero_headline });
   expect(within(heroRegion).getByRole("heading", { name: en.landing.quickstart_title })).toBeTruthy();
   expect(within(heroRegion).getByText("curl -fsSL https://get-relay.cc/install.sh | bash")).toBeTruthy();
 
@@ -154,10 +152,10 @@ it.each(["en", "zh-CN", "zh-TW"])("links directly to both public policies in %s"
   const prefix = language === "en" ? "" : "/" + language;
   vi.mocked(useWaitlistEnabled).mockReturnValue(null);
   render(<LandingScreen />);
-  const hero = screen.getByRole("region", { name: en.landing.headline });
-  for (const region of [hero, screen.getByRole("contentinfo")]) {
-    for (const [name, path] of [[en.landing.terms, "/terms.html"], [en.landing.privacy, "/privacy.html"]]) {
-      expect(within(region).getByRole("link", { name }).getAttribute("href")).toBe(prefix + path);
-    }
+  const hero = screen.getByRole("region", { name: en.landing.hero_headline });
+  const footer = screen.getByRole("contentinfo");
+  for (const [name, path] of [[en.landing.terms, "/terms.html"], [en.landing.privacy, "/privacy.html"]]) {
+    expect(within(hero).queryByRole("link", { name })).toBeNull();
+    expect(within(footer).getByRole("link", { name }).getAttribute("href")).toBe(prefix + path);
   }
 });

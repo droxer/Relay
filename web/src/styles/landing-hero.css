@@ -1,9 +1,3 @@
-/* =====================================================================
-   Landing page — Calm Architectural Hero & Quiet Tabbed Workspace Stage
-   Unified with Relay's Data terminal (dark) + Framed sheet (light) tokens,
-   Bricolage Grotesque typography, and 2px Orbit copper active signature.
-   ===================================================================== */
-
 .landing {
   --ld-canvas: var(--surface-0);
   --ld-surface: var(--surface-1);
@@ -17,7 +11,7 @@
   --ld-section-gap: clamp(4.5rem, 8vw, 7rem);
 
   /* Poised landing type ladder (Bricolage Grotesque) */
-  --ld-fs-display: clamp(2.25rem, 4.4vw, 4.1rem);
+  --ld-fs-display: clamp(2.25rem, 4.5vw, 4.5rem);
   --ld-fs-section: clamp(1.65rem, 2.5vw, 2.4rem);
   --ld-fs-subhead: var(--fs-title);
   --ld-fs-body: var(--fs-title);
@@ -114,54 +108,6 @@
 }
 .landing-nav-link:hover { color: var(--ld-ink); }
 
-.landing-theme-toggle,
-.landing-language-picker {
-  flex-shrink: 0;
-  height: var(--control-h-sm);
-  border-radius: var(--ld-r-control);
-  color: var(--ld-muted);
-  transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
-}
-.landing-theme-toggle {
-  display: inline-grid;
-  place-items: center;
-  width: var(--control-h-sm);
-}
-.landing-language-picker {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-.landing-theme-toggle:hover,
-.landing-language-picker:hover,
-.landing-language-picker:focus-within {
-  background: var(--control-fill-hover);
-  color: var(--ld-ink);
-}
-.landing-language-icon,
-.landing-language-chevron {
-  position: absolute;
-  display: inline-grid;
-  place-items: center;
-  pointer-events: none;
-}
-.landing-language-icon { left: var(--sp-2); }
-.landing-language-chevron { right: var(--sp-1-5); }
-.landing-language-select {
-  appearance: none;
-  height: 100%;
-  padding: 0 var(--sp-5) 0 calc(var(--sp-2) + var(--inline-mark-size) + var(--sp-1));
-  border: 0;
-  border-radius: var(--ld-r-control);
-  background: transparent;
-  color: inherit;
-  font-family: var(--font-sans);
-  font-size: var(--ld-fs-meta);
-  font-weight: 500;
-  cursor: pointer;
-}
-.landing-language-select option { background: var(--ld-surface); color: var(--ld-ink); }
-
 /* Buttons & inline links */
 .landing-button {
   display: inline-flex;
@@ -200,123 +146,32 @@
 }
 .landing-inline-link:hover { color: var(--link-hover); text-decoration-color: currentColor; }
 
-/* 1. Hero: Calm Editorial Split + Tabbed Workspace Stage */
-.landing-hero { padding: clamp(var(--sp-7), 6vh, var(--sp-8)) 0 var(--sp-6); }
-.landing-hero-top {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-  gap: clamp(var(--sp-5), 4.5vw, var(--sp-8));
-  align-items: end;
-  padding-bottom: clamp(var(--sp-6), 4.5vh, var(--sp-7));
-}
+.landing-hero { padding: clamp(2.625rem, 5vw, 4.75rem) 0 var(--sp-6); }
+.landing-hero-top { text-align: center; }
 .landing-headline {
   margin: 0;
-  max-width: 15ch;
   font-family: var(--font-display);
   font-size: var(--ld-fs-display);
   font-weight: 500;
-  line-height: var(--leading-banner);
+  line-height: 1.06;
   letter-spacing: var(--track-display);
   color: var(--ld-ink);
   text-wrap: balance;
 }
-.landing-hero-copy {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--sp-4);
-  min-width: 0;
-}
 .landing-lede {
-  margin: 0;
-  max-width: 44ch;
-  font-size: var(--ld-fs-body);
-  line-height: var(--leading-body-relaxed);
+  margin: 1.2857rem auto var(--sp-6);
+  max-width: 41.5rem;
+  font-size: var(--fs-document-subheading);
+  line-height: 1.5;
   color: var(--ld-body);
-  text-wrap: pretty;
+  text-wrap: balance;
 }
-.landing-policy-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2) var(--sp-4);
-  font-size: var(--ld-fs-meta);
-  color: var(--ld-muted);
+.landing-hero-top .landing-button {
+  min-height: var(--touch-target);
+  padding-inline: var(--sp-6);
+  font-size: var(--ld-fs-body);
 }
-.landing-policy-links a { color: inherit; text-decoration: underline; text-underline-offset: 0.2em; }
-.landing-policy-links a:hover { color: var(--ld-ink); }
-
-.landing-stage {
-  border: var(--hairline);
-  border-radius: var(--ld-r-panel);
-  background: var(--ld-surface);
-  overflow: hidden;
-}
-.landing-stage-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-4);
-  min-height: var(--control-h-lg);
-  padding-inline: var(--sp-5);
-  background: var(--surface-band);
-  border-bottom: var(--hairline-soft);
-}
-.landing-stage-tabs {
-  display: flex;
-  align-items: stretch;
-  gap: var(--sp-5);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.landing-stage-tabs::-webkit-scrollbar { display: none; }
-.landing-stage-tab {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--control-h-lg);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font-family: var(--font-sans);
-  font-size: var(--ld-fs-ui);
-  font-weight: 500;
-  color: var(--ld-muted);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: color var(--t-fast) var(--ease);
-}
-.landing-stage-tab:hover { color: var(--ld-ink); }
-.landing-stage-tab[aria-selected="true"] {
-  color: var(--ld-ink);
-  box-shadow: inset 0 -2px 0 var(--signature);
-}
-.landing-stage-status {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-  font-size: var(--ld-fs-meta);
-  color: var(--ld-muted);
-  white-space: nowrap;
-}
-.landing-live-dot {
-  width: var(--dot-sm);
-  height: var(--dot-sm);
-  border-radius: var(--r-full);
-  background: var(--live);
-  flex-shrink: 0;
-}
-.landing-stage-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1.38fr) minmax(0, 0.62fr);
-  align-items: stretch;
-}
-.landing-stage-body:not(:has(.landing-stage-rail)) { grid-template-columns: minmax(0, 1fr); }
-.landing-hero-media { min-width: 0; background: var(--surface-list); }
-.landing-stage-rail {
-  padding: var(--sp-5);
-  border-left: var(--hairline-soft);
-  background: var(--ld-surface);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+.landing-hero-media {
+  margin: var(--sp-8) auto 0;
+  max-width: 72rem;
 }
