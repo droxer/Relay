@@ -25,10 +25,9 @@
   display: grid;
   grid-template-columns: minmax(var(--sec-rail-min), min(var(--section-rail-width, var(--sec-rail-w)), var(--sec-rail-cap), max(var(--sec-rail-min), calc(100% - 360px)))) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  background: var(--surface-0);
+  /* The shared frame in atelier.css owns the background and height. */
   min-width: 0;
   min-height: 0;
-  height: 100%;
   overflow: hidden;
 }
 

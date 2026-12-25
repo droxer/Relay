@@ -3,13 +3,14 @@
 import "../../styles/features/landing-sections.css";
 import "../../styles/landing-interactions.css";
 
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useWaitlistEnabled } from "../../hooks/useAuthStatus";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { useResolvedTheme } from "../../hooks/useResolvedTheme";
 import { normalizeLanguage, type Language, type Theme } from "../../lib/appStorage";
+import { OVERLAY_TAKEOVER_QUERY } from "../../lib/breakpoints";
 import {
-  LANDING_HIGHLIGHTS,
   LANDING_LANGUAGES,
   LANDING_PHOTOS,
   LANDING_PRINCIPLES,
@@ -19,7 +20,6 @@ import {
   RELAY_GITHUB_URL,
   landingCtas,
   type LandingCta,
-  type LandingShot,
 } from "../../lib/landing";
 import { RelayMark } from "../RelayMark";
 import { ChevronDownIcon, ICON, PrefLanguage, ThemeDark, ThemeLight } from "../icons";
@@ -34,13 +34,6 @@ const HOW_ID = "landing-how";
 const WORKFLOWS_ID = "landing-workflows";
 const PRODUCT_ID = "landing-product";
 const COMPUTERS_ID = "landing-computers";
-
-const HERO_STAGE_VIEWS: readonly { id: LandingShot; labelKey: string; altKey: string }[] = [
-  { id: LANDING_SHOWCASE_SHOT, labelKey: "landing.nav_label", altKey: "landing.hero_alt" },
-  { id: "threads", labelKey: "landing.nav_workflows", altKey: "landing.tour_threads_alt" },
-  { id: "projects", labelKey: "landing.nav_product", altKey: "landing.tour_projects_alt" },
-  { id: "issues", labelKey: "landing.nav_computers", altKey: "landing.tour_tasks_alt" },
-];
 
 const CAPABILITY_CARDS = [
   {
@@ -168,11 +161,6 @@ function Brand() {
   );
 }
 
-/**
- * Signed-out front door at `/`: calm editorial hero + quiet tabbed workspace
- * stage unified with Relay's Bricolage Grotesque typography and 2px Relay
- * crimson selection signature.
- */
 export function LandingScreen({
   onThemeChange,
   onLanguageChange,
@@ -181,14 +169,13 @@ export function LandingScreen({
   onLanguageChange?: (language: Language) => void;
 }) {
   const { t, i18n } = useTranslation();
-  const [heroShot, setHeroShot] = useState<LandingShot>(LANDING_SHOWCASE_SHOT);
+  const phone = useMediaQuery(OVERLAY_TAKEOVER_QUERY);
   const policies = {
     language: normalizeLanguage(i18n.language),
     labels: { terms: t("landing.terms"), privacy: t("landing.privacy") },
   };
   const ctas = landingCtas(useWaitlistEnabled());
   const year = new Date().getFullYear();
-  const activeHeroView = HERO_STAGE_VIEWS.find((v) => v.id === heroShot) ?? HERO_STAGE_VIEWS[0];
 
   useEffect(() => {
     document.title = t("landing.page_title");
@@ -205,9 +192,7 @@ export function LandingScreen({
             <Brand />
             <nav className="landing-nav-links" aria-label={t("landing.nav_label")}>
               <SectionLink id={HOW_ID} className="landing-nav-link" label={t("landing.nav_how")} />
-              <SectionLink id={WORKFLOWS_ID} className="landing-nav-link" label={t("landing.nav_workflows")} />
               <SectionLink id={PRODUCT_ID} className="landing-nav-link" label={t("landing.nav_product")} />
-              <SectionLink id={COMPUTERS_ID} className="landing-nav-link" label={t("landing.nav_computers")} />
             </nav>
           </div>
 
@@ -218,58 +203,21 @@ export function LandingScreen({
               <GithubMark size={ICON.md} />
               <span>{t("landing.github")}</span>
             </GithubLink>
-            {ctas.secondary ? (
-              <PublicLink href={ctas.secondary.href} className="landing-nav-link landing-nav-sign-in">
-                {t(ctas.secondary.labelKey)}
-              </PublicLink>
-            ) : null}
-            <CtaLink cta={ctas.primary} tone="secondary" />
+            {ctas.secondary ? <CtaLink cta={ctas.secondary} tone="secondary" /> : null}
           </div>
         </div>
       </header>
 
       <main className="landing-main">
-        {/* 1. Calm Architectural Hero + Quiet Tabbed Workspace Stage */}
         <LandingHero
-          headline={t("landing.headline")}
+          headline={t("landing.hero_headline")}
           lede={t("landing.lede")}
           runtimesLabel={t("landing.runtimes_label")}
           runtimesNote={t("landing.runtimes_note")}
-          policies={<PolicyLinks {...policies} />}
-          actions={<>
-            <CtaLink cta={ctas.primary} tone="primary" />
-            {ctas.secondary ? (
-              <PublicLink href={ctas.secondary.href} className="landing-inline-link">
-                {t(ctas.secondary.labelKey)}
-              </PublicLink>
-            ) : (
-              <SectionLink id="landing-story" className="landing-inline-link" label={t("landing.cta_secondary")} />
-            )}
-          </>}
-          stageTabs={HERO_STAGE_VIEWS.map((view) => ({
-            id: view.id,
-            label: t(view.labelKey),
-            active: view.id === heroShot,
-            onSelect: () => setHeroShot(view.id),
-          }))}
-          stageStatus={
-            <>
-              <span className="landing-live-dot" aria-hidden="true" />
-              <span>{t("landing.hero_status")}</span>
-            </>
-          }
+          action={<CtaLink cta={ctas.primary} tone="primary" />}
           install={<LandingInstallCommand />}
-          media={<Shot shot={activeHeroView.id} alt={t(activeHeroView.altKey)} eager />}
-          highlights={
-            <ul className="landing-highlights" aria-label={t("landing.highlights_label")}>
-              {LANDING_HIGHLIGHTS.map((item) => (
-                <li className="landing-highlight flex flex-col gap-(--sp-1) min-w-0" key={item.id}>
-                  <h2 className="landing-highlight-title">{t(item.titleKey)}</h2>
-                  <p className="landing-highlight-body">{t(item.bodyKey)}</p>
-                </li>
-              ))}
-            </ul>
-          }
+          media={<Shot shot={phone ? "home-mobile" : LANDING_SHOWCASE_SHOT}
+            alt={phone ? t("landing.hero_mobile_alt") : t("landing.hero_alt")} eager />}
         />
 
         {/* 2. Interactive Workflow Walkthrough & Baton Gate Console */}

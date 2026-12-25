@@ -41,14 +41,14 @@
   display: none;
 }
 
-.backlog-project-status .sec-nav-list {
+.backlog-project-status .sec-nav .sec-nav-list {
   flex-direction: row;
   gap: var(--sp-1);
   width: max-content;
   padding-inline-end: var(--sp-1);
 }
 
-.backlog-project-status .sec-nav-btn {
+.backlog-project-status .sec-nav .sec-nav-btn {
   width: auto;
   gap: var(--sp-2);
   white-space: nowrap;

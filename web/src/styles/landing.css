@@ -8,24 +8,6 @@
     --ld-section-gap: 4.5rem;
   }
 
-  .landing-hero-top {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--sp-5);
-  }
-
-  .landing-stage-body {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .landing-stage-rail {
-    border-left: 0;
-    border-top: var(--hairline-soft);
-  }
-
-  .landing-stage-status {
-    display: none;
-  }
-
   .landing-quickstart {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--sp-4);
@@ -40,6 +22,7 @@
   .landing {
     --ld-gutter: var(--sp-5);
     --ld-section-gap: 3.5rem;
+    --ld-fs-display: clamp(2rem, 9.4vw, 2.75rem);
     --ld-fs-ui: max(1rem, 16px);
     --ld-fs-subhead: max(1.125rem, 18px);
   }
@@ -51,24 +34,16 @@
   .landing-runtimes-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .landing-lede { margin-block: var(--sp-4) var(--sp-5); font-size: var(--ld-fs-ui); }
+  .landing-hero-media { margin-top: var(--sp-7); max-width: 27.875rem; }
+  #landing-preview-shot { aspect-ratio: 780 / 1688; }
 }
 
 @media (max-width: 480px) {
   .landing {
     --ld-gutter: var(--sp-4);
     --ld-section-gap: 3rem;
-  }
-
-  .landing-hero {
-    padding-top: var(--sp-5);
-  }
-
-  .landing-stage-bar {
-    padding-inline: var(--sp-3);
-  }
-
-  .landing-stage-rail {
-    padding: var(--sp-4);
   }
 
   .landing-nav-inner {
@@ -80,7 +55,6 @@
   }
 
   .landing-nav-actions .landing-nav-github,
-  .landing-nav-sign-in,
   .landing-nav-github span {
     display: none;
   }

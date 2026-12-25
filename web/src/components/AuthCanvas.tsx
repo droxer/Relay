@@ -10,9 +10,8 @@ import { GithubLink, GithubMark } from "./landing/GithubMark";
 import { PublicLink } from "./waitlist/PublicLink";
 
 /* Three things you do with Relay, in the order the landing page tells them:
-   assign the work, watch it run, decide what ships. The cover repeats the
-   landing headline, so a visitor who came through either door meets one
-   product. Verbs, not product tiers. */
+   assign the work, watch it run, decide what ships. The cover shares its
+   headline with the social card. */
 const COVER_POINTS = ["login.do_assign", "login.do_watch", "login.do_control"] as const;
 
 /**

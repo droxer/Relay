@@ -146,8 +146,8 @@
 }
 
 .landing-hero-media .landing-shot {
-  border: 0;
-  border-radius: 0;
+  border: var(--hairline);
+  box-shadow: var(--shadow-2);
 }
 
 .landing-tour-card:hover .landing-shot { border-color: var(--line-strong); }
@@ -230,40 +230,4 @@
   color: var(--ld-ink);
   overflow-wrap: anywhere;
   text-wrap: balance;
-}
-
-/* Calm highlight list inside the stage rail */
-.landing-highlights {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.landing-highlight {
-  padding-bottom: var(--sp-4);
-  border-bottom: var(--hairline-soft);
-}
-
-.landing-highlight:last-child {
-  padding-bottom: 0;
-  border-bottom: 0;
-}
-
-.landing-highlight-title {
-  margin: 0;
-  font-size: var(--ld-fs-ui);
-  font-weight: 600;
-  line-height: var(--leading-subheading);
-  color: var(--ld-ink);
-}
-
-.landing-highlight-body {
-  margin: 0;
-  font-size: var(--ld-fs-meta);
-  line-height: var(--leading-reading);
-  color: var(--ld-muted);
-  text-wrap: pretty;
 }
