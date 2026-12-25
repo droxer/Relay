@@ -274,25 +274,39 @@ describe("adaptive preferred widths", () => {
 });
 
 describe("transcript measure", () => {
-  it("caps the transcript at a reading measure, like Claude and Codex", () => {
-    // It used to be a 1200–1520px layout cap that grew with the window, which
-    // ran agent prose past 150 characters a line on a wide monitor. The
-    // transcript and composer now share one fixed reading measure: wide
-    // enough for a table or code fence, narrow enough that prose scans.
+  it("sizes the transcript stage for a wide desktop workbench while pairing a metadata rail", () => {
+    // The stage fills desktop chat panels cleanly up to a bounded wide
+    // ceiling so code fences, tables, commands, and the composer breathe
+    // without sprawling edge-to-edge on ultrawide monitors.
     const value = token("--thread-measure");
     const shape = value.match(/^(\d+)px$/);
     assert.ok(shape, `--thread-measure must be a fixed px measure, got "${value}"`);
     const measure = Number(shape[1]);
-    assert.ok(measure >= 720 && measure <= 960, `a reading measure sits between 720px and 960px, got ${measure}px`);
+    assert.ok(measure >= 1120 && measure <= 1360, `wide workbench stage sits between 1120px and 1360px, got ${measure}px`);
+
+    const rail = pxToken("--thread-rail-w");
+    assert.ok(rail >= 140 && rail <= 220, `wide transcript metadata rail sits between 140px and 220px, got ${rail}px`);
+
+    const chatPanel = readStyle("chat-panel.css");
+    assert.match(chatPanel, /container:\s*chat-panel\s*\/\s*inline-size;/);
+    const workbench = readStyle("chat-workbench.css");
+    assert.match(workbench, /@container\s+chat-panel\s*\(min-width:\s*900px\)/);
   });
 
-  it("caps transcript prose lines in ch, narrower than the column", () => {
-    // The column is sized for tables and fences; prose takes a character
-    // measure so a line stays ~90 characters at the 15px transcript size.
+  it("caps transcript prose lines in ch (and ic for CJK), narrower than the wide stage", () => {
+    // The stage is sized for wide code fences, tables, and the two-track
+    // layout; prose stays capped at a comfortable reading measure in both
+    // Latin (ch) and CJK (ic).
     const shape = token("--measure-transcript").match(/^(\d+)ch$/);
     assert.ok(shape, "--measure-transcript must be a ch measure");
     const ch = Number(shape[1]);
-    assert.ok(ch >= 60 && ch <= 75, `prose measure sits between 60ch and 75ch, got ${ch}ch`);
+    assert.ok(ch >= 72 && ch <= 88, `prose measure sits between 72ch and 88ch, got ${ch}ch`);
+
+    const cjk = palette.match(/html:lang\(zh-CN\)[\s\S]*?\{([^}]*)\}/)?.[1] ?? "";
+    const icShape = cjk.match(/--measure-transcript:\s*(\d+)ic;/);
+    assert.ok(icShape, "zh-CN/zh-TW must calibrate --measure-transcript in ic units");
+    const ic = Number(icShape[1]);
+    assert.ok(ic >= 44 && ic <= 56, `CJK prose measure sits between 44ic and 56ic, got ${ic}ic`);
   });
 });
 

@@ -1,6 +1,7 @@
 /* ============================ chat panel ============================ */
 
 .chat-panel {
+  container: chat-panel / inline-size;
   position: relative;
   min-width: 0;
   min-height: 0;

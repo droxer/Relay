@@ -92,9 +92,9 @@
    the bottom of the row above it. Sending the first message drops the class
    and the composer docks at the bottom as usual. */
 .chat-panel--landing {
-  /* Narrower than the thread's reading column: a single field this wide
-     reads as a form, not a prompt. */
-  --landing-measure: 720px;
+  /* Narrower than the 1280px thread stage: a single prompt field this wide
+     reads as a form, while 880px keeps the centered desktop prompt generous. */
+  --landing-measure: 880px;
   grid-template-rows: var(--header-h) minmax(0, 1fr) auto minmax(0, 1fr);
 }
 

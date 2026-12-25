@@ -265,6 +265,10 @@ html:lang(zh-TW) {
   --leading-transcript: 1.78;
   --leading-loose: 1.8;
   --leading-prose: 1.9;
+  /* Han glyphs are full-width (~1em), whereas `ch` measures Latin `0` (~0.55em).
+     50ic caps Chinese transcript prose at ~50 characters per line (~750px at 15px)
+     instead of the cramped ~42-character wrap produced by Latin `ch`. */
+  --measure-transcript: 50ic;
   /* Looser Han leading makes every clamped line taller, so the tile's frame
      steps up with it — otherwise a two-line Han title clips the facts under
      it. Same reason the type roles are restated in this scope: the height has
