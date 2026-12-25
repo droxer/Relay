@@ -5,13 +5,12 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
-from ..core.discussion import INDEPENDENT_LIMIT, OPEN_LIMIT, RUNTIMES
 from ..core.ids import new_database_id, new_relay_id
 from ..agents.delegation import delegation_candidates
 from ..core.project_roles import project_member_ids
 from ..sessions.handoff_context import capture_handoff_context
 from ..security.actor import Actor
-from .conversation.roster import discussion_config
+from .conversation.roster import discussion_config, discussion_members
 from .errors import CollaborationError
 from .intake import _PreparedRound
 from .delegation import compile_delegation
@@ -78,22 +77,8 @@ class RoundRequestMixin(ConductorState):
         config = address.pop("deliberation", None)
         config = discussion_config(config, intent, session, resolved, is_recovery, task_id)
         if config:
-            # A Team's lead may appear only as its default synthesizer.
-            # Give every distinct participant a voice before assigning the moderator.
-            members: dict[str, dict[str, Any]] = {}
-            for item in resolved:
-                members.setdefault(item["agentId"], {k: v for k, v in item.items() if k != "synthesizer"})
+            members, arbiter = discussion_members(config, resolved, project_snapshot, task_id, intent.confirmed_discussion_ids)
             conversational = config.get("conversational", False)
-            expected = config.pop("teamAgentIds", None)
-            if expected is not None and (len(expected) != len(members) or set(expected) != members.keys()):
-                raise CollaborationError("discussion_team_changed", status=409)
-            arbiter = None if conversational else members.get(config["arbiterAgentId"])
-            limit = OPEN_LIMIT if config.get("mode") == "open" else INDEPENDENT_LIMIT
-            minimum = 1 if config.get("summaryOfRoundId") else 2
-            if (not conversational and not arbiter) or not minimum <= len(members) <= limit or task_id or any(
-                item["executorKind"] not in RUNTIMES for item in members.values()
-            ):
-                raise CollaborationError("invalid_discussion_roster", status=400)
             turns = [{**item, "mode": "ask", "phase": "discussion"} for item in members.values()]
             if not conversational and config.get("mode") == "open":
                 turns += [{**item, "assignmentId": new_database_id(), "discussionReply": True,

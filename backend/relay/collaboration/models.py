@@ -61,6 +61,7 @@ class MessageIntent:
     automation_report: bool = False
     deliberation: dict[str, Any] | None = None
     delegate_agent_id: str | None = None
+    confirmed_discussion_ids: Any = None
 
 
 @dataclass(frozen=True)
@@ -97,3 +98,4 @@ class RunIntent:
     # proposal the setup agent drafts from (projects/setup.py).
     project_setup: dict[str, Any] | None = None
     task_id: str | None = None
+    confirmed_discussion_ids: Any = None

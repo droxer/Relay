@@ -14,6 +14,7 @@ from ...collaboration.work import QUESTION_ID, QUESTION_NOTE, WORK_RESULTS, reso
 from ...tasks.execution import request_execution_owner
 from ...sessions.agent_state import initial_agent_state
 from ...sessions.controller import SessionController
+from ..dispatch.discussion import skip_unavailable_speaker
 from ..state import RegistryState
 from .run_cursor import advanced_run_cursor
 
@@ -82,6 +83,12 @@ class RunFailureMixin(RegistryState):
                 },
                 fail_task=not bool(assignment.get("delegatedByAgentId")),
             )
+        if (command and command.get("status") == "pending"
+                and outcome in ("project_agent_not_member", "project_bot_changed", "project_unavailable")
+                and skip_unavailable_speaker(
+                    self, run_request, bot_unavailable=outcome != "project_agent_not_member", terminalized=True,
+                )):
+            return
         if assignment.get("delegatedByAgentId") and self.store.session_status(run_request["sessionId"]) == "running":
             # The dispatched case returned above and terminalization proved
             # any staged command undelivered. Returning to A cannot overlap B.

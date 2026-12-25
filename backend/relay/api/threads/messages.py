@@ -10,9 +10,10 @@ from fastapi import APIRouter, HTTPException, Request
 from loguru import logger
 
 from ...core.discussion import MAX_ROUNDS, OPEN_LIMIT, OPEN_ROUNDS
-from ...core.project_roles import PROJECT_BOT_ADDRESS
+from ...core.project_roles import PROJECT_BOT_ADDRESS, project_bot_id, project_member_ids
 from ...core.thread_attachments import attachment_ids
 from ...core.workflow_selection import requested_workflow_style
+from ...collaboration.conversation.roster import valid_confirmation
 from ...collaboration.queue import change_queue, queue_state
 from ...collaboration.thread_queue.dispatcher import ThreadQueueDispatcher
 from ...collaboration.models import MessageIntent, RecoveryIntent
@@ -23,6 +24,7 @@ from ..deps import AppContextDep
 from ..actors import get_session_header_for_actor, request_actor
 from ..bodies import json_body, string_field
 from ..schemas import ThreadMessageBody, openapi_body, parse_request_body
+from .project_discussion import EVERYONE, everyone_address
 from .lifecycle import steer_thread_queue
 from .transcript import compact_mutation_snapshot
 
@@ -187,6 +189,7 @@ async def submit_thread_message(
         raise HTTPException(400, "Invalid discussion settings.")
     intent = MessageIntent(
         deliberation=config,
+        confirmed_discussion_ids=body.confirmed_discussion_ids,
         thread_id=thread_id,
         text=text,
         attachment_ids=images,
@@ -210,6 +213,16 @@ async def submit_thread_message(
         if replay is None:
             mention_owner_id = session["ownerUserId"] if actor["isAdmin"] else actor["userId"]
             mentioned = () if config else await run_in_threadpool(_message_mentions, ctx, session, mention_owner_id, text)
+            if EVERYONE in intent.address_agent_ids:
+                if (intent.address_agent_ids != (EVERYONE,) or mentioned or intent.purpose != "discuss"
+                        or config or images or style or intent.address_team_id or intent.delegate_agent_id):
+                    raise HTTPException(400, "Invite everyone with a text-only Project discussion.")
+                mentioned = await run_in_threadpool(
+                    everyone_address, ctx, session, actor["userId"], intent.confirmed_discussion_ids,
+                )
+                # Bind this selection to the roster that will be admitted. A
+                # removed member must never silently become an invited guest.
+                intent = replace(intent, confirmed_discussion_ids=list(mentioned))
             if intent.delegate_agent_id is not None and (
                 mentioned or len(intent.address_agent_ids) != 1 or intent.purpose != "accomplish"
                 or images or intent.question_id or intent.approve or style or not intent.delegate_agent_id.strip()
@@ -329,13 +342,26 @@ async def update_thread_queue(thread_id: str, request: Request, ctx: AppContextD
         plan = rounds[-1]
         if source := (plan.get("deliberation") or {}).get("summaryOfRoundId"):
             plan = next((item for item in rounds if item.get("roundId") == source), {})
-        if (plan.get("deliberation") or {}).get("conversational") and not incoming.get("addressTeamId"):
-            # Keep the group together when the owner interjects or invites a peer.
+        config = plan.get("deliberation") or {}
+        if config.get("coordinatorAgentId") and not incoming.get("addressTeamId") and not addressed:
+            # An invitation applies to one question. Further group turns require explicit recipients.
+            return {**incoming, "addressAgentIds": [PROJECT_BOT_ADDRESS], "intent": "discuss"}
+        if config.get("conversational") and not config.get("coordinatorAgentId") and not incoming.get("addressTeamId"):
+            # Keep ordinary group chats together when the owner interjects or invites a peer.
             roster = [a["agentId"] for a in plan["assignments"]]
             addressed = list(dict.fromkeys([*roster, *(addressed or [])]))
         if addressed and len(addressed) > 1 and not incoming.get("addressTeamId"):
             if len(addressed) > OPEN_LIMIT:
-                raise HTTPException(400, "Too many Agents for a discussion.")
+                project = ctx.project_store.get_project(session["projectId"]) if session.get("projectId") else None
+                if not project or not (bot := project_bot_id(project)):
+                    raise HTTPException(400, "Too many Agents for a discussion.")
+                ids = {bot if key == PROJECT_BOT_ADDRESS else key for key in addressed}
+                if bot not in ids or not ids <= project_member_ids(project):
+                    raise HTTPException(400, "Too many Agents for a discussion.")
+                confirmed = body.get("confirmedDiscussionAgentIds")
+                if not valid_confirmation(confirmed, ids):
+                    raise HTTPException(409, "Confirm the discussion participants before sending.")
+                incoming = {**incoming, "confirmedDiscussionAgentIds": confirmed}
             return {**incoming, "addressAgentIds": list(addressed), "intent": "discuss"}
         if incoming.get("addressTeamId") and addressed:
             raise HTTPException(400, "A message addresses either a team or agents, not both.")

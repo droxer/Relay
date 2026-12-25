@@ -470,9 +470,13 @@ def test_fingerprint_without_style_matches_the_pre_style_shape() -> None:
     assert _request_fingerprint(answer) != _request_fingerprint(approval)
     delegated = CollaborationConductor._prepare(MessageIntent(thread_id="t", text="hi", delegate_agent_id="b"))
     assert _request_fingerprint(plain) != _request_fingerprint(delegated)
+    confirmed = CollaborationConductor._prepare(
+        MessageIntent(thread_id="t", text="hi", confirmed_discussion_ids=["bot", "a"])
+    )
+    assert _request_fingerprint(plain) != _request_fingerprint(confirmed)
     legacy_payload = {
         k: v for k, v in asdict(plain).items()
-        if k not in ("idempotency_key", "style", "project_setup", "question_id", "approve", "task_id", "attachment_ids", "connection_grants", "delegate_agent_id")
+        if k not in ("idempotency_key", "style", "project_setup", "question_id", "approve", "task_id", "attachment_ids", "connection_grants", "delegate_agent_id", "confirmed_discussion_ids")
     }
     legacy = hashlib.sha256(
         json.dumps(legacy_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()

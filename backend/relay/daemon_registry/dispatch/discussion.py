@@ -2,10 +2,11 @@
 
 from typing import Any
 
-from ...collaboration.conversation.turns import finish_chat, next_speaker
+from ...collaboration.conversation.turns import finish_chat, next_speaker, unavailable_turn
 from ...collaboration.deliberation import HISTORY
 from ...collaboration.models import COLLABORATION_MANIFEST_STATE_KEY
 from ...core.discussion import discussion_stage
+from ...core.project_roles import project_bot_id, project_member_ids
 from ...core.thread_queue import queue_can_continue
 from ...persistence.engine import store_transaction
 from ..records import ROUND_RESULT_STATE_KEY
@@ -30,15 +31,58 @@ def discussion_follow_up(
         return None
     state = request["state"]
     messages = state.get(HISTORY, {}).get("positions", [])
-    if not chat or not messages or not queue_can_continue(session):
+    if not chat or not messages:
+        return request
+    if not queue_can_continue(session):
+        if manifest["deliberation"].get("coordinatorAgentId"):
+            return _check_project_speakers(registry, request, manifest)
         return request
 
     # Yield to the owner unless another replica already linked the next turn.
     _, history, verdict = finish_chat(request, state[HISTORY], "queued_message")
     patch = advanced_run_cursor(end, {**state, HISTORY: history, ROUND_RESULT_STATE_KEY: verdict})
     return registry.daemon_store.update_run_request_if_status(
-        request["id"], "running", patch, require_unlinked=True,
+        request["id"], "running", patch, require_unlinked=True, observed_turn=request,
     )
+
+
+def skip_unavailable_speaker(
+    registry: RegistryState, request: dict[str, Any], *, bot_unavailable: bool = False,
+    terminalized: bool = False,
+) -> bool:
+    state = request["state"]
+    manifest = state.get(COLLABORATION_MANIFEST_STATE_KEY) or {}
+    if not (manifest.get("deliberation") or {}).get("coordinatorAgentId"):
+        return False
+    index, history, verdict = unavailable_turn(
+        request, bot_unavailable=bot_unavailable or not request.get("currentIndex"),
+    )
+    state = {**state, HISTORY: history}
+    if verdict:
+        state[ROUND_RESULT_STATE_KEY] = verdict
+    updated = registry.daemon_store.update_run_request_if_status(
+        request["id"], "running", advanced_run_cursor(index, state),
+        require_unlinked=not terminalized, observed_turn=request,
+    )
+    if updated:
+        registry._follow_up_run_request(updated)
+    return True
+
+
+def _check_project_speakers(
+    registry: RegistryState, request: dict[str, Any], manifest: dict[str, Any],
+) -> dict[str, Any] | None:
+    snapshot = manifest["projectSnapshot"]
+    project = registry.project_store.get_project(snapshot["projectId"]) or {}
+    bot = manifest["deliberation"]["coordinatorAgentId"]
+    if project_bot_id(project) != bot or not project.get("enabled", True) or project.get("archivedAt"):
+        skip_unavailable_speaker(registry, request, bot_unavailable=True)
+        return None
+    removed = project_member_ids(snapshot) - project_member_ids(project)
+    if request["assignments"][request["currentIndex"]]["agentId"] in removed:
+        skip_unavailable_speaker(registry, request)
+        return None
+    return request
 
 
 def resume_legacy_openings(

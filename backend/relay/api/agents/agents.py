@@ -340,6 +340,7 @@ async def run_logical_agents(request: Request, ctx: AppContextDep) -> dict[str, 
                 or string_field(body, "session_id")
                 or None,
                 raw_assignments=raw_assignments,
+                confirmed_discussion_ids=body.get("confirmedDiscussionAgentIds"),
                 mode=string_field(body, "mode") or "action",
                 requested_team_id=string_field(body, "teamId")
                 or string_field(body, "team_id")

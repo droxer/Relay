@@ -70,3 +70,31 @@ def test_chat_limit_only_interrupts_pending_replies():
     _, natural, _ = advance(request, "All answered.")
     assert natural["discussionEnd"] == {"roundId": "r", "reason": "natural", "unanswered": []}
     assert "discussionEnd" not in advance(request, "")[1]
+
+
+def test_bot_reserves_a_closing_turn_after_the_last_follow_up():
+    from relay.collaboration.conversation.turns import MAX_REPLIES, advance, prompt
+
+    manifest = {
+        "roundId": "r", "participantNames": {"a": "Atlas", "b": "Ben", "c": "Cam"},
+        "projectSnapshot": {}, "deliberation": {"conversational": True, "coordinatorAgentId": "a"},
+    }
+    state = {"_relay_collaboration_manifest": manifest}
+    request = {"state": state, "taskGoal": "Ship?", "assignments": [{"agentId": k} for k in "abc"]}
+
+    def send(reply, expected):
+        index, history, verdict = advance(request, reply)
+        assert index == expected
+        request["currentIndex"] = index
+        state["_relay_deliberation"] = history
+        return verdict
+
+    send("What passed?", 1)
+    send("@Cam Any tests?", 2)
+    send("Not yet.", 0)
+    for i in range(MAX_REPLIES):
+        send(f"@Ben What about test {i}?", 1)
+        send("Passed.", 0)
+    assert "Close now" in prompt(request, request["assignments"][0])
+    assert send("Hold.", 3)["status"] == "done"
+    assert state["_relay_deliberation"]["discussionEnd"]["reason"] == "reply_limit"

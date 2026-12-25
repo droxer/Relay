@@ -594,7 +594,10 @@ next-step control files separate.
 In a Thread, start a message with two or more @mentions to address those
 Agents together. They take turns, see prior messages and may ask one another
 to reply by name. The owner can interrupt, invite another Agent or stop.
-No Team, moderator or fixed speaking order is required. Ending a conversation
+When the owner includes the Project Bot in a group message, it frames the
+question, gives every invited Agent a turn, follows up on missing evidence
+and closes with a recommendation. Other group messages require no Team,
+moderator or fixed speaking order. Ending a conversation
 does not imply consensus. The owner can ask a participant to summarize
 agreements, disagreements, evidence and open decisions without starting work.
 

@@ -169,6 +169,7 @@ class ThreadQueueDispatcher:
                     text=message["text"],
                     purpose=message.get("intent", "accomplish"),
                     address_agent_ids=tuple(message.get("addressAgentIds", [])),
+                    confirmed_discussion_ids=message.get("confirmedDiscussionAgentIds"),
                     address_team_id=message.get("addressTeamId"),
                     idempotency_key=f"queue:{message['id']}",
                     user_message_id=f"evt_{message['id']}",

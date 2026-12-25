@@ -17,7 +17,7 @@ from ...collaboration.models import (
 )
 from ...core.ids import new_database_id, new_relay_id, now_iso
 from ...core.models import AGENT_NAMES
-from ...core.project_roles import project_member_ids
+from ...core.project_roles import project_bot_id, project_member_ids
 from ...core.runtime_status import executor_not_ready_message
 from ...core.task_verification import CHECK_FIELD, CHECK_STATE_KEY
 from ...core.workspace_scheduling import session_workspace_key, workspace_is_contended
@@ -34,6 +34,7 @@ from ..scheduling import (
 )
 from ..state import RegistryState
 from ..workflow.guard import assert_workflow_runtime_supported
+from .discussion import skip_unavailable_speaker
 from .run_start import (
     _agent_started_payload,
 )
@@ -190,6 +191,8 @@ class AssignmentDeliveryMixin(RegistryState):
                 self._note_capacity_wait(run_request, index, node_runs)
                 return False
         except (KeyError, ValueError) as error:
+            if skip_unavailable_speaker(self, run_request):
+                return False
             self._fail_run_request(
                 run_request, f"Agent placement is no longer eligible: {error}"
             )
@@ -235,10 +238,13 @@ class AssignmentDeliveryMixin(RegistryState):
     ) -> dict[str, Any]:
         """Claim, stage, link, and publish the command; return the latest request."""
         dispatch_claim_id = new_relay_id("claim")
+        plan = run_request["state"].get(COLLABORATION_MANIFEST_STATE_KEY) or {}
+        coordinated = (plan.get("deliberation") or {}).get("coordinatorAgentId")
         claimed_request = self.daemon_store.claim_run_request_dispatch(
             run_request["id"],
             dispatch_claim_id,
             config.DISPATCH_CLAIM_LEASE_SECONDS,
+            **({"observed_turn": run_request} if coordinated else {}),
         )
         if not claimed_request:
             return self.daemon_store.get_run_request(run_request["id"]) or run_request
@@ -294,13 +300,21 @@ class AssignmentDeliveryMixin(RegistryState):
             snapshot.get("projectId") if requester_id or snapshot.get("workflowKind") == "predefined"
             or (task_id and not manifest.get("projectSetup")) else None
         )
+        coordinator = (manifest.get("deliberation") or {}).get("coordinatorAgentId")
+        if coordinator:
+            project_id = manifest["projectSnapshot"]["projectId"]
         if not (project_id or requester_id):
             return self.daemon_store.publish_command(command_id, request_id=request["id"])
 
         # Publication and staged-command recovery share this check. Keep the
         # rows that govern permission locked until the command is claimable.
-        with self.dispatch_scope([request["nodeId"]]), store_transaction(self.daemon_store.engine):
-            refusal = self._publication_refusal(project_id, agent_id, requester_id, task_id=task_id)
+        # Refusing a staged turn can immediately admit the next speaker.
+        # Recovery enters without the global lock and admission may refresh liveness.
+        with self.dispatch_lock, self.dispatch_scope([request["nodeId"]]), store_transaction(self.daemon_store.engine):
+            refusal = self._publication_refusal(
+                project_id, agent_id, requester_id, task_id=task_id, coordinator=coordinator,
+                invited_guest=bool(coordinator and agent_id not in project_member_ids(manifest["projectSnapshot"])),
+            )
             if not (task_handoff or runtime_handoff):
                 if refusal:
                     staged = self.daemon_store.get_command(command_id)
@@ -330,15 +344,18 @@ class AssignmentDeliveryMixin(RegistryState):
 
     def _publication_refusal(
         self, project_id: str | None, agent_id: str | None, requester_id: str | None, *, task_id: str | None,
+        coordinator: str | None = None, invited_guest: bool = False,
     ) -> str | None:
         if project_id:
             project = self.project_store.get_project(project_id, for_update=True) if self.project_store else None
             if not project or project.get("archivedAt") or not project.get("enabled", True):
                 return "project_unavailable"
+            if coordinator and project_bot_id(project) != coordinator:
+                return "project_bot_changed"
             if task_id and agent_id == project.get("botAgentId"):
                 return "project_bot_cannot_take_tasks"
             members = project_member_ids(project)
-            if agent_id not in members or (requester_id and requester_id not in members):
+            if (agent_id not in members and not invited_guest) or (requester_id and requester_id not in members):
                 return "project_agent_not_member"
         if requester_id:
             if not self.delegation_publication_validator or not agent_id:

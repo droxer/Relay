@@ -663,7 +663,41 @@ new Thread. No Team or deliberation settings are needed. Use text and
 Agents running Codex, Claude or Pi on a Computer with tool-free report
 support. The discussion never authorizes work.
 
-One Agent speaks at a time. Each sees the preceding messages and can start
+In a Project Conversation, including the current Project Bot among the
+addressed Agents selects coordination automatically. The backend records
+`deliberation.coordinatorAgentId` and orders the bot first. For a roster
+consisting entirely of enabled Project Agents, the API permits more than six
+participants. The bot frames the question once. Groups of up to five other
+Agents reply in sequence in the same round, with earlier findings visible
+across groups. After all first turns, only the bot can request a follow-up
+by leading with a participant's @name. Each answer returns to the bot.
+After 12 follow-ups the bot has one closing turn. A bot recommendation
+without a leading mention ends the discussion earlier. Missing replies
+are flagged to the bot. The owner can preempt the closing turn by stopping
+or queuing another message. Explicit structured discussions retain their
+chosen moderator or arbiter.
+
+To invite everyone for one question, the Project owner sends a text-only
+`POST /threads/{id}/messages` with `intent: "discuss"` and
+`addressAgentIds: ["@project-everyone"]`. This special address belongs in
+the API field only. The server excludes disabled members. If more than five
+peers qualify or any enabled participant is unavailable, HTTP 409
+`discussion_confirmation_required` lists the bot, participants by ID,
+groups and unavailable Agents with reasons. If the bot or all peers are
+unavailable, `discussion_unavailable` stops the request.
+
+After the owner confirms, resend with `confirmedDiscussionAgentIds`
+containing the exact eligible Logical Agent IDs, including the bot. A
+changed selection requires a fresh confirmation. The same field is required
+for explicit groups over six participants on messages, queue entries and
+new Agent runs. An explicitly addressed queued question in a bot discussion
+uses only its new recipients. An unaddressed queued question goes to the bot.
+A successful bot closing cannot be repeated via `summaryOfRoundId`. A
+blocked closing can be retried by the same bot with the original question
+and completed contributions.
+
+In ordinary group chat without the bot, one Agent speaks at a time. Each
+sees the preceding messages and can start
 a reply with another participant's @name. Mentioned Agents who haven't
 spoken yet go first. Everyone gets a turn before repeat speakers, and a
 first turn also answers any pending mention for that Agent. The backend

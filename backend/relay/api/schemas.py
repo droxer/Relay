@@ -264,6 +264,7 @@ class ThreadMessageBody(RequestSchema):
     approve: Annotated[Any, WithJsonSchema({"type": "boolean"})] = None
     deliberation: Any = None
     delegate_agent_id: CheckedStr = Field(None, alias="delegateAgentId")
+    confirmed_discussion_ids: CheckedStrList = Field(None, alias="confirmedDiscussionAgentIds")
     address_agent_ids: CheckedStrList = Field(None, alias="addressAgentIds")
     # The singular field the chat gateway still sends.
     address_agent_id: TrimmedStr = Field(None, alias="addressAgentId")
