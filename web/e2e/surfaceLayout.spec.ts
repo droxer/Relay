@@ -2756,7 +2756,7 @@ for (const theme of ["light", "dark"]) {
           expect(metrics.width).toBe(width);
           expect(metrics.dateOverflow).toBeLessThanOrEqual(1);
           expect(metrics.priorityVisible).toBe(width > 900);
-          expect(metrics.projectVisible).toBe(grouping !== "project" && width > 780);
+          expect(metrics.projectVisible).toBe(grouping !== "project" && width > 900);
           expect(metrics.overhang, `table overhang at ${width}`).toBeLessThanOrEqual(1);
           expect(Math.max(...metrics.alignment), `header alignment at ${width}`).toBeLessThanOrEqual(1);
           expect(metrics.titleWidth, `title squeezed at ${width}`).toBeGreaterThan(100);
@@ -2780,6 +2780,27 @@ for (const theme of ["light", "dark"]) {
               await expect(calendar).toBeHidden();
             }
           }
+        }
+        for (const width of [820, 390]) {
+          await page.setViewportSize({ width, height: 844 });
+          await table.locator("..").evaluate(element => {
+            (element as HTMLElement).style.removeProperty("width");
+          });
+          await expect(table.locator("thead")).toBeHidden();
+          const row = table.locator(".backlog-row").first();
+          await expect(row.locator(".task-col-priority")).toBeVisible();
+          await expect(row.locator(".task-col-assignee")).toBeVisible();
+          expect(await row.evaluate(element => {
+            const bounds = element.getBoundingClientRect();
+            return Math.max(
+              element.scrollWidth - element.clientWidth,
+              element.scrollHeight - element.clientHeight,
+              ...[...element.children].filter(cell => (cell as HTMLElement).offsetWidth).map(cell => {
+                const box = cell.getBoundingClientRect();
+                return Math.max(bounds.left - box.left, box.right - bounds.right, box.bottom - bounds.bottom);
+              }),
+            );
+          }), `phone card overflow at ${width}`).toBeLessThanOrEqual(1);
         }
         await page.context().close();
       });

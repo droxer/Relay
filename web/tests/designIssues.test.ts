@@ -440,7 +440,10 @@ describe("task list framed-sheet surface and column alignment", () => {
     assert.match(rosterCss, /\.role-level-badge\[data-role-level="junior"\]\s*\{[^}]*color:\s*var\(--ink-3\);[^}]*font-weight:\s*500;/s);
     assert.match(indicatorsCss, /\.priority-glyph\s*\{[^}]*width:\s*var\(--icon-sm\);[^}]*height:\s*var\(--icon-sm\);/s);
     assert.match(assignee, /agent-state--empty/);
-    assert.match(holdup, /function CompactHoldupIcon\(/);
+    assert.match(holdup, /import \{ taskHoldup, type TaskHoldup \} from "\.\.\/\.\.\/lib\/taskExceptions"/);
+    assert.match(holdup, /function CompactHoldupIcon\([^\n]*kind: TaskHoldup\["kind"\]/);
+    assert.match(holdup, /function HoldupDisclosure\([\s\S]*?kind: TaskHoldup\["kind"\];/);
+    assert.doesNotMatch(holdup, /\bStatusInfo\b/);
     assert.match(holdup, /kind === "blocked"\) return <StatusError/);
     assert.match(holdup, /kind === "waiting"\) return <StatusWarn/);
     assert.match(holdup, /kind === "capacity"\) return <MetaUpdated/);

@@ -3,8 +3,8 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger, PopoverTitle, PopoverDescription } from "@/components/ui/popover";
 import { TaskStatusIcon } from "../TaskStatusIcon";
-import { FilterSource, ICON, MetaUpdated, StatusError, StatusInfo, StatusWarn } from "../icons";
-import { taskHoldup } from "../../lib/taskExceptions";
+import { FilterSource, ICON, MetaUpdated, StatusError, StatusWarn } from "../icons";
+import { taskHoldup, type TaskHoldup } from "../../lib/taskExceptions";
 import { waitingOnRefs } from "../../lib/taskPrerequisites";
 import { TASKS_QUERY_KEY } from "../../hooks/useRelayData";
 import type { RelayTaskListItem, RelayTaskSummary } from "../../types";
@@ -56,12 +56,11 @@ function PrerequisiteHoldup({ task, className, labeled, compact }: {
   return <HoldupDisclosure task={task} className={className} labeled={labeled} compact={compact} label={label} text={text} kind="prerequisites" />;
 }
 
-function CompactHoldupIcon({ kind }: { kind: string }) {
+function CompactHoldupIcon({ kind }: { kind: TaskHoldup["kind"] }) {
   if (kind === "blocked") return <StatusError size={ICON.sm} aria-hidden="true" />;
   if (kind === "waiting") return <StatusWarn size={ICON.sm} aria-hidden="true" />;
   if (kind === "capacity") return <MetaUpdated size={ICON.sm} aria-hidden="true" />;
   if (kind === "prerequisites") return <FilterSource size={ICON.sm} aria-hidden="true" />;
-  return <StatusInfo size={ICON.sm} aria-hidden="true" />;
 }
 
 function HoldupDisclosure({ task, className, labeled, compact, label, text, kind, missing = false }: {
@@ -71,7 +70,7 @@ function HoldupDisclosure({ task, className, labeled, compact, label, text, kind
   compact: boolean;
   label: string;
   text: string;
-  kind: string;
+  kind: TaskHoldup["kind"];
   missing?: boolean;
 }) {
   return (

@@ -160,8 +160,6 @@
              Priority columns so the title track keeps a readable share. Container queries are breakpoints too and
              belong in this list; leaving them out is what made this row look
              dead when it is not.
-     780px   CONTAINER tier for cross-project task tables: hide the Project
-             track before the remaining fixed tracks squeeze the title.
      820px   MOBILE — the app-wide PHONE tier, and the only one. Default to it.
              Mirrored in JS by lib/breakpoints.ts; import that rather than
              re-typing the query string. A second phone tier (719/720px, for
@@ -172,7 +170,9 @@
              prefer making the wide value the base and narrowing here over
              adding a `min-width` partner.
      900px   dashboard + backlog medium; SHELL — below it the space panel
-             stops being a column and becomes an overlay
+             stops being a column and becomes an overlay; also a CONTAINER
+             tier for home and issues-table, which hides Priority and Project
+             columns in cross-project task tables
     1040px   TABLET — the app-wide tier
     1100px   multi-pane → single pane (agents, backlog, teams, workspace);
              also a CONTAINER tier, where `project-collab` splits crew
