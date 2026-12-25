@@ -9,7 +9,7 @@
   --ink: #141416;
   --muted: #505259;
   --line: #dcdad4;
-  --accent: #b11226;
+  --accent: #9c4000;
   background: #f3f2ef;
   color: var(--ink);
   font: 100%/1.65 "Bricolage Grotesque", Arial, "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
@@ -21,9 +21,9 @@
   :root {
     background: #0e0e11;
     --ink: #f4f4f6;
-    --muted: #b3b5be;
-    --line: #2b2b33;
-    --accent: #ff7a85;
+    --muted: #c4c5cf;
+    --line: color-mix(in srgb, var(--ink) 12%, transparent);
+    --accent: #ff9d5c;
   }
 }
 body { margin: auto; max-width: 43rem; padding: 0 6vw 3rem; }
@@ -31,6 +31,8 @@ header, footer { display: flex; align-items: center; justify-content: space-betw
 header { border-bottom: 1px solid var(--line); }
 footer { border-top: 1px solid var(--line); margin-top: 3rem; }
 a { color: var(--accent); text-underline-offset: .2em; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+@media (forced-colors: active) { a:focus-visible { outline: 2px solid CanvasText; } }
 header a:first-child { display: flex; align-items: center; gap: .6rem; font-size: 1.2rem; font-weight: 600; color: inherit; text-decoration: none; }
 h1, h2 { line-height: 1.2; letter-spacing: -.03em; }
 h1 { font-size: clamp(2rem, 7vw, 3.2rem); margin: 1.2em 0 .25em; }

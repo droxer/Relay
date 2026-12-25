@@ -1063,6 +1063,23 @@ describe("signature and tint hygiene", () => {
     }
   });
 
+  it("keeps the public policy pages stylesheet in sync with both themes", () => {
+    const css = readFileSync(path.join(repoRoot, "web", "public", "policies.css"), "utf8");
+    const [light, dark] = css.split("@media (prefers-color-scheme: dark)");
+    assert.ok(dark, "policies.css must declare a dark register override");
+    for (const [sheet, register] of [[light, lightRegister], [dark, darkRegister]]) {
+      assert.equal(sheet.match(/background:\s*(#[0-9a-f]{6});/)?.[1], tokenIn(register, "--surface-0"));
+      assert.equal(tokenIn(sheet, "--ink"), tokenIn(register, "--ink-1"));
+      assert.equal(tokenIn(sheet, "--muted"), tokenIn(register, "--ink-3"));
+      assert.equal(tokenIn(sheet, "--accent"), tokenIn(register, "--brand-lead"));
+    }
+    assert.equal(tokenIn(light, "--line"), tokenIn(lightRegister, "--line-1"));
+    const darkLineStrength = darkRegister.match(/--line-1:\s*color-mix\(in srgb, var\(--ink-1\) (\d+)%, transparent\)/)?.[1];
+    assert.ok(darkLineStrength, "darkRegister must declare translucent --line-1");
+    assert.match(dark, new RegExp(`--line:\\s*color-mix\\(in srgb, var\\(--ink\\) ${darkLineStrength}%, transparent\\);`));
+    assert.match(css, /a:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent\);[^}]*outline-offset:\s*2px;/);
+  });
+
   it("keeps every Orbit badge on the panel color of each theme", () => {
     for (const state of ["idle", "running", "waiting"] as const) {
       const svg = faviconSvg(state);
