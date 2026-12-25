@@ -1605,11 +1605,15 @@ test("wide desktop threads use the 1280px editorial workbench stage and collapse
   const page = await openPage(browser, "/threads/review-thread", false, {
     "relay-web.sidenavExpanded": "false",
   }, {
+    taskGoal: "Verify key cutover behavior across worker pools.",
     events: [
-      { id: "e0", type: "user.message", sessionId: "review-thread", timestamp: stamp, text: "Verify key cutover behavior across worker pools." },
       { id: "e1", type: "agent.started", sessionId: "review-thread", timestamp: stamp, runId: "run-1", agent: "claude", mode: "action" },
       { id: "e2", type: "agent.output", sessionId: "review-thread", timestamp: stamp, runId: "run-1", agent: "claude", stream: "stdout", text: wideReply },
       { id: "e3", type: "agent.completed", sessionId: "review-thread", timestamp: stamp, runId: "run-1", agent: "claude", status: "completed" },
+      { id: "e4", type: "agent.started", sessionId: "review-thread", timestamp: stamp, runId: "run-2", agent: "claude", mode: "action" },
+      { id: "e5", type: "agent.output", sessionId: "review-thread", timestamp: stamp, runId: "run-2", agent: "claude", stream: "stdout", text: "The worker pools accept both keys." },
+      { id: "e6", type: "agent.completed", sessionId: "review-thread", timestamp: stamp, runId: "run-2", agent: "claude", status: "completed" },
+      { id: "e7", type: "user.message", sessionId: "review-thread", timestamp: stamp, text: "Now check the rollback path." },
     ],
   });
 
@@ -1655,6 +1659,33 @@ test("wide desktop threads use the 1280px editorial workbench stage and collapse
   expect(wide.agentSpeakerRight).toBeLessThan(wide.agentBodyLeft);
   expect(Math.abs(wide.userBodyLeft - wide.agentBodyLeft)).toBeLessThanOrEqual(2);
   expect(Math.abs(wide.intraLeft - wide.agentBodyLeft)).toBeLessThanOrEqual(2);
+  const roundRule = page.locator('.transcript-turn-separator[data-kind="round"]');
+  const continuation = page.locator(".msg-agent.grouped");
+  await expect(roundRule).toBeVisible();
+  await expect(continuation).toBeVisible();
+  const separation = await page.evaluate(() => {
+    const round = document.querySelector('.transcript-turn-separator[data-kind="round"]')!;
+    const grouped = document.querySelector(".msg-agent.grouped")!;
+    const first = document.querySelector(".msg-agent")!;
+    const prompt = document.querySelectorAll(".msg-user")[1];
+    const tick = getComputedStyle(grouped, "::before");
+    return {
+      roundHeight: round.getBoundingClientRect().height,
+      roundAbove: round.getBoundingClientRect().top - grouped.getBoundingClientRect().bottom,
+      roundBelow: prompt.getBoundingClientRect().top - round.getBoundingClientRect().bottom,
+      groupedGap: grouped.getBoundingClientRect().top - first.getBoundingClientRect().bottom,
+      tickWidth: parseFloat(tick.width),
+      tickHeight: parseFloat(tick.height),
+      tickContent: tick.content,
+    };
+  });
+  expect(separation.roundHeight).toBe(1);
+  expect(separation.roundAbove).toBeCloseTo(32, 0);
+  expect(separation.roundBelow).toBeCloseTo(20, 0);
+  expect(separation.groupedGap).toBeCloseTo(16, 0);
+  expect(separation.tickWidth).toBe(12);
+  expect(separation.tickHeight).toBe(1);
+  expect(separation.tickContent).toBe('""');
   // Wide technical blocks expand beyond the capped prose reading measure.
   expect(wide.fenceWidth).toBeGreaterThan(wide.proseWidth + 100);
   expect(await columnOverhang(page)).toBeLessThanOrEqual(0);
