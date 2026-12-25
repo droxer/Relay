@@ -1,4 +1,4 @@
-/* Quick start: one-line computer enrollment section */
+/* Quick start enrollment command, runtimes & stage highlights */
 
 .landing-quickstart {
   display: grid;
@@ -44,9 +44,7 @@
   transition: border-color var(--t-fast) var(--ease);
 }
 
-.landing-install:hover {
-  border-color: var(--line-strong);
-}
+.landing-install:hover { border-color: var(--line-strong); }
 
 .landing-install-bar {
   display: flex;
@@ -74,16 +72,14 @@
   font-weight: 500;
   color: var(--ld-muted);
   cursor: pointer;
-  transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+  transition: color var(--t-fast) var(--ease);
 }
 
-.landing-install-tab:hover {
-  color: var(--ld-ink);
-}
+.landing-install-tab:hover { color: var(--ld-ink); }
 
 .landing-install-tab[aria-pressed="true"] {
-  background: var(--control-fill-active);
   color: var(--ld-ink);
+  box-shadow: inset 0 -2px 0 var(--signature);
 }
 
 .landing-install-row {
@@ -125,11 +121,11 @@
   flex-shrink: 0;
   min-width: var(--control-h-xs);
   min-height: var(--control-h-xs);
-  padding: 0 var(--sp-1-5);
+  padding: 0 var(--sp-2);
   border: 0;
   border-radius: var(--ld-r-micro);
-  background: transparent;
-  color: var(--ld-muted);
+  background: var(--control-fill);
+  color: var(--ld-ink);
   font-family: var(--font-sans);
   font-size: var(--ld-fs-meta);
   font-weight: 500;
@@ -137,14 +133,8 @@
   transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
 }
 
-.landing-install-copy:hover {
-  background: var(--control-fill-hover);
-  color: var(--ld-ink);
-}
-
-.landing-install-copy-text:empty {
-  display: none;
-}
+.landing-install-copy:hover { background: var(--control-fill-hover); }
+.landing-install-copy-text:empty { display: none; }
 
 .landing-shot {
   margin: 0;
@@ -156,19 +146,11 @@
 }
 
 .landing-hero-media .landing-shot {
-  border-color: var(--ld-hairline);
+  border: 0;
+  border-radius: 0;
 }
 
-/* Frame the Up next decision in both the static and hydrated Home preview.
-   The tour and enlarged viewer retain the complete screenshot. */
-.landing-hero-media .landing-shot img {
-  transform: scale(2.1);
-  transform-origin: 32.5% 64%;
-}
-
-.landing-tour-card:hover .landing-shot {
-  border-color: var(--line-strong);
-}
+.landing-tour-card:hover .landing-shot { border-color: var(--line-strong); }
 
 .landing-shot > img,
 .landing-shot-trigger img {
@@ -177,14 +159,13 @@
   height: auto;
 }
 
-/* Supported Agent Runtimes showcase */
-
+/* Supported Agent Runtimes */
 .landing-runtimes {
   display: flex;
   flex-direction: column;
   gap: var(--sp-4);
-  margin-top: var(--sp-7);
-  padding-top: var(--sp-6);
+  margin-top: var(--sp-6);
+  padding-top: var(--sp-5);
   border-top: var(--hairline-soft);
 }
 
@@ -213,7 +194,7 @@
 .landing-runtimes-list {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: var(--sp-3);
+  gap: var(--sp-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -230,11 +211,6 @@
   border-radius: var(--ld-r-control);
   background: var(--ld-surface);
   color: var(--ld-ink);
-  transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
-}
-
-.landing-runtime-item:hover {
-  border-color: var(--line-strong);
 }
 
 .landing-runtime-mark {
@@ -244,9 +220,7 @@
   color: var(--ld-ink);
 }
 
-.landing-runtime-glyph {
-  display: block;
-}
+.landing-runtime-glyph { display: block; }
 
 .landing-runtime-name {
   min-width: 0;
@@ -258,23 +232,24 @@
   text-wrap: balance;
 }
 
-/* Hero product highlights strip */
-
+/* Calm highlight list inside the stage rail */
 .landing-highlights {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--sp-6);
-  margin: var(--sp-6) 0 0;
-  padding: var(--sp-6) 0 0;
-  border-top: var(--hairline-soft);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  margin: 0;
+  padding: 0;
   list-style: none;
 }
 
-.landing-highlight-icon {
-  display: inline-grid;
-  place-items: center;
-  flex-shrink: 0;
-  color: var(--ld-muted);
+.landing-highlight {
+  padding-bottom: var(--sp-4);
+  border-bottom: var(--hairline-soft);
+}
+
+.landing-highlight:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
 }
 
 .landing-highlight-title {
@@ -282,7 +257,6 @@
   font-size: var(--ld-fs-ui);
   font-weight: 600;
   line-height: var(--leading-subheading);
-  letter-spacing: var(--track-title);
   color: var(--ld-ink);
 }
 
@@ -290,6 +264,6 @@
   margin: 0;
   font-size: var(--ld-fs-meta);
   line-height: var(--leading-reading);
-  color: var(--ld-body);
+  color: var(--ld-muted);
   text-wrap: pretty;
 }

@@ -21,6 +21,12 @@
   user-select: none;
 }
 
+/* Framed sheet (light): rail and top frame share one seamless mineral-stone
+   ground; the work sheet inset beside it carries the crisp structural edge. */
+html[data-theme="light"] .sidenav-panel {
+  border-right-color: transparent;
+}
+
 .sidenav-panel[data-expanded="true"],
 .sidenav-panel[data-expanded="true"] .sidenav-nav,
 .sidenav-panel[data-expanded="true"] .sidenav-group {

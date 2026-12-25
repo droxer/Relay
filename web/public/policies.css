@@ -1,29 +1,29 @@
 @font-face {
-  font-family: "Space Grotesk";
+  font-family: "Bricolage Grotesque";
   src: url("/space-grotesk.woff2") format("woff2");
-  font-weight: 300 700;
+  font-weight: 400 700;
   font-display: swap;
 }
 :root {
   color-scheme: light dark;
-  --ink: #111214;
-  --muted: #565b63;
-  --line: #d9dce0;
-  --accent: #7a4e2d;
-  background: #f8f9fa;
+  --ink: #141416;
+  --muted: #505259;
+  --line: #dcdad4;
+  --accent: #b11226;
+  background: #f3f2ef;
   color: var(--ink);
-  font: 100%/1.65 "Space Grotesk", Arial, "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  font: 100%/1.65 "Bricolage Grotesque", Arial, "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
 }
 :root:lang(zh-TW) {
-  font-family: "Space Grotesk", Arial, "Helvetica Neue", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  font-family: "Bricolage Grotesque", Arial, "Helvetica Neue", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    background: #141517;
-    --ink: #f5f6f8;
-    --muted: #b3b8c0;
-    --line: #36383d;
-    --accent: #d4a077;
+    background: #0e0e11;
+    --ink: #f4f4f6;
+    --muted: #b3b5be;
+    --line: #2b2b33;
+    --accent: #ff7a85;
   }
 }
 body { margin: auto; max-width: 43rem; padding: 0 6vw 3rem; }

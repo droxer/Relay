@@ -1,12 +1,28 @@
 .home-page {
   --home-completed: var(--ok);
-  --home-data-hue: var(--tag-2);
+  --home-data-hue: var(--brand-lead);
   display: flex;
   min-width: 0;
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
   background: var(--surface-sheet);
+}
+
+/* Framed sheet (light): lift the Home canvas onto a crisp white sheet inset
+   from the warm mineral-stone frame with a hairline border and no shadow. */
+html[data-theme="light"] .home-page {
+  margin: var(--sp-2) var(--sp-2) var(--sp-2) 0;
+  border: var(--hairline);
+  border-radius: var(--r-sheet);
+}
+
+@media (max-width: 820px) {
+  html[data-theme="light"] .home-page {
+    margin: 0;
+    border-width: 0;
+    border-radius: 0;
+  }
 }
 
 .home-page [data-stage="done"] { --home-stage: var(--ok-mark); }
@@ -76,7 +92,7 @@
 .home-board {
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-  gap: var(--sp-6) var(--sp-7);
+  gap: var(--sp-5);
   align-items: start;
 }
 
@@ -91,22 +107,22 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: var(--sp-3);
+  gap: var(--sp-5);
 }
 
 .home-board .home-card {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
+  border: var(--hairline);
+  border-radius: var(--r-3);
+  background: var(--surface-1);
 }
 
 .home-board .home-card-header {
-  border-bottom: var(--hairline);
-  padding: var(--sp-3) 0 var(--sp-2);
+  border-bottom: var(--hairline-soft);
+  padding: var(--sp-4) var(--sp-5) var(--sp-3);
 }
 
 .home-board .home-card-empty {
-  padding: var(--sp-2) 0 var(--sp-4);
+  padding: var(--sp-4) var(--sp-5);
 }
 
 .home-card {

@@ -5,6 +5,6 @@ import path from "node:path";
 export const dynamic = "force-static";
 
 export function GET(): Response {
-  const font = readFileSync(path.join(process.cwd(), "src/app/fonts/SpaceGrotesk-Variable-Latin.woff2"));
+  const font = readFileSync(path.join(process.cwd(), "src/app/fonts/BricolageGrotesque-Variable-Latin.woff2"));
   return new Response(font, { headers: { "Content-Type": "font/woff2" } });
 }
