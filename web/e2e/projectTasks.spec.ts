@@ -197,6 +197,10 @@ const projectViews = [
 for (const [mobile, theme] of projectViews) {
   const view = `${mobile ? "mobile" : "desktop"}-${theme}`;
   test(`project tabs and issues board (${view})`, { tag: "@visual" }, async ({ page }) => {
+    // Visits four tabs, audits accessibility, captures snapshots and reloads a Task deep link.
+    test.slow();
+    // Hosted runners can hydrate a cold Project route after the document loads.
+    const startupTimeout = 15_000;
     await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
     const stamp = "2026-09-01T00:00:00Z";
     const project = { id: "launch", name: "Autumn launch", description: "Ship the autumn release: landing page, pricing, and notes.",
@@ -259,7 +263,7 @@ for (const [mobile, theme] of projectViews) {
     const checkCss = await measureCss(page, "project");
     await page.goto("/projects/launch");
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-    await expect(page.getByRole("tab", { name: "Dashboard", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", { name: "Dashboard", exact: true })).toHaveAttribute("aria-selected", "true", { timeout: startupTimeout });
     const progress = page.getByRole("group", { name: "Task summary", exact: true });
     await expect(progress).toBeVisible();
     await expect(page.getByRole("heading", { name: "Flow", exact: true })).toHaveCount(0);
@@ -386,8 +390,8 @@ for (const [mobile, theme] of projectViews) {
     // A deep link to a record's tab lands on the same drawer; the retired
     // "workspace" id resolves to the Files tab.
     await page.goto("/projects/launch?task=task_0abcdef&recordTab=workspace");
+    await expect(page.getByRole("tab", { name: "Files", exact: true })).toHaveAttribute("aria-selected", "true", { timeout: startupTimeout });
     await expect(page).toHaveURL(/\/projects\/launch\?task=task_0abcdef&recordTab=artifacts$/);
-    await expect(page.getByRole("tab", { name: "Files", exact: true })).toHaveAttribute("aria-selected", "true");
   });
 }
 
