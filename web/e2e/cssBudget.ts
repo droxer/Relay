@@ -29,6 +29,7 @@ export async function measureCss(page: Page, route: keyof typeof limitsKiB) {
     const css = sheets.join("\n");
     // These signed-in views start without public screens or an avatar editor.
     const inactive = [".adm-grouped-list{", ".login-screen{", ".landing-cap-grid{", ".landing-footer{", ".preset-avatar-grid{"];
+    if (route === "home" || route === "composer") inactive.push(".sec-shell{");
     if (route === "composer") {
       inactive.push(".project-manager-line{", ".manager-proposal{", ".workspace-skeleton{");
       inactive.push(".agent-stream{", ".run-receipt{", ".next-steps{", ".direct-delegation{", ".queued-run{", ".recovery-panel{");

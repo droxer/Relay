@@ -26,7 +26,6 @@
 @import "./command.css" layer(relay);
 @import "./notifications.css" layer(relay);
 @import "./dialog.css" layer(relay);
-@import "./section-rail.css" layer(relay);
 @import "./admin-v2-drawers.css" layer(relay);
 @import "./mobile-overlays.css" layer(relay);
 @import "./more-sheet.css" layer(relay);
