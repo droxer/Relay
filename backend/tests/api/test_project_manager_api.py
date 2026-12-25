@@ -1033,3 +1033,28 @@ def test_goal_proposal_edits_are_atomic_and_retryable(managed_env):
     assert build["prerequisiteTaskIds"] == [design["id"]]
     assert test["prerequisiteTaskIds"] == [build["id"]]
     assert applied.json()["proposal"]["operations"][2]["after"] == ["build"]
+
+
+def test_unaddressed_follow_up_reaches_current_private_bot(setup_env):
+    app, client, node, project, *_ = setup_env
+    _ready(app, node)
+    url = f"/api/v1/projects/{project['id']}/manager"
+    profile = {"displayName": "Atlas", "executorKind": "codex", "defaultRole": "planner"}
+    first = client.put(url, json={"expectedVersion": project["version"], "agent": profile}).json()["project"]
+    thread = client.post(f"{url}/conversation").json()["threadId"]
+
+    def send(text, bot_id):
+        response = client.post(f"/api/v1/threads/{thread}/messages", json={
+            "text": text, "intent": "accomplish", "idempotencyKey": text,
+        })
+        assert response.status_code == 202, response.text
+        command = _take_command(app, node)
+        assert command["logicalAgentId"] == bot_id
+        assert command["state"]["project_manager"]["projectId"] == project["id"]
+        _complete(app, node, command, thread)
+
+    send("Status", first["botAgentId"])
+    removed = client.put(url, json={"expectedVersion": first["version"], "agent": None}).json()["project"]
+    current = client.put(url, json={"expectedVersion": removed["version"], "agent": profile}).json()["project"]
+    assert current["botAgentId"] != first["botAgentId"]
+    send("Continue", current["botAgentId"])

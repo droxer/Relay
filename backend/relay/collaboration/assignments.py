@@ -7,6 +7,7 @@ from typing import Any
 from ..core.computer_identity import computer_id
 from ..core.ids import new_database_id
 from ..core.models import AGENT_ROLE_LEVELS
+from ..core.project_roles import private_bot
 from ..agents.location import agent_computer_ids
 from ..agents.routing import (
     persist_legacy_session_computer_id,
@@ -108,13 +109,12 @@ class AssignmentsMixin(ConductorState):
         room: list[str],
         required_node_id: str,
         daemon_nodes: list[dict[str, Any]],
+        *,
+        project: dict[str, Any] | None = None,
     ) -> None:
-        """An agent may only be mentioned into a thread from its own computer.
+        """Reject newcomers on another Computer before generic placement resolution.
 
-        Generic placement resolution reports this as `workspace_unavailable`,
-        which reads as a transient runtime problem. A mention that names an
-        agent living on another computer is a permanent, explainable mistake, so
-        it gets its own code for the composer to render.
+        This distinguishes a wrong recipient from a transient workspace outage.
         """
         newcomers = [
             item["agentId"]
@@ -130,7 +130,9 @@ class AssignmentsMixin(ConductorState):
             nodes_by_id.get(required_node_id) or {"id": required_node_id}
         )
         for agent_id in newcomers:
-            agent = {**(self.ctx.agent_store.get_agent(agent_id) or {}), "id": agent_id}
+            agent = private_bot(project, agent_id) or {
+                **(self.ctx.agent_store.get_agent(agent_id) or {}), "id": agent_id,
+            }
             if required_computer_id in agent_computer_ids(
                 agent,
                 placement_store=self.ctx.agent_placement_store,
