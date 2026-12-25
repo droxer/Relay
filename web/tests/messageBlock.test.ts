@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import type { TFunction } from "i18next";
 
-import { hasTurnSeparator, isGroupedContinuation, phaseDividerLabel, projectMessages, ProjectMessagesAccumulator, type DerivedMessage } from "../src/lib/projectMessages.js";
+import { hasTurnSeparator, isGroupedContinuation, phaseDividerLabel, projectMessages, ProjectMessagesAccumulator, turnSeparatorKind, type DerivedMessage } from "../src/lib/projectMessages.js";
 import {
   buildExecutorDisplayNameMap,
   buildLogicalAgentNameMap,
@@ -1445,5 +1445,22 @@ describe("hasTurnSeparator", () => {
     ];
     assert.equal(hasTurnSeparator(messages, 2), false);
     assert.equal(hasTurnSeparator(messages, 3), true);
+  });
+
+  it("classifies round, multi-agent, and intra-round turn separators distinctly", () => {
+    const messages: DerivedMessage[] = [
+      userMsg("u1"),
+      agentMsg("a1", "agt_ada"),
+      agentMsg("a2", "agt_ada"),
+      agentMsg("a3", "agt_ada", "report_reminder"),
+      userMsg("u2"),
+      agentMsg("a4", "agt_ada"),
+    ];
+    assert.equal(turnSeparatorKind(messages, 0), null);
+    assert.equal(turnSeparatorKind(messages, 1), "intra");
+    assert.equal(turnSeparatorKind(messages, 2, { grouped: true }), null);
+    assert.equal(turnSeparatorKind(messages, 3, { grouped: false }), "agent");
+    assert.equal(turnSeparatorKind(messages, 4), "round");
+    assert.equal(turnSeparatorKind(messages, 5), "intra");
   });
 });

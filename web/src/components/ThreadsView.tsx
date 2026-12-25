@@ -52,7 +52,7 @@ import { useTaskStatusActions } from "../hooks/useTaskStatusActions";
 import { TaskStatusTimeline } from "./TaskStatusTimeline";
 import { TaskActionBar, taskNeedsAction } from "./TaskActionBar";
 import { directDelegations, placeDelegations } from "../lib/directDelegations";
-import { handoffSource, hasTurnSeparator, isGroupedContinuation, phaseDividerLabel, type DerivedMessage } from "../lib/projectMessages";
+import { handoffSource, isGroupedContinuation, phaseDividerLabel, turnSeparatorKind, type DerivedMessage } from "../lib/projectMessages";
 import { parseAutomationOpening } from "../lib/automationOpening";
 import { threadOriginIndex } from "../lib/threads";
 import { threadPanelLayout } from "../lib/threadPanel";
@@ -950,7 +950,7 @@ export function ThreadsView({
                     from: logicalAgentNames[transfer.from] ?? t("delegation.requester"),
                     to: logicalAgentNames[transfer.to] ?? t("delegation.delegate"),
                   }) : transfer === null ? null : phaseDividerLabel(displayMessages, i, t);
-                  const showTurnSeparator = !phaseLabel && hasTurnSeparator(displayMessages, i, { grouped });
+                  const separatorKind = !phaseLabel ? turnSeparatorKind(displayMessages, i, { grouped }) : null;
                   const source = transfer === null ? undefined : handoffSource(displayMessages, i);
                   const isHandoff = !!transfer || source !== undefined;
                   const PhaseIcon = msg.kind === "agent" && isHandoff ? ActionRoute : null;
@@ -968,8 +968,8 @@ export function ThreadsView({
                             {phaseLabel}
                           </span>
                         </div>
-                      ) : showTurnSeparator ? (
-                        <hr className="transcript-turn-separator" aria-hidden="true" />
+                      ) : separatorKind ? (
+                        <hr className="transcript-turn-separator" data-kind={separatorKind} aria-hidden="true" />
                       ) : null}
                       {handoffPlacement?.position === "before" && i === handoffPlacement.index ? handoffStatusNode : null}
                       {placedDelegations.beforeByMessageId.get(msg.id)?.map(renderDelegation)}
