@@ -74,30 +74,6 @@
     padding-inline-end: 0;
   }
 
-  .team-handoff {
-    grid-template-columns: var(--avatar-md) calc(var(--thread-rail-w) - var(--avatar-md) - var(--sp-3)) minmax(0, 1fr);
-    column-gap: var(--sp-3);
-  }
-
-  .rail-node.rail-node-agent.team-handoff-node {
-    grid-column: 1;
-    grid-row: 1;
-    width: var(--avatar-md);
-    height: var(--avatar-md);
-  }
-
-  .team-handoff-elapsed {
-    grid-column: 2;
-    grid-row: 1;
-    justify-self: start;
-  }
-
-  .team-handoff-label {
-    grid-column: 3;
-    grid-row: 1;
-    margin-inline-start: var(--sp-2);
-  }
-
   .msg-system {
     grid-template-columns: var(--thread-rail-w) minmax(0, 1fr);
     column-gap: var(--sp-5);
@@ -126,7 +102,30 @@
     max-width: none;
   }
 
-  :is(.transcript-handoff, .queued-run, .manager-proposal) {
-    margin-inline-start: calc(var(--thread-rail-w) + var(--sp-5));
+  /* Two-tier ledger separation: intra-round User->Agent gets a quiet soft
+     hairline aligned to the content track so the left rail stays bound to the
+     exchange while the right track separates prompt from reply. */
+  .transcript-turn-separator[data-kind="intra"] {
+    display: block;
+    margin: calc(var(--sp-4) - var(--sp-7)) 0 calc(var(--sp-4) - var(--sp-7)) calc(var(--thread-rail-w) + var(--sp-5));
+    background: var(--line-2);
+  }
+
+  /* Grouped continuations keep no horizontal rule so they stay bound to the
+     same speaker, with a 16px rhythm and a quiet left-rail continuation tick. */
+  .msg-agent + .msg-agent.grouped,
+  .transcript-turn:has(> .msg-agent):not(:has(> .manager-proposal)) + .transcript-turn:not(:has(> .transcript-phase)) > .msg-agent.grouped {
+    margin-top: calc(var(--sp-4) - var(--sp-7));
+  }
+
+  .msg-agent.grouped::before {
+    content: "";
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    width: var(--sp-3);
+    height: var(--stroke-w);
+    margin-top: var(--sp-3);
+    background: var(--line-1);
   }
 }

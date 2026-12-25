@@ -144,24 +144,39 @@ export function phaseDividerLabel(
   return handoffSource(messages, index) ? t("transcript.phase_handoff") : null;
 }
 
-/** Whether a quiet hairline separator should sit above `messages[index]`:
- *  starts a new round (any non-live user turn after the first) or separates
- *  distinct non-grouped turns from the same agent when no Handoff divider is
- *  shown, while keeping a user prompt paired with the agent reply beneath it. */
+export type TurnSeparatorKind = "round" | "agent" | "intra";
+
+/** Classify the structural divider above `messages[index]`:
+ *  - `"round"`: starts a new round (any non-live user turn after the first)
+ *  - `"agent"`: separates distinct non-grouped agent turns without a Handoff divider
+ *  - `"intra"`: separates a user prompt from the agent reply answering it (rendered
+ *    as an indented content-track hairline only in the wide two-track workbench) */
+export function turnSeparatorKind(
+  messages: DerivedMessage[],
+  index: number,
+  options?: { grouped?: boolean },
+): TurnSeparatorKind | null {
+  if (index <= 0) return null;
+  const message = messages[index];
+  if (!message || message.kind === "system") return null;
+  const prev = previousTranscriptTurn(messages, index);
+  if (!prev) return null;
+  if (message.kind === "user") return message.live ? null : "round";
+  if (options?.grouped) return null;
+  if (handoffSource(messages, index)) return null;
+  if (prev.kind === "agent") return "agent";
+  if (prev.kind === "user") return "intra";
+  return null;
+}
+
+/** Whether a full-width round or multi-agent hairline sits above `messages[index]`. */
 export function hasTurnSeparator(
   messages: DerivedMessage[],
   index: number,
   options?: { grouped?: boolean },
 ): boolean {
-  if (index <= 0) return false;
-  const message = messages[index];
-  if (!message || message.kind === "system") return false;
-  const prev = previousTranscriptTurn(messages, index);
-  if (!prev) return false;
-  if (message.kind === "user") return !message.live;
-  if (options?.grouped) return false;
-  if (handoffSource(messages, index)) return false;
-  return prev.kind === "agent";
+  const kind = turnSeparatorKind(messages, index, options);
+  return kind === "round" || kind === "agent";
 }
 
 // A JSONL line carrying an agent-protocol envelope. Used to place an agent log

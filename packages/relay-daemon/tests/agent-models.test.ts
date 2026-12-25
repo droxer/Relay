@@ -59,28 +59,28 @@ anthropic   claude-haiku-4-5            200K     64K      yes       yes
 openai      gpt-5                       400K     128K     yes       yes
 `;
 
-describe("agent model discovery", () => {
-  // Discovery reads the same endpoint environment as a real run. Pin vendor
-  // defaults rather than inheriting a developer's proxy from Relay's dotenv.
-  const vendorEndpoints = {
-    ANTHROPIC_BASE_URL: "https://api.anthropic.com",
-    OPENAI_BASE_URL: "https://api.openai.com/v1",
-  };
-  const savedEndpoints = new Map<string, string | undefined>();
-  beforeEach(() => {
-    for (const [key, value] of Object.entries(vendorEndpoints)) {
-      savedEndpoints.set(key, process.env[key]);
-      process.env[key] = value;
-    }
-  });
-  afterEach(() => {
-    for (const [key, value] of savedEndpoints) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
-    savedEndpoints.clear();
-  });
+// Discovery reads the same endpoint environment as a real run. Pin vendor
+// defaults rather than inheriting a developer's proxy from Relay's dotenv.
+const vendorEndpoints = {
+  ANTHROPIC_BASE_URL: "https://api.anthropic.com",
+  OPENAI_BASE_URL: "https://api.openai.com/v1",
+};
+const savedEndpoints = new Map<string, string | undefined>();
+beforeEach(() => {
+  for (const [key, value] of Object.entries(vendorEndpoints)) {
+    savedEndpoints.set(key, process.env[key]);
+    process.env[key] = value;
+  }
+});
+afterEach(() => {
+  for (const [key, value] of savedEndpoints) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+  savedEndpoints.clear();
+});
 
+describe("agent model discovery", () => {
   it("reads Claude's aliases from the --model option only", () => {
     assert.deepEqual(claudeHelpAliases(CLAUDE_HELP), ["fable", "opus", "sonnet"]);
     assert.deepEqual(claudeHelpAliases("Usage: claude"), []);

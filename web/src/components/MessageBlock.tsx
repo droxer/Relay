@@ -1,8 +1,10 @@
+import "../styles/features/message-actions.css";
 import "../styles/features/speaker-mark.css";
 import "../styles/features/user-message.css";
 import "../styles/features/chat-automation.css";
 import "../styles/features/message-images.css";
 import "../styles/features/chat.css";
+import "../styles/features/chat-workbench.css";
 import "../styles/features/artifact.css";
 import "../styles/features/workspace-dossier.css";
 import "../styles/features/run-receipt.css";

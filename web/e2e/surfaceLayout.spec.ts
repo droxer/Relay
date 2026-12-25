@@ -999,6 +999,7 @@ for (const touch of [false, true]) {
     await expect(role).toBeInViewport({ ratio: 1 });
     await expect(model).toBeHidden();
     const options = page.locator("summary").getByText("More options", { exact: true });
+    await options.scrollIntoViewIfNeeded();
     await expect(options).toBeInViewport({ ratio: 1 });
     await role.click();
     await page.getByRole("option", { name: "Software Engineer", exact: true }).click();
@@ -1605,23 +1606,30 @@ test("wide desktop threads use the 1280px editorial workbench stage and collapse
   const page = await openPage(browser, "/threads/review-thread", false, {
     "relay-web.sidenavExpanded": "false",
   }, {
+    taskGoal: "Verify key cutover behavior across worker pools.",
     events: [
-      { id: "e0", type: "user.message", sessionId: "review-thread", timestamp: stamp, text: "Verify key cutover behavior across worker pools." },
       { id: "e1", type: "agent.started", sessionId: "review-thread", timestamp: stamp, runId: "run-1", agent: "claude", mode: "action" },
       { id: "e2", type: "agent.output", sessionId: "review-thread", timestamp: stamp, runId: "run-1", agent: "claude", stream: "stdout", text: wideReply },
       { id: "e3", type: "agent.completed", sessionId: "review-thread", timestamp: stamp, runId: "run-1", agent: "claude", status: "completed" },
+      { id: "e4", type: "agent.started", sessionId: "review-thread", timestamp: stamp, runId: "run-2", agent: "claude", mode: "action" },
+      { id: "e5", type: "agent.output", sessionId: "review-thread", timestamp: stamp, runId: "run-2", agent: "claude", stream: "stdout", text: "The worker pools accept both keys." },
+      { id: "e6", type: "agent.completed", sessionId: "review-thread", timestamp: stamp, runId: "run-2", agent: "claude", status: "completed" },
+      { id: "e7", type: "user.message", sessionId: "review-thread", timestamp: stamp, text: "Now check the rollback path." },
     ],
   });
 
   // Wide desktop: #chat-panel >= 900px switches into the two-track editorial workbench.
   await page.setViewportSize({ width: 1920, height: 1000 });
   const userRail = page.locator(".msg-user .msg-user-rail").first();
+  const intraRule = page.locator('.transcript-turn-separator[data-kind="intra"]').first();
   await expect(userRail).toBeVisible();
+  await expect(intraRule).toBeVisible();
   await expect(page.locator(".msg-agent .md-fence")).toBeVisible();
   const wide = await page.evaluate(() => {
     const inner = document.querySelector(".transcript-inner")!.getBoundingClientRect();
     const railBox = document.querySelector(".msg-user .msg-user-rail")!.getBoundingClientRect();
     const userBody = document.querySelector(".msg-user .turn-body")!.getBoundingClientRect();
+    const intraBox = document.querySelector('.transcript-turn-separator[data-kind="intra"]')!.getBoundingClientRect();
     const agentAvatar = document.querySelector(".msg-agent .rail-node-agent")!.getBoundingClientRect();
     const agentSpeaker = document.querySelector(".msg-agent .msg-speaker")!.getBoundingClientRect();
     const agentBody = document.querySelector(".msg-agent .turn-body")!.getBoundingClientRect();
@@ -1631,6 +1639,7 @@ test("wide desktop threads use the 1280px editorial workbench stage and collapse
       innerWidth: inner.width,
       userRailRight: railBox.right,
       userBodyLeft: userBody.left,
+      intraLeft: intraBox.left,
       agentAvatarWidth: Math.round(agentAvatar.width),
       agentAvatarRight: agentAvatar.right,
       agentSpeakerLeft: agentSpeaker.left,
@@ -1645,10 +1654,39 @@ test("wide desktop threads use the 1280px editorial workbench stage and collapse
   // Avatar steps down to --avatar-md (32px) with crisp separation from the speaker label.
   expect(wide.agentAvatarWidth).toBe(32);
   expect(wide.agentSpeakerLeft - wide.agentAvatarRight).toBeGreaterThanOrEqual(10);
-  // Speaker rail sits cleanly left of the shared vertical reading axis.
+  // Speaker rail sits cleanly left of the shared vertical reading axis, and the
+  // intra-round hairline aligns flush with the content track.
   expect(wide.userRailRight).toBeLessThan(wide.userBodyLeft);
   expect(wide.agentSpeakerRight).toBeLessThan(wide.agentBodyLeft);
   expect(Math.abs(wide.userBodyLeft - wide.agentBodyLeft)).toBeLessThanOrEqual(2);
+  expect(Math.abs(wide.intraLeft - wide.agentBodyLeft)).toBeLessThanOrEqual(2);
+  const roundRule = page.locator('.transcript-turn-separator[data-kind="round"]');
+  const continuation = page.locator(".msg-agent.grouped");
+  await expect(roundRule).toBeVisible();
+  await expect(continuation).toBeVisible();
+  const separation = await page.evaluate(() => {
+    const round = document.querySelector('.transcript-turn-separator[data-kind="round"]')!;
+    const grouped = document.querySelector(".msg-agent.grouped")!;
+    const first = document.querySelector(".msg-agent")!;
+    const prompt = document.querySelectorAll(".msg-user")[1];
+    const tick = getComputedStyle(grouped, "::before");
+    return {
+      roundHeight: round.getBoundingClientRect().height,
+      roundAbove: round.getBoundingClientRect().top - grouped.getBoundingClientRect().bottom,
+      roundBelow: prompt.getBoundingClientRect().top - round.getBoundingClientRect().bottom,
+      groupedGap: grouped.getBoundingClientRect().top - first.getBoundingClientRect().bottom,
+      tickWidth: parseFloat(tick.width),
+      tickHeight: parseFloat(tick.height),
+      tickContent: tick.content,
+    };
+  });
+  expect(separation.roundHeight).toBe(1);
+  expect(separation.roundAbove).toBeCloseTo(32, 0);
+  expect(separation.roundBelow).toBeCloseTo(20, 0);
+  expect(separation.groupedGap).toBeCloseTo(16, 0);
+  expect(separation.tickWidth).toBe(12);
+  expect(separation.tickHeight).toBe(1);
+  expect(separation.tickContent).toBe('""');
   // Wide technical blocks expand beyond the capped prose reading measure.
   expect(wide.fenceWidth).toBeGreaterThan(wide.proseWidth + 100);
   expect(await columnOverhang(page)).toBeLessThanOrEqual(0);
@@ -1656,11 +1694,13 @@ test("wide desktop threads use the 1280px editorial workbench stage and collapse
   // 1440px laptop with collapsed nav (#chat-panel ~1016px >= 900px) also keeps the two-track workbench.
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(userRail).toBeVisible();
+  await expect(intraRule).toBeVisible();
   expect(await columnOverhang(page)).toBeLessThanOrEqual(0);
 
   // Below the 900px chat-panel container tier (e.g., 1160px viewport with 56 + 301 rails -> ~800px panel): collapses cleanly.
   await page.setViewportSize({ width: 1160, height: 900 });
   await expect(userRail).toBeHidden();
+  await expect(intraRule).toBeHidden();
   expect(await columnOverhang(page)).toBeLessThanOrEqual(0);
   await page.context().close();
 });

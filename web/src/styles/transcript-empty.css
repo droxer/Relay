@@ -1,0 +1,29 @@
+.transcript-empty {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-5);
+  text-align: center;
+  color: var(--ink-1);
+}
+
+.transcript-empty > * {
+  animation: rise var(--t-slow) var(--ease) both;
+  --rise-from: var(--rise-sm);
+}
+
+.transcript-empty > :nth-child(2) { animation-delay: calc(var(--t-stagger) * 2); }
+
+.transcript-empty-mark {
+  display: grid;
+  place-items: center;
+}
+
+.transcript-empty-title {
+  margin: 0;
+  font: var(--type-display);
+  letter-spacing: var(--type-display-track);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
