@@ -1,21 +1,41 @@
-/* ---------- 2. How it works: 3 concise steps ------------------------- */
+/* ---------- 2. How it works: Quiet proportional stage bar ------------ */
 
 .landing-steps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--sp-6);
+  display: flex;
+  gap: var(--sp-3);
   margin: var(--sp-6) 0 0;
-  padding: var(--sp-6) 0 0;
-  border-top: var(--hairline-soft);
+  padding: 0;
   list-style: none;
 }
 
-.landing-step-index,
-.landing-cap-label {
-  font-family: var(--font-mono);
-  font-size: var(--ld-fs-meta);
-  letter-spacing: var(--type-code-track);
-  color: var(--ld-muted);
+.landing-step,
+.landing-tour-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.landing-step-1 { flex: 1.4 1 0; }
+.landing-step-2 { flex: 3.6 1 0; }
+.landing-step-3 { flex: 2.0 1 0; }
+
+.landing-step-bar {
+  display: flex;
+  align-items: flex-end;
+  min-height: 6.5rem;
+  padding: var(--sp-4) var(--sp-5);
+  border-radius: var(--ld-r-control);
+  border: var(--hairline-soft);
+  background: var(--ld-surface);
+}
+
+.landing-step-1 .landing-step-bar {
+  border-top: 2px solid var(--signature);
+}
+
+.landing-step-2 .landing-step-bar {
+  background: var(--surface-2);
 }
 
 .landing-step-body,
@@ -30,23 +50,53 @@
   text-wrap: pretty;
 }
 
-/* ---------- 3. Workflows, Delegation, MCP & Channels ----------------- */
+/* ---------- 3. Capabilities: Hardware craft photo + structured grid -- */
+
+.landing-features-split {
+  display: grid;
+  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
+  gap: clamp(var(--sp-6), 4vw, var(--sp-8));
+  align-items: start;
+}
+
+.landing-shaped-media {
+  overflow: hidden;
+  border: var(--hairline-soft);
+  border-radius: var(--ld-r-panel);
+  background: var(--ld-surface);
+  aspect-ratio: 4 / 5;
+}
+
+.landing-shaped-media img,
+.landing-about-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 
 .landing-cap-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--sp-6);
+  gap: var(--sp-5);
 }
 
 .landing-cap-card {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-5);
+  gap: var(--sp-4);
   min-width: 0;
-  padding: var(--sp-6);
+  padding: var(--sp-5);
   border: var(--hairline-soft);
   border-radius: var(--ld-r-panel);
   background: var(--ld-surface);
+}
+
+.landing-cap-label {
+  font-family: var(--font-mono);
+  font-size: var(--ld-fs-meta);
+  letter-spacing: var(--type-code-track);
+  color: var(--ld-muted);
 }
 
 .landing-cap-flow {
@@ -63,7 +113,7 @@
 }
 
 .landing-cap-scenarios {
-  padding-top: var(--sp-4);
+  padding-top: var(--sp-3);
   border-top: var(--hairline-soft);
 }
 
@@ -89,19 +139,12 @@
   text-wrap: pretty;
 }
 
-/* ---------- 4. Product tour: 2x2 grid -------------------------------- */
+/* ---------- 4. Product tour: Balanced 2x2 showcase ------------------- */
 
 .landing-tour-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--sp-7) var(--sp-6);
-}
-
-.landing-tour-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
-  min-width: 0;
 }
 
 .landing-tour-copy {
@@ -110,16 +153,37 @@
   gap: var(--sp-1-5);
 }
 
-/* ---------- 4. Principles & Open Source ------------------------------ */
+/* ---------- 5. Control & Open Source: Calm inset panel --------------- */
+
+.landing-about-panel {
+  border: var(--hairline-soft);
+  border-radius: var(--ld-r-panel);
+  background: var(--ld-surface);
+  padding: clamp(var(--sp-6), 4vw, var(--sp-8));
+}
 
 .landing-about-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-  gap: var(--sp-8);
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  gap: clamp(var(--sp-6), 4vw, var(--sp-8));
   align-items: start;
 }
 
 .landing-principles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  min-width: 0;
+}
+
+.landing-about-photo {
+  overflow: hidden;
+  border: var(--hairline-soft);
+  border-radius: var(--ld-r-control);
+  aspect-ratio: 16 / 10;
+}
+
+.landing-about-right {
   display: flex;
   flex-direction: column;
   gap: var(--sp-6);
@@ -129,7 +193,7 @@
 .landing-principles-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--sp-6);
+  gap: var(--sp-5);
   margin: 0;
 }
 
@@ -142,10 +206,8 @@
 .landing-oss-note {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-4);
+  gap: var(--sp-3);
   min-width: 0;
-  padding: var(--sp-6);
-  border: var(--hairline-soft);
-  border-radius: var(--ld-r-panel);
-  background: var(--ld-surface);
+  padding-top: var(--sp-5);
+  border-top: var(--hairline-soft);
 }

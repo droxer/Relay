@@ -14,7 +14,7 @@ export function orbitSvg(colors: readonly string[] = orbit.map(part => part.colo
 export function badgeSvg(colors?: readonly string[]) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Relay" shape-rendering="geometricPrecision">
   <title>Relay</title>
-  <style>@media (prefers-color-scheme: dark){rect{fill:#1c1d20}}</style>
+  <style>@media (prefers-color-scheme: dark){rect{fill:#17171c}}</style>
   <rect width="64" height="64" rx="14" fill="#ffffff"/>
   <g transform="translate(32 32) scale(.106) translate(-375 -362)">
 ${orbitSvg(colors)}

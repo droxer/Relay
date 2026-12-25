@@ -14,9 +14,7 @@
   margin-bottom: var(--sp-6);
 }
 
-.landing-section-head > .landing-inline-link {
-  align-self: flex-start;
-}
+.landing-section-head > .landing-inline-link { align-self: flex-start; }
 
 .landing-section-title {
   margin: 0;
@@ -37,7 +35,7 @@
   text-wrap: pretty;
 }
 
-/* ---------- 5. Closing CTA ------------------------------------------- */
+/* ---------- 6. Calm Closing CTA -------------------------------------- */
 
 .landing-cta-band {
   padding-bottom: var(--ld-section-gap);
@@ -49,8 +47,10 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-6);
-  padding-top: var(--sp-7);
-  border-top: var(--hairline-soft);
+  padding: clamp(var(--sp-6), 4vw, var(--sp-8));
+  border: var(--hairline);
+  border-radius: var(--ld-r-panel);
+  background: var(--ld-surface);
 }
 
 .landing-cta-copy {
@@ -66,7 +66,7 @@
   color: var(--ld-body);
 }
 
-/* ---------- Footer --------------------------------------------------- */
+/* ---------- 7. Footer ------------------------------------------------ */
 
 .landing-footer {
   border-top: var(--hairline-soft);
@@ -104,19 +104,23 @@
   transition: color var(--t-fast) var(--ease);
 }
 
-.landing-footer-link:hover {
-  color: var(--ld-ink);
-}
+.landing-footer-link:hover { color: var(--ld-ink); }
 
 @media (max-width: 1040px) {
-  .landing-cap-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--sp-5);
-  }
-
+  .landing-features-split,
   .landing-about-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--sp-6);
+  }
+
+  .landing-shaped-media {
+    max-height: 44svh;
+    aspect-ratio: 16 / 10;
+  }
+
+  .landing-cap-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-5);
   }
 }
 
@@ -129,15 +133,13 @@
   }
 
   .landing-steps {
-    grid-template-columns: minmax(0, 1fr);
+    flex-direction: column;
     gap: var(--sp-5);
   }
 
-  .landing-tour-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--sp-6);
-  }
+  .landing-step-bar { min-height: 4.5rem; }
 
+  .landing-tour-grid,
   .landing-principles-list {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--sp-5);
@@ -146,7 +148,8 @@
 
 @media (max-width: 480px) {
   .landing-cap-card,
-  .landing-oss-note {
+  .landing-about-panel,
+  .landing-cta-inner {
     padding: var(--sp-4);
   }
 }

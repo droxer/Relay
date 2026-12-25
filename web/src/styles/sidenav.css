@@ -152,7 +152,25 @@
   --nav-label-weight: 600;
   background: var(--action-soft);
   color: var(--ink-1);
-  box-shadow: var(--ring-hairline);
+}
+
+/* Data terminal signature: crisp 2px Relay crimson selection bar on the
+   active navigation item so the current destination reads unmistakably
+   without filling the rail with saturated pills. */
+.sidenav-panel .sidenav-btn.active::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: var(--sp-1-5);
+  bottom: var(--sp-1-5);
+  width: 2px;
+  border-radius: var(--r-full);
+  background: var(--signature);
+}
+
+html[data-theme="dark"] .sidenav-panel .sidenav-btn.active,
+html[data-theme="dark"] .sidenav-panel .sidenav-btn.active:hover {
+  background: transparent;
 }
 
 .sidenav-panel .sidenav-btn[data-nav="logout"]:hover {

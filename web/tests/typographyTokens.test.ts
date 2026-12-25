@@ -21,8 +21,8 @@ const readWebSource = (rel: string) => readStyleSource(path.join(repoRoot, "web"
 
 describe("local typography assets", () => {
   const VENDORED = [
-    ["SpaceGrotesk-Variable-Latin.woff2", "OFL-SpaceGrotesk.txt"],
-    ["SpaceMono-Regular-Latin.woff2", "OFL-SpaceMono.txt"],
+    ["BricolageGrotesque-Variable-Latin.woff2", "OFL-BricolageGrotesque.txt"],
+    ["IBMPlexMono-Regular-Latin.woff2", "OFL-IBMPlexMono.txt"],
   ] as const;
 
   it("ships each vendored face locally with its license", () => {
@@ -64,7 +64,7 @@ describe("local typography assets", () => {
       const code = readWebSource(file).replace(/\/\*[\s\S]*?\*\//g, "");
       assert.doesNotMatch(
         code,
-        /Geist|Switzer|JetBrains Mono|IBM Plex|Optimistic VF|Montserrat|Mona Sans|Noto Sans (?:SC |TC )?Variable|--font-app-cjk/,
+        /Geist|Switzer|JetBrains Mono|Space Grotesk|Space Mono|Optimistic VF|Montserrat|Mona Sans|Noto Sans (?:SC |TC )?Variable|--font-app-cjk/,
         `${file} still references a retired family`,
       );
     }
@@ -177,28 +177,28 @@ describe("application typography roles", () => {
     }
   });
 
-  it("wires Space Grotesk for the interface, Space Mono for technical text, CJK by language", () => {
+  it("wires Bricolage Grotesque for the interface, IBM Plex Mono for technical text, CJK by language", () => {
     const layout = readWebSource("app/layout.tsx");
     const palette = readWebSource("styles/tokens/palette.css");
 
     for (const [face, variable] of [
-      ["SpaceGrotesk-Variable-Latin.woff2", "--font-app-sans"],
-      ["SpaceMono-Regular-Latin.woff2", "--font-app-mono"],
+      ["BricolageGrotesque-Variable-Latin.woff2", "--font-app-sans"],
+      ["IBMPlexMono-Regular-Latin.woff2", "--font-app-mono"],
     ]) {
       assert.match(layout, new RegExp(`src:\\s*["']\\./fonts/${face.replace(/\./g, "\\.")}["']`));
       assert.match(layout, new RegExp(`variable:\\s*["']${variable}["']`));
     }
     assert.match(layout, /className=\{`\$\{appSans\.variable\} \$\{appMono\.variable\}`\}/);
 
-    // Space Grotesk, then Latin-only Arial/Helvetica Neue, then locale-selected
+    // Bricolage Grotesque, then Latin-only Arial/Helvetica Neue, then locale-selected
     // --font-cjk ahead of system-ui (so macOS/iOS system-ui cannot shadow
     // <html lang> CJK choices); the color-emoji faces close the stack.
     assert.match(
       palette,
-      /--font-sans:\s*var\(--font-app-sans\),\s*"Space Grotesk",\s*Arial,\s*"Helvetica Neue",\s*var\(--font-cjk\),\s*system-ui,/,
+      /--font-sans:\s*var\(--font-app-sans\),\s*"Bricolage Grotesque",\s*Arial,\s*"Helvetica Neue",\s*var\(--font-cjk\),\s*system-ui,/,
     );
     assert.match(palette, /--font-sans:[^;]*sans-serif,\s*"Apple Color Emoji",\s*"Segoe UI Emoji",\s*"Segoe UI Symbol",\s*"Noto Color Emoji";/);
-    assert.match(palette, /--font-mono:\s*var\(--font-app-mono\),\s*"Space Mono",\s*ui-monospace,[^;]*var\(--font-cjk\),\s*monospace;/);
+    assert.match(palette, /--font-mono:\s*var\(--font-app-mono\),\s*"IBM Plex Mono",\s*ui-monospace,[^;]*var\(--font-cjk\),\s*monospace;/);
     assert.match(palette, /--font-display:\s*var\(--font-sans\);/);
 
     // Simplified faces by default, Traditional under zh-TW / zh-Hant / zh-HK / zh-MO.

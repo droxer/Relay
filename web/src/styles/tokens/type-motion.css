@@ -94,20 +94,20 @@
 
   /* Families — two vendored faces, each injected by app/layout.tsx as a
      --font-app-* variable and subset to Latin:
-     - Space Grotesk (--font-app-sans, variable 300-700, with upstream ss05
-       serifed capital I baked into the cmap) carries every interface role:
-       titles, navigation, buttons, conversation text. --font-display is the
-       same stack, kept as a token so display roles stay addressable.
-     - Space Mono (--font-app-mono, Regular 400) is code, terminal output,
+     - Bricolage Grotesque (--font-app-sans, variable 400-700) carries every
+       interface and display role: titles, navigation, buttons, conversation
+       text. --font-display is the same stack, kept as a token so display roles
+       stay addressable.
+     - IBM Plex Mono (--font-app-mono, Regular 400) is code, terminal output,
        commands and logs.
      Latin-only fallbacks (Arial, "Helvetica Neue") precede --font-cjk, and
      system-ui follows it: on macOS/iOS, system-ui intercepts Han glyphs using
      the OS locale before CSS reaches --font-cjk, so keeping --font-cjk ahead
      of system-ui ensures <html lang> chooses the regional CJK faces. */
   --font-cjk: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC";
-  --font-sans: var(--font-app-sans), "Space Grotesk", Arial, "Helvetica Neue", var(--font-cjk), system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-sans: var(--font-app-sans), "Bricolage Grotesque", Arial, "Helvetica Neue", var(--font-cjk), system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
   --font-display: var(--font-sans);
-  --font-mono: var(--font-app-mono), "Space Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", var(--font-cjk), monospace;
+  --font-mono: var(--font-app-mono), "IBM Plex Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", var(--font-cjk), monospace;
 
   /* OpenType — the base feature recipe every face starts from. It is shared by
      Space Grotesk, Space Mono and the platform fallbacks, and each face
