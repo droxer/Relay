@@ -135,12 +135,19 @@ and exposes those two routes and `/healthz`. A separate process and a bounded
 database connection pool reduce competition with browser API requests and
 daemon command polls when output arrives in bursts. The deployed limit is four
 concurrent writes, one per Computer, with up to eight PostgreSQL connections.
-On overload the service returns a retryable `503` and the daemon can replay
-from its outbox.
+The service allows 30 seconds to read an upload across all chunks. This
+deadline ends before report processing so it cannot interrupt a database
+transaction. Overload and stalled uploads return `503` with `Retry-After: 1`.
+
+The Worker also returns a retryable `503` if the ingest origin redirects,
+cannot be reached, or lacks a valid HTTPS origin or edge secret binding.
+The daemon can replay from its outbox without forwarding a report to a
+redirect destination or adding load to the browser API.
 
 To return event and report writes to `relay-backend`, clear
 `DAEMON_INGEST_DOMAIN` and run `deploy/deploy.sh cloudflare`. The script removes
-the Worker route. Daemons continue using the same API URL. For rollout and
+the matching Worker route even if the ingest service has already been
+removed. Daemons continue using the same API URL. For rollout and
 origin checks, see the
 [deployment script reference](../../deploy/README.md#isolate-daemon-ingestion).
 

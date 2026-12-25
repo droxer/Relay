@@ -979,3 +979,85 @@ def test_receipt_retires_only_with_matching_generation_and_computer(tmp_path, wi
     assert second != generation
     release_at(reports_url, release, auth)
     assert accept() == second
+
+
+@pytest.fixture
+def ingest_app(tmp_path, monkeypatch):
+    from relay.app import create_app
+    from store_fixtures import sqlite_url
+
+    fixture(tmp_path)
+    monkeypatch.setenv("RELAY_DATABASE_URL", sqlite_url(tmp_path))
+    monkeypatch.setenv("RELAY_EDGE_SECRET", "a" * 64)
+    monkeypatch.setenv("RELAY_HTTP_ROLE", "daemon-ingest")
+    return create_app(tmp_path)
+
+
+@pytest.mark.parametrize("endpoint", ["events", "reports"])
+def test_ingest_stalled_upload_releases_slot(ingest_app, monkeypatch, endpoint):
+    import asyncio
+
+    import httpx
+
+    monkeypatch.setattr("relay.bootstrap.daemon_ingest._BODY_TIMEOUT_SECONDS", 0.02)
+    url = f"/api/v1/daemon-nodes/node/{endpoint}"
+    headers = {"X-Relay-Edge": "a" * 64, "Authorization": "Bearer secret", "Content-Type": "application/json"}
+
+    async def stalled():
+        yield b"{"
+        await asyncio.sleep(0.1)
+        yield b"}"
+
+    async def scenario():
+        transport = httpx.ASGITransport(app=ingest_app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test", headers=headers) as client:
+            response = await client.post(url, content=stalled())
+            assert response.status_code == 503
+            assert response.headers["retry-after"] == "1"
+            assert response.headers["cache-control"] == "no-store"
+            assert (await client.post(url, json={})).status_code == 400
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("with_report", [False, True])
+def test_ingest_rechecks_credentials_before_releasing_receipts(ingest_app, monkeypatch, with_report):
+    from unittest.mock import Mock
+
+    from fastapi.testclient import TestClient
+
+    registry = ingest_app.state.context.registry
+    monkeypatch.setattr(registry, "assert_node_event_authorized", Mock(side_effect=[None, PermissionError()]))
+    release = Mock()
+    monkeypatch.setattr(registry.daemon_store, "release_report_receipts", release)
+    payload = {"releases": [{"commandId": new_database_id(), "id": "a" * 64, "token": new_database_id()}]}
+    if with_report:
+        payload["reports"] = [{"body": "{}", "id": "b" * 64, "digest": sha256(b"{}").hexdigest()}]
+    with TestClient(ingest_app) as client:
+        response = client.post("/api/v1/daemon-nodes/node/reports", json=payload,
+                               headers={"X-Relay-Edge": "a" * 64, "Authorization": "Bearer secret"})
+        assert response.status_code == 401
+        release.assert_not_called()
+
+
+def test_ingest_rejects_malformed_json_without_releasing_receipts(ingest_app, monkeypatch):
+    import json
+    from unittest.mock import Mock
+
+    from fastapi.testclient import TestClient
+
+    release = Mock()
+    monkeypatch.setattr(ingest_app.state.context.registry.daemon_store, "release_report_receipts", release)
+    url = "/api/v1/daemon-nodes/node/reports"
+    headers = {"X-Relay-Edge": "a" * 64, "Authorization": "Bearer secret", "Content-Type": "application/json"}
+    deep = "[" * 5000 + "]" * 5000
+    with TestClient(ingest_app) as client:
+        for content in (b'{"reports":"\xff"}', '{"reports":' + deep + '}'):
+            assert client.post(url, headers=headers, content=content).status_code == 400
+        for body in (deep, "\ud800"):
+            report = {"id": "b" * 64, "digest": sha256(body.encode(errors="replace")).hexdigest(), "body": body}
+            payload = {"reports": [report], "releases": [
+                {"commandId": new_database_id(), "id": "a" * 64, "token": new_database_id()},
+            ]}
+            assert client.post(url, headers=headers, content=json.dumps(payload)).status_code == 400
+        release.assert_not_called()

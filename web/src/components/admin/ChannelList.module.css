@@ -181,6 +181,14 @@
     font: var(--type-body);
   }
 
+  @media (max-width: 1040px) {
+    .directoryHead,
+    .row {
+      grid-template-columns: var(--avatar-md) minmax(0, 1.4fr) minmax(0, 1fr) 56px 96px 16px;
+      gap: var(--sp-3);
+    }
+  }
+
   @media (max-width: 820px) {
     .directoryHead {
       display: none;

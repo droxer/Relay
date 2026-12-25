@@ -135,7 +135,7 @@
   min-width: 720px;
 }
 
-@media (max-width: 719px) {
+@media (max-width: 820px) {
   .adm-grouped-list table[data-slot="table"] {
     table-layout: auto;
     min-width: 0;

@@ -48,26 +48,37 @@ def _record_report_metrics(request: Request, value: Any) -> None:
         state.run_id = value.get('runId')
 
 
+def _authorize(registry: Any, sandbox_id: str, token: str | None) -> None:
+    try:
+        registry.assert_node_event_authorized(sandbox_id, token)
+    except DeletedDaemonNodeError as error:
+        raise HTTPException(410, 'Computer retired.') from error
+    except PermissionError as error:
+        raise HTTPException(401, 'Invalid Computer credential.') from error
+    except UnknownDaemonNodeError as error:
+        raise HTTPException(404, 'Computer not found.') from error
+
+
 def _accept_batch(
     registry: Any, sandbox_id: str, token: str | None, reports: list[dict[str, str]], *,
     release_tokens: bool = False,
     request: Request | None = None,
     releases: set[tuple[str, str, str]] | None = None,
 ) -> list[dict[str, Any]]:
-    registry.assert_node_event_authorized(sandbox_id, token)
+    _authorize(registry, sandbox_id, token)
     receipts: list[dict[str, Any]] = []
     groups: dict[tuple[str, str], list[tuple[dict[str, str], dict[str, Any]]]] = {}
     parsed = []
     for report in reports:
-        if request is not None:
-            _validate_report_identity(report)
         try:
+            if request is not None:
+                _validate_report_identity(report)
             # The HTTP handler owns this parsed envelope. Free its raw report
             # text as we decode it, before waiting on the receipt transaction.
             value = json.loads(report.pop('body') if request is not None else report['body'])
             if request is not None:
                 _record_report_metrics(request, value)
-        except (ValueError, TypeError, KeyError) as error:
+        except (ValueError, TypeError, KeyError, RecursionError) as error:
             if request is not None:
                 raise HTTPException(400, 'Invalid report payload.') from error
             receipts.append({'id': report['id'], 'digest': report['digest'], 'status': 400,
@@ -85,6 +96,8 @@ def _accept_batch(
     # Validate the complete envelope before letting it release any receipts.
     if releases:
         registry.daemon_store.release_report_receipts(sandbox_id, releases)
+    if not parsed:
+        return receipts
     existing = registry.daemon_store.report_receipt_rows({(event['commandId'], report['id']) for report, event in parsed})
     for report, event in parsed:
         # Retries may outlive command and thread history; acknowledge from
@@ -173,24 +186,15 @@ def _receipt_releases(values: Any) -> set[tuple[str, str, str]]:
 @router.post('/daemon-nodes/{sandbox_id}/reports')
 async def daemon_reports(sandbox_id: str, request: Request, ctx: AppContextDep) -> dict[str, Any]:
     token = bearer_token(request)
-    try:
-        await run_in_threadpool(ctx.registry.assert_node_event_authorized, sandbox_id, token)
-    except DeletedDaemonNodeError as error:
-        raise HTTPException(410, 'Computer retired.') from error
-    except PermissionError as error:
-        raise HTTPException(401, 'Invalid Computer credential.') from error
-    except UnknownDaemonNodeError as error:
-        raise HTTPException(404, 'Computer not found.') from error
+    await run_in_threadpool(_authorize, ctx.registry, sandbox_id, token)
     body = await json_body(request)
     reports = body.get('reports', [])
     releases = _receipt_releases(body.get('releases', []))
     if not isinstance(reports, list) or len(reports) > 50 or not (reports or releases):
         raise HTTPException(400, 'Expected 1 to 50 reports or receipt releases.')
-    if releases and not reports:
-        await run_in_threadpool(ctx.registry.daemon_store.release_report_receipts, sandbox_id, releases)
     receipts = await run_in_threadpool(
         _accept_batch, ctx.registry, sandbox_id, token, reports,
         release_tokens=request.headers.get('X-Relay-Receipt-Release') == '1',
         request=request, releases=releases,
-    ) if reports else []
+    )
     return {'receipts': receipts, **({'released': True} if releases else {})}

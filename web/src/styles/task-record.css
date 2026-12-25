@@ -38,7 +38,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--sp-3);
-  padding: 0 var(--sp-7);
+  padding: 0 var(--sp-6);
   border-bottom: var(--hairline);
 }
 
@@ -61,7 +61,7 @@
    whose list and preview run edge to edge like the Runs tab's split and
    fill what is left of the drawer. */
 .record-drawer .workspace-body > [role="tabpanel"] {
-  padding: var(--sp-6) var(--sp-7) var(--sp-7);
+  padding: var(--sp-6);
 }
 
 .record-drawer .workspace-body > .record-artifacts-panel {
@@ -112,7 +112,7 @@
 }
 
 .record-runs-message {
-  padding: var(--sp-6) var(--sp-7);
+  padding: var(--sp-6);
 }
 
 /* The run pane has no room for list and preview side by side: opening a
@@ -134,7 +134,21 @@
 
 /* The paused notice under the band starts where the band's first fact does. */
 .record-drawer .record-automation-paused {
-  padding-inline: var(--sp-7);
+  padding-inline: var(--sp-6);
+}
+
+@container drawer-body (max-width: 768px) {
+  .record-runs-split {
+    flex: 1 0 auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(360px, 1fr);
+  }
+
+  .record-runs-ledger {
+    max-height: 40vh;
+    border-right: 0;
+    border-bottom: var(--hairline);
+  }
 }
 
 @media (max-width: 820px) {
@@ -205,19 +219,6 @@
   .record-drawer .workspace-body > .record-artifacts-panel,
   .record-drawer .workspace-body > .record-runs-panel {
     padding: 0;
-  }
-
-  /* A phone has no width for two panes: runs above, the folder below. */
-  .record-runs-split {
-    flex: 1 0 auto;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(360px, 1fr);
-  }
-
-  .record-runs-ledger {
-    max-height: 40vh;
-    border-right: 0;
-    border-bottom: var(--hairline);
   }
 
   .record-runs-message {

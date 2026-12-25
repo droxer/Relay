@@ -475,8 +475,7 @@ for (const theme of ["light", "dark"] as const) {
           await sheet.getByRole("link", { name: "Connections", exact: true }).click();
           await expect(sheet).toBeHidden();
         } else {
-          const expand = page.locator('[data-nav="collapse"]');
-          if (await page.locator(".sidenav-panel").getAttribute("data-expanded") === "false") await expand.click();
+          // The compact tablet rail exposes the same links without an expand button.
           const resources = page.locator(".sidenav-nav").getByRole("group", { name: "Resources" });
           const links = resources.getByRole("link");
           const enabled = process.env.NEXT_PUBLIC_RELAY_CHANNELS_ENABLED;

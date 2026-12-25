@@ -209,10 +209,6 @@
   min-width: 0;
 }
 
-.adm-chat-panel--detail {
-  min-height: 420px;
-}
-
 .adm-chat-panel-head {
   display: flex;
   align-items: flex-start;

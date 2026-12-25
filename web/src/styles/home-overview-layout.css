@@ -18,12 +18,12 @@
   min-height: 0;
   flex: 1;
   overflow-y: auto;
-  padding: var(--sp-7) var(--sp-7) var(--sp-8);
+  padding: var(--sp-7) var(--page-gutter) var(--sp-8);
   container-type: inline-size;
 }
 
 .home-canvas {
-  max-width: 1040px;
+  max-width: 1120px;
   margin-inline: auto;
 }
 

@@ -74,24 +74,6 @@
 }
 
 @media (max-width: 820px) {
-  .issue-current-queue {
-    flex: 1;
-    align-self: center;
-    min-width: 0;
-    padding: var(--sp-2) var(--sp-4) 0;
-    font: var(--type-title-content);
-    overflow-wrap: anywhere;
-  }
-
-  .issue-current-queue .tnum { color: var(--ink-3); }
-
-  .issue-queue-picker {
-    flex: none;
-    width: auto;
-    margin: var(--sp-2) var(--sp-2) 0 0;
-    min-height: var(--control-h-lg);
-  }
-
   .issue-phone-state {
     display: inline;
     font: var(--type-meta);
