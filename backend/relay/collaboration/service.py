@@ -269,6 +269,7 @@ class CollaborationConductor(
                 _room_agent_ids(session),
                 current_node,
                 daemon_nodes,
+                project=roster.project,
             )
         team_snapshot = _with_work_contract(
             roster.team_snapshot, intent, is_recovery, len(roster.raw_assignments)

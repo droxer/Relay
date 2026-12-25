@@ -14,7 +14,7 @@
 }
 
 /* Addressed `@Agent` mentions inside a sent turn: pure typographic emphasis
-   (burnished bronze ink + semibold weight, no box or fill), matching Slack's
+   (copper ink + semibold weight, no box or fill), matching Slack's
    inline mention feel and keeping prose rhythm completely uninterrupted. */
 .msg-mention {
   display: inline;

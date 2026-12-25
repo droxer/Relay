@@ -1049,12 +1049,13 @@ test("landing installer highlights the pressed platform after switching", async 
   const active = group.getByRole("button", { pressed: true });
   const inactive = group.getByRole("button", { pressed: false });
   const platform = await inactive.innerText();
-  const fill = (button: Locator) => button.evaluate(el => getComputedStyle(el).backgroundColor);
-  const highlight = await fill(active);
-  expect(highlight).not.toEqual(await fill(inactive));
+  const underline = await active.evaluate(el => getComputedStyle(el).boxShadow);
+  expect(underline).not.toBe("none");
+  await expect(inactive).toHaveCSS("box-shadow", "none");
   await inactive.click();
   await expect(active).toHaveText(platform);
-  await expect(active).toHaveCSS("background-color", highlight);
+  await expect(active).toHaveCSS("box-shadow", underline);
+  await expect(inactive).toHaveCSS("box-shadow", "none");
 });
 
 test("landing defaults to device language and theme before hydration", async ({ page }) => {

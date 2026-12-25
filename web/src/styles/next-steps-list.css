@@ -133,7 +133,7 @@
     border-radius: calc(var(--r-3) - var(--sp-hairline));
   }
 
-  /* Selected / confirming row: burnished bronze leading track links the picked
+  /* Selected / confirming row: copper leading track links the picked
      suggestion to the focused composer directly below, which wears the same
      --signature. Drawn as an inset bar rather than a box-shadow. */
   .next-steps-row[data-selected] {

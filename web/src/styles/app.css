@@ -19,7 +19,7 @@
 @import "./task-status.css" layer(relay);
 @import "./roster-select.css" layer(relay);
 @import "./list-sort.css" layer(relay);
-@import "./list-group.css" layer(relay);
+@import "./artifact-nav.css" layer(relay);
 @import "./profile-image.css" layer(relay);
 @import "./avatar-stack.css" layer(relay);
 @import "./overlay.css" layer(relay);

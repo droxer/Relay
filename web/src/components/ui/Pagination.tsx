@@ -1,5 +1,6 @@
 "use client";
 
+import "../../styles/features/pagination.css";
 import { useTranslation } from "react-i18next";
 
 import { pageNumbers, type Page } from "../../lib/pagination";

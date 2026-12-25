@@ -162,7 +162,7 @@ describe("Relay palette tokens", () => {
   });
 
   it("marks live work in signal blue, legible as small text in both registers", () => {
-    // Two accents beyond the neutrals: the orange action and its complement,
+    // Two accents beyond the neutrals: the copper signature and its complement,
     // a signal blue for liveness, so "working" can never be mistaken for
     // "press this". Assert the hue family (blue leads, red trails), not an
     // exact hex — and the AA floor, because an elapsed timer set in --live is
@@ -527,10 +527,40 @@ describe("composited control contrast", () => {
       }
     });
 
-    it(`keeps ${label} status badges above 4.5:1 on plain and selected rows`, () => {
-      const badge = readWebSource("components/ui/badge.tsx");
+    const selectedRow = (surface: string) => {
       const selection = register.match(/--action-soft:\s*color-mix\(in srgb, (#[0-9a-f]{6}) (\d+)%, transparent\)/);
       assert.ok(selection, `${label} must declare the selection wash`);
+      return composite(selection[1], surface, Number(selection[2]) / 100);
+    };
+
+    it(`keeps ${label} metadata legible on hovered controls and selected rows`, () => {
+      const roles = stripStyleComments(readStyle("tokens/roles.css")).split("@media")[0];
+      const styles = roles.split(lightMarker)[label === "dark" ? 0 : 1];
+      const hover = styles.match(/--control-fill-hover:\s*color-mix\(in srgb, var\(--ink-1\) (\d+)%, transparent\)/);
+      assert.ok(hover);
+      for (const plane of planes) {
+        const surface = tokenIn(register, plane);
+        const hovered = composite(tokenIn(register, "--ink-1"), surface, Number(hover[1]) / 100);
+        for (const [state, fill] of [["hover", hovered], ["selection", selectedRow(surface)]]) {
+          const ratio = contrast(tokenIn(register, "--ink-4"), fill);
+          assert.ok(ratio >= 4.5, `${label} --ink-4 on ${state} ${plane}: ${ratio.toFixed(2)}:1`);
+        }
+      }
+    });
+
+    it(`keeps ${label} status text legible over tinted selected rows`, () => {
+      const tint = register.match(/--tone-tint-strength:\s*(\d+)%/);
+      assert.ok(tint);
+      const row = selectedRow(tokenIn(register, "--surface-2"));
+      for (const token of ["--warn", "--err", "--live"]) {
+        const fill = composite(tokenIn(register, `${token}-mark`), row, Number(tint[1]) / 100);
+        const ratio = contrast(tokenIn(register, token), fill);
+        assert.ok(ratio >= 4.5, `${label} ${token} on tinted selection: ${ratio.toFixed(2)}:1`);
+      }
+    });
+
+    it(`keeps ${label} status badges above 4.5:1 on plain and selected rows`, () => {
+      const badge = readWebSource("components/ui/badge.tsx");
       for (const [variant, utility, token] of [
         ["success", "success", "--ok"], ["warning", "warning-badge", "--warn-badge"],
         ["danger", "danger", "--err"], ["info", "info", "--ink-3"],
@@ -541,7 +571,7 @@ describe("composited control contrast", () => {
         for (const plane of planes) {
           for (const selected of [false, true]) {
             const surface = tokenIn(register, plane);
-            const row = selected ? composite(selection[1], surface, Number(selection[2]) / 100) : surface;
+            const row = selected ? selectedRow(surface) : surface;
             const fill = composite(foreground, row, Number(tint[1]) / 100);
             const ratio = contrast(foreground, fill);
             assert.ok(ratio >= 4.5,
@@ -558,9 +588,20 @@ describe("surface ladder", () => {
     // True neutral darks (never navy or slate) and low-chroma warm stone light surfaces.
     for (const register of [darkRegister, lightRegister]) {
       for (const name of ["--surface-0", "--surface-1", "--surface-2", "--surface-3", "--surface-rail", "--surface-list", "--line-1", "--line-2"]) {
+        if (register === darkRegister && name === "--line-1") continue;
         const [r, g, b] = channels(tokenIn(register, name));
         assert.ok(Math.max(r, g, b) - Math.min(r, g, b) <= 12, `${name} must remain a true neutral/stone material`);
       }
+    }
+  });
+
+  it("keeps dark structural lines visible across elevations", () => {
+    const line = darkRegister.match(/--line-1:\s*color-mix\(in srgb, var\(--ink-1\) (\d+)%, transparent\)/);
+    assert.ok(line);
+    for (const plane of ["--surface-0", "--surface-1", "--surface-2", "--surface-3"]) {
+      const surface = tokenIn(darkRegister, plane);
+      const painted = composite(tokenIn(darkRegister, "--ink-1"), surface, Number(line[1]) / 100);
+      assert.ok(contrast(painted, surface) >= 1.3, `faint --line-1 on ${plane}`);
     }
   });
 
@@ -588,7 +629,7 @@ describe("surface ladder", () => {
 describe("focus contract", () => {
   const roles = readStyle("tokens/roles.css");
 
-  it("draws the ring with outline in signature bronze, which no ancestor's overflow can clip", () => {
+  it("draws the ring with outline in signature copper, which no ancestor's overflow can clip", () => {
     // A box-shadow ring is painted inside the nearest overflow:hidden ancestor
     // and gets sliced off by it. This app is built out of scrollers and clipped
     // rows, so the ring silently lost an edge against container boundaries.
@@ -1010,6 +1051,15 @@ describe("signature and tint hygiene", () => {
           `${label} --mention-ink-hover on ${plane} is ${contrast(hoverInk, surface).toFixed(2)}:1`,
         );
       }
+    }
+  });
+
+  it("keeps the standalone offline page in sync with both themes", () => {
+    const [dark, light] = readWebSource("app/offline.html/template.html").split("@media (prefers-color-scheme: light)");
+    for (const [offline, register] of [[dark, darkRegister], [light, lightRegister]]) {
+      assert.equal(tokenIn(offline, "--signature"), tokenIn(register, "--brand-lead"));
+      assert.equal(tokenIn(offline, "--muted"), tokenIn(register, "--ink-3"));
+      assert.equal(tokenIn(offline, "--live"), tokenIn(register, "--live"));
     }
   });
 

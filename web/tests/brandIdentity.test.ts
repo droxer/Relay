@@ -63,7 +63,7 @@ const channelSpread = (hex: string) => {
   return Math.max(r, g, b) - Math.min(r, g, b);
 };
 
-describe("ink controls, signature bronze", () => {
+describe("ink controls, copper signature", () => {
   it("keeps action and link inks restrained and distinct from signal blue", () => {
     for (const [label, register] of Object.entries(registers)) {
       for (const name of ["--action", "--action-hover", "--on-action", "--link-ink", "--link-ink-strong"]) {
@@ -74,7 +74,7 @@ describe("ink controls, signature bronze", () => {
     }
   });
 
-  it("keeps the signature bronze clear of the --live blue", () => {
+  it("keeps the copper signature clear of the --live blue", () => {
     for (const [label, register] of Object.entries(registers)) {
       const gap = hueGap(tokenIn(register, "--brand-lead"), tokenIn(register, "--live"));
       assert.ok(gap >= 40, `${label} --brand-lead is only ${gap.toFixed(1)}° from --live; the handoff's two halves would merge`);
@@ -125,11 +125,13 @@ describe("ink controls, signature bronze", () => {
     }
   });
 
-  it("keeps the signature crimson clear of the warning gold and live blue", () => {
-    // Relay crimson echoes the Orbit mark's lead arc while staying well clear
-    // of warning gold and live signal blue in both registers.
+  it("keeps the copper signature distinct from status colors", () => {
     for (const [label, register] of Object.entries(registers)) {
       const lead = tokenIn(register, "--brand-lead");
+      for (const token of ["--err", "--err-mark"]) {
+        const gap = hueGap(lead, tokenIn(register, token));
+        assert.ok(gap >= 20, `${label} --brand-lead is only ${gap.toFixed(1)}° from ${token}`);
+      }
       const warnGap = hueGap(lead, tokenIn(register, "--warn"));
       assert.ok(warnGap >= 30, `${label} --brand-lead is only ${warnGap.toFixed(1)}° from --warn`);
       const liveGap = hueGap(lead, tokenIn(register, "--live"));
