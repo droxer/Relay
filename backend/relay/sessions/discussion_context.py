@@ -23,6 +23,18 @@ def discussion_context(
                 messages.append({"speaker": name, "text": text.strip()[:4000]})
         if not messages:
             raise ValueError("No discussion replies are available to summarize.")
+        if plan["deliberation"].get("coordinatorAgentId"):
+            source_runs = {run["id"] for run in session["agentRuns"] if run.get("assignmentId") in speakers}
+            topic = session.get("taskGoal", "")
+            for event in session["events"]:
+                if event["type"] == "user.message":
+                    topic = event["text"]
+                if event["type"] == "agent.completed" and event["runId"] in source_runs:
+                    break
+            heard = {item["speaker"] for item in messages}
+            messages.insert(0, {"speaker": "user", "text": topic})
+            messages.extend({"speaker": name, "text": "[No reply available]"}
+                            for name in speakers.values() if name not in heard)
         return messages
     runs = {run["id"]: run for run in session.get("agentRuns", []) if run["status"] == "completed"
             and not run.get("rewound") and not run.get("outputTruncated")}

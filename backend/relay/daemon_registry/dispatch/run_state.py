@@ -337,6 +337,12 @@ def _project_state(
         },
     )
     if project_brief:
+        if next_state.get("project_manager"):
+            project_brief += (
+                "\nFor direct questions, answer from available evidence. If other Agents should weigh in, "
+                "suggest whom to invite and what each can resolve. Ask the owner to start a group message "
+                "with your @name and theirs. Never claim you consulted Agents who have not replied."
+            )
         next_state["project_brief"] = project_brief
     setup_block = manifest.get("projectSetup")
     if setup_block:

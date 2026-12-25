@@ -11,6 +11,7 @@ for implemented contracts.
 | [Agent runtime](agent-first-runtime-design.md) | Placement reconciliation, artifact transfer, and compatibility retirement |
 | [Managed computer provisioning](managed-node-provisioning.md) | Remaining provisioning workflow and provider design; the local-process and Fly Machines providers already exist |
 | [Connections](connections-design.md) | Native event subscriptions and management extensions |
+| [Project Bot coordination in discussions](project-bot-discussions.md) | Composer shortcut and confirmation for large groups |
 | [Project-owned tasks](project-task-ownership-design.md) | Backend-wide required ownership, legacy migration, and deferred computer setup |
 
 Update or remove a proposal when its work ships. Keep lasting rationale in an

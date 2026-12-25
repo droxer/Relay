@@ -44,6 +44,7 @@ class _PreparedRound:
     approve: bool = False
     attachment_ids: tuple[str, ...] = ()
     connection_grants: list[dict[str, Any]] | None = None
+    confirmed_discussion_ids: Any = None
 
 
 # What a caller may say about a participant it names. Identity (`assignmentId`)
@@ -79,6 +80,8 @@ def _scoped_idempotency_key(
 def _request_fingerprint(intent: _PreparedRound) -> str:
     payload = asdict(intent)
     payload.pop("idempotency_key", None)
+    if payload.get("confirmed_discussion_ids") is None:
+        payload.pop("confirmed_discussion_ids", None)
     if payload.get("delegate_agent_id") is None:
         payload.pop("delegate_agent_id", None)
     if payload.get("connection_grants") is None:
@@ -168,6 +171,7 @@ def _prepare_message(intent: MessageIntent) -> _PreparedRound:
         attachment_ids=intent.attachment_ids,
         session_id=intent.thread_id,
         raw_assignments=raw_assignments,
+        confirmed_discussion_ids=intent.confirmed_discussion_ids,
         mode=purpose_modes[intent.purpose],
         requested_team_id=None,
         address_team_id=intent.address_team_id,
@@ -226,6 +230,7 @@ def _prepare_run(intent: RunIntent) -> _PreparedRound:
         attachment_ids=intent.attachment_ids,
         session_id=intent.session_id,
         raw_assignments=raw_assignments,
+        confirmed_discussion_ids=intent.confirmed_discussion_ids,
         mode=_mode(intent.mode),
         requested_team_id=intent.requested_team_id,
         address_team_id=None,

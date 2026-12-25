@@ -41,6 +41,19 @@ dismisses them. Proposal application uses ordinary validation, revision checks
 and idempotency, and leaves new Tasks in backlog. The owner accepts outcomes
 and reconciles runs.
 
+## Ask the bot to lead a discussion
+
+Start a text message with the bot and the Agents you want to hear from.
+For example, send `@Atlas @Lin @Sam Can we release Friday?` Atlas frames
+the decision and asks Lin and Sam for evidence. Each gets a turn before
+Atlas asks follow-up questions or gives a recommendation. Atlas calls out
+missing answers and disagreements and can suggest who should take each
+next step. The discussion itself cannot change Tasks or start work.
+
+Mention only the bot for a direct question. Leave the bot out to let the
+other Agents discuss the question themselves. Pause holds the next turn.
+Stop ends the discussion without requesting a final recommendation.
+
 ## Capability resolution
 
 Relay stores the private Agent with its Project and identifies it by

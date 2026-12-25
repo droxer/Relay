@@ -39,7 +39,7 @@ from ...core.daemon_records import (
     runtime_run_capacity,
 )
 from ...core.ids import new_database_id, now_iso
-from ...core.thread_queue import THREAD_QUEUE_READY_PREFIX
+from ...core.thread_queue import THREAD_QUEUE_READY_PREFIX, queue_can_continue
 from ..db_time import require_db_time
 from ..engine import after_store_commit, publish_database_notification, store_transaction
 from ..events import daemon_event
@@ -112,6 +112,13 @@ def _recovery_claim_statement(*, postgres: bool) -> Any:
 
 _POSTGRES_RECOVERY_CLAIM = _recovery_claim_statement(postgres=True)
 _SQLITE_RECOVERY_CLAIM = _recovery_claim_statement(postgres=False)
+
+
+def _same_turn(current: dict[str, Any], observed: dict[str, Any]) -> bool:
+    # The same speaker can recur. An index alone cannot distinguish two bot turns.
+    return (current.get("currentIndex") == observed.get("currentIndex")
+            and current.get("currentCommandId") == observed.get("currentCommandId")
+            and current["state"].get("_relay_deliberation") == observed["state"].get("_relay_deliberation"))
 
 
 class RunRequestRows(RunRequestReads):
@@ -307,7 +314,7 @@ class RunRequestRows(RunRequestReads):
         return updated
 
     def claim_run_request_dispatch(
-        self, request_id: str, claim_id: str, lease_seconds: float
+        self, request_id: str, claim_id: str, lease_seconds: float, *, observed_turn: dict[str, Any] | None = None,
     ) -> dict[str, Any] | None:
         now = now_iso()
         with store_transaction(self.engine) as conn:
@@ -326,6 +333,8 @@ class RunRequestRows(RunRequestReads):
                 return None
             request = row_to_run_request(row)
             state = dict(request.get("state") or {})
+            if observed_turn and not _same_turn(request, observed_turn):
+                return None
             if request.get("status") == "dispatching":
                 expires_at = state.get(DISPATCH_CLAIM_EXPIRES_STATE_KEY)
                 if expires_at and require_db_time(expires_at) > require_db_time(now):
@@ -338,6 +347,10 @@ class RunRequestRows(RunRequestReads):
                 .where(sessions.c.id == request["sessionId"]).with_for_update()
             ):
                 return None
+            if observed_turn and state.get("_relay_deliberation", {}).get("positions"):
+                snapshot = conn.scalar(select(sessions.c.snapshot).where(sessions.c.id == request["sessionId"]))
+                if snapshot and queue_can_continue(snapshot):
+                    return None
             # Admission may have read a stale capacity snapshot on another
             # replica. Serialize the actual reservation on the node row, just
             # like request creation. Include unpublished staged commands and
@@ -470,6 +483,7 @@ class RunRequestRows(RunRequestReads):
     def update_run_request_if_status(
         self, request_id: str, expected_status: str, patch: dict[str, Any],
         *, require_undelivered: bool = False, require_unlinked: bool = False,
+        observed_turn: dict[str, Any] | None = None,
     ) -> dict[str, Any] | None:
         """Atomically apply a run-request transition from one status."""
         now = now_iso()
@@ -487,6 +501,8 @@ class RunRequestRows(RunRequestReads):
                 return None
             current = row_to_run_request(row)
             if current.get("status") != expected_status:
+                return None
+            if observed_turn and not _same_turn(current, observed_turn):
                 return None
             if require_unlinked and current.get("currentCommandId"):
                 return None

@@ -226,6 +226,8 @@ def test_staged_delegate_refused_after_owner_revokes_grant(env, monkeypatch):
     revoked = client.patch(f"/api/v1/agents/{a['id']}", json={"delegationAgentIds": []})
     assert revoked.status_code == 200, revoked.text
 
+    # Resuming the requester may refresh liveness while refusing publication.
+    monkeypatch.setattr(registry, "_fleet_liveness_refresh_due", lambda: True)
     registry.reap_stale_runs(force=True)
 
     [resumed] = registry.take_commands("node_a", "node_token")
