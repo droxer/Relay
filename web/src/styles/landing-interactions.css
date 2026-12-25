@@ -1,5 +1,60 @@
 /* Full landing interactions load after the static hero, only on the public page. */
 @layer relay {
+  .landing-theme-toggle,
+  .landing-language-picker {
+    flex-shrink: 0;
+    height: var(--control-h-sm);
+    border-radius: var(--ld-r-control);
+    color: var(--ld-muted);
+    transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+  }
+  .landing-theme-toggle {
+    display: inline-grid;
+    place-items: center;
+    width: var(--control-h-sm);
+  }
+  .landing-language-picker {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+  .landing-theme-toggle:hover,
+  .landing-language-picker:hover,
+  .landing-language-picker:focus-within {
+    background: var(--control-fill-hover);
+    color: var(--ld-ink);
+  }
+  .landing-language-icon,
+  .landing-language-chevron {
+    position: absolute;
+    display: inline-grid;
+    place-items: center;
+    pointer-events: none;
+  }
+  .landing-language-icon { left: var(--sp-2); }
+  .landing-language-chevron { right: var(--sp-1-5); }
+  .landing-language-select {
+    appearance: none;
+    height: 100%;
+    padding: 0 var(--sp-5) 0 calc(var(--sp-2) + var(--inline-mark-size) + var(--sp-1));
+    border: 0;
+    border-radius: var(--ld-r-control);
+    background: transparent;
+    color: inherit;
+    font-family: var(--font-sans);
+    font-size: var(--ld-fs-meta);
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .landing-language-select option { background: var(--ld-surface); color: var(--ld-ink); }
+
+  @media (max-width: 360px) {
+    .landing-language-picker { width: var(--touch-target); height: var(--touch-target); justify-content: center; }
+    .landing-language-icon { position: static; }
+    .landing-language-chevron { display: none; }
+    .landing-language-select { position: absolute; inset: 0; width: 100%; padding: 0; opacity: 0; }
+  }
+
   .landing-shot-trigger {
     display: block;
     width: 100%;
@@ -219,7 +274,7 @@
     .landing-image-help { display: none; }
     .landing-image-scroll {
       display: flex;
-      align-items: center;
+      align-items: safe center;
       padding: var(--sp-3);
       padding-bottom: max(var(--sp-3), env(safe-area-inset-bottom));
     }

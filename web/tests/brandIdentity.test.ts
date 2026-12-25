@@ -244,14 +244,12 @@ describe("the brand where Relay introduces itself", () => {
     assert.match(primary, /color: var\(--on-action\);/);
   });
 
-  it("fills only the hero's door above the fold; the nav's sign-in is the outline tier", () => {
-    // One filled primary per view: a second orange plate in the header beside
-    // the hero's own made the page shout the same click twice.
+  it("reserves the primary action for the hero", () => {
     const screen = read("web", "src", "components", "landing", "LandingScreen.tsx");
     const nav = screen.indexOf(`<header className="landing-nav">`);
     const header = screen.slice(nav, screen.indexOf("</header>", nav));
     assert.doesNotMatch(header, /tone="primary"/);
-    assert.match(header, /<CtaLink cta=\{ctas\.primary\} tone="secondary" \/>/);
+    assert.match(header, /<CtaLink cta=\{ctas\.secondary\} tone="secondary" \/>/);
   });
 
   it("signs the public pages with the logo only, never a watermark or texture", () => {
@@ -265,10 +263,10 @@ describe("the brand where Relay introduces itself", () => {
     }
   });
 
-  it("tells the landing page's story on the sign-in cover", () => {
+  it("keeps the social card and sign-in cover consistent", () => {
     for (const locale of ["en", "zh-CN"]) {
       const copy = JSON.parse(read("web", "src", "i18n", "locales", locale, "translation.json"));
-      assert.equal(copy.login.cover_headline, copy.landing.headline, `${locale}: sign-in and landing must lead with one pitch`);
+      assert.equal(copy.login.cover_headline, copy.landing.headline, `${locale}: sign-in and the social card must share a headline`);
     }
   });
 });

@@ -976,13 +976,13 @@ test("scrolling toward older messages fetches one history page without moving th
 });
 
 for (const { viewport, language, colorScheme, heroPath, action, alt } of [
-  { viewport: { width: 390, height: 800 }, language: "en", colorScheme: "light", heroPath: "/landing/home-light-800w.webp",
-    action: "Sign in", alt: /Relay Home with an Up next queue/ },
+  { viewport: { width: 390, height: 800 }, language: "en", colorScheme: "light", heroPath: "/landing/home-mobile-light.webp",
+    action: "Sign in", alt: /Relay Home on a phone/ },
   { viewport: { width: 1920, height: 900 }, language: "en", colorScheme: "light", heroPath: "/landing/home-light.webp",
     action: "Sign in", alt: /Relay Home with an Up next queue/ },
-  { viewport: { width: 390, height: 800 }, language: "zh-CN", colorScheme: "dark", heroPath: "/landing/home-zh-CN-800w.webp",
+  { viewport: { width: 390, height: 800 }, language: "zh-CN", colorScheme: "dark", heroPath: "/landing/home-mobile-zh-CN.webp",
     action: "登录", alt: /Relay/ },
-  { viewport: { width: 390, height: 800 }, language: "zh-TW", colorScheme: "dark", heroPath: "/landing/home-zh-TW-800w.webp",
+  { viewport: { width: 390, height: 800 }, language: "zh-TW", colorScheme: "dark", heroPath: "/landing/home-mobile-zh-CN.webp",
     action: "登入", alt: /Relay/ },
   { viewport: { width: 1920, height: 900 }, language: "zh-TW", colorScheme: "light", heroPath: "/landing/home-light-zh-TW.webp",
     action: "登入", alt: /Relay/ },
@@ -1021,6 +1021,22 @@ for (const { viewport, language, colorScheme, heroPath, action, alt } of [
     expect(imageRequests.filter(path => path.startsWith("/landing/home"))).toEqual([heroPath]);
   });
 }
+
+test("landing keeps one hero action and offers sign-in in the header for waitlisted visitors", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.route("**/api/**", route => route.fulfill({ json: { authenticated: false, waitlistEnabled: true } }));
+  await page.goto("/");
+  await expect(page.locator("#landing-headline")).toHaveText("Run AI agents from anywhere.");
+  await expect(page.locator(".landing-hero-top a")).toHaveAttribute("href", "/waitlist");
+  await expect(page.locator(".landing-nav").getByRole("link", { name: "Sign in" })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const brand = await page.locator(".landing-nav .landing-brand").boundingBox();
+  const actions = await page.locator(".landing-nav-actions").boundingBox();
+  expect(brand!.x + brand!.width).toBeLessThan(actions!.x);
+  expect(actions!.x + actions!.width).toBeLessThanOrEqual(320);
+  await page.locator(".landing-hero-media button").click();
+  await expect(page.getByRole("dialog").getByRole("img")).toHaveAttribute("src", /home-mobile/);
+});
 
 test("landing keeps runtime names readable and opens the full Home screenshot", async ({ page }) => {
   await page.route("**/api/**", route => route.fulfill({ json: { authenticated: false, waitlistEnabled: false } }));

@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url";
 
 import { SUPPORTED_LANGUAGES } from "../src/lib/appStorage.js";
 import {
-  LANDING_HIGHLIGHTS,
   LANDING_INSTALL_COMMANDS,
   LANDING_LANGUAGES,
   LANDING_RUNTIME_ITEMS,
@@ -133,7 +132,7 @@ describe("landing copy", () => {
     }
   });
 
-  it("has the hero highlights, install command, runtime labels, and product tour keys in every locale", () => {
+  it("has the hero copy, install command, runtime labels, and product tour keys in every locale", () => {
     const keys = [
       "landing.quickstart_title",
       "landing.quickstart_body",
@@ -145,7 +144,10 @@ describe("landing copy", () => {
       "landing.runtimes_label",
       "landing.runtimes_note",
       "landing.language_label",
-      "landing.highlights_label",
+      "landing.hero_headline",
+      "landing.lede",
+      "landing.hero_alt",
+      "landing.hero_mobile_alt",
       ...["image_expand", "image_original", "image_fit", "image_close", "image_pan", "story_title", "story_lede", "story_choose", "faq_title", "faq_lede"].map((key) => `landing.${key}`),
       ...["office", "developer"].flatMap((audience) => [
         ...["label", "title", "outcome"].map((part) => `landing.story_${audience}_${part}`),
@@ -174,7 +176,6 @@ describe("landing copy", () => {
       "landing.cap_channels_s2_body",
       "landing.cap_channels_s3_title",
       "landing.cap_channels_s3_body",
-      ...LANDING_HIGHLIGHTS.flatMap((item) => [item.titleKey, item.bodyKey]),
       ...LANDING_STEPS.flatMap((step) => [step.titleKey, step.bodyKey]),
       ...LANDING_TOUR.flatMap((item) => [item.titleKey, item.bodyKey, item.altKey]),
       ...LANDING_PRINCIPLES.flatMap((item) => [item.titleKey, item.bodyKey]),

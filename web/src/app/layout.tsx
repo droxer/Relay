@@ -10,6 +10,7 @@ import { SITE_DESCRIPTION, SITE_NAME, SITE_SHARE_IMAGE, jsonLdScript, siteUrl, s
 import { deviceLanguage, SIGNED_IN_HINT_KEY } from "../lib/appStorage";
 import { apiOrigin, relayApiEndpoint } from "../lib/apiOrigin";
 import { earlyAuthProbeScript } from "../lib/earlyAuthProbe";
+import { OVERLAY_TAKEOVER_QUERY } from "../lib/breakpoints";
 import { LANDING_SHOWCASE_SHOT, LANDING_SHOWCASE_SIZES } from "../lib/landing";
 import { Providers } from "./providers";
 
@@ -118,12 +119,15 @@ const themeScript = `(function(){try{
     root.setAttribute("data-relay-public-landing","");
     var ts=r==="light"?"-light":"";
     var ls=(l==="zh-CN"||l==="zh-TW")?"-"+l:"";
-    var hb=${JSON.stringify(heroBase)}+ts+ls;
+    var phone=matchMedia(${JSON.stringify(OVERLAY_TAKEOVER_QUERY)}).matches;
+    var hb=phone?"/landing/home-mobile"+ts+(l==="en"?"":"-zh-CN"):${JSON.stringify(heroBase)}+ts+ls;
     var k=document.createElement("link");
     k.rel="preload";k.as="image";k.href=hb+".webp";
     k.setAttribute("data-relay-hero","");
-    k.setAttribute("imagesrcset",hb+"-800w.webp 800w, "+hb+".webp 1600w");
-    k.setAttribute("imagesizes",${JSON.stringify(heroSizes)});
+    if(!phone){
+      k.setAttribute("imagesrcset",hb+"-800w.webp 800w, "+hb+".webp 1600w");
+      k.setAttribute("imagesizes",${JSON.stringify(heroSizes)});
+    }
     k.setAttribute("fetchpriority","high");
     document.head.appendChild(k);
   }
