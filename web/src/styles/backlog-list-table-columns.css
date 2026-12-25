@@ -40,17 +40,17 @@
 }
 .task-table th[data-slot="table-head"]:last-child,
 .task-table td[data-slot="table-cell"]:last-child {
-  padding-inline-end: 0;
+  padding-inline-end: var(--sp-2);
 }
 .task-col-ref { width: 64px; min-width: 64px; white-space: nowrap; }
-.task-col-priority { width: 84px; }
+.task-col-priority { width: 92px; min-width: 84px; }
 .task-col-due {
-  width: 112px;
-  min-width: 96px;
+  width: 132px;
+  min-width: 124px;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.task-col-assignee { width: 188px; min-width: 188px; }
+.task-col-assignee { width: 224px; min-width: 204px; }
 .task-col-actions { width: 176px; text-align: right; }
 /* The title is the one flexible track. Under auto table layout a nowrap
    cell's min-content is the WHOLE title,
@@ -182,9 +182,16 @@ tr[data-slot="table-row"]:not([data-selected="true"]):hover {
   gap: var(--sp-1);
 }
 
-.task-col-due .due-value,
-.task-col-due .inline-field {
+.task-table .task-col-due .due-value,
+.task-table .task-col-due .inline-field {
   justify-content: flex-end;
+}
+
+@media (width > 820px) {
+  .task-table .task-status-cell {
+    justify-content: space-between;
+    width: 100%;
+  }
 }
 
 .due-overdue-mark { flex: none; }
@@ -199,16 +206,15 @@ tr[data-slot="table-row"]:not([data-selected="true"]):hover {
   color: var(--err);
 }
 
-/* A rank that departs from the default names itself; "normal" stays a quiet
-   glyph so the column is not a wall of the same word. */
-.task-table .inline-field--icon:has(.priority-glyph:not([data-priority="normal"])) .priority-label,
-.task-table .priority-badge:has(.priority-glyph:not([data-priority="normal"])) .priority-label {
+/* Only `high` names itself beside the bars; `normal` and `low` stay quiet
+   glyphs so rank never outshouts default work. */
+.task-table .inline-field--icon:has(.priority-glyph[data-priority="high"]) .priority-label,
+.task-table .priority-badge:has(.priority-glyph[data-priority="high"]) .priority-label {
   display: inline;
 }
 
-.task-table .inline-field--icon:has(.priority-glyph:not([data-priority="normal"])) {
+.task-table .inline-field--icon:has(.priority-glyph[data-priority="high"]) {
   gap: var(--sp-1);
-  padding-inline: var(--sp-1);
 }
 
 .backlog-row-title {

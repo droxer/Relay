@@ -105,7 +105,7 @@ export function IssuesTable({
         <TableRow className="backlog-rows-head hover:bg-transparent">
           <TableHead className="w-4 task-col-select">{selectAll}</TableHead>
           <TableHead className="task-col-ref">{t("backlog.col_ref")}</TableHead>
-          {head("title", t("issues.col_issue"))}
+          {head("title", t("issues.col_issue"), "task-col-title")}
           {showStatus ? head("status", t("backlog.status"), "issue-col-status") : null}
           {showProject ? head("project", t("issues.col_project"), "issue-col-project") : null}
           {head("priority", t("backlog.priority"), "task-col-priority")}
@@ -118,7 +118,8 @@ export function IssuesTable({
           {groupBy === "none" ? null : (
             <TableRow className="issues-band hover:bg-transparent" data-status={groupBy === "status" ? group.key : undefined}
               data-intake={groupBy === "project" && group.key === NO_GROUP ? "true" : undefined}>
-              <TableCell colSpan={columnCount}>
+              <TableCell className="w-4 task-col-select" aria-hidden="true" />
+              <TableCell colSpan={columnCount - 1}>
                 <span className="issues-band-inner inline-cluster min-w-0">
                   {groupBy === "status" ? <TaskStatusIcon status={group.key as TaskStatus} /> : null}
                   <span className="list-group-name primary-label">{bandLabel(group)}</span>
@@ -166,7 +167,7 @@ export function IssuesTable({
                       <span className="issue-phone-state" aria-hidden="true">{t(`backlog.statuses.${task.status}`)}</span>
                     ) : null}
                     <GitHubIssueRef source={task.externalSource} />
-                    <TaskTagList tags={task.tags} max={1} />
+                    <TaskTagList tags={task.tags} max={2} />
                     <TaskHoldupLine task={task} compact className={showStatus ? "task-holdup--phone" : undefined} />
                   </div>
                 </TableCell>

@@ -370,11 +370,16 @@ export function InlineDue({
               : t("backlog.inline.due_empty")}
           >
             {tone === "bad" ? <StatusWarn size={ICON.xs} className="due-overdue-mark" aria-hidden="true" /> : null}
-            {formatted ?? <ActionCalendar size={ICON.sm} aria-hidden="true" />}
+            {formatted ?? (
+              <>
+                <span className="due-empty-dash" aria-hidden="true">—</span>
+                <ActionCalendar size={ICON.sm} className="due-empty-icon" aria-hidden="true" />
+              </>
+            )}
           </Button>
         }
       />
-      <PopoverContent align="start" className="w-auto p-0">
+      <PopoverContent align="end" className="w-auto p-0">
         <Calendar
           mode="single"
           locale={locale}

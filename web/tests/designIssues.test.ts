@@ -388,26 +388,60 @@ describe("task list framed-sheet surface and column alignment", () => {
     assert.match(roles, /html\[data-theme="light"\]\s*\{\s*--surface-sheet:\s*var\(--surface-1\);/);
   });
 
-  it("keeps filter bar, sticky table header, and desktop group bands on --surface-sheet", () => {
-    const backlog = stripComments(readWeb("src/styles/backlog.css"));
-    const backlogList = stripComments(readWeb("src/styles/backlog-list.css"));
+  it("keeps filter bar, page sheet, sticky table header, and desktop group bands on --surface-sheet", () => {
+    const backlogToolbar = stripComments(readWeb("src/styles/backlog-toolbar.css"));
+    const backlogTableColumns = stripComments(readWeb("src/styles/backlog-list-table-columns.css"));
+    const backlogTable = stripComments(readWeb("src/styles/backlog-list-table.css"));
     const listGroup = stripComments(readWeb("src/styles/list-group.css"));
     const issues = stripComments(readWeb("src/styles/issues.css"));
 
-    assert.match(backlog, /\.backlog-filter-bar\s*\{[^}]*background:\s*var\(--surface-sheet\);/s);
-    assert.match(backlogList, /\.backlog-rows-head\s*>\s*th\s*\{[^}]*background:\s*var\(--surface-sheet\);/s);
-    assert.match(backlogList, /\.backlog-row\s*\{[^}]*--agent-pip-surface:\s*var\(--surface-sheet\);/s);
+    assert.match(backlogToolbar, /\.backlog-page\s*\{[^}]*background:\s*var\(--surface-sheet\);/s);
+    assert.match(backlogToolbar, /\.backlog-filter-bar\s*\{[^}]*background:\s*var\(--surface-sheet\);/s);
+    assert.match(backlogTableColumns, /\.backlog-rows-head\s*>\s*th\s*\{[^}]*background:\s*var\(--surface-sheet\);/s);
+    assert.match(backlogTableColumns, /\.backlog-row\s*\{[^}]*--agent-pip-surface:\s*var\(--surface-sheet\);/s);
+    assert.match(backlogTableColumns, /\.task-table\s+th\[data-slot="table-head"\]:last-child[\s\S]*padding-inline-end:\s*var\(--sp-2\);/s);
+    assert.match(backlogTable, /\.task-table\s+td\[data-slot="table-cell"\]\.task-col-due\s+\.inline-field\s*\{[^}]*margin-inline-end:\s*0;/s);
     assert.match(listGroup, /\.list-group-band\s*\{[^}]*background:\s*var\(--surface-sheet\);/s);
     assert.match(issues, /\.issues-band\s*>\s*td\s*\{[^}]*background:\s*var\(--surface-sheet\);/s);
     assert.match(issues, /@media\s*\(max-width:\s*820px\)[\s\S]*\.task-table\s+\.issues-band\s*>\s*td\[data-slot="table-cell"\]\s*\{[^}]*background:\s*var\(--surface-band\);/s);
   });
 
-  it("right-aligns the due sort column header to match its right-aligned cells", () => {
+  it("right-aligns the due sort column header and keeps table headers aligned with row cells", () => {
     const issuesTable = readWeb("src/components/issues/IssuesTable.tsx");
     const backlogRecords = readWeb("src/components/task-board/BacklogRecords.tsx");
 
+    assert.match(issuesTable, /head\("title",\s*t\("issues\.col_issue"\),\s*"task-col-title"\)/);
     assert.match(issuesTable, /head\("due",\s*t\("backlog\.due"\),\s*"task-col-due",\s*"end"\)/);
+    assert.match(issuesTable, /<TableCell className="w-4 task-col-select" aria-hidden="true" \/>/);
+    assert.match(issuesTable, /<TaskTagList tags=\{task\.tags\} max=\{2\} \/>/);
+    assert.match(backlogRecords, /headClass:\s*"task-col-title"/);
     assert.match(backlogRecords, /sortHead\("due",\s*s\.t\("backlog\.due"\),\s*"end"\)/);
+  });
+
+  it("keeps seniority badges neutral, aligns unassigned rows, distinguishes holdup icons, and positions rail tooltips", () => {
+    const roleBadge = readWeb("src/components/RoleLevelBadge.tsx");
+    const rosterCss = stripComments(readWeb("src/styles/roster-select.css"));
+    const assignee = readWeb("src/components/TaskAssignee.tsx");
+    const holdup = readWeb("src/components/task-board/TaskHoldupLine.tsx");
+    const sectionNav = readWeb("src/components/SectionNav.tsx");
+    const columnsCss = stripComments(readWeb("src/styles/backlog-list-table-columns.css"));
+    const indicatorsCss = stripComments(readWeb("src/styles/task-status-indicators.css"));
+
+    assert.match(roleBadge, /variant="neutral"/);
+    assert.doesNotMatch(roleBadge, /variant=\{[^}]*"warning"/);
+    assert.match(rosterCss, /\.role-level-badge\[data-role-level="senior"\]\s*\{[^}]*color:\s*var\(--ink-1\);/s);
+    assert.match(rosterCss, /\.role-level-badge\[data-role-level="junior"\]\s*\{[^}]*color:\s*var\(--ink-3\);[^}]*font-weight:\s*500;/s);
+    assert.match(indicatorsCss, /\.priority-glyph\s*\{[^}]*width:\s*var\(--icon-sm\);[^}]*height:\s*var\(--icon-sm\);/s);
+    assert.match(assignee, /agent-state--empty/);
+    assert.match(holdup, /function CompactHoldupIcon\(/);
+    assert.match(holdup, /kind === "blocked"\) return <StatusError/);
+    assert.match(holdup, /kind === "waiting"\) return <StatusWarn/);
+    assert.match(holdup, /kind === "capacity"\) return <MetaUpdated/);
+    assert.match(holdup, /kind === "prerequisites"\) return <FilterSource/);
+    assert.match(sectionNav, /<Tooltip content=\{item\.hint\} side=\{tabs \? "bottom" : "right"\}>/);
+    assert.doesNotMatch(sectionNav, /title=\{item\.hint\}/);
+    assert.match(columnsCss, /\.task-table\s+\.inline-field--icon:has\(\.priority-glyph\[data-priority="high"\]\)\s+\.priority-label/);
+    assert.doesNotMatch(columnsCss, /:not\(\[data-priority="normal"\]\)\)\s+\.priority-label/);
   });
 });
 

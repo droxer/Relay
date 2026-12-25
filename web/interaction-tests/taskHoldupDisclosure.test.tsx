@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { vi } from "vitest";
@@ -30,4 +31,46 @@ it("opens the full blocker explanation without opening the task", async () => {
   fireEvent.click(screen.getByRole("button", { name: `backlog.statuses.blocked: ${reason}` }));
   const dialog = await screen.findByRole("dialog");
   expect(dialog.textContent).toContain(reason);
+});
+
+it("renders distinct compact icons for blocked, waiting, capacity, and prerequisites", () => {
+  const queryClient = new QueryClient();
+  const cases: Array<{ kind: string; task: Partial<RelayTaskListItem> }> = [
+    { kind: "blocked", task: { status: "blocked", blockerReason: "Failed check" } },
+    { kind: "waiting", task: { status: "waiting_for_human", awaiting: { text: "Need approval" } as RelayTaskListItem["awaiting"] } },
+    { kind: "capacity", task: { status: "queued", dispatchOutcome: { state: "queued", code: "capacity_exhausted" } as RelayTaskListItem["dispatchOutcome"] } },
+    { kind: "prerequisites", task: { status: "assigned", waitingOn: ["task-1"] } },
+  ];
+
+  const { container } = render(
+    <QueryClientProvider client={queryClient}>
+      <div>
+        {cases.map(({ kind, task }) => (
+          <TaskHoldupLine key={kind} compact task={task as RelayTaskListItem} />
+        ))}
+      </div>
+    </QueryClientProvider>,
+  );
+
+  const signatures = new Set<string>();
+  for (const { kind } of cases) {
+    const trigger = container.querySelector(`.task-holdup--compact[data-kind="${kind}"]`);
+    expect(trigger, `missing trigger for ${kind}`).toBeTruthy();
+    const svg = trigger!.querySelector("svg");
+    expect(svg, `missing icon for ${kind}`).toBeTruthy();
+    signatures.add(svg!.innerHTML);
+  }
+  expect(signatures.size).toBe(4);
+});
+
+it("uses the dependency icon rather than the assigned status ring for prerequisite holdups", () => {
+  const queryClient = new QueryClient();
+  const { container } = render(
+    <QueryClientProvider client={queryClient}>
+      <TaskHoldupLine labeled task={{ status: "assigned", waitingOn: ["task-1"] } as RelayTaskListItem} />
+    </QueryClientProvider>,
+  );
+  const trigger = container.querySelector('.task-holdup[data-kind="prerequisites"]')!;
+  expect(trigger.querySelector(".task-status-icon")).toBeNull();
+  expect(trigger.querySelector("svg")).toBeTruthy();
 });

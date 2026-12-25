@@ -4,8 +4,22 @@
    project columns, and bands that are row groups inside one table rather
    than a table per group. */
 
-.issue-col-status { width: 148px; }
-.issue-col-project { width: 180px; }
+.issue-col-status { width: 136px; min-width: 136px; }
+.issue-col-project { width: 152px; }
+@media (width > 820px) {
+  .issues-table .task-col-priority { width: 78px; min-width: 78px; }
+  .issues-table .task-col-assignee { width: 164px; min-width: 164px; }
+
+  /* Cross-project rows carry two more tracks than project lists. Give up the
+     priority track before those fixed columns leave the title unreadable. */
+  @container task-table (max-width: 900px) {
+    .issues-table .task-col-priority { display: none; }
+  }
+
+  @container task-table (max-width: 780px) {
+    .issues-table .issue-col-project { display: none; }
+  }
+}
 
 /* The band is a row, so it sticks on its cell (sticky on <tr> is unreliable)
    and clears the hoisted header the same way the list-group band does. */
@@ -69,7 +83,13 @@
 
 @media (width > 820px) {
   .issues-table .issues-group > tr:not(.issues-band) {
-    height: var(--touch-target);
+    height: var(--control-h);
+  }
+  .issues-table .issues-group > tr:not(.issues-band) > td.task-col-assignee {
+    padding-block: var(--sp-1);
+  }
+  .issues-table .issues-band > td.task-col-select {
+    padding: 0;
   }
 }
 

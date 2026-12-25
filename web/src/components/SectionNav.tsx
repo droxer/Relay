@@ -3,6 +3,7 @@
 import { useRef, type ComponentType, type ReactNode } from "react";
 import { useStripScroll } from "../hooks/useStripScroll";
 import { Button } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/tooltip";
 import { ICON, type GlyphProps } from "./icons";
 
 export type SectionNavItem<Id extends string> = {
@@ -87,29 +88,35 @@ export function SectionNav<Id extends string>({
         {items.map((item) => {
           const active = value === item.id;
           const Icon = item.Icon;
+          const button = (
+            <Button
+              variant="ghost"
+              {...(item.href
+                ? // `nativeButton` must travel with the anchor: the primitive
+                  // otherwise keeps native button semantics it no longer has.
+                  { render: <a href={item.href} />, nativeButton: false as const }
+                : { type: "button" as const })}
+              role={item.href ? "link" : undefined}
+              className="sec-nav-btn"
+              data-active={active ? "true" : "false"}
+              data-empty={item.count === 0 ? "true" : undefined}
+              aria-current={active ? "page" : undefined}
+              onClick={(event) => handleClick(event, item.id)}
+            >
+              {Icon && !tabs ? <Icon size={ICON.sm} aria-hidden="true" /> : item.mark}
+              <span className="sec-nav-label">{item.label}</span>
+              {item.count === undefined ? null : (
+                <span className="sec-nav-count">{item.count}</span>
+              )}
+            </Button>
+          );
           return (
             <li key={item.id} className="sec-nav-item">
-              <Button
-                variant="ghost"
-                {...(item.href
-                  ? // `nativeButton` must travel with the anchor: the primitive
-                    // otherwise keeps native button semantics it no longer has.
-                    { render: <a href={item.href} />, nativeButton: false as const }
-                  : { type: "button" as const })}
-                role={item.href ? "link" : undefined}
-                className="sec-nav-btn"
-                data-active={active ? "true" : "false"}
-                data-empty={item.count === 0 ? "true" : undefined}
-                aria-current={active ? "page" : undefined}
-                title={item.hint}
-                onClick={(event) => handleClick(event, item.id)}
-              >
-                {Icon && !tabs ? <Icon size={ICON.sm} aria-hidden="true" /> : item.mark}
-                <span className="sec-nav-label">{item.label}</span>
-                {item.count === undefined ? null : (
-                  <span className="sec-nav-count">{item.count}</span>
-                )}
-              </Button>
+              {item.hint ? (
+                <Tooltip content={item.hint} side={tabs ? "bottom" : "right"}>
+                  {button}
+                </Tooltip>
+              ) : button}
             </li>
           );
         })}

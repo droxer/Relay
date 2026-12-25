@@ -111,6 +111,7 @@
     align-items: center;
     flex: none;
     width: auto;
+    min-width: 0;
     min-height: 20px;
     margin-right: var(--sp-3);
     color: var(--ink-3);
@@ -139,7 +140,7 @@
     margin-right: 0;
   }
 
-  .task-table td[data-slot="table-cell"] .inline-field:not(.inline-field--icon),
+  .task-table td[data-slot="table-cell"] .inline-field,
   .task-table td[data-slot="table-cell"].task-col-due .inline-field {
     margin-inline: 0;
   }
@@ -261,6 +262,8 @@
     padding-inline-end: calc(var(--sp-4) + var(--row-actions-w));
   }
 
+  .task-assignee[data-unassigned="true"] .agent-state--empty { display: none; }
+
   .task-table .task-col-assignee .task-assignee .agent-state {
     width: var(--avatar-xs);
     height: var(--avatar-xs);
@@ -268,6 +271,10 @@
 
   /* No column header above the bands now, so a band sticks to the top. */
   .issues-rows { --list-head-h: 0px; }
+
+  .task-table .issues-band > td[data-slot="table-cell"].task-col-select {
+    display: none;
+  }
 
   .issues-band,
   .issues-band > td {

@@ -160,6 +160,8 @@
              Priority columns so the title track keeps a readable share. Container queries are breakpoints too and
              belong in this list; leaving them out is what made this row look
              dead when it is not.
+     780px   CONTAINER tier for cross-project task tables: hide the Project
+             track before the remaining fixed tracks squeeze the title.
      820px   MOBILE — the app-wide PHONE tier, and the only one. Default to it.
              Mirrored in JS by lib/breakpoints.ts; import that rather than
              re-typing the query string. A second phone tier (719/720px, for
