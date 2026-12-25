@@ -11,12 +11,9 @@
   .issues-table .task-col-assignee { width: 164px; min-width: 164px; }
 
   /* Cross-project rows carry two more tracks than project lists. Give up the
-     priority track before those fixed columns leave the title unreadable. */
+     priority and project tracks together to keep the title readable. */
   @container task-table (max-width: 900px) {
-    .issues-table .task-col-priority { display: none; }
-  }
-
-  @container task-table (max-width: 780px) {
+    .issues-table .task-col-priority,
     .issues-table .issue-col-project { display: none; }
   }
 }
