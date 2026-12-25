@@ -17,8 +17,8 @@
 }
 
 .skill-detail-body {
-  max-width: 800px;
-  padding: var(--sp-6) var(--sp-7) var(--sp-8);
+  max-width: 56rem;
+  padding: var(--sp-6) var(--page-gutter) var(--sp-8);
 }
 
 .skill-description {

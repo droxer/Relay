@@ -21,7 +21,7 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--record-aside-w, 288px);
+  grid-template-columns: minmax(0, 1fr) var(--record-aside-w, 264px);
 }
 
 /* A tab that carries its properties elsewhere (the team profile's identity

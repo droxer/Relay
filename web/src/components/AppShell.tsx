@@ -4,6 +4,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { memo, useCallback, useMemo, useState } from "react";
 import { MobileTopbarSlotContext, PHONE_QUERY } from "./MobileTopbarSlot";
 import { useMediaQuery } from "../hooks/useMediaQuery";
+import { TABLET_SIDENAV_QUERY } from "../lib/breakpoints";
 import { useVisualViewportHeight } from "../hooks/useVisualViewportHeight";
 import { useTranslation } from "react-i18next";
 import {
@@ -128,6 +129,8 @@ export function AppShell({
 }: AppShellProps) {
   const { t } = useTranslation();
   const isPhone = useMediaQuery(PHONE_QUERY);
+  const isCompactTablet = useMediaQuery(TABLET_SIDENAV_QUERY);
+  const effectiveSidenavExpanded = sidenavExpanded && !isCompactTablet;
   const isAdmin = user.role === "admin";
   const [commandOpen, setCommandOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -230,7 +233,7 @@ export function AppShell({
       data-route={surfaceRoute}
       data-task-thread={taskThread || undefined}
       data-task-workspace={taskWorkspace || undefined}
-      data-sidenav={sidenavExpanded ? "open" : "closed"}
+      data-sidenav={effectiveSidenavExpanded ? "open" : "closed"}
       data-space={threadSpaceOpen ? "open" : undefined}
       data-sidenav-resizing={sidenavResizing || undefined}
       data-space-resizing={threadSpaceResizing || undefined}
@@ -299,7 +302,8 @@ export function AppShell({
       </div>
 
       <SideNav
-        sidenavExpanded={sidenavExpanded}
+        sidenavExpanded={effectiveSidenavExpanded}
+        compactRail={isCompactTablet}
         setSidenavExpanded={setSidenavExpanded}
         width={sidenavWidth}
         onResize={onSidenavResize}

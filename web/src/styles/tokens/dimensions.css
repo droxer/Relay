@@ -43,6 +43,9 @@
   --thread-w: 360px;
   --thread-w-min: 240px;
   --thread-w-cap: 26vw;
+  --sec-rail-w: 280px;
+  --sec-rail-min: 240px;
+  --sec-rail-cap: 22vw;
   /* The record rosters' track (--roster-track) is written in shell.css on
      .messenger-shell, beside the thread rail's, for the reason above: here it
      read :root's default and ignored the dragged width. */

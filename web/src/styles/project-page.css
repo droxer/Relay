@@ -8,7 +8,7 @@
 .project-profile {
   min-height: 0;
   overflow-y: auto;
-  padding: clamp(var(--sp-5), 4vw, var(--sp-8));
+  padding: var(--sp-5) var(--page-gutter) var(--sp-7);
 }
 
 /* Members and Settings ride .project-profile for the record gutter and its
@@ -31,7 +31,7 @@
 .project-settings-section {
   display: grid;
   width: 100%;
-  max-width: 720px;
+  max-width: 56rem;
   border: var(--hairline);
   border-radius: var(--r-3);
 }

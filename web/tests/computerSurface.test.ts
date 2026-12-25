@@ -24,9 +24,9 @@ describe("My Computer route shell", () => {
   it("insets the roster to the page header's own gutter", async () => {
     // The cards sat flush against the sidenav hairline, outdented from the
     // title above them, because .adm-fleet-grid carries no padding and nothing
-    // else supplied one. PageHeader's inline padding is `px-xl` (--sp-7).
+    // else supplied one. PageHeader's inline padding is var(--page-gutter).
     const styles = readStylesheet("web/src/styles/computer.css");
-    assert.match(styles, /\.computer-page-body\s*\{[^}]*padding:[^;]*var\(--sp-7\)/s);
+    assert.match(styles, /\.computer-page-body\s*\{[^}]*padding(?:-inline)?:[^;]*var\(--page-gutter\)/s);
   });
 
   it("is registered in the shared mobile row map and the route grid", async () => {

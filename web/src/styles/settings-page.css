@@ -14,7 +14,7 @@
 /* An option list is a form, not a table: it keeps a readable measure instead
    of stretching to a 1200px canvas. */
 .settings-page .sec-section-body > * {
-  max-width: 44rem;
+  max-width: 56rem;
 }
 
 /* Account reads like its sibling sections: a group label over a framed

@@ -93,13 +93,15 @@ html[data-theme="dark"] .page-header {
 .sec-shell,
 .backlog-page,
 .routine-page,
+.computer-workspace,
 .workspace-page,
 .computer-page,
 .connections-page,
 .agents-page,
 .teams-page,
 .skills-page,
-.channels-page {
+.channels-page,
+.route-not-found {
   margin: var(--sp-2) var(--sp-2) var(--sp-2) 0;
   height: calc(100% - var(--sp-4));
   border: var(--hairline);
@@ -167,6 +169,8 @@ html[data-theme="dark"] .page-header {
 .skills-page .workspace-page,
 .backlog-page .workspace-page,
 .routine-page .workspace-page,
+.computer-workspace .backlog-page,
+.computer-workspace .routine-page,
 .project-workspace-page .backlog-page,
 .project-workspace-page .routine-page {
   margin: 0;
@@ -258,6 +262,7 @@ html[data-theme="light"] .page-header {
   .sec-shell,
   .backlog-page,
   .routine-page,
+  .computer-workspace,
   .workspace-page,
   .computer-page,
   .connections-page,
@@ -265,6 +270,7 @@ html[data-theme="light"] .page-header {
   .teams-page,
   .skills-page,
   .channels-page,
+  .route-not-found,
   .thread-panel,
   .chat-panel,
   .project-workspace-page,

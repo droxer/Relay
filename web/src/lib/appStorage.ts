@@ -152,7 +152,7 @@ function writeLayoutFlag(key: string, value: boolean): void {
 /** Below this window width a never-touched rail starts as the icon rail: on a
  *  tablet the expanded labels beside a list rail leave the work column too
  *  narrow for a task table or a thread header. */
-export const SIDENAV_EXPANDED_DEFAULT_MIN_WIDTH = 1100;
+export const SIDENAV_EXPANDED_DEFAULT_MIN_WIDTH = 1041;
 
 /** Whether the side rail was left expanded. Defaults to expanded on a wide
  *  window — a new person reads the destinations by name until they choose the
@@ -230,12 +230,14 @@ export function writeThreadListWidth(width: number): void {
 
 export type SectionRail = "tasks" | "automations" | "settings" | "admin";
 
+const sectionRailWidthKey = "relay-web.sectionRailWidth";
+
 export function readSectionRailWidth(section: SectionRail): number | null {
-  return readLayoutWidth(`relay-web.sectionRailWidth.${section}`);
+  return readLayoutWidth(sectionRailWidthKey) ?? readLayoutWidth(`${sectionRailWidthKey}.${section}`);
 }
 
-export function writeSectionRailWidth(section: SectionRail, width: number): void {
-  writeLayoutValue(`relay-web.sectionRailWidth.${section}`, String(width));
+export function writeSectionRailWidth(_section: SectionRail, width: number): void {
+  writeLayoutValue(sectionRailWidthKey, String(width));
 }
 
 /** Dragged drawer width in px, keyed by the drawer's width role so all

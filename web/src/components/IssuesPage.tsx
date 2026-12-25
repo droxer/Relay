@@ -462,7 +462,7 @@ function IssuesPageView({
         <SectionRailPanel>
           <PageHeader title={t("issues.title")} titleAs="h1"
             count={!countsKnown ? undefined : t("issues.sub", { count: response?.issueCount ?? issues.length })} titleVariant="title" />
-          <IssueQueueNav phone={phone} value={queue} counts={counts} onChange={(next) => { setQueue(next); setPage(1); }} />
+          <IssueQueueNav value={queue} counts={counts} onChange={(next) => { setQueue(next); setPage(1); }} />
         </SectionRailPanel>
         <div className="sec-main" ref={listRef}>
           {!board && !waitingForSearch && refreshList

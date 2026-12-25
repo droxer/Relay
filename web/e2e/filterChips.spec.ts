@@ -119,12 +119,12 @@ test("phone task queues name review work and offer all destinations", async ({ p
   await mockApi(page, { tasks: [{ ...task(1, "Confirm launch", "high"), status: "review", workflowStage: "review" }] });
   await page.goto("/issues");
   await expect(page.locator(".issue-phone-state")).toBeVisible();
-  await expect(page.locator(".issue-current-queue")).toHaveText("All open 1");
-  await page.getByRole("combobox", { name: "Task queues" }).click();
-  await expect(page.getByRole("option")).toHaveCount(8);
-  await page.getByRole("option", { name: /Needs attention/ }).click();
+  const nav = page.getByRole("navigation", { name: "Task queues" });
+  await expect(nav.getByRole("button")).toHaveCount(8);
+  await expect(nav.getByRole("button", { name: /All open\s*1/ })).toHaveAttribute("aria-current", "page");
+  await nav.getByRole("button", { name: /Needs attention\s*1/ }).click();
   await expect(page).toHaveURL(/queue=needs_me/);
-  await expect(page.locator(".issue-current-queue")).toHaveText("Needs attention 1");
+  await expect(nav.getByRole("button", { name: /Needs attention\s*1/ })).toHaveAttribute("aria-current", "page");
   await expect(page.getByText("Confirm launch")).toBeVisible();
 });
 

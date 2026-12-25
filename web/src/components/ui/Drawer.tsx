@@ -28,8 +28,8 @@ import { OVERLAY_TAKEOVER_QUERY } from "@/lib/breakpoints";
 const DRAWER_WIDTHS = {
   form: 520,
   detail: 600,
-  task: 680,
-  routine: 720,
+  task: 800,
+  routine: 820,
   wide: 1080,
 } as const;
 
