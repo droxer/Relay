@@ -2711,3 +2711,78 @@ test("removing an unsupported mention restores single-agent send above the phone
   await expect.poll(() => requests).toMatchObject([{ taskGoal: draft, assignments: [{ agentId: "gauss" }] }]);
   await page.context().close();
 });
+
+for (const theme of ["light", "dark"]) {
+  for (const language of ["en", "zh-CN"]) {
+    for (const grouping of ["none", "status", "project"]) {
+      test(`Tasks sheet and trailing date stay inside their columns in ${theme} ${language} grouped by ${grouping}`, async ({ browser }) => {
+        const page = await openPage(browser, `/tasks?group=${grouping}`, false, undefined, undefined, {
+          user: { ...USER, theme, language },
+          tasks: [{ ...task, number: 12, dueDate: "2026-12-25" }],
+        }, tab => tab.clock.setFixedTime(new Date("2026-12-27T12:00:00Z")));
+        const table = page.locator(".issues-table");
+        await expect(table).toBeVisible();
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await expect(table.locator(".task-col-due .inline-field")).toHaveText(language === "zh-CN" ? "2026年12月25日" : "Dec 25, 2026");
+        for (const width of [1200, 901, 900, 821, 781, 780, 769, 768, 641, 640]) {
+          await table.locator("..").evaluate((element, width) => {
+            (element as HTMLElement).style.width = `${width}px`;
+          }, width);
+          const metrics = await table.evaluate((element) => {
+            const container = element.parentElement!;
+            const bounds = container.getBoundingClientRect();
+            const row = element.querySelector(".backlog-row")!;
+            const cells = [...row.children] as HTMLElement[];
+            const heads = [...element.querySelectorAll("thead th")] as HTMLElement[];
+            const visible = (el: HTMLElement) => el.getBoundingClientRect().width > 0;
+            const date = row.querySelector<HTMLElement>(".task-col-due .inline-field")!;
+            return {
+              width: bounds.width,
+              overhang: Math.max(element.getBoundingClientRect().right - bounds.right, container.scrollWidth - container.clientWidth),
+              dateOverflow: Math.max(date.scrollWidth - date.clientWidth, date.parentElement!.getBoundingClientRect().left - date.getBoundingClientRect().left),
+              projectVisible: !!row.querySelector<HTMLElement>(".issue-col-project")?.offsetWidth,
+              priorityVisible: !!row.querySelector<HTMLElement>(".task-col-priority")?.offsetWidth,
+              alignment: cells.filter(visible).map(cell => {
+                const head = heads[cells.indexOf(cell)].getBoundingClientRect();
+                const body = cell.getBoundingClientRect();
+                return Math.max(Math.abs(head.left - body.left), Math.abs(head.right - body.right));
+              }),
+              titleWidth: row.querySelector(".task-col-title")!.getBoundingClientRect().width,
+              dueVisible: visible(date),
+              background: getComputedStyle(element.closest(".backlog-page")!).backgroundColor,
+              headerBackground: getComputedStyle(heads[0]).backgroundColor,
+            };
+          });
+          expect(metrics.width).toBe(width);
+          expect(metrics.dateOverflow).toBeLessThanOrEqual(1);
+          expect(metrics.priorityVisible).toBe(width > 900);
+          expect(metrics.projectVisible).toBe(grouping !== "project" && width > 780);
+          expect(metrics.overhang, `table overhang at ${width}`).toBeLessThanOrEqual(1);
+          expect(Math.max(...metrics.alignment), `header alignment at ${width}`).toBeLessThanOrEqual(1);
+          expect(metrics.titleWidth, `title squeezed at ${width}`).toBeGreaterThan(100);
+          expect(metrics.background).toBe(metrics.headerBackground);
+          expect(metrics.dueVisible).toBe(width > 768);
+          if (metrics.dueVisible) {
+            const date = table.locator(".task-col-due .inline-field").first();
+            await date.focus();
+            expect(await date.evaluate(el => {
+              const style = getComputedStyle(el);
+              return el.getBoundingClientRect().right + parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset)
+                - el.closest('[data-slot="table-container"]')!.getBoundingClientRect().right;
+            }), `date focus ring clipped at ${width}`).toBeLessThanOrEqual(0);
+            await expect(date.locator(".due-overdue-mark")).toBeVisible();
+            if (width === 769) {
+              await date.press("Enter");
+              const calendar = page.locator('[data-slot="popover-content"]');
+              await expect(calendar).toBeVisible();
+              await expect(calendar).toHaveAttribute("data-align", "end");
+              await page.keyboard.press("Escape");
+              await expect(calendar).toBeHidden();
+            }
+          }
+        }
+        await page.context().close();
+      });
+    }
+  }
+}

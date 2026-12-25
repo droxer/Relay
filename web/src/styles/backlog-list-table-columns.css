@@ -45,8 +45,8 @@
 .task-col-ref { width: 64px; min-width: 64px; white-space: nowrap; }
 .task-col-priority { width: 92px; min-width: 84px; }
 .task-col-due {
-  width: 120px;
-  min-width: 104px;
+  width: 132px;
+  min-width: 124px;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
