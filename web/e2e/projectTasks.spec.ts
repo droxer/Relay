@@ -259,6 +259,7 @@ for (const [mobile, theme] of projectViews) {
     const checkCss = await measureCss(page, "project");
     await page.goto("/projects/launch");
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await expect(page.getByRole("tablist", { name: "Project sections", exact: true })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("tab", { name: "Dashboard", exact: true })).toHaveAttribute("aria-selected", "true");
     const progress = page.getByRole("group", { name: "Task summary", exact: true });
     await expect(progress).toBeVisible();
