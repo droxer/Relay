@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '23 18 * * *'  # 02:23 Singapore time
 
 permissions:
   contents: read
@@ -47,6 +49,28 @@ jobs:
           RELEASE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: python3 .github/scripts/daemon_release.py "$RELEASE_BASE" "$GITHUB_SHA"
 
+  audit:
+    name: Dependency audits
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+        with:
+          python-version: "3.14"
+      - name: Audit npm lockfile
+        run: npm audit --package-lock-only --audit-level=high
+      - name: Audit Python lockfile including optional dependencies
+        if: ${{ !cancelled() }}
+        run: |
+          uv export --project backend --locked --all-extras --no-emit-project --no-hashes -o "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit@2.10.1 --no-deps --disable-pip -r "$RUNNER_TEMP/requirements.txt"
+
   lint:
     name: Pre-commit checks
     runs-on: ubuntu-24.04
@@ -65,11 +89,15 @@ jobs:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
       - name: Install Node dependencies
-        run: npm ci
+        run: npm ci --prefer-offline --no-audit
       - name: Install Python dependencies
         run: uv sync --project backend --locked --extra dev
       - name: Build shared types
         run: npm run build -w relay-core
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-3.14-${{ hashFiles('.pre-commit-config.yaml') }}
       - name: Run all pre-commit hooks
         run: uv run --project backend --extra dev pre-commit run --all-files --show-diff-on-failure
 
@@ -88,7 +116,7 @@ jobs:
           node-version: "22"
           cache: npm
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --prefer-offline --no-audit
       - name: Test vendored dependency fixes
         if: needs.changes.outputs.typescript == 'true'
         run: npm run test:security-dependencies
@@ -111,7 +139,7 @@ jobs:
         if: needs.changes.outputs.web == 'true'
         run: |
           node --test dist/web/tests/*.test.js
-          npm run test:react -w web
+          npm run test:react -w web -- --maxWorkers=2
 
   web-build:
     needs: changes
@@ -129,7 +157,7 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-      - run: npm ci
+      - run: npm ci --prefer-offline --no-audit
       - name: Check CSS, generated module declarations and design budgets
         id: css-check
         run: npm run check:css -w web
@@ -142,6 +170,12 @@ jobs:
           name: css-audit-${{ github.run_attempt }}
           path: ${{ runner.temp }}/css-audit.txt
           retention-days: 7
+      - uses: actions/cache@v4
+        with:
+          path: web/.next/cache/turbopack
+          key: web-${{ runner.os }}-22-${{ hashFiles('package-lock.json', 'web/next.config.ts') }}-${{ github.sha }}
+          restore-keys: |
+            web-${{ runner.os }}-22-${{ hashFiles('package-lock.json', 'web/next.config.ts') }}-
       - run: npm run build -w web
       - uses: actions/upload-artifact@v4
         id: export
@@ -156,9 +190,13 @@ jobs:
   web-usability:
     needs: [changes, web-build]
     if: needs.changes.outputs.web == 'true'
-    name: Task usability and visual regression
+    name: Task usability and visual regression (${{ matrix.shard }}/2)
     runs-on: macos-15
-    timeout-minutes: 15
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -167,38 +205,90 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-      - run: npm ci
+      - run: npm ci --prefer-offline --no-audit
       - uses: actions/download-artifact@v4
         with:
           artifact-ids: ${{ needs.web-build.outputs.artifact-id }}
           path: web/out/
           merge-multiple: true
-      - name: Check task screenshots and mobile WebKit
+      - name: Install browsers
         working-directory: web
-        run: |
-          npx playwright install chromium webkit
-          npx playwright test -c playwright.quality.config.ts --project=chromium --project=mobile-webkit --workers=2 --update-snapshots=none
+        run: npx playwright install chromium webkit
+      - name: Check task screenshots and mobile WebKit
+        if: matrix.shard == 1
+        working-directory: web
+        run: npx playwright test -c playwright.quality.config.ts --project=chromium --project=mobile-webkit --workers=2 --update-snapshots=none
       - name: Compare Thread, Task, Settings, Project, workflow and composer screenshots
         working-directory: web
-        run: npm run test:visual
+        run: npm run test:visual -- --shard=${{ matrix.shard }}/2
       - name: Check list widths and reduced motion in WebKit and Chromium
+        if: matrix.shard == 1
         working-directory: web
-        run: npx playwright test -c playwright.phone.config.ts --grep @layout --workers=2
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == schedule || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            npm run test:phone -- --workers=2
+          else
+            npm run test:phone -- --grep @layout --workers=2
+          fi
       - name: Check design consistency on desktop and touch in both themes
+        if: matrix.shard == 2
         working-directory: web
         run: npm run test:design
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: web-usability-diffs
+          name: web-usability-diffs-${{ matrix.shard }}-${{ github.run_attempt }}
           path: web/test-results/
           if-no-files-found: ignore
+          retention-days: 7
+
+  web-recovery:
+    needs: web-build
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    name: Full browser recovery (${{ matrix.shard }}/4)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --prefer-offline --no-audit
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.web-build.outputs.artifact-id }}
+          path: web/out/
+          merge-multiple: true
+      - run: npx playwright install --only-shell chromium
+      # Visual cases run on macOS against the committed reference images.
+      - run: npx playwright test -c playwright.recovery.config.ts --grep-invert @visual --workers=2 --shard=${{ matrix.shard }}/4
+      - if: matrix.shard == 1
+        run: npm run test:pwa
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: web-recovery-${{ matrix.shard }}-${{ github.run_attempt }}
+          path: web/test-results/
           retention-days: 7
 
   web-performance:
     needs: [changes, web-build]
     if: needs.changes.outputs.web == 'true'
-    name: Browser performance, navigation and accessibility
+    name: Browser performance, navigation and accessibility (${{ matrix.shard }}/2)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -209,7 +299,7 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-      - run: npm ci
+      - run: npm ci --prefer-offline --no-audit
       - uses: actions/download-artifact@v4
         with:
           artifact-ids: ${{ needs.web-build.outputs.artifact-id }}
@@ -219,13 +309,15 @@ jobs:
         working-directory: web
         run: |
           npx playwright install --with-deps --only-shell chromium
-          npx playwright test -c playwright.recovery.config.ts performance.spec.ts home.spec.ts routes.spec.ts taskAttachments.spec.ts surfaceLayout.spec.ts usability.spec.ts --workers=2
+          npx playwright test -c playwright.recovery.config.ts performance.spec.ts home.spec.ts routes.spec.ts taskAttachments.spec.ts surfaceLayout.spec.ts usability.spec.ts --workers=2 --shard=${{ matrix.shard }}/2
       - name: Check task recovery in Firefox
+        if: matrix.shard == 1
         working-directory: web
         run: |
           npx playwright install --with-deps firefox
           npx playwright test -c playwright.quality.config.ts --project=firefox --workers=2
       - name: Check the Channels stylesheet budget with Channels enabled
+        if: matrix.shard == 2
         working-directory: web
         env:
           NEXT_PUBLIC_RELAY_CHANNELS_ENABLED: "1"
@@ -235,7 +327,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: web-performance-traces
+          name: web-performance-traces-${{ matrix.shard }}-${{ github.run_attempt }}
           path: web/test-results/
           if-no-files-found: ignore
           retention-days: 7
@@ -259,7 +351,7 @@ jobs:
           python-version: "3.14"
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
-      - run: npm ci
+      - run: npm ci --prefer-offline --no-audit
       - run: uv sync --project backend --locked --extra dev
       - uses: actions/download-artifact@v4
         with:
@@ -334,9 +426,18 @@ jobs:
           cache-dependency-glob: backend/uv.lock
       - name: Install dependencies
         run: uv sync --project backend --locked --extra dev
+      - name: Install only the compiler and daemon workspaces
+        run: npm ci --prefer-offline --no-audit --workspace relay-core --workspace relay-daemon --include-workspace-root
+      - uses: actions/cache@v4
+        id: runtime
+        with:
+          path: |
+            packages/relay-core/dist
+            packages/relay-daemon/dist
+          key: runtime-${{ runner.os }}-22-${{ hashFiles('package-lock.json', 'package.json', 'tsconfig.options.json', 'packages/relay-core/src/**', 'packages/relay-daemon/src/**', 'packages/relay-*/tsconfig.json', 'packages/relay-*/package.json') }}
       - name: Build daemon for cross-language integration tests
+        if: steps.runtime.outputs.cache-hit != 'true'
         run: |
-          npm ci
           npm run build -w relay-core
           npm run build -w relay-daemon
       - name: Run Python shard including PostgreSQL migrations
@@ -360,3 +461,19 @@ jobs:
           uv run pytest tests/api/test_daemon_connection_e2e.py tests/api/test_daemon_report_e2e.py -q
           # pg_dump needs exclusive database access, so run it serially.
           uv run pytest tests/unit/test_database_backup.py -q -n0
+
+  passed:
+    name: CI passed
+    if: always()
+    needs: [changes, lint, audit, typescript-tests, web-build, web-usability, web-performance, web-recovery, concurrency-e2e, python-tests]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Require every selected suite
+        env:
+          CI_NEEDS: ${{ toJSON(needs) }}
+        run: python3 .github/scripts/ci_gate.py

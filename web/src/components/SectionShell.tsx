@@ -1,5 +1,6 @@
 "use client";
 
+import "@/styles/features/section-rail.css";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentProps, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { useClientMounted } from "@/hooks/useClientMounted";
