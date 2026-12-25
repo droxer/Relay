@@ -102,6 +102,7 @@
 
 .role-level-badge[data-role-level="junior"] {
   color: var(--ink-3);
+  font-weight: 500;
 }
 
 .roster-trigger-name,

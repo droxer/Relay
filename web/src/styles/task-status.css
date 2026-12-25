@@ -200,14 +200,16 @@
 .task-holdup-popover { max-width: calc(100vw - var(--sp-8)); }
 .task-holdup:hover .task-holdup-text,
 .task-holdup:focus-visible .task-holdup-text { text-decoration: underline; }
-.task-holdup > .task-status-icon { flex: none; }
+.task-holdup > .task-status-icon,
+.task-holdup > svg { flex: none; }
 .task-holdup-label {
   flex: none;
   font: var(--type-label);
 }
 .task-holdup[data-kind="blocked"] .task-holdup-label { color: var(--err); }
 .task-holdup[data-kind="waiting"] .task-holdup-label { color: var(--warn); }
-.task-holdup[data-kind="prerequisites"] .task-holdup-label { color: var(--ink-3); }
+.task-holdup[data-kind="prerequisites"] .task-holdup-label,
+.task-holdup[data-kind="prerequisites"] > svg { color: var(--ink-3); }
 .task-holdup-text--none { color: var(--ink-3); }
 
 .task-holdup--compact {
@@ -226,6 +228,9 @@
 
 .task-holdup--compact:hover {
   background: var(--row-hover);
+}
+
+.task-holdup--compact:not([data-kind="blocked"]):not([data-kind="waiting"]):hover {
   color: var(--ink-1);
 }
 

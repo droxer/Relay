@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger, PopoverTitle, PopoverDescription } from "@/components/ui/popover";
 import { TaskStatusIcon } from "../TaskStatusIcon";
-import { ActionSnooze, ICON, StatusError, StatusInfo, StatusWarn, WorkflowPipeline } from "../icons";
+import { FilterSource, ICON, MetaUpdated, StatusError, StatusInfo, StatusWarn } from "../icons";
 import { taskHoldup } from "../../lib/taskExceptions";
 import { waitingOnRefs } from "../../lib/taskPrerequisites";
 import { TASKS_QUERY_KEY } from "../../hooks/useRelayData";
@@ -59,8 +59,8 @@ function PrerequisiteHoldup({ task, className, labeled, compact }: {
 function CompactHoldupIcon({ kind }: { kind: string }) {
   if (kind === "blocked") return <StatusError size={ICON.sm} aria-hidden="true" />;
   if (kind === "waiting") return <StatusWarn size={ICON.sm} aria-hidden="true" />;
-  if (kind === "capacity") return <ActionSnooze size={ICON.sm} aria-hidden="true" />;
-  if (kind === "prerequisites") return <WorkflowPipeline size={ICON.sm} aria-hidden="true" />;
+  if (kind === "capacity") return <MetaUpdated size={ICON.sm} aria-hidden="true" />;
+  if (kind === "prerequisites") return <FilterSource size={ICON.sm} aria-hidden="true" />;
   return <StatusInfo size={ICON.sm} aria-hidden="true" />;
 }
 
@@ -84,7 +84,9 @@ function HoldupDisclosure({ task, className, labeled, compact, label, text, kind
       >
         {compact ? <CompactHoldupIcon kind={kind} /> : (
           <>
-            <TaskStatusIcon status={task.status} />
+            {kind === "prerequisites"
+              ? <FilterSource size={ICON.sm} aria-hidden="true" />
+              : <TaskStatusIcon status={task.status} />}
             {labeled ? <span className="task-holdup-label">{label}</span> : null}
             <span className={cn("task-holdup-text min-w-0 truncate", missing && "task-holdup-text--none")}>{text}</span>
           </>
