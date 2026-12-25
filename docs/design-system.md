@@ -569,27 +569,27 @@ SC"`) and the Traditional set under `html:lang(zh-TW)`, `zh-Hant`, `zh-HK`, and
 takes the right regional forms. Times, token counts and table figures stay in
 the interface face with tabular numerals (`.tnum`, `tabular-nums`).
 
-The workspace and admin console load `tokens/desktop.css` at 821px and
-above with a fine primary pointer. Touch devices, narrower windows and
-public pages use the base scale. Both themes use identical metrics.
-Sizes below assume a 16px browser default.
+The workspace and admin console share one type scale across viewport sizes,
+pointer types and themes. At 821px and above with a fine primary pointer,
+`tokens/desktop.css` adjusts spacing and tracking. Sizes below assume a
+16px browser default.
 
-| Use | Desktop size / line | Base size / line | Weight |
-|---|---|---|---|
-| Page title | 20 / 28 | 22 / 30 | 600 |
-| Panel title, task detail title | 16 / 24 | 16 / 24 | 600 |
-| Saved Agent personality and document text | 16 / 28 | 16 / 28 | 400 |
-| Agent conversation | 14 / 22 | 15 / 24 | 400 |
-| Navigation, task lists, tables, forms, guidance | 13 / 20 | 14 / 22 | 400 text, 500 labels and buttons |
-| Timestamps, status meta | 12 / 18 | 12 / 18 | 400 |
-| Code, commands, logs | 13 / 20 | 13 / 20 | 400 |
+| Use | Size / line | Weight |
+|---|---|---|
+| Page title | 22 / 30 | 600 |
+| Panel title, task detail title | 16 / 24 | 600 |
+| Saved Agent personality and document text | 16 / 28 | 400 |
+| Agent conversation | 15 / 24 | 400 |
+| Navigation, task lists, tables, forms, guidance | 14 / 22 | 400 text, 500 labels and buttons |
+| Timestamps, status meta | 12 / 18 | 400 |
+| Code, commands, logs | 13 / 20 | 400 |
 
 The policy pages load the same vendored Space Grotesk from `/space-grotesk.woff2`.
 The static export embeds it in `/offline.html` so the cached page works without a network request.
 
 English desktop labels and names use −0.01em tracking. Chinese keeps
-zero tracking and uses 21px interface lines and 24px transcript lines on
-desktop. Expanded desktop navigation leaves 8px between icon and label.
+zero tracking and uses 1.7 line height for interface text and 1.78 for transcripts.
+Expanded desktop navigation leaves 8px between icon and label.
 The role specifications below describe the base scale.
 
 The display face is chosen by **content origin, not by size**: a fixed UI noun
@@ -1043,7 +1043,7 @@ readout: live-carrying elements when work is in flight, none when idle.
 | Default | `--control-h` | 36px | `default`, `icon`, `cta` | `default` |
 | Large | `--control-h-lg` | 40px | `lg`, `icon-lg` | — |
 
-Button labels are 13px/500 on desktop and 14px/500 on the base scale (`text-sm font-medium`) at every size; height and
+Button labels are 14px/500 (`text-sm font-medium`) at every size. Height and
 padding separate the tiers. `dimensionScales.test.ts` keeps the primitive's
 sizes on the ladder. Touch controls increase to the shared target floor;
 compact visual controls use separate hit areas. Do not change row density as

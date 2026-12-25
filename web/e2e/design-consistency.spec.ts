@@ -56,9 +56,9 @@ for (const theme of ["light", "dark"] as const) {
               parseFloat(css.lineHeight), parseFloat(css.getPropertyValue("--type-label-track")),
               el.scrollWidth - el.clientWidth];
           });
-          expect(metrics[0]).toBeCloseTo(desktop ? 13 : 14, 1);
-          expect(metrics[1]).toBeCloseTo(desktop ? 14 : 15, 1);
-          expect(metrics[2]).toBeCloseTo(lang === "en" ? (desktop ? 22 : 24) : (desktop ? 24 : 26.7), 1);
+          expect(metrics[0]).toBeCloseTo(14, 1);
+          expect(metrics[1]).toBeCloseTo(15, 1);
+          expect(metrics[2]).toBeCloseTo(lang === "en" ? 24 : 26.7, 1);
           expect(metrics[3]).toBe(desktop && lang === "en" ? -0.01 : 0);
           expect(metrics[4]).toBeLessThanOrEqual(1);
         }
@@ -105,7 +105,7 @@ for (const theme of ["light", "dark"] as const) {
       const fileName = page.locator(".workspace-pick-title");
       const desktop = await page.evaluate(() => matchMedia("(min-width: 821px) and (pointer: fine)").matches);
       const reading = await tokenStyle(fileName, "font-size", "var(--fs-2)");
-      expect(parseFloat(reading)).toBeCloseTo(desktop ? 26 : 28, 1);
+      expect(parseFloat(reading)).toBeCloseTo(28, 1);
       await expect(fileName).toHaveCSS("font-size", reading);
       const documentBody = await tokenStyle(fileName, "font-size", "var(--fs-document)");
       expect(parseFloat(documentBody)).toBeCloseTo(32, 1);
