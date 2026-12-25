@@ -1,6 +1,5 @@
 "use client";
 
-import "../../styles/features/direct-delegation.css";
 import "../../styles/features/awaiting-input.css";
 import "../../styles/features/composer-slip.css";
 
@@ -107,10 +106,11 @@ export function TaskWorkflowTimeline({ taskId, currentUserId, sessionIds, agentN
             : t(`transfer.${item.stage}`, { from, to, owner });
           return (
             <details key={JSON.stringify([sessionId, item.roundId, item.runId, item.questionId ?? null])}
-              className="direct-delegation" data-transfer-kind={item.kind} data-answer-status={item.answerStatus}>
+              className="record-transfer" data-stage={item.stage} data-transfer-kind={item.kind} data-answer-status={item.answerStatus}>
               <summary>
-                {t(`transfer.${item.kind}`, { from, to })}
-                <span className="direct-delegation-status">{statusLabel}</span>
+                <span>{t(`transfer.${item.kind}`, { from, to })}</span>
+                <span className="record-transfer-status">{statusLabel}</span>
+                <DisclosureChevron size={ICON.sm} aria-hidden="true" />
               </summary>
               <p>{t("transfer.owner", { owner })}</p>
               {item.questionId ? (
@@ -178,7 +178,6 @@ function TaskWorkflowRun({ run, sessionId, showApproval, agentName, agentImage, 
   const handleSelectStep = useCallback((stepId: string) => {
     setSelectedStepId(stepId);
     const details = detailsRef.current;
-    if (details && !details.open) details.open = true;
     const reducedMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     requestAnimationFrame(() => {
       const target = details?.querySelector<HTMLElement>(`[data-workflow-step-id="${CSS.escape(stepId)}"]`);
@@ -203,22 +202,23 @@ function TaskWorkflowRun({ run, sessionId, showApproval, agentName, agentImage, 
       {showApproval ? (
         <ThreadWorkflowSlip key={run.revision} sessionId={sessionId} run={run} focusOnMount={false} />
       ) : null}
-      <WorkflowGraph
-        mode="run"
-        title={workflowTitle}
-        subtitle={graphSubtitle}
-        run={run}
-        agentName={agentName}
-        agentImage={agentImage}
-        selectedStepId={selectedStepId}
-        onSelectStep={handleSelectStep}
-        compact
-      />
       <details ref={detailsRef} className="record-workflow-details">
         <summary>
-          <span>{t("workflow.run_steps")}</span>
+          <span className="truncate">{workflowTitle}</span>
+          <span className="shrink-0">{graphSubtitle}</span>
           <DisclosureChevron size={ICON.sm} className="record-workflow-chevron" aria-hidden="true" />
         </summary>
+        <WorkflowGraph
+          mode="run"
+          title={workflowTitle}
+          subtitle={graphSubtitle}
+          run={run}
+          agentName={agentName}
+          agentImage={agentImage}
+          selectedStepId={selectedStepId}
+          onSelectStep={handleSelectStep}
+          compact
+        />
         <WorkflowRunLedger
           run={run}
           agentName={agentName}

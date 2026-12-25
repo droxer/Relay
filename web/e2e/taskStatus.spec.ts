@@ -85,6 +85,33 @@ async function serve(page: Page, theme: Theme, status: "done" | "review" | "bloc
 }
 
 for (const width of [1440, 390]) {
+  test(`a task reply folds reasoning and tools together at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await serve(page, "light", "done");
+    const thinking = JSON.stringify({ type: "stream_event", event: {
+      type: "content_block_delta", delta: { type: "thinking_delta", thinking: "Check the project files" },
+    } });
+    const work = JSON.stringify({ type: "assistant", message: { content: [
+      { type: "tool_use", id: "tool_1", name: "Read", input: { file_path: "README.md" } },
+    ] } });
+    await page.route(url => url.pathname === `/api/v1/threads/${session.id}`, route => route.fulfill({ json: {
+      ...session,
+      events: session.events.map(event => event.id === "e2" ? { ...event, text: `${thinking}\n${work}\n${said}\n` } : event),
+    } }));
+    await page.goto(`/threads/${session.id}`);
+    const row = page.locator(".agent-activity-header");
+    await expect(row).toHaveCount(1);
+    await expect(row).toHaveAttribute("aria-expanded", "false");
+    await expect(row).toHaveCSS("border-top-width", "0px");
+    await expect(page.locator(".agent-text")).toContainText("Harness engineering");
+    if (width <= 820) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(36);
+    await row.press("Enter");
+    await expect(page.locator(".agent-thinking-body")).toContainText("Check the project files");
+    await expect(page.locator(".agent-tool")).toContainText("README.md");
+    await row.press("Space");
+    await expect(row).toHaveAttribute("aria-expanded", "false");
+  });
+
   test(`a task reply shows one progress cue at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await serve(page, "light", "done");

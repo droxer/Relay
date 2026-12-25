@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
+import { SubagentTree } from "../src/components/SubagentTree";
 import { AgentStream } from "../src/components/AgentStream";
 
 // Recorded Codex shape: one `reasoning` item per step, each written as a bold
@@ -70,7 +71,7 @@ it("shows the Runtime's progress while live reasoning waits for the reader to op
 
   await userEvent.click(header);
 
-  expect(within(header).getByText("Switching to python3")).toBeTruthy();
+  expect(screen.getByText("Switching to python3")).toBeTruthy();
   expect(container.querySelector(".agent-thinking-body")).not.toBeNull();
 
   await userEvent.click(header);
@@ -116,7 +117,7 @@ it("keeps earlier reasoning folded while the reply streams and on settle", () =>
     />,
   );
 
-  const thinking = container.querySelector(".agent-thinking");
+  const thinking = container.querySelector(".agent-activity");
   expect(thinking?.classList.contains("is-live")).toBe(false);
   expect(screen.getByRole("button", { name: "agent_stream.original_reasoning", expanded: false })).toBeTruthy();
   expect(container.querySelector(".agent-thinking-body")).toBeNull();
@@ -133,4 +134,40 @@ it("keeps earlier reasoning folded while the reply streams and on settle", () =>
 
   expect(screen.getByRole("button", { name: "agent_stream.original_reasoning", expanded: false })).toBeTruthy();
   expect(container.querySelector(".agent-thinking-body")).toBeNull();
+});
+
+it("keeps a manually opened group through command frames and settlement", async () => {
+  const stream = (stdout: string, streaming: boolean) => (
+    <AgentStream agent="codex" stdout={stdout} stderr="" streaming={streaming} collaborations={[]} />
+  );
+  const { rerender, container } = render(stream(LIVE_REASONING, true));
+  const header = screen.getByRole("button", { expanded: false });
+  expect(header.querySelector(".agent-stream-live-dot")).toBeTruthy();
+  await userEvent.click(header);
+  const stdout = LIVE_REASONING + "\n" + JSON.stringify({
+    type: "item.completed", item: { id: "cmd", type: "command_execution", command: "pwd", exit_code: 0 },
+  });
+  rerender(stream(stdout, true));
+  expect(screen.getByRole("button", { expanded: true })).toBe(header);
+  expect(header.textContent).toContain("agent_stream.running_command");
+  expect(container.querySelector(".agent-command")).toBeTruthy();
+  rerender(stream(stdout, false));
+  expect(screen.getByRole("button", { expanded: true })).toBe(header);
+  expect(header.querySelector(".agent-stream-live-dot")).toBeNull();
+});
+
+it("leaves sub-agents closed while running and respects a manual toggle on completion", async () => {
+  const node = {
+    threadId: "child", parentThreadId: "parent", label: "Read files", prompt: null,
+    model: null, reasoningEffort: null, message: null, children: [],
+  };
+  const { container, rerender } = render(<SubagentTree nodes={[{ ...node, status: "running" }]} />);
+  const root = container.querySelector("details")!;
+  expect(root.open).toBe(false);
+  expect(root.querySelector("summary")?.textContent).toContain("agent_stream.subagent_status.running 1");
+  await userEvent.click(root.querySelector("summary")!);
+  expect(root.querySelector("details")?.open).toBe(false);
+  rerender(<SubagentTree nodes={[{ ...node, status: "completed" }]} />);
+  expect(root.open).toBe(true);
+  expect(root.querySelector("summary")?.textContent).toContain("agent_stream.subagent_status.completed 1");
 });

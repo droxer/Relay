@@ -66,6 +66,47 @@
   margin-block: var(--sp-4);
 }
 
+.record-transfer {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.record-transfer > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(45%) auto;
+  gap: var(--sp-2);
+  align-items: center;
+  cursor: pointer;
+  list-style: none;
+}
+
+.record-transfer > summary::-webkit-details-marker { display: none; }
+.record-transfer[open] > summary > svg { rotate: 90deg; }
+
+.record-transfer-status {
+  color: var(--ink-3);
+  font: var(--type-meta);
+}
+
+.record-transfer:is([data-stage="assigned"], [data-stage="reassigned"], [data-answer-status="open"]) .record-transfer-status {
+  color: var(--live);
+}
+
+.record-transfer:is([data-stage="failed"], [data-stage="needs_attention"], [data-answer-status="failed"], [data-answer-status="missing_answer"]) .record-transfer-status {
+  color: var(--err);
+}
+
+.record-transfer :is(p, h3, ul) {
+  margin-block: var(--sp-2);
+  white-space: pre-wrap;
+}
+
+.record-transfer h3 { font: var(--type-label); }
+.record-transfer ul {
+  padding-inline-start: var(--sp-5);
+  list-style: disc;
+}
+
 .record-workflow-history {
   margin-top: var(--sp-2);
 }
@@ -115,9 +156,20 @@
 }
 
 .record-workflow-details > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  list-style: none;
   padding: var(--sp-2) var(--sp-3);
-  border-top: var(--hairline);
-  color: var(--ink-2);
-  font: var(--type-label);
+  color: var(--ink-3);
+  font: var(--type-meta);
   cursor: pointer;
 }
+
+.record-workflow-details > summary::-webkit-details-marker { display: none; }
+.record-workflow-details > summary .record-workflow-chevron {
+  display: block;
+  flex: none;
+  color: var(--ink-4);
+}
+.record-workflow-details[open] .record-workflow-chevron { rotate: 90deg; }

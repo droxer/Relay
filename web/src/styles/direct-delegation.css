@@ -34,6 +34,13 @@
 .direct-delegation[open] > summary > svg { transform: none; }
 .direct-delegation > summary:hover > svg { color: var(--ink-1); }
 
+details.direct-delegation:not([open]) > summary > .direct-delegation-objective {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
 .direct-delegation-objective {
   grid-column: 1 / -1;
   white-space: pre-wrap;

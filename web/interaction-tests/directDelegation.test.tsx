@@ -80,10 +80,11 @@ it("renders an expandable receipt with attributed report and acceptance criteria
     child: {workResult: {status: "blocked", evidence: [], note: "Missing fixture"}} as never }} />);
   expect(screen.getByText(/Write tests/)).toBeTruthy();
   expect(screen.getByText("Expiry is covered")).toBeTruthy();
-  expect(screen.getByText(/Missing fixture/)).toBeTruthy();
+
   const summary = screen.getByText("delegation.receipt").closest("summary")!;
   expect(within(summary).getByText("Ada")).toBeTruthy();
-  expect(summary.querySelector(".direct-delegation-objective")?.textContent).toBe("@Ben Write tests");
+  expect(summary.querySelector(".direct-delegation-objective")?.textContent).toBe("@Ben Missing fixture");
+  expect(summary.parentElement?.hasAttribute("open")).toBe(false);
   expect(summary.querySelector("img")?.getAttribute("src")).toBe("/ada.png");
   fireEvent.click(summary);
   const reply = screen.getByRole("article", { name: "delegation.returned_report" });

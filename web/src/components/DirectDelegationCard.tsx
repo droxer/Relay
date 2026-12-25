@@ -55,10 +55,15 @@ export function DirectDelegationCard({ delegation, names, images, onFollowUp }: 
       <summary>
         {heading}
         <ChevronDownIcon size={ICON.sm} aria-hidden="true" />
-        {message}
+        {replyNote ? (
+          <span className="direct-delegation-objective">
+            <MentionTag name={target} /> {replyNote}
+          </span>
+        ) : message}
       </summary>
       <div className="direct-delegation-body">
         <div className="delegation-request">
+          {replyNote ? <p><MentionTag name={target} /> {objective}</p> : null}
           {delegation.context ? <p>{delegation.context}</p> : null}
           {delegation.expectedOutputs.length ? (
             <div>

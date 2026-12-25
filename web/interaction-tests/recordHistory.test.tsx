@@ -17,11 +17,14 @@ const { listTaskEvents } = vi.hoisted(() => ({
 vi.mock("../src/api", () => ({ listTaskEvents }));
 
 function renderHistory(currentUserId?: string) {
-  return render(
+  const view = render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <RecordHistory taskId="task_1" currentUserId={currentUserId} />
     </QueryClientProvider>,
   );
+  const details = view.container.querySelector("details")!;
+  expect(details.open).toBe(false);
+  fireEvent.click(details.querySelector("summary")!);
 }
 
 it("renders each day as an ordered list, newest day and line first, with machine-readable times", async () => {
@@ -86,8 +89,20 @@ it("loads older Activity on demand and uses the earlier status to label a resume
   await screen.findByText("thread.lifecycle.resumed");
   expect(screen.getAllByRole("listitem").map((row) => row.getAttribute("data-status"))).toEqual(["review", "running"]);
   fireEvent.click(screen.getByRole("button", { name: "list.pagination_next" }));
-  await screen.findByText("backlog.history.created");
+  await screen.findByText("backlog.history.created", { selector: ".record-timeline-label" });
   expect(listTaskEvents).toHaveBeenLastCalledWith("task_1", { view: "activity", before: 12 }, expect.any(AbortSignal));
   fireEvent.click(screen.getByRole("button", { name: "list.pagination_previous" }));
   await screen.findByText("thread.lifecycle.resumed");
+});
+
+it("summarizes the latest entry and count without opening the timeline", async () => {
+  const view = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RecordHistory taskId="task_1" />
+    </QueryClientProvider>,
+  );
+  const summary = view.container.querySelector("summary")!;
+  expect(await within(summary).findByText("2")).toBeTruthy();
+  expect(summary.querySelector("time")?.dateTime).toBe("2026-06-02T09:00:00.000Z");
+  expect(summary.closest("details")?.open).toBe(false);
 });
