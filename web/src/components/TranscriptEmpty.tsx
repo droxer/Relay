@@ -1,3 +1,4 @@
+import "../styles/features/transcript-empty.css";
 import { useTranslation } from "react-i18next";
 import { RelayMark } from "./RelayMark";
 import { ICON } from "./icons";

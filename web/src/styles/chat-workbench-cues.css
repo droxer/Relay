@@ -1,0 +1,29 @@
+@container chat-panel (min-width: 900px) {
+  .team-handoff {
+    grid-template-columns: var(--avatar-md) calc(var(--thread-rail-w) - var(--avatar-md) - var(--sp-3)) minmax(0, 1fr);
+    column-gap: var(--sp-3);
+  }
+
+  .rail-node.rail-node-agent.team-handoff-node {
+    grid-column: 1;
+    grid-row: 1;
+    width: var(--avatar-md);
+    height: var(--avatar-md);
+  }
+
+  .team-handoff-elapsed {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: start;
+  }
+
+  .team-handoff-label {
+    grid-column: 3;
+    grid-row: 1;
+    margin-inline-start: var(--sp-2);
+  }
+
+  :is(.transcript-handoff, .queued-run, .manager-proposal) {
+    margin-inline-start: calc(var(--thread-rail-w) + var(--sp-5));
+  }
+}

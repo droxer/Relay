@@ -74,30 +74,6 @@
     padding-inline-end: 0;
   }
 
-  .team-handoff {
-    grid-template-columns: var(--avatar-md) calc(var(--thread-rail-w) - var(--avatar-md) - var(--sp-3)) minmax(0, 1fr);
-    column-gap: var(--sp-3);
-  }
-
-  .rail-node.rail-node-agent.team-handoff-node {
-    grid-column: 1;
-    grid-row: 1;
-    width: var(--avatar-md);
-    height: var(--avatar-md);
-  }
-
-  .team-handoff-elapsed {
-    grid-column: 2;
-    grid-row: 1;
-    justify-self: start;
-  }
-
-  .team-handoff-label {
-    grid-column: 3;
-    grid-row: 1;
-    margin-inline-start: var(--sp-2);
-  }
-
   .msg-system {
     grid-template-columns: var(--thread-rail-w) minmax(0, 1fr);
     column-gap: var(--sp-5);
@@ -124,10 +100,6 @@
 
   .msg-system-detail {
     max-width: none;
-  }
-
-  :is(.transcript-handoff, .queued-run, .manager-proposal) {
-    margin-inline-start: calc(var(--thread-rail-w) + var(--sp-5));
   }
 
   /* Two-tier ledger separation: intra-round User->Agent gets a quiet soft

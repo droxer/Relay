@@ -208,3 +208,25 @@
   width: auto;
   margin: var(--doc-inset-block) var(--doc-inset-inline);
 }
+
+.attachment-marker {
+  justify-self: start;
+  max-width: 100%;
+  min-width: 0;
+  height: var(--control-h-xs);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  padding: 0 var(--sp-2);
+  border: var(--hairline);
+  border-radius: var(--r-2);
+  color: var(--ink-3);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+}
+
+.attachment-marker:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+  color: var(--ink-1);
+}

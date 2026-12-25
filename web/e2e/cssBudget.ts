@@ -31,10 +31,10 @@ export async function measureCss(page: Page, route: keyof typeof limitsKiB) {
     const inactive = [".adm-grouped-list{", ".login-screen{", ".landing-cap-grid{", ".landing-footer{", ".preset-avatar-grid{"];
     if (route === "composer") {
       inactive.push(".project-manager-line{", ".manager-proposal{", ".workspace-skeleton{");
-      inactive.push(".agent-stream{", ".run-receipt{", ".next-steps{", ".direct-delegation{", ".queued-run{", ".recovery-panel{");
+      inactive.push(".attachment-marker{", ".msg-agent.grouped:before{", ".msg-turn-foot{", ".agent-stream{", ".run-receipt{", ".next-steps{", ".direct-delegation{", ".queued-run{", ".recovery-panel{");
     }
     if (route === "home" || route === "settings") {
-      inactive.push(".tasks-workspace{", ".tag-mark{", ".onboarding-steps{");
+      inactive.push(".transcript-empty{", ".tasks-workspace{", ".tag-mark{", ".onboarding-steps{");
     }
     for (const selector of inactive) {
       expect(css.includes(selector), route + " loaded " + selector).toBe(false);

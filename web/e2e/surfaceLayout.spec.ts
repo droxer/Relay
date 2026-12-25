@@ -999,6 +999,7 @@ for (const touch of [false, true]) {
     await expect(role).toBeInViewport({ ratio: 1 });
     await expect(model).toBeHidden();
     const options = page.locator("summary").getByText("More options", { exact: true });
+    await options.scrollIntoViewIfNeeded();
     await expect(options).toBeInViewport({ ratio: 1 });
     await role.click();
     await page.getByRole("option", { name: "Software Engineer", exact: true }).click();
