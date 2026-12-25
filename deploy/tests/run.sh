@@ -721,6 +721,7 @@ RELAY_EDGE_SECRET=new-secret'
 deploy config 2>>"$WORK/ingest.log"
 STATE=$(state)
 check "rotation refreshes the ingest Worker binding" '.workers["relay-daemon-ingest"].metadata | any(.bindings[]; .name == "RELAY_INGEST_EDGE_SECRET" and .text == "new-secret")'
+curl -fsS -X POST -H 'Content-Type: application/json' "http://127.0.0.1:$PORT/__remove_service" -d '{"name":"relay-daemon-ingest"}' >/dev/null
 write_config
 deploy cloudflare 2>"$WORK/ingest-rollback.log" || { cat "$WORK/ingest-rollback.log"; exit 1; }
 STATE=$(state)

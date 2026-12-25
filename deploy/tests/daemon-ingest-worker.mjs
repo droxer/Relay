@@ -46,6 +46,32 @@ try {
     assert.equal(await worker.fetch(request, env), receipt);
     assert.equal(calls.pop(), request);
   }
+  const post = () => new Request(origin + "/api/v1/daemon-nodes/node-123/reports", { method: "POST", body: "{}" });
+  for (const status of [307, 308, 401, 410]) {
+    const response = new Response(null, { status, headers: { Location: "https://other.example.com" } });
+    globalThis.fetch = async (request) => {
+      calls.push(request);
+      return response;
+    };
+    const result = await worker.fetch(post(), env);
+    assert.equal(calls.length, 1);
+    calls.pop();
+    if (status >= 400) {
+      assert.equal(result, response);
+    } else {
+      assert.equal(result.status, 503);
+      assert.equal(result.headers.get("Location"), null);
+      assert.equal(result.headers.get("Retry-After"), "1");
+      assert.equal(result.headers.get("Cache-Control"), "no-store");
+    }
+  }
+  for (const override of [
+    { RELAY_INGEST_ORIGIN: "invalid" }, { RELAY_INGEST_ORIGIN: origin },
+    { RELAY_INGEST_ORIGIN: "http://ingest.example.com" }, { RELAY_INGEST_EDGE_SECRET: undefined },
+  ]) {
+    assert.equal((await worker.fetch(post(), { ...env, ...override })).status, 503);
+    assert.equal(calls.length, 0);
+  }
   globalThis.fetch = async (request) => {
     calls.push(request);
     throw new Error("ingestion service unavailable");
