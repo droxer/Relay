@@ -56,13 +56,6 @@
   overflow-wrap: anywhere;
 }
 
-@container computer (max-width: 28rem) {
-  .computer-load-metrics {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--sp-3);
-  }
-}
-
 .computer-load-metric {
   display: grid;
   gap: var(--sp-1-5);
@@ -94,11 +87,25 @@
 
 .computer-load-spark {
   width: 5.5rem;
+  max-width: 100%;
   height: 1.75rem;
-  flex: 0 0 auto;
+  flex: 0 1 5.5rem;
+  min-width: 0;
   overflow: visible;
   display: block;
   color: var(--brand-lead);
+}
+
+@container computer (max-width: 26rem) {
+  .computer-load-metrics {
+    gap: var(--sp-3);
+  }
+
+  .computer-load-spark {
+    width: 3rem;
+    height: 1.25rem;
+    flex-basis: 3rem;
+  }
 }
 
 .computer-load-spark[data-tone="warn"] {
