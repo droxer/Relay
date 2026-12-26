@@ -318,7 +318,7 @@ class ExecutionLifecycleService:
         if not sessions:
             return []
         session_ids = {s["id"] for s in sessions}
-        all_requests = store.list_active_run_requests(session_ids=session_ids)
+        all_requests = store.list_execution_requests(session_ids=session_ids)
         requests = {item["sessionId"]: item for item in all_requests if not item.get("parentRequestId")}
         children: dict[str, list[dict[str, Any]]] = {}
         for item in all_requests:
@@ -335,7 +335,7 @@ class ExecutionLifecycleService:
         command_ids.update(
             r["commandId"] for r in legacy.values() if r.get("commandId")
         )
-        commands = store.get_commands(command_ids)
+        commands = store.get_execution_commands(command_ids)
         node_ids = {r.get("nodeId") for r in [*requests.values(), *legacy.values()] if r.get("nodeId")}
         nodes = store.get_node_liveness(node_ids) if node_ids else {}
         result = []

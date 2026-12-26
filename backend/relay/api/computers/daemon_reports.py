@@ -187,7 +187,7 @@ def _receipt_releases(values: Any) -> set[tuple[str, str, str]]:
 async def daemon_reports(sandbox_id: str, request: Request, ctx: AppContextDep) -> dict[str, Any]:
     token = bearer_token(request)
     await run_in_threadpool(_authorize, ctx.registry, sandbox_id, token)
-    body = await json_body(request)
+    body = await json_body(request, report_upload=True)
     reports = body.get('reports', [])
     releases = _receipt_releases(body.get('releases', []))
     if not isinstance(reports, list) or len(reports) > 50 or not (reports or releases):

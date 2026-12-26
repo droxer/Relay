@@ -15,7 +15,8 @@ import {
   requestThreadRecovery,
   runLogicalAgents,
   setThreadPermissionMode,
-  submitThreadMessage
+  submitThreadMessage,
+  type SessionSnapshotCache,
 } from "../../api";
 import { messageDeliveryUncertain } from "../../api-client/client";
 import { recordedMessage } from "../../lib/messageRouting";
@@ -43,7 +44,7 @@ export function useRenameSessionMutation() {
   };
   return useMutation({
     mutationFn: ({ sessionId, title, token }: { sessionId: string; title: string } & TokenArg) =>
-      renameSession(sessionId, title, token),
+      renameSession(sessionId, title, token, queryClient.getQueryData(sessionSnapshotKey(sessionId))),
     onSuccess: (session) => {
       if (session.projectId) removeCachedProjectDiscussion(queryClient, session.id, session.projectId);
       cacheSession(queryClient, session);
@@ -205,7 +206,7 @@ export function useAnswerPermissionMutation() {
   };
   return useMutation({
     mutationFn: ({ sessionId, requestId, answer }: { sessionId: string; requestId: string; answer: PermissionAnswerInput }) =>
-      answerPermissionRequest(sessionId, requestId, answer),
+      answerPermissionRequest(sessionId, requestId, answer, queryClient.getQueryData(sessionSnapshotKey(sessionId))),
     onSuccess: (session) => cacheSession(queryClient, session),
     onError: (error: unknown) => {
       // Someone answered first, or the run ended: the stream will drop the card.
@@ -226,7 +227,7 @@ export function useThreadPermissionModeMutation() {
   };
   return useMutation({
     mutationFn: ({ sessionId, mode }: { sessionId: string; mode: ThreadPermissionMode }) =>
-      setThreadPermissionMode(sessionId, mode),
+      setThreadPermissionMode(sessionId, mode, queryClient.getQueryData(sessionSnapshotKey(sessionId))),
     onSuccess: (session) => cacheSession(queryClient, session),
     onError: onRelayError("Failed to set Thread permission mode", "errors.thread_permission_mode"),
   });
@@ -268,7 +269,8 @@ export function useSubmitThreadMessageMutation() {
         };
         const live = confirmed(readThreadDetail(queryClient, sessionId));
         if (live) return live;
-        const snapshot = await getSession(sessionId, AbortSignal.timeout(5_000), {}).catch(() => undefined);
+        const cache = queryClient.getQueryData<SessionSnapshotCache>(sessionSnapshotKey(sessionId));
+        const snapshot = await getSession(sessionId, AbortSignal.timeout(5_000), { ...cache }).catch(() => undefined);
         const recovered = confirmed(snapshot) ?? confirmed(readThreadDetail(queryClient, sessionId));
         if (recovered) return recovered;
         throw error;

@@ -229,6 +229,7 @@ def answer_permission_request(
     _request_body: JsonBodyDep,
 ) -> dict[str, Any]:
     owner = _permission_owner(request, ctx)
+    compact = request.query_params.get("view") == "compact"
     try:
         with ctx.session_store.mutation_scope(session_id):
             session = ctx.session_store.get_session_header(session_id)
@@ -247,7 +248,7 @@ def answer_permission_request(
                 raise HTTPException(400, "always must be a boolean.")
             result = SessionController(ctx.session_store).resolve_permission_request(
                 session_id, request_id, decision, note or None,
-                answers=_request_body.get("answers"), always=always, actor_user_id=owner,
+                answers=_request_body.get("answers"), always=always, actor_user_id=owner, hydrate=not compact,
             )
     except KeyError as error:
         raise HTTPException(404, "Session not found.") from error
@@ -255,7 +256,8 @@ def answer_permission_request(
         raise HTTPException(400, str(error)) from error
     if result is None:
         raise HTTPException(409, "permission_request_closed")
-    return {**result, "execution": ctx.execution_lifecycle.status(result)}
+    snapshot = {**result, "execution": ctx.execution_lifecycle.status(result)}
+    return compact_mutation_snapshot(ctx.session_store, snapshot, request) if compact else snapshot
 
 
 @router.put("/threads/{session_id}/permission-mode")
@@ -263,6 +265,7 @@ def set_permission_mode(
     session_id: str, request: Request, ctx: AppContextDep, *, _request_body: JsonBodyDep,
 ) -> dict[str, Any]:
     owner = _permission_owner(request, ctx)
+    compact = request.query_params.get("view") == "compact"
     try:
         with ctx.session_store.mutation_scope(session_id):
             session = ctx.session_store.get_session_header(session_id)
@@ -274,11 +277,12 @@ def set_permission_mode(
             if mode not in TASK_PERMISSION_MODES:
                 raise HTTPException(400, "mode must be ask or yolo.")
             session = SessionController(ctx.session_store).set_permission_mode(
-                session, mode, actor_user_id=owner,
+                session, mode, actor_user_id=owner, hydrate=not compact,
             )
     except KeyError as error:
         raise HTTPException(404, "Session not found.") from error
-    return {**session, "execution": ctx.execution_lifecycle.status(session)}
+    snapshot = {**session, "execution": ctx.execution_lifecycle.status(session)}
+    return compact_mutation_snapshot(ctx.session_store, snapshot, request) if compact else snapshot
 
 
 @router.post("/threads/{session_id}/handoffs")

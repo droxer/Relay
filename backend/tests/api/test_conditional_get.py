@@ -380,11 +380,20 @@ def test_compact_stop_keeps_transcript_window_and_reuses_artifacts(monkeypatch, 
         assert data["unchangedArtifacts"] == revision and "artifacts" not in data
         assert data["eventStart"] + len(data["events"]) == data["eventCount"]
 
+    for body in ({"title": "Updated"}, {"title": "Updated"}, {"title": "Final", "archived": True}, {"archived": True}):
+        response = client.patch(f"{path}?view=compact&relayArtifacts={revision}", json=body)
+        assert response.is_success, response.text
+        data = response.json()
+        assert data["unchangedArtifacts"] == revision and "artifacts" not in data
+        assert data["eventStart"] + len(data["events"]) == data["eventCount"]
+        assert all(data[key] == value for key, value in body.items())
+
 
 def test_compact_write_only_derives_exact_artifact_links():
     from types import SimpleNamespace
     from fastapi.responses import JSONResponse
-    from relay.api.threads.transcript import compact_mutation_snapshot
+    import json
+    from relay.api.threads.transcript import compact_mutation_snapshot, transcript_response
 
     artifacts = [{"id": str(i), "agentRunId": "r"} for i in range(1000)]
     ids = [item["id"] for item in artifacts]
@@ -399,6 +408,10 @@ def test_compact_write_only_derives_exact_artifact_links():
     assert len(JSONResponse(result).body) < 512
     full = compact_mutation_snapshot(store, header, SimpleNamespace(query_params={"relayArtifacts": "stale"}))
     assert full["artifacts"] == artifacts and full["agentRuns"] == runs
+    cold = json.loads(transcript_response(SimpleNamespace(query_params={}, headers={}),
+                                          {**header, "events": [], "eventStart": 0}, compact=True).body)
+    assert cold["deriveArtifactIds"] and cold["agentRuns"] == [{"id": "r"}, runs[1]]
+    assert cold["artifacts"] == artifacts
 
 
 def test_history_queue_and_stream_skip_full_snapshot(monkeypatch, tmp_path):
@@ -453,3 +466,59 @@ def test_legacy_thread_page_revalidates_against_computer_identity(monkeypatch, t
     changed = client.get(path, headers=validator)
     assert changed.status_code == 200
     assert changed.json()["sessions"][0]["computerId"] == "managed:computer-one"
+
+
+def test_large_run_history_is_reused_on_both_reads_and_writes():
+    from types import SimpleNamespace
+    from relay.api.threads.transcript import compact_mutation_snapshot, transcript_response
+
+    store = SimpleNamespace(read_transcript_page=lambda *a, **kw: (0, []))
+    runs = [{"id": str(i), "result": "x" * 2048} for i in range(100)]
+    snapshot = {"id": "one", "eventStart": 0, "eventCount": 0, "events": [], "agentRuns": runs}
+    request = SimpleNamespace(query_params={}, headers={})
+    import json
+    first = json.loads(transcript_response(request, snapshot, compact=True).body)
+    request.query_params["relayHistory"] = first["historyRevision"]
+    runs[-1]["result"] = "changed"
+    for result in [compact_mutation_snapshot(store, snapshot, request),
+                   json.loads(transcript_response(request, snapshot, compact=True).body)]:
+        assert result["agentRuns"] == runs[-1:]
+        assert result["historyOffset"] == [99, 0]
+    runs[0]["result"] = "older update"
+    assert compact_mutation_snapshot(store, snapshot, request)["agentRuns"] == runs
+
+
+def test_write_reuses_only_verified_event_prefix():
+    from types import SimpleNamespace
+    from relay.api.threads.transcript import compact_mutation_snapshot
+    from starlette.responses import JSONResponse
+
+    events = [{"id": "old", "text": "large" * 10000}, {"id": "new"}]
+    store = SimpleNamespace(read_transcript_page=lambda *a, **kw: (50, events))
+    token = "50:1:" + sha256(JSONResponse(events[:1]).body).hexdigest()
+    request = SimpleNamespace(query_params={"relayEvents": token})
+    session = {"id": "one", "eventCount": 52}
+    result = compact_mutation_snapshot(store, session, request)
+    assert result["eventOffset"] == 51 and result["events"] == events[1:]
+    events[0]["text"] = "corrected"
+    assert compact_mutation_snapshot(store, session, request)["events"] == events
+
+
+def test_sliding_window_reuses_only_a_verified_overlap():
+    import json
+    from types import SimpleNamespace
+    from relay.api.threads.transcript import compact_mutation_snapshot, transcript_response
+
+    events = [{"id": str(i), "text": "x" * 700} for i in range(17)]
+    request = SimpleNamespace(query_params={}, headers={})
+    snapshot = {"id": "one", "eventStart": 50, "eventCount": 66, "events": events[:16]}
+    first = json.loads(transcript_response(request, snapshot, compact=True).body)
+    request.query_params.update(relayTail=first["tailRevision"], relayEvents=f"50:16:{first['eventsRevision']}")
+    snapshot.update(eventStart=51, eventCount=67, events=events[1:])
+    store = SimpleNamespace(read_transcript_page=lambda *a, **kw: (51, events[1:]))
+    for result in [json.loads(transcript_response(request, snapshot, compact=True).body),
+                   compact_mutation_snapshot(store, snapshot, request)]:
+        assert result["eventReuse"] == first["tailRevision"]
+        assert result["events"] == [events[1], events[-1]]
+    events[5]["text"] = "corrected"
+    assert compact_mutation_snapshot(store, snapshot, request)["events"] == events[1:]
