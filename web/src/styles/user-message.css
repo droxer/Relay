@@ -30,12 +30,6 @@
   max-width: 100%;
 }
 
-.msg-user-role {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 @container chat-panel (width < 900px) {
   .msg-user-rail:has(.msg-user-identity) {
     position: static;

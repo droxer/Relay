@@ -345,7 +345,7 @@ export const MessageBlock = memo(function MessageBlock({
           {role ? (
             <span className="msg-user-identity">
               <span className="msg-speaker-name">{label}</span>
-              <span className="meta-text msg-user-role" title={role} dir="auto">{role}</span>
+              <span className="meta-text msg-user-role truncate" title={role} dir="auto">{role}</span>
             </span>
           ) : <span className="secondary-label">{label}</span>}
         </header>
