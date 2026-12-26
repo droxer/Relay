@@ -98,7 +98,7 @@ it("keeps Start available when Relay refuses dispatch and the Task is still read
   expect(onStart).toHaveBeenCalledTimes(2);
 });
 
-it("leads with a waiting decision, then live runs, then the remaining queue", () => {
+it("shows live runs before the next question and keeps the attention link on the question", () => {
   const client = new QueryClient({ defaultOptions: { queries: { enabled: false, retry: false } } });
   const nowIso = new Date().toISOString();
   const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
@@ -175,14 +175,9 @@ it("leads with a waiting decision, then live runs, then the remaining queue", ()
   const { rerender } = render(home([session], [node]));
 
   const runningRegion = screen.getByRole("region", { name: "home.running_now" });
-  const decision = screen.getByRole("region", { name: "home.decision" });
-  expect(decision.textContent).toContain("Confirm migration");
-  expect(screen.getByRole("link", { name: "home.brief.needs" }).getAttribute("href")).toBe(`#${decision.id}`);
-  expect(decision.compareDocumentPosition(runningRegion) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
-    Node.DOCUMENT_POSITION_FOLLOWING,
-  );
   const queueRegion = screen.getByRole("region", { name: "home.up_next" });
-  expect(queueRegion.textContent).not.toContain("Confirm migration");
+  expect(queueRegion.textContent).toContain("Confirm migration");
+  expect(screen.getByRole("link", { name: "home.brief.needs" }).getAttribute("href")).toBe(`#${queueRegion.id}`);
   expect(runningRegion.compareDocumentPosition(queueRegion) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING,
   );

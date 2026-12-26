@@ -1,39 +1,17 @@
 import type { HomeStatsPeriod } from "../api-client/home.ts";
 import type { RuntimeUsageRow, TokenCounts } from "../api-client/admin.ts";
-import { formatCompact } from "./compactNumber.ts";
-import { runtimeLabel } from "./runtimeLabel.ts";
 
-export const HOME_STATS_PERIODS: readonly HomeStatsPeriod[] = ["week", "30d", "all"];
-
-export interface TopRuntimeItem {
-  agent: string;
-  label: string;
-  runs: number;
-  formatted: string;
-}
+export const HOME_STATS_PERIODS: readonly HomeStatsPeriod[] = ["today", "week", "30d", "all"];
 
 export interface TokenChartScale {
   max: number;
   ticks: number[];
 }
 
-/** Top runtimes by run count for the compact Agent runs stat caption. */
-export function summarizeTopRuntimes(
-  runtimes: readonly RuntimeUsageRow[],
-  locale: string,
-  limit = 2,
-): { items: TopRuntimeItem[]; remainingRuns: number } {
-  const named = runtimes.filter((row): row is RuntimeUsageRow & { agent: string } =>
-    typeof row.agent === "string" && row.agent.length > 0 && row.runs > 0,
-  );
-  const items = named.slice(0, limit).map((row) => ({
-    agent: row.agent,
-    label: runtimeLabel(row.agent),
-    runs: row.runs,
-    formatted: formatCompact(row.runs, locale),
-  }));
-  const remainingRuns = named.slice(limit).reduce((sum, row) => sum + row.runs, 0);
-  return { items, remainingRuns };
+/** Run shares always use the full period, even with a runtime selected. */
+export function runtimeDistribution(rows: readonly RuntimeUsageRow[]) {
+  const total = rows.reduce((sum, row) => sum + row.runs, 0);
+  return rows.map(row => ({ ...row, share: total ? row.runs / total : 0 }));
 }
 
 /** Round, evenly spaced integer y-axis ticks strictly above the data maximum.

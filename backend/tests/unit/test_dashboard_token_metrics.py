@@ -228,3 +228,27 @@ def test_runtime_breakdown_counts_reported_and_missing_usage_in_period(tmp_path)
     history = store.dashboard_token_metrics(zone=UTC, now=now, all_time=True)
     assert sum(row["runs"] for row in history["runtimes"]) == 6
     assert sum(row["fresh"] for row in history["runtimes"]) == history["fresh"]
+
+
+def test_runtime_filter_preserves_distribution_and_local_day_boundaries(tmp_path):
+    store = make_session_store(tmp_path)
+    zone = ZoneInfo("Asia/Singapore")
+    midnight = datetime(2026, 12, 26, tzinfo=zone)
+    seed(store, midnight - timedelta(seconds=1), agent="pi")
+    seed(store, midnight, agent="codex")
+    seed(store, midnight, agent="pi", reported=False)
+    seed(store, midnight + timedelta(days=1), agent="codex")
+    window = (midnight.date() - timedelta(days=1), midnight.date())
+
+    def metrics(runtime=None):
+        return store.dashboard_token_metrics(zone=zone, date_range=window, runtime_filter=runtime)
+
+    full = metrics()
+    pi = metrics("pi")
+    codex = metrics("codex")
+    assert full["runtimes"] == pi["runtimes"] == codex["runtimes"]
+    assert [row["runs"] for row in full["runtimes"]] == [2, 1]
+    assert [row["fresh"] for row in pi["daily"]] == [17, 0]
+    assert [row["fresh"] for row in codex["daily"]] == [0, 17]
+    assert pi["unreportedRuns"] == [{"agent": "pi", "runs": 1}]
+    assert codex["unreportedRuns"] == []

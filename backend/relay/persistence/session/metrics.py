@@ -33,6 +33,7 @@ class SessionMetricRows(SessionStoreState):
     def dashboard_token_metrics(
         self, *, zone: tzinfo, day_window: int = 14, summary_days: int = 7, now: datetime | None = None,
         date_range: tuple[date, date] | None = None, all_time: bool = False,
+        runtime_filter: str | None = None,
         owner_user_id: str | None = None,
     ) -> dict[str, Any]:
         """Transfer one row per day/runtime group, rather than one per run.
@@ -86,7 +87,8 @@ class SessionMetricRows(SessionStoreState):
         summary_start = dates[0].isoformat() if all_time else (today - timedelta(days=summary_days - 1)).isoformat()
         for row in rows:
             counts = _counts(row)
-            if row["day"] in buckets:
+            selected = runtime_filter is None or row["agent"] == runtime_filter
+            if selected and row["day"] in buckets:
                 bucket = buckets[row["day"]]
                 for key in bucket:
                     bucket[key] += counts[key]
@@ -98,6 +100,8 @@ class SessionMetricRows(SessionStoreState):
                 runtime["reportedRuns"] += int(row["runs"]) - int(row["unreported"])
                 runtime["fresh"] += counts["fresh"]
                 runtime["cacheRead"] += counts["cacheRead"]
+                if not selected:
+                    continue
                 for key in totals:
                     totals[key] += counts[key]
                 if row["agent"] and row["unreported"]:

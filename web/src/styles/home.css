@@ -7,13 +7,10 @@
 .home-mobile-context { display: none; }
 
 @container (max-width: 900px) {
+  .home-context,
+  .home-usage-charts,
   .home-board {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .home-stats-preview {
-    grid-area: 2 / 1 / auto / -1;
-    justify-content: flex-start;
   }
 
   .home-stats-row {
@@ -69,10 +66,31 @@
     min-width: var(--touch-target);
   }
 
+  .home-sections a,
+  a.home-brief-status {
+    min-height: var(--touch-target);
+  }
+
   .home-page .home-stats-period {
-    min-height: var(--control-h-sm);
-    min-width: 0;
-    padding: 0 var(--sp-2);
+    padding-inline: var(--sp-1);
+  }
+
+  .home-chart-main {
+    overflow-x: auto;
+    padding-block: var(--sp-1);
+  }
+
+  .home-chart-plot,
+  .home-chart-xaxis {
+    min-width: calc(var(--home-buckets) * (var(--touch-target) + var(--sp-1)));
+  }
+
+  .home-chart-yaxis {
+    margin-block-start: var(--sp-1);
+  }
+
+  .home-page .home-chart-col:focus-visible {
+    outline-offset: calc(-1 * var(--sp-1));
   }
 
   .home-card-header .home-link {
@@ -87,20 +105,28 @@
   }
 }
 
-/* ── Narrow phone (<= 480px): full-width segmented toggle & compact grid ─ */
-
-@container (max-width: 480px) {
-  .home-stats-periods {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    width: 100%;
+@container (max-width: 640px) {
+  .home-canvas > .page-header,
+  .home-filters {
+    flex-direction: column;
+    align-items: stretch;
   }
 
-  .home-stats-preview {
+  .home-sections {
     display: grid;
+    width: 100%;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .home-stats-periods {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* ── Narrow phone (<= 480px): full-width segmented toggle & compact grid ─ */
+
+@container (max-width: 480px) {
   .home-board,
   .home-slot-stack {
     gap: var(--sp-3);

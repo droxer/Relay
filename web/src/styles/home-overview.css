@@ -2,75 +2,116 @@
 
 /* ── Personal stats ────────────────────────────────────────────────── */
 
-.home-stats-band {
-  grid-column: 1 / -1;
-  min-width: 0;
-  border-block: var(--hairline-soft);
-}
-
-.home-stats-summary {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+.home-sections a {
+  display: flex;
   align-items: center;
-  gap: var(--sp-2) var(--sp-4);
-  min-height: var(--touch-target);
-  padding: var(--sp-3) var(--sp-2);
-  list-style: none;
-  cursor: pointer;
+  justify-content: center;
+  padding: var(--sp-2) var(--sp-4);
+  border: var(--hairline);
+  border-radius: var(--r-2);
+  color: var(--ink-1);
+  font: var(--type-label);
+  text-decoration: none;
 }
 
-.home-stats-summary::-webkit-details-marker {
-  display: none;
-}
-
-.home-stats-summary:hover {
+.home-sections a:hover,
+button.home-runtime-row:hover {
   background: var(--row-hover);
 }
 
+.home-context,
+.home-usage-charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: var(--sp-4);
+  align-items: start;
+}
+
+.home-context {
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(auto-fit, minmax(28%, 1fr));
+}
+
+.home-group-title {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--ink-2);
+  font: var(--type-label);
+}
+
+.home-stats-heading,
+.home-runtime-name {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
 .home-stats-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--sp-1) var(--sp-2);
+  margin-block-start: var(--sp-7);
+  padding-block-start: var(--sp-5);
+  border-top: var(--hairline);
 }
 
-.home-section-title {
-  color: var(--ink-1);
-  font: var(--type-title);
-  letter-spacing: var(--type-title-track);
+.home-filters,
+.home-board {
+  margin-block-start: var(--sp-4);
 }
 
-.home-stats-preview {
-  grid-area: 1 / 2;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--sp-1) var(--sp-4);
-  color: var(--ink-3);
+.home-runtime-options {
+  min-width: 0;
+  overflow-x: auto;
+  padding: var(--sp-1);
+}
+
+.home-runtime-options button {
+  flex-shrink: 0;
+  border: var(--hairline);
+  border-radius: var(--r-full);
+}
+
+.home-runtime-row {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
+  border: 0;
+  border-bottom: var(--hairline-soft);
+  background: transparent;
+  color: var(--ink-2);
   font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
+  text-align: start;
+  overflow-wrap: anywhere;
 }
 
-.home-stats-preview strong {
-  color: var(--ink-1);
-  font-weight: 600;
+button.home-runtime-row { cursor: pointer; }
+
+.home-runtime-row[aria-pressed="true"] {
+  background: var(--control-fill);
+  box-shadow: inset var(--sp-1) 0 var(--home-data-hue);
 }
 
-.home-stats-chevron {
-  grid-area: 1 / 3;
-  color: var(--ink-3);
+.home-runtime-track {
+  height: var(--sp-1);
+  border-radius: var(--r-2);
+  background: var(--control-fill);
+  overflow: hidden;
 }
 
-.home-stats-band[open] .home-stats-chevron {
-  transform: rotate(180deg);
+.home-runtime-track > span {
+  display: block;
+  height: 100%;
+  background: var(--home-data-hue);
 }
 
-.home-stats-band[open] .home-stats-preview {
-  display: none;
-}
+.home-runtime-row:focus-visible { outline-offset: calc(-1 * var(--sp-1)); }
 
-.home-stats-content {
-  padding: var(--sp-2);
+@media (forced-colors: active) {
+  .home-runtime-track > span {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .home-runtime-row[aria-pressed="true"] {
+    border: var(--stroke-w) solid Highlight;
+  }
 }
 
 .home-stats-periods {
@@ -118,7 +159,7 @@
   transition: opacity var(--t-fast) var(--ease);
 }
 
-.home-stats-row[data-updating="true"] {
+.home-page [data-updating="true"] {
   opacity: 0.72;
 }
 
@@ -127,7 +168,9 @@
   flex-direction: column;
   gap: var(--sp-2);
   min-width: 0;
-  padding: var(--sp-3) var(--sp-2);
+  padding: var(--sp-3);
+  border: var(--hairline);
+  background: var(--surface-1);
   border-radius: var(--r-2);
   color: inherit;
   text-decoration: none;
@@ -147,12 +190,6 @@ a.home-stat:hover .home-stat-label {
   letter-spacing: var(--type-number-track);
   line-height: var(--leading-none);
   white-space: nowrap;
-}
-
-.home-stat-missing {
-  color: var(--ink-3);
-  font: var(--type-body);
-  letter-spacing: var(--type-body-track);
 }
 
 .home-stat-skeleton {

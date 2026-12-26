@@ -1,17 +1,8 @@
 /* ── Daily token usage chart ────────────────────────────────────────── */
 
-.home-chart-card {
-  border-top: var(--hairline-soft);
-}
-
-.home-chart-card .home-card-header,
-.home-chart-card .home-chart-body,
-.home-chart-card .home-chart-footer {
-  padding-inline: var(--sp-2);
-}
-
-.home-chart-card .home-card-header {
-  border-bottom: 0;
+.home-chart-card .home-card-note {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .home-chart-body {

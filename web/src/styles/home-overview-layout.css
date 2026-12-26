@@ -96,11 +96,6 @@ html[data-theme="light"] .home-page {
   align-items: start;
 }
 
-.home-slot-upcoming,
-.home-slot-half {
-  min-width: 0;
-}
-
 .home-slot-stack:empty { display: none; }
 
 .home-slot-stack {

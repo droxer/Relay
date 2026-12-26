@@ -2,7 +2,7 @@ import type { DashboardBucketSize } from "../lib/dashboardRange.ts";
 import type { RuntimeUsageRow, TokenCounts } from "./admin.ts";
 import { apiJson } from "./client.ts";
 
-export type HomeStatsPeriod = "week" | "30d" | "all";
+export type HomeStatsPeriod = "today" | "week" | "30d" | "all";
 
 export interface HomeTaskStats {
   completed: number;
@@ -43,6 +43,7 @@ export interface HomeTokenStats {
 
 export interface HomeStatsResponse {
   period: HomeStatsPeriod;
+  runtime?: string | null;
   startDate: string | null;
   endDate: string | null;
   timeZone: string;
@@ -77,11 +78,13 @@ export async function getHomeStats(
   period: HomeStatsPeriod = "week",
   signal?: AbortSignal,
   timeZone = viewerTimeZone(),
+  runtime?: string,
 ): Promise<HomeStatsResponse> {
   const query = new URLSearchParams({ period });
+  if (runtime) query.set("runtime", runtime);
   if (timeZone) query.set("tz", timeZone);
   const data = await apiJson<unknown>(`/home/stats?${query.toString()}`, { signal });
-  if (!isHomeStatsResponse(data)) {
+  if (!isHomeStatsResponse(data) || (data.runtime ?? undefined) !== runtime) {
     throw new Error("Invalid home stats payload");
   }
   return data;

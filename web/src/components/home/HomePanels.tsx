@@ -23,7 +23,7 @@ export function CardHeader({ id, title, count, more }: { id: string; title: stri
   return (
     <header className="home-card-header">
       <div className="home-card-heading">
-        <h2 id={id} className="home-card-title section-title">{title}</h2>
+        <h3 id={id} className="home-card-title section-title">{title}</h3>
         {count !== undefined ? <span className="home-section-count meta-text tnum">{count}</span> : null}
       </div>
       {more ? <span className="home-card-more">{more}</span> : null}

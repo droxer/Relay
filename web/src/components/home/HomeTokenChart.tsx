@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { type CSSProperties, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { HomeTokenStats } from "../../api-client/home";
 import { formatChartDate } from "../../lib/chartDate";
@@ -59,10 +59,10 @@ export function HomeTokenChart({ tokens, isLoading }: HomeTokenChartProps) {
   const ticksDesc = [...scale.ticks].reverse();
 
   return (
-    <section className="home-chart-card" aria-labelledby="home-token-chart-title">
+    <section className="home-card home-chart-card" aria-labelledby="home-token-chart-title">
       <header className="home-card-header">
         <div className="home-card-heading">
-          <h2 id="home-token-chart-title" className="home-card-title section-title">{t("home.stats.chart_title")}</h2>
+          <h3 id="home-token-chart-title" className="home-card-title section-title">{t("home.stats.chart_title")}</h3>
         </div>
         {headerNote ? <span className="home-card-note tnum">{headerNote}</span> : null}
       </header>
@@ -76,7 +76,7 @@ export function HomeTokenChart({ tokens, isLoading }: HomeTokenChartProps) {
           <div className="home-chart-body">
             <div
               className="home-chart-frame"
-              role="img"
+              role="group"
               aria-label={t("home.stats.chart_aria")}
               onMouseLeave={() => setActiveBucket(null)}
             >
@@ -86,7 +86,7 @@ export function HomeTokenChart({ tokens, isLoading }: HomeTokenChartProps) {
                 ))}
               </div>
 
-              <div className="home-chart-main flex min-w-0 flex-col gap-(--sp-2)">
+              <div style={{ "--home-buckets": daily.length } as CSSProperties} className="home-chart-main flex min-w-0 flex-col gap-(--sp-2)">
                 <div className="home-chart-plot">
                   <div className="home-chart-grid" aria-hidden="true">
                     {ticksDesc.map((tick) => (
@@ -119,7 +119,7 @@ export function HomeTokenChart({ tokens, isLoading }: HomeTokenChartProps) {
                           onMouseEnter={inspect}
                           onFocus={inspect}
                           onBlur={() => setActiveBucket(null)}
-                          onClick={() => isActive ? setActiveBucket(null) : inspect()}
+                          onClick={inspect}
                         >
                           {day.fresh > 0 ? (
                             <span
@@ -140,7 +140,7 @@ export function HomeTokenChart({ tokens, isLoading }: HomeTokenChartProps) {
                     {daily.map((day, index) => {
                       const showWide = wideLabels.has(index);
                       const showNarrow = narrowLabels.has(index);
-                      const edge = index === 0 ? "start" : index === daily.length - 1 ? "end" : undefined;
+                      const edge = daily.length === 1 ? undefined : index === 0 ? "start" : index === daily.length - 1 ? "end" : undefined;
                       return (
                         <span
                           key={day.date}

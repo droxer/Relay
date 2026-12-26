@@ -4240,7 +4240,11 @@
   },
   "home": {
     "decision": "需要你决定",
-    "up_next": "接下来",
+    "sections": "首页分区",
+    "work": "事项",
+    "planning": "待办与计划",
+    "context": "项目与环境",
+    "up_next": "下一步",
     "tier": {
       "paused": "待处理 · 运行已暂停",
       "needs_you": "待处理",
@@ -4415,7 +4419,16 @@
       "no_agents": "创建智能体以开始工作"
     },
     "stats": {
-      "title": "使用情况概览",
+      "title": "用量统计",
+      "period_today": "今日",
+      "all_runtimes": "全部 Runtime",
+      "distribution": "按 Agent Runtime 分布",
+      "unknown_runtime": "未知 Runtime",
+      "run_count_one": "{{count}} 次运行",
+      "run_count_other": "{{count}} 次运行",
+      "coverage": "已上报 {{reported}}/{{runs}} 次",
+      "runtime_tokens": "新增 {{fresh}} Token · 缓存读取 {{cacheRead}} Token",
+      "global": "全量",
       "period_label": "统计周期",
       "period_week": "本周",
       "period_30d": "近 30 天",
@@ -4426,7 +4439,6 @@
       "conversations": "对话",
       "conversations_meta": "项目 {{project}} · 独立 {{standalone}}",
       "agent_runs": "智能体运行",
-      "runs_more": "其余 {{count}} 次",
       "runs_activity_meta": "任务 {{task}} · 自动化 {{automation}}",
       "no_runs": "此期间暂无运行",
       "tokens": "Token 消耗",
