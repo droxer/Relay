@@ -81,18 +81,26 @@ export function RecordHistory({
   const older = page?.nextBefore;
   const threadLinkIds = threadLinkEntryIds(entries, linkedSessionIds);
   const renderedDays = new Set<string>();
+  const latest = entries.find(entry => entry.kind === "status") ?? entries[0];
+  const paged = before !== undefined || older != null;
+
+  if (eventsQuery.isError) {
+    return <RecordFailure message={t("backlog.history_error")} onRetry={() => void eventsQuery.refetch()} />;
+  }
 
   return (
-    <section className="record-timeline" aria-label={t("backlog.history_title")}>
-      <h3 className="record-panel-title">
-        {t("backlog.history_title")}
-        {entries.length > 0 ? (
-          <span className="meta-text tnum">{entries.length}</span>
+    <details key={taskId} className="record-timeline">
+      <summary>
+        <span>{t("backlog.history_title")}</span>
+        {page ? <span className="tnum">{paged ? t("backlog.history_page_count", { count: entries.length }) : entries.length}</span> : null}
+        {latest ? (
+          <>
+            <span className="truncate">{historyEntryLabel(latest, t, names, currentUserId)}</span>
+            <time className="tnum" dateTime={latest.timestamp}>{historyClock(latest.timestamp, i18n.language)}</time>
+          </>
         ) : null}
-      </h3>
-      {eventsQuery.isError ? (
-        <RecordFailure message={t("backlog.history_error")} onRetry={() => void eventsQuery.refetch()} />
-      ) : !page ? (
+      </summary>
+      {!page ? (
         <ListSkeleton compact rows={4} label={t("backlog.history_loading")} />
       ) : entries.length === 0 ? (
         <p className="record-panel-note body-hint">{t(live ? "backlog.history_empty_live" : "backlog.history_empty")}</p>
@@ -125,7 +133,7 @@ export function RecordHistory({
           })}
         </div>
       )}
-      {before !== undefined || older != null ? (
+      {paged ? (
         <div className="flex gap-2">
           <Button variant="outline" size="sm" disabled={before === undefined}
             onClick={() => setPaging({ taskId, cursors: cursors.slice(0, -1) })}>
@@ -137,7 +145,7 @@ export function RecordHistory({
           </Button>
         </div>
       ) : null}
-    </section>
+    </details>
   );
 }
 

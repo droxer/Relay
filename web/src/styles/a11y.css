@@ -112,13 +112,6 @@
     min-width: var(--touch-target);
   }
 
-  /* The reasoning disclosure is a full-width row, so it reaches the floor by
-     growing taller — never by taking inline padding, which would pull the
-     header out of the column its own body hangs in. */
-  .agent-thinking-header {
-    min-height: var(--touch-target);
-  }
-
   /* Controls whose hit area has to grow sideways rather than square up. */
   .msg-turn-action {
     min-width: var(--touch-target);
@@ -262,5 +255,14 @@
     min-width: var(--touch-target);
     padding-inline: 0;
     text-align: center;
+  }
+}
+
+@media (max-width: 820px), (pointer: coarse) {
+  .agent-activity-header,
+  .collaboration-node summary,
+  .record-timeline > summary,
+  .record-workflow-details > summary {
+    min-height: var(--touch-target);
   }
 }

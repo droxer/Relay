@@ -8,25 +8,8 @@
   max-width: 100%;
 }
 
-/* Process chrome (thinking, tools, commands) stays compact with sibling
-   process blocks, while leaving clear breathing room (20px > 16px paragraph
-   gap) whenever transitioning between process output and answer prose. */
-.agent-stream > :is(.agent-thinking, .agent-activity, .agent-tool, .agent-command, .agent-permission-line) + :is(.agent-text, .agent-raw),
-.agent-stream > :is(.agent-text, .agent-raw) + :is(.agent-thinking, .agent-activity, .agent-tool, .agent-command, .agent-permission-line) {
-  margin-top: var(--sp-2);
-}
-
-.collaboration-tree {
-  padding: var(--sp-3) var(--sp-4);
-  border: var(--hairline-soft);
-  border-radius: var(--r-2);
-}
-
-.collaboration-tree-title {
-  margin-bottom: var(--sp-2);
-  color: var(--ink-3);
-  font: var(--type-label-strong);
-  letter-spacing: var(--type-label-strong-track);
+.collaboration-tree + .agent-activity {
+  margin-top: calc(var(--sp-1) - var(--sp-3));
 }
 
 .collaboration-node {
@@ -115,113 +98,14 @@
   font-weight: 400;
 }
 
-/* Reasoning tier — a disclosure, one step quieter than the answer so it reads
-   as context rather than the reply (design-system.md agent-turn). The header
-   names the step and the open body lists the steps under a hairline rule.
-   A `○` marker and an always-visible body sat here before: the marker labelled
-   a tier whose content was hidden anyway, and the body had no structure of its
-   own even though every reasoning summary arrives as titled steps. */
-.agent-thinking {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  min-width: 0;
-  max-width: 100%;
-  color: var(--ink-3);
-}
-
-/* Reasoning header — stepped down one rung (13px) inside a quiet recessed chip
-   so collapsed deliberation recedes behind 15px answer prose while staying
-   scannable and matching the tool/activity log tier. */
-.agent-thinking-header {
-  display: inline-flex;
-  align-self: flex-start;
-  gap: var(--sp-1-5);
-  align-items: center;
-  min-width: 0;
-  max-width: 100%;
-  padding: var(--sp-1) var(--sp-2);
-  border: var(--hairline-soft);
-  /* The focus ring comes from base.css's `button:focus-visible` contract; the
-     radius is permanent so the ring has a shape to follow. */
-  border-radius: var(--r-2);
-  background: color-mix(in srgb, var(--ink-1) 3%, transparent);
-  color: var(--ink-3);
-  font: var(--type-meta);
-  font-size: var(--fs-code-transcript);
-  letter-spacing: var(--type-meta-track);
-  text-align: left;
-  cursor: pointer;
-  transition:
-    border-color var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease),
-    background var(--t-fast) var(--ease);
-}
-
-.agent-thinking-header:hover,
-.agent-activity-header:hover {
-  border-color: var(--line-1);
-  background: var(--row-hover);
-  color: var(--ink-2);
-}
-
-.agent-thinking-chevron,
-.agent-activity-chevron {
-  flex: none;
-  color: var(--ink-4);
-  transition: transform var(--t-fast) var(--ease);
-}
-
-.agent-thinking.is-open .agent-thinking-chevron {
-  transform: rotate(90deg);
-}
-
-/* One line, always: a step title is a phrase, but a fallback label is the
-   model's own first sentence and would otherwise set the header's height. */
-
-/* The count trails its label on the tighter --sp-1 rhythm, not the header's
-   gap: the separator and the number belong to the label, not to the next slot
-   in the row. */
-.agent-thinking-steps {
-  flex: none;
-  color: var(--ink-4);
-}
-
-.agent-thinking-steps::before {
-  content: "·";
-  margin-right: var(--sp-1);
-}
-
-/* Live reasoning breathes on the shared `blink` keyframe rather than a local
-   shimmer — the header is reporting the step the agent is on right now. */
-.agent-thinking.is-live .agent-thinking-headline {
-  --blink-from: 0.55;
-
-  animation: blink var(--t-pulse) var(--ease-breathe) infinite;
-}
-
-/* Expanded reasoning sits on the 13px process-log scale (with loose leading)
-   behind a legible 2px rail (--accent-bar-w) so a long deliberation clearly
-   ends before the answer begins.
-   No italic: synthesized CJK oblique reads as a rendering bug (markdown.css
-   normalizes zh blockquotes for the same reason). */
 .agent-thinking-body {
   min-width: 0;
-  margin-left: var(--sp-3);
-  padding: var(--sp-1) 0 var(--sp-1) var(--sp-3);
-  border-left: var(--accent-bar-w) solid var(--line-1);
+  overflow-wrap: anywhere;
   font: var(--type-meta);
   font-size: var(--fs-code-transcript);
   letter-spacing: var(--type-meta-track);
   line-height: var(--leading-loose);
   color: var(--ink-3);
-}
-
-/* Auto-opened activity stays bounded and scrolls internally while streaming. */
-.agent-activity.is-auto-open > .agent-activity-body {
-  max-height: 7.5rem;
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 
 .agent-thinking-step + .agent-thinking-step {
