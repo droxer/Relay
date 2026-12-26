@@ -349,6 +349,7 @@ class OrgSettingsStore(Protocol):
         *,
         max_local_computers_per_user: int | None = None,
         max_task_rounds: int | None = None,
+        output_retention_days: int | None = None,
         skill_import_allowed_hosts: list[str] | None = None,
     ) -> dict[str, Any]: ...
 

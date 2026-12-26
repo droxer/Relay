@@ -186,6 +186,13 @@ it("shows live runs before the next question and keeps the attention link on the
   expect(statuses).toEqual(["home.brief.running", "home.brief.needs"]);
 
   const jumpNav = screen.getByRole("navigation", { name: "home.plan.jump_to" });
+  expect(jumpNav.parentElement?.id).toBe("home-work-section");
+  expect(jumpNav.previousElementSibling?.id).toBe("home-work-section-title");
+  expect(document.querySelectorAll(".home-context > .home-card")).toHaveLength(1);
+  expect(document.querySelector(".home-runtime-options")).toBeNull();
+  expect(Array.from(document.querySelectorAll(".home-stats-strip .home-stat-label"), el => el.textContent)).toEqual([
+    "home.stats.tokens", "home.stats.agent_runs", "home.stats.tasks_completed", "home.stats.conversations",
+  ]);
   const jumpHrefs = Array.from(jumpNav.querySelectorAll("a")).map((a) => a.getAttribute("href"));
   expect(jumpHrefs).toEqual(["#home-upcoming-title"]);
   rerender(home([], [{ ...node, activeRuns: [] }]));

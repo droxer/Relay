@@ -22,6 +22,7 @@ from ..db_time import format_db_time
 from ..engine import create_all_tables, shared_engine, store_transaction
 from ..sql import metadata as shared_metadata
 from ..tables import org_settings as org_settings_tables
+from ...core.settings import RegistrySettings
 from ...core.org_policy import DEFAULT_MAX_TASK_ROUNDS, MAX_MAX_TASK_ROUNDS, MIN_MAX_TASK_ROUNDS
 
 # The whole table is one row; the id is a constant so concurrent writers
@@ -101,12 +102,25 @@ def normalize_max_task_rounds(value: Any) -> int:
     return rounds
 
 
+def normalize_output_retention_days(value: Any) -> int:
+    if type(value) is not int or not 0 <= value <= 36500:
+        raise OrgSettingsValidationError("outputRetentionDays must be an integer between 0 and 36500.")
+    return value
+
+
+def retention_override(engine: Any) -> int | None:
+    settings = org_settings_tables.settings
+    with store_transaction(engine) as conn:
+        return conn.scalar(select(settings.c.output_retention_days).where(settings.c.id == SETTINGS_ROW_ID))
+
+
 class DatabaseOrgSettingsStore:
     metadata = shared_metadata
 
     settings = org_settings_tables.settings
 
     def __init__(self, database_url: str, *, create_schema: bool = False):
+        self.default_days = RegistrySettings.from_env().session_output_retention_days
         self.engine = shared_engine(database_url)
         if create_schema:
             create_all_tables(self.engine)
@@ -125,21 +139,25 @@ class DatabaseOrgSettingsStore:
             # install has never opened the settings screen.
             return {
                 "maxLocalComputersPerUser": DEFAULT_MAX_LOCAL_COMPUTERS,
+                "outputRetentionDays": self.default_days,
                 "maxTaskRounds": DEFAULT_MAX_TASK_ROUNDS,
                 "skillImportAllowedHosts": ["github.com"],
                 "updatedAt": None,
             }
-        return _row_to_settings(row)
+        return _row_to_settings(row, self.default_days)
 
     def update_settings(
         self,
         *,
         max_local_computers_per_user: int | None = None,
         max_task_rounds: int | None = None,
+        output_retention_days: int | None = None,
         skill_import_allowed_hosts: list[str] | None = None,
     ) -> dict[str, Any]:
         # Each field is optional so a caller can change one without having to
         # read and resend the other, which would race a concurrent edit.
+        if output_retention_days is not None:
+            normalize_output_retention_days(output_retention_days)
         current = self.get_settings()
         limit = normalize_max_local_computers(
             current["maxLocalComputersPerUser"]
@@ -161,6 +179,8 @@ class DatabaseOrgSettingsStore:
                 values: dict[str, Any] = {"updated_at": now}
                 if max_local_computers_per_user is not None:
                     values["max_local_computers_per_user"] = limit
+                if output_retention_days is not None:
+                    values["output_retention_days"] = output_retention_days
                 if max_task_rounds is not None:
                     values["max_task_rounds"] = rounds
                 if skill_import_allowed_hosts is not None:
@@ -176,6 +196,7 @@ class DatabaseOrgSettingsStore:
                         id=SETTINGS_ROW_ID,
                         max_local_computers_per_user=limit,
                         max_task_rounds=rounds,
+                        output_retention_days=output_retention_days,
                         skill_import_allowed_hosts=hosts,
                         created_at=now,
                         updated_at=now,
@@ -184,9 +205,10 @@ class DatabaseOrgSettingsStore:
         return self.get_settings()
 
 
-def _row_to_settings(row: Any) -> dict[str, Any]:
+def _row_to_settings(row: Any, default_days: float) -> dict[str, Any]:
     return {
         "maxLocalComputersPerUser": int(row["max_local_computers_per_user"]),
+        "outputRetentionDays": default_days if row["output_retention_days"] is None else row["output_retention_days"],
         "maxTaskRounds": int(row["max_task_rounds"]),
         "skillImportAllowedHosts": list(row["skill_import_allowed_hosts"]),
         "updatedAt": format_db_time(row["updated_at"]),

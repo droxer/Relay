@@ -489,7 +489,7 @@ function AdminPageView({ currentUser, section, onSelectSection }: AdminPageProps
         />
 
         <div className="adm-content">
-          <div className="adm-content-main">
+          <div className="adm-content-main" tabIndex={view === "organization" ? 0 : undefined}>
             <div key={view} className="adm-view-stage">
               {view === "dashboard" ? (
                 <DashboardView

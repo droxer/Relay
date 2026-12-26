@@ -3019,3 +3019,43 @@ for (const touch of [false, true]) {
     await page.context().close();
   });
 }
+
+test("admin retention confirms removal and persists zero on a narrow screen", async ({ browser }) => {
+  let days = 7;
+  const page = await openPage(browser, "/admin/organization", true, undefined, undefined, {
+    user: { ...USER, role: "admin", language: "zh-CN" },
+  }, async page => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.route("**/api/v1/admin/settings", async route => {
+      if (route.request().method() === "PUT") {
+        days = route.request().postDataJSON().outputRetentionDays;
+      }
+      await route.fulfill({ json: {
+        settings: { ...invitationSettings, outputRetentionDays: days }, capabilities: { userEdits: true },
+      } });
+    });
+  });
+  try {
+    const input = page.getByRole("textbox", { name: "保留天数", exact: true });
+    const card = page.locator("form").filter({ has: input });
+    await expect(input).toHaveValue("7", { timeout: 30_000 });
+    const decrease = card.getByRole("button", { name: "减少" });
+    await decrease.click();
+    await expect(input).toHaveValue("6");
+    await card.getByText("保存", { exact: true }).click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toBeVisible();
+    await dialog.getByText("取消", { exact: true }).click();
+    expect(days).toBe(7);
+    await expect(dialog).toBeHidden();
+    for (let i = 0; i < 6; i++) await decrease.click();
+    await expect(input).toHaveValue("0");
+    await card.getByText("保存", { exact: true }).click();
+    await expect(card.getByText("已保存")).toBeVisible();
+    await page.reload();
+    await expect(input).toHaveValue("0", { timeout: 30_000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  } finally {
+    await page.context().close();
+  }
+});

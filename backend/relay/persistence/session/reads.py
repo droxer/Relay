@@ -31,6 +31,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from .output_compaction import compact_completed_run_output
 from .prompt_history import DISPATCH_EVENT_TYPES, HANDOFF_EVENT_TYPES, read_prompt_events
+from ..org.settings import retention_override
 from ..db_time import format_db_time
 from ..engine import store_transaction
 from .. import sql
@@ -609,10 +610,13 @@ class SessionReadRows(SessionStoreState):
             for row in page
         ], position
 
+    def output_retention_days(self) -> int | None:
+        return retention_override(self.engine)
+
     def compact_completed_run_output(
         self, *, older_than: datetime, limit: int = 20
     ) -> int:
-        """Redact streamed output of completed runs; see session_output_compaction."""
+        """Apply the retention policy to completed runs in bounded pages."""
         return compact_completed_run_output(self, older_than=older_than, limit=limit)
 
     def list_session_snapshots(

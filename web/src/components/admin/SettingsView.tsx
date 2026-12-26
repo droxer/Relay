@@ -30,6 +30,7 @@ import { useKeyChange } from "../../hooks/useKeyChange";
     pins a different value on one individually. */
 export function SettingsView() {
   const { t } = useTranslation();
+  const { confirm } = useDialogs();
   const settingsQuery = useQuery({
     queryKey: ["admin", "settings"],
     queryFn: ({ signal }) => getOrgSettings(signal),
@@ -82,6 +83,33 @@ export function SettingsView() {
         onSave={async (next) => {
           await updateOrgSettings({ maxTaskRounds: next });
           await settingsQuery.refetch();
+        }}
+      />
+      <NumberSettingCard
+        name="output-retention-days"
+        title={t("admin.v2.settings_retention_title")}
+        subtitle={t("admin.v2.settings_retention_sub")}
+        label={t("admin.v2.settings_retention_title")}
+        hint={t("admin.v2.settings_retention_hint")}
+        unit={t("admin.v2.settings_retention_unit")}
+        min={0}
+        max={36500}
+        saved={settings?.outputRetentionDays}
+        isLoading={settingsQuery.isLoading}
+        onSave={async (next) => {
+          const current = settings?.outputRetentionDays;
+          if (current === undefined) return false;
+          if (next > 0 && (current === 0 || next < current)) {
+            const accepted = await confirm({
+              title: t("admin.v2.settings_retention_title"),
+              message: t("admin.v2.settings_retention_confirm", { days: next }),
+              confirmLabel: t("admin.v2.settings_save"),
+              tone: "danger",
+            });
+            if (!accepted) return false;
+          }
+          await updateOrgSettings({ outputRetentionDays: next });
+          await settingsQuery.refetch({ throwOnError: true });
         }}
       />
       <AdminTokenCard
@@ -207,7 +235,8 @@ interface NumberSettingCardProps {
   max: number;
   saved: number | undefined;
   isLoading: boolean;
-  onSave: (value: number) => Promise<void>;
+  unit?: string;
+  onSave: (value: number) => Promise<void | false>;
 }
 
 /** One org-wide whole-number setting. Each card saves only its own field, so
@@ -222,6 +251,7 @@ function NumberSettingCard({
   max,
   saved,
   isLoading,
+  unit,
   onSave,
 }: NumberSettingCardProps) {
   const { t } = useTranslation();
@@ -262,7 +292,7 @@ function NumberSettingCard({
     setIsBusy(true);
     setError(null);
     try {
-      await onSave(parsed);
+      if ((await onSave(parsed)) === false) return;
       setSavedAt(Date.now());
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -308,6 +338,7 @@ function NumberSettingCard({
                 setSavedAt(null);
               }}
             />
+            {unit && <span>{unit}</span>}
             {/* Outline: each setting card saves on its own, and two dirty cards
                 must not show two accent fills. */}
             <Button type="submit" variant="outline" disabled={isBusy || !isDirty || !isValid}>

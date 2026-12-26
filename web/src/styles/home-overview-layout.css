@@ -6,11 +6,12 @@
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
-  background: var(--surface-sheet);
 }
 
-/* Framed sheet (light): lift the Home canvas onto a crisp white sheet inset
-   from the warm mineral-stone frame with a hairline border and no shadow. */
+html[data-theme] .home-page {
+  background: var(--surface-0);
+}
+
 html[data-theme="light"] .home-page {
   margin: var(--sp-2) var(--sp-2) var(--sp-2) 0;
   border: var(--hairline);
@@ -105,32 +106,17 @@ html[data-theme="light"] .home-page {
   gap: var(--sp-5);
 }
 
-.home-board .home-card {
-  border: var(--hairline);
-  border-radius: var(--r-3);
-  background: var(--surface-1);
-}
-
-.home-board .home-card-header {
-  border-bottom: var(--hairline-soft);
-  padding: var(--sp-4) var(--sp-5) var(--sp-3);
-}
-
-.home-board .home-card-empty {
-  padding: var(--sp-4) var(--sp-5);
-}
 
 .home-card {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  border: var(--hairline-soft);
+  border: var(--hairline);
   border-radius: var(--r-3);
   background: var(--surface-1);
   overflow: hidden;
 }
 
-html[data-theme="dark"] .home-card,
 html[data-theme="dark"] .home-stats-periods {
   border-color: var(--line-1);
 }
