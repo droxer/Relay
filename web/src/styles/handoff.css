@@ -20,13 +20,10 @@
 
 /* Shared speaker line for transfers in the transcript. */
 .transfer-heading {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) fit-content(60%);
   align-items: center;
-  flex-wrap: wrap;
-  gap: var(--sp-1) var(--sp-2);
-  position: relative;
-  min-height: var(--avatar-lg);
-  padding-inline-start: calc(var(--avatar-lg) + var(--sp-2));
+  column-gap: var(--sp-2);
   color: var(--ink-1);
   font: var(--type-label-strong);
   letter-spacing: var(--type-label-strong-track);
@@ -34,33 +31,99 @@
 }
 
 .transfer-heading > .rail-node-agent {
-  position: absolute;
-  inset-inline-start: 0;
-  inset-block-start: 0;
+  position: static;
   width: var(--avatar-lg);
   height: var(--avatar-lg);
   border-radius: var(--r-2);
-  border-color: var(--line-1);
+  border-color: var(--line-drag);
 }
 
 .transcript-handoff {
   display: grid;
-  align-content: start;
-  gap: var(--sp-1);
-  margin-block: var(--sp-3);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-2);
   overflow-wrap: anywhere;
-  font: var(--type-body);
-  letter-spacing: var(--type-body-track);
+  font: var(--type-transcript);
+  letter-spacing: var(--type-transcript-track);
+}
+
+.transcript-handoff-body,
+.direct-delegation-objective,
+.delegation-request:not(:empty),
+.delegation-reply,
+.delegation-failure {
+  /* Keep the rule in the gutter so text starts on the Agent reading axis. */
+  --rule-color: var(--transfer-line, var(--line-1));
+  border-image: linear-gradient(var(--rule-color), var(--rule-color)) 1 / 0 0 0 2px / 0 0 0 var(--sp-3);
+}
+
+.transcript-handoff[data-status="running"],
+.direct-delegation:is([data-status="working"], [data-status="resuming"]) {
+  --transfer-line: var(--live);
+}
+
+.transcript-handoff[data-status="failed"],
+.direct-delegation[data-status="needs_attention"] {
+  --transfer-line: var(--err);
 }
 
 .transcript-handoff p {
   margin: 0;
-  margin-inline-start: calc(var(--avatar-lg) + var(--sp-2));
   white-space: pre-wrap;
 }
 
-.transcript-handoff[data-status="running"] .rail-node-agent { border-color: var(--live); }
-.transcript-handoff[data-status="failed"] .handoff-reason { color: var(--err); }
+.handoff-reason {
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.transcript-handoff[data-status="failed"] :is(.msg-speaker-slot, .handoff-status-text, .handoff-reason) {
+  color: var(--err);
+}
+
+.transcript-handoff[data-status="running"] .handoff-status-text,
+.transfer-heading[data-live] > .msg-speaker-slot {
+  color: var(--live);
+}
+
+.transfer-heading[data-live] > .rail-node-agent { border-color: var(--live); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .transfer-heading[data-live] > .rail-node-agent {
+    --pulse-color: var(--live);
+    animation: pulse-ring var(--t-pulse) var(--ease) infinite;
+  }
+}
+
+@container chat-panel (min-width: 900px) {
+  .transcript-handoff {
+    grid-template-columns: var(--thread-rail-w) minmax(0, 1fr);
+    column-gap: var(--sp-5);
+    align-items: start;
+  }
+
+  .transcript .transfer-heading {
+    grid-template-columns: var(--avatar-md) minmax(0, 1fr);
+    gap: 0 var(--sp-3);
+    align-items: start;
+  }
+
+  .transcript .transfer-heading > .rail-node-agent {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    width: var(--avatar-md);
+    height: var(--avatar-md);
+  }
+
+  .transfer-name {
+    white-space: normal;
+    line-height: var(--leading-snug);
+  }
+
+  .transfer-heading > .msg-speaker-slot {
+    margin-top: var(--sp-0-5);
+  }
+}
 
 /* Project setup drafts retain their quiet status line. */
 .handoff-panel {
