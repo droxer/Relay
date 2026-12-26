@@ -95,6 +95,8 @@ export interface CreateControlPanelUserResponse {
 export type UserRole = "admin" | "user";
 
 export interface CurrentUser {
+  displayRole?: string | null;
+  avatarPreset?: string | null;
   id: string;
   username: string;
   email?: string;

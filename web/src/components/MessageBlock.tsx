@@ -33,7 +33,8 @@ import type { ResolveThreadFileLink } from "../lib/threadFileLinks";
 import { AutomationOpening } from "./AutomationOpening";
 import type { AutomationOpening as AutomationOpeningParts } from "../lib/automationOpening";
 import { MessageTurnActions } from "./MessageTurnActions";
-import type { AgentName } from "../types";
+import { AccountAvatar } from "./AccountAvatar";
+import type { AgentName, CurrentUser } from "../types";
 import { AGENT_NAMES } from "../types";
 import { imageForAgentRun, labelForExecutor } from "../lib/agentDisplayNames";
 import { AgentRoleMeta } from "./RoleLevelBadge";
@@ -231,6 +232,7 @@ type MessageBlockProps = {
   runIdentity?: Pick<AgentRun, "role" | "roleLevel" | "runtimeSessionId">;
   styleFallback?: boolean;
   message: DerivedMessage;
+  author?: CurrentUser;
   /** Set on an automation run's opening turn: it draws as the automation's
    * card instead of a message the user typed. */
   automationOpening?: AutomationOpeningParts | null;
@@ -268,6 +270,7 @@ export const MessageBlock = memo(function MessageBlock({
   waitingForAnswer,
   styleFallback,
   message,
+  author,
   automationOpening,
   sessionId,
   grouped = false,
@@ -330,13 +333,21 @@ export const MessageBlock = memo(function MessageBlock({
   }
 
   if (message.kind === "user") {
+    const role = author?.displayRole;
+    const label = t("message.user_label");
     return (
       // On narrow panels the user turn sits on the right as a bubble; on wide
       // panels (>=900px container) the editorial rail reveals the speaker
       // label on the left and aligns the prompt onto the shared reading axis.
-      <article className="msg msg-user" aria-label={t("message.user_label")}>
+      <article className={author ? "msg msg-user has-portrait" : "msg msg-user"} aria-label={role ? `${label} · ${role}` : label}>
         <header className="msg-user-rail" aria-hidden="true">
-          <span className="secondary-label">{t("message.user_label")}</span>
+          {author && <AccountAvatar user={author} />}
+          {role ? (
+            <span className="msg-user-identity">
+              <span className="msg-speaker-name">{label}</span>
+              <span className="meta-text msg-user-role truncate" title={role} dir="auto">{role}</span>
+            </span>
+          ) : <span className="secondary-label">{label}</span>}
         </header>
         <div className="turn-body">
           {/* The user's own Markdown renders like the agent's: a pasted fence

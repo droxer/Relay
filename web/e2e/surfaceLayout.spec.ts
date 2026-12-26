@@ -1699,7 +1699,10 @@ test("wide desktop threads use the 1280px editorial workbench stage and collapse
 
   // Below the 900px chat-panel container tier (e.g., 1160px viewport with 56 + 301 rails -> ~800px panel): collapses cleanly.
   await page.setViewportSize({ width: 1160, height: 900 });
-  await expect(userRail).toBeHidden();
+  await expect(userRail).toBeVisible();
+  await expect(userRail.locator(".secondary-label")).toBeHidden();
+  const bubble = await page.locator(".msg-user .turn-body").first().boundingBox();
+  expect((await userRail.boundingBox())!.x).toBeGreaterThan(bubble!.x + bubble!.width);
   await expect(intraRule).toBeHidden();
   expect(await columnOverhang(page)).toBeLessThanOrEqual(0);
   await page.context().close();
@@ -2915,3 +2918,81 @@ for (const theme of ["light", "dark"]) {
     }
   }
 }
+
+test("account avatar survives a reload, retries a failed save and restores initials", async ({ browser }) => {
+  const user = { ...USER, avatarPreset: null as string | null };
+  const page = await openPage(browser, "/settings/account", true, undefined, undefined, { user });
+  let fail = true;
+  await page.route("**/auth/preferences", async (route) => {
+    if (fail) {
+      fail = false;
+      return route.fulfill({ status: 400, json: { detail: "Invalid avatar preset." } });
+    }
+    user.avatarPreset = route.request().postDataJSON().avatarPreset || null;
+    return route.fulfill({ json: { user } });
+  });
+  const choose = page.getByRole("button", { name: "Choose avatar" });
+  const save = page.getByRole("button", { name: "Save avatar" });
+  const tiles = page.locator(".account-settings .preset-avatar-option");
+  await choose.click();
+  await expect(tiles).toHaveCount(48);
+  await tiles.nth(2).click();
+  await save.click();
+  await expect(page.locator(".account-settings [role=alert]")).toBeVisible();
+  await expect(page.locator(".account-identity .user-avatar")).toBeVisible();
+  await save.click();
+  const portrait = "/avatars/agents/lorelei-03.svg";
+  await expect(page.locator(".account-identity img")).toHaveAttribute("src", portrait);
+  await page.goto("/threads/review-thread");
+  await expect(page.locator(".msg-user-rail img").first()).toHaveAttribute("src", portrait);
+  await page.goto("/settings/account");
+  await choose.click();
+  await page.getByRole("button", { name: "Restore default", exact: true }).click();
+  await save.click();
+  await expect(page.locator(".account-identity .user-avatar")).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".account-identity .user-avatar")).toBeVisible();
+  await page.context().close();
+});
+
+test("display role saves, appears above phone bubbles and clears without changing the avatar", async ({ browser }) => {
+  const user = { ...USER, avatarPreset: "/avatars/agents/lorelei-03.svg", displayRole: "" };
+  const page = await openPage(browser, "/settings/account", true, undefined, undefined, { user });
+  let fail = true;
+  await page.route("**/auth/profile", async (route) => {
+    const input = route.request().postDataJSON();
+    expect(input).toEqual({ displayName: USER.username, displayRole: fail || !user.displayRole ? "Product lead" : "" });
+    if (fail) {
+      fail = false;
+      return route.fulfill({ status: 400, json: { detail: "Unable to save" } });
+    }
+    user.displayRole = input.displayRole;
+    return route.fulfill({ json: { user } });
+  });
+  const role = page.getByLabel("Role (optional)", { exact: true });
+  const save = page.getByRole("button", { name: "Save profile", exact: true });
+  await role.fill(" Product lead ");
+  await save.click();
+  await expect(page.locator(".account-group [role=alert]")).toBeVisible();
+  await expect(role).toHaveValue(" Product lead ");
+  await save.click();
+  await expect(role).toHaveValue("Product lead");
+  await page.goto("/threads/review-thread");
+  const turn = page.locator(".msg-user").first();
+  const caption = turn.locator(".msg-user-role");
+  await expect(caption).toHaveText("Product lead");
+  const box = (await caption.boundingBox())!;
+  const bubble = (await turn.locator(".turn-body").boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(bubble.y);
+  expect(box.x + box.width).toBeLessThan((await turn.locator(".msg-user-rail img").boundingBox())!.x);
+  await page.goto("/settings/account");
+  await expect(role).toHaveValue("Product lead");
+  await role.fill("");
+  await save.click();
+  await expect(save).toBeDisabled();
+  await expect(page.locator(".account-group [role=status]").first()).toBeVisible();
+  await page.goto("/threads/review-thread");
+  await expect(turn.locator(".msg-user-rail img")).toHaveAttribute("src", user.avatarPreset);
+  await expect(caption).toHaveCount(0);
+  await page.context().close();
+});

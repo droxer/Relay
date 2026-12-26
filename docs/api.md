@@ -327,7 +327,10 @@ owner can call `PUT /api/v1/threads/{id}/discussion-pin` with
 the discussion's activity timestamp.
 
 `PATCH /api/v1/auth/preferences` takes any of `theme`, `language`,
-`onboarding`, and `homeSnoozes`, and answers `{user}`. `homeSnoozes` is
+`onboarding`, `avatarPreset`, and `homeSnoozes`, and answers `{user}`.
+For `avatarPreset`, send a bundled Agent portrait path or an empty string
+to restore initials. The saved preference is scoped to the signed-in Account
+and reads back as a path or `null`. `homeSnoozes` is
 `{"snooze": [{"key", "stamp"}], "unsnooze": ["key"]}`: Home hides an item
 while its current stamp equals the stored one, so a snooze lasts until the
 item changes. Keys and stamps are opaque strings of at most 512 characters;
@@ -2163,7 +2166,10 @@ one link per `RELAY_PASSWORD_RESET_COOLDOWN_SECONDS` (default 60) and
 
 `PATCH /api/v1/auth/profile` accepts `{ "displayName": "Ada Lovelace" }` for
 only the signed-in user's linked profile. The trimmed name must contain 1–100
-characters. It returns `{ "user": ... }` with the same decorated account shape
+characters. Optional `displayRole` is a single line of up to 60 printable
+characters for display only. It never changes the account's `role`.
+Omission preserves the value and a blank string clears it to `null`.
+The response returns `{ "user": ... }` with the same decorated account shape
 as `/auth/me`.
 
 `POST /api/v1/auth/password` accepts `currentPassword` and `newPassword` for
