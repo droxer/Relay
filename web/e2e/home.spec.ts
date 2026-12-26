@@ -306,9 +306,9 @@ for (const theme of ["dark", "light"] as const) {
     expect(tops).toHaveLength(2);
     expect(tops[0]).toBe(tops[1]);
     await expect(page.locator(".home-page")).toHaveCSS("background-color",
-      theme === "light" ? "rgb(246, 248, 250)" : "rgb(13, 16, 20)");
+      theme === "light" ? "rgb(245, 248, 248)" : "rgb(16, 22, 25)");
     await expect(page.locator(".home-stats-strip")).toHaveCSS("background-color",
-      theme === "light" ? "rgb(255, 255, 255)" : "rgb(20, 24, 30)");
+      theme === "light" ? "rgb(255, 255, 255)" : "rgb(25, 31, 35)");
     await page.screenshot({ path: testInfo.outputPath(`home-${theme}.png`), fullPage: true });
   });
 }

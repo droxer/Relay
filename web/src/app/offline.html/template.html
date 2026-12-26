@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0d1014" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#f6f8fa" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#101619" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f5f8f8" media="(prefers-color-scheme: light)">
   <title>Relay · Offline</title>
   <style>
     @font-face {
@@ -15,13 +15,13 @@
     }
     :root {
       color-scheme: dark light;
-      --surface: #0d1014;
-      --ink: #f2f5f8;
+      --surface: #101619;
+      --ink: #f1f6f6;
       --muted: #b8c2cf;
-      --action: #eef2f6;
+      --action: #f1f6f6;
       --action-hover: #ffffff;
-      --on-action: #0d1014;
-      --signature: #2dd4bf;
+      --on-action: #101619;
+      --signature: #50d6c3;
       --live: #7ab8ff;
       background: var(--surface);
       color: var(--ink);
@@ -29,13 +29,13 @@
     }
     @media (prefers-color-scheme: light) {
       :root {
-        --surface: #f6f8fa;
-        --ink: #111827;
+        --surface: #f5f8f8;
+        --ink: #192225;
         --muted: #4b5563;
-        --action: #1f252d;
-        --action-hover: #343c44;
+        --action: #192225;
+        --action-hover: #313c40;
         --on-action: #ffffff;
-        --signature: #0f766e;
+        --signature: #006d68;
         --live: #1951ba;
       }
     }
@@ -54,9 +54,9 @@
 <body>
   <main>
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="148 135 454 454" width="48" height="48" role="img" aria-label="Relay" shape-rendering="geometricPrecision">
-<path d="M160 429C104 228 330 57 501 174C454 187 410 217 374 252C357 269 294 269 269 305C251 331 250 366 256 395L208 362Q193 351 182 366Q165 389 160 429Z" fill="#0d9488"/>
-<path d="M409 244Q459 204 511 189Q518 187 522 191C699 340 552 613 337 582C423 536 465 419 480 347Q488 314 410 259Q400 253 409 244Z" fill="#14b8a6"/>
-<path d="M190 385Q195 372 206 380C282 435 364 477 428 461Q378 555 305 573Q226 550 181 474Q170 429 190 385Z" fill="#5eead4"/>
+<path d="M375 139 A223 223 0 0 1 586 435 Q526 381 470 318 A105 105 0 0 0 312 278 Q343 213 375 139Z" fill="#00837d"/>
+<path d="M568 474 A223 223 0 0 1 207 508 Q284 483 366 467 A105 105 0 0 0 479 349 Q520 409 568 474Z" fill="#10b5a3"/>
+<path d="M182 474 A223 223 0 0 1 332 143 Q316 222 289 302 A105 105 0 0 0 334 459 Q262 464 182 474Z" fill="#06958d"/>
     </svg>
     <h1 id="heading">You’re offline</h1>
     <p id="message">Reconnect to open your workspace. Relay needs a connection to load your threads and tasks.</p>
