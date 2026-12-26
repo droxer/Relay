@@ -28,7 +28,7 @@ ALICE = user_id("alice")
 HEARTBEAT_POLICY = {
     "intervalMs": 12_000,
     "timeoutMs": 60_000,
-    "features": ["poll-liveness", "state", "durable-reports", "transport-status", "report-batches", "admission-retry", "report-receipt-release"],
+    "features": ["poll-liveness", "state", "durable-reports", "transport-status", "report-batches", "admission-retry", "report-receipt-release", "computer-load"],
 }
 BOB = user_id("bob")
 CAROL = user_id("carol")
@@ -301,7 +301,7 @@ def test_daemon_heartbeat_is_authenticated_and_returns_lease_policy(
         heartbeat = response.json()["heartbeat"]
         assert heartbeat["intervalMs"] == 12_000
         assert heartbeat["timeoutMs"] == 60_000
-        assert heartbeat["features"] == ["poll-liveness", "state", "durable-reports", "transport-status", "report-batches", "admission-retry", "report-receipt-release"]
+        assert heartbeat["features"] == ["poll-liveness", "state", "durable-reports", "transport-status", "report-batches", "admission-retry", "report-receipt-release", "computer-load"]
         assert heartbeat["observedAt"]
         assert (
             client.post(
@@ -4958,3 +4958,82 @@ def test_daemon_heartbeat_state_drains_and_rejects_unknown_values(monkeypatch) -
         [node] = client.get("/api/v1/admin/daemon-nodes").json()["nodes"]
         assert node["status"] == "stopped"
         assert node["online"] is False
+
+
+def test_personal_load_is_ephemeral_and_owner_only(monkeypatch, tmp_path):
+    monkeypatch.setenv("RELAY_ADMIN_TOKEN", "admin_token")
+    app = create_app(tmp_path)
+    from contextlib import ExitStack
+
+    with ExitStack() as stack:
+        client = stack.enter_context(TestClient(app))
+        _bootstrap_admin(client)
+        _login_admin(client)
+        _create_account(client, "alice", user_id="alice")
+        node = "node_load"
+        registration = client.post("/api/v1/daemon-node-registrations", json={
+            "sandboxId": node, "token": "node_token", "workspacePath": "/workspace/load",
+            "workspaceId": "machine-load", "protocolVersion": 1, "supportedAgents": ["codex"],
+            "capabilities": ["workspace-scope", "thread-workspaces"], "status": "ready",
+        })
+        assert registration.status_code == 200
+        assert client.put(f"/api/v1/admin/daemon-nodes/{node}/assignment", json={"userId": ALICE}).status_code == 200
+        url = f"/api/v1/daemon-nodes/{node}/load"
+        listing = "/api/v1/computer-loads"
+        headers = {"Authorization": "Bearer node_token"}
+        sample = {"cpuPercent": 27.125, "usedBytes": 123456789, "totalBytes": 987654321}
+        store = app.state.daemon_store
+        reader = app
+        if app.state.notification_bridge:
+            reader = create_app(tmp_path, background_mode="external")
+            owner = stack.enter_context(TestClient(reader))
+            deadline = time.monotonic() + 5
+            while not reader.state.notification_bridge.stats()["connected"]:
+                assert time.monotonic() < deadline
+                time.sleep(0.05)
+        else:
+            owner = TestClient(reader)
+        assert owner.post(f"/api/v1/daemon-nodes/{node}/heartbeat", headers=headers,
+                          json={"activeCommandLeases": []}).status_code == 200
+        before = store.get_node(node)
+        assert client.post(url, json=sample).status_code == 401
+        assert client.post(url, json=sample, headers={"Authorization": "Bearer wrong"}).status_code == 401
+        for fields in ({"cpuPercent": True}, {"cpuPercent": -1}, {"cpuPercent": 101},
+                       {"usedBytes": -1}, {"usedBytes": 1.5}, {"totalBytes": 1},
+                       {"totalBytes": 2**53}, {"owner": "alice"}):
+            assert client.post(url, json=sample | fields, headers=headers).status_code == 400
+        assert client.post(url, headers=headers | {"Content-Type": "application/json"}, content=b'{"cpuPercent":1e999,"usedBytes":1,"totalBytes":2}').status_code == 400
+        assert client.post(url, json=sample, headers=headers).status_code == 200
+        assert store.get_node(node) == before
+        assert client.get(listing).json() == {"loads": {}}
+        assert owner.get(listing, headers=headers).status_code == 401
+        _login(owner, "alice", "userpass")
+        response = owner.get(listing)
+        deadline = time.monotonic() + 3
+        while reader is not app and not response.json()["loads"]:
+            assert time.monotonic() < deadline
+            time.sleep(0.05)
+            response = owner.get(listing)
+        assert "no-store" in response.headers["cache-control"]
+        reading = response.json()["loads"][node]
+        assert 0 <= reading.pop("ageMs") < 15000
+        assert reading == sample
+        assert "cpuPercent" not in owner.get("/api/v1/daemon-nodes?view=web").text
+        assert store.transport_status(computer_id(before)) is None
+        with monkeypatch.context() as patch:
+            patch.setattr("relay.computer.load.now_ms", lambda: int(time.time() * 1000) + 15000)
+            assert owner.get(listing).json() == {"loads": {}}
+
+        def unavailable(_message):
+            raise RuntimeError("Notification failure")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(app.state.computer_loads, "notify", unavailable)
+            failure = client.post(url, json=sample, headers=headers)
+            assert failure.status_code == 503
+            assert "cpuPercent" not in failure.text
+        assert client.post(url, json=sample, headers=headers).status_code == 200
+        assert owner.post(f"/api/v1/daemon-nodes/{node}/heartbeat", headers=headers,
+                          json={"activeCommandLeases": [], "state": "stopped"}).status_code == 200
+        assert owner.get(listing).json() == {"loads": {}}
+    assert app.state.computer_loads.read(before) is None

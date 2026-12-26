@@ -1346,6 +1346,36 @@ endpoint, by itself or alongside reports. The backend retires only matching
 receipts for the authenticated Computer and returns `released: true` after
 commit. Retrying a release of the same generation is safe.
 
+### Personal Computer load
+
+When the backend advertises `computer-load` in heartbeat features, Relay
+Daemon 0.1.73 or later sends `POST /api/v1/daemon-nodes/{id}/load` with its
+runtime bearer credential. Only an owned user device can report. The body
+contains exactly `cpuPercent` (finite, 0–100), `usedBytes` and `totalBytes`
+(safe integers, 0 ≤ used ≤ total, total positive). The response is
+`{"ok": true}`. Reports never renew liveness or leases. Failed intervals
+are dropped without replay.
+
+On macOS, Linux and Windows the Daemon samples Node OS counters every five
+seconds. CPU is the non-idle share of the change in summed logical CPU
+times (user, nice, sys, idle, irq). The first reading, changed CPU count,
+counter reset or missing interval produces no sample. Memory is system
+total minus free, including memory the OS may reclaim. It can differ from
+an OS monitor's working set. The UI uses 1,073,741,824 bytes per GB.
+
+`GET /api/v1/computer-loads` requires the owner's Account session and returns
+`{"loads": {}}` keyed by online personal node ID. Values contain the same
+three fields plus `ageMs` since server receipt. The visible Computers page
+requests it every five seconds with caching disabled. Missing or expired
+readings have no numeric fallback. Each replica keeps only the latest
+reading per owner and node in RAM for 15 seconds (4,096 entries maximum).
+PostgreSQL replicas exchange transient notifications on the existing
+control plane channel. SQLite supports a single process. No sample enters
+a table, event, replay queue or browser storage. A missed notification is
+replaced by the next report.
+
+### Transport diagnostics
+
 `POST /api/v1/daemon-nodes/{id}/transport` accepts bounded, token-authenticated
 transport diagnostics. `GET` on the same path requires the personal Computer's
 owner or an admin for shared hardware. Snapshots include queue bytes, pending

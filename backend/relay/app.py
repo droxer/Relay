@@ -107,6 +107,7 @@ from .notifications.watcher import ComputerNotificationWatcher, watch_interval_f
 from .security.edge import EdgeOriginGuardMiddleware
 from .security.rate_limit import AuthRateLimiter
 from .persistence.chat.store import DatabaseChatIntegrationStore
+from .computer import load as computer_load
 from .realtime.event_notifier import (
     CONTROL_PLANE_NOTIFICATION_CHANNEL,
     KeyedEventNotifier,
@@ -187,10 +188,16 @@ def create_app(
         password_reset_store_for(stores.auth), mailer, config=password_reset_config_from_env()
     )
     notifier = KeyedEventNotifier()
+    engine = stores.sessions.engine
+    loads = computer_load.ComputerLoads(
+        partial(computer_load.broadcast, engine) if engine.dialect.name == "postgresql" else None
+    )
     thread_queue: ThreadQueueDispatcher | None = None
 
     def publish_change(key: str) -> None:
-        if key.startswith(THREAD_QUEUE_READY_PREFIX):
+        if key.startswith(computer_load.PREFIX):
+            loads.accept(key)
+        elif key.startswith(THREAD_QUEUE_READY_PREFIX):
             if thread_queue is not None:
                 thread_queue.wake(key.removeprefix(THREAD_QUEUE_READY_PREFIX))
         else:
@@ -294,6 +301,7 @@ def create_app(
             # Register each stop immediately. A later startup or shutdown
             # failure must still unwind earlier workers before the notifier.
             cleanup.callback(notifier.close)
+            cleanup.callback(loads.close)
             try:
                 for service in services:
                     service.start()
@@ -325,6 +333,7 @@ def create_app(
         computer_notifications=computer_notifications,
         notifier=notifier,
         notification_bridge=notification_bridge,
+        computer_loads=loads,
         waitlist=waitlist,
         password_reset=password_reset,
         connections=connections,
@@ -416,6 +425,7 @@ def _publish_state(
     computer_notifications: ComputerNotificationWatcher,
     notifier: KeyedEventNotifier,
     notification_bridge: PostgresNotificationBridge | None,
+    computer_loads: computer_load.ComputerLoads,
     waitlist: WaitlistService,
     password_reset: PasswordResetService,
     connections: ConnectionService,
@@ -447,6 +457,7 @@ def _publish_state(
         profile_image_store=stores.profile_images,
         org_settings_store=stores.org_settings,
         control_plane_notifier=notifier,
+        computer_loads=computer_loads,
         today=settings.scheduler_today,
         settings=settings,
         automation_store=stores.automations,

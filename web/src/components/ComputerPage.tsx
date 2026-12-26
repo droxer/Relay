@@ -23,6 +23,7 @@ import {
   countUserDeviceComputers,
   nodesAssignedToUser,
 } from "../lib/computerNodes";
+import { needsLoadUpgrade, useComputerLoads } from "../hooks/useComputerLoads";
 import { useMutationError } from "../hooks/useMutationError";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { NODES_QUERY_KEY } from "../hooks/useRelayData";
@@ -115,6 +116,9 @@ export function ComputerPage({
   }, [nodes, currentUser.userId, overrides, removedIds]);
 
   const pagedNodes = useMemo(() => paginate(myNodes, page), [myNodes, page]);
+  const loads = useComputerLoads(currentUser.userId, pagedNodes.items
+    .filter(node => isPersonalComputer(node) && isNodeOnline(node) && !needsLoadUpgrade(node.clientVersion))
+    .map(node => node.id));
   const onlineCount = useMemo(() => myNodes.filter(isNodeOnline).length, [myNodes]);
   const noComputers = myNodes.length === 0;
   const manageExecutorsNode = myNodes.find((node) => node.id === manageExecutorsNodeId) ?? null;
@@ -338,6 +342,7 @@ export function ComputerPage({
             {pagedNodes.items.map((node) => (
               <li key={node.id}>
                 <LiveComputerCard
+                  load={loads?.get(node.id)}
                   node={node}
                   onRuntimeRefresh={onRetry}
                   runtimeChange={runtimeChanges[node.id]}

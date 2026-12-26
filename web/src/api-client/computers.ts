@@ -8,7 +8,8 @@ import type {
   SandboxesResponse,
 } from "../types.ts";
 import type { ReportCleanupResult, ReportCleanupScope } from "relay-core";
-import { apiJson } from "./client.ts";
+import { apiJson, fetchWithSession, readApiResponse } from "./client.ts";
+import { relayApiEndpoint } from "../lib/apiOrigin.ts";
 
 export function listSandboxes(token?: string, signal?: AbortSignal): Promise<SandboxesResponse> {
   return apiJson<SandboxesResponse>("/sandboxes", { token, signal });
@@ -109,4 +110,18 @@ export function getComputerAuthorization(code: string): Promise<ComputerAuthoriz
 }
 export function approveComputerAuthorization(code: string): Promise<{ status: string }> {
   return apiJson(`/computer-authorizations/${encodeURIComponent(code)}/approve`, { method: "POST" });
+}
+
+export type ComputerLoad = {
+  cpuPercent: number;
+  usedBytes: number;
+  totalBytes: number;
+  ageMs: number;
+};
+
+export async function listComputerLoads(signal: AbortSignal) {
+  const response = await fetchWithSession(relayApiEndpoint("/computer-loads"), {
+    signal, credentials: "include", cache: "no-store",
+  });
+  return readApiResponse<{ loads: Record<string, ComputerLoad> }>(response, "GET /computer-loads");
 }

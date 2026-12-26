@@ -8416,3 +8416,40 @@ for (const loss of ["before receipt", "after acceptance"] as const) {
     } finally { stop.abort(); rmSync(root, { recursive: true, force: true }); }
   });
 }
+
+test("a rejected personal load sample leaves heartbeat and command polling alive", { timeout: 15000 }, async () => {
+  const root = mkdtempSync(join(tmpdir(), "relay-live-load-"));
+  const stop = new AbortController();
+  const heartbeat = { intervalMs: 200, timeoutMs: 3000, features: ["computer-load"] };
+  const deadline = setTimeout(() => stop.abort(), 12000);
+  let authorized = false, sampled = false, leaked = false, beatAfter = false, pollAfter = false;
+  try {
+    await runRelayDaemon({
+      backendUrl: "http://relay.test", sandboxId: "load", token: "fixture",
+      workspacePath: root, stateDir: root, signal: stop.signal, logger: testLogger(), environment: fakeEnvironment(),
+      pollIntervalMs: 100,
+      fetchFn: async (url, init) => {
+        const path = new URL(String(url)).pathname;
+        if (path.endsWith("/daemon-nodes/load/load")) {
+          authorized = new Headers(init?.headers).get("authorization") === "Bearer fixture";
+          const value = JSON.parse(String(init?.body));
+          sampled = value.cpuPercent >= 0 && value.cpuPercent <= 100 && value.totalBytes > 0
+            && value.usedBytes >= 0 && value.usedBytes <= value.totalBytes;
+          return new Response(null, { status: 401 });
+        }
+        if (String(init?.body).includes("cpuPercent")) leaked = true;
+        if (path.endsWith("/daemon-node-registrations")) return jsonResponse({ heartbeat, computerId: "device:user:host" });
+        if (sampled && path.endsWith("/heartbeat")) beatAfter = true;
+        if (sampled && path.endsWith("/commands")) pollAfter = true;
+        if (beatAfter && pollAfter) stop.abort();
+        return jsonResponse({ heartbeat, commands: [] });
+      },
+    });
+    assert.ok(authorized && sampled && beatAfter && pollAfter);
+    assert.equal(leaked, false);
+  } finally {
+    clearTimeout(deadline);
+    stop.abort();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

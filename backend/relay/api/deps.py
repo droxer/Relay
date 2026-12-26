@@ -23,6 +23,7 @@ from ..persistence.session.protocol import SessionStore
 from ..persistence.task.protocol import TaskStore
 from ..persistence.account.profile_images import DatabaseProfileImageStore
 from ..persistence.skill.store import DatabaseSkillStore
+from ..computer.load import ComputerLoads
 from ..realtime.event_notifier import KeyedEventNotifier, PostgresNotificationBridge
 from ..persistence.daemon.managed_nodes import DatabaseManagedNodeStore
 from ..persistence.automation.store import DatabaseAutomationStore
@@ -68,6 +69,7 @@ class AppContext:
     notification_store: DatabaseNotificationStore
     execution_lifecycle: ExecutionLifecycleService
     # None when the database has no LISTEN/NOTIFY bridge (SQLite).
+    computer_loads: ComputerLoads
     notification_bridge: PostgresNotificationBridge | None
     # Always built: admins invite by email on every install. RELAY_WAITLIST_ENABLED
     # gates only the public join route.
