@@ -63,8 +63,8 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: var(--avatar-sm);
+  height: var(--avatar-sm);
   border-radius: var(--r-full);
   background: var(--control-fill);
   color: var(--ink-3);
@@ -120,6 +120,10 @@
   gap: var(--sp-2);
   grid-template-columns: minmax(0, 1fr);
   font: var(--type-body-sm);
+}
+
+.adm-chat-panel > .adm-chat-feishu-help {
+  margin-top: var(--sp-4);
 }
 
 .adm-chat-feishu-help > a {
@@ -182,7 +186,7 @@
   align-items: stretch;
   border: var(--sp-hairline) solid var(--control-border);
   border-radius: var(--r-2);
-  background: var(--surface-sheet);
+  background: var(--surface-2);
   overflow: hidden;
 }
 
@@ -207,6 +211,10 @@
   border-radius: 0;
   height: auto;
   min-height: var(--control-h-sm);
+}
+
+.adm-chat-copy-btn:focus-visible {
+  outline-offset: calc(-1 * var(--focus-w));
 }
 
 .adm-chat-connection-form {

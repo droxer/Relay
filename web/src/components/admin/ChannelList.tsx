@@ -61,26 +61,26 @@ export function ChannelList({ integrations, filter, onFilter, onSelect }: {
     <section aria-label={t("admin.v2.chat_existing_title")} className="flex flex-col gap-(--sp-5)">
       <SummaryStrip role="region" aria-label={t("admin.v2.chat_metrics_label")}>
         <div className={styles.kpiCell}>
-          <span className={styles.kpiLabel}>{t("admin.v2.chat_metric_channels")}</span>
-          <span className={`${styles.kpiValue} tnum`}>{integrations.length}</span>
+          <span className="micro-label">{t("admin.v2.chat_metric_channels")}</span>
+          <span className="metric-number tnum">{integrations.length}</span>
         </div>
         <div className={styles.kpiCell}>
-          <span className={styles.kpiLabel}>{t("admin.v2.chat_metric_active")}</span>
-          <span className={`${styles.kpiValue} tnum`}>
+          <span className="micro-label">{t("admin.v2.chat_metric_active")}</span>
+          <span className="metric-number tnum">
             {activeCount}
             <span className={styles.kpiSuffix}>/{integrations.length}</span>
           </span>
         </div>
         <div className={styles.kpiCell}>
-          <span className={styles.kpiLabel}>{t("admin.v2.chat_metric_bound")}</span>
-          <span className={`${styles.kpiValue} tnum`}>
+          <span className="micro-label">{t("admin.v2.chat_metric_bound")}</span>
+          <span className="metric-number tnum">
             {boundCount}
             <span className={styles.kpiSuffix}>/{integrations.length}</span>
           </span>
         </div>
         <div className={styles.kpiCell}>
-          <span className={styles.kpiLabel}>{t("admin.v2.chat_metric_links")}</span>
-          <span className={`${styles.kpiValue} tnum`}>{totalLinks}</span>
+          <span className="micro-label">{t("admin.v2.chat_metric_links")}</span>
+          <span className="metric-number tnum">{totalLinks}</span>
         </div>
       </SummaryStrip>
 
@@ -176,12 +176,12 @@ export function ChannelList({ integrations, filter, onFilter, onSelect }: {
                     <span className={styles.name}>
                       <strong>{channel.displayName}</strong>
                       <span className={styles.nameMeta}>
-                        <small>{providerLabel(channel.provider)}{channel.tenantId ? ` · ${channel.tenantId}` : ""}</small>
-                        <code translate="no">{channel.id}</code>
+                        <small className="meta-text">{providerLabel(channel.provider)}{channel.tenantId ? ` · ${channel.tenantId}` : ""}</small>
+                        <code className="meta-text" translate="no">{channel.id}</code>
                       </span>
                     </span>
                     <span className={styles.projects}>
-                      <small className={styles.mobileLabel}>{t("admin.v2.chat_project_bot_col")}</small>
+                      <small className={`${styles.mobileLabel} meta-text`}>{t("admin.v2.chat_project_bot_col")}</small>
                       {primaryBound ? (
                         <span className={bindingStyles.boundChip} title={primaryBound.botName ? `${primaryBound.name} · @${primaryBound.botName}` : primaryBound.name}>
                           {primaryBound.botAgent?.profileImageUrl ? (
@@ -211,7 +211,7 @@ export function ChannelList({ integrations, filter, onFilter, onSelect }: {
                       )}
                     </span>
                     <span className={`${styles.links} tnum`}>
-                      <small className={styles.mobileLabel}>{t("admin.v2.chat_metric_links")} · </small>
+                      <small className={`${styles.mobileLabel} meta-text`}>{t("admin.v2.chat_metric_links")} · </small>
                       {channel.identityLinkCount}
                     </span>
                     <TonePill tone={statusTone(channel.status)} label={t(`admin.v2.chat_status_${channel.status}`)} />

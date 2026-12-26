@@ -7,20 +7,6 @@
     padding: var(--sp-4) var(--sp-5);
   }
 
-  .kpiLabel,
-  .row small,
-  .name code {
-    color: var(--ink-3);
-    font: var(--type-meta);
-    letter-spacing: var(--type-meta-track);
-  }
-
-  .kpiValue {
-    color: var(--ink-1);
-    font: var(--type-heading);
-    letter-spacing: var(--type-heading-track);
-  }
-
   .kpiSuffix {
     margin-left: var(--sp-0-5);
     color: var(--ink-4);
@@ -85,18 +71,6 @@
 
   .row:hover {
     background: var(--row-hover);
-  }
-
-  .row[data-bound] {
-    --tone: var(--ok);
-    background: var(--tone-tint);
-  }
-
-  @media (forced-colors: active) {
-    .row[data-bound] {
-      outline: var(--stroke-w) solid Highlight;
-      outline-offset: calc(-1 * var(--stroke-w));
-    }
   }
 
   .name,
@@ -233,10 +207,6 @@
   @media (max-width: 640px) {
     .kpiCell {
       padding: var(--sp-3);
-    }
-
-    .kpiValue {
-      font-size: var(--size-preview-title);
     }
   }
 

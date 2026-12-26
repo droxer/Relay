@@ -12,7 +12,7 @@
     margin: var(--sp-5) 0 0;
     border: var(--hairline-soft);
     border-radius: var(--r-2);
-    background: var(--surface-sheet);
+    background: var(--surface-2);
   }
 
   .strip > * {

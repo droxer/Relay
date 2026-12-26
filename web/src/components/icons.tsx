@@ -47,6 +47,7 @@ import {
   GitBranch,
   GitCommitHorizontal,
   GripVertical,
+  Hash,
   House,
   ImagePlus,
   Inbox,
@@ -66,7 +67,6 @@ import {
   LockKeyhole,
   LogOut,
   MailPlus,
-  MessageCircle,
   MessageSquare,
   Minus,
   Monitor,
@@ -224,7 +224,7 @@ export const NavAgents = withStandardStroke(Bot, "NavAgents");
 export const NavTeams = withStandardStroke(UsersRound, "NavTeams");
 export const NavSkills = withStandardStroke(BookOpen, "NavSkills");
 export const NavConnections = withStandardStroke(Plug, "NavConnections");
-export const NavChannels = withStandardStroke(MessageCircle, "NavChannels");
+export const NavChannels = withStandardStroke(Hash, "NavChannels");
 export const NavPreferences = withStandardStroke(Settings, "NavPreferences");
 export const NavLogout = withStandardStroke(LogOut, "NavLogout");
 export const NavNotifications = withStandardStroke(Bell, "NavNotifications");

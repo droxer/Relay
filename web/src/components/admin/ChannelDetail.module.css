@@ -19,13 +19,17 @@
     background: var(--row-hover);
   }
 
+  .ready:focus-visible {
+    outline-offset: calc(-1 * var(--focus-w));
+  }
+
   .readyHead {
     display: inline-flex;
     align-items: center;
     gap: var(--sp-1-5);
     color: var(--ink-2);
-    font: var(--type-meta);
-    font-weight: 500;
+    font: var(--type-micro);
+    letter-spacing: var(--type-micro-track);
     min-width: 0;
   }
 

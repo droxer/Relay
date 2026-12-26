@@ -1,6 +1,5 @@
 /* ── Bound Project Bot visual banner & binding controls ─────────────── */
 .adm-chat-bound-banner {
-  --tone: var(--ok);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -8,9 +7,9 @@
   gap: var(--sp-3);
   margin-top: var(--sp-4);
   padding: var(--sp-3) var(--sp-4);
-  border: var(--sp-hairline) solid var(--tone-line);
+  border: var(--hairline);
   border-radius: var(--r-2);
-  background: var(--tone-tint);
+  background: transparent;
 }
 
 .adm-chat-bound-banner-info {
@@ -72,7 +71,7 @@
   background: var(--surface-1);
   color: var(--ink-2);
   font-family: var(--font-mono);
-  font-size: var(--size-channel-label);
+  font-size: var(--fs-1);
   line-height: var(--leading-subheading);
   letter-spacing: var(--track-0);
 }
@@ -105,7 +104,7 @@
   padding: var(--sp-3);
   border: var(--well-dashed);
   border-radius: var(--r-2);
-  background: var(--surface-sheet);
+  background: transparent;
 }
 
 .adm-chat-bind-empty p {
@@ -175,12 +174,6 @@
 }
 
 .adm-chat-rows button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   flex: none;
-  width: 28px;
-  height: var(--control-h-xs);
-  border-radius: var(--r-2);
   cursor: pointer;
 }
