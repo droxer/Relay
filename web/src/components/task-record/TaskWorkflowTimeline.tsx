@@ -2,6 +2,7 @@
 
 import "../../styles/features/awaiting-input.css";
 import "../../styles/features/composer-slip.css";
+import "../../styles/features/workflow.css";
 
 import { useCallback, useRef, useState } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";

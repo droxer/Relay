@@ -1,11 +1,11 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
-type Stage = "gap" | "staged" | "completed" | "delegate" | "recovery" | "parallel" | "sequential";
+type Stage = "gap" | "staged" | "completed" | "delegate" | "working" | "static" | "status" | "recovery" | "parallel" | "sequential";
 
 // A build/review round where the builder has finished. "gap" is the quiet
 // window before the reviewer's run exists; "staged" is the reviewer's run
 // dispatched but silent (queued, booting).
-async function fixture(page: Page, stage: Stage, theme: "light" | "dark" = "light") {
+async function fixture(page: Page, stage: Stage, theme: "light" | "dark" = "light", longText?: string) {
   const stamp = "2026-09-27T10:00:00Z";
   const finished = new Date(Date.now() - 12_000).toISOString();
   const computerId = "device:alice:host";
@@ -34,20 +34,21 @@ async function fixture(page: Page, stage: Stage, theme: "light" | "dark" = "ligh
   const agentRuns: unknown[] = [
     { id: "run-ada", assignmentId: "a-build", agent: "claude", logicalAgentId: "ada", role: "implementer", status: "completed", startedAt: stamp, completedAt: finished, artifactIds: [] },
   ];
-  if (stage === "delegate" || stage === "recovery") {
+  const delegated = stage === "delegate" || stage === "working" || stage === "static";
+  if (delegated || stage === "recovery" || stage === "status") {
     Object.assign(round, {
       workScope: { kind: "task", taskId: "task" },
-      source: stage === "delegate" ? "direct_delegation" : "runtime_failure_handoff",
-      ...(stage === "delegate" ? {
+      source: delegated ? "direct_delegation" : "runtime_failure_handoff",
+      ...(delegated ? {
         delegation: {
           id: "delegation", requestedByAgentId: "ada", targetAgentId: "rex",
           requesterAssignmentId: "a-build", childAssignmentId: "a-review", resumeAssignmentId: "a-resume",
-          objective: "Review the patch", acceptanceCriteria: ["No regressions"], expectedOutputs: ["Test report"],
+          objective: longText ?? "Review the patch", acceptanceCriteria: stage === "static" ? [] : ["No regressions"], expectedOutputs: stage === "static" ? [] : ["Test report"],
         },
       } : {
         handoffContext: {
           assignmentId: "a-review", sourceAgentId: "ada", sourceRunId: "run-ada",
-          targetAgentId: "rex", targetDisplayName: "Rex", note: "Check the workspace",
+          targetAgentId: "rex", targetDisplayName: "Rex", note: stage === "status" ? undefined : longText ?? "Check the workspace",
         },
       }),
     });
@@ -65,8 +66,11 @@ async function fixture(page: Page, stage: Stage, theme: "light" | "dark" = "ligh
     events.push({ id: "e5", type: "agent.started", sessionId: "handoff", timestamp: finished, runId: "run-rex", assignmentId: "a-review", agent: "claude", logicalAgentId: "rex", role: "reviewer" });
     agentRuns.push({ id: "run-rex", assignmentId: "a-review", agent: "claude", logicalAgentId: "rex", role: "reviewer", status: "running", startedAt: finished, artifactIds: [] });
   }
+  if (stage === "working" || stage === "static" || stage === "status") {
+    events.push({ id: "e6", type: "agent.output", sessionId: "handoff", timestamp: finished, runId: "run-rex", agent: "claude", stream: "stdout", text: reply + "\n" });
+  }
   if (stage === "delegate") {
-    const workResult = { status: "done", evidence: ["12 tests passed"], note: "Reviewed" };
+    const workResult = { status: "done", evidence: ["12 tests passed"], note: longText ?? "Reviewed" };
     Object.assign(agentRuns[1] as object, { status: "completed", workResult, completedAt: finished });
     events.push(
       { id: "e6", type: "agent.output", sessionId: "handoff", timestamp: finished, runId: "run-rex", agent: "claude", stream: "stdout", text: reply + "\n" },
@@ -209,3 +213,108 @@ for (const stage of ["parallel", "sequential"] as const) {
     }
   });
 }
+
+const rect = (locator: Locator) => locator.evaluate(el => el.getBoundingClientRect().toJSON());
+
+for (const stage of ["delegate", "static", "recovery", "status"] as const) {
+  test(`transfer layout follows the Agent reading axis for ${stage}`, async ({ page, isMobile }) => {
+    await page.setViewportSize({ width: isMobile ? 375 : 1600, height: 850 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await fixture(page, stage, "light", "审阅 " + "unbroken".repeat(100));
+    await page.goto("/threads/handoff");
+    const delegation = stage === "delegate" || stage === "static";
+    const card = page.locator(delegation ? ".direct-delegation" : ".transcript-handoff");
+    const body = card.locator(delegation ? ".direct-delegation-objective" : ".transcript-handoff-body");
+    const avatar = card.locator(".rail-node-agent").first();
+    await expect(body).toBeVisible({ timeout: 15_000 });
+    if (stage === "status") await expect(card.locator(".handoff-status-text")).toContainText("Rex");
+    if (stage === "static") await expect(card.locator("summary")).toHaveCount(0);
+    if (stage === "static" || stage === "status") {
+      await expect(avatar).toHaveCSS("animation-name", "pulse-ring");
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await expect(avatar).toHaveCSS("animation-name", "none");
+    }
+
+    const panel = page.locator("#chat-panel");
+    for (const width of isMobile ? [375] : [900, 899, 375]) {
+      // Cross the container breakpoint without changing the desktop viewport.
+      await panel.evaluate((el, size) => {
+        // Container queries measure the content box, excluding the panel frame.
+        const frame = el.offsetWidth - el.clientWidth;
+        el.style.width = size === 375 ? "" : `${size + frame}px`;
+      }, width);
+      if (width === 375) {
+        await page.setViewportSize({ width, height: 850 });
+        await expect(page.locator(".mobile-topbar")).toBeVisible();
+        await expect(page.locator(".transcript-inner")).toHaveCSS("padding-inline-start", "16px");
+      }
+      const wide = width >= 900;
+      await expect(avatar).toHaveCSS("width", wide ? "32px" : "40px");
+      await expect(card).toHaveCSS("margin-block", "0px");
+      const agent = await rect(page.locator(".msg-agent").first());
+      const axis = (await rect(page.locator(".msg-agent > .turn-body").first())).x;
+      const aligned = async (locator: Locator, x = axis) => {
+        expect(Math.abs((await rect(locator)).x - x), locator.toString()).toBeLessThanOrEqual(1);
+      };
+      expect(axis - agent.x).toBe(wide ? 188 : 0);
+      await aligned(avatar, agent.x);
+      await aligned(body);
+      await expect(body).toHaveCSS("border-image-width", "0 0 0 2px");
+      await aligned(body.locator(stage === "status" ? ".handoff-status-text" : ".msg-mention").first());
+      await expect(avatar).toHaveCSS("position", "static");
+      expect(await card.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      const lines = () => body.evaluate(el => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight));
+      if (stage !== "status") {
+        if (stage === "delegate") expect(await lines()).toBeCloseTo(3, 1);
+        else expect(await lines()).toBeGreaterThan(3);
+      }
+      if (!wide) {
+        expect((await rect(body)).y - (await rect(avatar)).bottom).toBe(8);
+        expect((await rect(body)).width).toBe(agent.width);
+      }
+      if (stage !== "delegate") continue;
+      const summary = card.locator(":scope > summary");
+      const icon = summary.locator(":scope > svg");
+      const arrow = await rect(icon);
+      const radius = await icon.evaluate(el => {
+        const style = getComputedStyle(el);
+        return Math.hypot(parseFloat(style.width), parseFloat(style.height)) / 2;
+      });
+      const rightEdge = (await rect(summary)).right;
+      expect(arrow.x + arrow.width / 2 + radius).toBeLessThanOrEqual(rightEdge);
+      if (!wide) expect(arrow.y + arrow.height / 2 - (await rect(avatar)).y).toBe(20);
+      const phase = await rect(page.locator(".transcript-phase").first());
+      expect(phase.y - (await rect(card)).bottom).toBe(20);
+      await summary.press("Enter");
+      await expect(card.locator("article")).toBeVisible();
+      await aligned(card.locator(".delegation-request"));
+      await aligned(card.locator("article .rail-node-agent"), agent.x);
+      expect(await lines()).toBeGreaterThan(3);
+      await aligned(card.locator(".delegation-reply"));
+      expect(await card.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      await aligned(card.locator("article p"));
+      await aligned(card.locator("article details"));
+      const followUp = card.locator("article button");
+      if (await followUp.count()) await aligned(followUp);
+      await summary.press("Space");
+      await expect(card.locator("article")).toBeHidden();
+    }
+  });
+}
+
+test("transfer layout reveals the full working objective and restores its preview on refresh", async ({ page }) => {
+  const objective = "Please review " + "long-path/".repeat(90);
+  await fixture(page, "working", "dark", objective);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/threads/handoff");
+  const summary = page.locator(".direct-delegation > summary");
+  const text = summary.locator(".direct-delegation-objective");
+  await expect(text).toHaveText(`@Rex ${objective}`, { timeout: 15_000 });
+  await expect(text).toHaveCSS("-webkit-line-clamp", "3");
+  await summary.press("Enter");
+  await expect(page.getByText("No regressions")).toBeVisible();
+  expect(await text.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  await page.reload();
+  await expect(text).toHaveCSS("-webkit-line-clamp", "3", { timeout: 15_000 });
+  await expect(page.locator(".direct-delegation")).toHaveCount(1);
+});

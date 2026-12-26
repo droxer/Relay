@@ -237,6 +237,24 @@ it("shows the returned evidence and addresses follow-up to the delegate", () => 
   expect(follow).toHaveBeenCalledWith("Ben");
 });
 
+it.each(["Ada", undefined])("puts a standalone handoff status in the body with source %s", (sourceName) => {
+  render(<HandoffStatus sourceName={sourceName} handoff={{
+    status: "accepted", targetId: "b", target: "Ben", note: undefined, reason: undefined,
+  }} />);
+  const status = screen.getByRole("status");
+  expect(status.querySelector(".transfer-heading")?.textContent).toBe(sourceName ?? "Ben");
+  expect(within(status).getByText("handoff.status_accepted").closest(".transcript-handoff-body")).toBeTruthy();
+});
+
+it("keeps a reason-only failure in the body and the status beside the target", () => {
+  render(<HandoffStatus handoff={{
+    status: "failed", targetId: "b", target: "Ben", note: undefined, reason: "Runtime offline",
+  }} />);
+  const status = screen.getByRole("status");
+  expect(within(status).getByText("handoff.status_failed").closest(".transfer-heading")).toBeTruthy();
+  expect(status.querySelector(".transcript-handoff-body")?.textContent).toBe("Runtime offline");
+});
+
 it("keeps handoff notes and failure reasons in conversational @mention style", () => {
   render(<HandoffStatus image="/ben.png" sourceName="Ada" sourceImage="/ada.png" handoff={{
     status: "failed", sourceId: "a", targetId: "b", target: "Ben", note: "Verify expiry", reason: "Runtime offline",
@@ -244,6 +262,7 @@ it("keeps handoff notes and failure reasons in conversational @mention style", (
   const status = screen.getByRole("status");
   expect(status.querySelector("img")?.getAttribute("src")).toBe("/ada.png");
   expect(within(status).getByText("Ada")).toBeTruthy();
+  expect(status.querySelector(".transfer-heading")?.textContent).toContain("handoff.status_failed");
   expect(status.querySelector("p")?.textContent).toBe("@Ben Verify expiry");
   expect(within(status).getByText("Runtime offline")).toBeTruthy();
 });
