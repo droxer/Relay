@@ -102,6 +102,11 @@ events = Table(
     # declaration here keeps SQLite (3.38+ has ``->>``) and the drift test on
     # the same schema.
     Index("ix_session_events_cursor", "session_id", text("(payload ->> 'id')")),
+    Index(
+        "ix_session_events_pending_retention", "timestamp", "session_id", "sequence",
+        postgresql_where=text("type = 'agent.completed' AND payload ->> 'retentionApplied' IS NULL"),
+        sqlite_where=text("type = 'agent.completed' AND payload ->> 'retentionApplied' IS NULL"),
+    ),
     Index("ix_session_events_report_time", "session_id", "type", "timestamp", "sequence"),
     Index(
         "ix_session_events_run_output", "session_id", "type", text("(payload ->> 'runId')"),

@@ -105,7 +105,7 @@ export function reissueAdminToken(): Promise<{ adminToken: string }> {
 /** Each field is optional: the backend leaves out what is not sent, so saving
     one card never overwrites the other with a stale value read earlier. */
 export function updateOrgSettings(
-  patch: { maxLocalComputersPerUser?: number; maxTaskRounds?: number },
+  patch: { maxLocalComputersPerUser?: number; maxTaskRounds?: number; outputRetentionDays?: number },
 ): Promise<OrgSettingsResponse> {
   return apiJson<OrgSettingsResponse>("/admin/settings", {
     method: "PUT",

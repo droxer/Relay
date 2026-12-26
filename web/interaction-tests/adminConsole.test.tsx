@@ -122,3 +122,41 @@ it("labels the rail destination as Invitations when public signup is closed", as
   expect(within(rail).getByRole("link", { name: "admin.v2.nav_invitations" }).getAttribute("aria-current")).toBe("page");
   expect(screen.getByRole("heading", { name: "admin.v2.nav_invitations" })).toBeTruthy();
 });
+
+it.each([7, 0])("confirms shortening retention from %i before saving and refetching", async initial => {
+  let days = initial;
+  const { paths } = show("organization", true, () => ({
+    settings: { maxLocalComputersPerUser: 3, maxTaskRounds: 5, outputRetentionDays: days },
+    capabilities: { userEdits: true },
+  }));
+  const input = await screen.findByLabelText("admin.v2.settings_retention_title");
+  await waitFor(() => expect((input as HTMLInputElement).value).toBe(String(initial)));
+  const form = within(input.closest("form")!);
+  fireEvent.change(input, { target: { value: "3" } });
+  fireEvent.click(form.getByText("admin.v2.settings_save"));
+  const dialog = await screen.findByRole("alertdialog");
+  expect(paths()).toHaveLength(1);
+  days = 3;
+  fireEvent.click(within(dialog).getByText("admin.v2.settings_save"));
+  await form.findByText("admin.v2.settings_saved");
+  expect(paths()).toHaveLength(3);
+  const [, request] = vi.mocked(fetch).mock.calls[1]!;
+  expect(request?.method).toBe("PUT");
+  expect(JSON.parse(String(request?.body))).toEqual({ outputRetentionDays: 3 });
+});
+
+it("keeps the retention draft after a rejected save", async () => {
+  show("organization", true, () => ({
+    settings: { maxLocalComputersPerUser: 3, maxTaskRounds: 5, outputRetentionDays: 7 },
+    capabilities: { userEdits: true },
+  }));
+  const input = await screen.findByLabelText("admin.v2.settings_retention_title") as HTMLInputElement;
+  await waitFor(() => expect(input.value).toBe("7"));
+  const form = within(input.closest("form")!);
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({ detail: "Retention rejected" }, { status: 400 }));
+  fireEvent.change(input, { target: { value: "14" } });
+  fireEvent.click(form.getByText("admin.v2.settings_save"));
+  await form.findByText("Retention rejected");
+  expect(input.value).toBe("14");
+  expect(form.queryByText("admin.v2.settings_saved")).toBeNull();
+});

@@ -263,8 +263,7 @@ class RegistrySettings:
     node_seen_persist_interval_seconds: float
     command_lease_seconds: float
     command_retention_seconds: float
-    # Opt-in: after this many days a completed run's streamed output is
-    # redacted down to its agent.completed log. 0 keeps every chunk.
+    # Fallback until an admin saves a retention policy. Zero disables cleanup.
     session_output_retention_days: float
     # Terminal run requests are the idempotency record a retried dispatch
     # finds, so they outlive commands by a wide margin.
@@ -299,7 +298,7 @@ class RegistrySettings:
             command_retention_seconds=env.number(
                 "RELAY_DAEMON_COMMAND_RETENTION_SECONDS", 6 * 60 * 60.0, minimum=0
             ),
-            session_output_retention_days=env.number("RELAY_SESSION_OUTPUT_RETENTION_DAYS", 0.0, minimum=0),
+            session_output_retention_days=env.number("RELAY_SESSION_OUTPUT_RETENTION_DAYS", 7.0, minimum=0),
             run_request_retention_seconds=env.number(
                 "RELAY_DAEMON_RUN_REQUEST_RETENTION_SECONDS", 7 * 24 * 60 * 60.0, minimum=0
             ),

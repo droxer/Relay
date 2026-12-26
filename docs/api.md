@@ -2192,6 +2192,20 @@ or no mailer is configured. Otherwise `delivery.status` is `queued`, `sent`,
 `bounced`, `failed`, or `skipped` (no public origin); it never changes the
 entry's status.
 
+## Run output retention
+
+Administrators read `settings.outputRetentionDays` with
+`GET /api/v1/admin/settings`. Send `{"outputRetentionDays": 7}` to
+`PUT /api/v1/admin/settings` to update only this field. Valid values are
+integers from 0 through 36500. Zero disables cleanup. The default is 7
+unless the deployment sets `RELAY_SESSION_OUTPUT_RETENTION_DAYS`.
+An explicit admin setting takes precedence across restarts.
+
+Maintenance applies the policy to existing completed runs. Shortening the
+window can permanently remove tool calls, tool output and reasoning. The
+web client asks for confirmation before shortening the window or changing
+zero to a positive number. API clients should do the same.
+
 ## Password Reset
 
 Asking for a link needs email and a configured public origin:
