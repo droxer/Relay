@@ -16,6 +16,7 @@ import { defaultWorkflowId, RETIRED_WORKFLOW_ID } from "../../lib/workflowSelect
 import { agentRoleLabel } from "../../lib/agentRoleLabel";
 import { sendShortcutLabel } from "../../lib/sendShortcut";
 import {
+  ActionAdd,
   ActionSend,
   ComposerStop,
   ICON,
@@ -468,7 +469,9 @@ const ComposerView = forwardRef<ComposerHandle, {
     return (
       <form className="composer composer-setup" onSubmit={event => event.preventDefault()}>
         <p>{t("thread.no_available_agent")}</p>
-        <Button type="button" onClick={() => setCreatingAgent(true)}>{t("agents_page.create_action")}</Button>
+        <Button type="button" onClick={() => setCreatingAgent(true)}>
+          <ActionAdd size={ICON.md} />{t("agents_page.create_action")}
+        </Button>
         {creatingAgent && (
           <Suspense fallback={null}>
             <CreateAgentDialog open userId={setupUserId} onClose={() => setCreatingAgent(false)} onCreated={onLogicalAgentPicked} />

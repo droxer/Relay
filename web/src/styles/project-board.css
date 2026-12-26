@@ -66,3 +66,29 @@
   align-items: center;
   gap: var(--sp-2);
 }
+
+@media (min-width: 821px) {
+  .computer-tasks .backlog-project-toolbar {
+    padding-block: var(--sp-5);
+    border-bottom: 0;
+  }
+
+  .computer-tasks .sec-nav--tabs .sec-nav-btn[data-active="true"] {
+    background: color-mix(in srgb, var(--signature) 10%, transparent);
+    color: var(--signature);
+    box-shadow: none;
+  }
+
+  .computer-tasks .backlog-page[data-view="list"] .backlog-filter-bar {
+    padding-block: 0 var(--sp-5);
+    border-bottom: 0;
+  }
+
+  .computer-tasks .backlog-page[data-view="list"] .backlog-filter-primary {
+    order: -1;
+    margin-left: 0;
+  }
+
+  .computer-tasks .backlog-rows-head > th { background: var(--surface-0); }
+  .computer-tasks .task-table tbody tr { height: var(--sp-8); }
+}
