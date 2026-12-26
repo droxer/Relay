@@ -4,9 +4,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import (
-    select,
+from sqlalchemy import func, select, true
+
+from ...core.daemon_records import (
+    EXECUTION_INTERRUPTED_STATE_KEY, EXIT_UNCONFIRMED_STATE_KEY, RUNTIME_STARTED_COMMAND_STATE_KEY,
+    STOP_ACK_LOST_STATE_KEY, TERMINAL_CLAIM_ID_STATE_KEY, TERMINAL_EVENT_STATE_KEY,
 )
+from ..db_time import format_db_time
+from ..sql import jsonb_fields
 
 from ..engine import store_transaction
 from ..tables.daemon import active_run_request
@@ -17,7 +22,65 @@ from .rows import (
 from .state import DaemonStoreState
 
 
+def _execution_fields(table: Any, document: Any, keys: tuple[str, ...], terminal: str, pg: bool) -> tuple[Any, list[Any]]:
+    # Only existence of an object matters to recovery. Never transfer the exit report.
+    if pg:
+        fields = jsonb_fields(document, *keys, terminal)
+        source = table.join(fields, true())
+        values = fields.c
+        evidence = func.jsonb_typeof(values[terminal]) == "object"
+    else:
+        source = table
+        values = document
+        evidence = func.json_type(document, f"$.{terminal}") == "object"
+    return source, [*(values[key].label(key) for key in keys), evidence.label("has_evidence")]
+
+
 class RunRequestReads(DaemonStoreState):
+    def list_execution_requests(self, *, session_ids: set[str]) -> list[dict[str, Any]]:
+        """Only the execution fields used by the Thread directory."""
+        fields = ("_relay_recovery_required", "_relay_recovery_reason", "_relay_workflow_admission",
+                  "_relay_stop_command_id", "_relay_stop_requested_at", "_relay_finalization_retry_at",
+                  EXECUTION_INTERRUPTED_STATE_KEY, EXIT_UNCONFIRMED_STATE_KEY, RUNTIME_STARTED_COMMAND_STATE_KEY,
+                  STOP_ACK_LOST_STATE_KEY, TERMINAL_CLAIM_ID_STATE_KEY)
+        c = self.run_requests.c
+        source, columns = _execution_fields(self.run_requests, c.state, fields, TERMINAL_EVENT_STATE_KEY,
+                                             self.engine.dialect.name == "postgresql")
+        statement = select(c.id, c.session_id, c.parent_request_id, c.node_id, c.current_command_id, c.status,
+                           c.current_progress_at, c.created_at, *columns).select_from(source).where(
+            active_run_request, c.session_id.in_(session_ids),
+        )
+        with store_transaction(self.engine) as conn:
+            rows = conn.execute(statement).mappings().all()
+        return [{
+            "id": str(row["id"]), "nodeId": row["node_id"], "sessionId": row["session_id"],
+            "parentRequestId": str(row["parent_request_id"]) if row["parent_request_id"] else None,
+            "currentCommandId": row["current_command_id"], "status": row["status"],
+            "createdAt": format_db_time(row["created_at"]), "currentProgressAt": format_db_time(row["current_progress_at"]),
+            "state": {**{key: row[key] for key in fields if row[key] is not None},
+                      **({TERMINAL_EVENT_STATE_KEY: {}} if row["has_evidence"] else {})},
+        } for row in rows]
+
+    def get_execution_commands(self, command_ids: set[str]) -> dict[str, dict[str, Any]]:
+        if not command_ids:
+            return {}
+        fields = ("runId", "reportRuntimeStartup", "_permissionMode")
+        c = self.commands.c
+        source, columns = _execution_fields(self.commands, c.command, fields, "_terminalEvent",
+                                             self.engine.dialect.name == "postgresql")
+        statement = select(c.id, c.status, c.created_at, c.lease_expires_at, *columns).select_from(source).where(
+            c.id.in_(command_ids),
+        )
+        with store_transaction(self.engine) as conn:
+            rows = conn.execute(statement).mappings().all()
+        return {str(row["id"]): {
+            "id": str(row["id"]), "status": row["status"], "createdAt": format_db_time(row["created_at"]),
+            "leaseExpiresAt": format_db_time(row["lease_expires_at"]),
+            "command": {**{key: row[key] for key in fields if row[key] is not None},
+                        **({"_terminalEvent": {}} if row["has_evidence"] else {})},
+        } for row in rows}
+
+
     def active_run_request_for_task(self, task_id: str) -> dict[str, Any] | None:
         with store_transaction(self.engine) as conn:
             row = (

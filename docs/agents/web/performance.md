@@ -24,7 +24,16 @@ Once auth confirms the Account, a cold Thread link starts its initial snapshot
 alongside the signed-in bundle using that Account's QueryClient. The initial
 snapshot precedes the SSE subscription, and detail hydration and SSE recovery
 share `lib/sessionSnapshotRequest.ts` for in-flight HTTP deduplication and
-event and artifact prefix revalidation. The browser requests a compact recent window
+event and artifact prefix revalidation. Compact reads and mutations can
+reuse a verified prefix of older runs and rounds via `relayHistory`. The
+last run and round stay in the response. A mismatch sends the full lists.
+Permission changes, renames and archives use the same compact write path.
+When a long window moves, `relayTail` can verify the overlapping events.
+Only an exact match permits the client to insert that cached range between
+the returned events. Changed history falls back to the full recent window.
+The selected Thread retains its HTTP validators while SSE is active. After
+navigation the unobserved snapshot expires after two minutes.
+The browser requests a compact recent window
 held separately from the session advanced by SSE. Reconciliation bridges at
 most two missing pages before adopting a newer contiguous window. A separate
 two-page budget looks for the first readable message in a file-only tail.
@@ -34,7 +43,10 @@ live under `thread-history` and combine with the selected `thread-detail` only
 for transcript projection; they never enter the directory or the streamed event
 array. Inactive detail/history entries expire after two minutes. Directory
 records keep only summary fields, and pure output deltas do not invalidate the
-directory. Older pages prepend without replaying their events into current
+directory. For sequence streams with `catchup=snapshot`, a backlog larger
+than a page triggers a `snapshot` control frame without advancing the
+cursor. Resume from the reconciled HTTP window. A stalled catch-up must
+not permanently close the stream. Older pages prepend without replaying their events into current
 state. Returning to the
 latest output restores the small mounted window while keeping those pages in
 the cache. After a failure the button can retry the same page. The thread list

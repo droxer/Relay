@@ -18,7 +18,8 @@ class DaemonIngestMiddleware:
     def __init__(self, app: ASGIApp, *, concurrency: int) -> None:
         self.app = app
         self.concurrency = concurrency
-        self.active_nodes: set[str] = set()
+        self.active_nodes: dict[str, asyncio.Event] = {}
+        self.waiting: set[str] = set()
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         match = (_REPORT_PATH.fullmatch(scope["path"])
@@ -30,6 +31,18 @@ class DaemonIngestMiddleware:
         node_id = match[1]
         # Same-Computer ingest serializes on the registry's node lock anyway.
         # Admission and cleanup run on the request event loop.
+        # A disconnected uploader can still be finishing its transaction when
+        # the next request arrives. Park at most one successor per active node,
+        # without reading a body or occupying a worker. Always recheck capacity.
+        active = self.active_nodes.get(node_id)
+        if active is not None and node_id not in self.waiting:
+            self.waiting.add(node_id)
+            try:
+                await asyncio.wait_for(active.wait(), timeout=0.15)
+            except TimeoutError:
+                pass
+            finally:
+                self.waiting.discard(node_id)
         if node_id in self.active_nodes or len(self.active_nodes) >= self.concurrency:
             response = JSONResponse(
                 {"detail": "Daemon report processing is busy. Retry shortly."},
@@ -56,8 +69,8 @@ class DaemonIngestMiddleware:
                     raise
                 raise HTTPException(503, "Daemon upload timed out. Retry shortly.", headers=_RETRY_HEADERS) from error
 
-        self.active_nodes.add(node_id)
+        self.active_nodes[node_id] = asyncio.Event()
         try:
             await self.app(scope, receive_body, send)
         finally:
-            self.active_nodes.remove(node_id)
+            self.active_nodes.pop(node_id).set()

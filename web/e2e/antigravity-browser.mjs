@@ -28,7 +28,7 @@ try {
     const deny = page.locator(".permission-prompt").getByRole("button", { name: "Deny", exact: true });
     await expect(deny).toBeVisible();
     const decision = page.waitForResponse((response) => response.request().method() === "POST"
-      && response.url().endsWith(`/permission-requests/${value}`));
+      && new URL(response.url()).pathname.endsWith(`/permission-requests/${value}`));
     await deny.click();
     expect((await decision).ok()).toBe(true);
   } else {

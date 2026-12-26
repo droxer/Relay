@@ -96,7 +96,7 @@ class _NodeStore:
     def __init__(self) -> None:
         self.liveness_reads: list[set[str]] = []
 
-    def list_active_run_requests(self, *, session_ids: set[str]) -> list[dict[str, Any]]:
+    def list_execution_requests(self, *, session_ids: set[str]) -> list[dict[str, Any]]:
         return [
             {"sessionId": "s1", "nodeId": "node_1", "currentCommandId": "cmd_1", "status": "running", "state": {}},
             {"sessionId": "s2", "nodeId": "node_1", "currentCommandId": "cmd_2", "status": "running", "state": {}},
@@ -105,7 +105,7 @@ class _NodeStore:
     def list_active_runs(self, *, session_ids: set[str]) -> list[dict[str, Any]]:
         return []
 
-    def get_commands(self, command_ids: set[str]) -> dict[str, dict[str, Any]]:
+    def get_execution_commands(self, command_ids: set[str]) -> dict[str, dict[str, Any]]:
         return {cid: {"id": cid, "status": "dispatched", "nodeId": "node_1"} for cid in command_ids}
 
     def get_node_liveness(self, node_ids: set[str]) -> dict[str, dict[str, Any]]:

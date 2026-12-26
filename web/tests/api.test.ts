@@ -224,8 +224,8 @@ describe("apiJson", () => {
     await assignControlPanelDaemonNode({ nodeId: "node 1", userId: "alice" });
 
     assert.deepEqual(requests, [
-      { path: "/api/v1/threads/thread%201", method: "PATCH", body: { title: "Roadmap" } },
-      { path: "/api/v1/threads/thread%201", method: "PATCH", body: { archived: true } },
+      { path: "/api/v1/threads/thread%201?view=compact", method: "PATCH", body: { title: "Roadmap" } },
+      { path: "/api/v1/threads/thread%201?view=compact", method: "PATCH", body: { archived: true } },
       { path: "/api/v1/threads/thread%201/cancellations?view=compact", method: "POST", body: { reason: "Cancelled from Relay Web UI." } },
       { path: "/api/v1/tasks/task%201/assignment", method: "PUT", body: { agentId: "agent 1" } },
       { path: "/api/v1/tasks/task%201/runs", method: "POST", body: {} },

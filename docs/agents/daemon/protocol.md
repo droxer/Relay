@@ -33,7 +33,17 @@ The daemon host’s private state directory (never mounted into an agent sandbox
 When the server advertises `report-batches`, each daemon shares one upload
 slot across live events and replay batches.
 Queued uploads keep their original deadlines. Heartbeats and command polls
-bypass the slot, and retry delays happen after releasing it.
+bypass the slot, and retry delays happen after releasing it. If the prior
+request is still finishing, ingestion waits up to 150 ms for one successor
+per Computer before returning the existing busy response.
+
+With `gzip-reports`, a daemon can gzip event and batch JSON of at least
+64 KiB when it saves bytes. The digest still covers the original JSON.
+Ingestion bounds both wire and decoded bytes, rejects incomplete or
+concatenated gzip members, and authenticates before decompression. During
+a rolling update an older ingestion service can reject compressed JSON
+with a JSON decoding error or 415. Only then does the daemon try the
+original body once. Application validation failures do not trigger a resend.
 
 Live delivery and replay share server retry deadlines. Transient failures for
 reports of at least 256 KiB back off exponentially from one second to five
@@ -42,6 +52,11 @@ minutes. A longer server delay wins. If the compact terminal event also hits
 in the same daemon process quarantine the report across restarts. Existing
 report inspection and retry commands apply. A permanent rejection of a
 nonterminal report uses the existing quarantine immediately.
+
+With batching enabled, new receipt releases can ride the next report.
+An idle replay flushes them after five seconds from the first proof. Recovered
+proofs, full batches and disk pressure bypass this wait. Only a confirmed
+release removes the durable marker.
 
 Idle healthy transport diagnostics refresh every minute. Activity and faults
 retain the shorter intervals. Health transitions still report immediately

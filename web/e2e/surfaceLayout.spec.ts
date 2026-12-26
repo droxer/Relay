@@ -815,7 +815,8 @@ for (const touch of [false, true]) {
       let current = { ...running, permissionMode: undefined as "ask" | "yolo" | undefined };
       let nextMode: "ask" | "yolo" = "yolo";
       await page.route("**/api/v1/threads/review-thread", (route) => route.fulfill({ json: current }));
-      await page.route("**/api/v1/threads/review-thread/permission-mode", (route) => {
+      await page.route("**/api/v1/threads/review-thread/permission-mode?*", (route) => {
+        expect(new URL(route.request().url()).searchParams.get("view")).toBe("compact");
         expect(route.request().method()).toBe("PUT");
         expect(route.request().postDataJSON()).toEqual({ mode: nextMode });
         current = {
