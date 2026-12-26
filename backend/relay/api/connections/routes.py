@@ -140,7 +140,7 @@ def disconnect(connection_id: str, request: Request, ctx: AppContextDep) -> dict
 def target(request: Request, ctx: AppContext, kind: str, target_id: str) -> tuple[str, str, bool] | None:
     actor = request_actor(request, ctx.auth_store)
     if kind == "thread":
-        thread = get_session_header_for_actor(ctx.session_store, target_id, actor)
+        thread = get_session_header_for_actor(ctx.session_store, target_id, actor, task_context=True)
         if thread.get("ownerUserId") != actor["userId"]:
             raise HTTPException(404, "thread_not_found")
         run = ctx.daemon_store.active_run_request_for_session_any_node(target_id)

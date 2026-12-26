@@ -100,6 +100,11 @@ def test_message_carries_attachment_to_authorized_command(monkeypatch, database_
         assert command["attachments"] == [attachment]
         path = f"/api/v1/daemon-nodes/node_here/attachments/{attachment['id']}?commandId={command['id']}"
         assert client.get(path, headers={"Authorization": "Bearer token_node_here"}).content == PNG
+        validator = {"If-None-Match": f'"{attachment["sha256"]}"'}
+        with monkeypatch.context() as patch:
+            patch.setattr(app.state.session_store, "read_attachment", lambda *_: pytest.fail("unexpected blob read"))
+            assert client.get(path, headers={**validator, "Authorization": "Bearer token_node_here"}).status_code == 304
+        assert client.get(path, headers={**validator, "Authorization": "Bearer wrong"}).status_code == 401
         assert client.get(path, headers={"Authorization": "Bearer wrong"}).status_code == 401
         assert (
             client.get(

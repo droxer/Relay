@@ -4,9 +4,9 @@ export { fetchSessionSnapshot } from "./sessionSnapshotRequest";
 import { readOlderTranscript } from "../api-client/sessions";
 import type { RelaySession } from "../types";
 import { applySessionEventUnchecked, applySessionEventsUnchecked } from "./sessionEvents";
-import { mergeSessionSnapshotIntoSessions, observedSessionEventCount } from "./sessionPollMerge";
+import { mergeSessionSnapshotIntoSessions, observedSessionEventCount, summaryEventCountOf } from "./sessionPollMerge";
 
-import { publishThreadDirectory, readThreadDetail, threadDetailKey, THREAD_DETAIL_GC_MS } from "./threadDetailQuery";
+import { publishThreadDirectory, readThreadDetail, threadDetailKey, threadHistoryKey, THREAD_DETAIL_GC_MS } from "./threadDetailQuery";
 
 /** A request that predates a write can have the same event count and an
  * older lease phase. Wait for it before reading the committed execution. */
@@ -36,7 +36,9 @@ export function fetchTranscriptPage(client: QueryClient, sessionId: string, befo
 export async function reconcileSessionSnapshot(client: QueryClient, snapshot: RelaySession, signal?: AbortSignal) {
   let start = snapshot.eventStart;
   const pages: RelaySession["events"][] = [];
-  while (start !== undefined) {
+  // A long absence can leave thousands of pages between two windows.
+  // Fetch at most two automatically. Keep the older cursor for explicit reads.
+  while (start !== undefined && pages.length < 2) {
     signal?.throwIfAborted();
     const existing = readThreadDetail(client, snapshot.id);
     if (!existing && pages.length > 0) return undefined;
@@ -50,6 +52,13 @@ export async function reconcileSessionSnapshot(client: QueryClient, snapshot: Re
     ? { ...snapshot, eventStart: start, events: [...pages.reverse().flat(), ...snapshot.events] }
     : snapshot;
   const existing = readThreadDetail(client, snapshot.id);
+  if (existing && start !== undefined && observedSessionEventCount(existing) < start) {
+    if ((summaryEventCountOf(existing) ?? 0) > observedSessionEventCount(contiguous)) return existing;
+    client.setQueryData(threadHistoryKey(snapshot.id), { eventStart: start, events: [] });
+    client.setQueryData(threadDetailKey(snapshot.id), contiguous);
+    publishThreadDirectory(client, contiguous);
+    return contiguous;
+  }
   const merged = mergeSessionSnapshotIntoSessions(existing ? [existing] : [], contiguous,
     applySessionEventUnchecked, applySessionEventsUnchecked).find(row => row.id === snapshot.id);
   if (!merged) return undefined;

@@ -8,7 +8,7 @@ import { ReportOrder } from './report-order.js';
 import { ReceiptReleases, receiptRelease, type ReceiptRelease } from './receipt-releases.js';
 import { retryAfterMs } from './transport-retry.js';
 import { syncDirectory, syncDirectoryAsync } from './sync-directory.js';
-import { sendTerminalEvent, terminalEventPayload } from './terminal-event-payload.js';
+import { OversizedReportResponse, sendTerminalEvent, terminalEventPayload } from './terminal-event-payload.js';
 import { errorBodyDetail, responseErrorDetail } from './http-error-detail.js';
 
 const permanentlyRejected = (status: number) => status >= 400 && status < 500 && ![408, 429].includes(status);
@@ -69,7 +69,7 @@ export function onOutputSettled(send: typeof fetch, commandId: string, listener:
   return outboxes.get(send)?.outbox.onOutputSettled(commandId, listener) ?? (() => {});
 }
 export interface TerminalRecord { key: string; event: Record<string, unknown>; durable?: Promise<void> }
-interface RecordIndex { owner: string; sequence: number; lastSequence?: number; terminal: boolean; bytes: number }
+interface RecordIndex { tooLarge?: number; failures?: number; retryAfter?: number; owner: string; sequence: number; lastSequence?: number; terminal: boolean; bytes: number }
 
 type StoredReport = { event: Record<string, unknown>; durable: Promise<void> } | { data: string };
 
@@ -494,7 +494,10 @@ export class TerminalOutbox {
     this.deliveries.add(record.key);
     try { return await this.sendRecord(send, input, { ...init, signal: reportSignal(init.signal) }, record, serializedBody); }
     catch (error) {
-      if (!init.signal?.aborted) this.deferReport(record.key);
+      if (!init.signal?.aborted) {
+        this.deferLargeReport(record.key, 0);
+        this.deferReport(record.key);
+      }
       throw error;
     }
     finally { this.deliveries.delete(record.key); }
@@ -505,6 +508,13 @@ export class TerminalOutbox {
     await this.stored(record.key);
     const rejection = this.rejected.get(record.key);
     if (rejection) return new Response(`Report quarantined; automatic retries paused. Original HTTP ${rejection.status}: ${rejection.detail} Report ID: ${record.key}. Use relay reports and relay retry-report after stopping the daemon.`, { status: 409 });
+    // A server Retry-After applies to the live producer too. Ordinary
+    // replay backoff must never block an independent live retry.
+    const current = this.index.get(record.key);
+    const remaining = (current?.retryAfter ?? 0) - Date.now();
+    if (remaining > 0) return new Response('Report delivery deferred.', {
+      status: 503, headers: { 'Retry-After': String(Math.ceil(remaining / 1000)) },
+    });
     if (this.blocked(record)) return new Response('Earlier output is awaiting delivery.', { status: 503 });
     const event = outputTypes.has(String(record.event.type)) ? { ...record.event, replayed: true } : record.event;
     const originalBody = serializedBody ?? JSON.stringify(event);
@@ -547,7 +557,16 @@ export class TerminalOutbox {
         : undefined;
       this.acknowledge(record.key, true, proof);
     } else if (permanentlyRejected(response.status)) this.quarantine(record.key, response.status, await responseErrorDetail(response.clone()));
-    else this.retryAt.set(record.key, Date.now() + retryAfterMs(response.headers.get("Retry-After")));
+    else {
+      if (current && response instanceof OversizedReportResponse) {
+        current.tooLarge = (current.tooLarge ?? 0) + 1;
+        if (current.tooLarge >= 3) {
+          this.quarantine(record.key, 413, "Compact report rejected three times. Original retained.");
+          return response;
+        }
+      }
+      this.deferLargeReport(record.key, retryAfterMs(response.headers.get("Retry-After")));
+    }
     return response;
   }
   wrapFetch(send: typeof fetch): typeof fetch {
@@ -663,7 +682,10 @@ export class TerminalOutbox {
     if (!response.ok) {
       const retryAfter = retryAfterMs(response.headers.get("Retry-After"));
       if (retryAfter > 0) this.deferReplay(retryAfter);
-      else for (const { id } of reports) this.retryAt.set(id, Date.now() + REPORT_RETRY_MIN_MS);
+      for (const { id } of reports) {
+        this.deferLargeReport(id, retryAfter);
+        this.deferReport(id);
+      }
       await response.body?.cancel();
       return;
     }
@@ -687,14 +709,32 @@ export class TerminalOutbox {
           ? receiptRelease(ownerCommandId(record.owner), receipt.id, receipt.releaseToken)
           : undefined;
         this.acknowledge(receipt.id, true, proof);
-      } else if (receipt.status === 409 && this.index.get(receipt.id)?.terminal) {
+      } else if ((receipt.status === 409 || receipt.status === 413) && this.index.get(receipt.id)?.terminal) {
         // Batch receipts carry no rejection detail. Probe individually so only
         // an explicit identity collision can use the payload-bound fallback.
         await sendIndividually(receipt.id);
       } else if (permanentlyRejected(receipt.status)) this.quarantine(receipt.id, receipt.status, receipt.detail);
-      else this.retryAt.set(receipt.id, Date.now() + REPORT_RETRY_MIN_MS);
+      else {
+        this.deferLargeReport(receipt.id, 0);
+        this.deferReport(receipt.id);
+      }
     }
-    for (const key of expected.keys()) this.retryAt.set(key, Date.now() + REPORT_RETRY_MIN_MS);
+    for (const key of expected.keys()) {
+      this.deferLargeReport(key, 0);
+      this.deferReport(key);
+    }
+  }
+
+  private deferLargeReport(key: string, minimum: number): void {
+    const record = this.index.get(key);
+    if (!record) return;
+    if (record.bytes >= 256 * 1024) {
+      record.failures = Math.min((record.failures ?? 0) + 1, 10);
+      minimum = Math.max(minimum, Math.min(300_000, 1000 * 2 ** (record.failures - 1)));
+    }
+    if (!minimum) return;
+    record.retryAfter = Math.max(record.retryAfter ?? 0, Date.now() + minimum);
+    this.retryAt.set(key, record.retryAfter);
   }
 
   private deferReport(key: string) {

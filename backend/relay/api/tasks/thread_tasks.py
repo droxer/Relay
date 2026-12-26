@@ -20,13 +20,9 @@ _THREAD_TASK_FIELDS = frozenset({
 
 
 def read_thread_tasks(ctx: AppContext, actor: Actor, thread_id: str) -> dict[str, Any]:
-    thread = get_session_header_for_actor(ctx.session_store, thread_id, actor)
+    thread = get_session_header_for_actor(ctx.session_store, thread_id, actor, task_context=True)
     thread_id = thread["id"]
-    active_round_id = thread.get("activeRoundId")
-    scope = next((
-        item.get("workScope") for item in thread.get("collaborationRounds") or []
-        if item.get("roundId") == active_round_id
-    ), None)
+    scope = thread.get("activeWorkScope")
     active_task_id = scope.get("taskId") if isinstance(scope, dict) and scope.get("kind") == "task" else None
     next_steps = sanitize_next_steps(thread.get("nextSteps"))
     rows = ctx.task_store.thread_tasks(

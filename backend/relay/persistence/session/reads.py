@@ -10,10 +10,10 @@ from collections import defaultdict
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime
-from functools import partial
 from typing import Any
 from ...core.project_roles import with_project_lead_discussion
 from sqlalchemy import (
+    Boolean,
     Text,
     and_,
     case,
@@ -24,6 +24,7 @@ from sqlalchemy import (
     or_,
     select,
     text,
+    true,
     tuple_,
     type_coerce,
 )
@@ -38,7 +39,6 @@ from ..tables.tasks import tasks
 from ..workspace import ThreadListFilter, ThreadSummaryPosition, thread_workspace_statement, workspace_task_scope, workspace_thread_scope
 from ..tables.daemon import active_run_request, run_requests, runs as daemon_runs
 from .rows import (
-    _artifact_field_sql,
     _canonical_database_session_id,
     compact_database_session_snapshot,
     session_event_cursor_expression,
@@ -211,6 +211,37 @@ class SessionReadRows(SessionStoreState):
         """
         header, _ = self._read_session_header(session_id, for_update=for_update)
         return header
+
+    def get_thread_task_context(self, session_id: str) -> dict[str, Any]:
+        """Read only the ownership and work context needed by the open Thread."""
+        sessions = self.sessions
+        keys = ("ownerUserId", "projectId", "originTaskId", "nextSteps")
+        source = sessions
+        if self.engine.dialect.name == "postgresql":
+            document = sql.jsonb_fields(sessions.c.snapshot, *keys)
+            source = sessions.join(document, true())
+            fields = document.c
+            scope = type_coerce(literal_column(
+                """jsonb_path_query_first(sessions.snapshot,
+                   '$.collaborationRounds[*] ? (@.roundId == $.activeRoundId).workScope')"""
+            ), JSONB)
+        else:
+            fields = sessions.c.snapshot
+            scope = type_coerce(literal_column(
+                """(SELECT json_extract(r.value, '$.workScope')
+                    FROM json_each(sessions.snapshot, '$.collaborationRounds') r
+                    WHERE json_extract(r.value, '$.roundId') = json_extract(sessions.snapshot, '$.activeRoundId')
+                    LIMIT 1)"""
+            ), sql.json_type())
+        statement = select(
+            sessions.c.id, sessions.c.version.label("eventCount"), scope.label("activeWorkScope"),
+            *(fields[key].label(key) for key in keys),
+        ).select_from(source).where(sessions.c.id == _canonical_database_session_id(session_id))
+        with store_transaction(self.engine) as conn:
+            row = conn.execute(statement).mappings().one_or_none()
+        if row is None:
+            raise KeyError(session_id)
+        return dict(row)
 
     def get_session_for_finalization(self, session_id: str, run_id: str) -> tuple[dict[str, Any], bool]:
         """Read the Thread and whether this run already has a completion event."""
@@ -466,43 +497,8 @@ class SessionReadRows(SessionStoreState):
             "updatedAt",
         )
         pg = self.engine.dialect.name == "postgresql"
-        runs = (
-            "sessions.snapshot->'agentRuns'"
-            if pg
-            else "json_extract(sessions.snapshot, '$.agentRuns')"
-        )
-        artifacts = (
-            "sessions.snapshot->'artifacts'"
-            if pg
-            else "json_extract(sessions.snapshot, '$.artifacts')"
-        )
-        elements = "jsonb_array_elements" if pg else "json_each"
-        array_length = "jsonb_array_length" if pg else "json_array_length"
-        value = partial(_artifact_field_sql, pg)
-        statement = select(
-            self.sessions.c.id,
-            self.sessions.c.version,
-            self.sessions.c.updated_at.label(_POSITION_COLUMN),
-            *(self.sessions.c.snapshot[field].label(field) for field in fields),
-            self.sessions.c.snapshot["discussionPinned"].as_boolean().label("discussionPinned"),
-            # The newest run is the live one; a Task's workflow started again
-            # appends its run to the same thread.
-            literal_column(
-                "sessions.snapshot->'workflowRuns'->-1->>'status'"
-                if pg
-                else "json_extract(sessions.snapshot, '$.workflowRuns[#-1].status')"
-            ).label("workflowStatus"),
-            literal_column(f"COALESCE({array_length}({runs}), 0)").label("runCount"),
-            literal_column(
-                f"EXISTS (SELECT 1 FROM {elements}({runs}) a WHERE {value('status')} = 'running')"
-            ).label("hasRunningAgent"),
-            literal_column(
-                f"EXISTS (SELECT 1 FROM {elements}({runs}) a WHERE {value('status')} = 'completed')"
-            ).label("hasCompletedRun"),
-            literal_column(
-                f"(SELECT COUNT(DISTINCT COALESCE(NULLIF({value('workspaceRelativePath')}, ''), NULLIF({value('path')}, ''), {value('id')})) FROM {elements}({artifacts}) a WHERE {value('kind')} = 'workspace_file')"
-            ).label("artifactCount"),
-        )
+        sessions = self.sessions
+        statement = select(sessions.c.id, sessions.c.version, sessions.c.updated_at, sessions.c.snapshot)
         if owner_user_id is not None:
             statement = statement.where(*workspace_thread_scope(
                 self.sessions, owner_user_id, project_id=project_id, team_id=team_id, agent_id=agent_id,
@@ -511,6 +507,52 @@ class SessionReadRows(SessionStoreState):
         page_size = max(1, limit)
         # One extra row says whether another page exists without a COUNT.
         statement = self._summary_page_scope(statement, before, thread_filter).limit(page_size + 1)
+        # Bound the page before expanding JSON. PostgreSQL otherwise decompresses
+        # the same large snapshot separately for each projected field.
+        candidates = statement.subquery("candidates")
+        source = candidates
+        if pg:
+            document = sql.jsonb_fields(
+                candidates.c.snapshot, *fields, "discussionPinned", "workflowRuns", "agentRuns",
+            )
+            source = candidates.join(document, true())
+            columns = document.c
+            runs = columns.agentRuns
+            # Containment avoids spooling entire run objects twice per Thread.
+            running = func.coalesce(runs.contains([{"status": "running"}]), False)
+            completed = func.coalesce(runs.contains([{"status": "completed"}]), False)
+            count: Any = func.jsonb_array_length(runs)
+            workflow = columns.workflowRuns[-1]["status"].as_string()
+        else:
+            columns = candidates.c.snapshot
+            runs_sql = "json_extract(candidates.snapshot, '$.agentRuns')"
+
+            def has_status(status: str) -> Any:
+                return literal_column(
+                    f"EXISTS (SELECT 1 FROM json_each({runs_sql}) a WHERE json_extract(a.value, '$.status') = '{status}')"
+                )
+
+            running, completed = has_status("running"), has_status("completed")
+            count = literal_column(f"json_array_length({runs_sql})")
+            workflow = literal_column("json_extract(candidates.snapshot, '$.workflowRuns[#-1].status')")
+        # Indexed on (session_id, file_key), with exactly one row per
+        # current workspace file. Don't expand historical artifact metadata.
+        file_count = select(func.count()).select_from(self.workspace_files).where(
+            self.workspace_files.c.session_id == candidates.c.id,
+        ).correlate(candidates).scalar_subquery()
+        pinned = columns["discussionPinned"] if pg else columns["discussionPinned"].as_boolean()
+        statement = select(
+            candidates.c.id, candidates.c.version, candidates.c.updated_at.label(_POSITION_COLUMN),
+            *(columns[field].label(field) for field in fields),
+            pinned.label("discussionPinned"), workflow.label("workflowStatus"),
+            func.coalesce(count, 0).label("runCount"),
+            running.label("hasRunningAgent"), completed.label("hasCompletedRun"),
+            file_count.label("artifactCount"),
+        ).select_from(source)
+        if thread_filter and thread_filter.kind == "chats":
+            is_pinned = cast(pinned, Boolean) if pg else pinned
+            statement = statement.order_by(is_pinned.is_(True).desc())
+        statement = statement.order_by(candidates.c.updated_at.desc(), candidates.c.id.desc())
         with store_transaction(self.engine) as conn:
             rows = conn.execute(statement).mappings().all()
         page = rows[:page_size]

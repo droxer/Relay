@@ -48,7 +48,7 @@ from ..projects.access import (
 from ..schemas import ThreadCreateBody, ThreadCreateBodyDep, openapi_body
 from .full_snapshot import FULL_SNAPSHOT_EVENT_THRESHOLD, full_thread_response
 from .projections import ensure_session_managed_affinity, with_chat_providers
-from .transcript import read_transcript_page, transcript_response
+from .transcript import compact_mutation_snapshot, read_transcript_page, transcript_response
 from .workflow_decisions import assert_workflow_owner_session
 
 router = APIRouter()
@@ -380,36 +380,46 @@ def cancel_session_run(
     session = get_session_header_for_actor(ctx.session_store, session_id, actor)
     assert_workflow_owner_session(request, ctx, session)
     reason = string_field(_request_body, "reason") or "Cancelled by user."
+    compact = request.query_params.get("view") == "compact"
     if "expectedRunRequestId" in _request_body:
         try:
             expected = str(UUID(string_field(_request_body, "expectedRunRequestId")))
         except ValueError as error:
             raise HTTPException(400, "expectedRunRequestId must be a run request ID.") from error
-        return _cancel_message_run(ctx, session_id, actor, reason, expected, _request_body.get("preserveQueue") is True)
-    with ctx.registry.dispatch_lock:
-        if _request_body.get("preserveQueue") is not True:
-            change_queue(ctx.session_store, session_id, "pause")
-        return _cancel_thread_execution(ctx, session_id, actor, reason)
+        result = _cancel_message_run(
+            ctx, session_id, actor, reason, expected, _request_body.get("preserveQueue") is True, compact=compact,
+        )
+    else:
+        with ctx.registry.dispatch_lock:
+            if _request_body.get("preserveQueue") is not True:
+                change_queue(ctx.session_store, session_id, "pause")
+            result = _cancel_thread_execution(ctx, session_id, actor, reason, hydrate=not compact)
+    if not compact:
+        return result
+    return {**compact_mutation_snapshot(ctx.session_store, result, request),
+            "execution": ctx.execution_lifecycle.status(result)}
 
 
 def _cancel_message_run(
     ctx: AppContext, session_id: str, actor: Actor, reason: str, expected: str, preserve_queue: bool,
+    *, compact: bool = False,
 ) -> dict[str, Any]:
+    read = ctx.session_store.get_session_header if compact else ctx.session_store.get_session
     with ctx.registry.dispatch_lock:
         candidate = ctx.daemon_store.active_run_request_for_session_any_node(session_id)
         if not candidate or candidate["id"] != expected:
-            return ctx.session_store.get_session(session_id)
+            return read(session_id)
         with ctx.registry.dispatch_scope([candidate["nodeId"]]), ctx.session_store.mutation_scope(session_id):
             current = ctx.daemon_store.active_run_request_for_session_any_node(session_id)
             if not current or current["id"] != expected or current["nodeId"] != candidate["nodeId"]:
-                return ctx.session_store.get_session(session_id)
+                return read(session_id)
             cancelled = ctx.backend.cancel_run(
                 current["nodeId"], session_id, reason, actor_user_id=actor["userId"],
                 actor_is_admin=bool(actor.get("isAdmin")), expected_run_request_id=expected, hydrate=False,
             )
             if cancelled is not None and not preserve_queue:
                 change_queue(ctx.session_store, session_id, "pause")
-            return ctx.session_store.get_session(session_id)
+            return read(session_id)
 
 
 def steer_thread_queue(

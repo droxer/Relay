@@ -547,6 +547,23 @@ or the window moved. An `If-None-Match` matching the whole snapshot returns
 `304` after access is checked. Transcript responses use `no-store` and the
 browser retains validators in its per-Account query cache.
 
+Compact transcript reads with artifacts also return `artifactsRevision`,
+`artifactOffset` and `artifactTotal`. A reader with a complete cached list can
+send `relayArtifacts=<count>:<artifactsRevision>`. The server verifies that
+prefix independently of the event window. Append the returned artifacts at
+`artifactOffset`, replacing the entire list when the offset is zero or absent.
+An empty collection clears the previous revision. When `deriveArtifactIds` is
+true, restore omitted run `artifactIds` by grouping the complete artifact list
+by `agentRunId` in order. Explicit lists take precedence.
+
+The browser requests `view=compact` for Thread cancellations, decisions and
+messages. The response contains a bounded recent transcript, and cancellations
+also include current execution state. A write may send the complete cached
+collection's SHA-256 revision as `relayArtifacts`. If the response contains
+`unchangedArtifacts`, reuse the list only for the same Thread, Account and
+matching revision. A mismatch on the server returns the entire list.
+The default cancellation and decision responses remain available to older clients.
+
 `POST /api/v1/threads/{id}/messages?view=compact` returns execution state
 with the bounded recent transcript. Queue reads and writes with `view=versioned` include the
 Thread's current `eventCount` so a poll or write response can reconcile with
@@ -2322,6 +2339,14 @@ caches, because record versions and tags changed.
   daemon-token authentication plus a dispatched `run.start` command belonging
   to this node and naming this image. Browser credentials alone do not grant
   daemon download access.
+
+For daemon image and Task attachment reads, a quoted SHA-256 digest in
+`If-None-Match` permits a bodyless 304 after command authorization, including
+the active lease check for Task inputs. A match needs only the stored digest.
+The daemon retains at most 64 verified inputs and 24 MiB in process memory.
+Keys include the workspace, attachment kind, ID, digest and byte count.
+Every use rechecks access with the backend. Denials and network failures
+cannot fall back to cached bytes.
 
 `run.start.attachments` contains the same immutable metadata, never image bytes,
 R2 credentials, or expiring URLs. The daemon verifies size and SHA-256, writes

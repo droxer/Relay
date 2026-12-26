@@ -2043,7 +2043,7 @@ def test_run_completed_records_why_a_produced_file_was_not_snapshotted() -> None
         ["generated-files", "produced-files"],
         [
             {
-                "relativePath": "src/main.py",
+                "relativePath": "output/main.py",
                 "title": "main.py",
                 "bytes": 4096,
                 "contentType": "text/x-python",
@@ -2060,7 +2060,7 @@ def test_run_completed_records_why_a_produced_file_was_not_snapshotted() -> None
     )
 
     by_path = {artifact["workspaceRelativePath"]: artifact for artifact in artifacts}
-    assert by_path["src/main.py"]["snapshotSkipped"] == "not-snapshotable-type"
+    assert by_path["output/main.py"]["snapshotSkipped"] == "not-snapshotable-type"
     assert "snapshotSkipped" not in by_path["report.md"]
 
 

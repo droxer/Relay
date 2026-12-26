@@ -68,6 +68,10 @@ def daemon_image(sandbox_id: str, attachment_id: str, request: Request, ctx: App
         and any(image.get("id") == attachment_id for image in command.get("attachments", []))
     ):
         raise HTTPException(404, "Image unavailable.")
+    if validator := request.headers.get("if-none-match"):
+        digest = ctx.session_store.attachment_digest(attachment_id)
+        if digest and validator == f'"{digest}"':
+            return Response(status_code=304, headers=_HEADERS)
     return _image_response(attachment_id, ctx)
 
 

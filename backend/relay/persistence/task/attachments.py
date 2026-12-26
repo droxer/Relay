@@ -83,6 +83,13 @@ class TaskAttachmentRows(TaskStoreState):
             }))
             return self.get_task(task_id)
 
+    def task_attachment_digest(self, task_id: str, attachment_id: str) -> str | None:
+        if names_no_uuid_row(self.engine, attachment_id) or names_no_uuid_row(self.engine, task_id):
+            return None
+        columns = task_attachments.c
+        with store_transaction(self.engine) as conn:
+            return conn.scalar(select(columns.sha256).where(columns.id == attachment_id, columns.task_id == task_id))
+
     def read_task_attachment(self, task_id: str, attachment_id: str) -> tuple[TaskAttachment, bytes] | None:
         if names_no_uuid_row(self.engine, attachment_id) or names_no_uuid_row(self.engine, task_id):
             return None

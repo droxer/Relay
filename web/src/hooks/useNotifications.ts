@@ -201,7 +201,7 @@ export function useNotifications({ enabled, onOpen }: {
     queryKey: countKey,
     enabled: watching && !readDetails,
     queryFn: ({ signal }) => getUnreadNotificationCount(signal),
-    refetchInterval: RELAY_POLL_INTERVALS_MS.notifications,
+    refetchInterval: query => query.state.data?.unreadCount ? RELAY_POLL_INTERVALS_MS.notifications : 60_000,
     refetchOnWindowFocus: true,
   });
 

@@ -75,14 +75,24 @@ def _is_sensitive_name(name: str) -> bool:
 
 
 def is_produced_file_path(relative_path: str) -> bool:
-    """Whether a run-changed workspace path earns a produced-file record.
-
-    Permissive by design: any file a run touched is that run's output. Only a
-    credential-*named* file is refused, because the name itself is a leak.
-    Mirrored in ``isExcludedByName``
-    (packages/relay-daemon/src/generated-files.ts); change both together.
-    """
-    return not _is_sensitive_name(PurePosixPath(relative_path).name)
+    """Mirror the daemon's deliverable scope, including for older producers."""
+    path = PurePosixPath(relative_path)
+    if _is_sensitive_name(path.name) or path.name in {
+        "Cargo.lock", "go.sum", "package-lock.json", "pnpm-lock.yaml", "poetry.lock", "uv.lock", "yarn.lock",
+    }:
+        return False
+    parts = path.parts
+    if len(parts) >= 3 and parts[0] == "agents" and parts[1].startswith("agent-"):
+        parts = parts[2:]
+    if len(parts) == 1:
+        return path.suffix.lower() == ".zip" or is_snapshotable_path(relative_path)
+    if parts and parts[0] in {"output", "artifacts"}:
+        return not set(parts[1:-1]).intersection({
+            ".cache", ".git", ".gradle", ".mypy_cache", ".next", ".oci", ".pytest_cache", ".relay",
+            ".ruff_cache", ".tox", ".turbo", ".venv", "__pycache__", "coverage", "dist", "node_modules",
+            "out", "target", "venv",
+        })
+    return _is_thread_record(parts)
 
 
 def is_snapshotable_path(relative_path: str) -> bool:

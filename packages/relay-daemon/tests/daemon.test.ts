@@ -4736,7 +4736,7 @@ test("upgraded daemon keeps legacy sessions on the existing node root", async (t
   assert.equal(existsSync(join(workspace, "threads")), false);
 });
 
-test("generated-file diff reports every changed file and skips excluded directories", async (t: TestContext) => {
+test("generated-file diff reports deliverables without walking ordinary source and checkout directories", async (t: TestContext) => {
   const { mkdtempSync, mkdirSync: makeDir, rmSync, writeFileSync: writeFile } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { join: joinPath } = await import("node:path");
@@ -4754,20 +4754,19 @@ test("generated-file diff reports every changed file and skips excluded director
   writeFile(joinPath(workspace, "report.html"), "<h1>hi</h1>");
   writeFile(joinPath(workspace, "data.csv"), "a,b\nc,d\n");
   writeFile(joinPath(workspace, "output", "summary.md"), "# Summary\n");
-  // Source the run wrote is now output too — a coding task has deliverables.
+  writeFile(joinPath(workspace, "output", "solution.py"), "print(1)");
   writeFile(joinPath(workspace, "src", "main.py"), "print('hi')\n");
-  // A checkout's own README is reported now; it was changed by the run.
+  writeFile(joinPath(workspace, "src", "logo.png"), "not a deliverable");
   makeDir(joinPath(workspace, "checkout"));
   writeFile(joinPath(workspace, "checkout", "README.md"), "someone else's repo\n");
   writeFile(joinPath(workspace, "package-lock.json"), "{}\n");
 
   const changed = await diffGeneratedFiles(workspace, before);
   assert.deepEqual(changed.map((file) => file.relativePath).sort(), [
-    "checkout/README.md",
     "data.csv",
+    "output/solution.py",
     "output/summary.md",
     "report.html",
-    "src/main.py",
   ]);
   assert.deepEqual(await diffGeneratedFiles(workspace, await snapshotGeneratedFiles(workspace)), []);
 });
@@ -4780,9 +4779,9 @@ test("generated-file diff snapshots only allowlisted types and states why it ski
   const workspace = mkdtempSync(joinPath(tmpdir(), "relay-generated-snapshot-"));
   t.after(() => rmSync(workspace, { recursive: true, force: true }));
 
-  makeDir(joinPath(workspace, "src"));
+  makeDir(joinPath(workspace, "artifacts"));
   writeFile(joinPath(workspace, "report.md"), "# Report\n");
-  writeFile(joinPath(workspace, "src", "main.py"), "print('hi')\n");
+  writeFile(joinPath(workspace, "artifacts", "main.py"), "print('hi')\n");
   writeFile(joinPath(workspace, "bundle.zip"), "opaque archive");
 
   const byPath = new Map(
@@ -4792,8 +4791,8 @@ test("generated-file diff snapshots only allowlisted types and states why it ski
   assert.equal(byPath.get("report.md")?.contentBase64, Buffer.from("# Report\n").toString("base64"));
   assert.equal(byPath.get("report.md")?.snapshotSkipped, undefined);
   // Source and archives are attributed but never stored.
-  assert.equal(byPath.get("src/main.py")?.contentBase64, undefined);
-  assert.equal(byPath.get("src/main.py")?.snapshotSkipped, "not-snapshotable-type");
+  assert.equal(byPath.get("artifacts/main.py")?.contentBase64, undefined);
+  assert.equal(byPath.get("artifacts/main.py")?.snapshotSkipped, "not-snapshotable-type");
   assert.equal(byPath.get("bundle.zip")?.snapshotSkipped, "not-snapshotable-type");
 });
 
@@ -4861,15 +4860,13 @@ test("generated-file scan reports text documents at an agent home root and outpu
   const byPath = new Map(
     (await diffGeneratedFiles(workspace, {}, { ownAgentHomeSubdir: own })).map((f) => [f.relativePath, f]),
   );
-  // All three are reported now; placement decides only whether bytes are kept.
   assert.deepEqual([...byPath.keys()].sort(), [
     `${own}/guide.md`,
     `${own}/output/report.txt`,
-    `${own}/scratch/buffer.md`,
   ]);
   assert.equal(byPath.get(`${own}/guide.md`)?.snapshotSkipped, undefined);
   assert.equal(byPath.get(`${own}/output/report.txt`)?.snapshotSkipped, undefined);
-  assert.equal(byPath.get(`${own}/scratch/buffer.md`)?.snapshotSkipped, "not-snapshotable-type");
+  assert.equal(byPath.has(`${own}/scratch/buffer.md`), false);
 });
 
 test("generated-file diff stops storing snapshots once the byte budget is spent", async (t: TestContext) => {
@@ -4902,8 +4899,9 @@ test("generated-file diff preserves metadata beyond the backend 200-file batch",
   const workspace = mkdtempSync(joinPath(tmpdir(), "relay-generated-many-"));
   t.after(() => rmSync(workspace, { recursive: true, force: true }));
 
+  mkdirSync(joinPath(workspace, "output"));
   for (let index = 0; index < 250; index += 1) {
-    writeFile(joinPath(workspace, `module-${index}.py`), `# module ${index}\n`);
+    writeFile(joinPath(workspace, "output", `module-${index}.py`), `# module ${index}\n`);
   }
   const changed = await diffGeneratedFiles(workspace, {});
   assert.equal(changed.length, 250);
@@ -4933,7 +4931,7 @@ test("generated-file scan skips sibling agent homes but keeps the running agent'
   );
 
   const unscoped = await diffGeneratedFiles(workspace, {});
-  assert.equal(unscoped.length, 4);
+  assert.equal(unscoped.length, 3);
 });
 
 test("listWorkspace lists files relative to the provided root and sorts directories first", () => {
@@ -7762,7 +7760,7 @@ test('control-report capture failure protects storage without crashing command p
   t.after(() => restoreEnv('RELAY_DAEMON_REPORT_STORAGE_BYTES', prior));
   const stop = new AbortController();
   t.after(() => stop.abort());
-  const timeout = setTimeout(() => stop.abort(), 200);
+  const timeout = setTimeout(() => stop.abort(), 4000);
   t.after(() => clearTimeout(timeout));
   let polls = 0;
   const warnings: string[] = [];
@@ -7776,6 +7774,7 @@ test('control-report capture failure protects storage without crashing command p
       if (path.endsWith('/daemon-node-registrations')) return jsonResponse({});
       if (path.endsWith('/commands')) {
         polls++;
+        if (polls === 2) stop.abort();
         return jsonResponse({ commands: polls === 1 ? [{ type: 'run.cancel', id: 'cancel', commandId: 'target', sessionId: 's', runId: 'r', agent: 'codex' }] : [] });
       }
       throw new Error('No report may be sent without durable capture');

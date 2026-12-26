@@ -958,3 +958,90 @@ for (const acceptedBeforeRestart of [false, true]) {
     assert.equal(recovered.status().pending, 0);
   });
 }
+
+test("oversized retained UTF-8 logs use a compact receipt on the first request after restart", async t => {
+  const root = mkdtempSync(join(tmpdir(), "relay-large-log-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const event = { type: "run.completed", commandId: "cmd", exitCode: 0, agentLog: "界".repeat(1_500_000) };
+  const { key } = new TerminalOutbox(root).retain(event);
+  const outbox = new TerminalOutbox(root);
+  outbox.negotiate(true, true);
+  const requests: RequestInit[] = [];
+  await outbox.replay(async (_, init) => {
+    requests.push(init!);
+    return new Response(null, { headers: init?.headers });
+  }, "http://backend/events", "token");
+  assert.equal(requests.length, 1);
+  const body = String(requests[0].body);
+  assert.deepEqual(JSON.parse(body), { type: "run.completed", commandId: "cmd", exitCode: 0 });
+  const headers = new Headers(requests[0].headers);
+  assert.notEqual(headers.get("X-Relay-Report-Id"), key);
+  assert.equal(headers.get("X-Relay-Report-Digest"), createHash("sha256").update(body).digest("hex"));
+  assert.equal(outbox.status().pending, 0);
+});
+
+test("an irreducible 413 defers both live and replay sends without duplicating the request", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const root = mkdtempSync(join(tmpdir(), "relay-413-retry-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const outbox = new TerminalOutbox(root);
+  let attempts = 0;
+  const reject: typeof fetch = async () => { attempts++; return new Response(null, { status: 413 }); };
+  const live = outbox.wrapFetch(reject);
+  const url = "http://backend/events";
+  const init = { method: "POST", body: JSON.stringify({ type: "run.completed", commandId: "cmd", exitCode: 0 }) };
+  assert.equal((await live(url, init)).headers.get("Retry-After"), "60");
+  t.mock.timers.tick(30_000);
+  await outbox.replay(reject, url, "token");
+  assert.equal((await live(url, init)).status, 503);
+  assert.equal(attempts, 1);
+  assert.equal(outbox.status().pending, 1);
+  t.mock.timers.tick(30_000);
+  await outbox.replay(async () => new Response(null), url, "token");
+  assert.equal(outbox.status().pending, 0);
+});
+
+test("a retained checkout is filtered before upload without losing the deliverable", async t => {
+  const root = mkdtempSync(join(tmpdir(), "relay-checkout-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const report = { relativePath: "report.md", bytes: 1, contentBase64: "YQ==" };
+  const files = Array.from({ length: 30_000 }, (_, i) => ({
+    relativePath: `checkout/src/module-${i}.py`, title: `module-${i}.py`, bytes: 300,
+    contentType: "application/octet-stream", snapshotSkipped: "not-snapshotable-type",
+  }));
+  const event = { type: "run.completed", commandId: "cmd", exitCode: 0, generatedFiles: [...files, report] };
+  assert.ok(Buffer.byteLength(JSON.stringify(event)) > 4 * 1024 * 1024);
+  const outbox = new TerminalOutbox(root);
+  const stored = outbox.retain(event);
+  // Simulate the original payload persisted before deliverable filtering.
+  writeFileSync(join(root, stored.key + ".json"), JSON.stringify(event));
+  const pending = new TerminalOutbox(root);
+  const sent: string[] = [];
+  await pending.replay(async (_, init) => {
+    sent.push(String(init?.body));
+    return new Response(null);
+  }, "http://backend/events", "token");
+  assert.equal(sent.length, 1);
+  assert.deepEqual(JSON.parse(sent[0]).generatedFiles, [report]);
+  assert.equal(pending.status().pending, 0);
+});
+
+test("repeated compact refusals pause across restart without removing the original", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const root = mkdtempSync(join(tmpdir(), "relay-repeated-refusal-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const outbox = new TerminalOutbox(root);
+  let attempts = 0;
+  const reject: typeof fetch = async () => { attempts++; return new Response(null, { status: 413 }); };
+  const url = "http://backend/events";
+  outbox.retain({ type: "run.completed", commandId: "cmd", exitCode: 0 });
+  for (let i = 0; i < 3; i++) {
+    await outbox.replay(reject, url, "token");
+    t.mock.timers.tick(61_000);
+  }
+  const restarted = new TerminalOutbox(root);
+  await restarted.replay(reject, url, "token");
+  assert.equal(attempts, 3);
+  assert.equal(restarted.status().quarantined, 1);
+  assert.equal(restarted.pending().length, 1);
+});

@@ -82,6 +82,12 @@ class SessionAttachmentRows(SessionStoreState):
                 if result.rowcount != 1:
                     raise ValueError("Image attachment unavailable for this Thread.")
 
+    def attachment_digest(self, attachment_id: str) -> str | None:
+        if names_no_uuid_row(self.engine, attachment_id):
+            return None
+        with store_transaction(self.engine) as conn:
+            return conn.scalar(select(attachments.c.sha256).where(attachments.c.id == attachment_id))
+
     def read_attachment(self, attachment_id: str) -> tuple[dict[str, Any], bytes] | None:
         row = self.attachment(attachment_id)
         if not row:

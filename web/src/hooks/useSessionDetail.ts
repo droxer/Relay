@@ -5,7 +5,7 @@ import { observedSessionEventCount, sessionTrailsSummary, summaryEventCountOf } 
 import { takePreloadedSessionSnapshot } from "../lib/sessionSnapshotRequest";
 import { isSessionStreamConnected } from "../lib/sessionStreamStatus";
 import { publishThreadDirectory, readThreadDetail, threadDetailKey, removeThreadDetail, THREAD_DETAIL_GC_MS } from "../lib/threadDetailQuery";
-import { RELAY_POLL_INTERVALS_MS } from "../lib/relayPolling";
+import { artifactIndexPollIntervalMs, RELAY_POLL_INTERVALS_MS } from "../lib/relayPolling";
 import { isTerminalSessionStatus } from "../lib/sessionEventStream";
 import { readSessionDetails, removeSessionDetail, scheduleSessionDetail, flushSessionDetails } from "../lib/sessionDetailCache";
 import { workflowSnapshotDue } from "../lib/workflowRuns";
@@ -97,8 +97,7 @@ export function useSessionDetail(sessionId: string | undefined, enabled: boolean
         && Date.now() - hydratedAt >= RELAY_POLL_INTERVALS_MS.sessions;
       // Queue status changes need no conversation event, including the last
       // batch completing after artifact.created already reached SSE.
-      const artifactIndexDue = (cached?.artifactIndexStatus?.pending ?? 0) > 0
-        && Date.now() - hydratedAt >= RELAY_POLL_INTERVALS_MS.sessions;
+      const artifactIndexDue = Date.now() - hydratedAt >= artifactIndexPollIntervalMs(cached?.artifactIndexStatus?.pending ?? 0);
       // Committed before it streams, so the next snapshot normally clears it.
       const workflowStale = workflowSnapshotDue(cached) !== undefined;
       if (hydratedStatus !== undefined && cached?.status === hydratedStatus && !trails && !fallbackDue && !executionDue && !workflowStale && !artifactIndexDue) return;

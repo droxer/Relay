@@ -492,11 +492,13 @@ def _shared_thread(app, client):
 
 
 @pytest.mark.parametrize("deleted", [True, False])
-def test_retained_thread_does_not_inherit_detached_task_access(context, deleted):
+def test_retained_thread_does_not_inherit_detached_task_access(context, deleted, monkeypatch):
     app, client, _ = context
     thread, first, _, grant = _shared_thread(app, client)
     path = f"/api/v1/connection-grants/thread/{thread['id']}"
-    assert client.get(path).json()["targetId"] == first
+    with monkeypatch.context() as patch:
+        patch.setattr(app.state.session_store, "get_session_header", lambda *_: pytest.fail("Full Thread snapshot"))
+        assert client.get(path).json()["targetId"] == first
     resolve = app.state.registry.connection_grant_resolver
     assert resolve(thread, {})[0]["connectionId"] == grant["connectionId"]
     if deleted:

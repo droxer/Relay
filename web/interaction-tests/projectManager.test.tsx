@@ -302,6 +302,8 @@ it('polls for staged proposals only while the thread runs, and reads once when i
   expect(api.proposals).toHaveBeenCalledTimes(1);
   view.rerender(ui(true));
   await vi.advanceTimersByTimeAsync(10500);
+  expect(api.proposals).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(20000);
   expect(api.get).not.toHaveBeenCalled();
   const whileRunning=api.proposals.mock.calls.length;
   expect(whileRunning).toBeGreaterThan(1);

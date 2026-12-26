@@ -2,13 +2,15 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+from functools import partial
 from collections.abc import Iterator
 from typing import Any
 from sqlalchemy import insert, select, update
 from ...core.ids import new_database_id
 from ...core.project_roles import project_with_manager
 from ..db_time import parse_db_time
-from ..engine import store_transaction
+from ..engine import after_store_commit, publish_database_notification, store_transaction
+from ..listeners import ChangeListener, thread_activity_key
 from ..tables.projects import manager_events, manager_proposals
 from ..tables.projects import projects
 from ..tables.tasks import tasks
@@ -19,6 +21,7 @@ from ..sql import names_no_uuid_row
 class ManagerRows:
     # Declared by DatabaseProjectStore.
     engine: Any
+    proposal_changes: ChangeListener
 
     @contextmanager
     def manager_read_scope(self) -> Iterator[None]:
@@ -70,3 +73,9 @@ class ManagerRows:
                 id=new_database_id(), proposal_id=proposal["id"], sequence=proposal["revision"],
                 payload={"type": f"proposal.{proposal['state']}", "proposal": proposal},
             ))
+            owner = conn.scalar(select(projects.c.owner_user_id).where(projects.c.id == proposal["projectId"]))
+            if owner:
+                key = thread_activity_key(str(owner))
+                changes = self.proposal_changes
+                publish_database_notification(conn, self.engine, changes.database_channel, key)
+                after_store_commit(self.engine, partial(changes.fire, key))
