@@ -23,7 +23,7 @@
     margin-inline-start: var(--sp-2);
   }
 
-  :is(.transcript-handoff, .queued-run, .manager-proposal) {
+  :is(.queued-run, .manager-proposal) {
     margin-inline-start: calc(var(--thread-rail-w) + var(--sp-5));
   }
 }
