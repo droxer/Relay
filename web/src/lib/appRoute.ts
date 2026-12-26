@@ -466,6 +466,8 @@ function copyFilterParams(head: string, source: URLSearchParams, target: URLSear
   }
 }
 
+const HOME_TABS: ReadonlySet<string> = new Set(["work", "usage"]);
+
 /** Keeps `?tab=` only when the record declares it, and never for its default
  *  — the URL should not advertise a tab the reader did not choose. */
 function copyRecordTab(
@@ -512,7 +514,9 @@ function canonicalSearchForPath(pathname: string, search = ""): string {
   const target = new URLSearchParams();
   const [head, entityId, ...rest] = pathSegments(pathname);
 
-  if (head === "login" && !entityId) {
+  if (head === "home" && !entityId) {
+    copyRecordTab(source, target, HOME_TABS, "work");
+  } else if (head === "login" && !entityId) {
     const rawReturnTo = source.get("returnTo");
     if (rawReturnTo) target.set("returnTo", validatedReturnTo(rawReturnTo));
   } else if (head === "waitlist" && !entityId) {

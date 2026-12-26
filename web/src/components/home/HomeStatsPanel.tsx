@@ -99,10 +99,15 @@ export function HomeStatsPanel({
   ];
 
   return (
-    <section id="home-usage-section" aria-labelledby="home-usage-section-title" tabIndex={-1}>
+    <section
+      id="home-usage-section"
+      role="tabpanel"
+      aria-labelledby="home-tab-usage"
+      tabIndex={-1}
+    >
       <header className="home-stats-heading inline-cluster">
-        <h2 className="section-title" id="home-usage-section-title">{t("home.stats.title")}</h2>
-        <span className="meta-text tnum">{windowLabel ?? t(`home.stats.period_${stats?.period ?? period}`)}</span>
+        <h2 className="sr-only" id="home-usage-section-title">{t("home.stats.title")}</h2>
+        <span className="home-stats-window meta-text tnum">{windowLabel ?? t(`home.stats.period_${stats?.period ?? period}`)}</span>
         <div
           className="home-stats-periods tnum"
           role="group"
