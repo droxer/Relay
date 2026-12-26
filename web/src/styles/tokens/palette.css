@@ -16,7 +16,7 @@
      and focus rings carry the mineral teal signature. */
   --surface-0: #101619; /* cool obsidian canvas */
   --surface-1: #191f23; /* cards and panels */
-  --surface-2: #20272b; /* fills, search, hover */
+  --surface-2: #1e2429; /* fills, search, hover */
   --surface-3: #252b30; /* floating surfaces and selected segments */
 
   /* Zone surfaces — the three-pane shell (rail → list → canvas) reads as a
@@ -37,7 +37,7 @@
 
   /* Quiet architectural hairlines that separate dark planes cleanly. */
   --line-1: color-mix(in srgb, var(--ink-1) 11%, transparent); /* structural hairline */
-  --line-2: #20272b; /* soft hairline */
+  --line-2: #1e2429; /* soft hairline */
 
   /* Achromatic ink actions: crisp chalk on dark, cool charcoal on light. Signal
      blue remains exclusive to live execution. Selection uses a clean 8% wash with
