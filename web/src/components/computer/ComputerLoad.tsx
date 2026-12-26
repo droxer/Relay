@@ -86,8 +86,8 @@ function Metric({
   return (
     <div className="computer-load-metric">
       <div className="computer-load-metric-top">
-        <div className="computer-load-readout">
-          <span className="computer-load-label">{label}</span>
+        <div className="grid min-w-0 gap-(--sp-0-5)">
+          <span className="micro-label">{label}</span>
           <strong className="computer-load-value tnum" data-tone={tone}>{rounded}%</strong>
         </div>
         <Sparkline values={history} tone={tone} />
@@ -106,8 +106,8 @@ function Metric({
         <span className="computer-load-tick" style={{ left: `${CRITICAL_THRESHOLD}%` }} aria-hidden="true" />
       </div>
       <div className="computer-load-foot">
-        <span className="computer-load-detail">{detail}</span>
-        {secondary ? <span className="computer-load-secondary tnum">{secondary}</span> : null}
+        <span className="muted-meta">{detail}</span>
+        {secondary ? <span className="muted-meta tnum">{secondary}</span> : null}
       </div>
     </div>
   );
@@ -116,13 +116,13 @@ function Metric({
 function WaitingMetric({ label, detail }: { label: string; detail: string }) {
   return (
     <div className="computer-load-metric" aria-hidden="true">
-      <div className="computer-load-readout">
-        <span className="computer-load-label">{label}</span>
+      <div className="grid min-w-0 gap-(--sp-0-5)">
+        <span className="micro-label">{label}</span>
         <span className="computer-load-skel-value" />
       </div>
       <div className="computer-load-skel-bar" />
       <div className="computer-load-foot">
-        <span className="computer-load-detail">{detail}</span>
+        <span className="muted-meta">{detail}</span>
       </div>
     </div>
   );
@@ -180,7 +180,7 @@ export function ComputerLoadSection({ load, online, version, t }: {
           <span className="computer-load-pip" data-tone={overallTone} aria-hidden="true" />
           {t("computer.live_load")}
         </h3>
-        {statusText ? <span className="computer-load-fresh tnum">{statusText}</span> : null}
+        {statusText ? <span className="muted-meta tnum">{statusText}</span> : null}
       </div>
 
       {sample ? (
@@ -207,11 +207,11 @@ export function ComputerLoadSection({ load, online, version, t }: {
         </div>
       ) : (
         <div className="computer-load-empty">
-          <span className="computer-load-empty-text">
+          <span>
             {t(!online ? "computer.load_unavailable" : legacy ? "computer.load_upgrade" : "computer.load_unavailable")}
           </span>
           {!online ? (
-            <span className="computer-load-empty-note">{t("computer.load_offline_hint")}</span>
+            <span className="muted-meta">{t("computer.load_offline_hint")}</span>
           ) : null}
         </div>
       )}
