@@ -544,7 +544,7 @@ def test_retention_sweep_reads_admin_changes_and_uses_completion_time(tmp_path):
 
 
 def test_retained_log_preserves_replies_across_runtimes():
-    from relay.persistence.session.retained_log import retained_log
+    from relay.persistence.retained_log import retained_log
     from relay.sessions.bridge import extract_last_assistant_text
 
     for log in [

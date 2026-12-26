@@ -5,7 +5,7 @@ from typing import Any
 from sqlalchemy import cast, false, func, select, update
 from sqlalchemy.dialects.postgresql import JSONB
 
-from .session.retained_log import retained_log
+from .retained_log import retained_log
 from .sql import names_no_uuid_row
 from .tables.daemon import active_run_request, commands, run_requests, runs, terminal_daemon_record
 
