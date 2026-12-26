@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0e0e11" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#f3f2ef" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0d1014" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f6f8fa" media="(prefers-color-scheme: light)">
   <title>Relay · Offline</title>
   <style>
     @font-face {
@@ -15,28 +15,28 @@
     }
     :root {
       color-scheme: dark light;
-      --surface: #0e0e11;
-      --ink: #f4f4f6;
-      --muted: #c4c5cf;
-      --action: #f4f4f6;
+      --surface: #0d1014;
+      --ink: #f2f5f8;
+      --muted: #b8c2cf;
+      --action: #eef2f6;
       --action-hover: #ffffff;
-      --on-action: #0e0e11;
-      --signature: #ff9d5c;
-      --live: #86b9ff;
+      --on-action: #0d1014;
+      --signature: #2dd4bf;
+      --live: #7ab8ff;
       background: var(--surface);
       color: var(--ink);
       font-family: "Bricolage Grotesque", Arial, "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
     @media (prefers-color-scheme: light) {
       :root {
-        --surface: #f3f2ef;
-        --ink: #141416;
-        --muted: #505259;
-        --action: #141416;
-        --action-hover: #2c2c31;
+        --surface: #f6f8fa;
+        --ink: #111827;
+        --muted: #4b5563;
+        --action: #1f252d;
+        --action-hover: #343c44;
         --on-action: #ffffff;
-        --signature: #9c4000;
-        --live: #174aad;
+        --signature: #0f766e;
+        --live: #1951ba;
       }
     }
     * { box-sizing: border-box; }
@@ -54,9 +54,9 @@
 <body>
   <main>
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="148 135 454 454" width="48" height="48" role="img" aria-label="Relay" shape-rendering="geometricPrecision">
-<path d="M160 429C104 228 330 57 501 174C454 187 410 217 374 252C357 269 294 269 269 305C251 331 250 366 256 395L208 362Q193 351 182 366Q165 389 160 429Z" fill="#ff4145"/>
-<path d="M409 244Q459 204 511 189Q518 187 522 191C699 340 552 613 337 582C423 536 465 419 480 347Q488 314 410 259Q400 253 409 244Z" fill="#ff8000"/>
-<path d="M190 385Q195 372 206 380C282 435 364 477 428 461Q378 555 305 573Q226 550 181 474Q170 429 190 385Z" fill="#ffae59"/>
+<path d="M160 429C104 228 330 57 501 174C454 187 410 217 374 252C357 269 294 269 269 305C251 331 250 366 256 395L208 362Q193 351 182 366Q165 389 160 429Z" fill="#0d9488"/>
+<path d="M409 244Q459 204 511 189Q518 187 522 191C699 340 552 613 337 582C423 536 465 419 480 347Q488 314 410 259Q400 253 409 244Z" fill="#14b8a6"/>
+<path d="M190 385Q195 372 206 380C282 435 364 477 428 461Q378 555 305 573Q226 550 181 474Q170 429 190 385Z" fill="#5eead4"/>
     </svg>
     <h1 id="heading">You’re offline</h1>
     <p id="message">Reconnect to open your workspace. Relay needs a connection to load your threads and tasks.</p>

@@ -6,11 +6,11 @@
 }
 :root {
   color-scheme: light dark;
-  --ink: #141416;
-  --muted: #505259;
-  --line: #dcdad4;
-  --accent: #9c4000;
-  background: #f3f2ef;
+  --ink: #111827;
+  --muted: #4b5563;
+  --line: #dde3e9;
+  --accent: #0f766e;
+  background: #f6f8fa;
   color: var(--ink);
   font: 100%/1.65 "Bricolage Grotesque", Arial, "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
 }
@@ -19,11 +19,11 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    background: #0e0e11;
-    --ink: #f4f4f6;
-    --muted: #c4c5cf;
-    --line: color-mix(in srgb, var(--ink) 12%, transparent);
-    --accent: #ff9d5c;
+    background: #0d1014;
+    --ink: #f2f5f8;
+    --muted: #b8c2cf;
+    --line: color-mix(in srgb, var(--ink) 11%, transparent);
+    --accent: #2dd4bf;
   }
 }
 body { margin: auto; max-width: 43rem; padding: 0 6vw 3rem; }
