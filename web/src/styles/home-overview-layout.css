@@ -117,8 +117,8 @@ html[data-theme="light"] .home-page {
   overflow: hidden;
 }
 
-html[data-theme="dark"] .home-stats-periods {
-  border-color: var(--line-1);
+.home-card :is(a.home-stat, .home-project, .home-run, .home-agenda-row, .home-finished-row):focus-visible {
+  outline-offset: calc(-1 * var(--focus-w));
 }
 
 .home-card-header {

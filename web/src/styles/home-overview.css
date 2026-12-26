@@ -3,28 +3,47 @@
 /* ── Personal stats ────────────────────────────────────────────────── */
 
 .home-sections {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-0-5);
   width: fit-content;
-  gap: 0;
-  border-radius: var(--r-full);
-  background: var(--control-fill);
+  padding: var(--sp-0-5);
+  border: var(--hairline);
+  border-radius: var(--r-2);
+  background: var(--surface-2);
+  user-select: none;
 }
 
-.home-sections a {
-  display: flex;
+.home-section-tab {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: var(--control-h-xs);
   padding-inline: var(--sp-3);
-  white-space: nowrap;
-  border-radius: inherit;
-  color: var(--ink-1);
+  border: var(--sp-hairline) solid transparent;
+  border-radius: var(--r-1);
+  background: transparent;
+  color: var(--ink-3);
   font: var(--type-label);
-  text-decoration: none;
+  letter-spacing: var(--type-label-track);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease),
+    box-shadow var(--t-fast) var(--ease);
 }
 
-.home-sections a:hover,
+.home-section-tab:hover:not([aria-selected="true"]),
 button.home-runtime-row:hover {
   background: var(--row-hover);
+  color: var(--ink-1);
+}
+
+.home-section-tab[aria-selected="true"] {
+  background: var(--surface-3);
+  color: var(--ink-1);
+  box-shadow: var(--ring-hairline);
 }
 
 .home-usage-charts {
@@ -44,13 +63,15 @@ button.home-runtime-row:hover {
 }
 
 .home-stats-heading {
-  margin-block-start: var(--sp-7);
-  padding-block-start: var(--sp-5);
-  border-top: var(--hairline);
+  min-height: var(--control-h-sm);
+}
+
+.home-stats-window {
+  color: var(--ink-2);
 }
 
 .home-board {
-  margin-block-start: var(--sp-4);
+  margin-block-start: 0;
 }
 
 .home-active-filter {
@@ -92,7 +113,7 @@ button.home-runtime-row { cursor: pointer; }
 .home-runtime-track {
   height: var(--sp-1);
   border-radius: var(--r-2);
-  background: var(--control-fill);
+  background: var(--surface-2);
   overflow: hidden;
 }
 
@@ -111,6 +132,7 @@ button.home-runtime-row { cursor: pointer; }
   }
 
   .home-active-filter,
+  .home-section-tab[aria-selected="true"],
   .home-runtime-row[aria-pressed="true"] {
     border: var(--stroke-w) solid Highlight;
   }
@@ -123,9 +145,10 @@ button.home-runtime-row { cursor: pointer; }
   align-items: center;
   gap: var(--sp-0-5);
   padding: var(--sp-0-5);
-  border: var(--hairline-soft);
+  border: var(--hairline);
   border-radius: var(--r-2);
-  background: var(--surface-1);
+  background: var(--surface-2);
+  user-select: none;
 }
 
 .home-stats-period {
@@ -142,17 +165,21 @@ button.home-runtime-row { cursor: pointer; }
   letter-spacing: var(--type-meta-track);
   cursor: pointer;
   white-space: nowrap;
-  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease),
+    box-shadow var(--t-fast) var(--ease);
 }
 
-.home-stats-period:hover {
+.home-stats-period:hover:not([aria-pressed="true"]) {
+  background: var(--row-hover);
   color: var(--ink-1);
 }
 
 .home-stats-period[aria-pressed="true"] {
-  background: var(--control-fill);
+  background: var(--surface-3);
   color: var(--ink-1);
-  box-shadow: inset 0 -2px 0 var(--signature);
+  box-shadow: var(--ring-hairline);
 }
 
 .home-stats-strip {
@@ -171,7 +198,7 @@ button.home-runtime-row { cursor: pointer; }
   flex-direction: column;
   gap: var(--sp-2);
   min-width: 0;
-  padding: var(--sp-3);
+  padding: var(--sp-4) var(--sp-5);
   color: inherit;
   text-decoration: none;
 }
