@@ -20,6 +20,12 @@ for dockerfile in (root / "backend/Dockerfile", root / "web/Dockerfile"):
 print("ok    Dockerfiles satisfy Railway cache-mount constraints")
 
 backend = (root / "backend/Dockerfile").read_text()
+install = backend.index("RUN npm ci")
+for package in ("relay-core", "relay-daemon"):
+    assert backend.index(f"COPY packages/{package}/package.json ") < install
+    assert install < backend.index(f"COPY packages/{package}/ ") < backend.index("RUN npm run build:computer")
+assert backend.index("--no-install-project") < backend.index("COPY backend/ ./backend/")
+print("ok    backend dependency layers precede client and Python source copies")
 profile = json.loads((root / "deploy/services/backend.json").read_text())
 # Railway's published schema limits the command array to one entry.
 # https://backboard.railway.app/railway.schema.json
