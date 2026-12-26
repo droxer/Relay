@@ -45,6 +45,12 @@ for (const theme of ["light", "dark"] as const) for (const language of ["en", "z
               expect(addressAgentIds).toEqual([agent.id]);
               queue.messages.push({ id, text, addressAgentIds });
             }
+            if (action === "revise") {
+              expect(route.request().postDataJSON().revision).toBe(0);
+              const selected = queue.messages.find(message => message.id === id)!;
+              expect(selected.addressAgentIds).toEqual([agent.id]);
+              selected.text = text;
+            }
             if (action === "remove") {
               const index = queue.messages.findIndex(m => m.id === id);
               // The backend stamps a removal; undo is offered for five seconds after it.
@@ -100,9 +106,19 @@ for (const theme of ["light", "dark"] as const) for (const language of ["en", "z
     const listBox = await b.locator(".message-queue-list").boundingBox();
     expect(editBox!.y + editBox!.height).toBeLessThanOrEqual(listBox!.y + listBox!.height + 1);
     await b.screenshot({ path: info.outputPath("queue-expanded-phone.png") });
-    await b.getByRole("button", { name: label(copy.edit_item), exact: true }).click();
+    const composer = b.locator("textarea").first();
+    await composer.fill("Then check the release notes on mobile");
+    await b.getByRole("button", { name: copy.edit, exact: true }).click();
+    const inline = b.locator(".message-queue-editor textarea");
+    await expect(inline).toHaveValue("Then check the release notes on mobile");
+    await inline.fill("Revised mobile instructions");
+    await b.getByRole("button", { name: copy.save, exact: true }).click();
+    await expect(inline).toHaveCount(0);
+    await expect(b.locator(".message-queue-recipient")).toContainText("Reviewer");
+    await expect(a.locator(".message-queue")).toContainText("Revised mobile instructions");
     await expect(b.locator("textarea").first()).toHaveValue("Then check the release notes on mobile");
-    await expect(a.locator(".message-queue")).toHaveCount(0);
+    await b.getByRole("button", { name: label(copy.remove_item), exact: true }).click();
+    await expect(a.locator(".message-queue-item")).toHaveCount(0);
     fail = true;
     await b.locator(".composer-queue-button").click();
     await expect(b.locator(".message-queue").getByRole("alert")).toContainText(copy.errors.change_failed);

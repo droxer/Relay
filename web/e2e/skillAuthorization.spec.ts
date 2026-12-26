@@ -352,3 +352,106 @@ for (const width of [1440, 390]) {
     await expect(card).toContainText("All agents");
   });
 }
+
+test("personal agent Skills survive partial creation, edit retries and cancellation", async ({ page }) => {
+  const agent = {
+    id: "reviewer", displayName: "Reviewer", executorKind: "codex", defaultRole: "implementer",
+    supervisorUserId: "u", enabled: true, availability: "ready", version: 1, placements: [],
+    skills: [{ name: "Installed", source: "node" }], modelPolicy: {}, skillPolicy: {}, toolPolicy: {},
+    createdAt: stamp, updatedAt: stamp,
+  };
+  const options: Record<string, object> = {
+    Account: { source: "user", automatic: true }, Manual: { source: "agent", automatic: false },
+  };
+  const writes: string[] = [];
+  const failures = new Set(["Beta", "Gamma"]);
+  await page.route("**/api/**", async route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (path.endsWith("/auth/me")) return route.fulfill({ json: { authenticated: true, user: {
+      id: "u", userId: "u", username: "Owner", role: "user", theme: "light", language: "en",
+    } } });
+    if (path.endsWith("/agents") && req.method() === "POST") {
+      expect(req.postDataJSON()).not.toHaveProperty("skillPolicy");
+      writes.push("create");
+      return route.fulfill({ status: 201, json: { agent } });
+    }
+    if (path.endsWith("/agents/reviewer") && req.method() === "PATCH") {
+      expect(req.postDataJSON()).toEqual({ displayName: "Renamed" });
+      writes.push("patch");
+      agent.displayName = "Renamed";
+      agent.version++;
+    }
+    if (path.endsWith("/agent-skill-options")) return route.fulfill({ json: { options } });
+    if (path.includes("/agents/reviewer/skills/")) {
+      const [id, rule] = path.split("/skills/")[1]!.split("/") as [string, string?];
+      writes.push(req.method() + " " + id);
+      if (failures.delete(id)) return route.fulfill({ status: 503, json: { detail: "busy" } });
+      if (req.method() === "DELETE") {
+        expect(rule).toBe("rule-" + id);
+        delete options[id];
+      } else options[id] = { source: "agent", automatic: true, assignmentId: "rule-" + id };
+      return route.fulfill({ json: {} });
+    }
+    return route.fulfill({ json: {
+      sessions: [], teams: [], projects: [], tasks: [], sandboxes: [], defaultAgentOffers: [],
+      agents: writes.length ? [agent] : [], agent,
+      nodes: [{ id: "layout", userId: "u", online: true, stale: false, status: "ready", agents: { codex: "ready" }, activeRuns: [],
+        agentInventory: { codex: { skills: agent.skills } } }],
+      skills: ["Alpha", "Beta", "Gamma", "Manual", "Account"].map(id => ({ id, displayName: id, slug: id })),
+    } });
+  });
+  await page.goto("/agents");
+  await page.getByRole("button", { name: "New agent", exact: true }).first().click();
+  await page.getByRole("combobox", { name: "Computer", exact: true }).click();
+  await page.getByRole("option").first().click();
+  await page.getByRole("combobox", { name: "Role", exact: true }).click();
+  await page.getByRole("option", { name: "Software Engineer", exact: true }).click();
+  const box = (name: string) => page.getByRole("checkbox", { name: new RegExp(name) });
+  await expect(box("Installed")).toBeDisabled();
+  await expect(box("Manual")).toBeDisabled();
+  await expect(box("Account")).toBeDisabled();
+  await box("Alpha").check();
+  const search = page.getByRole("searchbox", { name: "Search Skills" });
+  await search.fill("bet");
+  await expect(box("Alpha")).toHaveCount(0);
+  await box("Beta").check();
+  await page.getByRole("button", { name: "Create agent", exact: true }).click();
+  await expect(page.getByText(/Agent created\. Some Skills/)).toBeVisible();
+  await page.getByRole("button", { name: "Retry saving Skills" }).click();
+  const edit = page.locator(".agent-personality-edit-action");
+  await edit.click();
+  expect(writes).toEqual(["create", "PUT Alpha", "PUT Beta", "PUT Beta"]);
+  await expect(box("Installed")).toBeDisabled();
+  await expect(box("Beta")).toBeChecked();
+  await box("Alpha").uncheck();
+  await box("Gamma").check();
+  const save = page.getByRole("button", { name: "Save profile" });
+  await save.click();
+  await expect(page.getByText(/Some Skills were not saved/)).toBeVisible();
+  await save.click();
+  await edit.click();
+  await expect(box("Alpha")).not.toBeChecked();
+  await expect(box("Gamma")).toBeChecked();
+  await box("Beta").uncheck();
+  await page.locator(".agent-personality-editor").getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Discard changes" }).click();
+  await edit.click();
+  await expect(box("Beta")).toBeChecked();
+  expect(writes).toEqual(["create", "PUT Alpha", "PUT Beta", "PUT Beta", "DELETE Alpha", "PUT Gamma", "PUT Gamma"]);
+
+  failures.add("Alpha");
+  const name = page.locator('input[name="agent-profile-name"]');
+  await name.fill("Renamed");
+  await box("Alpha").check();
+  await save.click();
+  await expect(page.getByText(/Some Skills were not saved/)).toBeVisible();
+  await save.click();
+  await expect(edit).toBeVisible();
+  expect(writes.slice(7)).toEqual(["patch", "PUT Alpha", "PUT Alpha"]);
+  await page.reload();
+  await edit.click();
+  await expect(name).toHaveValue("Renamed");
+  for (const id of ["Alpha", "Beta", "Gamma"]) await expect(box(id)).toBeChecked();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

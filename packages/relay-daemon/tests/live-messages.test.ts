@@ -8,7 +8,7 @@ import type { DaemonNodeEvent, DaemonNodeSteerCommand, LiveMessageDelivery } fro
 
 import { startPermissionBroker, type PermissionBrokerOptions } from "../src/permission-broker.js";
 import { LiveRuns } from "../src/live-runs.js";
-import { brokerAddress, listenForLiveMessages, type LiveMessageHandler, type LiveMessageListener } from "../src/permission-adapters/protocol.js";
+import { LiveMessageDeliveryUnknown, brokerAddress, listenForLiveMessages, type LiveMessageHandler, type LiveMessageListener } from "../src/permission-adapters/protocol.js";
 import { runCodexTurn } from "../src/permission-adapters/codex-app-server.js";
 import { runOpenCodeAcp } from "../src/permission-adapters/opencode-acp.js";
 import { parseClaudeStreamArgs, runClaudeStream, userMessage } from "../src/permission-adapters/claude-stream.js";
@@ -158,6 +158,29 @@ describe("live runs", () => {
   it("refuses an empty message without reaching the runtime", async () => {
     const event = await new LiveRuns().steer(steer({ text: "   " }));
     assert.equal(event.outcome, "failed");
+  });
+
+  it("deduplicates command replay but lets an explicit retry reach the same run", async () => {
+    const runs = new LiveRuns();
+    const broker = await startPermissionBroker(brokerOptions());
+    let received = 0;
+    const listener = listenForLiveMessages(async () => {
+      if (++received === 1) throw new LiveMessageDeliveryUnknown("lost reply");
+      return "steer";
+    }, broker.env);
+    const unregister = runs.register("cmd-1", broker.liveMessages);
+    try {
+      await waitFor(() => broker.liveMessages.listening, "the adapter to listen");
+      assert.equal((await runs.steer(steer())).outcome, "unknown");
+      assert.equal((await runs.steer(steer({ attempt: 2 }))).outcome, "unknown");
+      assert.equal((await runs.steer(steer({ id: "steer-2" }))).outcome, "delivered");
+      assert.equal((await runs.steer(steer({ id: "steer-2", attempt: 2 }))).outcome, "delivered");
+      assert.equal(received, 2);
+    } finally {
+      unregister();
+      listener?.close();
+      await broker.close();
+    }
   });
 
   it("delivers through the registered channel and forgets it when the run ends", async () => {

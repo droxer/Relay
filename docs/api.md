@@ -500,7 +500,7 @@ shows the reason and offers Resume to the owner.
 PATCH  /api/v1/threads/{id}                         { title } or { archived: true }
 POST   /api/v1/threads/{id}/cancellations
 GET    /api/v1/threads/{id}/queue                  durable follow-up queue
-POST   /api/v1/threads/{id}/queue                  { action, id?, text?, addressAgentIds?, addressTeamId? }
+POST   /api/v1/threads/{id}/queue                  { action, id?, text?, revision?, addressAgentIds?, addressTeamId? }
 POST   /api/v1/threads/{id}/messages               { text, intent, addressAgentIds?, addressTeamId?, style?, userMessageId?, idempotencyKey? }
 POST   /api/v1/threads/{id}/recoveries             { kind, targetAgentId, mode, note?, idempotencyKey?, resume? }
 PUT    /api/v1/tasks/{id}/assignment
@@ -1452,6 +1452,9 @@ The retired `org` visibility is migrated to `public` by `20261112_0124`;
 
 | Method and path under `/api/v1` | Request / result |
 | :- | :- |
+| `GET /agent-skill-options?agent_id={id}` | Visible rules by Skill ID for the caller's Agent. Omit the ID for creation. Only editable default rules expose an assignment ID. |
+| `PUT /agents/{agent_id}/skills/{skill_id}` | Ensure an optional, stable, implicit Agent assignment. Conflicting rules return 409. |
+| `DELETE /agents/{agent_id}/skills/{skill_id}/{assignment_id}` | Remove the caller's matching default assignment. Advanced rules are protected. |
 | `GET /skills` | `{skills}` with the caller's effective granted-agent counts and IDs, `grantedToAllAgents`, and `userAssignmentId` |
 | `POST /skills` | Metadata plus `files: [{path, contentBase64}]`; returns the created skill |
 | `GET /skills/{id}` | Skill, revision history, file manifest, and caller-owned granted agent IDs. The manifest uses `channel=latest` by default and accepts `channel=stable`. Optional `revision_limit` (1–50) bounds the history and returns `nextRevisionBefore`. |
@@ -2599,10 +2602,15 @@ without the tools, and the manager view reports
 
 Thread follow-up queues are database-backed `session.queue` events. The owner
 may `enqueue` text with a stable message `id`, `remove`, `edit` (take the message
-back into a local draft), `promote` a message to send next, `steer` to send a
+back into a local draft), `revise` text in place, `promote` a message to send next, `steer` to send a
 message to the running agent now, `pause`, or `resume`.
 `import` accepts legacy browser messages in a paused queue. The response is
-`{ messages: [{ id, text, addressAgentIds? }], paused, sending?, live?, error? }`.
+`{ messages: [{ id, text, addressAgentIds?, addressTeamId?, revision?, deliveryUnknown? }], paused, sending?, live?, error? }`.
+
+For addressed messages the composer sends `revise` with the message `id`,
+replacement `text`, and current `revision` (initially zero). This increments
+the revision and keeps the original recipients, queue position and enqueue
+receipt. A stale revision, active send or uncertain delivery returns 409.
 
 `steer` first hands the message to the live run when the run's Computer
 advertises `live-messages` and the message names only the working Agent or has
@@ -2619,8 +2627,11 @@ acknowledgement and Thread changes commit together. An `unavailable` or
 A reply after Stop leaves the queue paused. If a newer run is active, the
 message stays queued until the Thread is free. An `unknown` reply or a missing
 reply at `until` (two minutes) pauses the queue with `error: "live_delivery_unknown"`.
-The message remains available for the person to review, remove, or explicitly
-send again. Backends that accept `unknown` set `reportUnknownDelivery: true`
+The affected message carries `deliveryUnknown: true`. Resuming the queue or
+sending a different message skips held messages. Only an explicit `steer` or
+`promote` of the held message releases it. Undoing removal restores its hold.
+The daemon deduplicates replays of the same command while allowing a new
+command for the same message. Backends that accept `unknown` set `reportUnknownDelivery: true`
 on `run.steer`. Updated Computers answer `unavailable` before handing an
 unnegotiated steer to a runtime.
 Without live delivery, `steer` stops the current execution and

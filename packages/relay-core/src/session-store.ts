@@ -339,7 +339,10 @@ export interface ExecutionStatus {
 }
 
 export interface ThreadMessageQueue {
-  messages: { id: string; text: string; addressAgentIds?: string[]; addressTeamId?: string }[];
+  messages: {
+    id: string; text: string; addressAgentIds?: string[]; addressTeamId?: string;
+    deliveryUnknown?: boolean; revision?: number;
+  }[];
   removed?: { message: ThreadMessageQueue["messages"][number]; beforeId: string | null };
   paused: boolean;
   sending?: string;

@@ -27,6 +27,8 @@ import { USER_AGENT_RECORD_QUERY_KEY, USER_AGENTS_QUERY_KEY } from "../hooks/use
 import { TEAMS_QUERY_KEY } from "../hooks/useTeams";
 import { formatRelativeTime } from "./admin/helpers";
 import { IdentityMark } from "./IdentityMark";
+import { AgentSkillPicker } from "./agents/AgentSkillPicker";
+import { useAgentSkillDraft } from "../hooks/useAgentSkillDraft";
 import { AgentProfileEditor } from "./AgentProfileEditor";
 import { AgentDelegationSettings } from "./AgentDelegationSettings";
 import { PlacementList } from "./PlacementList";
@@ -68,13 +70,14 @@ export function AgentProfilePanel({
   const [error, setError] = useState<string | null>(null);
   const [pendingPlacementId, setPendingPlacementId] = useState<string | null>(null);
 
-  const dirtyDraft = editingProfile && profileDraftDirty(savedDraft, draft);
+  const skills = useAgentSkillDraft(dirty => onDirtyChange?.(dirty || profileDraftDirty(savedDraft, draft)));
+  const dirtyDraft = editingProfile && (skills.dirty || profileDraftDirty(savedDraft, draft));
   const dirtyDraftRef = useRef(false);
   useLayoutEffect(() => { dirtyDraftRef.current = dirtyDraft; }, [dirtyDraft]);
 
   function changeDraft(next: AgentProfileDraft) {
     setDraft(next);
-    onDirtyChange?.(profileDraftDirty(savedDraft, next));
+    onDirtyChange?.(skills.dirty || profileDraftDirty(savedDraft, next));
   }
 
   const previousAgentIdRef = useRef(agent.id);
@@ -136,6 +139,7 @@ export function AgentProfilePanel({
   }
 
   function startEditProfile() {
+    skills.reset();
     setDraft(savedDraft);
     setEditingProfile(true);
     onDirtyChange?.(false);
@@ -144,17 +148,22 @@ export function AgentProfilePanel({
 
   async function handleProfileSave() {
     const patch = profileDraftPatch(savedDraft, draft);
-    if (Object.keys(patch).length === 0) {
-      setEditingProfile(false);
-      onDirtyChange?.(false);
-      return;
-    }
+    if (saving) return;
     setSaving(true);
     setError(null);
     try {
-      const result = await patchAgent(patch);
-      if (!result) return;
-      applyAgentUpdate(result.agent);
+      if (Object.keys(patch).length) {
+        const result = await patchAgent(patch);
+        if (!result) return;
+        applyAgentUpdate(result.agent);
+        setDraft(profileDraftOf(result.agent));
+      }
+      try {
+        await skills.save(agent.id);
+      } catch {
+        setError(t("skills.profile_failed"));
+        return;
+      }
       setEditingProfile(false);
       onDirtyChange?.(false);
     } catch (err) {
@@ -311,6 +320,9 @@ export function AgentProfilePanel({
       <div className="workspace-dossier-doc">
         <AgentProfileEditor
           saved={savedDraft}
+          skillsDirty={skills.dirty}
+          skillPicker={canEditMeta && !canManage && editingProfile
+            ? <AgentSkillPicker agent={agent} draft={skills} disabled={saving} /> : null}
           draft={draft}
           modelContext={{
             executorKind: agent.executorKind,
@@ -324,7 +336,7 @@ export function AgentProfilePanel({
           saving={saving}
           onStartEdit={startEditProfile}
           onDraftChange={changeDraft}
-          onCancel={() => { setEditingProfile(false); onDirtyChange?.(false); }}
+          onCancel={() => { skills.reset(); setError(null); setEditingProfile(false); onDirtyChange?.(false); }}
           onSave={() => void handleProfileSave()}
         />
         {canEditProfile && error ? (
