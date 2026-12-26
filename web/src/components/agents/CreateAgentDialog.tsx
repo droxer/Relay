@@ -6,8 +6,10 @@ import "../../styles/features/admin-v2-provision.css";
 import { useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
+import { AgentSkillPicker } from "./AgentSkillPicker";
+import { useAgentSkillDraft } from "../../hooks/useAgentSkillDraft";
 import { createAgent } from "../../api";
-import { computerEfforts, computerCanSelectModel, computerReportedModels, computerUsesCustomModelEndpoint, runtimesForComputer } from "../../lib/createAgent";
+import { liveRunners, computerEfforts, computerCanSelectModel, computerReportedModels, computerUsesCustomModelEndpoint, runtimesForComputer } from "../../lib/createAgent";
 import { ReasoningEffortField } from "./ReasoningEffortField";
 import { agentEffort, modelHintKey, modelIdProblem, modelPolicyFor } from "../../lib/agentModels.ts";
 import { AgentModelField } from "./AgentModelField";
@@ -40,7 +42,7 @@ interface CreateAgentDialogProps {
   open: boolean;
   onClose: () => void;
   userId: string;
-  /** Fires once the agent exists on the backend, so the caller can select it right away. */
+  /** Select the new Agent once all requested Skills are saved. */
   onCreated?: (agent: UserAgent) => void;
   projectBot?: { channelField?: React.ReactNode; channelChanged?: boolean; project: ProjectListItem; save: (profile: CreateAgentInput | null) => Promise<void> };
 }
@@ -54,6 +56,8 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
   const project = projectBot?.project;
   const bot = project?.botAgent;
   const queryClient = useQueryClient();
+  const skills = useAgentSkillDraft();
+  const [created, setCreated] = useState<UserAgent | null>(null);
   const formId = useId();
   const avatarLabelId = useId();
   const computerLabelId = useId();
@@ -117,6 +121,8 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
   );
 
   useOnOpen(open, () => {
+    skills.reset();
+    setCreated(null);
     setComputerId(project?.computerId ?? "");
     setExecutorKind(bot?.executorKind ?? "");
     setDefaultRole(bot?.defaultRole ?? (project ? "planner" : ""));
@@ -156,7 +162,7 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
     || effort !== (bot?.modelPolicy.reasoningEffort ?? "")
     || modelPick.model !== (bot?.modelPolicy.model ?? "")
   ) : Boolean(
-    computerId || executorKind || defaultRole || roleLevel || effort || model.trim() || displayName.trim(),
+    skills.dirty || computerId || executorKind || defaultRole || roleLevel || effort || model.trim() || displayName.trim(),
   );
   const confirmDiscardChanges = useUnsavedChangesGuard(open && hasUnsavedChanges && !isBusy);
 
@@ -171,8 +177,29 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
     if (await confirmDiscardChanges()) onClose();
   }
 
+  async function finishCreation(agent: UserAgent) {
+    try {
+      await skills.save(agent.id);
+    } catch {
+      setError(t("skills.profile_partial"));
+      return;
+    }
+    onCreated?.(agent);
+    onClose();
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isBusy) return;
+    if (created) {
+      setIsBusy(true);
+      try {
+        await finishCreation(created);
+      } finally {
+        setIsBusy(false);
+      }
+      return;
+    }
     if (project && (!displayName.trim() || displayName.includes("@"))) {
       setError(t("project_manager.invalid_name"));
       return;
@@ -214,10 +241,10 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
         return;
       }
       const result = await createAgent(profile);
+      setCreated(result.agent);
       queryClient.setQueryData([USER_AGENT_RECORD_QUERY_KEY, result.agent.id], result);
-      await queryClient.invalidateQueries({ queryKey: [USER_AGENTS_QUERY_KEY] });
-      onCreated?.(result.agent);
-      onClose();
+      if (!skills.dirty) await queryClient.invalidateQueries({ queryKey: [USER_AGENTS_QUERY_KEY] });
+      await finishCreation(result.agent);
     } catch (err) {
       setError(err instanceof RelayApiError && err.code?.startsWith("project_bot_name_")
         ? t("project_manager.invalid_name") : t("agents_page.create_error", { message: err instanceof Error ? err.message : String(err) }));
@@ -225,6 +252,25 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
       setIsBusy(false);
     }
   }
+
+  const installed = executorKind && !project
+    ? liveRunners(nodeLikes, computerId, executorKind).flatMap(node => node.agentInventory?.[executorKind]?.skills ?? [])
+    : [];
+  const roleLevelField = (
+    <Field
+      label={t("role_levels.label")}
+      labelId={roleLevelLabelId}
+      optional={t("admin.v2.optional")}
+      wrapper="div"
+    >
+      <AgentRoleLevelSelect
+        value={roleLevel}
+        onChange={setRoleLevel}
+        labelledBy={roleLevelLabelId}
+        disabled={isBusy}
+      />
+    </Field>
+  );
 
   return (
     <Drawer
@@ -253,13 +299,14 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
           <Button size="cta" type="button" variant="ghost" onClick={() => { void requestClose(); }} disabled={isBusy}>
             {t("admin.v2.cancel")}
           </Button>
-          <Button size="cta" type="submit" form={formId} loading={isBusy} disabled={computers.isLoading || computerOptions.length === 0}>
-            {isBusy ? t("agents_page.create_creating") : t(project ? "project.member_save" : "agents_page.create_submit")}
+          <Button size="cta" type="submit" form={formId} loading={isBusy} disabled={!created && (computers.isLoading || computerOptions.length === 0)}>
+            {isBusy ? t("agents_page.create_creating") : created ? t("skills.profile_retry") : t(project ? "project.member_save" : "agents_page.create_submit")}
           </Button>
         </>
       }
     >
       <form id={formId} className="adm-form create-agent-form" onSubmit={(event) => void handleSubmit(event)} noValidate>
+        {created ? <p>{created.displayName}</p> : (<>
         {project ? (
           <Field required label={t("project_manager.bot_name")} hint={t("project_manager.name_hint")}>
             <Input value={displayName} onChange={event => setDisplayName(event.target.value)}
@@ -378,6 +425,8 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
           />
         </Field> : null}
 
+        {!project && roleLevelField}
+        {!project && open && <AgentSkillPicker installed={installed} draft={skills} disabled={isBusy} />}
         {projectBot?.channelField}
 
         <details ref={optionalFieldsRef} className="task-drawer-more">
@@ -425,21 +474,10 @@ export function CreateAgentDialog({ open, onClose, userId, onCreated, projectBot
             {executorKind ? (
               <ReasoningEffortField options={efforts} value={effort} onChange={setEffort} disabled={isBusy} />
             ) : null}
-            <Field
-              label={t("role_levels.label")}
-              labelId={roleLevelLabelId}
-              optional={t("admin.v2.optional")}
-              wrapper="div"
-            >
-              <AgentRoleLevelSelect
-                value={roleLevel}
-                onChange={setRoleLevel}
-                labelledBy={roleLevelLabelId}
-                disabled={isBusy}
-              />
-            </Field>
+            {project ? roleLevelField : null}
           </div>
         </details>
+        </>)}
       </form>
     </Drawer>
   );

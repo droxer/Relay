@@ -34,3 +34,21 @@ export function revokeSkillAssignment(skillId: string, assignmentId: string): Pr
 export function promoteSkillRevision(skillId: string, revisionId: string): Promise<SkillRecord> { return apiJson(`/skills/${encodeURIComponent(skillId)}/revisions/${encodeURIComponent(revisionId)}/promote`, { method: "POST", body: {} }); }
 export function readSkillFile(skillId: string, path: string, channel: "stable" | "latest" = "stable", signal?: AbortSignal): Promise<SkillFilePreview> { return apiJson(`/skills/${encodeURIComponent(skillId)}/files?path=${encodeURIComponent(path)}&channel=${channel}`, { signal }); }
 export function skillExportUrl(skillId: string, channel: "stable" | "latest" = "stable") { return `/api/v1/skills/${encodeURIComponent(skillId)}/export?channel=${channel}`; }
+
+export interface AgentSkillOption {
+  source: "agent" | "team" | "org" | "user" | "legacy";
+  automatic: boolean;
+  assignmentId?: string;
+}
+
+export function agentSkillOptions(agentId: string | undefined, signal: AbortSignal) {
+  const query = agentId ? `?agent_id=${encodeURIComponent(agentId)}` : "";
+  return apiJson<{ options: Record<string, AgentSkillOption> }>(`/agent-skill-options${query}`, { signal });
+}
+
+export function changeAgentSkill(agentId: string, skillId: string, removeId: string | null) {
+  const path = `/agents/${encodeURIComponent(agentId)}/skills/${encodeURIComponent(skillId)}`;
+  return removeId
+    ? apiJson(`${path}/${encodeURIComponent(removeId)}`, { method: "DELETE" })
+    : apiJson(path, { method: "PUT" });
+}
