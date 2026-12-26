@@ -34,7 +34,6 @@ export function HomeSetupPanel({ setup, computersHref, agentsHref, onOpenCompute
   const agentNote = agents.total === 0
     ? { tone: "warn", text: t("home.setup.no_agents") }
     : agents.unavailable.length ? { tone: "err", text: t("home.setup.unavailable", { names: namedList(agents.unavailable, t) }) } : null;
-  if (!computerNote && !agentNote) return null;
   const cells = [
     {
       key: "computers",

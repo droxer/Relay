@@ -4236,7 +4236,11 @@
   },
   "home": {
     "decision": "需要你決定",
-    "up_next": "接下來",
+    "sections": "首頁分區",
+    "work": "事項",
+    "planning": "待辦與計畫",
+    "context": "專案與環境",
+    "up_next": "下一步",
     "tier": {
       "paused": "待處理 · 執行已暫停",
       "needs_you": "待處理",
@@ -4411,7 +4415,16 @@
       "no_agents": "建立智慧體以開始工作"
     },
     "stats": {
-      "title": "使用情況摘要",
+      "title": "用量統計",
+      "period_today": "今日",
+      "all_runtimes": "全部 Runtime",
+      "distribution": "按 Agent Runtime 分布",
+      "unknown_runtime": "未知 Runtime",
+      "run_count_one": "{{count}} 次執行",
+      "run_count_other": "{{count}} 次執行",
+      "coverage": "已上報 {{reported}}/{{runs}} 次",
+      "runtime_tokens": "新增 {{fresh}} Token · 快取讀取 {{cacheRead}} Token",
+      "global": "全量",
       "period_label": "統計週期",
       "period_week": "本週",
       "period_30d": "近 30 天",
@@ -4422,7 +4435,6 @@
       "conversations": "對話",
       "conversations_meta": "專案 {{project}} · 獨立 {{standalone}}",
       "agent_runs": "智慧體執行",
-      "runs_more": "其餘 {{count}} 次",
       "runs_activity_meta": "任務 {{task}} · 自動化 {{automation}}",
       "no_runs": "此期間暫無執行",
       "tokens": "Token 消耗",

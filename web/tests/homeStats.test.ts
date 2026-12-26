@@ -5,28 +5,16 @@ import {
   formatStatsWindow,
   niceTokenScale,
   sumDailyFresh,
-  summarizeTopRuntimes,
+  runtimeDistribution,
 } from "../src/lib/homeStats.ts";
 
-describe("summarizeTopRuntimes", () => {
-  it("formats top runtimes using product casing and sums remaining runs", () => {
-    const result = summarizeTopRuntimes([
-      { agent: "claude", runs: 12, reportedRuns: 12, fresh: 1000, cacheRead: 0 },
-      { agent: "opencode", runs: 5, reportedRuns: 5, fresh: 500, cacheRead: 0 },
-      { agent: "codex", runs: 3, reportedRuns: 3, fresh: 300, cacheRead: 0 },
-      { agent: "antigravity", runs: 2, reportedRuns: 2, fresh: 200, cacheRead: 0 },
-      { agent: null, runs: 4, reportedRuns: 0, fresh: 0, cacheRead: 0 },
-    ], "en", 2);
-
-    assert.deepEqual(result.items, [
-      { agent: "claude", label: "Claude", runs: 12, formatted: "12" },
-      { agent: "opencode", label: "OpenCode", runs: 5, formatted: "5" },
-    ]);
-    assert.equal(result.remainingRuns, 5);
-  });
-
-  it("returns empty items when no named runtime has runs", () => {
-    assert.deepEqual(summarizeTopRuntimes([], "en"), { items: [], remainingRuns: 0 });
+describe("runtimeDistribution", () => {
+  it("includes unnamed and unreported runs in the denominator", () => {
+    const row = { agent: "pi", runs: 3, reportedRuns: 1, fresh: 1000, cacheRead: 0 };
+    const distribution = runtimeDistribution([row, { ...row, agent: null, runs: 1 }]);
+    assert.deepEqual(distribution.map(item => item.share), [0.75, 0.25]);
+    assert.equal(runtimeDistribution([{ ...row, runs: 0 }])[0].share, 0);
+    assert.deepEqual(runtimeDistribution([]), []);
   });
 });
 

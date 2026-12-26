@@ -84,6 +84,7 @@ def test_home_stats_requires_auth_and_validates_period(monkeypatch) -> None:
         client = TestClient(app)
         _bootstrap_admin(client)
         assert client.get("/api/v1/home/stats", params={"period": "quarter"}).status_code == 422
+        assert client.get("/api/v1/home/stats", params={"runtime": " "}).status_code == 422
 
 
 def test_home_stats_scopes_tasks_conversations_runs_and_tokens_per_user(monkeypatch) -> None:
@@ -242,3 +243,45 @@ def test_home_stats_week_starts_on_monday_in_viewer_zone(monkeypatch) -> None:
         end = date.fromisoformat(body["endDate"])
         assert start.weekday() == 0
         assert 0 <= (end - start).days <= 6
+
+
+def test_home_stats_today_filters_usage_but_keeps_period_distribution(monkeypatch) -> None:
+    monkeypatch.setenv("RELAY_ADMIN_TOKEN", "admin_token")
+    with TemporaryDirectory() as root:
+        app = create_app(root)
+        client = TestClient(app)
+        _bootstrap_admin(client)
+        session = client.post("/api/v1/threads", json={
+            "taskGoal": "Usage", "assignments": [{"agent": "codex"}], "workspacePath": "/workspace",
+        }).json()["id"]
+        usage = {"input": 10, "output": 5, "cacheWrite": 2, "cacheRead": 20, "cache": 22, "total": 37}
+        _record_run(app, session, "one", usage)
+        _record_run(app, session, "two", None)
+        _record_run(app, session, "three", usage, agent="pi")
+        _record_run(app, session, "four", None, agent="claude")
+        yesterday = (datetime.now(UTC) - timedelta(days=1)).isoformat().replace("+00:00", "Z")
+        _record_run(app, session, "old", usage, agent="opencode", timestamp=yesterday)
+
+        url = "/api/v1/home/stats?period=today&tz=Asia/Singapore"
+        full = client.get(url).json()
+        assert full["startDate"] == full["endDate"]
+        assert full["runs"]["total"] == 4
+        assert len(full["runs"]["runtimes"]) == 3
+        selected = client.get(url + "&runtime=codex").json()
+        assert selected["runtime"] == "codex"
+        assert selected["tasks"] == full["tasks"]
+        assert selected["conversations"] == full["conversations"]
+        assert selected["runs"] == {
+            "total": 2, "reported": 1, "unreported": 1, "runtimes": full["runs"]["runtimes"],
+        }
+        assert selected["tokens"] == {
+            **usage, "available": True, "fresh": 17, "bucketSize": full["tokens"]["bucketSize"],
+            "daily": [{"date": full["startDate"], **usage, "fresh": 17}],
+            "unreportedRuns": [{"agent": "codex", "runs": 1}],
+        }
+        empty = client.get(url + "&runtime=opencode").json()
+        assert empty["runs"]["total"] == 0
+        assert empty["runs"]["runtimes"] == full["runs"]["runtimes"]
+        assert not empty["tokens"]["available"]
+        assert empty["tokens"]["daily"][0]["total"] == 0
+        assert empty["tokens"]["unreportedRuns"] == []

@@ -96,23 +96,29 @@ async function serve(page: Page, theme: Theme, onboarding: Record<string, string
     }
     if (path.endsWith("/home/stats")) {
       const period = new URL(request.url()).searchParams.get("period") ?? "week";
+      const runtime = new URL(request.url()).searchParams.get("runtime");
       const multiplier = period === "all" ? 4 : period === "30d" ? 2 : 1;
       const todayIso = isoDay(new Date(now));
       const yesterdayIso = isoDay(yesterday);
       body = {
-        period,
-        startDate: period === "all" ? null : yesterdayIso,
+        period, runtime,
+        startDate: period === "all" ? null : period === "today" ? todayIso : yesterdayIso,
         endDate: todayIso,
         timeZone: "UTC",
         tasks: { completed: 3 * multiplier, created: 5 * multiplier, open: 8, inProgress: 1 },
         conversations: { total: 6 * multiplier, chats: 4 * multiplier, projectChats: 3 * multiplier, standaloneChats: multiplier, taskRuns: 2 * multiplier, automationRuns: 0 },
         runs: {
-          total: 7 * multiplier,
-          reported: 7 * multiplier,
-          unreported: 0,
-          runtimes: [{ agent: "claude", runs: 7 * multiplier, reportedRuns: 7 * multiplier, fresh: 140000 * multiplier, input: 91000 * multiplier, output: 49000 * multiplier, cacheWrite: 0, cacheRead: 12000 * multiplier, cache: 12000 * multiplier, total: 152000 * multiplier }],
+          total: (runtime === "pi" ? 1 : runtime === "claude" ? 7 : 8) * multiplier,
+          reported: runtime === "pi" ? 0 : 7 * multiplier,
+          unreported: runtime === "claude" ? 0 : multiplier,
+          runtimes: [{ agent: "claude", runs: 7 * multiplier, reportedRuns: 7 * multiplier, fresh: 140000 * multiplier, input: 91000 * multiplier, output: 49000 * multiplier, cacheWrite: 0, cacheRead: 12000 * multiplier, cache: 12000 * multiplier, total: 152000 * multiplier },
+            { agent: "pi", runs: multiplier, reportedRuns: 0, fresh: 0, cacheRead: 0 }],
         },
-        tokens: {
+        tokens: runtime === "pi" ? {
+          available: false, bucketSize: "day", fresh: 0, input: 0, output: 0, cacheWrite: 0, cacheRead: 0, cache: 0, total: 0,
+          daily: [{ date: todayIso, fresh: 0, input: 0, output: 0, cacheWrite: 0, cacheRead: 0, cache: 0, total: 0 }],
+          unreportedRuns: [{ agent: "pi", runs: multiplier }],
+        } : {
           available: true,
           bucketSize: "day",
           fresh: 140000 * multiplier,
@@ -122,7 +128,9 @@ async function serve(page: Page, theme: Theme, onboarding: Record<string, string
           cacheRead: 12000 * multiplier,
           cache: 12000 * multiplier,
           total: 152000 * multiplier,
-          daily: [
+          daily: period === "today" ? [
+            { date: todayIso, fresh: 140000, input: 91000, output: 49000, cacheWrite: 0, cacheRead: 12000, cache: 12000, total: 152000 },
+          ] : [
             { date: yesterdayIso, fresh: 50000 * multiplier, input: 32000 * multiplier, output: 18000 * multiplier, cacheWrite: 0, cacheRead: 4000 * multiplier, cache: 4000 * multiplier, total: 54000 * multiplier },
             { date: todayIso, fresh: 90000 * multiplier, input: 59000 * multiplier, output: 31000 * multiplier, cacheWrite: 0, cacheRead: 8000 * multiplier, cache: 8000 * multiplier, total: 98000 * multiplier },
           ],
@@ -389,28 +397,59 @@ test("stacks into one column on a phone", async ({ page }, testInfo) => {
   await page.screenshot({ path: testInfo.outputPath("home-phone.png"), fullPage: true });
 });
 
-test("keeps personal stats compact until expanded", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await serve(page, "dark");
+for (const width of [320, 1440]) {
+  test(`usage filters and distribution stay in sync at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 844 });
+    await serve(page, width === 320 ? "dark" : "light");
+    await page.goto("/home");
+    const usage = page.getByRole("region", { name: "Usage statistics" });
+    const chart = usage.getByRole("region", { name: "Token usage over time" });
+    const runtime = usage.getByRole("group", { name: "Agent Runtime" });
+    const distribution = usage.getByRole("region", { name: "By Agent Runtime" });
+    await expect(chart).toBeVisible();
+    await page.getByRole("link", { name: "Usage statistics" }).click();
+    await expect(usage).toBeInViewport();
+    await expect(usage.getByRole("link", { name: /Agent runs.*8/ })).toBeVisible();
+    await usage.getByRole("button", { name: "30 days" }).click();
+    await expect(usage.getByRole("link", { name: /Tasks completed.*6/ })).toBeVisible();
+    await usage.getByRole("button", { name: "Today" }).press("Enter");
+    await expect(chart.getByRole("button")).toHaveCount(1);
+    const pi = distribution.getByRole("button", { name: /^Pi/ });
+    await expect(pi).toContainText("0 of 1 reported usage");
+    await pi.click();
+    await expect(runtime.getByRole("button", { name: "Pi" })).toHaveAttribute("aria-pressed", "true");
+    await expect(chart).toContainText("No token usage recorded");
+    await expect(usage.locator(".home-stat-label small")).toHaveCount(2);
+    await expect(distribution.getByRole("button")).toHaveCount(2);
+    await pi.click();
+    await expect(chart.locator(".home-chart-bar")).toHaveCount(1);
+    await runtime.getByRole("button", { name: "Claude" }).press("Space");
+    await expect(distribution.getByRole("button", { name: /^Claude/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(usage.getByRole("link", { name: /Agent runs.*7/ })).toBeVisible();
+    await runtime.getByRole("button", { name: "All runtimes" }).click();
+    await expect(usage.locator(".home-stat-label small")).toHaveCount(0);
+    if (width === 320) {
+      const targets = page.locator(".home-sections a, .home-filters button, .home-chart-col, .home-runtime-row");
+      expect(await targets.evaluateAll(nodes => nodes.every(node => node.getBoundingClientRect().height >= 44 && node.getBoundingClientRect().width >= 44))).toBe(true);
+    }
+    expect(await page.locator(".home-body").evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
+    await usage.screenshot({ path: testInfo.outputPath("usage.png") });
+  });
+}
+
+test("usage can retry independently of work", async ({ page }) => {
+  await serve(page, "light");
+  let fail = true;
+  await page.route("**/home/stats?*", route => fail ? route.fulfill({ status: 503 }) : route.fallback());
   await page.goto("/home");
-
-  const summary = page.locator(".home-stats-summary");
-  const chart = page.getByRole("region", { name: "Token usage over time" });
-  await expect(summary).toContainText("Tasks completed 3");
-  await expect(summary).toContainText("Agent runs 7");
-  await expect(chart).toBeHidden();
-
-  await summary.press("Enter");
-  await expect(chart).toBeVisible();
-  await page.getByRole("button", { name: "30 days", exact: true }).click();
-  await expect(page.getByRole("link", { name: /Tasks completed.*6/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: "30 days", exact: true })).toHaveAttribute("aria-pressed", "true");
-
-  await summary.press("Enter");
-  await expect(chart).toBeHidden();
-  await expect(summary).toContainText("Tasks completed 6");
+  const usage = page.locator("#home-usage-section");
+  await expect(queue(page)).toBeVisible();
+  const retry = usage.getByRole("button", { name: "Try again" });
+  await expect(retry).toBeVisible({ timeout: 20000 });
+  fail = false;
+  await retry.click();
+  await expect(usage.locator(".home-chart-bar")).toHaveCount(2);
 });
-
 
 test("recommends ready work when urgent items are clear and preserves queued outcomes", async ({page}) => {
  await serve(page,"light");
@@ -646,4 +685,48 @@ test("after the first run the guide names the task destination and opens it", as
   await expect(guide).toContainText("Review the result");
   await guide.getByRole("button", { name: "Open Tasks", exact: true }).press("Enter");
   await expect(page).toHaveURL(/\/(tasks|issues)(\?|$)/);
+});
+
+test("Chinese usage stays independent while loading, switching and showing an empty period", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.setViewportSize({ width: 320, height: 800 });
+  await serve(page, "light", SET_UP, "zh-CN");
+  await page.route(/\/api\/v1\/daemon-nodes(?:\?|$)/, route => route.fulfill({ json: {
+    nodes: [{ ...node, agents: { codex: "ready", opencode: "failed" } }],
+  } }));
+  let showWeek!: () => void;
+  let showAll!: () => void;
+  const week = new Promise<void>(resolve => { showWeek = resolve; });
+  const all = new Promise<void>(resolve => { showAll = resolve; });
+  await page.route("**/home/stats?*", async route => {
+    if (new URL(route.request().url()).searchParams.get("period") === "week") {
+      await week;
+      return route.fallback();
+    }
+    await all;
+    return route.fulfill({ json: {
+      period: "all", startDate: null, endDate: null, timeZone: "UTC",
+      tasks: { completed: 0, created: 0, open: 0, inProgress: 0 },
+      conversations: { total: 0, chats: 0, projectChats: 0, standaloneChats: 0, taskRuns: 0, automationRuns: 0 },
+      runs: { total: 0, reported: 0, unreported: 0, runtimes: [] },
+      tokens: { available: false, bucketSize: "day", fresh: 0, input: 0, output: 0, cacheWrite: 0,
+        cacheRead: 0, cache: 0, total: 0, daily: [], unreportedRuns: [] },
+    } });
+  });
+  await page.goto("/home");
+  const usage = page.getByRole("region", { name: "用量统计" });
+  await expect(page.getByRole("region", { name: "事项", exact: true })).toContainText("下一步");
+  await expect(usage.locator(".home-stat-skeleton")).toHaveCount(4);
+  showWeek();
+  await expect(usage).toContainText("1 次运行未上报用量");
+  await expect(usage).toContainText("已上报 0/1 次");
+  await usage.getByRole("button", { name: "全部", exact: true }).click();
+  await expect(usage.locator('[data-updating="true"] .home-chart-bar')).toHaveCount(2);
+  showAll();
+  await expect(usage).toContainText("此期间暂无运行");
+  await expect(usage.getByRole("button", { name: "Codex" })).toBeVisible();
+  await expect(usage.getByRole("button", { name: "OpenCode" })).toHaveCount(0);
+  await expect(usage.locator(".home-chart-baseline")).toBeVisible();
+  await expect(usage.locator(".home-stat-value")).toHaveText(["0", "0", "0", "0"]);
+  expect(await usage.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
 });

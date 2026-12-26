@@ -33,7 +33,7 @@ export function HomeQueue({ items, runningPanel, readyFocus, contextLinks, actio
   const [resolved, setResolved] = useState<ReadonlySet<string>>(() => new Set());
   const live = useMemo(() => items.filter((item) => !resolved.has(`${item.key}@${item.stamp}`)), [items, resolved]);
   const focus = homeFocusItem(live);
-  const lead = Boolean(runningPanel) && (focus?.tier === "paused" || focus?.tier === "needs_you");
+  const lead = Boolean(runningPanel) && focus?.tier === "paused";
   const shown = live.filter(item => item.key !== focus?.key);
   const bands = bandsOf(expanded ? shown : shown.slice(0, PREVIEW));
   const count = lead ? shown.length : live.length;

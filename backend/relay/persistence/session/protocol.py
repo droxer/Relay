@@ -239,6 +239,7 @@ class SessionStore(Protocol):
         now: datetime | None = None,
         date_range: tuple[date, date] | None = None,
         all_time: bool = False,
+        runtime_filter: str | None = None,
         owner_user_id: str | None = None,
     ) -> dict[str, Any]: ...
     def dashboard_conversation_metrics(

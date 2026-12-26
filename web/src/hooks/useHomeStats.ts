@@ -12,11 +12,10 @@ export interface UseHomeStatsResult {
   refetch: () => Promise<unknown>;
 }
 
-export function useHomeStats(period: HomeStatsPeriod, enabled = true): UseHomeStatsResult {
+export function useHomeStats(period: HomeStatsPeriod, runtime?: string): UseHomeStatsResult {
   const query = useQuery<HomeStatsResponse>({
-    queryKey: [...HOME_STATS_QUERY_KEY, period],
-    queryFn: ({ signal }) => getHomeStats(period, signal),
-    enabled,
+    queryKey: [...HOME_STATS_QUERY_KEY, period, runtime],
+    queryFn: ({ signal }) => getHomeStats(period, signal, undefined, runtime),
     placeholderData: keepPreviousData,
     staleTime: RELAY_POLL_INTERVALS_MS.dashboardMetrics,
     refetchInterval: RELAY_POLL_INTERVALS_MS.dashboardMetrics,

@@ -2,14 +2,13 @@
 
 import "../../styles/features/home.css";
 
-
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import type { HomeStatsPeriod } from "../../api-client/home";
-import { useHomeStats } from "../../hooks/useHomeStats";
 import { useProjectWorkflowChoices } from "../../hooks/useProjectWorkflows";
 import { useTeams } from "../../hooks/useTeams";
+import { AGENT_RUNTIME_DISPLAY_ORDER } from "../../lib/agentRuntimeOrder";
+import { isAgentDispatchReady } from "../../lib/agentReadiness";
 import { isUserAgentRoutable } from "../../lib/agentDisplayNames";
 import { agentOnComputer, teamOnComputer, isTeamRoutable } from "../../lib/taskAssignment";
 import { isoToday } from "../../lib/routine";
@@ -74,8 +73,6 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
   const { t, i18n } = useTranslation();
   const now = useMinuteClock();
   const actions = useHomeActions(setUser);
-  const [statsPeriod, setStatsPeriod] = useState<HomeStatsPeriod>("week");
-  const statsQuery = useHomeStats(statsPeriod, dataStatus === "ready");
   const { agents } = useUserAgents(user.userId);
   const { teams } = useTeams(user.userId);
   const today = isoToday(new Date(now));
@@ -110,6 +107,8 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
     const awaitingDecision = new Set(items.flatMap(item => item.kind === "permission" ? [item.session.id] : []));
     return runningNow(sessions, nodes, userId).filter(row => !awaitingDecision.has(row.session.id));
   }, [items, nodes, sessions, userId]);
+  const readyRuntimes = AGENT_RUNTIME_DISPLAY_ORDER.filter(runtime => nodes.some(node =>
+    node.userId === userId && node.online && !node.stale && !node.retiredAt && isAgentDispatchReady(node, runtime)));
   const setup = useMemo(() => homeSetup(nodes, agents, userId), [agents, nodes, userId]);
   const finished = useMemo(() => recentlyFinished(tasks, userId), [tasks, userId]);
 
@@ -196,8 +195,14 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
             title={<span id="home-title">{t(`transcript.welcome_greeting_${greetingPeriod(new Date(now).getHours())}`, { name })}</span>}
             titleVariant="display"
             layout="stacked"
+            actions={
+              <nav className="home-sections" aria-label={t("home.sections")}>
+                <a href="#home-work-section">{t("home.work")}</a>
+                <a href="#home-usage-section">{t("home.stats.title")}</a>
+              </nav>
+            }
             subtitle={dataStatus !== "ready" ? t(`home.plan.${dataStatus}`) : (
-              <span className="home-brief">
+              <span className="home-brief tnum">
                 <span className="home-brief-date">{todayFormatted}</span>
                 {summary.map(({ tone, text }) => tone === "warn" ? (
                   <a key={tone} className="home-brief-status" data-tone={tone} href="#home-attention">
@@ -212,138 +217,127 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
             )}
           />
 
-          {dataStatus === "error" ? (
-            <div className="home-card home-data-state" role="alert">
-              <p>{t("home.plan.error_detail")}</p>
-              <Button variant="outline" onClick={() => void onRefresh()}>{t("home.plan.retry")}</Button>
-            </div>
-          ) : dataStatus === "loading" ? (
-            <div className="home-data-state home-data-loading">
-              <ListSkeleton label={t("home.plan.loading_detail")} rows={4} />
-            </div>
-          ) : (
-            <div className="home-board">
-              <div className="home-slot-stack home-slot-queue">
-                <HomeQueue
-                  items={items}
-                  runningPanel={running.length > 0 ? (
-                    <RunningPanel
-                      rows={running}
-                      title={runTitle}
-                      agentName={runAgent}
-                      computerName={runComputer}
-                      elapsed={runningFor}
-                      hrefFor={(row) => threadPath(row.session.id)}
-                      onOpen={(row) => onOpenThread(row.session.id)}
-                      allHref={hrefForRoute("main")}
-                      onOpenAll={() => void navigateToAppPath(hrefForRoute("main"))}
-                    />
-                  ) : null}
-                  contextLinks={hasJumpLinks ? (
-                    <nav className="home-mobile-context" aria-label={t("home.plan.jump_to")}>
-                      {upcoming.length ? <a href="#home-upcoming-title">{t("home.plan.upcoming_jump", { count: upcoming.length })}</a> : null}
-                      {readyRest.length ? <a href="#home-ready-title">{t("home.plan.ready_jump", { count: readyRest.length })}</a> : null}
-                      {blockers.length ? <a href="#home-blockers-title">{t("home.plan.blockers_jump", { count: blockers.length })}</a> : null}
-                    </nav>
-                  ) : undefined}
-                  readyFocus={setupProgress
-                    ? <HomeSetupFocus progress={setupProgress} onOpen={onOpenOnboarding} />
-                    : readyFocus ? <ReadyTask key={readyFocus.id} task={readyFocus} onStart={actions.startTask} href={taskPath(readyFocus.id)} onOpen={() => onOpenTaskRecord(readyFocus.id)} focus /> : undefined}
-                  actions={actions}
-                  agentName={agentName}
-                  projectName={projectName}
-                  sinceLabel={sinceLabel}
-                  hrefFor={hrefFor}
-                  onOpen={openItem}
-                  needsMeHref={tasksPath("?queue=needs_me")}
-                  onOpenNeedsMe={() => void navigateToAppPath(tasksPath("?queue=needs_me"))}
-                />
+          <section id="home-work-section" aria-labelledby="home-work-section-title" tabIndex={-1}>
+            <h2 className="home-section-title" id="home-work-section-title">{t("home.work")}</h2>
+            {dataStatus === "error" ? (
+              <div className="home-card home-data-state" role="alert">
+                <p>{t("home.plan.error_detail")}</p>
+                <Button variant="outline" onClick={() => void onRefresh()}>{t("home.plan.retry")}</Button>
               </div>
-
-              <div className="home-slot-stack">
-                <HomeSetupPanel
-                  setup={setup}
-                  computersHref={hrefForRoute("computers")}
-                  agentsHref={hrefForRoute("agents")}
-                  onOpenComputers={() => void navigateToAppPath(hrefForRoute("computers"))}
-                  onOpenAgents={() => void navigateToAppPath(hrefForRoute("agents"))}
-                />
-                {finished.length > 0 ? <FinishedPanel
-                  tasks={finished}
-                  sinceLabel={sinceLabel}
-                  hrefFor={(task) => taskPath(task.id)}
-                  onOpen={(task) => onOpenTaskRecord(task.id)}
-                /> : null}
+            ) : dataStatus === "loading" ? (
+              <div className="home-data-state home-data-loading">
+                <ListSkeleton label={t("home.plan.loading_detail")} rows={4} />
               </div>
-
-              <div className="home-slot-upcoming">
-                <UpcomingPanel
-                  rows={upcoming}
-                  today={today}
-                  hrefFor={row => row.task.isRoutine ? pathForAppState({ route: "routine", mobileView: "chat", sessionId: null, taskId: row.task.id }) : taskPath(row.task.id)}
-                  onOpen={row => row.task.isRoutine ? onOpenRoutineRecord(row.task.id) : onOpenTaskRecord(row.task.id)}
-                />
-              </div>
-
-              <div className="home-slot-half">
-                <ProjectsPanel
-                  rows={projectRows}
-                  nextLabel={nextLabel}
-                  hrefFor={(row) => projectPath(row.project.id)}
-                  onOpen={(row) => void navigateToAppPath(projectPath(row.project.id))}
-                  allHref={hrefForRoute("projects")}
-                  onOpenAll={() => void navigateToAppPath(hrefForRoute("projects"))}
-                  onNewProject={() => void navigateToAppPath(hrefForRoute("projects"))}
-                />
-              </div>
-
-              <div className="home-slot-half">
-                <section className="home-card" aria-labelledby="home-ready-title">
-                  <CardHeader
-                    id="home-ready-title"
-                    title={t("home.plan.ready_work")}
-                    count={readyRest.length}
-                    more={<HomeLink className="home-link" href={tasksPath()} onOpen={() => void navigateToAppPath(tasksPath())}>{t("home.all_tasks")}</HomeLink>}
+            ) : (
+              <div className="home-board">
+                <div className="home-slot-stack home-slot-queue">
+                  <HomeQueue
+                    items={items}
+                    runningPanel={running.length > 0 ? (
+                      <RunningPanel
+                        rows={running}
+                        title={runTitle}
+                        agentName={runAgent}
+                        computerName={runComputer}
+                        elapsed={runningFor}
+                        hrefFor={(row) => threadPath(row.session.id)}
+                        onOpen={(row) => onOpenThread(row.session.id)}
+                        allHref={hrefForRoute("main")}
+                        onOpenAll={() => void navigateToAppPath(hrefForRoute("main"))}
+                      />
+                    ) : null}
+                    contextLinks={hasJumpLinks ? (
+                      <nav className="home-mobile-context" aria-label={t("home.plan.jump_to")}>
+                        {upcoming.length ? <a href="#home-upcoming-title">{t("home.plan.upcoming_jump", { count: upcoming.length })}</a> : null}
+                        {readyRest.length ? <a href="#home-ready-title">{t("home.plan.ready_jump", { count: readyRest.length })}</a> : null}
+                        {blockers.length ? <a href="#home-blockers-title">{t("home.plan.blockers_jump", { count: blockers.length })}</a> : null}
+                      </nav>
+                    ) : undefined}
+                    readyFocus={setupProgress
+                      ? <HomeSetupFocus progress={setupProgress} onOpen={onOpenOnboarding} />
+                      : readyFocus ? <ReadyTask key={readyFocus.id} task={readyFocus} onStart={actions.startTask} href={taskPath(readyFocus.id)} onOpen={() => onOpenTaskRecord(readyFocus.id)} focus /> : undefined}
+                    actions={actions}
+                    agentName={agentName}
+                    projectName={projectName}
+                    sinceLabel={sinceLabel}
+                    hrefFor={hrefFor}
+                    onOpen={openItem}
+                    needsMeHref={tasksPath("?queue=needs_me")}
+                    onOpenNeedsMe={() => void navigateToAppPath(tasksPath("?queue=needs_me"))}
                   />
-                  <div className="home-card-body">
-                    {readyVisible.length > 0 ? (
-                      <>
-                        {readyVisible.map((task) => (
-                          <ReadyTask key={task.id} task={task} onStart={actions.startTask} href={taskPath(task.id)} onOpen={() => onOpenTaskRecord(task.id)} />
-                        ))}
-                        {readyRest.length > READY_PREVIEW
-                          ? <ShowAllToggle count={readyRest.length} expanded={readyExpanded} onToggle={() => setReadyExpanded(!readyExpanded)} />
-                          : null}
-                      </>
-                    ) : (
-                      <p className="home-card-empty">
-                        {t(readyFocus ? "home.plan.no_more_ready" : "home.plan.none_ready")}
-                      </p>
-                    )}
-                  </div>
-                </section>
-              </div>
-
-              {blockers.length > 0 ? (
-                <div className="home-slot-half">
-                  <BlockersPanel rows={blockers} onOpenTask={onOpenTaskRecord} taskHref={taskPath} />
                 </div>
-              ) : null}
-              <HomeStatsPanel
-                period={statsPeriod}
-                onPeriodChange={setStatsPeriod}
-                stats={statsQuery.data}
-                isLoading={statsQuery.isLoading}
-                isFetching={statsQuery.isFetching}
-                isError={statsQuery.isError}
-                onRetry={() => void statsQuery.refetch()}
-                tasksHref={tasksPath()}
-                threadsHref={hrefForRoute("main")}
-                onOpenTasks={() => void navigateToAppPath(tasksPath())}
-                onOpenThreads={() => void navigateToAppPath(hrefForRoute("main"))}
-              />
-            </div>
-          )}
+
+                <div className="home-slot-stack">
+                  <h3 className="home-group-title">{t("home.planning")}</h3>
+                  <section className="home-card" aria-labelledby="home-ready-title">
+                    <CardHeader
+                      id="home-ready-title"
+                      title={t("home.plan.ready_work")}
+                      count={readyRest.length}
+                      more={<HomeLink className="home-link" href={tasksPath()} onOpen={() => void navigateToAppPath(tasksPath())}>{t("home.all_tasks")}</HomeLink>}
+                    />
+                    <div className="home-card-body">
+                      {readyVisible.length > 0 ? (
+                        <>
+                          {readyVisible.map((task) => (
+                            <ReadyTask key={task.id} task={task} onStart={actions.startTask} href={taskPath(task.id)} onOpen={() => onOpenTaskRecord(task.id)} />
+                          ))}
+                          {readyRest.length > READY_PREVIEW
+                            ? <ShowAllToggle count={readyRest.length} expanded={readyExpanded} onToggle={() => setReadyExpanded(!readyExpanded)} />
+                            : null}
+                        </>
+                      ) : (
+                        <p className="home-card-empty">
+                          {t(readyFocus ? "home.plan.no_more_ready" : "home.plan.none_ready")}
+                        </p>
+                      )}
+                    </div>
+                  </section>
+                  <UpcomingPanel
+                    rows={upcoming}
+                    today={today}
+                    hrefFor={row => row.task.isRoutine ? pathForAppState({ route: "routine", mobileView: "chat", sessionId: null, taskId: row.task.id }) : taskPath(row.task.id)}
+                    onOpen={row => row.task.isRoutine ? onOpenRoutineRecord(row.task.id) : onOpenTaskRecord(row.task.id)}
+                  />
+                  {blockers.length > 0 ? (
+                    <BlockersPanel rows={blockers} onOpenTask={onOpenTaskRecord} taskHref={taskPath} />
+                  ) : null}
+                </div>
+                <div className="home-context">
+                  <h3 className="home-group-title">{t("home.context")}</h3>
+                  <ProjectsPanel
+                    rows={projectRows}
+                    nextLabel={nextLabel}
+                    hrefFor={(row) => projectPath(row.project.id)}
+                    onOpen={(row) => void navigateToAppPath(projectPath(row.project.id))}
+                    allHref={hrefForRoute("projects")}
+                    onOpenAll={() => void navigateToAppPath(hrefForRoute("projects"))}
+                    onNewProject={() => void navigateToAppPath(hrefForRoute("projects"))}
+                  />
+                  {finished.length > 0 ? <FinishedPanel
+                    tasks={finished}
+                    sinceLabel={sinceLabel}
+                    hrefFor={(task) => taskPath(task.id)}
+                    onOpen={(task) => onOpenTaskRecord(task.id)}
+                  /> : null}
+                  <HomeSetupPanel
+                    setup={setup}
+                    computersHref={hrefForRoute("computers")}
+                    agentsHref={hrefForRoute("agents")}
+                    onOpenComputers={() => void navigateToAppPath(hrefForRoute("computers"))}
+                    onOpenAgents={() => void navigateToAppPath(hrefForRoute("agents"))}
+                  />
+                </div>
+              </div>
+            )}
+          </section>
+          <HomeStatsPanel
+            readyRuntimes={readyRuntimes}
+            tasksHref={tasksPath()}
+            threadsHref={hrefForRoute("main")}
+            onOpenTasks={() => void navigateToAppPath(tasksPath())}
+            onOpenThreads={() => void navigateToAppPath(hrefForRoute("main"))}
+          />
         </div>
       </div>
     </section>

@@ -162,6 +162,12 @@ next page. List records omit `events`, `activity`, and `occurrenceIds`. Read
 returns the complete scoped summary list when omitted. It accepts `projectId` to select
 only the caller's Tasks in that Project before applying the limit. The Project
 Dashboard uses this scope and still receives the owner's overall flow usage.
+`GET /api/v1/home/stats` returns personal usage for `period=today|week|30d|all`
+in the viewer's `tz` time zone (UTC fallback). The default week starts Monday.
+An optional `runtime` selects the Agent Runtime for run counts and all token
+metrics including daily buckets. The response echoes `runtime` (null for all).
+Tasks, conversations and `runs.runtimes` cover all runtimes in the period.
+
 The Home page uses `scope=home` with `view=summary` and passes its local
 calendar date in `today`. It receives up to 50 candidates per group for
 the action queue, upcoming and ready work, and prerequisites, plus the five
