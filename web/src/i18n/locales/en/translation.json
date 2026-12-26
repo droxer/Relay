@@ -159,7 +159,7 @@
     "thread_computer_required": "Choose an online computer before starting this thread.",
     "agent_not_ready": "{{agent}} isn’t ready. Choose another agent or try again later.",
     "workspace_unavailable": "{{agent}} can’t join this thread because it can’t reach the thread’s workspace. Start a new thread with this agent, or place it on a compatible computer.",
-    "capacity_exhausted": "{{agent}} is busy with another run. Wait for it to finish, then send again.",
+    "capacity_exhausted": "The computer running {{agent}} has reached its concurrent run limit. Wait for a run to finish, then send again.",
     "node_offline": "{{agent}}’s computer is offline. Reconnect it, then send again.",
     "executor_not_ready": "{{agent}} isn’t ready on its computer yet. Try again shortly.",
     "agent_configuration_pending": "{{agent}} is still being set up. Try again once setup finishes.",

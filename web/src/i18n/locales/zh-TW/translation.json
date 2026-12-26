@@ -157,7 +157,7 @@
     "thread_computer_required": "請先選擇一臺線上電腦，再開始此對話。",
     "agent_not_ready": "{{agent}} 未就緒。請選擇其他智慧體或稍後再試。",
     "workspace_unavailable": "{{agent}} 無法加入此對話，因為它無法訪問該對話的工作區。請用此智慧體新建對話，或將其部署到相容的電腦。",
-    "capacity_exhausted": "{{agent}} 正在執行其他任務。請等待其完成後再發送。",
+    "capacity_exhausted": "{{agent}} 所在的電腦已達到並行執行上限。請等待任一任務結束後重新傳送。",
     "node_offline": "{{agent}} 所在的電腦已離線。請重新連線後再發送。",
     "executor_not_ready": "{{agent}} 在其電腦上尚未就緒。請稍後重試。",
     "agent_configuration_pending": "{{agent}} 仍在配置中。配置完成後請重試。",
