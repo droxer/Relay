@@ -18,20 +18,22 @@ export function HomeRuntimeDistribution({ rows, runtime, onSelect }: {
       <CardHeader id="home-distribution-title" title={t("home.stats.distribution")} />
       {!rows ? <div className="home-chart-skeleton" aria-hidden="true" /> : null}
       {rows?.length === 0 ? <p className="home-card-empty">{t("home.stats.no_runs")}</p> : null}
-      {rows && runtimeDistribution(rows).map(({ agent, runs, reportedRuns, fresh, cacheRead, share }) => {
+      {rows && runtimeDistribution(rows).map(({ agent, runs, reportedRuns, fresh, share }) => {
         const selected = agent === runtime;
         const content = (
           <>
             <span className="home-runtime-name inline-cluster">
               <strong>{agent ? runtimeLabel(agent) : t("home.stats.unknown_runtime")}</strong>
               <span>{t("home.stats.run_count", { count: runs })} · {percent.format(share)}</span>
+              <span className="home-runtime-tokens">
+                <span className="sr-only">{t("home.stats.tokens")} </span>
+                {reportedRuns ? formatCompact(fresh, locale) : "—"}
+              </span>
             </span>
-            {reportedRuns < runs && <span>{t("home.stats.coverage", { reported: reportedRuns, runs })}</span>}
             <span className="home-runtime-track" aria-hidden="true"><span style={{ width: share * 100 + "%" }} /></span>
-            <span>{t("home.stats.runtime_tokens", {
-              fresh: reportedRuns ? formatCompact(fresh, locale) : "—",
-              cacheRead: reportedRuns ? formatCompact(cacheRead, locale) : "—",
-            })}</span>
+            {reportedRuns < runs && (
+              <span className="home-runtime-coverage">{t("home.stats.coverage", { reported: reportedRuns, runs })}</span>
+            )}
           </>
         );
         return agent ? (

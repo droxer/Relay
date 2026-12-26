@@ -13,7 +13,6 @@ export interface HomeQueueProps {
   items: readonly HomeItem[];
   runningPanel?: ReactNode;
   readyFocus?: ReactNode;
-  contextLinks?: ReactNode;
   actions: HomeActions;
   agentName: HomeQueueItemProps["agentName"];
   projectName: HomeQueueItemProps["projectName"];
@@ -27,7 +26,7 @@ export interface HomeQueueProps {
 
 const PREVIEW = 5;
 
-export function HomeQueue({ items, runningPanel, readyFocus, contextLinks, actions, agentName, projectName, sinceLabel, hrefFor, onOpen, needsMeHref, onOpenNeedsMe }: HomeQueueProps) {
+export function HomeQueue({ items, runningPanel, readyFocus, actions, agentName, projectName, sinceLabel, hrefFor, onOpen, needsMeHref, onOpenNeedsMe }: HomeQueueProps) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const [resolved, setResolved] = useState<ReadonlySet<string>>(() => new Set());
@@ -77,7 +76,6 @@ export function HomeQueue({ items, runningPanel, readyFocus, contextLinks, actio
           more={<HomeLink className="home-link" href={needsMeHref} onOpen={onOpenNeedsMe}>{t("home.all_needs_me")}</HomeLink>}
         />
         {!lead && action}
-        {contextLinks}
         <div className="home-card-body">
           {bands.length === 0 ? (
             focus || readyFocus ? (
