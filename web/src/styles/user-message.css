@@ -4,10 +4,11 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  &.has-portrait {
-    padding-inline-end: calc(var(--avatar-md) + var(--sp-2));
-  }
   gap: var(--sp-1);
+}
+
+.msg.msg-user.has-portrait {
+  padding-inline-end: calc(var(--avatar-md) + var(--sp-2));
 }
 
 .msg-user-rail {
@@ -71,11 +72,12 @@
 @container chat-panel (min-width: 900px) {
   .msg.msg-user {
     display: grid;
-    &.has-portrait { padding-inline-end: 0; }
     grid-template-columns: var(--thread-rail-w) minmax(0, 1fr);
     column-gap: var(--sp-5);
     align-items: start;
   }
+
+  .msg.msg-user.has-portrait { padding-inline-end: 0; }
 
   .msg-user-rail {
     position: static;

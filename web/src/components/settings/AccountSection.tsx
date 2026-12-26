@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { lazy, Suspense, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { changePassword, updateAccountProfile, updateUserPreferences } from "../../api";
 import type { CurrentUser } from "../../types";
@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { AccountAvatar } from "../AccountAvatar";
-import { PresetAvatarGrid } from "../PresetAvatarGrid";
+
+const PresetAvatarGrid = lazy(() => import("../PresetAvatarGrid").then(m => ({ default: m.PresetAvatarGrid })));
 
 const IDENTITY_AVATAR_SIZE = 48;
 
@@ -140,7 +141,9 @@ export function AccountSection({ user, onUserChange }: {
       </div>
       {draft !== undefined && (
         <div className="flex flex-col gap-3">
-          <PresetAvatarGrid kind="agents" value={draft || null} onChange={setDraft} disabled={savingAvatar} />
+          <Suspense fallback={null}>
+            <PresetAvatarGrid kind="agents" value={draft || null} onChange={setDraft} disabled={savingAvatar} />
+          </Suspense>
           {avatarError && <Alert>{t("account.save_error")}</Alert>}
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="ghost" disabled={savingAvatar || !draft} onClick={() => setDraft("")}>
