@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { listComputerLoads, type ComputerLoad } from "../api-client/computers";
 
-export type LiveLoad = { sample: ComputerLoad; updated: number };
+export type LoadPoint = { cpuPercent: number; memPercent: number; at: number };
+export type LiveLoad = { sample: ComputerLoad; updated: number; history?: LoadPoint[] };
 export const LOAD_TTL_MS = 15_000;
+export const LOAD_HISTORY_LIMIT = 18;
 
 export function needsLoadUpgrade(version?: string): boolean {
   const parts = /^(\d+)\.(\d+)\.(\d+)(?:$|[-+])/.exec(version ?? "");
@@ -29,6 +31,7 @@ export function useComputerLoads(owner: string | undefined, ids: readonly string
     let timer: number;
     let request: AbortController | undefined;
     const received = new Set<string>();
+    const history = new Map<string, LoadPoint[]>();
     async function refresh() {
       const controller = new AbortController();
       request = controller;
@@ -40,12 +43,26 @@ export function useComputerLoads(owner: string | undefined, ids: readonly string
         for (const id of visible) {
           const sample = result.loads[id];
           if (validSample(sample) && sample.ageMs + Date.now() - sent < LOAD_TTL_MS) {
-            loads.set(id, { sample, updated: sent - sample.ageMs });
+            const updated = sent - sample.ageMs;
+            const memPercent = (100 * sample.usedBytes) / sample.totalBytes;
+            const prev = history.get(id) ?? [];
+            const last = prev[prev.length - 1];
+            const next = last && updated - last.at < 1000
+              ? [...prev.slice(0, -1), { cpuPercent: sample.cpuPercent, memPercent, at: updated }]
+              : [...prev, { cpuPercent: sample.cpuPercent, memPercent, at: updated }].slice(-LOAD_HISTORY_LIMIT);
+            history.set(id, next);
+            loads.set(id, { sample, updated, history: next });
             received.add(id);
-          } else if (sample || received.has(id) || Date.now() - started >= LOAD_TTL_MS) loads.set(id, null);
+          } else if (sample || received.has(id) || Date.now() - started >= LOAD_TTL_MS) {
+            history.delete(id);
+            loads.set(id, null);
+          }
         }
       } catch {
-        for (const id of visible) loads.set(id, null);
+        for (const id of visible) {
+          history.delete(id);
+          loads.set(id, null);
+        }
       } finally {
         window.clearTimeout(timeout);
       }
