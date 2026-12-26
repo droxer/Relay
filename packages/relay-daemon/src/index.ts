@@ -1,4 +1,5 @@
 import { reportComputerLoad } from "./computer-load.js";
+import { serializeReportUploads } from './report-uploads.js';
 import { createBackendFetch } from './backend-fetch.js';
 import { executeCommand } from './run-execution.js';
 import { commandLogFields, commandLeaseEventFields } from './run-events.js';
@@ -356,13 +357,17 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
     try { action(); } catch { reportPersistenceFault = true; }
   };
   input.setTransportLogger(logger);
+  const uploadReport = serializeReportUploads(input.fetchFn);
   const rawFetch: typeof fetch = async (url, init) => {
     const path = new URL(typeof url === 'string' ? url : url instanceof URL ? url : url.url).pathname;
     const batch = path.endsWith('/reports');
     // Poll and heartbeat health depend on their complete responses and retry policy.
     const channel = path.endsWith('/events') || batch ? 'output' : path.endsWith('/daemon-node-registrations') ? 'registration' : undefined;
     try {
-      const response = await input.fetchFn(url, init);
+      // Legacy peers can hold a terminal response open while the next run
+      // starts. Only batch-capable peers share live and replay admission.
+      const serialized = channel === 'output' && heartbeatFeatures.has('report-batches');
+      const response = await (serialized ? uploadReport : input.fetchFn)(url, init);
       if (channel) observe(() => {
         if (response.ok) {
           // Batch HTTP success alone proves nothing about its individual

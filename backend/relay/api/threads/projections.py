@@ -188,7 +188,7 @@ def session_uses_agent(session: dict[str, Any], agent_id: str) -> bool:
 
 
 def ensure_sessions_managed_affinity(
-    ctx: AppContext, sessions: list[dict[str, Any]]
+    ctx: AppContext, sessions: list[dict[str, Any]], *, identities: dict[str, str] | None = None,
 ) -> list[dict[str, Any]]:
     """Derive a legacy session's ``computerId`` for a read response only.
 
@@ -199,18 +199,19 @@ def ensure_sessions_managed_affinity(
     This helper never appends an event. Explicit dispatch paths persist the
     same derivation; GET/list/workspace reads must remain side-effect free.
     """
-    unresolved_runtime_ids = {
-        session["daemonNodeId"]
-        for session in sessions
-        if not session.get("computerId")
-        and not session.get("managedNodeId")
-        and isinstance(session.get("daemonNodeId"), str)
-    }
-    identities = (
-        ctx.registry.daemon_store.historical_managed_node_ids(unresolved_runtime_ids)
-        if unresolved_runtime_ids
-        else {}
-    )
+    if identities is None:
+        unresolved_runtime_ids = {
+            session["daemonNodeId"]
+            for session in sessions
+            if not session.get("computerId")
+            and not session.get("managedNodeId")
+            and isinstance(session.get("daemonNodeId"), str)
+        }
+        identities = (
+            ctx.registry.daemon_store.historical_managed_node_ids(unresolved_runtime_ids)
+            if unresolved_runtime_ids
+            else {}
+        )
     resolved: list[dict[str, Any]] = []
     for session in sessions:
         if session.get("computerId"):

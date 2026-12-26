@@ -140,7 +140,7 @@ def disconnect(connection_id: str, request: Request, ctx: AppContextDep) -> dict
 def target(request: Request, ctx: AppContext, kind: str, target_id: str) -> tuple[str, str, bool] | None:
     actor = request_actor(request, ctx.auth_store)
     if kind == "thread":
-        thread = get_session_header_for_actor(ctx.session_store, target_id, actor, task_context=True)
+        thread = get_session_header_for_actor(ctx.session_store, target_id, actor, projection="task")
         if thread.get("ownerUserId") != actor["userId"]:
             raise HTTPException(404, "thread_not_found")
         run = ctx.daemon_store.active_run_request_for_session_any_node(target_id)
@@ -191,7 +191,7 @@ def save_grants(kind: str, target_id: str, request: Request, ctx: AppContextDep,
 def revoke_thread_grant(thread_id: str, grant_id: str, request: Request, ctx: AppContextDep) -> dict[str, bool]:
     """Revoke the exact direct Grant listed in Settings, even if a Task now governs the Thread."""
     user = owner(request, ctx)
-    thread = get_session_header_for_actor(ctx.session_store, thread_id, request_actor(request, ctx.auth_store))
+    thread = get_session_header_for_actor(ctx.session_store, thread_id, request_actor(request, ctx.auth_store), projection="access")
     if thread.get("ownerUserId") != user:
         raise HTTPException(404, "thread_not_found")
     connections = service(ctx)

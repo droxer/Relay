@@ -28,7 +28,12 @@ The daemon host’s private state directory (never mounted into an agent sandbox
 ~/.relay/daemon-nodes/<sandboxId>/logs/*.jsonl                         # daemon structured logs
 ```
 
-### Large report retries
+### Report delivery and retries
+
+When the server advertises `report-batches`, each daemon shares one upload
+slot across live events and replay batches.
+Queued uploads keep their original deadlines. Heartbeats and command polls
+bypass the slot, and retry delays happen after releasing it.
 
 Live delivery and replay share server retry deadlines. Transient failures for
 reports of at least 256 KiB back off exponentially from one second to five

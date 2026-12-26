@@ -536,7 +536,7 @@ def test_idle_subscribers_share_thread_version_probes(monkeypatch):
             await asyncio.gather(*consumers, return_exceptions=True)
 
     monkeypatch.setattr(routes, "request_actor_or_sandbox", lambda *args: {})
-    monkeypatch.setattr(routes, "get_session_header_for_actor", lambda *args: {})
+    monkeypatch.setattr(routes, "get_session_header_for_actor", lambda *args, **kwargs: {})
     monkeypatch.setattr(routes, "_STREAM_FALLBACK_SECONDS", .08)
     asyncio.run(scenario())
 
@@ -598,7 +598,7 @@ def test_idle_stream_releases_the_sent_event_page(monkeypatch):
             await response.body_iterator.aclose()
 
     monkeypatch.setattr(routes, "request_actor_or_sandbox", lambda *args: {})
-    monkeypatch.setattr(routes, "get_session_header_for_actor", lambda *args: {})
+    monkeypatch.setattr(routes, "get_session_header_for_actor", lambda *args, **kwargs: {})
     monkeypatch.setattr(routes, "_sse_frame", encode_frame)
     asyncio.run(scenario())
 

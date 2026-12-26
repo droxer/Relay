@@ -20,7 +20,7 @@ _THREAD_TASK_FIELDS = frozenset({
 
 
 def read_thread_tasks(ctx: AppContext, actor: Actor, thread_id: str) -> dict[str, Any]:
-    thread = get_session_header_for_actor(ctx.session_store, thread_id, actor, task_context=True)
+    thread = get_session_header_for_actor(ctx.session_store, thread_id, actor, projection="task")
     thread_id = thread["id"]
     scope = thread.get("activeWorkScope")
     active_task_id = scope.get("taskId") if isinstance(scope, dict) and scope.get("kind") == "task" else None
