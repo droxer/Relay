@@ -193,6 +193,7 @@ class AuthStore(Protocol):
         theme: Any = ...,
         language: Any = ...,
         onboarding: dict[str, Any] | None = ...,
+        avatar_preset: str | None = ...,
         home_snoozes: dict[str, Any] | None = ...,
     ) -> dict[str, Any]: ...
     def change_password(
@@ -223,6 +224,7 @@ class AuthStore(Protocol):
         user_id: str,
         *,
         display_name: str | None = ...,
+        display_role: str | None = ...,
         email: str | None = ...,
         max_local_computers: int | None = ...,
         clear_max_local_computers: bool = ...,

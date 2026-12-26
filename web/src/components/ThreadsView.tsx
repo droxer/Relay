@@ -543,11 +543,11 @@ export function ThreadsView({
     }),
     [activeSession, running, taskContextPending, waiting, followUpWait, awaitingDecision],
   );
+  const ownThread = activeSession?.ownerUserId === (currentUser.userId ?? currentUser.username);
   const recordReadOnly = Boolean(projectReadOnly)
     || Boolean(activeSession?.deletionRequestedAt)
     || Boolean(activeSession?.archived)
-    || Boolean(activeSession
-      && activeSession.ownerUserId !== (currentUser.userId ?? currentUser.username));
+    || Boolean(activeSession && !ownThread);
   const actionTask = lifecycle.task?.current && taskNeedsAction(lifecycle.task.status) ? lifecycle.task : undefined;
   const hasOpenPermissions = openPermissionRequests(activeSession).length > 0;
   const stepFollowUpsByRunId = useMemo(() => {
@@ -975,6 +975,7 @@ export function ThreadsView({
                       {placedDelegations.beforeByMessageId.get(msg.id)?.map(renderDelegation)}
                       <MessageBlock
                         message={msg}
+                        author={msg.kind === "user" && ownThread ? currentUser : undefined}
                         discussion={msg.kind === "agent" ? discussionAssignments.get(runsById.get(msg.runId)?.assignmentId ?? "") : undefined}
                         showCompletionReceipt={Boolean(lifecycle.task || activeSession?.taskActivity?.origin)}
                         waitingForAnswer={msg.kind === "agent" && waiting?.kind === "question" && waiting.run?.id === msg.runId}

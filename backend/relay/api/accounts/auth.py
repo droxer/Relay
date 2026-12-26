@@ -78,14 +78,18 @@ def update_auth_preferences(
     home_snoozes = body.get("homeSnoozes")
     if "homeSnoozes" in body and not isinstance(home_snoozes, dict):
         raise HTTPException(400, "homeSnoozes must be an object.")
-    if theme is None and language is None and onboarding is None and home_snoozes is None:
-        raise HTTPException(400, "theme, language, onboarding, or homeSnoozes is required.")
+    avatar = body.get("avatarPreset")
+    if "avatarPreset" in body and not isinstance(avatar, str):
+        raise HTTPException(400, "avatarPreset must be a string.")
+    if all(value is None for value in (theme, language, onboarding, home_snoozes, avatar)):
+        raise HTTPException(400, "theme, language, onboarding, homeSnoozes, or avatarPreset is required.")
     try:
         updated = ctx.auth_store.update_user_preferences(
             account["id"],
             theme=theme,
             language=language,
             onboarding=onboarding,
+            avatar_preset=avatar,
             home_snoozes=home_snoozes,
         )
     except ValueError as error:
@@ -106,7 +110,14 @@ def update_auth_profile(
         raise HTTPException(400, "Display name must be between 1 and 100 characters.")
     if not account.get("userId"):
         raise HTTPException(409, "This account has no linked user.")
-    ctx.auth_store.update_user(account["userId"], display_name=name)
+    display_role = _request_body.get("displayRole")
+    if "displayRole" in _request_body and (
+        not isinstance(display_role, str)
+        or len(display_role.strip()) > 60
+        or not display_role.strip().isprintable()
+    ):
+        raise HTTPException(400, "Display role must be a single line of up to 60 characters.")
+    ctx.auth_store.update_user(account["userId"], display_name=name, display_role=display_role)
     updated = ctx.auth_store.get_account_by_id(account["id"])
     assert updated is not None
     return {"user": decorate_account_limits(ctx, public_account(updated))}

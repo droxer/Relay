@@ -1,15 +1,17 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { lazy, Suspense, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { changePassword, updateAccountProfile } from "../../api";
+import { changePassword, updateAccountProfile, updateUserPreferences } from "../../api";
 import type { CurrentUser } from "../../types";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, passwordProblem } from "../../lib/passwordPolicy";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { UserAvatar } from "../UserAvatar";
+import { AccountAvatar } from "../AccountAvatar";
+
+const PresetAvatarGrid = lazy(() => import("../PresetAvatarGrid").then(m => ({ default: m.PresetAvatarGrid })));
 
 const IDENTITY_AVATAR_SIZE = 48;
 
@@ -18,7 +20,7 @@ function AccountIdentity({ user }: { user: CurrentUser }) {
   const name = user.displayName ?? user.username;
   return (
     <div className="account-identity">
-      <UserAvatar displayName={name} running={false} size={IDENTITY_AVATAR_SIZE} />
+      <AccountAvatar user={user} size={IDENTITY_AVATAR_SIZE} />
       <div className="account-identity-copy flex flex-col gap-(--sp-1) min-w-0">
         <p className="account-identity-name">{name}</p>
         <p className="account-identity-meta">
@@ -54,7 +56,14 @@ export function AccountSection({ user, onUserChange }: {
   onUserChange: (user: CurrentUser) => void;
 }) {
   const { t } = useTranslation();
+  const [draft, setDraft] = useState<string | undefined>();
+  const [savingAvatar, setSavingAvatar] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
+  const saved = user.avatarPreset ?? "";
   const [name, setName] = useState(user.displayName ?? user.username);
+  const [displayRole, setDisplayRole] = useState(user.displayRole ?? "");
+  const roleChanged = displayRole.trim() !== (user.displayRole ?? "");
+  const profileChanged = roleChanged || name.trim() !== (user.displayName ?? user.username);
   const [profileBusy, setProfileBusy] = useState(false);
   const [profileError, setProfileError] = useState("");
   const [profileSaved, setProfileSaved] = useState(false);
@@ -65,16 +74,35 @@ export function AccountSection({ user, onUserChange }: {
   const [passwordError, setPasswordError] = useState("");
   const [passwordSaved, setPasswordSaved] = useState(false);
 
+  async function saveAvatar() {
+    if (draft === undefined || savingAvatar || profileBusy) return;
+    setSavingAvatar(true);
+    setAvatarError(false);
+    try {
+      const result = await updateUserPreferences({ avatarPreset: draft });
+      onUserChange(result.user);
+      setDraft(undefined);
+    } catch {
+      setAvatarError(true);
+    } finally {
+      setSavingAvatar(false);
+    }
+  }
+
   async function saveProfile(event: FormEvent) {
     event.preventDefault();
-    if (profileBusy || !name.trim()) return;
+    if (profileBusy || savingAvatar || !name.trim() || !profileChanged) return;
     setProfileBusy(true);
     setProfileError("");
     setProfileSaved(false);
     try {
-      const result = await updateAccountProfile({ displayName: name.trim() });
+      const result = await updateAccountProfile({
+        displayName: name.trim(),
+        ...(roleChanged ? { displayRole: displayRole.trim() } : {}),
+      });
       onUserChange(result.user);
       setName(result.user.displayName ?? result.user.username);
+      setDisplayRole(result.user.displayRole ?? "");
       setProfileSaved(true);
     } catch (error) {
       setProfileError(error instanceof Error ? error.message : t("account.save_error"));
@@ -105,21 +133,52 @@ export function AccountSection({ user, onUserChange }: {
 
   return (
     <div className="account-settings flex flex-col gap-(--sp-6)">
-      <AccountIdentity user={user} />
+      <div className="flex items-center justify-between gap-2">
+        <AccountIdentity user={user} />
+        <Button variant="outline" onClick={() => setDraft(saved)} disabled={draft !== undefined}>
+          {t("account.choose_avatar")}
+        </Button>
+      </div>
+      {draft !== undefined && (
+        <div className="flex flex-col gap-3">
+          <Suspense fallback={null}>
+            <PresetAvatarGrid kind="agents" value={draft || null} onChange={setDraft} disabled={savingAvatar} />
+          </Suspense>
+          {avatarError && <Alert>{t("account.save_error")}</Alert>}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="ghost" disabled={savingAvatar || !draft} onClick={() => setDraft("")}>
+              {t("account.reset_avatar")}
+            </Button>
+            <Button variant="outline" disabled={savingAvatar} onClick={() => { setDraft(undefined); setAvatarError(false); }}>
+              {t("dialog.cancel")}
+            </Button>
+            <Button loading={savingAvatar} disabled={savingAvatar || profileBusy || draft === saved} onClick={saveAvatar}>
+              {t("account.save_avatar")}
+            </Button>
+          </div>
+        </div>
+      )}
 
       <form className="account-group" onSubmit={(event) => void saveProfile(event)} aria-labelledby="account-profile-title" aria-busy={profileBusy}>
         <AccountPanel
           id="account-profile-title"
           title={t("account.profile")}
           footer={<>
-            {profileSaved ? <p className="account-panel-note" role="status">{t("account.name_saved")}</p> : <span className="account-panel-note" />}
-            <Button type="submit" loading={profileBusy} disabled={profileBusy || !name.trim() || name.trim() === (user.displayName ?? user.username)}>{t("account.save_name")}</Button>
+            {profileSaved ? <p className="account-panel-note" role="status">{t("account.profile_saved")}</p> : <span className="account-panel-note" />}
+            <Button type="submit" loading={profileBusy} disabled={profileBusy || savingAvatar || !name.trim() || !profileChanged}>{t("account.save_profile")}</Button>
           </>}
         >
           <Field label={t("account.display_name")}>
             <Input aria-describedby="account-profile-hint" value={name} onChange={(event) => { setName(event.target.value); setProfileSaved(false); setProfileError(""); }} required maxLength={100} autoComplete="nickname" disabled={profileBusy} />
           </Field>
           <p id="account-profile-hint" className="account-field-hint">{t("account.profile_hint")}</p>
+          <Field label={t("account.display_role")}>
+            <Input value={displayRole} maxLength={60} disabled={profileBusy} onChange={(event) => {
+              setDisplayRole(event.target.value);
+              setProfileSaved(false);
+              setProfileError("");
+            }} />
+          </Field>
           {profileError ? <Alert>{profileError}</Alert> : null}
         </AccountPanel>
       </form>

@@ -801,8 +801,8 @@ def test_skill_projection_backfill_matches_legacy_replay(migrated_schema, tmp_pa
     url, _ = migrated_schema
     config = Config(str(REPO_ROOT / "backend" / "alembic.ini"))
     config.set_main_option("script_location", str(BACKEND_ROOT / "migrations"))
-    command.downgrade(config, "20261124_0131")
     owner = DatabaseAccountAuthStore(url).ensure_user("alice")["id"]
+    command.downgrade(config, "20261124_0131")
     store = DatabaseSkillStore(url, object_store=LocalSkillObjectStore(tmp_path / "objects"))
     original = "2026-11-24T00:00:00.000Z"
     revised = "2026-11-24T00:00:00.005Z"

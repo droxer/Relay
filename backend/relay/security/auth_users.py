@@ -97,6 +97,7 @@ class AuthUsers(AuthStoreState):
         user_id: str,
         *,
         display_name: str | None = None,
+        display_role: str | None = None,
         email: str | None = None,
         max_local_computers: int | None = None,
         clear_max_local_computers: bool = False,
@@ -127,6 +128,8 @@ class AuthUsers(AuthStoreState):
             if not display_name:
                 raise ValueError("displayName cannot be empty.")
             patch["display_name"] = display_name
+        if display_role is not None:
+            patch["display_role"] = display_role.strip() or None
         if clear_max_local_computers:
             patch["max_local_computers"] = None
         elif max_local_computers is not None:

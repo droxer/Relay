@@ -36,7 +36,7 @@ export async function getMe(signal?: AbortSignal): Promise<MeResponse> {
   return apiJson<MeResponse>("/auth/me", { signal });
 }
 
-export function updateUserPreferences(input: { theme?: Theme; language?: Language; onboarding?: OnboardingPatch; homeSnoozes?: HomeSnoozesPatch }): Promise<{ user: CurrentUser }> {
+export function updateUserPreferences(input: { avatarPreset?: string; theme?: Theme; language?: Language; onboarding?: OnboardingPatch; homeSnoozes?: HomeSnoozesPatch }): Promise<{ user: CurrentUser }> {
   return apiJson<{ user: CurrentUser }>("/auth/preferences", {
     method: "PATCH",
     body: input,
@@ -93,7 +93,7 @@ export interface PasswordResetLink {
   expiresAt: string;
 }
 
-export function updateAccountProfile(input: { displayName: string }): Promise<{ user: CurrentUser }> {
+export function updateAccountProfile(input: { displayName: string; displayRole?: string }): Promise<{ user: CurrentUser }> {
   return apiJson("/auth/profile", { method: "PATCH", body: input });
 }
 
