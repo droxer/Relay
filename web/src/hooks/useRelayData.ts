@@ -182,7 +182,10 @@ export function useRelayData(
         queryKey: NODES_KEY,
         staleTime: RELAY_POLL_INTERVALS_MS.nodes,
         enabled,
-        refetchInterval: workspaceVisible ? RELAY_POLL_INTERVALS_MS.nodes : 60_000,
+        refetchInterval: () => {
+          if (!workspaceVisible) return 60_000;
+          return computersHaveRuns() ? RELAY_POLL_INTERVALS_MS.nodes : RELAY_POLL_INTERVALS_MS.idleCollections;
+        },
         // Nodes are readable with the session cookie alone — the backend
         // scopes /daemon-nodes to what the actor owns. Skipping the fetch
         // without a sandbox token left every tokenless client blind to live
@@ -237,7 +240,7 @@ export function useRelayData(
           const rows = Array.isArray(data) ? data : data?.tasks;
           const active = !Array.isArray(data) && (data?.projectDashboard?.hasQueuedOrRunning || (data?.homeWaitingToStart ?? 0) > 0)
             || rows?.some(task => ["assigned", "queued", "running"].includes(task.status));
-          return active || computersHaveRuns() ? RELAY_POLL_INTERVALS_MS.tasks : RELAY_POLL_INTERVALS_MS.idleCollections;
+          return active ? RELAY_POLL_INTERVALS_MS.tasks : RELAY_POLL_INTERVALS_MS.idleCollections;
         },
         queryFn: async ({ signal }: { signal: AbortSignal }): Promise<RelayTaskSummary[] | TasksResponse> => {
           const query = queryClient.getQueryCache().find({ queryKey: tasksKey, exact: true });
@@ -273,7 +276,15 @@ export function useRelayData(
     if (!enabled || !workspaceVisible || typeof EventSource === "undefined") return;
     const source = new EventSource(relayApiEndpoint("/threads/activity/changes"), { withCredentials: true });
     const projections = [SESSIONS_KEY, HOME_TASKS_QUERY_KEY];
-    const refresh = () => {
+    let timer: number | undefined;
+    let dirty = false;
+    const flush = () => {
+      timer = undefined;
+      if (document.hidden || !dirty) return;
+      dirty = false;
+      void queryClient.invalidateQueries({
+        queryKey: ["project-manager"], predicate: query => query.queryKey[2] === "thread-proposals",
+      });
       // An initial request without cached data would otherwise be reused
       // even when it began before the Task change committed.
       for (const queryKey of projections) {
@@ -282,13 +293,25 @@ export function useRelayData(
         void queryClient.invalidateQueries(filters);
       }
     };
+    // A burst of Task events should produce one refresh of each projection.
+    // Defer background notifications until the tab is visible again.
+    const refresh = () => {
+      dirty = true;
+      if (!document.hidden && timer === undefined) timer = window.setTimeout(flush, 500);
+    };
+    const resume = () => { if (dirty) refresh(); };
+    document.addEventListener("visibilitychange", resume);
     let needsCatchUp = projections.some(queryKey => queryClient.getQueryData(queryKey) !== undefined);
     source.addEventListener("open", () => {
       if (needsCatchUp) refresh();
       needsCatchUp = true;
     });
     source.addEventListener("changed", refresh);
-    return () => source.close();
+    return () => {
+      source.close();
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", resume);
+    };
   }, [enabled, workspaceVisible, queryClient]);
 
   const previouslyWorkspaceVisible = useRef(workspaceVisible);

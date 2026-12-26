@@ -38,11 +38,6 @@ def _canonical_database_session_id(session_id: str) -> str:
         raise KeyError(session_id) from None
 
 
-def _artifact_field_sql(pg: bool, key: str) -> str:
-    """SQL text reading one string field of the artifact row `a` in either dialect."""
-    return f"a.value->>'{key}'" if pg else f"json_extract(a.value, '$.{key}')"
-
-
 def session_to_row(
     session: dict[str, Any], *, version: int, database_id: str | None = None
 ) -> dict[str, Any]:

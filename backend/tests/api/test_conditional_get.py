@@ -334,3 +334,68 @@ def test_task_validator_includes_wip_overrides(monkeypatch, tmp_path):
     second = client.get(path, headers={"If-None-Match": first.headers["etag"]})
     assert second.status_code == 200
     assert second.json()["flowPolicy"]["wipLimit"] == 13
+
+
+def test_compact_transcript_validates_artifact_prefix_independently(monkeypatch, tmp_path):
+    client = _client(monkeypatch, tmp_path)
+    thread_id = client.post("/api/v1/threads", json={"taskGoal": "Reports"}).json()["id"]
+    path = f"/api/v1/threads/{thread_id}?view=transcript&window=compact"
+    store = client.app.state.session_store
+
+    def add(name):
+        store.append_event(thread_id, relay_event("artifact.created", thread_id, {
+            "artifact": {"id": name, "kind": "workspace_file", "path": name, "title": name},
+        }))
+
+    add("one")
+    first = client.get(path).json()
+    known = f"&relayArtifacts=1:{first['artifactsRevision']}"
+    assert client.get(path + known).json()["artifacts"] == []
+    add("two")
+    delta = client.get(path + known).json()
+    assert delta["artifactOffset"] == 1 and delta["artifactTotal"] == 2
+    assert [item["id"] for item in delta["artifacts"]] == ["two"]
+    reset = client.get(path + "&relayArtifacts=1:" + "0" * 64).json()
+    assert reset["artifactOffset"] == 0
+    assert [item["id"] for item in reset["artifacts"]] == ["one", "two"]
+
+
+def test_compact_stop_keeps_transcript_window_and_reuses_artifacts(monkeypatch, tmp_path):
+    client = _client(monkeypatch, tmp_path)
+    thread_id = client.post("/api/v1/threads", json={"taskGoal": "Stop"}).json()["id"]
+    path = f"/api/v1/threads/{thread_id}"
+    store = client.app.state.session_store
+    store.append_event(thread_id, relay_event("artifact.created", thread_id, {
+        "artifact": {"id": "file", "kind": "workspace_file", "path": "file", "title": "Report"},
+    }))
+    revision = client.get(path + "?view=transcript&window=compact").json()["artifactsRevision"]
+    def reject_full_read(*_args, **_kwargs):
+        raise AssertionError("A compact write must not load the full transcript")
+
+    monkeypatch.setattr(store, "get_session", reject_full_read)
+    for action, body in [("cancellations", {}), ("decisions", {"kind": "approve"})]:
+        response = client.post(f"{path}/{action}?view=compact&relayArtifacts={revision}", json=body)
+        assert response.is_success, response.text
+        data = response.json()
+        assert data["unchangedArtifacts"] == revision and "artifacts" not in data
+        assert data["eventStart"] + len(data["events"]) == data["eventCount"]
+
+
+def test_compact_write_only_derives_exact_artifact_links():
+    from types import SimpleNamespace
+    from fastapi.responses import JSONResponse
+    from relay.api.threads.transcript import compact_mutation_snapshot
+
+    artifacts = [{"id": str(i), "agentRunId": "r"} for i in range(1000)]
+    ids = [item["id"] for item in artifacts]
+    runs = [{"id": "r", "artifactIds": ids}, {"id": "legacy", "artifactIds": ["unmatched"]}]
+    header = {"id": "thread", "eventCount": 0, "artifacts": artifacts, "agentRuns": runs}
+    digest = sha256(JSONResponse(artifacts).body).hexdigest()
+    store = SimpleNamespace(read_transcript_page=lambda *_args, **_kwargs: (0, []))
+    result = compact_mutation_snapshot(store, header, SimpleNamespace(query_params={"relayArtifacts": digest}))
+    assert result["deriveArtifactIds"]
+    assert result["agentRuns"] == [{"id": "r"}, runs[1]]
+    assert header["agentRuns"][0]["artifactIds"] == ids
+    assert len(JSONResponse(result).body) < 512
+    full = compact_mutation_snapshot(store, header, SimpleNamespace(query_params={"relayArtifacts": "stale"}))
+    assert full["artifacts"] == artifacts and full["agentRuns"] == runs

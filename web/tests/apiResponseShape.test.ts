@@ -3,6 +3,7 @@ import { afterEach, describe, it } from "node:test";
 
 import {
   apiJson,
+  cancelRun,
   getSession,
   getTask,
   listSessionSummaries,
@@ -132,6 +133,37 @@ describe("API response shape validation", () => {
 
     globalThis.fetch = async () => new Response(null, { status: 304 });
     assert.equal(await getSession("ses_1", undefined, cache), second);
+  });
+
+  it("reuses only the verified artifact prefix from the last HTTP snapshot", async () => {
+    const cache = {};
+    const revision = "c".repeat(64);
+    respondWith(session({ artifacts: [{ id: "first" }], artifactsRevision: revision, artifactOffset: 0, artifactTotal: 1 }));
+    const first = await getSession("ses_1", undefined, cache);
+    globalThis.fetch = async input => {
+      assert.equal(new URL(String(input), "http://relay.local").searchParams.get("relayArtifacts"), "1:" + revision);
+      return Response.json(session({
+        artifacts: [{ id: "second" }], artifactsRevision: "d".repeat(64), artifactOffset: 1, artifactTotal: 2,
+      }));
+    };
+    const next = await getSession("ses_1", undefined, cache);
+    assert.equal(next.artifacts[0], first.artifacts[0]);
+    assert.equal(next.artifacts[1].id, "second");
+    respondWith(session({ artifacts: [], artifactsRevision: revision, artifactOffset: 3, artifactTotal: 3 }));
+    await assert.rejects(getSession("ses_1", undefined, cache), /artifact suffix/);
+  });
+
+  it("restores a compact Stop from its validated artifact collection", async () => {
+    const revision = "a".repeat(64);
+    const cache = {};
+    respondWith(session({ artifacts: [{ id: "one", agentRunId: "run" }], artifactsRevision: revision, artifactOffset: 0, artifactTotal: 1 }));
+    const first = await getSession("ses_1", undefined, cache);
+    respondWith(session({ artifacts: undefined, agentRuns: [{ id: "run" }], unchangedArtifacts: revision, deriveArtifactIds: true }));
+    const result = await cancelRun("ses_1", undefined, undefined, false, undefined, cache);
+    assert.equal(result.artifacts, first.artifacts);
+    assert.deepEqual(result.agentRuns[0].artifactIds, ["one"]);
+    respondWith(session({ unchangedArtifacts: "b".repeat(64) }));
+    await assert.rejects(cancelRun("ses_1", undefined, undefined, false, undefined, cache), /validated artifact/);
   });
 
   describe("session list", () => {

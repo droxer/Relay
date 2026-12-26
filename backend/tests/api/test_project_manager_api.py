@@ -238,10 +238,14 @@ def test_live_tools_proposals_apply_once_in_backlog(managed_env):
     read = _tool(managed_env, command, "tasks")
     assert read.status_code == 200, read.text
     assert read.json()["tasks"][0]["title"] == "Old title"
-    staged = _tool(managed_env, command, "propose", {"operations": [
-        {"kind": "update", "taskId": task["id"], "fields": {"title": "New title", "priority": "high"}},
-        {"kind": "create", "key": "build", "fields": {"title": "Build", "assignedAgentId": builder["id"]}, "afterTaskIds": [task["id"]]},
-    ]})
+    notifier = app.state.context.control_plane_notifier
+    key = f"thread-activity:{project['ownerUserId']}"
+    with notifier.observe(key) as version:
+        staged = _tool(managed_env, command, "propose", {"operations": [
+            {"kind": "update", "taskId": task["id"], "fields": {"title": "New title", "priority": "high"}},
+            {"kind": "create", "key": "build", "fields": {"title": "Build", "assignedAgentId": builder["id"]}, "afterTaskIds": [task["id"]]},
+        ]})
+        assert notifier.version(key) > version
     assert staged.status_code == 200, staged.text
     proposal = staged.json()["proposal"]
     assert client.get(f"/api/v1/tasks/{task['id']}").json()["title"] == "Old title"

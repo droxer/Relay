@@ -242,7 +242,7 @@ async def submit_thread_message(
         message_run_request_id = session.get("messageRunRequestId")
         execution = await run_in_threadpool(ctx.execution_lifecycle.status, session)
         if compact:
-            session = await run_in_threadpool(compact_mutation_snapshot, ctx.session_store, session)
+            session = await run_in_threadpool(compact_mutation_snapshot, ctx.session_store, session, request)
         return {
             **session, "execution": execution,
             **({"messageRunRequestId": message_run_request_id} if message_run_request_id else {}),
@@ -289,7 +289,7 @@ async def request_thread_recovery(
         )
         execution = await run_in_threadpool(ctx.execution_lifecycle.status, session)
         if compact:
-            session = await run_in_threadpool(compact_mutation_snapshot, ctx.session_store, session)
+            session = await run_in_threadpool(compact_mutation_snapshot, ctx.session_store, session, request)
         return {**session, "execution": execution}
     except CollaborationError as error:
         raise HTTPException(

@@ -81,11 +81,12 @@ def test_task_attachment_limits_and_type_validation(monkeypatch):
         assert legacy.json()["attachments"] == []
 
 
-def _download_for_command(client, node, command, attachment, **query):
+def _download_for_command(client, node, command, attachment, *, cached=False, **query):
     return client.get(
         f"/api/v1/daemon-nodes/{node}/task-attachments/{attachment['id']}",
         params={"commandId": command["id"], "leaseId": command["leaseId"], **query},
-        headers={"Authorization": f"Bearer token_{node}"},
+        headers={"Authorization": f"Bearer token_{node}",
+                 **({"If-None-Match": f'"{attachment["sha256"]}"'} if cached else {})},
     )
 
 
@@ -121,6 +122,10 @@ def test_standalone_task_delivers_only_frozen_files_to_its_active_lease(monkeypa
         assert "Read evidence.txt only." in command["taskGoal"]
         assert client.patch(f"/api/v1/tasks/{task['id']}", json={"attachmentIds": []}).status_code == 200
         assert _download_for_command(client, here["id"], command, document).content == b"version one"
+        with monkeypatch.context() as patch:
+            patch.setattr(app.state.task_store, "read_task_attachment", lambda *_: pytest.fail("unexpected blob read"))
+            assert _download_for_command(client, here["id"], command, document, cached=True).status_code == 304
+        assert _download_for_command(client, here["id"], command, document, cached=True, leaseId="stale").status_code == 404
         assert _download_for_command(client, there["id"], command, document).status_code == 404
         assert _download_for_command(client, here["id"], command, document, leaseId="stale").status_code == 404
         assert _download_for_command(client, here["id"], command, document, commandId="unknown").status_code == 404

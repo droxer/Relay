@@ -24,8 +24,11 @@ Once auth confirms the Account, a cold Thread link starts its initial snapshot
 alongside the signed-in bundle using that Account's QueryClient. The initial
 snapshot precedes the SSE subscription, and detail hydration and SSE recovery
 share `lib/sessionSnapshotRequest.ts` for in-flight HTTP deduplication and
-event-prefix revalidation. The browser requests a compact recent window
-held separately from the session advanced by SSE. Earlier windows load as the
+event and artifact prefix revalidation. The browser requests a compact recent window
+held separately from the session advanced by SSE. Reconciliation bridges at
+most two missing pages before adopting a newer contiguous window. A separate
+two-page budget looks for the first readable message in a file-only tail.
+The reader can request more history with the existing load button. Earlier windows load as the
 reader scrolls near the oldest visible messages or uses the load button. They
 live under `thread-history` and combine with the selected `thread-detail` only
 for transcript projection; they never enter the directory or the streamed event
@@ -58,6 +61,15 @@ their existing lifetime. Mutations must update or invalidate affected keys.
 Computer selectors share `NODES_QUERY_KEY` with the shell, and Channels shares
 `CONTROL_PANEL_NODES_KEY` with Admin. Never add a second key for these same
 response shapes merely because the consumer is a different page.
+
+The browser batches Activity notifications arriving within 500 ms and defers
+background notifications until the tab is visible. Committed Project proposal
+changes wake the owner's activity stream. An active Thread checks proposals
+every 30 seconds as a fallback and again at run completion. Idle Computers
+refresh every 30 seconds, active ones every 15 seconds. A closed notification
+bell without unread items checks once a minute unless desktop alerts are on. Multiple pending artifact
+index batches trigger a snapshot check every 15 seconds, dropping to five
+seconds for the last batch. SSE still delivers individual file events.
 
 Collection queries use freshness windows matched to their poll budgets and
 retain thread paging cursors with the cached rows. Idle Thread and Task lists

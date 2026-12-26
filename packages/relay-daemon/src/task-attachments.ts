@@ -5,7 +5,7 @@ export function materializeTaskAttachments(options: {
   attachments: TaskAttachment[];
   hostPath: string;
   executionPath: string;
-  download(id: string): Promise<Response>;
+  download(id: string, etag?: string): Promise<Response>;
 }) {
   return materializeAttachmentFiles({
     ...options,

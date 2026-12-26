@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import os
+from time import perf_counter
+from traceback import walk_stack
 from collections.abc import Callable
 from contextlib import contextmanager
 from threading import RLock, local
 from typing import Any
 
+from loguru import logger
 from psycopg.conninfo import make_conninfo
 from sqlalchemy import create_engine, text
 from sqlalchemy import event as sa_event
@@ -119,8 +122,33 @@ def shared_engine(database_url: str) -> Any:
             )
             if engine.dialect.name == "sqlite":
                 _serialize_sqlite_writers(engine)
+            elif engine.dialect.name == "postgresql":
+                _observe_slow_queries(engine)
             _ENGINES[database_url] = engine
         return engine
+
+
+_SLOW_QUERY_MS = 500
+
+
+def _observe_slow_queries(engine: Any) -> None:
+    """Only inspect the call site on slow executions. Never log SQL or bind values."""
+    @sa_event.listens_for(engine, "before_cursor_execute")
+    def start(_conn: Any, _cursor: Any, _sql: str, _params: Any, context: Any, _many: bool) -> None:
+        context.relay_started = perf_counter()
+
+    @sa_event.listens_for(engine, "after_cursor_execute")
+    def finish(_conn: Any, _cursor: Any, _sql: str, _params: Any, context: Any, _many: bool) -> None:
+        elapsed = (perf_counter() - context.relay_started) * 1000
+        if elapsed < _SLOW_QUERY_MS:
+            return
+        location = "unknown"
+        for frame, line in walk_stack(None):
+            module = frame.f_globals.get("__name__", "")
+            if module.startswith("relay.") and module != __name__:
+                location = f"{module}.{frame.f_code.co_name}:{line}"
+                break
+        logger.warning("Slow database query", query_location=location, duration_ms=round(elapsed, 1))
 
 
 SQLITE_BUSY_TIMEOUT_MS = 30_000

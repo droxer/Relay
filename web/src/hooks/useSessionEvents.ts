@@ -76,11 +76,16 @@ export function useSessionEvents(sessionId: string | undefined, enabled: boolean
     // backgrounded or occluded tab must still commit streamed output.
     const scheduler = createFrameScheduler(browserFrameSchedulerHost());
 
+    let refreshing = false;
+    let requiredCount = 0;
     const refreshSnapshot = async (eventCount: number) => {
+      requiredCount = Math.max(requiredCount, eventCount);
+      if (refreshing) return;
+      refreshing = true;
       try {
-        let snapshot = await fetchSessionSnapshot(queryClient, sessionId);
+        let snapshot = await fetchSessionSnapshot(queryClient, sessionId, { reuseRecent: eventCount > 0 });
         // A detail request already in flight may predate this frame.
-        if (observedSessionEventCount(snapshot) < eventCount) {
+        if (observedSessionEventCount(snapshot) < requiredCount) {
           snapshot = await fetchSessionSnapshot(queryClient, sessionId);
         }
         if (readThreadDetail(queryClient, sessionId)) {
@@ -88,6 +93,9 @@ export function useSessionEvents(sessionId: string | undefined, enabled: boolean
         }
       } catch {
         // The normal detail poll remains the fallback if this read fails.
+      } finally {
+        refreshing = false;
+        requiredCount = 0;
       }
     };
 

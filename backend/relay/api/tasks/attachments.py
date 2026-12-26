@@ -84,6 +84,10 @@ def daemon_task_attachment(sandbox_id: str, attachment_id: str, request: Request
         and any(item["id"] == attachment_id for item in command.get("taskAttachments", []))
     ):
         raise HTTPException(404, "Attachment unavailable.")
+    if validator := request.headers.get("if-none-match"):
+        digest = ctx.task_store.task_attachment_digest(task_id, attachment_id)
+        if digest and validator == f'"{digest}"':
+            return Response(status_code=304, headers={"Cache-Control": "private, no-store"})
     stored = ctx.task_store.read_task_attachment(task_id, attachment_id)
     if stored is None:
         raise HTTPException(404, "Attachment unavailable.")

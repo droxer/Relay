@@ -11,9 +11,14 @@ from relay.daemon_registry.runs.artifacts import (
 )
 
 
-def test_candidacy_accepts_any_path_but_never_a_credential_name() -> None:
-    assert is_produced_file_path("src/main.py")
-    assert is_produced_file_path("checkout/README.md")
+def test_candidacy_requires_deliverable_location_and_safe_name() -> None:
+    assert not is_produced_file_path("src/main.py")
+    assert not is_produced_file_path("checkout/README.md")
+    assert not is_produced_file_path("checkout/image.png")
+    assert not is_produced_file_path("output/node_modules/pkg/file.js")
+    assert not is_produced_file_path("output/credentials.json")
+    assert is_produced_file_path("agents/agent-abc/output/main.py")
+    assert is_produced_file_path(".relay/threads/t/HANDOFF.md")
     assert is_produced_file_path("report.md")
     assert not is_produced_file_path(".env")
     assert not is_produced_file_path("config/.env.local")
@@ -43,13 +48,13 @@ def _raw(relative: str, *, content: bytes | None = None, skipped: str | None = N
 
 
 def test_produced_files_capability_widens_which_reports_are_indexed() -> None:
-    raw = [_raw("src/main.py", skipped="not-snapshotable-type"), _raw("report.md", content=b"# Report")]
+    raw = [_raw("src/main.py"), _raw("output/main.py", skipped="not-snapshotable-type"), _raw("report.md", content=b"# Report")]
 
     narrow = daemon_reported_generated_files("/ws", raw)
     assert [item["relativePath"] for item in narrow] == ["report.md"]
 
     wide = daemon_reported_generated_files("/ws", raw, produced_files=True)
-    assert [item["relativePath"] for item in wide] == ["src/main.py", "report.md"]
+    assert [item["relativePath"] for item in wide] == ["output/main.py", "report.md"]
     assert wide[0]["contentBase64"] is None
     assert wide[0]["snapshotSkipped"] == "not-snapshotable-type"
     assert base64.b64decode(wide[1]["contentBase64"]) == b"# Report"
@@ -59,7 +64,7 @@ def test_produced_files_capability_widens_which_reports_are_indexed() -> None:
 def test_content_for_a_non_snapshotable_path_is_discarded() -> None:
     # A daemon must not be able to widen what the backend stores by sending
     # bytes for a path the storage allowlist rejects.
-    raw = [_raw("src/main.py", content=b"print('hi')")]
+    raw = [_raw("output/main.py", content=b"print('hi')")]
     items = daemon_reported_generated_files("/ws", raw, produced_files=True)
     assert items[0]["contentBase64"] is None
     assert items[0]["snapshotSkipped"] == "not-snapshotable-type"
@@ -72,7 +77,7 @@ def test_a_credential_named_file_is_dropped_even_when_reported() -> None:
 
 
 def test_an_unknown_skip_reason_is_normalised_away() -> None:
-    raw = [_raw("src/main.py", skipped="because-i-said-so")]
+    raw = [_raw("output/main.py", skipped="because-i-said-so")]
     items = daemon_reported_generated_files("/ws", raw, produced_files=True)
     # The backend re-derives the reason it can prove rather than echoing input.
     assert items[0]["snapshotSkipped"] == "not-snapshotable-type"

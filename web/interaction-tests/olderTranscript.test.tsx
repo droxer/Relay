@@ -49,3 +49,21 @@ it("keeps each Thread's earlier page pending when navigating back during another
   expect(client.getQueryData(threadHistoryKey("a"))).toEqual({ eventStart: 0, events: [] });
   expect(client.getQueryData<RelaySession[]>(SESSIONS_QUERY_KEY)?.[0].eventStart).toBe(1);
 });
+
+it("stops after two automatic history pages and still accepts an explicit load", async () => {
+  const client = new QueryClient();
+  client.setQueryData(SESSIONS_QUERY_KEY, [{ id: "large", eventStart: 100, events: [] }]);
+  vi.mocked(readOlderTranscript).mockReset().mockImplementation(async (_, before) => ({
+    eventStart: before - 1, eventCount: before, events: [],
+  }));
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const hook = renderHook(() => useOlderTranscript("large"), { wrapper });
+  for (let attempt = 0; attempt < 4; attempt++) {
+    await act(async () => { await hook.result.current.load(() => {}, true); });
+  }
+  expect(readOlderTranscript).toHaveBeenCalledTimes(2);
+  await act(async () => { await hook.result.current.load(() => {}); });
+  expect(readOlderTranscript).toHaveBeenCalledTimes(3);
+  expect(hook.result.current.eventStart).toBe(97);
+  client.clear();
+});

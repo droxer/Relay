@@ -226,7 +226,7 @@ describe("apiJson", () => {
     assert.deepEqual(requests, [
       { path: "/api/v1/threads/thread%201", method: "PATCH", body: { title: "Roadmap" } },
       { path: "/api/v1/threads/thread%201", method: "PATCH", body: { archived: true } },
-      { path: "/api/v1/threads/thread%201/cancellations", method: "POST", body: { reason: "Cancelled from Relay Web UI." } },
+      { path: "/api/v1/threads/thread%201/cancellations?view=compact", method: "POST", body: { reason: "Cancelled from Relay Web UI." } },
       { path: "/api/v1/tasks/task%201/assignment", method: "PUT", body: { agentId: "agent 1" } },
       { path: "/api/v1/tasks/task%201/runs", method: "POST", body: {} },
       { path: "/api/v1/tasks/task%202/runs", method: "POST", body: { assignments: [{ agentId: "agent selected" }] } },

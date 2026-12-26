@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  artifactIndexPollIntervalMs,
   isSettledTaskStatus,
   nodeAvailabilitySignature,
   RELAY_POLL_INTERVALS_MS,
@@ -33,6 +34,12 @@ describe("relay polling budget", () => {
     assert.equal(sessionsPollIntervalMs(false, true), RELAY_POLL_INTERVALS_MS.sessions);
     assert.equal(sessionsPollIntervalMs(true, true), 15_000);
     assert.equal(sessionsPollIntervalMs(false, false), 30_000);
+  });
+
+  it("backs off snapshot refreshes during multi-batch file indexing", () => {
+    assert.equal(artifactIndexPollIntervalMs(100), 15_000);
+    assert.equal(artifactIndexPollIntervalMs(1), 5_000);
+    assert.equal(artifactIndexPollIntervalMs(0), Infinity);
   });
 
   it("lets the Task list own polling while it carries the open record", () => {

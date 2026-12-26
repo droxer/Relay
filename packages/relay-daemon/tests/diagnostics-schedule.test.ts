@@ -4,14 +4,15 @@ import { DiagnosticsSchedule } from '../src/diagnostics-schedule.js';
 
 const healthy = { state: 'healthy', causes: [], recovered: false, pending: 0, runs: [], observedAt: 0 };
 
-test('healthy diagnostics ignore volatile timestamps and refresh every thirty seconds', () => {
+test('healthy diagnostics ignore volatile timestamps and refresh every minute', () => {
   const schedule = new DiagnosticsSchedule();
   assert.equal(schedule.due(healthy, 0), true);
   schedule.sent(healthy, 0);
   for (let now = 1000; now < 30_000; now += 1000) {
     assert.equal(schedule.due({ ...healthy, observedAt: now, accepted: now }, now), false);
   }
-  assert.equal(schedule.due(healthy, 30_000), true);
+  assert.equal(schedule.due(healthy, 30_000), false);
+  assert.equal(schedule.due(healthy, 60_000), true);
 });
 
 test('healthy activity refreshes at thirty seconds while health transitions report immediately', () => {
@@ -50,8 +51,9 @@ test('failures back off independently of health changes and throttle warnings', 
   assert.equal(schedule.due(healthy, 65_000), true);
   assert.equal(schedule.failed(65_000), true);
   schedule.sent(healthy, 65_001);
-  assert.equal(schedule.due(healthy, 95_001), true);
-  assert.equal(schedule.failed(95_001), true);
+  assert.equal(schedule.due(healthy, 95_001), false);
+  assert.equal(schedule.due(healthy, 125_001), true);
+  assert.equal(schedule.failed(125_001), true);
 });
 
 test('the first quarantine reports immediately while subsequent counts are coalesced', () => {
