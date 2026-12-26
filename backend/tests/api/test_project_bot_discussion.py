@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from fastapi.testclient import TestClient
 
 import test_project_manager_api as manager
 
@@ -280,3 +281,47 @@ def test_everyone_requires_eligible_peers_and_discussion_intent(managed_env):
     cmd = manager._take_command(app, node)
     assert cmd["logicalAgentId"] == bot["id"]
     assert json.loads(cmd["state"]["task_goal"].splitlines()[-1])["participants"] == ["Planner", "Builder"]
+
+
+def test_asking_project_bot_preserves_waiting_task(setup_env):
+    app, client, node, project, _, builder = setup_env
+    saved = client.put(f"/api/v1/projects/{project['id']}/manager", json={
+        "expectedVersion": project["version"],
+        "agent": {"displayName": "Relay Bot", "executorKind": "codex", "defaultRole": "planner"},
+    }).json()["project"]
+    manager._join(setup_env, builder)
+    command = manager._run_task(setup_env, {"title": "Verify fixes", "assignedAgentId": builder["id"]})
+    thread = command["sessionId"]
+    requests = app.state.daemon_store
+    task_id = requests.active_run_request_for_session_any_node(thread)["taskId"]
+    asked = TestClient(app).post(f"/api/v1/daemon-nodes/{node['id']}/events", json={
+        "type": "run.completed", "commandId": command["id"], "leaseId": command["leaseId"],
+        "sessionId": thread, "runId": command["runId"], "agent": command["agent"], "exitCode": 0,
+        "agentLog": "Need input.", "roundResult": {"status": "blocked", "question": "Which commits?"},
+    }, headers={"Authorization": f"Bearer token_{node['id']}"})
+    assert asked.is_success, asked.text
+    task_url = f"/api/v1/tasks/{task_id}"
+    question = client.get(task_url).json()["awaiting"]["questionId"]
+    messages = f"/api/v1/threads/{thread}/messages"
+    help_request = {
+        "text": "@Relay Bot 提供一下", "intent": "accomplish",
+        "addressAgentIds": [saved["botAgentId"]], "questionId": question,
+        "idempotencyKey": "ask-bot",
+    }
+    stale = client.post(messages, json={**help_request, "questionId": "old-question"})
+    assert stale.status_code == 409 and stale.json()["detail"]["code"] == "question_superseded"
+
+    response = client.post(messages + "?view=compact", json=help_request)
+    assert response.status_code == 202, response.text
+    bot = manager._take_command(app, node)
+    assert bot["logicalAgentId"] == saved["botAgentId"]
+    discussion = requests.active_run_request_for_session_any_node(thread)
+    assert not discussion.get("taskId")
+    assert discussion["assignments"][0]["mode"] == "ask"
+    manager._complete(app, node, bot, thread)
+    assert client.get(task_url).json()["awaiting"]["questionId"] == question
+    resumed = client.post(messages, json={
+        "text": "Verify abc123", "questionId": question, "addressAgentIds": [builder["id"]],
+    })
+    assert resumed.status_code == 202, resumed.text
+    assert requests.active_run_request_for_session_any_node(thread)["taskId"] == task_id
