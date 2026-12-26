@@ -11,6 +11,7 @@ from ...core.daemon_records import NODE_POLL_DRAINED_AT
 from ..db_time import format_db_time, parse_db_time, require_db_time
 from ..engine import store_transaction
 from .. import sql
+from .rows import row_to_node
 from .state import DaemonStoreState
 
 
@@ -35,6 +36,30 @@ def observation_from_row(row: Any, *, for_poll: bool = False) -> dict[str, Any]:
 
 
 class NodeObservationRows(DaemonStoreState):
+    def _load_identity_columns(self) -> tuple[Any, ...]:
+        # Keep the same identity and credential generation as row_to_node,
+        # without fetching configuration, runtime details or Agent rows.
+        c = self.nodes.c
+        return (c.id, c.user_id, c.workspace_id, c.managed_node_id, c.node_location,
+                c.credential_version, c.status, c.created_at, c.updated_at)
+
+    def get_load_reporter(self, node_id: str) -> dict[str, Any] | None:
+        if sql.names_no_uuid_row(self.engine, node_id):
+            return None
+        c = self.nodes.c
+        statement = select(*self._load_identity_columns(), c.node_token_hash).where(c.id == node_id)
+        with store_transaction(self.engine) as conn:
+            row = conn.execute(statement).mappings().first()
+        return row_to_node(row) if row else None
+
+    def list_load_nodes(self, user_id: str) -> list[dict[str, Any]]:
+        c = self.nodes.c
+        statement = select(*self._load_identity_columns(), c.last_seen_at, c.last_poll_at, c.retired_at).where(
+            c.user_id == user_id, c.node_location == "user-device",
+        )
+        with store_transaction(self.engine) as conn:
+            return [row_to_node(row) for row in conn.execute(statement).mappings()]
+
     def get_node_liveness(self, node_ids: set[str]) -> dict[str, dict[str, Any]]:
         """Read the fields used by batched Thread execution liveness checks."""
         ids = sorted(node_id for node_id in node_ids if not sql.names_no_uuid_row(self.engine, node_id))

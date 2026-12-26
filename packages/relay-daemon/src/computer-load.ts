@@ -29,12 +29,20 @@ export function createLoadSampler() {
 }
 
 export async function reportComputerLoad(signal: AbortSignal, enabled: () => boolean,
-  send: (load: ComputerLoad) => Promise<void>, sample = createLoadSampler(), interval = 5000) {
+  send: (load: ComputerLoad) => Promise<void | "idle">, sample = createLoadSampler(), interval = 5000) {
+  let skip = false;
   while (!signal.aborted) {
     try {
       const load = enabled() && sample();
-      if (load) await send(load);
+      // Keep sampling at 5s. An idle acknowledgement covers one tick only.
+      if (!load || skip) {
+        skip = false;
+      } else {
+        const started = performance.now();
+        skip = await send(load) === "idle" && performance.now() - started < 1000;
+      }
     } catch {
+      skip = false;
       // Drop the interval. Never replay telemetry or affect transport health.
     }
     if (!signal.aborted) await delay(interval, signal).catch(() => undefined);

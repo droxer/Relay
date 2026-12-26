@@ -10,6 +10,7 @@ import {
   withBackendReconnect,
   postJson,
   postJsonResponse,
+  postJsonRequest,
   postJsonWithRetry,
   isTransientStatus,
   eventPostRetryLogger,
@@ -1075,8 +1076,12 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
     }, error => failBackgroundTask("terminal replay stopped", error));
     void reportComputerLoad(runtimeSignal,
       () => heartbeatFeatures.has("computer-load") && Boolean(registeredComputerId?.startsWith("device:")),
-      load => postJson(input.fetchFn, relayApiUrl(backendUrl, `/daemon-nodes/${encodeURIComponent(sandboxId)}/load`),
-        load, token, AbortSignal.any([runtimeSignal, AbortSignal.timeout(3000)])),
+      async load => {
+        const response = await postJsonRequest(input.fetchFn, relayApiUrl(backendUrl, `/daemon-nodes/${encodeURIComponent(sandboxId)}/load`),
+          load, token, AbortSignal.any([runtimeSignal, AbortSignal.timeout(3000)]));
+        await consumeResponseBody(response);
+        return response.headers.get("X-Relay-Load-Idle") === "1" ? "idle" : undefined;
+      },
     ).catch(() => undefined);
 
     const heartbeatPeriodMs = (): number => Math.min(livenessHeartbeatIntervalMs, commandLeaseSeconds * 1000 / 3);

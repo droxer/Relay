@@ -62,9 +62,16 @@ class RelayMcpHttp:
             )(scope, receive, send)
             return
 
+        initializing = False
+
         async def send_private(message: Message) -> None:
             if message["type"] == "http.response.start":
                 response_headers = [(k, v) for k, v in message.get("headers", []) if k.lower() != b"cache-control"]
+                # This stateless server retains no handshake state. Relay's
+                # stdio bridge may consume an empty initialized notice locally.
+                if (initializing and message["status"] == 200
+                        and not any(k.lower() == b"mcp-session-id" for k, _ in response_headers)):
+                    response_headers.append((b"x-relay-mcp-stateless", b"1"))
                 message = {**message, "headers": [*response_headers, (b"cache-control", b"no-store")]}
             await send(message)
 
@@ -108,6 +115,7 @@ class RelayMcpHttp:
                                 "error": {"code": -32601, "message": "Method not found"}})(scope, receive, send_private)
             return
 
+        initializing = isinstance(probe, dict) and probe.get("method") == "initialize"
         delivered = False
 
         async def replay_body() -> Message:

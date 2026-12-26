@@ -17,6 +17,11 @@ runtime stdio -> Node bridge -> POST /api/v1/mcp -> Python SDK/catalog
 managed run: runtime transport -> daemon-held command token -> same endpoint
 ```
 
+The stateless Python endpoint advertises `X-Relay-MCP-Stateless: 1` on
+initialization. After successful negotiation the bridge may consume the
+immediately following empty `notifications/initialized` for that credential.
+Sessionful responses, extended frames and tool requests still go to Python.
+
 Python owns the catalog and application dispatch. The Node bridge only forwards
 protocol messages. `api/projects/mcp.py` retains token and compatibility JSON
 routes; it is not the MCP protocol implementation. Service Connections use a

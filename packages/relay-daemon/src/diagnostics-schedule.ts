@@ -3,7 +3,7 @@ export class DiagnosticsSchedule {
   private failures = 0;
   private retryAt = 0;
   private warnedAt = -Infinity;
-  private last?: { at: number; health: string };
+  private last?: { at: number; health: string; recoveryConfirmed: boolean };
 
   refresh(): void { this.last = undefined; }
 
@@ -22,7 +22,10 @@ export class DiagnosticsSchedule {
     const recovering = !!snapshot.incident && snapshot.recovered !== true && snapshot.state === "healthy"
       && Array.isArray(snapshot.causes) && snapshot.causes.length === 0;
     if (recovering) return elapsed >= 5000;
-    const idle = snapshot.state === "healthy" && !snapshot.incident && !snapshot.quarantined
+    // A recovered incident stays in the local journal until the next fault.
+    // Keep the first 30s follow-up for the server's recovery observation.
+    const settled = !snapshot.incident || this.last.recoveryConfirmed;
+    const idle = snapshot.state === "healthy" && settled && !snapshot.quarantined
       && !snapshot.corrupt && !snapshot.persistenceFault && !snapshot.quotaExceeded && snapshot.pending === 0
       && Array.isArray(snapshot.runs) && !snapshot.runs.length;
     return elapsed >= (idle ? 60_000 : 30_000);
@@ -41,6 +44,9 @@ export class DiagnosticsSchedule {
     this.failures = 0;
     this.retryAt = 0;
     this.warnedAt = -Infinity;
-    this.last = { at: now, health: this.health(snapshot) };
+    const health = this.health(snapshot);
+    const recoveryConfirmed = snapshot.recovered === true && this.last?.health === health
+      && (this.last.recoveryConfirmed || now - this.last.at >= 10_000);
+    this.last = { at: now, health, recoveryConfirmed };
   }
 }
