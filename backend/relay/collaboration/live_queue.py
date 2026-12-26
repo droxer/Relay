@@ -19,7 +19,8 @@ from loguru import logger
 from ..core.daemon_capabilities import DAEMON_CAPABILITY_LIVE_MESSAGES, has_capability
 from ..core.ids import new_database_id
 from ..persistence.events import relay_event
-from .queue import _promote, _save_queue, live_pending, pause_unknown_live_message, queue_state
+from .queue import _save_queue, queue_state
+from .thread_queue.delivery import live_pending, pause_unknown_live_message, promote
 
 # How long a handed-over message waits for its computer's answer.
 LIVE_ANSWER_SECONDS = 120
@@ -74,7 +75,7 @@ def send_live_message(ctx: Any, session: dict[str, Any], message_id: str) -> dic
             "runId": run["runId"],
             "agent": run["agent"],
             "messageId": message_id,
-            "text": message["text"],
+            "text": state["messages"][0]["text"],
             "reportUnknownDelivery": True,
             **({"logicalAgentId": run["logicalAgentId"]} if run.get("logicalAgentId") else {}),
         })
@@ -91,7 +92,7 @@ def _claim(store: Any, thread_id: str, message_id: str, command_id: str) -> dict
         if _closed(session):
             raise ValueError("This thread is archived or being deleted.")
         state = queue_state(session)
-        _promote(state, message_id)
+        promote(state, message_id)
         until = (datetime.now(UTC) + timedelta(seconds=LIVE_ANSWER_SECONDS)).isoformat()
         # `steeringUntil` holds edits and removal while the computer answers.
         state.update(live={"id": message_id, "commandId": command_id, "until": until}, steeringUntil=until)

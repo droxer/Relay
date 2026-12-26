@@ -13,7 +13,8 @@ from loguru import logger
 from ...core.thread_queue import queue_can_continue
 from ..errors import CollaborationError
 from ..models import MessageIntent
-from ..queue import _save_queue, live_pending, pause_unknown_live_message, queue_state
+from ..queue import _save_queue, queue_state
+from .delivery import live_pending, pause_unknown_live_message
 from ..service import CollaborationConductor
 
 
@@ -149,7 +150,9 @@ class ThreadQueueDispatcher:
                     return None
                 if not queue_can_continue(session):
                     return None
-                message = state["messages"][0]
+                message = next((m for m in state["messages"] if not m.get("deliveryUnknown")), None)
+                if message is None:
+                    return None
             state["sending"] = message["id"]
             state["leaseUntil"] = (datetime.now(UTC) + timedelta(minutes=5)).isoformat()
             _save_queue(store, thread_id, state)

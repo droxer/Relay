@@ -2,10 +2,11 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { MessageQueue } from "../src/components/composer/MessageQueue";
 
-it("expands a message without changing the queue and moves it only on explicit edit", () => {
+it("edits addressed messages in place without touching the composer", () => {
   const onEdit = vi.fn();
+  const onRevise = vi.fn().mockResolvedValue(false);
   render(<MessageQueue messages={[{ id: "q1", text: "@Reviewer Read this long instruction", addressAgentIds: ["a"] }]} running
-    recipients={{ a: { name: "Reviewer", kind: "agent" } }} onSteer={vi.fn()} onEdit={onEdit} onRemove={vi.fn()} />);
+    recipients={{ a: { name: "Reviewer", kind: "agent" } }} onSteer={vi.fn()} onEdit={onEdit} onRevise={onRevise} onRemove={vi.fn()} />);
   expect(screen.getByText("queue.guidance")).toBeTruthy();
   const preview = screen.getByRole("button", { name: /@Reviewer Read this long instruction/ });
   expect(preview.querySelector(".message-queue-recipient[data-agent]")).toBeTruthy();
@@ -15,8 +16,23 @@ it("expands a message without changing the queue and moves it only on explicit e
   expect(onEdit).not.toHaveBeenCalled();
   expect(screen.getByText("Reviewer")).toBeTruthy();
   expect(screen.getByText("Read this long instruction")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "queue.edit_item" }));
-  expect(onEdit).toHaveBeenCalledWith("q1");
+  fireEvent.click(screen.getByRole("button", { name: "queue.edit" }));
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Revised" } });
+  fireEvent.click(screen.getByText("queue.save"));
+  expect(onRevise).toHaveBeenCalledWith("q1", "Revised", 0);
+  expect(onEdit).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("queue.cancel"));
+  expect(screen.queryByRole("textbox")).toBeNull();
+});
+
+it("marks uncertain messages and only retries the selected one", () => {
+  const onSteer = vi.fn();
+  render(<MessageQueue messages={[{ id: "held", text: "Check once", deliveryUnknown: true }]} paused running
+    onSteer={onSteer} onEdit={vi.fn()} onRemove={vi.fn()} />);
+  expect(screen.getByText("queue.uncertain")).toBeTruthy();
+  expect(screen.queryByText("queue.resume")).toBeNull();
+  fireEvent.click(screen.getByText("queue.retry"));
+  expect(onSteer).toHaveBeenCalledWith("held");
 });
 
 it("offers undo even when the last queued message was removed", () => {
