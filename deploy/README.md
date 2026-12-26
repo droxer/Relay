@@ -56,6 +56,61 @@ before starting builds and again when publishing each Worker. Invite email
 checks during `update` use the API's resolved Railway settings, including
 when the local mail settings differ or are absent.
 
+### Incremental updates
+
+```bash
+./deploy/deploy.sh update            # detect changes and verify
+./deploy/deploy.sh update --full     # rebuild and release everything
+./deploy/deploy.sh update --web      # force only the UI and its hosting runtime
+./deploy/deploy.sh update --backend  # force API, worker and optional ingest
+```
+
+An automatic update without a previous verified release runs a full release.
+After verification, the script atomically records input fingerprints and deployed versions under
+`.relay/deploy/` (override with `DEPLOY_STATE_DIR`). Keep that directory between
+runs to reuse the record. Each project, environment, repository and site has a
+separate record. A missing or unreadable record causes a full release.
+
+The script compares Git tree entries from the selected commit, including deleted
+files and file modes. Changes under `web/` and the web Worker files rebuild the
+UI. Changes under `backend/`, `packages/relay-daemon/` and the ingestion Worker
+rebuild the backend group. Shared and unrecognized files affect both groups.
+Files in `docs/` and top-level Markdown files are ignored. Public build settings
+also participate in the comparison.
+
+Each skipped group must still match its recorded live version. Railway services
+must report the recorded successful deployment IDs. Workers hosting requires
+the expected route and the web build ID from `/version.json`. Missing routes,
+failed deployments, manual rollbacks and unavailable version checks cause the
+affected group to run again. Even an unchanged release checks the endpoints.
+Use `--full` to repair changes outside these checks, such as a Worker edited in
+the Cloudflare dashboard. Explicit scopes bypass change detection for both
+groups. Use them only if the other group can safely stay at its current version.
+
+Logs show the release plan, elapsed seconds per stage and total wall time.
+Overlapping deployments share time. Ingest duration includes the time until
+the script first observes its result. `DEPLOY_POLL_SECONDS` defaults to 3.
+
+### Optional shared backend image
+
+By default Railway builds each service from GitHub. To use a shared image,
+configure `RELAY_BACKEND_IMAGE_REPO` with a registry path you control, for
+example `ghcr.io/your-org/relay-backend`. Set up Docker Buildx with Linux
+amd64 support, authenticate Docker for pushes and grant all backend services
+pull access before enabling this option. Check the repository visibility
+before the first push. No registry credentials belong in this setting.
+
+With this option, a backend release builds the validated commit once locally,
+pushes the commit tag and pins each backend service's Railway source to the
+same returned SHA-256 digest. This changes the service sources. The API still
+runs migrations before either dependent service starts. Keep the repository
+configured on every release machine. To switch back, restore the original
+GitHub service sources with automatic deployments disabled, clear the option
+and run a full update. A configuration update requires the serving image
+digest in Railway metadata and stops before writing if it cannot resolve it.
+
+### Provisioning and manual releases
+
 Use `./deploy/deploy.sh up` for first setup, a missing service, or changes to
 service profiles, domains, or Cloudflare settings.
 It provisions the infrastructure, deploys the code, and runs the same checks.
@@ -113,7 +168,7 @@ place. No separate `update` is needed.
 Use `up` for a new domain or Cloudflare Worker build settings. Use `railway`
 to provision services, Postgres and domains without publishing an app build.
 
-`up` and `update` resolve the source once and pin every service to the same
+`up` and `update` resolve the source once and pin every selected service to the same
 commit. The web build reuses the validated Git source.
 For private repositories configure Git credentials, or set
 `RAILWAY_DEPLOY_COMMIT` to a full 40-character SHA. Releases remove automatic
@@ -172,11 +227,12 @@ The script first builds the export of the release commit in Docker (`web/Dockerf
 `build` stage, fed by `git archive`, so nothing from the working tree is used
 and the remote source never runs on this machine). The Docker build sets
 `RELAY_BUILD_ID` to the full release commit SHA, so `/version.json` and the
-client identify that release even when web sources have not changed. Compare
-`buildId` with the release SHA; it is not a base36 timestamp for these releases.
-A successful local build starts the API and background worker deployments,
-followed by the daemon ingest deployment when configured. After those services
-are ready, the release uploads the export through the Workers direct-upload API
+client identify the last web release. Backend-only updates leave this ID
+unchanged. The local build uses a temporary copy of the pinned Dockerfile
+with BuildKit cache mounts for npm and `web/.next/cache`. Railway continues
+using the portable Dockerfile. When both groups change, the local export
+must succeed before the API deploys. Once the API is ready, the background
+worker and optional daemon ingest deploy concurrently. After both succeed, the release uploads the export through the Workers direct-upload API
 (`workers_deploy.py` skips files Cloudflare already holds). It includes
 `deploy/workers/worker.js` and `deploy/workers/_headers` from the same commit,
 then routes `get-relay.cc/*` to the Worker. A failed backend leaves the
@@ -386,14 +442,17 @@ Git object database and checks required backend/web build files and Railway
 cache-mount constraints, including the worker and process-supervisor modules.
 This happens before upgrading service configuration or requesting deployments.
 It never checks out or runs remote files outside a
-container: Railway builds the services, and the web export builds inside
-Docker. With `WEB_HOSTING=railway`, every attempted service deployment is
+container. Railway builds GitHub services. Docker builds the local web
+export and optional shared image. With `WEB_HOSTING=railway`, every attempted service deployment is
 checked even when another fails; failure output includes deployment IDs, the
 commit SHA, and build/runtime log tails. Log retrieval is best effort. Commit
 and push Dockerfile or source fixes to the connected branch before releasing,
 or push a commit and select its full SHA with `RAILWAY_DEPLOY_COMMIT`.
 
-The backend uses Docker layer caching. Railway's cache mounts require literal
+The backend caches the Node dependencies for the downloadable client before
+copying the client source. The Python stage installs locked dependencies before
+copying the backend source. Editing source alone can reuse both installation
+layers on the same builder. Railway's cache mounts require literal
 service-scoped IDs, so uv cache mounts are omitted to keep the image portable
 across backend and backup services and different Railway projects.
 

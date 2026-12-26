@@ -21,8 +21,14 @@ workers_build_export() (
     git --git-dir="$RELEASE_SOURCE" show "$RELEASE_COMMIT:deploy/workers/$name" > "$runtime/$name" \
       || die "release $RELEASE_COMMIT is missing deploy/workers/$name"
   done
-  git --git-dir="$RELEASE_SOURCE" archive --format=tar "$RELEASE_COMMIT" \
-    | docker build --quiet -f web/Dockerfile --target build \
+  # Only the local exporter can use portable BuildKit cache IDs. Railway
+  # requires literal service IDs in its Dockerfile, so keep that file intact.
+  local cached="$temporary/RelayWeb.cached"
+  git --git-dir="$RELEASE_SOURCE" show "$RELEASE_COMMIT:web/Dockerfile" |
+    sed -e 's|^RUN npm ci |RUN --mount=type=cache,id=relay-web-npm,target=/root/.npm,sharing=locked npm ci |' \
+        -e 's|^RUN npm run build -w web$|RUN --mount=type=cache,id=relay-web-next,target=/build/web/.next/cache,sharing=locked npm run build -w web|' > "$cached"
+  git --git-dir="$RELEASE_SOURCE" archive --format=tar --add-file="$cached" "$RELEASE_COMMIT" \
+    | docker build --quiet -f RelayWeb.cached --target build \
       --build-arg "NEXT_PUBLIC_RELAY_API_ORIGIN=$API_ORIGIN" \
       --build-arg "NEXT_PUBLIC_RELAY_SITE_URL=$WEB_ORIGIN" \
       --build-arg "NEXT_PUBLIC_RELAY_CHANNELS_ENABLED=${RELAY_CHANNELS_ENABLED:-0}" \

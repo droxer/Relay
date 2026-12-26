@@ -97,7 +97,8 @@ DAEMON_INGEST_SERVICE=ingest DAEMON_INGEST_WORKER=ingest DAEMON_INGEST_DOMAIN=in
 railway_release_commit() { echo commit; }
 railway_resolve_context() { :; }
 railway_service_id() { echo "$1-id"; }
-railway_service_repo() { echo "$GITHUB_REPO"; }
+railway_services() { echo '{}'; }
+railway_instance() { echo '{"source":{"repo":"test/repo"}}'; }
 cf_zone_id() { echo zone; }
 cf() { echo '[{"pattern":"api.example.com/api/v1/daemon-nodes/*","script":"foreign"}]'; }
 railway_validate_release() { die "unexpected build preflight"; }
@@ -109,6 +110,7 @@ grep -q 'already serves Worker foreign' <<<"$message"
         self.run_shell('''
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
+release_workspace=$WORK run_web=true run_backend=true
 RELEASE_COMMIT=test
 BACKEND_SERVICE=api
 BACKEND_ID=api-id
@@ -120,12 +122,35 @@ if (release_backend_and_worker); then exit 1; fi
 [ ! -e "$WORK/deployed" ]
 ''')
 
+    def test_config_reuses_only_a_known_serving_digest(self):
+        self.run_shell('''
+WEB_HOSTING=workers BACKEND_SERVICE=api WORKER_SERVICE=worker WEB_SERVICE=web
+RELAY_BACKEND_IMAGE_REPO=ghcr.io/test/backend
+digest="$RELAY_BACKEND_IMAGE_REPO@sha256:$(printf '%064d' 1)"
+image=$digest
+resolve_services() { BACKEND_ID=a; }
+railway_service_id() { echo w; }
+railway_deployments() { jq -nc --arg image "$image" '[{status:"SUCCESS",image:$image}]'; }
+railway_variables() { echo '{}'; }
+backend_variables() { echo '{}'; }
+mail_disabled_explicitly() { return 1; }
+worker_variables() { echo '{}'; }
+railway_deploy_image() { [ "$3" = "$digest" ] || return 1; echo "$2-deploy"; }
+railway_wait_deployment() { [ "$3" = "$2-deploy" ]; }
+health_wait_probe() { :; }
+phase_config
+image="$RELAY_BACKEND_IMAGE_REPO:latest"
+if message=$(phase_config 2>&1); then exit 1; fi
+grep -q 'cannot identify the running image digest' <<<"$message"
+''')
+
     def test_release_is_not_a_command(self):
         help_text = subprocess.check_output(["bash", str(DEPLOY), "--help"], text=True, stderr=subprocess.STDOUT)
         self.assertNotIn("deploy.sh release", help_text)
 
     def test_railway_web_release_refreshes_build_variables(self):
         self.run_shell('''
+run_backend=true run_web=true
 BACKEND_SERVICE=api
 BACKEND_ID=api-id
 WEB_SERVICE=web

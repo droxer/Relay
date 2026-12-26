@@ -45,12 +45,9 @@ remove_daemon_ingest_route() {
 
 release_daemon_ingest() {
   daemon_ingest_enabled || return 0
-  local zone account deployment secret probe
+  local zone account secret probe
   zone=$(cf_zone_id)
   account=$(cf_zone_account_id)
-  deployment=$(railway_deploy_service "$DAEMON_INGEST_SERVICE" "$DAEMON_INGEST_ID")
-  railway_wait_deployment "$DAEMON_INGEST_SERVICE" "$DAEMON_INGEST_ID" "$deployment" \
-    || die "daemon ingestion deployment failed; the Worker route was not updated"
   if [ "$release_mode" = up ]; then
     cloudflare_dns "$zone" "$DAEMON_INGEST_ID" "$DAEMON_INGEST_DOMAIN" dns-only
   fi
