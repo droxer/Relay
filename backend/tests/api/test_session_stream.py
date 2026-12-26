@@ -227,6 +227,14 @@ def test_session_stream_bounds_replay_bytes_and_preserves_resume_ids(monkeypatch
     assert b"\xc3\xa9" in response.content
     assert [event["id"] for event in _message_payloads(response.text)][:3] == [item["id"] for item in replay]
     assert reads[:2] == [[replay[0]["id"]], [replay[1]["id"]]]
+    compact = client.get(f"/api/v1/threads/{session_id}/events?afterSequence={len(thread['events'])}&cursor=sequence&catchup=snapshot")
+    assert [kind for kind, _ in _parse_sse(compact.text)] == ["snapshot"]
+    assert len(compact.content) < 256
+    monkeypatch.setattr("relay.api.threads.events._STREAM_EVENT_PAGE_LIMIT", 1)
+    reads.clear()
+    initial = client.get(f"/api/v1/threads/{session_id}/events?afterSequence=0&cursor=sequence&catchup=snapshot")
+    assert _parse_sse(initial.text)[0][0] == "snapshot"
+    assert reads == []
     assert _parse_sse(response.text)[-1][0] == "done"
 
 

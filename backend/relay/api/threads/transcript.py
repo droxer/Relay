@@ -78,6 +78,56 @@ def _omit_derived_ids(snapshot: dict[str, Any], artifacts: list[dict[str, Any]])
             snapshot["deriveArtifactIds"] = True
 
 
+def _history_suffix(snapshot: dict[str, Any], known: str | None, *, advertise: bool) -> None:
+    """Keep the mutable last run and round. Reuse only exact, verified older prefixes."""
+    runs = snapshot["agentRuns"]
+    rounds = snapshot["collaborationRounds"]
+    sizes = [max(0, len(runs) - 1), max(0, len(rounds) - 1)]
+    if not any(sizes):
+        return
+
+    def encode(a: int, b: int) -> bytes:
+        return bytes(JSONResponse([runs[:a], rounds[:b]]).body)
+
+    current = encode(*sizes) if advertise else None
+    if current and len(current) >= 8192:
+        snapshot["historyRevision"] = f"{sizes[0]}:{sizes[1]}:{sha256(current).hexdigest()}"
+    match = _KNOWN_EVENTS.fullmatch(known or "")
+    if not match:
+        return
+    a, b = int(match[1]), int(match[2])
+    if a > sizes[0] or b > sizes[1] or not (a or b):
+        return
+    prefix = current if current and [a, b] == sizes else encode(a, b)
+    if sha256(prefix).hexdigest() == match[3]:
+        snapshot.update(historyOffset=[a, b], agentRuns=runs[a:], collaborationRounds=rounds[b:])
+
+
+def _verified_events(events: list[dict[str, Any]], start: int, token: str, revision: str | None = None) -> int:
+    known = _KNOWN_EVENTS.fullmatch(token)
+    if not known or int(known[1]) != start:
+        return 0
+    count = int(known[2])
+    if not 0 < count <= len(events):
+        return 0
+    actual = revision if revision and count == len(events) else _collection_revision(events[:count])
+    return count if actual == known[3] else 0
+
+
+def _reuse_overlap(page: dict[str, Any], token: str) -> None:
+    """A sliding window can retain a verified middle even when its first event changes."""
+    match = _KNOWN_EVENTS.fullmatch(token)
+    if not match:
+        return
+    index = int(match[1]) - page["eventStart"]
+    count = int(match[2])
+    events = page["events"]
+    if index < 0 or count <= 0 or index + count > len(events):
+        return
+    if _collection_revision(events[index:index + count]) == match[3]:
+        page.update(eventReuse=token, events=events[:index] + events[index + count:])
+
+
 def compact_mutation_snapshot(
     store: SessionStore, session: dict[str, Any], request: Request,
 ) -> dict[str, Any]:
@@ -87,19 +137,27 @@ def compact_mutation_snapshot(
     # Mutation responses merge into the live view. Older transcript pages
     # remain reachable by sequence.
     snapshot = transcript_projection(session, compact=True)
+    _history_suffix(snapshot, request.query_params.get("relayHistory"), advertise=False)
     known = request.query_params.get("relayArtifacts")
     artifacts = snapshot.get("artifacts")
     if artifacts and known and known == _collection_revision(artifacts):
         _omit_derived_ids(snapshot, artifacts)
         snapshot.pop("artifacts")
         snapshot["unchangedArtifacts"] = known
+    offset = _verified_events(tail["events"], tail["eventStart"], request.query_params.get("relayEvents", ""))
+    if offset:
+        tail["eventOffset"] = tail["eventStart"] + offset
+        tail["events"] = tail["events"][offset:]
+    else:
+        _reuse_overlap(tail, request.query_params.get("relayTail", ""))
     return {**snapshot, **tail}
 
 
 def transcript_response(request: Request, session: dict[str, Any], *, compact: bool = False) -> Response:
     events = session["events"]
     start = session["eventStart"]
-    revision = _collection_revision(events)
+    encoded_events = JSONResponse(events).body
+    revision = sha256(encoded_events).hexdigest()
     snapshot = {**transcript_projection(session, compact=compact), "eventsRevision": revision}
     # Artifacts can dwarf the recent event window. Validate the complete
     # collection independently, then send only a verified append-only suffix.
@@ -111,6 +169,13 @@ def transcript_response(request: Request, session: dict[str, Any], *, compact: b
     if etag_matches(request_validator(request), etag):
         return Response(status_code=304, headers=headers)
 
+    if compact:
+        _history_suffix(snapshot, request.query_params.get("relayHistory"), advertise=True)
+        # One extra validator covers small shifts without fetching the old
+        # window from storage. Keep the normal exact-prefix fast path.
+        if len(events) > 1 and len(encoded_events) >= 8192:
+            skip = max(1, len(events) // 8)
+            snapshot["tailRevision"] = f"{start + skip}:{len(events) - skip}:{_collection_revision(events[skip:])}"
     if artifacts:
         artifact_offset = 0
         prefix = _KNOWN_ARTIFACTS.fullmatch(request.query_params.get("relayArtifacts", ""))
@@ -118,16 +183,13 @@ def transcript_response(request: Request, session: dict[str, Any], *, compact: b
             stamp = snapshot["artifactsRevision"] if size == len(artifacts) else _collection_revision(artifacts[:size])
             if stamp == prefix[2]:
                 artifact_offset = size
-                _omit_derived_ids(snapshot, artifacts)
+        # Cold detail reads can also reconstruct exact links from the full
+        # artifact list. Keep non-derived IDs intact.
+        _omit_derived_ids(snapshot, artifacts)
         snapshot.update(artifactOffset=artifact_offset, artifactTotal=len(artifacts), artifacts=artifacts[artifact_offset:])
-    offset = 0
-    known = _KNOWN_EVENTS.fullmatch(
-        request.headers.get("x-relay-thread-events") or request.query_params.get("relayEvents", "")
-    )
-    if known:
-        known_start, count, expected_revision = int(known[1]), int(known[2]), known[3]
-        if start == known_start and 0 < count <= len(events):
-            prefix_revision = revision if count == len(events) else _collection_revision(events[:count])
-            if prefix_revision == expected_revision:
-                offset = count
-    return JSONResponse({**snapshot, "eventOffset": start + offset, "events": events[offset:]}, headers=headers)
+    token = request.headers.get("x-relay-thread-events") or request.query_params.get("relayEvents", "")
+    offset = _verified_events(events, start, token, revision)
+    snapshot.update(eventOffset=start + offset, events=events[offset:])
+    if compact and not offset:
+        _reuse_overlap(snapshot, request.query_params.get("relayTail", ""))
+    return JSONResponse(snapshot, headers=headers)

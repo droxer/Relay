@@ -176,3 +176,23 @@ it("evicts persisted details after access is revoked", async () => {
   expect(readSessionDetails("alice")).toEqual([]);
   view.unmount(); client.clear(); sessionStorage.clear();
 });
+
+it("keeps HTTP validators while streaming and evicts them after leaving the Thread", async () => {
+  vi.mocked(getSession).mockReset().mockResolvedValue(record as never);
+  const { client, view } = setup();
+  const snapshotKey = ["session-snapshot", "older"];
+  try {
+    setSessionStreamConnected(true, "older");
+    await act(async () => {});
+    await act(() => vi.advanceTimersByTimeAsync(125_000));
+    expect(getSession).toHaveBeenCalledTimes(1);
+    expect(client.getQueryData(snapshotKey)).toBeDefined();
+    view.unmount();
+    await act(() => vi.advanceTimersByTimeAsync(125_000));
+    expect(client.getQueryData(snapshotKey)).toBeUndefined();
+  } finally {
+    view.unmount();
+    client.clear();
+    setSessionStreamConnected(false);
+  }
+});

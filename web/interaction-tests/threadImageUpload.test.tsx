@@ -5,7 +5,9 @@ import { uploadThreadImage } from "../src/api-client/sessions";
 import { useComposerImages } from "../src/components/composer/ComposerImages";
 
 it.each(["image/jpeg", "image/png", "image/webp"])("uploads complete %s bytes without File or Blob serialization", async (type) => {
-  const bytes = new Uint8Array([0, 1, 127, 128, 255]);
+  const bytes = type === "image/jpeg" ? new Uint8Array([255, 216, 255, 0, 255, 217])
+    : type === "image/png" ? new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, ...new Array(17).fill(0)])
+    : new Uint8Array([82, 73, 70, 70, 12, 0, 0, 0, 87, 69, 66, 80, 0, 0, 0, 0, 0, 0, 0, 0]);
   const file = new File([bytes], "photo", { type });
   const buffer = await file.arrayBuffer();
   vi.spyOn(file, "arrayBuffer").mockResolvedValue(buffer);
@@ -29,7 +31,7 @@ it.each(["image/jpeg", "image/png", "image/webp"])("uploads complete %s bytes wi
 });
 
 it("does not upload when reading the selected photo fails", async () => {
-  const file = new File(["photo"], "photo.jpg", { type: "image/jpeg" });
+  const file = new File([new Uint8Array([255, 216, 255, 0, 255, 217])], "photo.jpg", { type: "image/jpeg" });
   vi.spyOn(file, "arrayBuffer").mockRejectedValue(new Error("Photo is no longer readable"));
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
@@ -38,7 +40,7 @@ it("does not upload when reading the selected photo fails", async () => {
 });
 
 it("does not upload if the draft is cancelled while reading the photo", async () => {
-  const file = new File(["photo"], "photo.jpg", { type: "image/jpeg" });
+  const file = new File([new Uint8Array([255, 216, 255, 0, 255, 217])], "photo.jpg", { type: "image/jpeg" });
   const controller = new AbortController();
   vi.spyOn(file, "arrayBuffer").mockImplementation(async () => {
     controller.abort();
@@ -54,7 +56,7 @@ it("explains a dropped upload instead of showing the browser's network error", a
   // Safari rejects fetch with a bare TypeError("Load failed") when the
   // connection drops mid-upload, which is common on a phone's uplink.
   vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Load failed"); }));
-  const file = new File(["photo"], "photo.jpg", { type: "image/jpeg" });
+  const file = new File([new Uint8Array([255, 216, 255, 0, 255, 217])], "photo.jpg", { type: "image/jpeg" });
   const { result } = renderHook(() => useComposerImages("thread-1"));
   await act(() => result.current.add([file as unknown as globalThis.File]));
   expect(result.current.error).toBe("composer.image_failed"); // setup's t() returns the key
@@ -63,7 +65,7 @@ it("explains a dropped upload instead of showing the browser's network error", a
 
 it("shows the server's reason when it refuses an upload", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ detail: "Too many image uploads. Try again shortly." }), { status: 429 })));
-  const file = new File(["photo"], "photo.jpg", { type: "image/jpeg" });
+  const file = new File([new Uint8Array([255, 216, 255, 0, 255, 217])], "photo.jpg", { type: "image/jpeg" });
   const { result } = renderHook(() => useComposerImages("thread-1"));
   await act(() => result.current.add([file as unknown as globalThis.File]));
   expect(result.current.error).toBe("Too many image uploads. Try again shortly.");
@@ -71,6 +73,28 @@ it("shows the server's reason when it refuses an upload", async () => {
 
 it("preserves server upload errors", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ detail: "Storage unavailable" }), { status: 503 })));
-  const file = new File(["photo"], "photo.jpg", { type: "image/jpeg" });
+  const file = new File([new Uint8Array([255, 216, 255, 0, 255, 217])], "photo.jpg", { type: "image/jpeg" });
   await expect(uploadThreadImage(file as unknown as globalThis.File)).rejects.toThrow("Storage unavailable");
+});
+
+it("corrects a mislabeled JPEG and keeps invalid image bytes off the network", async () => {
+  const fetch = vi.fn(async (_url: string, init: RequestInit) => {
+    expect(new Headers(init.headers).get("content-type")).toBe("image/jpeg");
+    return Response.json({ id: "image" });
+  });
+  vi.stubGlobal("fetch", fetch);
+  const file = new File([new Uint8Array([255, 216, 255, 0, 255, 217])], "photo.png", { type: "image/png" });
+  await uploadThreadImage(file as unknown as globalThis.File);
+  const invalid = new File(["not an image"], "broken.png", { type: "image/png" });
+  await expect(uploadThreadImage(invalid as unknown as globalThis.File)).rejects.toMatchObject({ status: 400 });
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it("rejects oversized photos before buffering or sending them", async () => {
+  const file = { size: 10 * 1024 * 1024 + 1, arrayBuffer: vi.fn() };
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  await expect(uploadThreadImage(file as unknown as globalThis.File)).rejects.toMatchObject({ status: 413 });
+  expect(file.arrayBuffer).not.toHaveBeenCalled();
+  expect(fetch).not.toHaveBeenCalled();
 });

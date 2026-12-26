@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RelaySession } from "../types";
 import { observedSessionEventCount, sessionTrailsSummary, summaryEventCountOf } from "../lib/sessionPollMerge";
-import { takePreloadedSessionSnapshot } from "../lib/sessionSnapshotRequest";
+import { sessionSnapshotOptions, takePreloadedSessionSnapshot } from "../lib/sessionSnapshotRequest";
 import { isSessionStreamConnected } from "../lib/sessionStreamStatus";
 import { publishThreadDirectory, readThreadDetail, threadDetailKey, removeThreadDetail, THREAD_DETAIL_GC_MS } from "../lib/threadDetailQuery";
 import { artifactIndexPollIntervalMs, RELAY_POLL_INTERVALS_MS } from "../lib/relayPolling";
@@ -29,6 +29,13 @@ import { cacheThreadQueue, EMPTY_THREAD_QUEUE } from "../lib/threadQueue";
  */
 export function useSessionDetail(sessionId: string | undefined, enabled: boolean, ownerId?: string) {
   const queryClient = useQueryClient();
+  // Keep the exact HTTP prefix alive through long SSE-only periods. The
+  // hydration loop below owns all requests, including reconnects.
+  useQuery({
+    ...sessionSnapshotOptions(queryClient, enabled && sessionId ? sessionId : ""),
+    enabled: false,
+    notifyOnChangeProps: [],
+  });
   const forceRetry = useRef(false);
   const [readySessionId, setReadySessionId] = useState<string | undefined>(undefined);
   const [attempt, setAttempt] = useState(0);

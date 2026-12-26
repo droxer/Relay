@@ -11,6 +11,15 @@ from test_thread_same_computer_targets import _world, _agent, _sync, _thread
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1cAAAAASUVORK5CYII=")
 
 
+def test_reject_oversize_declared_image_before_storage(monkeypatch):
+    with _world(monkeypatch) as (_, client, _, _):
+        response = client.post(
+            "/api/v1/thread-attachments", content=PNG,
+            headers={"Content-Type": "image/png", "Content-Length": str(10 * 1024 * 1024 + 1)},
+        )
+        assert response.status_code == 413
+
+
 def test_upload_and_private_download(monkeypatch, database_io_off_event_loop):
     with _world(monkeypatch) as (_, client, _, _):
         response = client.post("/api/v1/thread-attachments", content=PNG, headers={"Content-Type": "image/png"})

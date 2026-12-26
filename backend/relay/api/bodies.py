@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 from hashlib import sha256
 import math
+import zlib
 from typing import Annotated, Any
 from fastapi import Depends, HTTPException, Request
 from starlette.requests import ClientDisconnect
@@ -34,7 +35,20 @@ def append_json_body_chunk(body: bytearray, chunk: bytes, limit: int) -> None:
     body.extend(chunk)
 
 
-async def json_body(request: Request) -> dict[str, Any]:
+def _decode_report(data: bytearray, limit: int) -> bytearray:
+    decoder = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    try:
+        raw = decoder.decompress(data, limit + 1)
+    except zlib.error as error:
+        raise HTTPException(400, "Invalid compressed report.") from error
+    if len(raw) > limit:
+        raise HTTPException(413, f"JSON request body exceeds the {limit} byte limit.")
+    if not decoder.eof or decoder.unused_data:
+        raise HTTPException(400, "Invalid compressed report.")
+    return bytearray(raw)
+
+
+async def json_body(request: Request, *, report_upload: bool = False) -> dict[str, Any]:
     content_type = (
         request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     )
@@ -59,6 +73,8 @@ async def json_body(request: Request) -> dict[str, Any]:
         raise HTTPException(
             400, "Client disconnected while reading request body."
         ) from error
+    if report_upload and request.headers.get("content-encoding", "").lower() == "gzip":
+        body = _decode_report(body, limit)
     if request.headers.get("X-Relay-Report-Digest"):
         request.scope["relay.report_digest"] = sha256(body).hexdigest()
     if not body:
@@ -80,9 +96,15 @@ async def json_body(request: Request) -> dict[str, Any]:
         raise HTTPException(400, "Invalid JSON request body.") from error
 
 
+async def _ordinary_json_body(request: Request) -> dict[str, Any]:
+    # The upload flag belongs to authenticated ingest handlers. A dependency
+    # parameter here would expose it as a query option on every JSON route.
+    return await json_body(request)
+
+
 # Parse the bounded request stream asynchronously, then let FastAPI run the
 # synchronous handler (including auth and database transactions) in its pool.
-JsonBodyDep = Annotated[dict[str, Any], Depends(json_body)]
+JsonBodyDep = Annotated[dict[str, Any], Depends(_ordinary_json_body)]
 
 
 def string_field(value: dict[str, Any], key: str) -> str:

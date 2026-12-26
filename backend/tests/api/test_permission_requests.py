@@ -395,6 +395,31 @@ def _prompt_notices(client: TestClient) -> list[dict]:
     return [item for item in inbox["notifications"] if item["kind"] == "permission_requested"]
 
 
+def test_compact_permissions_skip_full_transcript(monkeypatch) -> None:
+    monkeypatch.setenv("RELAY_ADMIN_TOKEN", "admin_token")
+    with TemporaryDirectory() as root:
+        app = create_app(root)
+        client = TestClient(app)
+        _bootstrap(client)
+        session_id = _create_session(client)
+        command = _dispatched_run(app, session_id)
+        _ask(client, command)
+        base = f"/api/v1/threads/{session_id}"
+        monkeypatch.setattr(app.state.session_store, "get_session", lambda *_: pytest.fail("full transcript"))
+        answered = client.post(f"{base}/permission-requests/{REQUEST_ID}?view=compact", json={"decision": "allow"})
+        later = "perm_2222222222222222"
+        _ask(client, command, id=later)
+        switched = client.put(f"{base}/permission-mode?view=compact", json={"mode": "yolo"})
+        for response in (answered, switched):
+            assert response.status_code == 200, response.text
+            snapshot = response.json()
+            assert snapshot["eventStart"] + len(snapshot["events"]) == snapshot["eventCount"]
+            assert snapshot["execution"]
+        assert switched.json()["permissionMode"] == "yolo"
+        assert switched.json()["events"][-1]["type"] == "agent.permission_resolved"
+        assert _poll(client, session_id).json() == {"status": "allow"}
+
+
 @pytest.mark.parametrize("agent", ["claude", "codex", "opencode", "pi"])
 def test_thread_owner_switches_mode_inside_a_run(monkeypatch, agent) -> None:
     monkeypatch.setenv("RELAY_ADMIN_TOKEN", "admin_token")

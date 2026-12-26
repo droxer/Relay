@@ -285,7 +285,7 @@ async def session_events(
 ) -> StreamingResponse:
     actor = await run_in_threadpool(request_actor_or_sandbox, request, ctx.auth_store, ctx.registry)
     # Authorize before the stream opens so 403/404 surface as normal responses.
-    await run_in_threadpool(
+    access = await run_in_threadpool(
         get_session_header_for_actor, ctx.session_store, session_id, actor, projection="access"
     )
 
@@ -295,6 +295,13 @@ async def session_events(
         # into one render commit, while other SSE consumers keep the existing
         # one-domain-event-per-frame contract.
         tail = _open_event_tail(request)
+        bounded = request.query_params.get("catchup") == "snapshot" and tail.use_sequence_cursor
+        # Authorization already read the version. Skip even the first page
+        # when it cannot possibly cover the backlog.
+        if (bounded and tail.next_sequence is not None
+                and access["eventCount"] - tail.next_sequence > _STREAM_EVENT_PAGE_LIMIT):
+            yield _sse_frame({"version": access["eventCount"]}, event="snapshot")
+            return
         notification_key = session_event_key(session_id)
         notifier = ctx.control_plane_notifier
         with notifier.version_probe(notification_key) as probe:
@@ -308,6 +315,15 @@ async def session_events(
                     if has_news:
                         page = await _read_tail_page(ctx, session_id, tail)
                         if page is None:
+                            return
+                        # Browser clients can rehydrate the latest window over
+                        # HTTP and page older events on demand. Never advance
+                        # Last-Event-ID past events the browser has not received.
+                        if bounded and page.frames and (
+                            page.next_sequence < page.version
+                            or sum(map(len, page.frames)) > _STREAM_EVENT_PAGE_BYTES
+                        ):
+                            yield _sse_frame({"version": page.version}, event="snapshot")
                             return
                         sent_events = bool(page.frames)
                         while page.frames:

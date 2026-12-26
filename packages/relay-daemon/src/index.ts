@@ -357,7 +357,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
     try { action(); } catch { reportPersistenceFault = true; }
   };
   input.setTransportLogger(logger);
-  const uploadReport = serializeReportUploads(input.fetchFn);
+  const uploadReport = serializeReportUploads(input.fetchFn, () => heartbeatFeatures.has("gzip-reports"));
   const rawFetch: typeof fetch = async (url, init) => {
     const path = new URL(typeof url === 'string' ? url : url instanceof URL ? url : url.url).pathname;
     const batch = path.endsWith('/reports');

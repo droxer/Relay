@@ -28,7 +28,7 @@ ALICE = user_id("alice")
 HEARTBEAT_POLICY = {
     "intervalMs": 12_000,
     "timeoutMs": 60_000,
-    "features": ["poll-liveness", "state", "durable-reports", "transport-status", "report-batches", "admission-retry", "report-receipt-release", "computer-load"],
+    "features": ["poll-liveness", "state", "durable-reports", "transport-status", "report-batches", "admission-retry", "report-receipt-release", "computer-load", "gzip-reports"],
 }
 BOB = user_id("bob")
 CAROL = user_id("carol")
@@ -301,7 +301,7 @@ def test_daemon_heartbeat_is_authenticated_and_returns_lease_policy(
         heartbeat = response.json()["heartbeat"]
         assert heartbeat["intervalMs"] == 12_000
         assert heartbeat["timeoutMs"] == 60_000
-        assert heartbeat["features"] == ["poll-liveness", "state", "durable-reports", "transport-status", "report-batches", "admission-retry", "report-receipt-release", "computer-load"]
+        assert heartbeat["features"] == ["poll-liveness", "state", "durable-reports", "transport-status", "report-batches", "admission-retry", "report-receipt-release", "computer-load", "gzip-reports"]
         assert heartbeat["observedAt"]
         assert (
             client.post(

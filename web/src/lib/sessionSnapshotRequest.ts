@@ -23,19 +23,26 @@ export function takePreloadedSessionSnapshot(client: QueryClient, sessionId: str
 /** Detail hydration and an SSE failure share one in-flight HTTP read. The
  * merged sessions collection can advance through SSE. Keep the last HTTP
  * snapshot separately so the next read can validate its exact event prefix. */
-export async function fetchSessionSnapshot(client: QueryClient, sessionId: string, options?: { reuseRecent?: boolean }) {
+export function sessionSnapshotOptions(client: QueryClient, sessionId: string) {
   const queryKey = sessionSnapshotKey(sessionId);
-  const result = await client.fetchQuery({
+  return {
     queryKey,
-    queryFn: async ({ signal }) => {
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
       const cache = { ...client.getQueryData<SessionSnapshotCache>(queryKey) };
       const snapshot = await getSession(sessionId, signal, cache);
       return { ...cache, snapshot };
     },
-    staleTime: options?.reuseRecent && !client.isFetching({ queryKey, exact: true }) ? 5_000 : 0,
     gcTime: 2 * 60_000,
     structuralSharing: false,
     retry: false,
+  };
+}
+
+export async function fetchSessionSnapshot(client: QueryClient, sessionId: string, options?: { reuseRecent?: boolean }) {
+  const request = sessionSnapshotOptions(client, sessionId);
+  const result = await client.fetchQuery({
+    ...request,
+    staleTime: options?.reuseRecent && !client.isFetching({ queryKey: request.queryKey, exact: true }) ? 5_000 : 0,
   });
   return result.snapshot;
 }
