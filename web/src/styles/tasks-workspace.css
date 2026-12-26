@@ -165,7 +165,7 @@
   .computer-workspace-nav .computer-new-task { display: none; }
 }
 
-@media (min-width: 821px) {
+@media (width > 820px) {
   .computer-tasks .computer-workspace-nav {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

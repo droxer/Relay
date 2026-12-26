@@ -67,7 +67,7 @@
   gap: var(--sp-2);
 }
 
-@media (min-width: 821px) {
+@media (width > 820px) {
   .computer-tasks .backlog-project-toolbar {
     padding-block: var(--sp-5);
     border-bottom: 0;
