@@ -2,7 +2,7 @@
 
 import "../../styles/features/home.css";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { useProjectWorkflowChoices } from "../../hooks/useProjectWorkflows";
@@ -65,6 +65,34 @@ const projectPath = (projectId: string) => pathForAppState({ route: "projects", 
 const tasksPath = (search = "") => `${hrefForRoute("backlog")}${search}`;
 const READY_PREVIEW = 3;
 const MINUTE_MS = 60_000;
+type HomeSection = "work" | "usage";
+
+function readInitialSection(): HomeSection {
+  if (typeof window === "undefined") return "work";
+  const params = new URLSearchParams(window.location.search);
+  const hash = window.location.hash;
+  if (params.get("tab") === "usage" || hash === "#usage" || hash === "#home-usage-section") {
+    return "usage";
+  }
+  return "work";
+}
+
+function syncSectionUrl(section: HomeSection) {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  if (section === "usage") {
+    url.searchParams.set("tab", "usage");
+    if (url.hash === "#home-work-section" || url.hash === "#home-attention") url.hash = "";
+  } else {
+    url.searchParams.delete("tab");
+    if (url.hash === "#usage" || url.hash === "#home-usage-section") url.hash = "";
+  }
+  const next = `${url.pathname}${url.search}${url.hash}`;
+  const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (next !== current) {
+    window.history.replaceState(window.history.state, "", next);
+  }
+}
 
 export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskProjects, sessions, projects, nodes, onOpenThread, onOpenTaskRecord, dataStatus, setupProgress, onOpenOnboarding, onRefresh, onOpenRoutineRecord }: HomePageProps) {
   const { t, i18n } = useTranslation();
@@ -73,7 +101,51 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
   const { agents } = useUserAgents(user.userId);
   const { teams } = useTeams(user.userId);
   const today = isoToday(new Date(now));
+  const [section, setSection] = useState<HomeSection>(readInitialSection);
   const [readyExpanded, setReadyExpanded] = useState(false);
+  const workTabRef = useRef<HTMLButtonElement>(null);
+  const usageTabRef = useRef<HTMLButtonElement>(null);
+
+  const selectSection = useCallback((next: HomeSection) => {
+    setSection(next);
+    syncSectionUrl(next);
+  }, []);
+
+  useEffect(() => {
+    const syncFromLocation = () => setSection(readInitialSection());
+    window.addEventListener("popstate", syncFromLocation);
+    window.addEventListener("hashchange", syncFromLocation);
+    return () => {
+      window.removeEventListener("popstate", syncFromLocation);
+      window.removeEventListener("hashchange", syncFromLocation);
+    };
+  }, []);
+
+  const onTabKeyDown = useCallback((event: KeyboardEvent<HTMLDivElement>) => {
+    let next: HomeSection | null = null;
+    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+      next = section === "work" ? "usage" : "work";
+    } else if (event.key === "Home") {
+      next = "work";
+    } else if (event.key === "End") {
+      next = "usage";
+    }
+    if (!next) return;
+    event.preventDefault();
+    selectSection(next);
+    (next === "work" ? workTabRef.current : usageTabRef.current)?.focus();
+  }, [section, selectSection]);
+
+  const onJumpToAttention = useCallback((event: MouseEvent<HTMLAnchorElement>) => {
+    if (section === "work") return;
+    event.preventDefault();
+    selectSection("work");
+    requestAnimationFrame(() => {
+      const target = document.getElementById("home-attention");
+      target?.scrollIntoView({ block: "nearest" });
+      target?.focus();
+    });
+  }, [section, selectSection]);
   const upcoming = useMemo(() => homeUpcoming(tasks, userId, today), [tasks, userId, today]);
   const blockers = useMemo(() => homeBlockers(tasks, userId), [tasks, userId]);
   const readyCandidates = useMemo(() => readyHomeTasks(tasks, projects, userId), [tasks, projects, userId]);
@@ -188,16 +260,45 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
             titleVariant="display"
             layout="stacked"
             actions={
-              <nav className="home-sections inline-cluster" aria-label={t("home.sections")}>
-                <a href="#home-work-section">{t("home.work")}</a>
-                <a href="#home-usage-section">{t("home.stats.title")}</a>
-              </nav>
+              <div
+                className="home-sections"
+                role="tablist"
+                aria-label={t("home.sections")}
+                onKeyDown={onTabKeyDown}
+              >
+                <button
+                  ref={workTabRef}
+                  id="home-tab-work"
+                  type="button"
+                  role="tab"
+                  className="home-section-tab"
+                  aria-selected={section === "work"}
+                  aria-controls="home-work-section"
+                  tabIndex={section === "work" ? 0 : -1}
+                  onClick={() => selectSection("work")}
+                >
+                  {t("home.work")}
+                </button>
+                <button
+                  ref={usageTabRef}
+                  id="home-tab-usage"
+                  type="button"
+                  role="tab"
+                  className="home-section-tab"
+                  aria-selected={section === "usage"}
+                  aria-controls="home-usage-section"
+                  tabIndex={section === "usage" ? 0 : -1}
+                  onClick={() => selectSection("usage")}
+                >
+                  {t("home.stats.title")}
+                </button>
+              </div>
             }
             subtitle={dataStatus !== "ready" ? t(`home.plan.${dataStatus}`) : (
               <span className="home-brief tnum">
                 <span className="home-brief-date">{todayFormatted}</span>
                 {summary.map(({ tone, text }) => tone === "warn" ? (
-                  <a key={tone} className="home-brief-status" data-tone={tone} href="#home-attention">
+                  <a key={tone} className="home-brief-status" data-tone={tone} href="#home-attention" onClick={onJumpToAttention}>
                     <i aria-hidden="true" />{text}
                   </a>
                 ) : (
@@ -209,8 +310,14 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
             )}
           />
 
-          <section id="home-work-section" aria-labelledby="home-work-section-title" tabIndex={-1}>
-            <h2 className="section-title" id="home-work-section-title">{t("home.work")}</h2>
+          {section === "work" ? (
+            <section
+              id="home-work-section"
+              role="tabpanel"
+              aria-labelledby="home-tab-work"
+              tabIndex={-1}
+            >
+              <h2 className="sr-only" id="home-work-section-title">{t("home.work")}</h2>
             {dataStatus === "ready" && hasJumpLinks ? (
               <nav className="home-mobile-context" aria-label={t("home.plan.jump_to")}>
                 {upcoming.length ? <a href="#home-upcoming-title">{t("home.plan.upcoming_jump", { count: upcoming.length })}</a> : null}
@@ -307,13 +414,15 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
                 </div>
               </div>
             )}
-          </section>
-          <HomeStatsPanel
-            tasksHref={tasksPath()}
-            threadsHref={hrefForRoute("main")}
-            onOpenTasks={() => void navigateToAppPath(tasksPath())}
-            onOpenThreads={() => void navigateToAppPath(hrefForRoute("main"))}
-          />
+            </section>
+          ) : (
+            <HomeStatsPanel
+              tasksHref={tasksPath()}
+              threadsHref={hrefForRoute("main")}
+              onOpenTasks={() => void navigateToAppPath(tasksPath())}
+              onOpenThreads={() => void navigateToAppPath(hrefForRoute("main"))}
+            />
+          )}
         </div>
       </div>
     </section>
