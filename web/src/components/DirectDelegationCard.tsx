@@ -27,6 +27,7 @@ export function DirectDelegationCard({ delegation, names, images, onFollowUp }: 
   );
   const heading = (
     <TransferHeading
+      live={delegation.status === "working" || delegation.status === "resuming"}
       image={images?.[delegation.requestedByAgentId]}
       label={
         <>
@@ -55,10 +56,15 @@ export function DirectDelegationCard({ delegation, names, images, onFollowUp }: 
       <summary>
         {heading}
         <ChevronDownIcon size={ICON.sm} aria-hidden="true" />
-        {message}
+        {replyNote ? (
+          <span className="direct-delegation-objective">
+            <MentionTag name={target} /> {replyNote}
+          </span>
+        ) : message}
       </summary>
       <div className="direct-delegation-body">
         <div className="delegation-request">
+          {replyNote ? <p><MentionTag name={target} /> {objective}</p> : null}
           {delegation.context ? <p>{delegation.context}</p> : null}
           {delegation.expectedOutputs.length ? (
             <div>
@@ -80,18 +86,20 @@ export function DirectDelegationCard({ delegation, names, images, onFollowUp }: 
               label={target}
               status={t(`delegation.work_status.${report.status}`)}
             />
-            {replyNote ? <p><MentionTag name={requester} /> {replyNote}</p> : null}
-            {report.evidence.length ? (
-              <details>
-                <summary>{t("delegation.evidence", { count: report.evidence.length })}</summary>
-                <ul>{report.evidence.map((evidence, index) => <li key={index}>{evidence}</li>)}</ul>
-              </details>
-            ) : null}
-            {onFollowUp && names?.[delegation.targetAgentId] ? (
-              <Button type="button" variant="outline" size="xs" onClick={() => onFollowUp(target)}>
-                {t("delegation.follow_up", { target })}
-              </Button>
-            ) : null}
+            <div className="delegation-reply">
+              {replyNote ? <p><MentionTag name={requester} /> {replyNote}</p> : null}
+              {report.evidence.length ? (
+                <details>
+                  <summary>{t("delegation.evidence", { count: report.evidence.length })}</summary>
+                  <ul>{report.evidence.map((evidence, index) => <li key={index}>{evidence}</li>)}</ul>
+                </details>
+              ) : null}
+              {onFollowUp && names?.[delegation.targetAgentId] ? (
+                <Button type="button" variant="outline" size="xs" onClick={() => onFollowUp(target)}>
+                  {t("delegation.follow_up", { target })}
+                </Button>
+              ) : null}
+            </div>
           </article>
         ) : delegation.child?.status === "failed" ? (
           <p className="delegation-failure">{t("delegation.runtime_failed", { target })}</p>

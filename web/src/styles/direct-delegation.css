@@ -2,15 +2,14 @@
    message under its author, then starts a new row for the reply. */
 .direct-delegation {
   min-width: 0;
-  margin-block: var(--sp-3);
   overflow-wrap: anywhere;
-  font: var(--type-body);
-  letter-spacing: var(--type-body-track);
+  font: var(--type-transcript);
+  letter-spacing: var(--type-transcript-track);
 }
 
 .direct-delegation-static {
   display: grid;
-  gap: var(--sp-1);
+  gap: var(--sp-2);
 }
 
 .direct-delegation > summary {
@@ -24,8 +23,9 @@
 .direct-delegation > summary::-webkit-details-marker { display: none; }
 
 .direct-delegation > summary > svg {
-  align-self: start;
-  margin-block-start: var(--sp-1);
+  align-self: center;
+  /* The rotating square reaches its widest point halfway through the turn. */
+  margin-inline-end: var(--sp-1);
   color: var(--ink-4);
   transform: rotate(-90deg);
   transition: transform var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
@@ -34,16 +34,48 @@
 .direct-delegation[open] > summary > svg { transform: none; }
 .direct-delegation > summary:hover > svg { color: var(--ink-1); }
 
+details.direct-delegation:not([open]) > summary > .direct-delegation-objective {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
 .direct-delegation-objective {
   grid-column: 1 / -1;
   white-space: pre-wrap;
 }
 
-.direct-delegation-objective,
-.delegation-request,
-.direct-delegation article > :not(.transfer-heading),
-.direct-delegation-body > p {
-  margin-inline-start: calc(var(--avatar-lg) + var(--sp-2));
+.transcript .direct-delegation > summary { row-gap: var(--sp-2); }
+
+@container chat-panel (min-width: 900px) {
+  .transcript .direct-delegation > summary,
+  .transcript .direct-delegation-static,
+  .transcript .direct-delegation article {
+    grid-template-columns: var(--thread-rail-w) minmax(0, 1fr);
+    column-gap: var(--sp-5);
+    align-items: start;
+  }
+
+  .transcript .direct-delegation > summary {
+    grid-template-columns: var(--thread-rail-w) minmax(0, 1fr) auto;
+  }
+
+  .transcript .direct-delegation-objective {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .transcript .direct-delegation > summary > svg {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: start;
+    margin-block-start: var(--sp-0-5);
+  }
+
+  .transcript .direct-delegation-body > :is(.delegation-request, p) {
+    margin-inline-start: calc(var(--thread-rail-w) + var(--sp-5));
+  }
 }
 
 .direct-delegation p,
@@ -66,7 +98,7 @@
   color: var(--ink-2);
 }
 
-.delegation-request:not(:empty) { margin-block-start: var(--sp-1); }
+.delegation-request:not(:empty) { margin-block-start: var(--sp-2); }
 
 .delegation-request > div {
   border-inline-start: var(--hairline);
@@ -78,12 +110,14 @@
   letter-spacing: var(--type-label-track);
 }
 
+.delegation-reply,
 .direct-delegation article {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp-1);
-  margin-block-start: var(--sp-4);
+  gap: var(--sp-2);
 }
+
+.direct-delegation article { margin-block-start: var(--sp-4); }
 
 .direct-delegation-body > p {
   margin-block-start: var(--sp-3);
@@ -93,12 +127,8 @@
 }
 
 .direct-delegation-body > .delegation-failure,
-.direct-delegation[data-status="needs_attention"] summary .msg-speaker-slot {
+.direct-delegation[data-status="needs_attention"] .msg-speaker-slot {
   color: var(--err);
-}
-
-.direct-delegation:is([data-status="working"], [data-status="resuming"]) summary .msg-speaker-slot {
-  color: var(--live);
 }
 
 .direct-delegation article summary {
@@ -111,7 +141,7 @@
 
 .direct-delegation article button {
   justify-self: start;
-  max-width: calc(100% - var(--avatar-lg) - var(--sp-2));
+  max-width: 100%;
   white-space: normal;
   height: auto;
   min-height: var(--control-h-xs);

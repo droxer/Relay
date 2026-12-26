@@ -33,11 +33,12 @@ function makeRun(id: string, status: WorkflowRun["status"], startedAt: string): 
   };
 }
 
-async function fixture(page: Page, language: string, { assignedWorkflowId, question, parallel, blocked, userId = "alice", theme = "light" }: {
+async function fixture(page: Page, language: string, { assignedWorkflowId, question, parallel, blocked, transfers, userId = "alice", theme = "light" }: {
   assignedWorkflowId?: string;
   question?: string;
   parallel?: boolean | "multi_blocked";
   blocked?: boolean;
+  transfers?: boolean;
   userId?: string;
   theme?: "light" | "dark";
 } = {}) {
@@ -93,6 +94,10 @@ async function fixture(page: Page, language: string, { assignedWorkflowId, quest
     ownerAgentId: "builder", projectId: "release", workspacePath: "/workspace",
     status: index === 2 ? "running" : run.status, phase: "created", participants: ["human"],
     agentRuns: [], artifacts: [], decisions: [], collaborationRounds: [], events: [] as RelayEvent[],
+    taskTransfers: transfers && index === 0 ? [{
+      roundId: "transfer", taskId: "ship", kind: "recovery", from: "builder", to: "reviewer",
+      stage: "failed", note: "", result: null, description: "long-path".repeat(100), evidence: ["Check logs"],
+    }] : [],
     workflowRuns: [run], activeWorkflowRunId: run.workflowRunId,
     eventCount: 0, artifactCount: 0, runCount: 0, createdAt: run.startedAt, updatedAt: run.startedAt,
   }));
@@ -518,4 +523,23 @@ test("serial dependency focuses prerequisite, non-owner sees no action, and retr
   await expect(refreshedStep.locator('[data-testid="workflow-attempt"]')).toHaveCount(1);
   await expect(refreshedStep).toContainText("The Agent's run failed.");
   await expect(refreshedStep.getByText("Waiting for the Thread owner to retry or review")).toHaveCount(0);
+});
+
+test("historical Task transfers wrap and reopen after reload", async ({ page }) => {
+  await fixture(page, "en", { transfers: true });
+  await page.goto("/projects/release?task=ship&recordTab=activity");
+  const card = page.locator('details[data-transfer-kind="recovery"]');
+  const summary = card.locator("summary");
+  for (const width of [1600, 375]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.reload();
+    await expect(summary.locator("svg")).toBeVisible({ timeout: 20_000 });
+    await expect(summary).toContainText("Run failed");
+    await expect(card).toHaveCSS("margin-block", "0px");
+    await summary.press("Enter");
+    await expect(card.getByText("Check logs")).toBeVisible();
+    expect(await card.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await summary.press("Space");
+    await expect(card.getByText("Check logs")).toBeHidden();
+  }
 });
