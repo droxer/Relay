@@ -13,7 +13,6 @@ import { HomeLink } from "./HomePanels";
 import { HomeTokenChart } from "./HomeTokenChart";
 
 export interface HomeStatsPanelProps {
-  readyRuntimes: string[];
   tasksHref: string;
   threadsHref: string;
   onOpenTasks: () => void;
@@ -21,7 +20,6 @@ export interface HomeStatsPanelProps {
 }
 
 export function HomeStatsPanel({
-  readyRuntimes,
   tasksHref,
   threadsHref,
   onOpenTasks,
@@ -33,9 +31,6 @@ export function HomeStatsPanel({
   const [period, setPeriod] = useState<HomeStatsPeriod>("week");
   const [runtime, setRuntime] = useState<string>();
   const { data: stats, isLoading, isFetching, isError, refetch } = useHomeStats(period, runtime);
-  const choices = new Set(stats?.runs.runtimes.flatMap(row => row.agent ? [row.agent] : []));
-  for (const agent of readyRuntimes) choices.add(agent);
-  if (runtime) choices.add(runtime);
   const windowLabel = formatStatsWindow(stats?.startDate, stats?.endDate, locale);
 
   const tasksMeta = stats
@@ -64,15 +59,12 @@ export function HomeStatsPanel({
         automation: formatCompact(stats.conversations.automationRuns, locale),
       }));
 
-  const tokensMeta = stats && (
-    <>
-      {stats.tokens.available ? t("home.stats.tokens_meta", {
+  const tokensMeta = stats?.tokens.available
+    ? t("home.stats.tokens_meta", {
         input: formatCompact(stats.tokens.input, locale),
         output: formatCompact(stats.tokens.output, locale),
-      }) : !stats.runs.unreported && t("home.stats.tokens_empty")}
-      {stats.runs.unreported > 0 && <span className="block">{t("home.stats.tokens_unreported", { count: stats.runs.unreported })}</span>}
-    </>
-  );
+      })
+    : stats && !stats.runs.unreported ? t("home.stats.tokens_empty") : null;
 
   const tokenTitle = stats?.tokens.available
     ? t("home.stats.tokens_tooltip", {
@@ -95,6 +87,8 @@ export function HomeStatsPanel({
 
   const threadsLink = { href: threadsHref, onOpen: onOpenThreads };
   const metrics = [
+    { label: t("home.stats.tokens"), value: stats && stats.runs.total > 0 && !stats.runs.reported ? undefined : stats?.tokens.fresh, meta: tokensMeta, title: tokenTitle },
+    { label: t("home.stats.agent_runs"), value: stats?.runs.total, meta: runsMeta, link: threadsLink },
     {
       label: t("home.stats.tasks_completed"),
       value: stats?.tasks.completed,
@@ -102,8 +96,6 @@ export function HomeStatsPanel({
       link: { href: tasksHref, onOpen: onOpenTasks },
     },
     { label: t("home.stats.conversations"), value: stats?.conversations.chats, meta: conversationsMeta, global: true, link: threadsLink },
-    { label: t("home.stats.agent_runs"), value: stats?.runs.total, meta: runsMeta, link: threadsLink },
-    { label: t("home.stats.tokens"), value: stats && stats.runs.total > 0 && !stats.runs.reported ? undefined : stats?.tokens.fresh, meta: tokensMeta, title: tokenTitle },
   ];
 
   return (
@@ -111,8 +103,6 @@ export function HomeStatsPanel({
       <header className="home-stats-heading inline-cluster">
         <h2 className="section-title" id="home-usage-section-title">{t("home.stats.title")}</h2>
         <span className="meta-text tnum">{windowLabel ?? t(`home.stats.period_${stats?.period ?? period}`)}</span>
-      </header>
-      <div className="home-filters inline-cluster">
         <div
           className="home-stats-periods tnum"
           role="group"
@@ -130,18 +120,20 @@ export function HomeStatsPanel({
             </button>
           ))}
         </div>
-        <div className="home-runtime-options inline-cluster" role="group" aria-label="Agent Runtime">
-          {[undefined, ...choices].map(agent => (
-            <button key={agent ?? ""} type="button" className="home-stats-period"
-              aria-pressed={runtime === agent} onClick={() => setRuntime(agent)}>
-              {agent ? runtimeLabel(agent) : t("home.stats.all_runtimes")}
-            </button>
-          ))}
-        </div>
-      </div>
+        {runtime && (
+          <button
+            type="button"
+            className="home-active-filter inline-cluster"
+            aria-label={t("home.stats.clear_filter", { runtime: runtimeLabel(runtime) })}
+            onClick={() => setRuntime(undefined)}
+          >
+            {runtimeLabel(runtime)} <span aria-hidden="true">×</span>
+          </button>
+        )}
+      </header>
       <div data-updating={isFetching && stats ? "true" : undefined} aria-busy={isFetching}>
         {isError ? (
-          <div className="home-stats-error" role="status">
+          <div className="home-card home-stats-error" role="status">
             <span>{t("home.stats.error")}</span>
             <Button type="button" variant="ghost" size="dense" onClick={() => void refetch()}>
               {t("home.plan.retry")}
@@ -149,16 +141,16 @@ export function HomeStatsPanel({
           </div>
         ) : (
           <>
-            <div className="home-stats-row">
-              {isLoading && !stats ? (
-                <span className="sr-only" role="status" aria-live="polite">{t("home.plan.loading")}</span>
-              ) : null}
+            {isLoading && !stats ? (
+              <span className="sr-only" role="status" aria-live="polite">{t("home.plan.loading")}</span>
+            ) : null}
+            <div className="home-card home-stats-strip">
               {metrics.map(({ label, value, meta, link, title, global }) => {
                 const content = (
                   <>
-                    <span className="home-stat-label secondary-label">{label}{global && stats?.runtime ? <small> · {t("home.stats.global")}</small> : null}</span>
+                    <span className="home-stat-label secondary-label">{label}{global && stats?.runtime ? <small>{t("home.stats.global")}</small> : null}</span>
                     {renderValue(value)}
-                    <span className="home-stat-meta tnum meta-text wrap-anywhere">
+                    <span className="home-stat-meta tnum meta-text" title={meta ?? undefined}>
                       {meta ?? (isLoading ? <span className="home-stat-meta-skeleton" aria-hidden="true" /> : null)}
                     </span>
                   </>
@@ -169,7 +161,7 @@ export function HomeStatsPanel({
               })}
             </div>
             <div className="home-usage-charts">
-              <HomeTokenChart tokens={stats?.tokens} isLoading={isLoading} />
+              <HomeTokenChart tokens={stats?.tokens} unreported={stats?.runs.unreported ?? 0} isLoading={isLoading} />
               <HomeRuntimeDistribution rows={stats?.runs.runtimes} runtime={runtime} onSelect={setRuntime} />
             </div>
           </>

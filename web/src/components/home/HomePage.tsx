@@ -7,8 +7,6 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { useProjectWorkflowChoices } from "../../hooks/useProjectWorkflows";
 import { useTeams } from "../../hooks/useTeams";
-import { AGENT_RUNTIME_DISPLAY_ORDER } from "../../lib/agentRuntimeOrder";
-import { isAgentDispatchReady } from "../../lib/agentReadiness";
 import { isUserAgentRoutable } from "../../lib/agentDisplayNames";
 import { agentOnComputer, teamOnComputer, isTeamRoutable } from "../../lib/taskAssignment";
 import { isoToday } from "../../lib/routine";
@@ -25,18 +23,17 @@ import { hrefForRoute, navigateToAppPath, pathForAppState } from "../../lib/appR
 import { computerName, computerId } from "../../lib/createAgent";
 import { labelForExecutor } from "../../lib/agentDisplayNames";
 import type { HomeItem } from "../../lib/homeQueue";
-import { homeProjects, recentlyFinished, runningNow, type HomeProjectRow, type RunningRow } from "../../lib/homeSummary";
+import { homeProjects, runningNow, type HomeProjectRow, type RunningRow } from "../../lib/homeSummary";
 import { taskRef } from "../../lib/taskRef";
 import { formatThreadStamp } from "../../lib/threadStamp";
 import { greetingName, greetingPeriod } from "../../lib/welcomeRecap";
 import type { AgentName } from "relay-core";
 import type { CurrentUser, DaemonNodeMonitorRecord, ProjectListItem, RelaySession, RelayTaskListItem, TasksResponse } from "../../types";
 import { HomeQueue } from "./HomeQueue";
-import { CardHeader, FinishedPanel, HomeLink, ProjectsPanel, RunningPanel } from "./HomePanels";
-import { HomeSetupFocus, HomeSetupPanel } from "./HomeSetupPanel";
+import { CardHeader, HomeLink, ProjectsPanel, RunningPanel } from "./HomePanels";
+import { HomeSetupFocus } from "./HomeSetupPanel";
 import { HomeStatsPanel } from "./HomeStatsPanel";
 import type { HomeSetupProgress } from "../../lib/onboarding";
-import { homeSetup } from "../../lib/homeSetup";
 import { useHomeActions } from "./useHomeActions";
 
 export interface HomePageProps {
@@ -107,11 +104,6 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
     const awaitingDecision = new Set(items.flatMap(item => item.kind === "permission" ? [item.session.id] : []));
     return runningNow(sessions, nodes, userId).filter(row => !awaitingDecision.has(row.session.id));
   }, [items, nodes, sessions, userId]);
-  const readyRuntimes = AGENT_RUNTIME_DISPLAY_ORDER.filter(runtime => nodes.some(node =>
-    node.userId === userId && node.online && !node.stale && !node.retiredAt && isAgentDispatchReady(node, runtime)));
-  const setup = useMemo(() => homeSetup(nodes, agents, userId), [agents, nodes, userId]);
-  const finished = useMemo(() => recentlyFinished(tasks, userId), [tasks, userId]);
-
   const locale = i18n.resolvedLanguage ?? "en";
   const todayFormatted = useMemo(
     () => new Date(now).toLocaleDateString(locale, { weekday: "short", month: "short", day: "numeric" }),
@@ -219,6 +211,13 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
 
           <section id="home-work-section" aria-labelledby="home-work-section-title" tabIndex={-1}>
             <h2 className="section-title" id="home-work-section-title">{t("home.work")}</h2>
+            {dataStatus === "ready" && hasJumpLinks ? (
+              <nav className="home-mobile-context" aria-label={t("home.plan.jump_to")}>
+                {upcoming.length ? <a href="#home-upcoming-title">{t("home.plan.upcoming_jump", { count: upcoming.length })}</a> : null}
+                {readyRest.length ? <a href="#home-ready-title">{t("home.plan.ready_jump", { count: readyRest.length })}</a> : null}
+                {blockers.length ? <a href="#home-blockers-title">{t("home.plan.blockers_jump", { count: blockers.length })}</a> : null}
+              </nav>
+            ) : undefined}
             {dataStatus === "error" ? (
               <div className="home-card home-data-state" role="alert">
                 <p>{t("home.plan.error_detail")}</p>
@@ -246,13 +245,6 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
                         onOpenAll={() => void navigateToAppPath(hrefForRoute("main"))}
                       />
                     ) : null}
-                    contextLinks={hasJumpLinks ? (
-                      <nav className="home-mobile-context" aria-label={t("home.plan.jump_to")}>
-                        {upcoming.length ? <a href="#home-upcoming-title">{t("home.plan.upcoming_jump", { count: upcoming.length })}</a> : null}
-                        {readyRest.length ? <a href="#home-ready-title">{t("home.plan.ready_jump", { count: readyRest.length })}</a> : null}
-                        {blockers.length ? <a href="#home-blockers-title">{t("home.plan.blockers_jump", { count: blockers.length })}</a> : null}
-                      </nav>
-                    ) : undefined}
                     readyFocus={setupProgress
                       ? <HomeSetupFocus progress={setupProgress} onOpen={onOpenOnboarding} />
                       : readyFocus ? <ReadyTask key={readyFocus.id} task={readyFocus} onStart={actions.startTask} href={taskPath(readyFocus.id)} onOpen={() => onOpenTaskRecord(readyFocus.id)} focus /> : undefined}
@@ -268,7 +260,6 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
                 </div>
 
                 <div className="home-slot-stack">
-                  <h3 className="home-group-title">{t("home.planning")}</h3>
                   <section className="home-card" aria-labelledby="home-ready-title">
                     <CardHeader
                       id="home-ready-title"
@@ -304,7 +295,6 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
                   ) : null}
                 </div>
                 <div className="home-context">
-                  <h3 className="home-group-title">{t("home.context")}</h3>
                   <ProjectsPanel
                     rows={projectRows}
                     nextLabel={nextLabel}
@@ -314,25 +304,11 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
                     onOpenAll={() => void navigateToAppPath(hrefForRoute("projects"))}
                     onNewProject={() => void navigateToAppPath(hrefForRoute("projects"))}
                   />
-                  {finished.length > 0 ? <FinishedPanel
-                    tasks={finished}
-                    sinceLabel={sinceLabel}
-                    hrefFor={(task) => taskPath(task.id)}
-                    onOpen={(task) => onOpenTaskRecord(task.id)}
-                  /> : null}
-                  <HomeSetupPanel
-                    setup={setup}
-                    computersHref={hrefForRoute("computers")}
-                    agentsHref={hrefForRoute("agents")}
-                    onOpenComputers={() => void navigateToAppPath(hrefForRoute("computers"))}
-                    onOpenAgents={() => void navigateToAppPath(hrefForRoute("agents"))}
-                  />
                 </div>
               </div>
             )}
           </section>
           <HomeStatsPanel
-            readyRuntimes={readyRuntimes}
             tasksHref={tasksPath()}
             threadsHref={hrefForRoute("main")}
             onOpenTasks={() => void navigateToAppPath(tasksPath())}

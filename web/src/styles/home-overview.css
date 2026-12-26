@@ -2,13 +2,21 @@
 
 /* ── Personal stats ────────────────────────────────────────────────── */
 
+.home-sections {
+  width: fit-content;
+  gap: 0;
+  border-radius: var(--r-full);
+  background: var(--control-fill);
+}
+
 .home-sections a {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--sp-2) var(--sp-4);
-  border: var(--hairline);
-  border-radius: var(--r-2);
+  min-height: var(--control-h-xs);
+  padding-inline: var(--sp-3);
+  white-space: nowrap;
+  border-radius: inherit;
   color: var(--ink-1);
   font: var(--type-label);
   text-decoration: none;
@@ -19,29 +27,19 @@ button.home-runtime-row:hover {
   background: var(--row-hover);
 }
 
-.home-context,
 .home-usage-charts {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
   gap: var(--sp-4);
-  align-items: start;
+  align-items: stretch;
 }
 
 .home-context {
   grid-column: 1 / -1;
-  grid-template-columns: repeat(auto-fit, minmax(28%, 1fr));
-}
-
-.home-group-title {
-  grid-column: 1 / -1;
-  margin: 0;
-  color: var(--ink-2);
-  font: var(--type-label);
 }
 
 .home-stats-heading,
 .home-runtime-name {
-  justify-content: space-between;
   flex-wrap: wrap;
 }
 
@@ -51,22 +49,25 @@ button.home-runtime-row:hover {
   border-top: var(--hairline);
 }
 
-.home-filters,
 .home-board {
   margin-block-start: var(--sp-4);
 }
 
-.home-runtime-options {
-  min-width: 0;
-  overflow-x: auto;
-  padding: var(--sp-1);
-}
-
-.home-runtime-options button {
-  flex-shrink: 0;
+.home-active-filter {
+  min-height: var(--control-h-xs);
+  padding-inline: var(--sp-3);
   border: var(--hairline);
   border-radius: var(--r-full);
+  background: var(--control-fill);
+  color: var(--ink-1);
+  font: var(--type-meta);
+  cursor: pointer;
 }
+
+.home-runtime-row:last-child { border-bottom: 0; }
+.home-runtime-tokens { margin-inline-start: auto; color: var(--ink-1); }
+.home-runtime-coverage,
+.home-stat-label small { color: var(--ink-4); }
 
 .home-runtime-row {
   display: grid;
@@ -85,7 +86,7 @@ button.home-runtime-row { cursor: pointer; }
 
 .home-runtime-row[aria-pressed="true"] {
   background: var(--control-fill);
-  box-shadow: inset var(--sp-1) 0 var(--home-data-hue);
+  box-shadow: inset 3px 0 var(--home-data-hue);
 }
 
 .home-runtime-track {
@@ -109,12 +110,15 @@ button.home-runtime-row { cursor: pointer; }
     forced-color-adjust: none;
   }
 
+  .home-active-filter,
   .home-runtime-row[aria-pressed="true"] {
     border: var(--stroke-w) solid Highlight;
   }
 }
 
 .home-stats-periods {
+  order: 1;
+  margin-inline-start: auto;
   display: inline-flex;
   align-items: center;
   gap: var(--sp-0-5);
@@ -151,10 +155,9 @@ button.home-runtime-row { cursor: pointer; }
   box-shadow: inset 0 -2px 0 var(--signature);
 }
 
-.home-stats-row {
+.home-stats-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--sp-2);
   margin-block: var(--sp-3);
   transition: opacity var(--t-fast) var(--ease);
 }
@@ -169,12 +172,23 @@ button.home-runtime-row { cursor: pointer; }
   gap: var(--sp-2);
   min-width: 0;
   padding: var(--sp-3);
-  border: var(--hairline);
-  background: var(--surface-1);
-  border-radius: var(--r-2);
   color: inherit;
   text-decoration: none;
 }
+
+.home-stat + .home-stat {
+  border-inline-start: var(--hairline-soft);
+}
+
+.home-stat-label,
+.home-stat-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-height: 1lh;
+}
+
+.home-stat-label small { margin-inline-start: var(--sp-1); }
 
 a.home-stat:hover {
   background: var(--row-hover);
@@ -215,9 +229,10 @@ a.home-stat:hover .home-stat-label {
 }
 
 .home-stats-error {
-  display: flex;
-  align-items: center;
+  margin-block: var(--sp-3);
+  flex-direction: row;
   justify-content: space-between;
+  align-items: center;
   gap: var(--sp-3);
   padding: var(--sp-3) var(--sp-5);
   color: var(--ink-3);

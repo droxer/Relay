@@ -2,25 +2,30 @@
 @import "./home-activity.css";
 @import "./home-runs.css";
 
-/* ── Narrow container (<= 900px): stacked panels ────────────────────── */
-
 .home-mobile-context { display: none; }
 
-@container (max-width: 900px) {
-  .home-context,
+@container (max-width: 920px) {
   .home-usage-charts,
   .home-board {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .home-stats-row {
+  .home-stats-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .home-stat:nth-child(3) {
+    border-inline-start: 0;
+  }
+
+  .home-stat:nth-child(n + 3) {
+    border-top: var(--hairline-soft);
   }
 
   .home-mobile-context {
     display: flex;
     gap: var(--sp-2);
-    padding: var(--sp-3) var(--sp-5) 0;
+    padding-block-start: var(--sp-2);
     overflow-x: auto;
     scrollbar-width: none;
   }
@@ -60,7 +65,11 @@
 
 /* ── Touch targets (<= 820px) ────────────────────────────────────────── */
 
-@media (max-width: 820px) {
+@media (max-width: 820px), (pointer: coarse) {
+  .home-body {
+    padding: var(--sp-3) var(--sp-4) var(--sp-6);
+  }
+
   .home-page button:not(.home-chart-col) {
     min-height: var(--touch-target);
     min-width: var(--touch-target);
@@ -69,28 +78,6 @@
   .home-sections a,
   a.home-brief-status {
     min-height: var(--touch-target);
-  }
-
-  .home-page .home-stats-period {
-    padding-inline: var(--sp-1);
-  }
-
-  .home-chart-main {
-    overflow-x: auto;
-    padding-block: var(--sp-1);
-  }
-
-  .home-chart-plot,
-  .home-chart-xaxis {
-    min-width: calc(var(--home-buckets) * (var(--touch-target) + var(--sp-1)));
-  }
-
-  .home-chart-yaxis {
-    margin-block-start: var(--sp-1);
-  }
-
-  .home-page .home-chart-col:focus-visible {
-    outline-offset: calc(-1 * var(--sp-1));
   }
 
   .home-card-header .home-link {
@@ -105,28 +92,30 @@
   }
 }
 
-@container (max-width: 640px) {
-  .home-canvas > .page-header,
-  .home-filters {
+@container (max-width: 600px) {
+  .home-canvas > .page-header {
+    flex-direction: column;
+    align-items: start;
+  }
+
+  .home-stats-periods {
+    order: 0;
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .home-stats-period {
+    padding-inline: 0;
+  }
+
+  .home-stat { padding-inline: var(--sp-2); }
+
+  .home-chart-card .home-card-header {
     flex-direction: column;
     align-items: stretch;
   }
 
-  .home-sections {
-    display: grid;
-    width: 100%;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .home-stats-periods {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-/* ── Narrow phone (<= 480px): full-width segmented toggle & compact grid ─ */
-
-@container (max-width: 480px) {
   .home-board,
   .home-slot-stack {
     gap: var(--sp-3);
@@ -138,18 +127,12 @@
 
   .home-chart-axis[data-wide="true"]:not([data-narrow="true"]) {
     visibility: hidden;
+    overflow: clip;
   }
 
   .home-chart-axis[data-narrow="true"] {
     visibility: visible;
-  }
-}
-
-/* ── Phone (<= 640px) ────────────────────────────────────────────────── */
-
-@media (max-width: 640px) {
-  .home-body {
-    padding: var(--sp-3) var(--sp-4) var(--sp-6);
+    overflow: visible;
   }
 
   .home-canvas > .page-header {
@@ -167,8 +150,7 @@
   .home-blocker-row,
   .home-project,
   .home-run,
-  .home-finished-row,
-  .home-mobile-context {
+  .home-clear {
     padding-inline: var(--sp-4);
   }
 
@@ -177,8 +159,7 @@
   }
 
   .home-item {
-    position: relative;
-    grid-template-columns: var(--icon-lg) minmax(0, 1fr);
+    grid-template-columns: var(--icon-lg) minmax(0, 1fr) auto;
     gap: var(--sp-2);
     padding: var(--sp-3) var(--sp-4);
   }
@@ -189,15 +170,20 @@
     margin-top: var(--sp-0-5);
   }
 
-  .home-item .home-item-title {
-    padding-inline-end: var(--touch-target);
+  .home-item-meta {
+    flex-wrap: wrap;
+    block-size: auto;
+    overflow: visible;
+    white-space: normal;
   }
 
-  .home-item-trail {
-    position: absolute;
-    top: var(--sp-2);
-    inset-inline-end: var(--sp-2);
+  .home-item-meta > span {
+    max-width: 100%;
+    overflow: visible;
+    overflow-wrap: anywhere;
   }
+
+  .home-item-trail { align-self: start; }
 
   .home-item-trail .home-snooze {
     min-width: var(--touch-target);

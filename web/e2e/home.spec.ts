@@ -128,7 +128,11 @@ async function serve(page: Page, theme: Theme, onboarding: Record<string, string
           cacheRead: 12000 * multiplier,
           cache: 12000 * multiplier,
           total: 152000 * multiplier,
-          daily: period === "today" ? [
+          daily: period === "30d" ? Array.from({ length: 30 }, (_, i) => ({
+            date: isoDay(new Date(now - (29 - i) * 86400000)), fresh: i < 20 ? 9000 : 10000,
+            input: i < 20 ? 6000 : 6200, output: i < 20 ? 3000 : 3800,
+            cacheWrite: 0, cacheRead: 800, cache: 800, total: i < 20 ? 9800 : 10800,
+          })) : period === "today" ? [
             { date: todayIso, fresh: 140000, input: 91000, output: 49000, cacheWrite: 0, cacheRead: 12000, cache: 12000, total: 152000 },
           ] : [
             { date: yesterdayIso, fresh: 50000 * multiplier, input: 32000 * multiplier, output: 18000 * multiplier, cacheWrite: 0, cacheRead: 4000 * multiplier, cache: 4000 * multiplier, total: 54000 * multiplier },
@@ -294,13 +298,17 @@ for (const theme of ["dark", "light"] as const) {
     await expect(queue(page).locator(".home-section-count").first()).toHaveText("8");
     await expect(queue(page).getByRole("button", { name: /^All/ })).toHaveCount(0);
     await expect(page.getByRole("region", { name: "My tasks" })).toHaveCount(0);
-    // Your setup speaks up because a computer is offline, naming only what cannot work.
-    const setup = page.getByRole("region", { name: "Your setup" });
-    await expect(setup.getByRole("link", { name: /1 of 2 computers online/ })).toHaveAttribute("href", "/computers");
-    await expect(setup).toContainText("studio-linux offline");
-    await expect(setup.getByRole("link", { name: /1 of 1 agents ready/ })).not.toContainText("unavailable");
-    // Review work stays in the queue, not also under Recently completed.
-    await expect(page.getByRole("region", { name: "Recently completed" })).not.toContainText("Add retry budget");
+    await expect(page.getByRole("region", { name: "Your setup" })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Recently completed" })).toHaveCount(0);
+    const tops = await page.locator(".home-slot-stack > .home-card:first-child").evaluateAll(
+      cards => cards.map(card => card.getBoundingClientRect().top),
+    );
+    expect(tops).toHaveLength(2);
+    expect(tops[0]).toBe(tops[1]);
+    await expect(page.locator(".home-page")).toHaveCSS("background-color",
+      theme === "light" ? "rgb(243, 242, 239)" : "rgb(14, 14, 17)");
+    await expect(page.locator(".home-stats-strip")).toHaveCSS("background-color",
+      theme === "light" ? "rgb(255, 255, 255)" : "rgb(23, 23, 28)");
     await page.screenshot({ path: testInfo.outputPath(`home-${theme}.png`), fullPage: true });
   });
 }
@@ -392,19 +400,25 @@ test("stacks into one column on a phone", async ({ page }, testInfo) => {
 
   await expect(page.getByRole("region", { name: "Running now" })).toHaveCount(0);
   await expect(queue(page).getByRole("button", { name: "Open thread", exact: true })).toBeInViewport({ ratio: 1 });
+  const first = queue(page).locator(".home-item").first();
+  await expect(first.locator(".home-item-meta")).toContainText("Atlas");
+  await expect(first.locator(".home-item-trail")).toHaveCSS("position", "static");
+  expect(await first.locator(".home-item-meta").evaluate(meta =>
+    meta.scrollHeight <= meta.clientHeight && Array.from(meta.children).every(field => field.scrollWidth <= field.clientWidth),
+  )).toBe(true);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   await page.screenshot({ path: testInfo.outputPath("home-phone.png"), fullPage: true });
 });
 
-for (const width of [320, 1440]) {
+for (const width of [320, 768, 1440]) {
   test(`usage filters and distribution stay in sync at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });
     await serve(page, width === 320 ? "dark" : "light");
     await page.goto("/home");
     const usage = page.getByRole("region", { name: "Usage statistics" });
     const chart = usage.getByRole("region", { name: "Token usage over time" });
-    const runtime = usage.getByRole("group", { name: "Agent Runtime" });
+    await expect(usage.locator(".home-runtime-options")).toHaveCount(0);
     const distribution = usage.getByRole("region", { name: "By Agent Runtime" });
     await expect(chart).toBeVisible();
     await page.getByRole("link", { name: "Usage statistics" }).click();
@@ -412,30 +426,109 @@ for (const width of [320, 1440]) {
     await expect(usage.getByRole("link", { name: /Agent runs.*8/ })).toBeVisible();
     await usage.getByRole("button", { name: "30 days" }).click();
     await expect(usage.getByRole("link", { name: /Tasks completed.*6/ })).toBeVisible();
+    const bars = chart.locator(".home-chart-bars");
+    await expect(bars.getByRole("button")).toHaveCount(30);
+    await bars.scrollIntoViewIfNeeded();
+    expect(await chart.locator(".home-chart-main").evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+    const rows = await usage.locator(".home-stat").evaluateAll(cells => cells.map(el => el.getBoundingClientRect().top));
+    expect(new Set(rows).size).toBe(width === 1440 ? 1 : 2);
+    const box = (await bars.boundingBox())!;
+    const header = chart.locator(".home-card-header");
+    const height = (await header.boundingBox())!.height;
+    await page.mouse.move(box.x + 1, box.y + 10);
+    await page.mouse.down();
+    await expect(bars.getByRole("button").first()).toHaveAttribute("aria-pressed", "true");
+    await page.mouse.move(box.x + box.width - 1, box.y + 10);
+    await page.mouse.up();
+    await expect(bars.getByRole("button").last()).toHaveAttribute("aria-pressed", "true");
+    expect((await header.boundingBox())!.height).toBe(height);
+    if (width === 1440) expect((await chart.boundingBox())!.height).toBe((await distribution.boundingBox())!.height);
     await usage.getByRole("button", { name: "Today" }).press("Enter");
     await expect(chart.getByRole("button")).toHaveCount(1);
+    expect((await chart.locator(".home-chart-bar").boundingBox())!.width).toBeLessThanOrEqual(48);
     const pi = distribution.getByRole("button", { name: /^Pi/ });
     await expect(pi).toContainText("0 of 1 reported usage");
     await pi.click();
-    await expect(runtime.getByRole("button", { name: "Pi" })).toHaveAttribute("aria-pressed", "true");
+    await expect(pi).toHaveAttribute("aria-pressed", "true");
     await expect(chart).toContainText("No token usage recorded");
+    await expect(chart.locator(".home-chart-footer")).toHaveText("1 run didn’t report usage");
+    await expect(usage.locator(".home-stat").first()).toContainText("—");
+    await expect(usage.locator(".home-stats-strip")).not.toContainText("didn’t report");
     await expect(usage.locator(".home-stat-label small")).toHaveCount(2);
     await expect(distribution.getByRole("button")).toHaveCount(2);
     await pi.click();
     await expect(chart.locator(".home-chart-bar")).toHaveCount(1);
-    await runtime.getByRole("button", { name: "Claude" }).press("Space");
+    await distribution.getByRole("button", { name: /^Claude/ }).press("Space");
     await expect(distribution.getByRole("button", { name: /^Claude/ })).toHaveAttribute("aria-pressed", "true");
     await expect(usage.getByRole("link", { name: /Agent runs.*7/ })).toBeVisible();
-    await runtime.getByRole("button", { name: "All runtimes" }).click();
+    const chip = usage.getByRole("button", { name: "Clear Claude filter" });
+    if (width === 320) {
+      const periods = (await usage.locator(".home-stats-periods").boundingBox())!;
+      expect((await chip.boundingBox())!.y).toBeGreaterThanOrEqual(periods.y + periods.height);
+    }
+    await chip.click();
+    await expect(chip).toHaveCount(0);
     await expect(usage.locator(".home-stat-label small")).toHaveCount(0);
     if (width === 320) {
-      const targets = page.locator(".home-sections a, .home-filters button, .home-chart-col, .home-runtime-row");
+      const targets = page.locator(".home-sections a, .home-stats-heading button, .home-chart-col, .home-runtime-row");
       expect(await targets.evaluateAll(nodes => nodes.every(node => node.getBoundingClientRect().height >= 44 && node.getBoundingClientRect().width >= 44))).toBe(true);
     }
     expect(await page.locator(".home-body").evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
     await usage.screenshot({ path: testInfo.outputPath("usage.png") });
   });
 }
+
+test.describe("touch usage", () => {
+  test.use({ hasTouch: true, viewport: { width: 375, height: 812 } });
+
+  test("a tap keeps the selected day visible in high contrast", async ({ page }) => {
+    await page.emulateMedia({ contrast: "more" });
+    await serve(page, "dark", SET_UP, "zh-TW");
+    await page.goto("/home");
+    const columns = page.locator(".home-chart-col");
+    await expect(columns).toHaveCount(2);
+    await columns.last().tap();
+    await expect(columns.last()).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".home-chart-card .home-card-note")).toHaveText(
+      (await columns.last().getAttribute("aria-label"))!,
+    );
+    await expect(columns.last().locator(".home-chart-bar")).not.toHaveCSS("box-shadow", "none");
+    await expect(columns.first().locator(".home-chart-bar")).toHaveCSS("opacity", "0.35");
+    await page.locator(".home-runtime-row").first().tap();
+    await expect(page.locator(".home-active-filter")).toHaveAccessibleName("清除 Claude 篩選");
+  });
+});
+
+test("all-time monthly labels fit a narrow Chinese chart", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await serve(page, "light", SET_UP, "zh-CN");
+  await page.route("**/home/stats?*", async route => {
+    if (new URL(route.request().url()).searchParams.get("period") !== "all") return route.fallback();
+    const daily = Array.from({ length: 120 }, (_, i) => ({
+      date: isoDay(new Date(2017, i, 1)), fresh: 90000, input: 60000, output: 30000,
+      cacheRead: 0, cacheWrite: 0, cache: 0, total: 90000,
+    }));
+    await route.fulfill({ json: {
+      period: "all", startDate: null, endDate: "2026-12-31", timeZone: "UTC",
+      tasks: { completed: 0, created: 0, open: 0, inProgress: 0 },
+      conversations: { total: 120, chats: 120, projectChats: 120, standaloneChats: 0, taskRuns: 0, automationRuns: 0 },
+      runs: { total: 120, reported: 120, unreported: 0, runtimes: [
+        { agent: "claude", runs: 120, reportedRuns: 120, fresh: 10800000 },
+      ] },
+      tokens: { available: true, bucketSize: "month", daily, fresh: 10800000, input: 7200000, output: 3600000,
+        cacheRead: 0, cacheWrite: 0, cache: 0, total: 10800000, unreportedRuns: [] },
+    } });
+  });
+  await page.goto("/home");
+  await page.locator(".home-stats-period").last().click();
+  await expect(page.locator(".home-chart-col")).toHaveCount(120);
+  await expect(page.locator(".home-chart-axis:visible").last()).toHaveText("2026年12月");
+  // WebKit rounds scrollWidth up when 120 fractional columns end half a pixel past the plot.
+  const main = page.locator(".home-chart-main");
+  await expect(main).toHaveCSS("overflow-x", "visible");
+  expect(await main.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  expect(await page.locator(".home-body").evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+});
 
 test("usage can retry independently of work", async ({ page }) => {
   await serve(page, "light");
@@ -532,7 +625,7 @@ test("reveals all ready work without leaving Home", async ({page}) => {
  await expect(panel.locator(".home-ready-row")).toHaveCount(3);
 });
 
-test("phone users can jump to Upcoming immediately after the recommendation", async ({page}) => {
+test("phone users can jump to Upcoming before the queue", async ({page}) => {
  await serve(page,"dark");await page.setViewportSize({width:375,height:812});await page.goto("/home");
  const link=page.getByRole("navigation",{name:"Jump to your work"}).getByRole("link",{name:/Upcoming/});
  await expect(link).toBeVisible();
@@ -718,13 +811,21 @@ test("Chinese usage stays independent while loading, switching and showing an em
   await expect(page.getByRole("region", { name: "事项", exact: true })).toContainText("下一步");
   await expect(usage.locator(".home-stat-skeleton")).toHaveCount(4);
   showWeek();
-  await expect(usage).toContainText("1 次运行未上报用量");
+  await expect(usage.locator(".home-chart-footer")).toContainText("1 次运行未上报用量");
   await expect(usage).toContainText("已上报 0/1 次");
+  if (await page.evaluate(() => CSS.supports("forced-color-adjust", "none"))) {
+    await expect(usage.locator(".home-runtime-track > span").first()).toHaveCSS("forced-color-adjust", "none");
+    await expect(usage.locator(".home-chart-bar").first()).toHaveCSS("forced-color-adjust", "none");
+  }
+  await usage.locator(".home-runtime-row").first().click();
+  const chip = usage.getByRole("button", { name: "清除 Claude 筛选" });
+  await expect(chip).toHaveCSS("border-style", "solid");
+  await chip.click();
   await usage.getByRole("button", { name: "全部", exact: true }).click();
   await expect(usage.locator('[data-updating="true"] .home-chart-bar')).toHaveCount(2);
   showAll();
   await expect(usage).toContainText("此期间暂无运行");
-  await expect(usage.getByRole("button", { name: "Codex" })).toBeVisible();
+  await expect(usage.locator(".home-runtime-row, .home-active-filter")).toHaveCount(0);
   await expect(usage.getByRole("button", { name: "OpenCode" })).toHaveCount(0);
   await expect(usage.locator(".home-chart-baseline")).toBeVisible();
   await expect(usage.locator(".home-stat-value")).toHaveText(["0", "0", "0", "0"]);
