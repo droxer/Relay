@@ -10,7 +10,7 @@ import { ActionFollowUp, ActionRemove, ICON } from "../icons";
 const MAX_RECIPIENT_PILLS = 2;
 
 /** Future instructions stay on the composer; inspecting them never changes their schedule. */
-export function MessageQueue({ messages, running, chat, discussionPaused, pending, paused, waiting, sending, error, recipients = {}, removedAt, onUndo, onResume, onSteer, onEdit, onRemove }: {
+export function MessageQueue({ messages, running, chat, discussionPaused, pending, paused, waiting, sending, error, recipients = {}, removedAt, onUndo, onResume, onSteer, onEdit, onRevise, onRemove }: {
   messages: readonly QueuedMessage[];
   running: boolean;
   chat?: boolean;
@@ -26,6 +26,7 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
   onResume?: () => void;
   onSteer: (id: string) => void;
   onEdit: (id: string) => void;
+  onRevise?: (id: string, text: string, revision: number) => Promise<boolean>;
   onRemove: (id: string) => void;
 }) {
   const { t } = useTranslation();
@@ -50,7 +51,7 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
     <section className="message-queue" data-chat={chat || undefined} aria-label={t("queue.title", { count: messages.length })}>
       {messages.length > 0 ? <div className="message-queue-status" role="status">
         <span>{t(status, { count: messages.length })}</span>
-        {paused ? <Button type="button" size="xs" variant="ghost" disabled={pending} onClick={onResume}>{t("queue.resume")}</Button> : null}
+        {paused && messages.some(message => !message.deliveryUnknown) ? <Button type="button" size="xs" variant="ghost" disabled={pending} onClick={onResume}>{t("queue.resume")}</Button> : null}
       </div> : null}
       {running && !chat && messages.length > 0 && !sending ? (
         <p className="message-queue-guidance">{t("queue.guidance")}</p>
@@ -114,7 +115,12 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
                 </button>
               </div>
               <div className="message-queue-actions flex items-center gap-(--sp-1)">
-                {!chat && <Button type="button" size="xs" variant="ghost"
+                {message.deliveryUnknown ? <>
+                  <span className="message-queue-held">{t("queue.uncertain")}</span>
+                  <Button type="button" size="xs" variant="ghost" disabled={pending || !!sending}
+                    aria-label={t("queue.retry_item", { number: index + 1 })}
+                    onClick={() => onSteer(message.id)}>{t("queue.retry")}</Button>
+                </> : !chat && <Button type="button" size="xs" variant="ghost"
                   tooltip={running ? t("queue.steer_hint") : undefined}
                   aria-label={t(running ? "queue.steer_item" : "queue.send_item", { number: index + 1 })}
                   disabled={pending || !!sending} onClick={() => onSteer(message.id)}>
@@ -131,13 +137,46 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
                   <p translate="no">{recipientIds.map(id => recipients[id]?.name ?? t("queue.recipient_unavailable")).join(t("queue.recipient_separator"))}</p>
                 )}
                 <p dir="auto">{displayText || message.text}</p>
-                <Button type="button" size="xs" variant="ghost" aria-label={t("queue.edit_item", { number: index + 1 })}
-                  disabled={pending || sending === message.id} onClick={() => onEdit(message.id)}>{t("queue.move_to_draft")}</Button>
+                {!message.deliveryUnknown && (recipientIds.length ? (
+                  <AddressedEditor key={message.id} message={message} onRevise={onRevise}
+                    disabled={!!pending || sending === message.id} />
+                ) : (
+                  <Button type="button" size="xs" variant="ghost" aria-label={t("queue.edit_item", { number: index + 1 })}
+                    disabled={pending || sending === message.id} onClick={() => onEdit(message.id)}>{t("queue.move_to_draft")}</Button>
+                ))}
               </div> : null}
             </li>
           );
         })}
       </ol>
     </section>
+  );
+}
+
+function AddressedEditor({ message, disabled, onRevise }: {
+  message: QueuedMessage;
+  disabled: boolean;
+  onRevise?: (id: string, text: string, revision: number) => Promise<boolean>;
+}) {
+  const { t } = useTranslation();
+  const [draft, setDraft] = useState<{ text: string; revision: number } | null>(null);
+  if (!onRevise) return null;
+  if (!draft) return (
+    <Button type="button" size="xs" variant="ghost" disabled={disabled}
+      onClick={() => setDraft({ text: message.text, revision: message.revision ?? 0 })}>{t("queue.edit")}</Button>
+  );
+  const stale = draft.revision !== (message.revision ?? 0);
+  return (
+    <div className="message-queue-editor" onKeyDown={event => event.stopPropagation()}>
+      <textarea rows={3} aria-label={t("queue.edit")} value={draft.text} disabled={disabled}
+        onChange={event => setDraft({ ...draft, text: event.target.value })} />
+      {stale && <p role="alert">{t("queue.errors.changed")}</p>}
+      <Button type="button" size="xs" disabled={disabled || stale || !draft.text.trim()}
+        onClick={async () => {
+          if (await onRevise(message.id, draft.text, draft.revision)) setDraft(null);
+        }}>{t("queue.save")}</Button>
+      <Button type="button" size="xs" variant="ghost" disabled={disabled}
+        onClick={() => setDraft(null)}>{t("queue.cancel")}</Button>
+    </div>
   );
 }

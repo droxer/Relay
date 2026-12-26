@@ -3,7 +3,7 @@ import type { RelaySession } from "../types.js";
 
 /** A persisted text follow-up awaiting the thread's next round. */
 export type QueueAddress = { addressAgentIds?: string[]; addressTeamId?: string };
-export type QueuedMessage = { id: string; text: string } & QueueAddress;
+export type QueuedMessage = ThreadMessageQueue["messages"][number];
 export type QueueRecipient = {
   name: string;
   profileImageUrl?: string | null;

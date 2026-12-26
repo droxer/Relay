@@ -630,6 +630,16 @@ def test_queue_preserves_selected_team_and_rejects_invalid_addressing(monkeypatc
                                          "addressTeamId": team["id"]})
         assert response.status_code == 200, response.text
         assert response.json()["messages"][0]["addressTeamId"] == team["id"]
+        update = {"action": "revise", "id": "q_team", "text": "New instructions", "revision": 0}
+        edited = client.post(path, json={**update, "addressAgentIds": [solo["id"]]})
+        assert edited.json()["messages"] == [{
+            "id": "q_team", "text": "New instructions", "addressTeamId": team["id"], "revision": 1,
+        }]
+        assert client.post(path, json={**update, "text": "Stale edit"}).status_code == 409
+        assert client.post(path, json={**update, "text": " "}).status_code == 400
+        replay = client.post(path, json={"action": "enqueue", "id": "q_team", "text": "Continue",
+                                        "addressTeamId": team["id"]})
+        assert replay.json()["messages"] == edited.json()["messages"]
         app.state.session_store.append_event(tid, relay_event("session.status", tid, {"status": "completed", "phase": "done"}))
         asyncio.run(ThreadQueueDispatcher(app.state.context).dispatch(tid))
         after = app.state.session_store.get_session(tid)

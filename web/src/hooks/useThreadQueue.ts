@@ -22,7 +22,7 @@ type QueueChange = {
   action: string;
   id?: string;
   text?: string;
-  address?: QueueAddress;
+  address?: QueueAddress & { revision?: number };
 };
 const ACTIVE_QUEUE_POLL_MS = 1_000;
 const EMPTY_RUNNING_QUEUE_POLL_MS = 5_000;
@@ -97,7 +97,7 @@ export function useThreadQueue({ queueKey, threadId, running, awaitsPerson, comp
     return () => { activeKey.current = undefined; };
   }, [queueKey]);
   const change = useCallback(async (
-    action: string, id?: string, text?: string, address?: QueueAddress, onError?: (error: unknown) => void,
+    action: string, id?: string, text?: string, address?: QueueChange["address"], onError?: (error: unknown) => void,
   ) => {
     // The account's mutation cache owns the lock, so navigating away and back
     // to this Thread cannot start a second write while its first is pending.
@@ -189,8 +189,10 @@ export function useThreadQueue({ queueKey, threadId, running, awaitsPerson, comp
     composer.setText(draft ? `${draft}\n\n${message.text}` : message.text);
     composer.focus();
   }, [state.messages, composerRef, change, queueKey]);
+  const revise = useCallback((id: string, text: string, revision: number) =>
+    change("revise", id, text, { revision }), [change]);
   const steer = useCallback(async (id: string) => { await change(running ? "steer" : "promote", id); }, [change, running]);
-  return { messages: state.messages, enqueue, messageRetry, steer, edit, remove,
+  return { messages: state.messages, enqueue, messageRetry, steer, edit, revise, remove,
     removedAt: state.removed?.removedAt, undoRemove,
     pending, paused: state.paused, sending: outgoingMessageId(state), waiting: awaitsPerson && !running,
     error: error ? t(error) : state.error ? t(state.error === "live_delivery_unknown" ? "queue.errors.live_delivery_unknown" : "queue.errors.dispatch") : query.isError ? t("queue.errors.unavailable") : null,
