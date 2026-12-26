@@ -157,7 +157,7 @@
     "thread_computer_required": "请先选择一台在线电脑，再开始此对话。",
     "agent_not_ready": "{{agent}} 未就绪。请选择其他智能体或稍后再试。",
     "workspace_unavailable": "{{agent}} 无法加入此对话，因为它无法访问该对话的工作区。请用此智能体新建对话，或将其部署到兼容的电脑。",
-    "capacity_exhausted": "{{agent}} 正在执行其他任务。请等待其完成后再发送。",
+    "capacity_exhausted": "{{agent}} 所在的电脑已达到并发运行上限。请等待任一任务结束后重新发送。",
     "node_offline": "{{agent}} 所在的电脑已离线。请重新连接后再发送。",
     "executor_not_ready": "{{agent}} 在其电脑上尚未就绪。请稍后重试。",
     "agent_configuration_pending": "{{agent}} 仍在配置中。配置完成后请重试。",
