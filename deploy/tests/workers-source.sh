@@ -6,6 +6,8 @@ TESTS_DIR=$(cd "$(dirname "$0")" && pwd)
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/source/deploy/workers" "$WORK/tools"
+mkdir -p "$WORK/source/web"
+cp "$TESTS_DIR/../../web/Dockerfile" "$WORK/source/web/"
 printf 'selected worker' > "$WORK/source/deploy/workers/worker.js"
 printf 'selected headers' > "$WORK/source/deploy/workers/_headers"
 git -C "$WORK/source" init -q
@@ -25,7 +27,9 @@ docker() {
         [ "$arg" != "RELAY_BUILD_ID=$RELEASE_COMMIT" ] || pinned=true
       done
       [ "$pinned" = true ] || { echo 'web build must pin RELAY_BUILD_ID to the release commit' >&2; return 1; }
-      tar -tf - >/dev/null
+      tar -xOf - RelayWeb.cached > "$WORK/cached"
+      grep -q 'target=/root/.npm' "$WORK/cached" || return 1
+      grep -q 'target=/build/web/.next/cache' "$WORK/cached" || return 1
       while [ $# -gt 0 ]; do
         if [ "$1" = --iidfile ]; then printf image > "$2"; fi
         shift

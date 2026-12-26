@@ -46,7 +46,8 @@ cf() {
 
 cf_zone_id() {
   local zones id
-  zones=$(cf GET "/zones?name=$CLOUDFLARE_ZONE") || return 1
+  zones=${zone_snapshot:-}
+  if [ -z "$zones" ]; then zones=$(cf GET "/zones?name=$CLOUDFLARE_ZONE") || return 1; fi
   id=$(jq -r '.[0].id // empty' <<<"$zones")
   [ -n "$id" ] || die "Cloudflare zone $CLOUDFLARE_ZONE not found — add the domain to Cloudflare first, or check the token's zone access"
   printf '%s' "$id"
@@ -55,7 +56,8 @@ cf_zone_id() {
 # The account that owns the zone, where the web UI's Worker lives.
 cf_zone_account_id() {
   local zones id
-  zones=$(cf GET "/zones?name=$CLOUDFLARE_ZONE") || return 1
+  zones=${zone_snapshot:-}
+  if [ -z "$zones" ]; then zones=$(cf GET "/zones?name=$CLOUDFLARE_ZONE") || return 1; fi
   id=$(jq -r '.[0].account.id // empty' <<<"$zones")
   [ -n "$id" ] || die "cannot read the account of zone $CLOUDFLARE_ZONE; check the token's zone access"
   printf '%s' "$id"

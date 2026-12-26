@@ -219,7 +219,9 @@ def railway(op, v):
         return {"customDomainCreate": {"id": new_id("dom")}}
     if op == "Instance":
         repo = service(v["s"])["repo"]
-        return {"serviceInstance": {"source": {"repo": repo} if repo else None}}
+        deployments = service(v["s"])["deployments"]
+        return {"serviceInstance": {"source": {"repo": repo} if repo else None,
+                                    "latestDeployment": deployments[0] if deployments else None}}
     if op == "DeploymentTriggers":
         svc = service(v["s"])
         return {"deploymentTriggers": {**edges([{"id": t} for t in svc["triggers"]]),

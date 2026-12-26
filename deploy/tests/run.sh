@@ -14,6 +14,7 @@ node "$TESTS_DIR/worker.mjs"
 node "$TESTS_DIR/daemon-ingest-worker.mjs"
 bash "$TESTS_DIR/verify-worker-cache.sh"
 bash "$TESTS_DIR/release.sh"
+bash "$TESTS_DIR/incremental.sh"
 python3 "$TESTS_DIR/release-config.py"
 bash "$TESTS_DIR/workers-source.sh"
 DEPLOY=$TESTS_DIR/../deploy.sh
@@ -120,6 +121,7 @@ RELAY_R2_BUCKET=relay-artifacts
 RAILWAY_DEPLOY_COMMIT=$SOURCE_COMMIT
 DEPLOY_POLL_SECONDS=0
 DEPLOY_TIMEOUT_SECONDS=5
+DEPLOY_STATE_DIR=$WORK/receipts
 $*
 EOF
 }
@@ -171,6 +173,7 @@ for arg in "$@"; do
 done
 for arg in "$@"; do
   case $arg in
+    https://get-relay.cc/version.json) printf '{"buildId":"%s"}' "$RAILWAY_DEPLOY_COMMIT"; exit 0 ;;
     https://ingest.get-relay.cc/healthz) printf '%s' "${TEST_INGEST_HEALTH_CODE:-200}"; exit 0 ;;
     https://ingest.get-relay.cc/api/v1/daemon-nodes/release-probe/events)
       if $edge; then printf 400; else printf 403; fi
@@ -253,7 +256,7 @@ check "web host routes to the Worker" '.routes == [.routes[0]] and .routes[0].pa
 if grep -q -- '--build-arg NEXT_PUBLIC_RELAY_API_ORIGIN=https://api.get-relay.cc' "$DOCKER_LOG" \
   && grep -q -- '--build-arg NEXT_PUBLIC_RELAY_SITE_URL=https://get-relay.cc' "$DOCKER_LOG" \
   && grep -q -- '--build-arg NEXT_PUBLIC_RELAY_CHANNELS_ENABLED=1' "$DOCKER_LOG" \
-  && grep -q -- '-f web/Dockerfile --target build' "$DOCKER_LOG"; then
+  && grep -q -- '-f RelayWeb.cached --target build' "$DOCKER_LOG"; then
   echo "ok    web export builds in Docker from the release source, pointed at the API"
 else
   echo "FAIL  web export build arguments: $(cat "$DOCKER_LOG")"
@@ -322,11 +325,28 @@ check "update preserves deployed backend settings" "$BACKEND | .variables.RELAY_
 write_config
 check "update removes legacy triggers and deploys the selected commit" "[$BACKEND, $WORKER] | all(.triggers == [] and .deployments[0].commitSha == \"$SOURCE_COMMIT\")"
 
+echo "--- unchanged update skips both builds and still verifies"
+BEFORE=$(state | jq '.calls.Deploy')
+WEB_BUILDS=$(wc -l < "$DOCKER_LOG")
+deploy update 2>"$WORK/noop.log" || { cat "$WORK/noop.log"; exit 1; }
+grep -q "Release plan (auto) web=false backend=false" "$WORK/noop.log"
+grep -q "All checks passed" "$WORK/noop.log"
+grep -q "Total took" "$WORK/noop.log"
+[ "$BEFORE" = "$(state | jq '.calls.Deploy')" ]
+[ "$WEB_BUILDS" = "$(wc -l < "$DOCKER_LOG")" ]
+deploy update --web 2>"$WORK/web-only.log" || { cat "$WORK/web-only.log"; exit 1; }
+[ "$BEFORE" = "$(state | jq '.calls.Deploy')" ]
+[ "$((WEB_BUILDS + 1))" = "$(wc -l < "$DOCKER_LOG" | tr -d ' ')" ]
+deploy update --backend 2>"$WORK/backend-only.log" || { cat "$WORK/backend-only.log"; exit 1; }
+[ "$((BEFORE + 2))" = "$(state | jq '.calls.Deploy')" ]
+[ "$((WEB_BUILDS + 1))" = "$(wc -l < "$DOCKER_LOG" | tr -d ' ')" ]
+expect_failure "invalid scope stops the release" "unknown update scope" deploy update --oops
+
 echo "--- a failed backend release does not publish the web UI"
 curl -fsS -X POST -H 'Content-Type: application/json' "http://127.0.0.1:$PORT/__scenario" -d '{"relay-backend":"FAILED"}' >/dev/null
 BEFORE=$(state | jq '.calls["cf.workers.script"]')
 BEFORE_WORKER_DEPLOYMENTS=$(state | jq -c "$WORKER | .deployments")
-expect_failure "backend failure stops the release" "the web UI was not published" deploy update
+expect_failure "backend failure stops the release" "the web UI was not published" deploy update --full
 STATE=$(jq -nc --argjson before "$BEFORE" --argjson after "$(state | jq '.calls["cf.workers.script"]')" '{before: $before, after: $after}')
 check "no Worker upload after a failed backend" '.before == .after'
 STATE=$(state)
@@ -591,7 +611,7 @@ check "invalid source never changes the running service configuration" '.before 
 write_config 'WEB_HOSTING=railway'
 curl -fsS -X POST -H 'Content-Type: application/json' "http://127.0.0.1:$PORT/__scenario" \
   -d '{"relay-backend":"FAILED","relay-web":"CRASHED"}' >/dev/null
-if deploy update > "$WORK/failure.out" 2>&1; then
+if deploy update --full > "$WORK/failure.out" 2>&1; then
   echo 'FAIL release succeeded with failed services'
   FAILURES=$((FAILURES + 1))
 fi
