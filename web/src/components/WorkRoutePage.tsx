@@ -179,8 +179,8 @@ export const WorkRoutePage = memo(function WorkRoutePage(props: WorkRoutePagePro
       onSelectSection={props.onSelectAdminSection}
     />
   ) : route === "channels" ? <ChannelsPage /> : route === "backlog" ? (
-    props.computerId ? <div className="tasks-workspace computer-workspace">
-      <ComputerWorkspaceNav computerId={props.computerId} label={props.computerLabel ?? props.computerId} route={route} />
+    props.computerId ? <div className="tasks-workspace computer-workspace computer-tasks">
+      <ComputerWorkspaceNav readOnly={props.computerReadOnly} computerId={props.computerId} label={props.computerLabel ?? props.computerId} route={route} />
       <div className="tasks-workspace-content"><BacklogPage
         key={props.computerId} readOnly={props.computerReadOnly} computerId={props.computerId} projects={props.projects} sessions={props.sessions}
         nodes={props.runtimeNodes} currentUser={user}

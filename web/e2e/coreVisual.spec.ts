@@ -54,3 +54,13 @@ test("agent setup leaves a saved new-chat draft editable", async ({ page }) => {
   await expect(page.locator(".composer-textarea")).toHaveValue("Continue this draft");
   await expect(page.locator(".composer-setup")).toHaveCount(0);
 });
+
+test("desktop computer tasks keep a 48px row and open creation from the header", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await mockApi(page, {}, { onboarding: { dismissedAt: "2026-09-01T00:00:00Z" } });
+  await page.goto("/computers/node%3Afilters/tasks");
+  const workspace = page.locator(".computer-workspace");
+  await expect(workspace.getByRole("row").filter({ hasText: "Urgent fix" })).toHaveCSS("height", "48px");
+  await workspace.getByRole("navigation").getByRole("button", { name: "New task" }).click();
+  await expect(page.getByRole("dialog", { name: "New task" })).toBeVisible();
+});

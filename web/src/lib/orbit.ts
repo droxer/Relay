@@ -1,8 +1,8 @@
 // The three open seams are transparent, including in monochrome.
 export const orbit = [
-  { name: "coral", color: "#ff4145", d: "M160 429C104 228 330 57 501 174C454 187 410 217 374 252C357 269 294 269 269 305C251 331 250 366 256 395L208 362Q193 351 182 366Q165 389 160 429Z" },
-  { name: "orange", color: "#ff8000", d: "M409 244Q459 204 511 189Q518 187 522 191C699 340 552 613 337 582C423 536 465 419 480 347Q488 314 410 259Q400 253 409 244Z" },
-  { name: "apricot", color: "#ffae59", d: "M190 385Q195 372 206 380C282 435 364 477 428 461Q378 555 305 573Q226 550 181 474Q170 429 190 385Z" },
+  { name: "teal", color: "#00837d", d: "M375 139 A223 223 0 0 1 586 435 Q526 381 470 318 A105 105 0 0 0 312 278 Q343 213 375 139Z" },
+  { name: "jade", color: "#10b5a3", d: "M568 474 A223 223 0 0 1 207 508 Q284 483 366 467 A105 105 0 0 0 479 349 Q520 409 568 474Z" },
+  { name: "mint", color: "#06958d", d: "M182 474 A223 223 0 0 1 332 143 Q316 222 289 302 A105 105 0 0 0 334 459 Q262 464 182 474Z" },
 ] as const;
 
 export const orbitViewBox = "148 135 454 454";
@@ -14,7 +14,7 @@ export function orbitSvg(colors: readonly string[] = orbit.map(part => part.colo
 export function badgeSvg(colors?: readonly string[]) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Relay" shape-rendering="geometricPrecision">
   <title>Relay</title>
-  <style>@media (prefers-color-scheme: dark){rect{fill:#17171c}}</style>
+  <style>@media (prefers-color-scheme: dark){rect{fill:#191f23}}</style>
   <rect width="64" height="64" rx="14" fill="#ffffff"/>
   <g transform="translate(32 32) scale(.106) translate(-375 -362)">
 ${orbitSvg(colors)}

@@ -13,8 +13,8 @@ export function faviconState(items: readonly ThreadItem[], tasks: ThreadWaitSour
 
 // Highlight the active pair. Waiting takes precedence over a running agent.
 export function faviconSvg(state: FaviconState): string {
-  if (state === "running") return badgeSvg([orbit[0].color, "#2474ef", "#2474ef"]);
-  if (state === "waiting") return badgeSvg(["#df2050", "#df2050", "#ffcb32"]);
+  if (state === "running") return badgeSvg([orbit[0].color, "#2563eb", "#2563eb"]);
+  if (state === "waiting") return badgeSvg(["#dc2626", "#dc2626", "#f59e0b"]);
   return badgeSvg();
 }
 

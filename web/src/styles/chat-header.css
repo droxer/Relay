@@ -197,8 +197,21 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--sp-4);
+  gap: var(--sp-6);
   color: var(--ink-3);
 }
 
 .composer-setup p { margin: 0; }
+
+.chat-panel--landing:has(.composer-setup) .transcript-inner {
+  padding-bottom: 0;
+}
+
+.chat-panel--landing:has(.composer-setup) .transcript-empty-title {
+  font-size: calc((var(--fs-5) + var(--fs-6)) / 2);
+}
+
+.composer-setup > button {
+  min-height: var(--touch-target);
+  padding-inline: var(--sp-4);
+}
