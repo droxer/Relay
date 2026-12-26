@@ -90,7 +90,7 @@ export function HomeStatsPanel({
     if (isLoading) {
       return <span className="home-stat-skeleton" aria-hidden="true" />;
     }
-    return <span className="home-stat-missing" aria-label={t("home.stats.unavailable")}>—</span>;
+    return <span className="body-hint" aria-label={t("home.stats.unavailable")}>—</span>;
   };
 
   const threadsLink = { href: threadsHref, onOpen: onOpenThreads };
@@ -108,11 +108,11 @@ export function HomeStatsPanel({
 
   return (
     <section id="home-usage-section" aria-labelledby="home-usage-section-title" tabIndex={-1}>
-      <header className="home-stats-heading">
+      <header className="home-stats-heading inline-cluster">
         <h2 className="section-title" id="home-usage-section-title">{t("home.stats.title")}</h2>
         <span className="meta-text tnum">{windowLabel ?? t(`home.stats.period_${stats?.period ?? period}`)}</span>
       </header>
-      <div className="home-filters">
+      <div className="home-filters inline-cluster">
         <div
           className="home-stats-periods tnum"
           role="group"
@@ -130,7 +130,7 @@ export function HomeStatsPanel({
             </button>
           ))}
         </div>
-        <div className="home-runtime-options" role="group" aria-label="Agent Runtime">
+        <div className="home-runtime-options inline-cluster" role="group" aria-label="Agent Runtime">
           {[undefined, ...choices].map(agent => (
             <button key={agent ?? ""} type="button" className="home-stats-period"
               aria-pressed={runtime === agent} onClick={() => setRuntime(agent)}>

@@ -22,7 +22,7 @@ export function HomeRuntimeDistribution({ rows, runtime, onSelect }: {
         const selected = agent === runtime;
         const content = (
           <>
-            <span className="home-runtime-name">
+            <span className="home-runtime-name inline-cluster">
               <strong>{agent ? runtimeLabel(agent) : t("home.stats.unknown_runtime")}</strong>
               <span>{t("home.stats.run_count", { count: runs })} · {percent.format(share)}</span>
             </span>

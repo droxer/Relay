@@ -196,7 +196,7 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
             titleVariant="display"
             layout="stacked"
             actions={
-              <nav className="home-sections" aria-label={t("home.sections")}>
+              <nav className="home-sections inline-cluster" aria-label={t("home.sections")}>
                 <a href="#home-work-section">{t("home.work")}</a>
                 <a href="#home-usage-section">{t("home.stats.title")}</a>
               </nav>

@@ -2,16 +2,6 @@
 
 /* ── Personal stats ────────────────────────────────────────────────── */
 
-.home-sections,
-.home-filters,
-.home-runtime-options,
-.home-stats-heading,
-.home-runtime-name {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-}
-
 .home-sections a {
   display: flex;
   align-items: center;
@@ -200,12 +190,6 @@ a.home-stat:hover .home-stat-label {
   letter-spacing: var(--type-number-track);
   line-height: var(--leading-none);
   white-space: nowrap;
-}
-
-.home-stat-missing {
-  color: var(--ink-3);
-  font: var(--type-body);
-  letter-spacing: var(--type-body-track);
 }
 
 .home-stat-skeleton {
