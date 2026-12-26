@@ -381,7 +381,7 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
       createLabel={t("backlog.new_task")}
       isRefreshing={isRefreshing}
       onRefresh={onRefresh ? () => void onRefresh() : undefined}
-      onCreate={openCreate}
+      onCreate={computerId && !phone ? undefined : openCreate}
     />
   );
 

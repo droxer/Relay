@@ -2,86 +2,86 @@
 @import "./type-motion.css";
 @import "./content.css";
 
-/* Relay palette — Orbit copper (Data terminal dark + Framed sheet light).
-   Obsidian dark surfaces (#0e0e11 canvas, #17171c panels) and warm mineral-stone
-   light frames (#f3f2ef frame, #ffffff inset sheets), with crisp chalk/obsidian
-   actions. Signal blue is reserved for live work, gold for attention, crimson
-   for failure. Orbit copper echoes the second arc of the Orbit
-   mark as the focus, selection, and landing accent signature.
+/* Relay palette — Mineral teal (Cool obsidian dark + Crisp mist-sheet light).
+   Cool obsidian dark surfaces (#0d1014 canvas, #141920 panels) and crisp mist
+   light frames (#f6f8fa frame, #ffffff inset sheets), with restrained charcoal
+   and chalk actions. Signal blue is reserved for live work, clear amber for
+   attention, crimson for failure. Mineral teal echoes the Orbit mark
+   as the focus, selection, and inline-mention signature.
    This is the only file allowed to originate a color. */
 
 :root {
-  /* Dark register — Data terminal obsidian (true neutral, never navy or slate).
+  /* Dark register — Cool obsidian (clean neutral-slate dark, never muddy).
      Cards and floating surfaces lift in crisp lightness steps; active navigation
-     and tab selections carry the 2px copper signature line. */
-  --surface-0: #0e0e11; /* obsidian canvas */
-  --surface-1: #17171c; /* cards and panels */
-  --surface-2: #202026; /* fills, search, hover */
-  --surface-3: #292931; /* floating surfaces and selected segments */
+     and focus rings carry the mineral teal signature. */
+  --surface-0: #0d1014; /* cool obsidian canvas */
+  --surface-1: #14181e; /* cards and panels */
+  --surface-2: #1c2128; /* fills, search, hover */
+  --surface-3: #242a30; /* floating surfaces and selected segments */
 
   /* Zone surfaces — the three-pane shell (rail → list → canvas) reads as a
      quiet elevation ladder in BOTH registers. Dark: rail sits a subtle step off
-     the canvas so chrome recedes; light: rail and frame share the warm stone
+     the canvas so chrome recedes; light: rail and frame share the cool mist
      ground while work sits on crisp white sheets (Framed Sheet). */
-  --surface-rail: #0b0b0d;
-  --surface-list: #131317;
+  --surface-rail: #0a0d10;
+  --surface-list: #11151b;
   /* Group and lane headers sit one step off the canvas. */
-  --surface-band: #1b1b21;
+  --surface-band: #181d24;
 
   /* Ink — every tier that can carry TEXT clears WCAG 1.4.3 (4.5:1) against
      the worst plane it can land on, which is --surface-3, not the canvas. */
-  --ink-1: #f4f4f6; /* headings, emphasis */
-  --ink-2: #dcdce2; /* body */
-  --ink-3: #c4c5cf; /* secondary labels — clears AA even on hovered control fills */
-  --ink-4: #b0b1bb; /* timestamps, meta, disabled — clears AA on hovered and selected surfaces */
+  --ink-1: #f2f5f8; /* headings, emphasis */
+  --ink-2: #d6dde6; /* body */
+  --ink-3: #b8c2cf; /* secondary labels — clears AA even on hovered control fills */
+  --ink-4: #aeb9c7; /* timestamps, meta, disabled — clears AA on hovered and selected surfaces */
 
   /* Quiet architectural hairlines that separate dark planes cleanly. */
-  --line-1: color-mix(in srgb, var(--ink-1) 12%, transparent); /* structural hairline */
-  --line-2: #202026; /* soft hairline */
+  --line-1: color-mix(in srgb, var(--ink-1) 11%, transparent); /* structural hairline */
+  --line-2: #1c2128; /* soft hairline */
 
-  /* Achromatic ink actions: crisp chalk on dark, obsidian on light. Signal
+  /* Achromatic ink actions: crisp chalk on dark, cool charcoal on light. Signal
      blue remains exclusive to live execution. Selection uses a clean 8% wash with
-     a copper focus and selection marker. */
-  --action: #f4f4f6;
+     a mineral teal focus and selection marker. */
+  --action: #eef2f6;
   --action-hover: #ffffff;
   --selection-wash-strength: 8%;
-  --action-soft: color-mix(in srgb, #f4f4f6 8%, transparent);
-  --on-action: #0e0e11;
+  --action-soft: color-mix(in srgb, #eef2f6 8%, transparent);
+  --on-action: #0d1014;
 
-  /* UI signature — Orbit copper.
+  /* UI signature — Mineral teal.
      The shared roles stylesheet lends it to --signature: focus rings, active
      selection markers, workflow selection and inline mentions. */
-  --brand-lead: #ff9d5c;
-  /* Deep copper for an inverted --action plate (chalk in dark, obsidian
+  --brand-lead: #2dd4bf;
+  /* Deep mineral teal for an inverted --action plate (chalk in dark, charcoal
      in light): mirrors the opposite register's --brand-lead. */
-  --brand-lead-on-action: #9c4000;
+  --brand-lead-on-action: #0f766e;
 
-  /* Status ink retains green, gold and crimson meanings. Every tone clears
+  /* Status ink retains green, amber and crimson meanings. Every tone clears
      the small-text contrast floor on all content and navigation planes. */
-  --ok: #6ee2a3;   /* success — lifted for tinted selected states */
-  --warn: #e8cf62; /* warning — clear gold */
-  /* Ink for the warning BADGE — text on its own 8% tint. */
-  --warn-badge: #e8cf62;
-  --err: #ff949c;  /* critical — lifted coral-red for dark canvas */
+  --ok: #5ee6a8;   /* success — lifted for tinted selected states */
+  --warn: #f2c95c; /* warning — clear amber gold */
+  /* Ink for the warning BADGE — text on its own tint. */
+  --warn-badge: #f2c95c;
+  --err: #ff98a2;  /* critical — lifted coral-red for dark canvas */
   /* Dark ink on the lifted critical fill. */
-  --on-err: #1a0d10;
+  --on-err: #1a0c10;
 
   /* Live — work an agent is doing RIGHT NOW. Signal blue is the one hue that
      says "an agent is working". */
-  --live: #86b9ff; /* signal blue — never purple */
+  --live: #7ab8ff; /* signal blue — never purple */
 
   /* Status MARKS — the same four meanings painted as an AREA: chart bars,
      donut arcs, progress segments and the legend swatches beside them. */
-  --ok-mark: #3fb86f;
-  --err-mark: #e0313f;
-  --warn-mark: #c4962c;
-  --live-mark: #6499f0;
+  --ok-mark: #2ec27e;
+  --err-mark: #e53e50;
+  --warn-mark: #d9a021;
+  --live-mark: #4c8ef7;
   /* Strength of --tone-tint washes in roles.css. */
   --tone-tint-strength: 15%;
 
   /* Link ink — wayfinding: anchors in prose. Ink, set apart by its
      underline, never a hue. */
-  --link-ink: #f4f4f6;
+  --link-ink: #f2f5f8;
   --link-ink-strong: #ffffff;
 
   /* Code tokens — the ONE place hue is allowed to carry structure rather
@@ -147,14 +147,14 @@
      a hex that nothing proves still matches the register it mirrors, which is
      the exact drift these tokens exist to prevent. Add a tier when something
      paints it. */
-  --dark-canvas: #0e0e11;
-  --dark-surface: #17171c;
-  --dark-ink: #f4f4f6;
+  --dark-canvas: #0d1014;
+  --dark-surface: #14181e;
+  --dark-ink: #f2f5f8;
   --dark-line: color-mix(in srgb, #ffffff 14%, transparent);
-  --dark-action: #f4f4f6;
+  --dark-action: #eef2f6;
 
-  --light-canvas: #f3f2ef;
-  --light-action: #141416;
+  --light-canvas: #f6f8fa;
+  --light-action: #1f252d;
 
   /* Document paper — artifact/file previews assume a white page in every
      register, matching how the document would print. */
@@ -169,61 +169,61 @@
 
 }
 
-/* Light register — Framed Sheet: warm mineral-stone L-frame (#f3f2ef), crisp
-   white inset work sheets (#ffffff), architectural hairlines, and obsidian ink
-   actions with deep copper signature marks. */
+/* Light register — Framed Sheet: crisp cool-mist L-frame (#f6f8fa), pure
+   white inset work sheets (#ffffff), architectural hairlines, and cool charcoal
+   actions with mineral teal signature marks. */
 html[data-theme="light"] {
   --field-border-strength: 22%;
-  /* Warm mineral-stone frame separates chrome from crisp white work sheets. */
-  --surface-0: #f3f2ef;
+  /* Cool mist frame separates chrome cleanly from crisp white work sheets. */
+  --surface-0: #f6f8fa;
   --surface-1: #ffffff;
-  --surface-2: #eceae5; /* recessed warm-stone fill below white sheets */
+  --surface-2: #edf1f5; /* recessed cool-mist fill below white sheets */
   --surface-3: #ffffff; /* top plane */
 
-  /* Framed sheet: sidebar and chrome share the warm stone frame; list sits cleanly between frame and white sheets. */
-  --surface-rail: #f3f2ef;
-  --surface-list: #faf9f7;
-  /* Group and lane headers sit on a quiet warm stone tint. */
-  --surface-band: #f5f4f1;
+  /* Framed sheet: sidebar and chrome share the cool mist frame; list sits cleanly between frame and white sheets. */
+  --surface-rail: #f6f8fa;
+  --surface-list: #fafbfd;
+  /* Group and lane headers sit on a quiet cool mist tint. */
+  --surface-band: #f4f7fa;
 
-  /* Crisp neutral text; every tier clears AA with headroom on recessed fills and 9% selection washes. */
-  --ink-1: #141416; /* obsidian ink */
-  --ink-2: #2d2d32; /* body ink */
-  --ink-3: #505259; /* secondary — clears AA on selected --surface-2 */
-  --ink-4: #565860; /* timestamps, meta — clears AA on selected --surface-2 */
+  /* Crisp neutral text; every tier clears AA with headroom on recessed fills and 8% selection washes. */
+  --ink-1: #111827; /* cool deep ink */
+  --ink-2: #2c3645; /* body ink */
+  --ink-3: #4b5563; /* secondary — clears AA on selected --surface-2 */
+  --ink-4: #525d6b; /* timestamps, meta — clears AA on selected --surface-2 */
 
-  /* Quiet structural hairlines (1.25:1 on stone frame, 1.40:1 on white sheet). */
-  --line-1: #dcdad4; /* hairline */
-  --line-2: #eae8e3; /* hairline-soft */
+  /* Quiet structural hairlines. */
+  --line-1: #dde3e9; /* hairline */
+  --line-2: #eaeff4; /* hairline-soft */
 
-  /* Obsidian primary action with white ink; selection is a clean 9% neutral wash. */
-  --action: #141416;
-  --action-hover: #2c2c31;
-  --selection-wash-strength: 9%;
-  --action-soft: color-mix(in srgb, #141416 9%, transparent);
+  /* Restrained charcoal primary action with white ink; selection is a clean 8% neutral wash. */
+  --action: #1f252d;
+  --action-hover: #343c44;
+  --selection-wash-strength: 8%;
+  --action-soft: color-mix(in srgb, #1f252d 8%, transparent);
   --on-action: #ffffff;
-  --brand-lead: #9c4000; /* deep copper on paper */
-  --brand-lead-on-action: #ff9d5c; /* bright copper for the obsidian --action plate */
+  --brand-lead: #0f766e; /* mineral teal on paper */
+  --brand-lead-on-action: #2dd4bf; /* bright mineral teal for the charcoal --action plate */
 
   /* Light status — crisp semantic hues, each clearing 4.5:1 as small text on selected --surface-2. */
-  --ok: #0e6230;   /* success */
-  --warn: #675803; /* warning — gold */
-  --warn-badge: #605303; /* clears 4.5:1 on its own 8% tint over selected rows */
-  --err: #9b1130;  /* critical — crimson */
+  --ok: #09653f;   /* success */
+  --warn: #8c4b04; /* warning — clear deep amber */
+  --warn-badge: #854603; /* clears 4.5:1 on its own tint over selected rows */
+  --err: #ab1431;  /* critical — crimson */
   --on-err: #ffffff;
 
   /* Live — clean signal blue, clearing AA on every plane. */
-  --live: #174aad;
+  --live: #1951ba;
 
   /* Light status marks — fresh mid-tones for chart/progress areas. */
-  --ok-mark: #259656;
-  --err-mark: #b11226;
-  --warn-mark: #b5890c;
-  --live-mark: #2867db;
+  --ok-mark: #10a367;
+  --err-mark: #d12340;
+  --warn-mark: #d97706;
+  --live-mark: #2563eb;
   --tone-tint-strength: 9%;
 
   /* Link ink is the ink; the underline marks it. */
-  --link-ink: #141416;
+  --link-ink: #111827;
   --link-ink-strong: #000000;
 
   /* Light code tokens — clean syntax hues clearing AA on --surface-2/--surface-0. */
