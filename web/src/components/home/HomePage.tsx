@@ -218,7 +218,7 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
           />
 
           <section id="home-work-section" aria-labelledby="home-work-section-title" tabIndex={-1}>
-            <h2 className="home-section-title" id="home-work-section-title">{t("home.work")}</h2>
+            <h2 className="section-title" id="home-work-section-title">{t("home.work")}</h2>
             {dataStatus === "error" ? (
               <div className="home-card home-data-state" role="alert">
                 <p>{t("home.plan.error_detail")}</p>

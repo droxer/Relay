@@ -49,13 +49,6 @@ button.home-runtime-row:hover {
   font: var(--type-label);
 }
 
-.home-section-title {
-  margin: 0;
-  color: var(--ink-1);
-  font: var(--type-title);
-  letter-spacing: var(--type-title-track);
-}
-
 .home-stats-heading,
 .home-runtime-name {
   justify-content: space-between;
